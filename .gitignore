@@ -1,0 +1,28 @@
+# Build output
+build/
+dist/
+bin/
+obj/
+target/
+node_modules/
+
+# Secrets never belong in the repo (see docs/plan.md, Source code). This is a
+# backstop, not the rule.
+.env*
+.dev.vars*
+*.key
+*.pfx
+
+# Scratch from development and testing
+*.log
+*.tmp
+
+# Editors / OS
+.claude/
+.vs/
+.vscode/
+.idea/
+*.swp
+Thumbs.db
+desktop.ini
+.DS_Store

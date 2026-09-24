@@ -1,0 +1,1048 @@
+# Plan
+
+Decisions made before the first code (2026-09-24), and the order of work.
+
+## What padbench is
+
+A comprehensive gamepad tester: a web version for every major browser, and native desktop apps
+that measure what browsers cannot. The fighting-game input check from sf6-input-check, the
+developer's earlier Street Fighter 6 tool whose gamepad test page this ports, becomes one feature
+inside it rather than the product.
+
+It is a portfolio project, not a business. No ads, no paywall.
+
+## Targets, in order
+
+1. **Chrome web and the Windows app, built together.** They share the UI and the
+   source contract, so building both from the start keeps the contract honest: every feature
+   is checked against a browser source and the engine at once. Edge comes with Chrome, since it is
+   the same engine. The Windows app is published on the Microsoft Store, which signs it for free,
+   and as a download on GitHub, for x64 and ARM64.
+2. **Safari and Firefox web.** Safari on the Mac, iPhone and iPad. Firefox gets the basics working,
+   with no extra effort beyond that.
+3. **A phone layout,** so the web version works on iPhone, iPad and Android. No store apps: new
+   tester apps in the iOS and Android stores get almost no installs.
+4. **Mac and Linux apps,** later, from the same Tauri shell. A Mac app needs the Apple Developer
+   Program at $99 a year.
+
+The order of work is under Milestones.
+
+## Stack
+
+### Web: SvelteKit, static output
+
+- **SvelteKit** with `adapter-static`, built by Vite. Every page is prerendered to plain HTML at
+  build time, so search engines and link previews (Reddit, Discord) see real content and each page
+  has its own title, description and preview tags. The output is static files. The only server
+  code is the feedback endpoint (see Feedback), in the small Cloudflare Worker that also serves the
+  static site.
+- **Why Svelte:** it compiles components to plain JavaScript that updates only the elements that
+  changed, with no virtual DOM and a runtime of a few KB. That suits a page updating 60 times a
+  second, and keeps the app's web view small.
+- **Why SvelteKit over plain Svelte:** padbench will have more than one page: the tester, the SF6
+  input check, privacy and about, and later guides and per-model pages. SvelteKit gives routing,
+  shared layouts and per-page HTML.
+- **One build for the website and the app.** The same output runs on padbench.com and inside Tauri.
+  A small script in `<head>` sets `data-host="app"` or `"web"` before the first paint, so
+  website-only parts never flash in the app. `@tauri-apps/api` is loaded by dynamic import, only in
+  the app.
+- **Browser-only code runs in the browser.** Pages are prerendered in Node, where there is no
+  `navigator.getGamepads`. Anything touching the controller, `window` or storage runs after the page
+  mounts, never at the top level of a module.
+- **Sources start in the root `+layout`,** so moving between pages does not reset measurements.
+- **TypeScript,** in `.ts` files and in `<script lang="ts">` components, checked by
+  `svelte-check`. With a build step anyway, it costs nothing extra.
+- **The fast paths stay plain TypeScript** outside Svelte's reactivity: canvas stick traces, sample
+  ring buffers and timing. Components only display their results.
+- **No CSS framework from outside.** Our own small one, described under Styling.
+- **Minimum browsers:** Chrome and Edge 123, Safari 17.5, Firefox 120, which `light-dark()` already
+  requires. Vite's `build.target` uses the same numbers. Older browsers get a "browser too old"
+  notice rather than a page whose colours have silently vanished.
+- **Hosting:** Cloudflare Workers with static assets, on the Free plan, at padbench.com (see
+  Hosting below). The domain is registered at Namecheap, with DNS on Cloudflare.
+
+### Hosting: Cloudflare Workers with static assets
+
+Chosen after comparing Cloudflare with AWS, Google Cloud, Azure, Vercel, Netlify,
+DigitalOcean, Fly.io, Render and Railway.
+
+- **One Worker serves the whole site:** the SvelteKit build as static assets, plus the `/api/*`
+  endpoints. `run_worker_first` limits the Worker to `/api/*`, so static pages, and scanners
+  probing for missing paths, never run code. Static assets get their headers from `_headers`; the
+  Worker sets its own on its responses. Cloudflare recommends this over Pages for new
+  projects.
+- **The Free plan,** which is a real spending cap: requests over its limits fail instead of being
+  billed. At 20K or 200K visits a month padbench costs $0 there (static requests and bandwidth are
+  free and unlimited; the endpoints get 100K requests a day). AWS, Google Cloud and Azure could
+  only alert on spend, not stop it. Upgrading to Workers Paid ($5 a month) applies to the whole
+  Cloudflare account, so to the developer's other sites too, and removes the cap, so it waits for
+  a real need.
+- **Abuse protection** from the endpoint's first version, since it is the only thing that costs
+  anything: rate limiting before any database write, a honeypot field, log sampling kept low, and
+  no secondary indexes on the insert-only feedback table.
+- **Deploys** with `wrangler deploy`, from the developer's machine now and from CI later.
+
+**Portability,** so moving away stays easy:
+
+- **The site is plain files** in `build/`. Any static host serves it; only the `_headers` rules
+  need rewriting into the new host's format (a CloudFront response-headers policy,
+  `staticwebapp.config.json`, `firebase.json`).
+- **The Worker's logic is plain TypeScript** on standard `Request` and `Response`, with
+  Cloudflare's bindings (the database, email sending, rate limiting) behind one thin adapter.
+  Moving it means a new adapter for Lambda, Azure Functions or Cloud Run, not a rewrite.
+- **The database is D1, which is SQLite,** with plain SQL and a schema in the repo; it exports as
+  SQLite and moves to Postgres without drama. No Durable Objects or other Cloudflare-only stores
+  unless a feature truly needs them.
+- **Nothing outside ever sees a Cloudflare address.** The desktop app, the updater's
+  `latest.json` and every link use padbench.com, never `*.workers.dev`, so moving the site never
+  breaks an installed app.
+- **DNS stays on Cloudflare** wherever the site lives, and it can point anywhere. Cloudflare's
+  server-side analytics keep working as long as traffic passes through its proxy.
+
+**Future, more complex apps** are not bound by this. A sensible split: Cloudflare for DNS, front
+ends and small edge APIs; C# backends on Azure Container Apps (the best fit for .NET, and it scales
+to zero) or AWS (the most widely used), with Postgres rather than a
+provider-specific database.
+
+### Translations from day one
+
+Fighting-game communities are large outside English (Japan above all), and
+retrofitting translations means touching every string, so the plumbing goes in first.
+
+- **Paraglide JS** (inlang), SvelteKit's official i18n option. It compiles messages into typed
+  functions, so a missing key is a type error, and a page ships only the strings it uses. Its
+  strategy is `url, localStorage, preferredLanguage, baseLocale`, with no cookie.
+- **Every user-visible string goes through a message from the first component,** including page
+  titles, meta descriptions, `aria-label`s and notices. No hard-coded text.
+- **Language by URL:** English at `/`, others under a prefix such as `/ja/`. Each is prerendered as
+  static HTML with `hreflang` alternates, so search engines index each language.
+- **Default language, chosen in this order:**
+  1. The visitor's own saved choice from the language switcher.
+  2. The first language in the browser's list (`navigator.languages`) that padbench has. Region
+     variants fall back to the base language: `ja-JP` gets `ja`, and `pt-BR` gets `pt` if there is
+     no `pt-BR`.
+  3. English.
+
+  A tiny script in `<head>` does this before the page draws, and only on an English URL. A saved
+  choice wins (a saved English means stay); otherwise the browser's list decides. A link someone
+  shares to `/ja/` always opens in Japanese. Search-engine crawlers report English, so they are
+  never redirected. In the desktop app the web view reports the system's languages, so the same
+  rule works there.
+
+  **Not by country or IP address.** A static page cannot learn the visitor's IP location without a
+  server or a third-party lookup, which breaks the privacy promise (see Privacy). It is also often
+  wrong: countries with several languages (Canada, Switzerland, India), travellers and expats. The
+  browser list is what the visitor actually chose, and its region part (`fr-CA`) already carries
+  the country when it matters.
+- **Numbers and units through `Intl`** (Hz, ms, percentages).
+- **Controller labels are not translated:** ✕ ○ □ △, A B X Y and LB/RB are what is printed on the
+  device. The words around them are.
+- **Layouts tolerate longer text** (German runs long) and CJK scripts, which the system fonts cover.
+- **Right-to-left languages are supported** (Arabic, Hebrew). CSS uses logical
+  properties from the first line (`margin-inline-start`, `inset-inline-end`, `text-align: start`),
+  never left and right, and the page sets `dir` from the language. The controller drawing and the
+  stick gates stay `dir="ltr"`, because a controller's left stick is on the left in every language.
+- **The desktop app** uses the same messages. The tray menu's labels are compiled into the Rust
+  host from `messages/*.json`, picked by the UI's last language or the system locale, because tray
+  mode destroys the UI that would otherwise supply them.
+- **Checks before a second language:** a script that flags missing or extra keys, mismatched
+  variables and stale translations, and a dev-only pseudo-locale that shows untranslated and
+  overflowing text at a glance.
+- **Which languages at launch** is a content decision for later. English first, and the plumbing
+  means adding one is a translation file, not a code change.
+
+### Tooling: Node and pnpm everywhere
+
+The project can be developed and built from Windows, macOS or Linux.
+
+- **Node.js LTS** runs every script. It is needed anyway for Vite, Playwright, `svelte-check`, the
+  Tauri command-line tool and `wrangler`, Cloudflare's deploy tool.
+- **Toolchains are pinned:** Node 22.18 or later in `package.json`'s `engines` and in
+  `.node-version`; pnpm in the `packageManager` field; the .NET 10 SDK in `global.json`; stable Rust
+  in `rust-toolchain.toml`.
+- **pnpm** as the package manager. Install pnpm directly rather than relying on Corepack, which
+  newer Node versions no longer ship. `pnpm-lock.yaml` is committed, installs use
+  `--frozen-lockfile`, and pnpm's `minimumReleaseAge` holds back packages published only minutes
+  ago. The inlang plugin URLs in `project.inlang/settings.json` load from jsDelivr at build time,
+  outside the lockfile, so they are pinned to exact versions.
+- **Custom scripts** are `.ts` files in `scripts/`, run directly by Node, which strips the types
+  itself. They have their own tsconfig (`erasableSyntaxOnly`, `allowImportingTsExtensions`),
+  checked by `pnpm check`, and import only relative `.ts` files, never `$lib`. As few packages as
+  possible.
+- **Vitest** for unit tests of the logic: drift maths, layout detection, message parsing. It runs on
+  Vite, so it shares SvelteKit's configuration.
+- **Playwright** for whole pages in Chromium, WebKit and Firefox, driven by the recorded input
+  source so no controller is needed.
+- **ESLint and Prettier** with their official Svelte plugins.
+- **No PowerShell or shell scripts in the build.** Every build step is a pnpm script calling Node,
+  the Tauri CLI or `dotnet`, all of which run the same on every OS.
+- **LF line endings everywhere,** in the repository and in every working copy, whatever the OS or
+  its `core.autocrlf` setting. `.gitattributes` enforces it with no exceptions, `.editorconfig`
+  tells editors, and Prettier's default is LF too.
+
+| Command | Does |
+|---|---|
+| `pnpm gen` | Generated files: Paraglide's compiled messages, later `models.json` and `version.json`. Runs before check, lint, test and build, so a fresh clone passes `pnpm check` |
+| `pnpm dev` | Vite dev server with instant reload |
+| `pnpm check` | `svelte-check` type checks, and the scripts' own tsconfig |
+| `pnpm lint` / `pnpm format` | ESLint / Prettier |
+| `pnpm test` | Vitest unit tests |
+| `pnpm test:e2e` | Playwright tests in Chromium; `pnpm test:e2e:all` adds WebKit and Firefox. `verify` runs the Chromium set until milestone 7 |
+| `pnpm engine:build` / `pnpm engine:test` | Publish the C# engine for Tauri / run its tests |
+| `pnpm host:check` / `pnpm host:test` | `cargo fmt --check` and `clippy` / `cargo test`, for the Tauri host |
+| `pnpm verify` | Every check above, fastest first. It stands in for CI while the repo is local, and CI runs the same thing later |
+| `pnpm build:web` | The site, into `build/`: Tauri's `frontendDist`, and what wrangler deploys |
+| `pnpm deploy:web` | `wrangler deploy`: the static assets in `build/` and the Worker, together |
+| `pnpm app:dev` | The Tauri app against the dev server |
+| `pnpm build:app` | The Tauri app for the OS it runs on; Tauri writes the bundles under `src-tauri/target/<triple>/release/bundle/` |
+| `pnpm release` | Gathers the installers, the MSIX bundle and `padbench-web-<version>.zip` into `dist/` for a GitHub release |
+
+Every OS can do everything except build another OS's app. The C# engine compiles ahead of time only
+for the OS it is built on, and Tauri's Windows builds from other systems are experimental. So the
+Windows app is built on Windows, or by GitHub Actions on a Windows runner once the repo is on
+GitHub.
+
+### Development machines
+
+- **The Windows PC is the main machine.** The Windows app is the most important part, so most work
+  happens there, with the full toolchain: Node, pnpm, the .NET 10 SDK, Rust and the Visual Studio
+  Build Tools (C++ workload with the ARM64 tools). It is also the controller test bench.
+- **A Mac checks out the same repo and runs the web app,** with only Node and pnpm installed. So the
+  web side must never need .NET or Rust: `pnpm dev`, `pnpm test`, `pnpm test:e2e` and
+  `pnpm build:web` work with Node alone. The engine and the host are built only from Tauri's hooks,
+  `pnpm engine:*` and `pnpm host:*`, and `pnpm verify` skips those steps, saying so, when `dotnet`
+  or `cargo` is not installed.
+- **Setup** for both goes in `docs/setup.md`, written with the scaffold.
+- **Testing priority:** Chrome on Windows and Chrome on macOS come first. Safari and Firefox are
+  checked too, and problems found there are logged as issues, but they are not blocking until
+  target 2.
+
+### Desktop: Tauri 2 with a C# engine
+
+Chosen after comparing C# + WebView2, Electron and fully native UIs.
+
+- **Shell:** Tauri 2 (2.11.x; 3.0 is in alpha). It shows the SvelteKit build in the system web
+  view: WebView2 on Windows, WKWebView on macOS, WebKitGTK on Linux. No HTTP server and no open
+  port. The Rust host starts, restarts and relays the engine, and owns the window, tray and title
+  bar: a few hundred lines.
+- **Engine:** a separate C# program, compiled ahead of time with .NET NativeAOT, which Tauri
+  launches as a helper ("sidecar"). It reuses sf6-input-check's XInput and HID readers on Windows,
+  for timing, and SDL3 for device discovery and the identity facts (vendor and product id, name,
+  bus) the UI matches models from. It timestamps every report as it arrives, keeps ring buffers,
+  and sends batches to the UI about 60 times a second over stdin and stdout, as JSON lines with
+  sequence numbers so the UI can catch up after a gap.
+- **One message format:** the UI talks to every source through the same contract: the Gamepad API
+  in a browser, WebHID later, the engine in the app. The UI never branches on which it has; it
+  reads each source's capabilities.
+- **Supported Windows:** Windows 10 22H2 and later.
+- **The app's identifier** (for example `com.padbench.desktop`) is chosen in the thin slice and
+  never changed after release, because it names the WebView2 data folder. Tauri's default
+  `useHttpsScheme` (off) is kept for the same reason: changing it changes the page's origin, which
+  loses local storage and breaks the `http://ipc.localhost` entry in the app's security policy.
+
+How the pieces run:
+
+```
+Website                              Desktop app
+-------                              -----------
+one browser tab                      engine process (C#)
+  UI ── navigator.getGamepads()        SDL3, XInput and HID readers, loaded inside it
+  (the browser polls the pad in          │  timestamps each report as it arrives
+   its own process and hands the         │  stdout: JSON lines    stdin: commands
+   page a snapshot)                      ▼
+                                     Tauri host process (Rust)
+                                       window, tray, starts and restarts the engine, relays
+                                         │  Tauri IPC: a Channel for the stream,
+                                         │  invoke() for commands
+                                         ▼
+                                     WebView2 processes
+                                       the same UI, plus its own Gamepad API
+                                       for the comparison view
+```
+
+- **SDL3 is a library inside the engine process,** not a process of its own.
+- **Two hops,** engine to host over a pipe and host to UI over Tauri's IPC. Delivery takes well
+  under a frame, and it does not affect any measurement: the engine timestamps each report when it
+  arrives, before anything is sent.
+- **Why a separate engine process** rather than loading the engine into the Rust host:
+  - On macOS, SDL wants the process's main thread, which Tauri's own event loop already owns.
+  - An engine crash cannot take the window down with it.
+  - It keeps capturing whatever the UI is doing, and it runs headless for tests and CI.
+  - Because the engine core is a library (below), moving it in-process later stays possible if
+    measurements ever favour it.
+- **Message encoding:** JSON lines. At these volumes it costs nothing noticeable, and `JSON.parse`
+  is native code. Axis samples go as short arrays (`[t, values...]`, in the order the `device`
+  message declared the axes, so a standard pad's row is `[t, lx, ly, rx, ry, lt, rt]`) rather than
+  named objects, about 3–5 times smaller; device and settings messages stay readable. C# uses
+  `System.Text.Json`'s source-generated serializers, which work with NativeAOT. The sample stream
+  moves to a binary encoding only if the thin slice or the go/no-go checks measure a need. Not
+  YAML: browsers have no built-in parser, it depends on whitespace, and it is not smaller. The
+  bytes per second for an 8 kHz pad under the thinning rule are worked out in the thin slice.
+- **Tray mode:** closing the window destroys the web view rather than hiding it. The engine keeps
+  capturing, and a tray icon reopens the window. The new page gets the current state through
+  `attach`, then backfills the tray session from the replay buffers with `replay` (see Engine
+  messages).
+- **Keeping the message format in sync:** the TypeScript types are the source of truth, written in
+  the thin slice, and a folder of sample messages (`protocol/`) must parse in both the TypeScript
+  and the C# tests. `protocol/invalid/messages/` holds lines the TypeScript line parser must
+  reject, and `protocol/invalid/commands/` lines the engine's stdin parser must reject. The
+  samples double as test fixtures.
+- **Updates, opt-in:** Tauri's updater runs only when the user clicks "Check for updates"; nothing
+  checks in the background. The Microsoft Store build is updated by the Store, drops the updater
+  through a config overlay, and hides the button based on a `build_info` command.
+
+Why Tauri:
+
+- **Memory,** which gamers care about. On Windows every web-view option uses WebView2, and that is
+  most of the memory, so the saving comes from tray mode rather than from the shell. The Rust host
+  is also far smaller than a .NET window, which matters once the web view is gone.
+- **Mac and Linux later** use the same shell, UI and engine; only the platform input readers
+  differ.
+- For comparison, GameSir Connect is Electron 13 (2021) and uses about 206 MB of private memory
+  sitting open.
+
+Rough targets, all estimates until the go/no-go checks measure them:
+
+| State | Target |
+|---|---|
+| Window open | ~115–245 MB, mostly WebView2 |
+| Tray (web view destroyed) | ~15–45 MB: Rust host 5–15, engine 10–30 |
+
+Not chosen:
+
+- **C# + WebView2:** one language and one exe, but Windows-only, and the .NET window stays resident
+  in tray mode (~40–70 MB).
+- **Electron:** ships its own Chromium, so it costs more memory and a larger download.
+- **A fully native UI** (Dear ImGui or custom drawing on SDL3): the lowest memory with the window
+  open, but it means building every panel twice, once for the web and once natively. The saving
+  during a game would only be ~5–15 MB over tray mode. A native **input-display overlay** for
+  streaming is the place native drawing makes sense, as a separate small feature later.
+- **Mobile through Tauri:** Tauri builds for iOS and Android, but the C# engine cannot run as a
+  helper there, so input would need new Swift and Kotlin plugins. The website covers phones instead.
+
+### Build artifacts
+
+One version number for everything (see Milestones, first release).
+
+| Artifact | Contents | Built by | Published |
+|---|---|---|---|
+| **Website** | The SvelteKit static build in `build/`, including generated `version.json`, `models.json` (from SDL's controller list) and `_headers` (frame-ancestors, Permissions-Policy allowing gamepad and hid for self, Referrer-Policy, caching). The script policy is a per-page `<meta>` from `kit.csp`, which the app's pages carry too; `tauri.conf.json` adds the app's own | `pnpm build:web` | Cloudflare, by `pnpm deploy:web`. Zipped as `padbench-web-<version>.zip` only as a release asset on GitHub |
+| **Windows app, x64 and ARM64** | The Tauri app with the engine bundled in: an MSIX bundle carrying both architectures for the Microsoft Store, which signs it for free, and a per-user NSIS installer per architecture for GitHub (not a portable build, which Tauri's updater cannot update) | `pnpm build:app` on Windows; `pnpm release` gathers everything into `dist/` | Microsoft Store and GitHub Releases |
+
+**Windows on ARM64** (Snapdragon laptops) ships from the first release, beside x64. Every layer
+supports it: Tauri (`aarch64-pc-windows-msvc`), .NET NativeAOT (`win-arm64`), ppy.SDL3-CS (ships
+a `win-arm64` SDL) and WebView2. NativeAOT can compile ARM64 on an x64 PC with Visual Studio's
+ARM64 build tools, and GitHub has Windows ARM64 runners for CI. The thin slice builds x64 only;
+`pnpm build:app` builds both from the go/no-go checks on, because the Store check needs the bundle
+that carries both. Testing it properly needs an ARM64 machine or a trusted tester with one; until
+then the ARM64 build is marked untested on real hardware.
+
+### Repository layout
+
+```
+padbench/
+  package.json, pnpm-lock.yaml, svelte.config.js, vite.config.ts
+  messages/          translations, one JSON file per language (Paraglide)
+  project.inlang/    Paraglide's settings
+  src/
+    routes/          pages: / (tester), /input-check, /privacy, /about, later /guides/...
+    lib/
+      input/         sources behind one contract (contract.ts): Gamepad API, keyboard,
+                     engine (Tauri), recorded (tests), WebHID (later)
+      model/         named controls, layouts, controller models, diagnostics
+      ui/            Svelte components
+      styles/        tokens, skins, base, components
+      paraglide/     compiled messages, written by pnpm gen and ignored
+  static/            favicon, _headers, anything served as it is; pnpm gen writes
+                     models.json and version.json here (ignored)
+  worker/            the Cloudflare Worker: only /api/feedback (later /api/report); its logic
+                     in plain TypeScript, Cloudflare's bindings in one thin adapter
+  wrangler.jsonc     the Worker and its static assets (build/), run_worker_first for /api/*
+  src-tauri/         the Tauri shell (Rust)
+  engine/            the C# input engine: Engine.Core, Engine.Windows, the exe, Engine.Tests
+  scripts/           Node .ts build helpers (build the engine, generate models.json, zip the
+                     site for releases)
+  protocol/          sample engine messages both the TypeScript and C# tests must parse;
+                     invalid/messages/ and invalid/commands/ hold lines each side must reject
+  fixtures/          recordings for tests; later hid/<vid-pid>-<bus>/ captured reports
+  tests/             Playwright (unit tests sit next to the code they test)
+  docs/              plan.md, and setup.md: how to set up a Windows or Mac machine
+                     (written with the scaffold)
+```
+
+The tester is ported from sf6-input-check's `web/` folder. Port commits say where their code came
+from.
+
+## Input sources
+
+The UI receives input only through **sources**, and every source implements the same contract. The
+**engine** is one of them: the C# helper in the desktop app, which hides several per-OS backends.
+
+| Source | Where | Notes |
+|---|---|---|
+| **Gamepad API** | Every browser, and the app's own web view | The default in browsers. Chrome samples every 4 ms, so rates above ~250 Hz look alike. In the app the engine is the default; the web view's Gamepad API (if the WebView2 check passes) feeds the comparison view, and stands in while the engine is down |
+| **WebHID** | Chromium desktop only: Chrome and Edge on Windows, macOS, Linux and ChromeOS | Opt-in "advanced mode", below |
+| **Keyboard** | Every browser and the app | For leverless boards and hitboxes set to keyboard mode, and keyboard players. In a browser, only while the page has focus |
+| **Engine** | Desktop app only | Reads while a game has focus: true report rates for HID pads, state-change counts for XInput |
+| **Recorded** | Tests, and "Open recording" | Replays captured input, so tests need no controller |
+
+Every source also reports **what it can measure**, and the UI labels each number from that. For
+example, the report rate is a true report count (HID reads, WebHID, hidraw), state changes only
+(XInput), or capped at ~250 Hz (the Gamepad API in Chrome).
+
+### The source contract
+
+The exact types are written in TypeScript (`src/lib/input/contract.ts`) during
+the thin slice, fed by both the Gamepad API and the engine from the start; the C# records follow
+them.
+
+1. **Devices:** connect and disconnect events, each with:
+   - **an `id` for this connection,** unique and never reused in the session: an engine counter in
+     the app, a new id on each `gamepadconnected` in the browser. Never the Gamepad API's index,
+     which Chrome reuses for a different pad. The key for remembering a pad's layout is a separate
+     field (see Model matching);
+   - identity: name, vendor and product id when known, the matched model;
+   - the controls present, by name (below);
+   - connection type (USB, Bluetooth, dongle, unknown) when known;
+   - capabilities: per measurement, whether this source can make it and how.
+2. **Input,** as two streams handled differently:
+   - **Button changes, never dropped:** every press and release, in order, with a timestamp and a
+     sequence number. The checklist, chatter detection and the SF6 input check need every one. A
+     polled source (the Gamepad API) can miss a press and release inside one poll interval, and
+     its capabilities say so: `buttonChanges: complete | sampled`, with the interval.
+   - **Stick and trigger samples, thinned when fast:** at high rates, each interval keeps its
+     outermost and innermost samples per stick and trigger, so the gate trace keeps every edge the
+     stick reached without sending 8,000 points a second.
+   - Touch points, motion and battery when the source has them.
+3. **Measurements:** the report rate with its kind, and the window it covers.
+4. **Commands** from the UI to the source: rumble, later the light bar, keyboard capture on and
+   off.
+
+**Timestamps** are microseconds on one clock per session. Web sources use `performance.now()`.
+The Gamepad API source uses `Gamepad.timestamp` only after its unit has been checked in each
+browser (Safari's is seconds on the system's monotonic clock, not since the page's time origin,
+so it needs an offset as well as ×1000), and converts it before anything else sees it.
+The engine takes every timestamp from the OS's high-precision timer, sends its clock in `hello`,
+and the page works out the offset on every attach: several `clock` round trips, using the
+midpoint of the fastest, with half its round-trip time shown as the uncertainty. Every engine
+timestamp is converted to the page's timebase when it arrives.
+
+**Named controls use SDL3's names**: neutral and positional. The ids are SDL3's
+enum names, lowercased without the `SDL_GAMEPAD_BUTTON_` / `SDL_GAMEPAD_AXIS_` prefix. SDL's own
+mapping strings differ (`a`, `leftshoulder`, `dpup`), so the engine maps through a fixed table and
+never sends them.
+
+| Internal id | Xbox | PlayStation | Switch |
+|---|---|---|---|
+| `south` `east` `west` `north` | A B X Y | ✕ ○ □ △ | B A Y X |
+| `left_shoulder` `right_shoulder` | LB RB | L1 R1 | L R |
+| `left_trigger` `right_trigger` (axes) | LT RT | L2 R2 | ZL ZR |
+| `back` `start` | View Menu | Create Options (Share on PS4) | − + |
+| `guide` | Xbox | PS | Home |
+| `left_stick` `right_stick` (clicks) | LS RS | L3 R3 | LS RS |
+| `dpad_up` `dpad_down` `dpad_left` `dpad_right` | D-pad | D-pad | D-pad |
+| `misc1` | Share (Series) | Mute | Capture |
+| `touchpad` | — | Touchpad click | — |
+| `left_paddle1` `right_paddle1` `left_paddle2` `right_paddle2` | Elite paddles | Edge back buttons | — |
+| `misc2`–`misc6` | other pads' extra buttons | | |
+| `leftx` `lefty` `rightx` `righty` | sticks | sticks | sticks |
+
+Three layers, each for a different reader:
+
+1. **Internal id** (`left_shoulder`), for code and messages. The same on every controller.
+2. **Label** (LB, L1 or L), what is printed on the controller, from the detected layout or the
+   chosen skin. This is what the UI shows. Arcade layouts label buttons by position, not by any
+   one game's attack names.
+3. **Raw number** (`B4`), what the device or the Gamepad API calls it, shown small beside the label
+   as a debug detail, as hardwaretester.com's gamepad tester shows it. For engine devices it is the
+   HID usage or the XInput bit. For unknown pads that do not follow the standard layout it is the
+   only honest name, so they get `B0`, `B1` and so on.
+
+Triggers are axes, as in SDL (the W3C layout lists them as analog buttons 6 and 7), with a
+"pressed" threshold on top. The port renames sf6-input-check's roles: `l1` becomes
+`left_shoulder`, `select` becomes `back`, `ps` becomes `guide`, and so on.
+
+**Any number of controllers.** The contract has no limit (Chrome's Gamepad API has 8 slots from
+Chrome 155, 4 before; the engine has none). The UI shows up to 4 at once by default and lets the
+user pick which.
+
+**Model matching** happens in one place, in the UI, from `models.json`, for every source. The engine
+sends only facts (vendor and product id, USB name, bus). `models.json` is generated from SDL's
+`controller_list.h`, taken from the SDL release inside the pinned ppy.SDL3-CS, with its zlib notice,
+plus a small override file (GP2040-CE modes and the like). A pad's remembered settings are keyed by
+a **device key**: normalized `vid:pid`, or the name when there is none; never a serial number or
+MAC address.
+
+### Engine messages
+
+JSON only exists between the engine and the UI; browser sources produce the
+same TypeScript objects directly.
+
+- **Every line carries `seq`,** up by one per line, so the UI can spot a gap and ask for a
+  `replay` from the last engine time it holds.
+- **`attach`, then `hello`.** A page is rebuilt on every dev reload, every reopen from the tray and
+  every language switch, and a new page knows nothing. So the UI sends `attach` every time it
+  opens a Channel, and the engine answers with:
+  - **`hello`:** an engine-session id, protocol version (the UI refuses an unknown major), engine
+    version, a clock sample and the current `seq`;
+  - one **`device`** per connected pad, carrying its current state: held buttons, axes, stream
+    mode;
+  - whether keyboard capture is on.
+
+  A new session id (after an engine restart) tells the UI to drop all engine state. The relay
+  stays a pass-through; nothing is cached in the Rust host. The host sends `detach` when the web
+  view is destroyed.
+- **`device`** when a controller appears or changes. It carries the connection `id`, which
+  `batch`, `rate` and `removed` repeat to name their device, and declares the buttons and axes
+  once; **later messages refer to them by position** in those lists, which keeps the fast lines
+  short. Axes are declared with their raw minimum, maximum and centre.
+- **Raw integers:** axis values are sent as the device reports them, and the UI converts them. The
+  raw-axes panel shows true device values and nothing is rounded on the way.
+- **`batch`, one per controller,** about 60 a second, and at once on any button change, so button
+  presses do not wait up to ~17 ms behind the Gamepad API in the comparison view (stick samples
+  can still trail by up to one batch): `b` holds button changes as
+  `[time, index, value]`, every one, never dropped; `a` holds axis samples as
+  `[time, values...]`. Touch, motion and battery get their own arrays when present.
+- **Thinning:** the ring buffers store raw rows, and thinning applies only on output. Time is cut
+  into 4 ms windows, and when a controller reports faster, each window keeps, per stick, the
+  samples furthest from and closest to centre, and per trigger the highest and lowest, plus its
+  last row, sent as whole rows with duplicates removed. Panels that need every sample (the SF6
+  input check, timing views) ask for the **full stream**, per device; it resets to thinned on every
+  attach. A thinning fixture in `protocol/` pins the behaviour. The rows-per-second ceiling for
+  this rule is worked out in the thin slice.
+- **`rate`** once a second per controller, counted by the engine before thinning.
+- **`removed`**, **`log`** and **`gap`** (sent when a bounded queue had to drop thinned rows).
+- **Commands** on stdin: `attach`, `detach`, `clock`, `stream` (full or thinned), `rumble`,
+  `replay` (by engine time, not by a remembered `seq`), `keyboard` and `enhanced` (the opt-in
+  Bluetooth Sony full mode). Commands with a `req` number get `ack {req, ok, code}`, with one list
+  of reason codes shared by TypeScript and C#.
+- **Replay buffers:** every button change (plus stick-direction changes) for the whole session, up
+  to a byte cap, so a tray session's SF6 check is not limited to its last minute; and 60 seconds
+  of thinned axis samples. A full stream is kept only while a panel asks for it, with its own cap.
+  Preallocated structs, checked against the tray memory target.
+- **Robustness:** stdout carries the protocol only (`Console.Out` is redirected). The readers write
+  only to the ring buffer, and one writer thread serializes, so a slow pipe never stalls a reader.
+  Bounded queues drop thinned rows, never button changes, and send `gap`. The engine caps line
+  length on stdin and rejects unknown commands and fields.
+
+### Multi-mode boards
+
+Custom boards, most running **GP2040-CE** on a Raspberry Pi Pico, can present themselves as many
+kinds of controller. padbench treats each mode as the controller it presents as, and says so.
+Brook and other commercial boards work the same way, with their own ids. From GP2040-CE's own
+descriptors:
+
+| Mode | Presents as (vendor:product) | USB product name | Can padbench tell it is a GP2040-CE? |
+|---|---|---|---|
+| Generic HID | `10c4:82c0` | "GP2040-CE (Generic)" | Yes, by name |
+| Switch Pro | `057e:2009` (Nintendo) | "GP2040-CE (Pro Controller)" | Yes, by name |
+| Xbox One | `0e6f:02a4` (PDP) | "GP2040-CE (Xbox One)" | Yes, by name |
+| Keyboard | `cafe:0001` | "GP2040-CE (Keyboard)" | Yes, by name |
+| SInput | `2e8a:10c6` (Raspberry Pi) | "GP2040-CE (SInput)" | Yes, by name |
+| Switch | `0f0d:0092` (HORI) | "POKKEN CONTROLLER" | No: it copies HORI's name too |
+| PS4 | `1532:0401` (Razer Panthera) | "GP2040-CE (PS4)" | Yes, by name |
+| PS3 | `054c:0268` (Sony) or `10c4:82c0` | "GP2040-CE (PS3)" | Yes, by name |
+| PS5 ("P5General") | `28b1:0101` | "P5General" | Not by id |
+| XInput | `045e:028e` (Microsoft) | "Controller" | No |
+
+What follows for the design:
+
+- **"Presents as", not "is".** The device panel says, for example, "presents as a Razer Panthera
+  (PS4 mode)", and says it is GP2040-CE when the name gives it away. The engine can read the USB
+  name; in Chrome it is usually in `Gamepad.id`.
+- **Layout by hand, remembered per device.** Nothing in a PS4-mode id says the board is a hitbox,
+  so the layout picker (stick, hitbox, pad) matters, and the choice is kept for that device.
+- **Missing buttons are "not seen yet", never "broken"** for a board presenting as a controller
+  with more buttons than it has, such as a PS4-mode board with no touchpad.
+- **Each mode gets the source that fits it:** HID modes get true report rates in the engine and in
+  WebHID advanced mode (whose picker filters must include the copied vendors, such as Razer and
+  HORI); XInput mode gets XInput's state-change counts; keyboard mode goes through the keyboard
+  source.
+- **The SOCD check** (what a board does when opposite directions are held together; ported with
+  the rest of sf6-input-check's tester in milestone 4) is especially useful here, since these
+  boards clean SOCD in firmware and the setting varies by mode.
+- **To test with real boards,** since everything above comes from reading GP2040-CE's source. The
+  developer owns a GP2040-CE board, to be tested mode by mode in milestone 5 (App complete). It is
+  a USB full-speed device and tops out at 1 kHz, so the 8 kHz paths are tested with an 8 kHz pad
+  (see the test hardware table in the go/no-go checks), or with synthetic data.
+
+### Comparison view
+
+The same controller through two sources side by side: the Gamepad API against WebHID in Chrome,
+or what Chrome sees against the engine in the desktop app. It shows directly what the standard API
+hides, rounds or delays. It comes almost free once every source speaks the same contract.
+
+### Keyboard source
+
+- **Web:** `keydown` and `keyup` with `event.code`, the physical key, so the layout does not
+  matter. It needs a mapping step, because a keyboard does not say which key is "up" or "light
+  punch". Only while the page is focused, and only inside a focused test area, so it never fights
+  keyboard navigation: `preventDefault` only for mapped keys, and an exit key.
+- **App:** the engine captures keys even while a game has focus. Windows uses Raw Input, which needs
+  no permission. macOS needs the Input Monitoring permission, which the app must explain before
+  asking. Linux uses evdev, which needs the user in the `input` group or a udev rule.
+- **Privacy:** the engine is capturing keys system-wide, which is exactly what a keylogger does. So:
+  - capture runs only while the user has keyboard mode switched on, and is off at every launch;
+  - it is visibly indicated, in the tray icon too while the window is closed;
+  - the `keyboard` command carries the mapped key set, the engine drops every other key in the
+    Raw Input handler, and it emits control ids only, never key codes;
+  - key codes and typed text never appear anywhere: not in `log` messages, the engine's stderr or
+    the rolling log file; a recording of a keyboard session holds control ids only, like any
+    other source's.
+
+### WebHID: opt-in advanced mode
+
+The Gamepad API is the default. On browsers that support WebHID, and for
+controllers it can read, the page offers **advanced mode** for that controller.
+
+- **The user must approve it.** `navigator.hid.requestDevice()` only works from a click or key
+  press (a gamepad button probably does not count), and it opens the browser's own device picker.
+  Filters limit the picker to controllers: known vendors (Sony, Nintendo and so on) and the generic
+  gamepad and joystick usages.
+- **Remembered afterwards.** Next visit, `navigator.hid.getDevices()` returns the controllers
+  already approved, with no picker. For some devices Chrome forgets when they are unplugged. The
+  user can revoke it in site settings.
+- **What it adds:** touchpad, gyro and accelerometer, battery, the true report rate, and a raw
+  report view, for Sony, Switch and most generic HID pads. Later, writes such as the light bar and
+  rumble details.
+- **Not offered for Xbox pads,** which WebHID mostly cannot reach, nor in Safari and Firefox, which
+  have no WebHID. The option only appears when `navigator.hid` exists.
+- **Sony pads over Bluetooth:** reading their full report switches the pad out of its reduced
+  Bluetooth mode until it is powered off, which changes what a running game sees. Advanced mode
+  says so before it starts, for Bluetooth Sony pads only.
+- **One controller, two views.** Once approved, the same pad is visible through both the Gamepad
+  API and WebHID. The page links the two by vendor and product id, and asks the user when two
+  identical pads make that ambiguous.
+- **Shared decoders:** `fixtures/hid/<vid-pid>-<bus>/` holds captured reports and the controls they
+  should produce, run in both Vitest and the C# tests, so the WebHID decoder and the engine's
+  cannot drift apart.
+
+### Engine backends by platform
+
+| Platform | Backends | Planned |
+|---|---|---|
+| **Windows** | XInput for Xbox and XInput-mode pads (max 4, counts state changes only). HID reads through Windows' HID parser for Sony, Switch, DirectInput sticks and generic pads, with the true rate up to 8 kHz. GameInput, if testing shows it gives Xbox pads a true rate. Raw Input for keyboards | Built together with the web |
+| **macOS** | IOKit HID for raw reports. GameController for pads Apple's drivers own, such as wired Xbox (state snapshots only). Keyboards need Input Monitoring | Later |
+| **Linux** | evdev for kernel-driven pads and keyboards, with kernel timestamps. hidraw for raw reports, which needs a udev rule | Later |
+| **iOS, Android** | No app. The website covers them through the Gamepad API | — |
+
+SDL3 wraps most of these and is used for device discovery and the identity facts model matching
+needs. For HID pads the engine's own reader produces the stream, because it has the per-report
+timestamps, naming controls through per-model usage maps that WebHID shares. The XInput reader
+does the same for XInput pads.
+
+**SDL3 from C#: `ppy.SDL3-CS`.** MIT, maintained by the osu! team, about 600K NuGet downloads,
+versioned by release date. It ships SDL builds for Windows, macOS, Linux, Android and iOS.
+
+- **Size:** the bindings compile down to tens of KB after NativeAOT drops
+  every function we do not call. What ships is SDL3 itself: ppy's Windows x64 `SDL3.dll` is
+  3.05 MB. The image, audio and font add-ons are separate packages we do not use.
+- **A trimmed SDL build** without graphics, audio and camera might save 1.5–2 MB (an estimate). Not
+  worth a custom build pipeline now; it can be done later without touching our code. Unused parts
+  are never started, so they cost essentially no memory.
+- **Read-only unless asked:** SDL's hints are set before `SDL_Init`: enhanced reports `auto`, player
+  and home LEDs off. Nothing writes to a pad unless the user asked for that write. Milestone 5
+  confirms with a USB capture that the engine sends nothing to an idle pad.
+- **A GPU test,** if padbench ever has one, would not use SDL: the browser's WebGL or WebGPU runs
+  the same test on the website and inside WebView2.
+
+### Engine structure: a library first
+
+The engine's core is a library, and the helper program is a thin front end over it that speaks
+JSON lines on stdin and stdout. On the desktop, Tauri runs that front end as its helper.
+
+This costs nothing now and keeps other platforms open. SDL3 runs on Windows, macOS, Linux (Steam
+Deck included), iOS, iPadOS and Android, and .NET NativeAOT can compile the same C# for all of
+them. But iOS forbids an app from launching a helper program, and Android makes it impractical.
+There the core would be compiled as a native library and called in-process from a Tauri plugin.
+Keeping the core a library, with the stdio front end as just one way in, means a mobile app would
+be a new front end rather than a rewrite. Store apps are not planned (see Targets); this
+only keeps the door open.
+
+- **Projects:** `Engine.Core` (net10.0: message types and the source-generated JSON context, no
+  platform calls), `Engine.Windows` (net10.0, `[SupportedOSPlatform("windows")]`), the exe
+  (`PublishAot`, with the runtime identifier passed in by the build script) and `Engine.Tests`.
+  The libraries set `IsAotCompatible`, because the reader code ported from sf6-input-check's
+  agent (its native Windows helper) was not written for NativeAOT.
+- **Exit and cleanup:** the engine exits when stdin closes, and the host puts it in a Windows Job
+  Object with kill-on-close. Otherwise an engine could outlive a crashed host, keep keyboard
+  capture running, and lock its own exe during `tauri dev`.
+
+## Styling
+
+Our own small CSS framework, a design system rather than a library.
+
+- **Two layers of tokens.** Palette tokens are raw colours (`--violet-500`). Meaning tokens are
+  what components use: `--bg`, `--surface`, `--text`, `--accent`, `--good`, `--warn`, `--bad`, and
+  for the controller drawing `--pad-body`, `--pad-edge`, `--pad-button`, `--pad-lit`. Components
+  use only meaning tokens, so no component knows skins exist.
+- **Cascade layers** make precedence explicit: `@layer reset, tokens, base, components, utilities`.
+  Svelte's scoped component styles sit outside every layer, and unlayered styles beat all layers,
+  so component styles are wrapped in `@layer components`. Otherwise a utility could never override
+  a component.
+- **A handful of primitives:** panel, button, chip, stat row, table, notice, toggle. A few layout
+  utilities: stack, cluster, grid, visually-hidden. Probably 300–500 lines. Most styling lives
+  inside Svelte components, scoped automatically.
+- **System fonts.** If a web font is ever added, it is served from padbench.com, never from
+  Google Fonts.
+
+### Mode and skins
+
+Two independent settings:
+
+- **Mode:** light, dark or auto (follow the system). Auto is the default. Each meaning token is
+  written once with CSS's `light-dark()`, for example `--bg: light-dark(#f6f5fa, #16141c)`, and the
+  mode only sets `color-scheme` to `light`, `dark` or `light dark`. That also themes scrollbars and
+  form controls. Supported in Chrome 123+, Safari 17.5+ and Firefox 120+ (see minimum browsers).
+- **Skin:** `<html data-skin="...">` swaps the meaning-token values. Every skin has a light and a
+  dark version. A new skin is one small CSS file and no component changes.
+- **Pad colour,** optional: the drawn controller's colours (white DualSense, black Xbox) through the
+  `--pad-*` tokens, to match the one in your hands.
+
+Details:
+
+- **The canvas does not see CSS.** The main thread reads the token values when the theme changes
+  and passes them to whatever draws the traces, since a worker has no computed style. The SVG
+  controller follows automatically through its classes.
+- **No flash of the wrong theme:** a small script in `<head>` applies the saved choice before the
+  first paint. It is a small same-origin file, together with the language and host scripts, so the
+  security policy needs no hash for it.
+- **Saved** in local storage, in the app too, because a `<head>` script cannot read a file before
+  the first paint. The UI tells the host the mode, so Tauri can match the window's title bar.
+- **Readable in every skin:** good, warning and bad need enough contrast in each skin and mode, and
+  never rely on colour alone.
+- **No brand imitation:** no console logos or trademarked styling.
+
+Starting set: **Default** (a dark look taken from sf6-input-check, plus a light version) and **High
+contrast**, which doubles as an accessibility feature. More skins later; the system costs the same
+with two or ten.
+
+### Accessibility
+
+The target is WCAG 2.2 AA. A table of controls (seen, not yet, press count) sits beside the drawing
+for screen readers, the pressed state has a cue that is not colour, and forced-colors mode (Windows
+high contrast) is checked.
+
+## Performance
+
+A requirement from the start: the tester must never stutter or lose input, and it
+runs next to games.
+
+- **The main thread only reads input and updates the page.** Anything heavier (drift and gate
+  statistics, report-rate maths, the SF6 matching engine, recording and export, thinning a full
+  stream) is plain TypeScript with no DOM access, so it can run in a **Web Worker** wherever a
+  measurement shows the main thread is busy. Workers are loaded the Vite way,
+  `new Worker(new URL('./x.ts', import.meta.url), { type: 'module' })`.
+- **What cannot move off the main thread:** `navigator.getGamepads()` and keyboard events exist
+  only there, and so does Tauri's IPC. So those read and forward, cheaply, and hand the rest to a
+  worker with `postMessage`, transferring buffers rather than copying them.
+- **Drawing:** the stick traces can render in a worker through `OffscreenCanvas` (Chrome, Firefox
+  105+, Safari 16.4+). The SVG controller is built once and changes classes, never rebuilt.
+- **WebHID** reads in a worker where the browser allows it. Chromium is expected to; to confirm
+  when advanced mode is built.
+- **Shared memory** (`SharedArrayBuffer` ring buffers between the page and a worker) needs
+  cross-origin isolation: the `Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy`
+  headers. Cloudflare sends them for static assets through `_headers` (the Worker sets them in code
+  on its own responses), and Tauri 2 sets them on its own pages through `app.security.headers`.
+  Use `postMessage` until shared memory is measured to be needed, and add those headers only after
+  checking that nothing breaks.
+- **No allocation in the hot loop.** Per-frame code reuses buffers, so the garbage collector does
+  not pause the page mid-test.
+- **Budgets:** no long task over 50 ms while testing and main thread under ~4 ms per frame at
+  60 fps, checked by a Playwright test in `pnpm verify` (a `PerformanceObserver` for `longtask`
+  while a recording plays); and the memory targets under Desktop, which are process numbers,
+  measured in the go/no-go checks and again before each release.
+
+## Feedback
+
+Wanted, at **lower priority**: built after the core tester works, not part of the
+first milestones. The design is below; the destination email address is chosen when it is built.
+
+- **A first-party form** at padbench.com: category (bug, controller not recognised, idea,
+  translation), a message, an optional email for a reply, and an optional **"attach my test
+  result"** box that shows exactly what would be attached: the controller's id, browser or app
+  version, what was detected, the measurements. The same report format as the future "Report this
+  controller".
+- **A small Cloudflare Worker** at `/api/feedback` receives it. That is the site's only server
+  code, and it stays on padbench.com, so no third-party form service sees it. It forwards each
+  message to the developer's email through Cloudflare's email sending for Workers (so that
+  mailbox's provider does see it), and can store it in D1, Cloudflare's database. The destination
+  address is a Worker secret, never in `wrangler.jsonc` or source. Once the repo is public it
+  could also open a GitHub issue.
+- **Spam:** a hidden honeypot field and per-address rate limiting in the Worker first. Turnstile,
+  Cloudflare's CAPTCHA alternative, only if spam gets through, since it loads a script from a
+  Cloudflare domain.
+- **Privacy:** nothing is sent unless the user presses Send. padbench never stores the IP address;
+  Cloudflare holds it briefly for rate limiting and sees it as the host of every request, so the
+  honeypot carries most of the spam load. Feedback rows are kept for a fixed period (see Open
+  decisions) and purged by a Cron Trigger. The privacy page says what is kept and for how long.
+- **In the desktop app** the same form posts to the same endpoint. That is an outbound connection,
+  but only when the user sends, in keeping with "nothing unless you ask". Both security policies
+  (`kit.csp` and `tauri.conf.json`) allow `https://padbench.com` in `connect-src`, and the Worker
+  answers CORS.
+- **Also:** a link to GitHub Issues for people who prefer it, once the repo is public.
+
+Until then, bugs are reported without telemetry: a global error handler shows a visible notice with
+"Copy details", and /about names a contact channel.
+
+## Source code
+
+- **GitHub,** under the `aaronding` account, where sf6-input-check lives. It is where
+  recruiters look, and public repos get free, unlimited CI on the Windows, macOS and Windows ARM64
+  runners the builds need. GitLab's strengths (self-hosting, its own CI) do not matter here.
+- **Open source, MIT.** Open code is the portfolio, it makes the privacy promise and the app's
+  keyboard capture checkable by anyone, and it lets people contribute translations and controller
+  mappings. MIT fits the dependencies (SDL is zlib, ppy.SDL3-CS is MIT, Tauri is MIT/Apache). Forks,
+  including rebranded ones with ads, are the accepted cost. The licence covers the code, not the
+  name: "padbench" and its logo stay the developer's.
+- **AI credit lives in the README.** Its "How this is being built" section says how Claude is used
+  for planning, research, review and code. Commits carry a Claude co-author line only when the
+  developer asks for it on a particular commit, so the history is not a wall of AI avatars.
+- **Commits use the GitHub noreply address** (`1701125+aaronding@users.noreply.github.com`), set in
+  the repo's own git config, so no personal address goes public.
+- **Private until the first release (milestone 6),** then public. The history carries over. Until
+  then the repo can exist on GitHub as a private backup, or stay local.
+- **Secrets never go in the repo:** the updater's signing key, code-signing certificates, Store,
+  Cloudflare and email credentials. They live in GitHub Actions' encrypted secrets, and locally
+  outside the working copy. `.gitignore` covers `.env*`, `.dev.vars*` (wrangler's local secrets),
+  `*.key` and `*.pfx` as a backstop. Pull requests from forks cannot read the secrets, which is
+  GitHub's default and stays that way.
+
+## Privacy
+
+- **Controller data never leaves the device,** and the page says so. After the page loads, nothing
+  is sent unless the user asks: feedback, the app's update check, and later a controller report.
+  Developer tools show no requests to anyone but padbench.com. That covers padbench's own code;
+  the WebView2 runtime the app runs in is Microsoft's, updates itself through Edge Update, and the
+  installer fetches it from Microsoft when it is missing. /privacy says so.
+- Fonts and scripts are served from padbench.com itself, so there are no third-party requests at
+  all. A Playwright test enforces it against the built site: every request goes to the page's own
+  origin, none is a POST or carries a body, no cookie is set or sent, and any
+  `securitypolicyviolation` fails the test, all while a recording plays.
+- **Cloudflare features that inject scripts or requests are off** on the padbench.com zone: Email
+  Address Obfuscation, Speed Brain, Rocket Loader, bot JavaScript detections (including Bot Fight
+  Mode), Web Analytics and Zaraz. Web Analytics auto-injection has been on by default for free
+  zones since October 2025, so it has to be switched off. `pnpm deploy:web` ends by fetching the
+  home page and one non-English page and fails on any injected script (`cloudflareinsights`,
+  `beacon.min.js`, `email-decode`, `rocket-loader`, `challenge-platform`), any `Set-Cookie`, or any
+  off-origin `<script src>`.
+- **Analytics are server-side only:** Cloudflare's analytics for traffic through its network, with
+  no script on the page.
+- **The /privacy page** lists every stored item, where it lives, how long it is kept and how to
+  erase it, including the WebView2 data the uninstaller leaves behind, and discloses the update
+  check.
+- Later: an opt-in "Report this controller" button that shows exactly what it sends. Collected data
+  is published openly, never sold.
+
+## Known limits to design around
+
+- **Xbox pads.** On the web they have no model id and no measurable report rate. Natively,
+  XInput's packet counter moves only on a state change, so it gives a state-change rate, not a
+  report rate. Microsoft's GameInput API might give per-report timestamps; test it before claiming
+  an Xbox report rate.
+- **Chrome** samples controllers every 4 ms, so the web version cannot tell 250 Hz from 1000 Hz.
+  WebHID, in Chromium browsers only, sees every report from Sony, Switch and most generic HID pads.
+- **Safari** reports at most 17 buttons and about 120 updates a second. On iPhone and iPad it only
+  sees controllers Apple supports.
+- **Sony pads over Bluetooth** start in a reduced mode. Switching them to the full mode (touchpad,
+  gyro, battery) lasts until they are powered off and changes what a running game sees, so it must
+  be opt-in with a warning. SDL3 does this by default to every pad it opens, so the engine sets
+  `SDL_HINT_JOYSTICK_ENHANCED_REPORTS` to `auto` before `SDL_Init`. The `enhanced` command opts
+  one pad in, and rumble on a Bluetooth Sony pad gets the same warning.
+
+## Milestones
+
+### 1. Scaffold of both apps
+
+The empty web app and the empty native app, set up and running locally, and nothing more: the page
+is a hello world.
+
+- [ ] `docs/setup.md`: how to set up the Windows PC (git, Node LTS, pnpm, the .NET 10 SDK, Rust,
+      and the Visual Studio Build Tools with the C++ workload and ARM64 tools) and the Mac (git,
+      Node, pnpm), plus Playwright's browsers (`pnpm exec playwright install`) on both, each step
+      tried on the real machine. The README links to it.
+- [ ] SvelteKit with `adapter-static` using pnpm: TypeScript, Paraglide, Vitest, Playwright, ESLint
+      and Prettier, and the pnpm scripts in the Tooling table. One smoke test per runner (Vitest,
+      Playwright, the C# tests), because each of them fails when it finds no tests.
+- [ ] A hello-world page, and a Tauri app that opens a window showing that same page.
+- [ ] The four C# engine projects, building, with a helper program that only says hello over
+      stdout. `scripts/build-engine.ts`, called from Tauri's `beforeDevCommand` and
+      `beforeBuildCommand`, publishes it and renames it to `padengine-<target-triple>.exe` in
+      `src-tauri/binaries/`; `tauri.conf.json` bundles it as `externalBin`, and the Rust host spawns
+      it at startup and logs its hello line.
+- [ ] Toolchain pins, the lockfile rules, the scripts' tsconfig and `pnpm verify`, as under Tooling,
+      with the web side runnable on a Mac with only Node and pnpm (see Development machines).
+- [ ] `.gitignore` adds `.svelte-kit/`, `test-results/`, `playwright-report/`, `.wrangler/`,
+      `src-tauri/binaries/`, `src-tauri/gen/schemas/`, and what `pnpm gen` writes:
+      `src/lib/paraglide/`, `static/models.json`, `static/version.json`.
+- [ ] The README's Status section says what now runs, and how.
+- [ ] **Done when:** `pnpm dev` serves the page on the PC and the Mac, `pnpm app:dev` opens it in
+      a Tauri window with the hello-world engine running beside it, and `pnpm verify` passes.
+
+### 2. Thin slice
+
+One contract fed by both sources from the start. The slice goes through every
+layer (engine, pipe, host, Channel, UI) so the contract is real before features are built on it.
+
+- [ ] Contract v0 in `src/lib/input/contract.ts`, including connection ids and `attach`.
+- [ ] A minimal Gamepad API source feeding it.
+- [ ] The engine reads through the ported XInput poll loop, with a fixed table from XInput bit to
+      control id; SDL comes in a later engine step.
+- [ ] Engine exit and stdout discipline: the engine exits when stdin closes, inside a Job Object
+      with kill-on-close (see Engine structure); stdout carries the protocol only, through one
+      writer thread; `ack {req, ok, code}` with the shared reason-code list; stdin line length
+      capped (see Engine messages).
+- [ ] Relay trust: the web view gets no shell, fs or http plugin permissions, and one capability
+      file lists only the app's own commands. The relay parses commands into a closed Rust enum
+      and never forwards raw strings.
+- [ ] The line parser is separate from the Channel, so a recording file can feed it later.
+- [ ] Protocol tests: C# round-trips each `protocol/` sample with
+      `JsonUnmappedMemberHandling.Disallow` and required members; TypeScript runs a runtime guard.
+      The TypeScript line parser, fed whole files so a `device` line precedes its batches, rejects
+      `protocol/invalid/messages/` (an unknown major version, a row whose length does not match the
+      device); the engine's stdin parser rejects `protocol/invalid/commands/`.
+- [ ] UI-side pipeline tests use `@tauri-apps/api/mocks` fed with recorded lines.
+- [ ] The app identifier chosen and `useHttpsScheme` left at its default (see Desktop). x64 only
+      for now.
+- [ ] Work out the thinned rows per second and bytes per second for an 8 kHz pad under the
+      thinning rule, and write the numbers into Engine messages and Message encoding.
+- [ ] Store prerequisites for the go/no-go checks: a Partner Center account, the name reserved, a
+      placeholder app icon, and a first `pnpm deploy:web` with a short /privacy page. That first
+      deploy is assets only: `wrangler.jsonc` starts with just `assets` (`main` and
+      `run_worker_first` join with Feedback, when the Worker also gets its own tsconfig in
+      `pnpm check`), padbench.com is attached as the custom domain before `workers_dev: false`
+      turns off the `*.workers.dev` address, and the zone gets the settings under Privacy.
+- [ ] **Done when:** one pad's presses show in the same component from Chrome and from the app; one
+      `protocol/` sample passes both a Vitest and a C# test; and `pnpm build:app` produces an
+      installer whose NativeAOT engine runs from the installed location.
+
+### 3. Go/no-go checks
+
+They run early because the app is built from the start. Each has its fallback where there is one.
+
+- [ ] **ppy.SDL3-CS under NativeAOT** works, and `SDL3.dll` is placed through `bundle.resources`.
+      Fallback: the engine reads vid:pid and the USB name without SDL; `models.json` still comes
+      from `controller_list.h`.
+- [ ] **Store package:** Tauri makes NSIS and MSI, not MSIX. Produce the MSIX bundle, carrying x64
+      and ARM64, with the engine and `SDL3.dll` inside it, signed with a self-signed test
+      certificate for local installs (the Store signs the real submission). From here on
+      `pnpm build:app` builds both architectures. Fallback: submit a signed EXE/MSI to the Store
+      (own certificate, an offline WebView2 installer of about 127 MB, self-updating), or GitHub
+      only. Needs the Store prerequisites from milestone 2.
+- [ ] **Memory** measured with the window open, and with the web view destroyed while the host and
+      engine keep running (a throwaway close-destroys-the-view build; the tray icon and reopen are
+      milestone 5). Fallback: publish the measured numbers; the architecture stays.
+- [ ] **Gamepad API inside WebView2.** Fallback: no "what Chrome sees" in the app, and no stand-in
+      source while the engine is down.
+- [ ] **Update and uninstall while the engine is running,** with an NSIS pre-install hook that ends
+      `padengine.exe`.
+- [ ] **A test hardware table:** device, vid:pid per mode, and what each verifies: the GameSir pad
+      with its `3537:103e` dongle (up to 8 kHz), the DualSense, the GP2040-CE board. Synthetic data
+      covers what no device can.
+- [ ] **Done when** each check has a written result, and the estimates (the memory table under
+      Desktop, the Store row under Build artifacts) are replaced by what was measured.
+
+### 4. Parity on both sources
+
+- [ ] The CSS framework: tokens, layers, mode switching, the Default and High contrast skins in
+      light and dark, RTL-safe from the first line, and the "browser too old" notice.
+- [ ] Port sf6-input-check's model code into `src/lib/model`, replacing its XInput bitmask with
+      named controls (south, east, left_shoulder, touchpad...); that bitmask has run out of bits
+      past index 17 (the standard mapping ends at 16; 17 is Chrome's touchpad click).
+      `layouts.js`'s detection tables become `models.json` plus the override file. `mapping.js`
+      and `store.js` go with /input-check, not the tester. The branches for sf6-input-check's
+      agent (`Store.detect`, `AgentSource`) are not ported.
+- [ ] The rest of the Gamepad API source: sticks, triggers, browser quirks, and the
+      `buttonChanges` capability; plus the recorded source, so tests run without a controller.
+- [ ] The recording format: the wire format plus a header line (format version, source kind,
+      capabilities), with a serializer for browser sources. Playwright opens recordings through a
+      user-visible "Open recording", with no test-only back door, and fakes `getGamepads()`
+      snapshots with `addInitScript` to test browser quirks.
+- [ ] The tester page as components, including the accessible controls table, a pressed state that
+      does not rely on colour, and a forced-colors check.
+- [ ] A notice when Chrome stops reporting the pad because the tab is hidden.
+- [ ] The budget test: no long task over 50 ms and main thread under ~4 ms per frame while a
+      recording plays (a `PerformanceObserver` for `longtask` in Playwright).
+- [ ] **Done when** a checklist of Playwright tests covering everything sf6-input-check's tester
+      does passes on both sources.
+
+### 5. App complete
+
+- [ ] The HID reader port, with the true report rate, named through per-model usage maps.
+- [ ] SDL3 for discovery and identity facts, read-only, with its hints set. A USB capture shows
+      the engine sends nothing to an idle pad.
+- [ ] Thinning on output, the `stream` command and the thinning fixture; `rumble`, and `enhanced`
+      with the Bluetooth Sony warning.
+- [ ] GameInput: does Windows' built-in copy work without `GameInputRedist.msi`, which an MSIX
+      cannot install, and does it give Xbox pads a true rate? If not, the Known limits wording
+      stands.
+- [ ] The keyboard source, with its safeguards.
+- [ ] Tray mode: `attach` on reopen, backfill through `replay`, the replay buffers and bounded
+      queues.
+- [ ] Host lifecycle: restart the engine with backoff, then report "failed" with the last log lines.
+      The UI shows starting, live, restarting, failed or incompatible, and falls back to the web
+      view's Gamepad API while the engine is down. `tauri-plugin-single-instance`, and a rolling
+      log file that includes the engine's stderr.
+- [ ] Tray and restart tests against a fake sidecar, run by `pnpm host:test`.
+- [ ] The opt-in update check.
+- [ ] The GP2040-CE board, mode by mode.
+
+### 6. First release (v1)
+
+- [ ] **Version:** `package.json` holds it and `tauri.conf.json` reads it
+      (`"version": "../package.json"`); the engine build gets `-p:Version=`; the MSIX version is
+      `X.Y.Z.0`; no text prerelease tags, which Tauri's MSI target rejects; `version.json` holds
+      version, commit and build time.
+- [ ] **Security policy:** `kit.csp` in hash mode; any `default-src` or `connect-src` it sets
+      carries `'self' https://padbench.com ipc: http://ipc.localhost`, because the same prerendered
+      `<meta>` ships inside the app, where Tauri appends its own policy and the web view enforces
+      both; `tauri.conf.json` gets its own `csp` (not `null`) with the same `connect-src`;
+      `_headers` as under Build artifacts.
+- [ ] **Deploys:** `pnpm deploy:web` from CI once the repo is on GitHub, the same command as
+      locally; a canonical link to padbench.com on every page.
+- [ ] **The Playwright privacy test** (see Privacy).
+- [ ] **The global error handler** with "Copy details", and the contact channel on /about.
+- [ ] **Updater key** generated once, kept outside the repo with an offline backup.
+- [ ] **The GitHub download and `latest.json` hosted at padbench.com,** because the updater URL is
+      baked into every build.
+- [ ] `pnpm release` gathers the installers, the MSIX bundle and `padbench-web-<version>.zip` into
+      `dist/` for the GitHub release.
+- [ ] **THIRD-PARTY-NOTICES,** generated at build time: Rust crates, npm packages, SDL3 and hidapi,
+      ppy.SDL3-CS, .NET, `controller_list.h`.
+- [ ] /privacy in full, and /about.
+- [ ] A logo mark, and a favicon made from it.
+- [ ] Store submission.
+- [ ] The repo goes public.
+
+### 7. Safari, Firefox and the phone layout
+
+- [ ] Safari and Firefox quirks, and notices: Safari needs a click first, iOS hides most arcade
+      sticks.
+- [ ] A phone layout: one column, tap-to-read explanations instead of hover tooltips.
+- [ ] `pnpm verify` runs `test:e2e:all` from here on; WebKit and Firefox failures now block.
+
+### Later
+
+- The SF6 input check at /input-check, after the tester's first release. sf6-input-check's LAN
+  second-screen viewer is not part of v1. The command data ships as committed JSON with its Capcom
+  attribution, and a Capcom notice goes into the licence then. Frames are counted from the
+  source's timestamps, `floor((t − t0) / 16 667 µs)`, not from animation frames, and profiles
+  are keyed by the device key (see Model matching).
+- Feedback (see Feedback).
+- WebHID advanced mode and the comparison view, unless Open decisions moves them into v1.
+- Mac and Linux apps.
+
+## Open decisions
+
+- **v1 scope:** separate minimums for a soft launch and for a launch post on Reddit.
+- **WebHID timing:** in v1 or after it. The design (opt-in advanced mode) is decided. It adds
+  touchpad, gyro, battery and a real report rate for Sony and Switch pads in Chrome, plus the
+  one-way Bluetooth mode switch for Sony pads. It costs about three weeks. Recommended:
+  leave it, and the comparison view, until after v1.
+- **Signing the GitHub download:** Azure Artifact Signing (about $120 a year; identity validation
+  takes days) or unsigned with SHA-256 checksums.
+- **Results history:** whether v1 keeps past results at all. Keyboard maps, SF6 profiles and any
+  history would sit behind one async store.
+- **Feedback retention:** how long feedback rows stay in D1 before a Cron Trigger purges them, and
+  how a sender asks for theirs to be erased.
+- **UI and content:** an FAQ on the tester page, guide pages.

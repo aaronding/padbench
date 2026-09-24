@@ -1,0 +1,19 @@
+# Editors follow the LF rule git enforces, and add UTF-8 and a final newline.
+root = true
+
+[*]
+end_of_line = lf
+charset = utf-8
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 2
+
+# C# and Rust keep their own communities' four spaces. Project files stay at
+# the two spaces the .NET SDK writes them with.
+[*.{cs,rs}]
+indent_size = 4
+
+# Markdown uses trailing double spaces as line breaks.
+[*.md]
+trim_trailing_whitespace = false

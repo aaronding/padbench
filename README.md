@@ -1,0 +1,37 @@
+# padbench
+
+A gamepad tester that measures, not just lights up buttons. Every button, stick drift, gate shape,
+diagonal reach and triggers, for Xbox, PlayStation and Switch pads, arcade sticks and leverless
+boards. It runs in the browser, and a Windows app will add what a browser cannot see, such as the
+real report rate of PlayStation, Switch and most third-party pads.
+
+**Nothing is uploaded.** The page reads your controller locally. After it loads, nothing is sent
+unless you ask for it (the feedback form; in the Windows app, an update check you start yourself).
+You can check this in your browser's developer tools: no request goes anywhere but padbench.com.
+
+Website: [padbench.com](https://padbench.com) (not live yet)
+
+## Status
+
+Planning. [docs/plan.md](docs/plan.md) records the decisions made before any code: the stack, the
+input sources and their contract, the desktop app's engine, and the milestones. The tester itself
+starts from the gamepad test page of sf6-input-check, an earlier fighting-game tool by the same
+author (private for now).
+
+## How this is being built
+
+padbench is built by Aaron Ding with Claude, in Claude Code, as a pair programmer.
+
+- **Planning.** [docs/plan.md](docs/plan.md) came out of design discussions with Claude. Claude laid
+  out options, trade-offs and recommendations; every decision in the plan is mine.
+- **Research.** The facts the plan rests on, such as how each browser exposes controllers, what
+  Bluetooth does to report rates, and what hosting costs, were researched by parallel Claude
+  agents, with separate agents checking each claim against primary sources before it was used.
+- **Review.** Independent agents reviewed the plan for gaps, contradictions and stale text before
+  any code was written.
+- **Code.** Claude writes code under my direction. I review every change, test it on real
+  controllers, and decide what ships.
+
+## License
+
+MIT
