@@ -9,7 +9,7 @@ real report rate of PlayStation, Switch and most third-party pads.
 unless you ask for it (the feedback form; in the Windows app, an update check you start yourself).
 You can check this in your browser's developer tools: no request goes anywhere but padbench.com.
 
-Website: [padbench.com](https://padbench.com) (not live yet)
+Website: [padbench.com](https://padbench.com)
 
 ## Status
 

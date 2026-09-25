@@ -79,6 +79,11 @@ host-format:
 build-web:
     pnpm --dir web run build
 
+# Deploy the website to padbench.com with wrangler, then check nothing was injected into it.
+[group('build')]
+deploy-web: build-web
+    pnpm --dir worker run deploy
+
 # Build the Windows app's installer.
 [group('build')]
 [working-directory('desktop')]
@@ -122,10 +127,11 @@ host-check:
 host-test:
     cargo test
 
-# Install the website's dependencies.
+# Install the website's and the Worker's dependencies.
 [group('setup')]
 install:
     pnpm --dir web install
+    pnpm --dir worker install
 
 # Download the browsers the end-to-end tests run in, once per machine.
 [group('setup')]

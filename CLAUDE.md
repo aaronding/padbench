@@ -20,9 +20,10 @@ Run `just verify`, or `just verify-web` on the Mac, before every commit, and fix
 
 ## How the repository is kept
 
-- **Three independent projects:** `web/` (SvelteKit, pnpm), `desktop/` (Tauri, cargo) and
-  `engine/` (C#, dotnet). Each builds from its own files with its own tools. Nothing JavaScript
-  lives outside `web/`; the Tauri CLI is `cargo tauri`.
+- **Four independent projects:** `web/` (SvelteKit, pnpm), `worker/` (the Cloudflare Worker,
+  pnpm), `desktop/` (Tauri, cargo) and `engine/` (C#, dotnet). Each builds from its own files with
+  its own tools. Nothing JavaScript lives outside `web/` and `worker/`; the Tauri CLI is
+  `cargo tauri`.
 - **A minimal root:** the justfile, the README, the licence, this file, the git and editor
   settings, and `shared/` once it has real files. No root `package.json` or other tool config, and
   no placeholder folders or files.

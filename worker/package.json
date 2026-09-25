@@ -1,0 +1,14 @@
+{
+  "name": "@padbench/worker",
+  "version": "0.1.0",
+  "description": "padbench's Cloudflare Worker: serves web/build as the website, and later the /api endpoints.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "deploy": "wrangler deploy && node check-deploy.ts"
+  },
+  "devDependencies": {
+    "wrangler": "^4.139.0"
+  }
+}

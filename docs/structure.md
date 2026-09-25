@@ -7,6 +7,7 @@ it. The repository has one folder per part:
 |---|---|---|---|
 | [`web/`](../web) | The UI: every page, for the website and the app alike | Svelte, TypeScript | Both |
 | [`desktop/`](../desktop) | The desktop app's host: the window, the tray, starting the engine | Rust (Tauri) | The app |
+| [`worker/`](../worker) | The Cloudflare Worker behind padbench.com: for now only the configuration that serves `web/build` as the website, and the check run after each deploy; later the feedback endpoint | wrangler config, TypeScript | The website |
 | [`engine/`](../engine) | The program that reads controllers natively, `padengine.exe`, and the step that builds it for the app | C# (.NET) | The app |
 | [`docs/`](.) | The plan, the setup guide, and this page | Markdown | People |
 
@@ -14,7 +15,7 @@ The root holds only what the whole repository shares: the commands (run `just` t
 git and editor settings every file follows, and from milestone 2 `shared/`, for files more than one
 project uses. Everything specific to a part lives in that part's folder, down to its formatter,
 its toolchain version and its package manager. Each part uses its own ecosystem's tools: pnpm and
-Node for `web/`, cargo for `desktop/`, `dotnet` for `engine/`.
+Node for `web/` and `worker/`, cargo for `desktop/`, `dotnet` for `engine/`.
 
 ## How the parts fit together
 
@@ -39,9 +40,9 @@ in the app it uses the engine's.
 
 ## What the projects share
 
-`web/`, `desktop/` and `engine/` are independent projects: each builds from its own files, with
-its own tools. The app's one link to the website is by design: it packs `web/build`, the website's
-pages. Anything else that more than one of them uses has one home:
+`web/`, `worker/`, `desktop/` and `engine/` are independent projects: each builds from its own
+files, with its own tools. Their links to the website are by design: the app packs `web/build`, the
+website's pages, and the Worker deploys it. Anything else that more than one of them uses has one home:
 
 - **In `shared/`,** when no project owns it, such as the logo.
 - **In the project that owns it,** when there is one, such as the UI's strings.
@@ -61,7 +62,7 @@ because they must test against the same bytes.
 
 ## `web/`: the UI
 
-A SvelteKit app, and the only part that uses Node and pnpm. Every page is prerendered to plain HTML
+A SvelteKit app, and with `worker/` one of the two parts that use Node and pnpm. Every page is prerendered to plain HTML
 in `web/build/`, which is deployed as the website and packed into the Windows app.
 
 ```
@@ -100,6 +101,25 @@ Inside `web/src/lib/`, as the plan lays out:
 Unit tests sit next to the code they test, as `*.test.ts` (Vitest). Later, `web/scripts/` holds
 the website's generators, such as the one for `models.json`: `.ts` files that Node runs directly,
 checked by the website's own TypeScript and Prettier.
+
+## `worker/`: the Cloudflare Worker
+
+The Worker behind padbench.com, a pnpm project of its own. For now it has no code: wrangler
+deploys `web/build` as its static assets, at padbench.com only. The feedback endpoint joins later,
+as plain TypeScript with Cloudflare's bindings behind one thin adapter.
+
+```
+worker/
+  package.json          wrangler, and the deploy script `just deploy-web` runs
+  pnpm-lock.yaml        the exact version of every dependency, written by pnpm
+  pnpm-workspace.yaml   pnpm's settings: the one-day hold on new releases, and the only
+                        dependencies allowed to run install scripts
+  wrangler.jsonc        the Worker: its name, web/build as its assets, padbench.com as its only
+                        address
+  check-deploy.ts       run after every deploy: fails if the live pages carry an injected script,
+                        a cookie or a script from another origin
+  node_modules/         installed dependencies (ignored)
+```
 
 ## `desktop/`: the desktop app's host
 
@@ -173,7 +193,6 @@ Each part formats itself, with its own tool and settings:
 
 | Coming | What | When |
 |---|---|---|
-| `worker/` | The Cloudflare Worker, its own pnpm project like `web/`: the feedback endpoint, and the configuration that serves `web/build` as the website | The first deploy, milestone 2 |
 | `shared/protocol/` | Sample engine messages that both the TypeScript and the C# tests must parse, and invalid ones both must reject. These first files create `shared/` itself | The thin slice, milestone 2 |
 | `shared/fixtures/` | Recorded controller input for tests; later, captured HID reports that both report decoders are tested against | Milestone 4 |
 | `shared/logo.svg` | The logo mark, drawn once | Milestone 6 |
@@ -198,6 +217,7 @@ Each part formats itself, with its own tool and settings:
 ## Generated, never committed
 
 `web/node_modules/`, `web/.svelte-kit/`, `web/build/`, `web/src/lib/paraglide/`,
+`worker/node_modules/`, `worker/.wrangler/`,
 `desktop/target/`, `desktop/binaries/`, `desktop/gen/`, `engine/*/bin/` and `obj/`, and test
 output (`TestResults/`, `test-results/`, `playwright-report/`). Every one of them is rebuilt by a
 command; deleting any is safe.

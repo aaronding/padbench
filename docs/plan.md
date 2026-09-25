@@ -157,9 +157,9 @@ retrofitting translations means touching every string, so the plumbing goes in f
 
 The project can be developed and built from Windows, macOS or Linux.
 
-- **Each part uses its own ecosystem's tools:** pnpm and Node for `web/`, cargo for `desktop/`,
-  `dotnet` for `engine/`. Nothing JavaScript lives outside `web/`, and the root holds no tool's
-  files but the justfile.
+- **Each part uses its own ecosystem's tools:** pnpm and Node for `web/` and `worker/`, cargo for
+  `desktop/`, `dotnet` for `engine/`. Nothing JavaScript lives outside `web/` and `worker/`, and
+  the root holds no tool's files but the justfile.
 - **Node.js LTS** runs the website's tools: Vite, Playwright, `svelte-check`, and `wrangler`,
   Cloudflare's deploy tool.
 - **Toolchains are pinned** beside what they build: the .NET 10 SDK in `engine/global.json`,
@@ -180,7 +180,7 @@ The project can be developed and built from Windows, macOS or Linux.
   installs use `--frozen-lockfile`, and pnpm's `minimumReleaseAge` holds back packages published
   only minutes ago. The inlang plugin URLs in `web/project.inlang/settings.json` load from
   jsDelivr at build time, outside the lockfile, so they are pinned to exact versions. The Worker
-  will be a second pnpm project of its own, in `worker/`.
+  is a second pnpm project of its own, in `worker/`, with the same settings.
 - **The Tauri CLI is cargo's,** `cargo tauri`, installed once per machine at the version
   `docs/setup.md` states, so `desktop/` needs no JavaScript. Installing it compiles it, which
   takes a few minutes.
@@ -974,12 +974,14 @@ layer (engine, pipe, host, Channel, UI) so the contract is real before features 
 - [ ] x64 only for now.
 - [ ] Work out the thinned rows per second and bytes per second for an 8 kHz pad under the
       thinning rule, and write the numbers into Engine messages and Message encoding.
+- [x] The first `just deploy-web`, assets only: `worker/wrangler.jsonc` starts with just `assets`
+      (`main` and `run_worker_first` join with Feedback, when the Worker also gets its own
+      tsconfig in `just check`), with padbench.com as its custom domain and `workers_dev` and
+      `preview_urls` off from the first deploy, so no `*.workers.dev` address ever serves it.
+      `worker/check-deploy.ts` runs after every deploy (see Privacy).
+- [ ] The padbench.com zone gets the settings under Privacy.
 - [ ] Store prerequisites for the go/no-go checks: a Partner Center account, the name reserved, a
-      placeholder app icon, and a first `just deploy-web` with a short /privacy page. That first
-      deploy is assets only: `worker/wrangler.jsonc` starts with just `assets` (`main` and
-      `run_worker_first` join with Feedback, when the Worker also gets its own tsconfig in
-      `just check`), padbench.com is attached as the custom domain before `workers_dev: false`
-      turns off the `*.workers.dev` address, and the zone gets the settings under Privacy.
+      placeholder app icon, and a short /privacy page, deployed.
 - [ ] **Done when:** one pad's presses show in the same component from Chrome and from the app; one
       `shared/protocol/` sample passes both a Vitest and a C# test; and `just build-app` produces an
       installer whose NativeAOT engine runs from the installed location.

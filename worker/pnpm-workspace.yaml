@@ -1,0 +1,12 @@
+# pnpm's settings for the Worker, a pnpm project of its own like web/. pnpm reads its settings
+# from this file and ignores them in .npmrc.
+
+# Hold back any package version published less than a day ago, so a compromised release has time
+# to be noticed and pulled before it can land here. In minutes.
+minimumReleaseAge: 1440
+
+# The only dependencies allowed to run install scripts: wrangler's bundler and its local runtime,
+# which download their platform's binary.
+allowBuilds:
+  esbuild: true
+  workerd: true

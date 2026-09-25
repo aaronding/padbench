@@ -1,0 +1,18 @@
+// The Worker behind padbench.com. For now it serves only the website's static build; the /api
+// endpoints join with Feedback (see docs/plan.md, Hosting), adding `main` and `run_worker_first`.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "padbench",
+  "compatibility_date": "2026-09-25",
+
+  // The prerendered site from `just build-web`. Headers for these files come from its _headers.
+  "assets": {
+    "directory": "../web/build"
+  },
+
+  // padbench.com is the only address. No *.workers.dev address or preview URLs, so nothing
+  // outside ever depends on a Cloudflare one.
+  "routes": [{ "pattern": "padbench.com", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false
+}
