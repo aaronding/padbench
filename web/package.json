@@ -1,0 +1,59 @@
+{
+  "name": "@padbench/web",
+  "version": "0.1.0",
+  "description": "padbench's UI: the website, and the page the Windows app shows.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "gen": "paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide",
+    "dev": "vite dev",
+    "prepare": "svelte-kit sync || echo ''",
+    "check": "pnpm gen && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+    "format": "prettier --write .",
+    "lint": "pnpm gen && prettier --check . && eslint .",
+    "test": "pnpm gen && vitest run",
+    "test:e2e": "playwright test --project=chromium",
+    "test:e2e:all": "playwright test",
+    "build": "pnpm gen && vite build",
+    "preview": "vite preview"
+  },
+  "prettier": {
+    "useTabs": false,
+    "singleQuote": true,
+    "trailingComma": "none",
+    "printWidth": 100,
+    "plugins": [
+      "prettier-plugin-svelte"
+    ],
+    "overrides": [
+      {
+        "files": "*.svelte",
+        "options": {
+          "parser": "svelte"
+        }
+      }
+    ]
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@inlang/paraglide-js": "^2.18.2",
+    "@playwright/test": "^1.60.0",
+    "@sveltejs/adapter-static": "^3.0.10",
+    "@sveltejs/kit": "^2.63.0",
+    "@sveltejs/vite-plugin-svelte": "^7.1.2",
+    "@types/node": "^24",
+    "eslint": "^10.4.1",
+    "eslint-config-prettier": "^10.1.8",
+    "eslint-plugin-svelte": "^3.19.0",
+    "globals": "^17.6.0",
+    "prettier": "^3.8.3",
+    "prettier-plugin-svelte": "^4.1.0",
+    "svelte": "^5.57.1",
+    "svelte-check": "^4.6.0",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.60.1",
+    "vite": "^8.0.16",
+    "vitest": "^4.1.8"
+  }
+}

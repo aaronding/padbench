@@ -1,0 +1,133 @@
+# padbench's commands. Run `just` to list them. Each one runs a part's own tool in that part's
+# folder: pnpm for web/, cargo for desktop/, dotnet for engine/. Needs just 1.38 or later, for
+# [working-directory].
+
+# Every recipe line is one plain command, so any shell runs it; cmd.exe is on every Windows machine.
+set windows-shell := ["cmd.exe", "/d", "/c"]
+
+# List the commands.
+[private]
+default:
+    @just --list --unsorted
+
+# Serve the website at http://localhost:5173, reloading as you edit.
+[group('run')]
+dev:
+    pnpm --dir web run dev
+
+# Run the Windows app in development, with the engine beside it.
+[group('run')]
+[working-directory('desktop')]
+app:
+    cargo tauri dev
+
+# Every check: the website's, then the engine's and the host's. Needs .NET and Rust.
+[group('check')]
+verify: verify-web engine-check engine-test engine-build host-check host-test
+    @echo All checks passed.
+
+# The website's checks alone, for a machine without .NET or Rust, such as a Mac.
+[group('check')]
+verify-web: lint check test test-e2e
+    @echo Website checks passed.
+
+# Check the website's formatting, and lint it.
+[group('check')]
+lint:
+    pnpm --dir web run lint
+
+# Type-check the website.
+[group('check')]
+check:
+    pnpm --dir web run check
+
+# Unit tests (Vitest).
+[group('check')]
+test:
+    pnpm --dir web run test
+
+# End-to-end tests against the built site, in Chromium.
+[group('check')]
+test-e2e:
+    pnpm --dir web run test:e2e
+
+# End-to-end tests in Chromium, WebKit and Firefox.
+[group('check')]
+test-e2e-all:
+    pnpm --dir web run test:e2e:all
+
+# Format the website with its Prettier.
+[group('format')]
+format:
+    pnpm --dir web run format
+
+# Format the engine with dotnet format; build.cs, outside any project, gets the whitespace rules.
+[group('format')]
+[working-directory('engine')]
+engine-format:
+    dotnet format Padbench.Engine.slnx
+    dotnet format whitespace --folder . --include build.cs
+
+# Format the host with rustfmt.
+[group('format')]
+[working-directory('desktop')]
+host-format:
+    cargo fmt
+
+# Build the website into web/build.
+[group('build')]
+build-web:
+    pnpm --dir web run build
+
+# Build the Windows app's installer.
+[group('build')]
+[working-directory('desktop')]
+build-app:
+    cargo tauri build
+
+# Compile the engine for Tauri; add --target <triple> for another architecture.
+[group('build')]
+[working-directory('engine')]
+engine-build *args:
+    dotnet run build.cs -- {{ args }}
+
+# Generate the translation functions from web/messages.
+[group('build')]
+gen:
+    pnpm --dir web run gen
+
+# Check the engine's formatting without changing anything.
+[group('engine')]
+[working-directory('engine')]
+engine-check:
+    dotnet format Padbench.Engine.slnx --verify-no-changes
+    dotnet format whitespace --folder . --include build.cs --verify-no-changes
+
+# The engine's tests (MSTest).
+[group('engine')]
+[working-directory('engine')]
+engine-test:
+    dotnet test --solution Padbench.Engine.slnx
+
+# Check the host's formatting, and lint it with clippy.
+[group('host')]
+[working-directory('desktop')]
+host-check:
+    cargo fmt --check
+    cargo clippy -- -D warnings
+
+# The host's tests.
+[group('host')]
+[working-directory('desktop')]
+host-test:
+    cargo test
+
+# Install the website's dependencies.
+[group('setup')]
+install:
+    pnpm --dir web install
+
+# Download the browsers the end-to-end tests run in, once per machine.
+[group('setup')]
+browsers:
+    pnpm --dir web exec playwright install

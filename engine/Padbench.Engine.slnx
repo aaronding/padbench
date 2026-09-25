@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="Engine.Cli/Engine.Cli.csproj" />
+  <Project Path="Engine.Core/Engine.Core.csproj" />
+  <Project Path="Engine.Tests/Engine.Tests.csproj" />
+  <Project Path="Engine.Windows/Engine.Windows.csproj" />
+</Solution>

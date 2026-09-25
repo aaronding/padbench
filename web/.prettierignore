@@ -1,0 +1,15 @@
+# Generated or built, never edited by hand.
+.svelte-kit/
+build/
+src/lib/paraglide/
+test-results/
+playwright-report/
+
+# Served as they are.
+static/
+
+# Managed by inlang, which keeps only settings.json in git.
+project.inlang/
+
+# Written by pnpm, in its own style.
+pnpm-lock.yaml

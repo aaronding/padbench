@@ -1,0 +1,22 @@
+[package]
+name = "padbench"
+# No version here: the app's is in tauri.conf.json, as Tauri recommends, and this crate is never
+# published.
+description = "padbench's desktop host: the window, the tray, and the engine beside them"
+authors = ["Aaron Ding"]
+license = "MIT"
+repository = "https://github.com/aaronding/padbench"
+edition = "2024"
+rust-version = "1.85"
+
+[lib]
+name = "padbench_lib"
+
+[build-dependencies]
+tauri-build = { version = "2.6.3", features = [] }
+
+[dependencies]
+log = "0.4"
+tauri = { version = "2.11.6", features = [] }
+tauri-plugin-log = "2"
+tauri-plugin-shell = "2"

@@ -6,6 +6,24 @@ obj/
 target/
 node_modules/
 
+# Generated: SvelteKit's sync, Paraglide's compiled messages, and what just gen writes
+.svelte-kit/
+web/src/lib/paraglide/
+web/project.inlang/cache/
+web/static/version.json
+vite.config.*.timestamp-*
+
+# Test reports
+test-results/
+playwright-report/
+TestResults/
+
+# The engine binary engine/build.cs puts here for Tauri, Tauri's generated schemas, and
+# wrangler's local state
+desktop/binaries/
+desktop/gen/schemas/
+.wrangler/
+
 # Secrets never belong in the repo (see docs/plan.md, Source code). This is a
 # backstop, not the rule.
 .env*

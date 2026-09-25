@@ -14,6 +14,10 @@ indent_size = 2
 [*.{cs,rs}]
 indent_size = 4
 
+# The justfile uses the four spaces just's own formatter writes.
+[justfile]
+indent_size = 4
+
 # Markdown uses trailing double spaces as line breaks.
 [*.md]
 trim_trailing_whitespace = false

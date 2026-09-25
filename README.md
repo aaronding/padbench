@@ -13,10 +13,17 @@ Website: [padbench.com](https://padbench.com) (not live yet)
 
 ## Status
 
-Planning. [docs/plan.md](docs/plan.md) records the decisions made before any code: the stack, the
-input sources and their contract, the desktop app's engine, and the milestones. The tester itself
-starts from the gamepad test page of sf6-input-check, an earlier fighting-game tool by the same
-author (private for now).
+Scaffold (milestone 1 of [docs/plan.md](docs/plan.md), which records the decisions made before any
+code: the stack, the input sources and their contract, the desktop app's engine, and the
+milestones). The website is a hello-world page, and the Windows app shows that same page in its
+own window, with its engine running beside it. The tester itself will be ported from the gamepad
+test page of sf6-input-check, an earlier fighting-game tool by the same author (private for now).
+
+## Running it
+
+[docs/setup.md](docs/setup.md) sets up a Windows or Mac machine. Then `just dev` runs the website,
+and on Windows, `just app` runs the app. `just` on its own lists every command, and
+[docs/structure.md](docs/structure.md) explains what each folder holds.
 
 ## How this is being built
 

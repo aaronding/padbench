@@ -1,0 +1,6 @@
+# pnpm's settings for the website, the only part of padbench with JavaScript dependencies. pnpm
+# reads its settings from this file and ignores them in .npmrc.
+
+# Hold back any package version published less than a day ago, so a compromised release has time
+# to be noticed and pulled before it can land here. In minutes.
+minimumReleaseAge: 1440

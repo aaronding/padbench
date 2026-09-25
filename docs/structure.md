@@ -1,0 +1,202 @@
+# How the repository is organised
+
+padbench is one UI shown in two places, the website and the Windows app, plus the programs around
+it. The repository has one folder per part:
+
+| Folder | What it is | Language | Used by |
+|---|---|---|---|
+| [`web/`](../web) | The UI: every page, for the website and the app alike | Svelte, TypeScript | Both |
+| [`desktop/`](../desktop) | The desktop app's host: the window, the tray, starting the engine | Rust (Tauri) | The app |
+| [`engine/`](../engine) | The program that reads controllers natively, `padengine.exe`, and the step that builds it for the app | C# (.NET) | The app |
+| [`docs/`](.) | The plan, the setup guide, and this page | Markdown | People |
+
+The root holds only what the whole repository shares: the commands (run `just` to list them), the
+git and editor settings every file follows, and from milestone 2 `shared/`, for files more than one
+project uses. Everything specific to a part lives in that part's folder, down to its formatter,
+its toolchain version and its package manager. Each part uses its own ecosystem's tools: pnpm and
+Node for `web/`, cargo for `desktop/`, `dotnet` for `engine/`.
+
+## How the parts fit together
+
+```
+The website                                The Windows app
+-----------                                ---------------
+a browser tab                              padbench.exe (desktop/)
+  shows web/ (built to web/build,            shows web/ in its window (WebView2): the same
+  served from padbench.com)                  web/build, packed inside the app
+  reads controllers itself, through          starts padengine.exe (engine/) beside it
+  the browser's Gamepad API                  relays what the engine sends to the page
+
+                                           padengine.exe (engine/)
+                                             reads controllers through the OS: XInput, HID,
+                                             and SDL3 to find and identify them
+                                             sends JSON lines on stdout, takes commands on stdin
+```
+
+The page never needs to know which one it is in. Every way of reading a controller is a *source*
+behind one contract (in `web/src/lib/input/`): in a browser the page uses the Gamepad API source,
+in the app it uses the engine's.
+
+## What the projects share
+
+`web/`, `desktop/` and `engine/` are independent projects: each builds from its own files, with
+its own tools. The app's one link to the website is by design: it packs `web/build`, the website's
+pages. Anything else that more than one of them uses has one home:
+
+- **In `shared/`,** when no project owns it, such as the logo.
+- **In the project that owns it,** when there is one, such as the UI's strings.
+
+Nothing builds straight from another folder: a just recipe writes each project's copy, and the
+copy is committed. Test data is the exception. Both sides' tests read it in place from `shared/`,
+because they must test against the same bytes.
+
+| Shared | Home | How the others get it |
+|---|---|---|
+| The UI | `web/src/` | The app packs `web/build`, the same pages the website serves |
+| The logo | `shared/logo.svg`, drawn once (milestone 6) | `just icons` writes the app's icons into `desktop/icons/` and the website's favicons into `web/static/` |
+| Sample engine messages | `shared/protocol/` (milestone 2) | The TypeScript and C# tests both read them in place |
+| Recorded input and captured HID reports | `shared/fixtures/` (milestone 4) | The TypeScript and C# tests both read them in place |
+| The tray menu's labels | `web/messages/`, translated with every other string (later) | `just gen` copies the tray's strings into `desktop/` |
+| Controller models, by name | `web/static/models.json`, committed; `just models` regenerates it from the SDL release the engine pins, when that pin changes (later) | Nothing is copied: only the UI reads it, and the app's UI is `web/build`. The engine reports a pad's ids and USB name, and the UI names it |
+
+## `web/`: the UI
+
+A SvelteKit app, and the only part that uses Node and pnpm. Every page is prerendered to plain HTML
+in `web/build/`, which is deployed as the website and packed into the Windows app.
+
+```
+web/
+  package.json          the website's version, the UI's own dependencies (SvelteKit, Vite, Vitest,
+                        Playwright, Paraglide, ESLint, Prettier) and its Prettier settings
+  pnpm-lock.yaml        the exact version of every dependency, written by pnpm
+  pnpm-workspace.yaml   pnpm's settings, such as the one-day hold on new releases; pnpm reads
+                        them only from this file
+  vite.config.ts        Vite, SvelteKit's configuration, and Vitest
+  tsconfig.json
+  eslint.config.js      lint rules for the UI: JavaScript, TypeScript and Svelte
+  .prettierignore       what its formatter skips: generated and built files, static/, the lockfile
+  playwright.config.ts  end-to-end tests against the built site, in Chromium, WebKit and Firefox
+  messages/             every user-visible string, one JSON file per language (en.json first)
+  project.inlang/       Paraglide's settings (it compiles messages/ into typed functions)
+  src/
+    app.html            the page shell: language and text direction are filled in per page
+    hooks.ts, hooks.server.ts   Paraglide's URL handling: /ja/... for Japanese, and so on
+    routes/             the pages: +page.svelte is the home page, +layout.svelte wraps them all
+    lib/                code shared by the pages (see below)
+  static/               files served as they are, such as robots.txt
+  tests/                Playwright end-to-end tests
+```
+
+Inside `web/src/lib/`, as the plan lays out:
+
+| Folder | Holds |
+|---|---|
+| `input/` | The sources behind one contract (`contract.ts`): the Gamepad API, keyboard, the engine (in the app), recordings (for tests), and later WebHID, with its report decoders and a Web Worker |
+| `model/` | Named controls, controller layouts, controller models (`models.json`), diagnostics such as drift and report rate |
+| `ui/` | Svelte components |
+| `styles/` | padbench's own small CSS framework: tokens, skins, base styles |
+| `paraglide/` | Compiled messages, generated by `just gen`; never edited, never committed |
+
+Unit tests sit next to the code they test, as `*.test.ts` (Vitest). Later, `web/scripts/` holds
+the website's generators, such as the one for `models.json`: `.ts` files that Node runs directly,
+checked by the website's own TypeScript and Prettier.
+
+## `desktop/`: the desktop app's host
+
+A Tauri 2 app, in Rust. It has no UI of its own: it opens a window that shows `web/`, starts the
+engine, and relays between them. The same folder builds the Windows app now, and the Mac and Linux
+apps later, each on its own OS. It is run and built with the Tauri CLI that cargo installs,
+`cargo tauri`, so it has no JavaScript of its own.
+
+```
+desktop/
+  Cargo.toml, Cargo.lock    the Rust package and its locked dependencies
+  build.rs                  Tauri's build step
+  tauri.conf.json           the app: its name, version and identifier, where web/build is, the
+                            window, the installer, and the engine it bundles (externalBin)
+  src/main.rs               the entry point
+  src/lib.rs                the app: starts the engine at launch, logs what it says, lets it go
+                            at exit
+  rust-toolchain.toml       the Rust version, which rustup reads when cargo runs in here
+  capabilities/             what the page inside the window may ask the host to do
+  icons/                    the app's icons (placeholders until padbench has a logo)
+  binaries/                 the compiled engine, put here by engine/build.cs (ignored)
+  target/                   Cargo's build output (ignored)
+```
+
+## `engine/`: reading controllers natively
+
+A C# program, compiled ahead of time with .NET NativeAOT into one `padengine.exe` that needs no
+.NET runtime installed. Only the desktop app uses it; the website reads controllers through the
+browser. It talks to the host in JSON lines over stdin and stdout, and exits when its stdin closes.
+
+```
+engine/
+  Padbench.Engine.slnx      the solution: the four projects below
+  Directory.Build.props     settings they share: .NET 10, warnings as errors, and a version that
+                            the build replaces with the desktop app's
+  global.json               the .NET SDK version, and the test runner `dotnet test` uses
+  build.cs                  compiles padengine for a target (this machine, or --target) and puts
+                            it in desktop/binaries/ under the name Tauri expects; .NET runs the
+                            file directly, and `just engine-build` runs it
+  Engine.Core/              the platform-free core: the messages and their JSON; later the ring
+                            buffers, thinning and the rest of the protocol
+  Engine.Windows/           the Windows backends: XInput, HID reads, Raw Input (ported later)
+  Engine.Cli/               the program itself, padengine.exe: a thin front end over the core
+  Engine.Tests/             MSTest tests
+```
+
+SDL3 comes in as a library inside the engine, to find and identify controllers, beside its own
+readers that timestamp every report.
+## Formatting
+
+Each part formats itself, with its own tool and settings:
+
+| Part | Formatter | Command |
+|---|---|---|
+| `web/` | Prettier, with its Svelte plugin | `just format` |
+| `desktop/` | rustfmt | `just host-format` |
+| `engine/` | `dotnet format`, following `.editorconfig`; `build.cs`, outside any project, gets the whitespace rules | `just engine-format` |
+
+`just verify` checks all three without changing anything.
+
+## The root: shared by everything
+
+| File | Does |
+|---|---|
+| `justfile` | Every command (`just dev`, `just app`, `just verify`, ...), each running a part's own tool in that part's folder. `just` on its own lists them |
+| `.editorconfig`, `.gitattributes`, `.gitignore` | Editor settings, LF line endings everywhere, what git ignores |
+| `README.md`, `LICENSE` | What padbench is, and the MIT licence |
+
+## Planned
+
+| Coming | What | When |
+|---|---|---|
+| `worker/` | The Cloudflare Worker, its own pnpm project like `web/`: the feedback endpoint, and the configuration that serves `web/build` as the website | The first deploy, milestone 2 |
+| `shared/protocol/` | Sample engine messages that both the TypeScript and the C# tests must parse, and invalid ones both must reject. These first files create `shared/` itself | The thin slice, milestone 2 |
+| `shared/fixtures/` | Recorded controller input for tests; later, captured HID reports that both report decoders are tested against | Milestone 4 |
+| `shared/logo.svg` | The logo mark, drawn once | Milestone 6 |
+
+## Where does it go?
+
+| Adding | Goes in |
+|---|---|
+| A page | `web/src/routes/` |
+| A component | `web/src/lib/ui/` |
+| A string anyone can read | `web/messages/en.json`, used through Paraglide's `m.` functions |
+| A way of reading controllers in the browser | `web/src/lib/input/` |
+| Drift, layout or controller-model logic | `web/src/lib/model/` |
+| A controller backend in the app | `engine/Engine.Windows/` (Mac and Linux later beside it) |
+| A message between engine and page | `web/src/lib/input/contract.ts` first, then `engine/Engine.Core/`, with a sample in `shared/protocol/` |
+| Window, tray or host behaviour | `desktop/src/` |
+| Something more than one project uses | `shared/` if no project owns it, otherwise the project that does; a just recipe writes each project's copy (see What the projects share) |
+| Test data both the TypeScript and the C# tests read | `shared/protocol/` for engine messages, `shared/fixtures/` for recordings and HID captures |
+| A command | A recipe in the root `justfile`, running a part's own tool; anything longer is a program in the part it serves, like `engine/build.cs` |
+| A decision or change of plan | `docs/plan.md` |
+
+## Generated, never committed
+
+`web/node_modules/`, `web/.svelte-kit/`, `web/build/`, `web/src/lib/paraglide/`,
+`desktop/target/`, `desktop/binaries/`, `desktop/gen/`, `engine/*/bin/` and `obj/`, and test
+output (`TestResults/`, `test-results/`, `playwright-report/`). Every one of them is rebuilt by a
+command; deleting any is safe.

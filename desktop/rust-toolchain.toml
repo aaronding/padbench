@@ -1,0 +1,5 @@
+# The Rust toolchain for the Tauri host. rustup reads this whenever cargo runs in desktop/, which
+# is where Tauri and the justfile's host recipes run it.
+[toolchain]
+channel = "stable"
+components = ["rustfmt", "clippy"]

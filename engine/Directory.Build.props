@@ -1,0 +1,20 @@
+<Project>
+  <!-- Settings every engine project shares. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- A newly published vulnerability in a dependency should warn, not stop every build. -->
+    <WarningsNotAsErrors>NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
+    <!-- The engine formats nothing for people, so it needs no culture data. -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- The engine ships inside the desktop app and carries its version: build.cs passes
+         desktop/tauri.conf.json's in with -p:Version. This default only applies to builds that do
+         not. -->
+    <Version>0.0.0</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+</Project>

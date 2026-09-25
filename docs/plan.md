@@ -84,7 +84,7 @@ DigitalOcean, Fly.io, Render and Railway.
 
 **Portability,** so moving away stays easy:
 
-- **The site is plain files** in `build/`. Any static host serves it; only the `_headers` rules
+- **The site is plain files** in `web/build/`. Any static host serves it; only the `_headers` rules
   need rewriting into the new host's format (a CloudFront response-headers policy,
   `staticwebapp.config.json`, `firebase.json`).
 - **The Worker's logic is plain TypeScript** on standard `Request` and `Response`, with
@@ -142,60 +142,93 @@ retrofitting translations means touching every string, so the plumbing goes in f
   properties from the first line (`margin-inline-start`, `inset-inline-end`, `text-align: start`),
   never left and right, and the page sets `dir` from the language. The controller drawing and the
   stick gates stay `dir="ltr"`, because a controller's left stick is on the left in every language.
-- **The desktop app** uses the same messages. The tray menu's labels are compiled into the Rust
-  host from `messages/*.json`, picked by the UI's last language or the system locale, because tray
-  mode destroys the UI that would otherwise supply them.
+- **The desktop app** uses the same messages. The tray menu's labels live in `web/messages/*.json`
+  with every other string, and `just gen` copies the tray's strings into `desktop/`, where the copy
+  is committed, so the host builds from its own files; `just verify` fails if the copy is out of
+  date. The host picks them by the UI's last language or the system locale, because tray mode
+  destroys the UI that would otherwise supply them.
 - **Checks before a second language:** a script that flags missing or extra keys, mismatched
   variables and stale translations, and a dev-only pseudo-locale that shows untranslated and
   overflowing text at a glance.
 - **Which languages at launch** is a content decision for later. English first, and the plumbing
   means adding one is a translation file, not a code change.
 
-### Tooling: Node and pnpm everywhere
+### Tooling: each part's own tools, with just across them
 
 The project can be developed and built from Windows, macOS or Linux.
 
-- **Node.js LTS** runs every script. It is needed anyway for Vite, Playwright, `svelte-check`, the
-  Tauri command-line tool and `wrangler`, Cloudflare's deploy tool.
-- **Toolchains are pinned:** Node 22.18 or later in `package.json`'s `engines` and in
-  `.node-version`; pnpm in the `packageManager` field; the .NET 10 SDK in `global.json`; stable Rust
-  in `rust-toolchain.toml`.
-- **pnpm** as the package manager. Install pnpm directly rather than relying on Corepack, which
-  newer Node versions no longer ship. `pnpm-lock.yaml` is committed, installs use
-  `--frozen-lockfile`, and pnpm's `minimumReleaseAge` holds back packages published only minutes
-  ago. The inlang plugin URLs in `project.inlang/settings.json` load from jsDelivr at build time,
-  outside the lockfile, so they are pinned to exact versions.
-- **Custom scripts** are `.ts` files in `scripts/`, run directly by Node, which strips the types
-  itself. They have their own tsconfig (`erasableSyntaxOnly`, `allowImportingTsExtensions`),
-  checked by `pnpm check`, and import only relative `.ts` files, never `$lib`. As few packages as
-  possible.
+- **Each part uses its own ecosystem's tools:** pnpm and Node for `web/`, cargo for `desktop/`,
+  `dotnet` for `engine/`. Nothing JavaScript lives outside `web/`, and the root holds no tool's
+  files but the justfile.
+- **Node.js LTS** runs the website's tools: Vite, Playwright, `svelte-check`, and `wrangler`,
+  Cloudflare's deploy tool.
+- **Toolchains are pinned** beside what they build: the .NET 10 SDK in `engine/global.json`,
+  stable Rust in `desktop/rust-toolchain.toml`. .NET and rustup look for their pin from the folder
+  they run in, so the engine and host commands run inside `engine/` and `desktop/`. Node, pnpm
+  and the Tauri CLI are not pinned: pnpm reads its pins only from a `package.json` at the root of
+  a workspace, and the Tauri CLI is installed per machine. `docs/setup.md` states their versions
+  instead (Node 22.18 or later, pnpm 12, the Tauri CLI 2.11.5), and CI will pin them in its
+  workflow. No `.node-version` either: it only serves Node version managers.
+- **just** runs every command, from the root `justfile`. Each recipe runs a part's own tool in that
+  part's folder: pnpm for `web/`, cargo for `desktop/`, `dotnet` for `engine/`. `just` on its own
+  lists them. It is one small program on Windows, macOS and Linux, and the justfile needs version
+  1.38 or later. Inside `web/`, its own `package.json` scripts work too; the recipes call them.
+- **pnpm, in `web/` only.** The website is the only part with JavaScript dependencies, so it is a
+  single pnpm project: `web/package.json`, its `pnpm-lock.yaml`, and `web/pnpm-workspace.yaml`,
+  which holds pnpm's settings because pnpm ignores them in `.npmrc`. Install pnpm directly rather
+  than relying on Corepack, which newer Node versions no longer ship. The lockfile is committed,
+  installs use `--frozen-lockfile`, and pnpm's `minimumReleaseAge` holds back packages published
+  only minutes ago. The inlang plugin URLs in `web/project.inlang/settings.json` load from
+  jsDelivr at build time, outside the lockfile, so they are pinned to exact versions. The Worker
+  will be a second pnpm project of its own, in `worker/`.
+- **The Tauri CLI is cargo's,** `cargo tauri`, installed once per machine at the version
+  `docs/setup.md` states, so `desktop/` needs no JavaScript. Installing it compiles it, which
+  takes a few minutes.
+- **Helper programs live with the part they serve,** and just runs them. The engine's build step,
+  which publishes it and hands it to Tauri, is `engine/build.cs`, a C# file .NET runs directly:
+  the compiler holds it to the engine's rules, and `just engine-check` checks its whitespace. The
+  website's generators, for `models.json` and `version.json`, will be `.ts` files in
+  `web/scripts/`, run directly by Node, which strips the types itself, and checked by the
+  website's own TypeScript and Prettier. No helper imports another part's code.
 - **Vitest** for unit tests of the logic: drift maths, layout detection, message parsing. It runs on
   Vite, so it shares SvelteKit's configuration.
 - **Playwright** for whole pages in Chromium, WebKit and Firefox, driven by the recorded input
   source so no controller is needed.
-- **ESLint and Prettier** with their official Svelte plugins.
-- **No PowerShell or shell scripts in the build.** Every build step is a pnpm script calling Node,
-  the Tauri CLI or `dotnet`, all of which run the same on every OS.
+- **Each part formats itself with its own tool,** and nothing is global: Prettier for `web/`
+  (with its Svelte plugin), with its settings in `web/package.json`; rustfmt for `desktop/`;
+  `dotnet format` for `engine/`, following `.editorconfig`. **ESLint**, with its official Svelte
+  plugin, checks the UI and lives in `web/`; the Worker will have its own.
+- **No PowerShell or shell scripts in the build.** Every recipe line is one plain command (pnpm,
+  cargo or `dotnet`), so cmd.exe and a Unix shell run it alike, and anything longer is a program
+  in the part it serves. All of them run the same on every OS.
 - **LF line endings everywhere,** in the repository and in every working copy, whatever the OS or
   its `core.autocrlf` setting. `.gitattributes` enforces it with no exceptions, `.editorconfig`
-  tells editors, and Prettier's default is LF too.
+  tells editors, and every formatter writes LF.
+
+The commands, run from the repository root:
 
 | Command | Does |
 |---|---|
-| `pnpm gen` | Generated files: Paraglide's compiled messages, later `models.json` and `version.json`. Runs before check, lint, test and build, so a fresh clone passes `pnpm check` |
-| `pnpm dev` | Vite dev server with instant reload |
-| `pnpm check` | `svelte-check` type checks, and the scripts' own tsconfig |
-| `pnpm lint` / `pnpm format` | ESLint / Prettier |
-| `pnpm test` | Vitest unit tests |
-| `pnpm test:e2e` | Playwright tests in Chromium; `pnpm test:e2e:all` adds WebKit and Firefox. `verify` runs the Chromium set until milestone 7 |
-| `pnpm engine:build` / `pnpm engine:test` | Publish the C# engine for Tauri / run its tests |
-| `pnpm host:check` / `pnpm host:test` | `cargo fmt --check` and `clippy` / `cargo test`, for the Tauri host |
-| `pnpm verify` | Every check above, fastest first. It stands in for CI while the repo is local, and CI runs the same thing later |
-| `pnpm build:web` | The site, into `build/`: Tauri's `frontendDist`, and what wrangler deploys |
-| `pnpm deploy:web` | `wrangler deploy`: the static assets in `build/` and the Worker, together |
-| `pnpm app:dev` | The Tauri app against the dev server |
-| `pnpm build:app` | The Tauri app for the OS it runs on; Tauri writes the bundles under `src-tauri/target/<triple>/release/bundle/` |
-| `pnpm release` | Gathers the installers, the MSIX bundle and `padbench-web-<version>.zip` into `dist/` for a GitHub release |
+| `just install` | The website's dependencies, with pnpm |
+| `just gen` | Generated files: Paraglide's compiled messages, later `version.json`, and the tray's strings copied into `desktop/`. The website's own check, lint, test and build run its part first, so a fresh clone passes `just check` |
+| `just models` | Regenerates `web/static/models.json` from the SDL release the engine pins, whenever that pin changes; the file is committed |
+| `just icons` | Regenerates the app's icons and the website's favicons from `shared/logo.svg`; the files are committed |
+| `just dev` | Vite dev server with instant reload |
+| `just check` | The website's type checks, with `svelte-check` |
+| `just lint` / `just format` | The website's format check and lint (Prettier and ESLint) / its formatter |
+| `just test` | Vitest unit tests |
+| `just test-e2e` | Playwright tests in Chromium; `just test-e2e-all` adds WebKit and Firefox. `just verify` runs the Chromium set until milestone 7 |
+| `just browsers` | Downloads the browsers Playwright runs in, once per machine |
+| `just engine-build` / `just engine-test` | Publish the C# engine for Tauri, through `engine/build.cs` / run its tests |
+| `just engine-format` / `just engine-check` | `dotnet format`, with the whitespace rules for `engine/build.cs` / the same, checking only |
+| `just host-format` / `just host-check` / `just host-test` | `cargo fmt` / `cargo fmt --check` and `clippy` / `cargo test`, for the Tauri host |
+| `just verify` | Every check above: the website's, then the engine's and the host's. It stands in for CI while the repo is local, and CI runs the same thing later |
+| `just verify-web` | The website's checks alone, for a machine without .NET or Rust |
+| `just build-web` | The site, into `web/build/`: Tauri's `frontendDist`, and what wrangler deploys |
+| `just deploy-web` | `wrangler deploy`: the static assets in `web/build/` and the Worker, together |
+| `just app` | The Tauri app against the dev server, through `cargo tauri dev` |
+| `just build-app` | The Tauri app for the OS it runs on, through `cargo tauri build`: the exe in `desktop/target/release/`, with the engine beside it, and the installer in `desktop/target/release/bundle/nsis/`. A build for another target, such as ARM64, goes under `desktop/target/<triple>/` instead |
+| `just release` | Gathers the installers, the MSIX bundle and `padbench-web-<version>.zip` into `dist/` for a GitHub release |
 
 Every OS can do everything except build another OS's app. The C# engine compiles ahead of time only
 for the OS it is built on, and Tauri's Windows builds from other systems are experimental. So the
@@ -205,13 +238,15 @@ GitHub.
 ### Development machines
 
 - **The Windows PC is the main machine.** The Windows app is the most important part, so most work
-  happens there, with the full toolchain: Node, pnpm, the .NET 10 SDK, Rust and the Visual Studio
-  Build Tools (C++ workload with the ARM64 tools). It is also the controller test bench.
-- **A Mac checks out the same repo and runs the web app,** with only Node and pnpm installed. So the
-  web side must never need .NET or Rust: `pnpm dev`, `pnpm test`, `pnpm test:e2e` and
-  `pnpm build:web` work with Node alone. The engine and the host are built only from Tauri's hooks,
-  `pnpm engine:*` and `pnpm host:*`, and `pnpm verify` skips those steps, saying so, when `dotnet`
-  or `cargo` is not installed.
+  happens there, with the full toolchain: Node, pnpm, just, the .NET 10 SDK, Rust, the Tauri CLI
+  and the Visual Studio Build Tools (C++ workload with the ARM64 tools). It is also the controller
+  test bench.
+- **A Mac checks out the same repo and runs the web app,** with only Node, pnpm and just
+  installed. So the web side must never need .NET or Rust: `just dev`, `just test`,
+  `just test-e2e` and `just build-web` work without them. The engine and the host are built only
+  from Tauri's hooks, `just engine-*` and `just host-*`. The Mac checks its work with
+  `just verify-web`, the website's half of `just verify`: just cannot yet tell whether a tool is
+  installed without an unstable feature, so `just verify` does not skip anything.
 - **Setup** for both goes in `docs/setup.md`, written with the scaffold.
 - **Testing priority:** Chrome on Windows and Chrome on macOS come first. Safari and Firefox are
   checked too, and problems found there are logged as issues, but they are not blocking until
@@ -235,8 +270,8 @@ Chosen after comparing C# + WebView2, Electron and fully native UIs.
   in a browser, WebHID later, the engine in the app. The UI never branches on which it has; it
   reads each source's capabilities.
 - **Supported Windows:** Windows 10 22H2 and later.
-- **The app's identifier** (for example `com.padbench.desktop`) is chosen in the thin slice and
-  never changed after release, because it names the WebView2 data folder. Tauri's default
+- **The app's identifier,** `com.padbench.desktop`, never changes after release, because it names
+  the WebView2 data folder. Tauri's default
   `useHttpsScheme` (off) is kept for the same reason: changing it changes the page's origin, which
   loses local storage and breaks the `http://ipc.localhost` entry in the app's security policy.
 
@@ -283,10 +318,10 @@ one browser tab                      engine process (C#)
   `attach`, then backfills the tray session from the replay buffers with `replay` (see Engine
   messages).
 - **Keeping the message format in sync:** the TypeScript types are the source of truth, written in
-  the thin slice, and a folder of sample messages (`protocol/`) must parse in both the TypeScript
-  and the C# tests. `protocol/invalid/messages/` holds lines the TypeScript line parser must
-  reject, and `protocol/invalid/commands/` lines the engine's stdin parser must reject. The
-  samples double as test fixtures.
+  the thin slice, and a folder of sample messages (`shared/protocol/`) must parse in both the
+  TypeScript and the C# tests. `shared/protocol/invalid/messages/` holds lines the TypeScript line
+  parser must reject, and `shared/protocol/invalid/commands/` lines the engine's stdin parser must
+  reject. The samples double as test fixtures.
 - **Updates, opt-in:** Tauri's updater runs only when the user clicks "Check for updates"; nothing
   checks in the background. The Microsoft Store build is updated by the Store, drops the updater
   through a config overlay, and hides the button based on a `build_info` command.
@@ -322,18 +357,18 @@ Not chosen:
 
 ### Build artifacts
 
-One version number for everything (see Milestones, first release).
+The website and the desktop app each have their own version (see Milestones, first release).
 
 | Artifact | Contents | Built by | Published |
 |---|---|---|---|
-| **Website** | The SvelteKit static build in `build/`, including generated `version.json`, `models.json` (from SDL's controller list) and `_headers` (frame-ancestors, Permissions-Policy allowing gamepad and hid for self, Referrer-Policy, caching). The script policy is a per-page `<meta>` from `kit.csp`, which the app's pages carry too; `tauri.conf.json` adds the app's own | `pnpm build:web` | Cloudflare, by `pnpm deploy:web`. Zipped as `padbench-web-<version>.zip` only as a release asset on GitHub |
-| **Windows app, x64 and ARM64** | The Tauri app with the engine bundled in: an MSIX bundle carrying both architectures for the Microsoft Store, which signs it for free, and a per-user NSIS installer per architecture for GitHub (not a portable build, which Tauri's updater cannot update) | `pnpm build:app` on Windows; `pnpm release` gathers everything into `dist/` | Microsoft Store and GitHub Releases |
+| **Website** | The SvelteKit static build in `web/build/`, including generated `version.json`, `models.json` (from SDL's controller list) and `_headers` (frame-ancestors, Permissions-Policy allowing gamepad and hid for self, Referrer-Policy, caching). The script policy is a per-page `<meta>` from `kit.csp`, which the app's pages carry too; `tauri.conf.json` adds the app's own | `just build-web` | Cloudflare, by `just deploy-web`. Zipped as `padbench-web-<version>.zip` only as a release asset on GitHub |
+| **Windows app, x64 and ARM64** | The Tauri app with the engine bundled in: an MSIX bundle carrying both architectures for the Microsoft Store, which signs it for free, and a per-user NSIS installer per architecture for GitHub (not a portable build, which Tauri's updater cannot update) | `just build-app` on Windows; `just release` gathers everything into `dist/` | Microsoft Store and GitHub Releases |
 
 **Windows on ARM64** (Snapdragon laptops) ships from the first release, beside x64. Every layer
 supports it: Tauri (`aarch64-pc-windows-msvc`), .NET NativeAOT (`win-arm64`), ppy.SDL3-CS (ships
 a `win-arm64` SDL) and WebView2. NativeAOT can compile ARM64 on an x64 PC with Visual Studio's
 ARM64 build tools, and GitHub has Windows ARM64 runners for CI. The thin slice builds x64 only;
-`pnpm build:app` builds both from the go/no-go checks on, because the Store check needs the bundle
+`just build-app` builds both from the go/no-go checks on, because the Store check needs the bundle
 that carries both. Testing it properly needs an ARM64 machine or a trusted tester with one; until
 then the ARM64 build is marked untested on real hardware.
 
@@ -341,37 +376,58 @@ then the ARM64 build is marked untested on real hardware.
 
 ```
 padbench/
-  package.json, pnpm-lock.yaml, svelte.config.js, vite.config.ts
-  messages/          translations, one JSON file per language (Paraglide)
-  project.inlang/    Paraglide's settings
-  src/
-    routes/          pages: / (tester), /input-check, /privacy, /about, later /guides/...
-    lib/
-      input/         sources behind one contract (contract.ts): Gamepad API, keyboard,
-                     engine (Tauri), recorded (tests), WebHID (later)
-      model/         named controls, layouts, controller models, diagnostics
-      ui/            Svelte components
-      styles/        tokens, skins, base, components
-      paraglide/     compiled messages, written by pnpm gen and ignored
-  static/            favicon, _headers, anything served as it is; pnpm gen writes
-                     models.json and version.json here (ignored)
-  worker/            the Cloudflare Worker: only /api/feedback (later /api/report); its logic
-                     in plain TypeScript, Cloudflare's bindings in one thin adapter
-  wrangler.jsonc     the Worker and its static assets (build/), run_worker_first for /api/*
-  src-tauri/         the Tauri shell (Rust)
-  engine/            the C# input engine: Engine.Core, Engine.Windows, the exe, Engine.Tests
-  scripts/           Node .ts build helpers (build the engine, generate models.json, zip the
-                     site for releases)
-  protocol/          sample engine messages both the TypeScript and C# tests must parse;
-                     invalid/messages/ and invalid/commands/ hold lines each side must reject
-  fixtures/          recordings for tests; later hid/<vid-pid>-<bus>/ captured reports
-  tests/             Playwright (unit tests sit next to the code they test)
-  docs/              plan.md, and setup.md: how to set up a Windows or Mac machine
-                     (written with the scaffold)
+  justfile              every command (just dev, just app, just verify, ...), each running a
+                        part's own tool in that part's folder; `just` lists them
+  web/                  the UI: the website, and the page the Windows app shows (SvelteKit)
+    package.json        the website's version, its dependencies, and its Prettier settings
+    pnpm-lock.yaml      the exact version of every dependency
+    pnpm-workspace.yaml pnpm's settings, such as the one-day hold on new releases
+    eslint.config.js, .prettierignore    lint rules, and what its formatter skips
+    vite.config.ts      Vite, SvelteKit (its config lives here) and Vitest
+    tsconfig.json, playwright.config.ts
+    messages/           translations, one JSON file per language (Paraglide)
+    project.inlang/     Paraglide's settings
+    scripts/            Node .ts generators, later: models.json for just models, version.json
+                        for just gen
+    src/
+      routes/           pages: / (tester), /input-check, /privacy, /about, later /guides/...
+      lib/
+        input/          sources behind one contract (contract.ts): Gamepad API, keyboard,
+                        engine (Tauri), recorded (tests), WebHID (later)
+        model/          named controls, layouts, controller models, diagnostics
+        ui/             Svelte components
+        styles/         tokens, skins, base, components
+        paraglide/      compiled messages, written by just gen and ignored
+    static/             favicons, _headers, models.json, anything served as it is; just gen
+                        writes version.json here (ignored)
+    tests/              Playwright (unit tests sit next to the code they test)
+  desktop/              the Windows app's host (Tauri, Rust): Cargo.toml, tauri.conf.json with
+                        the app's version, src/, capabilities/, icons/, rust-toolchain.toml;
+                        binaries/ holds the built engine (ignored)
+  engine/               the C# input engine: Engine.Core, Engine.Windows, Engine.Cli (the
+                        padengine exe) and Engine.Tests, in Padbench.Engine.slnx; global.json;
+                        build.cs, which publishes padengine for Tauri
+  worker/               the Cloudflare Worker, its own pnpm project like web/: only /api/feedback
+                        (later /api/report), its logic in plain TypeScript and Cloudflare's
+                        bindings in one thin adapter; its wrangler.jsonc also serves web/build
+                        as static assets, with run_worker_first for /api/*
+  shared/               files more than one project uses, which none of them owns
+    logo.svg            the logo mark, drawn once; just icons makes the app's icons and the
+                        website's favicons from it
+    protocol/           sample engine messages both the TypeScript and C# tests must parse;
+                        invalid/messages/ and invalid/commands/ hold lines each side must reject
+    fixtures/           recordings for tests; later hid/<vid-pid>-<bus>/ captured reports
+  docs/                 plan.md; setup.md, how to set up a Windows or Mac machine; and
+                        structure.md, what each folder holds
 ```
 
-The tester is ported from sf6-input-check's `web/` folder. Port commits say where their code came
-from.
+One folder per part, as in the diagram under Desktop: `web/` is the only UI, `desktop/` is the host
+around it in the app, and `engine/` reads the controllers. Each builds from its own files.
+`shared/` holds what several of them use and none owns. Nothing builds from it directly: a just
+recipe writes each project's copy, which is committed. Test data is the exception, read in place,
+because both sides must test against the same bytes. [structure.md](structure.md) explains each
+folder in full. The tester is ported from the `web/` folder of sf6-input-check. Port commits say
+where their code came from.
 
 ## Input sources
 
@@ -392,7 +448,7 @@ example, the report rate is a true report count (HID reads, WebHID, hidraw), sta
 
 ### The source contract
 
-The exact types are written in TypeScript (`src/lib/input/contract.ts`) during
+The exact types are written in TypeScript (`web/src/lib/input/contract.ts`) during
 the thin slice, fed by both the Gamepad API and the engine from the start; the C# records follow
 them.
 
@@ -469,9 +525,15 @@ user pick which.
 **Model matching** happens in one place, in the UI, from `models.json`, for every source. The engine
 sends only facts (vendor and product id, USB name, bus). `models.json` is generated from SDL's
 `controller_list.h`, taken from the SDL release inside the pinned ppy.SDL3-CS, with its zlib notice,
-plus a small override file (GP2040-CE modes and the like). A pad's remembered settings are keyed by
-a **device key**: normalized `vid:pid`, or the name when there is none; never a serial number or
-MAC address.
+plus a small override file (GP2040-CE modes and the like). The website owns it, as
+`web/static/models.json`, committed, so the website builds from its own files and offline.
+`just models` regenerates it when the engine's SDL pin changes: its generator, a `.ts` file in
+`web/scripts/`, reads which ppy.SDL3-CS the engine pins, takes that release's `controller_list.h`
+and applies the overrides. The file records the SDL release it came from, and `just verify` fails
+if the engine pins a different one. The app gets the file inside `web/build` like the rest of the
+UI, so nothing is copied to `desktop/`, and the engine never reads it. A pad's remembered settings
+are keyed by a **device key**: normalized `vid:pid`, or the name when there is none; never a
+serial number or MAC address.
 
 ### Engine messages
 
@@ -508,8 +570,8 @@ same TypeScript objects directly.
   samples furthest from and closest to centre, and per trigger the highest and lowest, plus its
   last row, sent as whole rows with duplicates removed. Panels that need every sample (the SF6
   input check, timing views) ask for the **full stream**, per device; it resets to thinned on every
-  attach. A thinning fixture in `protocol/` pins the behaviour. The rows-per-second ceiling for
-  this rule is worked out in the thin slice.
+  attach. A thinning fixture in `shared/protocol/` pins the behaviour. The rows-per-second ceiling
+  for this rule is worked out in the thin slice.
 - **`rate`** once a second per controller, counted by the engine before thinning.
 - **`removed`**, **`log`** and **`gap`** (sent when a bounded queue had to drop thinned rows).
 - **Commands** on stdin: `attach`, `detach`, `clock`, `stream` (full or thinned), `rumble`,
@@ -613,9 +675,9 @@ controllers it can read, the page offers **advanced mode** for that controller.
 - **One controller, two views.** Once approved, the same pad is visible through both the Gamepad
   API and WebHID. The page links the two by vendor and product id, and asks the user when two
   identical pads make that ambiguous.
-- **Shared decoders:** `fixtures/hid/<vid-pid>-<bus>/` holds captured reports and the controls they
-  should produce, run in both Vitest and the C# tests, so the WebHID decoder and the engine's
-  cannot drift apart.
+- **Shared decoders:** `shared/fixtures/hid/<vid-pid>-<bus>/` holds captured reports and the
+  controls they should produce, run in both Vitest and the C# tests, so the WebHID decoder and the
+  engine's cannot drift apart.
 
 ### Engine backends by platform
 
@@ -660,8 +722,9 @@ be a new front end rather than a rewrite. Store apps are not planned (see Target
 only keeps the door open.
 
 - **Projects:** `Engine.Core` (net10.0: message types and the source-generated JSON context, no
-  platform calls), `Engine.Windows` (net10.0, `[SupportedOSPlatform("windows")]`), the exe
-  (`PublishAot`, with the runtime identifier passed in by the build script) and `Engine.Tests`.
+  platform calls), `Engine.Windows` (net10.0, `[SupportedOSPlatform("windows")]`), `Engine.Cli`,
+  the `padengine` exe (`PublishAot`, with the runtime identifier passed in by the build script),
+  and `Engine.Tests` (MSTest on Microsoft.Testing.Platform, which `engine/global.json` selects).
   The libraries set `IsAotCompatible`, because the reader code ported from sf6-input-check's
   agent (its native Windows helper) was not written for NativeAOT.
 - **Exit and cleanup:** the engine exits when stdin closes, and the host puts it in a Windows Job
@@ -749,7 +812,7 @@ runs next to games.
 - **No allocation in the hot loop.** Per-frame code reuses buffers, so the garbage collector does
   not pause the page mid-test.
 - **Budgets:** no long task over 50 ms while testing and main thread under ~4 ms per frame at
-  60 fps, checked by a Playwright test in `pnpm verify` (a `PerformanceObserver` for `longtask`
+  60 fps, checked by a Playwright test in `just verify` (a `PerformanceObserver` for `longtask`
   while a recording plays); and the memory targets under Desktop, which are process numbers,
   measured in the go/no-go checks and again before each release.
 
@@ -822,7 +885,7 @@ Until then, bugs are reported without telemetry: a global error handler shows a 
 - **Cloudflare features that inject scripts or requests are off** on the padbench.com zone: Email
   Address Obfuscation, Speed Brain, Rocket Loader, bot JavaScript detections (including Bot Fight
   Mode), Web Analytics and Zaraz. Web Analytics auto-injection has been on by default for free
-  zones since October 2025, so it has to be switched off. `pnpm deploy:web` ends by fetching the
+  zones since October 2025, so it has to be switched off. `just deploy-web` ends by fetching the
   home page and one non-English page and fails on any injected script (`cloudflareinsights`,
   `beacon.min.js`, `email-decode`, `rocket-loader`, `challenge-platform`), any `Set-Cookie`, or any
   off-origin `<script src>`.
@@ -857,34 +920,39 @@ Until then, bugs are reported without telemetry: a global error handler shows a 
 The empty web app and the empty native app, set up and running locally, and nothing more: the page
 is a hello world.
 
-- [ ] `docs/setup.md`: how to set up the Windows PC (git, Node LTS, pnpm, the .NET 10 SDK, Rust,
-      and the Visual Studio Build Tools with the C++ workload and ARM64 tools) and the Mac (git,
-      Node, pnpm), plus Playwright's browsers (`pnpm exec playwright install`) on both, each step
-      tried on the real machine. The README links to it.
-- [ ] SvelteKit with `adapter-static` using pnpm: TypeScript, Paraglide, Vitest, Playwright, ESLint
-      and Prettier, and the pnpm scripts in the Tooling table. One smoke test per runner (Vitest,
-      Playwright, the C# tests), because each of them fails when it finds no tests.
-- [ ] A hello-world page, and a Tauri app that opens a window showing that same page.
-- [ ] The four C# engine projects, building, with a helper program that only says hello over
-      stdout. `scripts/build-engine.ts`, called from Tauri's `beforeDevCommand` and
-      `beforeBuildCommand`, publishes it and renames it to `padengine-<target-triple>.exe` in
-      `src-tauri/binaries/`; `tauri.conf.json` bundles it as `externalBin`, and the Rust host spawns
-      it at startup and logs its hello line.
-- [ ] Toolchain pins, the lockfile rules, the scripts' tsconfig and `pnpm verify`, as under Tooling,
-      with the web side runnable on a Mac with only Node and pnpm (see Development machines).
-- [ ] `.gitignore` adds `.svelte-kit/`, `test-results/`, `playwright-report/`, `.wrangler/`,
-      `src-tauri/binaries/`, `src-tauri/gen/schemas/`, and what `pnpm gen` writes:
-      `src/lib/paraglide/`, `static/models.json`, `static/version.json`.
-- [ ] The README's Status section says what now runs, and how.
-- [ ] **Done when:** `pnpm dev` serves the page on the PC and the Mac, `pnpm app:dev` opens it in
-      a Tauri window with the hello-world engine running beside it, and `pnpm verify` passes.
+- [x] `docs/setup.md`: how to set up the Windows PC (git, Node LTS, pnpm, just, the .NET 10 SDK,
+      Rust, the Tauri CLI, and the Visual Studio Build Tools with the C++ workload and ARM64 tools)
+      and the Mac (git, Node, pnpm, just), plus Playwright's browsers (`just browsers`) on both,
+      each step tried on the real machine. The README links to it.
+- [x] SvelteKit with `adapter-static` using pnpm: TypeScript, Paraglide, Vitest, Playwright, ESLint
+      and Prettier. The commands in the Tooling table, as recipes in the root `justfile`. One smoke
+      test per runner (Vitest, Playwright, the C# tests), because each of them fails when it finds
+      no tests.
+- [x] A hello-world page, and a Tauri app that opens a window showing that same page.
+- [x] The app identifier, `com.padbench.desktop`, with `useHttpsScheme` at its default (see
+      Desktop).
+- [x] The four C# engine projects, building, with a helper program that only says hello over
+      stdout. `engine/build.cs`, called through `just engine-build` from Tauri's
+      `beforeDevCommand` and `beforeBuildCommand`, publishes it and renames it to
+      `padengine-<target-triple>.exe` in `desktop/binaries/`; `tauri.conf.json` bundles it as
+      `externalBin`, and the Rust host spawns it at startup and logs its hello line.
+- [x] Toolchain pins, the lockfile rules and `just verify`, as under Tooling, with the web side
+      runnable and checkable on a Mac with only Node, pnpm and just (`just verify-web`, see
+      Development machines).
+- [x] `.gitignore` adds `.svelte-kit/`, `test-results/`, `playwright-report/`, `.wrangler/`,
+      `TestResults/`, `desktop/binaries/`, `desktop/gen/schemas/`, and what `just gen` writes
+      into the website: `web/src/lib/paraglide/`, `web/static/version.json`.
+- [x] The README's Status section says what now runs, and how.
+- [ ] **Done when:** `just dev` serves the page on the PC and the Mac, `just app` opens it in
+      a Tauri window with the hello-world engine running beside it, `just verify` passes on the
+      PC, and `just verify-web` passes on the Mac.
 
 ### 2. Thin slice
 
 One contract fed by both sources from the start. The slice goes through every
 layer (engine, pipe, host, Channel, UI) so the contract is real before features are built on it.
 
-- [ ] Contract v0 in `src/lib/input/contract.ts`, including connection ids and `attach`.
+- [ ] Contract v0 in `web/src/lib/input/contract.ts`, including connection ids and `attach`.
 - [ ] A minimal Gamepad API source feeding it.
 - [ ] The engine reads through the ported XInput poll loop, with a fixed table from XInput bit to
       control id; SDL comes in a later engine step.
@@ -896,24 +964,23 @@ layer (engine, pipe, host, Channel, UI) so the contract is real before features 
       file lists only the app's own commands. The relay parses commands into a closed Rust enum
       and never forwards raw strings.
 - [ ] The line parser is separate from the Channel, so a recording file can feed it later.
-- [ ] Protocol tests: C# round-trips each `protocol/` sample with
+- [ ] Protocol tests: C# round-trips each `shared/protocol/` sample with
       `JsonUnmappedMemberHandling.Disallow` and required members; TypeScript runs a runtime guard.
       The TypeScript line parser, fed whole files so a `device` line precedes its batches, rejects
-      `protocol/invalid/messages/` (an unknown major version, a row whose length does not match the
-      device); the engine's stdin parser rejects `protocol/invalid/commands/`.
+      `shared/protocol/invalid/messages/` (an unknown major version, a row whose length does not
+      match the device); the engine's stdin parser rejects `shared/protocol/invalid/commands/`.
 - [ ] UI-side pipeline tests use `@tauri-apps/api/mocks` fed with recorded lines.
-- [ ] The app identifier chosen and `useHttpsScheme` left at its default (see Desktop). x64 only
-      for now.
+- [ ] x64 only for now.
 - [ ] Work out the thinned rows per second and bytes per second for an 8 kHz pad under the
       thinning rule, and write the numbers into Engine messages and Message encoding.
 - [ ] Store prerequisites for the go/no-go checks: a Partner Center account, the name reserved, a
-      placeholder app icon, and a first `pnpm deploy:web` with a short /privacy page. That first
-      deploy is assets only: `wrangler.jsonc` starts with just `assets` (`main` and
+      placeholder app icon, and a first `just deploy-web` with a short /privacy page. That first
+      deploy is assets only: `worker/wrangler.jsonc` starts with just `assets` (`main` and
       `run_worker_first` join with Feedback, when the Worker also gets its own tsconfig in
-      `pnpm check`), padbench.com is attached as the custom domain before `workers_dev: false`
+      `just check`), padbench.com is attached as the custom domain before `workers_dev: false`
       turns off the `*.workers.dev` address, and the zone gets the settings under Privacy.
 - [ ] **Done when:** one pad's presses show in the same component from Chrome and from the app; one
-      `protocol/` sample passes both a Vitest and a C# test; and `pnpm build:app` produces an
+      `shared/protocol/` sample passes both a Vitest and a C# test; and `just build-app` produces an
       installer whose NativeAOT engine runs from the installed location.
 
 ### 3. Go/no-go checks
@@ -926,7 +993,7 @@ They run early because the app is built from the start. Each has its fallback wh
 - [ ] **Store package:** Tauri makes NSIS and MSI, not MSIX. Produce the MSIX bundle, carrying x64
       and ARM64, with the engine and `SDL3.dll` inside it, signed with a self-signed test
       certificate for local installs (the Store signs the real submission). From here on
-      `pnpm build:app` builds both architectures. Fallback: submit a signed EXE/MSI to the Store
+      `just build-app` builds both architectures. Fallback: submit a signed EXE/MSI to the Store
       (own certificate, an offline WebView2 installer of about 127 MB, self-updating), or GitHub
       only. Needs the Store prerequisites from milestone 2.
 - [ ] **Memory** measured with the window open, and with the web view destroyed while the host and
@@ -946,12 +1013,13 @@ They run early because the app is built from the start. Each has its fallback wh
 
 - [ ] The CSS framework: tokens, layers, mode switching, the Default and High contrast skins in
       light and dark, RTL-safe from the first line, and the "browser too old" notice.
-- [ ] Port sf6-input-check's model code into `src/lib/model`, replacing its XInput bitmask with
+- [ ] Port sf6-input-check's model code into `web/src/lib/model`, replacing its XInput bitmask with
       named controls (south, east, left_shoulder, touchpad...); that bitmask has run out of bits
       past index 17 (the standard mapping ends at 16; 17 is Chrome's touchpad click).
-      `layouts.js`'s detection tables become `models.json` plus the override file. `mapping.js`
-      and `store.js` go with /input-check, not the tester. The branches for sf6-input-check's
-      agent (`Store.detect`, `AgentSource`) are not ported.
+      `layouts.js`'s detection tables become `models.json` plus the override file, with
+      `just models` and its generator (see Model matching). `mapping.js` and `store.js` go with
+      /input-check, not the tester. The branches for sf6-input-check's agent (`Store.detect`,
+      `AgentSource`) are not ported.
 - [ ] The rest of the Gamepad API source: sticks, triggers, browser quirks, and the
       `buttonChanges` capability; plus the recorded source, so tests run without a controller.
 - [ ] The recording format: the wire format plus a header line (format version, source kind,
@@ -983,34 +1051,38 @@ They run early because the app is built from the start. Each has its fallback wh
       The UI shows starting, live, restarting, failed or incompatible, and falls back to the web
       view's Gamepad API while the engine is down. `tauri-plugin-single-instance`, and a rolling
       log file that includes the engine's stderr.
-- [ ] Tray and restart tests against a fake sidecar, run by `pnpm host:test`.
+- [ ] Tray and restart tests against a fake sidecar, run by `just host-test`.
 - [ ] The opt-in update check.
 - [ ] The GP2040-CE board, mode by mode.
 
 ### 6. First release (v1)
 
-- [ ] **Version:** `package.json` holds it and `tauri.conf.json` reads it
-      (`"version": "../package.json"`); the engine build gets `-p:Version=`; the MSIX version is
-      `X.Y.Z.0`; no text prerelease tags, which Tauri's MSI target rejects; `version.json` holds
-      version, commit and build time.
+- [ ] **Versions,** one per app. The website's is in `web/package.json`, and `version.json` holds
+      it with the commit and build time. The desktop app's is in `desktop/tauri.conf.json`, as
+      Tauri recommends; the engine ships only inside the app, so its build gets the same version
+      through `-p:Version=`; the MSIX version is `X.Y.Z.0`; no text prerelease tags, which Tauri's
+      MSI target rejects.
 - [ ] **Security policy:** `kit.csp` in hash mode; any `default-src` or `connect-src` it sets
       carries `'self' https://padbench.com ipc: http://ipc.localhost`, because the same prerendered
       `<meta>` ships inside the app, where Tauri appends its own policy and the web view enforces
       both; `tauri.conf.json` gets its own `csp` (not `null`) with the same `connect-src`;
       `_headers` as under Build artifacts.
-- [ ] **Deploys:** `pnpm deploy:web` from CI once the repo is on GitHub, the same command as
+- [ ] **Deploys:** `just deploy-web` from CI once the repo is on GitHub, the same command as
       locally; a canonical link to padbench.com on every page.
 - [ ] **The Playwright privacy test** (see Privacy).
 - [ ] **The global error handler** with "Copy details", and the contact channel on /about.
 - [ ] **Updater key** generated once, kept outside the repo with an offline backup.
 - [ ] **The GitHub download and `latest.json` hosted at padbench.com,** because the updater URL is
       baked into every build.
-- [ ] `pnpm release` gathers the installers, the MSIX bundle and `padbench-web-<version>.zip` into
+- [ ] `just release` gathers the installers, the MSIX bundle and `padbench-web-<version>.zip` into
       `dist/` for the GitHub release.
 - [ ] **THIRD-PARTY-NOTICES,** generated at build time: Rust crates, npm packages, SDL3 and hidapi,
       ppy.SDL3-CS, .NET, `controller_list.h`.
 - [ ] /privacy in full, and /about.
-- [ ] A logo mark, and a favicon made from it.
+- [ ] **A logo mark,** drawn once, as `shared/logo.svg`. `just icons` generates the app's icons in
+      `desktop/icons/` from it with `cargo tauri icon`, and writes the website's favicon sizes
+      (32, 180, 192 and 512 pixels) into `web/static/` with the same tool. Everything it writes is
+      committed, so the app and the website each build from their own files.
 - [ ] Store submission.
 - [ ] The repo goes public.
 
@@ -1019,7 +1091,7 @@ They run early because the app is built from the start. Each has its fallback wh
 - [ ] Safari and Firefox quirks, and notices: Safari needs a click first, iOS hides most arcade
       sticks.
 - [ ] A phone layout: one column, tap-to-read explanations instead of hover tooltips.
-- [ ] `pnpm verify` runs `test:e2e:all` from here on; WebKit and Firefox failures now block.
+- [ ] `just verify` runs `just test-e2e-all` from here on; WebKit and Firefox failures now block.
 
 ### Later
 

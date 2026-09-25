@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The helper program Tauri starts: a thin front end over the core that speaks JSON lines on
+       stdin and stdout. Compiled ahead of time, so it needs no .NET runtime on the user's PC. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>padengine</AssemblyName>
+    <PublishAot>true</PublishAot>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Engine.Core\Engine.Core.csproj" />
+  </ItemGroup>
+
+</Project>
