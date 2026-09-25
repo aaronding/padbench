@@ -378,6 +378,7 @@ then the ARM64 build is marked untested on real hardware.
 padbench/
   justfile              every command (just dev, just app, just verify, ...), each running a
                         part's own tool in that part's folder; `just` lists them
+  CLAUDE.md             the working rules Claude reads at the start of every session
   web/                  the UI: the website, and the page the Windows app shows (SvelteKit)
     package.json        the website's version, its dependencies, and its Prettier settings
     pnpm-lock.yaml      the exact version of every dependency

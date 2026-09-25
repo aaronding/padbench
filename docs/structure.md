@@ -167,6 +167,7 @@ Each part formats itself, with its own tool and settings:
 | `justfile` | Every command (`just dev`, `just app`, `just verify`, ...), each running a part's own tool in that part's folder. `just` on its own lists them |
 | `.editorconfig`, `.gitattributes`, `.gitignore` | Editor settings, LF line endings everywhere, what git ignores |
 | `README.md`, `LICENSE` | What padbench is, and the MIT licence |
+| `CLAUDE.md` | The working rules Claude reads at the start of every session here: commands, how the repository is kept, commits |
 
 ## Planned
 
