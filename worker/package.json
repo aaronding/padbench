@@ -6,9 +6,21 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "check": "tsc",
+    "lint": "prettier --check .",
+    "format": "prettier --write .",
     "deploy": "wrangler deploy && node check-deploy.ts"
   },
+  "prettier": {
+    "useTabs": false,
+    "singleQuote": true,
+    "trailingComma": "none",
+    "printWidth": 100
+  },
   "devDependencies": {
+    "@types/node": "^24.13.6",
+    "prettier": "^3.9.9",
+    "typescript": "^6.0.3",
     "wrangler": "^4.139.0"
   }
 }

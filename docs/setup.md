@@ -141,7 +141,7 @@ Only the website runs here.
    repository checks Node's or pnpm's version, so check them here.
 
 .NET, Rust, the Tauri CLI and the Build Tools are not needed on a Mac. It checks its work with
-`just verify-web`, the website's half of `just verify`.
+`just verify-web`, the website's and the Worker's half of `just verify`.
 
 ## Both
 
@@ -205,7 +205,7 @@ To run every check, as CI will:
 just verify
 ```
 
-On the Mac, which has no .NET or Rust, run the website's checks instead:
+On the Mac, which has no .NET or Rust, run the website's and the Worker's checks instead:
 
 ```bash
 just verify-web

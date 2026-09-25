@@ -195,9 +195,11 @@ The project can be developed and built from Windows, macOS or Linux.
 - **Playwright** for whole pages in Chromium, WebKit and Firefox, driven by the recorded input
   source so no controller is needed.
 - **Each part formats itself with its own tool,** and nothing is global: Prettier for `web/`
-  (with its Svelte plugin), with its settings in `web/package.json`; rustfmt for `desktop/`;
-  `dotnet format` for `engine/`, following `.editorconfig`. **ESLint**, with its official Svelte
-  plugin, checks the UI and lives in `web/`; the Worker will have its own.
+  (with its Svelte plugin) and for `worker/`, each with its settings in its own `package.json`;
+  rustfmt for `desktop/`; `dotnet format` for `engine/`, following `.editorconfig`. **ESLint**,
+  with its official Svelte plugin, checks the UI and lives in `web/`; the Worker gets its own
+  with its first code of its own (see Feedback). The Worker's TypeScript is type-checked by its
+  own `tsc` and `tsconfig.json`.
 - **No PowerShell or shell scripts in the build.** Every recipe line is one plain command (pnpm,
   cargo or `dotnet`), so cmd.exe and a Unix shell run it alike, and anything longer is a program
   in the part it serves. All of them run the same on every OS.
@@ -209,7 +211,7 @@ The commands, run from the repository root:
 
 | Command | Does |
 |---|---|
-| `just install` | The website's dependencies, with pnpm |
+| `just install` | The website's and the Worker's dependencies, with pnpm |
 | `just gen` | Generated files: Paraglide's compiled messages, later `version.json`, and the tray's strings copied into `desktop/`. The website's own check, lint, test and build run its part first, so a fresh clone passes `just check` |
 | `just models` | Regenerates `web/static/models.json` from the SDL release the engine pins, whenever that pin changes; the file is committed |
 | `just icons` | Regenerates the app's icons and the website's favicons from `shared/logo.svg`; the files are committed |
@@ -222,8 +224,9 @@ The commands, run from the repository root:
 | `just engine-build` / `just engine-test` | Publish the C# engine for Tauri, through `engine/build.cs` / run its tests |
 | `just engine-format` / `just engine-check` | `dotnet format`, with the whitespace rules for `engine/build.cs` / the same, checking only |
 | `just host-format` / `just host-check` / `just host-test` | `cargo fmt` / `cargo fmt --check` and `clippy` / `cargo test`, for the Tauri host |
-| `just verify` | Every check above: the website's, then the engine's and the host's. It stands in for CI while the repo is local, and CI runs the same thing later |
-| `just verify-web` | The website's checks alone, for a machine without .NET or Rust |
+| `just worker-format` / `just worker-check` | The Worker's Prettier / its type check (`tsc`) and format check |
+| `just verify` | Every check above: the website's and the Worker's, then the engine's and the host's. It stands in for CI while the repo is local, and CI runs the same thing later |
+| `just verify-web` | The website's and the Worker's checks alone, for a machine without .NET or Rust |
 | `just build-web` | The site, into `web/build/`: Tauri's `frontendDist`, and what wrangler deploys |
 | `just deploy-web` | `wrangler deploy`: the static assets in `web/build/` and the Worker, together |
 | `just app` | The Tauri app against the dev server, through `cargo tauri dev` |
@@ -245,8 +248,9 @@ GitHub.
   installed. So the web side must never need .NET or Rust: `just dev`, `just test`,
   `just test-e2e` and `just build-web` work without them. The engine and the host are built only
   from Tauri's hooks, `just engine-*` and `just host-*`. The Mac checks its work with
-  `just verify-web`, the website's half of `just verify`: just cannot yet tell whether a tool is
-  installed without an unstable feature, so `just verify` does not skip anything.
+  `just verify-web`, the website's and the Worker's half of `just verify`: just cannot yet tell
+  whether a tool is installed without an unstable feature, so `just verify` does not skip
+  anything.
 - **Setup** for both goes in `docs/setup.md`, written with the scaffold.
 - **Testing priority:** Chrome on Windows and Chrome on macOS come first. Safari and Firefox are
   checked too, and problems found there are logged as issues, but they are not blocking until
@@ -975,10 +979,12 @@ layer (engine, pipe, host, Channel, UI) so the contract is real before features 
 - [ ] Work out the thinned rows per second and bytes per second for an 8 kHz pad under the
       thinning rule, and write the numbers into Engine messages and Message encoding.
 - [x] The first `just deploy-web`, assets only: `worker/wrangler.jsonc` starts with just `assets`
-      (`main` and `run_worker_first` join with Feedback, when the Worker also gets its own
-      tsconfig in `just check`), with padbench.com as its custom domain and `workers_dev` and
-      `preview_urls` off from the first deploy, so no `*.workers.dev` address ever serves it.
-      `worker/check-deploy.ts` runs after every deploy (see Privacy).
+      (`main` and `run_worker_first` join with Feedback), with padbench.com as its custom domain
+      and `workers_dev` and `preview_urls` off from the first deploy, so no `*.workers.dev`
+      address ever serves it. `worker/check-deploy.ts` runs after every deploy (see Privacy).
+- [x] `just verify` checks the Worker too: `just worker-check` type-checks its TypeScript with
+      its own `tsconfig.json` and checks its formatting with its own Prettier, in
+      `just verify-web` as well, since it needs only Node.
 - [ ] The padbench.com zone gets the settings under Privacy.
 - [ ] Store prerequisites for the go/no-go checks: a Partner Center account, the name reserved, a
       placeholder app icon, and a short /privacy page, deployed.

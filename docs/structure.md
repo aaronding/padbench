@@ -104,13 +104,15 @@ checked by the website's own TypeScript and Prettier.
 
 ## `worker/`: the Cloudflare Worker
 
-The Worker behind padbench.com, a pnpm project of its own. For now it has no code: wrangler
-deploys `web/build` as its static assets, at padbench.com only. The feedback endpoint joins later,
-as plain TypeScript with Cloudflare's bindings behind one thin adapter.
+The Worker behind padbench.com, a pnpm project of its own. For now it runs no code of its own:
+wrangler deploys `web/build` as its static assets, at padbench.com only, and `check-deploy.ts`
+checks the result. The feedback endpoint joins later, as plain TypeScript with Cloudflare's
+bindings behind one thin adapter.
 
 ```
 worker/
-  package.json          wrangler, and the deploy script `just deploy-web` runs
+  package.json          wrangler, TypeScript and Prettier, with Prettier's settings; the deploy
+                        script `just deploy-web` runs, and the checks `just worker-check` runs
   pnpm-lock.yaml        the exact version of every dependency, written by pnpm
   pnpm-workspace.yaml   pnpm's settings: the one-day hold on new releases, and the only
                         dependencies allowed to run install scripts
@@ -118,6 +120,8 @@ worker/
                         address
   check-deploy.ts       run after every deploy: fails if the live pages carry an injected script,
                         a cookie or a script from another origin
+  tsconfig.json         type-checks the Worker's TypeScript, which Node runs without compiling
+  .prettierignore       what its formatter skips: wrangler's local state, the lockfile
   node_modules/         installed dependencies (ignored)
 ```
 
@@ -175,10 +179,11 @@ Each part formats itself, with its own tool and settings:
 | Part | Formatter | Command |
 |---|---|---|
 | `web/` | Prettier, with its Svelte plugin | `just format` |
+| `worker/` | Prettier | `just worker-format` |
 | `desktop/` | rustfmt | `just host-format` |
 | `engine/` | `dotnet format`, following `.editorconfig`; `build.cs`, outside any project, gets the whitespace rules | `just engine-format` |
 
-`just verify` checks all three without changing anything.
+`just verify` checks all four without changing anything.
 
 ## The root: shared by everything
 

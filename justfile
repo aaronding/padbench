@@ -1,6 +1,6 @@
 # padbench's commands. Run `just` to list them. Each one runs a part's own tool in that part's
-# folder: pnpm for web/, cargo for desktop/, dotnet for engine/. Needs just 1.38 or later, for
-# [working-directory].
+# folder: pnpm for web/ and worker/, cargo for desktop/, dotnet for engine/. Needs just 1.38 or
+# later, for [working-directory].
 
 # Every recipe line is one plain command, so any shell runs it; cmd.exe is on every Windows machine.
 set windows-shell := ["cmd.exe", "/d", "/c"]
@@ -21,15 +21,15 @@ dev:
 app:
     cargo tauri dev
 
-# Every check: the website's, then the engine's and the host's. Needs .NET and Rust.
+# Every check: the website's, the Worker's, the engine's and the host's. Needs .NET and Rust.
 [group('check')]
 verify: verify-web engine-check engine-test engine-build host-check host-test
     @echo All checks passed.
 
-# The website's checks alone, for a machine without .NET or Rust, such as a Mac.
+# The website's and the Worker's checks alone, for a machine without .NET or Rust, such as a Mac.
 [group('check')]
-verify-web: lint check test test-e2e
-    @echo Website checks passed.
+verify-web: lint check test test-e2e worker-check
+    @echo Website and Worker checks passed.
 
 # Check the website's formatting, and lint it.
 [group('check')]
@@ -60,6 +60,11 @@ test-e2e-all:
 [group('format')]
 format:
     pnpm --dir web run format
+
+# Format the Worker with its Prettier.
+[group('format')]
+worker-format:
+    pnpm --dir worker run format
 
 # Format the engine with dotnet format; build.cs, outside any project, gets the whitespace rules.
 [group('format')]
@@ -100,6 +105,12 @@ engine-build *args:
 [group('build')]
 gen:
     pnpm --dir web run gen
+
+# Type-check the Worker, and check its formatting.
+[group('worker')]
+worker-check:
+    pnpm --dir worker run check
+    pnpm --dir worker run lint
 
 # Check the engine's formatting without changing anything.
 [group('engine')]

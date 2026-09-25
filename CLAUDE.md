@@ -32,8 +32,8 @@ Run `just verify`, or `just verify-web` on the Mac, before every commit, and fix
   place.
 - **Helper programs live with the part they serve,** like `engine/build.cs`, never in a root
   scripts folder.
-- **Each part formats itself:** Prettier in `web/`, rustfmt in `desktop/`, `dotnet format` in
-  `engine/`. LF line endings everywhere.
+- **Each part formats itself:** Prettier in `web/` and `worker/`, rustfmt in `desktop/`,
+  `dotnet format` in `engine/`. LF line endings everywhere.
 - **Every string a user can read** goes through `web/messages/` (Paraglide). CSS uses logical
   properties, so right-to-left languages work.
 - **Instructions for the Mac** use official installers, never Homebrew.

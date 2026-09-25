@@ -1,0 +1,5 @@
+# Written by wrangler as it runs.
+.wrangler/
+
+# Written by pnpm, in its own style.
+pnpm-lock.yaml
