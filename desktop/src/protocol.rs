@@ -1,0 +1,308 @@
+//! The host's side of the engine protocol: the commands a page may send, the ones only the host
+//! writes, and what the host tells the page itself. `web/src/lib/input/contract.ts` defines them
+//! all; these types follow it, and `shared/protocol/` pins both against the same sample lines.
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+/// What a page may send through `engine_send`. The enum is closed on purpose: the host writes a
+/// line it serialized from one of these, never the page's own text, so a page can reach the
+/// engine only with commands the contract lists. `deny_unknown_fields` refuses anything extra,
+/// since a field the host dropped silently would reach the engine as a different command.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+pub enum PageCommand {
+    Clock { req: u32 },
+}
+
+/// What only the host writes: a page never chooses when the engine starts or stops sending to it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum HostCommand {
+    Attach {
+        req: u32,
+    },
+    Detach {
+        // Omitted rather than null: the protocol never writes null for an absent field.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        req: Option<u32>,
+    },
+}
+
+/// What the host itself tells the page, on the page's events Channel.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum HostEvent {
+    /// The engine's process ended, with its exit code when it had one.
+    EngineExited {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        code: Option<i32>,
+    },
+}
+
+/// Why the host refused an invoke. It reaches the page as the bare string the contract's
+/// `HostError` names.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HostError {
+    EngineUnavailable,
+    InvalidCommand,
+}
+
+/// Reads a page's command. Only an object can be one: serde would otherwise take a sequence such
+/// as `["clock", 1]` for an internally tagged enum, a form the protocol does not have.
+pub fn parse_page_command(value: Value) -> Result<PageCommand, HostError> {
+    if !value.is_object() {
+        return Err(HostError::InvalidCommand);
+    }
+    PageCommand::deserialize(value).map_err(|_| HostError::InvalidCommand)
+}
+
+/// `engine_attach`'s arguments, read by the host rather than by Tauri. Tauri refuses a missing or
+/// mistyped argument itself, with its own English text, before the command runs; the contract
+/// promises the page a `HostError` for every refusal, so the command takes the invoke's whole
+/// body and this reads it. The Channels arrive as the id strings Tauri's `Channel` writes.
+/// Members the host does not read are let through, as Tauri would: they reach nothing.
+#[derive(Debug, PartialEq, Eq, Deserialize)]
+pub struct AttachArgs {
+    pub channel: String,
+    pub events: String,
+    pub req: u32,
+}
+
+/// Reads `engine_attach`'s arguments from the invoke's body, which is `None` when the page
+/// invoked with bytes rather than JSON.
+pub fn parse_attach_args(body: Option<&Value>) -> Result<AttachArgs, HostError> {
+    let body = body.ok_or(HostError::InvalidCommand)?;
+    AttachArgs::deserialize(body).map_err(|_| HostError::InvalidCommand)
+}
+
+/// Reads `engine_send`'s one argument from the invoke's body, for the same reason as
+/// `parse_attach_args`, then parses it as a page command.
+pub fn parse_send_args(body: Option<&Value>) -> Result<PageCommand, HostError> {
+    let command = body
+        .and_then(|body| body.get("command"))
+        .ok_or(HostError::InvalidCommand)?;
+    parse_page_command(command.clone())
+}
+
+/// One command as the engine reads it: compact JSON and a single LF.
+pub fn command_line<T: Serialize>(command: &T) -> String {
+    // These types hold only strings and integers, so serializing them cannot fail.
+    let mut line = serde_json::to_string(command).expect("a command always serializes");
+    line.push('\n');
+    line
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+    use std::path::{Path, PathBuf};
+
+    /// The shared samples, read in place so the host is tested against the same bytes as the
+    /// engine and the UI.
+    fn samples(folder: &str) -> Vec<(String, Vec<String>)> {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../shared/protocol")
+            .join(folder);
+        let mut paths: Vec<PathBuf> = fs::read_dir(&dir)
+            .unwrap_or_else(|e| panic!("cannot read {}: {e}", dir.display()))
+            .map(|entry| entry.unwrap().path())
+            .filter(|path| path.extension().is_some_and(|ext| ext == "jsonl"))
+            .collect();
+        paths.sort();
+        paths
+            .into_iter()
+            .map(|path| {
+                let name = path.file_name().unwrap().to_string_lossy().into_owned();
+                let text = fs::read_to_string(&path).unwrap();
+                // Every file ends with a newline, and every line before it is one line of the
+                // protocol, an empty one included.
+                let body = text
+                    .strip_suffix('\n')
+                    .unwrap_or_else(|| panic!("{name} does not end with a newline"));
+                let lines = body.split('\n').map(str::to_owned).collect();
+                (name, lines)
+            })
+            .collect()
+    }
+
+    /// `engine_send`'s parse path, for a raw line. A page hands the host a parsed value, so a
+    /// line that is not JSON can never reach it; but a page could build a value that serde reads
+    /// differently from the line, so the line also goes through serde directly, which unlike
+    /// `Value` refuses a member named twice instead of keeping the last.
+    fn parse_line(line: &str) -> Result<PageCommand, HostError> {
+        let value: Value = serde_json::from_str(line).map_err(|_| HostError::InvalidCommand)?;
+        let command = parse_page_command(value)?;
+        let direct: PageCommand =
+            serde_json::from_str(line).map_err(|_| HostError::InvalidCommand)?;
+        assert_eq!(command, direct, "the two ways of reading {line} disagree");
+        Ok(command)
+    }
+
+    #[test]
+    fn reads_page_commands_and_writes_host_commands_as_the_samples_do() {
+        let mut seen = [0; 3];
+        for (name, lines) in samples("commands") {
+            for line in lines {
+                let value: Value = serde_json::from_str(&line)
+                    .unwrap_or_else(|e| panic!("{name}: {line} is not JSON: {e}"));
+                let req = value
+                    .get("req")
+                    .map(|req| u32::try_from(req.as_u64().unwrap()).unwrap());
+                match value["type"].as_str() {
+                    Some("clock") => {
+                        seen[0] += 1;
+                        let command = parse_line(&line)
+                            .unwrap_or_else(|e| panic!("{name}: refused {line}: {e:?}"));
+                        assert_eq!(command, PageCommand::Clock { req: req.unwrap() });
+                        let written: Value = serde_json::from_str(&command_line(&command)).unwrap();
+                        assert_eq!(written, value, "{name}: {line}");
+                    }
+                    Some(kind @ ("attach" | "detach")) => {
+                        assert_eq!(
+                            parse_line(&line),
+                            Err(HostError::InvalidCommand),
+                            "{name}: a page could send {line}"
+                        );
+                        let command = if kind == "attach" {
+                            seen[1] += 1;
+                            HostCommand::Attach { req: req.unwrap() }
+                        } else {
+                            seen[2] += 1;
+                            HostCommand::Detach { req }
+                        };
+                        let written: Value = serde_json::from_str(&command_line(&command)).unwrap();
+                        assert_eq!(written, value, "{name}: {line}");
+                    }
+                    _ => panic!("{name}: {line} is a command this test does not know"),
+                }
+            }
+        }
+        assert!(
+            seen.iter().all(|&n| n > 0),
+            "clock, attach, detach: {seen:?}"
+        );
+    }
+
+    #[test]
+    fn refuses_every_invalid_command_a_page_could_send() {
+        // Blank and over-long lines never reach engine_send: an invoke carries a value, and the
+        // engine alone caps line length.
+        const ENGINE_ONLY: [&str; 3] = ["blank.jsonl", "over-limit.jsonl", "far-over-limit.jsonl"];
+        let files = samples("invalid/commands");
+        assert!(files.len() > ENGINE_ONLY.len());
+        for (name, lines) in files {
+            if ENGINE_ONLY.contains(&name.as_str()) {
+                continue;
+            }
+            for line in lines {
+                assert_eq!(
+                    parse_line(&line),
+                    Err(HostError::InvalidCommand),
+                    "{name}: accepted {line}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn refuses_what_is_not_exactly_a_clock() {
+        let refused = [
+            r#"{"type":"clock","req":1,"verbose":true}"#,
+            r#"{"type":"clock","req":1.0}"#,
+            r#"{"type":"clock","req":null}"#,
+            r#"["clock",1]"#,
+            r#""clock""#,
+            "null",
+            "{}",
+        ];
+        for line in refused {
+            let value: Value = serde_json::from_str(line).unwrap();
+            assert_eq!(
+                parse_page_command(value),
+                Err(HostError::InvalidCommand),
+                "{line}"
+            );
+        }
+    }
+
+    #[test]
+    fn refuses_invoke_arguments_that_are_missing_or_mistyped() {
+        use serde_json::json;
+
+        let attach = |body: &Value| parse_attach_args(Some(body));
+        let good = json!({"channel": "__CHANNEL__:1", "events": "__CHANNEL__:2", "req": 7});
+        assert_eq!(
+            attach(&good),
+            Ok(AttachArgs {
+                channel: "__CHANNEL__:1".into(),
+                events: "__CHANNEL__:2".into(),
+                req: 7,
+            })
+        );
+        let mut refused = vec![Value::Null, json!([]), json!({})];
+        for (key, value) in [
+            ("req", json!(4_294_967_296u64)),
+            ("req", json!(1.5)),
+            ("req", json!(-1)),
+            ("req", json!("7")),
+            ("req", Value::Null),
+            ("channel", json!(1)),
+            ("events", Value::Null),
+        ] {
+            let mut body = good.clone();
+            body[key] = value;
+            refused.push(body);
+        }
+        for key in ["channel", "events", "req"] {
+            let mut body = good.clone();
+            body.as_object_mut().unwrap().remove(key);
+            refused.push(body);
+        }
+        for body in refused {
+            assert_eq!(attach(&body), Err(HostError::InvalidCommand), "{body}");
+        }
+        assert_eq!(parse_attach_args(None), Err(HostError::InvalidCommand));
+
+        let send = |body: &Value| parse_send_args(Some(body));
+        assert_eq!(
+            send(&json!({"command": {"type": "clock", "req": 3}})),
+            Ok(PageCommand::Clock { req: 3 })
+        );
+        for body in [
+            json!({}),
+            json!({"command": null}),
+            json!({"command": {"type": "clock", "req": 4_294_967_296u64}}),
+            json!({"cmd": {"type": "clock", "req": 3}}),
+            json!([{"type": "clock", "req": 3}]),
+            Value::Null,
+        ] {
+            assert_eq!(send(&body), Err(HostError::InvalidCommand), "{body}");
+        }
+        assert_eq!(parse_send_args(None), Err(HostError::InvalidCommand));
+    }
+
+    #[test]
+    fn writes_what_the_contract_says_the_page_receives() {
+        let exited = |code| serde_json::to_value(HostEvent::EngineExited { code }).unwrap();
+        assert_eq!(
+            exited(Some(3)),
+            serde_json::json!({"type": "engine_exited", "code": 3})
+        );
+        assert_eq!(exited(None), serde_json::json!({"type": "engine_exited"}));
+        assert_eq!(
+            serde_json::to_value(HostError::EngineUnavailable).unwrap(),
+            "engine_unavailable"
+        );
+        assert_eq!(
+            serde_json::to_value(HostError::InvalidCommand).unwrap(),
+            "invalid_command"
+        );
+        assert_eq!(
+            command_line(&HostCommand::Detach { req: None }),
+            "{\"type\":\"detach\"}\n"
+        );
+    }
+}
