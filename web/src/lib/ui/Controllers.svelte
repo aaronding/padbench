@@ -8,7 +8,7 @@
   import type { SourceStatus } from '$lib/input/contract';
   import { getControllers, type Announcement } from '$lib/input/controllers.svelte';
   import LivePad from './LivePad.svelte';
-  import { controlLabel, shownControls } from '$lib/model/labels';
+  import { deviceLabel, shownControls } from '$lib/model/labels';
   import Axes from './Axes.svelte';
   import { m } from '$lib/paraglide/messages.js';
 
@@ -119,7 +119,7 @@
       <!-- A controller's left is on the left in every language. -->
       <ul class="buttons" dir="ltr" aria-label={m.controller_buttons({ name })}>
         {#each shownControls(controller.info) as { kind, index, control } (control.id)}
-          {@const label = controlLabel(control)}
+          {@const label = deviceLabel(control, controller.info)}
           {@const pressed =
             kind === 'button' ? controller.pressed[index] : controller.triggers[index]}
           <li class="button" data-control={control.id} data-pressed={pressed}>

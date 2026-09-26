@@ -258,8 +258,9 @@ test('a press read through the Gamepad API shows as pressed', async ({ page }) =
 test('a trigger pulled through the Gamepad API shows as pressed', async ({ page }) => {
   await fakeGamepads(page);
   await connectGamepad(page);
+  // A Sony pad, by its vendor id, so its trigger is L2.
   const lt = page.locator('li[data-control="left_trigger"]');
-  await expect(lt.locator('.label')).toHaveText('LT');
+  await expect(lt.locator('.label')).toHaveText('L2');
   await expect(lt.locator('.raw')).toHaveText('B6');
   await expectPressed(page, 'left_trigger', false);
 
@@ -334,6 +335,19 @@ test('an Xbox pad lists the same controls in the same order from both sources', 
   await fakeEngine(app);
   await waitForEngine(app);
   await expect(labels(app)).toHaveText(XBOX_LABELS);
+});
+
+test('a Sony pad is labelled as a PlayStation pad, in its list, its readout and its drawing', async ({
+  page
+}) => {
+  await fakeGamepads(page);
+  await connectGamepad(page);
+  const labels = page.locator('li[data-control] .label');
+  await expect(labels.first()).toHaveText('✕');
+  await expect(page.locator('li[data-control="left_shoulder"] .label')).toHaveText('L1');
+  await expect(page.locator('[data-axis="right_trigger"] .label')).toHaveText('R2');
+  // PlayStation's pad has a touchpad; Xbox's does not.
+  await expect(page.locator('.pad-drawing [data-control="touchpad"]')).toHaveCount(1);
 });
 
 test('a stick moved through the Gamepad API shows how far, with its raw values, and up is up', async ({

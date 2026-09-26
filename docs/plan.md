@@ -983,7 +983,12 @@ rest of the tester (see Milestones).
   hand. Nothing a keyboard-key board reports sets it apart from other leverless boards, so only the
   picker chooses that layout, and the UI names it by its keys, not by any product. The labels come
   from the label set, Xbox, PlayStation or Nintendo, taken from the model or from the mode the board
-  presents as. A leverless board in PS4 mode shows □ △ R1 L1 on its buttons.
+  presents as. A leverless board in PS4 mode shows □ △ R1 L1 on its buttons. Until models
+  are matched (milestone 6), the vendor id chooses the set, the same from every source: Sony's
+  pads get PlayStation's, Nintendo's get Nintendo's, and every other pad Xbox's. A few products are
+  named where that would misname them: the PlayStation set's words are the DualSense's, so the
+  DualShock 4 keeps its Share and the DualShock 3 its Select and Start; and a lone Joy-Con, which
+  Chrome turns sideways, keeps Xbox's labels, since Nintendo's would name every button wrongly.
 - **A pad is drawn for its labels.** Each label set's pad borrows its family's layout: where the
   sticks, d-pad and small buttons sit, and the kind of d-pad. Its grips follow the family too, as
   the families' own pads differ most there: slimmest on the Nintendo pad, broadest on the Xbox
@@ -1337,11 +1342,13 @@ In the order of work, which the decoders' order sets (see WebHID: opt-in advance
 - [x] The controller drawings (see Controller drawings), designed in another session and merged
       in: the drawings in `web/src/lib/ui/pad/`, the label sets in
       `web/src/lib/model/controls.ts`, and the test that each drawing carries its controls once.
-- [x] The drawing on the tester page, driven by live input, beside the list of buttons: for now
-      every pad as a pad with Xbox labels (alpha 3, and alpha 4, `web-v0.1.0-alpha.4`, which fixes
+- [x] The drawing on the tester page, driven by live input, beside the list of buttons, first as a
+      pad with Xbox labels for every pad (alpha 3, and alpha 4, `web-v0.1.0-alpha.4`, which fixes
       the drawing coming out black in the production build).
 - [x] More drawings (see Controller drawings): the fight pad, the retro six-button pad, the
       GameCube-style pad, and back buttons on pads.
+- [x] The label set chosen by vendor until milestone 6 matches models (see Controller drawings),
+      in the list of controls, the axes readout and the drawing.
 - [ ] The drawings driven by live input on the tester page, with the layout picker (see Controller
       drawings) on the website and in the app alike, remembered per device.
       Reviewed in light and dark, pressed and at rest, and at phone width, where the stick labels

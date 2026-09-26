@@ -1,8 +1,9 @@
 <!--
   The controller drawing, driven by one controller's input: presses light its buttons, triggers
   fill with their pull and light past the press point, and sticks move, their gate ring lit while
-  off centre. For now every pad is drawn as a pad with Xbox labels; the layout picker and layout
-  detection come later (docs/plan.md, milestones 5 and 6).
+  off centre. For now every pad is drawn as a pad, with the label set its vendor gives
+  (model/labels.ts); the layout picker and layout detection come later (docs/plan.md, milestones 5
+  and 6).
 
   The drawing is built once and never rebuilt: a loop on each animation frame writes classes and
   custom properties straight onto its parts, only when they change, as the drawing asks (see
@@ -13,6 +14,7 @@
   import { onMount } from 'svelte';
   import { normalizeAxis, type DeviceInfo } from '$lib/input/contract';
   import type { Controller } from '$lib/input/controllers.svelte';
+  import { labelSetOf } from '$lib/model/labels';
   import { isTrigger } from '$lib/model/triggers';
   import PadDrawing from './pad/PadDrawing.svelte';
 
@@ -113,7 +115,7 @@
 </script>
 
 <div class="live-pad" bind:this={root}>
-  <PadDrawing layout="pad" labels="xbox" />
+  <PadDrawing layout="pad" labels={labelSetOf(controller.info)} />
 </div>
 
 <style>
