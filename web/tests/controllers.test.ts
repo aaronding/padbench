@@ -495,3 +495,25 @@ test('the controller drawing follows a press, a stick and a trigger', async ({ p
   await expect(drawn('[data-control="left_trigger"]')).toHaveCSS('--value', '0.5');
   await expect(drawn('[data-control="left_trigger"]')).toHaveClass(/pressed/);
 });
+
+// The built site's CSS, not the dev server's, is what broke once: a build for older browsers
+// rewrote light-dark() so that every colour of the drawing came out invalid, and SVG drew it all
+// black. So this checks real colours, in both schemes.
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`the controller drawing is drawn in its colours, in ${colorScheme} mode`, async ({
+    page
+  }) => {
+    await page.emulateMedia({ colorScheme });
+    await fakeGamepads(page);
+    await connectGamepad(page);
+    const fill = (selector: string) =>
+      page
+        .locator(`.live-pad ${selector}`)
+        .first()
+        .evaluate((el) => getComputedStyle(el).fill);
+    const black = 'rgb(0, 0, 0)';
+    expect(await fill('.body')).not.toBe(black);
+    expect(await fill('[data-control="south"] .cap')).not.toBe(black);
+    expect(await fill('.body')).not.toBe(await fill('[data-control="south"] .cap'));
+  });
+}

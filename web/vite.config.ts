@@ -31,6 +31,14 @@ export default defineConfig({
   // Keep Rust's compile errors visible when the Tauri CLI runs this dev server.
   clearScreen: false,
 
+  // The minimum browsers, which light-dark() already requires (docs/plan.md, Stack). Without
+  // them, the build assumes older browsers and rewrites light-dark() into a form that works only
+  // on a page declaring color-scheme, which turned the controller drawing black.
+  build: {
+    target: ['chrome123', 'edge123', 'safari17.5', 'firefox120'],
+    cssTarget: ['chrome123', 'edge123', 'safari17.5', 'firefox120']
+  },
+
   test: {
     expect: { requireAssertions: true },
     projects: [
