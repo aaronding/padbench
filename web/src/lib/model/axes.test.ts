@@ -2,7 +2,14 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { type AxisInfo, type DeviceMessage } from '$lib/input/contract';
 import { gamepadLayout } from '$lib/input/gamepad';
-import { POSITION_STEPS, axisGroups, positionStep, positionText } from './axes';
+import {
+  POSITION_STEPS,
+  axisGroups,
+  percentFormat,
+  positionStep,
+  positionText,
+  readoutFraction
+} from './axes';
 
 // The engine's declarations, from the samples every side's tests read.
 const devices = new URL('../../../../shared/protocol/messages/devices.jsonl', import.meta.url);
@@ -143,5 +150,64 @@ describe('positionText', () => {
     for (let step = -POSITION_STEPS; step <= POSITION_STEPS; step++) {
       expect(Number(positionText(step))).toBeCloseTo(step / POSITION_STEPS, 10);
     }
+  });
+});
+
+describe('readoutFraction', () => {
+  const [leftx, lefty, , , leftTrigger] = xinput.axes;
+  const browser = standardPad(6).axes;
+
+  it("counts a stick pushed up as positive, from XInput's up-positive integers", () => {
+    expect(readoutFraction(lefty, 32767, true)).toBe(1);
+    expect(readoutFraction(lefty, -32768, true)).toBe(-1);
+    expect(readoutFraction(leftx, 32767, false)).toBe(1);
+    expect(readoutFraction(leftx, -32768, false)).toBe(-1);
+  });
+
+  it("counts a stick pushed up as positive, from the Gamepad API's up-negative fractions", () => {
+    expect(readoutFraction(browser[1], -1, true)).toBe(1);
+    expect(readoutFraction(browser[1], 0.5, true)).toBe(-0.5);
+    expect(readoutFraction(browser[0], 0.25, false)).toBe(0.25);
+  });
+
+  it('reads a trigger from 0 at rest to 1 pulled all the way, from either source', () => {
+    expect(readoutFraction(leftTrigger, 0, false)).toBe(0);
+    expect(readoutFraction(leftTrigger, 255, false)).toBe(1);
+    expect(readoutFraction(browser[4], 0.5, false)).toBe(0.5);
+  });
+
+  it('leaves any other axis, and half a stick, as normalizeAxis gives it', () => {
+    expect(readoutFraction(browser[6], -0.5, false)).toBe(-0.5);
+    expect(readoutFraction(lefty, 32767, false)).toBe(-1);
+  });
+
+  it('does not clamp a value past its range', () => {
+    expect(readoutFraction(browser[0], 1.2, false)).toBeCloseTo(1.2, 10);
+    expect(readoutFraction(browser[1], -1.2, true)).toBeCloseTo(1.2, 10);
+  });
+});
+
+describe('percentFormat', () => {
+  const percent = percentFormat('en');
+  const [, lefty, , , leftTrigger] = xinput.axes;
+
+  it('writes a percentage to a tenth', () => {
+    expect(percent.format(readoutFraction(leftTrigger, 128, false))).toBe('50.2%');
+    expect(percent.format(readoutFraction(lefty, 32767, true))).toBe('100%');
+    expect(percent.format(-12000 / 32768)).toBe('-36.6%');
+    expect(percent.format(0.18)).toBe('18%');
+  });
+
+  it('never writes −0%', () => {
+    // A stick's y at rest is flipped to −0.
+    expect(Object.is(readoutFraction(lefty, 0, true), -0)).toBe(true);
+    expect(percent.format(readoutFraction(lefty, 0, true))).toBe('0%');
+    expect(percent.format(-0)).toBe('0%');
+    expect(percent.format(-0.0004)).toBe('0%');
+  });
+
+  it('writes a value past its range as more than 100%', () => {
+    expect(percent.format(1.2)).toBe('120%');
+    expect(percent.format(-3)).toBe('-300%');
   });
 });

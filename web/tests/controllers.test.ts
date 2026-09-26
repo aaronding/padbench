@@ -221,7 +221,7 @@ async function dotOffset(page: Page, side: 'left' | 'right'): Promise<{ x: numbe
   });
 }
 
-/** An axis's raw value as the readout shows it. */
+/** An axis's value as the readout shows it: a percentage, then the raw value in brackets. */
 function axisValue(page: Page, axis: string) {
   return page.locator(`[data-axis="${axis}"] .value`);
 }
@@ -336,7 +336,7 @@ test('an Xbox pad lists the same controls in the same order from both sources', 
   await expect(labels(app)).toHaveText(XBOX_LABELS);
 });
 
-test('a stick moved through the Gamepad API shows its raw values, and up is up', async ({
+test('a stick moved through the Gamepad API shows how far, with its raw values, and up is up', async ({
   page
 }) => {
   await fakeGamepads(page);
@@ -345,35 +345,38 @@ test('a stick moved through the Gamepad API shows its raw values, and up is up',
   await expect(left.locator('figcaption')).toHaveText('Left stick');
   await expect(left.locator('[data-axis="leftx"] .raw')).toHaveText('A0');
   await expect(left.locator('[data-axis="lefty"] .raw')).toHaveText('A1');
-  await expect(axisValue(page, 'leftx')).toHaveText('0');
-  await expect(axisValue(page, 'lefty')).toHaveText('0');
+  await expect(axisValue(page, 'leftx')).toHaveText('0% (0)');
+  await expect(axisValue(page, 'lefty')).toHaveText('0% (0)');
   expect(await dotOffset(page, 'left')).toEqual({ x: 0, y: 0 });
 
-  // The Gamepad API's up is negative, and the dot goes up.
+  // The Gamepad API's up is negative: the dot goes up, and the percentage counts up as positive,
+  // as it does for the same pad read through the engine.
   await page.evaluate(() => (window as unknown as Fakes).fakePad.tilt(1, -1));
-  await expect(axisValue(page, 'lefty')).toHaveText('-1');
+  await expect(axisValue(page, 'lefty')).toHaveText('100% (-1)');
   await expect.poll(async () => (await dotOffset(page, 'left')).y).toBeLessThan(-20);
   expect((await dotOffset(page, 'left')).x).toBe(0);
 
-  // Right, by the float the API gives, shown to four places.
+  // Right, by the float the API gives, shown raw to four places.
   await page.evaluate(() => (window as unknown as Fakes).fakePad.tilt(0, 0.123456789));
-  await expect(axisValue(page, 'leftx')).toHaveText('0.1235');
+  await expect(axisValue(page, 'leftx')).toHaveText('12.3% (0.1235)');
   await expect.poll(async () => (await dotOffset(page, 'left')).x).toBeGreaterThan(0);
 
   // The other stick has not moved.
   expect(await dotOffset(page, 'right')).toEqual({ x: 0, y: 0 });
-  await expect(axisValue(page, 'rightx')).toHaveText('0');
+  await expect(axisValue(page, 'rightx')).toHaveText('0% (0)');
 
   // A trigger's raw value is its button's, from 0 to 1.
   await expect(page.locator('[data-axis="left_trigger"] .raw')).toHaveText('B6');
   await page.evaluate(() => (window as unknown as Fakes).fakePad.pull(6, 0.5));
-  await expect(axisValue(page, 'left_trigger')).toHaveText('0.5');
+  await expect(axisValue(page, 'left_trigger')).toHaveText('50% (0.5)');
 
   // Nothing in the readout is a live region, so a moving stick is not read out every frame.
   await expect(page.locator('.readout [aria-live]')).toHaveCount(0);
 });
 
-test('an axis row from the engine shows its raw integers, and up is up', async ({ page }) => {
+test('an axis row from the engine shows how far, with its raw integers, and up is up', async ({
+  page
+}) => {
   await fakeEngine(page);
   await waitForEngine(page);
   const left = page.locator('[data-stick="left"]');
@@ -383,14 +386,15 @@ test('an axis row from the engine shows its raw integers, and up is up', async (
   await expect(page.locator('[data-axis="left_trigger"] .raw')).toHaveText('bLeftTrigger');
   await expect(page.getByText('the solid mark is where it counts as pressed (18%')).toBeVisible();
 
-  // XInput's up is positive, which the engine declares inverted: the dot still goes up.
+  // XInput's up is positive, which the engine declares inverted: the dot still goes up, and the
+  // percentage reads as it does for the same pad in the browser.
   await page.evaluate(() =>
     (window as unknown as Fakes).fakeEngine.move([-12000, 32767, 0, 0, 128, 0])
   );
-  await expect(axisValue(page, 'leftx')).toHaveText('-12000');
-  await expect(axisValue(page, 'lefty')).toHaveText('32767');
-  await expect(axisValue(page, 'left_trigger')).toHaveText('128');
-  await expect(axisValue(page, 'right_trigger')).toHaveText('0');
+  await expect(axisValue(page, 'leftx')).toHaveText('-36.6% (-12000)');
+  await expect(axisValue(page, 'lefty')).toHaveText('100% (32767)');
+  await expect(axisValue(page, 'left_trigger')).toHaveText('50.2% (128)');
+  await expect(axisValue(page, 'right_trigger')).toHaveText('0% (0)');
   const offset = await dotOffset(page, 'left');
   expect(offset.y).toBeLessThan(-20);
   expect(offset.x).toBeLessThan(0);
@@ -414,12 +418,12 @@ test('a stick pushed all the way does not make the page scroll sideways', async 
       const root = document.documentElement;
       return root.scrollWidth - root.clientWidth;
     });
-  await expect(axisValue(page, 'rightx')).toHaveText('0');
+  await expect(axisValue(page, 'rightx')).toHaveText('0% (0)');
   const atRest = await overflow();
 
   await page.evaluate(() => (window as unknown as Fakes).fakePad.tilt(0, 1));
   await page.evaluate(() => (window as unknown as Fakes).fakePad.tilt(2, 1));
-  await expect(axisValue(page, 'rightx')).toHaveText('1');
+  await expect(axisValue(page, 'rightx')).toHaveText('100% (1)');
   await expect.poll(async () => (await dotOffset(page, 'right')).x).toBeGreaterThan(20);
   expect(await overflow()).toBe(atRest);
 });
@@ -433,5 +437,5 @@ test('a pad the browser cannot map names its axes for what they are', async ({ p
   await expect(group.locator('[data-stick]')).toHaveCount(0);
   await expect(group.locator('.raw')).toHaveText(['A0', 'A1', 'A2']);
   await page.evaluate(() => (window as unknown as Fakes).fakePad.tilt(2, -0.5));
-  await expect(axisValue(page, 'axis2')).toHaveText('-0.5');
+  await expect(axisValue(page, 'axis2')).toHaveText('-50% (-0.5)');
 });

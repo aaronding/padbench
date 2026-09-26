@@ -1,9 +1,10 @@
 // Axes as the readout shows them: the sticks, each an x and a y axis drawn together, the triggers,
-// and whatever else a pad has, each as a raw value. A stick is only drawn when the device has both
-// of its axes; half a stick is shown as a plain value, since a dot that can only move one way
-// would look like a stick that is stuck.
+// and whatever else a pad has, each listed on its own. A stick is only drawn when the device has
+// both of its axes; half a stick is listed as a plain value, since a dot that can only move one way
+// would look like a stick that is stuck. Every value reads as a percentage, the same whichever
+// source reads the pad, with the source's raw value beside it.
 
-import type { AxisInfo, StandardAxisId } from '$lib/input/contract';
+import { normalizeAxis, type AxisInfo, type StandardAxisId } from '$lib/input/contract';
 import { TRIGGERS, isTrigger } from './triggers';
 
 export type StickSide = 'left' | 'right';
@@ -80,4 +81,30 @@ export function positionStep(value: number, lowest: -1 | 0 = -1): number {
 /** A step's text, for a CSS custom property. */
 export function positionText(step: number): string {
   return POSITION_TEXT[step + POSITION_STEPS];
+}
+
+/**
+ * An axis's value as the readout's percentage shows it, as a fraction: the same for a pad
+ * whichever source reads it, since it comes from `normalizeAxis`. A stick's y (`stickY`) is
+ * flipped so that up is positive, as it is for the dot, because a person reads a stick pushed up
+ * as a positive amount. SDL and the Gamepad API count down as positive and XInput counts up as
+ * positive, so the raw value beside it, which keeps its source's own sign, can disagree with it.
+ * A stick's x, a trigger and any other axis are as `normalizeAxis` gives them.
+ */
+export function readoutFraction(axis: AxisInfo, value: number, stickY: boolean): number {
+  const normalized = normalizeAxis(axis, value);
+  return stickY ? -normalized : normalized;
+}
+
+/**
+ * How the readout writes a fraction as a percentage in `locale`: to a tenth of a percent, and with
+ * no sign on a value that rounds to zero, so a stick at rest does not flicker between 0% and −0%.
+ * Nothing is clamped, so a worn stick can read past 100%.
+ */
+export function percentFormat(locale: string): Intl.NumberFormat {
+  return new Intl.NumberFormat(locale, {
+    style: 'percent',
+    maximumFractionDigits: 1,
+    signDisplay: 'negative'
+  });
 }

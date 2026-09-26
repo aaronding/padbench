@@ -1,15 +1,25 @@
 <!--
-  A controller's axes as the device reports them: each stick as a dot in a square beside its raw x
-  and y, each trigger as a bar beside its raw value, with the points where it counts as pressed and
-  released, and any other axis as a raw value. Values change up to every frame, so they never pass
-  through Svelte: the markup is built from the device's description alone, and a frame loop writes
-  the latest values straight into it, touching only the ones that moved.
+  A controller's axes as the device reports them: each stick as a dot in a square beside its x and
+  y, each trigger as a bar beside its value, with the points where it counts as pressed and
+  released, and any other axis as a value. Each value reads as a percentage, which is the same for
+  a pad whichever source reads it, with the source's raw value after it, which is not: the app's
+  engine gives XInput's integers and the browser the Gamepad API's fractions, each with its own
+  sign for up. Values change up to every frame, so they never pass through Svelte: the markup is
+  built from the device's description alone, and a frame loop writes the latest values straight
+  into it, touching only the ones that moved.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
   import { TRIGGER_PRESS, TRIGGER_RELEASE, normalizeAxis } from '$lib/input/contract';
   import type { Controller } from '$lib/input/controllers.svelte';
-  import { axisGroups, positionStep, positionText, type StickSide } from '$lib/model/axes';
+  import {
+    axisGroups,
+    percentFormat,
+    positionStep,
+    positionText,
+    readoutFraction,
+    type StickSide
+  } from '$lib/model/axes';
   import { controlLabel } from '$lib/model/labels';
   import { isTrigger } from '$lib/model/triggers';
   import { m } from '$lib/paraglide/messages.js';
@@ -18,6 +28,8 @@
   let { controller, name }: { controller: Controller; name: string } = $props();
 
   const groups = $derived(axisGroups(controller.info.axes));
+  /** The axes that are a stick's y, whose percentage counts up as positive. */
+  const stickYs = $derived(new Set(groups.sticks.map((stick) => stick.y)));
 
   const stickCaption: Record<StickSide, () => string> = {
     left: m.stick_left,
@@ -37,7 +49,8 @@
     maximumFractionDigits: 4,
     signDisplay: 'negative'
   });
-  const percentFormat = new Intl.NumberFormat(getLocale(), { style: 'percent' });
+  // Every percentage on the readout, the thresholds included, written one way.
+  const percent = percentFormat(getLocale());
 
   // What the frame loop writes to, by axis index, bound by the markup: each axis's value, and the
   // element whose --at is its position. A stick's two axes move nested elements, the outer across
@@ -68,7 +81,10 @@
       written[i] = value;
       const text = values[i];
       if (text) {
-        const formatted = rawFormat.format(value);
+        const formatted = m.axis_value({
+          percent: percent.format(readoutFraction(info[i], value, stickYs.has(i))),
+          raw: rawFormat.format(value)
+        });
         // Rewriting the text node, rather than textContent, keeps the element's one child.
         if (text.firstChild) text.firstChild.nodeValue = formatted;
         else text.textContent = formatted;
@@ -164,8 +180,8 @@
   {#if groups.triggers.length > 0}
     <p class="thresholds">
       {m.trigger_thresholds({
-        press: percentFormat.format(TRIGGER_PRESS),
-        release: percentFormat.format(TRIGGER_RELEASE)
+        press: percent.format(TRIGGER_PRESS),
+        release: percent.format(TRIGGER_RELEASE)
       })}
     </p>
   {/if}
@@ -200,10 +216,11 @@
       opacity: 0.75;
     }
 
-    /* Tabular digits and a fixed width, so a moving value does not shake what is beside it. */
+    /* Tabular digits and a fixed width, as wide as a percentage and a raw value usually are
+       together, so a moving value does not shake what is beside it. */
     .value {
       margin: 0;
-      min-inline-size: 7ch;
+      min-inline-size: 16ch;
       font-family: ui-monospace, monospace;
       font-variant-numeric: tabular-nums;
       text-align: end;
