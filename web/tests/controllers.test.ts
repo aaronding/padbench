@@ -69,7 +69,7 @@ async function afterPoll(page: Page): Promise<void> {
 }
 
 async function expectPressed(page: Page, control: string, pressed: boolean): Promise<void> {
-  const chip = page.locator(`[data-control="${control}"]`);
+  const chip = page.locator(`li[data-control="${control}"]`);
   await expect(chip).toHaveAttribute('data-pressed', String(pressed));
   if (pressed) await expect(chip).toContainText('pressed');
   else await expect(chip).not.toContainText('pressed');
@@ -209,7 +209,7 @@ async function fakeEngine(page: Page): Promise<void> {
 
 /** Where a stick's dot is from the centre of its square, in pixels: right and down are positive. */
 async function dotOffset(page: Page, side: 'left' | 'right'): Promise<{ x: number; y: number }> {
-  return page.locator(`[data-stick="${side}"] .gate`).evaluate((gate) => {
+  return page.locator(`.readout [data-stick="${side}"] .gate`).evaluate((gate) => {
     const square = gate.getBoundingClientRect();
     const dot = gate.querySelector('.dot')!.getBoundingClientRect();
     // Whole pixels, and + 0 so that a hair left of centre reads as 0 rather than -0.
@@ -258,7 +258,7 @@ test('a press read through the Gamepad API shows as pressed', async ({ page }) =
 test('a trigger pulled through the Gamepad API shows as pressed', async ({ page }) => {
   await fakeGamepads(page);
   await connectGamepad(page);
-  const lt = page.locator('[data-control="left_trigger"]');
+  const lt = page.locator('li[data-control="left_trigger"]');
   await expect(lt.locator('.label')).toHaveText('LT');
   await expect(lt.locator('.raw')).toHaveText('B6');
   await expectPressed(page, 'left_trigger', false);
@@ -308,7 +308,7 @@ test('a press read through the engine shows as pressed', async ({ page }) => {
 test('a trigger pulled through the engine shows as pressed', async ({ page }) => {
   await fakeEngine(page);
   await waitForEngine(page);
-  const lt = page.locator('[data-control="left_trigger"]');
+  const lt = page.locator('li[data-control="left_trigger"]');
   await expect(lt.locator('.label')).toHaveText('LT');
   await expect(lt.locator('.raw')).toHaveText('bLeftTrigger');
   await expectPressed(page, 'left_trigger', false);
@@ -323,7 +323,7 @@ test('an Xbox pad lists the same controls in the same order from both sources', 
   page,
   context
 }) => {
-  const labels = (on: Page) => on.locator('[data-control] .label');
+  const labels = (on: Page) => on.locator('li[data-control] .label');
 
   await fakeGamepads(page, XBOX_360);
   await connectGamepad(page);
@@ -341,7 +341,7 @@ test('a stick moved through the Gamepad API shows how far, with its raw values, 
 }) => {
   await fakeGamepads(page);
   await connectGamepad(page);
-  const left = page.locator('[data-stick="left"]');
+  const left = page.locator('.readout [data-stick="left"]');
   await expect(left.locator('figcaption')).toHaveText('Left stick');
   await expect(left.locator('[data-axis="leftx"] .raw')).toHaveText('A0');
   await expect(left.locator('[data-axis="lefty"] .raw')).toHaveText('A1');
@@ -379,7 +379,7 @@ test('an axis row from the engine shows how far, with its raw integers, and up i
 }) => {
   await fakeEngine(page);
   await waitForEngine(page);
-  const left = page.locator('[data-stick="left"]');
+  const left = page.locator('.readout [data-stick="left"]');
   await expect(left.locator('[data-axis="leftx"] .raw')).toHaveText('sThumbLX');
   await expect(left.locator('[data-axis="lefty"] .raw')).toHaveText('sThumbLY');
   await expect(page.locator('[data-axis="left_trigger"] .label')).toHaveText('LT');
@@ -470,4 +470,28 @@ test('A B X Y Y B A on the pad shows the debugging details, and again hides them
 
   await sequence();
   await expect(details).toBeHidden();
+});
+
+test('the controller drawing follows a press, a stick and a trigger', async ({ page }) => {
+  await fakeGamepads(page);
+  await connectGamepad(page);
+  const drawn = (selector: string) => page.locator(`.live-pad ${selector}`);
+  await expect(drawn('[data-control="south"]')).not.toHaveClass(/pressed/);
+
+  await page.evaluate(() => (window as unknown as Fakes).fakePad.press(0, true));
+  await expect(drawn('[data-control="south"]')).toHaveClass(/pressed/);
+  await page.evaluate(() => (window as unknown as Fakes).fakePad.press(0, false));
+  await expect(drawn('[data-control="south"]')).not.toHaveClass(/pressed/);
+
+  // The left stick pushed right: the knob moves right, and the gate ring lights.
+  await page.evaluate(() => (window as unknown as Fakes).fakePad.tilt(0, 1));
+  await expect(drawn('[data-stick="left"]')).toHaveClass(/moved/);
+  await expect(drawn('[data-stick="left"]')).toHaveCSS('--x', '1');
+  await page.evaluate(() => (window as unknown as Fakes).fakePad.tilt(0, 0));
+  await expect(drawn('[data-stick="left"]')).not.toHaveClass(/moved/);
+
+  // LT half pulled: filled halfway, and pressed, being past the press point.
+  await page.evaluate(() => (window as unknown as Fakes).fakePad.pull(6, 0.5));
+  await expect(drawn('[data-control="left_trigger"]')).toHaveCSS('--value', '0.5');
+  await expect(drawn('[data-control="left_trigger"]')).toHaveClass(/pressed/);
 });

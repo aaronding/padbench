@@ -7,6 +7,7 @@
 <script lang="ts">
   import type { SourceStatus } from '$lib/input/contract';
   import { getControllers, type Announcement } from '$lib/input/controllers.svelte';
+  import LivePad from './LivePad.svelte';
   import { controlLabel, shownControls } from '$lib/model/labels';
   import Axes from './Axes.svelte';
   import { m } from '$lib/paraglide/messages.js';
@@ -114,6 +115,7 @@
           </dl>
         </details>
       {/if}
+      <LivePad {controller} />
       <!-- A controller's left is on the left in every language. -->
       <ul class="buttons" dir="ltr" aria-label={m.controller_buttons({ name })}>
         {#each shownControls(controller.info) as { kind, index, control } (control.id)}

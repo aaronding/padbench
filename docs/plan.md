@@ -1194,6 +1194,8 @@ it shows in a browser what otherwise needs the app. See WebHID: opt-in advanced 
 - [x] The controller drawings (see Controller drawings), designed in another session and merged
       in: the drawings in `web/src/lib/ui/pad/`, the label sets in
       `web/src/lib/model/controls.ts`, and the test that each drawing carries its controls once.
+- [x] The drawing on the tester page, driven by live input, beside the list of buttons: for now
+      every pad as a pad with Xbox labels (alpha 3, `web-v0.1.0-alpha.3`).
 - [ ] The drawings driven by live input on the tester page, with the layout picker (pad, arcade
       stick, leverless, leverless with keyboard keys), remembered per device. Reviewed in light and
       dark, pressed and at rest, and at phone width, where the stick labels and the small buttons
