@@ -119,6 +119,7 @@
       <figure class="stick" data-stick={stick.side}>
         <figcaption dir={textDir}>{stickCaption[stick.side]()}</figcaption>
         <div class="gate" aria-hidden="true">
+          <div class="full"></div>
           <div class="across" bind:this={movers[stick.x]}>
             <div class="dot" bind:this={movers[stick.y]}></div>
           </div>
@@ -239,7 +240,9 @@
     }
 
     /* The square a stick moves in, with its centre marked. The dot reaches its edges at full
-       travel. */
+       travel on each axis, and the circle at full travel in any direction: a pad whose stick
+       reaches past it in the diagonals, as a DualSense's does, reports a squarer range than a
+       circle. */
     .gate {
       --gate: 6rem;
       --dot: 0.8rem;
@@ -249,6 +252,14 @@
       block-size: var(--gate);
       border: 2px solid currentColor;
       border-radius: 0.4rem;
+    }
+
+    .full {
+      position: absolute;
+      inset: calc(var(--dot) / 2);
+      border: 1px dashed currentColor;
+      border-radius: 50%;
+      opacity: 0.5;
     }
 
     .gate::before,
