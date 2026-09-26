@@ -1057,11 +1057,13 @@ they have. The Windows app is tested locally and not released.
 - [x] The website's version is `0.1.0-alpha.1` in `web/package.json`, and the commit is tagged
       `web-v0.1.0-alpha.1`. Tags name the part they release, since the website and the app each
       have their own version.
-- [ ] `just deploy-web` to padbench.com, whose check after the deploy finds nothing injected. A
+- [x] `just deploy-web` to padbench.com, whose check after the deploy finds nothing injected. A
       preview address (`preview.padbench.com`, a second wrangler environment) waits until a
       release needs trying before it replaces the live site.
-- [ ] Problems found on other devices, browsers and pads are logged as issues. Safari, Firefox and
+- [x] Problems found on other devices, browsers and pads are logged as issues. Safari, Firefox and
       phones are not blocking yet (see milestone 8).
+- [x] Alpha 2, `web-v0.1.0-alpha.2`: the fixes from alpha 1's testing that were small, and
+      debugging details a tester can show with A B X Y Y B A and copy into an issue.
 
 ### 4. WebHID advanced mode
 
