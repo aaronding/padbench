@@ -1397,8 +1397,8 @@ layer (engine, pipe, host, Channel, UI) so the contract is real before features 
 - [x] `just verify` checks the Worker too: `just worker-check` type-checks its TypeScript with
       its own `tsconfig.json` and checks its formatting with its own Prettier, in
       `just verify-web` as well, since it needs only Node.
-- [ ] The padbench.com zone gets the settings under Privacy.
-- [ ] A short /privacy page, deployed.
+- [ ] The padbench.com zone gets the settings under Privacy, before the first release (#10).
+- [ ] A short /privacy page, deployed before the first release (#11).
 - [x] **Done when:** one pad's presses show in the same component from Chrome and from the app; one
       `shared/protocol/` sample passes both a Vitest and a C# test; and `just build-app` produces an
       installer whose NativeAOT engine runs from the installed location.
