@@ -17,6 +17,7 @@ import type {
   InputSink,
   Micros,
   RateMeasurement,
+  RawReport,
   SourceKind,
   SourceStatus
 } from './contract';
@@ -33,6 +34,12 @@ export class Controller {
   axes: number[];
   /** Button changes so far. Not reactive. */
   changeCount: number;
+  /** The latest report rate, once a second from a source that counts it. */
+  rate: RateMeasurement | undefined = $state.raw();
+  /** The latest report of each report id, as the device sent it, from a source that sees them.
+   * Not reactive: the raw report view reads it on its own frame. */
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity
+  readonly reports = new Map<number, RawReport>();
   /** Tells it apart from other connected pads with the same name, or none (see `numbered`). */
   readonly number: number;
   /** Watches this pad's presses for the sequence that shows the details. Not reactive. */
@@ -64,6 +71,8 @@ export class Controller {
     this.triggers = pressedTriggers(info, this.#triggerState);
     this.axes = [...state.axes];
     this.changeCount = state.changeCount;
+    // A new description can mean other reports, such as a Bluetooth pad's full ones.
+    this.reports.clear();
   }
 
   /** Input went missing. */
@@ -86,6 +95,11 @@ export class Controller {
       if (this.triggers[axes[i]] !== pressed[i]) this.triggers[axes[i]] = pressed[i];
     }
   }
+}
+
+/** Two devices a source reports under one name, which only a number tells apart. */
+function sameName(a: DeviceInfo, b: DeviceInfo): boolean {
+  return a.source === b.source && a.name === b.name;
 }
 
 function heldButtons(info: DeviceInfo, state: DeviceState): boolean[] {
@@ -111,6 +125,9 @@ export type Announcement =
       xinput: boolean;
       /** The controller's number, shown when it is above 1. */
       number: number;
+      /** The source it came through, since a pad joining or leaving advanced mode is the same
+       * pad the Gamepad API still reads. */
+      source: SourceKind;
     }
   | { id: number; kind: 'details_shown' | 'details_hidden' };
 
@@ -120,11 +137,16 @@ const DETAILS_KEY = 'padbench.details';
 /** Announcements kept in the live region: enough for a snapshot of several pads at once. */
 const ANNOUNCEMENTS_KEPT = 8;
 
+/** Two sources reading one pad, the Gamepad API and WebHID, see its sequence end this close
+ * together, in page microseconds; the same sequence counts once. */
+const SAME_SEQUENCE_US = 500_000;
+
 export class Controllers implements InputSink {
-  /** Connected devices, in the order they connected. */
+  /** Connected devices, in the order they connected, from every source. */
   devices: Controller[] = $state([]);
-  source: SourceKind | undefined = $state();
-  sourceStatus: SourceStatus | undefined = $state();
+  /** Each running source's status, by kind. The page can run several at once: the Gamepad API,
+   * and WebHID's advanced mode beside it. */
+  sources: Partial<Record<SourceKind, SourceStatus>> = $state({});
   /** The latest announcements, oldest first. */
   announcements: Announcement[] = $state([]);
   /** Whether the debugging details, such as what each source reported, are shown. Off until a
@@ -135,11 +157,17 @@ export class Controllers implements InputSink {
   // eslint-disable-next-line svelte/prefer-svelte-reactivity
   #byId = new Map<DeviceId, Controller>();
   #announced = 0;
+  /** Which controller last toggled the details, and when. */
+  #toggled: { by: Controller; t: Micros } | undefined;
 
   connected(device: DeviceInfo, state: DeviceState): void {
-    // The lowest number no connected pad of the same name has, so two unnamed pads, or two of
-    // one model, can be told apart; a pad keeps its number while it stays connected.
-    const taken = this.devices.filter((c) => c.info.name === device.name).map((c) => c.number);
+    // The lowest number no connected pad of the same name from the same source has, so two
+    // unnamed pads, or two of one model, can be told apart within what one source shows; a pad
+    // keeps its number while it stays connected. Each source numbers its own pads, so one pad
+    // read by two sources is not "2" through the second, but two pads of one model can be
+    // numbered differently by each: numbers do not say which pad is which across sources, which
+    // linking them (the comparison view) will.
+    const taken = this.devices.filter((c) => sameName(c.info, device)).map((c) => c.number);
     let number = 1;
     while (taken.includes(number)) number++;
     const controller = new Controller(device, state, number);
@@ -152,7 +180,7 @@ export class Controllers implements InputSink {
   numbered(controller: Controller): boolean {
     return (
       controller.number > 1 ||
-      this.devices.some((c) => c !== controller && c.info.name === controller.info.name)
+      this.devices.some((c) => c !== controller && sameName(c.info, controller.info))
     );
   }
 
@@ -187,7 +215,8 @@ export class Controllers implements InputSink {
       kind,
       name,
       xinput,
-      number: controller.number
+      number: controller.number,
+      source: controller.info.source
     });
     if (this.announcements.length > ANNOUNCEMENTS_KEPT) this.announcements.shift();
   }
@@ -196,22 +225,32 @@ export class Controllers implements InputSink {
     this.#byId.get(device.id)?.reset(device, state);
   }
 
+  /** Toggles the details for a sequence one controller completed at `t`, unless it is the same
+   * sequence another source already toggled them for, seen through this one. */
+  #sequenceEntered(controller: Controller, t: Micros): void {
+    const last = this.#toggled;
+    if (last && last.by !== controller && Math.abs(t - last.t) < SAME_SEQUENCE_US) return;
+    this.#toggled = { by: controller, t };
+    this.toggleDetails();
+  }
+
   input(batch: InputBatch): void {
     const controller = this.#byId.get(batch.device);
     if (!controller) return;
     for (const [t, index, value] of batch.buttons) {
       controller.pressed[index] = value === 1;
       if (value === 1 && controller.secret.press(controller.info.buttons[index].id, t)) {
-        this.toggleDetails();
+        this.#sequenceEntered(controller, t);
       }
     }
     controller.changeCount = batch.firstChange + batch.buttons.length;
     controller.takeRows(batch.axes);
+    for (const report of batch.reports ?? []) controller.reports.set(report.id, report);
   }
 
-  // Report rates have no view yet.
   rate(measurement: RateMeasurement): void {
-    void measurement;
+    const controller = this.#byId.get(measurement.device);
+    if (controller) controller.rate = measurement;
   }
 
   // Gaps have no view yet, but after one the next state cannot be read against the old one.
@@ -229,8 +268,7 @@ export class Controllers implements InputSink {
   }
 
   status(kind: SourceKind, status: SourceStatus): void {
-    this.source = kind;
-    this.sourceStatus = status;
+    this.sources[kind] = status;
   }
 }
 

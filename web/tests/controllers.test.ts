@@ -234,9 +234,14 @@ async function waitForEngine(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { name: 'Unnamed controller' })).toBeVisible();
 }
 
+/** The Gamepad API source's own line, since Chromium runs WebHID's beside it. */
+function gamepadSource(page: Page) {
+  return page.locator('p[data-source="gamepad"]');
+}
+
 async function connectGamepad(page: Page): Promise<void> {
   await page.goto('/');
-  await expect(page.getByText('Ready.')).toBeVisible();
+  await expect(gamepadSource(page)).toContainText('Ready.');
   await page.evaluate(() => (window as unknown as Fakes).fakePad.connect());
 }
 
@@ -282,7 +287,7 @@ test('a trigger pulled through the Gamepad API shows as pressed', async ({ page 
 test('two pads of one model are told apart, and each connect is announced', async ({ page }) => {
   await fakeGamepads(page);
   await page.goto('/');
-  await expect(page.getByText('Ready.')).toBeVisible();
+  await expect(gamepadSource(page)).toContainText('Ready.');
   await page.evaluate(() => (window as unknown as Fakes).fakePad.connect(0));
   await page.evaluate(() => (window as unknown as Fakes).fakePad.connect(1));
 

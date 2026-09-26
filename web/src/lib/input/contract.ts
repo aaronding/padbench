@@ -1,6 +1,7 @@
 // The source contract: what every input source gives the UI, and the engine's wire protocol,
-// which feeds one of those sources. The UI never branches on which source it has; it reads each
-// device's capabilities instead. See docs/plan.md, The source contract and Engine messages.
+// which feeds one of those sources. The UI reads what a source can measure from each device's
+// capabilities, never which source it is, except for what belongs to one source alone, such as
+// advanced mode's picker. See docs/plan.md, The source contract and Engine messages.
 //
 // These types are the source of truth. The engine's C# records in engine/Engine.Core follow them,
 // the host's command enum in desktop/src follows the commands, and shared/protocol/ holds sample
@@ -142,14 +143,16 @@ export interface Capabilities {
   reportRate: (typeof REPORT_RATES)[number];
 }
 
-export const SOURCE_KINDS = ['gamepad', 'engine'] as const;
+/** The sources, in the order the page lists them: the Gamepad API, WebHID's advanced mode beside
+ * it in Chromium browsers, and the engine in the app. */
+export const SOURCE_KINDS = ['gamepad', 'webhid', 'engine'] as const;
 export type SourceKind = (typeof SOURCE_KINDS)[number];
 
 /**
  * One connection's id: unique in the page's session and never reused, even when the same pad
- * reconnects. Each source prefixes its own: `gamepad:3`, `engine:<session>:<id>`. Never the
- * Gamepad API's index, which Chrome reuses for a different pad. What remembers a pad's settings
- * across connections is `DeviceInfo.key`.
+ * reconnects. Each source prefixes its own: `gamepad:3`, `webhid:0`, `engine:<session>:<id>`.
+ * Never the Gamepad API's index, which Chrome reuses for a different pad. What remembers a pad's
+ * settings across connections is `DeviceInfo.key`.
  */
 export type DeviceId = string;
 
@@ -176,6 +179,17 @@ export interface DeviceInfo {
    * lists. `xinput` says the browser read the pad through XInput, which gives no name. Never
    * translated, and never used to recognize the pad. */
   reported?: { id: string; mapping: string; buttons: number; axes: number; xinput: boolean };
+  /** What WebHID reported about the device, verbatim, for the same details line: its product
+   * name, and each top-level collection's usage with the input reports it declares, by id and
+   * length in bytes after the id. */
+  hid?: {
+    productName: string;
+    collections: {
+      usagePage: number;
+      usage: number;
+      inputReports: [id: number, bytes: number][];
+    }[];
+  };
 }
 
 /**
@@ -220,9 +234,20 @@ export type ButtonChange = [t: Micros, index: number, value: 0 | 1];
 export type AxisRow = number[];
 
 /**
- * Input from one device since its last batch. Times never go backwards within a device, and are
- * later than the state of its last `connected` or `changed`. Each button's changes alternate
- * between press and release. A batch and its arrays belong to the sink once passed: the source
+ * One report exactly as the device sent it, for the raw report view: its report id, 0 for a
+ * device that numbers none, and its bytes after the id.
+ */
+export interface RawReport {
+  t: Micros;
+  id: number;
+  data: DataView;
+}
+
+/**
+ * Input from one device since its last batch. Times never go backwards within a device. Button
+ * changes and axis rows are later than the state of its last `connected` or `changed`; a raw
+ * report can have that state's time, since the report that gave the state is passed on raw too.
+ * Each button's changes alternate between press and release. A batch and its arrays belong to the sink once passed: the source
  * never touches them again, so the sink may keep them without copying.
  */
 export interface InputBatch {
@@ -231,6 +256,8 @@ export interface InputBatch {
   firstChange: number;
   buttons: ButtonChange[];
   axes: AxisRow[];
+  /** Every report the device sent in the batch, from a source that sees them (WebHID). */
+  reports?: RawReport[];
 }
 
 /** A report rate, counted over the `windowUs` ending at `t`. */

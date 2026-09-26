@@ -1,0 +1,47 @@
+// The WebHID worker: runs the reader off the page, so a busy page delays neither the reports nor
+// their times. It answers `no_webhid` when this browser's workers have no WebHID, and the page
+// then reads on its own thread instead.
+
+import { HidReader } from './reader';
+import { postingSink, type PageMessage, type WorkerMessage } from './relay';
+import type { HID } from './webhid-types';
+
+// A dedicated worker's global scope, as far as this file needs it; TypeScript's DOM library
+// types `self` as a window.
+const scope = self as unknown as {
+  navigator: { hid?: HID };
+  onmessage: ((event: MessageEvent<PageMessage>) => void) | null;
+  postMessage(message: WorkerMessage, transfer: Transferable[]): void;
+};
+
+let reader: HidReader | undefined;
+
+scope.onmessage = ({ data: message }) => {
+  switch (message.kind) {
+    case 'start': {
+      const hid = scope.navigator.hid;
+      if (!hid) {
+        scope.postMessage({ kind: 'no_webhid' }, []);
+        return;
+      }
+      const sink = postingSink((m, transfer) => scope.postMessage(m, transfer));
+      // Page time is this worker's time plus how much later its clock started than the page's.
+      reader = new HidReader(hid, sink, {
+        offsetMs: performance.timeOrigin - message.timeOrigin,
+        firstId: message.firstId
+      });
+      reader.start();
+      return;
+    }
+    case 'rescan':
+      return reader?.rescan();
+    case 'forget':
+      return void reader?.forget(message.device);
+    case 'enhance':
+      return void reader?.enhance(message.device);
+    case 'stop':
+      reader?.stop();
+      reader = undefined;
+      return;
+  }
+};
