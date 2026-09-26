@@ -1,8 +1,5 @@
-// Labels: what the UI shows for each control, standing for what is printed on the controller.
-// Letters, abbreviations and arrows are printed as they are, and read the same in every language,
-// so they are not translated. Buttons that carry an icon instead (View, Menu, Share, the Xbox
-// button) are named in words, which are. Until layouts are detected every pad gets Xbox's, the
-// layout most pads copy.
+// Labels: what the UI shows for each control, from the label set printed on the controller (see
+// controls.ts). Until layouts are detected every pad gets Xbox's, the layout most pads copy.
 //
 // Controls are shown in one order, whichever source read the pad: each source declares a pad's
 // buttons in its own order (the Gamepad API's by index, XInput's by bit), and the same pad must
@@ -13,44 +10,29 @@ import {
   type AxisInfo,
   type ButtonInfo,
   type DeviceInfo,
-  type StandardAxisId,
   type StandardButtonId
 } from '$lib/input/contract';
-import { m } from '$lib/paraglide/messages.js';
+import { labelOf, type Control, type LabelSet } from './controls';
 import { isTrigger, type TriggerId } from './triggers';
 
-const XBOX: Partial<Record<StandardButtonId | StandardAxisId, string | (() => string)>> = {
-  south: 'A',
-  east: 'B',
-  west: 'X',
-  north: 'Y',
-  left_shoulder: 'LB',
-  right_shoulder: 'RB',
-  left_trigger: 'LT',
-  right_trigger: 'RT',
-  back: m.label_view,
-  start: m.label_menu,
-  guide: m.label_guide,
-  left_stick: 'LS',
-  right_stick: 'RS',
+/** Labels every set shares: the d-pad's arrows, and the Elite's paddles, numbered as printed on
+ * it, P1 and P2 under the right hand, upper first. */
+const SHARED: Partial<Record<StandardButtonId, string>> = {
   dpad_up: '↑',
   dpad_down: '↓',
   dpad_left: '←',
   dpad_right: '→',
-  misc1: m.label_share,
-  // The Elite's paddles, numbered as printed on it: P1 and P2 under the right hand, upper first.
   right_paddle1: 'P1',
   right_paddle2: 'P2',
   left_paddle1: 'P3',
   left_paddle2: 'P4'
 };
 
-/** The label for a control: Xbox's for a standard id, otherwise the device's own name for it,
+/** The label for a control: the set's for a standard id, otherwise the device's own name for it,
  * otherwise its id. */
-export function controlLabel(control: ButtonInfo | AxisInfo): string {
-  const label = XBOX[control.id as StandardButtonId | StandardAxisId];
-  if (typeof label === 'function') return label();
-  return label ?? control.raw ?? control.id;
+export function controlLabel(control: ButtonInfo | AxisInfo, set: LabelSet = 'xbox'): string {
+  const id = control.id as Control;
+  return labelOf(set, id) ?? SHARED[id as StandardButtonId] ?? control.raw ?? control.id;
 }
 
 /**

@@ -1,48 +1,18 @@
-// Named controls: SDL3's gamepad names, lowercased without their prefix, the same on every
-// controller. See Named controls in docs/plan.md.
+// Named controls and the label sets printed on controllers. The ids are the contract's (SDL3's
+// names, lowercased without their prefix), the same on every controller; see Named controls in
+// docs/plan.md.
+//
+// Letters, abbreviations and symbols are printed as they are and read the same in every
+// language, so they are not translated. Words on or for a controller's buttons (View, Options,
+// Home) are, like every string a user can read.
 
-export const BUTTONS = [
-  'south',
-  'east',
-  'west',
-  'north',
-  'back',
-  'guide',
-  'start',
-  'left_stick',
-  'right_stick',
-  'left_shoulder',
-  'right_shoulder',
-  'dpad_up',
-  'dpad_down',
-  'dpad_left',
-  'dpad_right',
-  'misc1',
-  'right_paddle1',
-  'left_paddle1',
-  'right_paddle2',
-  'left_paddle2',
-  'touchpad',
-  'misc2',
-  'misc3',
-  'misc4',
-  'misc5',
-  'misc6'
-] as const;
+import type { StandardAxisId, StandardButtonId } from '$lib/input/contract';
+import { m } from '$lib/paraglide/messages.js';
+import type { TriggerId } from './triggers';
 
-// Triggers are axes, as in SDL, with a "pressed" threshold on top.
-export const AXES = [
-  'leftx',
-  'lefty',
-  'rightx',
-  'righty',
-  'left_trigger',
-  'right_trigger'
-] as const;
-
-export type Button = (typeof BUTTONS)[number];
-export type Axis = (typeof AXES)[number];
-export type Trigger = 'left_trigger' | 'right_trigger';
+export type Button = StandardButtonId;
+export type Axis = StandardAxisId;
+export type Trigger = TriggerId;
 
 // A control the drawings show as one part: a button, or a trigger.
 export type Control = Button | Trigger;
@@ -52,9 +22,9 @@ export type Control = Button | Trigger;
 export const LABEL_SETS = ['xbox', 'playstation', 'nintendo'] as const;
 export type LabelSet = (typeof LABEL_SETS)[number];
 
-// What is printed on the controller, never translated. The words around the labels are. Controls
-// with no printed name, such as the touchpad, have no label here.
-export const LABELS: Record<LabelSet, Partial<Record<Control, string>>> = {
+// What is printed on the controller, or a word for it (see above). Controls with no printed name,
+// such as the touchpad, have no label here.
+export const LABELS: Record<LabelSet, Partial<Record<Control, string | (() => string)>>> = {
   xbox: {
     south: 'A',
     east: 'B',
@@ -64,12 +34,12 @@ export const LABELS: Record<LabelSet, Partial<Record<Control, string>>> = {
     right_shoulder: 'RB',
     left_trigger: 'LT',
     right_trigger: 'RT',
-    back: 'View',
-    start: 'Menu',
-    guide: 'Xbox',
+    back: m.label_view,
+    start: m.label_menu,
+    guide: m.label_guide,
     left_stick: 'LS',
     right_stick: 'RS',
-    misc1: 'Share'
+    misc1: m.label_share
   },
   playstation: {
     south: '✕',
@@ -80,12 +50,12 @@ export const LABELS: Record<LabelSet, Partial<Record<Control, string>>> = {
     right_shoulder: 'R1',
     left_trigger: 'L2',
     right_trigger: 'R2',
-    back: 'Create',
-    start: 'Options',
+    back: m.label_create,
+    start: m.label_options,
     guide: 'PS',
     left_stick: 'L3',
     right_stick: 'R3',
-    misc1: 'Mute'
+    misc1: m.label_mute
   },
   nintendo: {
     south: 'B',
@@ -98,13 +68,14 @@ export const LABELS: Record<LabelSet, Partial<Record<Control, string>>> = {
     right_trigger: 'ZR',
     back: '−',
     start: '+',
-    guide: 'Home',
+    guide: m.label_home,
     left_stick: 'LS',
     right_stick: 'RS',
-    misc1: 'Capture'
+    misc1: m.label_capture
   }
 };
 
 export function labelOf(set: LabelSet, control: Control): string | undefined {
-  return LABELS[set][control];
+  const label = LABELS[set][control];
+  return typeof label === 'function' ? label() : label;
 }

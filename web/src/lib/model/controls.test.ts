@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { AXES, BUTTONS, LABEL_SETS, LABELS } from './controls';
+import { STANDARD_AXES, STANDARD_BUTTONS } from '$lib/input/contract';
+import { LABEL_SETS, LABELS } from './controls';
 
 describe('label sets', () => {
   it('name the same controls in every set', () => {
@@ -8,7 +9,7 @@ describe('label sets', () => {
   });
 
   it('name only real controls', () => {
-    const controls: readonly string[] = [...BUTTONS, ...AXES];
+    const controls: readonly string[] = [...STANDARD_BUTTONS, ...STANDARD_AXES];
     for (const set of LABEL_SETS) {
       for (const control of Object.keys(LABELS[set])) expect(controls).toContain(control);
     }

@@ -38,5 +38,10 @@
   "label_view": "View",
   "label_menu": "Menu",
   "label_guide": "Xbox",
-  "label_share": "Share"
+  "label_share": "Share",
+  "label_create": "Create",
+  "label_options": "Options",
+  "label_mute": "Mute",
+  "label_home": "Home",
+  "label_capture": "Capture"
 }
