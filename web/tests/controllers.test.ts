@@ -375,6 +375,31 @@ test('a stick moved through the Gamepad API shows how far, with its raw values, 
   await expect(axisValue(page, 'leftx')).toHaveText('12.3% (0.1235)');
   await expect.poll(async () => (await dotOffset(page, 'left')).x).toBeGreaterThan(0);
 
+  // At full travel on one axis the dot sits on the circle that marks full travel in any
+  // direction, which is round, and a diagonal carries it past the circle, into the corner.
+  const circle = await left.locator('.full').evaluate((element) => {
+    const { width, height } = element.getBoundingClientRect();
+    return { width, height };
+  });
+  expect(circle.width).toBeCloseTo(circle.height, 1);
+  // Whole pixels, as dotOffset measures.
+  const radius = Math.round(circle.width / 2);
+  const tilt = (x: number, y: number) =>
+    page.evaluate(
+      ([x, y]) => {
+        (window as unknown as Fakes).fakePad.tilt(0, x);
+        (window as unknown as Fakes).fakePad.tilt(1, y);
+      },
+      [x, y]
+    );
+  await tilt(1, 0);
+  await expect.poll(() => dotOffset(page, 'left')).toEqual({ x: radius, y: 0 });
+  await tilt(0, 1);
+  await expect.poll(() => dotOffset(page, 'left')).toEqual({ x: 0, y: radius });
+  await tilt(1, 1);
+  await expect.poll(() => dotOffset(page, 'left')).toEqual({ x: radius, y: radius });
+  await tilt(0.123456789, -1);
+
   // The other stick has not moved.
   expect(await dotOffset(page, 'right')).toEqual({ x: 0, y: 0 });
   await expect(axisValue(page, 'rightx')).toHaveText('0% (0)');
