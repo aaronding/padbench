@@ -35,8 +35,8 @@ The order of work is under Milestones.
 - **SvelteKit** with `adapter-static`, built by Vite. Every page is prerendered to plain HTML at
   build time, so search engines and link previews (Reddit, Discord) see real content and each page
   has its own title, description and preview tags. The output is static files. The only server
-  code is the feedback endpoint (see Feedback), in the small Cloudflare Worker that also serves the
-  static site.
+  code is the feedback and report endpoints (see Feedback and Spec sheets), in the small
+  Cloudflare Worker that also serves the static site.
 - **Why Svelte:** it compiles components to plain JavaScript that updates only the elements that
   changed, with no virtual DOM and a runtime of a few KB. That suits a page updating 60 times a
   second, and keeps the app's web view small.
@@ -78,9 +78,9 @@ DigitalOcean, Fly.io, Render and Railway.
   only alert on spend, not stop it. Upgrading to Workers Paid ($5 a month) applies to the whole
   Cloudflare account, so to the developer's other sites too, and removes the cap, so it waits for
   a real need.
-- **Abuse protection** from the endpoint's first version, since it is the only thing that costs
+- **Abuse protection** from the endpoints' first version, since they are the only things that cost
   anything: rate limiting before any database write, a honeypot field, log sampling kept low, and
-  no secondary indexes on the insert-only feedback table.
+  no secondary indexes on the insert-only feedback and report tables.
 - **Deploys** with `wrangler deploy`, from the developer's machine now and from CI later.
 
 **Portability,** so moving away stays easy:
@@ -188,7 +188,7 @@ The project can be developed and built from Windows, macOS or Linux.
 - **Helper programs live with the part they serve,** and just runs them. The engine's build step,
   which publishes it and hands it to Tauri, is `engine/build.cs`, a C# file .NET runs directly:
   the compiler holds it to the engine's rules, and `just engine-check` checks its whitespace. The
-  website's generators, for `models.json` and `version.json`, will be `.ts` files in
+  website's generators, for `models.json`, `specs.json` and `version.json`, will be `.ts` files in
   `web/scripts/`, run directly by Node, which strips the types itself, and checked by the
   website's own TypeScript and Prettier. No helper imports another part's code.
 - **Vitest** for unit tests of the logic: drift maths, layout detection, message parsing. It runs on
@@ -214,7 +214,7 @@ The commands, run from the repository root:
 |---|---|
 | `just install` | The website's and the Worker's dependencies, with pnpm |
 | `just gen` | Generated files: Paraglide's compiled messages, later `version.json`, and the tray's strings copied into `desktop/`. The website's own check, lint, test and build run its part first, so a fresh clone passes `just check` |
-| `just models` | Regenerates `web/static/models.json` from the SDL release the engine pins, whenever that pin changes; the file is committed |
+| `just models` | Regenerates `web/static/models.json` and `web/static/specs.json` from SDL's lists, usb.ids and the records in `web/models/`, whenever a pin or a record changes; both files are committed |
 | `just icons` | Regenerates the app's icons and the website's favicons from `shared/logo.svg`; the files are committed |
 | `just dev` | Vite dev server with instant reload |
 | `just check` | The website's type checks, with `svelte-check` |
@@ -228,6 +228,7 @@ The commands, run from the repository root:
 | `just worker-format` / `just worker-check` | The Worker's Prettier / its type check (`tsc`) and format check |
 | `just verify` | Every check above: the website's and the Worker's, then the engine's and the host's. It stands in for CI while the repo is local, and CI runs the same thing later |
 | `just verify-web` | The website's and the Worker's checks alone, for a machine without .NET or Rust |
+| `just check-links` | Checks that every maker's link in `web/static/specs.json` still answers. It needs the network, so `just verify` does not run it |
 | `just build-web` | The site, into `web/build/`: Tauri's `frontendDist`, and what wrangler deploys |
 | `just deploy-web` | `wrangler deploy`: the static assets in `web/build/` and the Worker, together |
 | `just app` | The Tauri app against the dev server, through `cargo tauri dev` |
@@ -379,7 +380,7 @@ such as `web-v0.1.0-alpha.1` (see Milestones).
 
 | Artifact | Contents | Built by | Published |
 |---|---|---|---|
-| **Website** | The SvelteKit static build in `web/build/`, including generated `version.json`, `models.json` (from SDL's controller list) and `_headers` (frame-ancestors, Permissions-Policy allowing gamepad and hid for self, Referrer-Policy, caching). The script policy is a per-page `<meta>` from `kit.csp`, which the app's pages carry too; `tauri.conf.json` adds the app's own | `just build-web` | Cloudflare, by `just deploy-web`. Zipped as `padbench-web-<version>.zip` only as a release asset on GitHub |
+| **Website** | The SvelteKit static build in `web/build/`, including generated `version.json`, `models.json` and `specs.json` (from SDL's lists, usb.ids and padbench's own records) and `_headers` (frame-ancestors, Permissions-Policy allowing gamepad and hid for self, Referrer-Policy, caching). The script policy is a per-page `<meta>` from `kit.csp`, which the app's pages carry too; `tauri.conf.json` adds the app's own | `just build-web` | Cloudflare, by `just deploy-web`. Zipped as `padbench-web-<version>.zip` only as a release asset on GitHub |
 | **Windows app, x64 and ARM64** | The Tauri app with the engine bundled in: a per-user NSIS installer per architecture (not a portable build, which Tauri's updater cannot update); later an MSIX bundle carrying both architectures for the Microsoft Store, which signs it for free | `just build-app` on Windows; `just release` gathers everything into `dist/` | A download on padbench.com, linked from the website; later the Microsoft Store |
 
 **Windows on ARM64** (Snapdragon laptops) ships with the first download, beside x64. Every layer
@@ -405,9 +406,11 @@ padbench/
     vite.config.ts      Vite, SvelteKit (its config lives here) and Vitest
     tsconfig.json, playwright.config.ts
     messages/           translations, one JSON file per language (Paraglide)
+    models/             later: the hand-edited records just models reads, the override file and
+                        one record per curated pad (see Model matching and Spec sheets)
     project.inlang/     Paraglide's settings
-    scripts/            Node .ts generators, later: models.json for just models, version.json
-                        for just gen
+    scripts/            Node .ts generators, later: models.json and specs.json for just models,
+                        version.json for just gen
     src/
       routes/           pages: / (tester), /input-check, /privacy, /about, later /guides/...
       lib/
@@ -415,12 +418,12 @@ padbench/
                         report decoders and worker in hid/), keyboard, engine (Tauri), recorded
                         (tests)
         model/          named controls and label sets (controls.ts), layouts, controller
-                        models, diagnostics
+                        models and their spec sheets, diagnostics
         ui/             Svelte components; the controller drawings in ui/pad/
         styles/         tokens, skins, base, components
         paraglide/      compiled messages, written by just gen and ignored
-    static/             favicons, _headers, models.json, anything served as it is; just gen
-                        writes version.json here (ignored)
+    static/             favicons, _headers, models.json, specs.json, anything served as it is;
+                        just gen writes version.json here (ignored)
     tests/              Playwright (unit tests sit next to the code they test)
   desktop/              the Windows app's host (Tauri, Rust): Cargo.toml, tauri.conf.json with
                         the app's version, src/, capabilities/, icons/, rust-toolchain.toml;
@@ -429,9 +432,9 @@ padbench/
                         padengine exe) and Engine.Tests, in Padbench.Engine.slnx; global.json;
                         build.cs, which publishes padengine for Tauri
   worker/               the Cloudflare Worker, its own pnpm project like web/: only /api/feedback
-                        (later /api/report), its logic in plain TypeScript and Cloudflare's
-                        bindings in one thin adapter; its wrangler.jsonc also serves web/build
-                        as static assets, with run_worker_first for /api/*
+                        and /api/report, its logic in plain TypeScript and Cloudflare's bindings
+                        in one thin adapter; its wrangler.jsonc also serves web/build as static
+                        assets, with run_worker_first for /api/*
   shared/               files more than one project uses, which none of them owns
     logo.svg            the logo mark, drawn once; just icons makes the app's icons and the
                         website's favicons from it
@@ -555,26 +558,42 @@ type is XInput's subtype, which SDL3 reports as the joystick type: gamepad, arca
 (a fight pad), wheel, flight stick, throttle, guitar, drum kit or dance pad. It lets the app
 recognise an XInput-mode fight stick or fight pad, and a device that should get no drawing, with no
 model list. The browser has no such fact, so there only the model list and the picker decide.
-`models.json` is generated from SDL's `controller_list.h`, taken from the SDL release inside the
-pinned ppy.SDL3-CS, with its zlib notice, plus a small override file (GP2040-CE modes, the layout of
-models SDL only calls a pad, such as fight pads, and the like). The website owns it, as
-`web/static/models.json`, committed, so the website builds from its own files and offline.
-`just models` regenerates it when the engine's SDL pin changes: its generator, a `.ts` file in
-`web/scripts/`, reads which ppy.SDL3-CS the engine pins, takes that release's `controller_list.h`
-and applies the overrides. The file records the SDL release it came from, and `just verify` fails if
-the engine pins a different one. The app gets the file inside `web/build` like the rest of the UI,
-so nothing is copied to `desktop/`, and the engine never reads it. A pad's remembered settings are
-keyed by a **device key**: normalized `vid:pid`, or the name when there is none; never a serial
-number or MAC address.
+`models.json` says which pad this is: its ids and name patterns lead to a model, the model's family,
+and its layout and label set. What the model is like is its spec sheet's job (see Spec sheets). The
+file is generated from four sources, each with its licence notice:
 
-**What a matched pad's panel says about it:** its brand and model, a few specs, and a link to
-the maker's page for it. SDL's list gives ids and a controller type, not these, so they come from
-a small file of padbench's own beside the override file, one entry per model, every spec with
-the page it was taken from. Specs are the maker's claims, shown as claims, and where padbench
-measures the same thing it shows both: a pad sold as 1000 Hz that reports at 250 says so. The
-panel names a model only when the ids and the name agree; a board that presents as another pad
-(see Multi-mode boards) shows what it presents as, never that pad's specs or link. The link is a
-plain link, so nothing is fetched, and names are text, never logos.
+- **SDL's `controller_list.h`** (zlib), from the SDL release inside the pinned ppy.SDL3-CS: the
+  family of each vendor and product id, and a name for about a quarter of them (142 of 565 in
+  SDL's current source).
+- **SDL_GameControllerDB** (zlib), at a commit the generator pins: names from the community, used
+  only where an id has exactly one name there and is not a copied id. It has names for about 630
+  ids that SDL's list lacks, and they are uneven: the DualSense is "PS5 Controller".
+- **usb.ids** (under its BSD-3-Clause option), at a version the generator pins: the maker behind
+  each vendor id. It lacks some pad makers, such as GameSir's `3537` and PowerA's `20d6`, and
+  names `0e6f` "Logic3", though the pads that carry it are PDP's.
+- **padbench's own records** in `web/models/`: an override file that corrects the lists
+  (GP2040-CE modes, the layout of models SDL only calls a pad, such as fight pads, and the
+  like, and the makers usb.ids lacks or misnames), and a record for each
+  curated pad with its ids per mode and connection and its name patterns (see Spec sheets).
+
+**Copied ids** are marked in the override file: ids that other makers' pads present as their own,
+such as Microsoft's `045e:028e`, which SDL_GameControllerDB alone gives 11 names, and the ids
+multi-mode boards borrow. A copied id never names a model by itself: the UI says what the pad
+presents as, unless its name settles which pad it is (see Multi-mode boards). When several models
+fit, the UI asks **"Which pad is this?"** with three to five of them and "None of these", narrowed
+by what the tester sees (the button count, a touchpad click, back buttons pressed), and remembers
+the answer. A pad that reports no name and no ids, such as an XInput pad in Chrome on Windows, gets
+a search box over every model instead.
+
+The website owns the file, as `web/static/models.json`, committed, so the website builds from its
+own files and offline. `just models` regenerates it when a pin or a record changes: its generator,
+a `.ts` file in `web/scripts/`, reads which ppy.SDL3-CS the engine pins, takes that release's
+`controller_list.h`, the pinned SDL_GameControllerDB and usb.ids, and applies the records in
+`web/models/`. The file records every source's version, and `just verify` fails if the engine pins
+a different SDL release. The app gets the file inside `web/build` like the rest of the UI, so
+nothing is copied to `desktop/`, and the engine never reads it. A pad's remembered settings, its
+answer to "Which pad is this?" among them, are keyed by a **device key**: normalized `vid:pid`, or
+the name when there is none; never a serial number or MAC address.
 
 ### Engine messages
 
@@ -1122,29 +1141,97 @@ runs next to games.
   while a recording plays); and the memory targets under Desktop, which are process numbers,
   measured in the go/no-go checks and again before each release.
 
+## Spec sheets
+
+When padbench recognises a pad, it shows what the maker claims about it beside what padbench
+measures, with links to the maker's pages. No other gamepad tester the developer knows of does
+this. Databases such as Gamepadla list specs and test results to browse; padbench puts the maker's
+claims beside its measurements of the pad in the player's hands.
+
+- **Claimed against measured.** The maker's polling rate for each connection sits beside the report
+  rate WebHID or the engine measures, and "Hall effect sticks" beside the measured drift. So the
+  fields filled first are those padbench can check: the connections and the polling rate claimed
+  for each, stick and trigger type, back buttons, gyro, touchpad and rumble. Claims are labelled as
+  the maker's, with their source and the date they were checked, and never mixed with
+  measurements.
+- **What a pad shows,** once model matching has run (see Model matching):
+  - one model: its spec sheet, links to the maker's product page and its support or firmware
+    page, and "Not this pad?";
+  - several: "Which pad is this?";
+  - none: its brand and family, worded as what it presents as when its id is copied; a link to a
+    DuckDuckGo search for its name, opened in a new tab and shown only when the name is specific
+    (not "Controller", "USB Gamepad" or "Xbox 360 Controller"); and "Report this controller".
+- **Looked up on the device.** The sheets are `web/static/specs.json`, beside `models.json` and
+  keyed by the same model ids, written by `just models` from the records in `web/models/`. The page
+  fetches the whole file when the first pad connects, the same file for every visitor, so the
+  request says nothing about the pad; one file per pad would, through its address. The app has the
+  file inside `web/build`. With made-up entries of about 750 bytes, 300 pads come to 24 KB gzipped
+  and 1,000 to 76 KB. The website gets new entries with each deploy, the app with its updates.
+- **Structured values, not prose,** so every word goes through Paraglide and every number through
+  `Intl`. Brand and model names stay as printed, like controller labels.
+- **Plain links only:** no images, favicons or embeds from makers' sites, which would be
+  third-party requests and someone else's photos. DuckDuckGo fits the privacy promise, and the
+  search runs only when the user follows the link.
+- **Written by research agents, reviewed by the developer.** An agent drafts each record from the
+  maker's pages and checks every claim against its source, as the plan's own facts were
+  researched, and the developer reviews it before it ships. Every record names its sources and the
+  date they were checked. `just verify` checks the records offline: the schema, unique ids, https
+  links, sources and a date on every record, and a message for every value. `just check-links`
+  checks that the links still answer; it needs the network, so it runs apart from `just verify`,
+  and it reports rather than rewrites.
+- **The first set:** the developer's own pads and the popular competitive pads, arcade sticks and
+  leverless boards, roughly 30 to 50 records. More come from reports, and from pull requests once
+  the repo is public.
+- **Reports make it grow.** "Report this controller" shows exactly what it will send before it
+  sends it: the same report as feedback's attached test result (see Feedback), with the answer to
+  "Which pad is this?" or a name the user types. It posts to `/api/report` on the Worker, with the
+  abuse protection under Hosting, into a review queue in D1. A report is a suggestion, never a
+  record: nothing reaches `specs.json` without the review above. Collected data is published
+  openly (see Privacy).
+- **Later,** the same file can feed the per-model pages.
+
+Not chosen:
+
+- **A live web search, even as a fallback for pads with no record.** It would send the pad's
+  identity to a search provider; the Free plan caps Cloudflare's bill, not a search provider's; and
+  results are least reliable for the obscure pads a fallback would serve. The official search APIs
+  are going too: Microsoft retired Bing's on 11 August 2025, and Google's Custom Search JSON API is
+  closed to new customers and ends on 1 January 2027.
+- **Saving search results for later visitors.** Anyone could call the endpoint with any name; for
+  obscure pads, results are often shops and "driver download" sites, which would then carry
+  padbench's name; and search APIs' terms often forbid it, Brave's among them without a plan that
+  grants storage rights.
+- **Looking a pad up on request, with a confirmation, when it has a record:** friction with no
+  privacy gain, since fetching the whole file says nothing.
+- **Specs from other sites:** no open, structured database of them could be found. Gamepadla has
+  no licence or API for reuse that could be found either, Wikipedia covers mostly the consoles' own
+  pads under CC BY-SA, which would carry over to the data, and makers' pages are prose.
+
 ## Feedback
 
-Wanted, at **lower priority**: built after the core tester works, not part of the
-first milestones. The design is below; the destination email address is chosen when it is built.
+Wanted, at **lower priority**: built after the core tester works, in milestone 9 with controller
+reports, since both are Worker endpoints that share its code, its abuse protection and D1. The
+design is below; the destination email address is chosen when it is built.
 
 - **A first-party form** at padbench.com: category (bug, controller not recognised, idea,
   translation), a message, an optional email for a reply, and an optional **"attach my test
   result"** box that shows exactly what would be attached: the controller's id, browser or app
-  version, what was detected, the measurements. The same report format as the future "Report this
-  controller".
-- **A small Cloudflare Worker** at `/api/feedback` receives it. That is the site's only server
-  code, and it stays on padbench.com, so no third-party form service sees it. It forwards each
-  message to the developer's email through Cloudflare's email sending for Workers (so that
-  mailbox's provider does see it), and can store it in D1, Cloudflare's database. The destination
-  address is a Worker secret, never in `wrangler.jsonc` or source. Once the repo is public it
-  could also open a GitHub issue.
+  version, what was detected, the measurements. The same report format as "Report this
+  controller" (see Spec sheets).
+- **A small Cloudflare Worker** at `/api/feedback` receives it. That endpoint and `/api/report`
+  are the site's only server code, and they stay on padbench.com, so no third-party form service
+  sees what they receive. The Worker forwards each message to the developer's email through
+  Cloudflare's email sending for Workers (so that mailbox's provider does see it), and can store
+  it in D1, Cloudflare's database. The destination address is a Worker secret, never in
+  `wrangler.jsonc` or source. Once the repo is public it could also open a GitHub issue.
 - **Spam:** a hidden honeypot field and per-address rate limiting in the Worker first. Turnstile,
   Cloudflare's CAPTCHA alternative, only if spam gets through, since it loads a script from a
   Cloudflare domain.
 - **Privacy:** nothing is sent unless the user presses Send. padbench never stores the IP address;
   Cloudflare holds it briefly for rate limiting and sees it as the host of every request, so the
-  honeypot carries most of the spam load. Feedback rows are kept for a fixed period (see Open
-  decisions) and purged by a Cron Trigger. The privacy page says what is kept and for how long.
+  honeypot carries most of the spam load. Feedback and report rows are kept for a fixed period (see
+  Open decisions) and purged by a Cron Trigger. The privacy page says what is kept and for how
+  long.
 - **In the desktop app** the same form posts to the same endpoint. That is an outbound connection,
   but only when the user sends, in keeping with "nothing unless you ask". Both security policies
   (`kit.csp` and `tauri.conf.json`) allow `https://padbench.com` in `connect-src`, and the Worker
@@ -1179,15 +1266,20 @@ Until then, bugs are reported without telemetry: a global error handler shows a 
 
 ## Privacy
 
-- **Controller data never leaves the device,** and the page says so. After the page loads, nothing
-  is sent unless the user asks: feedback, the app's update check, and later a controller report.
-  Developer tools show no requests to anyone but padbench.com. That covers padbench's own code;
-  the WebView2 runtime the app runs in is Microsoft's, updates itself through Edge Update, and the
-  installer fetches it from Microsoft when it is missing. /privacy says so.
+- **Nothing about the controller leaves the device unless the user chooses to send it,** and the
+  page says so: "Nothing about your controller leaves your device unless you choose to send it, and
+  padbench shows you exactly what will be sent first." After the page loads, nothing is sent unless
+  the user asks: feedback and a controller report, each shown in full before it goes, and the app's
+  update check. Looking a pad up sends nothing, since every visitor fetches the same spec file (see
+  Spec sheets). Developer tools show no requests to anyone but padbench.com. That covers padbench's
+  own code; the WebView2 runtime the app runs in is Microsoft's, updates itself through Edge
+  Update, and the installer fetches it from Microsoft when it is missing. /privacy says so.
 - Fonts and scripts are served from padbench.com itself, so there are no third-party requests at
   all. A Playwright test enforces it against the built site: every request goes to the page's own
   origin, none is a POST or carries a body, no cookie is set or sent, and any
-  `securitypolicyviolation` fails the test, all while a recording plays.
+  `securitypolicyviolation` fails the test, all while a recording plays. A second test sends a
+  controller report and checks that nothing goes before its confirmation, and that what goes after
+  it is exactly what it showed.
 - **Cloudflare features that inject scripts or requests are off** on the padbench.com zone: Email
   Address Obfuscation, Speed Brain, Rocket Loader, bot JavaScript detections (including Bot Fight
   Mode), Web Analytics and Zaraz. Web Analytics auto-injection has been on by default for free
@@ -1200,8 +1292,8 @@ Until then, bugs are reported without telemetry: a global error handler shows a 
 - **The /privacy page** lists every stored item, where it lives, how long it is kept and how to
   erase it, including the WebView2 data the uninstaller leaves behind, and discloses the update
   check.
-- Later: an opt-in "Report this controller" button that shows exactly what it sends. Collected data
-  is published openly, never sold.
+- **"Report this controller"** is opt-in and shows exactly what it will send before it sends it
+  (see Spec sheets). Collected data is published openly, never sold.
 
 ## Known limits to design around
 
@@ -1393,13 +1485,16 @@ keeps up with every step, tested locally and not released.
 
 - [ ] Device recognition: port sf6-input-check's model code into `web/src/lib/model`, replacing its
       XInput bitmask with named controls; `layouts.js`'s detection tables become `models.json` plus
-      the override file, with `just models` and its generator (see Model matching). Until the
-      engine pins ppy.SDL3-CS (milestone 7), the generator pins its SDL release itself. `store.js`
-      goes with /input-check, not the tester, and the branches for sf6-input-check's agent
-      (`Store.detect`, `AgentSource`) are not ported.
-- [ ] The model card (see Model matching): brand, model, specs with their sources, and the
-      maker's link, starting with the test hardware: the DualSense, the GameSir pad and the
-      GP2040-CE board.
+      the records in `web/models/`, with `just models` and its generator, which also takes names
+      from SDL_GameControllerDB and makers from usb.ids (see Model matching). Until the engine pins
+      ppy.SDL3-CS (milestone 7), the generator pins its SDL release itself. `store.js` goes with
+      /input-check, not the tester, and the branches for sf6-input-check's agent (`Store.detect`,
+      `AgentSource`) are not ported.
+- [ ] The first curated pads' records, with their ids per mode and connection and their name
+      patterns; their spec sheets follow in milestone 9 (see Spec sheets).
+- [ ] Copied ids shown as what the pad presents as, and "Which pad is this?" when several models
+      fit, remembered by device key, with a search box over every model for a pad that reports no
+      name or ids (see Model matching).
 - [ ] Mapping by hand, for a pad whose browser gives it no standard layout (Firefox on the Mac and
       Chrome on Android did, in alpha 1): a guided "press A, now B" step, ported from
       sf6-input-check's `mapping.js`, that names its raw buttons and axes, remembered by device
@@ -1438,7 +1533,7 @@ fallback where there is one.
 
 - [ ] **ppy.SDL3-CS under NativeAOT** works, and `SDL3.dll` is placed through `bundle.resources`.
       Fallback: the engine reads vid:pid and the USB name without SDL; `models.json` still comes
-      from `controller_list.h`.
+      from SDL's lists, usb.ids and `web/models/`.
 - [ ] **Memory** measured with the window open, and with the web view destroyed while the host and
       engine keep running. Fallback: publish the measured numbers; the architecture stays.
 - [ ] **Gamepad API inside WebView2.** Fallback: no "what Chrome sees" in the app, and no stand-in
@@ -1481,7 +1576,7 @@ fallback where there is one.
       `connect-src` in `kit.csp` carries too, because the same prerendered `<meta>` ships inside
       the app, where the web view enforces both policies.
 - [ ] **THIRD-PARTY-NOTICES,** generated at build time: Rust crates, npm packages, SDL3 and hidapi,
-      ppy.SDL3-CS, .NET, `controller_list.h`.
+      ppy.SDL3-CS, .NET, `controller_list.h`, SDL_GameControllerDB, usb.ids.
 - [ ] **A logo mark,** drawn once, as `shared/logo.svg`. `just icons` generates the app's icons in
       `desktop/icons/` from it with `cargo tauri icon`, and writes the website's favicon sizes
       (32, 180, 192 and 512 pixels) into `web/static/` with the same tool. Everything it writes is
@@ -1507,6 +1602,30 @@ then Firefox.
 - [ ] A phone layout: one column, tap-to-read explanations instead of hover tooltips.
 - [ ] `just verify` runs `just test-e2e-all` from here on; WebKit and Firefox failures now block.
 
+### 9. Spec sheets, reports and feedback
+
+The maker's claims beside padbench's measurements, and the Worker's first code, which controller
+reports and feedback share. See Spec sheets and Feedback.
+
+- [ ] Spec sheets for the first curated pads, the developer's own and the popular competitive
+      pads, arcade sticks and leverless boards, roughly 30 to 50: each drafted by a research agent
+      from the maker's pages, every claim checked against its source, and reviewed by the
+      developer.
+- [ ] `web/static/specs.json` from `just models`, fetched whole when the first pad connects and
+      packed into the app. `just verify` checks the records offline, and `just check-links`
+      checks their links.
+- [ ] The spec sheet on the tester: the maker's claims beside padbench's measurements, the maker's
+      links and the date they were checked, and "Not this pad?". A pad with no record shows its
+      brand and family, the DuckDuckGo link and "Report this controller".
+- [ ] `/api/report` and `/api/feedback` on the Worker, with `main` and `run_worker_first` in
+      `wrangler.jsonc`, the abuse protection under Hosting and the review queue in D1. Each form
+      shows exactly what it will send before it sends it, and the Playwright test checks that
+      nothing goes before its confirmation (see Privacy).
+- [ ] The feedback form and its forwarding to the developer's email (see Feedback).
+- [ ] **Done when** a DualSense shows its spec sheet beside its measured report rate, in Chrome
+      through WebHID and in the app, and a pad with no record offers the search link and a report
+      that reaches the review queue only after its confirmation.
+
 ### Later
 
 - **The Microsoft Store.** A Partner Center account and the name reserved; the MSIX bundle
@@ -1527,7 +1646,6 @@ then Firefox.
   for a player facing right, and mirrored for one facing left. It is the input check's quiet way
   in: the page never asks anyone to try it. Through the Gamepad API a quick motion can fall
   between polls, so the note can miss one there, never invent one.
-- Feedback (see Feedback).
 - Mac and Linux apps.
 
 ## Open decisions
@@ -1540,6 +1658,6 @@ then Firefox.
   $120 a year; identity validation takes days) or unsigned with SHA-256 checksums.
 - **Results history:** whether v1 keeps past results at all. Keyboard maps, SF6 profiles and any
   history would sit behind one async store.
-- **Feedback retention:** how long feedback rows stay in D1 before a Cron Trigger purges them, and
-  how a sender asks for theirs to be erased.
+- **Feedback and report retention:** how long feedback and report rows stay in D1 before a Cron
+  Trigger purges them, and how a sender asks for theirs to be erased.
 - **UI and content:** an FAQ on the tester page, guide pages.
