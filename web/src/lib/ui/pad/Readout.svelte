@@ -1,9 +1,9 @@
 <script lang="ts">
   import { cutRect } from './shapes';
 
-  // The direction in numpad notation, in a small box near a leverless board's direction buttons.
-  // The input code sets the text of the element with data-readout="numpad" from numpad() in
-  // model/notation.ts.
+  // The direction in numpad notation, in a small box near a leverless board's direction buttons or
+  // a fight pad's d-pad. The input code sets the text of the element with data-readout="numpad"
+  // from numpad() in model/notation.ts.
   let { x, y }: { x: number; y: number } = $props();
 </script>
 

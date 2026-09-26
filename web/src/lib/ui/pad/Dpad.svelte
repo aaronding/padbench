@@ -1,10 +1,16 @@
 <script lang="ts">
   import Glyph from './Glyph.svelte';
   import type { DpadKind } from './pads';
+  import { cutRect } from './shapes';
 
-  // A d-pad, each direction its own control: a cross, a cross on a round disc, or four separate
-  // buttons pointing inward.
-  let { x, y, kind }: { x: number; y: number; kind: DpadKind } = $props();
+  // A d-pad, each direction its own control: a cross, a cross on a round disc or an octagonal
+  // plate, or four separate buttons pointing inward.
+  let {
+    x,
+    y,
+    kind,
+    scale = 1
+  }: { x: number; y: number; kind: DpadKind; scale?: number } = $props();
 
   const ARMS = [
     ['dpad_up', 0],
@@ -13,9 +19,12 @@
     ['dpad_left', 270]
   ] as const;
 
+  // A circle as a path, so every plate and well is a path.
+  const circle = (r: number) => `M 0 ${-r} A ${r} ${r} 0 1 1 0 ${r} A ${r} ${r} 0 1 1 0 ${-r} Z`;
+
   type Shape = {
     well?: string;
-    plate?: number;
+    plate?: string;
     hub?: number;
     socket?: string;
     arm: string;
@@ -23,7 +32,7 @@
   };
 
   // Each arm is the up direction; the others are it, turned. `arrow` is where its arrow sits,
-  // `plate` the radius of a round plate under the cross, and `hub` half the centre square.
+  // `plate` the shape of a plate under the cross, and `hub` half the centre square.
   const SHAPES: Record<DpadKind, Shape> = {
     cross: {
       well:
@@ -35,11 +44,19 @@
     },
     // A narrower cross, on a round plate set in a round well.
     disc: {
-      well: 'M 0 -49 A 49 49 0 1 1 0 49 A 49 49 0 1 1 0 -49 Z',
-      plate: 44,
+      well: circle(49),
+      plate: circle(44),
       hub: 12,
       arm: 'M -12 -12 V -36 L -9 -39 H 9 L 12 -36 V -12 Z',
       arrow: -27
+    },
+    // A fight pad's large cross, on an octagonal plate set in an octagonal well.
+    octagon: {
+      well: cutRect(-56, -56, 112, 112, 33),
+      plate: cutRect(-51, -51, 102, 102, 30),
+      hub: 14,
+      arm: 'M -14 -14 V -42 L -10 -46 H 10 L 14 -42 V -14 Z',
+      arrow: -31
     },
     // A button whose inner end points at the centre.
     split: {
@@ -52,12 +69,12 @@
   const shape = $derived(SHAPES[kind]);
 </script>
 
-<g class="dpad" transform="translate({x} {y})">
+<g class="dpad" transform="translate({x} {y}) scale({scale})">
   {#if shape.well}
     <path class="well" d={shape.well} />
   {/if}
   {#if shape.plate}
-    <circle class="plate" r={shape.plate} />
+    <path class="plate" d={shape.plate} />
   {/if}
   {#if shape.hub}
     <rect class="hub" x={-shape.hub} y={-shape.hub} width={shape.hub * 2} height={shape.hub * 2} />

@@ -1,10 +1,13 @@
 <script lang="ts">
   import type { LabelSet } from '$lib/model/controls';
   import ArcadeStick from './ArcadeStick.svelte';
-  import type { Layout } from './layouts';
+  import GameCubePad from './GameCubePad.svelte';
+  import { isPad, type Layout, type Paddle } from './layouts';
   import Leverless from './Leverless.svelte';
   import LeverlessKeys from './LeverlessKeys.svelte';
   import Pad from './Pad.svelte';
+  import { FIGHT_PADS, PADS } from './pads';
+  import RetroPad from './RetroPad.svelte';
 
   // The controller drawing. It is built once; live input only changes it through the DOM, never by
   // rebuilding it:
@@ -14,23 +17,36 @@
   //     stick's gate ring or the lever's ball, so a moved stick never looks like a clicked one;
   //   - --value (0 to 1) on a trigger's data-control element fills it;
   //   - the text of an element with data-readout="numpad", on the arcade stick's ball and beside
-  //     the leverless boards' directions, shows the direction in numpad notation
-  //     (model/notation.ts).
+  //     the leverless boards' and the fight pad's directions, shows the direction in numpad
+  //     notation (model/notation.ts).
   // It is hidden from screen readers, who get the controls table beside it, and always runs left
   // to right: a controller's left stick is on the left in every language.
-  let { layout, labels }: { layout: Layout; labels: LabelSet } = $props();
+  //
+  // `paddles` lists the back buttons or paddles the device has, which a pad or a fight pad draws.
+  let {
+    layout,
+    labels,
+    paddles = []
+  }: { layout: Layout; labels: LabelSet; paddles?: readonly Paddle[] } = $props();
+
+  // A pad is drawn on a taller box than a board. A retro pad, smaller than the others, gets a box
+  // cropped close round it, so it does not sit in a margin of empty space.
+  const viewBox = $derived(
+    layout === 'retro' ? '20 70 560 300' : isPad(layout) ? '0 0 600 420' : '0 0 600 340'
+  );
 </script>
 
 <!-- The frame is a size container, so the drawing adapts to its own width, not the window's. -->
 <div class="pad-frame">
-  <svg
-    class="pad-drawing"
-    viewBox={layout === 'pad' ? '0 0 600 420' : '0 0 600 340'}
-    aria-hidden="true"
-    data-layout={layout}
-  >
+  <svg class="pad-drawing" {viewBox} aria-hidden="true" data-layout={layout}>
     {#if layout === 'pad'}
-      <Pad {labels} />
+      <Pad pad={PADS[labels]} {labels} {paddles} />
+    {:else if layout === 'fight-pad'}
+      <Pad pad={FIGHT_PADS[labels]} {labels} {paddles} />
+    {:else if layout === 'retro'}
+      <RetroPad {labels} />
+    {:else if layout === 'gamecube'}
+      <GameCubePad />
     {:else if layout === 'arcade'}
       <ArcadeStick {labels} />
     {:else if layout === 'leverless'}
@@ -149,6 +165,10 @@
     /* Sticks and the lever move without transitions: the drawing shows the input as it is. */
     .pad-drawing :global(.stick .knob) {
       transform: translate(calc(var(--x, 0) * 16px), calc(var(--y, 0) * 16px));
+    }
+
+    .pad-drawing :global(.stick.mini .knob) {
+      transform: translate(calc(var(--x, 0) * 11px), calc(var(--y, 0) * 11px));
     }
 
     .pad-drawing :global(.lever .knob) {

@@ -547,17 +547,22 @@ Chrome 155, 4 before; the engine has none). The UI shows up to 4 at once by defa
 user pick which.
 
 **Model matching** happens in one place, in the UI, from `models.json`, for every source. The engine
-sends only facts (vendor and product id, USB name, bus). `models.json` is generated from SDL's
-`controller_list.h`, taken from the SDL release inside the pinned ppy.SDL3-CS, with its zlib notice,
-plus a small override file (GP2040-CE modes and the like). The website owns it, as
+sends only facts (vendor and product id, USB name, bus, and on Windows the device type). The device
+type is XInput's subtype, which SDL3 reports as the joystick type: gamepad, arcade stick, arcade pad
+(a fight pad), wheel, flight stick, throttle, guitar, drum kit or dance pad. It lets the app
+recognise an XInput-mode fight stick or fight pad, and a device that should get no drawing, with no
+model list. The browser has no such fact, so there only the model list and the picker decide.
+`models.json` is generated from SDL's `controller_list.h`, taken from the SDL release inside the
+pinned ppy.SDL3-CS, with its zlib notice, plus a small override file (GP2040-CE modes, the layout of
+models SDL only calls a pad, such as fight pads, and the like). The website owns it, as
 `web/static/models.json`, committed, so the website builds from its own files and offline.
 `just models` regenerates it when the engine's SDL pin changes: its generator, a `.ts` file in
 `web/scripts/`, reads which ppy.SDL3-CS the engine pins, takes that release's `controller_list.h`
-and applies the overrides. The file records the SDL release it came from, and `just verify` fails
-if the engine pins a different one. The app gets the file inside `web/build` like the rest of the
-UI, so nothing is copied to `desktop/`, and the engine never reads it. A pad's remembered settings
-are keyed by a **device key**: normalized `vid:pid`, or the name when there is none; never a
-serial number or MAC address.
+and applies the overrides. The file records the SDL release it came from, and `just verify` fails if
+the engine pins a different one. The app gets the file inside `web/build` like the rest of the UI,
+so nothing is copied to `desktop/`, and the engine never reads it. A pad's remembered settings are
+keyed by a **device key**: normalized `vid:pid`, or the name when there is none; never a serial
+number or MAC address.
 
 ### Engine messages
 
@@ -670,8 +675,8 @@ What follows for the design:
   (PS4 mode)", and says it is GP2040-CE when the name gives it away. The engine can read the USB
   name; in Chrome it is usually in `Gamepad.id`.
 - **Layout by hand, remembered per device.** Nothing in a PS4-mode id says the board is leverless,
-  so the layout picker (pad, arcade stick, leverless, leverless with keyboard keys) matters, and
-  the choice is kept for that device.
+  so the layout picker (see Controller drawings) matters, and the choice is kept for that
+  device.
 - **Missing buttons are "not seen yet", never "broken"** for a board presenting as a controller
   with more buttons than it has, such as a PS4-mode board with no touchpad.
 - **Each mode gets the source that fits it:** HID modes get true report rates in the engine and in
@@ -874,30 +879,67 @@ rest of the tester (see Milestones).
 
 | Drawing | For | Shows |
 |---|---|---|
-| **Pad, Xbox labels** | Xbox-style pads, and pads with no known model | Offset sticks, a cross d-pad on a round disc, a large guide button at the top with back and start below it and a small `misc1` bar under them; and on every pad, four face buttons, shoulders and analog triggers |
-| **Pad, Nintendo labels** | Switch Pro-style pads | Offset sticks, a cross d-pad, − and + at the top with capture below − and home below + |
-| **Pad, PlayStation labels** | PlayStation-style pads | Sticks side by side below, a d-pad of four separate buttons pointing inward, a touchpad narrowing towards the bottom with create and options standing beside it as slim bars, guide between the sticks with mute as a slim bar at their lower edge |
+| **Pad, Xbox labels** | Xbox-style pads, and pads with no known model | Broad grips, offset sticks, a cross d-pad on a round disc, a large guide button at the top with back and start below it and a small `misc1` bar under them; and on every pad, four face buttons, shoulders and analog triggers |
+| **Pad, Nintendo labels** | Switch Pro-style pads | Slim grips, offset sticks, a cross d-pad, − and + at the top with capture below − and home below + |
+| **Pad, PlayStation labels** | PlayStation-style pads | Grips between the other two's, sticks side by side below, a d-pad of four separate buttons pointing inward, a touchpad narrowing towards the bottom with create and options standing beside it as slim bars, guide between the sticks with mute as a slim bar at their lower edge |
+| **Fight pad** | Pads made for fighting games, such as HORI's Fighting Commander OCTA and Razer's Raion, in each label set | A large d-pad on an octagonal plate where a pad's left stick would be, one stick below it with no click, six face buttons in two rows with R1 and R2 among them, L1 and L2 on the right shoulder, the stick clicks on the left shoulder (L3 in front, R3 behind), the direction in numpad notation, and the family's small buttons and touchpad |
+| **Retro six-button pad** | Saturn and Mega Drive-style pads, such as 8BitDo's M30, and other pads with no sticks | A d-pad, six face buttons with X Y Z over A B C, L and R on top, back, start and guide, in a shorter outline with no grips; its own letters in any label set |
+| **GameCube-style pad** | GameCube controllers on adapters, and Nintendo's GameCube controller for the Switch 2 | The neutral pad outline, with a control stick on an octagonal gate, the d-pad below it, a small C-stick, a big A with B, X and Y curving round it, Z and ZL, analog L and R, START, and Home and Capture on the top edge; its own letters in any label set |
 | **Arcade stick** | Sticks with a lever | A lever in a square gate, a short bar on each side that lights for the direction the stick reports, the direction in numpad notation on the ball, eight buttons, back, guide, start, both stick clicks |
 | **Leverless** | All-button boards, in the common all-button layout | Left and down level, right lower and right beside the eight buttons, a larger up button below between the hands, the direction in numpad notation, and the rest as the arcade stick |
 | **Leverless, keyboard keys** | Boards with the directions on keyboard switches, such as the Mixbox | The directions as arrow keys, up straight above down, the cluster turned slightly clockwise, the direction in numpad notation below them, and the rest as the arcade stick |
 
 - **Layout and labels come separately.** The layout comes from the detected model, or from the
-  layout picker (pad, arcade stick, leverless, leverless with keyboard keys), remembered per
-  device. Nothing a keyboard-key board reports sets it apart from other leverless boards, so only
-  the picker chooses that layout, and the UI names it by its keys, not by any product. The labels
-  come from the label set, Xbox, PlayStation or Nintendo, taken from the model or from the mode
-  the board presents as. A leverless board in PS4 mode shows □ △ R1 L1 on its buttons.
+  layout picker (pad, fight pad, retro six-button pad, GameCube-style pad, arcade stick, leverless,
+  leverless with keyboard keys), remembered per device. Fight pads have ids of their own, so a known
+  one gets its layout from the model list's override file (see Model matching); others are picked by
+  hand. Nothing a keyboard-key board reports sets it apart from other leverless boards, so only the
+  picker chooses that layout, and the UI names it by its keys, not by any product. The labels come
+  from the label set, Xbox, PlayStation or Nintendo, taken from the model or from the mode the board
+  presents as. A leverless board in PS4 mode shows □ △ R1 L1 on its buttons.
 - **A pad is drawn for its labels.** Each label set's pad borrows its family's layout: where the
-  sticks, d-pad and small buttons sit, and the kind of d-pad. It never borrows the family's look:
-  all three share one neutral outline, the same angular style and neutral colours, no logos, no
-  coloured face buttons. The layout is what players recognise; an outline would be the part that
-  copies a family's design, and wrong for the many third-party pads that carry a family's labels
-  in a body of their own. The three are one component fed from one table (`pads.ts`).
+  sticks, d-pad and small buttons sit, and the kind of d-pad. Its grips follow the family too, as
+  the families' own pads differ most there: slimmest on the Nintendo pad, broadest on the Xbox
+  pad, and between the two on the PlayStation pad. It never borrows the family's look: the rest of
+  the outline is one neutral shape that every pad shares, with the same angular style and neutral
+  colours, no logos, no coloured face buttons. The layout and the grips are what players
+  recognise; a family's whole outline would copy its design, and be wrong for the many third-party
+  pads that carry a family's labels in a body of their own. The three are one component fed from
+  one table (`pads.ts`). Fight pads and the GameCube-style pad keep the middle grips whatever the
+  label set.
+- **The player chooses the layout,** on the website and in the app alike: the picker is part of
+  the shared UI, so both have it. Detection only proposes a layout, from the model list, a fight
+  pad's id, and in the app the device type (see Model matching); the player can always change
+  it. For layouts drawn in more than one label set, the picker offers the label set too. The
+  choice is remembered per device key, in local storage in both.
+- **Back buttons and paddles** show on a pad or a fight pad only when the device has them: the
+  Elite's paddles, the DualSense Edge's back buttons, the Switch 2 Pro Controller's GL and GR.
+  They are tabs below the grips along their inner edge, the upper above the lower, labelled P1 to
+  P4 as the Elite prints them, as the list of controls labels them too.
+- **Some layouts print their own letters.** A retro six-button pad and a GameCube-style pad show
+  what is printed on them whatever the label set: A B C X Y Z L R, and A B X Y Z L R. They map as
+  the pads do. The retro pad maps as 8BitDo's M30 does on Windows: X Y Z over A B C are a fight
+  stick's first three columns, L is L1 and R is L2. The GameCube pad maps as SDL3 does, by
+  position: A south, B west, X east, Y north; Z is `right_shoulder`, ZL `left_shoulder`, and L and
+  R are the analog triggers, whose click at full press shows as pressed. Z's and the click's
+  mapping are the common ones, not yet checked against SDL's source. A browser that maps any of
+  these otherwise goes through mapping by hand.
+- **Not every device gets a drawing.** Wheels, flight sticks, throttles, guitars, drum kits and
+  dance pads get only the list of controls, never a pad drawing. SNES-style pads with no sticks
+  take the retro pad in the picker. Left for later: the Japanese cabinets' button curves and the
+  Neo Geo's four in a row, which map as the arcade stick does; the all-button controllers made
+  for Smash (B0XX, Frame1), which fake analog values with modifier buttons; and a single Joy-Con
+  held sideways.
 - **The eight buttons** follow the common arcade layout on the arcade stick: a top row that curves
   with the fingers, and a bottom row set slightly left of it. The leverless boards use the common
   all-button layout, measured from a real board: closer together, with the bottom row almost
   straight under the top. Both map as fight sticks map them: `west` `north` `right_shoulder`
-  `left_shoulder` on top, `south` `east` `right_trigger` `left_trigger` below.
+  `left_shoulder` on top, `south` `east` `right_trigger` `left_trigger` below. A fight pad keeps
+  all eight under the right hand as HORI's and Razer's do: the first three columns as six face
+  buttons in two rows rising to the right, and `left_shoulder` and `left_trigger` on the right
+  shoulder. The stick clicks take the left shoulder, `left_stick` in front and `right_stick`
+  behind. (Razer's Raion does this in its L3/R3 bumper mode; in its other mode it repeats R1 and
+  R2 on the right shoulder, which the drawing shows on the face.)
 - **No brand imitation:** labels in one neutral colour, not coloured face buttons; the guide
   button is a plain ring, never a console logo. PlayStation's symbols and the small function
   buttons' icons are drawn as shapes, so they look the same in every system font.
@@ -918,10 +960,11 @@ rest of the tester (see Milestones).
   colour, red by default. Pads keep a plain d-pad. Pressed, a direction turns the lit colour like
   any control. The drawing never shows errors, so red there cannot be read as one.
 - **Numpad notation** on the lever's ball, and in a small box below a leverless board's
-  directions: the direction as fighting-game players write it, 1 to 9 with 5 for neutral, for a
-  player facing right. Opposite directions held together cancel in the readout, while the bars
-  or buttons show what was actually held. The digit comes from `numpad()` in
-  `web/src/lib/model/notation.ts`, and it is the drawing's only text that live input changes.
+  directions or a fight pad's d-pad: the direction as fighting-game players write it, 1 to 9
+  with 5 for neutral, for a player facing right. Opposite directions held together cancel in the
+  readout, while the bars or buttons show what was actually held. The digit comes from
+  `numpad()` in `web/src/lib/model/notation.ts`, and it is the drawing's only text that live
+  input changes.
 - **Pressed without colour:** a pressed control is lit, pushed in, and outlined more heavily.
 - **Readable when small:** the drawing is a size container, and when it is narrower than 480
   pixels, as in the phone layout, its stick labels grow, and the small buttons (back, start,
@@ -1197,10 +1240,12 @@ it shows in a browser what otherwise needs the app. See WebHID: opt-in advanced 
 - [x] The drawing on the tester page, driven by live input, beside the list of buttons: for now
       every pad as a pad with Xbox labels (alpha 3, and alpha 4, `web-v0.1.0-alpha.4`, which fixes
       the drawing coming out black in the production build).
-- [ ] The drawings driven by live input on the tester page, with the layout picker (pad, arcade
-      stick, leverless, leverless with keyboard keys), remembered per device. Reviewed in light and
-      dark, pressed and at rest, and at phone width, where the stick labels and the small buttons
-      grow.
+- [x] More drawings (see Controller drawings): the fight pad, the retro six-button pad, the
+      GameCube-style pad, and back buttons on pads.
+- [ ] The drawings driven by live input on the tester page, with the layout picker (see Controller
+      drawings) on the website and in the app alike, remembered per device.
+      Reviewed in light and dark, pressed and at rest, and at phone width, where the stick labels
+      and the small buttons grow.
 - [ ] The CSS framework they need: tokens, layers, mode switching, the Default and High contrast
       skins in light and dark, RTL-safe from the first line, and the "browser too old" notice.
 - [ ] The accessible controls table beside the drawing, a pressed state that does not rely on
@@ -1263,6 +1308,9 @@ fallback where there is one.
       fixtures as WebHID.
 - [ ] SDL3 for discovery and identity facts, read-only, with its hints set. A USB capture shows
       the engine sends nothing to an idle pad.
+- [ ] The device type (XInput's subtype, as SDL3's joystick type) sent with each `device`, so the
+      UI draws an XInput-mode arcade stick or fight pad as one, and gives a wheel or flight stick
+      no drawing.
 - [ ] Thinning on output, the `stream` command and the thinning fixture; `light` (the light test,
       with the lights put back afterwards) and `enhanced`, with the Bluetooth Sony warning.
 - [ ] GameInput: does Windows' built-in copy work without `GameInputRedist.msi`, and does it give
