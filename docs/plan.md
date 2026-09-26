@@ -1438,6 +1438,8 @@ In the order of work, which the decoders' order sets (see WebHID: opt-in advance
       through `navigator.hid.getDevices()` on the next visit, and "Stop advanced mode" forgets
       one.
 - [x] A raw report view.
+- [x] Alpha 5, `web-v0.1.0-alpha.5`: advanced mode on padbench.com, so it can be tried on other
+      machines and pads before the hardware checks below.
 - [ ] **With the DualSense plugged in,** over USB and Bluetooth: the guided capture, which writes
       the first `shared/fixtures/hid/` folders, and the decoder checked against them; the report
       rates measured; which feature report switches a Bluetooth DualSense to its full report, and
