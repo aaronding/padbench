@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!-- MSTest on Microsoft.Testing.Platform, which global.json makes `dotnet test` use: the test
-       project builds into its own runner executable. -->
+       project builds into its own runner executable. The tests read shared/protocol/ in place. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <EnableMSTestRunner>true</EnableMSTestRunner>
@@ -13,6 +13,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Engine.Core\Engine.Core.csproj" />
+    <ProjectReference Include="..\Engine.Windows\Engine.Windows.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,9 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- The Windows backends: XInput, HID reads and Raw Input, ported from sf6-input-check's agent
-       in later milestones. -->
+  <!-- The Windows backends: XInput now, ported from sf6-input-check's agent; HID reads and Raw
+       Input in later milestones. -->
   <PropertyGroup>
     <IsAotCompatible>true</IsAotCompatible>
+    <!-- LibraryImport's generated marshalling pins arguments, and ordinal 108 is called through
+         a function pointer. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>

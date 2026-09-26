@@ -1,0 +1,211 @@
+using System.Text;
+using System.Text.Json.Nodes;
+using Engine.Core;
+
+namespace Engine.Tests;
+
+/// <summary>The stdin parser against shared/protocol/commands/ and invalid/commands/, and the
+/// contract's rules for answers.</summary>
+[TestClass]
+public sealed class CommandTests
+{
+    [TestMethod]
+    public void EveryCommandSampleIsAccepted()
+    {
+        int count = 0;
+        foreach (string file in Samples.Files("commands"))
+        {
+            List<CommandLine> lines = Read(File.ReadAllBytes(file));
+            Assert.HasCount(Samples.Lines(file).Count, lines, Path.GetFileName(file));
+            foreach (CommandLine line in lines)
+            {
+                CommandParseResult result = CommandParser.Parse(line);
+                Assert.IsInstanceOfType<AcceptedCommand>(
+                    result,
+                    $"{Path.GetFileName(file)}: {Encoding.UTF8.GetString(line.Bytes)} gave {result}");
+                count++;
+            }
+        }
+
+        Assert.IsTrue(count > 0, "the samples have lines");
+    }
+
+    /// <summary>Each invalid command, through the reader and the session as the engine reads it,
+    /// gets exactly the one answer answers.json gives.</summary>
+    [TestMethod]
+    public void EveryInvalidCommandGetsItsAnswer()
+    {
+        JsonObject answers = JsonNode.Parse(File.ReadAllText(Samples.PathOf("invalid/commands/answers.json")))!.AsObject();
+        List<string> files = [.. Samples.Files("invalid/commands").Select(file => Path.GetFileName(file))];
+        CollectionAssert.AreEquivalent(files, answers.Select(answer => answer.Key).ToList(), "answers.json covers every file");
+
+        foreach (string file in files)
+        {
+            JsonNode answer = answers[file]!;
+            string code = answer["code"]!.GetValue<string>();
+            var output = new RecordingOutput();
+            var session = new EngineSession(output, new ManualClock(), "session", "1.2.3");
+            List<CommandLine> lines = Read(File.ReadAllBytes(Samples.PathOf($"invalid/commands/{file}")));
+            Assert.IsNotEmpty(lines, file);
+            foreach (CommandLine line in lines)
+            {
+                session.Handle(line);
+                List<EngineMessage> answered = output.Take();
+                Assert.HasCount(1, answered, $"{file} gets one answer");
+                if (answer["answer"]!.GetValue<string>() == "ack")
+                {
+                    Json.AssertLine(
+                        $$"""{"type":"ack","req":{{answer["req"]!.GetValue<uint>()}},"ok":false,"code":"{{code}}"}""",
+                        answered[0]);
+                }
+                else
+                {
+                    LogMessage log = Json.As<LogMessage>(answered[0]);
+                    Assert.AreEqual(code, JsonNode.Parse(Json.Serialize(log))!["code"]?.GetValue<string>(), file);
+                    Assert.AreEqual(LogLevel.Warn, log.Level, file);
+                }
+            }
+        }
+    }
+
+    [TestMethod]
+    [DataRow("""{"type":"attach","req":0}""", "attach", 0L)]
+    [DataRow("""{"type":"clock","req":4294967295}""", "clock", 4294967295L)]
+    [DataRow("""{"req":4,"type":"clock"}""", "clock", 4L)]
+    [DataRow("""{"type":"detach"}""", "detach", -1L)]
+    [DataRow("""{"type":"detach","req":5}""", "detach", 5L)]
+    [DataRow(" {\"type\":\"clock\",\"req\":6}\r", "clock", 6L)]
+    public void ReadsCommands(string text, string type, long req)
+    {
+        EngineCommand command = Json.As<AcceptedCommand>(Parse(text)).Command;
+        switch (type)
+        {
+            case "attach":
+                Assert.AreEqual((uint)req, Json.As<AttachCommand>(command).Req);
+                break;
+            case "clock":
+                Assert.AreEqual((uint)req, Json.As<ClockCommand>(command).Req);
+                break;
+            default:
+                Assert.AreEqual(req < 0 ? null : (uint?)req, Json.As<DetachCommand>(command).Req);
+                break;
+        }
+    }
+
+    /// <summary>Which answer a rejection gets turns on whether its req is readable, and its code on
+    /// what is wrong.</summary>
+    [TestMethod]
+    [DataRow("""{"type":"reboot"}""", -1L, ReasonCode.UnknownCommand, DisplayName = "unknown, no req")]
+    [DataRow("""{"type":"reboot","req":-1}""", -1L, ReasonCode.UnknownCommand, DisplayName = "unknown, bad req")]
+    [DataRow("""{"type":"detach","req":-1}""", -1L, ReasonCode.InvalidCommand, DisplayName = "detach, bad req")]
+    [DataRow("""{"type":"detach","req":"1"}""", -1L, ReasonCode.InvalidCommand, DisplayName = "detach, req as a string")]
+    [DataRow("""{"type":"detach","req":-0}""", -1L, ReasonCode.InvalidCommand, DisplayName = "req minus zero")]
+    [DataRow("""{"type":"clock","req":2,"extra":{"type":"x"}}""", 2L, ReasonCode.InvalidCommand, DisplayName = "unknown member")]
+    [DataRow("""{"type":null,"req":3}""", 3L, ReasonCode.InvalidCommand, DisplayName = "null type")]
+    [DataRow("""{"type":"\ud800","req":2}""", 2L, ReasonCode.UnknownCommand, DisplayName = "type with a lone surrogate")]
+    [DataRow("""{"type":"\udc00x"}""", -1L, ReasonCode.UnknownCommand, DisplayName = "lone surrogate, no req")]
+    [DataRow("""{"type":"clock","req":2,"\ud800":1}""", 2L, ReasonCode.InvalidCommand, DisplayName = "member named with a lone surrogate")]
+    [DataRow("""{"type":"clock","\ud800":1,"req":2}""", 2L, ReasonCode.InvalidCommand, DisplayName = "lone surrogate before the req")]
+    [DataRow("""{"type":"clock","req":1,"x":{"\udc00":0}}""", 1L, ReasonCode.InvalidCommand, DisplayName = "nested member named with a lone surrogate")]
+    [DataRow("""{"type":"clock","req":1,"x":{"\ud800":0,"\udc00":1}}""", 1L, ReasonCode.InvalidCommand, DisplayName = "two different lone surrogates")]
+    [DataRow("""{"type":"clock","req":1,"x":{"\ud800":0,"\uD800":1}}""", -1L, ReasonCode.InvalidCommand, DisplayName = "lone surrogate named twice")]
+    [DataRow("""{"type":"clock","req":1,"x":{"\ud83d\ude00":0,"😀":1}}""", -1L, ReasonCode.InvalidCommand, DisplayName = "escaped and plain pair named twice")]
+    [DataRow("""{"type":"clock","r\u0065q":3}""", 3L, ReasonCode.Ok, DisplayName = "escaped req")]
+    [DataRow("""{"type":"clock","req":7,"req":7}""", -1L, ReasonCode.InvalidCommand, DisplayName = "req twice")]
+    [DataRow("""{"type":"clock","req":7,"r\u0065q":7}""", -1L, ReasonCode.InvalidCommand, DisplayName = "req twice, once escaped")]
+    [DataRow("""{"type":"clock","req":8} """, 8L, ReasonCode.Ok, DisplayName = "trailing space is fine")]
+    [DataRow("﻿{\"type\":\"clock\",\"req\":9}", -1L, ReasonCode.InvalidCommand, DisplayName = "byte-order mark")]
+    public void AnswersFollowTheReq(string text, long req, ReasonCode code)
+    {
+        CommandParseResult result = Parse(text);
+        if (code == ReasonCode.Ok)
+        {
+            Assert.IsInstanceOfType<AcceptedCommand>(result);
+            return;
+        }
+
+        RejectedCommand rejected = Json.As<RejectedCommand>(result);
+        Assert.AreEqual(req < 0 ? null : (uint?)req, rejected.Req);
+        Assert.AreEqual(code, rejected.Code);
+    }
+
+    /// <summary>Depth is not among the rules for a readable req, so nesting as deep as the line
+    /// limit allows is still acked.</summary>
+    [TestMethod]
+    public void DeepNestingIsAcked()
+    {
+        string prefix = """{"type":"clock","req":1,"x":""";
+        int depth = (EngineProtocol.MaxCommandBytes - prefix.Length - 1) / 2;
+        string text = prefix + new string('[', depth) + new string(']', depth) + "}";
+        Assert.IsLessThanOrEqualTo(EngineProtocol.MaxCommandBytes, Encoding.UTF8.GetByteCount(text));
+
+        RejectedCommand rejected = Json.As<RejectedCommand>(Parse(text));
+        Assert.AreEqual(1u, rejected.Req);
+        Assert.AreEqual(ReasonCode.InvalidCommand, rejected.Code);
+    }
+
+    /// <summary>A line that stops the parser must not stop the engine: the commands after it are
+    /// still answered.</summary>
+    [TestMethod]
+    public void AnUnreadableTypeDoesNotStopTheSession()
+    {
+        var output = new RecordingOutput();
+        var session = new EngineSession(output, new ManualClock(), "session", "1.2.3");
+        foreach (CommandLine line in Read(Encoding.UTF8.GetBytes(
+            """
+            {"type":"\ud800","req":2}
+            {"type":"clock","req":3}
+
+            """)))
+        {
+            session.Handle(line);
+        }
+
+        List<EngineMessage> answered = output.Take();
+        Json.AssertLine("""{"type":"ack","req":2,"ok":false,"code":"unknown_command"}""", answered[^2]);
+        Assert.AreEqual(3u, Json.As<ClockMessage>(answered[^1]).Req);
+    }
+
+    /// <summary>
+    /// A member named with an escaped lone surrogate, which .NET's own name decoding refuses,
+    /// once stopped the session thread and with it the engine. The line is still answered, and so
+    /// is the next.
+    /// </summary>
+    [TestMethod]
+    public void AnUnreadableMemberNameDoesNotStopTheSession()
+    {
+        var output = new RecordingOutput();
+        var session = new EngineSession(output, new ManualClock(), "session", "1.2.3");
+        foreach (CommandLine line in Read(Encoding.UTF8.GetBytes(
+            """
+            {"type":"clock","req":2,"\ud800":1}
+            {"type":"clock","req":3,"x":{"\udc00":0,"\udc00":1}}
+            {"type":"clock","req":4}
+
+            """)))
+        {
+            session.Handle(line);
+        }
+
+        List<EngineMessage> answered = output.Take();
+        Assert.HasCount(3, answered);
+        Json.AssertLine("""{"type":"ack","req":2,"ok":false,"code":"invalid_command"}""", answered[0]);
+        Assert.AreEqual(ReasonCode.InvalidCommand, Json.As<LogMessage>(answered[1]).Code);
+        Assert.AreEqual(4u, Json.As<ClockMessage>(answered[2]).Req);
+    }
+
+    private static CommandParseResult Parse(string text) =>
+        CommandParser.Parse(new CommandLine(0, LineStatus.Complete, Encoding.UTF8.GetBytes(text)));
+
+    internal static List<CommandLine> Read(byte[] bytes)
+    {
+        var reader = new CommandLineReader(new MemoryStream(bytes), new ManualClock());
+        var lines = new List<CommandLine>();
+        while (reader.TryRead(out CommandLine line))
+        {
+            lines.Add(line);
+        }
+
+        return lines;
+    }
+}

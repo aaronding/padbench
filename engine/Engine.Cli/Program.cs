@@ -1,21 +1,20 @@
-using System.Reflection;
-using System.Text.Json;
 using Engine.Core;
+using Engine.Windows;
 
-// The engine's front end. For now it only introduces itself with one JSON line on stdout. Then it
-// waits for stdin to close, which is how the host tells it to stop, so it never outlives the app.
+// The engine's front end: the whole engine over stdin and stdout. It runs until stdin closes,
+// which is how the host tells it to stop, so it never outlives the app.
 
-string version =
-    typeof(HelloMessage).Assembly
-        .GetCustomAttribute<AssemblyInformationalVersionAttribute>()
-        ?.InformationalVersion
-    ?? "unknown";
+// stdout carries the protocol and nothing else, so anything written through Console.Out, by this
+// code or a library, goes to stderr, which the host only logs.
+Console.SetOut(Console.Error);
 
-Console.Out.WriteLine(
-    JsonSerializer.Serialize(HelloMessage.For(version), MessageJson.Default.HelloMessage));
-Console.Out.Flush();
+using Stream stdin = Console.OpenStandardInput();
+using Stream stdout = Console.OpenStandardOutput();
+var clock = new StopwatchClock();
 
-while (Console.In.ReadLine() is not null)
-{
-    // Commands arrive here in the thin slice. Until then, input is read and ignored.
-}
+// XInput is the only backend so far. Elsewhere the engine still speaks the protocol, with no
+// devices, so the host and the page can be tested on any OS.
+IInputBackend? backend = OperatingSystem.IsWindows() ? new XInputBackend(clock) : null;
+
+EngineRunner.Run(stdin, stdout, backend, clock);
+return 0;
