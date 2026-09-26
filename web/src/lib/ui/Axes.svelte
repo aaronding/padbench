@@ -20,7 +20,7 @@
     readoutFraction,
     type StickSide
   } from '$lib/model/axes';
-  import { controlLabel } from '$lib/model/labels';
+  import { deviceLabel } from '$lib/model/labels';
   import { isTrigger } from '$lib/model/triggers';
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale, getTextDirection } from '$lib/paraglide/runtime';
@@ -142,7 +142,7 @@
           {@const trigger = controller.info.axes[index]}
           <figure class="trigger" data-axis={trigger.id}>
             <figcaption>
-              <span class="label">{controlLabel(trigger)}</span>
+              <span class="label">{deviceLabel(trigger, controller.info)}</span>
               <span class="raw">{trigger.raw}</span>
             </figcaption>
             <div

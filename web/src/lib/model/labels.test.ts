@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { STANDARD_BUTTONS, type AxisInfo, type DeviceMessage } from '$lib/input/contract';
 import { gamepadLayout } from '$lib/input/gamepad';
-import { CONTROL_ORDER, controlLabel, shownControls } from './labels';
+import { CONTROL_ORDER, controlLabel, deviceLabel, labelSetOf, shownControls } from './labels';
 
 // The engine's declaration of an XInput pad, from the samples every side's tests read.
 const devices = new URL('../../../../shared/protocol/messages/devices.jsonl', import.meta.url);
@@ -111,5 +111,52 @@ describe('shownControls', () => {
       'button2',
       'button10'
     ]);
+  });
+});
+
+// Until models are matched, the vendor alone picks the label set, the same from every source.
+describe('labelSetOf', () => {
+  it('gives Sony pads PlayStation labels, Nintendo pads Nintendo labels, and every other Xbox', () => {
+    expect(labelSetOf({ vendor: 0x054c })).toBe('playstation');
+    expect(labelSetOf({ vendor: 0x057e })).toBe('nintendo');
+    expect(labelSetOf({ vendor: 0x045e })).toBe('xbox');
+    // XInput gives no ids.
+    expect(labelSetOf({})).toBe('xbox');
+  });
+
+  it('labels a Sony pad with PlayStation symbols', () => {
+    const cross = { id: 'south' as const, raw: 'B0' };
+    expect(controlLabel(cross, labelSetOf({ vendor: 0x054c }))).toBe('✕');
+  });
+});
+
+describe('controlLabel, for a control with nothing printed on it', () => {
+  it('calls the touchpad by name rather than by where it sits in a report', () => {
+    expect(controlLabel({ id: 'touchpad', raw: '[9].1' }, 'playstation')).toBe('Touchpad');
+  });
+});
+
+// The PlayStation set's words are the DualSense's; the pads before it printed others.
+describe('deviceLabel', () => {
+  const back = { id: 'back' as const, raw: 'B8' };
+  const start = { id: 'start' as const, raw: 'B9' };
+
+  it('calls a DualShock 4’s Share button Share, and a DualSense’s Create', () => {
+    for (const product of [0x05c4, 0x09cc, 0x0ba0]) {
+      expect(deviceLabel(back, { vendor: 0x054c, product })).toBe('Share');
+      expect(deviceLabel(start, { vendor: 0x054c, product })).toBe('Options');
+    }
+    expect(deviceLabel(back, { vendor: 0x054c, product: 0x0ce6 })).toBe('Create');
+  });
+
+  it('calls a DualShock 3’s Select and Start by those names', () => {
+    expect(deviceLabel(back, { vendor: 0x054c, product: 0x0268 })).toBe('Select');
+    expect(deviceLabel(start, { vendor: 0x054c, product: 0x0268 })).toBe('Start');
+  });
+
+  it('keeps Xbox’s labels for a lone Joy-Con, which Chrome turns sideways', () => {
+    expect(labelSetOf({ vendor: 0x057e, product: 0x2006 })).toBe('xbox');
+    expect(labelSetOf({ vendor: 0x057e, product: 0x2007 })).toBe('xbox');
+    expect(labelSetOf({ vendor: 0x057e, product: 0x2009 })).toBe('nintendo');
   });
 });

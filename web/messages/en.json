@@ -43,5 +43,8 @@
   "label_options": "Options",
   "label_mute": "Mute",
   "label_home": "Home",
-  "label_capture": "Capture"
+  "label_capture": "Capture",
+  "label_select": "Select",
+  "label_start": "Start",
+  "label_touchpad": "Touchpad"
 }
