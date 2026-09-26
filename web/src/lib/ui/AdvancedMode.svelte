@@ -3,11 +3,17 @@
   true report rate, a way to stop advanced mode, and its raw reports. A pad read through the
   Gamepad API that padbench can decode through WebHID gets a button whose picker lists that pad
   alone. The picker opens only from a click, so the button calls it before anything else.
+
+  A pad whose buttons the Gamepad API leaves out, such as a DualSense's Mute, says so in words,
+  and where advanced mode reads them instead: over every connection, some, or none, since a
+  report may not carry them. Nothing is drawn as dead, which would look like a broken pad.
 -->
 <script lang="ts">
   import type { Bus } from '$lib/input/contract';
   import { getControllers, type Controller } from '$lib/input/controllers.svelte';
   import { decoderFor } from '$lib/input/hid/decoders';
+  import { deviceLabel } from '$lib/model/labels';
+  import { advancedReadsOn, decodedBuses, unreported } from '$lib/model/unreported';
   import { getWebHid } from '$lib/input/webhid';
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale } from '$lib/paraglide/runtime';
@@ -29,6 +35,26 @@
   const rateFormat = new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 0 });
 
   const info = $derived(controller.info);
+
+  /**
+   * The pad's buttons the Gamepad API leaves out, by name, as a list in the page's language; and
+   * where advanced mode reads them instead: on every connection padbench decodes the pad on, on
+   * some of them, or on none.
+   */
+  const note = $derived.by(() => {
+    const ids = unreported(info);
+    if (ids.length === 0) return undefined;
+    const locale = getLocale();
+    const controls = new Intl.ListFormat(locale, { type: 'conjunction' }).format(
+      ids.map((id) => deviceLabel({ id }, info))
+    );
+    const readable = advancedReadsOn(info, ids);
+    const everywhere = decodedBuses(info).every((bus) => readable.includes(bus));
+    const buses = new Intl.ListFormat(locale, { type: 'disjunction' }).format(
+      readable.flatMap((bus) => busText[bus]?.() ?? [])
+    );
+    return { controls, readable: readable.length > 0, everywhere, buses };
+  });
 
   /** The connected devices of this pad's model through `source`. */
   function sameModel(source: string): number {
@@ -103,6 +129,20 @@
     <RawReports {controller} />
   </div>
 {:else}
+  {#if note}
+    <p class="advanced">
+      {m.unreported({ controls: note.controls })}
+      {#if note.readable && controllers.sources.webhid === 'live'}
+        {note.everywhere
+          ? m.unreported_advanced()
+          : m.unreported_advanced_on({ buses: note.buses })}
+      {:else if note.readable}
+        {note.everywhere
+          ? m.unreported_elsewhere()
+          : m.unreported_elsewhere_on({ buses: note.buses })}
+      {/if}
+    </p>
+  {/if}
   {#if offered}
     <p class="advanced">
       <button

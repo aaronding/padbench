@@ -752,6 +752,13 @@ controllers it can read, the page offers **advanced mode** for that controller.
   count; the controls the Gamepad API leaves out, such as the DualSense's Mute; touchpad, motion
   and battery where the pad has them; and a raw report view. Later, writes: the light test (see
   Light test) and rumble details.
+- **What the Gamepad API leaves out is said, not drawn.** Chrome's mappings drop some controls a
+  pad has, such as the DualSense's Mute, so the pad's Gamepad API card says in a note that the
+  browser cannot report them, and where advanced mode can: over the connections whose reports
+  carry them without a switch padbench does not yet make, so over USB for a DualSense's Mute,
+  and nowhere for a pad padbench has no decoder for. Nothing is greyed or drawn as dead,
+  which would read as a broken pad. Which controls a model loses is kept by model, from Chrome's
+  mapping source (`web/src/lib/model/unreported.ts`).
 - **Every approved controller is opened,** decoded or not: what the pickers could have listed,
   since Chrome's approval can also cover a device's other interfaces, such as a keyboard's. A
   controller padbench has no decoder for yet shows its report rate and its raw reports, with no
