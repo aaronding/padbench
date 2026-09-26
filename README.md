@@ -13,7 +13,7 @@ Website: [padbench.com](https://padbench.com)
 
 ## Status
 
-Alpha 3 (milestone 3 of [docs/plan.md](docs/plan.md), which records the decisions made before any
+Alpha 4 (milestone 3 of [docs/plan.md](docs/plan.md), which records the decisions made before any
 code: the stack, the input sources and their contract, the desktop app's engine, and the
 milestones). The page draws each connected controller and lights what is pressed, lists its buttons
 and triggers and shows which are pressed, and where its sticks and triggers are: as percentages that
