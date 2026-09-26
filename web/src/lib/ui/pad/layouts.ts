@@ -1,13 +1,32 @@
 import type { Control, LabelSet } from '$lib/model/controls';
 import type { GlyphName } from './Glyph.svelte';
-import { PADS } from './pads';
+import { FIGHT_PADS, PADS } from './pads';
 
 // The layouts, as the layout picker offers them. Which one a controller gets comes from its model,
-// or from the picker; its labels come from the label set. A pad is drawn for its label set (see
-// PADS in pads.ts). Leverless boards with keyboard keys report nothing that sets them apart, so
+// or from the picker, on the website and in the app alike; its labels come from the label set. A
+// pad or a fight pad is drawn for its label set (see pads.ts); a retro pad and a GameCube-style
+// pad print their own letters whatever the set. Fight pads have ids of their own, so a known one
+// can be recognised; leverless boards with keyboard keys report nothing that sets them apart, so
 // only the picker chooses that layout.
-export const LAYOUTS = ['pad', 'arcade', 'leverless', 'leverless-keys'] as const;
+export const LAYOUTS = [
+  'pad',
+  'fight-pad',
+  'retro',
+  'gamecube',
+  'arcade',
+  'leverless',
+  'leverless-keys'
+] as const;
 export type Layout = (typeof LAYOUTS)[number];
+
+// The layouts drawn as a pad in the hands, on a taller box than the boards.
+export function isPad(layout: Layout): boolean {
+  return layout === 'pad' || layout === 'fight-pad' || layout === 'retro' || layout === 'gamecube';
+}
+
+// A pad's back buttons or paddles, which a pad or a fight pad shows only when the device has them.
+export const PADDLES = ['left_paddle1', 'left_paddle2', 'right_paddle1', 'right_paddle2'] as const;
+export type Paddle = (typeof PADDLES)[number];
 
 const PAD: readonly Control[] = [
   'south',
@@ -51,9 +70,53 @@ const ARCADE: readonly Control[] = [
   'dpad_right'
 ];
 
-// Every control a drawing shows. A control a drawing lacks is never "broken", only unseen.
-export function shownControls(layout: Layout, labels: LabelSet): readonly Control[] {
-  if (layout === 'pad') return PADS[labels].touchpad ? [...PAD, 'touchpad'] : PAD;
+// A retro six-button pad: the eight buttons of a fight stick (six on the face, L and R on top),
+// the three small buttons and the d-pad; no sticks.
+const RETRO: readonly Control[] = [
+  ...ATTACK_ROWS.flat(),
+  'back',
+  'guide',
+  'start',
+  'dpad_up',
+  'dpad_down',
+  'dpad_left',
+  'dpad_right'
+];
+
+// A GameCube-style pad: four face buttons, Z and ZL, the analog L and R, start, and the home and
+// capture buttons of the newer ones; its sticks do not click.
+const GAMECUBE: readonly Control[] = [
+  'south',
+  'east',
+  'west',
+  'north',
+  'left_shoulder',
+  'right_shoulder',
+  'left_trigger',
+  'right_trigger',
+  'start',
+  'guide',
+  'misc1',
+  'dpad_up',
+  'dpad_down',
+  'dpad_left',
+  'dpad_right'
+];
+
+// Every control a drawing shows. A control a drawing lacks is never "broken", only unseen. A fight
+// pad shows a pad's controls, some of them moved: R1, R2 and the stick clicks. A pad or a fight
+// pad also shows the paddles the device has.
+export function shownControls(
+  layout: Layout,
+  labels: LabelSet,
+  paddles: readonly Paddle[] = []
+): readonly Control[] {
+  if (layout === 'pad' || layout === 'fight-pad') {
+    const pad = (layout === 'pad' ? PADS : FIGHT_PADS)[labels];
+    return [...(pad.touchpad ? [...PAD, 'touchpad' as const] : PAD), ...paddles];
+  }
+  if (layout === 'retro') return RETRO;
+  if (layout === 'gamecube') return GAMECUBE;
   return ARCADE;
 }
 

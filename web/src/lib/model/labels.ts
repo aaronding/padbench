@@ -17,7 +17,7 @@ import { isTrigger, type TriggerId } from './triggers';
 
 /** Labels every set shares: the d-pad's arrows, and the Elite's paddles, numbered as printed on
  * it, P1 and P2 under the right hand, upper first. */
-const SHARED: Partial<Record<StandardButtonId, string>> = {
+export const SHARED_LABELS: Partial<Record<StandardButtonId, string>> = {
   dpad_up: '↑',
   dpad_down: '↓',
   dpad_left: '←',
@@ -32,7 +32,7 @@ const SHARED: Partial<Record<StandardButtonId, string>> = {
  * otherwise its id. */
 export function controlLabel(control: ButtonInfo | AxisInfo, set: LabelSet = 'xbox'): string {
   const id = control.id as Control;
-  return labelOf(set, id) ?? SHARED[id as StandardButtonId] ?? control.raw ?? control.id;
+  return labelOf(set, id) ?? SHARED_LABELS[id as StandardButtonId] ?? control.raw ?? control.id;
 }
 
 /**

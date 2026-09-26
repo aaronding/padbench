@@ -1,8 +1,10 @@
 <script lang="ts">
-  import type { Trigger } from '$lib/model/controls';
+  import type { Control } from '$lib/model/controls';
 
-  // An analog trigger, drawn as a trapezoid narrowing away from the body. Its fill rises with --value (0 to 1) set on the control, and it takes the
-  // pressed class past the threshold like any button.
+  // An analog trigger, drawn as a trapezoid narrowing away from the body. Its fill rises with
+  // --value (0 to 1) set on the control, and it takes the pressed class past the threshold like
+  // any button. A fight pad puts R3, a plain button, in the same place on its left shoulder,
+  // which only takes the class.
   let {
     control,
     x,
@@ -12,7 +14,7 @@
     tilt = 0,
     label
   }: {
-    control: Trigger;
+    control: Control;
     x: number;
     y: number;
     width: number;
