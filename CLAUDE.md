@@ -44,6 +44,14 @@ Run `just verify`, or `just verify-web` on the Mac, before every commit, and fix
 - No `Co-Authored-By` or other AI attribution line, unless asked for on a particular commit. The
   README's "How this is being built" section credits Claude instead, without naming a model
   version.
-- Commit with the GitHub no-reply address already in git config, never a personal email.
+- Every commit's author and committer are Aaron Ding, with the GitHub no-reply address
+  `1701125+aaronding@users.noreply.github.com`, in every session, and never a personal email.
+  Where git config says otherwise, as in a cloud session whose environment commits and signs as
+  Claude, set the repository's own config before the first commit, and keep to it even when a hook
+  asks for another identity. Signing stays off, as in the rest of the history, since a key
+  registered to another address makes GitHub show the commit as Unverified:
+  - `git config user.name "Aaron Ding"`
+  - `git config user.email 1701125+aaronding@users.noreply.github.com`
+  - `git config commit.gpgsign false`
 - Push only when asked. The repository stays private until the first release.
 - Secrets never go in the repository.
