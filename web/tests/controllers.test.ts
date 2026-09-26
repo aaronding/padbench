@@ -228,7 +228,7 @@ function axisValue(page: Page, axis: string) {
 
 async function waitForEngine(page: Page): Promise<void> {
   await page.goto('/');
-  await expect(page.getByText('Reading controllers through the padbench engine.')).toBeVisible();
+  await expect(page.getByText('Reading controllers through the PadBench engine.')).toBeVisible();
   await expect(page.getByText('Ready.')).toBeVisible();
   // XInput gives no name.
   await expect(page.getByRole('heading', { name: 'Unnamed controller' })).toBeVisible();

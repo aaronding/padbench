@@ -13,8 +13,8 @@ Website: [padbench.com](https://padbench.com)
 
 ## Status
 
-The thin slice (milestone 2 of [docs/plan.md](docs/plan.md), which records the decisions made before
-any code: the stack, the input sources and their contract, the desktop app's engine, and the
+Alpha 1 (milestone 3 of [docs/plan.md](docs/plan.md), which records the decisions made before any
+code: the stack, the input sources and their contract, the desktop app's engine, and the
 milestones). The page lists each connected controller's buttons and triggers and shows which are
 pressed, and where its sticks and triggers are: as percentages that read the same from every source,
 with the raw value each source reports beside them. On the website it reads them through the

@@ -1052,8 +1052,8 @@ layer (engine, pipe, host, Channel, UI) so the contract is real before features 
 The thin slice, deployed, so the developer and friends can try it on every device and platform
 they have. The Windows app is tested locally and not released.
 
-- [ ] The page calls itself PadBench: its title, its heading and every message that names it.
-- [ ] The website's version is `0.1.0-alpha.1` in `web/package.json`, and the commit is tagged
+- [x] The page calls itself PadBench: its title, its heading and every message that names it.
+- [x] The website's version is `0.1.0-alpha.1` in `web/package.json`, and the commit is tagged
       `web-v0.1.0-alpha.1`. Tags name the part they release, since the website and the app each
       have their own version.
 - [ ] `just deploy-web` to padbench.com, whose check after the deploy finds nothing injected. A
