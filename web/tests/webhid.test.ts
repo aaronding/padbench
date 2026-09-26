@@ -202,6 +202,11 @@ test('a DualSense read in advanced mode shows its presses, its rate and its repo
   await expect(page.locator('p[data-source="gamepad"]')).toContainText('Ready.');
   await page.evaluate(() => (window as unknown as Fakes).fakePad.connect());
 
+  // The Gamepad API leaves the DualSense's Mute out, and the card says where to read it.
+  await expect(card(page, 'Gamepad API')).toContainText(
+    "The browser's Gamepad API cannot report Mute on this controller. Advanced mode can, over USB."
+  );
+
   // The pad the Gamepad API shows can be read in advanced mode; its picker lists that pad alone.
   const offer = card(page, 'Gamepad API').getByRole('button', { name: 'Read in advanced mode…' });
   await offer.focus();
