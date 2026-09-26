@@ -1,0 +1,500 @@
+// The engine's JSON lines, checked one at a time against every rule in contract.ts. The parser
+// knows nothing about Channels or the host, so a recording file can feed it as well as the engine
+// source can. It keeps what the rules need to remember: the session, the last seq, and for each
+// device its declaration, held buttons, change count and latest times.
+//
+// An invalid line changes nothing: the parser's state stays as it was before the line, so the
+// caller decides what to do next (the engine source attaches again).
+
+import {
+  BUSES,
+  BUTTON_CHANGE_KINDS,
+  LOG_LEVELS,
+  NUMBERED_AXIS,
+  NUMBERED_BUTTON,
+  PROTOCOL,
+  PROTOCOL_PATTERN,
+  RATE_KINDS,
+  REASON_CODES,
+  REPORT_RATES,
+  STANDARD_AXES,
+  STANDARD_BUTTONS,
+  STREAMS,
+  type AxisInfo,
+  type ButtonInfo,
+  type DeviceMessage,
+  type EngineMessage
+} from './contract';
+
+/** Why a line was passed over. Neither is an error: see `LineParser.parse`. */
+export type SkipReason = 'before_hello' | 'unknown_type';
+
+/** Why a line was rejected. `detail` in the result says exactly what was wrong, in English, for
+ * logs and tests only. */
+export type InvalidReason =
+  | 'not_json'
+  | 'not_an_object'
+  | 'bad_field'
+  | 'unknown_major'
+  | 'seq_back'
+  | 'unknown_device'
+  | 'removed_device'
+  | 'redeclared'
+  | 'out_of_order'
+  | 'alternation'
+  | 'change_count_behind'
+  | 'change_count_ahead';
+
+/**
+ * What one line was. `missed` counts the lines lost just before it, from a jump in `seq`; `lost`
+ * counts the button changes a `batch` or `device` line says the device made that never arrived,
+ * from its `n` being ahead of the changes seen. A batch may only be ahead when lines were lost
+ * since the device's last `batch` or `device` line, since button changes are never dropped.
+ */
+export type LineResult =
+  | { kind: 'message'; message: EngineMessage; missed: number; lost: number }
+  | { kind: 'skipped'; reason: SkipReason; missed: number }
+  | { kind: 'invalid'; reason: InvalidReason; detail: string };
+
+const MAX_REQ = 4294967295;
+const MAX_ID16 = 65535;
+const OUR_MAJOR = PROTOCOL.split('.')[0];
+
+const BUTTON_IDS: readonly string[] = STANDARD_BUTTONS;
+const AXIS_IDS: readonly string[] = STANDARD_AXES;
+
+/** What the parser remembers about a declared device. */
+interface Known {
+  declaration: DeviceMessage;
+  /** For each button by index: 0 released, 1 held, or UNKNOWN after changes were lost. */
+  held: Uint8Array;
+  /** How many button changes the device has made, as far as the lines have told. */
+  count: number;
+  /** The earliest time the next button change and the next axis row may carry: one past the
+   * declaration's `t` (times are integers, so this is "later than `t`"), then the latest seen. */
+  nextChange: number;
+  nextRow: number;
+  /** How many lines had been missed in all, as of this device's latest batch or device line. */
+  missedAt: number;
+}
+
+/** A button whose state is unknown: changes were lost, so its next change may be either. */
+const UNKNOWN = 2;
+
+/** A number as the protocol writes it: an integer, with no fraction and no exponent. */
+const WHOLE = /^-?(0|[1-9][0-9]*)$/;
+/** A fraction or an exponent needs a digit followed by a point or an e, so a line without one
+ * (most lines) is parsed without the slower reviver that looks at each number's text. */
+const MAYBE_NOT_WHOLE = /[0-9][.eE]/;
+
+/**
+ * JSON.parse turns `4.0` and `1e3` into integers, which the contract forbids, so a number whose
+ * text is not whole becomes NaN, and the check of whichever known field holds it rejects the
+ * line. Unknown fields are never checked, so a number there still changes nothing. A JavaScript
+ * engine that gives the reviver no source text (older than Chromium 114 or Node 21) cannot tell,
+ * and the value is taken as parsed.
+ */
+function wholeNumbers(_key: string, value: unknown, context?: { source?: string }): unknown {
+  return typeof value === 'number' && context?.source !== undefined && !WHOLE.test(context.source)
+    ? NaN
+    : value;
+}
+
+/** Thrown inside the parser only, and turned into an `invalid` result. */
+class Rejected extends Error {
+  constructor(
+    readonly reason: InvalidReason,
+    readonly detail: string
+  ) {
+    super(detail);
+  }
+}
+
+type Obj = Record<string, unknown>;
+
+function reject(reason: InvalidReason, detail: string): never {
+  throw new Rejected(reason, detail);
+}
+
+function isObject(value: unknown): value is Obj {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function object(value: unknown, name: string): Obj {
+  if (!isObject(value)) reject('bad_field', `${name} is not an object`);
+  return value;
+}
+
+function array(value: unknown, name: string): unknown[] {
+  if (!Array.isArray(value)) reject('bad_field', `${name} is not an array`);
+  return value;
+}
+
+function integer(value: unknown, name: string, min: number, max = Number.MAX_SAFE_INTEGER): number {
+  if (!Number.isSafeInteger(value) || (value as number) < min || (value as number) > max) {
+    reject('bad_field', `${name} is not an integer from ${min} to ${max}`);
+  }
+  return value as number;
+}
+
+/** A seq, an id, a time or a change count: a safe integer from 0. */
+const count = (value: unknown, name: string) => integer(value, name, 0);
+/** A raw axis value, which may be negative. */
+const raw = (value: unknown, name: string) => integer(value, name, Number.MIN_SAFE_INTEGER);
+const req = (value: unknown, name: string) => integer(value, name, 0, MAX_REQ);
+
+function string(value: unknown, name: string): string {
+  if (typeof value !== 'string') reject('bad_field', `${name} is not a string`);
+  return value;
+}
+
+function boolean(value: unknown, name: string): boolean {
+  if (typeof value !== 'boolean') reject('bad_field', `${name} is not a boolean`);
+  return value;
+}
+
+function oneOf(value: unknown, list: readonly string[], name: string): string {
+  if (typeof value !== 'string' || !list.includes(value)) {
+    reject('bad_field', `${name} is not one of ${list.join(', ')}`);
+  }
+  return value;
+}
+
+/** An optional field: absent is fine, but present must be valid, and null is not. */
+function optional<T>(o: Obj, key: string, check: (value: unknown, name: string) => T): void {
+  if (key in o) check(o[key], key);
+}
+
+export class LineParser {
+  #hello = false;
+  #session = '';
+  #lastSeq = 0;
+  #devices = new Map<number, Known>();
+  #removed = new Set<number>();
+  /** Every line missed so far, from jumps in `seq`. */
+  #missedTotal = 0;
+  /** The snapshot the latest hello began, until its ack: which devices it has declared. */
+  #snapshot: { req: number; declared: Set<number> } | undefined;
+
+  /**
+   * Checks one line, without its LF. Lines before the first `hello` are skipped, since a page can
+   * join a stream midway, and so are lines of a type this UI does not know, which a newer minor
+   * version may add; their fields are not checked, but their `seq` counts. Unknown fields are
+   * ignored everywhere. Each `hello` starts `seq` again: within one session it must still rise,
+   * and a new session forgets every device of the old one.
+   */
+  parse(line: string): LineResult {
+    let value: unknown;
+    try {
+      value = MAYBE_NOT_WHOLE.test(line) ? JSON.parse(line, wholeNumbers) : JSON.parse(line);
+    } catch {
+      return this.#hello
+        ? { kind: 'invalid', reason: 'not_json', detail: 'the line is not JSON' }
+        : { kind: 'skipped', reason: 'before_hello', missed: 0 };
+    }
+    try {
+      return this.#parse(value);
+    } catch (error) {
+      if (error instanceof Rejected) {
+        return { kind: 'invalid', reason: error.reason, detail: error.detail };
+      }
+      throw error;
+    }
+  }
+
+  #parse(value: unknown): LineResult {
+    const isHello = isObject(value) && value.type === 'hello';
+    if (!this.#hello && !isHello) return { kind: 'skipped', reason: 'before_hello', missed: 0 };
+    if (!isObject(value)) reject('not_an_object', 'the line is not a JSON object');
+    if (isHello) return this.#helloLine(value);
+    const type = string(value.type, 'type');
+    const seq = count(value.seq, 'seq');
+
+    if (seq <= this.#lastSeq) reject('seq_back', `seq ${seq} is not after ${this.#lastSeq}`);
+    const missed = seq - this.#lastSeq - 1;
+    let lost = 0;
+    switch (type) {
+      case 'device':
+        lost = this.#deviceLine(value, missed);
+        break;
+      case 'batch':
+        lost = this.#batchLine(value, missed);
+        break;
+      case 'rate':
+        this.#known(value.id);
+        count(value.t, 't');
+        count(value.hz, 'hz');
+        oneOf(value.kind, RATE_KINDS, 'kind');
+        integer(value.windowUs, 'windowUs', 1);
+        break;
+      case 'removed': {
+        const id = this.#known(value.id);
+        count(value.t, 't');
+        this.#devices.delete(id);
+        this.#removed.add(id);
+        break;
+      }
+      case 'gap': {
+        this.#known(value.id);
+        const from = count(value.from, 'from');
+        const to = count(value.to, 'to');
+        if (from > to) reject('out_of_order', `gap from ${from} is after its to ${to}`);
+        break;
+      }
+      case 'log':
+        oneOf(value.level, LOG_LEVELS, 'level');
+        string(value.message, 'message');
+        optional(value, 'code', (v, name) => oneOf(v, REASON_CODES, name));
+        break;
+      case 'ack':
+        this.#ackLine(value);
+        break;
+      case 'clock':
+        req(value.req, 'req');
+        count(value.t, 't');
+        break;
+      default:
+        this.#lastSeq = seq;
+        this.#missedTotal += missed;
+        return { kind: 'skipped', reason: 'unknown_type', missed };
+    }
+    this.#lastSeq = seq;
+    this.#missedTotal += missed;
+    return { kind: 'message', message: value as unknown as EngineMessage, missed, lost };
+  }
+
+  #helloLine(value: Obj): LineResult {
+    // The protocol comes first, even before `seq`: a new major may change any other field.
+    const protocol = string(value.protocol, 'protocol');
+    const version = PROTOCOL_PATTERN.exec(protocol);
+    if (!version) reject('bad_field', `protocol ${protocol} is not major.minor`);
+    if (version[1] !== OUR_MAJOR) {
+      reject('unknown_major', `protocol ${protocol} has a major this UI does not know`);
+    }
+    const seq = count(value.seq, 'seq');
+    const helloReq = req(value.req, 'req');
+    const session = string(value.session, 'session');
+    string(value.engine, 'engine');
+    count(value.t, 't');
+    boolean(value.keyboard, 'keyboard');
+
+    const sameSession = this.#hello && session === this.#session;
+    if (sameSession && seq <= this.#lastSeq) {
+      reject('seq_back', `seq ${seq} is not after ${this.#lastSeq} in the same session`);
+    }
+    if (!sameSession) {
+      this.#devices.clear();
+      this.#removed.clear();
+    }
+    this.#hello = true;
+    this.#session = session;
+    this.#lastSeq = seq;
+    this.#snapshot = { req: helloReq, declared: new Set() };
+    return { kind: 'message', message: value as unknown as EngineMessage, missed: 0, lost: 0 };
+  }
+
+  /** The id of a device that is declared and not removed. */
+  #known(value: unknown): number {
+    const id = count(value, 'id');
+    if (this.#removed.has(id)) reject('removed_device', `device ${id} was removed`);
+    if (!this.#devices.has(id)) reject('unknown_device', `device ${id} was never declared`);
+    return id;
+  }
+
+  #deviceLine(value: Obj, missed: number): number {
+    const id = count(value.id, 'id');
+    if (this.#removed.has(id)) reject('removed_device', `device ${id} was removed`);
+    const t = count(value.t, 't');
+    optional(value, 'name', string);
+    optional(value, 'vendor', (v, name) => integer(v, name, 0, MAX_ID16));
+    optional(value, 'product', (v, name) => integer(v, name, 0, MAX_ID16));
+    if ('vendor' in value !== 'product' in value) {
+      reject('bad_field', 'vendor and product must both be present, or both absent');
+    }
+    oneOf(value.bus, BUSES, 'bus');
+
+    const ids = new Set<string>();
+    const buttons = array(value.buttons, 'buttons');
+    buttons.forEach((b, i) => {
+      const button = object(b, `buttons[${i}]`);
+      const bid = string(button.id, `buttons[${i}].id`);
+      if (!BUTTON_IDS.includes(bid) && !NUMBERED_BUTTON.test(bid)) {
+        reject('bad_field', `buttons[${i}].id ${bid} is not a button id`);
+      }
+      optional(button, 'raw', string);
+      if (ids.has(bid)) reject('bad_field', `control id ${bid} is declared twice`);
+      ids.add(bid);
+    });
+    const axes = array(value.axes, 'axes');
+    axes.forEach((a, i) => {
+      const axis = object(a, `axes[${i}]`);
+      const aid = string(axis.id, `axes[${i}].id`);
+      if (!AXIS_IDS.includes(aid) && !NUMBERED_AXIS.test(aid)) {
+        reject('bad_field', `axes[${i}].id ${aid} is not an axis id`);
+      }
+      string(axis.raw, `axes[${i}].raw`);
+      const min = raw(axis.min, `axes[${i}].min`);
+      const max = raw(axis.max, `axes[${i}].max`);
+      const center = raw(axis.center, `axes[${i}].center`);
+      const inverted = boolean(axis.inverted, `axes[${i}].inverted`);
+      if (min >= max) reject('bad_field', `axes[${i}] has min ${min} not below max ${max}`);
+      if (center < min || center > max) {
+        reject('bad_field', `axes[${i}].center ${center} is outside ${min}..${max}`);
+      }
+      // The centre can never sit at the end SDL calls +1, or the axis could not reach +1 at all.
+      if (center === (inverted ? min : max)) {
+        reject('bad_field', `axes[${i}].center ${center} is at the axis's +1 end`);
+      }
+      if (ids.has(aid)) reject('bad_field', `control id ${aid} is declared twice`);
+      ids.add(aid);
+    });
+
+    const caps = object(value.caps, 'caps');
+    const changes = object(caps.buttonChanges, 'caps.buttonChanges');
+    const kind = oneOf(changes.kind, BUTTON_CHANGE_KINDS, 'caps.buttonChanges.kind');
+    if (kind === 'sampled') integer(changes.intervalUs, 'caps.buttonChanges.intervalUs', 1);
+    oneOf(caps.reportRate, REPORT_RATES, 'caps.reportRate');
+
+    const state = object(value.state, 'state');
+    const held = array(state.held, 'state.held');
+    const heldSet = new Uint8Array(buttons.length);
+    held.forEach((h, i) => {
+      const index = integer(h, `state.held[${i}]`, 0, buttons.length - 1);
+      if (heldSet[index]) reject('bad_field', `state.held lists button ${index} twice`);
+      heldSet[index] = 1;
+    });
+    const values = array(state.axes, 'state.axes');
+    if (values.length !== axes.length) {
+      reject('bad_field', `state.axes has ${values.length} values for ${axes.length} axes`);
+    }
+    values.forEach((v, i) => raw(v, `state.axes[${i}]`));
+    const n = count(value.n, 'n');
+    oneOf(value.stream, STREAMS, 'stream');
+
+    const device = value as unknown as DeviceMessage;
+    const known = this.#devices.get(id);
+    if (known) {
+      if (!sameDeclaration(known.declaration, device)) {
+        reject('redeclared', `device ${id} changed more than its caps, stream, t, state or n`);
+      }
+      if (n < known.count) {
+        reject('change_count_behind', `n ${n} is behind the ${known.count} changes already seen`);
+      }
+    }
+    this.#devices.set(id, {
+      declaration: device,
+      held: heldSet,
+      count: n,
+      nextChange: t + 1,
+      nextRow: t + 1,
+      missedAt: this.#missedTotal + missed
+    });
+    this.#snapshot?.declared.add(id);
+    return known ? n - known.count : 0;
+  }
+
+  #batchLine(value: Obj, missed: number): number {
+    const id = this.#known(value.id);
+    const known = this.#devices.get(id)!;
+    const n = count(value.n, 'n');
+    if (n < known.count) {
+      reject('change_count_behind', `n ${n} is behind the ${known.count} changes already seen`);
+    }
+    const lost = n - known.count;
+    const missedAt = this.#missedTotal + missed;
+    if (lost > 0 && missedAt === known.missedAt) {
+      reject('change_count_ahead', `n ${n} is ahead of the ${known.count} changes seen`);
+    }
+    const buttonCount = known.held.length;
+    const axisCount = known.declaration.axes.length;
+
+    // Checked against a copy, so a line rejected halfway leaves the held state as it was. With
+    // changes lost, whether each button is held is unknown until its next change says so.
+    const b = array(value.b, 'b');
+    const held = b.length > 0 || lost > 0 ? known.held.slice() : known.held;
+    if (lost > 0) held.fill(UNKNOWN);
+    let nextChange = known.nextChange;
+    b.forEach((c, i) => {
+      const change = array(c, `b[${i}]`);
+      if (change.length !== 3) reject('bad_field', `b[${i}] has ${change.length} items, not 3`);
+      const t = count(change[0], `b[${i}][0]`);
+      const index = integer(change[1], `b[${i}][1]`, 0, buttonCount - 1);
+      const pressed = integer(change[2], `b[${i}][2]`, 0, 1);
+      if (t < nextChange) reject('out_of_order', `b[${i}] at ${t} goes back in time`);
+      nextChange = t;
+      if (held[index] === pressed) {
+        reject('alternation', `b[${i}] ${pressed ? 'presses' : 'releases'} button ${index} twice`);
+      }
+      held[index] = pressed;
+    });
+
+    const a = array(value.a, 'a');
+    let nextRow = known.nextRow;
+    a.forEach((r, i) => {
+      const row = array(r, `a[${i}]`);
+      if (row.length !== axisCount + 1) {
+        reject('bad_field', `a[${i}] has ${row.length} items, not ${axisCount + 1}`);
+      }
+      const t = count(row[0], `a[${i}][0]`);
+      for (let j = 1; j < row.length; j++) raw(row[j], `a[${i}][${j}]`);
+      if (t < nextRow) reject('out_of_order', `a[${i}] at ${t} goes back in time`);
+      nextRow = t;
+    });
+
+    known.held = held;
+    known.count = n + b.length;
+    known.nextChange = nextChange;
+    known.nextRow = nextRow;
+    known.missedAt = missedAt;
+    return lost;
+  }
+
+  #ackLine(value: Obj): void {
+    const ackReq = req(value.req, 'req');
+    const ok = boolean(value.ok, 'ok');
+    const code = oneOf(value.code, REASON_CODES, 'code');
+    if (ok !== (code === 'ok')) reject('bad_field', `ok is ${ok} with code ${code}`);
+
+    // The attach's ack ends its snapshot. A device the parser knew that the snapshot did not
+    // declare went away while no page was attached, so the engine will never name it again.
+    if (this.#snapshot && ackReq === this.#snapshot.req) {
+      const { declared } = this.#snapshot;
+      for (const id of [...this.#devices.keys()]) {
+        if (!declared.has(id)) {
+          this.#devices.delete(id);
+          this.#removed.add(id);
+        }
+      }
+      this.#snapshot = undefined;
+    }
+  }
+}
+
+/** Whether two declarations of one id agree on everything but caps, stream, t, state and n. */
+function sameDeclaration(a: DeviceMessage, b: DeviceMessage): boolean {
+  return (
+    a.name === b.name &&
+    a.vendor === b.vendor &&
+    a.product === b.product &&
+    a.bus === b.bus &&
+    a.buttons.length === b.buttons.length &&
+    a.buttons.every((button, i) => sameButton(button, b.buttons[i])) &&
+    a.axes.length === b.axes.length &&
+    a.axes.every((axis, i) => sameAxis(axis, b.axes[i]))
+  );
+}
+
+function sameButton(a: ButtonInfo, b: ButtonInfo): boolean {
+  return a.id === b.id && a.raw === b.raw;
+}
+
+function sameAxis(a: AxisInfo, b: AxisInfo): boolean {
+  return (
+    a.id === b.id &&
+    a.raw === b.raw &&
+    a.min === b.min &&
+    a.max === b.max &&
+    a.center === b.center &&
+    a.inverted === b.inverted
+  );
+}

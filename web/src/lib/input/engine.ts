@@ -1,0 +1,465 @@
+// The engine source: the desktop app's native reader, reached through the Tauri host. The host
+// relays the engine's JSON lines on a Channel; this source checks them with a LineParser, works
+// out the offset between the engine's clock and the page's, and feeds the sink page times only.
+// It follows the rules in contract.ts, "The host's commands".
+//
+// @tauri-apps/api is imported dynamically, when the source starts, so the website never loads it.
+
+import type { Channel } from '@tauri-apps/api/core';
+import {
+  CLOCK_ROUND_TRIPS,
+  ENGINE_ATTACH,
+  ENGINE_SEND,
+  deviceKey,
+  type ClockCommand,
+  type DeviceId,
+  type DeviceInfo,
+  type EngineMessage,
+  type HostEvent,
+  type InputSink,
+  type InputSource,
+  type Micros,
+  type SourceStatus
+} from './contract';
+import { LineParser } from './lines';
+
+type Core = typeof import('@tauri-apps/api/core');
+
+export interface EngineSourceOptions {
+  /** Page time in milliseconds, as `performance.now()` gives it. Tests pass their own clock. */
+  now?: () => number;
+  /** The first `req`. Random unless a test needs to know it. */
+  firstReq?: number;
+}
+
+/** An answer that has not come by then is lost: an attach's snapshot, or a clock. */
+const ANSWER_TIMEOUT_MS = 1000;
+
+/**
+ * The pause before attaching again, by how many attaches in a row have not reached a clock
+ * offset: none after the first, since one lost line is common, then longer each time, up to the
+ * last. An engine that is slow to start (a first run, an antivirus scan) answers in the end, so
+ * the source never gives up; the pauses keep a stuck one from being asked many times a second.
+ */
+const RETRY_PAUSES_MS = [0, 1000, 2000, 4000, 8000];
+
+/** The clock round trip with the shortest time so far, the one the offset comes from. */
+interface RoundTrip {
+  /** Milliseconds, on the page's clock. */
+  duration: number;
+  /** Engine time minus page time, in microseconds. */
+  offset: number;
+}
+
+export class EngineSource implements InputSource {
+  readonly kind = 'engine';
+
+  readonly #now: () => number;
+  #nextReqValue: number;
+  #sink: InputSink | undefined;
+  #core: Core | undefined;
+  #stopped = false;
+  /** Set once the source has failed, been refused or found an unknown major, for good. */
+  #ended = false;
+  #status: SourceStatus | undefined;
+  /** Attaches since the last clock offset, and whether any attach has reached one. */
+  #attempts = 0;
+  #wasLive = false;
+
+  /** One LineParser for the source's life: a same-session attach keeps what it knows. */
+  readonly #parser = new LineParser();
+
+  /** Counts attaches, so lines and timers from an earlier one are ignored. */
+  #generation = 0;
+  #attachReq = 0;
+  #attachStart = 0;
+  #attachTimer: ReturnType<typeof setTimeout> | undefined;
+  /** True until the hello answering this attach arrives; every line before it is ignored. */
+  #waitingForHello = true;
+  #snapshotDone = false;
+  /** Lines after the hello, held until the clock offset exists. */
+  #held: EngineMessage[] = [];
+  #fastest: RoundTrip | undefined;
+  #offset: number | undefined;
+  #clockWait: { req: number; done: (end?: number, t?: number) => void } | undefined;
+
+  /** What has been delivered to the sink: the session its ids belong to, those ids, and the
+   * latest page time delivered for each, where input may have gone missing after a lost line. */
+  #session: string | undefined;
+  readonly #devices = new Set<DeviceId>();
+  readonly #lastTime = new Map<DeviceId, Micros>();
+  /** The ids the current snapshot declared, until its ack; and the page time of its hello. */
+  #declared: Set<DeviceId> | undefined;
+  #snapshotTime: Micros = 0;
+
+  /** The clock offset of the current attach, and half the round trip it came from. */
+  clock: { offsetUs: number; uncertaintyUs: number } | undefined;
+
+  constructor(options: EngineSourceOptions = {}) {
+    this.#now = options.now ?? (() => performance.now());
+    this.#nextReqValue = options.firstReq ?? crypto.getRandomValues(new Uint32Array(1))[0];
+  }
+
+  start(sink: InputSink): void {
+    this.#sink = sink;
+    this.#setStatus('starting');
+    import('@tauri-apps/api/core').then(
+      (core) => {
+        if (this.#stopped) return;
+        this.#core = core;
+        this.#attach();
+      },
+      () => this.#fail('failed')
+    );
+  }
+
+  stop(): void {
+    if (this.#stopped) return;
+    this.#stopped = true;
+    this.#generation++;
+    this.#reset();
+    this.#disconnectAll(this.#pageNow());
+  }
+
+  #nextReq(): number {
+    const req = this.#nextReqValue;
+    this.#nextReqValue = (req + 1) % 2 ** 32;
+    return req;
+  }
+
+  #pageNow(): Micros {
+    return Math.round(this.#now() * 1000);
+  }
+
+  #setStatus(status: SourceStatus): void {
+    if (status === this.#status) return;
+    this.#status = status;
+    this.#sink?.status('engine', status);
+  }
+
+  /** Forgets everything about the attach in progress: its timers, clock and held lines. */
+  #reset(): void {
+    clearTimeout(this.#attachTimer);
+    const wait = this.#clockWait;
+    this.#clockWait = undefined;
+    wait?.done();
+    this.#held = [];
+    this.#fastest = undefined;
+    this.#offset = undefined;
+  }
+
+  /** Gives up on the stream the page has, ignoring every line still on its way, and attaches
+   * again, after a pause when attaches have kept failing. */
+  #reattach(): void {
+    const generation = ++this.#generation;
+    this.#reset();
+    const pause = RETRY_PAUSES_MS[Math.min(this.#attempts, RETRY_PAUSES_MS.length) - 1] ?? 0;
+    if (pause === 0) this.#attach();
+    else {
+      this.#attachTimer = setTimeout(() => {
+        if (generation === this.#generation) this.#attach();
+      }, pause);
+    }
+  }
+
+  /** Asks the host for a fresh stream: a new Channel and a new req, whose snapshot replaces
+   * whatever the page had. */
+  #attach(): void {
+    const core = this.#core;
+    if (!core || this.#stopped) return;
+    this.#attempts++;
+    const generation = ++this.#generation;
+    this.#reset();
+    const req = this.#nextReq();
+    this.#attachReq = req;
+    this.#waitingForHello = true;
+    this.#snapshotDone = false;
+
+    const channel: Channel<string> = new core.Channel<string>((line) =>
+      this.#line(generation, line)
+    );
+    const events: Channel<HostEvent> = new core.Channel<HostEvent>((event) => this.#event(event));
+    // No hello and snapshot within the time an answer is allowed: try again. An engine that
+    // stops answering after it was live has gone away, as far as the page can tell.
+    this.#attachTimer = setTimeout(() => {
+      if (generation !== this.#generation) return;
+      if (this.#wasLive) this.#setStatus('restarting');
+      this.#reattach();
+    }, ANSWER_TIMEOUT_MS);
+
+    this.#attachStart = this.#now();
+    core.invoke(ENGINE_ATTACH, { channel, events, req }).catch((error: unknown) => {
+      if (generation !== this.#generation) return;
+      this.#fail(error === 'engine_unavailable' ? 'unavailable' : 'failed');
+    });
+  }
+
+  #line(generation: number, line: string): void {
+    if (generation !== this.#generation) return;
+    const arrived = this.#now();
+    const result = this.#parser.parse(line);
+
+    if (result.kind === 'invalid') {
+      // Whoever the line was for, an engine speaking another major cannot be read by this page.
+      if (result.reason === 'unknown_major') this.#fail('incompatible');
+      else if (!this.#waitingForHello) this.#reattach();
+      return;
+    }
+    if (result.kind === 'skipped') {
+      if (!this.#waitingForHello && result.missed > 0) this.#reattach();
+      return;
+    }
+
+    const { message } = result;
+    if (this.#waitingForHello) {
+      // Lines for an earlier page, and hellos answering its attaches, are not ours.
+      if (message.type === 'hello' && message.req === this.#attachReq) {
+        this.#waitingForHello = false;
+        // The hello carries the engine's time as it read the attach: the first round trip.
+        this.#consider(this.#attachStart, arrived, message.t);
+        this.#held.push(message);
+      }
+      return;
+    }
+    // A lost line, lost button changes, or a hello this page did not ask for leaves the page
+    // unsure of what it has.
+    if (
+      result.missed > 0 ||
+      (result.lost > 0 && message.type === 'batch') ||
+      message.type === 'hello'
+    ) {
+      this.#reattach();
+      return;
+    }
+
+    if (message.type === 'clock') {
+      if (this.#clockWait?.req === message.req) this.#clockWait.done(arrived, message.t);
+      return;
+    }
+    if (message.type === 'ack') {
+      if (this.#clockWait?.req === message.req) {
+        this.#clockWait.done();
+        return;
+      }
+      if (message.req === this.#attachReq && !this.#snapshotDone) {
+        this.#snapshotDone = true;
+        clearTimeout(this.#attachTimer);
+        this.#held.push(message);
+        void this.#measureClock(generation);
+        return;
+      }
+    }
+    if (this.#offset === undefined) this.#held.push(message);
+    else this.#deliver(message);
+  }
+
+  /** Host events are about the engine, not one attach, so an earlier attach's Channel counts
+   * too: the host keeps sending on it until the next attach reaches it, such as while the source
+   * pauses before attaching again. */
+  #event(event: HostEvent): void {
+    if (event.type === 'engine_exited') this.#fail('failed');
+  }
+
+  /** Stops reading, drops every device, and says why. Nothing restarts the source. */
+  #fail(status: SourceStatus): void {
+    if (this.#stopped || this.#ended) return;
+    this.#ended = true;
+    this.#generation++;
+    this.#reset();
+    this.#disconnectAll(this.#pageNow());
+    this.#setStatus(status);
+  }
+
+  /** CLOCK_ROUND_TRIPS clocks, one at a time, then the offset from the fastest, and the held
+   * lines delivered in order. */
+  async #measureClock(generation: number): Promise<void> {
+    for (let i = 0; i < CLOCK_ROUND_TRIPS; i++) {
+      await this.#roundTrip();
+      if (generation !== this.#generation) return;
+    }
+    // The attach's own round trip always counts, so there is a fastest.
+    const fastest = this.#fastest!;
+    this.#offset = fastest.offset;
+    this.clock = {
+      offsetUs: fastest.offset,
+      uncertaintyUs: Math.round((fastest.duration * 1000) / 2)
+    };
+    this.#attempts = 0;
+    this.#wasLive = true;
+    const held = this.#held;
+    this.#held = [];
+    for (const message of held) this.#deliver(message);
+    this.#setStatus('live');
+  }
+
+  #roundTrip(): Promise<void> {
+    const core = this.#core!;
+    return new Promise((resolve) => {
+      const req = this.#nextReq();
+      let settled = false;
+      const done = (end?: number, t?: number) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        if (this.#clockWait?.req === req) this.#clockWait = undefined;
+        if (end !== undefined && t !== undefined) this.#consider(start, end, t);
+        resolve();
+      };
+      const command: ClockCommand = { type: 'clock', req };
+      const timer = setTimeout(done, ANSWER_TIMEOUT_MS);
+      this.#clockWait = { req, done };
+      // Timed from just before the invoke to the Channel delivering the answer.
+      const start = this.#now();
+      core.invoke(ENGINE_SEND, { command }).catch(() => done());
+    });
+  }
+
+  /** Keeps the round trip if it is the fastest yet. The engine read the command about halfway
+   * through it, so the offset is its time minus the page time at the midpoint. */
+  #consider(start: number, end: number, engineTime: number): void {
+    const duration = end - start;
+    if (this.#fastest && this.#fastest.duration <= duration) return;
+    const midpoint = Math.round(((start + end) / 2) * 1000);
+    this.#fastest = { duration, offset: engineTime - midpoint };
+  }
+
+  #deviceId(id: number): DeviceId {
+    return `engine:${this.#session}:${id}`;
+  }
+
+  #disconnectAll(t: Micros): void {
+    for (const id of this.#devices) this.#sink?.disconnected(id, t);
+    this.#devices.clear();
+    this.#lastTime.clear();
+  }
+
+  #forget(id: DeviceId): void {
+    this.#devices.delete(id);
+    this.#lastTime.delete(id);
+  }
+
+  /** Converts one line's engine times to page times and hands it to the sink. */
+  #deliver(message: EngineMessage): void {
+    const sink = this.#sink!;
+    const offset = this.#offset!;
+    switch (message.type) {
+      case 'hello': {
+        const t = message.t - offset;
+        // A new session is a restarted engine: nothing from the old one exists any more.
+        if (message.session !== this.#session) {
+          this.#disconnectAll(t);
+          this.#session = message.session;
+        }
+        this.#declared = new Set();
+        this.#snapshotTime = t;
+        break;
+      }
+      case 'device': {
+        const id = this.#deviceId(message.id);
+        const info: DeviceInfo = {
+          id,
+          source: 'engine',
+          key: deviceKey(message.vendor, message.product, message.name),
+          bus: message.bus,
+          buttons: message.buttons,
+          axes: message.axes,
+          capabilities: message.caps
+        };
+        if (message.name !== undefined) info.name = message.name;
+        if (message.vendor !== undefined && message.product !== undefined) {
+          info.vendor = message.vendor;
+          info.product = message.product;
+        }
+        const state = {
+          t: message.t - offset,
+          held: message.state.held,
+          axes: message.state.axes,
+          changeCount: message.n
+        };
+        const known = this.#devices.has(id);
+        // A snapshot declaring a device the page already has follows a stream that broke off: a
+        // lost line, one that could not be read, or an attach that went unanswered. What happened
+        // between the last line delivered and this state may be lost, button changes included.
+        const from = this.#lastTime.get(id);
+        if (known && this.#declared && from !== undefined && state.t > from) {
+          sink.gap({ device: id, from, to: state.t, lost: 'all' });
+        }
+        this.#declared?.add(id);
+        this.#lastTime.set(id, state.t);
+        if (known) {
+          sink.changed(info, state);
+        } else {
+          this.#devices.add(id);
+          sink.connected(info, state);
+        }
+        break;
+      }
+      case 'ack': {
+        // The end of the attach's snapshot: a device it left out went away while detached. When
+        // it went is unknown, and whatever it did before then went with the lost lines.
+        const declared = this.#declared;
+        if (message.req !== this.#attachReq || !declared) break;
+        for (const id of this.#devices) {
+          if (!declared.has(id)) {
+            const from = this.#lastTime.get(id);
+            if (from !== undefined && from < this.#snapshotTime) {
+              sink.gap({ device: id, from, to: this.#snapshotTime, lost: 'all' });
+            }
+            this.#forget(id);
+            sink.disconnected(id, this.#snapshotTime);
+          }
+        }
+        this.#declared = undefined;
+        break;
+      }
+      case 'batch': {
+        const device = this.#deviceId(message.id);
+        if (!this.#devices.has(device)) break;
+        // In place: the parsed arrays pass to the sink, which owns them from here.
+        for (const change of message.b) change[0] -= offset;
+        for (const row of message.a) row[0] -= offset;
+        // Times never go back within each list, so each list's last is its latest.
+        let latest = this.#lastTime.get(device)!;
+        const lastChange = message.b.at(-1);
+        const lastRow = message.a.at(-1);
+        if (lastChange && lastChange[0] > latest) latest = lastChange[0];
+        if (lastRow && lastRow[0] > latest) latest = lastRow[0];
+        this.#lastTime.set(device, latest);
+        sink.input({ device, firstChange: message.n, buttons: message.b, axes: message.a });
+        break;
+      }
+      case 'rate': {
+        const device = this.#deviceId(message.id);
+        if (!this.#devices.has(device)) break;
+        sink.rate({
+          device,
+          t: message.t - offset,
+          hz: message.hz,
+          kind: message.kind,
+          windowUs: message.windowUs
+        });
+        break;
+      }
+      case 'removed': {
+        const device = this.#deviceId(message.id);
+        if (!this.#devices.has(device)) break;
+        this.#forget(device);
+        sink.disconnected(device, message.t - offset);
+        break;
+      }
+      case 'gap': {
+        const device = this.#deviceId(message.id);
+        if (!this.#devices.has(device)) break;
+        const to = message.to - offset;
+        this.#lastTime.set(device, Math.max(this.#lastTime.get(device)!, to));
+        sink.gap({ device, from: message.from - offset, to, lost: 'axes' });
+        break;
+      }
+      // Log lines are for the log file and "Copy details", which come later; clock answers were
+      // used as they arrived.
+      case 'log':
+      case 'clock':
+        break;
+    }
+  }
+}

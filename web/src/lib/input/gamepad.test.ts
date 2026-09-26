@@ -1,0 +1,324 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { InputSink } from './contract';
+import { GamepadSource, parseGamepadId } from './gamepad';
+
+// The Gamepad API faked in Node: navigator.getGamepads() returns snapshots the test controls,
+// animation frames run when the test says so, and performance.now() is the test's clock.
+
+interface FakeButton {
+  pressed: boolean;
+  value: number;
+}
+interface FakePad {
+  id: string;
+  index: number;
+  connected: boolean;
+  mapping: string;
+  buttons: FakeButton[];
+  axes: number[];
+  timestamp: number;
+}
+
+const DS4 = 'Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)';
+
+function pad(index: number, fields: Partial<FakePad> = {}): FakePad {
+  return {
+    id: DS4,
+    index,
+    connected: true,
+    mapping: 'standard',
+    buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })),
+    axes: [0, 0, 0, 0],
+    timestamp: 1,
+    ...fields
+  };
+}
+
+let slots: (FakePad | null)[];
+let frames: FrameRequestCallback[];
+let clock: number;
+let win: EventTarget;
+let doc: EventTarget & { visibilityState: string };
+let calls: [string, ...unknown[]][];
+
+const sink: InputSink = {
+  connected: (device, state) => calls.push(['connected', device, state]),
+  changed: (device, state) => calls.push(['changed', device, state]),
+  input: (batch) => calls.push(['input', batch]),
+  rate: (measurement) => calls.push(['rate', measurement]),
+  gap: (gap) => calls.push(['gap', gap]),
+  disconnected: (device, t) => calls.push(['disconnected', device, t]),
+  status: (kind, status) => calls.push(['status', kind, status])
+};
+
+/** Runs the next animation frame, 10 ms after the last. */
+function frame(): void {
+  clock += 10;
+  frames.shift()!(clock);
+}
+
+function gamepadEvent(type: string, gamepad: FakePad): void {
+  // GamepadEvent needs a real Gamepad, so the event is a plain one carrying the fake.
+  const event = new Event(type);
+  Object.defineProperty(event, 'gamepad', { value: gamepad });
+  win.dispatchEvent(event);
+}
+
+function of(kind: string) {
+  return calls.filter((call) => call[0] === kind);
+}
+
+beforeEach(() => {
+  slots = [];
+  frames = [];
+  clock = 1000;
+  calls = [];
+  win = new EventTarget();
+  doc = Object.assign(new EventTarget(), { visibilityState: 'visible' });
+  vi.stubGlobal('navigator', { getGamepads: () => slots });
+  vi.stubGlobal('window', win);
+  vi.stubGlobal('document', doc);
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+    frames.push(callback);
+    return frames.length;
+  });
+  vi.stubGlobal('cancelAnimationFrame', () => {});
+  vi.spyOn(performance, 'now').mockImplementation(() => clock);
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe('GamepadSource', () => {
+  it('describes a standard pad by SDL names, with the triggers as axes', () => {
+    const source = new GamepadSource();
+    source.start(sink);
+    expect(calls).toEqual([['status', 'gamepad', 'live']]);
+
+    slots[0] = pad(0, { buttons: pad(0).buttons.map((b, i) => ({ ...b, pressed: i === 3 })) });
+    slots[0].buttons[7].value = 0.5;
+    gamepadEvent('gamepadconnected', slots[0]);
+
+    const [[, device, state]] = of('connected');
+    expect(device).toMatchObject({
+      id: 'gamepad:0',
+      source: 'gamepad',
+      key: '054c:0ce6',
+      name: 'Wireless Controller',
+      vendor: 0x054c,
+      product: 0x0ce6,
+      bus: 'unknown',
+      capabilities: { buttonChanges: { kind: 'sampled', intervalUs: 16667 }, reportRate: 'none' }
+    });
+    const info = device as { buttons: { id: string; raw: string }[]; axes: unknown[] };
+    expect(info.buttons.map((b) => `${b.id}=${b.raw}`)).toEqual([
+      'south=B0',
+      'east=B1',
+      'west=B2',
+      'north=B3',
+      'left_shoulder=B4',
+      'right_shoulder=B5',
+      'back=B8',
+      'start=B9',
+      'left_stick=B10',
+      'right_stick=B11',
+      'dpad_up=B12',
+      'dpad_down=B13',
+      'dpad_left=B14',
+      'dpad_right=B15',
+      'guide=B16'
+    ]);
+    expect(info.axes).toEqual([
+      { id: 'leftx', raw: 'A0', min: -1, max: 1, center: 0, inverted: false },
+      { id: 'lefty', raw: 'A1', min: -1, max: 1, center: 0, inverted: false },
+      { id: 'rightx', raw: 'A2', min: -1, max: 1, center: 0, inverted: false },
+      { id: 'righty', raw: 'A3', min: -1, max: 1, center: 0, inverted: false },
+      { id: 'left_trigger', raw: 'B6', min: 0, max: 1, center: 0, inverted: false },
+      { id: 'right_trigger', raw: 'B7', min: 0, max: 1, center: 0, inverted: false }
+    ]);
+    expect(state).toEqual({ t: 1_000_000, held: [3], axes: [0, 0, 0, 0, 0, 0.5], changeCount: 0 });
+    source.stop();
+  });
+
+  it('turns snapshots into numbered changes and one axis row per poll', () => {
+    const source = new GamepadSource();
+    source.start(sink);
+    slots[0] = pad(0);
+    gamepadEvent('gamepadconnected', slots[0]);
+
+    slots[0].buttons[0] = { pressed: true, value: 1 };
+    frame();
+    slots[0].buttons[0] = { pressed: false, value: 0 };
+    slots[0].buttons[12] = { pressed: true, value: 1 };
+    slots[0].axes[1] = -0.5;
+    slots[0].buttons[6] = { pressed: false, value: 0.25 };
+    frame();
+    frame();
+
+    expect(of('input')).toEqual([
+      ['input', { device: 'gamepad:0', firstChange: 0, buttons: [[1_010_000, 0, 1]], axes: [] }],
+      [
+        'input',
+        {
+          device: 'gamepad:0',
+          firstChange: 1,
+          buttons: [
+            [1_020_000, 0, 0],
+            [1_020_000, 10, 1]
+          ],
+          axes: [[1_020_000, 0, -0.5, 0, 0, 0.25, 0]]
+        }
+      ]
+    ]);
+    source.stop();
+  });
+
+  it('gives a pad a new id each time it connects, never its index', () => {
+    const source = new GamepadSource();
+    source.start(sink);
+    slots[0] = pad(0);
+    gamepadEvent('gamepadconnected', slots[0]);
+    gamepadEvent('gamepaddisconnected', slots[0]);
+    slots[0] = null;
+    frame();
+    slots[0] = pad(0);
+    gamepadEvent('gamepadconnected', slots[0]);
+
+    expect(of('connected').map((call) => (call[1] as { id: string }).id)).toEqual([
+      'gamepad:0',
+      'gamepad:1'
+    ]);
+    expect(of('disconnected')).toEqual([['disconnected', 'gamepad:0', 1_000_000]]);
+    source.stop();
+    expect(of('disconnected')).toEqual([
+      ['disconnected', 'gamepad:0', 1_000_000],
+      ['disconnected', 'gamepad:1', 1_010_000]
+    ]);
+  });
+
+  it('finds pads connected before it started, and takes their event as the same connection', () => {
+    slots[2] = pad(2);
+    const source = new GamepadSource();
+    source.start(sink);
+    gamepadEvent('gamepadconnected', slots[2]);
+    expect(of('connected')).toHaveLength(1);
+    expect(of('disconnected')).toHaveLength(0);
+    source.stop();
+  });
+
+  it('notices a pad gone from its slot without an event', () => {
+    const source = new GamepadSource();
+    source.start(sink);
+    slots[0] = pad(0);
+    frame();
+    slots[0] = null;
+    frame();
+    expect(of('disconnected')).toEqual([['disconnected', 'gamepad:0', 1_020_000]]);
+    source.stop();
+  });
+
+  it('numbers every control of a pad without the standard layout', () => {
+    const source = new GamepadSource();
+    source.start(sink);
+    slots[0] = pad(0, {
+      id: 'USB Joystick (Vendor: 0079 Product: 0006)',
+      mapping: '',
+      buttons: [0, 1, 2].map(() => ({ pressed: false, value: 0 })),
+      axes: [0, 0, 0, 0, 0]
+    });
+    gamepadEvent('gamepadconnected', slots[0]);
+    const info = of('connected')[0][1] as { buttons: { id: string }[]; axes: { id: string }[] };
+    expect(info.buttons.map((b) => b.id)).toEqual(['button0', 'button1', 'button2']);
+    expect(info.axes.map((a) => a.id)).toEqual(['axis0', 'axis1', 'axis2', 'axis3', 'axis4']);
+    source.stop();
+  });
+
+  it.each([
+    ['a Sony pad', DS4, 'touchpad'],
+    ['a Switch Pro', 'Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)', 'misc1'],
+    [
+      'an Xbox Series pad',
+      'Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)',
+      'misc1'
+    ],
+    ['another maker', '8BitDo Pro 2 (STANDARD GAMEPAD Vendor: 2dc8 Product: 6006)', 'button17'],
+    ['a pad without ids', 'Some Pad (STANDARD GAMEPAD)', 'button17']
+  ])('names button 17 of %s by its maker, and numbers extra buttons', (_, id, button17) => {
+    const source = new GamepadSource();
+    source.start(sink);
+    slots[0] = pad(0, {
+      id,
+      buttons: Array.from({ length: 19 }, () => ({ pressed: false, value: 0 }))
+    });
+    gamepadEvent('gamepadconnected', slots[0]);
+    const info = of('connected')[0][1] as { buttons: { id: string; raw: string }[] };
+    expect(info.buttons.slice(-3)).toEqual([
+      { id: 'guide', raw: 'B16' },
+      { id: button17, raw: 'B17' },
+      { id: 'button18', raw: 'B18' }
+    ]);
+    source.stop();
+  });
+
+  it('numbers button 17 of a pad without the standard layout, whoever made it', () => {
+    const source = new GamepadSource();
+    source.start(sink);
+    slots[0] = pad(0, {
+      mapping: '',
+      buttons: Array.from({ length: 18 }, () => ({ pressed: false, value: 0 }))
+    });
+    gamepadEvent('gamepadconnected', slots[0]);
+    const info = of('connected')[0][1] as { buttons: { id: string }[] };
+    expect(info.buttons.at(-1)).toEqual({ id: 'button17', raw: 'B17' });
+    source.stop();
+  });
+
+  it('reports what it could not see while the page was hidden', () => {
+    const source = new GamepadSource();
+    source.start(sink);
+    slots[0] = pad(0);
+    gamepadEvent('gamepadconnected', slots[0]);
+    doc.visibilityState = 'hidden';
+    doc.dispatchEvent(new Event('visibilitychange'));
+    clock += 5000;
+    doc.visibilityState = 'visible';
+    doc.dispatchEvent(new Event('visibilitychange'));
+    expect(of('gap')).toEqual([
+      ['gap', { device: 'gamepad:0', from: 1_000_000, to: 6_000_000, lost: 'all' }]
+    ]);
+    source.stop();
+  });
+
+  it('is unavailable without the Gamepad API', () => {
+    vi.stubGlobal('navigator', {});
+    new GamepadSource().start(sink);
+    expect(calls).toEqual([['status', 'gamepad', 'unavailable']]);
+  });
+});
+
+describe('parseGamepadId', () => {
+  it.each([
+    [DS4, { name: 'Wireless Controller', vendor: 0x054c, product: 0x0ce6 }],
+    [
+      'USB Joystick (Vendor: 0079 Product: 0006)',
+      { name: 'USB Joystick', vendor: 0x0079, product: 0x0006 }
+    ],
+    ['Xbox 360 Controller (XInput STANDARD GAMEPAD)', {}],
+    ['xinput', {}],
+    [
+      '54c-ce6-Wireless Controller',
+      { name: 'Wireless Controller', vendor: 0x054c, product: 0x0ce6 }
+    ],
+    [
+      '054c-0ce6-DualSense Wireless Controller',
+      { name: 'DualSense Wireless Controller', vendor: 0x054c, product: 0x0ce6 }
+    ],
+    ['Some Pad (STANDARD GAMEPAD)', { name: 'Some Pad' }],
+    ['Pro Controller', { name: 'Pro Controller' }],
+    ['', {}]
+  ])('reads %j', (id, identity) => {
+    expect(parseGamepadId(id)).toEqual(identity);
+  });
+});

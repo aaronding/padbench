@@ -1,0 +1,115 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { STANDARD_BUTTONS, type AxisInfo, type DeviceMessage } from '$lib/input/contract';
+import { gamepadLayout } from '$lib/input/gamepad';
+import { CONTROL_ORDER, controlLabel, shownControls } from './labels';
+
+// The engine's declaration of an XInput pad, from the samples every side's tests read.
+const devices = new URL('../../../../shared/protocol/messages/devices.jsonl', import.meta.url);
+const xinput = readFileSync(devices, 'utf8')
+  .split('\n')
+  .filter(Boolean)
+  .map((line) => JSON.parse(line) as DeviceMessage)
+  .find((message) => message.type === 'device' && message.id === 4)!;
+
+const labels = (device: Parameters<typeof shownControls>[0]) =>
+  shownControls(device).map(({ control }) => controlLabel(control));
+
+const XBOX_ORDER = [
+  'A',
+  'B',
+  'X',
+  'Y',
+  'LB',
+  'RB',
+  'LT',
+  'RT',
+  'View',
+  'Menu',
+  'LS',
+  'RS',
+  '↑',
+  '↓',
+  '←',
+  '→',
+  'Xbox'
+];
+
+describe('CONTROL_ORDER', () => {
+  it('places every standard button and both triggers once', () => {
+    expect([...CONTROL_ORDER].sort()).toEqual(
+      [...STANDARD_BUTTONS, 'left_trigger', 'right_trigger'].sort()
+    );
+  });
+});
+
+describe('shownControls', () => {
+  it('shows an XInput pad from the engine as Xbox prints it, triggers and all', () => {
+    expect(xinput.buttons).toHaveLength(15);
+    expect(labels(xinput)).toEqual(XBOX_ORDER);
+    // Each control is still found by its index in the device's own lists.
+    const shown = shownControls(xinput);
+    expect(shown[0]).toEqual({ kind: 'button', index: 0, control: xinput.buttons[0] });
+    expect(shown[6]).toEqual({ kind: 'trigger', index: 4, control: xinput.axes[4] });
+    expect(shown[8]).toEqual({ kind: 'button', index: 4, control: xinput.buttons[4] });
+    expect(shown[16]).toEqual({ kind: 'button', index: 14, control: xinput.buttons[14] });
+  });
+
+  it('shows the same pad through the Gamepad API in the same order', () => {
+    const pad = {
+      mapping: 'standard' as GamepadMappingType,
+      buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })),
+      axes: [0, 0, 0, 0]
+    };
+    const layout = gamepadLayout(pad, 0x045e);
+    expect(labels(layout)).toEqual(XBOX_ORDER);
+    expect(shownControls(layout).map(({ control }) => control.raw)).toEqual([
+      'B0',
+      'B1',
+      'B2',
+      'B3',
+      'B4',
+      'B5',
+      'B6',
+      'B7',
+      'B8',
+      'B9',
+      'B10',
+      'B11',
+      'B12',
+      'B13',
+      'B14',
+      'B15',
+      'B16'
+    ]);
+  });
+
+  it('puts numbered buttons after the named ones, by number, and shows no other axis', () => {
+    const numbered = (n: number) => ({ id: `button${n}` as const, raw: `B${n}` });
+    const axis: AxisInfo = {
+      id: 'axis0',
+      raw: 'A0',
+      min: -1,
+      max: 1,
+      center: 0,
+      inverted: false
+    };
+    const device = {
+      buttons: [
+        numbered(10),
+        numbered(2),
+        { id: 'misc6' as const },
+        numbered(0),
+        { id: 'guide' as const }
+      ],
+      axes: [axis, { ...axis, id: 'leftx' as const }]
+    };
+    expect(shownControls(device).map(({ control }) => control.id)).toEqual([
+      'guide',
+      'misc6',
+      'button0',
+      'button2',
+      'button10'
+    ]);
+  });
+});

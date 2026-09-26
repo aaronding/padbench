@@ -1,0 +1,298 @@
+import { readFileSync } from 'node:fs';
+import { expect, test, type Page } from '@playwright/test';
+
+// One pad's presses shown by the same component from both sources: the Gamepad API, faked in the
+// page, and the engine, behind a fake Tauri host that speaks the real protocol. Together they
+// stand in for pressing a real pad in Chrome and in the app.
+
+interface FakePad {
+  /** Plugs in a pad at `slot`, 0 unless given. */
+  connect(slot?: number): void;
+  /** Presses or releases a button of the pad in slot 0. */
+  press(index: number, down: boolean): void;
+  /** Sets how far a button of the pad in slot 0 is pulled, from 0 to 1, as a trigger is. */
+  pull(index: number, value: number): void;
+}
+
+interface FakeEngine {
+  press(down: boolean): void;
+  /** Sends an axis row with the left trigger at `value`, from 0 to 255. */
+  pullLeft(value: number): void;
+}
+
+type Fakes = { fakePad: FakePad; fakeEngine: FakeEngine };
+
+const DS4 = 'Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)';
+const XBOX_360 = 'Xbox 360 Controller (XInput STANDARD GAMEPAD)';
+
+/** An Xbox pad's controls as the page lists them, whichever source read it. */
+const XBOX_LABELS = [
+  'A',
+  'B',
+  'X',
+  'Y',
+  'LB',
+  'RB',
+  'LT',
+  'RT',
+  'View',
+  'Menu',
+  'LS',
+  'RS',
+  '↑',
+  '↓',
+  '←',
+  '→',
+  'Xbox'
+];
+
+/** The engine's declaration of an XInput pad, from the samples every side's tests read. */
+function xinputDevice(): Record<string, unknown> {
+  const devices = new URL('../../shared/protocol/messages/devices.jsonl', import.meta.url);
+  return readFileSync(devices, 'utf8')
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => JSON.parse(line))
+    .find((message) => message.type === 'device' && message.id === 4);
+}
+
+/** Waits until the page has polled the Gamepad API again, so a check that nothing changed
+ * checks the new value rather than passing before it was read. */
+async function afterPoll(page: Page): Promise<void> {
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+  );
+}
+
+async function expectPressed(page: Page, control: string, pressed: boolean): Promise<void> {
+  const chip = page.locator(`[data-control="${control}"]`);
+  await expect(chip).toHaveAttribute('data-pressed', String(pressed));
+  if (pressed) await expect(chip).toContainText('pressed');
+  else await expect(chip).not.toContainText('pressed');
+}
+
+/** Fakes the Gamepad API in the page, with every pad a standard one that `Gamepad.id` names
+ * `id` and that has 17 buttons, as Chrome gives DualShock 4 and Xbox pads. */
+async function fakeGamepads(page: Page, id = DS4): Promise<void> {
+  await page.addInitScript((id) => {
+    const makePad = (index: number) => ({
+      id,
+      index,
+      connected: true,
+      mapping: 'standard',
+      timestamp: 0,
+      axes: [0, 0, 0, 0],
+      buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 }))
+    });
+    type Pad = ReturnType<typeof makePad>;
+    const slots: (Pad | null)[] = [null, null, null, null];
+    Object.defineProperty(Navigator.prototype, 'getGamepads', {
+      configurable: true,
+      value: () => slots
+    });
+    const set = (index: number, pressed: boolean, value: number) => {
+      const pad = slots[0]!;
+      pad.buttons[index] = { pressed, touched: pressed, value };
+      pad.timestamp++;
+    };
+    (window as unknown as Fakes).fakePad = {
+      connect(slot = 0) {
+        const pad = makePad(slot);
+        slots[slot] = pad;
+        // GamepadEvent needs a real Gamepad, so the event is a plain one carrying the fake.
+        const event = new Event('gamepadconnected');
+        Object.defineProperty(event, 'gamepad', { value: pad });
+        window.dispatchEvent(event);
+      },
+      press(index, down) {
+        set(index, down, down ? 1 : 0);
+      },
+      // Chrome reports a trigger as pressed past its own threshold, which the page ignores.
+      pull(index, value) {
+        set(index, value > 0.1, value);
+      }
+    };
+  }, id);
+}
+
+/** Fakes the Tauri host in the page, with an engine that has one pad: the XInput pad of the
+ * samples, at rest. */
+async function fakeEngine(page: Page): Promise<void> {
+  await page.addInitScript((declared) => {
+    // Tauri's page side: callbacks by id, which a Channel registers, and invoke. The host sends a
+    // Channel message as { message, index }, as the real one does.
+    type Callback = (data: unknown) => void;
+    const callbacks = new Map<number, Callback>();
+    let nextId = 1;
+    let channel: { id: number } | undefined;
+    let index = 0;
+    let seq = 100;
+    let changes = 0;
+    // The engine's clock runs far from the page's, as a real one does.
+    const engineNow = () => Math.round(performance.now() * 1000) + 5_000_000_000;
+    const send = (message: Record<string, unknown>) => {
+      if (!channel) return;
+      callbacks.get(channel.id)?.({ message: JSON.stringify({ ...message, seq: seq++ }), index });
+      index++;
+    };
+    const axes = (declared.axes as unknown[]).map(() => 0);
+    const device = { ...declared, id: 1, state: { held: [], axes } };
+
+    (window as unknown as { __TAURI_INTERNALS__: unknown }).__TAURI_INTERNALS__ = {
+      transformCallback(callback: Callback) {
+        const id = nextId++;
+        callbacks.set(id, callback);
+        return id;
+      },
+      unregisterCallback(id: number) {
+        callbacks.delete(id);
+      },
+      async invoke(cmd: string, args: Record<string, unknown>) {
+        if (cmd === 'engine_attach') {
+          channel = args.channel as { id: number };
+          index = 0;
+          const req = args.req as number;
+          setTimeout(() => {
+            send({
+              type: 'hello',
+              req,
+              session: 'e2e00001',
+              protocol: '0.1',
+              engine: '0.1.0',
+              t: engineNow(),
+              keyboard: false
+            });
+            send({ ...device, t: engineNow() - 10, n: changes });
+            send({ type: 'ack', req, ok: true, code: 'ok' });
+          });
+          return null;
+        }
+        if (cmd === 'engine_send') {
+          const { req } = args.command as { req: number };
+          setTimeout(() => send({ type: 'clock', req, t: engineNow() }));
+          return null;
+        }
+        throw 'invalid_command';
+      }
+    };
+    (window as unknown as Fakes).fakeEngine = {
+      press(down) {
+        send({ type: 'batch', id: 1, n: changes++, b: [[engineNow(), 0, down ? 1 : 0]], a: [] });
+      },
+      pullLeft(value) {
+        // The XInput pad's axes: the sticks, then the left and right triggers.
+        send({ type: 'batch', id: 1, n: changes, b: [], a: [[engineNow(), 0, 0, 0, 0, value, 0]] });
+      }
+    };
+  }, xinputDevice());
+}
+
+async function waitForEngine(page: Page): Promise<void> {
+  await page.goto('/');
+  await expect(page.getByText('Reading controllers through the padbench engine.')).toBeVisible();
+  await expect(page.getByText('Ready.')).toBeVisible();
+  // XInput gives no name.
+  await expect(page.getByRole('heading', { name: 'Unnamed controller' })).toBeVisible();
+}
+
+async function connectGamepad(page: Page): Promise<void> {
+  await page.goto('/');
+  await expect(page.getByText('Ready.')).toBeVisible();
+  await page.evaluate(() => (window as unknown as Fakes).fakePad.connect());
+}
+
+test('a press read through the Gamepad API shows as pressed', async ({ page }) => {
+  await fakeGamepads(page);
+  await connectGamepad(page);
+
+  await expect(page.getByRole('heading', { name: 'Wireless Controller' })).toBeVisible();
+  await expect(page.getByText('Wireless Controller connected.')).toBeAttached();
+  await expect(page.getByText('Connect a controller and press any button.')).toBeHidden();
+  await expectPressed(page, 'south', false);
+
+  await page.evaluate(() => (window as unknown as Fakes).fakePad.press(0, true));
+  await expectPressed(page, 'south', true);
+  await page.evaluate(() => (window as unknown as Fakes).fakePad.press(0, false));
+  await expectPressed(page, 'south', false);
+});
+
+test('a trigger pulled through the Gamepad API shows as pressed', async ({ page }) => {
+  await fakeGamepads(page);
+  await connectGamepad(page);
+  const lt = page.locator('[data-control="left_trigger"]');
+  await expect(lt.locator('.label')).toHaveText('LT');
+  await expect(lt.locator('.raw')).toHaveText('B6');
+  await expectPressed(page, 'left_trigger', false);
+
+  // Between the release and press points, from rest: not yet pressed.
+  await page.evaluate(() => (window as unknown as Fakes).fakePad.pull(6, 0.12));
+  await afterPoll(page);
+  await expectPressed(page, 'left_trigger', false);
+  await page.evaluate(() => (window as unknown as Fakes).fakePad.pull(6, 0.5));
+  await expectPressed(page, 'left_trigger', true);
+  // Back between them: still pressed, until it falls below the release point.
+  await page.evaluate(() => (window as unknown as Fakes).fakePad.pull(6, 0.12));
+  await afterPoll(page);
+  await expectPressed(page, 'left_trigger', true);
+  await page.evaluate(() => (window as unknown as Fakes).fakePad.pull(6, 0));
+  await expectPressed(page, 'left_trigger', false);
+  await expectPressed(page, 'right_trigger', false);
+});
+
+test('two pads of one model are told apart, and each connect is announced', async ({ page }) => {
+  await fakeGamepads(page);
+  await page.goto('/');
+  await expect(page.getByText('Ready.')).toBeVisible();
+  await page.evaluate(() => (window as unknown as Fakes).fakePad.connect(0));
+  await page.evaluate(() => (window as unknown as Fakes).fakePad.connect(1));
+
+  const headings = page.getByRole('heading', { level: 3 });
+  await expect(headings).toHaveText(['Wireless Controller 1', 'Wireless Controller 2']);
+  const live = page.locator('[aria-live="polite"]');
+  await expect(live.locator('p')).toHaveText([
+    'Wireless Controller connected.',
+    'Wireless Controller 2 connected.'
+  ]);
+});
+
+test('a press read through the engine shows as pressed', async ({ page }) => {
+  await fakeEngine(page);
+  await waitForEngine(page);
+  await expectPressed(page, 'south', false);
+
+  await page.evaluate(() => (window as unknown as Fakes).fakeEngine.press(true));
+  await expectPressed(page, 'south', true);
+  await page.evaluate(() => (window as unknown as Fakes).fakeEngine.press(false));
+  await expectPressed(page, 'south', false);
+});
+
+test('a trigger pulled through the engine shows as pressed', async ({ page }) => {
+  await fakeEngine(page);
+  await waitForEngine(page);
+  const lt = page.locator('[data-control="left_trigger"]');
+  await expect(lt.locator('.label')).toHaveText('LT');
+  await expect(lt.locator('.raw')).toHaveText('bLeftTrigger');
+  await expectPressed(page, 'left_trigger', false);
+
+  await page.evaluate(() => (window as unknown as Fakes).fakeEngine.pullLeft(200));
+  await expectPressed(page, 'left_trigger', true);
+  await page.evaluate(() => (window as unknown as Fakes).fakeEngine.pullLeft(0));
+  await expectPressed(page, 'left_trigger', false);
+});
+
+test('an Xbox pad lists the same controls in the same order from both sources', async ({
+  page,
+  context
+}) => {
+  const labels = (on: Page) => on.locator('[data-control] .label');
+
+  await fakeGamepads(page, XBOX_360);
+  await connectGamepad(page);
+  await expect(labels(page)).toHaveText(XBOX_LABELS);
+
+  // The app's page beside it, with the engine's declaration of the same pad.
+  const app = await context.newPage();
+  await fakeEngine(app);
+  await waitForEngine(app);
+  await expect(labels(app)).toHaveText(XBOX_LABELS);
+});

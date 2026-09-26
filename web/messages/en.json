@@ -1,5 +1,25 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "page_title": "padbench",
-  "hello_world": "Hello, world"
+  "page_description": "A gamepad tester: see every button your controller presses, as it reports it.",
+  "controllers_heading": "Controllers",
+  "source_gamepad": "Reading controllers through the browser's Gamepad API.",
+  "source_engine": "Reading controllers through the padbench engine.",
+  "status_starting": "Starting…",
+  "status_live": "Ready.",
+  "status_restarting": "Restarting…",
+  "status_failed": "Stopped with an error.",
+  "status_incompatible": "This version of padbench cannot read its engine. Reinstall padbench to fix it.",
+  "status_unavailable": "Controllers cannot be read here.",
+  "connect_prompt": "Connect a controller and press any button.",
+  "unnamed_controller": "Unnamed controller",
+  "controller_numbered": "{name} {number}",
+  "controller_connected": "{name} connected.",
+  "controller_disconnected": "{name} disconnected.",
+  "controller_buttons": "Buttons of {name}",
+  "button_pressed": "pressed",
+  "label_view": "View",
+  "label_menu": "Menu",
+  "label_guide": "Xbox",
+  "label_share": "Share"
 }
