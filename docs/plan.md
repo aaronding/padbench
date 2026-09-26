@@ -1307,17 +1307,17 @@ it shows in a browser what otherwise needs the app. See WebHID: opt-in advanced 
 
 In the order of work, which the decoders' order sets (see WebHID: opt-in advanced mode):
 
-- [ ] The contract for several sources at once: `webhid` as a source kind, a status per source,
+- [x] The contract for several sources at once: `webhid` as a source kind, a status per source,
       raw reports in batches, and WebHID's own details line.
-- [ ] The DualSense decoder, over USB and over Bluetooth in both modes, tested first against
+- [x] The DualSense decoder, over USB and over Bluetooth in both modes, tested first against
       reports built from its layout.
-- [ ] A WebHID source behind the same contract, reading in a dedicated worker, with the page as
+- [x] A WebHID source behind the same contract, reading in a dedicated worker, with the page as
       the fallback. Its capabilities say `buttonChanges: complete` and a report rate of kind
       `reports`.
-- [ ] The picker, from a click, in both forms, filtered as under WebHID; approved pads come back
+- [x] The picker, from a click, in both forms, filtered as under WebHID; approved pads come back
       through `navigator.hid.getDevices()` on the next visit, and "Stop advanced mode" forgets
       one.
-- [ ] A raw report view.
+- [x] A raw report view.
 - [ ] **With the DualSense plugged in,** over USB and Bluetooth: the guided capture, which writes
       the first `shared/fixtures/hid/` folders, and the decoder checked against them; the report
       rates measured; which feature report switches a Bluetooth DualSense to its full report, and

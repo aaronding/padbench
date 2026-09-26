@@ -5,6 +5,7 @@
   "controllers_heading": "Controllers",
   "source_gamepad": "Reading controllers through the browser's Gamepad API.",
   "source_engine": "Reading controllers through the PadBench engine.",
+  "source_webhid": "Reading approved controllers through WebHID, in advanced mode.",
   "status_starting": "Starting…",
   "status_live": "Ready.",
   "status_restarting": "Restarting…",
@@ -20,11 +21,15 @@
   "details_counts": "Buttons and axes",
   "details_counts_value": "{buttons} buttons, {axes} axes",
   "details_key": "Key",
+  "details_product": "Product name",
+  "details_collections": "Collections",
   "details_shown": "Debugging details shown.",
   "details_hidden": "Debugging details hidden.",
   "controller_numbered": "{name} {number}",
   "controller_connected": "{name} connected.",
   "controller_disconnected": "{name} disconnected.",
+  "controller_connected_advanced": "{name} connected in advanced mode.",
+  "controller_disconnected_advanced": "{name} left advanced mode.",
   "controller_buttons": "Buttons of {name}",
   "button_pressed": "pressed",
   "controller_axes": "Axes of {name}",
@@ -46,5 +51,35 @@
   "label_capture": "Capture",
   "label_select": "Select",
   "label_start": "Start",
-  "label_touchpad": "Touchpad"
+  "label_touchpad": "Touchpad",
+  "via_gamepad": "Through the browser's Gamepad API",
+  "via_webhid": "Through WebHID, in advanced mode",
+  "via_engine": "Through the PadBench engine",
+  "source_name_gamepad": "the Gamepad API",
+  "source_name_webhid": "WebHID",
+  "source_name_engine": "the PadBench engine",
+  "controller_through": "{name}, through {source}",
+  "advanced_intro": "Advanced mode reads a controller report by report, through WebHID: its true report rate, the bytes it sends, and, for controllers PadBench can decode, every press. The browser asks you which controller to allow.",
+  "advanced_add": "Add a controller in advanced mode…",
+  "advanced_read": "Read in advanced mode…",
+  "advanced_stop": "Stop advanced mode",
+  "bus_usb": "USB",
+  "bus_bluetooth": "Bluetooth",
+  "bus_dongle": "Wireless dongle",
+  "report_rate": "Report rate: {hz} Hz",
+  "report_rate_counting": "Report rate: counting…",
+  "not_decoded": "PadBench cannot decode this controller's reports yet, so it shows only their rate and their bytes.",
+  "raw_reports": "Raw reports",
+  "raw_report_none": "No report yet.",
+  "raw_reports_intro": "The latest report of each report ID, byte by byte, numbered from 0 after the ID. Bytes that just changed are marked.",
+  "raw_report_caption": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Report {id}: {bytes} byte",
+        "countPlural=other": "Report {id}: {bytes} bytes"
+      }
+    }
+  ]
 }

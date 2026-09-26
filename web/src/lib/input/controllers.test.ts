@@ -75,3 +75,115 @@ describe('Controllers, the latest axis values', () => {
     expect(controller.axes).toEqual([7]);
   });
 });
+
+// The page runs the Gamepad API and WebHID at once, so each source keeps its own status.
+describe('Controllers, several sources at once', () => {
+  it('keeps each source status by kind', () => {
+    const controllers = new Controllers();
+    controllers.status('gamepad', 'live');
+    controllers.status('webhid', 'starting');
+    controllers.status('webhid', 'live');
+    expect(controllers.sources).toEqual({ gamepad: 'live', webhid: 'live' });
+  });
+
+  it('keeps each controller rate, and its latest raw report of each id', () => {
+    const controllers = new Controllers();
+    controllers.connected(info, at(0, 0));
+    const controller = controllers.devices[0];
+    const rate = { device: info.id, t: 1_000_000, hz: 250, kind: 'reports', windowUs: 1_000_000 };
+    controllers.rate({ ...rate, kind: 'reports' });
+    expect(controller.rate).toEqual(rate);
+
+    const view = (byte: number) => new DataView(new Uint8Array([byte]).buffer);
+    const [first, second, other] = [view(1), view(2), view(3)];
+    controllers.input({
+      device: info.id,
+      firstChange: 0,
+      buttons: [],
+      axes: [],
+      reports: [
+        { t: 10, id: 1, data: first },
+        { t: 15, id: 2, data: other },
+        { t: 20, id: 1, data: second }
+      ]
+    });
+    expect(controller.reports).toEqual(
+      new Map([
+        [1, { t: 20, id: 1, data: second }],
+        [2, { t: 15, id: 2, data: other }]
+      ])
+    );
+
+    // A batch without reports, as the Gamepad API's are, keeps them.
+    controllers.input({ device: info.id, firstChange: 0, buttons: [], axes: [[30, 5]] });
+    expect(controller.reports.get(1)?.t).toBe(20);
+
+    // A new description, such as a pad switched to its full reports, starts them again.
+    controllers.changed(info, at(40, 0));
+    expect(controller.reports.size).toBe(0);
+  });
+});
+
+// Numbers tell apart pads one source sees under one name. A pad read by two sources must not
+// become "2" through the second, though numbers do not link pads across sources.
+describe('Controllers, numbering pads of one name', () => {
+  const pad = (id: string, source: DeviceInfo['source']): DeviceInfo => ({
+    ...info,
+    id,
+    source,
+    name: 'DualSense Wireless Controller'
+  });
+
+  it('numbers within a source, not across sources', () => {
+    const controllers = new Controllers();
+    controllers.connected(pad('gamepad:0', 'gamepad'), at(0, 0));
+    controllers.connected(pad('webhid:0', 'webhid'), at(0, 0));
+    const [viaGamepad, viaWebHid] = controllers.devices;
+    expect([viaGamepad.number, viaWebHid.number]).toEqual([1, 1]);
+    expect(controllers.numbered(viaGamepad)).toBe(false);
+    expect(controllers.numbered(viaWebHid)).toBe(false);
+
+    controllers.connected(pad('gamepad:1', 'gamepad'), at(0, 0));
+    expect(controllers.devices[2].number).toBe(2);
+    expect(controllers.numbered(viaGamepad)).toBe(true);
+    expect(controllers.numbered(viaWebHid)).toBe(false);
+  });
+});
+
+// One pad read by the Gamepad API and WebHID is two controllers, which both see its presses.
+describe('Controllers, the details sequence', () => {
+  const pad = (id: string, source: DeviceInfo['source']): DeviceInfo => ({
+    ...info,
+    id,
+    source,
+    buttons: (['south', 'east', 'west', 'north'] as const).map((b) => ({ id: b }))
+  });
+  const SEQUENCE = [0, 1, 2, 3, 3, 1, 0];
+
+  /** Presses the sequence on a controller, 100 ms a press from `start`, in microseconds. */
+  function enter(controllers: Controllers, device: string, start: number): void {
+    SEQUENCE.forEach((index, i) => {
+      const t = start + i * 100_000;
+      controllers.input({ device, firstChange: 0, buttons: [[t, index, 1]], axes: [] });
+      controllers.input({ device, firstChange: 0, buttons: [[t + 50_000, index, 0]], axes: [] });
+    });
+  }
+
+  it('toggles once for a sequence two sources both see', () => {
+    const controllers = new Controllers();
+    controllers.connected(pad('gamepad:0', 'gamepad'), at(0, 0));
+    controllers.connected(pad('webhid:0', 'webhid'), at(0, 0));
+    enter(controllers, 'webhid:0', 1_000_000);
+    // The Gamepad API sees the same presses a frame later.
+    enter(controllers, 'gamepad:0', 1_016_000);
+    expect(controllers.details).toBe(true);
+  });
+
+  it('still toggles again when the same pad enters it again', () => {
+    const controllers = new Controllers();
+    controllers.connected(pad('gamepad:0', 'gamepad'), at(0, 0));
+    enter(controllers, 'gamepad:0', 1_000_000);
+    enter(controllers, 'gamepad:0', 1_800_000);
+    expect(controllers.details).toBe(false);
+  });
+});

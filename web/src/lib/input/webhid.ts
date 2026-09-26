@@ -1,0 +1,181 @@
+// The WebHID source, advanced mode: reads approved controllers report by report, beside the
+// Gamepad API source, in Chromium browsers only. The reading itself is HidReader's
+// (hid/reader.ts), in a dedicated worker where the browser gives workers WebHID, and on the page
+// where it does not. The page keeps what only it can do: the device picker, which needs a click.
+// See docs/plan.md, WebHID: opt-in advanced mode.
+
+import { createContext } from 'svelte';
+import type { DeviceId, DeviceInfo, InputSink, InputSource } from './contract';
+import { HidReader } from './hid/reader';
+import { deliver, type PageMessage, type WorkerMessage } from './hid/relay';
+import { webHid, type HID, type HIDDevice, type HIDDeviceFilter } from './hid/webhid-types';
+
+/** What tells one model from another, when a device's own object cannot be compared. */
+type Model = Pick<DeviceInfo, 'vendor' | 'product' | 'name'>;
+
+export class WebHidSource implements InputSource {
+  readonly kind = 'webhid';
+
+  #hid: HID | undefined;
+  #sink: InputSink | undefined;
+  #worker: Worker | undefined;
+  #reader: HidReader | undefined;
+  #stopped = false;
+  /** The devices the worker has delivered and not yet disconnected, so that a worker that dies
+   * or is stopped leaves none behind, with the model each one is. */
+  readonly #fromWorker = new Map<DeviceId, Model>();
+  /** One past the highest device number delivered, so a reader started later, in a new worker
+   * or on the page, never reuses an id. */
+  #nextId = 0;
+  /**
+   * The models of the devices the worker has forgotten since it started. Chrome clears a forgotten
+   * device's state only for the page's own objects, when its picker returns the device again, and
+   * a worker keeps its objects, so a device approved again after a forget needs a new worker. The
+   * page cannot tell which of its objects is the worker's, so it goes by model.
+   */
+  #forgotten: Model[] = [];
+  /** Set while a worker the page started in place of another has not said it is live, so the
+   * source, live all along to the page, does not show as starting again. */
+  #replacing = false;
+
+  start(sink: InputSink): void {
+    this.#sink = sink;
+    this.#hid = webHid();
+    if (!this.#hid) {
+      sink.status('webhid', 'unavailable');
+      return;
+    }
+    this.#startWorker();
+  }
+
+  #startWorker(): void {
+    let worker: Worker;
+    try {
+      worker = new Worker(new URL('./hid/worker.ts', import.meta.url), { type: 'module' });
+    } catch {
+      this.#readHere();
+      return;
+    }
+    this.#worker = worker;
+    this.#forgotten = [];
+    worker.onmessage = ({ data }: MessageEvent<WorkerMessage>) => {
+      if (data.kind === 'no_webhid') return this.#fallBack();
+      if (data.kind === 'status' && this.#replacing) {
+        if (data.status === 'starting') return;
+        this.#replacing = false;
+      }
+      if (data.kind === 'connected') {
+        const { id, vendor, product, name } = data.device;
+        this.#fromWorker.set(id, { vendor, product, name });
+        this.#nextId = Math.max(this.#nextId, idNumber(id) + 1);
+      }
+      if (data.kind === 'disconnected') this.#fromWorker.delete(data.device);
+      deliver(data, this.#sink!);
+    };
+    // The worker failed to load, or failed later: the page reads instead.
+    worker.onerror = () => this.#fallBack();
+    this.#post({ kind: 'start', timeOrigin: performance.timeOrigin, firstId: this.#nextId });
+  }
+
+  stop(): void {
+    if (this.#stopped) return;
+    this.#stopped = true;
+    this.#endWorker();
+    this.#reader?.stop();
+  }
+
+  /**
+   * Opens the browser's device picker, which lists what `filters` allow, and reads whatever the
+   * user approves. Call it straight from a click, before anything is awaited: the browser shows
+   * the picker only while it is handling one. Resolves with how many devices were approved.
+   */
+  async request(filters: HIDDeviceFilter[]): Promise<number> {
+    if (!this.#hid || this.#stopped) return 0;
+    const devices = await this.#hid.requestDevice({ filters });
+    if (devices.length === 0 || this.#stopped) return devices.length;
+    const forgotten = this.#forgotten.length > 0 && devices.some((d) => this.#wasForgotten(d));
+    if (this.#worker && forgotten) {
+      // The worker could not open a device it forgot, even approved again (see #forgotten).
+      this.#endWorker();
+      this.#replacing = true;
+      this.#startWorker();
+    } else {
+      this.#command({ kind: 'rescan' });
+    }
+    return devices.length;
+  }
+
+  /** Stops reading a device through WebHID, and forgets the user's approval for it. */
+  forget(device: DeviceId): void {
+    const model = this.#fromWorker.get(device);
+    if (this.#worker && model) this.#forgotten.push(model);
+    this.#command({ kind: 'forget', device });
+  }
+
+  /** Whether a device the picker returned is of a model the worker has forgotten. */
+  #wasForgotten(device: HIDDevice): boolean {
+    const name = device.productName.trim() || undefined;
+    return this.#forgotten.some(
+      (model) =>
+        model.vendor === device.vendorId &&
+        model.product === device.productId &&
+        model.name === name
+    );
+  }
+
+  /** Switches a Bluetooth DualSense to its full report, until it is powered off. Only after the
+   * user has read the warning and asked. */
+  enhance(device: DeviceId): void {
+    this.#command({ kind: 'enhance', device });
+  }
+
+  #command(message: Exclude<PageMessage, { kind: 'start' }>): void {
+    if (this.#worker) return this.#post(message);
+    switch (message.kind) {
+      case 'rescan':
+        return this.#reader?.rescan();
+      case 'forget':
+        return void this.#reader?.forget(message.device);
+      case 'enhance':
+        return void this.#reader?.enhance(message.device);
+      case 'stop':
+        return this.#reader?.stop();
+    }
+  }
+
+  #post(message: PageMessage): void {
+    this.#worker?.postMessage(message);
+  }
+
+  #fallBack(): void {
+    if (!this.#worker) return;
+    this.#endWorker();
+    if (!this.#stopped) this.#readHere();
+  }
+
+  /** Ends the worker, and disconnects every device it had delivered. */
+  #endWorker(): void {
+    const worker = this.#worker;
+    if (!worker) return;
+    this.#worker = undefined;
+    worker.onmessage = null;
+    worker.onerror = null;
+    worker.terminate();
+    const t = Math.round(performance.now() * 1000);
+    for (const id of this.#fromWorker.keys()) this.#sink?.disconnected(id, t);
+    this.#fromWorker.clear();
+  }
+
+  #readHere(): void {
+    this.#reader = new HidReader(this.#hid!, this.#sink!, { firstId: this.#nextId });
+    this.#reader.start();
+  }
+}
+
+/** The number in a device id, `webhid:<n>`. */
+function idNumber(id: DeviceId): number {
+  return Number(id.slice(id.indexOf(':') + 1));
+}
+
+/** The root layout makes the WebHID source and the pages' picker buttons reach it from here. */
+export const [getWebHid, setWebHid] = createContext<WebHidSource>();

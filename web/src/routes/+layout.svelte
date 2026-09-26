@@ -7,6 +7,7 @@
   import { Controllers, setControllers } from '$lib/input/controllers.svelte';
   import { EngineSource } from '$lib/input/engine';
   import { GamepadSource } from '$lib/input/gamepad';
+  import { WebHidSource, setWebHid } from '$lib/input/webhid';
   import { locales, localizeHref } from '$lib/paraglide/runtime';
 
   let { children } = $props();
@@ -15,16 +16,21 @@
   // after the page mounts, since pages are prerendered in Node, which has no controllers.
   const controllers = new Controllers();
   setControllers(controllers);
+  // Made here so the pages' picker buttons can reach it; started only where WebHID exists.
+  const webhid = new WebHidSource();
+  setWebHid(webhid);
 
   onMount(() => {
     controllers.restoreDetails();
-    let source: InputSource | undefined;
-    // Inside the app the engine reads the pads; everywhere else the browser does.
-    if ('__TAURI_INTERNALS__' in window) source = new EngineSource();
-    else if (typeof navigator.getGamepads === 'function') source = new GamepadSource();
-    if (source) source.start(controllers);
-    else controllers.status('gamepad', 'unavailable');
-    return () => source?.stop();
+    const sources: InputSource[] = [];
+    // Inside the app the engine reads the pads; everywhere else the browser does, through the
+    // Gamepad API, and in Chromium browsers through WebHID too, for pads the user approves.
+    if ('__TAURI_INTERNALS__' in window) sources.push(new EngineSource());
+    else if (typeof navigator.getGamepads === 'function') sources.push(new GamepadSource());
+    if (!('__TAURI_INTERNALS__' in window) && 'hid' in navigator) sources.push(webhid);
+    for (const source of sources) source.start(controllers);
+    if (sources.length === 0) controllers.status('gamepad', 'unavailable');
+    return () => sources.forEach((source) => source.stop());
   });
 </script>
 

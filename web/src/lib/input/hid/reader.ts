@@ -1,0 +1,400 @@
+// The WebHID reader: opens every approved controller, turns its input reports into the contract's
+// devices, button changes, axis rows and report rates, and feeds them to a sink. It runs in a
+// dedicated worker where the browser gives workers WebHID, and on the page where it does not; it
+// is the same code in both, and knows nothing about which. See docs/plan.md, WebHID: opt-in
+// advanced mode.
+//
+// A decoded pad is declared on its first report, whose format sets its controls and bus; a
+// device with no decoder is declared when it opens, with no controls, so its report rate and raw
+// reports still show. Only controllers are opened: what the pickers could have listed, though
+// Chrome's approval may cover a device's other interfaces too. Every report is counted and passed
+// on as it came; nothing is thinned.
+
+import {
+  deviceKey,
+  type AxisRow,
+  type Bus,
+  type ButtonChange,
+  type Capabilities,
+  type DeviceId,
+  type DeviceInfo,
+  type InputSink,
+  type Micros,
+  type RawReport
+} from '../contract';
+import { decoderFor, isController } from './decoders';
+import { formatOf, type PadModel, type ReportFormat } from './formats';
+import type {
+  HID,
+  HIDCollectionInfo,
+  HIDConnectionEvent,
+  HIDDevice,
+  HIDInputReportEvent
+} from './webhid-types';
+
+const CAPABILITIES: Capabilities = {
+  buttonChanges: { kind: 'complete' },
+  reportRate: 'reports'
+};
+
+/** A batch goes once it spans this long, unless a button change sent it sooner. */
+const BATCH_US = 16_000;
+/** How long a batch waits for the next report before it goes anyway, in milliseconds. */
+const BATCH_WAIT_MS = 16;
+/** How often each device's report rate is sent, in milliseconds. A pad declared since the last
+ * one waits for the next unless its window is half of this, so no rate covers a sliver. */
+const RATE_MS = 1000;
+const SHORTEST_RATE_US = (RATE_MS * 1000) / 2;
+
+/** The feature report whose read switches a Bluetooth DualSense to its full report. */
+const SONY_CALIBRATION = 0x05;
+
+export interface ReaderOptions {
+  /** Added to this thread's clock to give page time, in milliseconds: the worker's time origin
+   * minus the page's, and 0 on the page itself. */
+  offsetMs?: number;
+  /** The number of the first device id, `webhid:<n>`, so that a reader started after another,
+   * in a new worker or on the page, never reuses an id. */
+  firstId?: number;
+}
+
+interface Pending {
+  firstChange: number;
+  start: Micros;
+  buttons: ButtonChange[];
+  axes: AxisRow[];
+  reports: RawReport[];
+}
+
+interface Pad {
+  id: DeviceId;
+  device: HIDDevice;
+  model: PadModel | undefined;
+  /** The bus its descriptor gives, when it gives one. */
+  bus: Bus | undefined;
+  /** The format its reports are in, once one has come. */
+  format: ReportFormat | undefined;
+  /** Whether the sink has it: from its first decoded report, or from opening without a decoder. */
+  connected: boolean;
+  /** The time of its latest declared state: every button change and axis row after it is later. */
+  stateT: Micros;
+  /** What was last delivered: each button, 1 held, and each axis's raw value. */
+  held: Uint8Array;
+  values: Int32Array;
+  /** Where a report is read into before it is compared with what was delivered. */
+  buttons: Uint8Array;
+  axes: Int32Array;
+  changeCount: number;
+  batch: Pending | undefined;
+  timer: ReturnType<typeof setTimeout> | undefined;
+  /** Reports since `since`, for the report rate. */
+  reports: number;
+  since: Micros;
+}
+
+/** Each input report a descriptor declares, by id (0 for a device that numbers none), with its
+ * length in bytes after the id, summed over every collection that has items in it. */
+export function declaredReports(collections: readonly HIDCollectionInfo[]): Map<number, number> {
+  const bits = new Map<number, number>();
+  const visit = (collection: HIDCollectionInfo) => {
+    for (const report of collection.inputReports ?? []) {
+      const id = report.reportId ?? 0;
+      let size = bits.get(id) ?? 0;
+      for (const item of report.items ?? [])
+        size += (item.reportSize ?? 0) * (item.reportCount ?? 0);
+      bits.set(id, size);
+    }
+    for (const child of collection.children ?? []) visit(child);
+  };
+  collections.forEach(visit);
+  return new Map([...bits].map(([id, size]) => [id, Math.ceil(size / 8)]));
+}
+
+/** What WebHID reported about a device, for its details line. */
+function reported(device: HIDDevice): NonNullable<DeviceInfo['hid']> {
+  return {
+    productName: device.productName,
+    collections: device.collections.map((collection) => ({
+      usagePage: collection.usagePage ?? 0,
+      usage: collection.usage ?? 0,
+      inputReports: [...declaredReports([collection])]
+    }))
+  };
+}
+
+export class HidReader {
+  readonly #hid: HID;
+  readonly #sink: InputSink;
+  readonly #offsetMs: number;
+  readonly #pads = new Map<HIDDevice, Pad>();
+  #counter = 0;
+  #stopped = false;
+  #rateTimer: ReturnType<typeof setInterval> | undefined;
+
+  constructor(hid: HID, sink: InputSink, options: ReaderOptions = {}) {
+    this.#hid = hid;
+    this.#sink = sink;
+    this.#offsetMs = options.offsetMs ?? 0;
+    this.#counter = options.firstId ?? 0;
+  }
+
+  start(): void {
+    this.#sink.status('webhid', 'starting');
+    this.#hid.addEventListener('connect', this.#onConnect);
+    this.#hid.addEventListener('disconnect', this.#onDisconnect);
+    this.#rateTimer = setInterval(this.#sendRates, RATE_MS);
+    this.#hid.getDevices().then(
+      (devices) => {
+        if (this.#stopped) return;
+        this.#sink.status('webhid', 'live');
+        for (const device of devices) void this.#open(device);
+      },
+      // A permissions policy can forbid WebHID in a frame.
+      () => this.#sink.status('webhid', 'unavailable')
+    );
+  }
+
+  /** Opens any device approved since, such as the ones the page's picker just returned. */
+  rescan(): void {
+    if (this.#stopped) return;
+    this.#hid.getDevices().then(
+      (devices) => devices.forEach((device) => void this.#open(device)),
+      () => {}
+    );
+  }
+
+  /**
+   * Forgets a device's approval, so it is not opened again, and disconnects it. Chrome may hold
+   * one approval for several of a device's interfaces, and closes them all without a
+   * `disconnect`, so any other pad the approvals no longer cover is disconnected too.
+   */
+  async forget(id: DeviceId): Promise<void> {
+    const pad = this.#byId(id);
+    if (!pad) return;
+    this.#remove(pad, this.#now());
+    await pad.device.forget().catch(() => {});
+    let approved: Set<HIDDevice>;
+    try {
+      approved = new Set(await this.#hid.getDevices());
+    } catch {
+      return;
+    }
+    for (const other of [...this.#pads.values()]) {
+      if (!approved.has(other.device)) this.#remove(other, this.#now());
+    }
+  }
+
+  /**
+   * Switches a Bluetooth DualSense to its full report, which lasts until it is powered off, by
+   * reading its calibration. Only ever when the user asked, after the warning.
+   */
+  async enhance(id: DeviceId): Promise<void> {
+    const pad = this.#byId(id);
+    if (!pad?.format?.reduced) return;
+    await pad.device.receiveFeatureReport(SONY_CALIBRATION).catch(() => {});
+  }
+
+  stop(): void {
+    if (this.#stopped) return;
+    this.#stopped = true;
+    clearInterval(this.#rateTimer);
+    this.#hid.removeEventListener('connect', this.#onConnect);
+    this.#hid.removeEventListener('disconnect', this.#onDisconnect);
+    const t = this.#now();
+    for (const pad of [...this.#pads.values()]) {
+      this.#remove(pad, t);
+      pad.device.close().catch(() => {});
+    }
+  }
+
+  #now(): Micros {
+    return Math.round((performance.now() + this.#offsetMs) * 1000);
+  }
+
+  #byId(id: DeviceId): Pad | undefined {
+    for (const pad of this.#pads.values()) if (pad.id === id) return pad;
+    return undefined;
+  }
+
+  #onConnect = (event: Event): void => {
+    void this.#open((event as HIDConnectionEvent).device);
+  };
+
+  #onDisconnect = (event: Event): void => {
+    const pad = this.#pads.get((event as HIDConnectionEvent).device);
+    if (pad) this.#remove(pad, this.#now());
+  };
+
+  async #open(device: HIDDevice): Promise<void> {
+    if (this.#stopped || this.#pads.has(device) || !isController(device)) return;
+    const model = decoderFor(device.vendorId, device.productId);
+    const pad: Pad = {
+      id: `webhid:${this.#counter++}`,
+      device,
+      model,
+      bus: model?.busOf(declaredReports(device.collections)),
+      format: undefined,
+      connected: false,
+      stateT: -Infinity,
+      held: new Uint8Array(0),
+      values: new Int32Array(0),
+      buttons: new Uint8Array(0),
+      axes: new Int32Array(0),
+      changeCount: 0,
+      batch: undefined,
+      timer: undefined,
+      reports: 0,
+      since: 0
+    };
+    // Taken before the open, so a second call for the same device, from a connect event and a
+    // rescan at once, finds it.
+    this.#pads.set(device, pad);
+    try {
+      if (!device.opened) await device.open();
+    } catch {
+      // Another program may hold it, or the browser refused; it is not read.
+      if (this.#pads.get(device) === pad) this.#pads.delete(device);
+      return;
+    }
+    if (this.#pads.get(device) !== pad) {
+      // Stopped while it opened; a device that was forgotten or unplugged is closed already.
+      if (this.#stopped) device.close().catch(() => {});
+      return;
+    }
+    device.addEventListener('inputreport', this.#onReport);
+    if (!model) this.#declare(pad, undefined, this.#now());
+  }
+
+  /** Declares a pad to the sink in `format`, or with no controls, as its state at `t`: what was
+   * just read into `pad.buttons` and `pad.axes`. A pad already declared is `changed`. */
+  #declare(pad: Pad, format: ReportFormat | undefined, t: Micros): void {
+    const { device } = pad;
+    const name = device.productName.trim();
+    const info: DeviceInfo = {
+      id: pad.id,
+      source: 'webhid',
+      key: deviceKey(device.vendorId, device.productId, name),
+      vendor: device.vendorId,
+      product: device.productId,
+      bus: format?.bus ?? pad.bus ?? 'unknown',
+      buttons: format?.buttons ?? [],
+      axes: format?.axes ?? [],
+      capabilities: CAPABILITIES,
+      hid: reported(device)
+    };
+    if (name) info.name = name;
+    pad.format = format;
+    pad.held = pad.buttons.slice();
+    pad.values = pad.axes.slice();
+    const held: number[] = [];
+    pad.held.forEach((value, i) => value && held.push(i));
+    const state = { t, held, axes: Array.from(pad.values), changeCount: pad.changeCount };
+    pad.stateT = t;
+    if (pad.connected) {
+      this.#sink.changed(info, state);
+    } else {
+      pad.connected = true;
+      pad.since = t;
+      this.#sink.connected(info, state);
+    }
+  }
+
+  #onReport = (event: Event): void => {
+    const { device, reportId, data } = event as HIDInputReportEvent;
+    const pad = this.#pads.get(device);
+    if (!pad) return;
+    // Chrome rounds event times, to 100 µs unless the page is cross-origin isolated, so a report
+    // can share the time of the state the one before it declared; input after a state is later.
+    let t = Math.round((event.timeStamp + this.#offsetMs) * 1000);
+    if (t <= pad.stateT) t = pad.stateT + 1;
+    let format = pad.format;
+    let declared = false;
+    if (pad.model && !(format?.id === reportId && format.length <= data.byteLength)) {
+      // Another report than the pad's format: a first one, a switch to a full report, or a
+      // report no decoder reads, or whose checksum fails, which is passed on only raw.
+      const other = formatOf(pad.model, reportId, data.byteLength, pad.bus);
+      format = undefined;
+      const buttons = new Uint8Array(other?.buttons.length ?? 0);
+      const axes = new Int32Array(other?.axes.length ?? 0);
+      if (other?.read(data, buttons, axes)) {
+        this.#flush(pad);
+        pad.buttons = buttons;
+        pad.axes = axes;
+        // The report's controls are the state it declares; it still counts, and shows raw.
+        this.#declare(pad, other, t);
+        declared = true;
+      }
+    }
+    if (!pad.connected) return;
+    pad.reports++;
+    const batch = (pad.batch ??= {
+      firstChange: pad.changeCount,
+      start: t,
+      buttons: [],
+      axes: [],
+      reports: []
+    });
+    batch.reports.push({ t, id: reportId, data });
+    let pressed = false;
+    if (!declared && format && format.read(data, pad.buttons, pad.axes)) {
+      const { buttons, axes, held, values } = pad;
+      for (let i = 0; i < buttons.length; i++) {
+        if (buttons[i] === held[i]) continue;
+        held[i] = buttons[i];
+        batch.buttons.push([t, i, buttons[i] as 0 | 1]);
+        pad.changeCount++;
+        pressed = true;
+      }
+      let moved = false;
+      for (let i = 0; i < axes.length; i++) {
+        if (axes[i] === values[i]) continue;
+        values[i] = axes[i];
+        moved = true;
+      }
+      if (moved) batch.axes.push([t, ...values]);
+    }
+    if (pressed || t - batch.start >= BATCH_US) this.#flush(pad);
+    else pad.timer ??= setTimeout(() => this.#flush(pad), BATCH_WAIT_MS);
+  };
+
+  #flush(pad: Pad): void {
+    clearTimeout(pad.timer);
+    pad.timer = undefined;
+    const batch = pad.batch;
+    if (!batch) return;
+    pad.batch = undefined;
+    this.#sink.input({
+      device: pad.id,
+      firstChange: batch.firstChange,
+      buttons: batch.buttons,
+      axes: batch.axes,
+      reports: batch.reports
+    });
+  }
+
+  #sendRates = (): void => {
+    const t = this.#now();
+    for (const pad of this.#pads.values()) {
+      if (!pad.connected || t - pad.since < SHORTEST_RATE_US) continue;
+      const windowUs = t - pad.since;
+      this.#sink.rate({
+        device: pad.id,
+        t,
+        hz: (pad.reports * 1_000_000) / windowUs,
+        kind: 'reports',
+        windowUs
+      });
+      pad.reports = 0;
+      pad.since = t;
+    }
+  };
+
+  /** Sends what the pad has pending, then disconnects it. */
+  #remove(pad: Pad, t: Micros): void {
+    this.#pads.delete(pad.device);
+    pad.device.removeEventListener('inputreport', this.#onReport);
+    if (!pad.connected) return;
+    this.#flush(pad);
+    this.#sink.disconnected(pad.id, t);
+  }
+}

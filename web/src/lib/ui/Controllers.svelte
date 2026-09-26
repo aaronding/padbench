@@ -1,15 +1,20 @@
 <!--
   The connected controllers, their buttons and triggers as pressed or not, and their axes as the
-  device reports them, from whichever source the layout started. It reads the shared Controllers
-  state and knows nothing about sources, so the same component shows a pad read through the
-  Gamepad API in a browser and through the engine in the app, with its controls in the same order.
+  device reports them, from whichever sources the layout started. It reads the shared Controllers
+  state, so the same component shows a pad read through the Gamepad API or WebHID in a browser
+  and through the engine in the app, with its controls in the same order; when several sources
+  run, each pad says which one it came through. What only advanced mode has, its picker buttons
+  and raw reports, is in AdvancedOffer.svelte and AdvancedMode.svelte.
 -->
 <script lang="ts">
-  import type { SourceStatus } from '$lib/input/contract';
+  import { SOURCE_KINDS, type SourceKind, type SourceStatus } from '$lib/input/contract';
   import { getControllers, type Announcement } from '$lib/input/controllers.svelte';
   import LivePad from './LivePad.svelte';
   import { deviceLabel, shownControls } from '$lib/model/labels';
+  import AdvancedMode from './AdvancedMode.svelte';
+  import AdvancedOffer from './AdvancedOffer.svelte';
   import Axes from './Axes.svelte';
+  import { CONTROLLERS_HEADING, headingId } from './headings';
   import { m } from '$lib/paraglide/messages.js';
 
   const controllers = getControllers();
@@ -46,8 +51,13 @@
         return m.details_hidden();
       case 'connected':
       case 'disconnected': {
-        const { name, xinput, number } = announcement;
+        const { name, xinput, number, source } = announcement;
         const shown = title(name, xinput, number, number > 1);
+        if (source === 'webhid') {
+          return announcement.kind === 'connected'
+            ? m.controller_connected_advanced({ name: shown })
+            : m.controller_disconnected_advanced({ name: shown });
+        }
         return announcement.kind === 'connected'
           ? m.controller_connected({ name: shown })
           : m.controller_disconnected({ name: shown });
@@ -55,24 +65,59 @@
     }
   }
 
+  const sourceText: Record<SourceKind, () => string> = {
+    gamepad: m.source_gamepad,
+    webhid: m.source_webhid,
+    engine: m.source_engine
+  };
+
+  const statuses = $derived(
+    SOURCE_KINDS.flatMap((kind) => {
+      const status = controllers.sources[kind];
+      return status ? [{ kind, status }] : [];
+    })
+  );
+
+  const viaText: Record<SourceKind, () => string> = {
+    gamepad: m.via_gamepad,
+    webhid: m.via_webhid,
+    engine: m.via_engine
+  };
+
+  /** A source's name, to tell one pad's cards apart when two sources read it. */
+  const sourceName: Record<SourceKind, () => string> = {
+    gamepad: m.source_name_gamepad,
+    webhid: m.source_name_webhid,
+    engine: m.source_name_engine
+  };
+
+  /** Whether more than one source reads here, so each controller says which it came through. */
+  const several = $derived(statuses.filter(({ status }) => status !== 'unavailable').length > 1);
+
+  /** Whether any source is reading, or about to: a source that has not said yet counts. */
   const reading = $derived(
-    controllers.sourceStatus === undefined ||
-      controllers.sourceStatus === 'starting' ||
-      controllers.sourceStatus === 'live' ||
-      controllers.sourceStatus === 'restarting'
+    statuses.length === 0 ||
+      statuses.some(
+        ({ status }) => status === 'starting' || status === 'live' || status === 'restarting'
+      )
   );
 </script>
 
-<section class="controllers" aria-labelledby="controllers-heading">
-  <h2 id="controllers-heading">{m.controllers_heading()}</h2>
+<section class="controllers" aria-labelledby={CONTROLLERS_HEADING}>
+  <!-- Headings take focus from script only, when the control a keyboard user was on goes away. -->
+  <h2 id={CONTROLLERS_HEADING} tabindex="-1">{m.controllers_heading()}</h2>
 
-  {#if controllers.source && controllers.sourceStatus}
-    <p class="source">
-      {#if controllers.sourceStatus !== 'unavailable'}
-        {controllers.source === 'engine' ? m.source_engine() : m.source_gamepad()}
-      {/if}
-      {statusText[controllers.sourceStatus]()}
-    </p>
+  <!-- A line per source that runs here. A source that cannot is left out, unless none can. -->
+  {#each statuses as { kind, status } (kind)}
+    {#if status !== 'unavailable'}
+      <p class="source" data-source={kind}>{sourceText[kind]()} {statusText[status]()}</p>
+    {/if}
+  {/each}
+  {#if statuses.length > 0 && statuses.every(({ status }) => status === 'unavailable')}
+    <p class="source">{m.status_unavailable()}</p>
+  {/if}
+  {#if controllers.sources.webhid === 'live'}
+    <AdvancedOffer />
   {/if}
 
   <div class="visually-hidden" aria-live="polite">
@@ -89,8 +134,19 @@
       controllers.numbered(controller)
     )}
     {@const reported = controller.info.reported}
+    {@const hid = controller.info.hid}
+    {@const heading = headingId(controller.info.id)}
+    <!-- With several sources, one pad has a card from each, under the same name: the name its
+         controls are announced by says which source the card is. -->
+    {@const label = several
+      ? m.controller_through({ name, source: sourceName[controller.info.source]() })
+      : name}
+    {@const decoded = controller.info.buttons.length > 0 || controller.info.axes.length > 0}
     <article class="controller">
-      <h3>{name}</h3>
+      <h3 id={heading} tabindex="-1" aria-label={several ? label : undefined}>{name}</h3>
+      {#if several}
+        <p class="via">{viaText[controller.info.source]()}</p>
+      {/if}
       <!-- What the source reported, verbatim, so a tester can copy it into a report. Hidden until
            a pad presses A B X Y Y B A, since only people reporting a problem need it. -->
       {#if controllers.details}
@@ -110,31 +166,41 @@
                 })}
               </dd>
             {/if}
+            {#if hid}
+              <dt>{m.details_product()}</dt>
+              <dd><code>{JSON.stringify(hid.productName)}</code></dd>
+              <dt>{m.details_collections()}</dt>
+              <dd><code>{JSON.stringify(hid.collections)}</code></dd>
+            {/if}
             <dt>{m.details_key()}</dt>
             <dd><code>{controller.info.key}</code></dd>
           </dl>
         </details>
       {/if}
-      <LivePad {controller} />
-      <!-- A controller's left is on the left in every language. -->
-      <ul class="buttons" dir="ltr" aria-label={m.controller_buttons({ name })}>
-        {#each shownControls(controller.info) as { kind, index, control } (control.id)}
-          {@const label = deviceLabel(control, controller.info)}
-          {@const pressed =
-            kind === 'button' ? controller.pressed[index] : controller.triggers[index]}
-          <li class="button" data-control={control.id} data-pressed={pressed}>
-            <span class="label">{label}</span>
-            {#if control.raw && control.raw !== label}
-              <span class="raw">{control.raw}</span>
-            {/if}
-            {#if pressed}
-              <span class="visually-hidden">{m.button_pressed()}</span>
-            {/if}
-          </li>
-        {/each}
-      </ul>
+      <AdvancedMode {controller} describedBy={heading} />
+      <!-- A device with no decoded controls, read through WebHID, shows only its raw reports. -->
+      {#if decoded}
+        <LivePad {controller} />
+        <!-- A controller's left is on the left in every language. -->
+        <ul class="buttons" dir="ltr" aria-label={m.controller_buttons({ name: label })}>
+          {#each shownControls(controller.info) as { kind, index, control } (control.id)}
+            {@const label = deviceLabel(control, controller.info)}
+            {@const pressed =
+              kind === 'button' ? controller.pressed[index] : controller.triggers[index]}
+            <li class="button" data-control={control.id} data-pressed={pressed}>
+              <span class="label">{label}</span>
+              {#if control.raw && control.raw !== label}
+                <span class="raw">{control.raw}</span>
+              {/if}
+              {#if pressed}
+                <span class="visually-hidden">{m.button_pressed()}</span>
+              {/if}
+            </li>
+          {/each}
+        </ul>
+      {/if}
       {#if controller.info.axes.length > 0}
-        <Axes {controller} {name} />
+        <Axes {controller} name={label} />
       {/if}
     </article>
   {:else}
@@ -179,6 +245,12 @@
 
     .label {
       font-weight: 600;
+    }
+
+    .via {
+      margin-block: -0.5rem 0.5rem;
+      font-size: 0.9em;
+      opacity: 0.8;
     }
 
     .raw {

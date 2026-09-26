@@ -2,8 +2,9 @@
 
 A gamepad tester that measures, not just lights up buttons. Every button, stick drift, gate shape,
 diagonal reach and triggers, for Xbox, PlayStation and Switch pads, arcade sticks and leverless
-boards. It runs in the browser, and a Windows app will add what a browser cannot see, such as the
-real report rate of PlayStation, Switch and most third-party pads.
+boards. It runs in the browser, where Chrome and Edge can also read a pad report by report, for its
+real report rate, and a Windows app will add what no browser can see, such as a keyboard read while a
+game has focus.
 
 **Nothing is uploaded.** The page reads your controller locally. After it loads, nothing is sent
 unless you ask for it (the feedback form; in the Windows app, an update check you start yourself).
@@ -17,8 +18,11 @@ Alpha 4 (milestone 3 of [docs/plan.md](docs/plan.md), which records the decision
 code: the stack, the input sources and their contract, the desktop app's engine, and the
 milestones). The page draws each connected controller and lights what is pressed, lists its buttons
 and triggers and shows which are pressed, and where its sticks and triggers are: as percentages that
-read the same from every source, with the raw value each source reports beside them. On the website
-it reads them through the browser's Gamepad API; in the Windows app, the same page is fed by the
+read the same from every source, with the raw value each source reports beside them, and labels
+Sony and Nintendo pads as their own. On the website it reads them through the browser's Gamepad
+API. In Chrome and Edge, an advanced mode also reads a pad you approve through WebHID, report by
+report: its true report rate and its raw reports, with the DualSense decoded, and its Mute read over
+USB (milestone 4, in progress, not yet on padbench.com). In the Windows app, the same page is fed by the
 app's own engine, which reads XInput controllers natively. The tester itself will be ported from the
 gamepad test page of sf6-input-check, an earlier fighting-game tool by the same author (private for
 now).

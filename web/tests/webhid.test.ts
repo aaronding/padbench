@@ -1,0 +1,419 @@
+import { expect, test, type Page } from '@playwright/test';
+
+// Advanced mode: WebHID beside the Gamepad API. One test uses Chromium's own WebHID, with no
+// device, to check the worker loads from the built site and reads there. The others fake WebHID
+// in the page, with devices that send reports when the test says, and take workers away, since
+// a worker would see the browser's real WebHID rather than the fake: the page then reads with
+// the same code, as it does in a browser whose workers lack WebHID.
+
+interface FakeHid {
+  /** The filters each picker was opened with. */
+  filters: Record<string, number>[][];
+  /** Sends an input report from the fake device of that product name. */
+  report(name: string, id: number, bytes: number[]): void;
+  forgotten(name: string): boolean;
+}
+
+type Fakes = { fakeHid: FakeHid; fakePad: { connect(slot?: number): void } };
+
+const DUALSENSE = 'DualSense Wireless Controller';
+
+/** A DualSense's USB report: sticks centred, the hat centred, and `set` applied on top. */
+function usbReport(set: Record<number, number> = {}): number[] {
+  const bytes = new Array<number>(63).fill(0);
+  bytes.splice(0, 4, 128, 128, 128, 128);
+  bytes[7] = 0x08;
+  for (const [at, value] of Object.entries(set)) bytes[Number(at)] = value;
+  return bytes;
+}
+
+/** Fakes WebHID with two devices the pickers can offer, a DualSense over USB and a GP2040-CE
+ * board in its Generic HID mode, which padbench has no decoder for; and a Gamepad API that shows
+ * the DualSense as Chrome does. */
+async function fakeWebHid(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    type Collection = { usagePage: number; usage: number; inputReports: unknown[] };
+    class FakeDevice extends EventTarget {
+      opened = false;
+      forgotten = false;
+      constructor(
+        readonly vendorId: number,
+        readonly productId: number,
+        readonly productName: string,
+        readonly collections: Collection[]
+      ) {
+        super();
+      }
+      async open() {
+        this.opened = true;
+      }
+      async close() {
+        this.opened = false;
+      }
+      async forget() {
+        this.forgotten = true;
+        this.opened = false;
+        approved.splice(approved.indexOf(this), 1);
+      }
+      async receiveFeatureReport() {
+        return new DataView(new ArrayBuffer(41));
+      }
+    }
+    const gamepad = (bytes: number, id = 1) => [
+      {
+        usagePage: 1,
+        usage: 5,
+        inputReports: [{ reportId: id, items: [{ reportSize: 8, reportCount: bytes }] }]
+      }
+    ];
+    const available = [
+      new FakeDevice(0x054c, 0x0ce6, 'DualSense Wireless Controller', gamepad(63)),
+      new FakeDevice(0x10c4, 0x82c0, 'GP2040-CE (Generic)', gamepad(8, 0))
+    ];
+    const approved: FakeDevice[] = [];
+    const filters: Record<string, number>[][] = [];
+    const matches = (device: FakeDevice, filter: Record<string, number>) =>
+      (filter.vendorId === undefined || filter.vendorId === device.vendorId) &&
+      (filter.productId === undefined || filter.productId === device.productId) &&
+      (filter.usagePage === undefined ||
+        device.collections.some(
+          (c) => c.usagePage === filter.usagePage && c.usage === filter.usage
+        ));
+
+    const hid = Object.assign(new EventTarget(), {
+      getDevices: async () => [...approved],
+      // The fake user picks every device the picker lists.
+      requestDevice: async (options: { filters: Record<string, number>[] }) => {
+        filters.push(options.filters);
+        const picked = available.filter((d) => options.filters.some((f) => matches(d, f)));
+        for (const device of picked) if (!approved.includes(device)) approved.push(device);
+        return picked;
+      }
+    });
+    Object.defineProperty(Navigator.prototype, 'hid', { configurable: true, get: () => hid });
+    // A worker would see the browser's own WebHID, not this one.
+    Object.defineProperty(window, 'Worker', { configurable: true, value: undefined });
+
+    const byName = (name: string) => available.find((d) => d.productName === name)!;
+    (window as unknown as Fakes).fakeHid = {
+      filters,
+      report(name, id, bytes) {
+        const event = new Event('inputreport');
+        Object.defineProperties(event, {
+          device: { value: byName(name) },
+          reportId: { value: id },
+          data: { value: new DataView(Uint8Array.from(bytes).buffer) }
+        });
+        byName(name).dispatchEvent(event);
+      },
+      forgotten: (name) => byName(name).forgotten
+    };
+
+    // The Gamepad API's view of the same DualSense, as Chrome names it.
+    const slots: unknown[] = [null, null, null, null];
+    Object.defineProperty(Navigator.prototype, 'getGamepads', {
+      configurable: true,
+      value: () => slots
+    });
+    (window as unknown as Fakes).fakePad = {
+      connect(slot = 0) {
+        const pad = {
+          id: 'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)',
+          index: slot,
+          connected: true,
+          mapping: 'standard',
+          timestamp: 0,
+          axes: [0, 0, 0, 0],
+          buttons: Array.from({ length: 18 }, () => ({ pressed: false, touched: false, value: 0 }))
+        };
+        slots[slot] = pad;
+        const event = new Event('gamepadconnected');
+        Object.defineProperty(event, 'gamepad', { value: pad });
+        window.dispatchEvent(event);
+      }
+    };
+  });
+}
+
+function fakeHid(page: Page) {
+  return {
+    report: (name: string, id: number, bytes: number[]) =>
+      page.evaluate(
+        ([name, id, bytes]) => (window as unknown as Fakes).fakeHid.report(name, id, bytes),
+        [name, id, bytes] as const
+      ),
+    filters: () => page.evaluate(() => (window as unknown as Fakes).fakeHid.filters),
+    forgotten: (name: string) =>
+      page.evaluate((name) => (window as unknown as Fakes).fakeHid.forgotten(name), name)
+  };
+}
+
+/** A controller's card, by the source it came through. */
+function card(page: Page, via: 'Gamepad API' | 'WebHID') {
+  return page
+    .locator('article.controller')
+    .filter({ hasText: `Through ${via === 'WebHID' ? 'WebHID' : "the browser's Gamepad API"}` });
+}
+
+test('advanced mode is offered where the browser has WebHID, and reads in a worker', async ({
+  page,
+  browserName
+}) => {
+  test.skip(browserName !== 'chromium', "Needs Chromium's own WebHID.");
+  // Records what the page hears from its workers, without changing them.
+  await page.addInitScript(() => {
+    const heard: string[] = [];
+    (window as unknown as { heard: string[] }).heard = heard;
+    const Real = window.Worker;
+    window.Worker = class extends Real {
+      constructor(url: string | URL, options?: WorkerOptions) {
+        super(url, options);
+        this.addEventListener('message', (event) => heard.push(event.data.kind));
+      }
+    };
+  });
+  await page.goto('/');
+  await expect(page.locator('p[data-source="webhid"]')).toHaveText(
+    'Reading approved controllers through WebHID, in advanced mode. Ready.'
+  );
+  await expect(
+    page.getByRole('button', { name: 'Add a controller in advanced mode…' })
+  ).toBeVisible();
+  const heard = await page.evaluate(() => (window as unknown as { heard: string[] }).heard);
+  expect(heard).toEqual(['status', 'status']);
+});
+
+test('advanced mode is not offered where the browser has no WebHID', async ({ page }) => {
+  await page.addInitScript(() => {
+    delete (Navigator.prototype as { hid?: unknown }).hid;
+  });
+  await page.goto('/');
+  await expect(page.locator('p[data-source="gamepad"]')).toContainText('Ready.');
+  await expect(page.locator('p[data-source="webhid"]')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /advanced mode/ })).toHaveCount(0);
+});
+
+test('a DualSense read in advanced mode shows its presses, its rate and its reports', async ({
+  page
+}) => {
+  await fakeWebHid(page);
+  const hid = fakeHid(page);
+  await page.goto('/');
+  await expect(page.locator('p[data-source="gamepad"]')).toContainText('Ready.');
+  await page.evaluate(() => (window as unknown as Fakes).fakePad.connect());
+
+  // The pad the Gamepad API shows can be read in advanced mode; its picker lists that pad alone.
+  const offer = card(page, 'Gamepad API').getByRole('button', { name: 'Read in advanced mode…' });
+  await offer.focus();
+  await page.keyboard.press('Enter');
+  expect(await hid.filters()).toEqual([[{ vendorId: 0x054c, productId: 0x0ce6 }]]);
+  // Until the pad is read, the button stays, and keeps the focus.
+  await expect(offer).toBeFocused();
+
+  // It is declared on its first report.
+  await expect(card(page, 'WebHID')).toHaveCount(0);
+  await hid.report(DUALSENSE, 1, usbReport());
+  const advanced = card(page, 'WebHID');
+  await expect(advanced.getByRole('heading', { name: DUALSENSE })).toBeVisible();
+  // One pad, two cards, told apart by name as well as by their line saying which source.
+  await expect(
+    page.getByRole('heading', { name: `${DUALSENSE}, through WebHID`, exact: true })
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: `${DUALSENSE}, through the Gamepad API`, exact: true })
+  ).toBeVisible();
+  await expect(advanced).toContainText('USB');
+  await expect(page.getByText(`${DUALSENSE} connected in advanced mode.`)).toBeAttached();
+  // Once WebHID reads it, the Gamepad API's card no longer offers it, and a keyboard user is
+  // taken to that card's heading rather than to the page's start.
+  await expect(offer).toHaveCount(0);
+  await expect(card(page, 'Gamepad API').getByRole('heading')).toBeFocused();
+
+  // ✕ and Mute, which the Gamepad API does not report.
+  await hid.report(DUALSENSE, 1, usbReport({ 7: 0x28, 9: 0x04 }));
+  await expect(advanced.locator('li[data-control="south"]')).toHaveAttribute(
+    'data-pressed',
+    'true'
+  );
+  await expect(advanced.locator('li[data-control="misc1"]')).toHaveAttribute(
+    'data-pressed',
+    'true'
+  );
+  // Mute has its own name, and so does the touchpad's click, which has nothing printed on it.
+  await expect(advanced.locator('li[data-control="misc1"] .label')).toHaveText('Mute');
+  await expect(advanced.locator('li[data-control="touchpad"] .label')).toHaveText('Touchpad');
+  await hid.report(DUALSENSE, 1, usbReport());
+  await expect(advanced.locator('li[data-control="south"]')).toHaveAttribute(
+    'data-pressed',
+    'false'
+  );
+
+  // The report rate, counted once a second.
+  for (let i = 0; i < 20; i++) await hid.report(DUALSENSE, 1, usbReport({ 0: 100 + i }));
+  await expect(advanced).toContainText(/Report rate: \d+ Hz/, { timeout: 3000 });
+
+  // The latest report, byte by byte.
+  await advanced.getByText('Raw reports').click();
+  const table = advanced.locator('.raw-reports table');
+  await expect(table.locator('caption')).toHaveText('Report 0x01: 63 bytes');
+  await hid.report(DUALSENSE, 1, usbReport({ 0: 0xab }));
+  await expect(table.locator('td').first()).toHaveText('ab');
+  await expect(table.locator('tr').first().locator('th')).toHaveText('0');
+  await expect(table.locator('tr')).toHaveCount(4);
+
+  // Stopping forgets the approval, and the offer comes back. The button goes with its card, so a
+  // keyboard user is taken to the same pad's other card.
+  await advanced.getByRole('button', { name: 'Stop advanced mode' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(card(page, 'WebHID')).toHaveCount(0);
+  await expect(card(page, 'Gamepad API').getByRole('heading')).toBeFocused();
+  expect(await hid.forgotten(DUALSENSE)).toBe(true);
+  await expect(page.getByText(`${DUALSENSE} left advanced mode.`)).toBeAttached();
+  await expect(
+    card(page, 'Gamepad API').getByRole('button', { name: 'Read in advanced mode…' })
+  ).toBeVisible();
+});
+
+test('two identical pads each keep the offer until both are read', async ({ page }) => {
+  await fakeWebHid(page);
+  const hid = fakeHid(page);
+  await page.goto('/');
+  await expect(page.locator('p[data-source="gamepad"]')).toContainText('Ready.');
+  await page.evaluate(() => (window as unknown as Fakes).fakePad.connect(0));
+  await page.evaluate(() => (window as unknown as Fakes).fakePad.connect(1));
+  const offers = page.getByRole('button', { name: 'Read in advanced mode…' });
+  await expect(offers).toHaveCount(2);
+
+  // One of them read: which Gamepad API card it is cannot be told, so both keep the offer.
+  await offers.nth(1).click();
+  await hid.report(DUALSENSE, 1, usbReport());
+  await expect(card(page, 'WebHID')).toHaveCount(1);
+  await expect(offers).toHaveCount(2);
+
+  // Stopping it cannot tell which card is the same pad either, so focus goes to the section.
+  await card(page, 'WebHID').getByRole('button', { name: 'Stop advanced mode' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(card(page, 'WebHID')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Controllers', exact: true })).toBeFocused();
+});
+
+test('a controller padbench cannot decode shows its rate and raw reports only', async ({
+  page
+}) => {
+  await fakeWebHid(page);
+  const hid = fakeHid(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Add a controller in advanced mode…' }).click();
+
+  // The picker for any controller: decoded models by their ids, and the controller usages.
+  expect(await hid.filters()).toEqual([
+    [
+      { vendorId: 0x054c, productId: 0x0ce6 },
+      { usagePage: 1, usage: 4 },
+      { usagePage: 1, usage: 5 },
+      { usagePage: 1, usage: 8 }
+    ]
+  ]);
+  const board = page.locator('article.controller').filter({ hasText: 'GP2040-CE (Generic)' });
+  await expect(board).toContainText("PadBench cannot decode this controller's reports yet");
+  await expect(board.locator('li.button')).toHaveCount(0);
+  await expect(board.locator('.live-pad')).toHaveCount(0);
+
+  await hid.report('GP2040-CE (Generic)', 0, [1, 2, 3, 4, 5, 6, 7, 8]);
+  await board.getByText('Raw reports').click();
+  await expect(board.locator('.raw-reports caption')).toHaveText('Report 0x00: 8 bytes');
+  await expect(board.locator('.raw-reports td')).toHaveText([
+    '01',
+    '02',
+    '03',
+    '04',
+    '05',
+    '06',
+    '07',
+    '08'
+  ]);
+
+  // A device that interleaves report ids shows each in a table of its own, both kept current.
+  for (let i = 0; i < 6; i++) {
+    await hid.report('GP2040-CE (Generic)', 0, [i, 2, 3, 4, 5, 6, 7, 8]);
+    await hid.report('GP2040-CE (Generic)', 3, [0xf0 + i, 0]);
+  }
+  await hid.report('GP2040-CE (Generic)', 5, [7]);
+  await expect(board.locator('.raw-reports caption')).toHaveText([
+    'Report 0x00: 8 bytes',
+    'Report 0x03: 2 bytes',
+    'Report 0x05: 1 byte'
+  ]);
+  await expect(board.locator('.raw-reports table[data-report="0"] td').first()).toHaveText('05');
+  await expect(board.locator('.raw-reports table[data-report="3"] td').first()).toHaveText('f5');
+});
+
+test('a DualSense read in the worker shows its presses and its report rate', async ({
+  page,
+  browserName
+}) => {
+  test.skip(browserName !== 'chromium', "Needs Chromium's WebHID in a dedicated worker.");
+  // The worker gets a fake WebHID with one approved DualSense that sends a report every 4 ms,
+  // then runs the real worker's code: the page is not faked at all.
+  await page.addInitScript(() => {
+    const fake = `
+      class FakeDevice extends EventTarget {
+        opened = false;
+        vendorId = 0x054c;
+        productId = 0x0ce6;
+        productName = 'DualSense Wireless Controller';
+        collections = [{ usagePage: 1, usage: 5,
+          inputReports: [{ reportId: 1, items: [{ reportSize: 8, reportCount: 63 }] }] }];
+        async open() {
+          this.opened = true;
+          let n = 0;
+          setInterval(() => {
+            const bytes = new Uint8Array(63);
+            bytes.set([128, 128, 128, 128]);
+            // ✕ held for the first half of every second.
+            bytes[7] = 0x08 | (n++ % 250 < 125 ? 0x20 : 0);
+            const event = new Event('inputreport');
+            Object.defineProperties(event, {
+              device: { value: this },
+              reportId: { value: 1 },
+              data: { value: new DataView(bytes.buffer) }
+            });
+            this.dispatchEvent(event);
+          }, 4);
+        }
+        async close() {}
+        async forget() {}
+        async receiveFeatureReport() { return new DataView(new ArrayBuffer(41)); }
+      }
+      const device = new FakeDevice();
+      const hid = Object.assign(new EventTarget(), { getDevices: async () => [device] });
+      Object.defineProperty(WorkerNavigator.prototype, 'hid', { get: () => hid });
+    `;
+    const heard: string[] = [];
+    (window as unknown as { heard: string[] }).heard = heard;
+    const Real = window.Worker;
+    window.Worker = class extends Real {
+      constructor(url: string | URL, options?: WorkerOptions) {
+        // Static imports, evaluated in order before any message arrives: the fake, then the
+        // real worker, which sets its message handler as it is evaluated.
+        const blob = (text: string) =>
+          URL.createObjectURL(new Blob([text], { type: 'text/javascript' }));
+        const real = new URL(url, location.href).href;
+        super(blob(`import '${blob(fake)}';\nimport '${real}';`), options);
+        this.addEventListener('message', (event) => heard.push(event.data.kind));
+      }
+    };
+  });
+  await page.goto('/');
+  const advanced = card(page, 'WebHID');
+  await expect(advanced.getByRole('heading', { name: DUALSENSE })).toBeVisible();
+  await expect(advanced.locator('li[data-control="south"]')).toHaveAttribute(
+    'data-pressed',
+    'true',
+    { timeout: 2000 }
+  );
+  await expect(advanced).toContainText(/Report rate: \d+ Hz/, { timeout: 3000 });
+  const heard = await page.evaluate(() => (window as unknown as { heard: string[] }).heard);
+  expect(heard).not.toContain('no_webhid');
+  expect(heard).toContain('rate');
+});
