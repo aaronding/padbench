@@ -45,5 +45,6 @@ Run `just verify`, or `just verify-web` on the Mac, before every commit, and fix
   README's "How this is being built" section credits Claude instead, without naming a model
   version.
 - Commit with the GitHub no-reply address already in git config, never a personal email.
-- Push only when asked. The repository stays private until the first release.
+- Push feature branches whenever useful; push `main` only when asked. The repository stays private
+  until the first release.
 - Secrets never go in the repository.
