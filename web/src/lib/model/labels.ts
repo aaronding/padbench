@@ -107,7 +107,8 @@ export type ShownControl =
   | { kind: 'button'; index: number; control: ButtonInfo }
   | { kind: 'trigger'; index: number; control: AxisInfo };
 
-/** A device's buttons and triggers, in CONTROL_ORDER. Its other axes are not shown yet. */
+/** A device's buttons and triggers, in CONTROL_ORDER, to show as pressed or not. Its axes' values,
+ * triggers' included, are shown apart from these. */
 export function shownControls(device: Pick<DeviceInfo, 'buttons' | 'axes'>): ShownControl[] {
   const shown: ShownControl[] = device.buttons.map((control, index) => ({
     kind: 'button',

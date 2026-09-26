@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
-// One pad's presses shown by the same component from both sources: the Gamepad API, faked in the
+// One pad's presses and axes shown by the same component from both sources: the Gamepad API, faked in the
 // page, and the engine, behind a fake Tauri host that speaks the real protocol. Together they
 // stand in for pressing a real pad in Chrome and in the app.
 
@@ -12,12 +12,16 @@ interface FakePad {
   press(index: number, down: boolean): void;
   /** Sets how far a button of the pad in slot 0 is pulled, from 0 to 1, as a trigger is. */
   pull(index: number, value: number): void;
+  /** Moves an axis of the pad in slot 0, from -1 to 1, as a stick does; up is negative. */
+  tilt(index: number, value: number): void;
 }
 
 interface FakeEngine {
   press(down: boolean): void;
   /** Sends an axis row with the left trigger at `value`, from 0 to 255. */
   pullLeft(value: number): void;
+  /** Sends an axis row with every axis at the given raw values, in the device's order. */
+  move(values: number[]): void;
 }
 
 type Fakes = { fakePad: FakePad; fakeEngine: FakeEngine };
@@ -71,48 +75,61 @@ async function expectPressed(page: Page, control: string, pressed: boolean): Pro
   else await expect(chip).not.toContainText('pressed');
 }
 
-/** Fakes the Gamepad API in the page, with every pad a standard one that `Gamepad.id` names
- * `id` and that has 17 buttons, as Chrome gives DualShock 4 and Xbox pads. */
-async function fakeGamepads(page: Page, id = DS4): Promise<void> {
-  await page.addInitScript((id) => {
-    const makePad = (index: number) => ({
-      id,
-      index,
-      connected: true,
-      mapping: 'standard',
-      timestamp: 0,
-      axes: [0, 0, 0, 0],
-      buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 }))
-    });
-    type Pad = ReturnType<typeof makePad>;
-    const slots: (Pad | null)[] = [null, null, null, null];
-    Object.defineProperty(Navigator.prototype, 'getGamepads', {
-      configurable: true,
-      value: () => slots
-    });
-    const set = (index: number, pressed: boolean, value: number) => {
-      const pad = slots[0]!;
-      pad.buttons[index] = { pressed, touched: pressed, value };
-      pad.timestamp++;
-    };
-    (window as unknown as Fakes).fakePad = {
-      connect(slot = 0) {
-        const pad = makePad(slot);
-        slots[slot] = pad;
-        // GamepadEvent needs a real Gamepad, so the event is a plain one carrying the fake.
-        const event = new Event('gamepadconnected');
-        Object.defineProperty(event, 'gamepad', { value: pad });
-        window.dispatchEvent(event);
-      },
-      press(index, down) {
-        set(index, down, down ? 1 : 0);
-      },
-      // Chrome reports a trigger as pressed past its own threshold, which the page ignores.
-      pull(index, value) {
-        set(index, value > 0.1, value);
-      }
-    };
-  }, id);
+/** Fakes the Gamepad API in the page, with every pad one that `Gamepad.id` names `id` and that
+ * has 17 buttons. By default it is a standard one with four axes, as Chrome gives DualShock 4 and
+ * Xbox pads; `mapping` and `axes` make it a pad the browser cannot map. */
+async function fakeGamepads(
+  page: Page,
+  id = DS4,
+  { mapping = 'standard', axes = 4 }: { mapping?: GamepadMappingType; axes?: number } = {}
+): Promise<void> {
+  await page.addInitScript(
+    ({ id, mapping, axes }) => {
+      const makePad = (index: number) => ({
+        id,
+        index,
+        connected: true,
+        mapping,
+        timestamp: 0,
+        axes: Array.from({ length: axes }, () => 0),
+        buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 }))
+      });
+      type Pad = ReturnType<typeof makePad>;
+      const slots: (Pad | null)[] = [null, null, null, null];
+      Object.defineProperty(Navigator.prototype, 'getGamepads', {
+        configurable: true,
+        value: () => slots
+      });
+      const set = (index: number, pressed: boolean, value: number) => {
+        const pad = slots[0]!;
+        pad.buttons[index] = { pressed, touched: pressed, value };
+        pad.timestamp++;
+      };
+      (window as unknown as Fakes).fakePad = {
+        connect(slot = 0) {
+          const pad = makePad(slot);
+          slots[slot] = pad;
+          // GamepadEvent needs a real Gamepad, so the event is a plain one carrying the fake.
+          const event = new Event('gamepadconnected');
+          Object.defineProperty(event, 'gamepad', { value: pad });
+          window.dispatchEvent(event);
+        },
+        press(index, down) {
+          set(index, down, down ? 1 : 0);
+        },
+        // Chrome reports a trigger as pressed past its own threshold, which the page ignores.
+        pull(index, value) {
+          set(index, value > 0.1, value);
+        },
+        tilt(index, value) {
+          const pad = slots[0]!;
+          pad.axes[index] = value;
+          pad.timestamp++;
+        }
+      };
+    },
+    { id, mapping, axes }
+  );
 }
 
 /** Fakes the Tauri host in the page, with an engine that has one pad: the XInput pad of the
@@ -182,9 +199,31 @@ async function fakeEngine(page: Page): Promise<void> {
       pullLeft(value) {
         // The XInput pad's axes: the sticks, then the left and right triggers.
         send({ type: 'batch', id: 1, n: changes, b: [], a: [[engineNow(), 0, 0, 0, 0, value, 0]] });
+      },
+      move(values) {
+        send({ type: 'batch', id: 1, n: changes, b: [], a: [[engineNow(), ...values]] });
       }
     };
   }, xinputDevice());
+}
+
+/** Where a stick's dot is from the centre of its square, in pixels: right and down are positive. */
+async function dotOffset(page: Page, side: 'left' | 'right'): Promise<{ x: number; y: number }> {
+  return page.locator(`[data-stick="${side}"] .gate`).evaluate((gate) => {
+    const square = gate.getBoundingClientRect();
+    const dot = gate.querySelector('.dot')!.getBoundingClientRect();
+    // Whole pixels, and + 0 so that a hair left of centre reads as 0 rather than -0.
+    const px = (n: number) => Math.round(n) + 0;
+    return {
+      x: px(dot.x + dot.width / 2 - (square.x + square.width / 2)),
+      y: px(dot.y + dot.height / 2 - (square.y + square.height / 2))
+    };
+  });
+}
+
+/** An axis's raw value as the readout shows it. */
+function axisValue(page: Page, axis: string) {
+  return page.locator(`[data-axis="${axis}"] .value`);
 }
 
 async function waitForEngine(page: Page): Promise<void> {
@@ -295,4 +334,104 @@ test('an Xbox pad lists the same controls in the same order from both sources', 
   await fakeEngine(app);
   await waitForEngine(app);
   await expect(labels(app)).toHaveText(XBOX_LABELS);
+});
+
+test('a stick moved through the Gamepad API shows its raw values, and up is up', async ({
+  page
+}) => {
+  await fakeGamepads(page);
+  await connectGamepad(page);
+  const left = page.locator('[data-stick="left"]');
+  await expect(left.locator('figcaption')).toHaveText('Left stick');
+  await expect(left.locator('[data-axis="leftx"] .raw')).toHaveText('A0');
+  await expect(left.locator('[data-axis="lefty"] .raw')).toHaveText('A1');
+  await expect(axisValue(page, 'leftx')).toHaveText('0');
+  await expect(axisValue(page, 'lefty')).toHaveText('0');
+  expect(await dotOffset(page, 'left')).toEqual({ x: 0, y: 0 });
+
+  // The Gamepad API's up is negative, and the dot goes up.
+  await page.evaluate(() => (window as unknown as Fakes).fakePad.tilt(1, -1));
+  await expect(axisValue(page, 'lefty')).toHaveText('-1');
+  await expect.poll(async () => (await dotOffset(page, 'left')).y).toBeLessThan(-20);
+  expect((await dotOffset(page, 'left')).x).toBe(0);
+
+  // Right, by the float the API gives, shown to four places.
+  await page.evaluate(() => (window as unknown as Fakes).fakePad.tilt(0, 0.123456789));
+  await expect(axisValue(page, 'leftx')).toHaveText('0.1235');
+  await expect.poll(async () => (await dotOffset(page, 'left')).x).toBeGreaterThan(0);
+
+  // The other stick has not moved.
+  expect(await dotOffset(page, 'right')).toEqual({ x: 0, y: 0 });
+  await expect(axisValue(page, 'rightx')).toHaveText('0');
+
+  // A trigger's raw value is its button's, from 0 to 1.
+  await expect(page.locator('[data-axis="left_trigger"] .raw')).toHaveText('B6');
+  await page.evaluate(() => (window as unknown as Fakes).fakePad.pull(6, 0.5));
+  await expect(axisValue(page, 'left_trigger')).toHaveText('0.5');
+
+  // Nothing in the readout is a live region, so a moving stick is not read out every frame.
+  await expect(page.locator('.readout [aria-live]')).toHaveCount(0);
+});
+
+test('an axis row from the engine shows its raw integers, and up is up', async ({ page }) => {
+  await fakeEngine(page);
+  await waitForEngine(page);
+  const left = page.locator('[data-stick="left"]');
+  await expect(left.locator('[data-axis="leftx"] .raw')).toHaveText('sThumbLX');
+  await expect(left.locator('[data-axis="lefty"] .raw')).toHaveText('sThumbLY');
+  await expect(page.locator('[data-axis="left_trigger"] .label')).toHaveText('LT');
+  await expect(page.locator('[data-axis="left_trigger"] .raw')).toHaveText('bLeftTrigger');
+  await expect(page.getByText('the solid mark is where it counts as pressed (18%')).toBeVisible();
+
+  // XInput's up is positive, which the engine declares inverted: the dot still goes up.
+  await page.evaluate(() =>
+    (window as unknown as Fakes).fakeEngine.move([-12000, 32767, 0, 0, 128, 0])
+  );
+  await expect(axisValue(page, 'leftx')).toHaveText('-12000');
+  await expect(axisValue(page, 'lefty')).toHaveText('32767');
+  await expect(axisValue(page, 'left_trigger')).toHaveText('128');
+  await expect(axisValue(page, 'right_trigger')).toHaveText('0');
+  const offset = await dotOffset(page, 'left');
+  expect(offset.y).toBeLessThan(-20);
+  expect(offset.x).toBeLessThan(0);
+  expect(await dotOffset(page, 'right')).toEqual({ x: 0, y: 0 });
+
+  // Half its travel fills half the bar.
+  const fill = await page
+    .locator('[data-axis="left_trigger"] .bar')
+    .evaluate((bar) => bar.querySelector('.fill')!.clientWidth / bar.clientWidth);
+  expect(fill).toBeCloseTo(128 / 255, 1);
+});
+
+test('a stick pushed all the way does not make the page scroll sideways', async ({ page }) => {
+  // A narrow window with large text, as on a phone, puts the right stick's square by the edge.
+  await page.setViewportSize({ width: 320, height: 800 });
+  await fakeGamepads(page);
+  await connectGamepad(page);
+  await page.evaluate(() => (document.documentElement.style.fontSize = '20px'));
+  const overflow = () =>
+    page.evaluate(() => {
+      const root = document.documentElement;
+      return root.scrollWidth - root.clientWidth;
+    });
+  await expect(axisValue(page, 'rightx')).toHaveText('0');
+  const atRest = await overflow();
+
+  await page.evaluate(() => (window as unknown as Fakes).fakePad.tilt(0, 1));
+  await page.evaluate(() => (window as unknown as Fakes).fakePad.tilt(2, 1));
+  await expect(axisValue(page, 'rightx')).toHaveText('1');
+  await expect.poll(async () => (await dotOffset(page, 'right')).x).toBeGreaterThan(20);
+  expect(await overflow()).toBe(atRest);
+});
+
+test('a pad the browser cannot map names its axes for what they are', async ({ page }) => {
+  await fakeGamepads(page, 'Generic USB Joystick', { mapping: '', axes: 3 });
+  await connectGamepad(page);
+
+  const group = page.getByRole('group', { name: 'Axes of Generic USB Joystick' });
+  await expect(group).toBeVisible();
+  await expect(group.locator('[data-stick]')).toHaveCount(0);
+  await expect(group.locator('.raw')).toHaveText(['A0', 'A1', 'A2']);
+  await page.evaluate(() => (window as unknown as Fakes).fakePad.tilt(2, -0.5));
+  await expect(axisValue(page, 'axis2')).toHaveText('-0.5');
 });

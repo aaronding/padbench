@@ -1,13 +1,14 @@
 <!--
-  The connected controllers and their buttons, triggers included, from whichever source the layout
-  started. It reads the shared Controllers state and knows nothing about sources, so the same
-  component shows a pad read through the Gamepad API in a browser and through the engine in the
-  app, with its controls in the same order.
+  The connected controllers, their buttons and triggers as pressed or not, and their axes as the
+  device reports them, from whichever source the layout started. It reads the shared Controllers
+  state and knows nothing about sources, so the same component shows a pad read through the
+  Gamepad API in a browser and through the engine in the app, with its controls in the same order.
 -->
 <script lang="ts">
   import type { SourceStatus } from '$lib/input/contract';
   import { getControllers, type Announcement } from '$lib/input/controllers.svelte';
   import { controlLabel, shownControls } from '$lib/model/labels';
+  import Axes from './Axes.svelte';
   import { m } from '$lib/paraglide/messages.js';
 
   const controllers = getControllers();
@@ -83,6 +84,9 @@
           </li>
         {/each}
       </ul>
+      {#if controller.info.axes.length > 0}
+        <Axes {controller} {name} />
+      {/if}
     </article>
   {:else}
     {#if reading}

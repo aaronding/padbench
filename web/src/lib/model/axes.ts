@@ -1,0 +1,83 @@
+// Axes as the readout shows them: the sticks, each an x and a y axis drawn together, the triggers,
+// and whatever else a pad has, each as a raw value. A stick is only drawn when the device has both
+// of its axes; half a stick is shown as a plain value, since a dot that can only move one way
+// would look like a stick that is stuck.
+
+import type { AxisInfo, StandardAxisId } from '$lib/input/contract';
+import { TRIGGERS, isTrigger } from './triggers';
+
+export type StickSide = 'left' | 'right';
+
+/** A stick, by the indices of its axes in the device's axes. */
+export interface Stick {
+  side: StickSide;
+  x: number;
+  y: number;
+}
+
+/** A device's axes as the readout groups them, each by its index in the device's axes. */
+export interface AxisGroups {
+  /** The left stick, then the right. */
+  sticks: Stick[];
+  /** The left trigger, then the right. */
+  triggers: number[];
+  /** Everything else, in the device's order. */
+  others: number[];
+}
+
+const STICKS: readonly [StickSide, StandardAxisId, StandardAxisId][] = [
+  ['left', 'leftx', 'lefty'],
+  ['right', 'rightx', 'righty']
+];
+
+/** Groups a device's axes into sticks, triggers and the rest. */
+export function axisGroups(axes: readonly AxisInfo[]): AxisGroups {
+  const at = (id: string) => axes.findIndex((axis) => axis.id === id);
+  const grouped = new Set<number>();
+  const sticks: Stick[] = [];
+  for (const [side, xId, yId] of STICKS) {
+    const x = at(xId);
+    const y = at(yId);
+    if (x < 0 || y < 0) continue;
+    sticks.push({ side, x, y });
+    grouped.add(x).add(y);
+  }
+  const triggers: number[] = [];
+  for (const id of TRIGGERS) {
+    const i = at(id);
+    if (i < 0 || !isTrigger(axes[i])) continue;
+    triggers.push(i);
+    grouped.add(i);
+  }
+  const others = axes.map((_, i) => i).filter((i) => !grouped.has(i));
+  return { sticks, triggers, others };
+}
+
+/**
+ * Positions are drawn in steps of 1/POSITION_STEPS of an axis's normalized range on either side
+ * of zero: finer than a pixel at the readout's size, and few enough that each step's text is made
+ * once, so drawing a moving stick allocates nothing.
+ */
+export const POSITION_STEPS = 200;
+
+/** Every step's text, from −POSITION_STEPS at index 0 to POSITION_STEPS at the end, as CSS reads
+ * a number. */
+const POSITION_TEXT: readonly string[] = Array.from({ length: 2 * POSITION_STEPS + 1 }, (_, i) =>
+  String((i - POSITION_STEPS) / POSITION_STEPS)
+);
+
+/**
+ * A normalized axis value as a whole number of steps, from −POSITION_STEPS to POSITION_STEPS.
+ * A value past its range, which real pads report, is drawn at the edge; so is one below `lowest`,
+ * which a trigger's bar passes as 0 so that it never fills backwards. NaN is drawn at rest.
+ */
+export function positionStep(value: number, lowest: -1 | 0 = -1): number {
+  if (Number.isNaN(value)) return 0;
+  const clamped = Math.min(1, Math.max(lowest, value));
+  return Math.round(clamped * POSITION_STEPS);
+}
+
+/** A step's text, for a CSS custom property. */
+export function positionText(step: number): string {
+  return POSITION_TEXT[step + POSITION_STEPS];
+}

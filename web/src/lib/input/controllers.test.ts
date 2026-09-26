@@ -47,3 +47,31 @@ describe('Controllers, a trigger across a new state', () => {
     expect(controllers.devices[0].triggers[0]).toBe(false);
   });
 });
+
+// The axes readout draws whatever `axes` holds, so every way a value arrives must land there.
+describe('Controllers, the latest axis values', () => {
+  it('takes them from the connected state, then each batch, then a new state', () => {
+    const controllers = new Controllers();
+    controllers.connected(info, at(0, 12));
+    const controller = controllers.devices[0];
+    expect(controller.axes).toEqual([12]);
+
+    controllers.input({
+      device: info.id,
+      firstChange: 0,
+      buttons: [],
+      axes: [
+        [10, 40],
+        [20, 255]
+      ]
+    });
+    expect(controller.axes).toEqual([255]);
+
+    // A batch of button changes alone leaves the axes where they were.
+    controllers.input({ device: info.id, firstChange: 0, buttons: [[30, 0, 1]], axes: [] });
+    expect(controller.axes).toEqual([255]);
+
+    controllers.changed(info, at(40, 7));
+    expect(controller.axes).toEqual([7]);
+  });
+});
