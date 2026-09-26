@@ -13,11 +13,12 @@ It is a portfolio project, not a business. No ads, no paywall.
 
 ## Targets, in order
 
-1. **Chrome web and the Windows app, built together.** They share the UI and the
-   source contract, so building both from the start keeps the contract honest: every feature
-   is checked against a browser source and the engine at once. Edge comes with Chrome, since it is
-   the same engine. The Windows app is published on the Microsoft Store, which signs it for free,
-   and as a download on GitHub, for x64 and ARM64.
+1. **Chrome web and the Windows app, built together, the website released first.** They share
+   the UI and the source contract, so building both from the start keeps the contract honest:
+   every feature is checked against a browser source and the engine at once. Edge comes with
+   Chrome, since it is the same engine. The website goes out as alphas and betas on padbench.com
+   while the app keeps up, tested locally; then the app ships as a download linked from the
+   website, for x64 and ARM64, and later on the Microsoft Store, which signs it for free.
 2. **Safari and Firefox web.** Safari on the Mac, iPhone and iPad. Firefox gets the basics working,
    with no extra effort beyond that.
 3. **A phone layout,** so the web version works on iPhone, iPad and Android. No store apps: new
@@ -219,7 +220,7 @@ The commands, run from the repository root:
 | `just check` | The website's type checks, with `svelte-check` |
 | `just lint` / `just format` | The website's format check and lint (Prettier and ESLint) / its formatter |
 | `just test` | Vitest unit tests |
-| `just test-e2e` | Playwright tests in Chromium; `just test-e2e-all` adds WebKit and Firefox. `just verify` runs the Chromium set until milestone 7 |
+| `just test-e2e` | Playwright tests in Chromium; `just test-e2e-all` adds WebKit and Firefox. `just verify` runs the Chromium set until milestone 8 |
 | `just browsers` | Downloads the browsers Playwright runs in, once per machine |
 | `just engine-build` / `just engine-test` | Publish the C# engine for Tauri, through `engine/build.cs` / run its tests |
 | `just engine-format` / `just engine-check` | `dotnet format`, with the whitespace rules for `engine/build.cs` / the same, checking only |
@@ -370,20 +371,21 @@ Not chosen:
 
 ### Build artifacts
 
-The website and the desktop app each have their own version (see Milestones, first release).
+The website and the desktop app each have their own version, and tags name the part they release,
+such as `web-v0.1.0-alpha.1` (see Milestones).
 
 | Artifact | Contents | Built by | Published |
 |---|---|---|---|
 | **Website** | The SvelteKit static build in `web/build/`, including generated `version.json`, `models.json` (from SDL's controller list) and `_headers` (frame-ancestors, Permissions-Policy allowing gamepad and hid for self, Referrer-Policy, caching). The script policy is a per-page `<meta>` from `kit.csp`, which the app's pages carry too; `tauri.conf.json` adds the app's own | `just build-web` | Cloudflare, by `just deploy-web`. Zipped as `padbench-web-<version>.zip` only as a release asset on GitHub |
-| **Windows app, x64 and ARM64** | The Tauri app with the engine bundled in: an MSIX bundle carrying both architectures for the Microsoft Store, which signs it for free, and a per-user NSIS installer per architecture for GitHub (not a portable build, which Tauri's updater cannot update) | `just build-app` on Windows; `just release` gathers everything into `dist/` | Microsoft Store and GitHub Releases |
+| **Windows app, x64 and ARM64** | The Tauri app with the engine bundled in: a per-user NSIS installer per architecture (not a portable build, which Tauri's updater cannot update); later an MSIX bundle carrying both architectures for the Microsoft Store, which signs it for free | `just build-app` on Windows; `just release` gathers everything into `dist/` | A download on padbench.com, linked from the website; later the Microsoft Store |
 
-**Windows on ARM64** (Snapdragon laptops) ships from the first release, beside x64. Every layer
+**Windows on ARM64** (Snapdragon laptops) ships with the first download, beside x64. Every layer
 supports it: Tauri (`aarch64-pc-windows-msvc`), .NET NativeAOT (`win-arm64`), ppy.SDL3-CS (ships
 a `win-arm64` SDL) and WebView2. NativeAOT can compile ARM64 on an x64 PC with Visual Studio's
 ARM64 build tools, and GitHub has Windows ARM64 runners for CI. The thin slice builds x64 only;
-`just build-app` builds both from the go/no-go checks on, because the Store check needs the bundle
-that carries both. Testing it properly needs an ARM64 machine or a trusted tester with one; until
-then the ARM64 build is marked untested on real hardware.
+`just build-app` builds both from milestone 7 on, when the app's download needs both. Testing it
+properly needs an ARM64 machine or a trusted tester with one; until then the ARM64 build is
+marked untested on real hardware.
 
 ### Repository layout
 
@@ -562,7 +564,7 @@ JSON only exists between the engine and the UI; browser sources produce the
 same TypeScript objects directly.
 
 - **Every line carries `seq`,** up by one per line, so the UI can spot a gap and ask for a
-  `replay` from the last engine time it holds. Until `replay` exists (milestone 5), a gap, or a
+  `replay` from the last engine time it holds. Until `replay` exists (milestone 7), a gap, or a
   line the UI cannot parse, makes it attach again and take the new snapshot as the truth.
 - **`attach`, then `hello`.** A page is rebuilt on every dev reload, every reopen from the tray and
   every language switch, and a new page knows nothing. So the UI sends `attach` every time it
@@ -675,12 +677,12 @@ What follows for the design:
   HORI); XInput mode gets XInput's state-change counts; keyboard mode goes through the keyboard
   source.
 - **The SOCD check** (what a board does when opposite directions are held together; ported with
-  the rest of sf6-input-check's tester in milestone 4) is especially useful here, since these
+  the rest of sf6-input-check's tester in milestone 6) is especially useful here, since these
   boards clean SOCD in firmware and the setting varies by mode.
 - **To test with real boards,** since everything above comes from reading GP2040-CE's source. The
-  developer owns a GP2040-CE board, to be tested mode by mode in milestone 5 (App complete). It is
+  developer owns a GP2040-CE board, to be tested mode by mode in milestone 7. It is
   a USB full-speed device and tops out at 1 kHz, so the 8 kHz paths are tested with an 8 kHz pad
-  (see the test hardware table in the go/no-go checks), or with synthetic data.
+  (see the test hardware table in milestone 7), or with synthetic data.
 
 ### Comparison view
 
@@ -917,7 +919,7 @@ Until then, bugs are reported without telemetry: a global error handler shows a 
   developer asks for it on a particular commit, so the history is not a wall of AI avatars.
 - **Commits use the GitHub noreply address** (`1701125+aaronding@users.noreply.github.com`), set in
   the repo's own git config, so no personal address goes public.
-- **Private until the first release (milestone 6),** then public. The history carries over. Until
+- **Private until the open decision below says when,** then public. The history carries over. Until
   then the repo can exist on GitHub as a private backup, or stay local.
 - **Secrets never go in the repo:** the updater's signing key, code-signing certificates, Store,
   Cloudflare and email credentials. They live in GitHub Actions' encrypted secrets, and locally
@@ -1040,28 +1042,99 @@ layer (engine, pipe, host, Channel, UI) so the contract is real before features 
       its own `tsconfig.json` and checks its formatting with its own Prettier, in
       `just verify-web` as well, since it needs only Node.
 - [ ] The padbench.com zone gets the settings under Privacy.
-- [ ] Store prerequisites for the go/no-go checks: a Partner Center account, the name reserved, a
-      placeholder app icon, and a short /privacy page, deployed.
+- [ ] A short /privacy page, deployed.
 - [x] **Done when:** one pad's presses show in the same component from Chrome and from the app; one
       `shared/protocol/` sample passes both a Vitest and a C# test; and `just build-app` produces an
       installer whose NativeAOT engine runs from the installed location.
 
-### 3. Go/no-go checks
+### 3. Alpha 1 on padbench.com
 
-They run early because the app is built from the start. Each has its fallback where there is one.
+The thin slice, deployed, so the developer and friends can try it on every device and platform
+they have. The Windows app is tested locally and not released.
+
+- [ ] The page calls itself PadBench: its title, its heading and every message that names it.
+- [ ] The website's version is `0.1.0-alpha.1` in `web/package.json`, and the commit is tagged
+      `web-v0.1.0-alpha.1`. Tags name the part they release, since the website and the app each
+      have their own version.
+- [ ] `just deploy-web` to padbench.com, whose check after the deploy finds nothing injected. A
+      preview address (`preview.padbench.com`, a second wrangler environment) waits until a
+      release needs trying before it replaces the live site.
+- [ ] Problems found on other devices, browsers and pads are logged as issues. Safari, Firefox and
+      phones are not blocking yet (see milestone 8).
+
+### 4. WebHID advanced mode
+
+Moved ahead of the rest of the tester: no other web gamepad tester reads pads through WebHID, and
+it shows in a browser what otherwise needs the app. See WebHID: opt-in advanced mode.
+
+- [ ] The picker, from a click, filtered to controllers: known vendors (Sony, Nintendo, and the
+      vendors multi-mode boards copy, such as Razer and HORI) and the generic gamepad and joystick
+      usages. Approved pads come back through `navigator.hid.getDevices()` on the next visit.
+- [ ] A WebHID source behind the same contract, reading in a Web Worker where the browser allows
+      it: the true report rate, and touchpad, motion and battery where the pad has them. Its
+      capabilities say `buttonChanges: complete` and a report rate of kind `reports`.
+- [ ] Report decoders for the DualShock 4 and DualSense over USB and Bluetooth, the Switch Pro
+      Controller, and generic HID pads through their report descriptors. `shared/fixtures/hid/`
+      holds captured reports and the controls they should produce, which the engine's HID reader
+      is tested against later too.
+- [ ] The Bluetooth Sony warning before advanced mode switches a pad out of its reduced mode.
+- [ ] The comparison view: the same pad through the Gamepad API and WebHID side by side, linked by
+      vendor and product id, asking the user when two identical pads make that ambiguous.
+- [ ] A raw report view.
+- [ ] **Done when** a DualSense, a DualShock 4 and a Switch Pro Controller each show every control,
+      their true report rate and their extras through WebHID in Chrome, and the comparison view
+      shows each beside its Gamepad API reading.
+
+### 5. Pad designs
+
+- [ ] The pad designs made in another session, merged in: the controller drawing, built once as
+      SVG and changing classes, never rebuilt, with its controls named by the contract's ids.
+- [ ] The CSS framework they need: tokens, layers, mode switching, the Default and High contrast
+      skins in light and dark, RTL-safe from the first line, and the "browser too old" notice.
+- [ ] The accessible controls table beside the drawing, a pressed state that does not rely on
+      colour, and a forced-colors check.
+
+### 6. Device recognition and the tester: beta 1
+
+Everything sf6-input-check's tester does, on every source, released as the first beta. The app
+keeps up with every step, tested locally and not released.
+
+- [ ] Device recognition: port sf6-input-check's model code into `web/src/lib/model`, replacing its
+      XInput bitmask with named controls; `layouts.js`'s detection tables become `models.json` plus
+      the override file, with `just models` and its generator (see Model matching). Until the
+      engine pins ppy.SDL3-CS (milestone 7), the generator pins its SDL release itself. `mapping.js`
+      and `store.js` go with /input-check, not the tester, and the branches for sf6-input-check's
+      agent (`Store.detect`, `AgentSource`) are not ported.
+- [ ] Vibration: the Gamepad API's `vibrationActuator`, WebHID's writes, and the engine's
+      `rumble`, with the Bluetooth Sony warning.
+- [ ] Chatter detection, drift, gates and the rest of the tester, as components.
+- [ ] The rest of the Gamepad API source: browser quirks, `Gamepad.timestamp` once its unit is
+      checked, and a `buttonChanges` interval measured rather than assumed; plus the recorded
+      source, so tests run without a controller.
+- [ ] The recording format: the wire format plus a header line (format version, source kind,
+      capabilities), with a serializer for browser sources. Playwright opens recordings through a
+      user-visible "Open recording", with no test-only back door, and fakes `getGamepads()`
+      snapshots with `addInitScript` to test browser quirks.
+- [ ] A notice when Chrome stops reporting the pad because the tab is hidden.
+- [ ] The budget test: no long task over 50 ms and main thread under ~4 ms per frame while a
+      recording plays (a `PerformanceObserver` for `longtask` in Playwright).
+- [ ] What a public beta needs: `version.json` and the version shown on the page; the global error
+      handler with "Copy details", and the contact channel on /about; the Playwright privacy test
+      (see Privacy); the security policy (`kit.csp` in hash mode, `_headers` as under Build
+      artifacts); a canonical link to padbench.com on every page; /privacy in full, and /about.
+- [ ] **Done when** a checklist of Playwright tests covering everything sf6-input-check's tester
+      does passes on every source, and beta 1 is deployed and tagged.
+
+### 7. The Windows app, linked from the website
+
+The app's own checks and features, then a download link on padbench.com. Each check has its
+fallback where there is one.
 
 - [ ] **ppy.SDL3-CS under NativeAOT** works, and `SDL3.dll` is placed through `bundle.resources`.
       Fallback: the engine reads vid:pid and the USB name without SDL; `models.json` still comes
       from `controller_list.h`.
-- [ ] **Store package:** Tauri makes NSIS and MSI, not MSIX. Produce the MSIX bundle, carrying x64
-      and ARM64, with the engine and `SDL3.dll` inside it, signed with a self-signed test
-      certificate for local installs (the Store signs the real submission). From here on
-      `just build-app` builds both architectures. Fallback: submit a signed EXE/MSI to the Store
-      (own certificate, an offline WebView2 installer of about 127 MB, self-updating), or GitHub
-      only. Needs the Store prerequisites from milestone 2.
 - [ ] **Memory** measured with the window open, and with the web view destroyed while the host and
-      engine keep running (a throwaway close-destroys-the-view build; the tray icon and reopen are
-      milestone 5). Fallback: publish the measured numbers; the architecture stays.
+      engine keep running. Fallback: publish the measured numbers; the architecture stays.
 - [ ] **Gamepad API inside WebView2.** Fallback: no "what Chrome sees" in the app, and no stand-in
       source while the engine is down.
 - [ ] **Update and uninstall while the engine is running,** with an NSIS pre-install hook that ends
@@ -1069,44 +1142,14 @@ They run early because the app is built from the start. Each has its fallback wh
 - [ ] **A test hardware table:** device, vid:pid per mode, and what each verifies: the GameSir pad
       with its `3537:103e` dongle (up to 8 kHz), the DualSense, the GP2040-CE board. Synthetic data
       covers what no device can.
-- [ ] **Done when** each check has a written result, and the estimates (the memory table under
-      Desktop, the Store row under Build artifacts) are replaced by what was measured.
-
-### 4. Parity on both sources
-
-- [ ] The CSS framework: tokens, layers, mode switching, the Default and High contrast skins in
-      light and dark, RTL-safe from the first line, and the "browser too old" notice.
-- [ ] Port sf6-input-check's model code into `web/src/lib/model`, replacing its XInput bitmask with
-      named controls (south, east, left_shoulder, touchpad...); that bitmask has run out of bits
-      past index 17 (the standard mapping ends at 16; 17 is Chrome's touchpad click).
-      `layouts.js`'s detection tables become `models.json` plus the override file, with
-      `just models` and its generator (see Model matching). `mapping.js` and `store.js` go with
-      /input-check, not the tester. The branches for sf6-input-check's agent (`Store.detect`,
-      `AgentSource`) are not ported.
-- [ ] The rest of the Gamepad API source: sticks, triggers, browser quirks, and the
-      `buttonChanges` capability; plus the recorded source, so tests run without a controller.
-- [ ] The recording format: the wire format plus a header line (format version, source kind,
-      capabilities), with a serializer for browser sources. Playwright opens recordings through a
-      user-visible "Open recording", with no test-only back door, and fakes `getGamepads()`
-      snapshots with `addInitScript` to test browser quirks.
-- [ ] The tester page as components, including the accessible controls table, a pressed state that
-      does not rely on colour, and a forced-colors check.
-- [ ] A notice when Chrome stops reporting the pad because the tab is hidden.
-- [ ] The budget test: no long task over 50 ms and main thread under ~4 ms per frame while a
-      recording plays (a `PerformanceObserver` for `longtask` in Playwright).
-- [ ] **Done when** a checklist of Playwright tests covering everything sf6-input-check's tester
-      does passes on both sources.
-
-### 5. App complete
-
-- [ ] The HID reader port, with the true report rate, named through per-model usage maps.
+- [ ] The HID reader port, with the true report rate, named through the same usage maps and
+      fixtures as WebHID.
 - [ ] SDL3 for discovery and identity facts, read-only, with its hints set. A USB capture shows
       the engine sends nothing to an idle pad.
-- [ ] Thinning on output, the `stream` command and the thinning fixture; `rumble`, and `enhanced`
-      with the Bluetooth Sony warning.
-- [ ] GameInput: does Windows' built-in copy work without `GameInputRedist.msi`, which an MSIX
-      cannot install, and does it give Xbox pads a true rate? If not, the Known limits wording
-      stands.
+- [ ] Thinning on output, the `stream` command and the thinning fixture; `enhanced` with the
+      Bluetooth Sony warning.
+- [ ] GameInput: does Windows' built-in copy work without `GameInputRedist.msi`, and does it give
+      Xbox pads a true rate? If not, the Known limits wording stands.
 - [ ] The keyboard source, with its safeguards.
 - [ ] Tray mode: `attach` on reopen, backfill through `replay`, the replay buffers and bounded
       queues.
@@ -1115,41 +1158,30 @@ They run early because the app is built from the start. Each has its fallback wh
       view's Gamepad API while the engine is down. `tauri-plugin-single-instance`, and a rolling
       log file that includes the engine's stderr.
 - [ ] Tray and restart tests against a fake sidecar, run by `just host-test`.
-- [ ] The opt-in update check.
+- [ ] The opt-in update check. The updater key is generated once, kept outside the repo with an
+      offline backup.
 - [ ] The GP2040-CE board, mode by mode.
-
-### 6. First release (v1)
-
-- [ ] **Versions,** one per app. The website's is in `web/package.json`, and `version.json` holds
-      it with the commit and build time. The desktop app's is in `desktop/tauri.conf.json`, as
-      Tauri recommends; the engine ships only inside the app, so its build gets the same version
-      through `-p:Version=`; the MSIX version is `X.Y.Z.0`; no text prerelease tags, which Tauri's
-      MSI target rejects.
-- [ ] **Security policy:** `kit.csp` in hash mode; any `default-src` or `connect-src` it sets
-      carries `'self' https://padbench.com ipc: http://ipc.localhost`, because the same prerendered
-      `<meta>` ships inside the app, where Tauri appends its own policy and the web view enforces
-      both; `tauri.conf.json` gets its own `csp` (not `null`) with the same `connect-src`;
-      `_headers` as under Build artifacts.
-- [ ] **Deploys:** `just deploy-web` from CI once the repo is on GitHub, the same command as
-      locally; a canonical link to padbench.com on every page.
-- [ ] **The Playwright privacy test** (see Privacy).
-- [ ] **The global error handler** with "Copy details", and the contact channel on /about.
-- [ ] **Updater key** generated once, kept outside the repo with an offline backup.
-- [ ] **The GitHub download and `latest.json` hosted at padbench.com,** because the updater URL is
-      baked into every build.
-- [ ] `just release` gathers the installers, the MSIX bundle and `padbench-web-<version>.zip` into
-      `dist/` for the GitHub release.
+- [ ] **Versions,** one per app. The desktop app's is in `desktop/tauri.conf.json`, as Tauri
+      recommends; the engine ships only inside the app, so its build gets the same version through
+      `-p:Version=`; no text prerelease tags, which Tauri's MSI target rejects.
+- [ ] `tauri.conf.json` gets its own `csp` (not `null`), with the same `connect-src` as `kit.csp`:
+      `'self' https://padbench.com ipc: http://ipc.localhost`, which any `default-src` or
+      `connect-src` in `kit.csp` carries too, because the same prerendered `<meta>` ships inside
+      the app, where the web view enforces both policies.
 - [ ] **THIRD-PARTY-NOTICES,** generated at build time: Rust crates, npm packages, SDL3 and hidapi,
       ppy.SDL3-CS, .NET, `controller_list.h`.
-- [ ] /privacy in full, and /about.
 - [ ] **A logo mark,** drawn once, as `shared/logo.svg`. `just icons` generates the app's icons in
       `desktop/icons/` from it with `cargo tauri icon`, and writes the website's favicon sizes
       (32, 180, 192 and 512 pixels) into `web/static/` with the same tool. Everything it writes is
       committed, so the app and the website each build from their own files.
-- [ ] Store submission.
-- [ ] The repo goes public.
+- [ ] **The download, and `latest.json`, hosted at padbench.com,** because the updater URL is
+      baked into every build, and linked from the website. `just release` gathers the installers
+      and `padbench-web-<version>.zip` into `dist/`. Signing is decided first (see Open
+      decisions).
+- [ ] **Deploys:** `just deploy-web` from CI once the repo is on GitHub, the same command as
+      locally.
 
-### 7. Safari, Firefox and the phone layout
+### 8. Safari, Firefox and the phone layout
 
 - [ ] Safari and Firefox quirks, and notices: Safari needs a click first, iOS hides most arcade
       sticks.
@@ -1158,24 +1190,28 @@ They run early because the app is built from the start. Each has its fallback wh
 
 ### Later
 
+- **The Microsoft Store.** A Partner Center account and the name reserved; the MSIX bundle
+  carrying x64 and ARM64, with the engine and `SDL3.dll` inside it (Tauri makes NSIS and MSI, not
+  MSIX), signed with a self-signed test certificate for local installs, since the Store signs the
+  real submission; the Store build dropping the updater through a config overlay; GameInput's
+  redistributable, which an MSIX cannot install; then the submission. Fallback: submit a signed
+  EXE/MSI (own certificate, an offline WebView2 installer of about 127 MB, self-updating).
 - The SF6 input check at /input-check, after the tester's first release. sf6-input-check's LAN
   second-screen viewer is not part of v1. The command data ships as committed JSON with its Capcom
   attribution, and a Capcom notice goes into the licence then. Frames are counted from the
   source's timestamps, `floor((t − t0) / 16 667 µs)`, not from animation frames, and profiles
   are keyed by the device key (see Model matching).
 - Feedback (see Feedback).
-- WebHID advanced mode and the comparison view, unless Open decisions moves them into v1.
 - Mac and Linux apps.
 
 ## Open decisions
 
 - **v1 scope:** separate minimums for a soft launch and for a launch post on Reddit.
-- **WebHID timing:** in v1 or after it. The design (opt-in advanced mode) is decided. It adds
-  touchpad, gyro, battery and a real report rate for Sony and Switch pads in Chrome, plus the
-  one-way Bluetooth mode switch for Sony pads. It costs about three weeks. Recommended:
-  leave it, and the comparison view, until after v1.
-- **Signing the GitHub download:** Azure Artifact Signing (about $120 a year; identity validation
-  takes days) or unsigned with SHA-256 checksums.
+- **When the repo goes public:** at beta 1, or with the app's download. The download is hosted on
+  padbench.com, so it does not need a public repo.
+- **Signing the app's download,** before milestone 7 links it: without the Store, nothing signs it
+  for free, and an unsigned download shows SmartScreen's warning. Azure Artifact Signing (about
+  $120 a year; identity validation takes days) or unsigned with SHA-256 checksums.
 - **Results history:** whether v1 keeps past results at all. Keyboard maps, SF6 profiles and any
   history would sit behind one async store.
 - **Feedback retention:** how long feedback rows stay in D1 before a Cron Trigger purges them, and
