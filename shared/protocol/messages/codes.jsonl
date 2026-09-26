@@ -1,0 +1,8 @@
+{"type":"hello","seq":41,"req":11,"session":"4f1c2a9e","protocol":"0.1","engine":"0.1.0","t":90000000,"keyboard":false}
+{"type":"ack","seq":42,"req":11,"ok":true,"code":"ok"}
+{"type":"ack","seq":43,"req":12,"ok":false,"code":"unknown_command"}
+{"type":"ack","seq":44,"req":4294967295,"ok":false,"code":"invalid_command"}
+{"type":"log","seq":45,"level":"warn","message":"Skipped a command line longer than 4096 bytes.","code":"line_too_long"}
+{"type":"log","seq":46,"level":"warn","message":"Skipped a command that was not valid JSON.","code":"invalid_command"}
+{"type":"log","seq":47,"level":"error","message":"Neither xinput1_4.dll nor xinput9_1_0.dll could be loaded.","code":"xinput_unavailable"}
+{"type":"log","seq":48,"level":"info","message":"Reading XInput through xinput1_4.dll."}

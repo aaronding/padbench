@@ -1,0 +1,8 @@
+{"type":"attach","req":1}
+{"type":"attach","req":0}
+{"type":"clock","req":2}
+{"type":"clock","req":4294967295}
+{ "type": "clock", "req": 3 }
+{"req":4,"type":"clock"}
+{"type":"detach"}
+{"type":"detach","req":5}

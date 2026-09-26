@@ -1,0 +1,555 @@
+// The source contract: what every input source gives the UI, and the engine's wire protocol,
+// which feeds one of those sources. The UI never branches on which source it has; it reads each
+// device's capabilities instead. See docs/plan.md, The source contract and Engine messages.
+//
+// These types are the source of truth. The engine's C# records in engine/Engine.Core follow them,
+// the host's command enum in desktop/src follows the commands, and shared/protocol/ holds sample
+// lines that the TypeScript, C# and Rust tests must parse, or reject.
+
+// ---- Named controls ---------------------------------------------------------------------------
+
+/** SDL3's gamepad buttons, in SDL's order: its enum names, lowercased, without the prefix. */
+export const STANDARD_BUTTONS = [
+  'south',
+  'east',
+  'west',
+  'north',
+  'back',
+  'guide',
+  'start',
+  'left_stick',
+  'right_stick',
+  'left_shoulder',
+  'right_shoulder',
+  'dpad_up',
+  'dpad_down',
+  'dpad_left',
+  'dpad_right',
+  'misc1',
+  'right_paddle1',
+  'left_paddle1',
+  'right_paddle2',
+  'left_paddle2',
+  'touchpad',
+  'misc2',
+  'misc3',
+  'misc4',
+  'misc5',
+  'misc6'
+] as const;
+
+/** SDL3's gamepad axes, in SDL's order. Triggers are axes, with a pressed threshold on top. */
+export const STANDARD_AXES = [
+  'leftx',
+  'lefty',
+  'rightx',
+  'righty',
+  'left_trigger',
+  'right_trigger'
+] as const;
+
+export type StandardButtonId = (typeof STANDARD_BUTTONS)[number];
+export type StandardAxisId = (typeof STANDARD_AXES)[number];
+
+/**
+ * A button's internal id. Buttons nothing can name, such as a pad with no standard layout, get
+ * `button0`, `button1` and so on, in the device's own order. The runtime pattern is
+ * `NUMBERED_BUTTON`, since the template type also admits `button-1` and `button1.5`.
+ */
+export type ButtonId = StandardButtonId | `button${number}`;
+
+/** An axis's internal id; `axis0`, `axis1` and so on for axes nothing can name. */
+export type AxisId = StandardAxisId | `axis${number}`;
+
+export const NUMBERED_BUTTON = /^button(0|[1-9][0-9]*)$/;
+export const NUMBERED_AXIS = /^axis(0|[1-9][0-9]*)$/;
+
+/**
+ * A button the device has. `raw` is what the device or API calls it, shown small beside the label
+ * as a debug detail: `B4` from the Gamepad API, the bit (`0x1000`) from XInput, the usage from
+ * HID. A keyboard device has no `raw`: key codes never leave the source that reads them.
+ */
+export interface ButtonInfo {
+  id: ButtonId;
+  raw?: string;
+}
+
+/**
+ * An axis the device has, with its raw range: `min` < `max`, and `center`, the raw value at rest,
+ * within the range but never at the end SDL calls +1 (`max`, or `min` when inverted). `inverted`
+ * is true when the raw value grows toward SDL's negative end, as XInput's does for up on its
+ * sticks. Values stay raw all the way to the UI, which converts them with `normalizeAxis`. A
+ * value outside the range is not an error.
+ */
+export interface AxisInfo {
+  id: AxisId;
+  raw: string;
+  min: number;
+  max: number;
+  center: number;
+  inverted: boolean;
+}
+
+/**
+ * An axis value as SDL would give it. Inversion reflects the raw value and the centre within the
+ * range first. Then an axis that rests at `min` (a trigger) is one-sided, from 0 at rest to 1 at
+ * `max`; any other is two-sided, from −1 at `min` through 0 at `center` to 1 at `max`, each side
+ * scaled on its own. Nothing is clamped.
+ */
+export function normalizeAxis(axis: AxisInfo, value: number): number {
+  const { min, max } = axis;
+  const v = axis.inverted ? min + max - value : value;
+  const c = axis.inverted ? min + max - axis.center : axis.center;
+  if (c === min) return (v - min) / (max - min);
+  return v >= c ? (v - c) / (max - c) : (v - c) / (c - min);
+}
+
+/** A trigger counts as pressed from this fraction of its travel, and as released again below
+ * `TRIGGER_RELEASE`. Two points rather than one, because a trigger resting near a single
+ * threshold chatters across it (sf6-input-check measured it on real pads). */
+export const TRIGGER_PRESS = 0.18;
+export const TRIGGER_RELEASE = 0.08;
+
+// ---- Devices ----------------------------------------------------------------------------------
+
+// Every closed list is a const array with its type drawn from it, so the parser and the tests
+// use the very list the type names.
+
+export const BUSES = ['usb', 'bluetooth', 'dongle', 'unknown'] as const;
+export type Bus = (typeof BUSES)[number];
+
+/**
+ * How a report rate was counted, which decides what it is worth: every report the device sent
+ * (HID reads, WebHID), state changes only (XInput's packet counter moves only when the state
+ * does), or a count capped by a polling source (Chrome samples pads every 4 ms, so ~250 Hz).
+ */
+export const RATE_KINDS = ['reports', 'state_changes', 'capped'] as const;
+export type RateKind = (typeof RATE_KINDS)[number];
+
+/** What a device's `reportRate` capability can say: a kind, or that the source cannot count. */
+export const REPORT_RATES = [...RATE_KINDS, 'none'] as const;
+
+export const BUTTON_CHANGE_KINDS = ['complete', 'sampled'] as const;
+
+/** What a source can measure for one device. The UI labels every number from this. */
+export interface Capabilities {
+  /**
+   * `complete`: every press and release arrives. `sampled`: the source polls every `intervalUs`
+   * at best, so a press and release inside one interval can be missed.
+   */
+  buttonChanges: { kind: 'complete' } | { kind: 'sampled'; intervalUs: number };
+  /** How this device's report rate is counted, or `none` when the source cannot count it. */
+  reportRate: (typeof REPORT_RATES)[number];
+}
+
+export const SOURCE_KINDS = ['gamepad', 'engine'] as const;
+export type SourceKind = (typeof SOURCE_KINDS)[number];
+
+/**
+ * One connection's id: unique in the page's session and never reused, even when the same pad
+ * reconnects. Each source prefixes its own: `gamepad:3`, `engine:<session>:<id>`. Never the
+ * Gamepad API's index, which Chrome reuses for a different pad. What remembers a pad's settings
+ * across connections is `DeviceInfo.key`.
+ */
+export type DeviceId = string;
+
+/** A connected device, as every source describes it. */
+export interface DeviceInfo {
+  id: DeviceId;
+  source: SourceKind;
+  /** What remembers this pad's settings: see `deviceKey`. */
+  key: string;
+  /** The product name the device reports, with any browser decoration removed. Never
+   * translated, and never made up: absent when the device gives none. */
+  name?: string;
+  /** USB vendor and product ids: both present, or both absent. */
+  vendor?: number;
+  product?: number;
+  bus: Bus;
+  /** The buttons it has. Button changes name a button by its index in this list. */
+  buttons: readonly ButtonInfo[];
+  /** The axes it has. Axis rows carry values in this order. */
+  axes: readonly AxisInfo[];
+  capabilities: Capabilities;
+}
+
+/**
+ * The key a pad's settings are remembered by: `vvvv:pppp` in lowercase hex when both ids are
+ * known, otherwise `name:` and the trimmed name, otherwise `unknown`. Never a serial number or a
+ * MAC address.
+ */
+export function deviceKey(vendor?: number, product?: number, name?: string): string {
+  if (vendor !== undefined && product !== undefined) {
+    const hex = (n: number) => n.toString(16).padStart(4, '0');
+    return `${hex(vendor)}:${hex(product)}`;
+  }
+  const trimmed = name?.trim();
+  return trimmed ? `name:${trimmed}` : 'unknown';
+}
+
+/**
+ * A device's state at time `t`, which includes every change up to and including `t`: the
+ * indices of the buttons held, every axis's raw value in `DeviceInfo.axes` order, and how many
+ * button changes the device has made so far.
+ */
+export interface DeviceState {
+  t: Micros;
+  held: readonly number[];
+  axes: readonly number[];
+  changeCount: number;
+}
+
+// ---- Input ------------------------------------------------------------------------------------
+
+/**
+ * Page time: whole microseconds on the page's own clock, `Math.round(performance.now() * 1000)`,
+ * whichever source the input came from. Each source converts its own timestamps before anything
+ * else sees them. May be negative for something from before the page loaded.
+ */
+export type Micros = number;
+
+/** One press (1) or release (0): `[time, button index, value]`. Never dropped. */
+export type ButtonChange = [t: Micros, index: number, value: 0 | 1];
+
+/** One sample of every axis: `[time, ...values]`, in `DeviceInfo.axes` order. */
+export type AxisRow = number[];
+
+/**
+ * Input from one device since its last batch. Times never go backwards within a device, and are
+ * later than the state of its last `connected` or `changed`. Each button's changes alternate
+ * between press and release. A batch and its arrays belong to the sink once passed: the source
+ * never touches them again, so the sink may keep them without copying.
+ */
+export interface InputBatch {
+  device: DeviceId;
+  /** The number of this device's first change in `buttons`: its `changeCount` before them. */
+  firstChange: number;
+  buttons: ButtonChange[];
+  axes: AxisRow[];
+}
+
+/** A report rate, counted over the `windowUs` ending at `t`. */
+export interface RateMeasurement {
+  device: DeviceId;
+  t: Micros;
+  hz: number;
+  kind: RateKind;
+  windowUs: number;
+}
+
+/** Input from `from` to `to` is missing: only axis rows, or everything, button changes too. */
+export interface InputGap {
+  device: DeviceId;
+  from: Micros;
+  to: Micros;
+  lost: 'axes' | 'all';
+}
+
+// ---- Sources ----------------------------------------------------------------------------------
+
+/**
+ * Where a source is. `unavailable`: it cannot run here (no Gamepad API, no engine). `restarting`:
+ * its backend went away and is coming back. `failed`: it stopped with an error. `incompatible`:
+ * the engine speaks a protocol major this UI does not know.
+ */
+export type SourceStatus =
+  'starting' | 'live' | 'restarting' | 'failed' | 'incompatible' | 'unavailable';
+
+/**
+ * What a source feeds. `connected` comes once per id, before anything else about it; `changed`
+ * delivers a new description and an authoritative state for a known id, which replaces whatever
+ * the UI built up; nothing about an id comes after its `disconnected`, at which its held buttons
+ * count as released.
+ */
+export interface InputSink {
+  connected(device: DeviceInfo, state: DeviceState): void;
+  changed(device: DeviceInfo, state: DeviceState): void;
+  input(batch: InputBatch): void;
+  rate(measurement: RateMeasurement): void;
+  gap(gap: InputGap): void;
+  disconnected(device: DeviceId, t: Micros): void;
+  status(kind: SourceKind, status: SourceStatus): void;
+}
+
+/**
+ * Every way of reading controllers implements this. Sources start in the root layout, after the
+ * page mounts, never at a module's top level: pages are prerendered in Node. `stop` disconnects
+ * every device the source still has; a stopped source is not started again.
+ */
+export interface InputSource {
+  readonly kind: SourceKind;
+  start(sink: InputSink): void;
+  stop(): void;
+}
+
+// ---- The engine's wire protocol ---------------------------------------------------------------
+//
+// JSON lines between the engine and the UI. Both directions are UTF-8 without a byte-order mark,
+// one JSON object per line, each ended by a single LF; the engine never writes CR. The host
+// relays the engine's lines to the page unchanged, without their LF.
+//
+// Numbers are JSON integers, written without a fraction or an exponent: `seq`, `id`, every time
+// and every raw axis value are safe integers (a C# long), times and `seq` from 0, `windowUs` and
+// `intervalUs` from 1; `req` is from 0 to 4294967295; `vendor` and `product` from 0 to 65535.
+// An optional field is omitted when absent, never null, in both directions.
+//
+// Within a major version, lines only gain new message types and new optional fields, which an
+// older UI skips. Anything else is a new major, including a new value in any closed list (a
+// bus, a reason code, a control id), and the UI refuses a major it does not know. The UI and the
+// engine ship together in the app, so this costs nothing there.
+
+/** The protocol this UI speaks, as `major.minor`. */
+export const PROTOCOL = '0.1';
+export const PROTOCOL_PATTERN = /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/;
+
+/**
+ * Why a command was rejected, or something failed; `ok` when nothing did. One list, which the
+ * engine's C# follows, and exactly the codes used across shared/protocol/messages/.
+ * `unknown_command`: `type` is a string that names no command. `line_too_long`: over
+ * `MAX_COMMAND_BYTES`. `invalid_command`: any other rejected command. `xinput_unavailable`:
+ * neither XInput DLL could be loaded, so the engine reads no XInput pads.
+ */
+export const REASON_CODES = [
+  'ok',
+  'unknown_command',
+  'invalid_command',
+  'line_too_long',
+  'xinput_unavailable'
+] as const;
+export type ReasonCode = (typeof REASON_CODES)[number];
+
+/** The longest command line the engine reads, in bytes, before its LF; a CR counts. A longer
+ * line is skipped through its LF and answered with a `line_too_long` log line. */
+export const MAX_COMMAND_BYTES = 4096;
+
+/** Engine time: whole microseconds on the engine's own clock. The engine source converts every
+ * one to page time (`Micros`) before anything else sees it. */
+export type EngineMicros = number;
+
+/** A device's stream: `thinned` unless a panel asked for every sample (later). */
+export const STREAMS = ['thinned', 'full'] as const;
+
+export const LOG_LEVELS = ['info', 'warn', 'error'] as const;
+
+/**
+ * Every line carries `seq`, one more than the line before, so the UI can spot a lost line. A
+ * `hello` starts the count again for the UI: within one engine session it keeps rising, and a new
+ * session may start anywhere.
+ */
+interface WireLine {
+  seq: number;
+}
+
+/**
+ * The first answer to `attach`: who the engine is. `req` is the attach's, so a page knows its own
+ * hello from one answering an earlier page. `t` is the engine's time as it read the attach line,
+ * which makes the attach its first clock round trip. A new `session` means the engine restarted,
+ * and the UI drops everything it had from the old one. `keyboard` says whether keyboard capture
+ * is on (always false until the keyboard source exists).
+ */
+export interface HelloMessage extends WireLine {
+  type: 'hello';
+  req: number;
+  session: string;
+  protocol: string;
+  engine: string;
+  t: EngineMicros;
+  keyboard: boolean;
+}
+
+/**
+ * A device, with its current state. Sent when a device appears, when its `caps` or `stream`
+ * change, and for every connected device in each attach's snapshot. Later lines name it by `id`,
+ * and its buttons and axes by index. For an id already declared, only `caps`, `stream`, `t`,
+ * `state` and `n` may differ: a device whose name, ids, bus, buttons or axes change is `removed`
+ * and comes back under a new id, as does a pad that is unplugged and plugged in again.
+ *
+ * `state` is the device's state at `t` and includes every change up to it. Every button change
+ * and axis row sent later for this id is later than `t`. `n` is how many button changes the
+ * device has made so far.
+ */
+export interface DeviceMessage extends WireLine {
+  type: 'device';
+  /** The connection's id: a counter, unique in this engine session, never reused in it. */
+  id: number;
+  t: EngineMicros;
+  name?: string;
+  vendor?: number;
+  product?: number;
+  bus: Bus;
+  buttons: ButtonInfo[];
+  axes: AxisInfo[];
+  caps: Capabilities;
+  state: { held: number[]; axes: number[] };
+  n: number;
+  /** `thinned` unless a panel asked this device for its full stream (later). */
+  stream: (typeof STREAMS)[number];
+}
+
+/**
+ * One device's input since its last batch: about 60 a second, and at once on a button change.
+ * `n` is the number of the first change in `b`: how many changes the device had made before it.
+ * Within each list, times never go backwards; each button's changes alternate between press and
+ * release, starting from its state in the device's latest `device` line.
+ */
+export interface BatchMessage extends WireLine {
+  type: 'batch';
+  id: number;
+  n: number;
+  /** Every button change: `[t, index, value]`. */
+  b: [t: EngineMicros, index: number, value: 0 | 1][];
+  /** Axis samples: `[t, ...values]`, one value per declared axis. */
+  a: number[][];
+}
+
+/** Once a second per device while attached, counted by the engine before any thinning, over the
+ * `windowUs` ending at `t`. */
+export interface RateMessage extends WireLine {
+  type: 'rate';
+  id: number;
+  t: EngineMicros;
+  hz: number;
+  kind: RateKind;
+  windowUs: number;
+}
+
+/** The device is gone. Written after its last batch, which carries every change up to `t`; its
+ * held buttons count as released at `t`. The id is never declared again in this session. */
+export interface RemovedMessage extends WireLine {
+  type: 'removed';
+  id: number;
+  t: EngineMicros;
+}
+
+/** The engine dropped this device's axis rows from `from` to `to` (`from` ≤ `to`), because a
+ * bounded queue was full. Button changes are never dropped. */
+export interface GapMessage extends WireLine {
+  type: 'gap';
+  id: number;
+  from: EngineMicros;
+  to: EngineMicros;
+}
+
+/**
+ * Something for the log. `message` is an English diagnostic for the log file and "Copy details"
+ * only, never shown as UI text; `code` says what happened in a form the UI can translate. Never
+ * carries key codes or typed text.
+ */
+export interface LogMessage extends WireLine {
+  type: 'log';
+  level: (typeof LOG_LEVELS)[number];
+  message: string;
+  code?: ReasonCode;
+}
+
+/** The answer to a command that carried `req`, except an accepted `clock`. `ok` is true exactly
+ * when `code` is `ok`. */
+export interface AckMessage extends WireLine {
+  type: 'ack';
+  req: number;
+  ok: boolean;
+  code: ReasonCode;
+}
+
+/** The answer to an accepted `clock`: the engine's time as it read the command's line. */
+export interface ClockMessage extends WireLine {
+  type: 'clock';
+  req: number;
+  t: EngineMicros;
+}
+
+export type EngineMessage =
+  | HelloMessage
+  | DeviceMessage
+  | BatchMessage
+  | RateMessage
+  | RemovedMessage
+  | GapMessage
+  | LogMessage
+  | AckMessage
+  | ClockMessage;
+
+// ---- Commands, from the UI and the host to the engine -----------------------------------------
+//
+// A command with a readable `req` gets exactly one answer carrying it: `hello` then the snapshot
+// then `ack` for an accepted attach, `clock` for an accepted clock, and `ack` for anything else,
+// accepted or rejected. `req` is readable when the line is at most MAX_COMMAND_BYTES, is exactly
+// one JSON object with no member named twice, and its top-level `req` is an integer from 0 to
+// 4294967295. A rejected command without a readable `req` gets a `log` line with the code
+// instead. The engine rejects unknown commands, unknown fields, and fields of the wrong type.
+
+/**
+ * Start sending to a new page. The engine writes `hello`, then a `device` line for every
+ * connected device, then the `ack`, back to back with nothing between them; the ack marks the end
+ * of the snapshot. Changes during the snapshot arrive in the first batch after it. Rows the
+ * engine held from before an attach are never sent after it: the snapshot's state has them.
+ * An attach resets every device's stream to thinned. Only the host sends it (see ENGINE_ATTACH).
+ */
+export interface AttachCommand {
+  type: 'attach';
+  req: number;
+}
+
+/**
+ * Stop sending, because the page is gone or navigating. Until the next attach, the engine writes
+ * no `device`, `batch`, `rate`, `removed` or `gap` lines, though it still answers commands and
+ * may log; it drops each device's unsent rows. It keeps capturing, and keeps its session, `seq`,
+ * id counter and each device's declaration, state and change count, so the next snapshot is
+ * exact. Only the host sends it.
+ */
+export interface DetachCommand {
+  type: 'detach';
+  req?: number;
+}
+
+/** Ask for the engine's time, for the clock offset. */
+export interface ClockCommand {
+  type: 'clock';
+  req: number;
+}
+
+/** What a page may send, through ENGINE_SEND. */
+export type PageCommand = ClockCommand;
+
+/** What only the host writes. */
+export type HostCommand = AttachCommand | DetachCommand;
+
+/** Everything the engine reads on stdin. */
+export type EngineCommand = PageCommand | HostCommand;
+
+// ---- The host's commands, which the page invokes ----------------------------------------------
+//
+// Each page's engine source starts its `req` counter at a random 32-bit value and counts up,
+// wrapping at 2^32, and ignores answers to a req it is not waiting for. It ignores every line
+// until the hello carrying its own attach's req. After that, a gap in `seq` or a line it cannot
+// parse makes it attach again, and the new snapshot replaces what it had; an unknown protocol
+// major makes it stop, as `incompatible`.
+//
+// Clock offset: after the attach's ack, the engine source sends CLOCK_ROUND_TRIPS clocks, one at
+// a time, timing each from just before the invoke to the Channel delivering the answer. The
+// offset comes from the fastest: its engine time minus the page time halfway through it, with
+// half its round trip as the uncertainty. Until the offset exists, the source holds every line
+// after the hello, then converts and delivers them in order; the offset then stays fixed until
+// the next attach, so page times never jump. An answer that has not come within a second is
+// lost.
+
+/**
+ * `invoke(ENGINE_ATTACH, { channel, events, req })`: the host makes `channel` (a
+ * `Channel<string>`) the page's, taking it from any earlier page, writes `attach` with `req`,
+ * and resolves. Engine lines then arrive on `channel`, and host events on `events` (a
+ * `Channel<HostEvent>`). It rejects with a `HostError` when it cannot.
+ */
+export const ENGINE_ATTACH = 'engine_attach';
+
+/** `invoke(ENGINE_SEND, { command })`: writes one `PageCommand`, and rejects with a `HostError`
+ * for anything else. The host never forwards a string it has not parsed. */
+export const ENGINE_SEND = 'engine_send';
+
+export const CLOCK_ROUND_TRIPS = 5;
+
+/** Why the host refused an invoke. */
+export type HostError = 'engine_unavailable' | 'invalid_command';
+
+/** What the host itself tells the page: the engine's process ended, with its exit code when it
+ * had one. The page's engine devices are gone with it. */
+export type HostEvent = { type: 'engine_exited'; code?: number };

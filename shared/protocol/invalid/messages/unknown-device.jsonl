@@ -1,0 +1,2 @@
+{"type":"hello","seq":1,"req":1,"session":"4f1c2a9e","protocol":"0.1","engine":"0.1.0","t":1000,"keyboard":false}
+{"type":"batch","seq":2,"id":9,"n":0,"b":[],"a":[]}

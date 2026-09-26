@@ -1,0 +1,91 @@
+{
+  "unknown-type.jsonl": {
+    "answer": "ack",
+    "req": 1,
+    "code": "unknown_command"
+  },
+  "wrong-case.jsonl": {
+    "answer": "ack",
+    "req": 1,
+    "code": "unknown_command"
+  },
+  "unknown-field.jsonl": {
+    "answer": "ack",
+    "req": 1,
+    "code": "invalid_command"
+  },
+  "missing-type.jsonl": {
+    "answer": "ack",
+    "req": 1,
+    "code": "invalid_command"
+  },
+  "type-not-a-string.jsonl": {
+    "answer": "ack",
+    "req": 1,
+    "code": "invalid_command"
+  },
+  "attach-without-req.jsonl": {
+    "answer": "log",
+    "code": "invalid_command"
+  },
+  "clock-without-req.jsonl": {
+    "answer": "log",
+    "code": "invalid_command"
+  },
+  "req-as-string.jsonl": {
+    "answer": "log",
+    "code": "invalid_command"
+  },
+  "req-negative.jsonl": {
+    "answer": "log",
+    "code": "invalid_command"
+  },
+  "req-fraction.jsonl": {
+    "answer": "log",
+    "code": "invalid_command"
+  },
+  "req-exponent.jsonl": {
+    "answer": "log",
+    "code": "invalid_command"
+  },
+  "req-too-big.jsonl": {
+    "answer": "log",
+    "code": "invalid_command"
+  },
+  "req-null.jsonl": {
+    "answer": "log",
+    "code": "invalid_command"
+  },
+  "duplicate-field.jsonl": {
+    "answer": "log",
+    "code": "invalid_command"
+  },
+  "not-an-object.jsonl": {
+    "answer": "log",
+    "code": "invalid_command"
+  },
+  "not-json.jsonl": {
+    "answer": "log",
+    "code": "invalid_command"
+  },
+  "trailing-text.jsonl": {
+    "answer": "log",
+    "code": "invalid_command"
+  },
+  "comment.jsonl": {
+    "answer": "log",
+    "code": "invalid_command"
+  },
+  "blank.jsonl": {
+    "answer": "log",
+    "code": "invalid_command"
+  },
+  "over-limit.jsonl": {
+    "answer": "log",
+    "code": "line_too_long"
+  },
+  "far-over-limit.jsonl": {
+    "answer": "log",
+    "code": "line_too_long"
+  }
+}
