@@ -273,8 +273,10 @@ Chosen after comparing C# + WebView2, Electron and fully native UIs.
   and sends batches to the UI about 60 times a second over stdin and stdout, as JSON lines with
   sequence numbers so the UI can catch up after a gap.
 - **One message format:** the UI talks to every source through the same contract: the Gamepad API
-  in a browser, WebHID later, the engine in the app. The UI never branches on which it has; it
-  reads each source's capabilities.
+  and WebHID in a browser, the engine in the app. Controls, drawings, axes and measurements read
+  what a source can measure, never which source it is. Only what belongs to one source names it:
+  advanced mode's picker, its raw reports and the way to stop it, and, when several sources run,
+  which one a pad came through.
 - **Supported Windows:** Windows 10 22H2 and later.
 - **The app's identifier,** `com.padbench.desktop`, never changes after release, because it names
   the WebView2 data folder. Tauri's default
@@ -409,8 +411,9 @@ padbench/
     src/
       routes/           pages: / (tester), /input-check, /privacy, /about, later /guides/...
       lib/
-        input/          sources behind one contract (contract.ts): Gamepad API, keyboard,
-                        engine (Tauri), recorded (tests), WebHID (later)
+        input/          sources behind one contract (contract.ts): Gamepad API, WebHID (its
+                        report decoders and worker in hid/), keyboard, engine (Tauri), recorded
+                        (tests)
         model/          named controls and label sets (controls.ts), layouts, controller
                         models, diagnostics
         ui/             Svelte components; the controller drawings in ui/pad/
@@ -680,14 +683,15 @@ What follows for the design:
 - **Missing buttons are "not seen yet", never "broken"** for a board presenting as a controller
   with more buttons than it has, such as a PS4-mode board with no touchpad.
 - **Each mode gets the source that fits it:** HID modes get true report rates in the engine and in
-  WebHID advanced mode (whose picker filters must include the copied vendors, such as Razer and
-  HORI); XInput mode gets XInput's state-change counts; keyboard mode goes through the keyboard
-  source.
+  WebHID advanced mode (whose picker lists them by their gamepad usage, and by product once a
+  decoder reads their reports); XInput mode gets XInput's state-change counts; keyboard mode goes
+  through the keyboard source.
 - **The SOCD check** (what a board does when opposite directions are held together; ported with
   the rest of sf6-input-check's tester in milestone 6) is especially useful here, since these
   boards clean SOCD in firmware and the setting varies by mode.
 - **To test with real boards,** since everything above comes from reading GP2040-CE's source. The
-  developer owns a GP2040-CE board, to be tested mode by mode in milestone 7. It is
+  developer owns a GP2040-CE board, tested through WebHID in its Generic HID, PS4 and Switch Pro
+  modes in milestone 4, and through the engine mode by mode in milestone 7. It is
   a USB full-speed device and tops out at 1 kHz, so the 8 kHz paths are tested with an 8 kHz pad
   (see the test hardware table in milestone 7), or with synthetic data.
 
@@ -696,6 +700,17 @@ What follows for the design:
 The same controller through two sources side by side: the Gamepad API against WebHID in Chrome,
 or what Chrome sees against the engine in the desktop app. It shows directly what the standard API
 hides, rounds or delays. It comes almost free once every source speaks the same contract.
+
+- **Where:** in the panel of a pad seen through two sources (see One pad, two sources, under
+  WebHID). The panel shows the better reading, WebHID's or the engine's, and "Compare" puts the
+  other beside it: each with its drawing, its controls and its axes, headed by its source and what
+  that source can measure. Two columns, stacked into one where two drawings do not fit side by
+  side.
+- **What it points out:** the controls one source does not report, each axis's resolution (the
+  pad's 0 to 255 against the Gamepad API's fractions), the report rate one side counts and the
+  other cannot, and the delay: for each press both sources saw, how much later the Gamepad API
+  saw it. Both give page times, so the difference needs no clock offset.
+- **In the app** the same view compares the engine with the web view's Gamepad API (milestone 7).
 
 ### Keyboard source
 
@@ -720,27 +735,99 @@ hides, rounds or delays. It comes almost free once every source speaks the same 
 The Gamepad API is the default. On browsers that support WebHID, and for
 controllers it can read, the page offers **advanced mode** for that controller.
 
-- **The user must approve it.** `navigator.hid.requestDevice()` only works from a click or key
-  press (a gamepad button probably does not count), and it opens the browser's own device picker.
-  Filters limit the picker to controllers: known vendors (Sony, Nintendo and so on) and the generic
-  gamepad and joystick usages.
-- **Remembered afterwards.** Next visit, `navigator.hid.getDevices()` returns the controllers
-  already approved, with no picker. For some devices Chrome forgets when they are unplugged. The
-  user can revoke it in site settings.
-- **What it adds:** touchpad, gyro and accelerometer, battery, the true report rate, and a raw
-  report view, for Sony, Switch and most generic HID pads. Later, writes: the light test (see Light
-  test) and rumble details.
-- **Not offered for Xbox pads,** which WebHID mostly cannot reach, nor in Safari and Firefox, which
-  have no WebHID. The option only appears when `navigator.hid` exists.
-- **Sony pads over Bluetooth:** reading their full report switches the pad out of its reduced
-  Bluetooth mode until it is powered off, which changes what a running game sees. Advanced mode
-  says so before it starts, for Bluetooth Sony pads only.
-- **One controller, two views.** Once approved, the same pad is visible through both the Gamepad
-  API and WebHID. The page links the two by vendor and product id, and asks the user when two
-  identical pads make that ambiguous.
-- **Shared decoders:** `shared/fixtures/hid/<vid-pid>-<bus>/` holds captured reports and the
-  controls they should produce, run in both Vitest and the C# tests, so the WebHID decoder and the
-  engine's cannot drift apart.
+- **The user must approve it.** `navigator.hid.requestDevice()` works only on the page itself,
+  from a click or key press (a gamepad button does not count), and opens the browser's own device
+  picker. There are two ways in, both shown only where `navigator.hid` exists:
+  - on each Gamepad API pad padbench can decode, a button whose picker lists that pad alone, by
+    its vendor and product id;
+  - under the Controllers heading, a button for any controller, whose picker lists every decoded
+    model by vendor and product id, and anything whose top-level collection is a gamepad,
+    joystick or multi-axis controller. Models are listed by product rather than by whole vendor,
+    because Sony, Nintendo and Razer also make headsets, keyboards and mice.
+- **Remembered afterwards.** On every visit the WebHID source opens the pads
+  `navigator.hid.getDevices()` returns, with no picker, and follows `connect` and `disconnect`
+  for them. For some devices Chrome forgets the approval when they are unplugged. "Stop advanced
+  mode" on a pad calls `HIDDevice.forget()`, so undoing it needs no trip to site settings.
+- **What it adds:** every report, so button changes are complete and the report rate is a true
+  count; the controls the Gamepad API leaves out, such as the DualSense's Mute; touchpad, motion
+  and battery where the pad has them; and a raw report view. Later, writes: the light test (see
+  Light test) and rumble details.
+- **Every approved controller is opened,** decoded or not: what the pickers could have listed,
+  since Chrome's approval can also cover a device's other interfaces, such as a keyboard's. A
+  controller padbench has no decoder for yet shows its report rate and its raw reports, with no
+  controls.
+- **Not offered for Xbox pads,** which WebHID mostly cannot reach, nor in Safari and Firefox,
+  which have no WebHID, nor in the app, whose engine reads HID itself.
+- **Decoders, in this order:**
+  1. **The DualSense,** over USB and Bluetooth: the developer has one, and it has every extra. Its
+     USB report (0x01) and its full Bluetooth report (0x31) share one 63-byte body; the Bluetooth
+     one adds a byte before it and ends in a CRC-32, which the decoder checks. Until it is
+     switched, a Bluetooth DualSense sends a reduced 0x01 of nine bytes: the sticks, the buttons
+     without Mute, then the triggers. Windows may pad a short report to the length of the longest,
+     so the bus comes from the descriptor, which declares 0x31 only over Bluetooth, never from a
+     report's length.
+  2. **Generic HID pads,** read through the report descriptor WebHID parses
+     (`HIDDevice.collections`): buttons and axes numbered, a hat switch read as the d-pad. This
+     covers the GP2040-CE board in its Generic HID mode, and most third-party pads.
+  3. **The DualShock 4,** whose report GP2040-CE's PS4 mode also sends, presenting as a Razer
+     Panthera, so the board tests its buttons, sticks and triggers.
+  4. **The Switch Pro Controller,** the first that needs writes, a handshake, before it sends its
+     full report. GP2040-CE's Switch Pro mode answers the same handshake.
+
+  The DualSense Edge shares the DualSense's reports, with two function buttons and two back
+  paddles in the high bits of its third button byte, and joins when someone can test one.
+- **Sony pads over Bluetooth** start in a reduced mode. Advanced mode reads that mode as it is,
+  changing nothing, and the pad's panel offers the switch to the full report (touchpad, motion,
+  battery), with the warning that it lasts until the pad is powered off and changes what a running
+  game sees. The switch reads the pad's calibration feature report (0x05), which motion needs
+  anyway and which published WebHID tools use to switch it, though neither Linux's driver nor
+  SDL shows that report alone doing so; the hardware check settles it, and the fallback is the
+  firmware report (0x20), which SDL documents as switching the pad. Never the pairing report
+  (0x09), which holds the pad's Bluetooth address. The switch reports whether the full report
+  followed, so the panel can say when it did not take. It is never automatic, even for a pad
+  switched on an earlier visit. Chrome's Gamepad API
+  may stop following a DualSense once it sends 0x31, since Chrome has no parser for that report on
+  Windows; the hardware check finds out, and the comparison view says so if it does.
+- **How it fits the contract.** A third source kind, `webhid`, with ids `webhid:<n>`, runs beside
+  the Gamepad API source: the page runs several sources at once, each with its own status.
+  - **Capabilities:** `buttonChanges: complete`, and a report rate of kind `reports`, counted from
+    every input report and sent once a second.
+  - **Times:** a report's page time is its event's `timeStamp`, which is when the browser created
+    the event on the thread that reads it, not when the pad sent the report; WebHID gives nothing
+    earlier. Chrome rounds it to 100 µs, or to 5 µs once the page is cross-origin isolated. The
+    count behind the rate is exact either way, since Chrome queues every report and drops none.
+  - **Declared on its first report,** whose format sets the pad's controls and bus. A Bluetooth
+    Sony pad's switch to its full report is a `changed` with the new controls.
+  - **Batches** go at once on a button change, otherwise when a batch spans 16 ms, checked on each
+    report, with a timer for a pad that stops reporting. Every row is kept: nothing crosses a pipe,
+    so nothing needs thinning.
+  - **Raw reports** ride in the batches, every one, as `reports`: the raw report view shows the
+    latest of each report id, and the guided capture keeps them all.
+  - **Touch, motion and battery** ride in the batches as rows of their own, declared on the device
+    like its axes, each when its panel comes.
+- **Read in a dedicated worker.** Chromium exposes `navigator.hid` to dedicated workers, and a
+  worker's `getDevices()` returns the devices the page approved. An event's `timeStamp` is taken
+  when its thread handles it, so a worker keeps the times honest while the page is busy drawing.
+  The page keeps only what must be on the page: `requestDevice()` on a click, after which it tells
+  the worker to look again. Chrome keeps a device forgotten in the context that forgot it, and
+  clears that only for the page's own objects, when its picker returns the device; so when the
+  picker returns a model the worker forgot through "Stop advanced mode", the page starts a new
+  worker instead, which reads every approved pad afresh, under new ids, while the source stays
+  live. The worker converts its times to page time through the two time origins. A browser whose workers lack `navigator.hid` reads on the page instead, with the same
+  code. The end-to-end tests cover both: most fake WebHID in the page and take workers away, one
+  runs Chromium's own WebHID in the built site's worker, and one gives the real worker a fake
+  WebHID with a pad in it.
+- **One pad, two sources.** Once approved, the same pad is visible through both the Gamepad API
+  and WebHID. The page links the two by vendor and product id. When two connected pads share both
+  ids, the pad's panel asks the user to press a button on the one they approved, and links the
+  Gamepad API pad whose press arrives with WebHID's. A linked pad shows once, as its WebHID
+  reading, with the comparison view a click away.
+- **Shared decoders:** `shared/fixtures/hid/<vid-pid>-<bus>/` holds reports captured from real
+  pads, each labelled with the controls held while it was captured. A guided capture on the raw
+  report view records them, asking for one control at a time, so the labels come from the person
+  holding the pad, not from the decoder under test. Vitest, and later the C# tests, decode every
+  report and must produce exactly its labels, so the WebHID decoder and the engine's cannot drift
+  apart.
 
 ### Light test
 
@@ -999,8 +1086,8 @@ runs next to games.
   worker with `postMessage`, transferring buffers rather than copying them.
 - **Drawing:** the stick traces can render in a worker through `OffscreenCanvas` (Chrome, Firefox
   105+, Safari 16.4+). The SVG controller is built once and changes classes, never rebuilt.
-- **WebHID** reads in a worker where the browser allows it. Chromium is expected to; to confirm
-  when advanced mode is built.
+- **WebHID** reads in a dedicated worker, which Chromium allows (see WebHID: opt-in advanced
+  mode).
 - **Shared memory** (`SharedArrayBuffer` ring buffers between the page and a worker) needs
   cross-origin isolation: the `Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy`
   headers. Cloudflare sends them for static assets through `_headers` (the Worker sets them in code
@@ -1213,20 +1300,33 @@ they have. The Windows app is tested locally and not released.
 Moved ahead of the rest of the tester: no other web gamepad tester reads pads through WebHID, and
 it shows in a browser what otherwise needs the app. See WebHID: opt-in advanced mode.
 
-- [ ] The picker, from a click, filtered to controllers: known vendors (Sony, Nintendo, and the
-      vendors multi-mode boards copy, such as Razer and HORI) and the generic gamepad and joystick
-      usages. Approved pads come back through `navigator.hid.getDevices()` on the next visit.
-- [ ] A WebHID source behind the same contract, reading in a Web Worker where the browser allows
-      it: the true report rate, and touchpad, motion and battery where the pad has them. Its
-      capabilities say `buttonChanges: complete` and a report rate of kind `reports`.
-- [ ] Report decoders for the DualShock 4 and DualSense over USB and Bluetooth, the Switch Pro
-      Controller, and generic HID pads through their report descriptors. `shared/fixtures/hid/`
-      holds captured reports and the controls they should produce, which the engine's HID reader
-      is tested against later too.
-- [ ] The Bluetooth Sony warning before advanced mode switches a pad out of its reduced mode.
-- [ ] The comparison view: the same pad through the Gamepad API and WebHID side by side, linked by
-      vendor and product id, asking the user when two identical pads make that ambiguous.
+In the order of work, which the decoders' order sets (see WebHID: opt-in advanced mode):
+
+- [ ] The contract for several sources at once: `webhid` as a source kind, a status per source,
+      raw reports in batches, and WebHID's own details line.
+- [ ] The DualSense decoder, over USB and over Bluetooth in both modes, tested first against
+      reports built from its layout.
+- [ ] A WebHID source behind the same contract, reading in a dedicated worker, with the page as
+      the fallback. Its capabilities say `buttonChanges: complete` and a report rate of kind
+      `reports`.
+- [ ] The picker, from a click, in both forms, filtered as under WebHID; approved pads come back
+      through `navigator.hid.getDevices()` on the next visit, and "Stop advanced mode" forgets
+      one.
 - [ ] A raw report view.
+- [ ] **With the DualSense plugged in,** over USB and Bluetooth: the guided capture, which writes
+      the first `shared/fixtures/hid/` folders, and the decoder checked against them; the report
+      rates measured; which feature report switches a Bluetooth DualSense to its full report, and
+      whether the Gamepad API keeps following it after; and whether advanced mode keeps reading
+      while a game has focus.
+- [ ] The Bluetooth Sony warning before advanced mode switches a pad out of its reduced mode,
+      and the panel saying so when the switch did not take.
+- [ ] The comparison view, with the two sources linked by vendor and product id, asking the user
+      when two identical pads make that ambiguous.
+- [ ] Touchpad, motion and battery, each with its panel.
+- [ ] Generic HID pads through their report descriptors, tested with the GP2040-CE board in its
+      Generic HID mode.
+- [ ] The DualShock 4 and the Switch Pro Controller, tested first with the GP2040-CE board in its
+      PS4 and Switch Pro modes.
 - [ ] The light test in advanced mode (see Light test).
 - [ ] **Done when** a DualSense, a DualShock 4 and a Switch Pro Controller each show every control,
       their true report rate and their extras through WebHID in Chrome, and the comparison view
