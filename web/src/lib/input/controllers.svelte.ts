@@ -5,6 +5,7 @@
 // stay in plain arrays outside reactivity; whatever draws them reads them on its own frame.
 
 import { createContext } from 'svelte';
+import { SecretSequence } from '$lib/model/secret';
 import { TriggerState } from '$lib/model/triggers';
 import type {
   AxisRow,
@@ -34,6 +35,8 @@ export class Controller {
   changeCount: number;
   /** Tells it apart from other connected pads with the same name, or none (see `numbered`). */
   readonly number: number;
+  /** Watches this pad's presses for the sequence that shows the details. Not reactive. */
+  readonly secret = new SecretSequence();
   /** The triggers as every axis row moves them, which `triggers` follows. Not reactive. */
   #triggerState: TriggerState;
   /** Set when input went missing: even when only axis rows were lost, they may have held a
@@ -97,17 +100,22 @@ function pressedTriggers(info: DeviceInfo, triggers: TriggerState): boolean[] {
   return pressed;
 }
 
-/** A connect or disconnect, for the live region that announces it. Each has its own `id`, so two
- * that read the same are still announced twice. */
-export interface Announcement {
-  id: number;
-  kind: 'connected' | 'disconnected';
-  name: string | undefined;
-  /** Read through XInput, which gives no name. */
-  xinput: boolean;
-  /** The controller's number, shown when it is above 1. */
-  number: number;
-}
+/** Something for the live region to announce: a connect or disconnect, or the debugging details
+ * shown or hidden. Each has its own `id`, so two that read the same are still announced twice. */
+export type Announcement =
+  | {
+      id: number;
+      kind: 'connected' | 'disconnected';
+      name: string | undefined;
+      /** Read through XInput, which gives no name. */
+      xinput: boolean;
+      /** The controller's number, shown when it is above 1. */
+      number: number;
+    }
+  | { id: number; kind: 'details_shown' | 'details_hidden' };
+
+/** Where the page remembers, in this browser only, that the debugging details are shown. */
+const DETAILS_KEY = 'padbench.details';
 
 /** Announcements kept in the live region: enough for a snapshot of several pads at once. */
 const ANNOUNCEMENTS_KEPT = 8;
@@ -117,8 +125,11 @@ export class Controllers implements InputSink {
   devices: Controller[] = $state([]);
   source: SourceKind | undefined = $state();
   sourceStatus: SourceStatus | undefined = $state();
-  /** The latest connects and disconnects, oldest first. */
+  /** The latest announcements, oldest first. */
   announcements: Announcement[] = $state([]);
+  /** Whether the debugging details, such as what each source reported, are shown. Off until a
+   * pad presses A B X Y Y B A (see SecretSequence), then remembered in this browser. */
+  details = $state(false);
 
   // An index for the sources' calls, never read by a component: `devices` is what they watch.
   // eslint-disable-next-line svelte/prefer-svelte-reactivity
@@ -145,7 +156,30 @@ export class Controllers implements InputSink {
     );
   }
 
-  #announce(kind: Announcement['kind'], controller: Controller): void {
+  /** Shows the details again if this browser had them shown. Called after the page mounts, since
+   * pages are prerendered in Node, which has no storage. */
+  restoreDetails(): void {
+    try {
+      this.details = localStorage.getItem(DETAILS_KEY) === '1';
+    } catch {
+      // Storage can be blocked; the details then start hidden, as they do for everyone.
+    }
+  }
+
+  toggleDetails(): void {
+    this.details = !this.details;
+    try {
+      if (this.details) localStorage.setItem(DETAILS_KEY, '1');
+      else localStorage.removeItem(DETAILS_KEY);
+    } catch {
+      // Not remembered, then; the toggle still works for this visit.
+    }
+    const kind = this.details ? 'details_shown' : 'details_hidden';
+    this.announcements.push({ id: this.#announced++, kind });
+    if (this.announcements.length > ANNOUNCEMENTS_KEPT) this.announcements.shift();
+  }
+
+  #announce(kind: 'connected' | 'disconnected', controller: Controller): void {
     const { name, reported } = controller.info;
     const xinput = reported?.xinput === true;
     this.announcements.push({
@@ -165,7 +199,12 @@ export class Controllers implements InputSink {
   input(batch: InputBatch): void {
     const controller = this.#byId.get(batch.device);
     if (!controller) return;
-    for (const [, index, value] of batch.buttons) controller.pressed[index] = value === 1;
+    for (const [t, index, value] of batch.buttons) {
+      controller.pressed[index] = value === 1;
+      if (value === 1 && controller.secret.press(controller.info.buttons[index].id, t)) {
+        this.toggleDetails();
+      }
+    }
     controller.changeCount = batch.firstChange + batch.buttons.length;
     controller.takeRows(batch.axes);
   }

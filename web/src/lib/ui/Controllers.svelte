@@ -34,13 +34,24 @@
     return numbered ? m.controller_numbered({ name: shown, number: String(number) }) : shown;
   }
 
-  // Only connects and disconnects are announced; announcing every press would drown the reader.
-  // Each is its own element, so one that reads like the last is still announced.
-  function announce({ kind, name, xinput, number }: Announcement): string {
-    const shown = title(name, xinput, number, number > 1);
-    return kind === 'connected'
-      ? m.controller_connected({ name: shown })
-      : m.controller_disconnected({ name: shown });
+  // Only connects, disconnects and the details toggling are announced; announcing every press
+  // would drown the reader. Each is its own element, so one that reads like the last is still
+  // announced.
+  function announce(announcement: Announcement): string {
+    switch (announcement.kind) {
+      case 'details_shown':
+        return m.details_shown();
+      case 'details_hidden':
+        return m.details_hidden();
+      case 'connected':
+      case 'disconnected': {
+        const { name, xinput, number } = announcement;
+        const shown = title(name, xinput, number, number > 1);
+        return announcement.kind === 'connected'
+          ? m.controller_connected({ name: shown })
+          : m.controller_disconnected({ name: shown });
+      }
+    }
   }
 
   const reading = $derived(
@@ -79,27 +90,30 @@
     {@const reported = controller.info.reported}
     <article class="controller">
       <h3>{name}</h3>
-      <!-- What the source reported, verbatim, so a tester can copy it into a report. -->
-      <details class="reported">
-        <summary>{m.device_details()}</summary>
-        <dl>
-          {#if reported}
-            <dt>{m.details_id()}</dt>
-            <dd><code>{JSON.stringify(reported.id)}</code></dd>
-            <dt>{m.details_mapping()}</dt>
-            <dd><code>{JSON.stringify(reported.mapping)}</code></dd>
-            <dt>{m.details_counts()}</dt>
-            <dd>
-              {m.details_counts_value({
-                buttons: String(reported.buttons),
-                axes: String(reported.axes)
-              })}
-            </dd>
-          {/if}
-          <dt>{m.details_key()}</dt>
-          <dd><code>{controller.info.key}</code></dd>
-        </dl>
-      </details>
+      <!-- What the source reported, verbatim, so a tester can copy it into a report. Hidden until
+           a pad presses A B X Y Y B A, since only people reporting a problem need it. -->
+      {#if controllers.details}
+        <details class="reported" open>
+          <summary>{m.device_details()}</summary>
+          <dl>
+            {#if reported}
+              <dt>{m.details_id()}</dt>
+              <dd><code>{JSON.stringify(reported.id)}</code></dd>
+              <dt>{m.details_mapping()}</dt>
+              <dd><code>{JSON.stringify(reported.mapping)}</code></dd>
+              <dt>{m.details_counts()}</dt>
+              <dd>
+                {m.details_counts_value({
+                  buttons: String(reported.buttons),
+                  axes: String(reported.axes)
+                })}
+              </dd>
+            {/if}
+            <dt>{m.details_key()}</dt>
+            <dd><code>{controller.info.key}</code></dd>
+          </dl>
+        </details>
+      {/if}
       <!-- A controller's left is on the left in every language. -->
       <ul class="buttons" dir="ltr" aria-label={m.controller_buttons({ name })}>
         {#each shownControls(controller.info) as { kind, index, control } (control.id)}

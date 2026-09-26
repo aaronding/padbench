@@ -439,3 +439,35 @@ test('a pad the browser cannot map names its axes for what they are', async ({ p
   await page.evaluate(() => (window as unknown as Fakes).fakePad.tilt(2, -0.5));
   await expect(axisValue(page, 'axis2')).toHaveText('-50% (-0.5)');
 });
+
+test('A B X Y Y B A on the pad shows the debugging details, and again hides them', async ({
+  page
+}) => {
+  await fakeGamepads(page);
+  await connectGamepad(page);
+  const details = page.getByText('What the source reported');
+  await expect(details).toBeHidden();
+
+  // Standard buttons 0 to 3 are A, B, X and Y; each press and release waits for the page to see it.
+  const sequence = async () => {
+    for (const index of [0, 1, 2, 3, 3, 1, 0]) {
+      await page.evaluate((i) => (window as unknown as Fakes).fakePad.press(i, true), index);
+      await afterPoll(page);
+      await page.evaluate((i) => (window as unknown as Fakes).fakePad.press(i, false), index);
+      await afterPoll(page);
+    }
+  };
+
+  await sequence();
+  await expect(details).toBeVisible();
+  await expect(page.getByText('Debugging details shown.')).toBeAttached();
+  await expect(page.getByText('"standard"')).toBeVisible();
+
+  // Remembered in this browser: a reload keeps them shown.
+  await page.reload();
+  await connectGamepad(page);
+  await expect(details).toBeVisible();
+
+  await sequence();
+  await expect(details).toBeHidden();
+});

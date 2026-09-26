@@ -17,6 +17,7 @@
   setControllers(controllers);
 
   onMount(() => {
+    controllers.restoreDetails();
     let source: InputSource | undefined;
     // Inside the app the engine reads the pads; everywhere else the browser does.
     if ('__TAURI_INTERNALS__' in window) source = new EngineSource();

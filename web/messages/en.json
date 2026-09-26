@@ -20,6 +20,8 @@
   "details_counts": "Buttons and axes",
   "details_counts_value": "{buttons} buttons, {axes} axes",
   "details_key": "Key",
+  "details_shown": "Debugging details shown.",
+  "details_hidden": "Debugging details hidden.",
   "controller_numbered": "{name} {number}",
   "controller_connected": "{name} connected.",
   "controller_disconnected": "{name} disconnected.",
