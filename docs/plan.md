@@ -567,6 +567,15 @@ so nothing is copied to `desktop/`, and the engine never reads it. A pad's remem
 keyed by a **device key**: normalized `vid:pid`, or the name when there is none; never a serial
 number or MAC address.
 
+**What a matched pad's panel says about it:** its brand and model, a few specs, and a link to
+the maker's page for it. SDL's list gives ids and a controller type, not these, so they come from
+a small file of padbench's own beside the override file, one entry per model, every spec with
+the page it was taken from. Specs are the maker's claims, shown as claims, and where padbench
+measures the same thing it shows both: a pad sold as 1000 Hz that reports at 250 says so. The
+panel names a model only when the ids and the name agree; a board that presents as another pad
+(see Multi-mode boards) shows what it presents as, never that pad's specs or link. The link is a
+plain link, so nothing is fetched, and names are text, never logos.
+
 ### Engine messages
 
 JSON only exists between the engine and the UI; browser sources produce the
@@ -1211,6 +1220,18 @@ Until then, bugs are reported without telemetry: a global error handler shows a 
   one pad in, and rumble and the light test on a Bluetooth Sony pad get the same warning.
 - **Lights can be set, never read.** No API reports what a controller's lights show, and RGB
   rings on third-party pads are out of reach entirely (see Light test).
+- **Old pads are named, not read.** Some pads need more than padbench's readers: the DualShock 3,
+  which sends nothing until it is asked and needs another driver over Bluetooth; Nintendo's
+  GameCube adapter, whose HID interface needs a handshake that only raw USB access (WinUSB) can
+  send, while other makers' adapters in their PC mode read as ordinary pads; and the original
+  Xbox controller, which is not HID and needs a driver of its own. They are listed by USB id
+  beside the model data as recognised but not read, and when one is connected the page names it
+  and says it is not supported, and why, rather than staying silent, which would read as a
+  broken pad. Only what some source can see can be named: the app's engine lists the connected
+  USB devices by id, beside its readers, so it can name all of them; a browser sees only what its
+  Gamepad API lists or its pickers show, which is gamepads and joysticks, so it can name the
+  DualShock 3, which presents as a joystick, but never Nintendo's adapter, whose top-level
+  collection is neither, nor the original Xbox controller, which is not HID.
 
 ## Milestones
 
@@ -1376,6 +1397,9 @@ keeps up with every step, tested locally and not released.
       engine pins ppy.SDL3-CS (milestone 7), the generator pins its SDL release itself. `store.js`
       goes with /input-check, not the tester, and the branches for sf6-input-check's agent
       (`Store.detect`, `AgentSource`) are not ported.
+- [ ] The model card (see Model matching): brand, model, specs with their sources, and the
+      maker's link, starting with the test hardware: the DualSense, the GameSir pad and the
+      GP2040-CE board.
 - [ ] Mapping by hand, for a pad whose browser gives it no standard layout (Firefox on the Mac and
       Chrome on Android did, in alpha 1): a guided "press A, now B" step, ported from
       sf6-input-check's `mapping.js`, that names its raw buttons and axes, remembered by device
@@ -1384,6 +1408,12 @@ keeps up with every step, tested locally and not released.
 - [ ] Vibration: the Gamepad API's `vibrationActuator`, WebHID's writes, and the engine's
       `rumble`, with the Bluetooth Sony warning.
 - [ ] Chatter detection, drift, gates and the rest of the tester, as components.
+- [ ] A steady axes readout. A resting stick that drifts, as a DualSense's did in testing, moves
+      its values a little every frame, and numbers changing sixty times a second flicker rather
+      than read. The dot keeps following every sample, but the numbers change at most about ten
+      times a second, and a stick at rest within its drift shows as at rest, with the drift
+      itself measured and shown once as a number of its own (see the drift component above),
+      rather than as a percentage that never settles.
 - [ ] The rest of the Gamepad API source: browser quirks, `Gamepad.timestamp` once its unit is
       checked, and a `buttonChanges` interval measured rather than assumed; plus the recorded
       source, so tests run without a controller.
@@ -1425,6 +1455,9 @@ fallback where there is one.
 - [ ] The device type (XInput's subtype, as SDL3's joystick type) sent with each `device`, so the
       UI draws an XInput-mode arcade stick or fight pad as one, and gives a wheel or flight stick
       no drawing.
+- [ ] Old pads recognised but not read (see Known limits): the engine lists the connected USB
+      devices by id (through SetupAPI on Windows) and reports these, and the page names each one
+      and says it is not supported.
 - [ ] Thinning on output, the `stream` command and the thinning fixture; `light` (the light test,
       with the lights put back afterwards) and `enhanced`, with the Bluetooth Sony warning.
 - [ ] GameInput: does Windows' built-in copy work without `GameInputRedist.msi`, and does it give
@@ -1466,7 +1499,11 @@ In the order of Targets: Safari on the Mac, then Safari on iPhone and iPad and C
 then Firefox.
 
 - [ ] Browser quirks, and notices: Safari needs a click first, and reads pads only while its page
-      has focus; iOS hides most arcade sticks and keeps the Home button for itself.
+      has focus; iOS hides most arcade sticks and keeps the Home button for itself. Firefox on
+      Windows stops reading a HID pad, such as the DualSense, while an app that reads raw input
+      itself has focus (Chrome or Edge did, in testing, and many games do), though it keeps
+      reading behind File Explorer; most likely it asks Windows for background input only when
+      the app in front does not take it.
 - [ ] A phone layout: one column, tap-to-read explanations instead of hover tooltips.
 - [ ] `just verify` runs `just test-e2e-all` from here on; WebKit and Firefox failures now block.
 
@@ -1483,6 +1520,13 @@ then Firefox.
   attribution, and a Capcom notice goes into the licence then. Frames are counted from the
   source's timestamps, `floor((t − t0) / 16 667 µs)`, not from animation frames, and profiles
   are keyed by the device key (see Model matching).
+- **Motions spotted on the tester page,** once the input check's matching exists. It runs
+  unseen while someone tests their pad, and when a classic motion comes through (236, 214, 623,
+  421, 41236, 63214, with a button), a short note beside the drawing names it, in notation and
+  by its common name ("623 + P, Shoryuken"), with a link to the input check. The motions are read
+  for a player facing right, and mirrored for one facing left. It is the input check's quiet way
+  in: the page never asks anyone to try it. Through the Gamepad API a quick motion can fall
+  between polls, so the note can miss one there, never invent one.
 - Feedback (see Feedback).
 - Mac and Linux apps.
 
