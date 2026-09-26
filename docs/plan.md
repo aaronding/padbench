@@ -315,17 +315,26 @@ one browser tab                      engine process (C#)
   named objects, about 3–5 times smaller; device and settings messages stay readable. C# uses
   `System.Text.Json`'s source-generated serializers, which work with NativeAOT. The sample stream
   moves to a binary encoding only if the thin slice or the go/no-go checks measure a need. Not
-  YAML: browsers have no built-in parser, it depends on whitespace, and it is not smaller. The
-  bytes per second for an 8 kHz pad under the thinning rule are worked out in the thin slice.
+  YAML: browsers have no built-in parser, it depends on whitespace, and it is not smaller. An
+  8 kHz pad under the thinning rule sends at most 2,250 rows a second (see Engine messages). A
+  worst-case row, a 10-digit time with four 16-bit stick values and two 10-bit triggers, is
+  50 bytes plus its comma; with about 60 batch envelopes of ~52 bytes, that is about 118 KB a
+  second per pad (under 1 Mbit/s), and about 95 KB with typical values. The full stream of the
+  same pad is about 411 KB a second. Each thinned batch line is about 2 KB, under the 8 KB up to
+  which Tauri delivers a Channel message directly; a full-stream line at 8 kHz is about 7 KB, close
+  to that limit. None of this needs a binary encoding.
 - **Tray mode:** closing the window destroys the web view rather than hiding it. The engine keeps
   capturing, and a tray icon reopens the window. The new page gets the current state through
   `attach`, then backfills the tray session from the replay buffers with `replay` (see Engine
   messages).
-- **Keeping the message format in sync:** the TypeScript types are the source of truth, written in
-  the thin slice, and a folder of sample messages (`shared/protocol/`) must parse in both the
-  TypeScript and the C# tests. `shared/protocol/invalid/messages/` holds lines the TypeScript line
-  parser must reject, and `shared/protocol/invalid/commands/` lines the engine's stdin parser must
-  reject. The samples double as test fixtures.
+- **Keeping the message format in sync:** the TypeScript types in `web/src/lib/input/contract.ts`
+  are the source of truth, and `shared/protocol/` holds sample lines every side's tests read in
+  place. `messages/` holds engine sessions the TypeScript line parser must accept and the C#
+  records must round-trip; `commands/` commands the engine must accept and the host must read
+  and write; `invalid/messages/` sessions whose last line the TypeScript parser must reject; and
+  `invalid/commands/` commands the engine must reject, with the answer each must get. The reason
+  codes and every other closed list's values in the samples must be exactly each side's own, so a
+  value added on one side only fails a test. The samples double as test fixtures.
 - **Updates, opt-in:** Tauri's updater runs only when the user clicks "Check for updates"; nothing
   checks in the background. The Microsoft Store build is updated by the Store, drops the updater
   through a config overlay, and hides the button based on a `build_info` command.
@@ -475,6 +484,9 @@ them.
      outermost and innermost samples per stick and trigger, so the gate trace keeps every edge the
      stick reached without sending 8,000 points a second.
    - Touch points, motion and battery when the source has them.
+   - **Gaps:** when input went missing (an engine queue dropped axis rows, lines were lost on the
+     way, or the browser stopped reporting while the tab was hidden), the source says from when to
+     when, and whether button changes may be among what was lost, so no panel bridges it silently.
 3. **Measurements:** the report rate with its kind, and the window it covers.
 4. **Commands** from the UI to the source: rumble, later the light bar, keyboard capture on and
    off.
@@ -483,10 +495,12 @@ them.
 The Gamepad API source uses `Gamepad.timestamp` only after its unit has been checked in each
 browser (Safari's is seconds on the system's monotonic clock, not since the page's time origin,
 so it needs an offset as well as ×1000), and converts it before anything else sees it.
-The engine takes every timestamp from the OS's high-precision timer, sends its clock in `hello`,
-and the page works out the offset on every attach: several `clock` round trips, using the
-midpoint of the fastest, with half its round-trip time shown as the uncertainty. Every engine
-timestamp is converted to the page's timebase when it arrives.
+The engine takes every timestamp from the OS's high-precision timer, and the page works out the
+offset on every attach: several `clock` round trips, one at a time, using the midpoint of the
+fastest, with half its round-trip time shown as the uncertainty. The engine source holds the lines
+that arrive before the offset exists, then converts and delivers them in order, and the offset
+stays fixed until the next attach, so page times never jump. Every engine timestamp is converted
+to the page's timebase before anything else sees it.
 
 **Named controls use SDL3's names**: neutral and positional. The ids are SDL3's
 enum names, lowercased without the `SDL_GAMEPAD_BUTTON_` / `SDL_GAMEPAD_AXIS_` prefix. SDL's own
@@ -520,7 +534,9 @@ Three layers, each for a different reader:
    only honest name, so they get `B0`, `B1` and so on.
 
 Triggers are axes, as in SDL (the W3C layout lists them as analog buttons 6 and 7), with a
-"pressed" threshold on top. The port renames sf6-input-check's roles: `l1` becomes
+"pressed" threshold on top: two in fact, pressed from 18% of the travel and released below 8%,
+because a trigger resting near a single threshold chatters across it (sf6-input-check measured it
+on real pads). Both live in the contract. The port renames sf6-input-check's roles: `l1` becomes
 `left_shoulder`, `select` becomes `back`, `ps` becomes `guide`, and so on.
 
 **Any number of controllers.** The contract has no limit (Chrome's Gamepad API has 8 slots from
@@ -546,51 +562,84 @@ JSON only exists between the engine and the UI; browser sources produce the
 same TypeScript objects directly.
 
 - **Every line carries `seq`,** up by one per line, so the UI can spot a gap and ask for a
-  `replay` from the last engine time it holds.
+  `replay` from the last engine time it holds. Until `replay` exists (milestone 5), a gap, or a
+  line the UI cannot parse, makes it attach again and take the new snapshot as the truth.
 - **`attach`, then `hello`.** A page is rebuilt on every dev reload, every reopen from the tray and
   every language switch, and a new page knows nothing. So the UI sends `attach` every time it
-  opens a Channel, and the engine answers with:
-  - **`hello`:** an engine-session id, protocol version (the UI refuses an unknown major), engine
-    version, a clock sample and the current `seq`;
-  - one **`device`** per connected pad, carrying its current state: held buttons, axes, stream
-    mode;
-  - whether keyboard capture is on.
+  opens a Channel, with a `req` it chose, and the engine answers, back to back with nothing
+  between them:
+  - **`hello`:** the attach's `req`, so a page tells its own hello from one answering the page
+    before it; an engine-session id; the protocol version (the UI refuses an unknown major); the
+    engine version; the engine's time as it read the attach, which makes the attach the first
+    clock round trip; and whether keyboard capture is on;
+  - one **`device`** per connected pad, carrying its current state: held buttons, axes, how many
+    button changes it has made, stream mode;
+  - the attach's `ack`, which marks the end of the snapshot. A change during the snapshot comes
+    in the first batch after it.
 
   A new session id (after an engine restart) tells the UI to drop all engine state. The relay
-  stays a pass-through; nothing is cached in the Rust host. The host sends `detach` when the web
-  view is destroyed.
+  stays a pass-through; nothing is cached in the Rust host. Only the host writes `attach` and
+  `detach`: it sends `detach` when the page starts navigating (a dev reload, a language switch)
+  and when its web view is destroyed. Until the next attach the engine sends nothing about
+  devices, drops the rows it had not sent, and keeps every device's declaration and state, so the
+  next snapshot is exact. When the engine's process ends, the host says so to the page on a
+  second Channel (`engine_exited`), so the page never keeps showing a pad from a dead engine.
 - **`device`** when a controller appears or changes. It carries the connection `id`, which
   `batch`, `rate` and `removed` repeat to name their device, and declares the buttons and axes
   once; **later messages refer to them by position** in those lists, which keeps the fast lines
-  short. Axes are declared with their raw minimum, maximum and centre.
+  short. Axes are declared with their raw minimum, maximum and centre, and whether the raw value
+  runs the other way from SDL's (XInput's up is positive, SDL's negative); the contract's
+  `normalizeAxis` converts them, one-sided for an axis that rests at its minimum, like a trigger.
+  A device line's state is the pad's at the line's time, and everything sent later about the pad
+  is later than that. Only its capabilities and stream mode can change under one id: a pad whose
+  identity or controls change, or that is unplugged and plugged in again, is `removed` and comes
+  back under a new id.
 - **Raw integers:** axis values are sent as the device reports them, and the UI converts them. The
   raw-axes panel shows true device values and nothing is rounded on the way.
 - **`batch`, one per controller,** about 60 a second, and at once on any button change, so button
   presses do not wait up to ~17 ms behind the Gamepad API in the comparison view (stick samples
   can still trail by up to one batch): `b` holds button changes as
   `[time, index, value]`, every one, never dropped; `a` holds axis samples as
-  `[time, values...]`. Touch, motion and battery get their own arrays when present.
+  `[time, values...]`. `n` counts the device's button changes before the batch's first, which
+  gives every change its sequence number without a field of its own. Touch, motion and battery get
+  their own arrays when present.
 - **Thinning:** the ring buffers store raw rows, and thinning applies only on output. Time is cut
   into 4 ms windows, and when a controller reports faster, each window keeps, per stick, the
   samples furthest from and closest to centre, and per trigger the highest and lowest, plus its
-  last row, sent as whole rows with duplicates removed. Panels that need every sample (the SF6
-  input check, timing views) ask for the **full stream**, per device; it resets to thinned on every
-  attach. A thinning fixture in `shared/protocol/` pins the behaviour. The rows-per-second ceiling
-  for this rule is worked out in the thin slice.
+  last row and any row where a trigger crosses its pressed or released threshold, so no trigger
+  press is thinned away; they are sent as whole rows with duplicates removed. Panels that need
+  every sample (the SF6 input check, timing views) ask for the **full stream**, per device; it
+  resets to thinned on every attach. A thinning fixture in `shared/protocol/` pins the
+  behaviour. A standard pad keeps at most nine rows per window (two per stick, two per trigger and
+  the last), beside the rare threshold crossings, so at most 2,250 rows a second whatever its
+  report rate, and at least 250 while it reports faster than every 4 ms. An 8 kHz pad reports 32
+  times per window, so thinning keeps at most 28% of its rows, and one in 32 while nothing moves.
 - **`rate`** once a second per controller, counted by the engine before thinning.
 - **`removed`**, **`log`** and **`gap`** (sent when a bounded queue had to drop thinned rows).
 - **Commands** on stdin: `attach`, `detach`, `clock`, `stream` (full or thinned), `rumble`,
   `replay` (by engine time, not by a remembered `seq`), `keyboard` and `enhanced` (the opt-in
-  Bluetooth Sony full mode). Commands with a `req` number get `ack {req, ok, code}`, with one list
-  of reason codes shared by TypeScript and C#.
-- **Replay buffers:** every button change (plus stick-direction changes) for the whole session, up
+  Bluetooth Sony full mode). A command with a `req` number gets exactly one answer carrying it:
+  `ack {req, ok, code}`, with one list of reason codes shared by TypeScript and C#, except that
+  an accepted `attach` is answered by its snapshot and an accepted `clock` by a `clock` line
+  with the engine's time. A rejected command whose `req` cannot be read gets a `log` line with
+  the code instead. The page can send only the contract's page commands (`clock` now; `stream`,
+  `rumble`, `replay`, `keyboard` and `enhanced` later), through the host's `engine_send`,
+  which parses each into a closed enum and writes that, never the page's string.
+- **Replay buffers:** every button change (plus stick-direction changes and trigger threshold
+  crossings) for the whole session, up
   to a byte cap, so a tray session's SF6 check is not limited to its last minute; and 60 seconds
   of thinned axis samples. A full stream is kept only while a panel asks for it, with its own cap.
   Preallocated structs, checked against the tray memory target.
-- **Robustness:** stdout carries the protocol only (`Console.Out` is redirected). The readers write
-  only to the ring buffer, and one writer thread serializes, so a slow pipe never stalls a reader.
-  Bounded queues drop thinned rows, never button changes, and send `gap`. The engine caps line
-  length on stdin and rejects unknown commands and fields.
+- **Robustness:** stdout carries the protocol only (`Console.Out` is redirected), as UTF-8 without
+  a byte-order mark, one line per LF. The readers write only to the ring buffer, and one writer
+  thread serializes and numbers the lines, so a slow pipe never stalls a reader. Bounded queues
+  drop thinned rows, never button changes, and send `gap`; until they come with tray mode, the
+  thin slice's queue is unbounded, and the host reads stdout on a thread of its own. The engine
+  caps command lines at 4,096 bytes on stdin and rejects unknown commands and fields.
+- **Versions:** within a major version, lines only gain new message types and new optional
+  fields, which an older UI skips. Anything else is a new major, including a new value in any
+  closed list, such as a reason code or a control id. The UI and the engine ship together in the
+  app, so that costs nothing there.
 
 ### Multi-mode boards
 
@@ -688,7 +737,7 @@ controllers it can read, the page offers **advanced mode** for that controller.
 
 | Platform | Backends | Planned |
 |---|---|---|
-| **Windows** | XInput for Xbox and XInput-mode pads (max 4, counts state changes only). HID reads through Windows' HID parser for Sony, Switch, DirectInput sticks and generic pads, with the true rate up to 8 kHz. GameInput, if testing shows it gives Xbox pads a true rate. Raw Input for keyboards | Built together with the web |
+| **Windows** | XInput for Xbox and XInput-mode pads (max 4, counts state changes only; the guide button through the undocumented `XInputGetStateEx`). HID reads through Windows' HID parser for Sony, Switch, DirectInput sticks and generic pads, with the true rate up to 8 kHz. GameInput, if testing shows it gives Xbox pads a true rate. Raw Input for keyboards | Built together with the web |
 | **macOS** | IOKit HID for raw reports. GameController for pads Apple's drivers own, such as wired Xbox (state snapshots only). Keyboards need Input Monitoring | Later |
 | **Linux** | evdev for kernel-driven pads and keyboards, with kernel timestamps. hidraw for raw reports, which needs a udev rule | Later |
 | **iOS, Android** | No app. The website covers them through the Gamepad API | — |
@@ -957,26 +1006,31 @@ is a hello world.
 One contract fed by both sources from the start. The slice goes through every
 layer (engine, pipe, host, Channel, UI) so the contract is real before features are built on it.
 
-- [ ] Contract v0 in `web/src/lib/input/contract.ts`, including connection ids and `attach`.
-- [ ] A minimal Gamepad API source feeding it.
-- [ ] The engine reads through the ported XInput poll loop, with a fixed table from XInput bit to
-      control id; SDL comes in a later engine step.
-- [ ] Engine exit and stdout discipline: the engine exits when stdin closes, inside a Job Object
+- [x] Contract v0 in `web/src/lib/input/contract.ts`, including connection ids and `attach`.
+- [x] A minimal Gamepad API source feeding it.
+- [x] The engine reads through the ported XInput poll loop, with a fixed table from XInput bit to
+      control id; SDL comes in a later engine step. The loop is paced by a high-resolution
+      waitable timer, so it really polls every millisecond, as the pads' capabilities declare.
+      It reads through `XInputGetStateEx` (xinput1_4's ordinal 100), as Chrome and SDL do,
+      because `XInputGetState` hides the guide button; where that is missing, pads are
+      declared without it.
+- [x] Engine exit and stdout discipline: the engine exits when stdin closes, inside a Job Object
       with kill-on-close (see Engine structure); stdout carries the protocol only, through one
       writer thread; `ack {req, ok, code}` with the shared reason-code list; stdin line length
       capped (see Engine messages).
-- [ ] Relay trust: the web view gets no shell, fs or http plugin permissions, and one capability
+- [x] Relay trust: the web view gets no shell, fs or http plugin permissions, and one capability
       file lists only the app's own commands. The relay parses commands into a closed Rust enum
-      and never forwards raw strings.
-- [ ] The line parser is separate from the Channel, so a recording file can feed it later.
-- [ ] Protocol tests: C# round-trips each `shared/protocol/` sample with
+      and never forwards raw strings. The host starts the engine itself, without Tauri's shell
+      plugin.
+- [x] The line parser is separate from the Channel, so a recording file can feed it later.
+- [x] Protocol tests: C# round-trips each `shared/protocol/` sample with
       `JsonUnmappedMemberHandling.Disallow` and required members; TypeScript runs a runtime guard.
       The TypeScript line parser, fed whole files so a `device` line precedes its batches, rejects
       `shared/protocol/invalid/messages/` (an unknown major version, a row whose length does not
       match the device); the engine's stdin parser rejects `shared/protocol/invalid/commands/`.
-- [ ] UI-side pipeline tests use `@tauri-apps/api/mocks` fed with recorded lines.
-- [ ] x64 only for now.
-- [ ] Work out the thinned rows per second and bytes per second for an 8 kHz pad under the
+- [x] UI-side pipeline tests use `@tauri-apps/api/mocks` fed with recorded lines.
+- [x] x64 only for now.
+- [x] Work out the thinned rows per second and bytes per second for an 8 kHz pad under the
       thinning rule, and write the numbers into Engine messages and Message encoding.
 - [x] The first `just deploy-web`, assets only: `worker/wrangler.jsonc` starts with just `assets`
       (`main` and `run_worker_first` join with Feedback), with padbench.com as its custom domain
@@ -988,7 +1042,7 @@ layer (engine, pipe, host, Channel, UI) so the contract is real before features 
 - [ ] The padbench.com zone gets the settings under Privacy.
 - [ ] Store prerequisites for the go/no-go checks: a Partner Center account, the name reserved, a
       placeholder app icon, and a short /privacy page, deployed.
-- [ ] **Done when:** one pad's presses show in the same component from Chrome and from the app; one
+- [x] **Done when:** one pad's presses show in the same component from Chrome and from the app; one
       `shared/protocol/` sample passes both a Vitest and a C# test; and `just build-app` produces an
       installer whose NativeAOT engine runs from the installed location.
 

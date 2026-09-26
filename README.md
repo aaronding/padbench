@@ -13,11 +13,13 @@ Website: [padbench.com](https://padbench.com)
 
 ## Status
 
-Scaffold (milestone 1 of [docs/plan.md](docs/plan.md), which records the decisions made before any
-code: the stack, the input sources and their contract, the desktop app's engine, and the
-milestones). The website is a hello-world page, and the Windows app shows that same page in its
-own window, with its engine running beside it. The tester itself will be ported from the gamepad
-test page of sf6-input-check, an earlier fighting-game tool by the same author (private for now).
+The thin slice (milestone 2 of [docs/plan.md](docs/plan.md), which records the decisions made
+before any code: the stack, the input sources and their contract, the desktop app's engine, and
+the milestones). The page lists each connected controller's buttons and shows which are pressed.
+On the website it reads them through the browser's Gamepad API; in the Windows app, the same page
+is fed by the app's own engine, which reads XInput controllers natively. The tester itself will be
+ported from the gamepad test page of sf6-input-check, an earlier fighting-game tool by the same
+author (private for now).
 
 ## Running it
 
