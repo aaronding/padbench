@@ -171,6 +171,11 @@ export interface DeviceInfo {
   /** The axes it has. Axis rows carry values in this order. */
   axes: readonly AxisInfo[];
   capabilities: Capabilities;
+  /** What the source itself reported about the device, verbatim, for a details line people can
+   * copy into a report: the Gamepad API's `id` and `mapping`, and how many buttons and axes it
+   * lists. `xinput` says the browser read the pad through XInput, which gives no name. Never
+   * translated, and never used to recognize the pad. */
+  reported?: { id: string; mapping: string; buttons: number; axes: number; xinput: boolean };
 }
 
 /**

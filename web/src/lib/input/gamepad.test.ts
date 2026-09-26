@@ -305,8 +305,10 @@ describe('parseGamepadId', () => {
       'USB Joystick (Vendor: 0079 Product: 0006)',
       { name: 'USB Joystick', vendor: 0x0079, product: 0x0006 }
     ],
-    ['Xbox 360 Controller (XInput STANDARD GAMEPAD)', {}],
-    ['xinput', {}],
+    ['Xbox 360 Controller (XInput STANDARD GAMEPAD)', { xinput: true }],
+    ['xinput', { xinput: true }],
+    ['beitong A1N2 XInput Gamepad Extended Gamepad', { name: 'beitong A1N2 XInput Gamepad' }],
+    ['Xbox Wireless Controller Micro Gamepad', { name: 'Xbox Wireless Controller' }],
     [
       '54c-ce6-Wireless Controller',
       { name: 'Wireless Controller', vendor: 0x054c, product: 0x0ce6 }

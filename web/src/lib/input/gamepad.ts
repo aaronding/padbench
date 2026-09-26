@@ -68,14 +68,17 @@ export interface GamepadIdentity {
   name?: string;
   vendor?: number;
   product?: number;
+  /** The browser read the pad through XInput, which gives no name. */
+  xinput?: true;
 }
 
 /**
  * Reads the name and USB ids out of `Gamepad.id`. Chrome writes `Name (STANDARD GAMEPAD Vendor:
  * 054c Product: 0ce6)`, without `STANDARD GAMEPAD` for other layouts; Firefox writes
- * `54c-ce6-Name`. For XInput pads Chrome writes `Xbox 360 Controller (XInput STANDARD GAMEPAD)`
- * and Firefox `xinput`: XInput gives no name, so the one Chrome shows is its own, and the pad
- * gets none.
+ * `54c-ce6-Name`; Safari writes the name and the Apple profile it matched, `Name Extended
+ * Gamepad`. For XInput pads Chrome writes `Xbox 360 Controller (XInput STANDARD GAMEPAD)` and
+ * Firefox `xinput`: XInput gives no name, so the one Chrome shows is its own, and the pad gets
+ * none, only the note that it is XInput.
  */
 export function parseGamepadId(id: string): GamepadIdentity {
   const identity: GamepadIdentity = {};
@@ -93,9 +96,10 @@ export function parseGamepadId(id: string): GamepadIdentity {
     identity.product = parseInt(match[2], 16);
     name = match[3];
   } else if (/\(XInput STANDARD GAMEPAD\)$/i.test(id) || /^xinput$/i.test(id.trim())) {
+    identity.xinput = true;
     return identity;
   } else {
-    name = id.replace(/\s*\(STANDARD GAMEPAD\)$/i, '');
+    name = id.replace(/\s*\(STANDARD GAMEPAD\)$/i, '').replace(/\s+(Extended|Micro) Gamepad$/i, '');
   }
   name = name.trim();
   if (name) identity.name = name;
@@ -305,7 +309,14 @@ export class GamepadSource implements InputSource {
       bus: 'unknown',
       buttons: layout.buttons,
       axes: layout.axes,
-      capabilities: CAPABILITIES
+      capabilities: CAPABILITIES,
+      reported: {
+        id: gamepad.id,
+        mapping: gamepad.mapping,
+        buttons: gamepad.buttons.length,
+        axes: gamepad.axes.length,
+        xinput: identity.xinput === true
+      }
     };
     if (identity.name !== undefined) info.name = identity.name;
     if (identity.vendor !== undefined && identity.product !== undefined) {

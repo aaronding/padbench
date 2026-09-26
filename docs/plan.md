@@ -19,11 +19,11 @@ It is a portfolio project, not a business. No ads, no paywall.
    Chrome, since it is the same engine. The website goes out as alphas and betas on padbench.com
    while the app keeps up, tested locally; then the app ships as a download linked from the
    website, for x64 and ARM64, and later on the Microsoft Store, which signs it for free.
-2. **Safari and Firefox web.** Safari on the Mac, iPhone and iPad. Firefox gets the basics working,
-   with no extra effort beyond that.
-3. **A phone layout,** so the web version works on iPhone, iPad and Android. No store apps: new
+2. **Safari on the Mac.**
+3. **Safari on iPhone and iPad, and Chrome on Android,** with a phone layout. No store apps: new
    tester apps in the iOS and Android stores get almost no installs.
-4. **Mac and Linux apps,** later, from the same Tauri shell. A Mac app needs the Apple Developer
+4. **Firefox** gets the basics working, with no extra effort beyond that.
+5. **Mac and Linux apps,** later, from the same Tauri shell. A Mac app needs the Apple Developer
    Program at $99 a year.
 
 The order of work is under Milestones.
@@ -253,9 +253,10 @@ GitHub.
   whether a tool is installed without an unstable feature, so `just verify` does not skip
   anything.
 - **Setup** for both goes in `docs/setup.md`, written with the scaffold.
-- **Testing priority:** Chrome on Windows and Chrome on macOS come first. Safari and Firefox are
-  checked too, and problems found there are logged as issues, but they are not blocking until
-  target 2.
+- **Testing priority:** the order of Targets: Chrome on Windows and macOS first, then Safari on the
+  Mac, then Safari on iPhone and iPad and Chrome on Android, then Firefox. Every browser is checked,
+  and problems found in one that is not yet a target are logged as GitHub issues, fixed when their
+  milestone comes, not blocking before.
 
 ### Desktop: Tauri 2 with a C# engine
 
@@ -1102,9 +1103,14 @@ keeps up with every step, tested locally and not released.
 - [ ] Device recognition: port sf6-input-check's model code into `web/src/lib/model`, replacing its
       XInput bitmask with named controls; `layouts.js`'s detection tables become `models.json` plus
       the override file, with `just models` and its generator (see Model matching). Until the
-      engine pins ppy.SDL3-CS (milestone 7), the generator pins its SDL release itself. `mapping.js`
-      and `store.js` go with /input-check, not the tester, and the branches for sf6-input-check's
-      agent (`Store.detect`, `AgentSource`) are not ported.
+      engine pins ppy.SDL3-CS (milestone 7), the generator pins its SDL release itself. `store.js`
+      goes with /input-check, not the tester, and the branches for sf6-input-check's agent
+      (`Store.detect`, `AgentSource`) are not ported.
+- [ ] Mapping by hand, for a pad whose browser gives it no standard layout (Firefox on the Mac and
+      Chrome on Android did, in alpha 1): a guided "press A, now B" step, ported from
+      sf6-input-check's `mapping.js`, that names its raw buttons and axes, remembered by device
+      key. Recognition says which pad it is; only mapping says which raw button is which, and
+      that differs by browser and OS.
 - [ ] Vibration: the Gamepad API's `vibrationActuator`, WebHID's writes, and the engine's
       `rumble`, with the Bluetooth Sony warning.
 - [ ] Chatter detection, drift, gates and the rest of the tester, as components.
@@ -1181,10 +1187,13 @@ fallback where there is one.
 - [ ] **Deploys:** `just deploy-web` from CI once the repo is on GitHub, the same command as
       locally.
 
-### 8. Safari, Firefox and the phone layout
+### 8. Safari, phones and Firefox
 
-- [ ] Safari and Firefox quirks, and notices: Safari needs a click first, iOS hides most arcade
-      sticks.
+In the order of Targets: Safari on the Mac, then Safari on iPhone and iPad and Chrome on Android,
+then Firefox.
+
+- [ ] Browser quirks, and notices: Safari needs a click first, and reads pads only while its page
+      has focus; iOS hides most arcade sticks and keeps the Home button for itself.
 - [ ] A phone layout: one column, tap-to-read explanations instead of hover tooltips.
 - [ ] `just verify` runs `just test-e2e-all` from here on; WebKit and Firefox failures now block.
 

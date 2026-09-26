@@ -22,16 +22,22 @@
     unavailable: m.status_unavailable
   };
 
-  /** A controller's name as shown, with its number when another connected pad shares it. */
-  function title(name: string | undefined, number: number, numbered: boolean): string {
-    const shown = name ?? m.unnamed_controller();
+  /** A controller's name as shown, with its number when another connected pad shares it. A pad
+   * with no name is at least called XInput when the browser says it read it that way. */
+  function title(
+    name: string | undefined,
+    xinput: boolean,
+    number: number,
+    numbered: boolean
+  ): string {
+    const shown = name ?? (xinput ? m.xinput_controller() : m.unnamed_controller());
     return numbered ? m.controller_numbered({ name: shown, number: String(number) }) : shown;
   }
 
   // Only connects and disconnects are announced; announcing every press would drown the reader.
   // Each is its own element, so one that reads like the last is still announced.
-  function announce({ kind, name, number }: Announcement): string {
-    const shown = title(name, number, number > 1);
+  function announce({ kind, name, xinput, number }: Announcement): string {
+    const shown = title(name, xinput, number, number > 1);
     return kind === 'connected'
       ? m.controller_connected({ name: shown })
       : m.controller_disconnected({ name: shown });
@@ -64,9 +70,36 @@
   </div>
 
   {#each controllers.devices as controller (controller.info.id)}
-    {@const name = title(controller.info.name, controller.number, controllers.numbered(controller))}
+    {@const name = title(
+      controller.info.name,
+      controller.info.reported?.xinput === true,
+      controller.number,
+      controllers.numbered(controller)
+    )}
+    {@const reported = controller.info.reported}
     <article class="controller">
       <h3>{name}</h3>
+      <!-- What the source reported, verbatim, so a tester can copy it into a report. -->
+      <details class="reported">
+        <summary>{m.device_details()}</summary>
+        <dl>
+          {#if reported}
+            <dt>{m.details_id()}</dt>
+            <dd><code>{JSON.stringify(reported.id)}</code></dd>
+            <dt>{m.details_mapping()}</dt>
+            <dd><code>{JSON.stringify(reported.mapping)}</code></dd>
+            <dt>{m.details_counts()}</dt>
+            <dd>
+              {m.details_counts_value({
+                buttons: String(reported.buttons),
+                axes: String(reported.axes)
+              })}
+            </dd>
+          {/if}
+          <dt>{m.details_key()}</dt>
+          <dd><code>{controller.info.key}</code></dd>
+        </dl>
+      </details>
       <!-- A controller's left is on the left in every language. -->
       <ul class="buttons" dir="ltr" aria-label={m.controller_buttons({ name })}>
         {#each shownControls(controller.info) as { kind, index, control } (control.id)}
@@ -136,6 +169,23 @@
       font-family: ui-monospace, monospace;
       font-size: 0.75em;
       opacity: 0.75;
+    }
+
+    .reported {
+      margin-block-end: 0.75rem;
+      font-size: 0.85em;
+    }
+
+    .reported dl {
+      display: grid;
+      grid-template-columns: max-content 1fr;
+      gap: 0.2rem 0.75rem;
+      margin-block: 0.4rem 0;
+    }
+
+    .reported dd {
+      margin: 0;
+      overflow-wrap: anywhere;
     }
 
     .visually-hidden {

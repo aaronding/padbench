@@ -103,6 +103,8 @@ export interface Announcement {
   id: number;
   kind: 'connected' | 'disconnected';
   name: string | undefined;
+  /** Read through XInput, which gives no name. */
+  xinput: boolean;
   /** The controller's number, shown when it is above 1. */
   number: number;
 }
@@ -144,8 +146,15 @@ export class Controllers implements InputSink {
   }
 
   #announce(kind: Announcement['kind'], controller: Controller): void {
-    const { name } = controller.info;
-    this.announcements.push({ id: this.#announced++, kind, name, number: controller.number });
+    const { name, reported } = controller.info;
+    const xinput = reported?.xinput === true;
+    this.announcements.push({
+      id: this.#announced++,
+      kind,
+      name,
+      xinput,
+      number: controller.number
+    });
     if (this.announcements.length > ANNOUNCEMENTS_KEPT) this.announcements.shift();
   }
 
