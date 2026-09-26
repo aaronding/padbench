@@ -411,8 +411,9 @@ padbench/
       lib/
         input/          sources behind one contract (contract.ts): Gamepad API, keyboard,
                         engine (Tauri), recorded (tests), WebHID (later)
-        model/          named controls, layouts, controller models, diagnostics
-        ui/             Svelte components
+        model/          named controls and label sets (controls.ts), layouts, controller
+                        models, diagnostics
+        ui/             Svelte components; the controller drawings in ui/pad/
         styles/         tokens, skins, base, components
         paraglide/      compiled messages, written by just gen and ignored
     static/             favicons, _headers, models.json, anything served as it is; just gen
@@ -491,8 +492,7 @@ them.
      way, or the browser stopped reporting while the tab was hidden), the source says from when to
      when, and whether button changes may be among what was lost, so no panel bridges it silently.
 3. **Measurements:** the report rate with its kind, and the window it covers.
-4. **Commands** from the UI to the source: rumble, later the light bar, keyboard capture on and
-   off.
+4. **Commands** from the UI to the source: rumble, the light test, keyboard capture on and off.
 
 **Timestamps** are microseconds on one clock per session. Web sources use `performance.now()`.
 The Gamepad API source uses `Gamepad.timestamp` only after its unit has been checked in each
@@ -619,14 +619,14 @@ same TypeScript objects directly.
   times per window, so thinning keeps at most 28% of its rows, and one in 32 while nothing moves.
 - **`rate`** once a second per controller, counted by the engine before thinning.
 - **`removed`**, **`log`** and **`gap`** (sent when a bounded queue had to drop thinned rows).
-- **Commands** on stdin: `attach`, `detach`, `clock`, `stream` (full or thinned), `rumble`,
-  `replay` (by engine time, not by a remembered `seq`), `keyboard` and `enhanced` (the opt-in
-  Bluetooth Sony full mode). A command with a `req` number gets exactly one answer carrying it:
-  `ack {req, ok, code}`, with one list of reason codes shared by TypeScript and C#, except that
-  an accepted `attach` is answered by its snapshot and an accepted `clock` by a `clock` line
-  with the engine's time. A rejected command whose `req` cannot be read gets a `log` line with
+- **Commands** on stdin: `attach`, `detach`, `clock`, `stream` (full or thinned), `rumble`, `light`
+  (see Light test), `replay` (by engine time, not by a remembered `seq`), `keyboard` and `enhanced`
+  (the opt-in Bluetooth Sony full mode). A command with a `req` number gets exactly one answer
+  carrying it: `ack {req, ok, code}`, with one list of reason codes shared by TypeScript and C#,
+  except that an accepted `attach` is answered by its snapshot and an accepted `clock` by a `clock`
+  line with the engine's time. A rejected command whose `req` cannot be read gets a `log` line with
   the code instead. The page can send only the contract's page commands (`clock` now; `stream`,
-  `rumble`, `replay`, `keyboard` and `enhanced` later), through the host's `engine_send`,
+  `rumble`, `light`, `replay`, `keyboard` and `enhanced` later), through the host's `engine_send`,
   which parses each into a closed enum and writes that, never the page's string.
 - **Replay buffers:** every button change (plus stick-direction changes and trigger threshold
   crossings) for the whole session, up
@@ -669,8 +669,9 @@ What follows for the design:
 - **"Presents as", not "is".** The device panel says, for example, "presents as a Razer Panthera
   (PS4 mode)", and says it is GP2040-CE when the name gives it away. The engine can read the USB
   name; in Chrome it is usually in `Gamepad.id`.
-- **Layout by hand, remembered per device.** Nothing in a PS4-mode id says the board is a hitbox,
-  so the layout picker (stick, hitbox, pad) matters, and the choice is kept for that device.
+- **Layout by hand, remembered per device.** Nothing in a PS4-mode id says the board is leverless,
+  so the layout picker (pad, arcade stick, leverless, leverless with keyboard keys) matters, and
+  the choice is kept for that device.
 - **Missing buttons are "not seen yet", never "broken"** for a board presenting as a controller
   with more buttons than it has, such as a PS4-mode board with no touchpad.
 - **Each mode gets the source that fits it:** HID modes get true report rates in the engine and in
@@ -722,8 +723,8 @@ controllers it can read, the page offers **advanced mode** for that controller.
   already approved, with no picker. For some devices Chrome forgets when they are unplugged. The
   user can revoke it in site settings.
 - **What it adds:** touchpad, gyro and accelerometer, battery, the true report rate, and a raw
-  report view, for Sony, Switch and most generic HID pads. Later, writes such as the light bar and
-  rumble details.
+  report view, for Sony, Switch and most generic HID pads. Later, writes: the light test (see Light
+  test) and rumble details.
 - **Not offered for Xbox pads,** which WebHID mostly cannot reach, nor in Safari and Firefox, which
   have no WebHID. The option only appears when `navigator.hid` exists.
 - **Sony pads over Bluetooth:** reading their full report switches the pad out of its reduced
@@ -735,6 +736,30 @@ controllers it can read, the page offers **advanced mode** for that controller.
 - **Shared decoders:** `shared/fixtures/hid/<vid-pid>-<bus>/` holds captured reports and the
   controls they should produce, run in both Vitest and the C# tests, so the WebHID decoder and the
   engine's cannot drift apart.
+
+### Light test
+
+A controller never reports what its lights show: the computer or the controller's own firmware
+sets them, and nothing reads them back. So padbench does not claim to read a light's state. It
+shows which lights a pad has, and offers an opt-in test that sets them while the user looks.
+
+- **What a pad has:** the device panel says whether a pad has an RGB light (DualSense, DualShock 4)
+  and player lights (DualSense, Switch Pro), from SDL3's capability properties in the app, and from
+  the model in WebHID advanced mode. For XInput pads it shows the player number (1 to 4), which is
+  the quarter an Xbox 360 pad's ring lights.
+- **The test:** a button per light, never automatic. The RGB light steps through red, green, blue
+  and white, a second or so each; player lights count through their patterns. The user answers
+  whether they saw it, and the answer shows with the other results.
+- **Where:** in the app through the engine's `light` command, which calls SDL's LED functions; on
+  the website only in WebHID advanced mode, which writes the pad's output report. Chrome's Gamepad
+  API has no lights.
+- **Put back afterwards:** SDL starts with the player and home lights off (see Read-only unless
+  asked). The test restores that state when it ends, and when the page or the engine goes away
+  mid-test, the engine's exit path turns the lights off.
+- **Bluetooth Sony pads** get the same warning as rumble, since writing to one switches it to its
+  full mode until it is powered off.
+- **Not offered:** Xbox pads, whose guide light Windows runs, and RGB rings on third-party pads,
+  which only the maker's firmware or app controls.
 
 ### Engine backends by platform
 
@@ -794,8 +819,9 @@ Our own small CSS framework, a design system rather than a library.
 
 - **Two layers of tokens.** Palette tokens are raw colours (`--violet-500`). Meaning tokens are
   what components use: `--bg`, `--surface`, `--text`, `--accent`, `--good`, `--warn`, `--bad`, and
-  for the controller drawing `--pad-body`, `--pad-edge`, `--pad-button`, `--pad-lit`. Components
-  use only meaning tokens, so no component knows skins exist.
+  for the controller drawing `--pad-body`, `--pad-edge`, `--pad-button`, `--pad-label`, `--pad-lit`,
+  `--pad-lit-label`, `--pad-direction` and `--pad-direction-label`. Components use only meaning
+  tokens, so no component knows skins exist.
 - **Cascade layers** make precedence explicit: `@layer reset, tokens, base, components, utilities`.
   Svelte's scoped component styles sit outside every layer, and unlayered styles beat all layers,
   so component styles are wrapped in `@layer components`. Otherwise a utility could never override
@@ -836,6 +862,78 @@ Details:
 Starting set: **Default** (a dark look taken from sf6-input-check, plus a light version) and **High
 contrast**, which doubles as an accessibility feature. More skins later; the system costs the same
 with two or ten.
+
+### Controller drawings
+
+The tester draws the controller in the player's hands, so every press shows where it happened.
+The drawings are padbench's own, in one flat style with soft depth and angular shapes to match the
+sharp corners of the rest of the UI, rather than the ones in sf6-input-check: straight edges, small
+cut corners on rectangles, and trapezoid triggers. Buttons, sticks and the lever's ball stay round,
+as the real parts are. They depend on nothing but the named controls, so they are built ahead of the
+rest of the tester (see Milestones).
+
+| Drawing | For | Shows |
+|---|---|---|
+| **Pad, Xbox labels** | Xbox-style pads, and pads with no known model | Offset sticks, a cross d-pad on a round disc, a large guide button at the top with back and start below it and a small `misc1` bar under them; and on every pad, four face buttons, shoulders and analog triggers |
+| **Pad, Nintendo labels** | Switch Pro-style pads | Offset sticks, a cross d-pad, − and + at the top with capture below − and home below + |
+| **Pad, PlayStation labels** | PlayStation-style pads | Sticks side by side below, a d-pad of four separate buttons pointing inward, a touchpad narrowing towards the bottom with create and options standing beside it as slim bars, guide between the sticks with mute as a slim bar at their lower edge |
+| **Arcade stick** | Sticks with a lever | A lever in a square gate, a short bar on each side that lights for the direction the stick reports, the direction in numpad notation on the ball, eight buttons, back, guide, start, both stick clicks |
+| **Leverless** | All-button boards, in the common all-button layout | Left and down level, right lower and right beside the eight buttons, a larger up button below between the hands, the direction in numpad notation, and the rest as the arcade stick |
+| **Leverless, keyboard keys** | Boards with the directions on keyboard switches, such as the Mixbox | The directions as arrow keys, up straight above down, the cluster turned slightly clockwise, the direction in numpad notation below them, and the rest as the arcade stick |
+
+- **Layout and labels come separately.** The layout comes from the detected model, or from the
+  layout picker (pad, arcade stick, leverless, leverless with keyboard keys), remembered per
+  device. Nothing a keyboard-key board reports sets it apart from other leverless boards, so only
+  the picker chooses that layout, and the UI names it by its keys, not by any product. The labels
+  come from the label set, Xbox, PlayStation or Nintendo, taken from the model or from the mode
+  the board presents as. A leverless board in PS4 mode shows □ △ R1 L1 on its buttons.
+- **A pad is drawn for its labels.** Each label set's pad borrows its family's layout: where the
+  sticks, d-pad and small buttons sit, and the kind of d-pad. It never borrows the family's look:
+  all three share one neutral outline, the same angular style and neutral colours, no logos, no
+  coloured face buttons. The layout is what players recognise; an outline would be the part that
+  copies a family's design, and wrong for the many third-party pads that carry a family's labels
+  in a body of their own. The three are one component fed from one table (`pads.ts`).
+- **The eight buttons** follow the common arcade layout on the arcade stick: a top row that curves
+  with the fingers, and a bottom row set slightly left of it. The leverless boards use the common
+  all-button layout, measured from a real board: closer together, with the bottom row almost
+  straight under the top. Both map as fight sticks map them: `west` `north` `right_shoulder`
+  `left_shoulder` on top, `south` `east` `right_trigger` `left_trigger` below.
+- **No brand imitation:** labels in one neutral colour, not coloured face buttons; the guide
+  button is a plain ring, never a console logo. PlayStation's symbols and the small function
+  buttons' icons are drawn as shapes, so they look the same in every system font.
+- **Built once, changed through the DOM.** Inline SVG in Svelte components in
+  `web/src/lib/ui/pad/`. Every control is an element with `data-control="south"` (and so on);
+  live input sets the class `pressed` on it, `--x` and `--y` (−1 to 1) on the element with
+  `data-stick` to move a stick or the lever, and `--value` (0 to 1) on a trigger to fill it. No
+  transitions: the drawing shows the input as it is.
+- **Moved is not clicked.** A stick or lever off centre (past the deadzone) takes the class
+  `moved`, which lights a stick's gate ring and leaves the knob unlit; a stick click lights the
+  knob itself. Both can show at once. The lever has no click, so moving it lights its ball's
+  border.
+- **The lever's directions are four bars around its gate,** each lit on its own, as the stick
+  reports them: a diagonal lights two bars, and left and right held together light both, which
+  the SOCD check needs to see.
+- **Directions stand out** on arcade sticks and leverless boards, as they do on the boards
+  themselves: the lever's ball, the direction buttons and the direction keys take the direction
+  colour, red by default. Pads keep a plain d-pad. Pressed, a direction turns the lit colour like
+  any control. The drawing never shows errors, so red there cannot be read as one.
+- **Numpad notation** on the lever's ball, and in a small box below a leverless board's
+  directions: the direction as fighting-game players write it, 1 to 9 with 5 for neutral, for a
+  player facing right. Opposite directions held together cancel in the readout, while the bars
+  or buttons show what was actually held. The digit comes from `numpad()` in
+  `web/src/lib/model/notation.ts`, and it is the drawing's only text that live input changes.
+- **Pressed without colour:** a pressed control is lit, pushed in, and outlined more heavily.
+- **Readable when small:** the drawing is a size container, and when it is narrower than 480
+  pixels, as in the phone layout, its stick labels grow, and the small buttons (back, start,
+  guide, the stick clicks, the lever's lamps) grow whole, icon and all. They are spaced so the
+  grown buttons never touch.
+- **Colours only through the `--pad-*` tokens,** with every other shade mixed from them with
+  `color-mix()`. In forced-colors mode they become system colours.
+- **Outside the accessibility tree** (`aria-hidden`), since the controls table beside it serves
+  screen readers, and always left to right.
+- **The named controls and label sets** live in `web/src/lib/model/controls.ts`, which the port of
+  sf6-input-check's model code builds on. A test checks that every drawing carries each of its
+  controls exactly once.
 
 ### Accessibility
 
@@ -968,7 +1066,9 @@ Until then, bugs are reported without telemetry: a global error handler shows a 
   gyro, battery) lasts until they are powered off and changes what a running game sees, so it must
   be opt-in with a warning. SDL3 does this by default to every pad it opens, so the engine sets
   `SDL_HINT_JOYSTICK_ENHANCED_REPORTS` to `auto` before `SDL_Init`. The `enhanced` command opts
-  one pad in, and rumble on a Bluetooth Sony pad gets the same warning.
+  one pad in, and rumble and the light test on a Bluetooth Sony pad get the same warning.
+- **Lights can be set, never read.** No API reports what a controller's lights show, and RGB
+  rings on third-party pads are out of reach entirely (see Light test).
 
 ## Milestones
 
@@ -1084,14 +1184,20 @@ it shows in a browser what otherwise needs the app. See WebHID: opt-in advanced 
 - [ ] The comparison view: the same pad through the Gamepad API and WebHID side by side, linked by
       vendor and product id, asking the user when two identical pads make that ambiguous.
 - [ ] A raw report view.
+- [ ] The light test in advanced mode (see Light test).
 - [ ] **Done when** a DualSense, a DualShock 4 and a Switch Pro Controller each show every control,
       their true report rate and their extras through WebHID in Chrome, and the comparison view
       shows each beside its Gamepad API reading.
 
 ### 5. Pad designs
 
-- [ ] The pad designs made in another session, merged in: the controller drawing, built once as
-      SVG and changing classes, never rebuilt, with its controls named by the contract's ids.
+- [x] The controller drawings (see Controller drawings), designed in another session and merged
+      in: the drawings in `web/src/lib/ui/pad/`, the label sets in
+      `web/src/lib/model/controls.ts`, and the test that each drawing carries its controls once.
+- [ ] The drawings driven by live input on the tester page, with the layout picker (pad, arcade
+      stick, leverless, leverless with keyboard keys), remembered per device. Reviewed in light and
+      dark, pressed and at rest, and at phone width, where the stick labels and the small buttons
+      grow.
 - [ ] The CSS framework they need: tokens, layers, mode switching, the Default and High contrast
       skins in light and dark, RTL-safe from the first line, and the "browser too old" notice.
 - [ ] The accessible controls table beside the drawing, a pressed state that does not rely on
@@ -1154,8 +1260,8 @@ fallback where there is one.
       fixtures as WebHID.
 - [ ] SDL3 for discovery and identity facts, read-only, with its hints set. A USB capture shows
       the engine sends nothing to an idle pad.
-- [ ] Thinning on output, the `stream` command and the thinning fixture; `enhanced` with the
-      Bluetooth Sony warning.
+- [ ] Thinning on output, the `stream` command and the thinning fixture; `light` (the light test,
+      with the lights put back afterwards) and `enhanced`, with the Bluetooth Sony warning.
 - [ ] GameInput: does Windows' built-in copy work without `GameInputRedist.msi`, and does it give
       Xbox pads a true rate? If not, the Known limits wording stands.
 - [ ] The keyboard source, with its safeguards.
