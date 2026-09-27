@@ -667,9 +667,11 @@ same TypeScript objects directly.
   carrying it: `ack {req, ok, code}`, with one list of reason codes shared by TypeScript and C#,
   except that an accepted `attach` is answered by its snapshot and an accepted `clock` by a `clock`
   line with the engine's time. A rejected command whose `req` cannot be read gets a `log` line with
-  the code instead. The page can send only the contract's page commands (`clock` now; `stream`,
+  the code instead. The page can send only the contract's page commands (`clock` and `stream` now;
   `rumble`, `light`, `replay`, `keyboard` and `enhanced` later), through the host's `engine_send`,
-  which parses each into a closed enum and writes that, never the page's string.
+  which parses each into a closed enum and writes that, never the page's string. An accepted
+  `stream` sends the device's pending batch, then its `device` line with the new stream, then the
+  `ack`.
 - **Replay buffers:** every button change (plus stick-direction changes and trigger threshold
   crossings) for the whole session, up
   to a byte cap, so a tray session's SF6 check is not limited to its last minute; and 60 seconds
@@ -1484,7 +1486,7 @@ contract and Engine messages.
       through SetupAPI and read through `hid.dll`, every report timestamped as it arrives, the
       true report rate, and the reports decoded as above; tested with a DualSense, whose rates
       match WebHID's.
-- [ ] Thinning on output, the `stream` command and the thinning fixture, so a pad at up to 8 kHz
+- [x] Thinning on output, the `stream` command and the thinning fixture, so a pad at up to 8 kHz
       crosses the pipe within its budget.
 - [ ] Touch, motion and battery in the contract, as rows declared on the device like its axes,
       read from the DualSense by WebHID and by the engine. Their panels come in milestone 6.

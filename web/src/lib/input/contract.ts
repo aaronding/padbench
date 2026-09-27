@@ -338,7 +338,7 @@ export interface InputSource {
 // engine ship together in the app, so this costs nothing there.
 
 /** The protocol this UI speaks, as `major.minor`. */
-export const PROTOCOL = '0.2';
+export const PROTOCOL = '0.3';
 export const PROTOCOL_PATTERN = /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/;
 
 /**
@@ -365,7 +365,7 @@ export const MAX_COMMAND_BYTES = 4096;
  * one to page time (`Micros`) before anything else sees it. */
 export type EngineMicros = number;
 
-/** A device's stream: `thinned` unless a panel asked for every sample (later). */
+/** A device's stream: `thinned` unless a panel asked for every sample with `stream`. */
 export const STREAMS = ['thinned', 'full'] as const;
 
 export const LOG_LEVELS = ['info', 'warn', 'error'] as const;
@@ -421,7 +421,7 @@ export interface DeviceMessage extends WireLine {
   caps: Capabilities;
   state: { held: number[]; axes: number[] };
   n: number;
-  /** `thinned` unless a panel asked this device for its full stream (later). */
+  /** `thinned` unless a panel asked this device for its full stream (see `StreamCommand`). */
   stream: (typeof STREAMS)[number];
   /** A HID device's report descriptor, as a HID reader sees it. Part of the declaration. */
   hid?: HidDescription;
@@ -565,8 +565,22 @@ export interface ClockCommand {
   req: number;
 }
 
+/**
+ * Ask for one device's full stream, every axis row as read, or its thinned one again (see Engine
+ * messages in docs/plan.md). The engine sends the device's pending batch, then a `device` line
+ * with the new `stream`, then the `ack`; while detached it only acks, and every attach resets
+ * each device to thinned. A device the engine does not have is rejected with `invalid_command`.
+ */
+export interface StreamCommand {
+  type: 'stream';
+  req: number;
+  /** The engine's own id for the device, as its `device` line gives it. */
+  id: number;
+  stream: (typeof STREAMS)[number];
+}
+
 /** What a page may send, through ENGINE_SEND. */
-export type PageCommand = ClockCommand;
+export type PageCommand = ClockCommand | StreamCommand;
 
 /** What only the host writes. */
 export type HostCommand = AttachCommand | DetachCommand;

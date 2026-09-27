@@ -9,7 +9,7 @@ public static class EngineProtocol
 {
     /// <summary>The protocol this engine speaks, as <c>major.minor</c>: the contract's
     /// <c>PROTOCOL</c>.</summary>
-    public const string Version = "0.2";
+    public const string Version = "0.3";
 
     /// <summary>The longest command line the engine reads, in bytes before its LF; a CR
     /// counts.</summary>

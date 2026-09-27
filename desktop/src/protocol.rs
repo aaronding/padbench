@@ -12,7 +12,22 @@ use serde_json::Value;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum PageCommand {
-    Clock { req: u32 },
+    Clock {
+        req: u32,
+    },
+    Stream {
+        req: u32,
+        id: u64,
+        stream: StreamMode,
+    },
+}
+
+/// A device's stream: every axis row, or the engine's thinned ones.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StreamMode {
+    Thinned,
+    Full,
 }
 
 /// What only the host writes: a page never chooses when the engine starts or stops sending to it.
@@ -143,7 +158,7 @@ mod tests {
 
     #[test]
     fn reads_page_commands_and_writes_host_commands_as_the_samples_do() {
-        let mut seen = [0; 3];
+        let mut seen = [0; 4];
         for (name, lines) in samples("commands") {
             for line in lines {
                 let value: Value = serde_json::from_str(&line)
@@ -157,6 +172,13 @@ mod tests {
                         let command = parse_line(&line)
                             .unwrap_or_else(|e| panic!("{name}: refused {line}: {e:?}"));
                         assert_eq!(command, PageCommand::Clock { req: req.unwrap() });
+                        let written: Value = serde_json::from_str(&command_line(&command)).unwrap();
+                        assert_eq!(written, value, "{name}: {line}");
+                    }
+                    Some("stream") => {
+                        seen[3] += 1;
+                        let command = parse_line(&line)
+                            .unwrap_or_else(|e| panic!("{name}: refused {line}: {e:?}"));
                         let written: Value = serde_json::from_str(&command_line(&command)).unwrap();
                         assert_eq!(written, value, "{name}: {line}");
                     }
@@ -182,7 +204,7 @@ mod tests {
         }
         assert!(
             seen.iter().all(|&n| n > 0),
-            "clock, attach, detach: {seen:?}"
+            "clock, attach, detach, stream: {seen:?}"
         );
     }
 

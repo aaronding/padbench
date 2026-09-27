@@ -63,6 +63,9 @@ public sealed class EngineSession(
             case AcceptedCommand { Command: ClockCommand clockCommand }:
                 output.Send(new ClockMessage { Req = clockCommand.Req, T = line.ReadAt });
                 break;
+            case AcceptedCommand { Command: StreamCommand stream }:
+                SetStream(stream);
+                break;
             case RejectedCommand { Req: uint req } rejected:
                 output.Send(new AckMessage { Req = req, Ok = false, Code = rejected.Code });
                 break;
@@ -258,6 +261,34 @@ public sealed class EngineSession(
         {
             output.Send(standing with { });
         }
+    }
+
+    /// <summary>
+    /// Sets a device's stream. Its pending batch goes first, sent as the stream it was read for,
+    /// so everything before the device line comes before it; then the device line with the new
+    /// stream, and the ack. While detached only the ack goes, and the next attach resets it.
+    /// </summary>
+    private void SetStream(StreamCommand command)
+    {
+        Device? device = _devices.Find(device => device.Id == command.Id);
+        if (device is null)
+        {
+            output.Send(new AckMessage { Req = command.Req, Ok = false, Code = ReasonCode.InvalidCommand });
+            return;
+        }
+
+        if (_attached && device.Stream != command.Stream)
+        {
+            SendBatch(device, clock.Now);
+            device.Stream = command.Stream;
+            output.Send(Declare(device));
+        }
+        else
+        {
+            device.Stream = command.Stream;
+        }
+
+        output.Send(new AckMessage { Req = command.Req, Ok = true, Code = ReasonCode.Ok });
     }
 
     private void Detach()
