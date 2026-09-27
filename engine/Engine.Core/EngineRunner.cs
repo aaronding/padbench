@@ -98,7 +98,7 @@ public static class EngineRunner
         {
             try
             {
-                _backend?.Start(_session);
+                _backend?.Start(_session, _wake);
                 while (true)
                 {
                     // Read together, so a stop is only seen once every line posted before it has

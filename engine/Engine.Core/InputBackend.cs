@@ -15,9 +15,12 @@ public interface IInputBackend : IDisposable
     /// </summary>
     void WaitForPoll(WaitHandle wake);
 
-    /// <summary>Sets the backend up, logging what it found, such as which DLL it reads
-    /// through.</summary>
-    void Start(IBackendSink sink);
+    /// <summary>
+    /// Sets the backend up, logging what it found, such as which DLL it reads through. A backend
+    /// that reads on threads of its own sets <paramref name="wake"/> when input arrives, so the
+    /// loop polls it at once rather than at the next poll the first backend paces.
+    /// </summary>
+    void Start(IBackendSink sink, EventWaitHandle wake);
 
     /// <summary>Reads every device once.</summary>
     void Poll(IBackendSink sink);
@@ -46,6 +49,9 @@ public sealed record DeviceDescription
     public required AxisInfo[] Axes { get; init; }
 
     public required Capabilities Caps { get; init; }
+
+    /// <summary>A HID device's report descriptor, as the HID reader sees it.</summary>
+    public HidDescription? Hid { get; init; }
 }
 
 /// <summary>Where a backend reports devices and input: the session. Every time is engine time,
@@ -63,6 +69,13 @@ public interface IBackendSink
     /// </summary>
     void Input(long id, long t, ReadOnlySpan<ButtonChange> changes, ReadOnlySpan<long> axes, int reports);
 
+    /// <summary>
+    /// A raw input report the device sent at <paramref name="t"/>: its report id, and the bytes
+    /// after the id. Batches carry the latest of each report id; the report rate counts through
+    /// <see cref="Input"/>, not here.
+    /// </summary>
+    void Report(long id, long t, byte reportId, ReadOnlySpan<byte> data);
+
     /// <summary>The device is gone. Its id is never used again.</summary>
     void RemoveDevice(long id, long t);
 
@@ -72,4 +85,38 @@ public interface IBackendSink
     /// attach.
     /// </summary>
     void Log(LogLevel level, string message, ReasonCode? code = null, bool standing = false);
+}
+
+/// <summary>
+/// Several backends read as one, such as XInput and HID on Windows: each is started, polled and
+/// disposed in turn. The first paces the loop; the others read on threads of their own and wake it
+/// when input arrives.
+/// </summary>
+public sealed class CompositeBackend(params IInputBackend[] backends) : IInputBackend
+{
+    public void WaitForPoll(WaitHandle wake) => backends[0].WaitForPoll(wake);
+
+    public void Start(IBackendSink sink, EventWaitHandle wake)
+    {
+        foreach (IInputBackend backend in backends)
+        {
+            backend.Start(sink, wake);
+        }
+    }
+
+    public void Poll(IBackendSink sink)
+    {
+        foreach (IInputBackend backend in backends)
+        {
+            backend.Poll(sink);
+        }
+    }
+
+    public void Dispose()
+    {
+        foreach (IInputBackend backend in backends)
+        {
+            backend.Dispose();
+        }
+    }
 }
