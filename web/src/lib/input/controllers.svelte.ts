@@ -9,6 +9,7 @@ import { SecretSequence } from '$lib/model/secret';
 import { TriggerState } from '$lib/model/triggers';
 import type {
   AxisRow,
+  BatteryState,
   DeviceId,
   DeviceInfo,
   DeviceState,
@@ -24,6 +25,32 @@ import type {
 
 /** How long `Controller.samples` counts rows over, in microseconds. */
 const SAMPLES_WINDOW_US = 1_000_000;
+
+/** Counts rows as they reach the page, by their times: how many came a second, over about a
+ * second of them. */
+class RowCount {
+  /** The first row's time in the second being counted, and the rows since. */
+  #from: Micros | undefined;
+  #counted = 0;
+
+  /** Counts one row at `t`, and once a second of rows has gone by, returns how many a second. */
+  count(t: Micros): number | undefined {
+    let perSecond: number | undefined;
+    if (this.#from === undefined) this.#from = t;
+    else if (t - this.#from >= SAMPLES_WINDOW_US) {
+      perSecond = Math.round((this.#counted * 1_000_000) / (t - this.#from));
+      this.#from = t;
+      this.#counted = 0;
+    }
+    this.#counted++;
+    return perSecond;
+  }
+
+  reset(): void {
+    this.#from = undefined;
+    this.#counted = 0;
+  }
+}
 
 /** One connected device as the UI sees it. */
 export class Controller {
@@ -42,6 +69,14 @@ export class Controller {
   /** Axis rows received a second, as they reached the page, after any thinning: measured over
    * about a second of rows, by their times. Undefined until a second of rows has come. */
   samples: number | undefined = $state.raw();
+  /** The same for motion rows, from a device that declares motion. */
+  motionSamples: number | undefined = $state.raw();
+  /** The latest touch and motion values, a row's without its time, and the battery's reading,
+   * from a device that declares them. Set once a batch, for the debugging details until their
+   * panels come (milestone 6). */
+  touch: readonly number[] | undefined = $state.raw();
+  motion: readonly number[] | undefined = $state.raw();
+  battery: BatteryState | undefined = $state.raw();
   /** The latest report of each report id, as the device sent it, from a source that sees them.
    * Not reactive: the raw report view reads it on its own frame. */
   // eslint-disable-next-line svelte/prefer-svelte-reactivity
@@ -57,9 +92,9 @@ export class Controller {
   /** Set when input went missing: even when only axis rows were lost, they may have held a
    * trigger's crossings, so the next state is taken as it is. */
   #lost = false;
-  /** The first row's time in the second being counted, and the rows since. Not reactive. */
-  #countFrom: Micros | undefined;
-  #counted = 0;
+  /** Counts the axis and motion rows for `samples` and `motionSamples`. Not reactive. */
+  #axisRows = new RowCount();
+  #motionRows = new RowCount();
 
   constructor(info: DeviceInfo, state: DeviceState, number: number) {
     this.number = number;
@@ -69,6 +104,14 @@ export class Controller {
     this.triggers = $state(pressedTriggers(info, this.#triggerState));
     this.axes = [...state.axes];
     this.changeCount = state.changeCount;
+    this.#takeExtras(state);
+  }
+
+  /** Takes the touch, motion and battery a device's state gives, or none. */
+  #takeExtras(state: DeviceState): void {
+    this.touch = state.touch;
+    this.motion = state.motion;
+    this.battery = state.battery;
   }
 
   /** Takes a new description and an authoritative state, replacing what was built up. A trigger
@@ -82,11 +125,12 @@ export class Controller {
     this.triggers = pressedTriggers(info, this.#triggerState);
     this.axes = [...state.axes];
     this.changeCount = state.changeCount;
+    this.#takeExtras(state);
     // A new description can mean other reports, such as a Bluetooth pad's full ones.
     this.reports.clear();
     // Or another stream, whose rows are counted afresh.
-    this.#countFrom = undefined;
-    this.#counted = 0;
+    this.#axisRows.reset();
+    this.#motionRows.reset();
   }
 
   /** Input went missing. */
@@ -98,20 +142,28 @@ export class Controller {
    * batch still counts; only the last is kept as the axes' latest values. */
   takeRows(rows: readonly AxisRow[]): void {
     for (const row of rows) if (this.#triggerState.sample(row, 1)) this.#syncTriggers();
-    for (const row of rows) this.#count(row[0]);
+    for (const row of rows) {
+      const perSecond = this.#axisRows.count(row[0]);
+      if (perSecond !== undefined) this.samples = perSecond;
+    }
     const last = rows[rows.length - 1];
     if (last) for (let i = 1; i < last.length; i++) this.axes[i - 1] = last[i];
   }
 
-  /** Counts one row at `t`, and once a second of rows has gone by, sets `samples` from them. */
-  #count(t: Micros): void {
-    if (this.#countFrom === undefined) this.#countFrom = t;
-    else if (t - this.#countFrom >= SAMPLES_WINDOW_US) {
-      this.samples = Math.round((this.#counted * 1_000_000) / (t - this.#countFrom));
-      this.#countFrom = t;
-      this.#counted = 0;
+  /** Takes a batch's touch and motion rows and battery reading: only the latest of each is
+   * kept, and the motion rows are counted. */
+  takeExtras(batch: InputBatch): void {
+    const touch = batch.touch?.at(-1);
+    if (touch) this.touch = touch.slice(1);
+    const motion = batch.motion;
+    if (motion && motion.length > 0) {
+      for (const row of motion) {
+        const perSecond = this.#motionRows.count(row[0]);
+        if (perSecond !== undefined) this.motionSamples = perSecond;
+      }
+      this.motion = motion[motion.length - 1].slice(1);
     }
-    this.#counted++;
+    if (batch.battery) this.battery = { level: batch.battery.level, status: batch.battery.status };
   }
 
   /** Writes the triggers that flipped, and only those, to the reactive state. */
@@ -271,6 +323,7 @@ export class Controllers implements InputSink {
     }
     controller.changeCount = batch.firstChange + batch.buttons.length;
     controller.takeRows(batch.axes);
+    controller.takeExtras(batch);
     for (const report of batch.reports ?? []) {
       controller.reports.set(report.id, report);
       controller.recorder?.(report);

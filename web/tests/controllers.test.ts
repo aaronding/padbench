@@ -28,6 +28,8 @@ interface FakeEngine {
   report(id: number, data: string): void;
   /** Sends `count` rows of the pad at rest, `stepUs` apart, in one batch. */
   still(count: number, stepUs: number): void;
+  /** Sends a touch row's and a motion row's values, now, and a battery reading. */
+  extras(touch: number[], motion: number[], level: number, status: string): void;
   /** The streams the page asked for, in order. */
   asked: string[];
 }
@@ -249,6 +251,20 @@ async function fakeEngine(page: Page, declaration = xinputDevice()): Promise<voi
       },
       report(id, data) {
         send({ type: 'batch', id: 1, n: changes, b: [], a: [], r: [{ t: engineNow(), id, data }] });
+      },
+      extras(touch, motion, level, status) {
+        const t = engineNow();
+        const p = { t, level, status };
+        send({
+          type: 'batch',
+          id: 1,
+          n: changes,
+          b: [],
+          a: [],
+          c: [[t, ...touch]],
+          m: [[t, ...motion]],
+          p
+        });
       }
     };
   }, declaration);
@@ -444,6 +460,42 @@ test('a pad read through the Gamepad API has no thinning to turn off', async ({ 
   await expect(page.getByText('What the source reported')).toBeVisible();
   await expect(page.getByRole('checkbox')).toHaveCount(0);
   await expect(page.getByText('Samples received')).toHaveCount(0);
+  // Nor any touchpad, motion or battery, which the Gamepad API never gives.
+  for (const extra of ['touch', 'motion', 'battery']) {
+    await expect(page.locator(`[data-${extra}]`)).toHaveText('Not read through this source');
+  }
+});
+
+test("the debugging details show an engine DualSense's touchpad, motion and battery", async ({
+  page
+}) => {
+  await page.addInitScript(() => localStorage.setItem('padbench.details', '1'));
+  await fakeEngine(page, hidDevice());
+  await page.goto('/');
+  const card = page.locator('article.controller');
+  // The state the sample gives, from the USB capture's pad at rest: no finger down, lying still
+  // near 1 g, and the battery full at 9 of 10.
+  await expect(card.locator('[data-touch]')).toHaveText('No finger');
+  await expect(card.locator('[data-motion]')).toHaveText(
+    'Gyroscope -0.2, -2.6, -2.3 °/s; accelerometer 0.10, 0.87, -0.46 g'
+  );
+  await expect(card.locator('[data-battery]')).toHaveText('Level 9 of 10, full');
+  await expect(card.locator('[data-motion-samples]')).toHaveText('Counting…');
+
+  // A finger lands, the pad turns, and it starts charging.
+  await page.evaluate(() =>
+    (window as unknown as Fakes).fakeEngine.extras(
+      [4, 968, 661, -1, 0, 0],
+      [1638, 0, 0, 0, 0, -8192, 1],
+      7,
+      'charging'
+    )
+  );
+  await expect(card.locator('[data-touch]')).toHaveText('Finger 4 at 968, 661');
+  await expect(card.locator('[data-motion]')).toHaveText(
+    'Gyroscope 100.0, 0.0, 0.0 °/s; accelerometer 0.00, 0.00, -1.00 g'
+  );
+  await expect(card.locator('[data-battery]')).toHaveText('Level 7 of 10, charging');
 });
 
 test('an Xbox pad lists the same controls in the same order from both sources', async ({

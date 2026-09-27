@@ -430,7 +430,9 @@ test('a DualSense read in the worker shows its presses and its report rate', asy
 }) => {
   test.skip(browserName !== 'chromium', "Needs Chromium's WebHID in a dedicated worker.");
   // The worker gets a fake WebHID with one approved DualSense that sends a report every 4 ms,
-  // then runs the real worker's code: the page is not faked at all.
+  // then runs the real worker's code: the page is not faked at all. The debugging details show
+  // what the worker passes on of its touchpad, motion and battery.
+  await page.addInitScript(() => localStorage.setItem('padbench.details', '1'));
   await page.addInitScript(() => {
     const fake = `
       class FakeDevice extends EventTarget {
@@ -446,6 +448,12 @@ test('a DualSense read in the worker shows its presses and its report rate', asy
           setInterval(() => {
             const bytes = new Uint8Array(63);
             bytes.set([128, 128, 128, 128]);
+            // Lying flat, its sensors' clock moving on 4 ms a report, no finger on the
+            // touchpad, and the battery at 8 and discharging.
+            bytes[24] = 0x20;
+            new DataView(bytes.buffer).setUint32(27, n * 12000, true);
+            bytes[32] = bytes[36] = 0x80;
+            bytes[52] = 0x08;
             // ✕ held for the first half of every second.
             bytes[7] = 0x08 | (n++ % 250 < 125 ? 0x20 : 0);
             const event = new Event('inputreport');
@@ -489,6 +497,12 @@ test('a DualSense read in the worker shows its presses and its report rate', asy
     { timeout: 2000 }
   );
   await expect(advanced).toContainText(/Report rate: \d+ Hz/, { timeout: 3000 });
+  await expect(advanced.locator('[data-touch]')).toHaveText('No finger');
+  await expect(advanced.locator('[data-battery]')).toHaveText('Level 8 of 10, discharging');
+  await expect(advanced.locator('[data-motion]')).toContainText('accelerometer 0.00, 1.00, 0.00 g');
+  await expect(advanced.locator('[data-motion-samples]')).toHaveText(/^\d+ a second$/, {
+    timeout: 3000
+  });
   const heard = await page.evaluate(() => (window as unknown as { heard: string[] }).heard);
   expect(heard).not.toContain('no_webhid');
   expect(heard).toContain('rate');

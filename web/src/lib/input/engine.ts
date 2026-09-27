@@ -15,6 +15,7 @@ import {
   type ClockCommand,
   type DeviceId,
   type DeviceInfo,
+  type DeviceState,
   type EngineMessage,
   type HostEvent,
   type InputBatch,
@@ -391,16 +392,23 @@ export class EngineSource implements InputSource {
         };
         if (message.name !== undefined) info.name = message.name;
         if (message.hid !== undefined) info.hid = message.hid;
+        if (message.touch !== undefined) info.touch = message.touch;
+        if (message.motion !== undefined) info.motion = message.motion;
+        if (message.battery !== undefined) info.battery = message.battery;
         if (message.vendor !== undefined && message.product !== undefined) {
           info.vendor = message.vendor;
           info.product = message.product;
         }
-        const state = {
+        const state: DeviceState = {
           t: message.t - offset,
           held: message.state.held,
           axes: message.state.axes,
           changeCount: message.n
         };
+        const { touch, motion, battery } = message.state;
+        if (touch !== undefined) state.touch = touch;
+        if (motion !== undefined) state.motion = motion;
+        if (battery !== undefined) state.battery = battery;
         const known = this.#devices.has(id);
         // A snapshot declaring a device the page already has follows a stream that broke off: a
         // lost line, one that could not be read, or an attach that went unanswered. What happened
@@ -463,6 +471,23 @@ export class EngineSource implements InputSource {
           }));
           const lastReport = input.reports.at(-1);
           if (lastReport && lastReport.t > latest) latest = lastReport.t;
+        }
+        if (message.c) {
+          for (const row of message.c) row[0] -= offset;
+          input.touch = message.c;
+          const last = message.c.at(-1);
+          if (last && last[0] > latest) latest = last[0];
+        }
+        if (message.m) {
+          for (const row of message.m) row[0] -= offset;
+          input.motion = message.m;
+          const last = message.m.at(-1);
+          if (last && last[0] > latest) latest = last[0];
+        }
+        if (message.p) {
+          const { t, level, status } = message.p;
+          input.battery = { t: t - offset, level, status };
+          if (input.battery.t > latest) latest = input.battery.t;
         }
         this.#lastTime.set(device, latest);
         sink.input(input);

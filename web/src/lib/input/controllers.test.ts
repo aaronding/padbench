@@ -106,6 +106,63 @@ describe('Controllers, samples received', () => {
   });
 });
 
+describe('Controllers, touch, motion and battery', () => {
+  const extras: DeviceInfo = {
+    ...info,
+    touch: { raw: '[32]-[39]', contacts: 2, width: 1920, height: 1080 },
+    motion: { raw: '[15]-[26]', gyroRange: 2000, accelRange: 4 },
+    battery: { raw: '[52]', max: 10 },
+    capabilities: { ...info.capabilities, touch: 'read', motion: 'read', battery: 'read' }
+  };
+  const state = (t: number): DeviceState => ({
+    ...at(t, 0),
+    touch: [-1, 0, 0, -1, 0, 0],
+    motion: [0, 0, 0, 0, 8192, 0],
+    battery: { level: 5, status: 'discharging' }
+  });
+
+  it('keeps the latest of each from the state, then each batch, and counts motion rows', () => {
+    const controllers = new Controllers();
+    controllers.connected(extras, state(0));
+    const controller = controllers.devices[0];
+    expect(controller.touch).toEqual([-1, 0, 0, -1, 0, 0]);
+    expect(controller.battery).toEqual({ level: 5, status: 'discharging' });
+
+    const motion = Array.from({ length: 251 }, (_, i) => [i * 4000, i, 0, 0, 0, 8192, 0]);
+    controllers.input({
+      device: info.id,
+      firstChange: 0,
+      buttons: [],
+      axes: [],
+      touch: [
+        [100, 4, 960, 540, -1, 0, 0],
+        [200, 4, 961, 540, -1, 0, 0]
+      ],
+      motion,
+      battery: { t: 300, level: 6, status: 'charging' }
+    });
+    expect(controller.touch).toEqual([4, 961, 540, -1, 0, 0]);
+    expect(controller.motion).toEqual([250, 0, 0, 0, 8192, 0]);
+    expect(controller.battery).toEqual({ level: 6, status: 'charging' });
+    expect(controller.motionSamples).toBe(250);
+    // Axis rows are counted on their own: none came.
+    expect(controller.samples).toBeUndefined();
+
+    // A batch without them changes none of them.
+    controllers.input({ device: info.id, firstChange: 0, buttons: [], axes: [] });
+    expect(controller.touch).toEqual([4, 961, 540, -1, 0, 0]);
+    expect(controller.battery).toEqual({ level: 6, status: 'charging' });
+
+    // A new state replaces them, and a description without them clears them.
+    controllers.changed(info, at(2_000_000, 0));
+    expect([controller.touch, controller.motion, controller.battery]).toEqual([
+      undefined,
+      undefined,
+      undefined
+    ]);
+  });
+});
+
 // The page runs the Gamepad API and WebHID at once, so each source keeps its own status.
 describe('Controllers, several sources at once', () => {
   it('keeps each source status by kind', () => {
