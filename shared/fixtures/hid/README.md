@@ -49,6 +49,12 @@ For every report of every step, decoded with the format its id, its length and t
   0 to 1 for a trigger.
 - Every other axis is short of 0.8, so a stick read as the wrong axis is caught. At rest, sticks
   are within 0.25 of centre, which a drifting stick stays inside, and triggers within 0.1.
+- Where the format carries a touchpad: at rest no finger is on it, and in the touchpad's step at
+  least one is, within the surface it declares.
+- Where it carries motion sensors: the accelerometer reads between 0.8 and 1.2 g, and each
+  gyroscope axis under 60 degrees a second, by the full scale the format declares, since the pad
+  is held still through every step. A sensor read from the wrong bytes fails this.
+- Where it carries a battery: a status padbench can read, never `unknown`.
 - The bus the descriptor gives is the bus the capture was made on.
 
 Captures of pads padbench cannot decode yet stay here for the decoder that comes later; only the

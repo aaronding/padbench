@@ -8,19 +8,30 @@
 // - Every other axis short of `END`, so a stick read as the wrong axis is caught; and at rest,
 //   sticks within `REST_STICK` of centre and triggers within `REST_TRIGGER`, which a drifting
 //   stick stays inside.
+// - Where the format carries touch, motion and a battery: at rest no finger on the touchpad, and
+//   in the touchpad's step at least one, within the surface; an accelerometer reading between
+//   `STILL_G` of a g by the declared full scale, and each gyroscope axis under `STILL_DPS`, since
+//   the pad is held still through every step; and a battery status padbench can read.
 //
 // The engine's tests apply the same rules to its decoders (engine/Engine.Tests/CaptureTests.cs),
 // and shared/fixtures/hid/README.md writes them out.
 
-import { normalizeAxis } from '../contract';
+import { BATTERY_STATUSES, motionValues, normalizeAxis, touchValues } from '../contract';
 import { fromHex } from '../hex';
 import { CAPTURE_VERSION, type CaptureFile } from './capture';
 import { decoderFor } from './decoders';
-import { formatOf, type PadModel } from './formats';
+import { formatOf, type PadModel, type ReportFormat } from './formats';
 
 export const END = 0.8;
 export const REST_STICK = 0.25;
 export const REST_TRIGGER = 0.1;
+/** How far from 1 g the accelerometer may read, and how fast in degrees a second each gyroscope
+ * axis may turn, while the pad is held for a step. */
+export const STILL_G = [0.8, 1.2] as const;
+export const STILL_DPS = 60;
+
+/** A raw 16-bit motion value as its share of the sensor's full scale. */
+const FULL_SCALE = 32768;
 
 const TRIGGERS = new Set(['left_trigger', 'right_trigger']);
 
@@ -88,7 +99,55 @@ export function checkCapture(file: CaptureFile): string[] {
           problems.push(`${at}: ${shown}, not at rest.`);
         }
       });
+
+      if (format.readExtras) {
+        const touch = new Float64Array(format.touch ? touchValues(format.touch) : 0);
+        const motion = new Float64Array(format.motion ? motionValues(format.motion) : 0);
+        const battery = new Int32Array(format.battery ? 2 : 0);
+        format.readExtras(data, touch, motion, battery);
+        problems.push(
+          ...checkExtras(format, step.key, touch, motion, battery).map((p) => `${at}: ${p}`)
+        );
+      }
     });
+  }
+  return problems;
+}
+
+/** What a step's touch, motion and battery get wrong, by the rules above. */
+function checkExtras(
+  format: ReportFormat,
+  key: string,
+  touch: Float64Array,
+  motion: Float64Array,
+  battery: Int32Array
+): string[] {
+  const problems: string[] = [];
+  if (format.touch) {
+    const { width, height } = format.touch;
+    const down: number[] = [];
+    for (let i = 0; i < touch.length; i += 3) {
+      if (touch[i] < 0) continue;
+      down.push(i / 3);
+      if (touch[i + 1] >= width || touch[i + 2] >= height) {
+        problems.push(`contact ${i / 3} at ${touch[i + 1]}, ${touch[i + 2]}, off the surface.`);
+      }
+    }
+    if (key === 'rest' && down.length > 0) problems.push(`a finger on contact ${down[0]} at rest.`);
+    if (key === 'touchpad' && down.length === 0) problems.push('no finger on the touchpad.');
+  }
+  if (format.motion) {
+    const { gyroRange, accelRange } = format.motion;
+    const g = Math.hypot(motion[3], motion[4], motion[5]) * (accelRange / FULL_SCALE);
+    if (g < STILL_G[0] || g > STILL_G[1]) problems.push(`the accelerometer at ${g.toFixed(2)} g.`);
+    for (let i = 0; i < 3; i++) {
+      const dps = Math.abs(motion[i]) * (gyroRange / FULL_SCALE);
+      if (dps >= STILL_DPS) problems.push(`the gyroscope's axis ${i} at ${dps.toFixed(0)}°/s.`);
+    }
+  }
+  if (format.battery) {
+    const status = BATTERY_STATUSES[battery[1]];
+    if (status === 'unknown') problems.push('a battery status it cannot read.');
   }
   return problems;
 }

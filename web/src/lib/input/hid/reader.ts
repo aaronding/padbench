@@ -8,19 +8,29 @@
 // device with no decoder is declared when it opens, with no controls, so its report rate and raw
 // reports still show. Only controllers are opened: what the pickers could have listed, though
 // Chrome's approval may cover a device's other interfaces too. Every report is counted and passed
-// on as it came; nothing is thinned.
+// on as it came; nothing is thinned, touch and motion rows included.
 
 import {
+  BATTERY_STATUSES,
   deviceKey,
   type AxisRow,
+  type BatteryReading,
+  type BatteryState,
   type Bus,
   type ButtonChange,
   type Capabilities,
   type DeviceId,
   type DeviceInfo,
+  type DeviceState,
+  type ExtraSupport,
+  type InputBatch,
   type InputSink,
   type Micros,
-  type RawReport
+  type MotionRow,
+  type RawReport,
+  type TouchRow,
+  motionValues,
+  touchValues
 } from '../contract';
 import { decoderFor, isController } from './decoders';
 import { formatOf, type PadModel, type ReportFormat } from './formats';
@@ -32,10 +42,47 @@ import type {
   HIDInputReportEvent
 } from './webhid-types';
 
-const CAPABILITIES: Capabilities = {
-  buttonChanges: { kind: 'complete' },
-  reportRate: 'reports'
-};
+/** What the reader measures for a pad in `format`: every change and every report, and the
+ * extras the format carries, or will once the pad is switched out of a reduced report. */
+function capabilities(model: PadModel | undefined, format: ReportFormat | undefined): Capabilities {
+  const support = (extra: 'touch' | 'motion' | 'battery'): ExtraSupport => {
+    if (format?.[extra]) return 'read';
+    if (format?.reduced && model?.formats.some((other) => other[extra])) return 'after_switch';
+    return 'none';
+  };
+  return {
+    buttonChanges: { kind: 'complete' },
+    reportRate: 'reports',
+    touch: support('touch'),
+    motion: support('motion'),
+    battery: support('battery')
+  };
+}
+
+/** A pad's touch and motion values and its battery's level and status index, as `readExtras`
+ * fills them, each sized for what its format declares. */
+interface Extras {
+  touch: Float64Array;
+  motion: Float64Array;
+  battery: Int32Array;
+}
+
+function extrasFor(format: ReportFormat | undefined): Extras {
+  return {
+    touch: new Float64Array(format?.touch ? touchValues(format.touch) : 0),
+    motion: new Float64Array(format?.motion ? motionValues(format.motion) : 0),
+    battery: new Int32Array(format?.battery ? 2 : 0)
+  };
+}
+
+function batteryState(battery: Int32Array): BatteryState {
+  return { level: battery[0], status: BATTERY_STATUSES[battery[1]] };
+}
+
+function differs(a: ArrayLike<number>, b: ArrayLike<number>): boolean {
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return true;
+  return false;
+}
 
 /** A batch goes once it spans this long, unless a button change sent it sooner. */
 const BATCH_US = 16_000;
@@ -64,6 +111,9 @@ interface Pending {
   buttons: ButtonChange[];
   axes: AxisRow[];
   reports: RawReport[];
+  touch: TouchRow[];
+  motion: MotionRow[];
+  battery: BatteryReading | undefined;
 }
 
 interface Pad {
@@ -84,6 +134,9 @@ interface Pad {
   /** Where a report is read into before it is compared with what was delivered. */
   buttons: Uint8Array;
   axes: Int32Array;
+  /** Its touch, motion and battery as last delivered, and where a report's are read into. */
+  extras: Extras;
+  reading: Extras;
   changeCount: number;
   batch: Pending | undefined;
   timer: ReturnType<typeof setTimeout> | undefined;
@@ -240,6 +293,8 @@ export class HidReader {
       values: new Int32Array(0),
       buttons: new Uint8Array(0),
       axes: new Int32Array(0),
+      extras: extrasFor(undefined),
+      reading: extrasFor(undefined),
       changeCount: 0,
       batch: undefined,
       timer: undefined,
@@ -279,16 +334,29 @@ export class HidReader {
       bus: format?.bus ?? pad.bus ?? 'unknown',
       buttons: format?.buttons ?? [],
       axes: format?.axes ?? [],
-      capabilities: CAPABILITIES,
+      capabilities: capabilities(pad.model, format),
       hid: reported(device)
     };
     if (name) info.name = name;
+    if (format?.touch) info.touch = format.touch;
+    if (format?.motion) info.motion = format.motion;
+    if (format?.battery) info.battery = format.battery;
     pad.format = format;
     pad.held = pad.buttons.slice();
     pad.values = pad.axes.slice();
+    const { touch, motion, battery } = pad.reading;
+    pad.extras = { touch: touch.slice(), motion: motion.slice(), battery: battery.slice() };
     const held: number[] = [];
     pad.held.forEach((value, i) => value && held.push(i));
-    const state = { t, held, axes: Array.from(pad.values), changeCount: pad.changeCount };
+    const state: DeviceState = {
+      t,
+      held,
+      axes: Array.from(pad.values),
+      changeCount: pad.changeCount
+    };
+    if (format?.touch) state.touch = Array.from(touch);
+    if (format?.motion) state.motion = Array.from(motion);
+    if (format?.battery) state.battery = batteryState(battery);
     pad.stateT = t;
     if (pad.connected) {
       this.#sink.changed(info, state);
@@ -317,9 +385,12 @@ export class HidReader {
       const buttons = new Uint8Array(other?.buttons.length ?? 0);
       const axes = new Int32Array(other?.axes.length ?? 0);
       if (other?.read(data, buttons, axes)) {
+        const reading = extrasFor(other);
+        other.readExtras?.(data, reading.touch, reading.motion, reading.battery);
         this.#flush(pad);
         pad.buttons = buttons;
         pad.axes = axes;
+        pad.reading = reading;
         // The report's controls are the state it declares; it still counts, and shows raw.
         this.#declare(pad, other, t);
         declared = true;
@@ -332,7 +403,10 @@ export class HidReader {
       start: t,
       buttons: [],
       axes: [],
-      reports: []
+      reports: [],
+      touch: [],
+      motion: [],
+      battery: undefined
     });
     batch.reports.push({ t, id: reportId, data });
     let pressed = false;
@@ -352,10 +426,30 @@ export class HidReader {
         moved = true;
       }
       if (moved) batch.axes.push([t, ...values]);
+      if (format.readExtras) this.#readExtras(pad, format, data, t, batch);
     }
     if (pressed || t - batch.start >= BATCH_US) this.#flush(pad);
     else pad.timer ??= setTimeout(() => this.#flush(pad), BATCH_WAIT_MS);
   };
+
+  /** Reads a report's touch, motion and battery, and adds a row for each of touch and motion
+   * that changed, and the battery's reading when it did. */
+  #readExtras(pad: Pad, format: ReportFormat, data: DataView, t: Micros, batch: Pending): void {
+    const { reading, extras } = pad;
+    format.readExtras!(data, reading.touch, reading.motion, reading.battery);
+    if (differs(reading.touch, extras.touch)) {
+      extras.touch.set(reading.touch);
+      batch.touch.push([t, ...extras.touch]);
+    }
+    if (differs(reading.motion, extras.motion)) {
+      extras.motion.set(reading.motion);
+      batch.motion.push([t, ...extras.motion]);
+    }
+    if (differs(reading.battery, extras.battery)) {
+      extras.battery.set(reading.battery);
+      batch.battery = { t, ...batteryState(extras.battery) };
+    }
+  }
 
   #flush(pad: Pad): void {
     clearTimeout(pad.timer);
@@ -363,13 +457,17 @@ export class HidReader {
     const batch = pad.batch;
     if (!batch) return;
     pad.batch = undefined;
-    this.#sink.input({
+    const input: InputBatch = {
       device: pad.id,
       firstChange: batch.firstChange,
       buttons: batch.buttons,
       axes: batch.axes,
       reports: batch.reports
-    });
+    };
+    if (batch.touch.length > 0) input.touch = batch.touch;
+    if (batch.motion.length > 0) input.motion = batch.motion;
+    if (batch.battery) input.battery = batch.battery;
+    this.#sink.input(input);
   }
 
   #sendRates = (): void => {

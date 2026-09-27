@@ -37,11 +37,16 @@ it('every capture in shared/fixtures/hid decodes as it was held, in the folder f
 
 // The checker itself, against captures made up from the DualSense's layout.
 
-/** A DualSense's USB body: sticks centred, the hat centred, and `set` applied on top. */
+/** A DualSense's USB body: sticks centred, the hat centred, lying flat (1 g on the accelerometer's
+ * y), no finger on the touchpad, the battery at 8 and discharging; and `set` applied on top. */
 function usb(set: Record<number, number> = {}): string {
   const bytes = new Array<number>(63).fill(0);
   bytes.splice(0, 4, 128, 128, 128, 128);
   bytes[7] = 0x08;
+  bytes[24] = 0x20;
+  bytes[32] = 0x80;
+  bytes[36] = 0x80;
+  bytes[52] = 0x08;
   for (const [at, value] of Object.entries(set)) bytes[Number(at)] = value;
   return bytes.map((b) => b.toString(16).padStart(2, '0')).join('');
 }
@@ -120,6 +125,27 @@ describe('checkCapture', () => {
     expect(checkCapture(pushed)).toEqual([
       'rest, report 1 (0x01): leftx at 0.57, not at rest.',
       'rest, report 1 (0x01): right_trigger at 0.16, not at rest.'
+    ]);
+  });
+
+  it('holds touch, motion and the battery to how the pad was held', () => {
+    const touchpad: CaptureStep = { key: 'touchpad', buttons: ['touchpad'], axes: {} };
+    // A finger lands as contact 0, number 5, at 960, 540: the middle of the surface.
+    const finger = { 32: 0x05, 33: 0xc0, 34: 0xc3, 35: 0x21 };
+    expect(checkCapture(capture('usb', [[touchpad, usb({ 9: 0x02, ...finger })]]))).toEqual([]);
+    expect(checkCapture(capture('usb', [[touchpad, usb({ 9: 0x02 })]]))).toEqual([
+      'touchpad, report 1 (0x01): no finger on the touchpad.'
+    ]);
+    expect(checkCapture(capture('usb', [[step('rest'), usb(finger)]]))).toEqual([
+      'rest, report 1 (0x01): a finger on contact 0 at rest.'
+    ]);
+    // The accelerometer read from the wrong bytes, the gyroscope spinning, a status unknown.
+    expect(
+      checkCapture(capture('usb', [[step('rest'), usb({ 24: 0, 16: 0x40, 52: 0x38 })]]))
+    ).toEqual([
+      'rest, report 1 (0x01): the accelerometer at 0.00 g.',
+      "rest, report 1 (0x01): the gyroscope's axis 0 at 1000°/s.",
+      'rest, report 1 (0x01): a battery status it cannot read.'
     ]);
   });
 
