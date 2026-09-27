@@ -180,9 +180,11 @@ engine/
   Engine.Core/              the platform-free core: the protocol's messages and commands and
                             their JSON, the stdin reader and command parser, the session that
                             answers the page and batches input, and the one writer thread; in
-                            Hid/, the report decoders, as WebHID's, one per controller model;
-                            later the ring buffers and thinning
-  Engine.Windows/           the Windows backends: XInput now, HID reads and Raw Input later
+                            Hid/, the report decoders, as WebHID's, one per controller model,
+                            and HidPad, which turns a pad's raw reports into its input; later
+                            the ring buffers and thinning
+  Engine.Windows/           the Windows backends: XInput, and HID for the pads Engine.Core
+                            decodes; Raw Input later
   Engine.Cli/               the program itself, padengine.exe: a thin front end over the core
   Engine.Tests/             MSTest tests, which also read shared/protocol/ and the captures in
                             shared/fixtures/hid/

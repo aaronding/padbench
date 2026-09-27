@@ -1,0 +1,133 @@
+using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
+
+namespace Engine.Windows;
+
+/// <summary>
+/// HID, SetupAPI and file interop for the HID reader, from sf6-input-check's agent/HidSampler.cs,
+/// with LibraryImport in place of DllImport so the marshalling is generated at compile time for
+/// NativeAOT, and without the struct marshalling NativeAOT cannot generate: HIDP_CAPS has its
+/// reserved words as a fixed buffer, and the button and value caps are read as raw bytes.
+/// </summary>
+internal static partial class HidNative
+{
+    public const int HidpInput = 0;
+    public const int HidpStatusSuccess = 0x00110000;
+
+    public const uint DigcfPresent = 0x02;
+    public const uint DigcfDeviceInterface = 0x10;
+
+    public const uint GenericRead = 0x80000000;
+    public const uint FileShareRead = 1;
+    public const uint FileShareWrite = 2;
+    public const uint OpenExisting = 3;
+
+    /// <summary>HIDP_BUTTON_CAPS and HIDP_VALUE_CAPS are both 72 bytes, with the report id in the
+    /// byte at offset 2, after the usage page.</summary>
+    public const int CapsEntrySize = 72;
+    public const int CapsReportIdOffset = 2;
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct DeviceInterfaceData
+    {
+        public uint Size;
+        public Guid InterfaceClassGuid;
+        public uint Flags;
+        public nint Reserved;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct Attributes
+    {
+        public int Size;
+        public ushort VendorId;
+        public ushort ProductId;
+        public ushort VersionNumber;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct Caps
+    {
+        public ushort Usage;
+        public ushort UsagePage;
+        public ushort InputReportByteLength;
+        public ushort OutputReportByteLength;
+        public ushort FeatureReportByteLength;
+        public fixed ushort Reserved[17];
+        public ushort NumberLinkCollectionNodes;
+        public ushort NumberInputButtonCaps;
+        public ushort NumberInputValueCaps;
+        public ushort NumberInputDataIndices;
+        public ushort NumberOutputButtonCaps;
+        public ushort NumberOutputValueCaps;
+        public ushort NumberOutputDataIndices;
+        public ushort NumberFeatureButtonCaps;
+        public ushort NumberFeatureValueCaps;
+        public ushort NumberFeatureDataIndices;
+    }
+
+    [LibraryImport("hid.dll")]
+    public static partial void HidD_GetHidGuid(out Guid guid);
+
+    // The HidD_ functions return BOOLEAN, one byte, not BOOL.
+    [LibraryImport("hid.dll")]
+    public static partial byte HidD_GetAttributes(SafeFileHandle device, ref Attributes attributes);
+
+    [LibraryImport("hid.dll")]
+    public static partial byte HidD_GetPreparsedData(SafeFileHandle device, out nint preparsed);
+
+    [LibraryImport("hid.dll")]
+    public static partial byte HidD_FreePreparsedData(nint preparsed);
+
+    [LibraryImport("hid.dll")]
+    public static unsafe partial byte HidD_GetProductString(SafeFileHandle device, void* buffer, uint length);
+
+    [LibraryImport("hid.dll")]
+    public static partial int HidP_GetCaps(nint preparsed, out Caps caps);
+
+    [LibraryImport("hid.dll")]
+    public static unsafe partial int HidP_GetButtonCaps(int reportType, void* caps, ref ushort length, nint preparsed);
+
+    [LibraryImport("hid.dll")]
+    public static unsafe partial int HidP_GetValueCaps(int reportType, void* caps, ref ushort length, nint preparsed);
+
+    [LibraryImport("setupapi.dll", SetLastError = true)]
+    public static partial nint SetupDiGetClassDevsW(in Guid classGuid, nint enumerator, nint parent, uint flags);
+
+    [LibraryImport("setupapi.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool SetupDiEnumDeviceInterfaces(
+        nint set,
+        nint deviceInfo,
+        in Guid classGuid,
+        uint index,
+        ref DeviceInterfaceData data);
+
+    [LibraryImport("setupapi.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static unsafe partial bool SetupDiGetDeviceInterfaceDetailW(
+        nint set,
+        ref DeviceInterfaceData data,
+        void* detail,
+        uint detailSize,
+        out uint required,
+        nint deviceInfo);
+
+    [LibraryImport("setupapi.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool SetupDiDestroyDeviceInfoList(nint set);
+
+    [LibraryImport("kernel32.dll", EntryPoint = "CreateFileW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
+    public static partial SafeFileHandle CreateFile(
+        string name,
+        uint access,
+        uint share,
+        nint security,
+        uint disposition,
+        uint flags,
+        nint template);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static unsafe partial bool ReadFile(SafeFileHandle file, byte* buffer, int toRead, out int read, nint overlapped);
+}
