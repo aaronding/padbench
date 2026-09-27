@@ -56,3 +56,9 @@ Run `just verify`, or `just verify-web` on the Mac, before every commit, and fix
 - Push feature branches whenever useful; push `main` only when asked. The repository stays private
   until the first release.
 - Secrets never go in the repository.
+
+## Sessions
+
+- Never start another Claude session. When work would go better in a fresh one, write a brief that
+  stands on its own (the task, what to read, the facts it needs) and hand it to the user, who
+  starts the session in the padbench project so it is listed with the others.
