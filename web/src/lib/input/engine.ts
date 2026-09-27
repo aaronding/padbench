@@ -6,6 +6,7 @@
 // @tauri-apps/api is imported dynamically, when the source starts, so the website never loads it.
 
 import type { Channel } from '@tauri-apps/api/core';
+import { createContext } from 'svelte';
 import {
   CLOCK_ROUND_TRIPS,
   ENGINE_ATTACH,
@@ -385,7 +386,8 @@ export class EngineSource implements InputSource {
           bus: message.bus,
           buttons: message.buttons,
           axes: message.axes,
-          capabilities: message.caps
+          capabilities: message.caps,
+          stream: message.stream
         };
         if (message.name !== undefined) info.name = message.name;
         if (message.hid !== undefined) info.hid = message.hid;
@@ -501,3 +503,7 @@ export class EngineSource implements InputSource {
     }
   }
 }
+
+/** The root layout makes one EngineSource, started only inside the app, and the debugging details
+ * read it from here to ask for a pad's full stream. */
+export const [getEngine, setEngine] = createContext<EngineSource>();

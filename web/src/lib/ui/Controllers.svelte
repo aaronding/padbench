@@ -9,7 +9,12 @@
 -->
 <script lang="ts">
   import { SOURCE_KINDS, type SourceKind, type SourceStatus } from '$lib/input/contract';
-  import { getControllers, type Announcement } from '$lib/input/controllers.svelte';
+  import {
+    getControllers,
+    type Announcement,
+    type Controller
+  } from '$lib/input/controllers.svelte';
+  import { getEngine } from '$lib/input/engine';
   import LivePad from './LivePad.svelte';
   import { deviceLabel, shownControls } from '$lib/model/labels';
   import AdvancedMode from './AdvancedMode.svelte';
@@ -19,6 +24,14 @@
   import { m } from '$lib/paraglide/messages.js';
 
   const controllers = getControllers();
+  const engine = getEngine();
+
+  /** Asks the engine for a pad's full stream or its thinned one. The box changes at once; the
+   * pad's next device line, the engine's answer, sets it again, as does every attach, which puts
+   * the pad back on its thinned stream. The engine refuses only a pad that is gone. */
+  function askStream(event: Event & { currentTarget: HTMLInputElement }, controller: Controller) {
+    engine.stream(controller.info.id, event.currentTarget.checked ? 'full' : 'thinned');
+  }
 
   const statusText: Record<SourceStatus, () => string> = {
     starting: m.status_starting,
@@ -175,7 +188,27 @@
             {/if}
             <dt>{m.details_key()}</dt>
             <dd><code>{controller.info.key}</code></dd>
+            <!-- What thinning keeps, and the box that turns it off, to compare the rows and the
+                 work it saves. -->
+            {#if controller.info.stream}
+              <dt>{m.details_samples()}</dt>
+              <dd data-samples>
+                {controller.samples === undefined
+                  ? m.details_samples_counting()
+                  : m.details_samples_value({ count: String(controller.samples) })}
+              </dd>
+            {/if}
           </dl>
+          {#if controller.info.stream}
+            <label class="stream">
+              <input
+                type="checkbox"
+                checked={controller.info.stream === 'full'}
+                onchange={(event) => askStream(event, controller)}
+              />
+              {m.details_full_stream()}
+            </label>
+          {/if}
         </details>
       {/if}
       <AdvancedMode {controller} describedBy={heading} />
@@ -275,6 +308,13 @@
     .reported dd {
       margin: 0;
       overflow-wrap: anywhere;
+    }
+
+    .stream {
+      display: flex;
+      gap: 0.4rem;
+      align-items: center;
+      margin-block-start: 0.4rem;
     }
 
     .visually-hidden {

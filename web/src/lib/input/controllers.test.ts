@@ -76,6 +76,36 @@ describe('Controllers, the latest axis values', () => {
   });
 });
 
+// The debugging details show how many rows arrive, to compare the thinned stream with the full one.
+describe('Controllers, samples received', () => {
+  const still = (from: number, count: number, step: number): number[][] =>
+    Array.from({ length: count }, (_, i) => [from + i * step, 0]);
+  const rows = (controllers: Controllers, axes: number[][]) =>
+    controllers.input({ device: info.id, firstChange: 0, buttons: [], axes });
+
+  it('counts the rows of each second by their times, across batches', () => {
+    const controllers = new Controllers();
+    controllers.connected(info, at(0, 0));
+    const controller = controllers.devices[0];
+    rows(controllers, still(0, 150, 4000));
+    expect(controller.samples).toBeUndefined();
+    // The 251st row, a second after the first, closes the second: 250 rows in it.
+    rows(controllers, still(600_000, 101, 4000));
+    expect(controller.samples).toBe(250);
+  });
+
+  it('counts afresh after a new state, such as a new stream, and keeps the last count till then', () => {
+    const controllers = new Controllers();
+    controllers.connected(info, at(0, 0));
+    const controller = controllers.devices[0];
+    rows(controllers, still(0, 251, 4000));
+    controllers.changed({ ...info, stream: 'full' }, at(1_000_500, 0));
+    expect(controller.samples).toBe(250);
+    rows(controllers, still(1_001_000, 1001, 1000));
+    expect(controller.samples).toBe(1000);
+  });
+});
+
 // The page runs the Gamepad API and WebHID at once, so each source keeps its own status.
 describe('Controllers, several sources at once', () => {
   it('keeps each source status by kind', () => {

@@ -181,6 +181,9 @@ export interface DeviceInfo {
   reported?: { id: string; mapping: string; buttons: number; axes: number; xinput: boolean };
   /** What a HID source reported of the device's report descriptor (see `HidDescription`). */
   hid?: HidDescription;
+  /** From a source that thins its axis rows, the engine: whether it sends them `thinned` or, as
+   * the debugging details can ask, in `full`. Absent from a source that thins nothing. */
+  stream?: (typeof STREAMS)[number];
 }
 
 /**

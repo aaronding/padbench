@@ -654,7 +654,10 @@ same TypeScript objects directly.
   last row and any row where a trigger crosses its pressed or released threshold, so no trigger
   press is thinned away; they are sent as whole rows with duplicates removed. Panels that need
   every sample (the SF6 input check, timing views) ask for the **full stream**, per device; it
-  resets to thinned on every attach. A thinning fixture in `shared/protocol/` pins the
+  resets to thinned on every attach. So does the debugging details' "Send every sample (no
+  thinning)" box on each engine pad, beside the samples the page receives a second, to compare
+  the two streams and the work thinning saves (the engine's and WebView2's CPU in Task Manager).
+  The box shows the device line's stream, so after an attach it is clear again. A thinning fixture in `shared/protocol/` pins the
   behaviour. A standard pad keeps at most nine rows per window (two per stick, two per trigger and
   the last), beside the rare threshold crossings, so at most 2,250 rows a second whatever its
   report rate, and at least 250 while it reports faster than every 4 ms. An 8 kHz pad reports 32
@@ -1487,7 +1490,8 @@ contract and Engine messages.
       true report rate, and the reports decoded as above; tested with a DualSense, whose rates
       match WebHID's.
 - [x] Thinning on output, the `stream` command and the thinning fixture, so a pad at up to 8 kHz
-      crosses the pipe within its budget.
+      crosses the pipe within its budget; the debugging details turn it off per pad and count
+      the samples received.
 - [ ] Touch, motion and battery in the contract, as rows declared on the device like its axes,
       read from the DualSense by WebHID and by the engine. Their panels come in milestone 6.
 - [ ] The keyboard source (see Keyboard source): `keydown` and `keyup` on the website, then Raw
