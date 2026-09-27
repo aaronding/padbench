@@ -171,7 +171,9 @@ async function fakeEngine(page: Page, declaration = xinputDevice()): Promise<voi
       index++;
     };
     const axes = (declared.axes as unknown[]).map(() => 0);
-    const device = { ...declared, id: 1, state: { held: [], axes } };
+    // At rest, keeping any touch, motion and battery the declaration's state carries.
+    const state = declared.state as Record<string, unknown>;
+    const device = { ...declared, id: 1, state: { ...state, held: [], axes } };
     // Every attach resets the pad to thinned, as the engine does.
     let stream = 'thinned';
     const asked: string[] = [];

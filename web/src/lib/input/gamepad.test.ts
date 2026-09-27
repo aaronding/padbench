@@ -110,7 +110,14 @@ describe('GamepadSource', () => {
       vendor: 0x054c,
       product: 0x0ce6,
       bus: 'unknown',
-      capabilities: { buttonChanges: { kind: 'sampled', intervalUs: 16667 }, reportRate: 'none' }
+      // The Gamepad API gives none of a DualSense's touchpad, motion or battery.
+      capabilities: {
+        buttonChanges: { kind: 'sampled', intervalUs: 16667 },
+        reportRate: 'none',
+        touch: 'none',
+        motion: 'none',
+        battery: 'none'
+      }
     });
     const info = device as { buttons: { id: string; raw: string }[]; axes: unknown[] };
     expect(info.buttons.map((b) => `${b.id}=${b.raw}`)).toEqual([

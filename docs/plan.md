@@ -494,7 +494,11 @@ them.
    - **Stick and trigger samples, thinned when fast:** at high rates, each interval keeps its
      outermost and innermost samples per stick and trigger, so the gate trace keeps every edge the
      stick reached without sending 8,000 points a second.
-   - Touch points, motion and battery when the source has them.
+   - **Touch, motion and battery** when the source reads them for the pad: touch and motion as
+     rows of their own beside the axis rows, declared on the device like its axes; the battery as
+     part of the device's state, which changes over minutes (see Engine messages). The
+     capabilities say, for each, whether the source reads it, whether the pad sends it only after
+     a switch, or whether the source cannot read it at all.
    - **Gaps:** when input went missing (an engine queue dropped axis rows, lines were lost on the
      way, or the browser stopped reporting while the tab was hidden), the source says from when to
      when, and whether button changes may be among what was lost, so no panel bridges it silently.
@@ -646,8 +650,41 @@ same TypeScript objects directly.
   gives every change its sequence number without a field of its own. From a HID device, `r` holds
   raw reports as `{t, id, data}`, the bytes in hexadecimal: the latest of each report id since the
   batch before, not every one, so a pad at 8 kHz sends no more of them than it sends batches, which
-  is all the raw report view and the guided capture need. Touch, motion and battery get their own
-  arrays when present.
+  is all the raw report view and the guided capture need. Touch and motion get arrays of their
+  own, `c` and `m`, and the battery a reading, `p`, each only when there is something to carry.
+- **Touch, motion and battery** are declared on the device line like its axes, only when the
+  source reads them for that pad, and the line's state carries their latest values beside the
+  axes', so a snapshot stays exact. Every value is a raw integer, as the pad sends it:
+  - **Touch:** `touch` declares a touch surface: how many contacts it tracks at once (two on the
+    DualSense), and its width and height in raw units (1920 by 1080), from the top left. A touch
+    row in `c` is `[time, id, x, y]` for each contact in turn: `id` is the pad's own number for
+    the finger, which changes when a new finger lands, and −1 while no finger is on it, when its
+    `x` and `y` hold whatever the pad last sent. A row goes only when something in it changed.
+  - **Motion:** `motion` declares the gyroscope and the accelerometer, signed 16-bit values: their
+    nominal full scale, the degrees a second and the g a raw 32768 stands for (2000 and 4 on the
+    DualSense, so about 16.4 units per degree a second and 8192 per g), and the sensors' own
+    clock, its ticks a second and the bits it counts in before it wraps (3 MHz in 32 bits), when
+    the pad reports one. A motion row in `m` is `[time, gyro x, y, z, accelerometer x, y, z]`, in the
+    pad's own axes as Linux and SDL read them, then the sensors' clock. The clock is kept because
+    it gives the sensors' own rate and spacing, which report times cannot, and since it moves with
+    every report, so does the row.
+  - **Battery:** `battery` declares a level from 0 to its most (10 on the DualSense). A level and
+    a charging status change over minutes, so they are state rather than rows: the device line
+    carries them, and a batch carries `p`, `{t, level, status}`, only when either changed since the
+    batch before. The status is one of `discharging`, `charging`, `full`, `error` and `unknown`,
+    which the DualSense's status bits map to as Linux reads them.
+  - **Capabilities:** `touch`, `motion` and `battery` each say `read` (the source reads it, and the
+    device declares it), `after_switch` (the pad has it, but its current report does not carry it
+    until the pad is switched to its full report, as a Bluetooth Sony pad in its reduced mode), or
+    `none` (the source cannot read it for this pad, such as the Gamepad API for every pad). A pad
+    switched to its full report is declared again with its extras, as any change of controls is.
+  - **Uncalibrated.** Calibrating motion takes the DualSense's feature report 0x05, and reading
+    that over Bluetooth may be what switches a pad out of its reduced mode (see WebHID: opt-in
+    advanced mode). Nothing here may switch a pad, so motion goes out raw, and the calibration is
+    read with the opt-in switch in milestone 6, over USB at the same time, where reading it
+    switches nothing. The nominal full scales give approximate units until then: at rest the
+    accelerometer reads about 1 g (0.98 to 1.01 g across the USB capture), which is enough to
+    check the values on hardware.
 - **Thinning:** the ring buffers store raw rows, and thinning applies only on output. Time is cut
   into 4 ms windows, and when a controller reports faster, each window keeps, per stick, the
   samples furthest from and closest to centre, and per trigger the highest and lowest, plus its
@@ -662,6 +699,13 @@ same TypeScript objects directly.
   the last), beside the rare threshold crossings, so at most 2,250 rows a second whatever its
   report rate, and at least 250 while it reports faster than every 4 ms. An 8 kHz pad reports 32
   times per window, so thinning keeps at most 28% of its rows, and one in 32 while nothing moves.
+  Touch and motion rows are thinned in the same windows: each keeps its last motion row, and its
+  last touch row with every row where a contact's `id` changes, so no tap is thinned away. A
+  DualSense reports every 4 ms over USB, so none of its rows are thinned; a pad whose motion runs
+  at 1 kHz sends one motion row in four, 250 a second, which a motion panel drawing at 60 frames a
+  second has to spare, and every one on the full stream. The debugging details count the motion
+  rows received too. The battery's reading is never thinned: a batch carries only its latest.
+  Thinning fixtures for touch and motion pin those rules too.
 - **`rate`** once a second per controller, counted by the engine before thinning.
 - **`removed`**, **`log`** and **`gap`** (sent when a bounded queue had to drop thinned rows).
 - **Commands** on stdin: `attach`, `detach`, `clock`, `stream` (full or thinned), `rumble`, `light`
@@ -689,7 +733,8 @@ same TypeScript objects directly.
 - **Versions:** within a major version, lines only gain new message types and new optional
   fields, which an older UI skips. Anything else is a new major, including a new value in any
   closed list, such as a reason code or a control id. The UI and the engine ship together in the
-  app, so that costs nothing there.
+  app, so that costs nothing there. The protocol is at 0.4: touch, motion and battery are optional
+  fields, with closed lists of their own, which a UI that speaks 0.3 skips.
 
 ### Multi-mode boards
 
@@ -831,13 +876,16 @@ controllers it can read, the page offers **advanced mode** for that controller.
   firmware report (0x20), which SDL documents as switching the pad. Never the pairing report
   (0x09), which holds the pad's Bluetooth address. The switch reports whether the full report
   followed, so the panel can say when it did not take. It is never automatic, even for a pad
-  switched on an earlier visit. Chrome's Gamepad API
+  switched on an earlier visit. So until that switch exists, nothing reads 0x05 at all, over
+  Bluetooth or USB, and motion goes out uncalibrated (see Engine messages). Chrome's Gamepad API
   may stop following a DualSense once it sends 0x31, since Chrome has no parser for that report on
   Windows; the hardware check finds out, and the comparison view says so if it does.
 - **How it fits the contract.** A third source kind, `webhid`, with ids `webhid:<n>`, runs beside
   the Gamepad API source: the page runs several sources at once, each with its own status.
   - **Capabilities:** `buttonChanges: complete`, and a report rate of kind `reports`, counted from
-    every input report and sent once a second.
+    every input report and sent once a second. Touch, motion and battery are `read` where the
+    pad's format carries them, `after_switch` in a Bluetooth Sony pad's reduced report, and `none`
+    for a pad with no decoder. The Gamepad API source says `none` for all three.
   - **Times:** a report's page time is its event's `timeStamp`, which is when the browser created
     the event on the thread that reads it, not when the pad sent the report; WebHID gives nothing
     earlier. Chrome rounds it to 100 µs, or to 5 µs once the page is cross-origin isolated. The
@@ -850,7 +898,9 @@ controllers it can read, the page offers **advanced mode** for that controller.
   - **Raw reports** ride in the batches, every one, as `reports`: the raw report view shows the
     latest of each report id, and the guided capture keeps them all.
   - **Touch, motion and battery** ride in the batches as rows of their own, declared on the device
-    like its axes (milestone 5), and shown when their panels come (milestone 6).
+    like its axes, in the same form as the engine's (see Engine messages), every row kept. Until
+    their panels come (milestone 6), the debugging details show their latest values, so they can
+    be checked on hardware.
 - **Read in a dedicated worker.** Chromium exposes `navigator.hid` to dedicated workers, and a
   worker's `getDevices()` returns the devices the page approved. An event's `timeStamp` is taken
   when its thread handles it, so a worker keeps the times honest while the page is busy drawing.
@@ -1493,7 +1543,10 @@ contract and Engine messages.
       crosses the pipe within its budget; the debugging details turn it off per pad and count
       the samples received.
 - [ ] Touch, motion and battery in the contract, as rows declared on the device like its axes,
-      read from the DualSense by WebHID and by the engine. Their panels come in milestone 6.
+      read from the DualSense by WebHID and by the engine, both checked against the USB capture,
+      with the capabilities saying `after_switch` in Bluetooth's reduced mode; checked with a
+      DualSense through the debugging details, over USB and Bluetooth, in Chrome and the app.
+      Their panels come in milestone 6.
 - [ ] The keyboard source (see Keyboard source): `keydown` and `keyup` on the website, then Raw
       Input in the engine, with its safeguards.
 - [ ] The recording format: the wire format plus a header line (format version, source kind,
@@ -1517,7 +1570,8 @@ DualSense. See WebHID: opt-in advanced mode.
       and the panel saying so when the switch did not take.
 - [ ] The comparison view, with the two sources linked by vendor and product id, asking the user
       when two identical pads make that ambiguous.
-- [ ] Touchpad, motion and battery, each with its panel.
+- [ ] Touchpad, motion and battery, each with its panel; motion calibrated from the DualSense's
+      feature report 0x05, read with the switch over Bluetooth and on opening over USB.
 - [ ] Generic HID pads through their report descriptors, in WebHID and the engine, tested with
       the GP2040-CE board in its Generic HID mode.
 - [ ] The DualShock 4 and the Switch Pro Controller, in WebHID and the engine, tested first with

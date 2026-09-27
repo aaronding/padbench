@@ -7,8 +7,10 @@
 // caller decides what to do next (the engine source attaches again).
 
 import {
+  BATTERY_STATUSES,
   BUSES,
   BUTTON_CHANGE_KINDS,
+  EXTRA_SUPPORT,
   LOG_LEVELS,
   NUMBERED_AXIS,
   NUMBERED_BUTTON,
@@ -21,10 +23,15 @@ import {
   STANDARD_BUTTONS,
   STREAMS,
   type AxisInfo,
+  type BatteryInfo,
   type ButtonInfo,
   type DeviceMessage,
   type EngineMessage,
-  type HidDescription
+  type HidDescription,
+  type MotionInfo,
+  type TouchInfo,
+  motionValues,
+  touchValues
 } from './contract';
 import { HEX } from './hex';
 
@@ -79,6 +86,10 @@ interface Known {
   nextRow: number;
   /** The same for raw reports, which may have the declaration's own time. */
   nextReport: number;
+  /** The same for touch rows, motion rows and battery readings, which are later than it. */
+  nextTouch: number;
+  nextMotion: number;
+  nextBattery: number;
   /** How many lines had been missed in all, as of this device's latest batch or device line. */
   missedAt: number;
 }
@@ -354,11 +365,22 @@ export class LineParser {
       ids.add(aid);
     });
 
+    optional(value, 'touch', touchInfo);
+    optional(value, 'motion', motionInfo);
+    optional(value, 'battery', batteryInfo);
+
     const caps = object(value.caps, 'caps');
     const changes = object(caps.buttonChanges, 'caps.buttonChanges');
     const kind = oneOf(changes.kind, BUTTON_CHANGE_KINDS, 'caps.buttonChanges.kind');
     if (kind === 'sampled') integer(changes.intervalUs, 'caps.buttonChanges.intervalUs', 1);
     oneOf(caps.reportRate, REPORT_RATES, 'caps.reportRate');
+    // Each extra is declared exactly when the capabilities say the source reads it.
+    for (const extra of EXTRAS) {
+      optional(caps, extra, (v, name) => oneOf(v, EXTRA_SUPPORT, `caps.${name}`));
+      if ((caps[extra] === 'read') !== extra in value) {
+        reject('bad_field', `${extra} is declared only when caps.${extra} is read`);
+      }
+    }
 
     const state = object(value.state, 'state');
     const held = array(state.held, 'state.held');
@@ -373,11 +395,23 @@ export class LineParser {
       reject('bad_field', `state.axes has ${values.length} values for ${axes.length} axes`);
     }
     values.forEach((v, i) => raw(v, `state.axes[${i}]`));
+    const device = value as unknown as DeviceMessage;
+    if ('touch' in state !== 'touch' in value) {
+      reject('bad_field', 'state.touch is there exactly when touch is declared');
+    }
+    if (device.touch) touchRow(state.touch, device.touch, 'state.touch', false);
+    if ('motion' in state !== 'motion' in value) {
+      reject('bad_field', 'state.motion is there exactly when motion is declared');
+    }
+    if (device.motion) motionRow(state.motion, device.motion, 'state.motion', false);
+    if ('battery' in state !== 'battery' in value) {
+      reject('bad_field', 'state.battery is there exactly when a battery is declared');
+    }
+    if (device.battery) batteryReading(state.battery, device.battery, 'state.battery', false);
     const n = count(value.n, 'n');
     oneOf(value.stream, STREAMS, 'stream');
     optional(value, 'hid', hidDescription);
 
-    const device = value as unknown as DeviceMessage;
     const known = this.#devices.get(id);
     if (known) {
       if (!sameDeclaration(known.declaration, device)) {
@@ -394,6 +428,9 @@ export class LineParser {
       nextChange: t + 1,
       nextRow: t + 1,
       nextReport: t,
+      nextTouch: t + 1,
+      nextMotion: t + 1,
+      nextBattery: t + 1,
       missedAt: this.#missedTotal + missed
     });
     this.#snapshot?.declared.add(id);
@@ -464,11 +501,41 @@ export class LineParser {
       });
     }
 
+    const { touch, motion, battery } = known.declaration;
+    let nextTouch = known.nextTouch;
+    if ('c' in value) {
+      if (!touch) reject('bad_field', `c on device ${id}, which declares no touch`);
+      array(value.c, 'c').forEach((r, i) => {
+        const t = touchRow(r, touch, `c[${i}]`, true);
+        if (t < nextTouch) reject('out_of_order', `c[${i}] at ${t} goes back in time`);
+        nextTouch = t;
+      });
+    }
+    let nextMotion = known.nextMotion;
+    if ('m' in value) {
+      if (!motion) reject('bad_field', `m on device ${id}, which declares no motion`);
+      array(value.m, 'm').forEach((r, i) => {
+        const t = motionRow(r, motion, `m[${i}]`, true);
+        if (t < nextMotion) reject('out_of_order', `m[${i}] at ${t} goes back in time`);
+        nextMotion = t;
+      });
+    }
+    let nextBattery = known.nextBattery;
+    if ('p' in value) {
+      if (!battery) reject('bad_field', `p on device ${id}, which declares no battery`);
+      const t = batteryReading(value.p, battery, 'p', true);
+      if (t < nextBattery) reject('out_of_order', `p at ${t} goes back in time`);
+      nextBattery = t;
+    }
+
     known.held = held;
     known.count = n + b.length;
     known.nextChange = nextChange;
     known.nextRow = nextRow;
     known.nextReport = nextReport;
+    known.nextTouch = nextTouch;
+    known.nextMotion = nextMotion;
+    known.nextBattery = nextBattery;
     known.missedAt = missedAt;
     return lost;
   }
@@ -492,6 +559,79 @@ export class LineParser {
       this.#snapshot = undefined;
     }
   }
+}
+
+const EXTRAS = ['touch', 'motion', 'battery'] as const;
+
+/** A number of something a device declares, such as a touch surface's contacts: from 1. */
+const size = (value: unknown, name: string) => integer(value, name, 1);
+
+function touchInfo(value: unknown, name: string): TouchInfo {
+  const touch = object(value, name);
+  string(touch.raw, `${name}.raw`);
+  size(touch.contacts, `${name}.contacts`);
+  size(touch.width, `${name}.width`);
+  size(touch.height, `${name}.height`);
+  return touch as unknown as TouchInfo;
+}
+
+function motionInfo(value: unknown, name: string): MotionInfo {
+  const motion = object(value, name);
+  string(motion.raw, `${name}.raw`);
+  size(motion.gyroRange, `${name}.gyroRange`);
+  size(motion.accelRange, `${name}.accelRange`);
+  optional(motion, 'clock', (v, at) => {
+    const clock = object(v, `${name}.${at}`);
+    size(clock.hz, `${name}.clock.hz`);
+    integer(clock.bits, `${name}.clock.bits`, 1, 53);
+  });
+  return motion as unknown as MotionInfo;
+}
+
+function batteryInfo(value: unknown, name: string): BatteryInfo {
+  const battery = object(value, name);
+  string(battery.raw, `${name}.raw`);
+  size(battery.max, `${name}.max`);
+  return battery as unknown as BatteryInfo;
+}
+
+/** Checks a row of raw values after its time, or with it when `timed`, and returns the time (or
+ * 0 without one). */
+function rawRow(value: unknown, length: number, name: string, timed: boolean): number[] {
+  const row = array(value, name);
+  const expected = length + (timed ? 1 : 0);
+  if (row.length !== expected)
+    reject('bad_field', `${name} has ${row.length} items, not ${expected}`);
+  if (timed) count(row[0], `${name}[0]`);
+  for (let j = timed ? 1 : 0; j < row.length; j++) raw(row[j], `${name}[${j}]`);
+  return row as number[];
+}
+
+/** A touch row, whose every contact's id is −1 or a number from 0. */
+function touchRow(value: unknown, touch: TouchInfo, name: string, timed: boolean): number {
+  const row = rawRow(value, touchValues(touch), name, timed);
+  const first = timed ? 1 : 0;
+  for (let j = first; j < row.length; j += 3) integer(row[j], `${name}[${j}]`, -1);
+  return timed ? row[0] : 0;
+}
+
+function motionRow(value: unknown, motion: MotionInfo, name: string, timed: boolean): number {
+  const row = rawRow(value, motionValues(motion), name, timed);
+  return timed ? row[0] : 0;
+}
+
+/** A battery's reading, with its time when `timed`, whose level is within the declared range. */
+function batteryReading(
+  value: unknown,
+  battery: BatteryInfo,
+  name: string,
+  timed: boolean
+): number {
+  const reading = object(value, name);
+  const t = timed ? count(reading.t, `${name}.t`) : 0;
+  integer(reading.level, `${name}.level`, 0, battery.max);
+  oneOf(reading.status, BATTERY_STATUSES, `${name}.status`);
+  return t;
 }
 
 /** A HID device's report descriptor, as `HidDescription` gives it. */
@@ -526,8 +666,24 @@ function sameDeclaration(a: DeviceMessage, b: DeviceMessage): boolean {
     a.buttons.every((button, i) => sameButton(button, b.buttons[i])) &&
     a.axes.length === b.axes.length &&
     a.axes.every((axis, i) => sameAxis(axis, b.axes[i])) &&
-    sameHid(a.hid, b.hid)
+    sameHid(a.hid, b.hid) &&
+    sameJson(a.touch, b.touch) &&
+    sameJson(a.motion, b.motion) &&
+    sameJson(a.battery, b.battery)
   );
+}
+
+/** Whether two small declarations of plain values are the same, key order aside, and absent
+ * only when both are. */
+function sameJson(a: object | undefined, b: object | undefined): boolean {
+  if (!a || !b) return a === b;
+  const keys = Object.keys(a);
+  if (keys.length !== Object.keys(b).length) return false;
+  return keys.every((key) => {
+    const x: unknown = (a as Record<string, unknown>)[key];
+    const y: unknown = (b as Record<string, unknown>)[key];
+    return isObject(x) && isObject(y) ? sameJson(x, y) : x === y;
+  });
 }
 
 function sameButton(a: ButtonInfo, b: ButtonInfo): boolean {

@@ -1,0 +1,4 @@
+{"type":"hello","seq":1,"req":9,"session":"c0ffee12","protocol":"0.4","engine":"0.1.0","t":5000,"keyboard":false}
+{"type":"device","seq":2,"id":1,"t":4990,"name":"Touch pad","vendor":4660,"product":22136,"bus":"bluetooth","buttons":[{"id":"south","raw":"[7].5"}],"axes":[{"id":"leftx","raw":"[0]","min":0,"max":255,"center":128,"inverted":false}],"touch":{"raw":"[32]-[39]","contacts":2,"width":1920,"height":1080},"motion":{"raw":"[15]-[26]","gyroRange":2000,"accelRange":4},"battery":{"raw":"[52]","max":10},"caps":{"buttonChanges":{"kind":"complete"},"reportRate":"reports","touch":"read","motion":"read","battery":"read"},"state":{"held":[],"axes":[128],"touch":[-1,0,0,-1,0,0],"motion":[0,0,0,0,8192,0],"battery":{"level":3,"status":"discharging"}},"n":0,"stream":"full"}
+{"type":"ack","seq":3,"req":9,"ok":true,"code":"ok"}
+{"type":"batch","seq":4,"id":1,"n":0,"b":[],"a":[],"c":[[5200,7,960,540,-1,0,0],[5100,7,961,540,-1,0,0]]}

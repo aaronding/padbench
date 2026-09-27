@@ -132,6 +132,15 @@ export const REPORT_RATES = [...RATE_KINDS, 'none'] as const;
 
 export const BUTTON_CHANGE_KINDS = ['complete', 'sampled'] as const;
 
+/**
+ * Whether a source reads a pad's touch surface, motion sensors or battery. `read`: it does, and
+ * the device declares it. `after_switch`: the pad has it, but its current report does not carry
+ * it until the pad is switched to its full report, as a Bluetooth Sony pad in its reduced mode.
+ * `none`: the source cannot read it for this pad, whether or not the pad has it.
+ */
+export const EXTRA_SUPPORT = ['read', 'after_switch', 'none'] as const;
+export type ExtraSupport = (typeof EXTRA_SUPPORT)[number];
+
 /** What a source can measure for one device. The UI labels every number from this. */
 export interface Capabilities {
   /**
@@ -141,6 +150,55 @@ export interface Capabilities {
   buttonChanges: { kind: 'complete' } | { kind: 'sampled'; intervalUs: number };
   /** How this device's report rate is counted, or `none` when the source cannot count it. */
   reportRate: (typeof REPORT_RATES)[number];
+  /** Whether the source reads the pad's touch surface, motion sensors and battery. Absent means
+   * `none`, as from an engine older than protocol 0.4; every source here says all three. */
+  touch?: ExtraSupport;
+  motion?: ExtraSupport;
+  battery?: ExtraSupport;
+}
+
+/**
+ * A touch surface, such as the DualSense's touchpad. It tracks up to `contacts` fingers at once,
+ * each at a raw `x` from 0 to `width` − 1 and `y` from 0 to `height` − 1, from the top left as
+ * the player holds the pad. `raw` says where it sits in the report, for the raw report view.
+ */
+export interface TouchInfo {
+  raw: string;
+  contacts: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * A pad's motion sensors: a gyroscope and an accelerometer, three axes each, sent raw and
+ * uncalibrated as signed 16-bit values. `gyroRange` and `accelRange` are the sensors' nominal
+ * full scale: a raw 32768 is that many degrees a second, or that many g. They give approximate
+ * units until a calibration is read. `clock`, when the pad reports one, is the sensors' own
+ * clock, which each motion row carries last: its ticks a second, and the bits it counts in before
+ * it wraps to 0.
+ */
+export interface MotionInfo {
+  raw: string;
+  gyroRange: number;
+  accelRange: number;
+  clock?: { hz: number; bits: number };
+}
+
+/** A battery, whose level reads from 0, empty, to `max`, full. */
+export interface BatteryInfo {
+  raw: string;
+  max: number;
+}
+
+/** Whether a battery is charging, as the pad says. `error` covers every fault it reports, such as
+ * a temperature out of range; `unknown`, a status padbench cannot read. */
+export const BATTERY_STATUSES = ['discharging', 'charging', 'full', 'error', 'unknown'] as const;
+export type BatteryStatus = (typeof BATTERY_STATUSES)[number];
+
+/** A battery's level, from 0 to its declared `max`, and its status. */
+export interface BatteryState {
+  level: number;
+  status: BatteryStatus;
 }
 
 /** The sources, in the order the page lists them: the Gamepad API, WebHID's advanced mode beside
@@ -173,6 +231,11 @@ export interface DeviceInfo {
   buttons: readonly ButtonInfo[];
   /** The axes it has. Axis rows carry values in this order. */
   axes: readonly AxisInfo[];
+  /** Its touch surface, motion sensors and battery, each only when the source reads it, as
+   * `capabilities` says with `read`. */
+  touch?: TouchInfo;
+  motion?: MotionInfo;
+  battery?: BatteryInfo;
   capabilities: Capabilities;
   /** What the source itself reported about the device, verbatim, for a details line people can
    * copy into a report: the Gamepad API's `id` and `mapping`, and how many buttons and axes it
@@ -219,13 +282,18 @@ export function deviceKey(vendor?: number, product?: number, name?: string): str
 /**
  * A device's state at time `t`, which includes every change up to and including `t`: the
  * indices of the buttons held, every axis's raw value in `DeviceInfo.axes` order, and how many
- * button changes the device has made so far.
+ * button changes the device has made so far. A device that declares touch, motion or a battery
+ * has its latest values here too: a touch row's and a motion row's without their time, and the
+ * battery's reading.
  */
 export interface DeviceState {
   t: Micros;
   held: readonly number[];
   axes: readonly number[];
   changeCount: number;
+  touch?: readonly number[];
+  motion?: readonly number[];
+  battery?: BatteryState;
 }
 
 // ---- Input ------------------------------------------------------------------------------------
@@ -244,6 +312,33 @@ export type ButtonChange = [t: Micros, index: number, value: 0 | 1];
 export type AxisRow = number[];
 
 /**
+ * The touch surface at one time: `[time, id, x, y, ...]`, three values for each of the declared
+ * contacts in turn. `id` is the pad's own number for the finger on that contact, which changes
+ * when a new finger lands, or −1 while none is, when `x` and `y` hold whatever the pad last sent.
+ * A row comes only when something in it changed.
+ */
+export type TouchRow = number[];
+
+/** One motion reading, raw: `[time, gyro x, y, z, accelerometer x, y, z]`, then the sensors'
+ * clock when the device declares one. */
+export type MotionRow = number[];
+
+/** A battery's reading at `t`, in a batch only when it changed since the batch before. */
+export interface BatteryReading extends BatteryState {
+  t: Micros;
+}
+
+/** The values in a touch row after its time: three for each contact. */
+export function touchValues(touch: TouchInfo): number {
+  return touch.contacts * 3;
+}
+
+/** The values in a motion row after its time: six, and the clock when there is one. */
+export function motionValues(motion: MotionInfo): number {
+  return motion.clock ? 7 : 6;
+}
+
+/**
  * One report exactly as the device sent it, for the raw report view: its report id, 0 for a
  * device that numbers none, and its bytes after the id.
  */
@@ -255,7 +350,8 @@ export interface RawReport {
 
 /**
  * Input from one device since its last batch. Times never go backwards within a device. Button
- * changes and axis rows are later than the state of its last `connected` or `changed`; a raw
+ * changes, rows and battery readings are later than the state of its last `connected` or
+ * `changed`; a raw
  * report can have that state's time, since the report that gave the state is passed on raw too.
  * Each button's changes alternate between press and release. A batch and its arrays belong to the sink once passed: the source
  * never touches them again, so the sink may keep them without copying.
@@ -268,6 +364,11 @@ export interface InputBatch {
   axes: AxisRow[];
   /** Every report the device sent in the batch, from a source that sees them (WebHID). */
   reports?: RawReport[];
+  /** Touch and motion rows, from a device that declares them; absent when there are none. */
+  touch?: TouchRow[];
+  motion?: MotionRow[];
+  /** The battery's latest reading, when it changed since the batch before. */
+  battery?: BatteryReading;
 }
 
 /** A report rate, counted over the `windowUs` ending at `t`. */
@@ -341,7 +442,7 @@ export interface InputSource {
 // engine ship together in the app, so this costs nothing there.
 
 /** The protocol this UI speaks, as `major.minor`. */
-export const PROTOCOL = '0.3';
+export const PROTOCOL = '0.4';
 export const PROTOCOL_PATTERN = /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/;
 
 /**
@@ -403,12 +504,17 @@ export interface HelloMessage extends WireLine {
  * A device, with its current state. Sent when a device appears, when its `caps` or `stream`
  * change, and for every connected device in each attach's snapshot. Later lines name it by `id`,
  * and its buttons and axes by index. For an id already declared, only `caps`, `stream`, `t`,
- * `state` and `n` may differ: a device whose name, ids, bus, buttons or axes change is `removed`
- * and comes back under a new id, as does a pad that is unplugged and plugged in again.
+ * `state` and `n` may differ: a device whose name, ids, bus, buttons, axes, touch, motion or
+ * battery change is `removed` and comes back under a new id, as does a pad that is unplugged and
+ * plugged in again.
  *
- * `state` is the device's state at `t` and includes every change up to it. Every button change
- * and axis row sent later for this id is later than `t`. `n` is how many button changes the
- * device has made so far.
+ * `state` is the device's state at `t` and includes every change up to it. Every button change,
+ * row and battery reading sent later for this id is later than `t`. `n` is how many button
+ * changes the device has made so far.
+ *
+ * `touch`, `motion` and `battery` are declared exactly when `caps` says `read` for them, and
+ * `state` then carries their latest values: a touch row's and a motion row's without the time,
+ * and the battery's reading, whose level is at most the declared `max`.
  */
 export interface DeviceMessage extends WireLine {
   type: 'device';
@@ -421,8 +527,17 @@ export interface DeviceMessage extends WireLine {
   bus: Bus;
   buttons: ButtonInfo[];
   axes: AxisInfo[];
+  touch?: TouchInfo;
+  motion?: MotionInfo;
+  battery?: BatteryInfo;
   caps: Capabilities;
-  state: { held: number[]; axes: number[] };
+  state: {
+    held: number[];
+    axes: number[];
+    touch?: number[];
+    motion?: number[];
+    battery?: BatteryState;
+  };
   n: number;
   /** `thinned` unless a panel asked this device for its full stream (see `StreamCommand`). */
   stream: (typeof STREAMS)[number];
@@ -453,6 +568,16 @@ export interface BatchMessage extends WireLine {
    * that gave the state can be passed on raw too.
    */
   r?: WireReport[];
+  /** Touch rows, `TouchRow`s in engine time, from a device that declares touch: thinned to the
+   * last of each 4 ms window and every row where a contact's id changes, unless the stream is
+   * full. Absent when there are none. */
+  c?: number[][];
+  /** Motion rows, `MotionRow`s in engine time, from a device that declares motion: thinned to
+   * the last of each 4 ms window, unless the stream is full. Absent when there are none. */
+  m?: number[][];
+  /** The battery's latest reading, when it changed since the device's last batch or device
+   * line. */
+  p?: { t: EngineMicros; level: number; status: BatteryStatus };
 }
 
 /** One raw input report on the wire: see `BatchMessage.r`. */

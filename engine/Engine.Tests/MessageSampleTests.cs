@@ -94,6 +94,18 @@ public sealed class MessageSampleTests
             WireNames<StreamMode>(),
             Values(line => Of(line, "device", "stream")).ToList(),
             "stream");
+        foreach (string extra in new[] { "touch", "motion", "battery" })
+        {
+            CollectionAssert.AreEquivalent(
+                WireNames<ExtraSupport>(),
+                Values(line => Of(line, "device", "caps")?[extra]).ToList(),
+                $"{extra} support");
+        }
+
+        CollectionAssert.AreEquivalent(
+            WireNames<BatteryStatus>(),
+            Values(line => Of(line, "device", "state")?["battery"]?["status"] ?? Of(line, "batch", "p")?["status"]).ToList(),
+            "battery status");
         CollectionAssert.AreEquivalent(
             WireNames<LogLevel>(),
             Values(line => Of(line, "log", "level")).ToList(),
