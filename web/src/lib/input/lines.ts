@@ -269,6 +269,9 @@ export class LineParser {
         req(value.req, 'req');
         count(value.t, 't');
         break;
+      case 'keyboard':
+        boolean(value.on, 'on');
+        break;
       default:
         this.#lastSeq = seq;
         this.#missedTotal += missed;
@@ -411,6 +414,9 @@ export class LineParser {
     const n = count(value.n, 'n');
     oneOf(value.stream, STREAMS, 'stream');
     optional(value, 'hid', hidDescription);
+    optional(value, 'keyboard', (v, name) => {
+      if (v !== true) reject('bad_field', `${name} is true when present`);
+    });
 
     const known = this.#devices.get(id);
     if (known) {
@@ -667,6 +673,7 @@ function sameDeclaration(a: DeviceMessage, b: DeviceMessage): boolean {
     a.axes.length === b.axes.length &&
     a.axes.every((axis, i) => sameAxis(axis, b.axes[i])) &&
     sameHid(a.hid, b.hid) &&
+    a.keyboard === b.keyboard &&
     sameJson(a.touch, b.touch) &&
     sameJson(a.motion, b.motion) &&
     sameJson(a.battery, b.battery)

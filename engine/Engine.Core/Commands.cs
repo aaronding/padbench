@@ -10,6 +10,7 @@ namespace Engine.Core;
 [JsonDerivedType(typeof(DetachCommand), "detach")]
 [JsonDerivedType(typeof(ClockCommand), "clock")]
 [JsonDerivedType(typeof(StreamCommand), "stream")]
+[JsonDerivedType(typeof(KeyboardCommand), "keyboard")]
 public abstract record EngineCommand;
 
 /// <summary>Start sending to a new page: hello, a device line per device, then the ack.</summary>
@@ -38,4 +39,13 @@ public sealed record StreamCommand : EngineCommand
     public required long Id { get; init; }
 
     public required StreamMode Stream { get; init; }
+}
+
+/// <summary>Keyboard capture on with a map from control to key, a new map, or off with no
+/// keys. <see cref="CommandParser"/> accepts only a map of known controls and keys.</summary>
+public sealed record KeyboardCommand : EngineCommand
+{
+    public required uint Req { get; init; }
+
+    public required Dictionary<string, string> Keys { get; init; }
 }

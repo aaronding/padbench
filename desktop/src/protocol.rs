@@ -2,7 +2,11 @@
 //! writes, and what the host tells the page itself. `web/src/lib/input/contract.ts` defines them
 //! all; these types follow it, and `shared/protocol/` pins both against the same sample lines.
 
-use serde::{Deserialize, Serialize};
+use std::fmt;
+
+use serde::de::{self, MapAccess, Visitor};
+use serde::ser::SerializeMap;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 
 /// What a page may send through `engine_send`. The enum is closed on purpose: the host writes a
@@ -20,6 +24,189 @@ pub enum PageCommand {
         id: u64,
         stream: StreamMode,
     },
+    /// Keyboard capture on with a map, a new map, or off with none.
+    Keyboard {
+        req: u32,
+        keys: KeyMap,
+    },
+}
+
+/// The keys a keyboard map may use: the contract's `KEY_CODES`.
+pub const KEY_CODES: [&str; 98] = [
+    "KeyA",
+    "KeyB",
+    "KeyC",
+    "KeyD",
+    "KeyE",
+    "KeyF",
+    "KeyG",
+    "KeyH",
+    "KeyI",
+    "KeyJ",
+    "KeyK",
+    "KeyL",
+    "KeyM",
+    "KeyN",
+    "KeyO",
+    "KeyP",
+    "KeyQ",
+    "KeyR",
+    "KeyS",
+    "KeyT",
+    "KeyU",
+    "KeyV",
+    "KeyW",
+    "KeyX",
+    "KeyY",
+    "KeyZ",
+    "Digit0",
+    "Digit1",
+    "Digit2",
+    "Digit3",
+    "Digit4",
+    "Digit5",
+    "Digit6",
+    "Digit7",
+    "Digit8",
+    "Digit9",
+    "Minus",
+    "Equal",
+    "BracketLeft",
+    "BracketRight",
+    "Backslash",
+    "Semicolon",
+    "Quote",
+    "Backquote",
+    "Comma",
+    "Period",
+    "Slash",
+    "IntlBackslash",
+    "IntlRo",
+    "IntlYen",
+    "Space",
+    "Enter",
+    "Tab",
+    "Backspace",
+    "ShiftLeft",
+    "ShiftRight",
+    "ControlLeft",
+    "ControlRight",
+    "AltLeft",
+    "AltRight",
+    "ArrowUp",
+    "ArrowDown",
+    "ArrowLeft",
+    "ArrowRight",
+    "Insert",
+    "Delete",
+    "Home",
+    "End",
+    "PageUp",
+    "PageDown",
+    "F1",
+    "F2",
+    "F3",
+    "F4",
+    "F5",
+    "F6",
+    "F7",
+    "F8",
+    "F9",
+    "F10",
+    "F11",
+    "F12",
+    "Numpad0",
+    "Numpad1",
+    "Numpad2",
+    "Numpad3",
+    "Numpad4",
+    "Numpad5",
+    "Numpad6",
+    "Numpad7",
+    "Numpad8",
+    "Numpad9",
+    "NumpadDecimal",
+    "NumpadAdd",
+    "NumpadSubtract",
+    "NumpadMultiply",
+    "NumpadDivide",
+    "NumpadEnter",
+];
+
+/// The controls a key can stand for: the contract's `KEYBOARD_CONTROLS`.
+pub const KEYBOARD_CONTROLS: [&str; 18] = [
+    "dpad_up",
+    "dpad_down",
+    "dpad_left",
+    "dpad_right",
+    "south",
+    "east",
+    "west",
+    "north",
+    "left_shoulder",
+    "right_shoulder",
+    "left_trigger",
+    "right_trigger",
+    "back",
+    "start",
+    "left_stick",
+    "right_stick",
+    "guide",
+    "misc1",
+];
+
+/// A keyboard command's `keys`: each control to its key, in `KEYBOARD_CONTROLS` order. Read
+/// only when every control and key is on the contract's lists, no control is named twice and no
+/// key is used twice, so the host never writes a key the engine would refuse.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KeyMap(pub Vec<(&'static str, &'static str)>);
+
+impl Serialize for KeyMap {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut map = serializer.serialize_map(Some(self.0.len()))?;
+        for (control, key) in &self.0 {
+            map.serialize_entry(control, key)?;
+        }
+        map.end()
+    }
+}
+
+impl<'de> Deserialize<'de> for KeyMap {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct KeysVisitor;
+
+        impl<'de> Visitor<'de> for KeysVisitor {
+            type Value = KeyMap;
+
+            fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
+                formatter.write_str("an object from control ids to key codes")
+            }
+
+            fn visit_map<A: MapAccess<'de>>(self, mut access: A) -> Result<KeyMap, A::Error> {
+                let mut entries: Vec<(&'static str, &'static str)> = Vec::new();
+                while let Some((control, key)) = access.next_entry::<String, String>()? {
+                    let control = KEYBOARD_CONTROLS
+                        .iter()
+                        .find(|c| **c == control)
+                        .ok_or_else(|| de::Error::custom("not a control a key can stand for"))?;
+                    let key = KEY_CODES
+                        .iter()
+                        .find(|k| **k == key)
+                        .ok_or_else(|| de::Error::custom("not a key a map can use"))?;
+                    if entries.iter().any(|(c, k)| c == control || k == key) {
+                        return Err(de::Error::custom("a control or key named twice"));
+                    }
+                    entries.push((control, key));
+                }
+                entries.sort_by_key(|(control, _)| {
+                    KEYBOARD_CONTROLS.iter().position(|c| c == control)
+                });
+                Ok(KeyMap(entries))
+            }
+        }
+
+        deserializer.deserialize_map(KeysVisitor)
+    }
 }
 
 /// A device's stream: every axis row, or the engine's thinned ones.
@@ -158,7 +345,9 @@ mod tests {
 
     #[test]
     fn reads_page_commands_and_writes_host_commands_as_the_samples_do() {
-        let mut seen = [0; 4];
+        let mut seen = [0; 5];
+        let mut controls = std::collections::BTreeSet::new();
+        let mut keys_seen = std::collections::BTreeSet::new();
         for (name, lines) in samples("commands") {
             for line in lines {
                 let value: Value = serde_json::from_str(&line)
@@ -174,6 +363,19 @@ mod tests {
                         assert_eq!(command, PageCommand::Clock { req: req.unwrap() });
                         let written: Value = serde_json::from_str(&command_line(&command)).unwrap();
                         assert_eq!(written, value, "{name}: {line}");
+                    }
+                    Some("keyboard") => {
+                        seen[4] += 1;
+                        let command = parse_line(&line)
+                            .unwrap_or_else(|e| panic!("{name}: refused {line}: {e:?}"));
+                        let written: Value = serde_json::from_str(&command_line(&command)).unwrap();
+                        assert_eq!(written, value, "{name}: {line}");
+                        if let PageCommand::Keyboard { keys, .. } = command {
+                            for (control, key) in keys.0 {
+                                controls.insert(control);
+                                keys_seen.insert(key);
+                            }
+                        }
                     }
                     Some("stream") => {
                         seen[3] += 1;
@@ -204,8 +406,12 @@ mod tests {
         }
         assert!(
             seen.iter().all(|&n| n > 0),
-            "clock, attach, detach, stream: {seen:?}"
+            "clock, attach, detach, stream, keyboard: {seen:?}"
         );
+        // The keyboard commands name exactly the contract's controls and keys, so a key added on
+        // one side only fails.
+        assert_eq!(controls, KEYBOARD_CONTROLS.into_iter().collect());
+        assert_eq!(keys_seen, KEY_CODES.into_iter().collect());
     }
 
     #[test]

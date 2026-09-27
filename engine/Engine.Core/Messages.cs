@@ -309,6 +309,7 @@ public sealed record DeviceState
 [JsonDerivedType(typeof(RemovedMessage), "removed")]
 [JsonDerivedType(typeof(GapMessage), "gap")]
 [JsonDerivedType(typeof(LogMessage), "log")]
+[JsonDerivedType(typeof(KeyboardMessage), "keyboard")]
 [JsonDerivedType(typeof(AckMessage), "ack")]
 [JsonDerivedType(typeof(ClockMessage), "clock")]
 public abstract record EngineMessage
@@ -377,6 +378,9 @@ public sealed record DeviceMessage : EngineMessage
 
     /// <summary>A HID device's report descriptor, as the HID reader sees it.</summary>
     public HidDescription? Hid { get; init; }
+
+    /// <summary>The keyboard, read as a controller: only ever true, and absent otherwise.</summary>
+    public bool? Keyboard { get; init; }
 }
 
 /// <summary>One device's input since its last batch. <c>b</c> rows are <c>[t, index, value]</c>,
@@ -448,6 +452,13 @@ public sealed record LogMessage : EngineMessage
     public required string Message { get; init; }
 
     public ReasonCode? Code { get; init; }
+}
+
+/// <summary>Whether the engine is capturing keys, in answer to every keyboard command it carries
+/// out, attached or not; the host follows it for the tray.</summary>
+public sealed record KeyboardMessage : EngineMessage
+{
+    public required bool On { get; init; }
 }
 
 /// <summary>The answer to a command that carried a readable <c>req</c>, except an accepted

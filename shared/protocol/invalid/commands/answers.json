@@ -97,5 +97,39 @@
     "answer": "ack",
     "req": 1,
     "code": "invalid_command"
+  },
+  "keyboard-unknown-key.jsonl": {
+    "answer": "ack",
+    "req": 1,
+    "code": "invalid_command"
+  },
+  "keyboard-unknown-control.jsonl": {
+    "answer": "ack",
+    "req": 1,
+    "code": "invalid_command"
+  },
+  "keyboard-key-twice.jsonl": {
+    "answer": "ack",
+    "req": 1,
+    "code": "invalid_command"
+  },
+  "keyboard-control-twice.jsonl": {
+    "answer": "log",
+    "code": "invalid_command"
+  },
+  "keyboard-keys-not-an-object.jsonl": {
+    "answer": "ack",
+    "req": 1,
+    "code": "invalid_command"
+  },
+  "keyboard-key-not-a-string.jsonl": {
+    "answer": "ack",
+    "req": 1,
+    "code": "invalid_command"
+  },
+  "keyboard-without-keys.jsonl": {
+    "answer": "ack",
+    "req": 1,
+    "code": "invalid_command"
   }
 }

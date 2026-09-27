@@ -5,6 +5,8 @@ import {
   BUSES,
   BUTTON_CHANGE_KINDS,
   EXTRA_SUPPORT,
+  KEY_CODES,
+  KEYBOARD_CONTROLS,
   LOG_LEVELS,
   RATE_KINDS,
   REASON_CODES,
@@ -106,6 +108,8 @@ const rejections: Record<string, [InvalidReason, RegExp?]> = {
   'touch-rows-out-of-order.jsonl': ['out_of_order', /^c\[1\] /],
   'touch-without-contacts.jsonl': ['bad_field', /^touch\.contacts /],
   'touch-without-declaration.jsonl': ['bad_field', /^c on device 2/],
+  'keyboard-on-not-a-boolean.jsonl': ['bad_field', /\bon\b/],
+  'keyboard-flag-false.jsonl': ['bad_field', /keyboard/],
   'unknown-bus.jsonl': ['bad_field', /^bus /],
   'unknown-button-id.jsonl': ['bad_field', /is not a button id/],
   'unknown-code.jsonl': ['bad_field', /^code /],
@@ -200,6 +204,25 @@ describe('the samples in shared/protocol', () => {
       expect([...seen].sort()).toEqual([...list].sort());
     }
   );
+
+  // The keys and controls a keyboard command may name are closed lists the engine and the host
+  // read: the commands must use exactly the contract's, so a key added on one side only fails.
+  it('maps exactly the contract keys and controls in its keyboard commands', () => {
+    const keys = new Set<string>();
+    const controls = new Set<string>();
+    for (const { lines } of jsonl('commands')) {
+      for (const line of lines) {
+        const command = JSON.parse(line) as { type: string; keys?: Record<string, string> };
+        if (command.type !== 'keyboard') continue;
+        for (const [control, key] of Object.entries(command.keys!)) {
+          controls.add(control);
+          keys.add(key);
+        }
+      }
+    }
+    expect([...keys].sort()).toEqual([...KEY_CODES].sort());
+    expect([...controls].sort()).toEqual([...KEYBOARD_CONTROLS].sort());
+  });
 });
 
 // Lines built from one recorded session, so the tolerance cases below start from real lines.
