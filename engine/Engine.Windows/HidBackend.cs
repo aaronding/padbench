@@ -17,7 +17,9 @@ namespace Engine.Windows;
 /// report is timestamped as it arrives, however busy the session is. The thread queues the report
 /// and wakes the session loop, which hands it to the pad's <see cref="HidPad"/> on the session's
 /// own thread; the decoding, and everything the session is told, is platform-free and tested with
-/// real captures. A pad whose read fails is gone. The list is scanned again every two seconds for
+/// real captures. A pad whose read fails is gone, and so is one that reports continuously but went
+/// silent, as a Bluetooth DualSense turned off does while Windows keeps its device; its read goes
+/// on, so it comes back when it reports again. The list is scanned again every two seconds for
 /// pads plugged in or paired since.
 /// </summary>
 public sealed class HidBackend(IEngineClock clock) : IInputBackend
@@ -76,6 +78,10 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend
                 reader.Pad.Remove(sink, clock.Now);
                 reader.Dispose();
                 (gone ??= []).Add(path);
+            }
+            else if (reader.Pad.RemoveIfSilent(sink, clock.Now))
+            {
+                sink.Log(LogLevel.Info, "A HID pad stopped reporting, so it was turned off or went out of range.");
             }
         }
 

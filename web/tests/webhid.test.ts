@@ -37,6 +37,10 @@ async function fakeWebHid(page: Page): Promise<void> {
     class FakeDevice extends EventTarget {
       opened = false;
       forgotten = false;
+      /** The latest report sent, which a DualSense sends again every 4 ms while it is open, as a
+       * real one reports all the time, even at rest. */
+      latest: [id: number, bytes: number[]] | undefined;
+      repeat: ReturnType<typeof setInterval> | undefined;
       constructor(
         readonly vendorId: number,
         readonly productId: number,
@@ -99,13 +103,22 @@ async function fakeWebHid(page: Page): Promise<void> {
     (window as unknown as Fakes).fakeHid = {
       filters,
       report(name, id, bytes) {
-        const event = new Event('inputreport');
-        Object.defineProperties(event, {
-          device: { value: byName(name) },
-          reportId: { value: id },
-          data: { value: new DataView(Uint8Array.from(bytes).buffer) }
-        });
-        byName(name).dispatchEvent(event);
+        const device = byName(name);
+        const send = (reportId: number, data: number[]) => {
+          const event = new Event('inputreport');
+          Object.defineProperties(event, {
+            device: { value: device },
+            reportId: { value: reportId },
+            data: { value: new DataView(Uint8Array.from(data).buffer) }
+          });
+          device.dispatchEvent(event);
+        };
+        send(id, bytes);
+        if (device.vendorId !== 0x054c) return;
+        device.latest = [id, bytes];
+        device.repeat ??= setInterval(() => {
+          if (device.opened && device.latest) send(...device.latest);
+        }, 4);
       },
       forgotten: (name) => byName(name).forgotten
     };
@@ -369,8 +382,8 @@ test('the guided capture records what each step asks, and saves it as a file', a
   const prompt = pad.locator('.capture .prompt');
   const recordNow = pad.getByRole('button', { name: 'Record now' });
   await expect(recordNow).toBeFocused();
-  // The pad at rest is recorded by itself. The fake pad sends nothing new, as a pad that reports
-  // only changes would not, so the step takes its latest report.
+  // The pad at rest is recorded by itself, from the report it keeps sending, as a DualSense
+  // reports all the time.
   await expect(prompt).toContainText('Recording the controller at rest.');
   await expect(prompt).toHaveText('Hold the bottom face button, ✕.', { timeout: 3000 });
   await expect(pad.locator('.capture .progress')).toHaveText(/^Step 2 of \d+$/);
@@ -380,8 +393,8 @@ test('the guided capture records what each step asks, and saves it as a file', a
   await page.waitForTimeout(1200);
   await expect(prompt).toHaveText('Hold the bottom face button, ✕.');
 
-  // ✕ held, with reports coming while it is; the counter in byte 6 moves on its own. Held for a
-  // second, it is recorded, and the next step waits for the pad to be let go.
+  // ✕ held, with new reports coming while it is; the counter in byte 6 moves on its own. Held for
+  // a second, it is recorded, and the next step waits for the pad to be let go.
   for (let i = 0; i < 5; i++) await hid.report(DUALSENSE, 1, usbReport({ 6: i, 7: 0x28 }));
   await expect(prompt).toContainText('Recording. Keep holding.');
   await expect(prompt).toHaveText(
@@ -412,16 +425,22 @@ test('the guided capture records what each step asks, and saves it as a file', a
     collections: [{ usagePage: 1, usage: 5, inputReports: [[1, 63]] }]
   });
   const hex = (bytes: number[]) => bytes.map((b) => b.toString(16).padStart(2, '0')).join('');
-  expect(file.steps).toEqual([
-    { key: 'rest', buttons: [], axes: {}, reports: [{ id: 1, data: hex(usbReport()) }] },
-    {
-      key: 'south',
-      buttons: ['south'],
-      axes: {},
-      // Four of the five, from the first to the last.
-      reports: [0, 1, 3, 4].map((i) => ({ id: 1, data: hex(usbReport({ 6: i, 7: 0x28 })) }))
-    }
+  // Four reports of each step's second, from its first to its last: at rest, the same report
+  // four times; with ✕ held, the first of the five and, after the pad sent the fifth again and
+  // again, that one.
+  expect(
+    file.steps.map(({ key, buttons }: { key: string; buttons: string[] }) => [key, buttons])
+  ).toEqual([
+    ['rest', []],
+    ['south', ['south']]
   ]);
+  const [rest, south] = file.steps as { reports: { id: number; data: string }[] }[];
+  expect(rest.reports).toEqual(Array(4).fill({ id: 1, data: hex(usbReport()) }));
+  expect(south.reports).toHaveLength(4);
+  const held = (i: number) => ({ id: 1, data: hex(usbReport({ 6: i, 7: 0x28 })) });
+  expect(south.reports[0]).toEqual(held(0));
+  expect(south.reports[3]).toEqual(held(4));
+  for (const report of south.reports) expect([0, 1, 2, 3, 4].map(held)).toContainEqual(report);
 });
 
 test('a DualSense read in the worker shows its presses and its report rate', async ({

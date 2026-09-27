@@ -184,6 +184,13 @@ public sealed record PadModel
     public required Func<IReadOnlyDictionary<byte, int>, Bus?> BusOf { get; init; }
 
     /// <summary>
+    /// Whether it sends reports all the time, even at rest, as a DualSense does. Such a pad that
+    /// goes silent is taken as gone: turned off over Bluetooth, Windows may keep its device, whose
+    /// reads then simply wait, never failing.
+    /// </summary>
+    public bool Continuous { get; init; }
+
+    /// <summary>
     /// The format a report of <paramref name="id"/> and <paramref name="length"/> bytes is in. On
     /// a known bus, the longest of the model's formats on it with that id that fits, since a
     /// report may carry more than a format reads, padding included. With no bus, only a format

@@ -92,6 +92,9 @@ const BATCH_WAIT_MS = 16;
  * one waits for the next unless its window is half of this, so no rate covers a sliver. */
 const RATE_MS = 1000;
 const SHORTEST_RATE_US = (RATE_MS * 1000) / 2;
+/** How long a pad that reports continuously may send nothing before it is taken as gone. Checked
+ * with the rates, so it goes within two seconds of its last report. */
+const SILENT_US = 1_000_000;
 
 /** The feature report whose read switches a Bluetooth DualSense to its full report. */
 const SONY_CALIBRATION = 0x05;
@@ -143,6 +146,8 @@ interface Pad {
   /** Reports since `since`, for the report rate. */
   reports: number;
   since: Micros;
+  /** The time of its latest report, to notice a pad that reports continuously going silent. */
+  lastReport: Micros;
 }
 
 /** Each input report a descriptor declares, by id (0 for a device that numbers none), with its
@@ -299,7 +304,8 @@ export class HidReader {
       batch: undefined,
       timer: undefined,
       reports: 0,
-      since: 0
+      since: 0,
+      lastReport: 0
     };
     // Taken before the open, so a second call for the same device, from a connect event and a
     // rescan at once, finds it.
@@ -398,6 +404,7 @@ export class HidReader {
     }
     if (!pad.connected) return;
     pad.reports++;
+    pad.lastReport = t;
     const batch = (pad.batch ??= {
       firstChange: pad.changeCount,
       start: t,
@@ -473,6 +480,10 @@ export class HidReader {
   #sendRates = (): void => {
     const t = this.#now();
     for (const pad of this.#pads.values()) {
+      if (pad.connected && pad.model?.continuous && t - pad.lastReport >= SILENT_US) {
+        this.#silenced(pad, t);
+        continue;
+      }
       if (!pad.connected || t - pad.since < SHORTEST_RATE_US) continue;
       const windowUs = t - pad.since;
       this.#sink.rate({
@@ -486,6 +497,22 @@ export class HidReader {
       pad.since = t;
     }
   };
+
+  /**
+   * Disconnects a pad that stopped reporting, which releases whatever it held, such as the PS
+   * button held to turn it off, and keeps listening: a report after this is a pad declared anew,
+   * under a new id, as one plugged in again is.
+   */
+  #silenced(pad: Pad, t: Micros): void {
+    this.#flush(pad);
+    this.#sink.disconnected(pad.id, t);
+    pad.id = `webhid:${this.#counter++}`;
+    pad.connected = false;
+    pad.format = undefined;
+    pad.stateT = -Infinity;
+    pad.changeCount = 0;
+    pad.reports = 0;
+  }
 
   /** Sends what the pad has pending, then disconnects it. */
   #remove(pad: Pad, t: Micros): void {

@@ -19,12 +19,17 @@ namespace Engine.Core.Hid;
 /// </summary>
 public sealed class HidPad
 {
+    /// <summary>How long a pad that reports continuously may send nothing before it is taken as
+    /// gone, in microseconds.</summary>
+    public const long SilentUs = 1_000_000;
+
     private readonly PadModel _model;
     private readonly Bus? _bus;
     private readonly string? _name;
     private readonly HidDescription _hid;
 
     private ReportFormat? _format;
+    private long _lastAt;
     private bool[] _held = [];
     private bool[] _read = [];
     private long[] _axes = [];
@@ -70,6 +75,7 @@ public sealed class HidPad
     public void Take(IBackendSink sink, long t, byte reportId, ReadOnlySpan<byte> data)
     {
         ArgumentNullException.ThrowIfNull(sink);
+        _lastAt = t;
         ReportFormat? format = _model.FormatOf(reportId, data.Length, _bus);
         if (format is null || !Read(format, data))
         {
@@ -120,15 +126,33 @@ public sealed class HidPad
         sink.Report(Id, t, reportId, data);
     }
 
-    /// <summary>The pad is gone.</summary>
+    /// <summary>The pad is gone. A report after this declares it anew, under a new id.</summary>
     public void Remove(IBackendSink sink, long t)
     {
         ArgumentNullException.ThrowIfNull(sink);
+        _format = null;
         if (Id != 0)
         {
             sink.RemoveDevice(Id, t);
             Id = 0;
         }
+    }
+
+    /// <summary>
+    /// Removes a pad that reports continuously but has sent nothing for <see cref="SilentUs"/> by
+    /// <paramref name="now"/>, which releases whatever it held, such as the PS button held to turn
+    /// it off. Its reader keeps reading, so a pad turned on again comes back under a new id.
+    /// Returns whether it removed the pad.
+    /// </summary>
+    public bool RemoveIfSilent(IBackendSink sink, long now)
+    {
+        if (Id == 0 || !_model.Continuous || now - _lastAt < SilentUs)
+        {
+            return false;
+        }
+
+        Remove(sink, now);
+        return true;
     }
 
     /// <summary>Reads a report of <paramref name="format"/> into the scratch state, sized for it;
