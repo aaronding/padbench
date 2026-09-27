@@ -1,7 +1,8 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
-// The keyboard read as a controller in a browser: keyboard mode turned on, keys pressed in the
-// focused test area, the exit key, and a key mapped anew and remembered.
+// The keyboard read as a controller: in a browser, keyboard mode turned on, keys pressed in the
+// focused test area, the exit key, and a key mapped anew and remembered; in the app, capture
+// turned on and off through a fake engine, with its notice.
 
 test('a keyboard is read as a controller inside its test area', async ({ page }) => {
   await page.goto('/');
@@ -70,4 +71,150 @@ test('a keyboard is read as a controller inside its test area', async ({ page })
   await toggle.click();
   await page.getByText('Key mapping').click();
   await expect(page.locator('tr[data-control="south"] kbd')).toHaveText('J');
+});
+
+interface FakeEngine {
+  /** Presses or releases the keyboard's button at `index`, as the engine reports a key. */
+  press(index: number, down: boolean): void;
+  /** The keyboard commands the page sent, in order. */
+  asked: Record<string, string>[];
+}
+
+/** Fakes the Tauri host in the page, with an engine that has no pads and captures whatever keys
+ * the page maps, answering each keyboard command as the real one does. */
+async function fakeEngine(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    type Callback = (data: unknown) => void;
+    const callbacks = new Map<number, Callback>();
+    let nextId = 1;
+    let channel: { id: number } | undefined;
+    let index = 0;
+    let seq = 100;
+    let keyboard: { id: number; n: number } | undefined;
+    let nextDevice = 1;
+    const asked: Record<string, string>[] = [];
+    const engineNow = () => Math.round(performance.now() * 1000) + 5_000_000_000;
+    const send = (message: Record<string, unknown>) => {
+      if (!channel) return;
+      callbacks.get(channel.id)?.({ message: JSON.stringify({ ...message, seq: seq++ }), index });
+      index++;
+    };
+    const order = ['south', 'east', 'west', 'north', 'back', 'guide', 'start', 'left_stick'];
+    (window as unknown as { __TAURI_INTERNALS__: unknown }).__TAURI_INTERNALS__ = {
+      transformCallback(callback: Callback) {
+        const id = nextId++;
+        callbacks.set(id, callback);
+        return id;
+      },
+      unregisterCallback(id: number) {
+        callbacks.delete(id);
+      },
+      async invoke(cmd: string, args: Record<string, unknown>) {
+        if (cmd === 'engine_attach') {
+          channel = args.channel as { id: number };
+          index = 0;
+          const req = args.req as number;
+          setTimeout(() => {
+            send({
+              type: 'hello',
+              req,
+              session: 'e2e0000k',
+              protocol: '0.5',
+              engine: '0.1.0',
+              t: engineNow(),
+              keyboard: false
+            });
+            send({ type: 'ack', req, ok: true, code: 'ok' });
+          });
+          return null;
+        }
+        const command = args.command as {
+          type: string;
+          req: number;
+          keys?: Record<string, string>;
+        };
+        if (command.type === 'keyboard') {
+          const keys = command.keys!;
+          asked.push(keys);
+          setTimeout(() => {
+            if (keyboard) send({ type: 'removed', id: keyboard.id, t: engineNow() });
+            const on = Object.keys(keys).length > 0;
+            send({ type: 'keyboard', on });
+            keyboard = undefined;
+            if (on) {
+              keyboard = { id: nextDevice++, n: 0 };
+              send({
+                type: 'device',
+                id: keyboard.id,
+                t: engineNow(),
+                bus: 'unknown',
+                buttons: order.filter((id) => id in keys).map((id) => ({ id })),
+                axes: [],
+                caps: {
+                  buttonChanges: { kind: 'complete' },
+                  reportRate: 'none',
+                  touch: 'none',
+                  motion: 'none',
+                  battery: 'none'
+                },
+                state: { held: [], axes: [] },
+                n: 0,
+                stream: 'thinned',
+                keyboard: true
+              });
+            }
+            send({ type: 'ack', req: command.req, ok: true, code: 'ok' });
+          });
+          return null;
+        }
+        setTimeout(() => send({ type: 'clock', req: command.req, t: engineNow() }));
+        return null;
+      }
+    };
+    (window as unknown as { fakeEngine: FakeEngine }).fakeEngine = {
+      asked,
+      press(button, down) {
+        if (!keyboard) return;
+        send({
+          type: 'batch',
+          id: keyboard.id,
+          n: keyboard.n++,
+          b: [[engineNow(), button, down ? 1 : 0]],
+          a: []
+        });
+      }
+    };
+  });
+}
+
+test('in the app, the engine captures the mapped keys while a notice says so', async ({ page }) => {
+  await fakeEngine(page);
+  await page.goto('/');
+  await expect(page.getByText('Reading controllers through the PadBench engine.')).toBeVisible();
+  const toggle = page.getByRole('button', { name: 'Use a keyboard as a controller' });
+  const notice = page.getByText('Keyboard capture is on.');
+  await expect(notice).toHaveCount(0);
+
+  await toggle.click();
+  await expect(notice).toBeVisible();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  const asked = () =>
+    page.evaluate(() => (window as unknown as { fakeEngine: FakeEngine }).fakeEngine.asked);
+  expect((await asked())[0]).toMatchObject({ south: 'ShiftLeft', dpad_up: 'ArrowUp' });
+  // The engine reads the keys wherever focus is, so the page has no test area of its own.
+  await expect(page.getByRole('application', { name: 'Keyboard test area' })).toHaveCount(0);
+
+  const card = page.locator('article.controller', {
+    has: page.getByRole('heading', { name: 'Keyboard' })
+  });
+  const south = card.locator('li[data-control="south"]');
+  await page.evaluate(() =>
+    (window as unknown as { fakeEngine: FakeEngine }).fakeEngine.press(0, true)
+  );
+  await expect(south).toHaveAttribute('data-pressed', 'true');
+
+  await page.getByRole('button', { name: 'Turn keyboard capture off' }).click();
+  await expect(notice).toHaveCount(0);
+  await expect(card).toHaveCount(0);
+  expect((await asked())[1]).toEqual({});
 });

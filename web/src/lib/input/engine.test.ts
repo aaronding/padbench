@@ -544,6 +544,44 @@ describe('EngineSource', () => {
     ]);
   });
 
+  it('turns keyboard capture on and off, and passes on the keyboard it declares', async () => {
+    const lines = recorded('keyboard.jsonl');
+    const infos: DeviceInfo[] = [];
+    await start(3, { ...sink, connected: (device) => infos.push(device) });
+    await snapshot(lines.slice(0, 2));
+
+    const on = source!.keyboard({ south: 'ShiftLeft', dpad_up: 'ArrowUp', right_trigger: 'KeyX' });
+    await settle();
+    const command = host.clocks.at(-1)!;
+    expect(command).toEqual({
+      type: 'keyboard',
+      req: expect.any(Number),
+      keys: { south: 'ShiftLeft', dpad_up: 'ArrowUp', right_trigger: 'KeyX' }
+    });
+    // The engine's answer: the keyboard line, the keyboard's device line, and the ack.
+    host.replay(lines[2]);
+    host.replay(lines[3]);
+    host.replay(JSON.stringify({ type: 'ack', seq: 0, req: command.req, ok: true, code: 'ok' }));
+    await expect(on).resolves.toBe(true);
+    expect(infos[0]).toMatchObject({
+      source: 'engine',
+      key: 'keyboard',
+      keyboard: true,
+      buttons: [{ id: 'south' }, { id: 'dpad_up' }]
+    });
+
+    // An engine that cannot capture refuses; one that does not answer in time counts as refused.
+    const refused = source!.keyboard({ south: 'KeyJ' });
+    await settle();
+    const req = host.clocks.at(-1)!.req;
+    host.replay(JSON.stringify({ type: 'ack', seq: 0, req, ok: false, code: 'invalid_command' }));
+    await expect(refused).resolves.toBe(false);
+    const unanswered = source!.keyboard({});
+    await settle();
+    vi.advanceTimersByTime(1000);
+    await expect(unanswered).resolves.toBe(false);
+  });
+
   it('stops for an engine speaking an unknown major', async () => {
     const lines = recorded('session.jsonl');
     await start(7);
