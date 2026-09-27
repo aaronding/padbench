@@ -20,7 +20,9 @@ import {
   type InputSink,
   type InputSource,
   type Micros,
-  type SourceStatus
+  type SourceStatus,
+  type STREAMS,
+  type StreamCommand
 } from './contract';
 import { fromHex } from './hex';
 import { LineParser } from './lines';
@@ -121,6 +123,24 @@ export class EngineSource implements InputSource {
     this.#generation++;
     this.#reset();
     this.#disconnectAll(this.#pageNow());
+  }
+
+  /**
+   * Asks the engine for a device's full stream, every axis row as read, or its thinned one again,
+   * for a panel that needs every sample. The device's next `device` line reaches the sink as
+   * `changed`; an attach, after a restart or a lost line, resets every device to thinned, so a
+   * panel that needs the full stream asks again then. Does nothing for a device this source does
+   * not have, and a refusal changes nothing.
+   */
+  stream(device: DeviceId, stream: (typeof STREAMS)[number]): void {
+    const core = this.#core;
+    const prefix = `engine:${this.#session}:`;
+    if (!core || !this.#devices.has(device) || !device.startsWith(prefix)) return;
+    const id = Number(device.slice(prefix.length));
+    const command: StreamCommand = { type: 'stream', req: this.#nextReq(), id, stream };
+    core.invoke(ENGINE_SEND, { command }).catch(() => {
+      // The engine is gone, or the host refused it: the device keeps the stream it has.
+    });
   }
 
   #nextReq(): number {

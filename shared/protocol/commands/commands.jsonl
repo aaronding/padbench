@@ -6,3 +6,5 @@
 {"req":4,"type":"clock"}
 {"type":"detach"}
 {"type":"detach","req":5}
+{"type":"stream","req":6,"id":3,"stream":"full"}
+{"type":"stream","stream":"thinned","id":3,"req":7}

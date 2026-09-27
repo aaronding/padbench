@@ -87,5 +87,15 @@
   "far-over-limit.jsonl": {
     "answer": "log",
     "code": "line_too_long"
+  },
+  "stream-unknown-mode.jsonl": {
+    "answer": "ack",
+    "req": 1,
+    "code": "invalid_command"
+  },
+  "stream-without-id.jsonl": {
+    "answer": "ack",
+    "req": 1,
+    "code": "invalid_command"
   }
 }

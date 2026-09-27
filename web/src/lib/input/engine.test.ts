@@ -499,6 +499,19 @@ describe('EngineSource', () => {
     expect(bytes(reports[1][0].data)).toEqual([128, 128, 128, 128, 0, 0, 0, 0x28]);
   });
 
+  it("asks the engine for a device's full stream, and for nothing it does not have", async () => {
+    const lines = recorded('session.jsonl');
+    await start(7);
+    await snapshot(lines.slice(0, 3));
+    const sent = host.clocks.length;
+    source!.stream('engine:4f1c2a9e:1', 'full');
+    source!.stream('engine:4f1c2a9e:2', 'full');
+    source!.stream('engine:ffffffff:1', 'full');
+    expect(host.clocks.slice(sent)).toEqual([
+      { type: 'stream', req: expect.any(Number), id: 1, stream: 'full' }
+    ]);
+  });
+
   it('stops for an engine speaking an unknown major', async () => {
     const lines = recorded('session.jsonl');
     await start(7);
