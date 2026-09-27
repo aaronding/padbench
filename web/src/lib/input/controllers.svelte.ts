@@ -206,6 +206,8 @@ export type Announcement =
       /** The source it came through, since a pad joining or leaving advanced mode is the same
        * pad the Gamepad API still reads. */
       source: SourceKind;
+      /** The keyboard, read as a controller, which has no name of its own. */
+      keyboard: boolean;
     }
   | { id: number; kind: 'details_shown' | 'details_hidden' };
 
@@ -294,7 +296,8 @@ export class Controllers implements InputSink {
       name,
       xinput,
       number: controller.number,
-      source: controller.info.source
+      source: controller.info.source,
+      keyboard: controller.info.keyboard === true
     });
     if (this.announcements.length > ANNOUNCEMENTS_KEPT) this.announcements.shift();
   }

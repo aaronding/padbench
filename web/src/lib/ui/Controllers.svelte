@@ -21,6 +21,7 @@
   import AdvancedOffer from './AdvancedOffer.svelte';
   import Axes from './Axes.svelte';
   import ExtrasReadout from './ExtrasReadout.svelte';
+  import KeyboardMode from './KeyboardMode.svelte';
   import { CONTROLLERS_HEADING, headingId } from './headings';
   import { m } from '$lib/paraglide/messages.js';
 
@@ -44,13 +45,16 @@
   };
 
   /** A controller's name as shown, with its number when another connected pad shares it. A pad
-   * with no name is at least called XInput when the browser says it read it that way. */
+   * with no name is at least called XInput when the browser says it read it that way, and the
+   * keyboard, which has none, is called the keyboard. */
   function title(
     name: string | undefined,
     xinput: boolean,
     number: number,
-    numbered: boolean
+    numbered: boolean,
+    keyboard = false
   ): string {
+    if (keyboard) return m.keyboard_name();
     const shown = name ?? (xinput ? m.xinput_controller() : m.unnamed_controller());
     return numbered ? m.controller_numbered({ name: shown, number: String(number) }) : shown;
   }
@@ -66,8 +70,8 @@
         return m.details_hidden();
       case 'connected':
       case 'disconnected': {
-        const { name, xinput, number, source } = announcement;
-        const shown = title(name, xinput, number, number > 1);
+        const { name, xinput, number, source, keyboard } = announcement;
+        const shown = title(name, xinput, number, number > 1, keyboard);
         if (source === 'webhid') {
           return announcement.kind === 'connected'
             ? m.controller_connected_advanced({ name: shown })
@@ -83,11 +87,15 @@
   const sourceText: Record<SourceKind, () => string> = {
     gamepad: m.source_gamepad,
     webhid: m.source_webhid,
+    keyboard: m.source_keyboard,
     engine: m.source_engine
   };
 
+  // The keyboard source says what it is doing in its own panel, and reads nothing until keyboard
+  // mode is on, so it is not listed with the sources that read pads.
   const statuses = $derived(
     SOURCE_KINDS.flatMap((kind) => {
+      if (kind === 'keyboard') return [];
       const status = controllers.sources[kind];
       return status ? [{ kind, status }] : [];
     })
@@ -96,6 +104,7 @@
   const viaText: Record<SourceKind, () => string> = {
     gamepad: m.via_gamepad,
     webhid: m.via_webhid,
+    keyboard: m.via_keyboard,
     engine: m.via_engine
   };
 
@@ -103,6 +112,7 @@
   const sourceName: Record<SourceKind, () => string> = {
     gamepad: m.source_name_gamepad,
     webhid: m.source_name_webhid,
+    keyboard: m.source_name_keyboard,
     engine: m.source_name_engine
   };
 
@@ -134,6 +144,7 @@
   {#if controllers.sources.webhid === 'live'}
     <AdvancedOffer />
   {/if}
+  <KeyboardMode />
 
   <div class="visually-hidden" aria-live="polite">
     {#each controllers.announcements as announcement (announcement.id)}
@@ -146,7 +157,8 @@
       controller.info.name,
       controller.info.reported?.xinput === true,
       controller.number,
-      controllers.numbered(controller)
+      controllers.numbered(controller),
+      controller.info.keyboard
     )}
     {@const reported = controller.info.reported}
     {@const hid = controller.info.hid}

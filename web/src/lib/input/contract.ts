@@ -202,8 +202,9 @@ export interface BatteryState {
 }
 
 /** The sources, in the order the page lists them: the Gamepad API, WebHID's advanced mode beside
- * it in Chromium browsers, and the engine in the app. */
-export const SOURCE_KINDS = ['gamepad', 'webhid', 'engine'] as const;
+ * it in Chromium browsers, the keyboard read as a controller in a browser, and the engine in the
+ * app, which reads the keyboard itself there. */
+export const SOURCE_KINDS = ['gamepad', 'webhid', 'keyboard', 'engine'] as const;
 export type SourceKind = (typeof SOURCE_KINDS)[number];
 
 /**
@@ -247,6 +248,9 @@ export interface DeviceInfo {
   /** From a source that thins its axis rows, the engine: whether it sends them `thinned` or, as
    * the debugging details can ask, in `full`. Absent from a source that thins nothing. */
   stream?: (typeof STREAMS)[number];
+  /** The keyboard read as a controller (see Keyboard below), from the browser's keyboard source
+   * or the engine's. It has no name, ids or raw control names, and its key is `keyboard`. */
+  keyboard?: true;
 }
 
 /**
@@ -295,6 +299,122 @@ export interface DeviceState {
   motion?: readonly number[];
   battery?: BatteryState;
 }
+
+// ---- Keyboard ---------------------------------------------------------------------------------
+//
+// A keyboard read as a controller: every keyboard as one device, whose keys are mapped to
+// controls. Keys are named by `KeyboardEvent.code`, the physical key, in the browser and the
+// engine alike, and never leave the source that reads them: the device declares, and its input
+// carries, control ids only. See docs/plan.md, Keyboard source.
+
+/**
+ * The keys a keyboard map may use. Escape is the browser's exit key, and the keys the OS acts on
+ * or that lock rather than press (the Windows and Command keys, Caps Lock, Num Lock, Scroll Lock,
+ * Pause, Print Screen) are left out. The engine turns Raw Input's scan codes into these names.
+ */
+export const KEY_CODES = [
+  ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((letter) => `Key${letter}`),
+  ...'0123456789'.split('').map((digit) => `Digit${digit}`),
+  'Minus',
+  'Equal',
+  'BracketLeft',
+  'BracketRight',
+  'Backslash',
+  'Semicolon',
+  'Quote',
+  'Backquote',
+  'Comma',
+  'Period',
+  'Slash',
+  'IntlBackslash',
+  'IntlRo',
+  'IntlYen',
+  'Space',
+  'Enter',
+  'Tab',
+  'Backspace',
+  'ShiftLeft',
+  'ShiftRight',
+  'ControlLeft',
+  'ControlRight',
+  'AltLeft',
+  'AltRight',
+  'ArrowUp',
+  'ArrowDown',
+  'ArrowLeft',
+  'ArrowRight',
+  'Insert',
+  'Delete',
+  'Home',
+  'End',
+  'PageUp',
+  'PageDown',
+  ...Array.from({ length: 12 }, (_, i) => `F${i + 1}`),
+  ...'0123456789'.split('').map((digit) => `Numpad${digit}`),
+  'NumpadDecimal',
+  'NumpadAdd',
+  'NumpadSubtract',
+  'NumpadMultiply',
+  'NumpadDivide',
+  'NumpadEnter'
+] as const;
+
+/** The key that takes focus off the browser's keyboard test area. Never mapped. */
+export const KEYBOARD_EXIT = 'Escape';
+
+/**
+ * The controls a key can stand for, in the order the mapping lists them: the ones GP2040-CE's
+ * keyboard mode maps. Triggers are declared as axes from 0 to 1, as SDL's are.
+ */
+export const KEYBOARD_CONTROLS = [
+  'dpad_up',
+  'dpad_down',
+  'dpad_left',
+  'dpad_right',
+  'south',
+  'east',
+  'west',
+  'north',
+  'left_shoulder',
+  'right_shoulder',
+  'left_trigger',
+  'right_trigger',
+  'back',
+  'start',
+  'left_stick',
+  'right_stick',
+  'guide',
+  'misc1'
+] as const satisfies readonly (StandardButtonId | StandardAxisId)[];
+export type KeyboardControl = (typeof KEYBOARD_CONTROLS)[number];
+
+/** Which key each mapped control is on; a control left out is unmapped. No key is on two. */
+export type KeyMap = Partial<Record<KeyboardControl, string>>;
+
+/** The keyboard device's controls for a map: its mapped buttons in SDL's order, then its mapped
+ * triggers, left first, as axes from 0 to 1 with no raw name. */
+export function keyboardControls(map: KeyMap): { buttons: ButtonInfo[]; axes: AxisInfo[] } {
+  const buttons: ButtonInfo[] = STANDARD_BUTTONS.filter(
+    (id) => (map as Record<string, string | undefined>)[id] !== undefined
+  ).map((id) => ({ id }));
+  const axes: AxisInfo[] = (['left_trigger', 'right_trigger'] as const)
+    .filter((id) => map[id] !== undefined)
+    .map((id) => ({ id, raw: '', min: 0, max: 1, center: 0, inverted: false }));
+  return { buttons, axes };
+}
+
+/** What a keyboard can measure: every key change, as it happens; no rate, since a keyboard sends
+ * only when a key changes; and no touch, motion or battery. */
+export const KEYBOARD_CAPABILITIES: Capabilities = {
+  buttonChanges: { kind: 'complete' },
+  reportRate: 'none',
+  touch: 'none',
+  motion: 'none',
+  battery: 'none'
+};
+
+/** The device key the keyboard's settings are remembered by. */
+export const KEYBOARD_KEY = 'keyboard';
 
 // ---- Input ------------------------------------------------------------------------------------
 

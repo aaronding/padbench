@@ -7,6 +7,7 @@
   import { Controllers, setControllers } from '$lib/input/controllers.svelte';
   import { EngineSource, setEngine } from '$lib/input/engine';
   import { GamepadSource } from '$lib/input/gamepad';
+  import { KeyboardSource, setKeyboard } from '$lib/input/keyboard';
   import { WebHidSource, setWebHid } from '$lib/input/webhid';
   import { locales, localizeHref } from '$lib/paraglide/runtime';
 
@@ -22,17 +23,23 @@
   // And so the debugging details can reach this; started only inside the app.
   const engine = new EngineSource();
   setEngine(engine);
+  // And so the keyboard's panel can turn keyboard mode on; started only in a browser, since in
+  // the app the engine reads the keyboard.
+  const keyboard = new KeyboardSource();
+  setKeyboard(keyboard);
 
   onMount(() => {
     controllers.restoreDetails();
     const sources: InputSource[] = [];
-    // Inside the app the engine reads the pads; everywhere else the browser does, through the
-    // Gamepad API, and in Chromium browsers through WebHID too, for pads the user approves.
+    // Inside the app the engine reads the pads and the keyboard; everywhere else the browser
+    // does, through the Gamepad API, in Chromium browsers through WebHID too, for pads the user
+    // approves, and through key events in the keyboard's test area.
     if ('__TAURI_INTERNALS__' in window) sources.push(engine);
     else if (typeof navigator.getGamepads === 'function') sources.push(new GamepadSource());
     if (!('__TAURI_INTERNALS__' in window) && 'hid' in navigator) sources.push(webhid);
-    for (const source of sources) source.start(controllers);
     if (sources.length === 0) controllers.status('gamepad', 'unavailable');
+    if (!('__TAURI_INTERNALS__' in window)) sources.push(keyboard);
+    for (const source of sources) source.start(controllers);
     return () => sources.forEach((source) => source.stop());
   });
 </script>
