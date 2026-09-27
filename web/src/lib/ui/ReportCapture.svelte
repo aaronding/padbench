@@ -23,6 +23,7 @@
     controlBits,
     RECORD_MS,
     restTest,
+    settledReports,
     sample,
     type CaptureStep
   } from '$lib/input/hid/capture';
@@ -136,7 +137,7 @@
       heard = [report];
       timer = setTimeout(() => {
         timer = undefined;
-        next(sample(heard), 'release');
+        next(sample(settledReports(heard)), 'release');
       }, RECORD_MS);
     } else if (phase === 'holding' && !held) {
       // Let go too soon: the step waits for a hold again.
@@ -206,7 +207,7 @@
         phase = 'unchanged';
         return;
       }
-      next(sample(reports), 'release');
+      next(sample(settledReports(reports)), 'release');
     }, RECORD_MS);
   }
 

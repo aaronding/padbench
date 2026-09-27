@@ -11,7 +11,8 @@ import {
   controlBits,
   KEPT_PER_ID,
   restTest,
-  sample
+  sample,
+  settledReports
 } from './capture';
 
 const report = (id: number, bytes: number[], t = 0): RawReport => ({
@@ -52,6 +53,22 @@ describe('the steps', () => {
       buttons: [],
       axes: { rightx: 'min' }
     });
+  });
+});
+
+describe('settledReports', () => {
+  it("keeps a held step's reports from the second half of its second", () => {
+    // A stick on its way to its end, at a report every 100 ms: the first ones are short of it.
+    const reports = Array.from({ length: 10 }, (_, i) => report(1, [i], i * 100_000));
+    expect(settledReports(reports).map((r) => r.t)).toEqual(
+      [5, 6, 7, 8, 9].map((i) => i * 100_000)
+    );
+  });
+
+  it('keeps them all when none are that late', () => {
+    const one = [report(1, [0], 0)];
+    expect(settledReports(one)).toEqual(one);
+    expect(settledReports([])).toEqual([]);
   });
 });
 

@@ -83,6 +83,19 @@ export const RECORD_MS = 1000;
 /** How many reports of each id a step keeps. A second holds hundreds of nearly identical ones. */
 export const KEPT_PER_ID = 4;
 
+/**
+ * The reports of a held step's second from its second half, once the control has settled: a
+ * step starts on the first report that shows the control held, which for a stick or a trigger is
+ * as it passes a quarter of its travel, on its way to the end. All of them when none are that
+ * late, as from a pad that sent only one report.
+ */
+export function settledReports(reports: readonly RawReport[]): readonly RawReport[] {
+  if (reports.length === 0) return reports;
+  const from = reports[0].t + (RECORD_MS * 1000) / 2;
+  const late = reports.filter((report) => report.t >= from);
+  return late.length > 0 ? late : reports;
+}
+
 /** Up to `KEPT_PER_ID` reports of each id, spread evenly from the first to the last, in order. */
 export function sample(reports: readonly RawReport[]): RawReport[] {
   const byId = new Map<number, RawReport[]>();

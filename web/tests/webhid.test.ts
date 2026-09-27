@@ -425,9 +425,8 @@ test('the guided capture records what each step asks, and saves it as a file', a
     collections: [{ usagePage: 1, usage: 5, inputReports: [[1, 63]] }]
   });
   const hex = (bytes: number[]) => bytes.map((b) => b.toString(16).padStart(2, '0')).join('');
-  // Four reports of each step's second, from its first to its last: at rest, the same report
-  // four times; with ✕ held, the first of the five and, after the pad sent the fifth again and
-  // again, that one.
+  // Four reports of each step's second: at rest, the same report four times; with ✕ held, from
+  // the second half of its second, once it has settled, the fifth, which the pad kept sending.
   expect(
     file.steps.map(({ key, buttons }: { key: string; buttons: string[] }) => [key, buttons])
   ).toEqual([
@@ -436,11 +435,7 @@ test('the guided capture records what each step asks, and saves it as a file', a
   ]);
   const [rest, south] = file.steps as { reports: { id: number; data: string }[] }[];
   expect(rest.reports).toEqual(Array(4).fill({ id: 1, data: hex(usbReport()) }));
-  expect(south.reports).toHaveLength(4);
-  const held = (i: number) => ({ id: 1, data: hex(usbReport({ 6: i, 7: 0x28 })) });
-  expect(south.reports[0]).toEqual(held(0));
-  expect(south.reports[3]).toEqual(held(4));
-  for (const report of south.reports) expect([0, 1, 2, 3, 4].map(held)).toContainEqual(report);
+  expect(south.reports).toEqual(Array(4).fill({ id: 1, data: hex(usbReport({ 6: 4, 7: 0x28 })) }));
 });
 
 test('a DualSense read in the worker shows its presses and its report rate', async ({

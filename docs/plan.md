@@ -930,8 +930,9 @@ controllers it can read, the page offers **advanced mode** for that controller.
   of the raw report view, records them for any pad advanced mode reads, decoded or not: the pad at
   rest first, then every control a gamepad has and the buttons its model adds, one at a time. The
   person holds what each step asks, with both hands on the pad: the capture notices the hold,
-  records a second of it, keeping four reports of each report id, and moves on once the pad is
-  let go. The labels come from the person holding the pad, never from the decoder under test: the
+  records a second of it, keeping four reports of each report id from its second half, once the
+  control has settled (the hold is noticed as a stick or trigger passes a quarter of its travel,
+  still on its way to the end), and moves on once the pad is let go. The labels come from the person holding the pad, never from the decoder under test: the
   capture notices only that a report differs from the rest step in a bit that stayed still at
   rest, never which control it is. For a decoded pad it watches only where its controls sit, from
   their raw names, so the motion sensors, counters and clocks that move whenever the pad is
