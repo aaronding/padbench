@@ -186,10 +186,10 @@ engine/
                             and HidPad, which turns a pad's raw reports into its input, touch,
                             motion and battery included; the thinning of axis, touch and motion
                             rows on output; the keyboard's keys, controls and declaration, and
-                            the capture it is read through (Keyboard.cs); later the ring
-                            buffers
-  Engine.Windows/           the Windows backends: XInput, and HID for the pads Engine.Core
-                            decodes; Raw Input later
+                            the capture it is read through (Keyboard.cs), with Raw Input's
+                            scan codes for its keys (ScanCodes.cs); later the ring buffers
+  Engine.Windows/           the Windows backends: XInput, HID for the pads Engine.Core
+                            decodes, and Raw Input for the keyboard while capture is on
   Engine.Cli/               the program itself, padengine.exe: a thin front end over the core
   Engine.Tests/             MSTest tests, which also read shared/protocol/ and the captures in
                             shared/fixtures/hid/

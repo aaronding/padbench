@@ -19,5 +19,9 @@ IInputBackend? backend = OperatingSystem.IsWindows()
     ? new CompositeBackend(new XInputBackend(clock), new HidBackend(clock))
     : null;
 
-EngineRunner.Run(stdin, stdout, backend, clock);
+// The keyboard, read through Raw Input only while the page has keyboard capture on. Elsewhere
+// the engine has no capture, and refuses to turn it on.
+IKeyboardCapture? keyboard = OperatingSystem.IsWindows() ? new RawInputCapture(clock) : null;
+
+EngineRunner.Run(stdin, stdout, backend, clock, keyboard);
 return 0;
