@@ -1560,7 +1560,7 @@ contract and Engine messages.
 - [x] Thinning on output, the `stream` command and the thinning fixture, so a pad at up to 8 kHz
       crosses the pipe within its budget; the debugging details turn it off per pad and count
       the samples received.
-- [ ] Touch, motion and battery in the contract, as rows declared on the device like its axes,
+- [x] Touch, motion and battery in the contract, as rows declared on the device like its axes,
       read from the DualSense by WebHID and by the engine, both checked against the USB capture,
       with the capabilities saying `after_switch` in Bluetooth's reduced mode; checked with a
       DualSense through the debugging details, over USB and Bluetooth, in Chrome and the app.
