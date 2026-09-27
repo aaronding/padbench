@@ -1547,10 +1547,11 @@ before the UI grows around it: one device, enough to carry every kind of message
 sends, tested end to end. More pads, and each source's other features, come later. See The source
 contract and Engine messages.
 
-- [ ] Raw reports and the report descriptor over the engine's pipe: a `batch` can carry `r`, the
+- [x] Raw reports and the report descriptor over the engine's pipe: a `batch` can carry `r`, the
       latest report of each report id since the device's last batch, and a HID device's `device`
       line carries `hid`, what its descriptor declares, as WebHID's details do. The raw report
-      view and the guided capture then work in the app as in the browser.
+      view and the guided capture then work in the app as in the browser: captures made in the
+      app over USB and Bluetooth are in `shared/fixtures/hid/`, where both decoders pass them.
 - [x] A C# DualSense decoder in `Engine.Core`, checked against the same `shared/fixtures/hid/`
       captures as WebHID's by the same rules, and held with WebHID's to one declaration of the
       pad's controls, the device line in `shared/protocol/messages/hid.jsonl`.
