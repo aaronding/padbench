@@ -84,6 +84,11 @@ public static class XInputLayout
             {
                 ButtonChanges = new SampledButtonChanges { IntervalUs = intervalUs },
                 ReportRate = ReportRate.StateChanges,
+
+                // XInput pads have no touch or motion, and the engine reads no battery through it.
+                Touch = ExtraSupport.None,
+                Motion = ExtraSupport.None,
+                Battery = ExtraSupport.None,
             },
         };
 

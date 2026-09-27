@@ -162,7 +162,8 @@ public sealed class Thinning
         return kept;
     }
 
-    private static long Window(long t) => t >= 0 ? t / WindowUs : ((t + 1) / WindowUs) - 1;
+    /// <summary>The window a time falls in.</summary>
+    internal static long Window(long t) => t >= 0 ? t / WindowUs : ((t + 1) / WindowUs) - 1;
 
     /// <summary>Marks, for each group, its furthest and closest rows between
     /// <paramref name="start"/> and <paramref name="end"/>, the later of any tie.</summary>
@@ -226,5 +227,82 @@ public sealed class Thinning
         }
 
         return crossed;
+    }
+}
+
+/// <summary>
+/// Thins a device's motion rows on their way out: each window of <see cref="Thinning.WindowUs"/>
+/// keeps its last row. A DualSense reports every 4 ms over USB, so none of its rows go; a pad
+/// whose motion runs at 1 kHz sends one in four (docs/plan.md, Engine messages).
+/// </summary>
+public static class MotionThinning
+{
+    /// <summary>The rows to send from <paramref name="rows"/>, which are in time order.</summary>
+    public static List<long[]> Thin(IReadOnlyList<long[]> rows)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        var kept = new List<long[]>();
+        for (int i = 0; i < rows.Count; i++)
+        {
+            if (i == rows.Count - 1 || Thinning.Window(rows[i + 1][0]) != Thinning.Window(rows[i][0]))
+            {
+                kept.Add(rows[i]);
+            }
+        }
+
+        return kept;
+    }
+}
+
+/// <summary>
+/// Thins a device's touch rows on their way out: each window of <see cref="Thinning.WindowUs"/>
+/// keeps its last row, and every row where a contact's id changes, as a finger lands, lifts or
+/// is replaced by another, so no tap is thinned away. Which finger is on each contact carries
+/// from one call to the next, since a change depends on the row before.
+/// </summary>
+public sealed class TouchThinning
+{
+    private long[] _ids = [];
+
+    public TouchThinning(ReadOnlySpan<long> values) => Reset(values);
+
+    /// <summary>Takes the contacts from an authoritative state, a touch row's values without
+    /// its time, such as an attach's snapshot.</summary>
+    public void Reset(ReadOnlySpan<long> values)
+    {
+        _ids = new long[values.Length / 3];
+        for (int i = 0; i < _ids.Length; i++)
+        {
+            _ids[i] = values[3 * i];
+        }
+    }
+
+    /// <summary>The rows to send from <paramref name="rows"/>, which are in time order, each
+    /// <c>[t, id, x, y, ...]</c>. Every row moves the contacts on, whether or not the rows are
+    /// thinned.</summary>
+    public List<long[]> Thin(IReadOnlyList<long[]> rows)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        var kept = new List<long[]>();
+        for (int i = 0; i < rows.Count; i++)
+        {
+            bool changed = false;
+            for (int contact = 0; contact < _ids.Length; contact++)
+            {
+                long id = rows[i][1 + (3 * contact)];
+                if (id != _ids[contact])
+                {
+                    _ids[contact] = id;
+                    changed = true;
+                }
+            }
+
+            if (changed || i == rows.Count - 1 || Thinning.Window(rows[i + 1][0]) != Thinning.Window(rows[i][0]))
+            {
+                kept.Add(rows[i]);
+            }
+        }
+
+        return kept;
     }
 }

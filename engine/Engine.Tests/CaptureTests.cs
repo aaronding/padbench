@@ -17,6 +17,12 @@ public sealed class CaptureTests
     private const double End = 0.8;
     private const double RestStick = 0.25;
     private const double RestTrigger = 0.1;
+    private const double StillGLow = 0.8;
+    private const double StillGHigh = 1.2;
+    private const double StillDps = 60;
+
+    /// <summary>A raw 16-bit motion value's share of the sensor's full scale.</summary>
+    private const double FullScale = 32768;
 
     private static readonly string Fixtures = Path.GetFullPath(Path.Combine(Samples.Root, "..", "fixtures", "hid"));
 
@@ -147,7 +153,75 @@ public sealed class CaptureTests
                         problems.Add($"{at}: {shown}, not at rest.");
                     }
                 }
+
+                if (format.Extras is { } extras)
+                {
+                    problems.AddRange(CheckExtras(extras, key, data).Select(problem => $"{at}: {problem}"));
+                }
             }
+        }
+
+        return problems;
+    }
+
+    /// <summary>What a step's touch, motion and battery get wrong: at rest no finger on the
+    /// touchpad and in its step at least one, within the surface; an accelerometer near 1 g and
+    /// a still gyroscope through every step; and a battery status that can be read.</summary>
+    private static List<string> CheckExtras(IReportExtras extras, string key, byte[] data)
+    {
+        var problems = new List<string>();
+        var touch = new long[(extras.Touch?.Contacts ?? 0) * 3];
+        var motion = new long[extras.Motion is null ? 0 : extras.Motion.Clock is null ? 6 : 7];
+        extras.Read(data, touch, motion, out _, out BatteryStatus status);
+        if (extras.Touch is { } surface)
+        {
+            var down = new List<int>();
+            for (int i = 0; i < touch.Length; i += 3)
+            {
+                if (touch[i] < 0)
+                {
+                    continue;
+                }
+
+                down.Add(i / 3);
+                if (touch[i + 1] >= surface.Width || touch[i + 2] >= surface.Height)
+                {
+                    problems.Add($"contact {i / 3} at {touch[i + 1]}, {touch[i + 2]}, off the surface.");
+                }
+            }
+
+            if (key == "rest" && down.Count > 0)
+            {
+                problems.Add($"a finger on contact {down[0]} at rest.");
+            }
+
+            if (key == "touchpad" && down.Count == 0)
+            {
+                problems.Add("no finger on the touchpad.");
+            }
+        }
+
+        if (extras.Motion is { } sensors)
+        {
+            double g = Math.Sqrt((motion[3] * motion[3]) + (motion[4] * motion[4]) + (motion[5] * motion[5])) * sensors.AccelRange / FullScale;
+            if (g is < StillGLow or > StillGHigh)
+            {
+                problems.Add($"the accelerometer at {g.ToString("0.00", CultureInfo.InvariantCulture)} g.");
+            }
+
+            for (int i = 0; i < 3; i++)
+            {
+                double dps = Math.Abs(motion[i]) * sensors.GyroRange / FullScale;
+                if (dps >= StillDps)
+                {
+                    problems.Add($"the gyroscope's axis {i} at {dps.ToString("0", CultureInfo.InvariantCulture)}°/s.");
+                }
+            }
+        }
+
+        if (extras.Battery is not null && status == BatteryStatus.Unknown)
+        {
+            problems.Add("a battery status it cannot read.");
         }
 
         return problems;
@@ -155,13 +229,17 @@ public sealed class CaptureTests
 
     // The checker itself, against made-up captures.
 
-    /// <summary>A DualSense's USB body, sticks and hat centred, with <paramref name="set"/>
-    /// applied, in hexadecimal.</summary>
+    /// <summary>A DualSense's USB body, sticks and hat centred, lying flat (1 g on the
+    /// accelerometer's y), no finger on the touchpad, the battery at 8 and discharging, with
+    /// <paramref name="set"/> applied, in hexadecimal.</summary>
     private static string Usb(params (int At, byte Value)[] set)
     {
         var bytes = new byte[63];
         bytes[0] = bytes[1] = bytes[2] = bytes[3] = 128;
         bytes[7] = 0x08;
+        bytes[24] = 0x20;
+        bytes[32] = bytes[36] = 0x80;
+        bytes[52] = 0x08;
         foreach ((int at, byte value) in set)
         {
             bytes[at] = value;
@@ -219,6 +297,23 @@ public sealed class CaptureTests
     {
         Assert.IsEmpty(Check(Capture(Step("rest", [], [], Usb((0, 150))))));
         Expect.Strings(Check(Capture(Step("rest", [], [], Usb((0, 200), (5, 40))))), "rest, report 1 (0x01): leftx at 0.57, not at rest.", "rest, report 1 (0x01): right_trigger at 0.16, not at rest.");
+    }
+
+    [TestMethod]
+    public void TheCheckerHoldsTouchMotionAndTheBatteryToHowThePadWasHeld()
+    {
+        // A finger lands as contact 0, number 5, at 960, 540: the middle of the surface.
+        (int, byte)[] finger = [(32, 0x05), (33, 0xc0), (34, 0xc3), (35, 0x21)];
+        Assert.IsEmpty(Check(Capture(Step("touchpad", ["touchpad"], [], Usb([(9, 0x02), .. finger])))));
+        Expect.Strings(Check(Capture(Step("touchpad", ["touchpad"], [], Usb((9, 0x02))))), "touchpad, report 1 (0x01): no finger on the touchpad.");
+        Expect.Strings(Check(Capture(Step("rest", [], [], Usb(finger)))), "rest, report 1 (0x01): a finger on contact 0 at rest.");
+
+        // The accelerometer read from the wrong bytes, the gyroscope spinning, a status unknown.
+        Expect.Strings(
+            Check(Capture(Step("rest", [], [], Usb((24, 0), (16, 0x40), (52, 0x38))))),
+            "rest, report 1 (0x01): the accelerometer at 0.00 g.",
+            "rest, report 1 (0x01): the gyroscope's axis 0 at 1000°/s.",
+            "rest, report 1 (0x01): a battery status it cannot read.");
     }
 
     [TestMethod]

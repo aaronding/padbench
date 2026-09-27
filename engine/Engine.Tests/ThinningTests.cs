@@ -13,9 +13,11 @@ public sealed class ThinningTests
     {
         JsonObject json = JsonNode.Parse(File.ReadAllText(file))!.AsObject();
         AxisInfo[] axes = JsonSerializer.Deserialize(json["axes"]!.ToJsonString(), ProtocolJson.Default.AxisInfoArray)!;
-        long[][] Rows(string name) => [.. json[name]!.AsArray().Select(row => row!.AsArray().Select(v => v!.GetValue<long>()).ToArray())];
-        return (axes, Rows("rows"), Rows("thinned"));
+        return (axes, Rows(json, "rows"), Rows(json, "thinned"));
     }
+
+    private static long[][] Rows(JsonObject json, string name) =>
+        [.. json[name]!.AsArray().Select(row => row!.AsArray().Select(v => v!.GetValue<long>()).ToArray())];
 
     private static long[] Rest(AxisInfo[] axes) => [.. axes.Select(axis => axis.Center)];
 
@@ -28,9 +30,25 @@ public sealed class ThinningTests
         Assert.IsNotEmpty(files);
         foreach (string file in files)
         {
-            (AxisInfo[] axes, long[][] rows, long[][] thinned) = Case(file);
-            var thinning = new Thinning(axes, Rest(axes));
-            Assert.AreEqual(Show(thinned), Show(thinning.Thin(rows)), Path.GetFileName(file));
+            JsonObject json = JsonNode.Parse(File.ReadAllText(file))!.AsObject();
+            List<long[]> kept;
+            if (json["touch"] is not null)
+            {
+                // Touch rows, from the contacts the case starts with.
+                long[] state = [.. json["state"]!.AsArray().Select(v => v!.GetValue<long>())];
+                kept = new TouchThinning(state).Thin(Rows(json, "rows"));
+            }
+            else if (json["motion"] is not null)
+            {
+                kept = MotionThinning.Thin(Rows(json, "rows"));
+            }
+            else
+            {
+                (AxisInfo[] axes, long[][] rows, _) = Case(file);
+                kept = new Thinning(axes, Rest(axes)).Thin(rows);
+            }
+
+            Assert.AreEqual(Show(Rows(json, "thinned")), Show(kept), Path.GetFileName(file));
         }
     }
 
@@ -106,6 +124,86 @@ public sealed class ThinningTests
         session.Tick();
         BatchMessage batch = Json.As<BatchMessage>(output.Take().Single());
         Assert.AreEqual(Show(thinned.Select(row => (long[])[row[0] + 1, .. row[1..]])), Show(batch.A));
+    }
+
+    [TestMethod]
+    public void TheSessionThinsTouchAndMotionAndSendsTheBatterysLatestReading()
+    {
+        var clock = new ManualClock();
+        var output = new RecordingOutput();
+        var session = new EngineSession(output, clock, "5e55", "1.2.3");
+        JsonObject touch = JsonNode.Parse(File.ReadAllText(Samples.PathOf("thinning/touch-tap.json")))!.AsObject();
+        JsonObject motion = JsonNode.Parse(File.ReadAllText(Samples.PathOf("thinning/motion-1khz.json")))!.AsObject();
+        long[] state = [.. touch["state"]!.AsArray().Select(v => v!.GetValue<long>())];
+        long id = session.AddDevice(
+            new DeviceDescription
+            {
+                Bus = Bus.Usb,
+                Buttons = [],
+                Axes = [],
+                Touch = JsonSerializer.Deserialize(touch["touch"]!.ToJsonString(), ProtocolJson.Default.TouchInfo),
+                Motion = JsonSerializer.Deserialize(motion["motion"]!.ToJsonString(), ProtocolJson.Default.MotionInfo),
+                Battery = new BatteryInfo { Raw = "[52]", Max = 10 },
+                Caps = new Capabilities
+                {
+                    ButtonChanges = new CompleteButtonChanges(),
+                    ReportRate = ReportRate.Reports,
+                    Touch = ExtraSupport.Read,
+                    Motion = ExtraSupport.Read,
+                    Battery = ExtraSupport.Read,
+                },
+            },
+            0,
+            [],
+            [],
+            new ExtrasState { Touch = state, Motion = new long[7], Battery = new BatteryState { Level = 5, Status = BatteryStatus.Discharging } });
+        Command(session, """{"type":"attach","req":1}""");
+        DeviceMessage device = Json.As<DeviceMessage>(output.Take().OfType<DeviceMessage>().Single());
+        Assert.AreEqual(string.Join(",", state), string.Join(",", device.State.Touch!));
+        Assert.AreEqual(new BatteryState { Level = 5, Status = BatteryStatus.Discharging }, device.State.Battery);
+
+        // Both cases' rows in time order, each a microsecond later than the device's line, and the
+        // battery charging, then charged a little more, within the batch.
+        void Play(long after)
+        {
+            var events = Rows(touch, "rows").Select(row => (T: row[0] + after, Touch: true, Row: row))
+                .Concat(Rows(motion, "rows").Select(row => (T: row[0] + after, Touch: false, Row: row)))
+                .OrderBy(e => e.T);
+            foreach ((long t, bool isTouch, long[] row) in events)
+            {
+                clock.Now = t;
+                if (isTouch)
+                {
+                    session.Touch(id, t, row.AsSpan(1));
+                }
+                else
+                {
+                    session.Motion(id, t, row.AsSpan(1));
+                }
+            }
+
+            session.Battery(id, after + 100, 6, BatteryStatus.Charging);
+            session.Battery(id, clock.Now, 7, BatteryStatus.Charging);
+            clock.Now += EngineSession.BatchIntervalUs;
+            session.Tick();
+        }
+
+        IEnumerable<long[]> Shifted(JsonObject json, string name, long after) => Rows(json, name).Select(row => (long[])[row[0] + after, .. row[1..]]);
+
+        Play(1);
+        BatchMessage batch = Json.As<BatchMessage>(output.Take().Single());
+        Assert.AreEqual(Show(Shifted(touch, "thinned", 1)), Show(batch.C!));
+        Assert.AreEqual(Show(Shifted(motion, "thinned", 1)), Show(batch.M!));
+        Assert.AreEqual(new BatteryReading { T = 16_501, Level = 7, Status = BatteryStatus.Charging }, batch.P);
+
+        // The full stream sends every row. The touch case starts from no finger down again, as
+        // its last row leaves it.
+        Command(session, $$"""{"type":"stream","req":2,"id":{{id}},"stream":"full"}""");
+        _ = output.Take();
+        Play(100_000);
+        batch = Json.As<BatchMessage>(output.Take().Single());
+        Assert.AreEqual(Show(Shifted(touch, "rows", 100_000)), Show(batch.C!));
+        Assert.AreEqual(Show(Shifted(motion, "rows", 100_000)), Show(batch.M!));
     }
 
     /// <summary>A session with one pad at rest from trigger-pull.json's axes, attached.</summary>

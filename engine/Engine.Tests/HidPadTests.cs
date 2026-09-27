@@ -157,6 +157,61 @@ public sealed class HidPadTests
     }
 
     [TestMethod]
+    public void AUsbPadDeclaresItsTouchpadMotionAndBatteryAndSendsWhatChanges()
+    {
+        JsonObject capture = Capture("054c-0ce6-usb/054c-0ce6-usb-2026-09-27.json");
+        HidPad pad = Open(capture);
+        byte[] Report(string key, int n) => Convert.FromHexString(
+            capture["steps"]!.AsArray().Single(step => step!["key"]!.GetValue<string>() == key)!["reports"]![n]!["data"]!.GetValue<string>());
+
+        _clock.Now = 1000;
+        pad.Take(_session, _clock.Now, 1, Report("rest", 0));
+        DeviceMessage device = Json.As<DeviceMessage>(_output.Take().OfType<DeviceMessage>().Single());
+        Assert.AreEqual(ExtraSupport.Read, device.Caps.Touch);
+        Assert.AreEqual(ExtraSupport.Read, device.Caps.Motion);
+        Assert.AreEqual(ExtraSupport.Read, device.Caps.Battery);
+        Assert.AreEqual(2, device.Touch!.Contacts);
+        Assert.AreEqual(4, device.Motion!.AccelRange);
+        Assert.AreEqual(10, device.Battery!.Max);
+
+        // At rest: no finger down, the pad lying still, the battery full at 9 of 10.
+        Assert.AreEqual("-1,296,485,-1,0,0", string.Join(",", device.State.Touch!));
+        Assert.AreEqual("-4,-43,-37,793,7103,-3795,4206767005", string.Join(",", device.State.Motion!));
+        Assert.AreEqual(new BatteryState { Level = 9, Status = BatteryStatus.Full }, device.State.Battery);
+
+        // The touchpad pressed, with a finger on it that then moves by one: a touch row for each,
+        // and a motion row for each new report, since the sensors' clock moves with every one; a
+        // report sent twice changes nothing. The press goes out at once, with its report's rows.
+        // The battery did not change, so no reading goes.
+        _clock.Now = 2000;
+        pad.Take(_session, _clock.Now, 1, Report("touchpad", 0));
+        BatchMessage pressed = Json.As<BatchMessage>(_output.Take().OfType<BatchMessage>().Single());
+        Assert.AreEqual("[2000,4,968,661,-1,0,0]", string.Join(" ", pressed.C!.Select(row => $"[{string.Join(",", row)}]")));
+        Assert.AreEqual(2000, pressed.M!.Single()[0]);
+        _clock.Now = 3000;
+        pad.Take(_session, _clock.Now, 1, Report("touchpad", 0));
+        _clock.Now = 4000;
+        pad.Take(_session, _clock.Now, 1, Report("touchpad", 1));
+        _clock.Now += EngineSession.BatchIntervalUs;
+        _session.Tick();
+        BatchMessage batch = Json.As<BatchMessage>(_output.Take().OfType<BatchMessage>().Single());
+        Assert.AreEqual("[4000,4,968,660,-1,0,0]", string.Join(" ", batch.C!.Select(row => $"[{string.Join(",", row)}]")));
+        Assert.AreEqual("4000", string.Join(" ", batch.M!.Select(row => row[0])));
+        Assert.IsNull(batch.P);
+
+        // The battery starts charging: its reading goes, once.
+        byte[] charging = Report("touchpad", 1);
+        charging[52] = 0x17;
+        _clock.Now += 1000;
+        pad.Take(_session, _clock.Now, 1, charging);
+        _clock.Now += EngineSession.BatchIntervalUs;
+        _session.Tick();
+        batch = Json.As<BatchMessage>(_output.Take().OfType<BatchMessage>().Last());
+        Assert.AreEqual(new BatteryReading { T = _clock.Now - EngineSession.BatchIntervalUs, Level = 7, Status = BatteryStatus.Charging }, batch.P);
+        Assert.IsNull(batch.C);
+    }
+
+    [TestMethod]
     public void AReportInAnotherFormatDeclaresThePadAgainUnderANewId()
     {
         JsonObject capture = Capture("054c-0ce6-bluetooth/054c-0ce6-bluetooth-2026-09-27.json");
@@ -164,6 +219,14 @@ public sealed class HidPadTests
         _clock.Now = 1000;
         pad.Take(_session, _clock.Now, 1, Convert.FromHexString(capture["steps"]![0]!["reports"]![0]!["data"]!.GetValue<string>()));
         long first = pad.Id;
+
+        // The reduced report carries no touchpad, motion or battery, which the full one does.
+        DeviceMessage reduced = _output.Take().OfType<DeviceMessage>().Single();
+        Assert.AreEqual(ExtraSupport.AfterSwitch, reduced.Caps.Touch);
+        Assert.AreEqual(ExtraSupport.AfterSwitch, reduced.Caps.Motion);
+        Assert.AreEqual(ExtraSupport.AfterSwitch, reduced.Caps.Battery);
+        Assert.IsNull(reduced.Touch);
+        Assert.IsNull(reduced.State.Touch);
 
         // The pad switched to its full report, with a good checksum.
         var full = new byte[77];
@@ -181,6 +244,9 @@ public sealed class HidPadTests
         Assert.AreEqual(pad.Id, again.Id);
         Assert.IsTrue(again.Buttons.Any(button => button.Id == "misc1"), "the full report has Mute");
         Assert.AreEqual("1", string.Join(",", again.State.Held), "✕ held, from the report that declared it");
+        Assert.AreEqual(ExtraSupport.Read, again.Caps.Touch);
+        Assert.AreEqual("[33]-[40]", again.Touch!.Raw);
+        Assert.HasCount(7, again.State.Motion!);
     }
 
     [TestMethod]

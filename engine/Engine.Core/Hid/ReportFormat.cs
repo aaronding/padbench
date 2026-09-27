@@ -25,6 +25,26 @@ public sealed record Layout
 }
 
 /// <summary>
+/// The touch surface, motion sensors and battery a format's reports carry, and how to read them,
+/// as a format's <c>readExtras</c> does in web/src/lib/input/hid/formats.ts.
+/// </summary>
+public interface IReportExtras
+{
+    TouchInfo? Touch { get; }
+
+    MotionInfo? Motion { get; }
+
+    BatteryInfo? Battery { get; }
+
+    /// <summary>
+    /// Reads them from a report its format's <see cref="ReportFormat.Read"/> accepted: a touch
+    /// row's values into <paramref name="touch"/>, a motion row's into <paramref name="motion"/>,
+    /// each sized for what is declared, and the battery's level and status.
+    /// </summary>
+    void Read(ReadOnlySpan<byte> data, Span<long> touch, Span<long> motion, out long level, out BatteryStatus status);
+}
+
+/// <summary>
 /// One input report format, and how to read the controls it carries: its layout's, from the byte
 /// at <see cref="Offset"/>, after checking Sony's checksum where the format has one.
 /// </summary>
@@ -97,6 +117,10 @@ public sealed class ReportFormat
     /// <summary>A report the pad sends only once it is switched to it, such as a Bluetooth Sony
     /// pad's full report.</summary>
     public bool AfterSwitch { get; init; }
+
+    /// <summary>The touch surface, motion sensors and battery its reports carry, if
+    /// any.</summary>
+    public IReportExtras? Extras { get; init; }
 
     /// <summary>The buttons, in the layout's order: its bits, then the hat's four
     /// directions.</summary>

@@ -112,9 +112,10 @@ public sealed class EngineSession(
         }
     }
 
-    public long AddDevice(DeviceDescription description, long t, ReadOnlySpan<int> held, ReadOnlySpan<long> axes)
+    public long AddDevice(DeviceDescription description, long t, ReadOnlySpan<int> held, ReadOnlySpan<long> axes, ExtrasState? extras = null)
     {
         ArgumentNullException.ThrowIfNull(description);
+        extras ??= new ExtrasState();
         if (description.Vendor.HasValue != description.Product.HasValue)
         {
             throw new ArgumentException("A device has both a vendor and a product id, or neither.", nameof(description));
@@ -125,7 +126,14 @@ public sealed class EngineSession(
             throw new ArgumentException("A device's state has one value per declared axis.", nameof(axes));
         }
 
-        var device = new Device(++_lastId, description, t, axes.ToArray());
+        if (extras.Touch?.Length != TouchValues(description.Touch)
+            || extras.Motion?.Length != MotionValues(description.Motion)
+            || (extras.Battery is null) != (description.Battery is null))
+        {
+            throw new ArgumentException("A device's state has its touch, motion and battery exactly when it declares them.", nameof(extras));
+        }
+
+        var device = new Device(++_lastId, description, t, axes.ToArray(), extras);
         foreach (int index in held)
         {
             device.Held[index] = true;
@@ -148,11 +156,7 @@ public sealed class EngineSession(
             throw new ArgumentException("An axis row has one value per declared axis.", nameof(axes));
         }
 
-        // Every change after a device line must be later than its t, and times never go back.
-        // The backend reads the clock after the state the line carried, so this only matters
-        // for two reads within one microsecond; it keeps the rule without dropping anything.
-        t = Math.Max(t, Math.Max(device.T, device.DeclaredAt + 1));
-        device.T = t;
+        t = Advance(device, t);
         device.Rate?.Tick(reports);
 
         bool changed = false;
@@ -178,10 +182,7 @@ public sealed class EngineSession(
             axes.CopyTo(device.Axes);
             if (_attached)
             {
-                long[] row = new long[axes.Length + 1];
-                row[0] = t;
-                axes.CopyTo(row.AsSpan(1));
-                device.Rows.Add(row);
+                device.Rows.Add(Row(t, axes));
             }
         }
 
@@ -206,6 +207,55 @@ public sealed class EngineSession(
         t = Math.Max(t, Math.Max(device.DeclaredAt, device.LastReportAt));
         device.LastReportAt = t;
         device.Reports[reportId] = (t, data.ToArray());
+    }
+
+    public void Touch(long id, long t, ReadOnlySpan<long> values)
+    {
+        Device device = Find(id);
+        if (device.Touch is null || values.Length != device.Touch.Length)
+        {
+            throw new ArgumentException("A touch row has three values for each declared contact.", nameof(values));
+        }
+
+        t = Advance(device, t);
+        values.CopyTo(device.Touch);
+        if (_attached)
+        {
+            device.TouchRows.Add(Row(t, values));
+        }
+    }
+
+    public void Motion(long id, long t, ReadOnlySpan<long> values)
+    {
+        Device device = Find(id);
+        if (device.Motion is null || values.Length != device.Motion.Length)
+        {
+            throw new ArgumentException("A motion row has the values its declaration gives.", nameof(values));
+        }
+
+        t = Advance(device, t);
+        values.CopyTo(device.Motion);
+        if (_attached)
+        {
+            device.MotionRows.Add(Row(t, values));
+        }
+    }
+
+    public void Battery(long id, long t, long level, BatteryStatus status)
+    {
+        Device device = Find(id);
+        if (device.Description.Battery is not { } battery || level < 0 || level > battery.Max)
+        {
+            throw new ArgumentException("A battery's level is from 0 to its declared most.", nameof(level));
+        }
+
+        t = Advance(device, t);
+        device.Battery = new BatteryState { Level = level, Status = status };
+        if (_attached)
+        {
+            // Only the latest goes: the battery is state, not a stream.
+            device.PendingBattery = new BatteryReading { T = t, Level = level, Status = status };
+        }
     }
 
     public void RemoveDevice(long id, long t)
@@ -250,6 +300,7 @@ public sealed class EngineSession(
             // before its own snapshot.
             device.ClearPending();
             device.Thinning.Reset(device.Axes);
+            device.TouchThinning.Reset(device.Touch);
             device.Stream = StreamMode.Thinned;
             device.NextBatchAt = now + BatchIntervalUs;
             output.Send(Declare(device));
@@ -315,8 +366,18 @@ public sealed class EngineSession(
             Bus = description.Bus,
             Buttons = description.Buttons,
             Axes = description.Axes,
+            Touch = description.Touch,
+            Motion = description.Motion,
+            Battery = description.Battery,
             Caps = description.Caps,
-            State = new DeviceState { Held = held, Axes = [.. device.Axes] },
+            State = new DeviceState
+            {
+                Held = held,
+                Axes = [.. device.Axes],
+                Touch = device.Touch is null ? null : [.. device.Touch],
+                Motion = device.Motion is null ? null : [.. device.Motion],
+                Battery = device.Battery,
+            },
             N = device.N,
             Stream = device.Stream,
             Hid = description.Hid,
@@ -331,15 +392,20 @@ public sealed class EngineSession(
             return;
         }
 
-        // Every row goes through the thinning, which keeps the triggers' state, and a device asked
-        // for its full stream then sends them all.
+        // Every row goes through the thinning, which keeps the triggers' state and which finger
+        // is on each contact, and a device asked for its full stream then sends them all.
+        bool full = device.Stream == StreamMode.Full;
         List<long[]> thinned = device.Thinning.Thin(device.Rows);
+        List<long[]> touch = device.TouchThinning.Thin(device.TouchRows);
         output.Send(new BatchMessage
         {
             Id = device.Id,
             N = device.N - device.Changes.Count,
             B = [.. device.Changes],
-            A = device.Stream == StreamMode.Full ? [.. device.Rows] : [.. thinned],
+            A = full ? [.. device.Rows] : [.. thinned],
+            C = device.TouchRows.Count == 0 ? null : full ? [.. device.TouchRows] : [.. touch],
+            M = device.MotionRows.Count == 0 ? null : full ? [.. device.MotionRows] : [.. MotionThinning.Thin(device.MotionRows)],
+            P = device.PendingBattery,
             R = device.Reports.Count == 0
                 ? null
                 : [
@@ -356,6 +422,31 @@ public sealed class EngineSession(
         device.ClearPending();
     }
 
+    /// <summary>
+    /// The time a device's input read at <paramref name="t"/> is sent with. Every change after a
+    /// device line must be later than its t, and times never go back. The backend reads the clock
+    /// after the state the line carried, so this only matters for two reads within one
+    /// microsecond; it keeps the rule without dropping anything.
+    /// </summary>
+    private static long Advance(Device device, long t)
+    {
+        t = Math.Max(t, Math.Max(device.T, device.DeclaredAt + 1));
+        device.T = t;
+        return t;
+    }
+
+    private static long[] Row(long t, ReadOnlySpan<long> values)
+    {
+        long[] row = new long[values.Length + 1];
+        row[0] = t;
+        values.CopyTo(row.AsSpan(1));
+        return row;
+    }
+
+    private static int? TouchValues(TouchInfo? touch) => touch is null ? null : touch.Contacts * 3;
+
+    private static int? MotionValues(MotionInfo? motion) => motion is null ? null : motion.Clock is null ? 6 : 7;
+
     private Device Find(long id)
     {
         foreach (Device device in _devices)
@@ -371,7 +462,7 @@ public sealed class EngineSession(
 
     private sealed class Device
     {
-        public Device(long id, DeviceDescription description, long t, long[] axes)
+        public Device(long id, DeviceDescription description, long t, long[] axes, ExtrasState extras)
         {
             Id = id;
             Description = description;
@@ -379,7 +470,11 @@ public sealed class EngineSession(
             DeclaredAt = t;
             Held = new bool[description.Buttons.Length];
             Axes = axes;
+            Touch = extras.Touch is null ? null : [.. extras.Touch];
+            Motion = extras.Motion is null ? null : [.. extras.Motion];
+            Battery = extras.Battery;
             Thinning = new Thinning(description.Axes, axes);
+            TouchThinning = new TouchThinning(Touch);
             if (description.Caps.ReportRate != ReportRate.None)
             {
                 Rate = new RateCounter(t);
@@ -409,6 +504,14 @@ public sealed class EngineSession(
 
         public long[] Axes { get; }
 
+        /// <summary>Its latest touch and motion values and battery reading, when it declares
+        /// them.</summary>
+        public long[]? Touch { get; }
+
+        public long[]? Motion { get; }
+
+        public BatteryState? Battery { get; set; }
+
         /// <summary>How many button changes the device has made.</summary>
         public long N { get; set; }
 
@@ -417,10 +520,20 @@ public sealed class EngineSession(
         /// <summary>Thins the rows as they go out, unless the stream is full.</summary>
         public Thinning Thinning { get; }
 
+        public TouchThinning TouchThinning { get; }
+
         /// <summary>Button changes and axis rows not yet sent, kept only while attached.</summary>
         public List<long[]> Changes { get; } = [];
 
         public List<long[]> Rows { get; } = [];
+
+        /// <summary>Touch and motion rows not yet sent, and the battery's latest reading since the
+        /// last batch, kept only while attached.</summary>
+        public List<long[]> TouchRows { get; } = [];
+
+        public List<long[]> MotionRows { get; } = [];
+
+        public BatteryReading? PendingBattery { get; set; }
 
         /// <summary>The latest raw report of each report id since the last batch, kept only while
         /// attached.</summary>
@@ -430,7 +543,8 @@ public sealed class EngineSession(
         /// from.</summary>
         public long LastReportAt { get; set; }
 
-        public bool HasPending => Changes.Count != 0 || Rows.Count != 0 || Reports.Count != 0;
+        public bool HasPending =>
+            Changes.Count != 0 || Rows.Count != 0 || Reports.Count != 0 || TouchRows.Count != 0 || MotionRows.Count != 0 || PendingBattery is not null;
 
         public long NextBatchAt { get; set; }
 
@@ -445,6 +559,9 @@ public sealed class EngineSession(
             Changes.Clear();
             Rows.Clear();
             Reports.Clear();
+            TouchRows.Clear();
+            MotionRows.Clear();
+            PendingBattery = null;
         }
     }
 }
