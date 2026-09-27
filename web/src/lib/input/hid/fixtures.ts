@@ -9,8 +9,8 @@
 //   sticks within `REST_STICK` of centre and triggers within `REST_TRIGGER`, which a drifting
 //   stick stays inside.
 //
-// The same rules are the fixtures' contract with the engine's HID reader (milestone 5), and are
-// written out in shared/fixtures/hid/README.md.
+// The engine's tests apply the same rules to its decoders (engine/Engine.Tests/CaptureTests.cs),
+// and shared/fixtures/hid/README.md writes them out.
 
 import { normalizeAxis } from '../contract';
 import { fromHex } from '../hex';

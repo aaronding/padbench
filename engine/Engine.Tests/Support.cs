@@ -124,3 +124,12 @@ internal static class Json
         return (T)value!;
     }
 }
+
+/// <summary>Assertions the tests share.</summary>
+internal static class Expect
+{
+    /// <summary>That <paramref name="actual"/> is exactly <paramref name="expected"/>, in
+    /// order.</summary>
+    public static void Strings(IEnumerable<string> actual, params string[] expected) =>
+        CollectionAssert.AreEqual(expected, actual.ToArray());
+}
