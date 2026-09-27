@@ -22,9 +22,10 @@ read the same from every source, with the raw value each source reports beside t
 and Nintendo pads as their own. On the website it reads them through the browser's Gamepad API. In
 Chrome and Edge, an advanced mode also reads a pad you approve through WebHID, report by report: its
 true report rate and its raw reports, with the DualSense decoded, and its Mute read over USB
-(milestone 4, in progress). In the Windows app, the same page is fed by the app's own engine, which
-reads XInput controllers natively. The tester itself will be ported from the gamepad test page of
-sf6-input-check, an earlier fighting-game tool by the same author (private for now).
+(milestone 4). In the Windows app, the same page is fed by the app's own engine, which reads XInput
+controllers natively, and the DualSense report by report through HID (milestone 5, in progress). The
+tester itself will be ported from the gamepad test page of sf6-input-check, an earlier fighting-game
+tool by the same author (private for now).
 
 ## Running it
 

@@ -1458,14 +1458,13 @@ In the order of work, which the decoders' order sets (see WebHID: opt-in advance
       machines and pads before the hardware checks below.
 - [x] The guided capture on the raw report view, and the decoders checked against every capture
       in `shared/fixtures/hid/`.
-- [ ] **With the DualSense plugged in,** over USB and Bluetooth: the guided capture, which writes
-      the first `shared/fixtures/hid/` folders, and the decoder checked against them; the report
-      rates measured; which feature report switches a Bluetooth DualSense to its full report, and
-      whether the Gamepad API keeps following it after; and whether advanced mode keeps reading
-      while a game has focus.
-- [ ] **Done when** a DualSense shows every control and its true report rate through WebHID in
-      Chrome, over USB and Bluetooth, and its captures over both are in `shared/fixtures/hid/`,
-      where its decoder passes them.
+- [x] **With the DualSense plugged in,** over USB and Bluetooth, in Chrome on Windows: the guided
+      capture, which wrote the first `shared/fixtures/hid/` folders, and the decoders checked
+      against them; and the report rates measured, 250 Hz over USB and 500 to 600 Hz in
+      Bluetooth's reduced mode, through WebHID and the engine alike.
+- [x] **Done when** a DualSense shows every control its reports carry and its true report rate
+      through WebHID in Chrome, over USB and Bluetooth, and its captures over both are in
+      `shared/fixtures/hid/`, where its decoder passes them.
 
 ### 5. Every source through the contract
 
@@ -1481,9 +1480,10 @@ contract and Engine messages.
 - [x] A C# DualSense decoder in `Engine.Core`, checked against the same `shared/fixtures/hid/`
       captures as WebHID's by the same rules, and held with WebHID's to one declaration of the
       pad's controls, the device line in `shared/protocol/messages/hid.jsonl`.
-- [ ] The engine's HID reader on Windows, for the DualSense over USB and Bluetooth: devices found
+- [x] The engine's HID reader on Windows, for the DualSense over USB and Bluetooth: devices found
       through SetupAPI and read through `hid.dll`, every report timestamped as it arrives, the
-      true report rate, and the reports decoded as above.
+      true report rate, and the reports decoded as above; tested with a DualSense, whose rates
+      match WebHID's.
 - [ ] Thinning on output, the `stream` command and the thinning fixture, so a pad at up to 8 kHz
       crosses the pipe within its budget.
 - [ ] Touch, motion and battery in the contract, as rows declared on the device like its axes,
@@ -1504,6 +1504,9 @@ contract and Engine messages.
 What WebHID and the engine's HID reader add beyond the controls, and the pads after the
 DualSense. See WebHID: opt-in advanced mode.
 
+- [ ] **With the DualSense:** which feature report switches a Bluetooth DualSense to its full
+      report, and whether the Gamepad API keeps following it after; and whether advanced mode
+      and the engine keep reading while a game has focus.
 - [ ] The Bluetooth Sony warning before advanced mode switches a pad out of its reduced mode,
       and the panel saying so when the switch did not take.
 - [ ] The comparison view, with the two sources linked by vendor and product id, asking the user
