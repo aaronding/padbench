@@ -1,6 +1,8 @@
 <!--
-  Advanced mode, for one controller. A pad read through WebHID shows how it is connected and its
-  true report rate, a way to stop advanced mode, and its raw reports. A pad read through the
+  Advanced mode, for one controller, and what any source measures beyond the controls. A pad whose
+  source counts a report rate shows it, with how the pad is connected, and one whose source passes
+  on raw reports gets the raw report view: WebHID in a browser, and the engine's HID reader in the
+  app. A pad read through WebHID also has a way to stop advanced mode. A pad read through the
   Gamepad API that padbench can decode through WebHID gets a button whose picker lists that pad
   alone. The picker opens only from a click, so the button calls it before anything else.
 
@@ -35,6 +37,26 @@
   const rateFormat = new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 0 });
 
   const info = $derived(controller.info);
+
+  /**
+   * Whether the card shows what the source measures: the pad's rate, for a source that counts
+   * one, and its raw reports, for one that passes them on with the descriptor they follow. Read
+   * from the pad's capabilities and details, never from which source it is, so a DualSense read
+   * by the app's engine shows what WebHID shows in a browser.
+   */
+  const measures = $derived(
+    info.source === 'webhid' || info.capabilities.reportRate !== 'none' || info.hid !== undefined
+  );
+
+  /** The rate as its source counts it: reports, which is the true rate, or state changes, all
+   * XInput can count, since its packet number moves only when the pad's state does. */
+  const rateText = $derived.by(() => {
+    const changes = info.capabilities.reportRate === 'state_changes';
+    const rate = controller.rate;
+    if (!rate) return changes ? m.state_change_rate_counting() : m.report_rate_counting();
+    const hz = rateFormat.format(rate.hz);
+    return rate.kind === 'state_changes' ? m.state_change_rate({ hz }) : m.report_rate({ hz });
+  });
 
   /**
    * The pad's buttons the Gamepad API leaves out, by name, as a list in the page's language; and
@@ -109,26 +131,29 @@
   }
 </script>
 
-{#if info.source === 'webhid'}
+{#if measures}
   {@const bus = busText[info.bus]}
   <div class="advanced">
     <p class="measured">
       {#if bus}<span>{bus()}</span>{/if}
-      <span data-rate>
-        {controller.rate
-          ? m.report_rate({ hz: rateFormat.format(controller.rate.hz) })
-          : m.report_rate_counting()}
-      </span>
+      {#if info.capabilities.reportRate !== 'none'}
+        <span data-rate>{rateText}</span>
+      {/if}
     </p>
-    {#if info.buttons.length === 0 && info.axes.length === 0}
+    {#if info.source === 'webhid' && info.buttons.length === 0 && info.axes.length === 0}
       <p>{m.not_decoded()}</p>
     {/if}
-    <button type="button" aria-describedby={describedBy} onclick={stopAdvancedMode}>
-      {m.advanced_stop()}
-    </button>
-    <RawReports {controller} />
+    {#if info.source === 'webhid'}
+      <button type="button" aria-describedby={describedBy} onclick={stopAdvancedMode}>
+        {m.advanced_stop()}
+      </button>
+    {/if}
+    {#if info.hid}
+      <RawReports {controller} />
+    {/if}
   </div>
-{:else}
+{/if}
+{#if info.source !== 'webhid'}
   {#if note}
     <p class="advanced">
       {m.unreported({ controls: note.controls })}

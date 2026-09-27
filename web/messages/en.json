@@ -73,6 +73,8 @@
   "bus_dongle": "Wireless dongle",
   "report_rate": "Report rate: {hz} Hz",
   "report_rate_counting": "Report rate: counting…",
+  "state_change_rate": "State changes: {hz} a second",
+  "state_change_rate_counting": "State changes: counting…",
   "not_decoded": "PadBench cannot decode this controller's reports yet, so it shows only their rate and their bytes.",
   "raw_reports": "Raw reports",
   "raw_report_none": "No report yet.",

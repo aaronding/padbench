@@ -22,6 +22,10 @@ interface FakeEngine {
   pullLeft(value: number): void;
   /** Sends an axis row with every axis at the given raw values, in the device's order. */
   move(values: number[]): void;
+  /** Sends the pad's rate, as the engine does once a second. */
+  rate(hz: number, kind: string): void;
+  /** Sends a raw input report, in hexadecimal, as the HID reader passes it on. */
+  report(id: number, data: string): void;
 }
 
 type Fakes = { fakePad: FakePad; fakeEngine: FakeEngine };
@@ -58,6 +62,16 @@ function xinputDevice(): Record<string, unknown> {
     .filter(Boolean)
     .map((line) => JSON.parse(line))
     .find((message) => message.type === 'device' && message.id === 4);
+}
+
+/** The engine's declaration of a DualSense read through its HID reader, from the samples. */
+function hidDevice(): Record<string, unknown> {
+  const sample = new URL('../../shared/protocol/messages/hid.jsonl', import.meta.url);
+  return readFileSync(sample, 'utf8')
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => JSON.parse(line))
+    .find((message) => message.type === 'device');
 }
 
 /** Waits until the page has polled the Gamepad API again, so a check that nothing changed
@@ -132,9 +146,9 @@ async function fakeGamepads(
   );
 }
 
-/** Fakes the Tauri host in the page, with an engine that has one pad: the XInput pad of the
- * samples, at rest. */
-async function fakeEngine(page: Page): Promise<void> {
+/** Fakes the Tauri host in the page, with an engine that has one pad, at rest: the XInput pad of
+ * the samples unless another is given. */
+async function fakeEngine(page: Page, declaration = xinputDevice()): Promise<void> {
   await page.addInitScript((declared) => {
     // Tauri's page side: callbacks by id, which a Channel registers, and invoke. The host sends a
     // Channel message as { message, index }, as the real one does.
@@ -202,9 +216,15 @@ async function fakeEngine(page: Page): Promise<void> {
       },
       move(values) {
         send({ type: 'batch', id: 1, n: changes, b: [], a: [[engineNow(), ...values]] });
+      },
+      rate(hz, kind) {
+        send({ type: 'rate', id: 1, t: engineNow(), hz, kind, windowUs: 1_000_000 });
+      },
+      report(id, data) {
+        send({ type: 'batch', id: 1, n: changes, b: [], a: [], r: [{ t: engineNow(), id, data }] });
       }
     };
-  }, xinputDevice());
+  }, declaration);
 }
 
 /** Where a stick's dot is from the centre of its square, in pixels: right and down are positive. */
@@ -323,6 +343,42 @@ test('a trigger pulled through the engine shows as pressed', async ({ page }) =>
   await expectPressed(page, 'left_trigger', true);
   await page.evaluate(() => (window as unknown as Fakes).fakeEngine.pullLeft(0));
   await expectPressed(page, 'left_trigger', false);
+});
+
+test('an XInput pad read through the engine shows its rate as state changes', async ({ page }) => {
+  await fakeEngine(page);
+  await waitForEngine(page);
+  const card = page.locator('article.controller');
+  await expect(card.locator('[data-rate]')).toHaveText('State changes: counting…');
+  await page.evaluate(() => (window as unknown as Fakes).fakeEngine.rate(212, 'state_changes'));
+  await expect(card.locator('[data-rate]')).toHaveText('State changes: 212 a second');
+  // XInput passes on no raw reports, and the engine's pads are not WebHID's to stop.
+  await expect(card.getByText('Raw reports')).toHaveCount(0);
+  await expect(card.getByRole('button', { name: 'Stop advanced mode' })).toHaveCount(0);
+});
+
+test("a DualSense read by the engine's HID reader shows its bus, rate and raw reports", async ({
+  page
+}) => {
+  await fakeEngine(page, hidDevice());
+  await page.goto('/');
+  const card = page
+    .locator('article.controller')
+    .filter({ has: page.getByRole('heading', { name: 'DualSense Wireless Controller' }) });
+  await expect(card).toContainText('USB');
+  await expect(card.locator('[data-rate]')).toHaveText('Report rate: counting…');
+  await page.evaluate(() => (window as unknown as Fakes).fakeEngine.rate(250, 'reports'));
+  await expect(card.locator('[data-rate]')).toHaveText('Report rate: 250 Hz');
+
+  // The raw report view, fed by the reports the engine passes on.
+  await card.getByText('Raw reports').click();
+  await page.evaluate(() =>
+    (window as unknown as Fakes).fakeEngine.report(1, 'ab' + '00'.repeat(62))
+  );
+  const table = card.locator('.raw-reports table');
+  await expect(table.locator('caption')).toHaveText('Report 0x01: 63 bytes');
+  await expect(table.locator('td').first()).toHaveText('ab');
+  await expect(card.getByRole('button', { name: 'Stop advanced mode' })).toHaveCount(0);
 });
 
 test('an Xbox pad lists the same controls in the same order from both sources', async ({
