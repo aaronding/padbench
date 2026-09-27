@@ -220,7 +220,7 @@ The commands, run from the repository root:
 | `just check` | The website's type checks, with `svelte-check` |
 | `just lint` / `just format` | The website's format check and lint (Prettier and ESLint) / its formatter |
 | `just test` | Vitest unit tests |
-| `just test-e2e` | Playwright tests in Chromium; `just test-e2e-all` adds WebKit and Firefox. `just verify` runs the Chromium set until milestone 8 |
+| `just test-e2e` | Playwright tests in Chromium; `just test-e2e-all` adds WebKit and Firefox. `just verify` runs the Chromium set until milestone 10 |
 | `just browsers` | Downloads the browsers Playwright runs in, once per machine |
 | `just engine-build` / `just engine-test` | Publish the C# engine for Tauri, through `engine/build.cs` / run its tests |
 | `just engine-format` / `just engine-check` | `dotnet format`, with the whitespace rules for `engine/build.cs` / the same, checking only |
@@ -387,7 +387,7 @@ such as `web-v0.1.0-alpha.1` (see Milestones).
 supports it: Tauri (`aarch64-pc-windows-msvc`), .NET NativeAOT (`win-arm64`), ppy.SDL3-CS (ships
 a `win-arm64` SDL) and WebView2. NativeAOT can compile ARM64 on an x64 PC with Visual Studio's
 ARM64 build tools, and GitHub has Windows ARM64 runners for CI. The thin slice builds x64 only;
-`just build-app` builds both from milestone 7 on, when the app's download needs both. Testing it
+`just build-app` builds both from milestone 9 on, when the app's download needs both. Testing it
 properly needs an ARM64 machine or a trusted tester with one; until then the ARM64 build is
 marked untested on real hardware.
 
@@ -602,7 +602,7 @@ JSON only exists between the engine and the UI; browser sources produce the
 same TypeScript objects directly.
 
 - **Every line carries `seq`,** up by one per line, so the UI can spot a gap and ask for a
-  `replay` from the last engine time it holds. Until `replay` exists (milestone 7), a gap, or a
+  `replay` from the last engine time it holds. Until `replay` exists (milestone 9), a gap, or a
   line the UI cannot parse, makes it attach again and take the new snapshot as the truth.
 - **`attach`, then `hello`.** A page is rebuilt on every dev reload, every reopen from the tray and
   every language switch, and a new page knows nothing. So the UI sends `attach` every time it
@@ -716,13 +716,13 @@ What follows for the design:
   decoder reads their reports); XInput mode gets XInput's state-change counts; keyboard mode goes
   through the keyboard source.
 - **The SOCD check** (what a board does when opposite directions are held together; ported with
-  the rest of sf6-input-check's tester in milestone 6) is especially useful here, since these
+  the rest of sf6-input-check's tester in milestone 8) is especially useful here, since these
   boards clean SOCD in firmware and the setting varies by mode.
 - **To test with real boards,** since everything above comes from reading GP2040-CE's source. The
   developer owns a GP2040-CE board, tested through WebHID in its Generic HID, PS4 and Switch Pro
-  modes in milestone 4, and through the engine mode by mode in milestone 7. It is
+  modes in milestone 6, and through the engine mode by mode in milestone 9. It is
   a USB full-speed device and tops out at 1 kHz, so the 8 kHz paths are tested with an 8 kHz pad
-  (see the test hardware table in milestone 7), or with synthetic data.
+  (see the test hardware table in milestone 9), or with synthetic data.
 
 ### Comparison view
 
@@ -739,7 +739,7 @@ hides, rounds or delays. It comes almost free once every source speaks the same 
   pad's 0 to 255 against the Gamepad API's fractions), the report rate one side counts and the
   other cannot, and the delay: for each press both sources saw, how much later the Gamepad API
   saw it. Both give page times, so the difference needs no clock offset.
-- **In the app** the same view compares the engine with the web view's Gamepad API (milestone 7).
+- **In the app** the same view compares the engine with the web view's Gamepad API (milestone 9).
 
 ### Keyboard source
 
@@ -840,7 +840,7 @@ controllers it can read, the page offers **advanced mode** for that controller.
   - **Raw reports** ride in the batches, every one, as `reports`: the raw report view shows the
     latest of each report id, and the guided capture keeps them all.
   - **Touch, motion and battery** ride in the batches as rows of their own, declared on the device
-    like its axes, each when its panel comes.
+    like its axes (milestone 5), and shown when their panels come (milestone 6).
 - **Read in a dedicated worker.** Chromium exposes `navigator.hid` to dedicated workers, and a
   worker's `getDevices()` returns the devices the page approved. An event's `timeStamp` is taken
   when its thread handles it, so a worker keeps the times honest while the page is busy drawing.
@@ -923,7 +923,7 @@ versioned by release date. It ships SDL builds for Windows, macOS, Linux, Androi
   worth a custom build pipeline now; it can be done later without touching our code. Unused parts
   are never started, so they cost essentially no memory.
 - **Read-only unless asked:** SDL's hints are set before `SDL_Init`: enhanced reports `auto`, player
-  and home LEDs off. Nothing writes to a pad unless the user asked for that write. Milestone 5
+  and home LEDs off. Nothing writes to a pad unless the user asked for that write. Milestone 9
   confirms with a USB capture that the engine sends nothing to an idle pad.
 - **A GPU test,** if padbench ever has one, would not use SDL: the browser's WebGL or WebGPU runs
   the same test on the website and inside WebView2.
@@ -1030,7 +1030,7 @@ rest of the tester (see Milestones).
   picker chooses that layout, and the UI names it by its keys, not by any product. The labels come
   from the label set, Xbox, PlayStation or Nintendo, taken from the model or from the mode the board
   presents as. A leverless board in PS4 mode shows □ △ R1 L1 on its buttons. Until models
-  are matched (milestone 6), the vendor id chooses the set, the same from every source: Sony's
+  are matched (milestone 8), the vendor id chooses the set, the same from every source: Sony's
   pads get PlayStation's, Nintendo's get Nintendo's, and every other pad Xbox's. A few products are
   named where that would misname them: the PlayStation set's words are the DualSense's, so the
   DualShock 4 keeps its Share and the DualShock 3 its Select and Start; and a lone Joy-Con, which
@@ -1220,7 +1220,7 @@ Not chosen:
 
 ## Feedback
 
-Wanted, at **lower priority**: built after the core tester works, in milestone 9 with controller
+Wanted, at **lower priority**: built after the core tester works, in milestone 11 with controller
 reports, since both are Worker endpoints that share its code, its abuse protection and D1. The
 design is below; the destination email address is chosen when it is built.
 
@@ -1427,7 +1427,7 @@ they have. The Windows app is tested locally and not released.
       preview address (`preview.padbench.com`, a second wrangler environment) waits until a
       release needs trying before it replaces the live site.
 - [x] Problems found on other devices, browsers and pads are logged as issues. Safari, Firefox and
-      phones are not blocking yet (see milestone 8).
+      phones are not blocking yet (see milestone 10).
 - [x] Alpha 2, `web-v0.1.0-alpha.2`: the fixes from alpha 1's testing that were small, and
       debugging details a tester can show with A B X Y Y B A and copy into an issue.
 
@@ -1458,21 +1458,60 @@ In the order of work, which the decoders' order sets (see WebHID: opt-in advance
       rates measured; which feature report switches a Bluetooth DualSense to its full report, and
       whether the Gamepad API keeps following it after; and whether advanced mode keeps reading
       while a game has focus.
+- [ ] **Done when** a DualSense shows every control and its true report rate through WebHID in
+      Chrome, over USB and Bluetooth, and its captures over both are in `shared/fixtures/hid/`,
+      where its decoder passes them.
+
+### 5. Every source through the contract
+
+Each way of reading a controller puts its own demands on the contract, so each gets a thin slice
+before the UI grows around it: one device, enough to carry every kind of message its source
+sends, tested end to end. More pads, and each source's other features, come later. See The source
+contract and Engine messages.
+
+- [ ] Raw reports and the report descriptor over the engine's pipe: a `batch` can carry `r`, the
+      latest report of each report id since the device's last batch, and a HID device's `device`
+      line carries `hid`, what its descriptor declares, as WebHID's details do. The raw report
+      view and the guided capture then work in the app as in the browser.
+- [ ] The engine's HID reader on Windows, for the DualSense over USB and Bluetooth: devices found
+      through SetupAPI and read through `hid.dll`, every report timestamped as it arrives, the
+      true report rate, and a C# DualSense decoder checked against the same
+      `shared/fixtures/hid/` captures as WebHID's.
+- [ ] Thinning on output, the `stream` command and the thinning fixture, so a pad at up to 8 kHz
+      crosses the pipe within its budget.
+- [ ] Touch, motion and battery in the contract, as rows declared on the device like its axes,
+      read from the DualSense by WebHID and by the engine. Their panels come in milestone 6.
+- [ ] The keyboard source (see Keyboard source): `keydown` and `keyup` on the website, then Raw
+      Input in the engine, with its safeguards.
+- [ ] The recording format: the wire format plus a header line (format version, source kind,
+      capabilities), with a serializer for browser sources, and the recorded source that plays a
+      recording back, so tests run without a controller. Playwright opens recordings through a
+      user-visible "Open recording", with no test-only back door.
+- [ ] **Done when** a DualSense's presses, report rate and raw reports reach the same components
+      from WebHID and from the engine, and both pass the same captures; a keyboard's reach them
+      from the browser and from the engine; and a recording from each source plays back through
+      the same UI in the tests.
+
+### 6. Advanced mode's extras
+
+What WebHID and the engine's HID reader add beyond the controls, and the pads after the
+DualSense. See WebHID: opt-in advanced mode.
+
 - [ ] The Bluetooth Sony warning before advanced mode switches a pad out of its reduced mode,
       and the panel saying so when the switch did not take.
 - [ ] The comparison view, with the two sources linked by vendor and product id, asking the user
       when two identical pads make that ambiguous.
 - [ ] Touchpad, motion and battery, each with its panel.
-- [ ] Generic HID pads through their report descriptors, tested with the GP2040-CE board in its
-      Generic HID mode.
-- [ ] The DualShock 4 and the Switch Pro Controller, tested first with the GP2040-CE board in its
-      PS4 and Switch Pro modes.
+- [ ] Generic HID pads through their report descriptors, in WebHID and the engine, tested with
+      the GP2040-CE board in its Generic HID mode.
+- [ ] The DualShock 4 and the Switch Pro Controller, in WebHID and the engine, tested first with
+      the GP2040-CE board in its PS4 and Switch Pro modes.
 - [ ] The light test in advanced mode (see Light test).
 - [ ] **Done when** a DualSense, a DualShock 4 and a Switch Pro Controller each show every control,
-      their true report rate and their extras through WebHID in Chrome, and the comparison view
-      shows each beside its Gamepad API reading.
+      their true report rate and their extras through WebHID in Chrome and through the engine, and
+      the comparison view shows each beside its Gamepad API reading.
 
-### 5. Pad designs
+### 7. Pad designs
 
 - [x] The controller drawings (see Controller drawings), designed in another session and merged
       in: the drawings in `web/src/lib/ui/pad/`, the label sets in
@@ -1482,7 +1521,7 @@ In the order of work, which the decoders' order sets (see WebHID: opt-in advance
       the drawing coming out black in the production build).
 - [x] More drawings (see Controller drawings): the fight pad, the retro six-button pad, the
       GameCube-style pad, and back buttons on pads.
-- [x] The label set chosen by vendor until milestone 6 matches models (see Controller drawings),
+- [x] The label set chosen by vendor until milestone 8 matches models (see Controller drawings),
       in the list of controls, the axes readout and the drawing.
 - [ ] The drawings driven by live input on the tester page, with the layout picker (see Controller
       drawings) on the website and in the app alike, remembered per device.
@@ -1493,7 +1532,7 @@ In the order of work, which the decoders' order sets (see WebHID: opt-in advance
 - [ ] The accessible controls table beside the drawing, a pressed state that does not rely on
       colour, and a forced-colors check.
 
-### 6. Device recognition and the tester: beta 1
+### 8. Device recognition and the tester: beta 1
 
 Everything sf6-input-check's tester does, on every source, released as the first beta. The app
 keeps up with every step, tested locally and not released.
@@ -1502,11 +1541,11 @@ keeps up with every step, tested locally and not released.
       XInput bitmask with named controls; `layouts.js`'s detection tables become `models.json` plus
       the records in `web/models/`, with `just models` and its generator, which also takes names
       from SDL_GameControllerDB and makers from usb.ids (see Model matching). Until the engine pins
-      ppy.SDL3-CS (milestone 7), the generator pins its SDL release itself. `store.js` goes with
+      ppy.SDL3-CS (milestone 9), the generator pins its SDL release itself. `store.js` goes with
       /input-check, not the tester, and the branches for sf6-input-check's agent (`Store.detect`,
       `AgentSource`) are not ported.
 - [ ] The first curated pads' records, with their ids per mode and connection and their name
-      patterns; their spec sheets follow in milestone 9 (see Spec sheets).
+      patterns; their spec sheets follow in milestone 11 (see Spec sheets).
 - [ ] Copied ids shown as what the pad presents as, and "Which pad is this?" when several models
       fit, remembered by device key, with a search box over every model for a pad that reports no
       name or ids (see Model matching).
@@ -1524,13 +1563,9 @@ keeps up with every step, tested locally and not released.
       times a second, and a stick at rest within its drift shows as at rest, with the drift
       itself measured and shown once as a number of its own (see the drift component above),
       rather than as a percentage that never settles.
-- [ ] The rest of the Gamepad API source: browser quirks, `Gamepad.timestamp` once its unit is
-      checked, and a `buttonChanges` interval measured rather than assumed; plus the recorded
-      source, so tests run without a controller.
-- [ ] The recording format: the wire format plus a header line (format version, source kind,
-      capabilities), with a serializer for browser sources. Playwright opens recordings through a
-      user-visible "Open recording", with no test-only back door, and fakes `getGamepads()`
-      snapshots with `addInitScript` to test browser quirks.
+- [ ] The rest of the Gamepad API source: browser quirks, tested by faking `getGamepads()`
+      snapshots with `addInitScript`; `Gamepad.timestamp` once its unit is checked; and a
+      `buttonChanges` interval measured rather than assumed.
 - [ ] A notice when Chrome stops reporting the pad because the tab is hidden.
 - [ ] The budget test: no long task over 50 ms and main thread under ~4 ms per frame while a
       recording plays (a `PerformanceObserver` for `longtask` in Playwright).
@@ -1541,7 +1576,7 @@ keeps up with every step, tested locally and not released.
 - [ ] **Done when** a checklist of Playwright tests covering everything sf6-input-check's tester
       does passes on every source, and beta 1 is deployed and tagged.
 
-### 7. The Windows app, linked from the website
+### 9. The Windows app, linked from the website
 
 The app's own checks and features, then a download link on padbench.com. Each check has its
 fallback where there is one.
@@ -1558,8 +1593,6 @@ fallback where there is one.
 - [ ] **A test hardware table:** device, vid:pid per mode, and what each verifies: the GameSir pad
       with its `3537:103e` dongle (up to 8 kHz), the DualSense, the GP2040-CE board. Synthetic data
       covers what no device can.
-- [ ] The HID reader port, with the true report rate, named through the same usage maps and
-      fixtures as WebHID.
 - [ ] SDL3 for discovery and identity facts, read-only, with its hints set. A USB capture shows
       the engine sends nothing to an idle pad.
 - [ ] The device type (XInput's subtype, as SDL3's joystick type) sent with each `device`, so the
@@ -1568,11 +1601,10 @@ fallback where there is one.
 - [ ] Old pads recognised but not read (see Known limits): the engine lists the connected USB
       devices by id (through SetupAPI on Windows) and reports these, and the page names each one
       and says it is not supported.
-- [ ] Thinning on output, the `stream` command and the thinning fixture; `light` (the light test,
-      with the lights put back afterwards) and `enhanced`, with the Bluetooth Sony warning.
+- [ ] `light` (the light test, with the lights put back afterwards) and `enhanced`, with the
+      Bluetooth Sony warning.
 - [ ] GameInput: does Windows' built-in copy work without `GameInputRedist.msi`, and does it give
       Xbox pads a true rate? If not, the Known limits wording stands.
-- [ ] The keyboard source, with its safeguards.
 - [ ] Tray mode: `attach` on reopen, backfill through `replay`, the replay buffers and bounded
       queues.
 - [ ] Host lifecycle: restart the engine with backoff, then report "failed" with the last log lines.
@@ -1603,7 +1635,7 @@ fallback where there is one.
 - [ ] **Deploys:** `just deploy-web` from CI once the repo is on GitHub, the same command as
       locally.
 
-### 8. Safari, phones and Firefox
+### 10. Safari, phones and Firefox
 
 In the order of Targets: Safari on the Mac, then Safari on iPhone and iPad and Chrome on Android,
 then Firefox.
@@ -1617,7 +1649,7 @@ then Firefox.
 - [ ] A phone layout: one column, tap-to-read explanations instead of hover tooltips.
 - [ ] `just verify` runs `just test-e2e-all` from here on; WebKit and Firefox failures now block.
 
-### 9. Spec sheets, reports and feedback
+### 11. Spec sheets, reports and feedback
 
 The maker's claims beside padbench's measurements, and the Worker's first code, which controller
 reports and feedback share. See Spec sheets and Feedback.
@@ -1668,7 +1700,7 @@ reports and feedback share. See Spec sheets and Feedback.
 - **v1 scope:** separate minimums for a soft launch and for a launch post on Reddit.
 - **When the repo goes public:** at beta 1, or with the app's download. The download is hosted on
   padbench.com, so it does not need a public repo.
-- **Signing the app's download,** before milestone 7 links it: without the Store, nothing signs it
+- **Signing the app's download,** before milestone 9 links it: without the Store, nothing signs it
   for free, and an unsigned download shows SmartScreen's warning. Azure Artifact Signing (about
   $120 a year; identity validation takes days) or unsigned with SHA-256 checksums.
 - **Results history:** whether v1 keeps past results at all. Keyboard maps, SF6 profiles and any

@@ -1,5 +1,5 @@
 // Report formats: how a controller's input reports carry its controls, for the pads padbench
-// decodes through WebHID (and, from milestone 7, the engine's HID reader, through the same
+// decodes through WebHID (and, from milestone 5, the engine's HID reader, through the same
 // fixtures). A pad can send more than one format, such as a Bluetooth Sony pad's reduced report
 // and, once switched, its full one; each format declares the controls it carries.
 //
