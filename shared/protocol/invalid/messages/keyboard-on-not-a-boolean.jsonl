@@ -1,0 +1,2 @@
+{"type":"hello","seq":1,"req":1,"session":"6b0e5d21","protocol":"0.5","engine":"0.1.0","t":1000,"keyboard":false}
+{"type":"keyboard","seq":2,"on":"yes"}

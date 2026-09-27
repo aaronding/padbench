@@ -27,7 +27,8 @@ public sealed record RejectedCommand(uint? Req, ReasonCode Code, string Message)
 /// carry the page's own req; otherwise the rejection goes to the log.
 ///
 /// The codes: <c>unknown_command</c> when <c>type</c> is a string that names no command,
-/// <c>line_too_long</c> over the limit, and <c>invalid_command</c> for everything else.
+/// <c>line_too_long</c> over the limit, and <c>invalid_command</c> for everything else, a keyboard
+/// command whose keys are not a map among it. No message ever quotes the line.
 ///
 /// Member names are compared by the parser's own reading, not System.Text.Json's. JSON allows an
 /// escaped lone surrogate, such as <c>"\ud800"</c>, anywhere a string goes, and .NET refuses to
@@ -121,9 +122,10 @@ public static class CommandParser
                 "Skipped a command whose req was not an integer from 0 to 4294967295.");
         }
 
+        EngineCommand command;
         try
         {
-            return new AcceptedCommand(JsonSerializer.Deserialize(line.Bytes, ProtocolJson.Default.EngineCommand)!);
+            command = JsonSerializer.Deserialize(line.Bytes, ProtocolJson.Default.EngineCommand)!;
         }
         catch (Exception)
         {
@@ -135,6 +137,17 @@ public static class CommandParser
                 ReasonCode.InvalidCommand,
                 "Skipped a command with a missing, unknown or mistyped field.");
         }
+
+        // Never quoting the keys: key codes must not reach a log.
+        if (command is KeyboardCommand keyboard && !Keyboard.IsMap(keyboard.Keys))
+        {
+            return new RejectedCommand(
+                req,
+                ReasonCode.InvalidCommand,
+                "Skipped a keyboard command whose keys were not a map of known controls and keys.");
+        }
+
+        return new AcceptedCommand(command);
     }
 
     /// <summary>

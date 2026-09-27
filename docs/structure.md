@@ -185,7 +185,9 @@ engine/
                             Hid/, the report decoders, as WebHID's, one per controller model,
                             and HidPad, which turns a pad's raw reports into its input, touch,
                             motion and battery included; the thinning of axis, touch and motion
-                            rows on output; later the ring buffers
+                            rows on output; the keyboard's keys, controls and declaration, and
+                            the capture it is read through (Keyboard.cs); later the ring
+                            buffers
   Engine.Windows/           the Windows backends: XInput, and HID for the pads Engine.Core
                             decodes; Raw Input later
   Engine.Cli/               the program itself, padengine.exe: a thin front end over the core

@@ -20,9 +20,9 @@ public static class EngineRunner
     /// <summary>How long the loop waits between rounds when there is no backend to poll.</summary>
     private const int IdleIntervalMs = 16;
 
-    /// <summary>Runs until <paramref name="input"/> ends. The backend is the engine's from then
-    /// on: the loop disposes it as it stops.</summary>
-    public static void Run(Stream input, Stream output, IInputBackend? backend, IEngineClock clock)
+    /// <summary>Runs until <paramref name="input"/> ends. The backend and the keyboard capture are
+    /// the engine's from then on: the loop disposes them as it stops.</summary>
+    public static void Run(Stream input, Stream output, IInputBackend? backend, IEngineClock clock, IKeyboardCapture? keyboard = null)
     {
         ArgumentNullException.ThrowIfNull(input);
         ArgumentNullException.ThrowIfNull(output);
@@ -33,8 +33,9 @@ public static class EngineRunner
             writer,
             clock,
             EngineProtocol.NewSessionId(),
-            EngineProtocol.EngineVersion);
-        using var loop = new SessionLoop(session, backend);
+            EngineProtocol.EngineVersion,
+            keyboard);
+        using var loop = new SessionLoop(session, backend, keyboard);
 
         var reader = new CommandLineReader(input, clock);
         try
@@ -57,16 +58,18 @@ public static class EngineRunner
     {
         private readonly EngineSession _session;
         private readonly IInputBackend? _backend;
+        private readonly IKeyboardCapture? _keyboard;
         private readonly Queue<CommandLine> _lines = new();
         private readonly Lock _gate = new();
         private readonly AutoResetEvent _wake = new(false);
         private readonly Thread _thread;
         private bool _stopping;
 
-        public SessionLoop(EngineSession session, IInputBackend? backend)
+        public SessionLoop(EngineSession session, IInputBackend? backend, IKeyboardCapture? keyboard)
         {
             _session = session;
             _backend = backend;
+            _keyboard = keyboard;
             _thread = new Thread(Run) { IsBackground = true, Name = "padengine session" };
             _thread.Start();
         }
@@ -98,6 +101,7 @@ public static class EngineRunner
         {
             try
             {
+                _keyboard?.Start(_wake);
                 _backend?.Start(_session, _wake);
                 while (true)
                 {
@@ -140,6 +144,7 @@ public static class EngineRunner
             finally
             {
                 _backend?.Dispose();
+                _keyboard?.Dispose();
             }
         }
     }

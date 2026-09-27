@@ -1,0 +1,2 @@
+{"type":"hello","seq":1,"req":1,"session":"6b0e5d21","protocol":"0.5","engine":"0.1.0","t":1000,"keyboard":false}
+{"type":"device","seq":2,"id":1,"t":2000,"bus":"unknown","buttons":[{"id":"south"},{"id":"dpad_up"}],"axes":[{"id":"right_trigger","raw":"","min":0,"max":1,"center":0,"inverted":false}],"caps":{"buttonChanges":{"kind":"complete"},"reportRate":"none","touch":"none","motion":"none","battery":"none"},"state":{"held":[],"axes":[0]},"n":0,"stream":"thinned","keyboard":false}

@@ -60,6 +60,9 @@ public sealed record DeviceDescription
 
     /// <summary>A HID device's report descriptor, as the HID reader sees it.</summary>
     public HidDescription? Hid { get; init; }
+
+    /// <summary>Whether this is the keyboard, read as a controller while capture is on.</summary>
+    public bool Keyboard { get; init; }
 }
 
 /// <summary>What a device that declares touch, motion or a battery holds of them when it appears:

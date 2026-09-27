@@ -562,7 +562,7 @@ export interface InputSource {
 // engine ship together in the app, so this costs nothing there.
 
 /** The protocol this UI speaks, as `major.minor`. */
-export const PROTOCOL = '0.4';
+export const PROTOCOL = '0.5';
 export const PROTOCOL_PATTERN = /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/;
 
 /**
@@ -608,7 +608,7 @@ interface WireLine {
  * hello from one answering an earlier page. `t` is the engine's time as it read the attach line,
  * which makes the attach its first clock round trip. A new `session` means the engine restarted,
  * and the UI drops everything it had from the old one. `keyboard` says whether keyboard capture
- * is on (always false until the keyboard source exists).
+ * is on, as the latest `keyboard` line did.
  */
 export interface HelloMessage extends WireLine {
   type: 'hello';
@@ -663,6 +663,9 @@ export interface DeviceMessage extends WireLine {
   stream: (typeof STREAMS)[number];
   /** A HID device's report descriptor, as a HID reader sees it. Part of the declaration. */
   hid?: HidDescription;
+  /** The keyboard, read as a controller while capture is on (see `KeyboardCommand`): only ever
+   * `true`, and part of the declaration. Its controls are `keyboardControls` of the map. */
+  keyboard?: true;
 }
 
 /**
@@ -747,6 +750,16 @@ export interface LogMessage extends WireLine {
   code?: ReasonCode;
 }
 
+/**
+ * Whether the engine is capturing keys, sent in answer to every `keyboard` command it carries
+ * out, attached or not, before the keyboard's `device` line and the command's `ack`. The host
+ * follows it for the tray, since it relays every line (see docs/plan.md, Keyboard source).
+ */
+export interface KeyboardMessage extends WireLine {
+  type: 'keyboard';
+  on: boolean;
+}
+
 /** The answer to a command that carried `req`, except an accepted `clock`. `ok` is true exactly
  * when `code` is `ok`. */
 export interface AckMessage extends WireLine {
@@ -771,6 +784,7 @@ export type EngineMessage =
   | RemovedMessage
   | GapMessage
   | LogMessage
+  | KeyboardMessage
   | AckMessage
   | ClockMessage;
 
@@ -827,8 +841,24 @@ export interface StreamCommand {
   stream: (typeof STREAMS)[number];
 }
 
+/**
+ * Turns keyboard capture on with a map, a new map, or off, with no keys. `keys` maps each control
+ * to its key, from `KEYBOARD_CONTROLS` and `KEY_CODES`, with no key twice; anything else is
+ * rejected with `invalid_command`. The engine reads only these keys, and sends control ids only.
+ *
+ * Carried out, it is answered by the old keyboard device's `removed`, when there was one; a
+ * `keyboard` line; the new keyboard's `device` line, when capture is on; and the `ack`. While
+ * detached, by the `keyboard` line and the `ack`. An engine that cannot capture keys here turns
+ * capture off, and acks `invalid_command` after a `log` line saying why.
+ */
+export interface KeyboardCommand {
+  type: 'keyboard';
+  req: number;
+  keys: KeyMap;
+}
+
 /** What a page may send, through ENGINE_SEND. */
-export type PageCommand = ClockCommand | StreamCommand;
+export type PageCommand = ClockCommand | StreamCommand | KeyboardCommand;
 
 /** What only the host writes. */
 export type HostCommand = AttachCommand | DetachCommand;

@@ -11,6 +11,7 @@ import {
   CLOCK_ROUND_TRIPS,
   ENGINE_ATTACH,
   ENGINE_SEND,
+  KEYBOARD_KEY,
   deviceKey,
   type ClockCommand,
   type DeviceId,
@@ -383,7 +384,9 @@ export class EngineSource implements InputSource {
         const info: DeviceInfo = {
           id,
           source: 'engine',
-          key: deviceKey(message.vendor, message.product, message.name),
+          key: message.keyboard
+            ? KEYBOARD_KEY
+            : deviceKey(message.vendor, message.product, message.name),
           bus: message.bus,
           buttons: message.buttons,
           axes: message.axes,
@@ -392,6 +395,7 @@ export class EngineSource implements InputSource {
         };
         if (message.name !== undefined) info.name = message.name;
         if (message.hid !== undefined) info.hid = message.hid;
+        if (message.keyboard) info.keyboard = true;
         if (message.touch !== undefined) info.touch = message.touch;
         if (message.motion !== undefined) info.motion = message.motion;
         if (message.battery !== undefined) info.battery = message.battery;
@@ -521,9 +525,11 @@ export class EngineSource implements InputSource {
         break;
       }
       // Log lines are for the log file and "Copy details", which come later; clock answers were
-      // used as they arrived.
+      // used as they arrived. Whether the engine captures keys shows in its keyboard's device,
+      // which comes and goes with capture while the page is attached.
       case 'log':
       case 'clock':
+      case 'keyboard':
         break;
     }
   }

@@ -9,12 +9,16 @@ namespace Engine.Core;
 ///
 /// Until the first attach, and after a detach, only answers and log lines are sent. The devices
 /// are still read the whole time, so the next snapshot is exact.
+///
+/// Keyboard capture, when the engine has one, runs only between a keyboard command with keys and
+/// the next without; the keyboard is then one more device, declared from the map.
 /// </summary>
 public sealed class EngineSession(
     IMessageOutput output,
     IEngineClock clock,
     string session,
-    string engineVersion) : IBackendSink
+    string engineVersion,
+    IKeyboardCapture? keyboard = null) : IBackendSink
 {
     /// <summary>About 60 batches a second per device, when nothing sends one sooner.</summary>
     public const long BatchIntervalUs = 16_667;
@@ -27,6 +31,11 @@ public sealed class EngineSession(
     private readonly List<LogMessage> _standing = [];
     private long _lastId;
     private bool _attached;
+
+    /// <summary>The keyboard's device while capture is on, and which capture its changes must
+    /// come from: one more for every map.</summary>
+    private KeyboardDevice? _keyboard;
+    private int _keyboardGeneration;
 
     public bool Attached => _attached;
 
@@ -66,6 +75,9 @@ public sealed class EngineSession(
             case AcceptedCommand { Command: StreamCommand stream }:
                 SetStream(stream);
                 break;
+            case AcceptedCommand { Command: KeyboardCommand keys }:
+                SetKeyboard(keys);
+                break;
             case RejectedCommand { Req: uint req } rejected:
                 output.Send(new AckMessage { Req = req, Ok = false, Code = rejected.Code });
                 break;
@@ -83,6 +95,7 @@ public sealed class EngineSession(
     /// <summary>Sends every batch and rate that is due. The loop calls it after each poll.</summary>
     public void Tick()
     {
+        TakeKeys();
         long now = clock.Now;
         foreach (Device device in _devices)
         {
@@ -290,7 +303,7 @@ public sealed class EngineSession(
             Protocol = EngineProtocol.Version,
             Engine = engineVersion,
             T = readAt,
-            Keyboard = false,
+            Keyboard = _keyboard is not null,
         });
 
         long now = clock.Now;
@@ -342,6 +355,88 @@ public sealed class EngineSession(
         output.Send(new AckMessage { Req = command.Req, Ok = true, Code = ReasonCode.Ok });
     }
 
+    /// <summary>
+    /// Turns keyboard capture on with a new map, or off. The old keyboard goes first, with its
+    /// pending batch and its removal; then the keyboard line, the new keyboard's device line, and
+    /// the ack. An engine that cannot capture keys says why in the log, and acks the command as
+    /// invalid with capture off.
+    /// </summary>
+    private void SetKeyboard(KeyboardCommand command)
+    {
+        if (_keyboard is { } old)
+        {
+            _keyboard = null;
+            RemoveDevice(old.Id, clock.Now);
+        }
+
+        if (command.Keys.Count == 0)
+        {
+            keyboard?.Release();
+            output.Send(new KeyboardMessage { On = false });
+            output.Send(new AckMessage { Req = command.Req, Ok = true, Code = ReasonCode.Ok });
+            return;
+        }
+
+        (DeviceDescription description, int[] keys) = Keyboard.Declare(command.Keys);
+        int generation = ++_keyboardGeneration;
+        if (keyboard is null || !keyboard.Capture(generation, keys))
+        {
+            keyboard?.Release();
+            Log(LogLevel.Warn, keyboard is null
+                ? "Keyboard capture is not available on this system."
+                : "Keyboard capture could not start: the system refused to deliver keys.");
+            output.Send(new KeyboardMessage { On = false });
+            output.Send(new AckMessage { Req = command.Req, Ok = false, Code = ReasonCode.InvalidCommand });
+            return;
+        }
+
+        output.Send(new KeyboardMessage { On = true });
+        long id = AddDevice(description, clock.Now, [], new long[description.Axes.Length]);
+        _keyboard = new KeyboardDevice(id, generation, description.Buttons.Length, description.Axes.Length);
+        output.Send(new AckMessage { Req = command.Req, Ok = true, Code = ReasonCode.Ok });
+    }
+
+    /// <summary>Takes the key changes the capture read since the last tick, for the current map
+    /// only: a key's repeats while held, and changes read for an earlier map, are dropped.</summary>
+    private void TakeKeys()
+    {
+        if (keyboard is null)
+        {
+            return;
+        }
+
+        while (keyboard.TryTake(out KeyChange change))
+        {
+            if (_keyboard is not { } device || change.Generation != device.Generation)
+            {
+                continue;
+            }
+
+            if (change.Slot < device.Held.Length)
+            {
+                if (device.Held[change.Slot] == change.Pressed)
+                {
+                    continue;
+                }
+
+                device.Held[change.Slot] = change.Pressed;
+                Input(device.Id, change.T, [new ButtonChange(change.Slot, change.Pressed)], [], 0);
+            }
+            else
+            {
+                int axis = change.Slot - device.Held.Length;
+                long value = change.Pressed ? 1 : 0;
+                if (device.Axes[axis] == value)
+                {
+                    continue;
+                }
+
+                device.Axes[axis] = value;
+                Input(device.Id, change.T, [], device.Axes, 0);
+            }
+        }
+    }
+
     private void Detach()
     {
         _attached = false;
@@ -381,6 +476,7 @@ public sealed class EngineSession(
             N = device.N,
             Stream = device.Stream,
             Hid = description.Hid,
+            Keyboard = description.Keyboard ? true : null,
         };
     }
 
@@ -458,6 +554,19 @@ public sealed class EngineSession(
         }
 
         throw new ArgumentException($"No device has id {id}.", nameof(id));
+    }
+
+    /// <summary>The keyboard's device: its id, the capture its changes come from, and which of its
+    /// keys are down.</summary>
+    private sealed class KeyboardDevice(long id, int generation, int buttons, int axes)
+    {
+        public long Id { get; } = id;
+
+        public int Generation { get; } = generation;
+
+        public bool[] Held { get; } = new bool[buttons];
+
+        public long[] Axes { get; } = new long[axes];
     }
 
     private sealed class Device

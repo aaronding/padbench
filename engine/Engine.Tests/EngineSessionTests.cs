@@ -79,7 +79,7 @@ public sealed class EngineSessionTests
         List<EngineMessage> sent = _output.Take();
         Assert.HasCount(5, sent);
         Json.AssertLine(
-            """{"type":"hello","req":42,"session":"5e55","protocol":"0.4","engine":"1.2.3","t":8000,"keyboard":false}""",
+            """{"type":"hello","req":42,"session":"5e55","protocol":"0.5","engine":"1.2.3","t":8000,"keyboard":false}""",
             sent[0]);
         Json.AssertLine(
             $$"""{"type":"device","id":1,"t":200,{{PadDeclaration}},"state":{"held":[0,2],"axes":[7,-7]},"n":1,"stream":"thinned"}""",
