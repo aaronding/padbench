@@ -9,15 +9,17 @@ website's tests (`web/src/lib/input/hid/fixtures.test.ts`) and the engine's
 
 ## Making one
 
-1. In Chrome or Edge, read the pad in advanced mode, open **Raw reports**, and choose **Start a
-   guided capture**.
+1. In Chrome or Edge, read the pad in advanced mode, or in the Windows app, where the engine
+   reads it; open **Raw reports**, and choose **Start a guided capture**.
 2. Leave the pad alone for a second while it records the pad at rest. Then do what each step
    asks and keep holding: it notices, records a second of it, and moves on once you let go. If it
    does not notice, choose **Record now** while you hold, which refuses a step whose reports did
    not change from rest. Skip what the pad does not have.
 3. **Save the capture.** The file is named `<vvvv>-<pppp>-<bus>-<date>.json`, and goes in the
    folder `<vvvv>-<pppp>-<bus>/` here: the pad's USB vendor and product ids in lowercase hex, and
-   how it was connected (`usb` or `bluetooth`). One folder can hold several captures.
+   how it was connected (`usb` or `bluetooth`). One folder can hold several captures; a second
+   one made the same day is renamed with a suffix saying what it adds, such as `-app` for one
+   made in the app.
 
 ## What a file holds
 
