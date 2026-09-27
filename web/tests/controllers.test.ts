@@ -443,6 +443,10 @@ test("the debugging details count an engine pad's samples and turn its thinning 
   // The engine answers with the pad's device line, and the count starts again for its new stream.
   await full.check();
   await expect(full).toBeChecked();
+  // The box changes at once, and the engine's answer comes after: rows sent before it would be
+  // counted for the old stream. A timer set now runs after the fake engine's answer.
+  await page.waitForFunction(() => (window as unknown as Fakes).fakeEngine.asked.length === 1);
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve)));
   await page.evaluate(() => (window as unknown as Fakes).fakeEngine.still(1001, 1000));
   await expect(samples).toHaveText('1000 a second');
   await full.uncheck();
