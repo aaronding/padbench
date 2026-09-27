@@ -463,7 +463,7 @@ The UI receives input only through **sources**, and every source implements the 
 |---|---|---|
 | **Gamepad API** | Every browser, and the app's own web view | The default in browsers. Chrome samples every 4 ms, so rates above ~250 Hz look alike. In the app the engine is the default; the web view's Gamepad API (if the WebView2 check passes) feeds the comparison view, and stands in while the engine is down |
 | **WebHID** | Chromium desktop only: Chrome and Edge on Windows, macOS, Linux and ChromeOS | Opt-in "advanced mode", below |
-| **Keyboard** | Every browser and the app | For leverless boards and hitboxes set to keyboard mode, and keyboard players. In a browser, only while the page has focus |
+| **Keyboard** | Every browser and the app | For leverless boards and hitboxes set to keyboard mode, and keyboard players. In a browser, only inside the keyboard's focused test area |
 | **Engine** | Desktop app only | Reads while a game has focus: true report rates for HID pads, state-change counts for XInput |
 | **Recorded** | Tests, and "Open recording" | Replays captured input, so tests need no controller |
 
@@ -598,7 +598,8 @@ a `.ts` file in `web/scripts/`, reads which ppy.SDL3-CS the engine pins, takes t
 a different SDL release. The app gets the file inside `web/build` like the rest of the UI, so
 nothing is copied to `desktop/`, and the engine never reads it. A pad's remembered settings, its
 answer to "Which pad is this?" among them, are keyed by a **device key**: normalized `vid:pid`, or
-the name when there is none; never a serial number or MAC address.
+the name when there is none, or `keyboard` for the keyboard source's one device; never a serial
+number or MAC address.
 
 ### Engine messages
 
@@ -708,17 +709,19 @@ same TypeScript objects directly.
   Thinning fixtures for touch and motion pin those rules too.
 - **`rate`** once a second per controller, counted by the engine before thinning.
 - **`removed`**, **`log`** and **`gap`** (sent when a bounded queue had to drop thinned rows).
+- **`keyboard`** in answer to every `keyboard` command the engine carries out, attached or not,
+  saying whether capture is on (see Keyboard source).
 - **Commands** on stdin: `attach`, `detach`, `clock`, `stream` (full or thinned), `rumble`, `light`
   (see Light test), `replay` (by engine time, not by a remembered `seq`), `keyboard` and `enhanced`
   (the opt-in Bluetooth Sony full mode). A command with a `req` number gets exactly one answer
   carrying it: `ack {req, ok, code}`, with one list of reason codes shared by TypeScript and C#,
   except that an accepted `attach` is answered by its snapshot and an accepted `clock` by a `clock`
   line with the engine's time. A rejected command whose `req` cannot be read gets a `log` line with
-  the code instead. The page can send only the contract's page commands (`clock` and `stream` now;
-  `rumble`, `light`, `replay`, `keyboard` and `enhanced` later), through the host's `engine_send`,
+  the code instead. The page can send only the contract's page commands (`clock`, `stream` and
+  `keyboard` now; `rumble`, `light`, `replay` and `enhanced` later), through the host's `engine_send`,
   which parses each into a closed enum and writes that, never the page's string. An accepted
   `stream` sends the device's pending batch, then its `device` line with the new stream, then the
-  `ack`.
+  `ack`; an accepted `keyboard` is answered as Keyboard source says.
 - **Replay buffers:** every button change (plus stick-direction changes and trigger threshold
   crossings) for the whole session, up
   to a byte cap, so a tray session's SF6 check is not limited to its last minute; and 60 seconds
@@ -733,8 +736,11 @@ same TypeScript objects directly.
 - **Versions:** within a major version, lines only gain new message types and new optional
   fields, which an older UI skips. Anything else is a new major, including a new value in any
   closed list, such as a reason code or a control id. The UI and the engine ship together in the
-  app, so that costs nothing there. The protocol is at 0.4: touch, motion and battery are optional
-  fields, with closed lists of their own, which a UI that speaks 0.3 skips.
+  app, so that costs nothing there. The protocol is at 0.5: the `keyboard` line and the device
+  line's `keyboard` flag are a new message type and a new optional field, which a UI that speaks
+  0.4 skips, and the `keyboard` command is one an older engine rejects as unknown. The keys a
+  command may name are a closed list the engine reads, not one it writes, so a key added later
+  needs only an engine that knows it.
 
 ### Multi-mode boards
 
@@ -805,21 +811,97 @@ built before the recording format, so a recording has its source kind from the s
 keyboards and mice themselves (polling rate, rollover, chatter, a mouse's sensor) is another
 feature (see Later).
 
-- **Web:** `keydown` and `keyup` with `event.code`, the physical key, so the layout does not
-  matter. It needs a mapping step, because a keyboard does not say which key is "up" or "light
-  punch". Only while the page is focused, and only inside a focused test area, so it never fights
-  keyboard navigation: `preventDefault` only for mapped keys, and an exit key.
-- **App:** the engine captures keys even while a game has focus. Windows uses Raw Input, which needs
-  no permission. macOS needs the Input Monitoring permission, which the app must explain before
-  asking. Linux uses evdev, which needs the user in the `input` group or a udev rule.
-- **Privacy:** the engine is capturing keys system-wide, which is exactly what a keylogger does. So:
-  - capture runs only while the user has keyboard mode switched on, and is off at every launch;
-  - it is visibly indicated, in the tray icon too while the window is closed;
-  - the `keyboard` command carries the mapped key set, the engine drops every other key in the
-    Raw Input handler, and it emits control ids only, never key codes;
-  - key codes and typed text never appear anywhere: not in `log` messages, the engine's stderr or
-    the rolling log file; a recording of a keyboard session holds control ids only, like any
-    other source's.
+- **Keys are physical:** `KeyboardEvent.code` (`KeyZ`, `ShiftLeft`, `ArrowUp`), so the layout
+  does not matter, and the same names in the app, where the engine turns Raw Input's scan codes
+  into them. The contract lists the keys that can be mapped (`KEY_CODES`): letters, digits and
+  punctuation, the three extra keys of ISO and JIS boards, Space, Enter, Tab, Backspace, Shift,
+  Control and Alt on either side, the arrows, the six keys above them, F1 to F12, and the numpad
+  but Num Lock. Escape is left out, since it is the exit key, and so are the Windows and
+  Command keys, Caps Lock, Num Lock, Scroll Lock, Pause and Print Screen, which the OS acts on or
+  which lock rather than press.
+- **The mapping:** each control a keyboard can stand for gets at most one key, and each key at
+  most one control. The controls are the ones GP2040-CE's keyboard mode maps: the d-pad, the four
+  face buttons, both shoulders and both triggers, `back`, `start`, both stick clicks, `guide` and
+  `misc1`. Triggers are declared as axes from 0 to 1, as SDL's are, and a key moves one straight
+  from end to end. The default is GP2040-CE's own keyboard mapping, from its board configs, so a
+  board in keyboard mode works untouched: the arrows for the d-pad; Left Shift, Z, Left Control
+  and Left Alt for south, east, west and north; C and Space for the shoulders; V and X for the
+  left and right triggers; 5 and 1 for `back` and `start`; = and − for the stick clicks; 9 for
+  `guide`; F2 for `misc1`.
+- **Setting it:** the keyboard's panel lists every control with its key and a "Change" button;
+  the next key pressed becomes that control's, taken from any control that had it, and Escape
+  cancels. A key outside `KEY_CODES` is refused with a note. "Clear" leaves a control unmapped,
+  and "Use GP2040-CE's keys" puts the default back. A key shows as its layout's own label where
+  the browser gives one (Chromium's `navigator.keyboard.getLayoutMap()`), otherwise as its code,
+  which is a name like `ShiftLeft`, never translated.
+- **Storing it:** in local storage, under `padbench.keyboard`, as the map from control id to key
+  code, in this browser or the app's web view only. It moves behind the one async store if one
+  comes (see Open decisions). A stored key or control this version does not know is dropped.
+- **One device,** however many keyboards are plugged in: the source cannot tell them apart in a
+  browser, and the engine reads them as one to match. Its `device` declares the mapped controls
+  only, buttons in SDL's order and then the triggers, with no `raw` names and no name, ids or bus
+  (`unknown`); `keyboard: true` says what it is, and the UI calls it "Keyboard". Its device key is
+  `keyboard`, so a layout chosen for it is remembered like a pad's. Its capabilities: button
+  changes `complete`, since every key event arrives, report rate `none`, since a keyboard sends
+  only when a key changes, and no touch, motion or battery. A new mapping changes its controls, so
+  the device is removed and declared again under a new id.
+- **Keyboard mode** is switched on and off from the controllers section, by a toggle button, and
+  is off on every load and every launch. On, the keyboard is a controller like any other, with
+  its card, drawing and buttons, and its mapping panel.
+
+In a browser:
+
+- **The source kind is `keyboard`,** beside `gamepad` and `webhid`: `keydown` and `keyup`, each
+  timed by its event's `timeStamp`, which is on the page's clock. Key repeats are ignored.
+- **Only inside a focused test area,** so it never fights keyboard navigation: a box in the
+  keyboard's panel, which a click or Tab focuses. Inside it, a mapped key is the controller's,
+  with `preventDefault`, and every other key does what it always does, so Tab leaves unless it is
+  mapped. **Escape is the exit key:** it takes focus off the area, whatever is mapped. The area
+  says whether it is reading, and how to leave.
+- **Leaving the area releases every held key** at that time, since their `keyup` will not come
+  to it, and the time until focus comes back is a gap (`lost: 'all'`): the keys may have moved
+  unseen.
+- Browsers keep a few shortcuts for themselves, such as closing the tab, whatever the page does;
+  the mapping panel says so, and the default map, mostly letters and modifiers pressed one at a
+  time, rarely meets them.
+
+In the app:
+
+- **The engine captures keys** even while a game has focus. Windows uses Raw Input, which needs no
+  permission. macOS needs the Input Monitoring permission, which the app must explain before
+  asking. Linux uses evdev, which needs the user in the `input` group or a udev rule. The page
+  reads no keys itself there: the keyboard reaches it through the `engine` source, like the pads.
+- **The `keyboard` command** carries the map, `{type: 'keyboard', req, keys}`, with `keys` an
+  object from control id to key code; an empty object turns capture off. The engine, and the host
+  before it, reject a control or key outside the contract's lists, a key used twice, and anything
+  else malformed, with `invalid_command`. An accepted one is answered, in order, by the old
+  keyboard device's `removed` when there was one, a `keyboard` line saying whether capture is now
+  on, the new device's `device` line when it is, and the `ack`; while detached, by the `keyboard`
+  line and the `ack`. An engine that cannot capture (no keyboard reader on this OS, or Raw Input
+  refused) turns capture off, and answers with a `log` line saying why, the `keyboard` line and
+  an `ack` with `invalid_command`.
+- **The `keyboard` line,** `{type: 'keyboard', seq, on}`, goes out in answer to every `keyboard`
+  command the engine carries out, attached or not, refused captures included, and `hello`
+  carries the same flag. It is for the host, which relays every
+  line and so always knows whether the engine is capturing, even with no page attached.
+
+Privacy: the engine is capturing keys system-wide, which is exactly what a keylogger does. So:
+
+- capture runs only while the user has keyboard mode switched on, and is off at every launch;
+- it is visibly indicated: on the page by a notice above keyboard mode's toggle, near the top of
+  the controllers section, "Keyboard capture is on", which says padbench reads the mapped keys
+  even while other apps have focus and no other keys, with a button that turns it off; and by the
+  tray. The tray comes with tray mode
+  (milestone 9): its icon and tooltip change while the host's last `keyboard` line says on, and
+  its menu gets "Stop keyboard capture", which the host writes as a `keyboard` command with no
+  keys. Until then, closing the window ends the app and the engine with it, so capture never
+  outlives the window and the page's notice;
+- the `keyboard` command carries the mapped key set, and the Raw Input handler looks each key up
+  in the map as it arrives and drops every other key there and then; it emits control ids only,
+  never key codes, and Raw Input stays registered only while capture is on;
+- key codes and typed text never appear anywhere else: not in `log` messages, the engine's stderr
+  or the rolling log file, which never quote a command's keys; a recording of a keyboard session
+  holds control ids only, like any other source's.
 
 ### WebHID: opt-in advanced mode
 
