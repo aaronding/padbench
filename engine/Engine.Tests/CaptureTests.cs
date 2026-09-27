@@ -128,7 +128,7 @@ public sealed class CaptureTests
                 for (int i = 0; i < axes.Length; i++)
                 {
                     AxisInfo axis = format.Axes[i];
-                    double value = Normalize(axis, axes[i]);
+                    double value = AxisMath.Normalize(axis, axes[i]);
                     string? end = ends.GetValueOrDefault(axis.Id);
                     bool trigger = axis.Id is "left_trigger" or "right_trigger";
                     string shown = $"{axis.Id} at {value.ToString("0.00", CultureInfo.InvariantCulture)}";
@@ -151,20 +151,6 @@ public sealed class CaptureTests
         }
 
         return problems;
-    }
-
-    /// <summary>The contract's <c>normalizeAxis</c>: -1 to 1, or 0 to 1 for an axis that rests at
-    /// its minimum.</summary>
-    private static double Normalize(AxisInfo axis, long raw)
-    {
-        double v = axis.Inverted ? axis.Min + axis.Max - raw : raw;
-        double c = axis.Inverted ? axis.Min + axis.Max - axis.Center : axis.Center;
-        if (c == axis.Min)
-        {
-            return (v - axis.Min) / (axis.Max - axis.Min);
-        }
-
-        return v >= c ? (v - c) / (axis.Max - c) : (v - c) / (c - axis.Min);
     }
 
     // The checker itself, against made-up captures.

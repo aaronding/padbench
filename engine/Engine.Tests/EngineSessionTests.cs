@@ -162,18 +162,19 @@ public sealed class EngineSessionTests
         Attach(1, at: 100);
         _ = _output.Take();
 
+        // A thinning window apart, so every row is kept: see ThinningTests for rows closer.
         Press(id, t: 200, 0);
-        Press(id, t: 300, 0);
-        Release(id, t: 400, 0);
-        _session.Input(id, 500, [new ButtonChange(1, true), new ButtonChange(2, true), new ButtonChange(0, false)], [0, 0], 2);
-        Release(id, t: 600, 1, 2);
+        Press(id, t: 4_300, 0);
+        Release(id, t: 8_400, 0);
+        _session.Input(id, 12_500, [new ButtonChange(1, true), new ButtonChange(2, true), new ButtonChange(0, false)], [0, 0], 2);
+        Release(id, t: 16_600, 1, 2);
 
         List<EngineMessage> sent = _output.Take();
         Assert.HasCount(4, sent);
         Json.AssertLine("""{"type":"batch","id":1,"n":0,"b":[[200,0,1]],"a":[[200,0,0]]}""", sent[0]);
-        Json.AssertLine("""{"type":"batch","id":1,"n":1,"b":[[400,0,0]],"a":[[300,0,0],[400,0,0]]}""", sent[1]);
-        Json.AssertLine("""{"type":"batch","id":1,"n":2,"b":[[500,1,1],[500,2,1]],"a":[[500,0,0]]}""", sent[2]);
-        Json.AssertLine("""{"type":"batch","id":1,"n":4,"b":[[600,1,0],[600,2,0]],"a":[[600,0,0]]}""", sent[3]);
+        Json.AssertLine("""{"type":"batch","id":1,"n":1,"b":[[8400,0,0]],"a":[[4300,0,0],[8400,0,0]]}""", sent[1]);
+        Json.AssertLine("""{"type":"batch","id":1,"n":2,"b":[[12500,1,1],[12500,2,1]],"a":[[12500,0,0]]}""", sent[2]);
+        Json.AssertLine("""{"type":"batch","id":1,"n":4,"b":[[16600,1,0],[16600,2,0]],"a":[[16600,0,0]]}""", sent[3]);
     }
 
     [TestMethod]
@@ -183,7 +184,8 @@ public sealed class EngineSessionTests
         Attach(1, at: 0);
         _ = _output.Take();
 
-        for (long t = 1_000; t <= 16_000; t += 1_000)
+        // A thinning window apart, so every row is kept: see ThinningTests for rows closer.
+        for (long t = Thinning.WindowUs; t <= 16_000; t += Thinning.WindowUs)
         {
             _clock.Now = t;
             Move(id, t, t, -t);
@@ -195,7 +197,7 @@ public sealed class EngineSessionTests
         _clock.Now = EngineSession.BatchIntervalUs;
         _session.Tick();
         BatchMessage batch = Json.As<BatchMessage>(_output.Take().Single());
-        Assert.HasCount(16, batch.A);
+        Assert.HasCount(4, batch.A);
         Assert.IsEmpty(batch.B);
 
         _clock.Now = 100_000;

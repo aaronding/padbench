@@ -1,8 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!-- The engine's platform-free core: the messages and commands and their JSON, the stdin
-       reader, the session that carries out the protocol, and the writer thread; later the ring
-       buffers and thinning. No platform calls, so it builds for every OS. -->
+       reader, the session that carries out the protocol, the writer thread, the thinning of rows
+       on output, and the HID report decoders; later the ring buffers. No platform calls, so it
+       builds for every OS. -->
   <PropertyGroup>
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
