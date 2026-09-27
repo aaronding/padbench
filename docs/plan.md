@@ -798,6 +798,13 @@ hides, rounds or delays. It comes almost free once every source speaks the same 
 
 ### Keyboard source
 
+A keyboard read as a controller: its keys mapped to controls, so a board in keyboard mode, or a
+player on a keyboard, goes through the same tester. Among leverless boards and hitboxes, keyboard
+mode is mostly GP2040-CE's, on the boards built on it; commercial ones present as gamepads. It is
+built before the recording format, so a recording has its source kind from the start. Testing
+keyboards and mice themselves (polling rate, rollover, chatter, a mouse's sensor) is another
+feature (see Later).
+
 - **Web:** `keydown` and `keyup` with `event.code`, the physical key, so the layout does not
   matter. It needs a mapping step, because a keyboard does not say which key is "up" or "light
   punch". Only while the page is focused, and only inside a focused test area, so it never fights
@@ -1782,6 +1789,9 @@ reports and feedback share. See Spec sheets and Feedback.
   in: the page never asks anyone to try it. Through the Gamepad API a quick motion can fall
   between polls, so the note can miss one there, never invent one.
 - Mac and Linux apps.
+- **Keyboard and mouse testing,** if padbench ever grows to it: a keyboard's and a mouse's own
+  polling rate, key rollover, chatter and sensor, measured in their own ways. Not the keyboard
+  source, which reads a keyboard as a controller.
 
 ## Open decisions
 
