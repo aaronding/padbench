@@ -26,6 +26,10 @@ interface FakeEngine {
   rate(hz: number, kind: string): void;
   /** Sends a raw input report, in hexadecimal, as the HID reader passes it on. */
   report(id: number, data: string): void;
+  /** Sends `count` rows of the pad at rest, `stepUs` apart, in one batch. */
+  still(count: number, stepUs: number): void;
+  /** The streams the page asked for, in order. */
+  asked: string[];
 }
 
 type Fakes = { fakePad: FakePad; fakeEngine: FakeEngine };
@@ -168,6 +172,9 @@ async function fakeEngine(page: Page, declaration = xinputDevice()): Promise<voi
     };
     const axes = (declared.axes as unknown[]).map(() => 0);
     const device = { ...declared, id: 1, state: { held: [], axes } };
+    // Every attach resets the pad to thinned, as the engine does.
+    let stream = 'thinned';
+    const asked: string[] = [];
 
     (window as unknown as { __TAURI_INTERNALS__: unknown }).__TAURI_INTERNALS__ = {
       transformCallback(callback: Callback) {
@@ -193,20 +200,32 @@ async function fakeEngine(page: Page, declaration = xinputDevice()): Promise<voi
               t: engineNow(),
               keyboard: false
             });
-            send({ ...device, t: engineNow() - 10, n: changes });
+            stream = 'thinned';
+            send({ ...device, t: engineNow() - 10, n: changes, stream });
             send({ type: 'ack', req, ok: true, code: 'ok' });
           });
           return null;
         }
         if (cmd === 'engine_send') {
-          const { req } = args.command as { req: number };
-          setTimeout(() => send({ type: 'clock', req, t: engineNow() }));
+          const command = args.command as { type: string; req: number; stream?: string };
+          if (command.type === 'stream') {
+            // As the engine answers: the device line with its new stream, then the ack.
+            asked.push(command.stream!);
+            stream = command.stream!;
+            setTimeout(() => {
+              send({ ...device, t: engineNow(), n: changes, stream });
+              send({ type: 'ack', req: command.req, ok: true, code: 'ok' });
+            });
+            return null;
+          }
+          setTimeout(() => send({ type: 'clock', req: command.req, t: engineNow() }));
           return null;
         }
         throw 'invalid_command';
       }
     };
     (window as unknown as Fakes).fakeEngine = {
+      asked,
       press(down) {
         send({ type: 'batch', id: 1, n: changes++, b: [[engineNow(), 0, down ? 1 : 0]], a: [] });
       },
@@ -216,6 +235,12 @@ async function fakeEngine(page: Page, declaration = xinputDevice()): Promise<voi
       },
       move(values) {
         send({ type: 'batch', id: 1, n: changes, b: [], a: [[engineNow(), ...values]] });
+      },
+      still(count, stepUs) {
+        // A pad at rest, a row every stepUs from now on.
+        const now = engineNow();
+        const rows = Array.from({ length: count }, (_, i) => [now + i * stepUs, ...axes]);
+        send({ type: 'batch', id: 1, n: changes, b: [], a: rows });
       },
       rate(hz, kind) {
         send({ type: 'rate', id: 1, t: engineNow(), hz, kind, windowUs: 1_000_000 });
@@ -379,6 +404,44 @@ test("a DualSense read by the engine's HID reader shows its bus, rate and raw re
   await expect(table.locator('caption')).toHaveText('Report 0x01: 63 bytes');
   await expect(table.locator('td').first()).toHaveText('ab');
   await expect(card.getByRole('button', { name: 'Stop advanced mode' })).toHaveCount(0);
+});
+
+test("the debugging details count an engine pad's samples and turn its thinning off", async ({
+  page
+}) => {
+  await page.addInitScript(() => localStorage.setItem('padbench.details', '1'));
+  await fakeEngine(page);
+  await waitForEngine(page);
+  const card = page.locator('article.controller');
+  const samples = card.locator('[data-samples]');
+  const full = card.getByRole('checkbox', { name: 'Send every sample (no thinning)' });
+  await expect(samples).toHaveText('Counting…');
+  await expect(full).not.toBeChecked();
+
+  // A second of rows, 4 ms apart, as thinning sends a pad at rest.
+  await page.evaluate(() => (window as unknown as Fakes).fakeEngine.still(251, 4000));
+  await expect(samples).toHaveText('250 a second');
+
+  // The engine answers with the pad's device line, and the count starts again for its new stream.
+  await full.check();
+  await expect(full).toBeChecked();
+  await page.evaluate(() => (window as unknown as Fakes).fakeEngine.still(1001, 1000));
+  await expect(samples).toHaveText('1000 a second');
+  await full.uncheck();
+  await expect(full).not.toBeChecked();
+  expect(await page.evaluate(() => (window as unknown as Fakes).fakeEngine.asked)).toEqual([
+    'full',
+    'thinned'
+  ]);
+});
+
+test('a pad read through the Gamepad API has no thinning to turn off', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('padbench.details', '1'));
+  await fakeGamepads(page);
+  await connectGamepad(page);
+  await expect(page.getByText('What the source reported')).toBeVisible();
+  await expect(page.getByRole('checkbox')).toHaveCount(0);
+  await expect(page.getByText('Samples received')).toHaveCount(0);
 });
 
 test('an Xbox pad lists the same controls in the same order from both sources', async ({

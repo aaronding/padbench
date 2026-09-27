@@ -484,6 +484,8 @@ describe('EngineSource', () => {
       productName: 'DualSense Wireless Controller',
       collections: [{ usagePage: 1, usage: 5, inputReports: [[1, 63]] }]
     });
+    // Which stream the device is on, for the debugging details' box.
+    expect(infos[0].stream).toBe('thinned');
 
     lines.slice(3, 5).forEach((line) => host.replay(line));
     const batches = calls.filter(([kind]) => kind === 'input').map(([, batch]) => batch);

@@ -22,6 +22,9 @@ import type {
   SourceStatus
 } from './contract';
 
+/** How long `Controller.samples` counts rows over, in microseconds. */
+const SAMPLES_WINDOW_US = 1_000_000;
+
 /** One connected device as the UI sees it. */
 export class Controller {
   /** Replaced whole by `changed`, never edited in place. */
@@ -36,6 +39,9 @@ export class Controller {
   changeCount: number;
   /** The latest report rate, once a second from a source that counts it. */
   rate: RateMeasurement | undefined = $state.raw();
+  /** Axis rows received a second, as they reached the page, after any thinning: measured over
+   * about a second of rows, by their times. Undefined until a second of rows has come. */
+  samples: number | undefined = $state.raw();
   /** The latest report of each report id, as the device sent it, from a source that sees them.
    * Not reactive: the raw report view reads it on its own frame. */
   // eslint-disable-next-line svelte/prefer-svelte-reactivity
@@ -51,6 +57,9 @@ export class Controller {
   /** Set when input went missing: even when only axis rows were lost, they may have held a
    * trigger's crossings, so the next state is taken as it is. */
   #lost = false;
+  /** The first row's time in the second being counted, and the rows since. Not reactive. */
+  #countFrom: Micros | undefined;
+  #counted = 0;
 
   constructor(info: DeviceInfo, state: DeviceState, number: number) {
     this.number = number;
@@ -75,6 +84,9 @@ export class Controller {
     this.changeCount = state.changeCount;
     // A new description can mean other reports, such as a Bluetooth pad's full ones.
     this.reports.clear();
+    // Or another stream, whose rows are counted afresh.
+    this.#countFrom = undefined;
+    this.#counted = 0;
   }
 
   /** Input went missing. */
@@ -86,8 +98,20 @@ export class Controller {
    * batch still counts; only the last is kept as the axes' latest values. */
   takeRows(rows: readonly AxisRow[]): void {
     for (const row of rows) if (this.#triggerState.sample(row, 1)) this.#syncTriggers();
+    for (const row of rows) this.#count(row[0]);
     const last = rows[rows.length - 1];
     if (last) for (let i = 1; i < last.length; i++) this.axes[i - 1] = last[i];
+  }
+
+  /** Counts one row at `t`, and once a second of rows has gone by, sets `samples` from them. */
+  #count(t: Micros): void {
+    if (this.#countFrom === undefined) this.#countFrom = t;
+    else if (t - this.#countFrom >= SAMPLES_WINDOW_US) {
+      this.samples = Math.round((this.#counted * 1_000_000) / (t - this.#countFrom));
+      this.#countFrom = t;
+      this.#counted = 0;
+    }
+    this.#counted++;
   }
 
   /** Writes the triggers that flipped, and only those, to the reactive state. */
