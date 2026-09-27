@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { InputBatch, InputSink } from '../contract';
+import type { DeviceInfo, DeviceState, InputBatch, InputSink } from '../contract';
 import { INPUT_SEED, sonyCrc } from './crc32';
 import { HidReader, declaredReports } from './reader';
 import type { HID, HIDCollectionInfo, HIDDevice, HIDDeviceFilter } from './webhid-types';
@@ -88,10 +88,14 @@ const dualSenseBluetooth = () =>
   new FakeDevice(0x054c, 0x0ce6, 'DualSense Wireless Controller', reports([0x01, 9], [0x31, 77]));
 
 /** A USB report, or a full Bluetooth report's body: sticks centred, the hat centred. */
+/** A DualSense's full body at rest: sticks and hat centred, no finger on the touchpad, still
+ * sensors, and the battery at 0 and discharging; then `change`. */
 function body(change: (bytes: Uint8Array) => void = () => {}): Uint8Array {
   const bytes = new Uint8Array(63);
   bytes.set([128, 128, 128, 128, 0, 0]);
   bytes[7] = 0x08;
+  bytes[32] = 0x80;
+  bytes[36] = 0x80;
   change(bytes);
   return bytes;
 }
@@ -178,7 +182,16 @@ describe('HidReader', () => {
       vendor: 0x054c,
       product: 0x0ce6,
       bus: 'usb',
-      capabilities: { buttonChanges: { kind: 'complete' }, reportRate: 'reports' },
+      capabilities: {
+        buttonChanges: { kind: 'complete' },
+        reportRate: 'reports',
+        touch: 'read',
+        motion: 'read',
+        battery: 'read'
+      },
+      touch: { raw: '[32]-[39]', contacts: 2, width: 1920, height: 1080 },
+      motion: { raw: '[15]-[30]', gyroRange: 2000, accelRange: 4 },
+      battery: { raw: '[52]', max: 10 },
       hid: {
         productName: 'DualSense Wireless Controller',
         collections: [{ usagePage: 1, usage: 5, inputReports: [[1, 63]] }]
@@ -189,8 +202,41 @@ describe('HidReader', () => {
       t: 1_000_250,
       held: [south],
       axes: [128, 128, 128, 128, 0, 0],
-      changeCount: 0
+      changeCount: 0,
+      touch: [-1, 0, 0, -1, 0, 0],
+      motion: [0, 0, 0, 0, 0, 0, 0],
+      battery: { level: 0, status: 'discharging' }
     });
+  });
+
+  it('sends touch and motion rows as they change, and the battery when it does', async () => {
+    const pad = dualSenseUsb();
+    await started(pad);
+    pad.report(0x01, body(), 1000);
+    // The same report again: no rows.
+    pad.report(0x01, body(), 1004);
+    // A finger lands as number 5 at 960, 540, the pad tilts, and it starts charging at 7.
+    const touched = body((b) => {
+      b.set([0x05, 0xc0, 0xc3, 0x21], 32);
+      new DataView(b.buffer).setInt16(21, -8192, true);
+      new DataView(b.buffer).setUint32(27, 0xfffffff0, true);
+      b[52] = 0x17;
+    });
+    pad.report(0x01, touched, 1008);
+    await wait(16);
+    const [batch] = batches();
+    expect(batch.touch).toEqual([[1_008_000, 5, 960, 540, -1, 0, 0]]);
+    expect(batch.motion).toEqual([[1_008_000, 0, 0, 0, -8192, 0, 0, 0xfffffff0]]);
+    expect(batch.battery).toEqual({ t: 1_008_000, level: 7, status: 'charging' });
+    expect(batch.axes).toEqual([]);
+
+    // Nothing changed since: the next batch carries none of them.
+    pad.report(0x01, touched, 1012);
+    await wait(16);
+    const next = batches()[1];
+    expect(next).not.toHaveProperty('touch');
+    expect(next).not.toHaveProperty('motion');
+    expect(next).not.toHaveProperty('battery');
   });
 
   it('sends a press at once, at its report’s time, with every raw report', async () => {
@@ -306,20 +352,26 @@ describe('HidReader', () => {
     const reduced = new Uint8Array(77);
     reduced.set([128, 128, 128, 128, 0x08, 0, 0, 0, 0]);
     pad.report(0x01, reduced, 1000);
-    const [[, first]] = of('connected') as [string, { bus: string; buttons: { id: string }[] }][];
+    const [[, first]] = of('connected') as [string, DeviceInfo][];
     expect(first.bus).toBe('bluetooth');
     expect(first.buttons.some((b) => b.id === 'misc1')).toBe(false);
+    // The reduced report carries no touch, motion or battery, which the full one would.
+    expect(first.capabilities).toMatchObject({
+      touch: 'after_switch',
+      motion: 'after_switch',
+      battery: 'after_switch'
+    });
+    expect(first).not.toHaveProperty('touch');
 
     await reader.enhance('webhid:0');
     expect(pad.featureReads).toEqual([0x05]);
 
     pad.report(0x31, fullBluetooth(body((b) => (b[9] = 0x04))), 1010);
-    const [[, full, state]] = of('changed') as [
-      string,
-      { id: string; buttons: { id: string }[] },
-      { held: number[] }
-    ][];
+    const [[, full, state]] = of('changed') as [string, DeviceInfo, DeviceState][];
     expect(full.id).toBe('webhid:0');
+    expect(full.capabilities).toMatchObject({ touch: 'read', motion: 'read', battery: 'read' });
+    expect(full.touch?.raw).toBe('[33]-[40]');
+    expect(state.touch).toEqual([-1, 0, 0, -1, 0, 0]);
     const mute = full.buttons.findIndex((b) => b.id === 'misc1');
     expect(mute).toBeGreaterThanOrEqual(0);
     expect(state.held).toEqual([mute]);

@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { BATTERY_STATUSES, motionValues, touchValues } from '../contract';
+import { fromHex } from '../hex';
 import { INPUT_SEED, sonyCrc } from './crc32';
 import { DUALSENSE_MODEL } from './dualsense';
 import { formatOf, type ReportFormat } from './formats';
@@ -37,6 +39,19 @@ function read(format: ReportFormat, data: DataView): { held: string[]; axes: num
   };
 }
 
+/** Reads a report's touch, motion and battery. */
+function extras(format: ReportFormat, data: DataView) {
+  const touch = new Float64Array(touchValues(format.touch!));
+  const motion = new Float64Array(motionValues(format.motion!));
+  const battery = new Int32Array(2);
+  format.readExtras!(data, touch, motion, battery);
+  return {
+    touch: Array.from(touch),
+    motion: Array.from(motion),
+    battery: { level: battery[0], status: BATTERY_STATUSES[battery[1]] }
+  };
+}
+
 const [usb, reduced, bluetooth] = DUALSENSE_MODEL.formats;
 const view = (bytes: Uint8Array) => new DataView(bytes.buffer);
 
@@ -63,15 +78,62 @@ describe('the DualSense over USB', () => {
     // The engine's decoder is held to the same line (engine/Engine.Tests/DualSenseTests.cs), so
     // a DualSense reads the same through WebHID and through the app.
     const sample = new URL('../../../../../shared/protocol/messages/hid.jsonl', import.meta.url);
-    const device = readFileSync(sample, 'utf8')
+    const lines = readFileSync(sample, 'utf8')
       .split('\n')
       .filter(Boolean)
-      .map((line) => JSON.parse(line))
-      .find((line) => line.type === 'device');
-    expect({ buttons: usb.buttons, axes: usb.axes }).toEqual({
+      .map((line) => JSON.parse(line));
+    const device = lines.find((line) => line.type === 'device');
+    const { buttons, axes, touch, motion, battery } = usb;
+    expect({ buttons, axes, touch, motion, battery }).toEqual({
       buttons: device.buttons,
-      axes: device.axes
+      axes: device.axes,
+      touch: device.touch,
+      motion: device.motion,
+      battery: device.battery
     });
+
+    // And the state the sample gives, from the report at rest the USB capture holds, which the
+    // sample passes on raw.
+    const report = lines.find((line) => line.type === 'batch' && line.r?.[0].t === device.t);
+    expect(extras(usb, fromHex(report.r[0].data))).toEqual({
+      touch: device.state.touch,
+      motion: device.state.motion,
+      battery: device.state.battery
+    });
+  });
+
+  it('reads the touchpad, the motion sensors and the battery', () => {
+    const bytes = body();
+    const data = view(bytes);
+    // Contact 0 lifted, last at 1919, 1079; contact 1 down as finger 127 at 0, 0.
+    bytes.set([0x80 | 3, 0x7f, 0x77, 0x43, 0x7f, 0, 0, 0], 32);
+    [-32768, 32767, 1, -1, 8192, -8192].forEach((v, i) => data.setInt16(15 + 2 * i, v, true));
+    data.setUint32(27, 0xffffffff, true);
+    bytes[52] = 0x1f;
+    expect(extras(usb, data)).toEqual({
+      touch: [-1, 1919, 1079, 127, 0, 0],
+      motion: [-32768, 32767, 1, -1, 8192, -8192, 0xffffffff],
+      // A level above 10 is taken as 10, so it never passes the declared most.
+      battery: { level: 10, status: 'charging' }
+    });
+  });
+
+  it("reads the battery's status as Linux's driver does", () => {
+    const status = (bits: number) => {
+      const bytes = body();
+      bytes[52] = (bits << 4) | 5;
+      return extras(usb, view(bytes)).battery.status;
+    };
+    expect([0x0, 0x1, 0x2, 0xa, 0xb, 0xf, 0x3, 0xe].map(status)).toEqual([
+      'discharging',
+      'charging',
+      'full',
+      'error',
+      'error',
+      'error',
+      'unknown',
+      'unknown'
+    ]);
   });
 
   it('reads nothing held from a report at rest', () => {
@@ -145,6 +207,23 @@ describe('the DualSense over Bluetooth', () => {
     expect(bluetooth.axes[0].raw).toBe('[1]');
   });
 
+  it('reads the touchpad, motion and battery one byte later too', () => {
+    const bytes = body();
+    bytes.set([0x02, 0x10, 0x20, 0x03], 32); // finger 2 at 16, 50
+    new DataView(bytes.buffer).setInt16(23, 8192, true);
+    bytes[52] = 0x28;
+    expect(extras(bluetooth, bluetoothReport(bytes))).toEqual({
+      touch: [2, 16, 50, 0, 0, 0],
+      motion: [0, 0, 0, 0, 8192, 0, 0],
+      battery: { level: 8, status: 'full' }
+    });
+    expect([bluetooth.touch?.raw, bluetooth.motion?.raw, bluetooth.battery?.raw]).toEqual([
+      '[33]-[40]',
+      '[16]-[31]',
+      '[53]'
+    ]);
+  });
+
   it('reads nothing from a full report whose checksum does not match', () => {
     const report = bluetoothReport(body());
     report.setUint8(8, 0x20 | 0x08);
@@ -154,6 +233,13 @@ describe('the DualSense over Bluetooth', () => {
   it('reads the reduced report, which has no Mute and its triggers last', () => {
     expect(reduced.reduced).toBe(true);
     expect(reduced.buttons.some((b) => b.id === 'misc1')).toBe(false);
+    // Nor any touchpad, motion or battery.
+    expect([reduced.touch, reduced.motion, reduced.battery, reduced.readExtras]).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined
+    ]);
     const bytes = new Uint8Array([128, 128, 255, 128, 0x40 | 0x08, 0x02, 0x01 | 0xfc, 0, 99]);
     expect(read(reduced, view(bytes))).toEqual({
       held: ['east', 'right_shoulder', 'guide'],

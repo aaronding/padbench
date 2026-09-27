@@ -7,7 +7,16 @@
 // one-byte axis; `[7].5` is bit 5 of byte 7; `[7].0-3` is the low four bits of byte 7, a hat
 // switch, which gives all four d-pad directions. The raw report view numbers bytes the same way.
 
-import type { AxisId, AxisInfo, ButtonId, ButtonInfo, Bus } from '../contract';
+import type {
+  AxisId,
+  AxisInfo,
+  BatteryInfo,
+  ButtonId,
+  ButtonInfo,
+  Bus,
+  MotionInfo,
+  TouchInfo
+} from '../contract';
 
 /** One input report format, and how to read the controls it carries. */
 export interface ReportFormat {
@@ -28,6 +37,16 @@ export interface ReportFormat {
    * Bluetooth report whose checksum does not match, and reads nothing from it.
    */
   read(data: DataView, buttons: Uint8Array, axes: Int32Array): boolean;
+  /** The touch surface, motion sensors and battery this format's reports carry, if any. */
+  readonly touch?: TouchInfo;
+  readonly motion?: MotionInfo;
+  readonly battery?: BatteryInfo;
+  /**
+   * Reads what the format declares of those from a report `read` accepted: a touch row's values
+   * into `touch`, a motion row's into `motion`, and into `battery` the level and the index of the
+   * status in BATTERY_STATUSES. Each array is sized for what is declared, and empty otherwise.
+   */
+  readExtras?(data: DataView, touch: Float64Array, motion: Float64Array, battery: Int32Array): void;
 }
 
 /** A controller model padbench decodes, by its USB ids, with every format it sends. */
