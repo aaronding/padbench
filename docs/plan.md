@@ -1656,8 +1656,10 @@ contract and Engine messages.
       with the capabilities saying `after_switch` in Bluetooth's reduced mode; checked with a
       DualSense through the debugging details, over USB and Bluetooth, in Chrome and the app.
       Their panels come in milestone 6.
-- [ ] The keyboard source (see Keyboard source): `keydown` and `keyup` on the website, then Raw
-      Input in the engine, with its safeguards.
+- [x] The keyboard source (see Keyboard source): `keydown` and `keyup` on the website, then Raw
+      Input in the engine, with its safeguards; tested with the GP2040-CE board in its keyboard
+      mode, whose 18 buttons all reach the tester in Chrome's test area and in the app, once
+      mapped to the keys the board sends.
 - [ ] The recording format: the wire format plus a header line (format version, source kind,
       capabilities), with a serializer for browser sources, and the recorded source that plays a
       recording back, so tests run without a controller. Playwright opens recordings through a
