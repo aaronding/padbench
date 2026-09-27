@@ -9,7 +9,7 @@
 //   sticks within `REST_STICK` of centre and triggers within `REST_TRIGGER`, which a drifting
 //   stick stays inside.
 //
-// The same rules are the fixtures' contract with the engine's HID reader (milestone 7), and are
+// The same rules are the fixtures' contract with the engine's HID reader (milestone 5), and are
 // written out in shared/fixtures/hid/README.md.
 
 import { normalizeAxis } from '../contract';

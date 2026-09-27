@@ -103,7 +103,7 @@ impl<P: Page, W: Write> Relay<P, W> {
 
     /// The engine has ended: later attaches and commands are refused, and the attached page is
     /// told, and let go. Nothing starts the engine again yet: restarting it with a backoff is
-    /// milestone 5's host lifecycle, which also needs a host event that tells the page to attach
+    /// milestone 9's host lifecycle, which also needs a host event that tells the page to attach
     /// again, and the contract does not have one.
     pub fn engine_ended(&self, code: Option<i32>) {
         let stdin = lock(&self.stdin).take();

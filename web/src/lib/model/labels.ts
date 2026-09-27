@@ -1,5 +1,5 @@
 // Labels: what the UI shows for each control, from the label set printed on the controller (see
-// controls.ts). Until models are matched (docs/plan.md, milestone 6), the set comes from the USB
+// controls.ts). Until models are matched (docs/plan.md, milestone 8), the set comes from the USB
 // vendor, which every source that knows it reports alike: Sony's pads get PlayStation's,
 // Nintendo's get Nintendo's, and every other pad Xbox's, the layout most pads copy. A few
 // products are named where their vendor's set would misname them.
