@@ -190,6 +190,21 @@ public sealed class EngineSession(
         }
     }
 
+    public void Report(long id, long t, byte reportId, ReadOnlySpan<byte> data)
+    {
+        Device device = Find(id);
+        if (!_attached)
+        {
+            return;
+        }
+
+        // A report may have its device line's time, since the report that gave the state is
+        // passed on raw too, and times never go back within a batch's reports.
+        t = Math.Max(t, Math.Max(device.DeclaredAt, device.LastReportAt));
+        device.LastReportAt = t;
+        device.Reports[reportId] = (t, data.ToArray());
+    }
+
     public void RemoveDevice(long id, long t)
     {
         Device device = Find(id);
@@ -272,6 +287,7 @@ public sealed class EngineSession(
             State = new DeviceState { Held = held, Axes = [.. device.Axes] },
             N = device.N,
             Stream = device.Stream,
+            Hid = description.Hid,
         };
     }
 
@@ -289,6 +305,18 @@ public sealed class EngineSession(
             N = device.N - device.Changes.Count,
             B = [.. device.Changes],
             A = [.. device.Rows],
+            R = device.Reports.Count == 0
+                ? null
+                : [
+                    .. device.Reports
+                        .OrderBy(report => report.Value.T)
+                        .Select(report => new WireReport
+                        {
+                            T = report.Value.T,
+                            Id = report.Key,
+                            Data = Convert.ToHexStringLower(report.Value.Data),
+                        }),
+                ],
         });
         device.ClearPending();
     }
@@ -355,7 +383,15 @@ public sealed class EngineSession(
 
         public List<long[]> Rows { get; } = [];
 
-        public bool HasPending => Changes.Count != 0 || Rows.Count != 0;
+        /// <summary>The latest raw report of each report id since the last batch, kept only while
+        /// attached.</summary>
+        public Dictionary<byte, (long T, byte[] Data)> Reports { get; } = [];
+
+        /// <summary>The time of the latest raw report, which the next may not go back
+        /// from.</summary>
+        public long LastReportAt { get; set; }
+
+        public bool HasPending => Changes.Count != 0 || Rows.Count != 0 || Reports.Count != 0;
 
         public long NextBatchAt { get; set; }
 
@@ -369,6 +405,7 @@ public sealed class EngineSession(
         {
             Changes.Clear();
             Rows.Clear();
+            Reports.Clear();
         }
     }
 }

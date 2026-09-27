@@ -147,7 +147,7 @@ public sealed class EngineRunnerTests
 
         public void WaitForPoll(WaitHandle wake) => wake.WaitOne(1);
 
-        public void Start(IBackendSink sink)
+        public void Start(IBackendSink sink, EventWaitHandle wake)
         {
             sink.Log(LogLevel.Info, "Reading a busy test pad.", standing: true);
             _id = sink.AddDevice(Pad, clock.Now, [], [128]);

@@ -65,7 +65,7 @@ public sealed class XInputBackend(IEngineClock clock) : IInputBackend
         _timer.Wait(wake);
     }
 
-    public void Start(IBackendSink sink)
+    public void Start(IBackendSink sink, EventWaitHandle wake)
     {
         ArgumentNullException.ThrowIfNull(sink);
         _library = Probe();
