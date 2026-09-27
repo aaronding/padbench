@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- The Windows backends: XInput now, ported from sf6-input-check's agent; HID reads and Raw
-       Input in later milestones. -->
+  <!-- The Windows backends, ported from sf6-input-check's agent: XInput, and HID for the pads
+       Engine.Core decodes; Raw Input for keyboards later. -->
   <PropertyGroup>
     <IsAotCompatible>true</IsAotCompatible>
     <!-- LibraryImport's generated marshalling pins arguments, and ordinal 108 is called through
