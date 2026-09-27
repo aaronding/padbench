@@ -179,17 +179,24 @@ export interface DeviceInfo {
    * lists. `xinput` says the browser read the pad through XInput, which gives no name. Never
    * translated, and never used to recognize the pad. */
   reported?: { id: string; mapping: string; buttons: number; axes: number; xinput: boolean };
-  /** What WebHID reported about the device, verbatim, for the same details line: its product
-   * name, and each top-level collection's usage with the input reports it declares, by id and
-   * length in bytes after the id. */
-  hid?: {
-    productName: string;
-    collections: {
-      usagePage: number;
-      usage: number;
-      inputReports: [id: number, bytes: number][];
-    }[];
-  };
+  /** What a HID source reported of the device's report descriptor (see `HidDescription`). */
+  hid?: HidDescription;
+}
+
+/**
+ * What a HID device reports of itself, verbatim, from WebHID or the engine's HID reader: its
+ * product name, and each top-level collection's usage page and usage, with the input reports it
+ * declares, by id (0 to 255, 0 when the device uses none) and length in bytes after the id. For
+ * the details line people copy into a report, for the bus a decoder reads from the declared
+ * reports, and for the guided capture's file. Never translated.
+ */
+export interface HidDescription {
+  productName: string;
+  collections: {
+    usagePage: number;
+    usage: number;
+    inputReports: [id: number, bytes: number][];
+  }[];
 }
 
 /**
@@ -331,7 +338,7 @@ export interface InputSource {
 // engine ship together in the app, so this costs nothing there.
 
 /** The protocol this UI speaks, as `major.minor`. */
-export const PROTOCOL = '0.1';
+export const PROTOCOL = '0.2';
 export const PROTOCOL_PATTERN = /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/;
 
 /**
@@ -416,6 +423,8 @@ export interface DeviceMessage extends WireLine {
   n: number;
   /** `thinned` unless a panel asked this device for its full stream (later). */
   stream: (typeof STREAMS)[number];
+  /** A HID device's report descriptor, as a HID reader sees it. Part of the declaration. */
+  hid?: HidDescription;
 }
 
 /**
@@ -432,6 +441,22 @@ export interface BatchMessage extends WireLine {
   b: [t: EngineMicros, index: number, value: 0 | 1][];
   /** Axis samples: `[t, ...values]`, one value per declared axis. */
   a: number[][];
+  /**
+   * Raw input reports, from a source that reads them (HID): the latest of each report id the
+   * device sent since its last batch, each once, at the time it arrived, with `data` the bytes
+   * after the id in lowercase hexadecimal. The latest, not every one, so a pad reporting at 8 kHz
+   * sends no more of them than a batch does; enough for the raw report view and the guided
+   * capture. Times never go back, and a report may have its device line's time, since the report
+   * that gave the state can be passed on raw too.
+   */
+  r?: WireReport[];
+}
+
+/** One raw input report on the wire: see `BatchMessage.r`. */
+export interface WireReport {
+  t: EngineMicros;
+  id: number;
+  data: string;
 }
 
 /** Once a second per device while attached, counted by the engine before any thinning, over the

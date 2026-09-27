@@ -7,7 +7,9 @@ import {
   ENGINE_ATTACH,
   ENGINE_SEND,
   type ClockCommand,
+  type DeviceInfo,
   type HostEvent,
+  type InputBatch,
   type InputGap,
   type InputSink
 } from './contract';
@@ -471,6 +473,30 @@ describe('EngineSource', () => {
       'gap',
       { device: 'engine:b7d03e11:4', from: 1500 - OFFSET, to: 2400 - OFFSET, lost: 'axes' }
     ]);
+  });
+
+  it("passes on a HID device's descriptor, and its raw reports with page times", async () => {
+    const lines = recorded('hid.jsonl');
+    const infos: DeviceInfo[] = [];
+    await start(1, { ...sink, connected: (device) => infos.push(device) });
+    await snapshot(lines.slice(0, 3));
+    expect(infos[0].hid).toEqual({
+      productName: 'DualSense Wireless Controller',
+      collections: [{ usagePage: 1, usage: 5, inputReports: [[1, 63]] }]
+    });
+
+    lines.slice(3, 5).forEach((line) => host.replay(line));
+    const batches = calls.filter(([kind]) => kind === 'input').map(([, batch]) => batch);
+    const reports = (batches as InputBatch[]).map((batch) => batch.reports ?? []);
+    expect(reports.map((r) => r.map(({ t, id }) => [t, id]))).toEqual([
+      [[990 - OFFSET, 1]],
+      [[1500 - OFFSET, 1]]
+    ]);
+    // The bytes after the id, as the device sent them: the sticks centred, then ✕ held.
+    const bytes = (data: DataView) => [...new Uint8Array(data.buffer, data.byteOffset, 8)];
+    expect(reports[0][0].data.byteLength).toBe(63);
+    expect(bytes(reports[0][0].data)).toEqual([128, 128, 128, 128, 0, 0, 0, 0x08]);
+    expect(bytes(reports[1][0].data)).toEqual([128, 128, 128, 128, 0, 0, 0, 0x28]);
   });
 
   it('stops for an engine speaking an unknown major', async () => {

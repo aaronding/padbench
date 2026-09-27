@@ -633,7 +633,9 @@ same TypeScript objects directly.
   A device line's state is the pad's at the line's time, and everything sent later about the pad
   is later than that. Only its capabilities and stream mode can change under one id: a pad whose
   identity or controls change, or that is unplugged and plugged in again, is `removed` and comes
-  back under a new id.
+  back under a new id. A HID device's line also carries `hid`, what its report descriptor
+  declares, in the same form as WebHID's details, so the raw report view, the guided capture and
+  a decoder's bus read it alike from either source.
 - **Raw integers:** axis values are sent as the device reports them, and the UI converts them. The
   raw-axes panel shows true device values and nothing is rounded on the way.
 - **`batch`, one per controller,** about 60 a second, and at once on any button change, so button
@@ -641,8 +643,11 @@ same TypeScript objects directly.
   can still trail by up to one batch): `b` holds button changes as
   `[time, index, value]`, every one, never dropped; `a` holds axis samples as
   `[time, values...]`. `n` counts the device's button changes before the batch's first, which
-  gives every change its sequence number without a field of its own. Touch, motion and battery get
-  their own arrays when present.
+  gives every change its sequence number without a field of its own. From a HID device, `r` holds
+  raw reports as `{t, id, data}`, the bytes in hexadecimal: the latest of each report id since the
+  batch before, not every one, so a pad at 8 kHz sends no more of them than it sends batches, which
+  is all the raw report view and the guided capture need. Touch, motion and battery get their own
+  arrays when present.
 - **Thinning:** the ring buffers store raw rows, and thinning applies only on output. Time is cut
   into 4 ms windows, and when a controller reports faster, each window keeps, per stick, the
   samples furthest from and closest to centre, and per trigger the highest and lowest, plus its

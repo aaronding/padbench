@@ -16,11 +16,13 @@ import {
   type DeviceInfo,
   type EngineMessage,
   type HostEvent,
+  type InputBatch,
   type InputSink,
   type InputSource,
   type Micros,
   type SourceStatus
 } from './contract';
+import { fromHex } from './hex';
 import { LineParser } from './lines';
 
 type Core = typeof import('@tauri-apps/api/core');
@@ -366,6 +368,7 @@ export class EngineSource implements InputSource {
           capabilities: message.caps
         };
         if (message.name !== undefined) info.name = message.name;
+        if (message.hid !== undefined) info.hid = message.hid;
         if (message.vendor !== undefined && message.product !== undefined) {
           info.vendor = message.vendor;
           info.product = message.product;
@@ -424,8 +427,23 @@ export class EngineSource implements InputSource {
         const lastRow = message.a.at(-1);
         if (lastChange && lastChange[0] > latest) latest = lastChange[0];
         if (lastRow && lastRow[0] > latest) latest = lastRow[0];
+        const input: InputBatch = {
+          device,
+          firstChange: message.n,
+          buttons: message.b,
+          axes: message.a
+        };
+        if (message.r) {
+          input.reports = message.r.map(({ t, id, data }) => ({
+            t: t - offset,
+            id,
+            data: fromHex(data)
+          }));
+          const lastReport = input.reports.at(-1);
+          if (lastReport && lastReport.t > latest) latest = lastReport.t;
+        }
         this.#lastTime.set(device, latest);
-        sink.input({ device, firstChange: message.n, buttons: message.b, axes: message.a });
+        sink.input(input);
         break;
       }
       case 'rate': {
