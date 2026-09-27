@@ -8,6 +8,7 @@ import {
   ENGINE_SEND,
   type ClockCommand,
   type DeviceInfo,
+  type DeviceState,
   type HostEvent,
   type InputBatch,
   type InputGap,
@@ -499,6 +500,35 @@ describe('EngineSource', () => {
     expect(reports[0][0].data.byteLength).toBe(63);
     expect(bytes(reports[0][0].data)).toEqual([128, 131, 128, 128, 0, 0, 208, 0x08]);
     expect(bytes(reports[1][0].data)).toEqual([127, 131, 127, 128, 0, 0, 107, 0x28]);
+  });
+
+  it('passes on touch, motion and battery, with page times', async () => {
+    const lines = recorded('extras.jsonl');
+    const infos: DeviceInfo[] = [];
+    const states: DeviceState[] = [];
+    await start(9, {
+      ...sink,
+      connected: (device, state) => (infos.push(device), states.push(state))
+    });
+    await snapshot(lines.slice(0, 3));
+    expect(infos[0]).toMatchObject({
+      touch: { contacts: 2, width: 1920, height: 1080 },
+      motion: { gyroRange: 2000, accelRange: 4 },
+      battery: { max: 10 },
+      capabilities: { touch: 'read', motion: 'read', battery: 'read' }
+    });
+    expect(states[0]).toMatchObject({
+      touch: [-1, 0, 0, -1, 0, 0],
+      motion: [0, 0, 0, 0, 8192, 0],
+      battery: { level: 3, status: 'discharging' }
+    });
+
+    host.replay(lines[3]);
+    const [batch] = calls.filter(([kind]) => kind === 'input').map(([, b]) => b as InputBatch);
+    expect(batch.touch?.map((row) => row[0])).toEqual([5100, 5200, 5300].map((t) => t - OFFSET));
+    expect(batch.touch?.[2]).toEqual([5300 - OFFSET, 7, 980, 545, 8, 100, 1000]);
+    expect(batch.motion?.map((row) => row[0])).toEqual([5100 - OFFSET, 5101 - OFFSET]);
+    expect(batch.battery).toEqual({ t: 5300 - OFFSET, level: 4, status: 'charging' });
   });
 
   it("asks the engine for a device's full stream, and for nothing it does not have", async () => {

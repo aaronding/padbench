@@ -20,6 +20,7 @@
   import AdvancedMode from './AdvancedMode.svelte';
   import AdvancedOffer from './AdvancedOffer.svelte';
   import Axes from './Axes.svelte';
+  import ExtrasReadout from './ExtrasReadout.svelte';
   import { CONTROLLERS_HEADING, headingId } from './headings';
   import { m } from '$lib/paraglide/messages.js';
 
@@ -198,6 +199,8 @@
                   : m.details_samples_value({ count: String(controller.samples) })}
               </dd>
             {/if}
+            <!-- Touch, motion and battery, to check on hardware until their panels come. -->
+            <ExtrasReadout {controller} />
           </dl>
           {#if controller.info.stream}
             <label class="stream">
