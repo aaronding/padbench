@@ -4,7 +4,7 @@
   id, as the raw names of the controls number them ([7].5 is bit 5 of byte 7), and each shows in
   hexadecimal. A byte that changed in the last half second is marked, so pressing a button shows
   where it lives. Each id has a table of its own, so a device that interleaves several ids shows
-  each steadily.
+  each steadily. The guided capture sits below the tables, so its steps can be watched in them.
 
   Reports come up to thousands of times a second, so they never pass through Svelte: while the
   view is open, a frame loop writes the latest reports straight into the cells, touching only the
@@ -19,6 +19,7 @@
   import type { Controller } from '$lib/input/controllers.svelte';
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale, getTextDirection } from '$lib/paraglide/runtime';
+  import ReportCapture from './ReportCapture.svelte';
 
   let { controller }: { controller: Controller } = $props();
 
@@ -151,6 +152,7 @@
         </tbody>
       </table>
     {/each}
+    <ReportCapture {controller} />
   {/if}
 </details>
 

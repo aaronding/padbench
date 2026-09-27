@@ -1,0 +1,55 @@
+# HID report captures
+
+Input reports recorded from real controllers with the guided capture, each labelled with the
+control the person holding the pad was asked to hold. The labels come from that person, never
+from a decoder, so the decoders are tested against the pad rather than against themselves. The
+website's tests (`web/src/lib/input/hid/fixtures.test.ts`) read them in place, and the engine's
+HID reader will be tested against the same files (milestone 7). See
+[docs/plan.md](../../../docs/plan.md), WebHID: opt-in advanced mode.
+
+## Making one
+
+1. In Chrome or Edge, read the pad in advanced mode, open **Raw reports**, and choose **Start a
+   guided capture**.
+2. Leave the pad alone for a second while it records the pad at rest. Then do what each step
+   asks and keep holding: it notices, records a second of it, and moves on once you let go. If it
+   does not notice, choose **Record now** while you hold, which refuses a step whose reports did
+   not change from rest. Skip what the pad does not have.
+3. **Save the capture.** The file is named `<vvvv>-<pppp>-<bus>-<date>.json`, and goes in the
+   folder `<vvvv>-<pppp>-<bus>/` here: the pad's USB vendor and product ids in lowercase hex, and
+   how it was connected (`usb` or `bluetooth`). One folder can hold several captures.
+
+## What a file holds
+
+JSON, version 1 (`padbench_capture`):
+
+- `date`: the day it was captured.
+- `device`: `vendor` and `product` as four hex digits; `name`, as the pad reports it; `bus`,
+  which padbench takes from the report descriptor; and `collections`, what WebHID reported of the
+  descriptor: each top-level collection's usage page and usage, and the input reports it declares,
+  as `[id, bytes after the id]`.
+- `steps`, in the order they were recorded; skipped steps are left out. Each has a `key` (`rest`,
+  a button's id, or an axis's id and `_min` or `_max`), the `buttons` held (none, or one), the
+  `axes` held at an end (`min`, a stick's left or up, since its raw value grows downward; `max`,
+  its right or down, or a trigger pulled all the way), and `reports`: up to four of each report id
+  from the second recorded, each as its `id` and its `data` in hexadecimal, from the first byte
+  after the id.
+
+Ids are SDL's names for gamepad controls, as in `web/src/lib/input/contract.ts`.
+
+## What a decoder must give
+
+For every report of every step, decoded with the format its id, its length and the bus choose:
+
+- The report is not damaged (a Bluetooth report's checksum matches).
+- Of the buttons the format declares, exactly the step's buttons read as held. A control the
+  format does not carry, such as Mute in a Bluetooth DualSense's reduced report, must light no
+  other.
+- An axis the step holds at an end is at least 0.8 of the way there, from -1 to 1 for a stick and
+  0 to 1 for a trigger.
+- Every other axis is short of 0.8, so a stick read as the wrong axis is caught. At rest, sticks
+  are within 0.25 of centre, which a drifting stick stays inside, and triggers within 0.1.
+- The bus the descriptor gives is the bus the capture was made on.
+
+Captures of pads padbench cannot decode yet stay here for the decoder that comes later; only the
+folder they are in is checked until then.

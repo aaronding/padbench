@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
 // Advanced mode: WebHID beside the Gamepad API. One test uses Chromium's own WebHID, with no
@@ -351,6 +352,76 @@ test('a controller padbench cannot decode shows its rate and raw reports only', 
   ]);
   await expect(board.locator('.raw-reports table[data-report="0"] td').first()).toHaveText('05');
   await expect(board.locator('.raw-reports table[data-report="3"] td').first()).toHaveText('f5');
+});
+
+test('the guided capture records what each step asks, and saves it as a file', async ({ page }) => {
+  await fakeWebHid(page);
+  const hid = fakeHid(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Add a controller in advanced mode…' }).click();
+  await hid.report(DUALSENSE, 1, usbReport());
+  const pad = page
+    .locator('article.controller')
+    .filter({ has: page.getByRole('heading', { name: DUALSENSE }) });
+  await pad.getByText('Raw reports').click();
+  await pad.getByRole('button', { name: 'Start a guided capture' }).click();
+
+  const prompt = pad.locator('.capture .prompt');
+  const recordNow = pad.getByRole('button', { name: 'Record now' });
+  await expect(recordNow).toBeFocused();
+  // The pad at rest is recorded by itself. The fake pad sends nothing new, as a pad that reports
+  // only changes would not, so the step takes its latest report.
+  await expect(prompt).toContainText('Recording the controller at rest.');
+  await expect(prompt).toHaveText('Hold the bottom face button, ✕.', { timeout: 3000 });
+  await expect(pad.locator('.capture .progress')).toHaveText(/^Step 2 of \d+$/);
+
+  // Tilting the pad moves its motion bytes, which are not a control: nothing is recorded.
+  await hid.report(DUALSENSE, 1, usbReport({ 20: 0x7f }));
+  await page.waitForTimeout(1200);
+  await expect(prompt).toHaveText('Hold the bottom face button, ✕.');
+
+  // ✕ held, with reports coming while it is; the counter in byte 6 moves on its own. Held for a
+  // second, it is recorded, and the next step waits for the pad to be let go.
+  for (let i = 0; i < 5; i++) await hid.report(DUALSENSE, 1, usbReport({ 6: i, 7: 0x28 }));
+  await expect(prompt).toContainText('Recording. Keep holding.');
+  await expect(prompt).toHaveText(
+    'Hold the right face button, ○. Recorded. Let go of everything first.',
+    { timeout: 3000 }
+  );
+  await hid.report(DUALSENSE, 1, usbReport());
+  await expect(prompt).toHaveText('Hold the right face button, ○.');
+
+  // Record now, by hand, with nothing held: nothing changed from rest, so the step stays.
+  await recordNow.click();
+  await expect(prompt).toContainText('Nothing changed from rest.', { timeout: 3000 });
+
+  // Everything else skipped, to the end, where the file is ready to save.
+  const skip = pad.getByRole('button', { name: 'Skip' });
+  while ((await skip.count()) > 0) await skip.click();
+  const save = pad.getByRole('button', { name: 'Save the capture' });
+  await expect(save).toBeFocused();
+  const [download] = await Promise.all([page.waitForEvent('download'), save.click()]);
+  expect(download.suggestedFilename()).toMatch(/^054c-0ce6-usb-\d{4}-\d\d-\d\d\.json$/);
+  const file = JSON.parse(readFileSync(await download.path(), 'utf8'));
+  expect(file.padbench_capture).toBe(1);
+  expect(file.device).toEqual({
+    vendor: '054c',
+    product: '0ce6',
+    name: DUALSENSE,
+    bus: 'usb',
+    collections: [{ usagePage: 1, usage: 5, inputReports: [[1, 63]] }]
+  });
+  const hex = (bytes: number[]) => bytes.map((b) => b.toString(16).padStart(2, '0')).join('');
+  expect(file.steps).toEqual([
+    { key: 'rest', buttons: [], axes: {}, reports: [{ id: 1, data: hex(usbReport()) }] },
+    {
+      key: 'south',
+      buttons: ['south'],
+      axes: {},
+      // Four of the five, from the first to the last.
+      reports: [0, 1, 3, 4].map((i) => ({ id: 1, data: hex(usbReport({ 6: i, 7: 0x28 })) }))
+    }
+  ]);
 });
 
 test('a DualSense read in the worker shows its presses and its report rate', async ({
