@@ -1,9 +1,12 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { fromHex } from '../hex';
 import type { DeviceInfo, RawReport } from '../contract';
 import {
   captureFile,
   captureFileName,
   captureSteps,
+  type CaptureFile,
   changedFromRest,
   controlBits,
   KEPT_PER_ID,
@@ -133,6 +136,49 @@ describe('controlBits', () => {
     expect(held(at({ 1: 0 }))).toBe(true); // the left stick up
     // Without the watched bits, the tilt counts.
     expect(restTest([at({})])(at({ 20: 0x7f }))).toBe(true);
+  });
+});
+
+describe('noticing a hold on a real DualSense', () => {
+  const capture = (name: string): CaptureFile =>
+    JSON.parse(
+      readFileSync(new URL(`../../../../../shared/fixtures/hid/${name}`, import.meta.url), 'utf8')
+    );
+
+  /** Whether each step's reports would have been noticed as held, against the capture's rest. */
+  function noticed(file: CaptureFile): Record<string, boolean> {
+    const toReport = ({ id, data }: { id: number; data: string }) => ({
+      t: 0,
+      id,
+      data: fromHex(data)
+    });
+    const [rest, ...steps] = file.steps;
+    const held = restTest(
+      rest.reports.map(toReport),
+      controlBits({
+        vendor: parseInt(file.device.vendor, 16),
+        product: parseInt(file.device.product, 16),
+        bus: file.device.bus
+      })
+    );
+    return Object.fromEntries(
+      [rest, ...steps].map((step) => [step.key, step.reports.map(toReport).every(held)])
+    );
+  }
+
+  it('notices every step over USB, and not the pad at rest', () => {
+    const steps = noticed(capture('054c-0ce6-usb/054c-0ce6-usb-2026-09-27.json'));
+    expect(steps.rest).toBe(false);
+    expect(Object.entries(steps).filter(([key, held]) => key !== 'rest' && !held)).toEqual([]);
+  });
+
+  it('notices every step over Bluetooth but Mute, which its report lacks and drift once faked', () => {
+    const steps = noticed(capture('054c-0ce6-bluetooth/054c-0ce6-bluetooth-2026-09-27.json'));
+    expect(
+      Object.entries(steps)
+        .filter(([, held]) => !held)
+        .map(([key]) => key)
+    ).toEqual(['rest', 'misc1']);
   });
 });
 
