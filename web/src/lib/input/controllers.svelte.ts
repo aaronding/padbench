@@ -40,6 +40,8 @@ export class Controller {
    * Not reactive: the raw report view reads it on its own frame. */
   // eslint-disable-next-line svelte/prefer-svelte-reactivity
   readonly reports = new Map<number, RawReport>();
+  /** While the guided capture records, it is handed every raw report as it comes. Not reactive. */
+  recorder: ((report: RawReport) => void) | undefined;
   /** Tells it apart from other connected pads with the same name, or none (see `numbered`). */
   readonly number: number;
   /** Watches this pad's presses for the sequence that shows the details. Not reactive. */
@@ -245,7 +247,10 @@ export class Controllers implements InputSink {
     }
     controller.changeCount = batch.firstChange + batch.buttons.length;
     controller.takeRows(batch.axes);
-    for (const report of batch.reports ?? []) controller.reports.set(report.id, report);
+    for (const report of batch.reports ?? []) {
+      controller.reports.set(report.id, report);
+      controller.recorder?.(report);
+    }
   }
 
   rate(measurement: RateMeasurement): void {

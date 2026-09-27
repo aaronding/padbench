@@ -440,7 +440,8 @@ padbench/
                         website's favicons from it
     protocol/           sample engine messages both the TypeScript and C# tests must parse;
                         invalid/messages/ and invalid/commands/ hold lines each side must reject
-    fixtures/           recordings for tests; later hid/<vid-pid>-<bus>/ captured reports
+    fixtures/           hid/<vid-pid>-<bus>/, reports captured from real pads, with a README
+                        of the files' form and what a decoder must give; later recordings
   docs/                 plan.md; setup.md, how to set up a Windows or Mac machine; and
                         structure.md, what each folder holds
 ```
@@ -858,11 +859,21 @@ controllers it can read, the page offers **advanced mode** for that controller.
   Gamepad API pad whose press arrives with WebHID's. A linked pad shows once, as its WebHID
   reading, with the comparison view a click away.
 - **Shared decoders:** `shared/fixtures/hid/<vid-pid>-<bus>/` holds reports captured from real
-  pads, each labelled with the controls held while it was captured. A guided capture on the raw
-  report view records them, asking for one control at a time, so the labels come from the person
-  holding the pad, not from the decoder under test. Vitest, and later the C# tests, decode every
-  report and must produce exactly its labels, so the WebHID decoder and the engine's cannot drift
-  apart.
+  pads, each labelled with the control held while it was captured. The guided capture, at the end
+  of the raw report view, records them for any pad advanced mode reads, decoded or not: the pad at
+  rest first, then every control a gamepad has and the buttons its model adds, one at a time. The
+  person holds what each step asks, with both hands on the pad: the capture notices the hold,
+  records a second of it, keeping four reports of each report id, and moves on once the pad is
+  let go. The labels come from the person holding the pad, never from the decoder under test: the
+  capture notices only that a report differs from the rest step in a bit that stayed still at
+  rest, never which control it is. For a decoded pad it watches only where its controls sit, from
+  their raw names, so the motion sensors, counters and clocks that move whenever the pad is
+  handled start nothing, and a stick or trigger counts only once it has moved a quarter of its
+  travel, which no drifting stick does. "Record now" takes a second by hand, for a pad or a control it does
+  not notice, and turns down one that did not change from rest. It saves a file on the device, which nothing
+  sends; a person attaches it to an issue. Vitest, and later the C# tests, decode every report and
+  must give its labels, by the rules in `shared/fixtures/hid/README.md`, so the WebHID decoder and
+  the engine's cannot drift apart.
 
 ### Light test
 
@@ -1440,6 +1451,8 @@ In the order of work, which the decoders' order sets (see WebHID: opt-in advance
 - [x] A raw report view.
 - [x] Alpha 5, `web-v0.1.0-alpha.5`: advanced mode on padbench.com, so it can be tried on other
       machines and pads before the hardware checks below.
+- [x] The guided capture on the raw report view, and the decoders checked against every capture
+      in `shared/fixtures/hid/`.
 - [ ] **With the DualSense plugged in,** over USB and Bluetooth: the guided capture, which writes
       the first `shared/fixtures/hid/` folders, and the decoder checked against them; the report
       rates measured; which feature report switches a Bluetooth DualSense to its full report, and
