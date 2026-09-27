@@ -57,10 +57,14 @@ const STANDARD_STICKS = ['leftx', 'lefty', 'rightx', 'righty'] as const;
 const LEFT_TRIGGER = 6;
 const RIGHT_TRIGGER = 7;
 
-/** One animation frame at 60 Hz: the best this source can do, and often what it gets. */
+/** One animation frame at 60 Hz: the best this source can do, and often what it gets. The
+ * Gamepad API gives no touch, motion or battery, whatever the pad has. */
 const CAPABILITIES: Capabilities = {
   buttonChanges: { kind: 'sampled', intervalUs: 16667 },
-  reportRate: 'none'
+  reportRate: 'none',
+  touch: 'none',
+  motion: 'none',
+  battery: 'none'
 };
 
 /** What `Gamepad.id` says about the pad, with the browser's decoration removed. */

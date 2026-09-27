@@ -20,5 +20,11 @@ since the samples omit it.
 
 The closed lists are pinned across `messages/`: the values used for each one (the reason codes
 in `ack` and `log` lines, `bus`, rate kinds, `reportRate`, `stream`, log levels,
-`buttonChanges.kind`) are exactly the contract's list, and exactly the C# enum's. So a value
-added on one side and not the other fails a test.
+`buttonChanges.kind`, what `caps` says of touch, motion and battery, and the battery's status)
+are exactly the contract's list, and exactly the C# enum's. So a value added on one side and not
+the other fails a test.
+
+`messages/hid.jsonl` is a DualSense over USB, its device line the declaration both decoders are
+held to, with its state and reports taken from the USB capture in `shared/fixtures/hid/`, beside
+one over Bluetooth in its reduced mode, whose touch, motion and battery come only after a switch.
+`messages/extras.jsonl` carries touch and motion rows and battery readings through every status.

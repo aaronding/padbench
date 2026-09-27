@@ -1,8 +1,10 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
+  BATTERY_STATUSES,
   BUSES,
   BUTTON_CHANGE_KINDS,
+  EXTRA_SUPPORT,
   LOG_LEVELS,
   RATE_KINDS,
   REASON_CODES,
@@ -43,6 +45,10 @@ const rejections: Record<string, [InvalidReason, RegExp?]> = {
   'axis-center-outside.jsonl': ['bad_field', /center .* is outside/],
   'axis-range-reversed.jsonl': ['bad_field', /min .* not below max/],
   'axis-without-range.jsonl': ['bad_field', /min .* not below max/],
+  'battery-before-device.jsonl': ['out_of_order', /^p at /],
+  'battery-level-above-max.jsonl': ['bad_field', /^p\.level /],
+  'battery-unknown-status.jsonl': ['bad_field', /^p\.status /],
+  'battery-without-declaration.jsonl': ['bad_field', /^p on device 2/],
   'button-change-length.jsonl': ['bad_field', /^b\[0\] has 2 items/],
   'button-id-negative.jsonl': ['bad_field', /is not a button id/],
   'button-index.jsonl': ['bad_field', /^b\[0\]\[1\] /],
@@ -58,6 +64,9 @@ const rejections: Record<string, [InvalidReason, RegExp?]> = {
   'hid-report-length.jsonl': ['bad_field', /^hid\.collections\[0\]\.inputReports\[0\] has 1 items/],
   'id-negative.jsonl': ['bad_field', /^id /],
   'missing-field.jsonl': ['bad_field', /^caps /],
+  'motion-row-length.jsonl': ['bad_field', /^m\[0\] has 8 items, not 7/],
+  'motion-rows-out-of-order.jsonl': ['out_of_order', /^m\[1\] /],
+  'motion-without-declaration.jsonl': ['bad_field', /^m on device 2/],
   'negative-time.jsonl': ['bad_field', /^t /],
   'not-an-object.jsonl': ['not_an_object'],
   'not-json.jsonl': ['not_json'],
@@ -66,12 +75,13 @@ const rejections: Record<string, [InvalidReason, RegExp?]> = {
   'protocol-not-a-version.jsonl': ['bad_field', /^protocol .* major\.minor/],
   'redeclared-buttons.jsonl': ['redeclared'],
   'redeclared-hid.jsonl': ['redeclared'],
+  'redeclared-motion.jsonl': ['redeclared'],
+  'release-while-released.jsonl': ['alternation', /releases/],
   'report-before-device.jsonl': ['out_of_order', /^r\[0\] /],
   'report-id-out-of-range.jsonl': ['bad_field', /^r\[0\]\.id /],
   'report-id-twice.jsonl': ['bad_field', /^r\[1\] is report 1's second/],
   'report-not-hex.jsonl': ['bad_field', /^r\[0\]\.data /],
   'reports-out-of-order.jsonl': ['out_of_order', /^r\[1\] /],
-  'release-while-released.jsonl': ['alternation', /releases/],
   'row-before-device.jsonl': ['out_of_order', /^a\[0\]/],
   'row-length.jsonl': ['bad_field', /^a\[0\] has 6 items/],
   'row-not-a-number.jsonl': ['bad_field', /^a\[0\]\[6\] /],
@@ -80,12 +90,27 @@ const rejections: Record<string, [InvalidReason, RegExp?]> = {
   'same-session-seq-back.jsonl': ['seq_back', /same session/],
   'seq-not-an-integer.jsonl': ['bad_field', /^seq /],
   'seq-repeated.jsonl': ['seq_back'],
+  'state-battery-above-max.jsonl': ['bad_field', /^state\.battery\.level /],
   'state-length.jsonl': ['bad_field', /^state\.axes has/],
+  'state-motion-missing.jsonl': ['bad_field', /^state\.motion is there/],
+  'state-touch-length.jsonl': ['bad_field', /^state\.touch has 3 items, not 6/],
   'time-fraction.jsonl': ['bad_field', /^t /],
+  'touch-before-device.jsonl': ['out_of_order', /^c\[0\] /],
+  'touch-declared-not-read.jsonl': [
+    'bad_field',
+    /^touch is declared only when caps\.touch is read/
+  ],
+  'touch-id-below-lifted.jsonl': ['bad_field', /^c\[0\]\[1\] /],
+  'touch-read-undeclared.jsonl': ['bad_field', /^touch is declared only when caps\.touch is read/],
+  'touch-row-length.jsonl': ['bad_field', /^c\[0\] has 4 items, not 7/],
+  'touch-rows-out-of-order.jsonl': ['out_of_order', /^c\[1\] /],
+  'touch-without-contacts.jsonl': ['bad_field', /^touch\.contacts /],
+  'touch-without-declaration.jsonl': ['bad_field', /^c on device 2/],
   'unknown-bus.jsonl': ['bad_field', /^bus /],
   'unknown-button-id.jsonl': ['bad_field', /is not a button id/],
   'unknown-code.jsonl': ['bad_field', /^code /],
   'unknown-device.jsonl': ['unknown_device'],
+  'unknown-extra-support.jsonl': ['bad_field', /^caps\.motion /],
   'unknown-major.jsonl': ['unknown_major'],
   'vendor-out-of-range.jsonl': ['bad_field', /^vendor /],
   'vendor-without-product.jsonl': ['bad_field', /^vendor and product/],
@@ -140,6 +165,19 @@ describe('the samples in shared/protocol', () => {
         (m) => (m.type === 'device' ? m.caps.buttonChanges.kind : undefined)
       ],
       ['stream', STREAMS, (m) => (m.type === 'device' ? m.stream : undefined)],
+      ['touch support', EXTRA_SUPPORT, (m) => (m.type === 'device' ? m.caps.touch : undefined)],
+      ['motion support', EXTRA_SUPPORT, (m) => (m.type === 'device' ? m.caps.motion : undefined)],
+      ['battery support', EXTRA_SUPPORT, (m) => (m.type === 'device' ? m.caps.battery : undefined)],
+      [
+        'battery status',
+        BATTERY_STATUSES,
+        (m) =>
+          m.type === 'device'
+            ? m.state.battery?.status
+            : m.type === 'batch'
+              ? m.p?.status
+              : undefined
+      ],
       ['rate kind', RATE_KINDS, (m) => (m.type === 'rate' ? m.kind : undefined)],
       ['log level', LOG_LEVELS, (m) => (m.type === 'log' ? m.level : undefined)],
       [

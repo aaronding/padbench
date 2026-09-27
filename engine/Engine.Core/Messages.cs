@@ -71,6 +71,46 @@ public enum StreamMode
     Full,
 }
 
+/// <summary>
+/// Whether the engine reads a pad's touch surface, motion sensors or battery: <c>read</c>, and the
+/// device declares it; <c>after_switch</c>, the pad has it but its current report does not carry
+/// it until the pad is switched to its full report, as a Bluetooth Sony pad in its reduced mode;
+/// <c>none</c>, it cannot read it for this pad.
+/// </summary>
+[JsonConverter(typeof(WireEnumConverter<ExtraSupport>))]
+public enum ExtraSupport
+{
+    [JsonStringEnumMemberName("read")]
+    Read,
+
+    [JsonStringEnumMemberName("after_switch")]
+    AfterSwitch,
+
+    [JsonStringEnumMemberName("none")]
+    None,
+}
+
+/// <summary>Whether a battery is charging, as the pad says; <c>error</c> covers every fault it
+/// reports, and <c>unknown</c> a status the engine cannot read.</summary>
+[JsonConverter(typeof(WireEnumConverter<BatteryStatus>))]
+public enum BatteryStatus
+{
+    [JsonStringEnumMemberName("discharging")]
+    Discharging,
+
+    [JsonStringEnumMemberName("charging")]
+    Charging,
+
+    [JsonStringEnumMemberName("full")]
+    Full,
+
+    [JsonStringEnumMemberName("error")]
+    Error,
+
+    [JsonStringEnumMemberName("unknown")]
+    Unknown,
+}
+
 [JsonConverter(typeof(WireEnumConverter<LogLevel>))]
 public enum LogLevel
 {
@@ -139,6 +179,76 @@ public sealed record Capabilities
     public required ButtonChanges ButtonChanges { get; init; }
 
     public required ReportRate ReportRate { get; init; }
+
+    /// <summary>Whether the engine reads the pad's touch surface, motion sensors and battery.
+    /// The engine says all three for every device; absent reads as <c>none</c>.</summary>
+    public ExtraSupport? Touch { get; init; }
+
+    public ExtraSupport? Motion { get; init; }
+
+    public ExtraSupport? Battery { get; init; }
+}
+
+/// <summary>A touch surface: up to <c>contacts</c> fingers at once, each at a raw x from 0 to
+/// <c>width</c> - 1 and y from 0 to <c>height</c> - 1, from the top left.</summary>
+public sealed record TouchInfo
+{
+    public required string Raw { get; init; }
+
+    public required int Contacts { get; init; }
+
+    public required long Width { get; init; }
+
+    public required long Height { get; init; }
+}
+
+/// <summary>A pad's gyroscope and accelerometer, sent raw and uncalibrated as signed 16-bit
+/// values, with their nominal full scale (a raw 32768 is <c>gyroRange</c> degrees a second, or
+/// <c>accelRange</c> g), and the sensors' own clock when the pad reports one.</summary>
+public sealed record MotionInfo
+{
+    public required string Raw { get; init; }
+
+    public required long GyroRange { get; init; }
+
+    public required long AccelRange { get; init; }
+
+    public MotionClock? Clock { get; init; }
+}
+
+/// <summary>The motion sensors' clock: its ticks a second, and the bits it counts in before it
+/// wraps to 0.</summary>
+public sealed record MotionClock
+{
+    public required long Hz { get; init; }
+
+    public required int Bits { get; init; }
+}
+
+/// <summary>A battery, whose level reads from 0 to <c>max</c>.</summary>
+public sealed record BatteryInfo
+{
+    public required string Raw { get; init; }
+
+    public required long Max { get; init; }
+}
+
+/// <summary>A battery's level, from 0 to its declared maximum, and its status.</summary>
+public sealed record BatteryState
+{
+    public required long Level { get; init; }
+
+    public required BatteryStatus Status { get; init; }
+}
+
+/// <summary>A battery's reading at <c>t</c>, in a batch when it changed.</summary>
+public sealed record BatteryReading
+{
+    public required long T { get; init; }
+
+    public required long Level { get; init; }
+
+    public required BatteryStatus Status { get; init; }
 }
 
 /// <summary>
@@ -174,12 +284,20 @@ public sealed record WireReport
     public required string Data { get; init; }
 }
 
-/// <summary>A device's held buttons, by index, and every axis's raw value, in declared order.</summary>
+/// <summary>A device's held buttons, by index, and every axis's raw value, in declared order;
+/// and, from a device that declares them, its latest touch and motion values without their time,
+/// and its battery's reading.</summary>
 public sealed record DeviceState
 {
     public required int[] Held { get; init; }
 
     public required long[] Axes { get; init; }
+
+    public long[]? Touch { get; init; }
+
+    public long[]? Motion { get; init; }
+
+    public BatteryState? Battery { get; init; }
 }
 
 /// <summary>Every line the engine writes. The <c>type</c> member names the record.</summary>
@@ -241,6 +359,14 @@ public sealed record DeviceMessage : EngineMessage
 
     public required AxisInfo[] Axes { get; init; }
 
+    /// <summary>Its touch surface, motion sensors and battery, each declared exactly when
+    /// <c>caps</c> says the engine reads it.</summary>
+    public TouchInfo? Touch { get; init; }
+
+    public MotionInfo? Motion { get; init; }
+
+    public BatteryInfo? Battery { get; init; }
+
     public required Capabilities Caps { get; init; }
 
     public required DeviceState State { get; init; }
@@ -256,7 +382,9 @@ public sealed record DeviceMessage : EngineMessage
 /// <summary>One device's input since its last batch. <c>b</c> rows are <c>[t, index, value]</c>,
 /// <c>a</c> rows are <c>[t, ...values]</c>, and <c>n</c> is the number of the first change in
 /// <c>b</c>. <c>r</c>, from a HID device, holds the latest raw report of each report id since
-/// the last batch.</summary>
+/// the last batch. <c>c</c> and <c>m</c> hold touch and motion rows, <c>[t, ...values]</c>, and
+/// <c>p</c> the battery's reading when it changed, each only when there is something to
+/// carry.</summary>
 public sealed record BatchMessage : EngineMessage
 {
     public required long Id { get; init; }
@@ -268,6 +396,12 @@ public sealed record BatchMessage : EngineMessage
     public required long[][] A { get; init; }
 
     public WireReport[]? R { get; init; }
+
+    public long[][]? C { get; init; }
+
+    public long[][]? M { get; init; }
+
+    public BatteryReading? P { get; init; }
 }
 
 /// <summary>A device's report rate, counted over the <c>windowUs</c> ending at <c>t</c>.</summary>
