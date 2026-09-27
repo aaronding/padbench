@@ -32,7 +32,8 @@ JSON, version 1 (`padbench_capture`):
   a button's id, or an axis's id and `_min` or `_max`), the `buttons` held (none, or one), the
   `axes` held at an end (`min`, a stick's left or up, since its raw value grows downward; `max`,
   its right or down, or a trigger pulled all the way), and `reports`: up to four of each report id
-  from the second recorded, each as its `id` and its `data` in hexadecimal, from the first byte
+  from the second recorded (for a held control, from that second's second half, once it has
+  settled at its end), each as its `id` and its `data` in hexadecimal, from the first byte
   after the id.
 
 Ids are SDL's names for gamepad controls, as in `web/src/lib/input/contract.ts`.
