@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 148 26" width="148" height="26" role="img">
+  <title>PadBench</title>
+  <style>
+    path { fill: none; stroke-width: 2.0; stroke-linejoin: miter; stroke-linecap: square; }
+    .ink { stroke: #161a19; }
+    .accent { stroke: #0e9788; }
+    @media (prefers-color-scheme: dark) {
+      .ink { stroke: #f0eff3; }
+      .accent { stroke: #baa4ff; }
+    }
+  </style>
+  <path class="ink" transform="translate(3 3) scale(2)" d="M0 10V0H5L7 2V4L5 6H0"/>
+  <path class="ink" transform="translate(23 3) scale(2)" d="M6 3V10M6 6V5L4 3H2L0 5V8L2 10H4L6 8V7"/>
+  <path class="ink" transform="translate(41 3) scale(2)" d="M6 0V10M6 6V5L4 3H2L0 5V8L2 10H4L6 8V7"/>
+  <path class="accent" transform="translate(59 3) scale(2)" d="M0 10V0H4L6 2V3L4 5H0M4 5H5L7 7V8L5 10H0"/>
+  <path class="accent" transform="translate(79 3) scale(2)" d="M0 6.5H6V5L4 3H2L0 5V8L2 10H6"/>
+  <path class="accent" transform="translate(97 3) scale(2)" d="M0 10V3M0 6V5L2 3H4L6 5V10"/>
+  <path class="accent" transform="translate(115 3) scale(2)" d="M6 3H2L0 5V8L2 10H6"/>
+  <path class="accent" transform="translate(133 3) scale(2)" d="M0 0V10M0 6V5L2 3H4L6 5V10"/>
+</svg>

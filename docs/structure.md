@@ -59,7 +59,7 @@ because they must test against the same bytes.
 | Shared | Home | How the others get it |
 |---|---|---|
 | The UI | `web/src/` | The app packs `web/build`, the same pages the website serves |
-| The logo | `shared/logo.svg`, drawn once (milestone 9) | `just icons` writes the app's icons into `desktop/icons/` and the website's favicons into `web/static/` |
+| The logo and the name | `shared/brand/`: `logo.svg`, `logo-16.svg` for 16 pixels, and `name.svg` | `just icons` (milestone 7) writes the app's icons into `desktop/icons/` and the website's favicons into `web/static/`; the website draws the name in its top bar |
 | Sample engine messages and commands | `shared/protocol/` | The TypeScript, C# and host tests all read them in place |
 | Captured HID reports, then recorded input | `shared/fixtures/hid/`, then `shared/fixtures/` (milestone 5) | The TypeScript and C# tests both read them in place |
 | The tray menu's labels | `web/messages/`, translated with every other string (later) | `just gen` copies the tray's strings into `desktop/` |
@@ -202,6 +202,11 @@ readers that timestamp every report.
 
 ```
 shared/
+  brand/                    the logo and the name, teal in light mode and purple in dark:
+                            logo.svg, square so icons can be made from it, the pad with a lens
+                            over its buttons; logo-16.svg, the plain pad for 16 pixels, where
+                            the lens cannot be read; name.svg, "PadBench" in padbench's angular
+                            letters on a pixel grid
   protocol/                 sample lines of the engine's protocol, which the TypeScript, C# and
                             host tests read in place; its README says what each folder holds
   fixtures/hid/             reports captured from real pads with the guided capture, one folder
@@ -236,7 +241,6 @@ Each part formats itself, with its own tool and settings:
 | Coming | What | When |
 |---|---|---|
 | `shared/fixtures/` | Recorded controller input for tests, beside `hid/` | Milestone 5 |
-| `shared/logo.svg` | The logo mark, drawn once | Milestone 9 |
 | `web/models/` | The hand-edited records `just models` reads besides SDL's lists and usb.ids: the override file, and one record per curated pad, with its ids first and its spec sheet later | Milestones 8 and 11 |
 
 ## Where does it go?
