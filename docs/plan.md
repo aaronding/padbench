@@ -215,7 +215,7 @@ The commands, run from the repository root:
 | `just install` | The website's and the Worker's dependencies, with pnpm |
 | `just gen` | Generated files: Paraglide's compiled messages, later `version.json`, and the tray's strings copied into `desktop/`. The website's own check, lint, test and build run its part first, so a fresh clone passes `just check` |
 | `just models` | Regenerates `web/static/models.json` and `web/static/specs.json` from SDL's lists, usb.ids and the records in `web/models/`, whenever a pin or a record changes; both files are committed |
-| `just icons` | Regenerates the app's icons and the website's favicons from `shared/logo.svg`; the files are committed |
+| `just icons` | Regenerates the app's icons and the website's favicons from `shared/brand/`; the files are committed |
 | `just dev` | Vite dev server with instant reload |
 | `just check` | The website's type checks, with `svelte-check` |
 | `just lint` / `just format` | The website's format check and lint (Prettier and ESLint) / its formatter |
@@ -791,11 +791,11 @@ The same controller through two sources side by side: the Gamepad API against We
 or what Chrome sees against the engine in the desktop app. It shows directly what the standard API
 hides, rounds or delays. It comes almost free once every source speaks the same contract.
 
-- **Where:** in the panel of a pad seen through two sources (see One pad, two sources, under
-  WebHID). The panel shows the better reading, WebHID's or the engine's, and "Compare" puts the
-  other beside it: each with its drawing, its controls and its axes, headed by its source and what
-  that source can measure. Two columns, stacked into one where two drawings do not fit side by
-  side.
+- **Where:** in the Debug tab of a pad seen through two sources (see One pad, two sources, under
+  WebHID, and Hidden things, under The screen). The screen shows the better reading, WebHID's or
+  the engine's, and "Compare" draws the other beside it on the stage: each drawing headed by its
+  source and what that source can measure. Two columns, stacked into one where two drawings do
+  not fit side by side.
 - **What it points out:** the controls one source does not report, each axis's resolution (the
   pad's 0 to 255 against the Gamepad API's fractions), the report rate one side counts and the
   other cannot, and the delay: for each press both sources saw, how much later the Gamepad API
@@ -828,12 +828,12 @@ feature (see Later).
   and Left Alt for south, east, west and north; C and Space for the shoulders; V and X for the
   left and right triggers; 5 and 1 for `back` and `start`; = and − for the stick clicks; 9 for
   `guide`; F2 for `misc1`.
-- **Setting it:** the keyboard's panel lists every control with its key and a "Change" button;
+- **Setting it:** the keyboard's Device tab lists every control with its key and a "Change" button;
   the next key pressed becomes that control's, taken from any control that had it, and Escape
-  cancels. A key outside `KEY_CODES` is refused with a note. "Clear" leaves a control unmapped,
-  and "Use GP2040-CE's keys" puts the default back. A key shows as its layout's own label where
-  the browser gives one (Chromium's `navigator.keyboard.getLayoutMap()`), otherwise as its code,
-  which is a name like `ShiftLeft`, never translated.
+  cancels. A key outside `KEY_CODES` is refused with a note. "Clear" leaves a control unmapped, and
+  "Use GP2040-CE's keys" puts the default back. A key shows as its layout's own label where the
+  browser gives one (Chromium's `navigator.keyboard.getLayoutMap()`), otherwise as its code, which
+  is a name like `ShiftLeft`, never translated.
 - **Storing it:** in local storage, under `padbench.keyboard`, as the map from control id to key
   code, in this browser or the app's web view only. It moves behind the one async store if one
   comes (see Open decisions). A stored key or control this version does not know is dropped.
@@ -845,25 +845,25 @@ feature (see Later).
   changes `complete`, since every key event arrives, report rate `none`, since a keyboard sends
   only when a key changes, and no touch, motion or battery. A new mapping changes its controls, so
   the device is removed and declared again under a new id.
-- **Keyboard mode** is switched on and off from the controllers section, by a toggle button, and
-  is off on every load and every launch. On, the keyboard is a controller like any other, with
-  its card, drawing and buttons, and its mapping panel.
+- **Keyboard mode** is switched on and off by a toggle at the end of the controller tabs (see The
+  screen), and is off on every load and every launch. On, the keyboard is a controller like any
+  other, with its tab, drawing and buttons, and its mapping in its Device tab.
 
 In a browser:
 
 - **The source kind is `keyboard`,** beside `gamepad` and `webhid`: `keydown` and `keyup`, each
   timed by its event's `timeStamp`, which is on the page's clock. Key repeats are ignored.
 - **Only inside a focused test area,** so it never fights keyboard navigation: a box in the
-  keyboard's panel, which a click or Tab focuses. Inside it, a mapped key is the controller's,
+  keyboard's Device tab, which a click or Tab focuses. Inside it, a mapped key is the controller's,
   with `preventDefault`, and every other key does what it always does, so Tab leaves unless it is
-  mapped. **Escape is the exit key:** it takes focus off the area, whatever is mapped. The area
-  says whether it is reading, and how to leave.
+  mapped. **Escape is the exit key:** it takes focus off the area, whatever is mapped. The area says
+  whether it is reading, and how to leave.
 - **Leaving the area releases every held key** at that time, since their `keyup` will not come
   to it, and the time until focus comes back is a gap (`lost: 'all'`): the keys may have moved
   unseen.
-- Browsers keep a few shortcuts for themselves, such as closing the tab, whatever the page does;
-  the mapping panel says so, and the default map, mostly letters and modifiers pressed one at a
-  time, rarely meets them.
+- Browsers keep a few shortcuts for themselves, such as closing the tab, whatever the page does; the
+  Device tab says so, and the default map, mostly letters and modifiers pressed one at a time,
+  rarely meets them.
 
 In the app:
 
@@ -888,14 +888,13 @@ In the app:
 Privacy: the engine is capturing keys system-wide, which is exactly what a keylogger does. So:
 
 - capture runs only while the user has keyboard mode switched on, and is off at every launch;
-- it is visibly indicated: on the page by a notice above keyboard mode's toggle, near the top of
-  the controllers section, "Keyboard capture is on", which says padbench reads the mapped keys
-  even while other apps have focus and no other keys, with a button that turns it off; and by the
-  tray. The tray comes with tray mode
-  (milestone 9): its icon and tooltip change while the host's last `keyboard` line says on, and
-  its menu gets "Stop keyboard capture", which the host writes as a `keyboard` command with no
-  keys. Until then, closing the window ends the app and the engine with it, so capture never
-  outlives the window and the page's notice;
+- it is visibly indicated: on the page by the first of the stage's notices (see The screen),
+  "Keyboard capture is on", which says padbench reads the mapped keys even while other apps have
+  focus and no other keys, with a button that turns it off, and which "Not now" cannot hide; and by
+  the tray. The tray comes with tray mode (milestone 9): its icon and tooltip change while the
+  host's last `keyboard` line says on, and its menu gets "Stop keyboard capture", which the host
+  writes as a `keyboard` command with no keys. Until then, closing the window ends the app and the
+  engine with it, so capture never outlives the window and the page's notice;
 - the `keyboard` command carries the mapped key set, and the Raw Input handler looks each key up
   in the map as it arrives and drops every other key there and then; it emits control ids only,
   never key codes, and Raw Input stays registered only while capture is on;
@@ -912,8 +911,10 @@ controllers it can read, the page offers **advanced mode** for that controller.
   from a click or key press (a gamepad button does not count), and opens the browser's own device
   picker. There are two ways in, both shown only where `navigator.hid` exists:
   - on each Gamepad API pad padbench can decode, a button whose picker lists that pad alone, by
-    its vendor and product id;
-  - under the Controllers heading, a button for any controller, whose picker lists every decoded
+    its vendor and product id: in the notice on the stage, the Polling rate and Motion tiles, and
+    the source's details (see The screen);
+  - in the controllers' "+N" menu and the phone's picker, and on the screen with no controller, a
+    button for any controller, whose picker lists every decoded
     model by vendor and product id, and anything whose top-level collection is a gamepad,
     joystick or multi-axis controller. Models are listed by product rather than by whole vendor,
     because Sony, Nintendo and Razer also make headsets, keyboards and mice.
@@ -926,7 +927,7 @@ controllers it can read, the page offers **advanced mode** for that controller.
   and battery where the pad has them; and a raw report view. Later, writes: the light test (see
   Light test) and rumble details.
 - **What the Gamepad API leaves out is said, not drawn.** Chrome's mappings drop some controls a
-  pad has, such as the DualSense's Mute, so the pad's Gamepad API card says in a note that the
+  pad has, such as the DualSense's Mute, so the pad's Device tab says in a note that the
   browser cannot report them, and where advanced mode can: over the connections whose reports
   carry them without a switch padbench does not yet make, so over USB for a DualSense's Mute,
   and nowhere for a pad padbench has no decoder for. Nothing is greyed or drawn as dead,
@@ -1108,13 +1109,181 @@ only keeps the door open.
   Object with kill-on-close. Otherwise an engine could outlive a crashed host, keep keyboard
   capture running, and lock its own exe during `tauri dev`.
 
+## The screen
+
+The tester is one screen, laid out like an app's window rather than a long page, and the website
+and the Windows app show the same one, since the app packs the website's build. Its design was
+worked out in a clickable prototype, reviewed in light and dark, at desktop, tablet and phone
+widths, and with each source; this section is what it settled.
+
+### Layout
+
+- **No page scroll.** The screen is a grid: the top bar, the toolbar, the stage (the drawing, its
+  stick circles and a row of tiles), the details panel beside the stage, and the status bar. Only
+  the details panel and dialogs scroll, inside themselves. A very small window, or zoom up to
+  400%, falls back to scrolling the page, as WCAG's reflow rule requires.
+- **Three widths.** From 75em the details panel is docked on the right. From 45em to 75em it
+  opens over the stage from its button in the toolbar. Below 45em is the phone layout: one
+  column, with the drawing, the stick circles and the tiles as an Overview, and tabs along the
+  bottom for the Overview and each of the details panel's tabs. The top bar keeps the logo, a
+  controller picker and a menu with Settings, the language, Feedback, About and Privacy.
+- **Right to left:** every margin, padding and position is a logical property, so Arabic and
+  Hebrew mirror the screen. The drawing and the stick circles stay left to right (see Controller
+  drawings).
+- **Choosing never moves the rest.** A label that turns bold when chosen (a tab, a segment, a menu
+  item) is laid out at its bold width from the start, and the Buttons table has fixed columns, so
+  a pressed row never shifts the others.
+
+### Top bar
+
+- **The logo and the name** (see Logo and name), and the logo alone on a phone.
+- **A tab for each controller:** its number, its name, a chip mark when advanced mode reads it,
+  and its lamp, which lights while any of its controls is held. Up to four tabs from 75em and two
+  below, then "+N" for the rest, whose menu lists them and whose lamp lights when any of them is
+  pressed, then "All" with the count, which draws every controller at once. The website shows up
+  to four controllers, the most a browser reports; the app shows every one the engine finds.
+  "Select the controller you press", in the "+N" menu and the phone's picker, brings up whichever
+  controller is pressed. The chosen tab's name is never shortened; the others' shorten with an
+  ellipsis when room runs out. On a phone the tabs become a picker.
+- **Keyboard mode's toggle** (see Keyboard source) ends the row of tabs. On, the keyboard is a
+  controller like any other, with a tab of its own; its key mapping, and in a browser its test
+  area, are in its Device tab.
+- **Get the Windows app,** on the website on Windows only: a standing accent button that opens a
+  dialog with the Microsoft Store and the installer. Not in the app, and not on other systems or
+  on phones.
+- **The language and Settings,** at the end.
+
+### Toolbar
+
+The layout picker, the label set (Xbox, PlayStation or Nintendo, hidden for layouts that print
+their own letters), Vibrate, the light test (disabled where the source cannot write to the pad,
+saying why), and the details panel's button. On a phone they move into the Device tab.
+
+### The stage
+
+- **The drawing** (see Controller drawings), as large as the stage allows, with a **stick
+  circle** on each side for a pad with sticks. One circle per stick shows both axes at once: the
+  gate as the stick is rotated along its edge, traced in 72 sectors, the spread at rest, and the
+  live dot, with the rest offset and the live values beneath. Each axis's lowest and highest are
+  in the Sticks tab, not on the main screen.
+- **Trigger meters beside the triggers,** on the drawing's own box: the live fill and percentage,
+  ticks where the trigger counts as released and as pressed, and the highest it reached.
+- **Connection and battery,** together just below the pad's lower edge, like a phone's status bar
+  (on a board, in its lower corner), wherever the source reports them: USB, Bluetooth or a dongle,
+  and the pad's own battery level and whether it is charging. The Gamepad API reports neither, so
+  through it nothing shows, unless a model record tells the connection from ids that differ by it,
+  as an Xbox pad's do over Bluetooth.
+- **Notices,** at the foot of the stage, one at a time, the most important first: in the app,
+  "Keyboard capture is on" (see Keyboard source), which stays as long as capture does, with the
+  button that turns it off; a layout that may be drawn wrong ("Drawn as a pad with Xbox labels.
+  Not right?"); advanced mode, for a pad WebHID can read in this browser; then the Windows app,
+  where the browser falls short for this very pad: an Xbox pad, or any pad in a browser without
+  WebHID. "+n more" says others wait, and "Not now" hides any but the first, remembered in local
+  storage.
+
+### Tiles
+
+Five tiles under the drawing, each opening its tab in the details panel:
+
+- **Device:** the brand and model, the connection and ids with the advanced-mode mark, and the
+  specs line with Load specs (see Spec sheets), or "No specs yet · Tell us", which opens Feedback
+  on its controller category.
+- **Chatter:** how many bounces, and the latest ("○ released for 3 ms · 12 s ago"). A bounce is a
+  control released and pressed again within 10 ms.
+- **Seen:** how many of the drawn controls have been pressed, and the next few not yet seen.
+- **Polling rate,** labelled by what it counts: every report, in Hz, through advanced mode or the
+  engine; state changes a second, "not reports", for an Xbox pad in the app, since XInput counts
+  only changes; or "Not measurable here" through the Gamepad API, with no ~250 Hz figure, and the
+  ways to measure it: Advanced mode and Windows app buttons where WebHID can read the pad, and the
+  Windows app alone where it cannot, as in Firefox and Safari or for an Xbox pad.
+- **Motion:** a small 3D pad turned as the controller is, with pitch, roll and yaw beside it,
+  where the source reads the sensors; "Not readable here", with the polling rate's buttons, where
+  it does not; "This pad has no motion sensors" for a pad without them.
+
+Polling rate and Motion sit last, side by side, since both are what advanced mode and the app
+add.
+
+### Details panel
+
+Its tabs, in order:
+
+- **Buttons:** every control with seen, presses and chatter, which is also the screen reader's
+  view of the drawing (see Accessibility).
+- **Timing:** the polling rate, with the average interval, jitter (p99 − median), the longest gap
+  and a histogram; why padbench shows no latency figure; and every chatter bounce.
+- **Sticks:** each axis live, with ticks at the lowest and highest it reached, and the triggers.
+- **Motion:** a larger 3D pad with Recentre, the gyro in °/s and the accelerometer in g, and the
+  gyro's drift at rest.
+- **Device:** what the pad is (brand, model, what it presents as, connection, ids, lights,
+  battery, and which source reads it), its spec sheet, and the tests: Vibrate and the light test.
+- **Debug,** only after A B X Y Y B A (see Hidden things).
+
+### Status bar
+
+- **On the left,** "Private by default", which opens Privacy, then chips that show only when they
+  have something to say: the input source when it needs attention (the app's engine starting,
+  restarting or failed; the Gamepad API needs no label), the motions found, and the debugging
+  details, with a button that hides them.
+- **On the right,** About and Feedback. The version is in About.
+
+### Dialogs
+
+- **Native `<dialog>`,** opened with `showModal()`, so focus, Escape and the backdrop come from the
+  browser. They enter with a scan line and corner brackets, drawn with keyframes, since the
+  minimum browsers lack `@starting-style`. The app shows the same dialogs in its own window,
+  never a new one.
+- **Addresses:** About and Privacy keep their own, padbench.com/about and /privacy, prerendered for
+  search engines and the Microsoft Store listing, and open as dialogs over the tester. The others
+  use shallow routing, so Back closes them.
+- **The set:** About (what padbench is, the versions, contact@padbench.com, the third-party
+  notices, and in the app the update check); Privacy; Settings (mode, skin, language, the motion
+  check's switch, Open recording); Feedback (see Feedback); Get the Windows app; the source's
+  details; Motions; the light test.
+
+### Hidden things
+
+- **A B X Y Y B A** (by position: south, east, west, north, north, east, south), pressed on the
+  controller within four seconds, shows the debugging details: the Debug tab, and a chip in the
+  status bar. The tab shows what the source reported (the id, the mapping, the buttons and axes,
+  the device key, whether button changes are complete or sampled, and what the polling rate
+  counts), the raw buttons and axes live, and Copy details; and with advanced mode on, Compare
+  (see Comparison view). The same sequence hides them.
+- **The motion check** runs unseen while someone tests their pad. It knows twelve fighting-game
+  motions, each by its notation and its common name: 236, 214, 623, 421, 41236, 63214, 236236,
+  214214, 360, 22, and the charges [4]6 and [2]8. A motion counts only when an attack button (a
+  face button, shoulder or trigger) follows it within 5 frames, so rotating a stick to test it
+  never fires one. Frames are counted from the source's timestamps. Nothing shows until the first
+  find; then a short note on the drawing names it ("623 + ✕ · DP · 7 frames") for three seconds,
+  and "Motions n/12" stays in the status bar. It opens the list of motions: the found ones with
+  how often, the last and the best frame count, and the rest as question marks. The motions are
+  read for a player facing right, or left from that list, and a switch in Settings turns the note
+  off. Through the Gamepad API a quick motion can fall between polls, so the check can miss one
+  there, never invent one. Its matcher is the one the input check builds on (see Later), and once
+  the input check exists, the list links to it.
+
+### Logo and name
+
+- **The logo:** a classic pad, one solid shape in the accent colour, with the d-pad cut out and a
+  lens over its four round buttons, which show larger through it; the lens's handle runs out past
+  the grip. At 16 pixels the lens cannot be read, so there the favicon is the plain pad with its
+  four round buttons. `shared/brand/logo.svg` and `logo-16.svg` are the sources, teal in light
+  mode and purple in dark. The app's icons and the website's PNG favicons are teal, which reads
+  on light and dark backgrounds alike.
+- **The name:** "PadBench" in padbench's own angular letters, drawn on a pixel grid (a unit of 2
+  pixels and a stroke of 4) so it stays sharp, with "Pad" in the text colour, never the accent, and
+  "Bench" in the accent. `shared/brand/name.svg` is the source. The top bar shows the logo, then the
+  name.
+
 ## Styling
 
 Our own small CSS framework, a design system rather than a library.
 
-- **Two layers of tokens.** Palette tokens are raw colours (`--violet-500`). Meaning tokens are
-  what components use: `--bg`, `--surface`, `--text`, `--accent`, `--good`, `--warn`, `--bad`, and
-  for the controller drawing `--pad-body`, `--pad-edge`, `--pad-button`, `--pad-label`, `--pad-lit`,
+- **Two layers of tokens.** Seed tokens are a few raw colours per mode (`--purple`, `--light-line`,
+  `--light-fill`, the grounds and inks, and good, warning and bad). Meaning tokens are what
+  components use, each mixed from the seeds with `light-dark()` and `color-mix(in oklab, ...)`, so
+  changing a seed recolours its whole mode: `--bg`, `--surface`, `--text`, `--text-muted`,
+  `--border`, `--accent`, `--accent-fill`, `--accent-text`, `--good`, `--warn`, `--bad`, and for the
+  controller drawing `--pad-body`, `--pad-edge`, `--pad-button`, `--pad-label`, `--pad-lit`,
   `--pad-lit-label`, `--pad-direction` and `--pad-direction-label`. Components use only meaning
   tokens, so no component knows skins exist.
 - **Cascade layers** make precedence explicit: `@layer reset, tokens, base, components, utilities`.
@@ -1132,9 +1301,10 @@ Our own small CSS framework, a design system rather than a library.
 Two independent settings:
 
 - **Mode:** light, dark or auto (follow the system). Auto is the default. Each meaning token is
-  written once with CSS's `light-dark()`, for example `--bg: light-dark(#f6f5fa, #16141c)`, and the
-  mode only sets `color-scheme` to `light`, `dark` or `light dark`. That also themes scrollbars and
-  form controls. Supported in Chrome 123+, Safari 17.5+ and Firefox 120+ (see minimum browsers).
+  written once with CSS's `light-dark()`, for example `--accent: light-dark(var(--light-line),
+  var(--purple))`, and the mode only sets `color-scheme` to `light`, `dark` or `light dark`. That
+  also themes scrollbars and form controls. Supported in Chrome 123+, Safari 17.5+ and Firefox 120+
+  (see minimum browsers).
 - **Skin:** `<html data-skin="...">` swaps the meaning-token values. Every skin has a light and a
   dark version. A new skin is one small CSS file and no component changes.
 - **Pad colour,** optional: the drawn controller's colours (white DualSense, black Xbox) through the
@@ -1150,12 +1320,18 @@ Details:
   security policy needs no hash for it.
 - **Saved** in local storage, in the app too, because a `<head>` script cannot read a file before
   the first paint. The UI tells the host the mode, so Tauri can match the window's title bar.
-- **Readable in every skin:** good, warning and bad need enough contrast in each skin and mode, and
-  never rely on colour alone.
+- **Readable in every skin:** text needs 4.5:1 against what it sits on and other UI 3:1, in each
+  skin and mode; good, warning and bad never rely on colour alone.
+- **The accent marks only what is on or chosen:** the chosen tab, pressed controls, primary
+  buttons, focus, traces, and the tile whose tab is open. Card borders stay neutral. The accent is
+  not a setting.
 - **No brand imitation:** no console logos or trademarked styling.
 
-Starting set: **Default** (a dark look taken from sf6-input-check, plus a light version) and **High
-contrast**, which doubles as an accessibility feature. More skins later; the system costs the same
+Starting set: **Default** and **High contrast**, which doubles as an accessibility feature.
+Default's dark mode is black and purple (`#baa4ff`). Its light mode is white and teal in two
+tones: a line tone (`#0e9788`) for underlines, borders and traces, and a much lighter fill
+(`#62ddcf`) for buttons and pressed controls, which carry dark text; small accent text uses the
+line tone darkened just enough for 4.5:1 on white. More skins later; the system costs the same
 with two or ten.
 
 ### Controller drawings
@@ -1275,9 +1451,9 @@ rest of the tester (see Milestones).
 
 ### Accessibility
 
-The target is WCAG 2.2 AA. A table of controls (seen, not yet, press count) sits beside the drawing
-for screen readers, the pressed state has a cue that is not colour, and forced-colors mode (Windows
-high contrast) is checked.
+The target is WCAG 2.2 AA. The Buttons tab's table of controls (seen, presses, chatter) serves
+screen readers in place of the drawing, the pressed state has a cue that is not colour, and
+forced-colors mode (Windows high contrast) is checked.
 
 ## Performance
 
@@ -1331,10 +1507,12 @@ claims beside its measurements of the pad in the player's hands.
     (not "Controller", "USB Gamepad" or "Xbox 360 Controller"); and "Report this controller".
 - **Looked up on the device.** The sheets are `web/static/specs.json`, beside `models.json` and
   keyed by the same model ids, written by `just models` from the records in `web/models/`. The page
-  fetches the whole file when the first pad connects, the same file for every visitor, so the
-  request says nothing about the pad; one file per pad would, through its address. The app has the
-  file inside `web/build`. With made-up entries of about 750 bytes, 300 pads come to 24 KB gzipped
-  and 1,000 to 76 KB. The website gets new entries with each deploy, the app with its updates.
+  fetches the whole file when the player presses Load specs, the same file for every visitor, so the
+  request says nothing about the pad; one file per pad would, through its address. Asking first
+  keeps the page from sending anything after it loads unless the player asks (see Privacy). The app
+  has the file inside `web/build`, so there a pad's sheet shows without asking. With made-up entries
+  of about 750 bytes, 300 pads come to 24 KB gzipped and 1,000 to 76 KB. The website gets new
+  entries with each deploy, the app with its updates.
 - **Structured values, not prose,** so every word goes through Paraglide and every number through
   `Intl`. Brand and model names stay as printed, like controller labels.
 - **Plain links only:** no images, favicons or embeds from makers' sites, which would be
@@ -1347,15 +1525,15 @@ claims beside its measurements of the pad in the player's hands.
   links, sources and a date on every record, and a message for every value. `just check-links`
   checks that the links still answer; it needs the network, so it runs apart from `just verify`,
   and it reports rather than rewrites.
-- **The first set:** the developer's own pads and the popular competitive pads, arcade sticks and
-  leverless boards, roughly 30 to 50 records. More come from reports, and from pull requests once
-  the repo is public.
-- **Reports make it grow.** "Report this controller" shows exactly what it will send before it
-  sends it: the same report as feedback's attached test result (see Feedback), with the answer to
-  "Which pad is this?" or a name the user types. It posts to `/api/report` on the Worker, with the
-  abuse protection under Hosting, into a review queue in D1. A report is a suggestion, never a
-  record: nothing reaches `specs.json` without the review above. Collected data is published
-  openly (see Privacy).
+- **The first set:** the test hardware and about 20 of the most popular pads, arcade sticks and
+  leverless boards. A pad with no record says "No specs yet · Tell us". More come from reports, and
+  from pull requests once the repo is public.
+- **Reports make it grow.** "Report this controller", which is Feedback's controller category (see
+  The screen), shows exactly what it will send before it sends it: the same report as Feedback's
+  test details (see Feedback), with the answer to "Which pad is this?" or a name the user types. It
+  posts to `/api/report` on the Worker, with the abuse protection under Hosting, into a review queue
+  in D1. A report is a suggestion, never a record: nothing reaches `specs.json` without the review
+  above. Collected data is published openly (see Privacy).
 - **Later,** the same file can feed the per-model pages.
 
 Not chosen:
@@ -1369,8 +1547,8 @@ Not chosen:
   obscure pads, results are often shops and "driver download" sites, which would then carry
   padbench's name; and search APIs' terms often forbid it, Brave's among them without a plan that
   grants storage rights.
-- **Looking a pad up on request, with a confirmation, when it has a record:** friction with no
-  privacy gain, since fetching the whole file says nothing.
+- **Fetching the file on its own when the first pad connects:** the whole file says nothing about
+  the pad, but it would be the one request the page makes unasked.
 - **Specs from other sites:** no open, structured database of them could be found. Gamepadla has
   no licence or API for reuse that could be found either, Wikipedia covers mostly the consoles' own
   pads under CC BY-SA, which would carry over to the data, and makers' pages are prose.
@@ -1379,13 +1557,17 @@ Not chosen:
 
 Wanted, at **lower priority**: built after the core tester works, in milestone 11 with controller
 reports, since both are Worker endpoints that share its code, its abuse protection and D1. The
-design is below; the destination email address is chosen when it is built.
+design is below; the Worker's destination address is chosen when it is built.
 
-- **A first-party form** at padbench.com: category (bug, controller not recognised, idea,
-  translation), a message, an optional email for a reply, and an optional **"attach my test
-  result"** box that shows exactly what would be attached: the controller's id, browser or app
-  version, what was detected, the measurements. The same report format as "Report this
+- **A first-party form,** the Feedback dialog (see The screen): a category (something's wrong,
+  controller not recognised, an idea, a translation), what happened, an optional email for a
+  reply, and **"Include the test details"**, which shows exactly what would be attached: the
+  versions, the browser or app, the source and what it can measure, the controller's id, mapping
+  and key, what was detected, and the measurements. The same report format as "Report this
   controller" (see Spec sheets).
+- **Two ways to send it:** Send, which posts it to padbench.com, or copy the details and email
+  them to contact@padbench.com, the public address, which Cloudflare Email Routing forwards to the
+  developer. The dialog offers both.
 - **A small Cloudflare Worker** at `/api/feedback` receives it. That endpoint and `/api/report`
   are the site's only server code, and they stay on padbench.com, so no third-party form service
   sees what they receive. The Worker forwards each message to the developer's email through
@@ -1435,13 +1617,14 @@ Until then, bugs are reported without telemetry: a global error handler shows a 
 ## Privacy
 
 - **Nothing about the controller leaves the device unless the user chooses to send it,** and the
-  page says so: "Nothing about your controller leaves your device unless you choose to send it, and
-  padbench shows you exactly what will be sent first." After the page loads, nothing is sent unless
-  the user asks: feedback and a controller report, each shown in full before it goes, and the app's
-  update check. Looking a pad up sends nothing, since every visitor fetches the same spec file (see
-  Spec sheets). Developer tools show no requests to anyone but padbench.com. That covers padbench's
-  own code; the WebView2 runtime the app runs in is Microsoft's, updates itself through Edge
-  Update, and the installer fetches it from Microsoft when it is missing. /privacy says so.
+  page says so: the status bar's "Private by default" opens Privacy, which begins "Your data stays
+  on this device unless you choose to send it." After the page loads, nothing is sent unless the
+  user asks: feedback and a controller report, each shown in full before it goes, loading specs, and
+  the app's update check. Loading specs says nothing about the pad, since every visitor fetches the
+  same file (see Spec sheets). Developer tools show no requests to anyone but padbench.com. That
+  covers padbench's own code; the WebView2 runtime the app runs in is Microsoft's, updates itself
+  through Edge Update, and the installer fetches it from Microsoft when it is missing. /privacy says
+  so.
 - Fonts and scripts are served from padbench.com itself, so there are no third-party requests at
   all. A Playwright test enforces it against the built site: every request goes to the page's own
   origin, none is a POST or carries a body, no cookie is set or sent, and any
@@ -1681,8 +1864,10 @@ DualSense. See WebHID: opt-in advanced mode.
       and the panel saying so when the switch did not take.
 - [ ] The comparison view, with the two sources linked by vendor and product id, asking the user
       when two identical pads make that ambiguous.
-- [ ] Touchpad, motion and battery, each with its panel; motion calibrated from the DualSense's
-      feature report 0x05, read with the switch over Bluetooth and on opening over USB.
+- [ ] Touchpad, motion and battery where The screen shows them: the Motion tile and tab with the 3D
+      pad, and the connection and battery on the drawing and in the Device tab; motion calibrated
+      from the DualSense's feature report 0x05, read with the switch over Bluetooth and on opening
+      over USB.
 - [ ] Generic HID pads through their report descriptors, in WebHID and the engine, tested with
       the GP2040-CE board in its Generic HID mode.
 - [ ] The DualShock 4 and the Switch Pro Controller, in WebHID and the engine, tested first with
@@ -1692,7 +1877,7 @@ DualSense. See WebHID: opt-in advanced mode.
       their true report rate and their extras through WebHID in Chrome and through the engine, and
       the comparison view shows each beside its Gamepad API reading.
 
-### 7. Pad designs
+### 7. Pad designs and the screen
 
 - [x] The controller drawings (see Controller drawings), designed in another session and merged
       in: the drawings in `web/src/lib/ui/pad/`, the label sets in
@@ -1708,9 +1893,26 @@ DualSense. See WebHID: opt-in advanced mode.
       drawings) on the website and in the app alike, remembered per device.
       Reviewed in light and dark, pressed and at rest, and at phone width, where the stick labels
       and the small buttons grow.
-- [ ] The CSS framework they need: tokens, layers, mode switching, the Default and High contrast
-      skins in light and dark, RTL-safe from the first line, and the "browser too old" notice.
-- [ ] The accessible controls table beside the drawing, a pressed state that does not rely on
+- [x] The screen designed (see The screen): a clickable prototype, reviewed in light and dark, at
+      desktop, tablet and phone widths and with each source; and the logo and the name drawn, in
+      `shared/brand/`: `logo.svg`, `logo-16.svg` and `name.svg`.
+- [ ] The CSS framework they need: tokens mixed from seeds (see Mode and skins), layers, mode
+      switching, the Default and High contrast skins in light and dark, RTL-safe from the first
+      line, and the "browser too old" notice.
+- [ ] The screen's frame: the grid with no page scroll at its three widths, the top bar with the
+      controller tabs, "+N", All and keyboard mode's toggle, the toolbar, the status bar, and the
+      phone layout with its tabs along the bottom. It replaces the tester page's sections, one
+      part at a time.
+- [ ] The stage: the drawing with its stick circles, trigger meters, connection and battery, and
+      notices; the tiles; and the details panel's tabs.
+- [ ] The dialogs, with About and Privacy at their own addresses and the others closed by Back;
+      and the Debug tab behind A B X Y Y B A, which takes over the debugging details.
+- [ ] **Icons:** `just icons` generates the app's icons in `desktop/icons/` with `cargo tauri
+      icon`, and the website's favicons (a `favicon.ico`, and 32, 180, 192 and 512 pixels) in
+      `web/static/`, from `shared/brand/logo.svg`, with the 16-pixel sizes from `logo-16.svg`.
+      Everything it writes is committed, so the app and the website each build from their own
+      files.
+- [ ] The accessible controls table in the Buttons tab, a pressed state that does not rely on
       colour, and a forced-colors check.
 
 ### 8. Device recognition and the tester: beta 1
@@ -1737,7 +1939,9 @@ keeps up with every step, tested locally and not released.
       that differs by browser and OS.
 - [ ] Vibration: the Gamepad API's `vibrationActuator`, WebHID's writes, and the engine's
       `rumble`, with the Bluetooth Sony warning.
-- [ ] Chatter detection, drift, gates and the rest of the tester, as components.
+- [ ] Chatter detection, drift, gates and the rest of the tester, as components, in the tiles and
+      tabs The screen lays out.
+- [ ] The motion check (see Hidden things).
 - [ ] A steady axes readout. A resting stick that drifts, as a DualSense's did in testing, moves
       its values a little every frame, and numbers changing sixty times a second flicker rather
       than read. The dot keeps following every sample, but the numbers change at most about ten
@@ -1750,7 +1954,7 @@ keeps up with every step, tested locally and not released.
 - [ ] A notice when Chrome stops reporting the pad because the tab is hidden.
 - [ ] The budget test: no long task over 50 ms and main thread under ~4 ms per frame while a
       recording plays (a `PerformanceObserver` for `longtask` in Playwright).
-- [ ] What a public beta needs: `version.json` and the version shown on the page; the global error
+- [ ] What a public beta needs: `version.json` and the version shown in About; the global error
       handler with "Copy details", and the contact channel on /about; the Playwright privacy test
       (see Privacy); the security policy (`kit.csp` in hash mode, `_headers` as under Build
       artifacts); a canonical link to padbench.com on every page; /privacy in full, and /about.
@@ -1805,14 +2009,10 @@ fallback where there is one.
       the app, where the web view enforces both policies.
 - [ ] **THIRD-PARTY-NOTICES,** generated at build time: Rust crates, npm packages, SDL3 and hidapi,
       ppy.SDL3-CS, .NET, `controller_list.h`, SDL_GameControllerDB, usb.ids.
-- [ ] **A logo mark,** drawn once, as `shared/logo.svg`. `just icons` generates the app's icons in
-      `desktop/icons/` from it with `cargo tauri icon`, and writes the website's favicon sizes
-      (32, 180, 192 and 512 pixels) into `web/static/` with the same tool. Everything it writes is
-      committed, so the app and the website each build from their own files.
-- [ ] **The download, and `latest.json`, hosted at padbench.com,** because the updater URL is
-      baked into every build, and linked from the website. `just release` gathers the installers
-      and `padbench-web-<version>.zip` into `dist/`. Signing is decided first (see Open
-      decisions).
+- [ ] **The download, and `latest.json`, hosted at padbench.com,** because the updater URL is baked
+      into every build, and linked from the website through Get the Windows app. `just release`
+      gathers the installers and `padbench-web-<version>.zip` into `dist/`. Signing is decided first
+      (see Open decisions).
 - [ ] **Deploys:** `just deploy-web` from CI once the repo is on GitHub, the same command as
       locally.
 
@@ -1827,7 +2027,8 @@ then Firefox.
       itself has focus (Chrome or Edge did, in testing, and many games do), though it keeps
       reading behind File Explorer; most likely it asks Windows for background input only when
       the app in front does not take it.
-- [ ] A phone layout: one column, tap-to-read explanations instead of hover tooltips.
+- [ ] The phone layout (see The screen) on real phones, with tap-to-read explanations instead of
+      hover tooltips.
 - [ ] `just verify` runs `just test-e2e-all` from here on; WebKit and Firefox failures now block.
 
 ### 11. Spec sheets, reports and feedback
@@ -1835,13 +2036,11 @@ then Firefox.
 The maker's claims beside padbench's measurements, and the Worker's first code, which controller
 reports and feedback share. See Spec sheets and Feedback.
 
-- [ ] Spec sheets for the first curated pads, the developer's own and the popular competitive
-      pads, arcade sticks and leverless boards, roughly 30 to 50: each drafted by a research agent
-      from the maker's pages, every claim checked against its source, and reviewed by the
-      developer.
-- [ ] `web/static/specs.json` from `just models`, fetched whole when the first pad connects and
-      packed into the app. `just verify` checks the records offline, and `just check-links`
-      checks their links.
+- [ ] Spec sheets for the first curated pads, the test hardware and about 20 of the most popular
+      pads, arcade sticks and leverless boards: each drafted by a research agent from the maker's
+      pages, every claim checked against its source, and reviewed by the developer.
+- [ ] `web/static/specs.json` from `just models`, fetched whole on Load specs and packed into the
+      app. `just verify` checks the records offline, and `just check-links` checks their links.
 - [ ] The spec sheet on the tester: the maker's claims beside padbench's measurements, the maker's
       links and the date they were checked, and "Not this pad?". A pad with no record shows its
       brand and family, the DuckDuckGo link and "Report this controller".
@@ -1849,7 +2048,8 @@ reports and feedback share. See Spec sheets and Feedback.
       `wrangler.jsonc`, the abuse protection under Hosting and the review queue in D1. Each form
       shows exactly what it will send before it sends it, and the Playwright test checks that
       nothing goes before its confirmation (see Privacy).
-- [ ] The feedback form and its forwarding to the developer's email (see Feedback).
+- [ ] The Feedback dialog, with Send and with copying the details for contact@padbench.com, and
+      the Worker's forwarding to the developer's email (see Feedback).
 - [ ] **Done when** a DualSense shows its spec sheet beside its measured report rate, in Chrome
       through WebHID and in the app, and a pad with no record offers the search link and a report
       that reaches the review queue only after its confirmation.
@@ -1862,18 +2062,12 @@ reports and feedback share. See Spec sheets and Feedback.
   real submission; the Store build dropping the updater through a config overlay; GameInput's
   redistributable, which an MSIX cannot install; then the submission. Fallback: submit a signed
   EXE/MSI (own certificate, an offline WebView2 installer of about 127 MB, self-updating).
-- The SF6 input check at /input-check, after the tester's first release. sf6-input-check's LAN
-  second-screen viewer is not part of v1. The command data ships as committed JSON with its Capcom
-  attribution, and a Capcom notice goes into the licence then. Frames are counted from the
-  source's timestamps, `floor((t − t0) / 16 667 µs)`, not from animation frames, and profiles
-  are keyed by the device key (see Model matching).
-- **Motions spotted on the tester page,** once the input check's matching exists. It runs
-  unseen while someone tests their pad, and when a classic motion comes through (236, 214, 623,
-  421, 41236, 63214, with a button), a short note beside the drawing names it, in notation and
-  by its common name ("623 + P, Shoryuken"), with a link to the input check. The motions are read
-  for a player facing right, and mirrored for one facing left. It is the input check's quiet way
-  in: the page never asks anyone to try it. Through the Gamepad API a quick motion can fall
-  between polls, so the note can miss one there, never invent one.
+- The SF6 input check at /input-check, after the tester's first release, built on the motion check's
+  matcher (see Hidden things), which is its quiet way in: the tester never asks anyone to try it.
+  sf6-input-check's LAN second-screen viewer is not part of v1. The command data ships as committed
+  JSON with its Capcom attribution, and a Capcom notice goes into the licence then. Frames are
+  counted from the source's timestamps, `floor((t − t0) / 16 667 µs)`, not from animation frames,
+  and profiles are keyed by the device key (see Model matching).
 - Mac and Linux apps.
 - **Keyboard and mouse testing,** if padbench ever grows to it: a keyboard's and a mouse's own
   polling rate, key rollover, chatter and sensor, measured in their own ways. Not the keyboard
