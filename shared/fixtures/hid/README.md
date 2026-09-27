@@ -3,8 +3,8 @@
 Input reports recorded from real controllers with the guided capture, each labelled with the
 control the person holding the pad was asked to hold. The labels come from that person, never
 from a decoder, so the decoders are tested against the pad rather than against themselves. The
-website's tests (`web/src/lib/input/hid/fixtures.test.ts`) read them in place, and the engine's
-HID reader will be tested against the same files (milestone 5). See
+website's tests (`web/src/lib/input/hid/fixtures.test.ts`) and the engine's
+(`engine/Engine.Tests/CaptureTests.cs`) read them in place, by the same rules. See
 [docs/plan.md](../../../docs/plan.md), WebHID: opt-in advanced mode.
 
 ## Making one

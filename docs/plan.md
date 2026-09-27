@@ -946,8 +946,8 @@ Keeping the core a library, with the stdio front end as just one way in, means a
 be a new front end rather than a rewrite. Store apps are not planned (see Targets); this
 only keeps the door open.
 
-- **Projects:** `Engine.Core` (net10.0: message types and the source-generated JSON context, no
-  platform calls), `Engine.Windows` (net10.0, `[SupportedOSPlatform("windows")]`), `Engine.Cli`,
+- **Projects:** `Engine.Core` (net10.0: message types and the source-generated JSON context, and
+  the HID report decoders, no platform calls), `Engine.Windows` (net10.0, `[SupportedOSPlatform("windows")]`), `Engine.Cli`,
   the `padengine` exe (`PublishAot`, with the runtime identifier passed in by the build script),
   and `Engine.Tests` (MSTest on Microsoft.Testing.Platform, which `engine/global.json` selects).
   The libraries set `IsAotCompatible`, because the reader code ported from sf6-input-check's
@@ -1478,10 +1478,12 @@ contract and Engine messages.
       latest report of each report id since the device's last batch, and a HID device's `device`
       line carries `hid`, what its descriptor declares, as WebHID's details do. The raw report
       view and the guided capture then work in the app as in the browser.
+- [x] A C# DualSense decoder in `Engine.Core`, checked against the same `shared/fixtures/hid/`
+      captures as WebHID's by the same rules, and held with WebHID's to one declaration of the
+      pad's controls, the device line in `shared/protocol/messages/hid.jsonl`.
 - [ ] The engine's HID reader on Windows, for the DualSense over USB and Bluetooth: devices found
       through SetupAPI and read through `hid.dll`, every report timestamped as it arrives, the
-      true report rate, and a C# DualSense decoder checked against the same
-      `shared/fixtures/hid/` captures as WebHID's.
+      true report rate, and the reports decoded as above.
 - [ ] Thinning on output, the `stream` command and the thinning fixture, so a pad at up to 8 kHz
       crosses the pipe within its budget.
 - [ ] Touch, motion and battery in the contract, as rows declared on the device like its axes,

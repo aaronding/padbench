@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { INPUT_SEED, sonyCrc } from './crc32';
 import { DUALSENSE_MODEL } from './dualsense';
@@ -56,6 +57,21 @@ describe('the DualSense over USB', () => {
       ['left_trigger', '[4]', 0],
       ['right_trigger', '[5]', 0]
     ]);
+  });
+
+  it('declares what the engine does: the device line in shared/protocol/messages/hid.jsonl', () => {
+    // The engine's decoder is held to the same line (engine/Engine.Tests/DualSenseTests.cs), so
+    // a DualSense reads the same through WebHID and through the app.
+    const sample = new URL('../../../../../shared/protocol/messages/hid.jsonl', import.meta.url);
+    const device = readFileSync(sample, 'utf8')
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => JSON.parse(line))
+      .find((line) => line.type === 'device');
+    expect({ buttons: usb.buttons, axes: usb.axes }).toEqual({
+      buttons: device.buttons,
+      axes: device.axes
+    });
   });
 
   it('reads nothing held from a report at rest', () => {
