@@ -3,8 +3,9 @@
   device reports them, from whichever sources the layout started. It reads the shared Controllers
   state, so the same component shows a pad read through the Gamepad API or WebHID in a browser
   and through the engine in the app, with its controls in the same order; when several sources
-  run, each pad says which one it came through. What only advanced mode has, its picker buttons
-  and raw reports, is in AdvancedOffer.svelte and AdvancedMode.svelte.
+  run, each pad says which one it came through. Advanced mode's picker buttons, and what a source
+  measures beyond the controls (a pad's rate and raw reports), are in AdvancedOffer.svelte and
+  AdvancedMode.svelte.
 -->
 <script lang="ts">
   import { SOURCE_KINDS, type SourceKind, type SourceStatus } from '$lib/input/contract';
