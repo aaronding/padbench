@@ -53,6 +53,7 @@ public sealed class MessageSampleTests
     [DataRow("""{"type":"ack","seq":1,"req":1,"ok":true,"code":0}""", DisplayName = "code as a number")]
     [DataRow("""{"type":"ack","seq":1.5,"req":1,"ok":true,"code":"ok"}""", DisplayName = "fraction")]
     [DataRow("""{"type":"log","seq":1,"level":"info","message":null}""", DisplayName = "null required")]
+    [DataRow("""{"type":"batch","seq":1,"id":1,"n":0,"b":[],"a":[],"r":[{"t":1,"id":256,"data":"00"}]}""", DisplayName = "report id above 255")]
     public void ReadingIsStrict(string line) =>
         Assert.ThrowsExactly<JsonException>(() => Json.Deserialize(line));
 

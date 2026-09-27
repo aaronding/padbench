@@ -23,8 +23,10 @@ import {
   type AxisInfo,
   type ButtonInfo,
   type DeviceMessage,
-  type EngineMessage
+  type EngineMessage,
+  type HidDescription
 } from './contract';
+import { HEX } from './hex';
 
 /** Why a line was passed over. Neither is an error: see `LineParser.parse`. */
 export type SkipReason = 'before_hello' | 'unknown_type';
@@ -58,6 +60,7 @@ export type LineResult =
 
 const MAX_REQ = 4294967295;
 const MAX_ID16 = 65535;
+const MAX_REPORT_ID = 255;
 const OUR_MAJOR = PROTOCOL.split('.')[0];
 
 const BUTTON_IDS: readonly string[] = STANDARD_BUTTONS;
@@ -74,6 +77,8 @@ interface Known {
    * declaration's `t` (times are integers, so this is "later than `t`"), then the latest seen. */
   nextChange: number;
   nextRow: number;
+  /** The same for raw reports, which may have the declaration's own time. */
+  nextReport: number;
   /** How many lines had been missed in all, as of this device's latest batch or device line. */
   missedAt: number;
 }
@@ -370,6 +375,7 @@ export class LineParser {
     values.forEach((v, i) => raw(v, `state.axes[${i}]`));
     const n = count(value.n, 'n');
     oneOf(value.stream, STREAMS, 'stream');
+    optional(value, 'hid', hidDescription);
 
     const device = value as unknown as DeviceMessage;
     const known = this.#devices.get(id);
@@ -387,6 +393,7 @@ export class LineParser {
       count: n,
       nextChange: t + 1,
       nextRow: t + 1,
+      nextReport: t,
       missedAt: this.#missedTotal + missed
     });
     this.#snapshot?.declared.add(id);
@@ -441,10 +448,27 @@ export class LineParser {
       nextRow = t;
     });
 
+    let nextReport = known.nextReport;
+    if ('r' in value) {
+      const ids = new Set<number>();
+      array(value.r, 'r').forEach((x, i) => {
+        const report = object(x, `r[${i}]`);
+        const t = count(report.t, `r[${i}].t`);
+        const rid = integer(report.id, `r[${i}].id`, 0, MAX_REPORT_ID);
+        const data = string(report.data, `r[${i}].data`);
+        if (!HEX.test(data)) reject('bad_field', `r[${i}].data is not bytes in hexadecimal`);
+        if (ids.has(rid)) reject('bad_field', `r[${i}] is report ${rid}'s second in one batch`);
+        ids.add(rid);
+        if (t < nextReport) reject('out_of_order', `r[${i}] at ${t} goes back in time`);
+        nextReport = t;
+      });
+    }
+
     known.held = held;
     known.count = n + b.length;
     known.nextChange = nextChange;
     known.nextRow = nextRow;
+    known.nextReport = nextReport;
     known.missedAt = missedAt;
     return lost;
   }
@@ -470,6 +494,27 @@ export class LineParser {
   }
 }
 
+/** A HID device's report descriptor, as `HidDescription` gives it. */
+function hidDescription(value: unknown, name: string): HidDescription {
+  const hid = object(value, name);
+  string(hid.productName, `${name}.productName`);
+  array(hid.collections, `${name}.collections`).forEach((c, i) => {
+    const at = `${name}.collections[${i}]`;
+    const collection = object(c, at);
+    integer(collection.usagePage, `${at}.usagePage`, 0, MAX_ID16);
+    integer(collection.usage, `${at}.usage`, 0, MAX_ID16);
+    array(collection.inputReports, `${at}.inputReports`).forEach((r, j) => {
+      const report = array(r, `${at}.inputReports[${j}]`);
+      if (report.length !== 2) {
+        reject('bad_field', `${at}.inputReports[${j}] has ${report.length} items, not 2`);
+      }
+      integer(report[0], `${at}.inputReports[${j}][0]`, 0, MAX_REPORT_ID);
+      count(report[1], `${at}.inputReports[${j}][1]`);
+    });
+  });
+  return hid as unknown as HidDescription;
+}
+
 /** Whether two declarations of one id agree on everything but caps, stream, t, state and n. */
 function sameDeclaration(a: DeviceMessage, b: DeviceMessage): boolean {
   return (
@@ -480,7 +525,8 @@ function sameDeclaration(a: DeviceMessage, b: DeviceMessage): boolean {
     a.buttons.length === b.buttons.length &&
     a.buttons.every((button, i) => sameButton(button, b.buttons[i])) &&
     a.axes.length === b.axes.length &&
-    a.axes.every((axis, i) => sameAxis(axis, b.axes[i]))
+    a.axes.every((axis, i) => sameAxis(axis, b.axes[i])) &&
+    sameHid(a.hid, b.hid)
   );
 }
 
@@ -496,5 +542,25 @@ function sameAxis(a: AxisInfo, b: AxisInfo): boolean {
     a.max === b.max &&
     a.center === b.center &&
     a.inverted === b.inverted
+  );
+}
+
+function sameHid(a: HidDescription | undefined, b: HidDescription | undefined): boolean {
+  if (!a || !b) return a === b;
+  return (
+    a.productName === b.productName &&
+    a.collections.length === b.collections.length &&
+    a.collections.every((c, i) => {
+      const d = b.collections[i];
+      return (
+        c.usagePage === d.usagePage &&
+        c.usage === d.usage &&
+        c.inputReports.length === d.inputReports.length &&
+        c.inputReports.every(([id, bytes], j) => {
+          const [otherId, otherBytes] = d.inputReports[j];
+          return id === otherId && bytes === otherBytes;
+        })
+      );
+    })
   );
 }

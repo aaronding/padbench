@@ -141,6 +141,39 @@ public sealed record Capabilities
     public required ReportRate ReportRate { get; init; }
 }
 
+/// <summary>
+/// What a HID device reports of its report descriptor: its product name, and each top-level
+/// collection's usage page and usage with the input reports it declares, each as
+/// <c>[id, bytes after the id]</c>.
+/// </summary>
+public sealed record HidDescription
+{
+    public required string ProductName { get; init; }
+
+    public required HidTopLevel[] Collections { get; init; }
+}
+
+/// <summary>One top-level collection of a HID report descriptor.</summary>
+public sealed record HidTopLevel
+{
+    public required ushort UsagePage { get; init; }
+
+    public required ushort Usage { get; init; }
+
+    public required int[][] InputReports { get; init; }
+}
+
+/// <summary>A raw input report: when it arrived, its report id, and the bytes after the id in
+/// lowercase hexadecimal.</summary>
+public sealed record WireReport
+{
+    public required long T { get; init; }
+
+    public required byte Id { get; init; }
+
+    public required string Data { get; init; }
+}
+
 /// <summary>A device's held buttons, by index, and every axis's raw value, in declared order.</summary>
 public sealed record DeviceState
 {
@@ -215,11 +248,15 @@ public sealed record DeviceMessage : EngineMessage
     public required long N { get; init; }
 
     public required StreamMode Stream { get; init; }
+
+    /// <summary>A HID device's report descriptor, as the HID reader sees it.</summary>
+    public HidDescription? Hid { get; init; }
 }
 
 /// <summary>One device's input since its last batch. <c>b</c> rows are <c>[t, index, value]</c>,
 /// <c>a</c> rows are <c>[t, ...values]</c>, and <c>n</c> is the number of the first change in
-/// <c>b</c>.</summary>
+/// <c>b</c>. <c>r</c>, from a HID device, holds the latest raw report of each report id since
+/// the last batch.</summary>
 public sealed record BatchMessage : EngineMessage
 {
     public required long Id { get; init; }
@@ -229,6 +266,8 @@ public sealed record BatchMessage : EngineMessage
     public required long[][] B { get; init; }
 
     public required long[][] A { get; init; }
+
+    public WireReport[]? R { get; init; }
 }
 
 /// <summary>A device's report rate, counted over the <c>windowUs</c> ending at <c>t</c>.</summary>
