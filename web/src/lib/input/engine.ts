@@ -22,6 +22,8 @@ import {
   type InputBatch,
   type InputSink,
   type InputSource,
+  type KeyMap,
+  type KeyboardCommand,
   type Micros,
   type SourceStatus,
   type STREAMS,
@@ -99,6 +101,9 @@ export class EngineSource implements InputSource {
   #declared: Set<DeviceId> | undefined;
   #snapshotTime: Micros = 0;
 
+  /** Keyboard commands waiting for their ack, by req. */
+  readonly #keyboardWaits = new Map<number, (ok: boolean) => void>();
+
   /** The clock offset of the current attach, and half the round trip it came from. */
   clock: { offsetUs: number; uncertaintyUs: number } | undefined;
 
@@ -143,6 +148,29 @@ export class EngineSource implements InputSource {
     const command: StreamCommand = { type: 'stream', req: this.#nextReq(), id, stream };
     core.invoke(ENGINE_SEND, { command }).catch(() => {
       // The engine is gone, or the host refused it: the device keeps the stream it has.
+    });
+  }
+
+  /**
+   * Turns the engine's keyboard capture on with a map, gives it a new one, or turns it off with
+   * an empty map. The keyboard's device comes and goes with capture, as the engine's answer.
+   * Resolves with whether the engine carried it out: false when it cannot capture keys, when the
+   * host refused the command, or when no answer came in time.
+   */
+  keyboard(keys: KeyMap): Promise<boolean> {
+    const core = this.#core;
+    if (!core) return Promise.resolve(false);
+    const req = this.#nextReq();
+    const command: KeyboardCommand = { type: 'keyboard', req, keys };
+    return new Promise((resolve) => {
+      const done = (ok: boolean) => {
+        clearTimeout(timer);
+        this.#keyboardWaits.delete(req);
+        resolve(ok);
+      };
+      const timer = setTimeout(() => done(false), ANSWER_TIMEOUT_MS);
+      this.#keyboardWaits.set(req, done);
+      core.invoke(ENGINE_SEND, { command }).catch(() => done(false));
     });
   }
 
@@ -432,6 +460,7 @@ export class EngineSource implements InputSource {
         break;
       }
       case 'ack': {
+        this.#keyboardWaits.get(message.req)?.(message.ok);
         // The end of the attach's snapshot: a device it left out went away while detached. When
         // it went is unknown, and whatever it did before then went with the lost lines.
         const declared = this.#declared;
