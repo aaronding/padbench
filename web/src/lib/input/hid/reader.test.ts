@@ -345,6 +345,36 @@ describe('HidReader', () => {
     ]);
   });
 
+  it('takes a DualSense that stops reporting as gone, and one reporting again as new', async () => {
+    const pad = dualSenseBluetooth();
+    await started(pad);
+    // Turned off by holding PS: its last report holds it, and then nothing comes, with no
+    // disconnect, as Windows keeps a paired Bluetooth pad's device.
+    const reduced = new Uint8Array(77);
+    reduced.set([128, 128, 128, 128, 0x08, 0, 0x01, 0, 0]);
+    pad.report(0x01, reduced, 1000);
+    await wait(1000);
+    expect(of('disconnected')).toEqual([['disconnected', 'webhid:0', 2_000_000]]);
+    expect(of('rate')).toEqual([]);
+
+    // Turned on again: the same device reports, and is a new pad, holding nothing.
+    reduced[6] = 0;
+    pad.report(0x01, reduced, 2500);
+    const connected = of('connected') as [string, DeviceInfo, DeviceState][];
+    expect(connected.map(([, info, state]) => [info.id, state.held, state.changeCount])).toEqual([
+      ['webhid:0', [connected[0][1].buttons.findIndex((b) => b.id === 'guide')], 0],
+      ['webhid:1', [], 0]
+    ]);
+  });
+
+  it('keeps a DualSense that reports, however still it is', async () => {
+    const pad = dualSenseUsb();
+    await started(pad);
+    for (let i = 0; i < 750; i++) pad.report(0x01, body(), 1000 + i * 4);
+    await wait(2000);
+    expect(of('disconnected')).toEqual([]);
+  });
+
   it('reads a Bluetooth DualSense reduced, even padded, then full once it switches', async () => {
     const pad = dualSenseBluetooth();
     const reader = await started(pad);
@@ -543,6 +573,8 @@ describe('HidReader', () => {
     await settle();
     pad.report(0x01, body(), 1000);
     expect((of('connected')[0][2] as { t: number }).t).toBe(1_250_000);
+    // Still reporting as the second ends, so it is not taken as gone.
+    pad.report(0x01, body(), 1996);
     // Times from the worker's own clock move by the same offset: the rate's, and a disconnect's.
     await wait(1000);
     expect((of('rate')[0][1] as { t: number }).t).toBe(2_250_000);

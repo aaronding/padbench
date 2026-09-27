@@ -89,6 +89,10 @@ public static class DualSense
         // Only the Bluetooth descriptor declares the full report 0x31; over USB, 0x01 is the full
         // one.
         BusOf = declared => declared.ContainsKey(0x31) ? Bus.Bluetooth : declared.Count > 0 ? Bus.Usb : null,
+
+        // It reports every 4 ms over USB and more often over Bluetooth, whether or not anything
+        // moves.
+        Continuous = true,
     };
 
     /// <summary>

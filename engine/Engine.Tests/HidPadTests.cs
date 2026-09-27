@@ -250,6 +250,39 @@ public sealed class HidPadTests
     }
 
     [TestMethod]
+    public void APadThatStopsReportingIsRemovedAndComesBackUnderANewIdWhenItReportsAgain()
+    {
+        JsonObject capture = Capture("054c-0ce6-bluetooth/054c-0ce6-bluetooth-2026-09-27.json");
+        HidPad pad = Open(capture);
+
+        // Turned off by holding PS: its last report holds it, then nothing comes, and the read
+        // never fails, as Windows keeps a paired Bluetooth pad's device.
+        byte[] guide = Convert.FromHexString(capture["steps"]!.AsArray()
+            .Single(step => step!["key"]!.GetValue<string>() == "guide")!["reports"]![0]!["data"]!.GetValue<string>());
+        _clock.Now = 1000;
+        pad.Take(_session, _clock.Now, 1, guide);
+        long first = pad.Id;
+        DeviceMessage declared = _output.Take().OfType<DeviceMessage>().Single();
+        Assert.AreEqual("guide", declared.Buttons[declared.State.Held.Single()].Id);
+
+        Assert.IsFalse(pad.RemoveIfSilent(_session, 1000 + HidPad.SilentUs - 1), "not yet silent for a second");
+        Assert.IsTrue(pad.RemoveIfSilent(_session, 1000 + HidPad.SilentUs));
+        RemovedMessage removed = _output.Take().OfType<RemovedMessage>().Single();
+        Assert.AreEqual(first, removed.Id);
+        Assert.AreEqual(1000 + HidPad.SilentUs, removed.T);
+        Assert.IsFalse(pad.RemoveIfSilent(_session, 10 * HidPad.SilentUs), "gone already");
+
+        // Turned on again: its next report declares it under a new id, holding nothing.
+        byte[] rest = Convert.FromHexString(capture["steps"]![0]!["reports"]![0]!["data"]!.GetValue<string>());
+        _clock.Now = 3 * HidPad.SilentUs;
+        pad.Take(_session, _clock.Now, 1, rest);
+        DeviceMessage again = _output.Take().OfType<DeviceMessage>().Single();
+        Assert.AreNotEqual(first, again.Id);
+        Assert.IsEmpty(again.State.Held);
+        Assert.AreEqual(0, again.N);
+    }
+
+    [TestMethod]
     public void AReportTheDecoderCannotReadIsPassedOnRawAndCounted()
     {
         JsonObject capture = Capture("054c-0ce6-usb/054c-0ce6-usb-2026-09-27.json");

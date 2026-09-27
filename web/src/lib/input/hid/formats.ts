@@ -60,6 +60,12 @@ export interface PadModel {
    * Windows may pad a short report to the length of the device's longest.
    */
   busOf(declared: ReadonlyMap<number, number>): Bus | undefined;
+  /**
+   * Whether it sends reports all the time, even at rest, as a DualSense does. Such a pad that
+   * goes silent is taken as gone: turned off over Bluetooth, Windows may keep its device, which
+   * then simply stops reporting, with no disconnect.
+   */
+  readonly continuous: boolean;
 }
 
 /**

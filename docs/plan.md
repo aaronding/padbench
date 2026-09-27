@@ -892,6 +892,13 @@ controllers it can read, the page offers **advanced mode** for that controller.
     count behind the rate is exact either way, since Chrome queues every report and drops none.
   - **Declared on its first report,** whose format sets the pad's controls and bus. A Bluetooth
     Sony pad's switch to its full report is a `changed` with the new controls.
+  - **Gone when it goes silent.** A Bluetooth DualSense turned off sends nothing more, but
+    Windows keeps its device, so Chrome sends no `disconnect` and the engine's read never fails:
+    the pad would stay, holding the PS button held to turn it off. A model that reports all the
+    time, even at rest, as the DualSense does, is taken as disconnected after a second without a
+    report, in WebHID and in the engine alike, which releases what it held; its device stays
+    open, and its next report declares it anew, under a new id. The Gamepad API cannot do the
+    same (see Known limits).
   - **Batches** go at once on a button change, otherwise when a batch spans 16 ms, checked on each
     report, with a timer for a pad that stops reporting. Every row is kept: nothing crosses a pipe,
     so nothing needs thinning.
@@ -1381,6 +1388,17 @@ Until then, bugs are reported without telemetry: a global error handler shows a 
   be opt-in with a warning. SDL3 does this by default to every pad it opens, so the engine sets
   `SDL_HINT_JOYSTICK_ENHANCED_REPORTS` to `auto` before `SDL_Init`. The `enhanced` command opts
   one pad in, and rumble and the light test on a Bluetooth Sony pad get the same warning.
+- **A Bluetooth pad turned off stays in Chromium's Gamepad API,** in Chrome and Edge, holding
+  whatever it last held, such as the PS button held to turn it off, even after a reload: Windows
+  keeps the paired device, so Chromium never disconnects it, and gives a new page the pads it
+  already has. Firefox shows it no more after a reload (checked on Windows with a DualSense),
+  most likely because it hides pads from a new page until one of their buttons is pressed; whether
+  it also drops the pad without a reload is not yet checked. Its `Gamepad.timestamp` stops, but it also stops while
+  a pad lies perfectly still, since Chrome moves it only when an input changes (checked with a
+  DualSense on Windows; other testers show the same), so nothing in the API tells the two apart.
+  WebHID and the engine see every report and drop such a pad (see WebHID: opt-in advanced mode);
+  once the comparison view links a Gamepad API pad to its WebHID reading (milestone 6), the
+  linked card can go with it.
 - **Lights can be set, never read.** No API reports what a controller's lights show, and RGB
   rings on third-party pads are out of reach entirely (see Light test).
 - **Old pads are named, not read.** Some pads need more than padbench's readers: the DualShock 3,

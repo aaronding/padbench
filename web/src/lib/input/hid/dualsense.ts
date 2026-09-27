@@ -181,5 +181,7 @@ export const DUALSENSE_MODEL: PadModel = {
   product: DUALSENSE,
   formats: [usb, bluetoothReduced, bluetooth],
   // Only the Bluetooth descriptor declares the full report 0x31; over USB, 0x01 is the full one.
-  busOf: (declared) => (declared.has(0x31) ? 'bluetooth' : declared.size > 0 ? 'usb' : undefined)
+  busOf: (declared) => (declared.has(0x31) ? 'bluetooth' : declared.size > 0 ? 'usb' : undefined),
+  // It reports every 4 ms over USB and more often over Bluetooth, whether or not anything moves.
+  continuous: true
 };
