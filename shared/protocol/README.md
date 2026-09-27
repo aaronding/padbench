@@ -11,8 +11,9 @@ bytes. The protocol itself, with every rule these files pin, is defined in
 | `commands/` | UI-to-engine commands, one per line; `at-limit.jsonl` is exactly the longest line allowed | The engine's stdin parser accepts every line. The host's `engine_send` accepts exactly the lines of page commands (`clock`), and the host writes `attach` and `detach` as these lines do |
 | `invalid/messages/` | Engine sessions whose last line is wrong, for the reason the file's name gives. Every line before it is valid | The TypeScript line parser, fed the whole file, rejects the last line and nothing before it |
 | `invalid/commands/` | Commands that are wrong, one file per mistake, and `answers.json`, the answer the engine must give each: an `ack` with its `req` and code, or a `log` line with its code | The engine's stdin parser rejects every line with that answer. The host's `engine_send` rejects every one of them it can be given, which leaves out the blank and over-long lines |
+| `thinning/` | A device's axes, the rows it reported, and the rows that must go out after thinning, one case a file: an 8 kHz pad at rest, a stick swept and a trigger pulled across a window, a press and release inside one, and a pad slower than a window | The engine's thinning, given each file's rows, keeps exactly its `thinned` rows |
 
-Every file ends with a newline, and every line before it is one line of the protocol, an empty
+Every `.jsonl` file ends with a newline, and every line before it is one line of the protocol, an empty
 line included. Round-tripping compares JSON values (C#'s `JsonNode.DeepEquals`, serde's `Value`),
 not bytes, so key order and spacing are free, but an optional field written as `null` fails,
 since the samples omit it.

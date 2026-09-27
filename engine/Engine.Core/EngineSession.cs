@@ -246,6 +246,7 @@ public sealed class EngineSession(
             // The snapshot's state already has these rows, and a new page never sees rows from
             // before its own snapshot.
             device.ClearPending();
+            device.Thinning.Reset(device.Axes);
             device.Stream = StreamMode.Thinned;
             device.NextBatchAt = now + BatchIntervalUs;
             output.Send(Declare(device));
@@ -299,12 +300,15 @@ public sealed class EngineSession(
             return;
         }
 
+        // Every row goes through the thinning, which keeps the triggers' state, and a device asked
+        // for its full stream then sends them all.
+        List<long[]> thinned = device.Thinning.Thin(device.Rows);
         output.Send(new BatchMessage
         {
             Id = device.Id,
             N = device.N - device.Changes.Count,
             B = [.. device.Changes],
-            A = [.. device.Rows],
+            A = device.Stream == StreamMode.Full ? [.. device.Rows] : [.. thinned],
             R = device.Reports.Count == 0
                 ? null
                 : [
@@ -344,6 +348,7 @@ public sealed class EngineSession(
             DeclaredAt = t;
             Held = new bool[description.Buttons.Length];
             Axes = axes;
+            Thinning = new Thinning(description.Axes, axes);
             if (description.Caps.ReportRate != ReportRate.None)
             {
                 Rate = new RateCounter(t);
@@ -377,6 +382,9 @@ public sealed class EngineSession(
         public long N { get; set; }
 
         public StreamMode Stream { get; set; }
+
+        /// <summary>Thins the rows as they go out, unless the stream is full.</summary>
+        public Thinning Thinning { get; }
 
         /// <summary>Button changes and axis rows not yet sent, kept only while attached.</summary>
         public List<long[]> Changes { get; } = [];
