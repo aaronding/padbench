@@ -5,7 +5,8 @@ namespace Engine.Core.Hid;
 /// <summary>
 /// One HID pad the engine decodes, turned from raw reports into what the session is told: the
 /// device, declared on its first report the decoder can read; its button changes and axis rows;
-/// every report, raw, for the raw report view; and one report more for its rate each time. It
+/// its touch and motion rows and battery readings, each only when it changed; every report, raw,
+/// for the raw report view; and one report more for its rate each time. It
 /// knows nothing of how reports are read, so the tests feed it the captures in
 /// shared/fixtures/hid/, and the Windows reader feeds it what <c>ReadFile</c> returns.
 ///
@@ -29,6 +30,15 @@ public sealed class HidPad
     private long[] _axes = [];
     private long[] _readAxes = [];
     private readonly List<ButtonChange> _changes = [];
+
+    // The touch and motion values and battery reading as last sent, and where a report's are
+    // read into, sized for the format's extras.
+    private long[] _touch = [];
+    private long[] _readTouch = [];
+    private long[] _motion = [];
+    private long[] _readMotion = [];
+    private (long Level, BatteryStatus Status) _battery;
+    private (long Level, BatteryStatus Status) _readBattery;
 
     public HidPad(PadModel model, string? name, HidDescription hid)
     {
@@ -73,6 +83,7 @@ public sealed class HidPad
             return;
         }
 
+        ReadExtras(format, data);
         if (format != _format)
         {
             Declare(sink, format, t);
@@ -96,6 +107,13 @@ public sealed class HidPad
         if (moved)
         {
             _readAxes.CopyTo(_axes, 0);
+        }
+
+        // The report's touch and motion go first, so a press it carries, which goes out at once,
+        // takes them in the same batch.
+        if (format.Extras is not null)
+        {
+            SendExtras(sink, t);
         }
 
         sink.Input(Id, t, CollectionsMarshal.AsSpan(_changes), moved ? _axes : [], 1);
@@ -130,6 +148,68 @@ public sealed class HidPad
         return format.Read(data, _read, _readAxes);
     }
 
+    /// <summary>Reads a report's touch, motion and battery into the scratch state, sized for
+    /// <paramref name="format"/>'s extras; nothing for a format without them.</summary>
+    private void ReadExtras(ReportFormat format, ReadOnlySpan<byte> data)
+    {
+        IReportExtras? extras = format.Extras;
+        int touch = extras?.Touch is { } info ? info.Contacts * 3 : 0;
+        int motion = extras?.Motion is { } sensors ? (sensors.Clock is null ? 6 : 7) : 0;
+        if (_readTouch.Length != touch)
+        {
+            _readTouch = new long[touch];
+        }
+
+        if (_readMotion.Length != motion)
+        {
+            _readMotion = new long[motion];
+        }
+
+        if (extras is not null)
+        {
+            extras.Read(data, _readTouch, _readMotion, out long level, out BatteryStatus status);
+            _readBattery = (level, status);
+        }
+    }
+
+    /// <summary>Sends each of touch, motion and the battery that changed since it was last
+    /// sent.</summary>
+    private void SendExtras(IBackendSink sink, long t)
+    {
+        if (!_readTouch.AsSpan().SequenceEqual(_touch))
+        {
+            _readTouch.CopyTo(_touch, 0);
+            sink.Touch(Id, t, _touch);
+        }
+
+        if (!_readMotion.AsSpan().SequenceEqual(_motion))
+        {
+            _readMotion.CopyTo(_motion, 0);
+            sink.Motion(Id, t, _motion);
+        }
+
+        if (_format!.Extras!.Battery is not null && _readBattery != _battery)
+        {
+            _battery = _readBattery;
+            sink.Battery(Id, t, _battery.Level, _battery.Status);
+        }
+    }
+
+    /// <summary>Whether the pad in <paramref name="format"/> reads an extra (<c>read</c>), has it
+    /// only in the full report a reduced one is switched to (<c>after_switch</c>), or not at
+    /// all.</summary>
+    private ExtraSupport Support(ReportFormat format, Func<IReportExtras, object?> extra)
+    {
+        if (format.Extras is { } extras && extra(extras) is not null)
+        {
+            return ExtraSupport.Read;
+        }
+
+        return format.Reduced && _model.Formats.Any(other => other.Extras is { } more && extra(more) is not null)
+            ? ExtraSupport.AfterSwitch
+            : ExtraSupport.None;
+    }
+
     /// <summary>Declares the pad with <paramref name="format"/>'s controls, in the state just
     /// read, removing it first if it was declared with another format's.</summary>
     private void Declare(IBackendSink sink, ReportFormat format, long t)
@@ -138,6 +218,10 @@ public sealed class HidPad
         _format = format;
         _held = (bool[])_read.Clone();
         _axes = (long[])_readAxes.Clone();
+        _touch = (long[])_readTouch.Clone();
+        _motion = (long[])_readMotion.Clone();
+        _battery = _readBattery;
+        IReportExtras? extras = format.Extras;
         int[] held = [.. Enumerable.Range(0, _held.Length).Where(i => _held[i])];
         Id = sink.AddDevice(
             new DeviceDescription
@@ -148,11 +232,27 @@ public sealed class HidPad
                 Bus = Bus,
                 Buttons = [.. format.Buttons],
                 Axes = [.. format.Axes],
-                Caps = new Capabilities { ButtonChanges = new CompleteButtonChanges(), ReportRate = ReportRate.Reports },
+                Touch = extras?.Touch,
+                Motion = extras?.Motion,
+                Battery = extras?.Battery,
+                Caps = new Capabilities
+                {
+                    ButtonChanges = new CompleteButtonChanges(),
+                    ReportRate = ReportRate.Reports,
+                    Touch = Support(format, e => e.Touch),
+                    Motion = Support(format, e => e.Motion),
+                    Battery = Support(format, e => e.Battery),
+                },
                 Hid = _hid,
             },
             t,
             held,
-            _axes);
+            _axes,
+            new ExtrasState
+            {
+                Touch = extras?.Touch is null ? null : [.. _touch],
+                Motion = extras?.Motion is null ? null : [.. _motion],
+                Battery = extras?.Battery is null ? null : new BatteryState { Level = _battery.Level, Status = _battery.Status },
+            });
     }
 }

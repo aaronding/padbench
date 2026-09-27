@@ -48,10 +48,30 @@ public sealed record DeviceDescription
 
     public required AxisInfo[] Axes { get; init; }
 
+    /// <summary>Its touch surface, motion sensors and battery, each only when the backend reads
+    /// it, as <see cref="Caps"/> says.</summary>
+    public TouchInfo? Touch { get; init; }
+
+    public MotionInfo? Motion { get; init; }
+
+    public BatteryInfo? Battery { get; init; }
+
     public required Capabilities Caps { get; init; }
 
     /// <summary>A HID device's report descriptor, as the HID reader sees it.</summary>
     public HidDescription? Hid { get; init; }
+}
+
+/// <summary>What a device that declares touch, motion or a battery holds of them when it appears:
+/// a touch row's and a motion row's values without their time, and the battery's reading, each
+/// present exactly when declared.</summary>
+public sealed record ExtrasState
+{
+    public long[]? Touch { get; init; }
+
+    public long[]? Motion { get; init; }
+
+    public BatteryState? Battery { get; init; }
 }
 
 /// <summary>Where a backend reports devices and input: the session. Every time is engine time,
@@ -59,8 +79,9 @@ public sealed record DeviceDescription
 public interface IBackendSink
 {
     /// <summary>A device appeared, holding the buttons at <paramref name="held"/> (indices) with
-    /// these raw axis values. Returns its id, new for every connection.</summary>
-    long AddDevice(DeviceDescription description, long t, ReadOnlySpan<int> held, ReadOnlySpan<long> axes);
+    /// these raw axis values, and <paramref name="extras"/> for the touch, motion and battery it
+    /// declares. Returns its id, new for every connection.</summary>
+    long AddDevice(DeviceDescription description, long t, ReadOnlySpan<int> held, ReadOnlySpan<long> axes, ExtrasState? extras = null);
 
     /// <summary>
     /// A device's input at <paramref name="t"/>: its button changes, and every axis's raw value,
@@ -75,6 +96,17 @@ public interface IBackendSink
     /// <see cref="Input"/>, not here.
     /// </summary>
     void Report(long id, long t, byte reportId, ReadOnlySpan<byte> data);
+
+    /// <summary>A device's touch surface changed at <paramref name="t"/>: a touch row's values,
+    /// three for each contact.</summary>
+    void Touch(long id, long t, ReadOnlySpan<long> values);
+
+    /// <summary>A device's motion sensors read anew at <paramref name="t"/>: a motion row's
+    /// values.</summary>
+    void Motion(long id, long t, ReadOnlySpan<long> values);
+
+    /// <summary>A device's battery changed at <paramref name="t"/>.</summary>
+    void Battery(long id, long t, long level, BatteryStatus status);
 
     /// <summary>The device is gone. Its id is never used again.</summary>
     void RemoveDevice(long id, long t);

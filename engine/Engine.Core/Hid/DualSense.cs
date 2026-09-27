@@ -1,3 +1,5 @@
+using System.Buffers.Binary;
+
 namespace Engine.Core.Hid;
 
 /// <summary>
@@ -13,7 +15,9 @@ namespace Engine.Core.Hid;
 /// The full body: sticks at 0 to 3, triggers at 4 and 5, a counter at 6, then three button
 /// bytes: 7 holds the hat switch in its low four bits and the face buttons above; 8 holds L1 R1,
 /// L2 R2 as buttons, Create, Options, L3 R3; 9 holds PS, the touchpad's click and Mute. L2 and
-/// R2's bits are left out: the triggers are axes, with the UI's own pressed thresholds.
+/// R2's bits are left out: the triggers are axes, with the UI's own pressed thresholds. After
+/// them come the motion sensors, the touchpad's two contacts and the battery (see
+/// <see cref="Extras"/>), which the reduced report does not carry.
 /// </summary>
 public static class DualSense
 {
@@ -70,11 +74,11 @@ public static class DualSense
     /// <summary>The length of the body USB and Bluetooth's full report share.</summary>
     private const int Body = 63;
 
-    public static ReportFormat Usb { get; } = new(0x01, Body, Bus.Usb, Full, 0);
+    public static ReportFormat Usb { get; } = new(0x01, Body, Bus.Usb, Full, 0) { Extras = new Extras(0) };
 
     public static ReportFormat BluetoothReduced { get; } = new(0x01, 9, Bus.Bluetooth, ReducedLayout, 0) { Reduced = true };
 
-    public static ReportFormat Bluetooth { get; } = new(0x31, 77, Bus.Bluetooth, Full, 1, sonyChecksum: true) { AfterSwitch = true };
+    public static ReportFormat Bluetooth { get; } = new(0x31, 77, Bus.Bluetooth, Full, 1, sonyChecksum: true) { AfterSwitch = true, Extras = new Extras(1) };
 
     public static PadModel Model { get; } = new()
     {
@@ -86,4 +90,68 @@ public static class DualSense
         // one.
         BusOf = declared => declared.ContainsKey(0x31) ? Bus.Bluetooth : declared.Count > 0 ? Bus.Usb : null,
     };
+
+    /// <summary>
+    /// The full body's extras, whose first byte is at <paramref name="offset"/> in the report, as
+    /// web/src/lib/input/hid/dualsense.ts reads them. The gyroscope's x, y and z are at 15, 17 and
+    /// 19, and the accelerometer's at 21, 23 and 25, each a little-endian signed 16-bit value,
+    /// uncalibrated; the sensors' clock at 27 is a little-endian unsigned 32-bit count of thirds of
+    /// a microsecond. The touchpad's two contacts are four bytes each from 32: the first byte's top
+    /// bit is set while no finger is on the contact, and its low seven bits number the finger; x is
+    /// the next byte and the low four bits of the one after, y that byte's high four bits and the
+    /// fourth byte. The battery is byte 52: its level from 0 to 10 in the low four bits, and in the
+    /// high four whether it is charging, as Linux's hid-playstation reads it.
+    /// </summary>
+    private sealed class Extras(int offset) : IReportExtras
+    {
+        private const int MotionAt = 15;
+        private const int TouchAt = 32;
+        private const int BatteryAt = 52;
+
+        public TouchInfo? Touch { get; } = new()
+        {
+            Raw = $"[{offset + TouchAt}]-[{offset + TouchAt + 7}]",
+            Contacts = 2,
+            Width = 1920,
+            Height = 1080,
+        };
+
+        public MotionInfo? Motion { get; } = new()
+        {
+            Raw = $"[{offset + MotionAt}]-[{offset + MotionAt + 15}]",
+            GyroRange = 2000,
+            AccelRange = 4,
+            Clock = new MotionClock { Hz = 3_000_000, Bits = 32 },
+        };
+
+        public BatteryInfo? Battery { get; } = new() { Raw = $"[{offset + BatteryAt}]", Max = 10 };
+
+        public void Read(ReadOnlySpan<byte> data, Span<long> touch, Span<long> motion, out long level, out BatteryStatus status)
+        {
+            for (int i = 0; i < 6; i++)
+            {
+                motion[i] = BinaryPrimitives.ReadInt16LittleEndian(data[(offset + MotionAt + (2 * i))..]);
+            }
+
+            motion[6] = BinaryPrimitives.ReadUInt32LittleEndian(data[(offset + MotionAt + 12)..]);
+            for (int contact = 0; contact < 2; contact++)
+            {
+                ReadOnlySpan<byte> bytes = data.Slice(offset + TouchAt + (4 * contact), 4);
+                touch[3 * contact] = (bytes[0] & 0x80) != 0 ? -1 : bytes[0] & 0x7f;
+                touch[(3 * contact) + 1] = bytes[1] | ((bytes[2] & 0x0f) << 8);
+                touch[(3 * contact) + 2] = (bytes[2] >> 4) | (bytes[3] << 4);
+            }
+
+            byte battery = data[offset + BatteryAt];
+            level = Math.Min(battery & 0x0f, 10);
+            status = (battery >> 4) switch
+            {
+                0x0 => BatteryStatus.Discharging,
+                0x1 => BatteryStatus.Charging,
+                0x2 => BatteryStatus.Full,
+                0xa or 0xb or 0xf => BatteryStatus.Error,
+                _ => BatteryStatus.Unknown,
+            };
+        }
+    }
 }

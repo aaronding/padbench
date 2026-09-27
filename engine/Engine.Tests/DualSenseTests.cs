@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Engine.Core;
@@ -49,6 +50,22 @@ public sealed class DualSenseTests
 
     private static string[] Sorted(params string[] ids) => [.. ids.Order(StringComparer.Ordinal)];
 
+    /// <summary>A report's touch, motion and battery, as JSON in the form a device line's state
+    /// gives them.</summary>
+    private static JsonObject Extras(ReportFormat format, byte[] data)
+    {
+        IReportExtras extras = format.Extras!;
+        var touch = new long[extras.Touch!.Contacts * 3];
+        var motion = new long[7];
+        extras.Read(data, touch, motion, out long level, out BatteryStatus status);
+        return new JsonObject
+        {
+            ["touch"] = new JsonArray([.. touch.Select(v => JsonValue.Create(v))]),
+            ["motion"] = new JsonArray([.. motion.Select(v => JsonValue.Create(v))]),
+            ["battery"] = JsonNode.Parse(JsonSerializer.Serialize(new BatteryState { Level = level, Status = status }, ProtocolJson.Default.BatteryState)),
+        };
+    }
+
     [TestMethod]
     public void UsbDeclaresSdlNamesWithWhereEachSits()
     {
@@ -66,20 +83,90 @@ public sealed class DualSenseTests
     [TestMethod]
     public void UsbDeclaresWhatTheSampleDeviceLineDoes()
     {
-        JsonObject device = Samples.TextLines(Samples.PathOf("messages/hid.jsonl"))
-            .Select(line => JsonNode.Parse(line)!.AsObject())
-            .First(line => line["type"]!.GetValue<string>() == "device");
+        List<JsonObject> lines = [.. Samples.TextLines(Samples.PathOf("messages/hid.jsonl")).Select(line => JsonNode.Parse(line)!.AsObject())];
+        JsonObject device = lines.First(line => line["type"]!.GetValue<string>() == "device");
+        IReportExtras extras = DualSense.Usb.Extras!;
         JsonNode declared = new JsonObject
         {
             ["buttons"] = JsonNode.Parse(JsonSerializer.Serialize(DualSense.Usb.Buttons.ToArray(), ProtocolJson.Default.ButtonInfoArray)),
             ["axes"] = JsonNode.Parse(JsonSerializer.Serialize(DualSense.Usb.Axes.ToArray(), ProtocolJson.Default.AxisInfoArray)),
+            ["touch"] = JsonNode.Parse(JsonSerializer.Serialize(extras.Touch!, ProtocolJson.Default.TouchInfo)),
+            ["motion"] = JsonNode.Parse(JsonSerializer.Serialize(extras.Motion!, ProtocolJson.Default.MotionInfo)),
+            ["battery"] = JsonNode.Parse(JsonSerializer.Serialize(extras.Battery!, ProtocolJson.Default.BatteryInfo)),
         };
         JsonNode sample = new JsonObject
         {
             ["buttons"] = device["buttons"]!.DeepClone(),
             ["axes"] = device["axes"]!.DeepClone(),
+            ["touch"] = device["touch"]!.DeepClone(),
+            ["motion"] = device["motion"]!.DeepClone(),
+            ["battery"] = device["battery"]!.DeepClone(),
         };
         Assert.IsTrue(JsonNode.DeepEquals(sample, declared), $"declares {declared.ToJsonString()}");
+
+        // And the state the sample gives, from the report at rest the USB capture holds, which
+        // the sample passes on raw.
+        JsonObject rest = lines.First(line => line["type"]!.GetValue<string>() == "batch" && line["r"]?[0]?["t"]?.GetValue<long>() == device["t"]!.GetValue<long>());
+        JsonObject state = device["state"]!.AsObject();
+        JsonNode expected = new JsonObject
+        {
+            ["touch"] = state["touch"]!.DeepClone(),
+            ["motion"] = state["motion"]!.DeepClone(),
+            ["battery"] = state["battery"]!.DeepClone(),
+        };
+        JsonObject read = Extras(DualSense.Usb, Convert.FromHexString(rest["r"]![0]!["data"]!.GetValue<string>()));
+        Assert.IsTrue(JsonNode.DeepEquals(expected, read), $"reads {read.ToJsonString()}");
+    }
+
+    [TestMethod]
+    public void UsbReadsTheTouchpadTheMotionSensorsAndTheBattery()
+    {
+        byte[] bytes = Body();
+
+        // Contact 0 lifted, last at 1919, 1079; contact 1 down as finger 127 at 0, 0.
+        new byte[] { 0x80 | 3, 0x7f, 0x77, 0x43, 0x7f, 0, 0, 0 }.CopyTo(bytes, 32);
+        short[] motion = [short.MinValue, short.MaxValue, 1, -1, 8192, -8192];
+        for (int i = 0; i < 6; i++)
+        {
+            BinaryPrimitives.WriteInt16LittleEndian(bytes.AsSpan(15 + (2 * i)), motion[i]);
+        }
+
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(27), uint.MaxValue);
+        bytes[52] = 0x1f;
+
+        // A level above 10 is taken as 10, so it never passes the declared most.
+        Assert.AreEqual(
+            """{"touch":[-1,1919,1079,127,0,0],"motion":[-32768,32767,1,-1,8192,-8192,4294967295],"battery":{"level":10,"status":"charging"}}""",
+            Extras(DualSense.Usb, bytes).ToJsonString());
+    }
+
+    [TestMethod]
+    public void UsbReadsTheBatteryStatusAsLinuxsDriverDoes()
+    {
+        static string Status(int bits)
+        {
+            byte[] bytes = Body();
+            bytes[52] = (byte)((bits << 4) | 5);
+            return Extras(DualSense.Usb, bytes)["battery"]!["status"]!.GetValue<string>();
+        }
+
+        int[] bits = [0x0, 0x1, 0x2, 0xa, 0xb, 0xf, 0x3, 0xe];
+        Expect.Strings([.. bits.Select(Status)], "discharging", "charging", "full", "error", "error", "error", "unknown", "unknown");
+    }
+
+    [TestMethod]
+    public void BluetoothReadsTheExtrasOneByteLaterTooAndTheReducedReportHasNone()
+    {
+        byte[] bytes = Body();
+        new byte[] { 0x02, 0x10, 0x20, 0x03 }.CopyTo(bytes, 32); // finger 2 at 16, 50
+        BinaryPrimitives.WriteInt16LittleEndian(bytes.AsSpan(23), 8192);
+        bytes[52] = 0x28;
+        Assert.AreEqual(
+            """{"touch":[2,16,50,0,0,0],"motion":[0,0,0,0,8192,0,0],"battery":{"level":8,"status":"full"}}""",
+            Extras(DualSense.Bluetooth, BluetoothReport(bytes)).ToJsonString());
+        IReportExtras extras = DualSense.Bluetooth.Extras!;
+        Expect.Strings([extras.Touch!.Raw, extras.Motion!.Raw, extras.Battery!.Raw], "[33]-[40]", "[16]-[31]", "[53]");
+        Assert.IsNull(DualSense.BluetoothReduced.Extras);
     }
 
     [TestMethod]

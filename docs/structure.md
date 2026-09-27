@@ -181,8 +181,9 @@ engine/
                             their JSON, the stdin reader and command parser, the session that
                             answers the page and batches input, and the one writer thread; in
                             Hid/, the report decoders, as WebHID's, one per controller model,
-                            and HidPad, which turns a pad's raw reports into its input; the
-                            thinning of axis rows on output; later the ring buffers
+                            and HidPad, which turns a pad's raw reports into its input, touch,
+                            motion and battery included; the thinning of axis, touch and motion
+                            rows on output; later the ring buffers
   Engine.Windows/           the Windows backends: XInput, and HID for the pads Engine.Core
                             decodes; Raw Input later
   Engine.Cli/               the program itself, padengine.exe: a thin front end over the core
