@@ -11,6 +11,7 @@
 
   const kept = [
     m.privacy_kept_mode,
+    m.privacy_kept_skin,
     m.privacy_kept_layouts,
     m.privacy_kept_notices,
     m.privacy_kept_keyboard,

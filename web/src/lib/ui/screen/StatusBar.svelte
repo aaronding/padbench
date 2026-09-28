@@ -6,7 +6,7 @@
   debugging details, once shown, say so, with a button that hides them. Every
   source's status is also on the bar as a data attribute, which the page's tests read.
   It begins with "Private by default", which opens Privacy, and ends with what is about PadBench
-  rather than the controllers: the mode, the language, About and Feedback.
+  rather than the controllers: the mode, High contrast, the language, About and Feedback.
 -->
 <script lang="ts">
   import type { SourceKind, SourceStatus } from '$lib/input/contract';
@@ -19,6 +19,7 @@
   import Icon from '../Icon.svelte';
   import LanguagePicker from '../LanguagePicker.svelte';
   import ModePicker from '../ModePicker.svelte';
+  import SkinToggle from '../SkinToggle.svelte';
 
   const controllers = getControllers();
 
@@ -111,6 +112,7 @@
   {/if}
   <span class="spacer"></span>
   <ModePicker compact />
+  <SkinToggle />
   <LanguagePicker />
   <a
     class="plain"

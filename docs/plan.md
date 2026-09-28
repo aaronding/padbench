@@ -1150,7 +1150,7 @@ widths, and with each source; this section is what it settled.
   (their tabs, All, keyboard mode) is at the top; the mode, the language, About, Feedback and
   Privacy are at the bottom.
 - **No Settings dialog.** Each setting sits where it applies: the mode and the language in the
-  bottom bar, with the skin beside the mode once High contrast exists; the motion check's note in
+  bottom bar, with High contrast beside the mode; the motion check's note in
   the Motions list; Open recording in the bottom bar once recordings exist.
 - **Right to left:** every margin, padding and position is a logical property, so Arabic and
   Hebrew mirror the screen. The drawing and the stick circles stay left to right (see Controller
@@ -1262,7 +1262,7 @@ Its tabs, in order:
   restarting or failed; the Gamepad API needs no label), the motions found, and the debugging
   details, with a button that hides them.
 - **On the right,** what is about padbench rather than the pads: the mode as three small icons
-  (Auto, Light, Dark), the language as a dropdown of every language padbench is translated into,
+  (Auto, Light, Dark) and High contrast's toggle, the language as a dropdown of every language padbench is translated into,
   each named in itself, About and Feedback. The version is in About.
 
 ### Dialogs
@@ -1359,7 +1359,9 @@ Two independent settings:
   also themes scrollbars and form controls. Supported in Chrome 123+, Safari 17.5+ and Firefox 120+
   (see minimum browsers).
 - **Skin:** `<html data-skin="...">` swaps the meaning-token values. Every skin has a light and a
-  dark version. A new skin is one small CSS file and no component changes.
+  dark version. A new skin is one small CSS file and no component changes. There are two:
+  Default, and High contrast (`skin-contrast.css`), with plain black and white grounds, edges in
+  the text colour and muted text barely muted, turned on by a toggle beside the mode.
 - **Pad colour,** optional: the drawn controller's colours (white DualSense, black Xbox) through the
   `--pad-*` tokens, to match the one in your hands.
 
@@ -1374,7 +1376,8 @@ Details:
 - **Saved** in local storage, in the app too, because a `<head>` script cannot read a file before
   the first paint. The app draws its own title bar, so the mode needs nothing from the host.
 - **Readable in every skin:** text needs 4.5:1 against what it sits on and other UI 3:1, in each
-  skin and mode; good, warning and bad never rely on colour alone.
+  skin and mode; good, warning and bad never rely on colour alone. A Playwright test measures
+  the token pairs in each skin and mode.
 - **The accent marks only what is on or chosen:** the chosen tab, pressed controls, primary
   buttons, focus, traces, and the tile whose tab is open. Card borders stay neutral. The accent is
   not a setting.
@@ -1983,7 +1986,7 @@ DualSense. See WebHID: opt-in advanced mode.
 - [x] The screen designed (see The screen): a clickable prototype, reviewed in light and dark, at
       desktop, tablet and phone widths and with each source; and the logo and the name drawn, in
       `shared/brand/`: `logo.svg`, `logo-16.svg` and `name.svg`.
-- [ ] The CSS framework they need: tokens mixed from seeds (see Mode and skins), layers, mode
+- [x] The CSS framework they need: tokens mixed from seeds (see Mode and skins), layers, mode
       switching, the Default and High contrast skins in light and dark, RTL-safe from the first
       line, and the "browser too old" notice.
 - [x] The screen's frame: the grid with no page scroll at its three widths, the top bar with the

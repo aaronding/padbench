@@ -1,0 +1,109 @@
+import { expect, test, type Page } from '@playwright/test';
+
+// The skins (docs/plan.md, Mode and skins): High contrast turns on and stays for the next visit,
+// before the first paint, and every skin is readable in both modes: text at 4.5:1 against what
+// it sits on, and other UI at 3:1.
+
+/** Each token as the browser paints it, in sRGB, read back through a canvas. */
+async function colours(page: Page, tokens: string[]): Promise<Record<string, number[]>> {
+  return page.evaluate((tokens) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 1;
+    const g = canvas.getContext('2d', { willReadFrequently: true })!;
+    const probe = document.createElement('span');
+    document.body.append(probe);
+    const out: Record<string, number[]> = {};
+    for (const token of tokens) {
+      probe.style.color = `var(${token})`;
+      g.clearRect(0, 0, 1, 1);
+      g.fillStyle = getComputedStyle(probe).color;
+      g.fillRect(0, 0, 1, 1);
+      out[token] = [...g.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+    }
+    probe.remove();
+    return out;
+  }, tokens);
+}
+
+/** WCAG's contrast ratio between two sRGB colours. */
+function contrast(a: number[], b: number[]): number {
+  const luminance = (rgb: number[]) => {
+    const [r, g, b] = rgb.map((v) => {
+      const c = v / 255;
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/** Text on what it sits on, at 4.5:1. */
+const TEXT: [string, string][] = [
+  ['--text', '--bg'],
+  ['--text', '--surface'],
+  ['--text', '--surface-raised'],
+  ['--text-muted', '--surface'],
+  ['--text-muted', '--bg'],
+  ['--accent-text', '--surface'],
+  ['--on-accent', '--accent-fill'],
+  ['--good', '--surface'],
+  ['--warn', '--surface'],
+  ['--bad', '--surface'],
+  ['--pad-label', '--pad-button'],
+  ['--pad-lit-label', '--pad-lit']
+];
+
+/** Other UI, at 3:1: edges, the accent's marks and focus rings. */
+const UI: [string, string][] = [
+  ['--border', '--surface'],
+  ['--accent', '--surface'],
+  ['--accent', '--bg'],
+  ['--focus', '--surface']
+];
+
+for (const skin of ['default', 'contrast'] as const) {
+  for (const colorScheme of ['light', 'dark'] as const) {
+    test(`the ${skin} skin is readable in ${colorScheme} mode`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme });
+      if (skin === 'contrast') {
+        await page.addInitScript(() => localStorage.setItem('padbench.skin', 'contrast'));
+      }
+      await page.goto('/');
+      const tokens = [...new Set([...TEXT, ...UI].flat())];
+      const c = await colours(page, tokens);
+      const failures: string[] = [];
+      for (const [pairs, least] of [
+        [TEXT, 4.5],
+        [UI, 3]
+      ] as const) {
+        for (const [fore, back] of pairs) {
+          const ratio = contrast(c[fore], c[back]);
+          if (ratio < least) failures.push(`${fore} on ${back}: ${ratio.toFixed(2)}`);
+        }
+      }
+      expect(failures).toEqual([]);
+    });
+  }
+}
+
+test('High contrast turns on from the bottom bar, and is there before the next first paint', async ({
+  page
+}) => {
+  await page.goto('/');
+  const toggle = page.getByRole('contentinfo').getByRole('button', { name: 'High contrast' });
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await toggle.click();
+  await expect(page.locator('html')).toHaveAttribute('data-skin', 'contrast');
+
+  // With the page's own script blocked, only static/mode.js can have put it there.
+  await page.route('**/_app/**/*.js', (route) => route.abort());
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-skin', 'contrast');
+  await page.unroute('**/_app/**/*.js');
+  await page.reload();
+  // Once the page runs, the toggle shows the saved choice, and turns it off.
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await toggle.click();
+  await expect(page.locator('html')).not.toHaveAttribute('data-skin', 'contrast');
+});

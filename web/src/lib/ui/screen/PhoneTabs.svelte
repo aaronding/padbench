@@ -10,6 +10,7 @@
   import Icon from '../Icon.svelte';
   import LanguagePicker from '../LanguagePicker.svelte';
   import ModePicker from '../ModePicker.svelte';
+  import SkinToggle from '../SkinToggle.svelte';
   import Menu from './Menu.svelte';
   import { getScreen, type Tab } from './screen-state.svelte';
   import { TAB_ICONS, TAB_NAMES, shownTabs } from './tabs';
@@ -55,6 +56,7 @@
     {#snippet items(done)}
       <li class="choices">
         <ModePicker compact />
+        <SkinToggle />
         <LanguagePicker />
       </li>
       {#each MORE as [dialog, text] (dialog)}

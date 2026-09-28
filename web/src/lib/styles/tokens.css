@@ -30,7 +30,7 @@
     --windows-close: #c42b1c;
 
     --bg: light-dark(
-      color-mix(in oklab, var(--light-ground), var(--light-ink) 4%),
+      color-mix(in oklab, var(--light-ground), var(--light-ink) 3%),
       var(--dark-ground)
     );
     --surface: light-dark(
@@ -41,17 +41,18 @@
       var(--light-ground),
       color-mix(in oklab, var(--dark-ground), var(--dark-ink) 11%)
     );
+    /* Light mode's edges and secondary text are dark enough that nothing reads as disabled. */
     --border: light-dark(
-      color-mix(in oklab, var(--light-ground), var(--light-ink) 46%),
+      color-mix(in oklab, var(--light-ground), var(--light-ink) 64%),
       color-mix(in oklab, var(--dark-ground), var(--dark-ink) 50%)
     );
     --border-subtle: light-dark(
-      color-mix(in oklab, var(--light-ground), var(--light-ink) 12%),
+      color-mix(in oklab, var(--light-ground), var(--light-ink) 24%),
       color-mix(in oklab, var(--dark-ground), var(--dark-ink) 16%)
     );
     --text: light-dark(var(--light-ink), var(--dark-ink));
     --text-muted: light-dark(
-      color-mix(in oklab, var(--light-ink), var(--light-ground) 30%),
+      color-mix(in oklab, var(--light-ink), var(--light-ground) 20%),
       color-mix(in oklab, var(--dark-ink), var(--dark-ground) 30%)
     );
     --accent: light-dark(var(--light-line), var(--purple));
@@ -78,7 +79,7 @@
       color-mix(in oklab, var(--dark-ground), var(--dark-ink) 14%)
     );
     --pad-edge: light-dark(
-      color-mix(in oklab, var(--light-ground), var(--light-ink) 34%),
+      color-mix(in oklab, var(--light-ground), var(--light-ink) 62%),
       color-mix(in oklab, var(--dark-ground), var(--black) 45%)
     );
     --pad-button: light-dark(
