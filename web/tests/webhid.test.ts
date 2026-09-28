@@ -233,6 +233,36 @@ test('advanced mode is not offered where the browser has no WebHID', async ({ pa
   await expect(page.getByRole('button', { name: /advanced mode/ })).toHaveCount(0);
 });
 
+test('the Polling rate and Motion tiles offer advanced mode, and stand out where it can read', async ({
+  page
+}) => {
+  await fakeWebHid(page);
+  const hid = fakeHid(page);
+  await page.goto('/');
+  await expect(status(page)).toHaveAttribute('data-gamepad', 'live');
+  await page.evaluate(() => (window as unknown as Fakes).fakePad.connect());
+
+  // Through the Gamepad API, each links to advanced mode rather than saying why it cannot.
+  const rate = page.locator('[data-tile="rate"]');
+  const motion = page.locator('[data-tile="motion"]');
+  for (const tile of [rate, motion]) {
+    await expect(tile).toHaveClass(/\bfeatured\b/);
+    await expect(tile.getByRole('button', { name: 'Use advanced mode' })).toBeVisible();
+  }
+  await expect(rate).not.toContainText('Not measurable here');
+  await expect(motion).not.toContainText('Not readable here');
+  await rate.getByRole('button', { name: 'Use advanced mode' }).click();
+  expect(await hid.filters()).toEqual([[{ vendorId: 0x054c, productId: 0x0ce6 }]]);
+
+  // Read in advanced mode, they measure, and still stand out; the others do not.
+  await hid.report(DUALSENSE, 1, usbReport());
+  await expect(tab(page, DUALSENSE, 'WebHID')).toBeVisible();
+  await expect(rate).toContainText(/Hz/);
+  await expect(rate).toHaveClass(/\bfeatured\b/);
+  await expect(motion).toHaveClass(/\bfeatured\b/);
+  await expect(page.locator('[data-tile="chatter"]')).not.toHaveClass(/\bfeatured\b/);
+});
+
 test('a DualSense read in advanced mode shows its presses, its rate and its reports', async ({
   page
 }) => {

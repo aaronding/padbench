@@ -1,9 +1,9 @@
 <!--
-  The toolbar, for the chosen controller (docs/plan.md, Toolbar): one dropdown for how it is drawn,
-  its layout and, for a layout that does not print its own letters, the label set within it, both
-  remembered for the device; Vibrate and the light test, each saying why where it cannot run; and
-  the details panel's button, which shows and hides the panel at every width. On a phone the
-  toolbar sits at the top of the details instead.
+  The chosen controller's tools, a small bar at the top of the stage (docs/plan.md, Pad tools):
+  one dropdown for how it is drawn, its layout and, for a layout that does not print its own
+  letters, the label set within it, both remembered for the device, as wide as the choice it
+  shows; and Vibrate and Light, each saying why where it cannot run, as icons where the stage is
+  narrow. Nothing shows for a device with no drawing.
 -->
 <script lang="ts">
   import { getControllers } from '$lib/input/controllers.svelte';
@@ -13,9 +13,6 @@
   import Icon from '../Icon.svelte';
   import { LAYOUTS, printsOwnLetters, type Layout } from '../pad/layouts';
   import { getScreen } from './screen-state.svelte';
-
-  /** In the details panel on a phone, which needs no button to open itself. */
-  let { inPanel = false }: { inPanel?: boolean } = $props();
 
   const controllers = getControllers();
   const gamepad = getGamepad();
@@ -80,9 +77,9 @@
   }
 </script>
 
-<div class="toolbar" class:in-panel={inPanel}>
-  {#if drawing}
-    {@const { info, drawn } = drawing}
+{#if drawing}
+  {@const { info, drawn } = drawing}
+  <div class="pad-tools">
     <label class="visually-hidden" for="{id}-layout">{m.toolbar_layout()}</label>
     <select
       id="{id}-layout"
@@ -108,7 +105,6 @@
         {/if}
       {/each}
     </select>
-    <span class="spacer"></span>
     {#if !info.keyboard}
       <span class="visually-hidden" id="{id}-vibrate">{vibrateBlocked}</span>
       <button
@@ -116,7 +112,7 @@
         class="tool"
         aria-disabled={vibrateBlocked !== undefined}
         aria-describedby={vibrateBlocked ? `${id}-vibrate` : undefined}
-        title={vibrateBlocked}
+        title={vibrateBlocked ?? m.vibrate()}
         onclick={vibrate}
       >
         <Icon name="vibrate" /><span class="label">{m.vibrate()}</span>
@@ -132,73 +128,30 @@
         <Icon name="bulb" /><span class="label">{m.light_test()}</span>
       </button>
     {/if}
-  {:else}
-    <span class="spacer"></span>
-  {/if}
-  {#if !inPanel}
-    <button
-      type="button"
-      class="icon-button panel-button"
-      aria-label={m.details_panel()}
-      title={m.details_panel()}
-      aria-expanded={screen.panelOpen}
-      aria-controls="details"
-      onclick={() => (screen.panelOpen = !screen.panelOpen)}
-    >
-      <Icon name="panel" />
-    </button>
-  {/if}
-</div>
+  </div>
+{/if}
 
 <style>
   @layer components {
-    /* One row, always as tall as the panel's head beside it, whose line it continues: where it
-       is narrow, the dropdown shrinks and the tools keep only their icons. */
-    .toolbar {
-      grid-area: tool;
-      display: flex;
+    /* A small bar, as wide as what it holds, never across the stage. */
+    .pad-tools {
+      display: inline-flex;
       align-items: center;
-      gap: 8px;
-      block-size: 45px;
-      padding-inline: 12px;
-      border-block-end: 1px solid var(--border-subtle);
-      container-type: inline-size;
+      gap: 6px;
+      max-inline-size: 100%;
+      padding: 4px;
+      border: 1px solid var(--border-subtle);
+      background: var(--surface);
     }
 
-    .pick {
-      flex: 0 1 20rem;
-      min-inline-size: 7rem;
-    }
-
-    @container (max-width: 34rem) {
-      .tool .label {
-        position: absolute;
-        inline-size: 1px;
-        block-size: 1px;
-        overflow: hidden;
-        clip-path: inset(50%);
-        white-space: nowrap;
-      }
-
-      .tool {
-        padding-inline: 8px;
-      }
-    }
-
-    /* In the phone's details it may wrap, having no bar to line up with. */
-    .toolbar.in-panel {
-      flex-wrap: wrap;
-      block-size: auto;
-      padding: 0;
-      border: 0;
-    }
-
-    .spacer {
-      flex: 1;
-    }
-
+    /* As wide as the choice it shows, where the browser can size it so; elsewhere as wide as its
+       longest, but never more than the bar allows. */
     .pick {
       appearance: none;
+      field-sizing: content;
+      flex: 0 1 auto;
+      min-inline-size: 0;
+      max-inline-size: 18rem;
       min-block-size: 32px;
       padding-inline: 10px 28px;
       border: 1px solid var(--border);
@@ -223,10 +176,28 @@
 
     .tool {
       display: inline-flex;
+      flex: none;
       align-items: center;
       gap: 6px;
       min-block-size: 32px;
       padding-inline: 10px;
+    }
+
+    /* On a narrow stage, Vibrate and Light keep only their icons, their names in their tooltips
+       and for screen readers. */
+    @media (max-width: 44.99em) {
+      .tool {
+        padding-inline: 8px;
+      }
+
+      .tool .label {
+        position: absolute;
+        inline-size: 1px;
+        block-size: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
     }
 
     .tool :global(.icon) {
@@ -239,13 +210,6 @@
       color: var(--text-muted);
       border-style: dashed;
       cursor: not-allowed;
-    }
-
-    /* On a phone the toolbar's pickers are in the details instead. */
-    @media (max-width: 44.99em) {
-      .toolbar:not(.in-panel) {
-        display: none;
-      }
     }
   }
 </style>

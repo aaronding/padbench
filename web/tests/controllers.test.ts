@@ -401,7 +401,7 @@ test('two pads of one model are told apart, and each connect is announced', asyn
     /^1 Wireless Controller/,
     /^2 Wireless Controller/,
     '+',
-    'All 2'
+    ''
   ]);
   await expect(
     page.getByRole('heading', { level: 2, name: 'Wireless Controller 1' })
@@ -453,7 +453,8 @@ test('an XInput pad read through the engine shows its rate as state changes', as
   await expect(card.locator('[data-rate]')).toHaveText('State changes: counting…');
   await page.evaluate(() => (window as unknown as Fakes).fakeEngine.rate(212, 'state_changes'));
   await expect(card.locator('[data-rate]')).toHaveText('State changes: 212 a second');
-  await expect(tile).toContainText('212/s');
+  await expect(tile).toContainText('212 Hz');
+  await expect(tile).toContainText('Highest 212 Hz');
   await expect(tile).toContainText('State changes, not reports');
   // XInput passes on no raw reports, and the engine's pads are not WebHID's to stop.
   await expect(card.getByText('Raw reports')).toHaveCount(0);
@@ -1022,12 +1023,21 @@ test('the Motion tile tilts with a DualSense read by the engine, and says why it
   );
   await expect(traces.locator('[data-gyro-range]')).not.toHaveText('±90');
 
-  // Through the Gamepad API, a pad's sensors go unread, and an Xbox pad has none.
+  // Through the Gamepad API, a pad's sensors go unread: where the browser has WebHID, the tiles
+  // offer advanced mode instead; elsewhere they say so. An Xbox pad has none.
   const browser = await context.newPage();
   await fakeGamepads(browser);
   await connectGamepad(browser);
-  await expect(browser.locator('[data-tile="motion"]')).toContainText('Not readable here');
-  await expect(browser.locator('[data-tile="rate"]')).toContainText('Not measurable here');
+  if (await browser.evaluate(() => 'hid' in navigator)) {
+    for (const tile of ['motion', 'rate']) {
+      await expect(
+        browser.locator(`[data-tile="${tile}"]`).getByRole('button', { name: 'Use advanced mode' })
+      ).toBeVisible();
+    }
+  } else {
+    await expect(browser.locator('[data-tile="motion"]')).toContainText('Not readable here');
+    await expect(browser.locator('[data-tile="rate"]')).toContainText('Not measurable here');
+  }
   const xbox = await context.newPage();
   await fakeGamepads(xbox, XBOX_360);
   await connectGamepad(xbox);

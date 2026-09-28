@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DeviceInfo, DeviceState } from '$lib/input/contract';
 import { Controller } from '$lib/input/controllers.svelte';
-import { DRAWN_KEY, Screen, readChoices } from './screen-state.svelte';
+import { DRAWN_KEY, Screen, TOGETHER_US, readChoices } from './screen-state.svelte';
 
 function device(id: string, extra: Partial<DeviceInfo> = {}): Controller {
   const info: DeviceInfo = {
@@ -26,6 +26,58 @@ function memory(entries: Record<string, string> = {}) {
     setItem: (key: string, value: string) => void map.set(key, value)
   };
 }
+
+describe('Screen, following the presses', () => {
+  const ids = ['a', 'b', 'c'];
+
+  it('chooses the controller pressed', () => {
+    const screen = new Screen();
+    screen.sync([device('a'), device('b')]);
+    screen.pressed('b', 1_000, ids);
+    expect(screen.chosen).toBe('b');
+    expect(screen.all).toBe(false);
+  });
+
+  it('shows them all when two are pressed close together, and keeps All', () => {
+    const screen = new Screen();
+    screen.sync([device('a'), device('b')]);
+    screen.pressed('a', 0, ids);
+    screen.pressed('b', TOGETHER_US / 2, ids);
+    expect(screen.all).toBe(true);
+    // One pad on its own later leaves All as it is.
+    screen.pressed('a', 10 * TOGETHER_US, ids);
+    expect(screen.all).toBe(true);
+  });
+
+  it('chooses the later one when the presses are far apart', () => {
+    const screen = new Screen();
+    screen.sync([device('a'), device('b')]);
+    screen.pressed('a', 0, ids);
+    screen.pressed('b', TOGETHER_US * 2, ids);
+    expect(screen.chosen).toBe('b');
+    expect(screen.all).toBe(false);
+  });
+
+  it('follows nothing when turned off', () => {
+    const screen = new Screen();
+    screen.sync([device('a'), device('b')]);
+    screen.follow = false;
+    screen.pressed('b', 0, ids);
+    screen.pressed('a', 1, ids);
+    expect(screen.chosen).toBe('a');
+    expect(screen.all).toBe(false);
+  });
+
+  it('chooses the one left when a controller goes, out of All', () => {
+    const screen = new Screen();
+    const [a, b] = [device('a'), device('b')];
+    screen.sync([a, b]);
+    screen.showAll();
+    screen.sync([b]);
+    expect(screen.chosen).toBe('b');
+    expect(screen.all).toBe(false);
+  });
+});
 
 describe('Screen, choosing a controller', () => {
   it('chooses the first controller to connect, and keeps it as others come', () => {

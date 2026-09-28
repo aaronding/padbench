@@ -9,14 +9,19 @@
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { getControllers } from '$lib/input/controllers.svelte';
   import { m } from '$lib/paraglide/messages.js';
   import Brand from '../Brand.svelte';
   import { openDialog } from '../dialogs/dialogs';
   import Icon from '../Icon.svelte';
   import KeyboardToggle from '../KeyboardToggle.svelte';
   import ControllerTabs from './ControllerTabs.svelte';
+  import { getScreen } from './screen-state.svelte';
   import WindowControls from './WindowControls.svelte';
   import { inApp, pressOnTitleBar, windowControl } from './window';
+
+  const controllers = getControllers();
+  const screen = getScreen();
 
   /** Inside the app, where this bar is the window's title bar. Known once the page runs, since
    * pages are prerendered for the website and the app alike. */
@@ -45,8 +50,13 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <header class="top" onmousedown={press}>
   <Brand />
+  <span class="divider" aria-hidden="true"></span>
   <ControllerTabs />
-  <KeyboardToggle />
+  <!-- Keyboard mode waits on how it should be offered (docs/plan.md, Keyboard source): until then
+       its toggle shows only with the debugging details. -->
+  {#if controllers.details}
+    <KeyboardToggle />
+  {/if}
   <span class="spacer"></span>
   {#if windows}
     <button type="button" class="get-app" aria-haspopup="dialog" onclick={() => openDialog('app')}>
@@ -55,6 +65,17 @@
       <span class="short">{m.get_app_short()}</span>
     </button>
   {/if}
+  <button
+    type="button"
+    class="icon-button panel-button"
+    aria-label={m.details_panel()}
+    title={m.details_panel()}
+    aria-expanded={screen.panelOpen}
+    aria-controls="details"
+    onclick={() => (screen.panelOpen = !screen.panelOpen)}
+  >
+    <Icon name="panel" />
+  </button>
   {#if app}
     <WindowControls />
   {/if}
@@ -76,9 +97,24 @@
       user-select: none;
     }
 
+    /* The wordmark stands apart from the tabs, which are the pads'. */
+    .divider {
+      flex: none;
+      inline-size: 1px;
+      block-size: 24px;
+      margin-inline: 6px;
+      background: var(--border-subtle);
+    }
+
     .spacer {
       flex: 1;
       align-self: stretch;
+    }
+
+    /* Pressed while the panel shows, as a toggle is. */
+    .panel-button[aria-expanded='true'] {
+      border-color: var(--accent);
+      background: var(--accent-soft);
     }
 
     /* Get the Windows app: a standing accent button, as the notice's action is. */
@@ -119,9 +155,15 @@
         --gutter: 8px;
       }
 
-      /* Not on a phone, which cannot run it. */
-      .get-app {
+      /* Not on a phone, which cannot run it; nor the panel's button, since the tabs along the
+         bottom open the details there. */
+      .get-app,
+      .panel-button {
         display: none;
+      }
+
+      .divider {
+        margin-inline: 2px;
       }
     }
   }

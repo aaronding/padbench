@@ -1,10 +1,10 @@
 <!--
   The tester's one screen (docs/plan.md, The screen), laid out like an app's window rather than a
-  long page: the top bar, the toolbar, the stage, the details panel and the status bar, in a grid
-  that fills the window with no page scroll, where only the details panel and dialogs scroll
-  inside themselves. From 45em the panel is docked beside the stage, narrower below 75em, and the
-  toolbar's button hides it; below 45em is the phone layout, one column with tabs along the
-  bottom. A window
+  long page: the top bar, the stage, the details panel and the status bar, in a grid that fills
+  the window with no page scroll, where only the details panel and dialogs scroll inside
+  themselves. From 45em the panel is docked beside the stage, narrower below 75em, and the top
+  bar's button hides it; below 45em is the phone layout, one column with tabs along the bottom. A
+  window
   too short for that, as at 400% zoom, gets the same parts in a page that scrolls, as WCAG's
   reflow rule asks.
 -->
@@ -21,7 +21,6 @@
   import { Screen, setScreen } from './screen-state.svelte';
   import Stage from './Stage.svelte';
   import StatusBar from './StatusBar.svelte';
-  import Toolbar from './Toolbar.svelte';
   import TopBar from './TopBar.svelte';
 
   const controllers = getControllers();
@@ -43,17 +42,24 @@
     })
   );
 
-  // "Select the controller you press": each press from then on chooses its controller. Only a
-  // press runs this, so switching it on does not jump to one pressed before.
+  // "Select the controller you press": a press chooses its controller, or presses on two show
+  // them all (see Screen.pressed). Only a press runs this, so switching it on does not jump to
+  // one pressed before.
   $effect(() => {
     const press = controllers.lastPress;
-    if (press && untrack(() => screen.follow)) screen.choose(press.device);
+    if (!press) return;
+    untrack(() =>
+      screen.pressed(
+        press.device,
+        press.t,
+        controllers.shown.map((c) => c.info.id)
+      )
+    );
   });
 </script>
 
 <div class="screen" class:panel-closed={!screen.panelOpen} data-section={screen.section}>
   <TopBar />
-  <Toolbar />
   <Stage />
   <DetailsPanel />
   <StatusBar />
@@ -68,10 +74,9 @@
     .screen {
       display: grid;
       grid-template-columns: minmax(0, 1fr) clamp(20rem, 28vw, 26rem);
-      grid-template-rows: auto auto minmax(0, 1fr) auto;
+      grid-template-rows: auto minmax(0, 1fr) auto;
       grid-template-areas:
         'top top'
-        'tool panel'
         'stage panel'
         'status status';
       min-block-size: 100dvh;
@@ -97,7 +102,6 @@
       grid-template-columns: minmax(0, 1fr);
       grid-template-areas:
         'top'
-        'tool'
         'stage'
         'status';
     }
