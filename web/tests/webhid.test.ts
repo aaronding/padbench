@@ -188,13 +188,13 @@ async function openTab(page: Page, name: string): Promise<void> {
   await page.getByRole('tab', { name, exact: true }).click();
 }
 
-/** A controller's tab, read through advanced mode or not. */
+/** A controller's tab, read through advanced mode or not, by the full name in its tooltip. */
 function tab(page: Page, name: string, via: 'Gamepad API' | 'WebHID') {
   const tabs = page.getByRole('navigation', { name: 'Controllers' }).getByRole('button');
   const advanced = 'read in advanced mode';
   return (
     via === 'WebHID' ? tabs.filter({ hasText: advanced }) : tabs.filter({ hasNotText: advanced })
-  ).filter({ hasText: name });
+  ).and(page.locator(`[title^="${name}"]`));
 }
 
 test('advanced mode is offered where the browser has WebHID, and reads in a worker', async ({

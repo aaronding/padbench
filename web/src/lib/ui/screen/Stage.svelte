@@ -279,10 +279,13 @@
       container-type: inline-size;
     }
 
+    /* The drawing with what is drawn on it, the trigger meters, the connection and battery and
+       the motion note, is not for selecting (see base.css). */
     .frame {
       position: relative;
       inline-size: min(100cqi, 62.5rem);
       container-type: inline-size;
+      user-select: none;
     }
 
     .circle {

@@ -32,10 +32,32 @@ export function nameOf(controller: Controller, controllers: Controllers): string
   );
 }
 
-/** A controller's name without its number, for its tab, which shows its place instead. */
+/** Words that end most pads' names and tell one from another by nothing: "DualSense Wireless
+ * Controller" is the DualSense. */
+const GENERIC = /(?:(?:^|\s+)(?:wireless|wired|controller|gamepad))+$/i;
+
+/** A name without the generic words at its end, where what is left still names the pad: at least
+ * four characters, so "Pro Controller" and Sony's "Wireless Controller" stay whole. */
+export function shortened(name: string): string {
+  const short = name.replace(GENERIC, '');
+  return short.length >= 4 ? short : name;
+}
+
+/** A controller's name for its tab, which shows its place instead of its number and has room for
+ * little: without the generic words at its end (see shortened). Its full name is in its details
+ * and its tab's tooltip. */
 export function shortNameOf(controller: Controller): string {
   const { info } = controller;
-  return title(info.name, info.reported?.xinput === true, controller.number, false, info.keyboard);
+  if (info.keyboard || info.name === undefined) {
+    return title(
+      info.name,
+      info.reported?.xinput === true,
+      controller.number,
+      false,
+      info.keyboard
+    );
+  }
+  return shortened(info.name);
 }
 
 /** A control's label, by its id, in the label set the device is drawn with. */

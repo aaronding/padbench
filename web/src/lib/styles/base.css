@@ -42,6 +42,16 @@
     }
   }
 
+  /* Controls are for pressing and drawings for watching, not for copying: a drag or Select All
+     passes over them, and the numbers, names and text around them stay selectable. */
+  button,
+  select,
+  summary,
+  [role='tab'],
+  .pad-frame {
+    user-select: none;
+  }
+
   button:disabled {
     border-style: dashed;
     color: var(--text-muted);

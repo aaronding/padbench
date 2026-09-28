@@ -139,6 +139,7 @@
       border-block-start: 1px solid var(--border-subtle);
       font-size: 12px;
       color: var(--text-muted);
+      user-select: none;
     }
 
     .spacer {

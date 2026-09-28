@@ -1,5 +1,5 @@
 <!--
-  A tab for each controller (docs/plan.md, Top bar): its place, its name, a chip mark when
+  A tab for each controller (docs/plan.md, Top bar): its place, its short name, a chip mark when
   advanced mode reads it, and its lamp, which lights while any of its controls is held. Four fit
   where the details panel is docked and two below, then "+N" holds the rest, whose lamp lights
   when any of them is pressed, then All, which draws every controller at once. The chosen tab's
