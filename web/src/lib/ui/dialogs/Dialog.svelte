@@ -1,8 +1,9 @@
 <!--
   A dialog over the screen: a native <dialog> opened with showModal(), so focus, Escape and the
-  backdrop come from the browser (docs/plan.md, Dialogs). It enters with a scan line and corner
-  brackets, drawn with keyframes, since the minimum browsers lack @starting-style, and leaves the
-  same way, reversed. The close button, Escape and a press on the backdrop ask `onclose` to close
+  backdrop come from the browser (docs/plan.md, Dialogs). It is a see-through pane over the
+  blurred screen, which switches on and off like an old screen: on, a point grows to a bright line
+  and the line opens to the pane, in a quarter of a second, as scan lines fade; off, the same in
+  reverse. The motion is drawn with keyframes, since the minimum browsers lack @starting-style. The close button, Escape and a press on the backdrop ask `onclose` to close
   it, which the screen does by going back in history (see dialogs.ts); `open` turning false, as
   it does on Back, closes it at once. The app shows it in its own window, never a new one; on a
   phone it fills the screen.
@@ -97,8 +98,7 @@
        prerendered, so their text is in their own pages' HTML. -->
   {#if open || closing}
     <div class="frame cut">
-      <span class="brackets" aria-hidden="true"></span>
-      <span class="scan" aria-hidden="true"></span>
+      <span class="scanlines" aria-hidden="true"></span>
       <div class="head">
         <h2 {id}>{title}</h2>
         {#if address}
@@ -143,6 +143,7 @@
 
     .dialog::backdrop {
       background: var(--scrim);
+      backdrop-filter: blur(2px);
     }
 
     .dialog[open]::backdrop {
@@ -150,67 +151,50 @@
     }
 
     .dialog.closing::backdrop {
-      animation: scrim-out 180ms ease both;
+      animation: scrim-out 260ms ease both;
     }
 
+    /* A translucent pane: its fill lets the screen show through, blurred. No filter, opacity or
+       clip-path stays on the frame once it is open, since any of them would cut the blur off from
+       the screen behind; the animations fill backwards only, for that. */
     .frame {
       --c: 14px;
-      --cut-fill: var(--surface-raised);
+      --cut-fill: color-mix(in oklab, var(--surface-raised) 58%, transparent);
       --cut-line: color-mix(in oklab, var(--accent), var(--border) 35%);
       display: grid;
       grid-template-rows: auto minmax(0, 1fr) auto;
       max-block-size: min(85dvh, 48rem);
-      filter: drop-shadow(0 18px 40px var(--shadow));
+    }
+
+    .frame::after {
+      -webkit-backdrop-filter: blur(12px) saturate(1.3);
+      backdrop-filter: blur(12px) saturate(1.3);
     }
 
     .dialog[open] .frame {
-      animation: frame-in 420ms cubic-bezier(0.2, 0.75, 0.15, 1) both;
+      animation: crt-on 240ms cubic-bezier(0.1, 0.6, 0.4, 1) backwards;
     }
 
     .dialog.closing .frame {
-      animation: frame-out 190ms cubic-bezier(0.5, 0, 0.9, 0.4) both;
+      animation: crt-off 260ms cubic-bezier(0.6, 0, 0.9, 0.3) both;
     }
 
-    /* Corner brackets, which spread out from the middle as the frame opens. */
-    .brackets {
-      --b: var(--accent);
-      --l: 18px;
+    /* Scan lines over the pane, drifting down as they fade. */
+    .scanlines {
       position: absolute;
-      inset: -5px;
+      inset: 0;
       z-index: 1;
       pointer-events: none;
-      background:
-        linear-gradient(var(--b), var(--b)) top left / var(--l) 2px no-repeat,
-        linear-gradient(var(--b), var(--b)) top left / 2px var(--l) no-repeat,
-        linear-gradient(var(--b), var(--b)) bottom right / var(--l) 2px no-repeat,
-        linear-gradient(var(--b), var(--b)) bottom right / 2px var(--l) no-repeat;
-      opacity: 0.9;
-    }
-
-    .dialog[open] .brackets {
-      animation: brackets-in 520ms cubic-bezier(0.2, 0.75, 0.15, 1) both;
-    }
-
-    /* A scan line, which sweeps down once as the frame opens. */
-    .scan {
-      position: absolute;
-      inset-inline: 1px;
-      inset-block-start: 0;
-      z-index: 1;
-      block-size: 36px;
-      pointer-events: none;
-      background: linear-gradient(
+      background: repeating-linear-gradient(
         180deg,
-        transparent,
-        color-mix(in oklab, var(--accent), transparent 72%) 70%,
-        var(--accent) 96%,
-        transparent
+        transparent 0 2px,
+        color-mix(in oklab, var(--accent), transparent 70%) 2px 3px
       );
       opacity: 0;
     }
 
-    .dialog[open] .scan {
-      animation: scan 620ms 140ms cubic-bezier(0.4, 0, 0.2, 1) both;
+    .dialog[open] .scanlines {
+      animation: scanlines 420ms 120ms linear both;
     }
 
     .head {
@@ -254,8 +238,9 @@
       line-height: 1.5;
     }
 
+    /* The contents come up as the pane opens. */
     .body > :global(*) {
-      animation: content-in 300ms 200ms ease both;
+      animation: content-in 160ms 140ms ease backwards;
     }
 
     .foot {
@@ -284,23 +269,19 @@
         block-size: 100dvh;
         max-block-size: 100dvh;
       }
-
-      .brackets {
-        inset: 6px;
-      }
     }
 
+    /* Where the system asks for less motion, a plain fade, in and out. */
     @media (prefers-reduced-motion: reduce) {
-      .dialog[open] .frame,
-      .dialog.closing .frame {
-        animation: fade 120ms ease both;
+      .dialog[open] .frame {
+        animation: fade 140ms ease backwards;
       }
 
       .dialog.closing .frame {
-        animation-direction: reverse;
+        animation: fade-out 140ms ease both;
       }
 
-      .dialog[open] :is(.brackets, .scan),
+      .dialog[open] .scanlines,
       .body > :global(*) {
         animation: none;
       }
@@ -318,91 +299,56 @@
       }
     }
 
-    /* The frame opens from a point to a thin line, then to its full height. The polygons reach
-       60px past the frame, so its brackets and shadow are never clipped once open. */
-    @keyframes frame-in {
+    /* An old screen switching on: a point, a bright line across, then the whole pane. */
+    @keyframes crt-on {
       0% {
-        clip-path: polygon(50% 50%, 50% 50%, 50% 50%, 50% 50%);
+        transform: scale(0, 0.006);
         opacity: 0;
-      }
-
-      32% {
-        clip-path: polygon(
-          -60px calc(50% - 1px),
-          calc(100% + 60px) calc(50% - 1px),
-          calc(100% + 60px) calc(50% + 1px),
-          -60px calc(50% + 1px)
-        );
-        opacity: 1;
-      }
-
-      100% {
-        clip-path: polygon(
-          -60px -60px,
-          calc(100% + 60px) -60px,
-          calc(100% + 60px) calc(100% + 60px),
-          -60px calc(100% + 60px)
-        );
-        opacity: 1;
-      }
-    }
-
-    @keyframes frame-out {
-      0% {
-        clip-path: polygon(
-          -60px -60px,
-          calc(100% + 60px) -60px,
-          calc(100% + 60px) calc(100% + 60px),
-          -60px calc(100% + 60px)
-        );
-        opacity: 1;
-      }
-
-      65% {
-        clip-path: polygon(
-          -60px calc(50% - 1px),
-          calc(100% + 60px) calc(50% - 1px),
-          calc(100% + 60px) calc(50% + 1px),
-          -60px calc(50% + 1px)
-        );
-        opacity: 1;
-      }
-
-      100% {
-        clip-path: polygon(50% 50%, 50% 50%, 50% 50%, 50% 50%);
-        opacity: 0;
-      }
-    }
-
-    @keyframes brackets-in {
-      0% {
-        inset: 45%;
-        opacity: 0;
+        filter: brightness(3);
       }
 
       40% {
+        transform: scale(1, 0.006);
         opacity: 1;
+        filter: brightness(2.5);
       }
 
       100% {
-        inset: -5px;
-        opacity: 0.9;
+        transform: none;
+        opacity: 1;
+        filter: none;
       }
     }
 
-    @keyframes scan {
+    /* An old screen switching off: squeezed to a bright line, then to a point. */
+    @keyframes crt-off {
       0% {
+        transform: none;
         opacity: 1;
-        inset-block-start: 0;
       }
 
-      90% {
+      55% {
+        transform: scale(1, 0.006);
         opacity: 1;
+        filter: brightness(2.5);
+      }
+
+      100% {
+        transform: scale(0, 0.006);
+        opacity: 0;
+        filter: brightness(3);
+      }
+    }
+
+    @keyframes scanlines {
+      0% {
+        opacity: 1;
+        background-position: 0 0;
       }
 
       100% {
         opacity: 0;
-        inset-block-start: calc(100% - 36px);
+        background-position: 0 24px;
       }
     }
 
@@ -415,6 +361,12 @@
 
     @keyframes fade {
       from {
+        opacity: 0;
+      }
+    }
+
+    @keyframes fade-out {
+      to {
         opacity: 0;
       }
     }

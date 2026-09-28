@@ -48,48 +48,79 @@ test('/about and /privacy are prerendered, and open with their dialog', async ({
   await expect(page).toHaveTitle('PadBench');
 });
 
-test('Settings opens on a shallow route: the address stays, and Back closes it', async ({
+test('Feedback opens on a shallow route: the address stays, and Back closes it', async ({
   page
 }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Settings' }).click();
-  const settings = page.getByRole('dialog', { name: 'Settings' });
-  await expect(settings).toBeVisible();
+  const open = () =>
+    page.getByRole('contentinfo').getByRole('button', { name: 'Feedback' }).click();
+  await open();
+  const feedback = page.getByRole('dialog', { name: 'Send feedback' });
+  await expect(feedback).toBeVisible();
   await expect(page).toHaveURL(/\/$/);
   await page.goBack();
-  await expect(settings).toBeHidden();
+  await expect(feedback).toBeHidden();
 
   // A press on the backdrop closes it too.
-  await page.getByRole('button', { name: 'Settings' }).click();
-  await expect(settings).toBeVisible();
+  await open();
+  await expect(feedback).toBeVisible();
   await page.mouse.click(5, 5);
-  await expect(settings).toBeHidden();
+  await expect(feedback).toBeHidden();
 });
 
-test('Feedback shows the address and the test details, and sends nothing', async ({ page }) => {
+test('Feedback fills in an email to send, shows the test details, and posts nothing', async ({
+  page
+}) => {
   const posts: string[] = [];
   page.on('request', (request) => {
     if (request.method() !== 'GET') posts.push(request.url());
   });
   await page.goto('/');
   await page.getByRole('contentinfo').getByRole('button', { name: 'Feedback' }).click();
-  const feedback = page.getByRole('dialog', { name: 'Feedback' });
+  const feedback = page.getByRole('dialog', { name: 'Send feedback' });
+  await feedback.getByRole('radio', { name: 'An idea' }).check();
+  await feedback.getByRole('textbox', { name: 'What happened' }).fill('Show the dead zone.');
+  await feedback.getByRole('textbox', { name: /Your email/ }).fill('me@example.com');
+  await feedback.getByText('What the test details are').click();
+  await expect(feedback.locator('[data-test-details]')).toContainText('PadBench 0.1.0');
+  await expect(feedback.locator('[data-test-details]')).toContainText('No controller connected.');
+
+  const send = feedback.getByRole('link', { name: 'Send feedback' });
+  const body = async () => {
+    const href = (await send.getAttribute('href'))!;
+    expect(href.startsWith('mailto:contact@padbench.com?')).toBe(true);
+    const query = new URLSearchParams(href.slice(href.indexOf('?') + 1));
+    return [query.get('subject'), query.get('body')];
+  };
+  const [subject, first] = await body();
+  let text = first;
+  expect(subject).toBe('PadBench feedback: An idea');
+  expect(text).toContain('Show the dead zone.');
+  expect(text).toContain('Reply to: me@example.com');
+  expect(text).toContain('No controller connected.');
+  // Without the test details, only what was written.
+  await feedback.getByRole('checkbox', { name: 'Include the test details' }).uncheck();
+  [, text] = await body();
+  expect(text).not.toContain('No controller connected.');
+
+  // Or by hand: the address.
   await expect(feedback.getByRole('link', { name: 'contact@padbench.com' })).toHaveAttribute(
     'href',
     'mailto:contact@padbench.com'
   );
-  await expect(feedback.locator('[data-test-details]')).toContainText('PadBench 0.1.0');
-  await expect(feedback.locator('[data-test-details]')).toContainText('No controller connected.');
   expect(posts).toEqual([]);
 });
 
-test('on a phone, the top bar menu opens About, Privacy, Feedback and Settings', async ({
+test("on a phone, the tabs' More holds the mode and the language, and opens the dialogs", async ({
   page
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Menu' }).click();
-  await page.getByRole('button', { name: 'Privacy' }).click();
+  await page.getByRole('button', { name: 'More' }).click();
+  const more = page.locator('nav.phone-tabs');
+  await expect(more.getByRole('group', { name: 'Mode' })).toBeVisible();
+  await expect(more.getByRole('combobox', { name: 'Language' })).toBeVisible();
+  await more.getByRole('button', { name: 'Privacy' }).click();
   const privacy = page.getByRole('dialog', { name: 'Privacy' });
   await expect(privacy).toBeVisible();
   // The dialog fills the screen.
@@ -97,4 +128,19 @@ test('on a phone, the top bar menu opens About, Privacy, Feedback and Settings',
   expect(Math.round(box.width)).toBe(390);
   await page.goBack();
   await expect(privacy).toBeHidden();
+});
+
+test('the bottom bar holds the mode and the language, and there is no Settings', async ({
+  page
+}) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Settings' })).toHaveCount(0);
+  await expect(
+    page.getByRole('contentinfo').getByRole('combobox', { name: 'Language' })
+  ).toHaveValue('en');
+  const bar = page.getByRole('contentinfo');
+  await bar.getByRole('button', { name: 'Dark' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-mode', 'dark');
+  await expect(bar.getByRole('button', { name: 'Dark' })).toHaveAttribute('aria-pressed', 'true');
 });

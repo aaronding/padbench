@@ -1137,11 +1137,19 @@ widths, and with each source; this section is what it settled.
 - **Still while it reads.** The drawing's size comes from the window alone: the stick circles
   have a fixed width and the tiles a fixed height, whatever their numbers say, so a press or a
   moving stick never resizes or moves the drawing.
-- **Three widths.** From 75em the details panel is docked on the right. From 45em to 75em it
-  opens over the stage from its button in the toolbar. Below 45em is the phone layout: one
+- **Three widths.** From 75em the details panel is docked on the right, and its button in the
+  toolbar hides it, giving the stage its column. From 45em to 75em it opens over the stage from
+  the same button. Below 45em is the phone layout: one
   column, with the drawing, the stick circles and the tiles as an Overview, and tabs along the
-  bottom for the Overview and each of the details panel's tabs. The top bar keeps the logo, a
-  controller picker and a menu with Settings, the language, Feedback, About and Privacy.
+  bottom for the Overview, each of the details panel's tabs, and More, whose menu holds what the
+  hidden status bar would: the mode, the language, Feedback, About and Privacy. The top bar keeps the logo and
+  a controller picker.
+- **The top bar is the controllers', the bottom bar padbench's.** Everything about the pads
+  (their tabs, All, keyboard mode) is at the top; the mode, the language, About, Feedback and
+  Privacy are at the bottom.
+- **No Settings dialog.** Each setting sits where it applies: the mode and the language in the
+  bottom bar, with the skin beside the mode once High contrast exists; the motion check's note in
+  the Motions list; Open recording in the bottom bar once recordings exist.
 - **Right to left:** every margin, padding and position is a logical property, so Arabic and
   Hebrew mirror the screen. The drawing and the stick circles stay left to right (see Controller
   drawings).
@@ -1164,20 +1172,26 @@ widths, and with each source; this section is what it settled.
 - **Keyboard mode's toggle** (see Keyboard source) ends the row of tabs. On, the keyboard is a
   controller like any other, with a tab of its own, chosen as it comes; its key mapping, and in a
   browser its test area, are in its Device tab.
-- **Get the Windows app,** on the website on Windows only: a standing accent button that opens a
-  dialog with the Microsoft Store and the installer. Not in the app, and not on other systems or
-  on phones.
-- **The language and Settings,** at the end.
+- **Get the Windows app,** on the website on Windows only: a standing accent button at the bar's
+  end, since the app reads the pads better still, that opens a dialog with what the app adds, the
+  Microsoft Store and the installer, which say they come with the first release until it is out.
+  Not in the app, and not on other systems or on phones.
 - **In the app, the window's buttons** end the bar, which is the window's title bar (see Desktop).
 
 ### Toolbar
 
-The layout picker, the label set (Xbox, PlayStation or Nintendo, hidden for layouts that print
-their own letters), Vibrate, the light test (disabled where the source cannot write to the pad,
-saying why), and the details panel's button. On a phone they move into the Device tab.
+One dropdown for how the pad is drawn: each layout, and within a layout that does not print its
+own letters, one option for each label set ("Pad · PlayStation"), grouped under the layout.
+Then Vibrate and the light test, each shown where it cannot run, with the reason as its tooltip
+and description: Vibrate rumbles a pad through the Gamepad API where the browser gives it an
+actuator, and comes to advanced mode and the app with their writes, as the light test does. Last,
+the details panel's button, which shows and hides the panel at every width; docked, the stage
+takes its column. On a phone they move into the Device tab.
 
 ### The stage
 
+- **With no controller,** an empty pad's outline, dashed and faint, stands where one will be
+  drawn, with what to do under it.
 - **The drawing** (see Controller drawings), as large as the stage allows, with a **stick
   circle** on each side for a pad with sticks. One circle per stick shows both axes at once: the
   gate as the stick is rotated along its edge, traced in 72 sectors, the spread at rest, and the
@@ -1196,7 +1210,11 @@ saying why), and the details panel's button. On a phone they move into the Devic
   Not right?"); advanced mode, for a pad WebHID can read in this browser; then the Windows app,
   where the browser falls short for this very pad: an Xbox pad, or any pad in a browser without
   WebHID. "+n more" says others wait, and "Not now" hides any but the first, remembered in local
-  storage.
+  storage. "Not now" is an X at the far end of the message's line, named "Not now" for screen
+  readers; the action to take sits under the message, at its start, so one is never pressed for
+  the other.
+- **Cut corners** mark the stage's cards, the tiles and the notices, as they do the dialogs: the
+  top's start and the bottom's end are cut, drawn on the card's pseudo-elements.
 
 ### Tiles
 
@@ -1241,28 +1259,33 @@ Its tabs, in order:
   have something to say: the input source when it needs attention (the app's engine starting,
   restarting or failed; the Gamepad API needs no label), the motions found, and the debugging
   details, with a button that hides them.
-- **On the right,** About and Feedback. The version is in About.
+- **On the right,** what is about padbench rather than the pads: the mode as three small icons
+  (Auto, Light, Dark), the language as a dropdown of every language padbench is translated into,
+  each named in itself, About and Feedback. The version is in About.
 
 ### Dialogs
 
 - **Native `<dialog>`,** opened with `showModal()`, so focus, Escape and the backdrop come from the
-  browser. They enter with a scan line and corner brackets, drawn with keyframes, since the
-  minimum browsers lack `@starting-style`. The app shows the same dialogs in its own window,
-  never a new one.
+  browser. The app shows the same dialogs in its own window, never a new one.
+- **A see-through pane** over the screen, which shows through it blurred, under a light scrim,
+  with its corners cut and its outline drawn as a ring, so the fill alone tints it.
+- **Like an old screen switching on and off:** a dialog opens in a quarter of a second, from a
+  point to a bright line across and then to the whole pane, as scan lines fade; it closes the
+  same way in reverse. Keyframes draw it, since the minimum browsers lack `@starting-style`, and
+  where the system asks for less motion it only fades.
 - **Addresses:** About and Privacy keep their own, padbench.com/about and /privacy, prerendered for
   search engines and the Microsoft Store listing, and open as dialogs over the tester, which stays
   as it was beneath them. The others use shallow routing, so Back closes them. The close button,
   Escape and the backdrop go back too; someone who arrived at /about directly goes on to the
   tester instead. A dialog's contents are in the page only while it is open, so the prerendered
   /about and /privacy carry their own text and the tester's page carries none.
-- **The set:** About (what padbench is, the versions, contact@padbench.com, the donation link once
-  it is added, the third-party notices, and in the app the update check); Privacy; Settings
-  (mode, skin, language, the motion check's switch, Open recording); Feedback (see Feedback); Get
-  the Windows app; Input sources, the source's details, which a status bar chip opens; Motions;
-  the light test. Until the Worker's endpoint, Feedback gives the address to write to and the
-  test details to paste in, shown in full, and sends nothing.
-- **On a phone** a dialog fills the screen, and since the status bar is hidden, the top bar's
-  menu holds Settings, Feedback, About and Privacy.
+- **The set:** About, kept short (what padbench is in a line, the versions, contact@padbench.com,
+  the donation link once it is added, the third-party notices folded away, and in the app the
+  update check); Privacy; Feedback (see
+  Feedback); Get the Windows app; Input sources, the source's details, which a status bar chip
+  opens; Motions; the light test.
+- **On a phone** a dialog fills the screen, and since the status bar is hidden, More, at the end
+  of the tabs along the bottom, holds the mode, the language, Feedback, About and Privacy.
 
 ### Hidden things
 
@@ -1284,7 +1307,7 @@ Its tabs, in order:
   find; then a short note on the drawing names it ("623 + ✕ · DP · 7 frames") for three seconds,
   and "Motions n/12" stays in the status bar. It opens the list of motions: the found ones with
   how often, the last and the best frame count, and the rest as question marks. The motions are
-  read for a player facing right, or left from that list, and a switch in Settings turns the note
+  read for a player facing right, or left from that list, where a switch also turns the note
   off. Through the Gamepad API a quick motion can fall between polls, so the check can miss one
   there, never invent one. Its matcher is the one the input check builds on (see Later), and once
   the input check exists, the list links to it.
@@ -1600,7 +1623,9 @@ design is below; the Worker's destination address is chosen when it is built.
   controller" (see Spec sheets).
 - **Two ways to send it:** Send, which posts it to padbench.com, or copy the details and email
   them to contact@padbench.com, the public address, which Cloudflare Email Routing forwards to the
-  developer. The dialog offers both.
+  developer. The dialog offers both, split by "or". Until the endpoint exists, Send opens the
+  person's own email app with the form filled in, addressed to contact@padbench.com, so nothing
+  leaves until they send that email.
 - **A small Cloudflare Worker** at `/api/feedback` receives it. That endpoint and `/api/report`
   are the site's only server code, and they stay on padbench.com, so no third-party form service
   sees what they receive. The Worker forwards each message to the developer's email through

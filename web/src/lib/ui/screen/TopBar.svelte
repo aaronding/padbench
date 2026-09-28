@@ -1,20 +1,20 @@
 <!--
-  The top bar: the logo and the name, a tab for each controller with "+N" and All, keyboard mode's
-  toggle, and Settings, which on a phone is a menu with Feedback, About and Privacy too
-  (docs/plan.md, Top bar). In the app it is the window's title bar as well, since the window has
-  no system one: a press on its empty space drags the window, a double click maximises or
-  restores it, and the window's own buttons end it. On a phone the logo stands alone and the tabs
-  become a picker.
+  The top bar, which holds what is about the controllers alone (docs/plan.md, Top bar): the logo
+  and the name, a tab for each controller with "+N" and All, keyboard mode's toggle, and on the
+  website on Windows, Get the Windows app, which reads them better still. The mode, the language,
+  About and Feedback are in the bottom bar. In the app it is the window's title bar as well,
+  since the window has no system one: a press on its empty space drags the window, a double click
+  maximises or restores it, and the window's own buttons end it. On a phone the logo stands alone
+  and the tabs become a picker.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
   import { m } from '$lib/paraglide/messages.js';
   import Brand from '../Brand.svelte';
+  import { openDialog } from '../dialogs/dialogs';
   import Icon from '../Icon.svelte';
   import KeyboardToggle from '../KeyboardToggle.svelte';
-  import { openDialog } from '../dialogs/dialogs';
   import ControllerTabs from './ControllerTabs.svelte';
-  import Menu from './Menu.svelte';
   import WindowControls from './WindowControls.svelte';
   import { inApp, pressOnTitleBar, windowControl } from './window';
 
@@ -22,15 +22,12 @@
    * pages are prerendered for the website and the app alike. */
   let app = $state(false);
 
-  const PHONE_MENU = [
-    ['settings', m.settings],
-    ['feedback', m.feedback],
-    ['about', m.about],
-    ['privacy', m.privacy_title]
-  ] as const;
+  /** On the website on Windows, where Get the Windows app is offered. */
+  let windows = $state(false);
 
   onMount(() => {
     app = inApp();
+    windows = !app && /\bWindows\b/.test(navigator.userAgent);
   });
 
   function press(event: MouseEvent): void {
@@ -51,30 +48,13 @@
   <ControllerTabs />
   <KeyboardToggle />
   <span class="spacer"></span>
-  <button
-    type="button"
-    class="icon-button settings"
-    aria-label={m.settings()}
-    title={m.settings()}
-    onclick={() => openDialog('settings')}
-  >
-    <Icon name="gear" />
-  </button>
-  <!-- On a phone the status bar is hidden, so its About, Privacy and Feedback join Settings here. -->
-  <div class="phone-menu">
-    <Menu class="icon-button" label={m.menu()} end>
-      {#snippet button()}
-        <Icon name="menu" />
-      {/snippet}
-      {#snippet items(done)}
-        {#each PHONE_MENU as [dialog, text] (dialog)}
-          <li>
-            <button type="button" onclick={() => (done(), openDialog(dialog))}>{text()}</button>
-          </li>
-        {/each}
-      {/snippet}
-    </Menu>
-  </div>
+  {#if windows}
+    <button type="button" class="get-app" aria-haspopup="dialog" onclick={() => openDialog('app')}>
+      <Icon name="download" />
+      <span class="long">{m.get_app()}</span>
+      <span class="short">{m.get_app_short()}</span>
+    </button>
+  {/if}
   {#if app}
     <WindowControls />
   {/if}
@@ -101,9 +81,36 @@
       align-self: stretch;
     }
 
-    .phone-menu {
+    /* Get the Windows app: a standing accent button, as the notice's action is. */
+    .get-app {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-block-size: 32px;
+      padding-inline: 12px;
+      border-color: var(--accent);
+      background: var(--accent-fill);
+      color: var(--on-accent);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .get-app:hover {
+      background: color-mix(in oklab, var(--accent-fill), var(--accent) 25%);
+    }
+
+    .get-app .short {
       display: none;
-      align-self: stretch;
+    }
+
+    @media (max-width: 74.99em) {
+      .get-app .long {
+        display: none;
+      }
+
+      .get-app .short {
+        display: inline;
+      }
     }
 
     @media (max-width: 44.99em) {
@@ -112,12 +119,9 @@
         --gutter: 8px;
       }
 
-      .settings {
+      /* Not on a phone, which cannot run it. */
+      .get-app {
         display: none;
-      }
-
-      .phone-menu {
-        display: flex;
       }
     }
   }

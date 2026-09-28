@@ -50,7 +50,7 @@
   });
 </script>
 
-<div class="screen" data-section={screen.section}>
+<div class="screen" class:panel-closed={!screen.panelOpen} data-section={screen.section}>
   <TopBar />
   <Toolbar />
   <Stage />
@@ -74,6 +74,16 @@
         'stage panel'
         'status status';
       min-block-size: 100dvh;
+    }
+
+    /* With the panel hidden, the stage takes its column. */
+    .screen.panel-closed {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas:
+        'top'
+        'tool'
+        'stage'
+        'status';
     }
 
     /* A window tall enough holds the screen whole, with no page scroll. */

@@ -1,11 +1,17 @@
 <!--
-  The mode: Auto, which follows the system, Light or Dark, saved for the next visit. It sits in
-  the top bar until the Settings dialog takes it (docs/plan.md, Dialogs).
+  The mode: Auto, which follows the system, Light or Dark, saved for the next visit
+  (docs/plan.md, Mode and skins). In the bottom bar and the phone's More it is `compact`, three
+  small icons named for what they choose; otherwise, three labelled segments.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
   import { MODES, savedMode, setMode, type Mode } from '$lib/styles/mode';
   import { m } from '$lib/paraglide/messages.js';
+  import Icon from './Icon.svelte';
+
+  let { compact = false }: { compact?: boolean } = $props();
+
+  const icons = { auto: 'auto', light: 'sun', dark: 'moon' } as const;
 
   const names: Record<Mode, () => string> = {
     auto: m.mode_auto,
@@ -26,10 +32,39 @@
   }
 </script>
 
-<div class="segments" role="group" aria-label={m.mode_label()}>
+<div class="segments" class:compact role="group" aria-label={m.mode_label()}>
   {#each MODES as each (each)}
-    <button type="button" aria-pressed={mode === each} onclick={() => choose(each)}>
-      <span class="bold-width" data-text={names[each]()}>{names[each]()}</span>
-    </button>
+    {#if compact}
+      <button
+        type="button"
+        aria-pressed={mode === each}
+        aria-label={names[each]()}
+        title={names[each]()}
+        onclick={() => choose(each)}
+      >
+        <Icon name={icons[each]} />
+      </button>
+    {:else}
+      <button type="button" aria-pressed={mode === each} onclick={() => choose(each)}>
+        <span class="bold-width" data-text={names[each]()}>{names[each]()}</span>
+      </button>
+    {/if}
   {/each}
 </div>
+
+<style>
+  @layer components {
+    .compact > button {
+      display: inline-grid;
+      place-items: center;
+      min-block-size: 22px;
+      inline-size: 28px;
+      padding: 0;
+    }
+
+    .compact :global(.icon) {
+      inline-size: 13px;
+      block-size: 13px;
+    }
+  }
+</style>

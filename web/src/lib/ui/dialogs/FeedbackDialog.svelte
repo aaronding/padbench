@@ -1,11 +1,14 @@
 <!--
-  Feedback (docs/plan.md, Feedback), until its form and Send come with the Worker's endpoint in
-  milestone 11: the address to write to, and the test details to paste in, shown in full. Nothing
-  is sent from here.
+  Send feedback (docs/plan.md, Feedback): what it is about, what happened, an email for a reply if
+  wanted, and "Include the test details", which shows exactly what they are; or the address and
+  the details to email by hand. Until the Worker's endpoint takes it, Send opens the person's own
+  email app with it all filled in, addressed to contact@padbench.com, so nothing leaves until they
+  send that email.
 -->
 <script lang="ts">
   import { getControllers } from '$lib/input/controllers.svelte';
   import { m } from '$lib/paraglide/messages.js';
+  import Icon from '../Icon.svelte';
   import { nameOf } from '../names';
   import { getScreen } from '../screen/screen-state.svelte';
   import { inApp } from '../screen/window';
@@ -17,6 +20,20 @@
   const controllers = getControllers();
   const screen = getScreen();
   const CONTACT = 'contact@padbench.com';
+  const id = $props.id();
+
+  const CATEGORIES = [
+    ['bug', m.feedback_bug],
+    ['controller', m.feedback_controller],
+    ['idea', m.feedback_idea],
+    ['translation', m.feedback_translation]
+  ] as const;
+  type Category = (typeof CATEGORIES)[number][0];
+
+  let category: Category = $state('bug');
+  let message = $state('');
+  let email = $state('');
+  let include = $state(true);
 
   const chosen = $derived(controllers.devices.find((c) => c.info.id === screen.chosen));
   // Built as the dialog opens, from what was measured by then.
@@ -27,6 +44,17 @@
       agent: navigator.userAgent,
       name: chosen ? nameOf(chosen, controllers) : ''
     });
+  });
+
+  /** The email Send opens, with everything filled in. */
+  const mailto = $derived.by(() => {
+    const name = CATEGORIES.find(([key]) => key === category)![1]();
+    const parts = [message.trim()];
+    if (email.trim()) parts.push(m.feedback_reply_to({ email: email.trim() }));
+    if (include) parts.push(details);
+    const subject = m.feedback_subject({ category: name });
+    const body = parts.filter(Boolean).join('\n\n');
+    return `mailto:${CONTACT}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   });
 
   /** Which button last copied, for a moment. */
@@ -45,24 +73,56 @@
   }
 </script>
 
-<Dialog {open} {onclose} name="feedback" title={m.feedback()} wide>
-  <p>{m.feedback_later()}</p>
-  <div class="mailbox">
-    <a class="address" href="mailto:{CONTACT}">{CONTACT}</a>
-    <button type="button" onclick={() => copy('address')}>
-      {copied === 'address' ? m.feedback_copied() : m.feedback_copy_address()}
-    </button>
+<Dialog {open} {onclose} name="feedback" title={m.feedback_title()} wide>
+  <fieldset class="section">
+    <legend>{m.feedback_about()}</legend>
+    <div class="choice">
+      {#each CATEGORIES as [key, text] (key)}
+        <label class:on={category === key}>
+          <input type="radio" name="{id}-category" value={key} bind:group={category} />
+          {text()}
+        </label>
+      {/each}
+    </div>
+  </fieldset>
+  <div class="section">
+    <label class="field">
+      {m.feedback_happened()}
+      <textarea bind:value={message} placeholder={m.feedback_happened_hint()}></textarea>
+    </label>
+    <label class="field">
+      {m.feedback_email()}
+      <input type="email" autocomplete="email" bind:value={email} aria-describedby="{id}-email" />
+      <span class="hint" id="{id}-email">{m.feedback_email_hint()}</span>
+    </label>
+    <label class="check">
+      <input type="checkbox" bind:checked={include} />
+      {m.feedback_include()}
+    </label>
+    <details>
+      <summary>{m.feedback_details_what()}</summary>
+      <pre data-test-details>{details}</pre>
+    </details>
+    <p class="note">{m.feedback_send_note()}</p>
   </div>
-  <section>
-    <h3>{m.feedback_details_heading()}</h3>
-    <p class="note">{m.feedback_details_note()}</p>
-    <pre data-test-details>{details}</pre>
-    <div>
-      <button type="button" onclick={() => copy('details')}>
-        {copied === 'details' ? m.feedback_copied() : m.feedback_copy_details()}
+  <div class="or">{m.feedback_or()}</div>
+  <div class="section">
+    <h3>{m.feedback_yourself()}</h3>
+    <p class="note">{m.feedback_yourself_note()}</p>
+    <div class="mailbox">
+      <a class="address" href="mailto:{CONTACT}">{CONTACT}</a>
+      <button type="button" class="small" onclick={() => copy('address')}>
+        <Icon name="copy" />{copied === 'address' ? m.feedback_copied() : m.feedback_copy_address()}
+      </button>
+      <button type="button" class="small" onclick={() => copy('details')}>
+        <Icon name="copy" />{copied === 'details' ? m.feedback_copied() : m.feedback_copy_details()}
       </button>
     </div>
-  </section>
+  </div>
+  {#snippet foot()}
+    <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- an email, not a page -->
+    <a class="send" href={mailto} data-send>{m.feedback_send()}</a>
+  {/snippet}
 </Dialog>
 
 <style>
@@ -70,6 +130,124 @@
     p {
       margin: 0;
       max-inline-size: 62ch;
+    }
+
+    .section {
+      display: grid;
+      gap: 10px;
+      margin: 0;
+      padding: 0;
+      border: 0;
+    }
+
+    legend,
+    h3 {
+      margin: 0;
+      padding: 0;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    legend {
+      margin-block-end: 8px;
+    }
+
+    .choice {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .choice label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding-block: 6px;
+      padding-inline: 10px;
+      border: 1px solid var(--border);
+      cursor: pointer;
+      font-size: 13px;
+    }
+
+    .choice label.on {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      font-weight: 600;
+    }
+
+    input[type='radio'],
+    input[type='checkbox'] {
+      accent-color: var(--accent);
+    }
+
+    .field {
+      display: grid;
+      gap: 4px;
+      font-size: 13px;
+    }
+
+    .field :is(input, textarea) {
+      padding-block: 7px;
+      padding-inline: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font: inherit;
+    }
+
+    textarea {
+      min-block-size: 5.5em;
+      resize: vertical;
+    }
+
+    .hint,
+    .note {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .check {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      font-size: 13px;
+    }
+
+    details {
+      font-size: 13px;
+    }
+
+    summary {
+      cursor: pointer;
+      color: var(--text-muted);
+    }
+
+    pre {
+      margin-block: 6px 0;
+      margin-inline: 0;
+      padding: 10px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg);
+      font-size: 12px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .or {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .or::before,
+    .or::after {
+      content: '';
+      flex: 1;
+      border-block-start: 1px solid var(--border-subtle);
     }
 
     .mailbox {
@@ -88,29 +266,35 @@
       font-size: 14px;
     }
 
-    section {
-      display: grid;
+    .small {
+      display: inline-flex;
+      align-items: center;
       gap: 6px;
-    }
-
-    h3 {
-      margin: 0;
-      font-size: 13px;
-    }
-
-    .note {
-      font-size: 13px;
-      color: var(--text-muted);
-    }
-
-    pre {
-      margin: 0;
-      padding: 10px;
-      border: 1px solid var(--border-subtle);
-      background: var(--bg);
+      min-block-size: 28px;
+      padding-inline: 8px;
       font-size: 12px;
-      white-space: pre-wrap;
-      overflow-wrap: anywhere;
+    }
+
+    .small :global(.icon) {
+      inline-size: 13px;
+      block-size: 13px;
+    }
+
+    /* Send, a link to the email it opens, looking like the primary button it stands for. */
+    .send {
+      display: inline-flex;
+      align-items: center;
+      min-block-size: 34px;
+      padding-inline: 14px;
+      border: 1px solid var(--accent);
+      background: var(--accent-fill);
+      color: var(--on-accent);
+      font-weight: 600;
+      text-decoration: none;
+    }
+
+    .send:hover {
+      background: color-mix(in oklab, var(--accent-fill), var(--accent) 25%);
     }
   }
 </style>

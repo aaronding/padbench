@@ -181,9 +181,11 @@ test('the layout and labels chosen for a pad draw it so, and are kept for it', a
   await expect(drawing).toHaveAttribute('data-layout', 'pad');
   await expect(page.locator('tr[data-control="south"] .label')).toHaveText('✕');
 
-  // An arcade stick: the d-pad moves the lever, whose ball reads the direction in numpad
-  // notation.
-  await page.getByRole('combobox', { name: 'Layout' }).selectOption('arcade');
+  // One dropdown holds the layout and, within it, the label set. An arcade stick: the d-pad
+  // moves the lever, whose ball reads the direction in numpad notation.
+  const layout = page.getByRole('combobox', { name: 'Layout' });
+  await expect(layout).toHaveValue('pad:playstation');
+  await layout.selectOption('arcade:playstation');
   await expect(drawing).toHaveAttribute('data-layout', 'arcade');
   await press(page, 0, 14, true);
   const lever = page.locator('.stage [data-stick="dpad"]');
@@ -194,18 +196,15 @@ test('the layout and labels chosen for a pad draw it so, and are kept for it', a
   await expect(page.locator('.stage [data-readout="numpad"]')).toHaveText('5');
 
   // Xbox's labels, in the drawing and the list alike.
-  const labels = page.getByRole('group', { name: 'Labels' });
-  await labels.getByRole('button', { name: 'Xbox' }).click();
-  await expect(labels.getByRole('button', { name: 'Xbox' })).toHaveAttribute(
-    'aria-pressed',
-    'true'
-  );
+  await layout.selectOption({ label: 'Arcade stick · Xbox' });
+  await expect(layout).toHaveValue('arcade:xbox');
   await expect(page.locator('tr[data-control="south"] .label')).toHaveText('A');
 
-  // A layout that prints its own letters has no label set to choose.
-  await page.getByRole('combobox', { name: 'Layout' }).selectOption('retro');
-  await expect(labels).toHaveCount(0);
-  await page.getByRole('combobox', { name: 'Layout' }).selectOption('arcade');
+  // A layout that prints its own letters has no label set to choose, and keeps the one chosen.
+  await layout.selectOption('retro');
+  await expect(layout).toHaveValue('retro');
+  await expect(layout.locator('option[value^="retro:"]')).toHaveCount(0);
+  await layout.selectOption('arcade:xbox');
 
   // Kept for this pad.
   await page.reload();
@@ -321,9 +320,7 @@ test("in the app, the top bar is the window's title bar", async ({ page }) => {
   await page.mouse.down();
   await page.mouse.up();
   await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2);
-  await bar.getByRole('button', { name: 'Settings' }).click();
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog', { name: 'Settings' })).toBeHidden();
+  await bar.getByRole('button', { name: 'Minimise' }).click();
 
   await page.getByRole('button', { name: 'Close', exact: true }).click();
   expect(await asked()).toEqual([
@@ -333,6 +330,7 @@ test("in the app, the top bar is the window's title bar", async ({ page }) => {
     'start_dragging',
     'start_dragging',
     'toggle_maximize',
+    'minimize',
     'close'
   ]);
 });
@@ -370,6 +368,102 @@ test('a pad of a known family, or one the player chose a drawing for, has no suc
   await expect(page.locator('[data-notice="layout"]')).toHaveCount(0);
   await tabs(page).nth(1).click();
   await expect(page.locator('[data-notice="layout"]')).toBeVisible();
-  await page.getByRole('combobox', { name: 'Layout' }).selectOption('fight-pad');
+  await page.getByRole('combobox', { name: 'Layout' }).selectOption('fight-pad:playstation');
   await expect(page.locator('[data-notice="layout"]')).toHaveCount(0);
+});
+
+test('Vibrate rumbles a pad the browser can, and the light test says why it waits', async ({
+  page
+}) => {
+  await fakeGamepads(page);
+  await page.goto('/');
+  await connect(page, [DUALSENSE, XBOX]);
+  const toolbar = page.locator('.toolbar').first();
+  const vibrate = toolbar.getByRole('button', { name: 'Vibrate' });
+  // The fakes have no actuator, as a browser without one.
+  await expect(vibrate).toHaveAttribute('aria-disabled', 'true');
+  await expect(vibrate).toHaveAccessibleDescription('This browser cannot vibrate this controller.');
+
+  // The Xbox pad gets an actuator, as Chrome gives one.
+  await page.evaluate(() => {
+    const pad = navigator.getGamepads()[1] as unknown as Record<string, unknown>;
+    pad.vibrationActuator = {
+      playEffect(type: string, params: { duration: number }) {
+        (window as unknown as { rumbled: unknown }).rumbled = [type, params.duration];
+        return Promise.resolve('complete');
+      }
+    };
+  });
+  await tabs(page).nth(1).click();
+  await expect(vibrate).toHaveAttribute('aria-disabled', 'false');
+  await vibrate.click();
+  expect(await page.evaluate(() => (window as unknown as { rumbled: unknown }).rumbled)).toEqual([
+    'dual-rumble',
+    500
+  ]);
+
+  const light = toolbar.getByRole('button', { name: 'Light test' });
+  await expect(light).toHaveAttribute('aria-disabled', 'true');
+  await expect(light).toHaveAccessibleDescription(/Gamepad API cannot set a controller's lights/);
+});
+
+test("the details panel's button hides and shows it at every width", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await fakeGamepads(page);
+  await page.goto('/');
+  await connect(page, [DUALSENSE]);
+  const panel = page.locator('aside.panel');
+  const toggle = page.locator('.toolbar').first().getByRole('button', { name: 'Details panel' });
+  await expect(panel).toBeVisible();
+  const narrow = (await page.locator('#stage').boundingBox())!.width;
+  await toggle.click();
+  await expect(panel).toBeHidden();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  // The stage takes the panel's column.
+  expect((await page.locator('#stage').boundingBox())!.width).toBeGreaterThan(narrow + 200);
+  await toggle.click();
+  await expect(panel).toBeVisible();
+  // The panel's own close button hides it too.
+  await panel.getByRole('button', { name: 'Close the details' }).click();
+  await expect(panel).toBeHidden();
+});
+
+test('Get the Windows app is offered on Windows only, and opens its dialog', async ({
+  browser
+}) => {
+  // Playwright's desktop Chrome says it runs on Windows, so a Mac is made up here.
+  const mac = await browser.newPage({
+    userAgent:
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36'
+  });
+  await mac.goto('/');
+  await expect(mac.locator('footer.status')).toBeVisible();
+  await expect(mac.getByRole('button', { name: /Get the/ })).toHaveCount(0);
+  await mac.close();
+
+  const windows = await browser.newPage({
+    userAgent:
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36',
+    viewport: { width: 1366, height: 768 }
+  });
+  await windows.goto('/');
+  await windows.getByRole('banner').getByRole('button', { name: 'Get the Windows app' }).click();
+  const dialog = windows.getByRole('dialog', { name: 'PadBench for Windows' });
+  await expect(dialog).toContainText('The true polling rate');
+  await expect(
+    dialog.getByRole('button', { name: 'Get it from the Microsoft Store' })
+  ).toHaveAttribute('aria-disabled', 'true');
+  await windows.close();
+});
+
+test('with no controller, the stage shows an empty pad and what to do', async ({ page }) => {
+  await fakeGamepads(page);
+  await page.goto('/');
+  const empty = page.locator('[data-empty-pad]');
+  await expect(empty).toBeVisible();
+  await expect(page.locator('#stage')).toContainText('Connect a controller');
+  expect((await empty.boundingBox())!.width).toBeGreaterThan(300);
+  // It goes as a pad comes.
+  await connect(page, [DUALSENSE]);
+  await expect(empty).toHaveCount(0);
 });

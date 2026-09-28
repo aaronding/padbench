@@ -6,7 +6,8 @@
     - a layout that may be drawn wrong: a pad nobody chose a drawing for, from a vendor whose pads
       padbench cannot tell apart yet, with the button that goes to the layout picker;
     - advanced mode, for a pad WebHID can read in this browser.
-  "+n more" says others wait, and "Not now" hides any but the first, remembered in this browser.
+  "+n more" says others wait, and its X, named "Not now", hides any but the first, remembered in
+  this browser.
   The Windows app's notice joins them once there is an app to get.
 -->
 <script lang="ts">
@@ -16,6 +17,7 @@
   import type { LabelSet } from '$lib/model/controls';
   import { m } from '$lib/paraglide/messages.js';
   import { advancedOffered, readInAdvancedMode } from '../advanced';
+  import Icon from '../Icon.svelte';
   import { getKeyboardMode } from '../keyboard-mode.svelte';
   import { getScreen, type Notice } from './screen-state.svelte';
 
@@ -70,7 +72,7 @@
 
 {#if first}
   <div
-    class="notice"
+    class="notice cut"
     class:promo={first === 'advanced'}
     class:warn={first === 'capture' || first === 'failed'}
     role="status"
@@ -89,10 +91,16 @@
       </p>
       <span class="actions">
         <button type="button" onclick={changeLayout}>{m.notice_layout_change()}</button>
-        <button type="button" class="quiet" onclick={() => screen.dismiss('layout')}>
-          {m.notice_not_now()}
-        </button>
       </span>
+      <button
+        type="button"
+        class="icon-button not-now"
+        aria-label={m.notice_not_now()}
+        title={m.notice_not_now()}
+        onclick={() => screen.dismiss('layout')}
+      >
+        <Icon name="close" />
+      </button>
     {:else if first === 'advanced' && chosen}
       <p class="message">
         <strong>{m.notice_advanced_title()}</strong>
@@ -106,10 +114,16 @@
         >
           {m.notice_advanced_use()}
         </button>
-        <button type="button" class="quiet" onclick={() => screen.dismiss('advanced')}>
-          {m.notice_not_now()}
-        </button>
       </span>
+      <button
+        type="button"
+        class="icon-button not-now"
+        aria-label={m.notice_not_now()}
+        title={m.notice_not_now()}
+        onclick={() => screen.dismiss('advanced')}
+      >
+        <Icon name="close" />
+      </button>
     {/if}
     {#if more > 0}
       <span class="more">{m.notice_more({ count: String(more) })}</span>
@@ -119,16 +133,19 @@
 
 <style>
   @layer components {
+    /* Cut corners, drawn behind it (see components.css). Its width is set, so "Not now" sits at
+       its far end, away from the action it declines. */
     .notice {
+      --c: 9px;
+      --cut-fill: var(--surface-raised);
+      --cut-line: var(--border);
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       gap: 6px 10px;
-      max-inline-size: min(46rem, 94%);
+      inline-size: min(46rem, 94%);
       padding-block: 7px;
       padding-inline: 12px 8px;
-      border: 1px solid var(--border);
-      background: var(--surface-raised);
       font-size: 13px;
       filter: drop-shadow(0 4px 10px var(--shadow));
     }
@@ -136,15 +153,32 @@
     /* A suggestion is edged in the accent; what the player must know, in the warning colour and
        heavier, so it reads without colour too. */
     .notice.promo {
-      border-color: var(--accent);
+      --cut-line: var(--accent);
     }
 
     .notice.warn {
-      border: 2px solid var(--warn);
+      --cut-line: var(--warn);
+      --cut-width: 2px;
     }
 
+    @media (forced-colors: active) {
+      .notice.warn {
+        border-width: 2px;
+      }
+    }
+
+    /* Its X, at the far end of the message's line, away from the action it declines. */
+    .not-now {
+      order: -1;
+      align-self: start;
+      margin-block: -3px;
+      margin-inline-start: auto;
+    }
+
+    /* The message has its line, which the X ends; the actions come under it. */
     .message {
-      flex: 1 1 18rem;
+      order: -2;
+      flex: 1 1 calc(100% - 50px);
       margin: 0;
       line-height: 1.35;
     }
@@ -168,11 +202,6 @@
 
     .primary:hover {
       background: color-mix(in oklab, var(--accent-fill), var(--accent) 25%);
-    }
-
-    .quiet {
-      border-color: transparent;
-      background: none;
     }
 
     .more {

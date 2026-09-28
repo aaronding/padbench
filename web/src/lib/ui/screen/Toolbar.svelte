@@ -1,12 +1,13 @@
 <!--
-  The toolbar, for the chosen controller (docs/plan.md, Toolbar): the layout it is drawn in and
-  its label set, which a layout that prints its own letters does without, both remembered for the
-  device; and the details panel's button, where the panel opens over the stage. On a phone the
-  toolbar sits at the top of the details instead. Vibrate and the light test join it with their
-  features.
+  The toolbar, for the chosen controller (docs/plan.md, Toolbar): one dropdown for how it is drawn,
+  its layout and, for a layout that does not print its own letters, the label set within it, both
+  remembered for the device; Vibrate and the light test, each saying why where it cannot run; and
+  the details panel's button, which shows and hides the panel at every width. On a phone the
+  toolbar sits at the top of the details instead.
 -->
 <script lang="ts">
   import { getControllers } from '$lib/input/controllers.svelte';
+  import { getGamepad } from '$lib/input/gamepad';
   import { LABEL_SETS, type LabelSet } from '$lib/model/controls';
   import { m } from '$lib/paraglide/messages.js';
   import Icon from '../Icon.svelte';
@@ -17,6 +18,7 @@
   let { inPanel = false }: { inPanel?: boolean } = $props();
 
   const controllers = getControllers();
+  const gamepad = getGamepad();
   const screen = getScreen();
   const id = $props.id();
 
@@ -45,6 +47,37 @@
     if (info.buttons.length === 0 && info.axes.length === 0) return undefined;
     return { info, drawn: screen.drawn(info) };
   });
+
+  /** A drawing as the dropdown's value: the layout, and its label set where it takes one. */
+  const valueOf = (layout: Layout, labels: LabelSet) =>
+    printsOwnLetters(layout) ? layout : `${layout}:${labels}`;
+
+  function pick(value: string): void {
+    if (!drawing) return;
+    const [layout, labels] = value.split(':') as [Layout, LabelSet | undefined];
+    screen.setDrawn(drawing.info, labels ? { layout, labels } : { layout });
+  }
+
+  /** Why Vibrate cannot run for the chosen controller, or nothing when it can. The Gamepad API
+   * rumbles a pad where the browser gives it an actuator; advanced mode and the app come later. */
+  const vibrateBlocked = $derived.by(() => {
+    if (!chosen) return m.vibrate_none();
+    if (chosen.info.source !== 'gamepad') return m.vibrate_later();
+    return gamepad.canVibrate(chosen.info.id) ? undefined : m.vibrate_unsupported();
+  });
+
+  /** The light test waits for writes to the pad, in advanced mode and the app (milestone 6). */
+  const lightBlocked = $derived(
+    chosen?.info.source === 'gamepad' ? m.light_test_gamepad() : m.light_test_later()
+  );
+
+  let vibrating = $state(false);
+  async function vibrate(): Promise<void> {
+    if (vibrateBlocked || !chosen || vibrating) return;
+    vibrating = true;
+    await gamepad.vibrate(chosen.info.id);
+    vibrating = false;
+  }
 </script>
 
 <div class="toolbar" class:in-panel={inPanel}>
@@ -55,29 +88,54 @@
       id="{id}-layout"
       class="pick"
       data-layout-picker
-      value={drawn.layout}
-      onchange={(event) => screen.setDrawn(info, { layout: event.currentTarget.value as Layout })}
+      value={valueOf(drawn.layout, drawn.labels)}
+      onchange={(event) => pick(event.currentTarget.value)}
     >
       {#each LAYOUTS as layout (layout)}
-        <option value={layout}>{layoutName[layout]()}</option>
+        {#if printsOwnLetters(layout)}
+          <option value={layout}>{layoutName[layout]()}</option>
+        {:else}
+          <optgroup label={layoutName[layout]()}>
+            {#each LABEL_SETS as set (set)}
+              <option value={valueOf(layout, set)}>
+                {m.layout_with_labels({
+                  layout: layoutName[layout](),
+                  labels: labelSetName[set]()
+                })}
+              </option>
+            {/each}
+          </optgroup>
+        {/if}
       {/each}
     </select>
-    {#if !printsOwnLetters(drawn.layout)}
-      <div class="segments" role="group" aria-label={m.toolbar_labels()}>
-        {#each LABEL_SETS as set (set)}
-          <button
-            type="button"
-            aria-pressed={drawn.labels === set}
-            onclick={() => screen.setDrawn(info, { labels: set })}
-          >
-            <span class="bold-width" data-text={labelSetName[set]()}>{labelSetName[set]()}</span>
-          </button>
-        {/each}
-      </div>
+    <span class="spacer"></span>
+    {#if !info.keyboard}
+      <span class="visually-hidden" id="{id}-vibrate">{vibrateBlocked}</span>
+      <button
+        type="button"
+        class="tool"
+        aria-disabled={vibrateBlocked !== undefined}
+        aria-describedby={vibrateBlocked ? `${id}-vibrate` : undefined}
+        title={vibrateBlocked}
+        onclick={vibrate}
+      >
+        <Icon name="vibrate" />{m.vibrate()}
+      </button>
+      <span class="visually-hidden" id="{id}-light">{lightBlocked}</span>
+      <button
+        type="button"
+        class="tool"
+        aria-disabled="true"
+        aria-describedby="{id}-light"
+        title={lightBlocked}
+      >
+        <Icon name="bulb" />{m.light_test()}
+      </button>
     {/if}
+  {:else}
+    <span class="spacer"></span>
   {/if}
   {#if !inPanel}
-    <span class="spacer"></span>
     <button
       type="button"
       class="icon-button panel-button"
@@ -140,21 +198,30 @@
         13px 55%;
     }
 
-    .panel-button {
-      display: none;
+    .tool {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-block-size: 32px;
+      padding-inline: 10px;
+    }
+
+    .tool :global(.icon) {
+      inline-size: 15px;
+      block-size: 15px;
+    }
+
+    /* Present but not available here: the reason is its tooltip and its description. */
+    .tool[aria-disabled='true'] {
+      color: var(--text-muted);
+      border-style: dashed;
+      cursor: not-allowed;
     }
 
     /* On a phone the toolbar's pickers are in the details instead. */
     @media (max-width: 44.99em) {
       .toolbar:not(.in-panel) {
         display: none;
-      }
-    }
-
-    /* Where the panel opens over the stage, its button opens and closes it. */
-    @media (min-width: 45em) and (max-width: 74.99em) {
-      .panel-button {
-        display: inline-grid;
       }
     }
   }

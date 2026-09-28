@@ -6,6 +6,7 @@
 // Gamepad.timestamp is not used yet: its unit and origin differ between browsers (Safari's is
 // seconds on another clock), so every time here is the page time of the poll that saw it.
 
+import { createContext } from 'svelte';
 import {
   deviceKey,
   type AxisInfo,
@@ -187,6 +188,12 @@ function readAxis(pad: Gamepad, source: number): number {
   return source >= 0 ? (pad.axes[source] ?? 0) : (pad.buttons[-1 - source]?.value ?? 0);
 }
 
+/** Vibrate's rumble through the Gamepad API: both motors, half a second. */
+const RUMBLE = { duration: 500, startDelay: 0, strongMagnitude: 0.8, weakMagnitude: 0.8 };
+
+/** The Gamepad API source, for what the page asks of a pad, such as Vibrate. */
+export const [getGamepad, setGamepad] = createContext<GamepadSource>();
+
 export class GamepadSource implements InputSource {
   readonly kind = 'gamepad';
 
@@ -283,6 +290,32 @@ export class GamepadSource implements InputSource {
       if (gamepad && gamepad.connected && !this.#pads.has(i)) this.#connect(gamepad, t, false);
     }
   };
+
+  /** The browser's own object for a pad this source reads, while it is connected. */
+  #gamepadOf(id: DeviceId): Gamepad | undefined {
+    for (const pad of this.#pads.values()) {
+      if (pad.id !== id) continue;
+      const gamepad = navigator.getGamepads()[pad.index];
+      return gamepad && gamepad.id === pad.gamepadId ? gamepad : undefined;
+    }
+    return undefined;
+  }
+
+  /** Whether the browser can rumble a pad: Chrome and Edge can, through `vibrationActuator`. */
+  canVibrate(id: DeviceId): boolean {
+    return typeof this.#gamepadOf(id)?.vibrationActuator?.playEffect === 'function';
+  }
+
+  /** Rumbles a pad, if the browser can. Resolves to whether it did. */
+  async vibrate(id: DeviceId): Promise<boolean> {
+    const actuator = this.#gamepadOf(id)?.vibrationActuator;
+    if (typeof actuator?.playEffect !== 'function') return false;
+    try {
+      return (await actuator.playEffect('dual-rumble', RUMBLE)) === 'complete';
+    } catch {
+      return false;
+    }
+  }
 
   #connect(gamepad: Gamepad, t: Micros, announced: boolean): void {
     const identity = parseGamepadId(gamepad.id);

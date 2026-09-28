@@ -2,7 +2,8 @@
   Motions (docs/plan.md, Hidden things), which the status bar's "Motions n/12" opens: the twelve
   motions, the found ones by their notation and name with how often, the last and the best frame
   count, and the rest as question marks, so what is left stays a surprise. The player can face
-  left, which swaps left and right, and clear what was found.
+  left, which swaps left and right, turn off the note that names each find on the drawing, and
+  clear what was found.
 -->
 <script lang="ts">
   import { getControllers } from '$lib/input/controllers.svelte';
@@ -49,6 +50,14 @@
   {#if polled}
     <p class="note">{m.motions_gamepad_note()}</p>
   {/if}
+  <label class="check">
+    <input
+      type="checkbox"
+      checked={motions.show}
+      onchange={(event) => motions.showNotes(event.currentTarget.checked)}
+    />
+    {m.motions_show_note()}
+  </label>
   {#snippet foot()}
     <div class="segments" role="group" aria-label={m.motions_facing()}>
       <button type="button" aria-pressed={!motions.facingLeft} onclick={() => motions.face(false)}>
@@ -76,6 +85,17 @@
     .note {
       font-size: 13px;
       color: var(--text-muted);
+    }
+
+    .check {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      font-size: 13px;
+    }
+
+    .check input {
+      accent-color: var(--accent);
     }
 
     .list {
