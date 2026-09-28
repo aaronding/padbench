@@ -15,6 +15,8 @@ type Fakes = { fakePads: FakePads };
 
 const DUALSENSE = 'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)';
 const XBOX = 'Xbox 360 Controller (XInput STANDARD GAMEPAD)';
+/** A pad with ids no list or record knows. */
+const UNKNOWN = 'USB Gamepad (STANDARD GAMEPAD Vendor: abcd Product: 1234)';
 
 /** Fakes the Gamepad API in the page, with four slots of standard pads with 17 buttons. */
 async function fakeGamepads(page: Page): Promise<void> {
@@ -451,8 +453,8 @@ test("in the app, the top bar is the window's title bar", async ({ page }) => {
 test('a pad drawn by a guess says so, and "Not now" hides it from then on', async ({ page }) => {
   await fakeGamepads(page);
   await page.goto('/');
-  // HORI's vendor id: padbench cannot tell its pads apart yet, so the pad drawing is a guess.
-  await connect(page, ['Wireless Controller (STANDARD GAMEPAD Vendor: 0f0d Product: 00c1)']);
+  // Ids no list or record knows, and a common name: the pad drawing is a guess.
+  await connect(page, [UNKNOWN]);
   const notice = page.locator('[data-notice="layout"]');
   await expect(notice).toHaveText(/Drawn as a pad with Xbox labels\. Not right\?/);
 
@@ -463,26 +465,60 @@ test('a pad drawn by a guess says so, and "Not now" hides it from then on', asyn
   await notice.getByRole('button', { name: 'Not now' }).click();
   await expect(notice).toHaveCount(0);
   await page.reload();
-  await connect(page, ['Wireless Controller (STANDARD GAMEPAD Vendor: 0f0d Product: 00c1)']);
+  await connect(page, [UNKNOWN]);
   await expect(chosen(page)).toBeVisible();
+  await expect(page.locator('.screen')).toHaveAttribute('data-models', 'read');
   await expect(page.locator('[data-notice]')).toHaveCount(0);
 });
 
-test('a pad of a known family, or one the player chose a drawing for, has no such notice', async ({
+test('a pad padbench can place, or one the player chose a drawing for, has no such notice', async ({
   page
 }) => {
   await fakeGamepads(page);
   await page.goto('/');
-  await connect(page, [
-    DUALSENSE,
-    'Wireless Controller (STANDARD GAMEPAD Vendor: 0f0d Product: 00c1)'
-  ]);
+  await connect(page, [DUALSENSE, UNKNOWN]);
   await expect(chosen(page)).toHaveText('DualSense Wireless Controller');
+  await expect(page.locator('.screen')).toHaveAttribute('data-models', 'read');
   await expect(page.locator('[data-notice="layout"]')).toHaveCount(0);
   await tabs(page).nth(1).click();
   await expect(page.locator('[data-notice="layout"]')).toBeVisible();
   await page.getByRole('combobox', { name: 'Layout' }).selectOption('fight-pad:playstation');
   await expect(page.locator('[data-notice="layout"]')).toHaveCount(0);
+});
+
+test('a pad whose ids padbench knows is drawn as they say, with their labels', async ({ page }) => {
+  await fakeGamepads(page);
+  await page.goto('/');
+  // HORI's Fighting Commander for PS4: SDL's list gives the family, the override file the layout.
+  await connect(page, ['Wireless Controller (STANDARD GAMEPAD Vendor: 0f0d Product: 0084)']);
+  await expect(page.locator('.stage .pad-drawing')).toHaveAttribute('data-layout', 'fight-pad');
+  await expect(page.getByRole('combobox', { name: 'Layout' })).toHaveValue('fight-pad:playstation');
+  await expect(page.locator('tr[data-control="south"] .label')).toHaveText('✕');
+  // A PS4 pad prints Share where the DualSense prints Create.
+  await expect(page.locator('tr[data-control="back"] .label')).toHaveText('Share');
+  await expect(page.locator('[data-notice="layout"]')).toHaveCount(0);
+
+  // HORI's pad for the Switch: its family is a Switch pad's, so it is drawn as a pad with
+  // Nintendo's labels.
+  await page.evaluate(() =>
+    (window as unknown as Fakes).fakePads.connect(
+      1,
+      'HORIPAD for Nintendo Switch (STANDARD GAMEPAD Vendor: 0f0d Product: 00c1)'
+    )
+  );
+  await tabs(page).nth(1).click();
+  await expect(page.getByRole('combobox', { name: 'Layout' })).toHaveValue('pad:nintendo');
+  await expect(page.locator('tr[data-control="south"] .label')).toHaveText('B');
+});
+
+test('a pad is drawn as a guess, and says so, when the models cannot be read', async ({ page }) => {
+  await page.route('**/models.json', (route) => route.fulfill({ status: 404 }));
+  await fakeGamepads(page);
+  await page.goto('/');
+  await connect(page, ['Wireless Controller (STANDARD GAMEPAD Vendor: 0f0d Product: 0084)']);
+  await expect(page.locator('[data-notice="layout"]')).toHaveText(
+    /Drawn as a pad with Xbox labels\. Not right\?/
+  );
 });
 
 test('Vibrate rumbles a pad the browser can, and Light says why it waits', async ({ page }) => {

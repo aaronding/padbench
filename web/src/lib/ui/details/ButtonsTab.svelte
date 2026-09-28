@@ -12,9 +12,14 @@
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale } from '$lib/paraglide/runtime';
   import ControlLabel from '../ControlLabel.svelte';
+  import { getScreen } from '../screen/screen-state.svelte';
 
   let { controller, labels, name }: { controller: Controller; labels: LabelSet; name: string } =
     $props();
+
+  const screen = getScreen();
+  /** The family whose words the pad prints, for its buttons' names. */
+  const printed = $derived(screen.recognise(controller.info).printed);
 
   const whole = new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 0 });
 
@@ -49,7 +54,7 @@
   </thead>
   <tbody>
     {#each rows as { kind, index, control } (control.id)}
-      {@const text = deviceLabel(control, info, labels)}
+      {@const text = deviceLabel(control, { labels, printed })}
       {@const pressed = kind === 'button' ? controller.pressed[index] : controller.triggers[index]}
       {@const presses = counts.presses.get(control.id) ?? 0}
       {@const bounces = counts.bounces.get(control.id) ?? 0}

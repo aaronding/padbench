@@ -4,8 +4,7 @@
 
 import type { DeviceInfo } from '$lib/input/contract';
 import type { Controller, Controllers } from '$lib/input/controllers.svelte';
-import type { LabelSet } from '$lib/model/controls';
-import { deviceLabel } from '$lib/model/labels';
+import { deviceLabel, type Labelling } from '$lib/model/labels';
 import { m } from '$lib/paraglide/messages.js';
 
 export function title(
@@ -60,8 +59,8 @@ export function shortNameOf(controller: Controller): string {
   return shortened(info.name);
 }
 
-/** A control's label, by its id, in the label set the device is drawn with. */
-export function controlLabel(info: DeviceInfo, id: string, labels: LabelSet): string {
+/** A control's label, by its id, as the device is labelled. */
+export function controlLabel(info: DeviceInfo, id: string, labelling: Labelling): string {
   const control = info.buttons.find((b) => b.id === id) ?? info.axes.find((a) => a.id === id);
-  return control ? deviceLabel(control, info, labels) : id;
+  return control ? deviceLabel(control, labelling) : id;
 }

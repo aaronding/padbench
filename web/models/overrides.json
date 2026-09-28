@@ -1,0 +1,454 @@
+{
+  "makers": {
+    "03eb": null,
+    "0e6f": "PDP",
+    "0f0d": "HORI",
+    "12ab": null,
+    "12ba": null,
+    "146b": "Nacon",
+    "1532": "Razer",
+    "1689": "Razer",
+    "16d0": null,
+    "1949": "Amazon",
+    "1bad": null,
+    "20d6": "PowerA",
+    "24c6": null,
+    "28de": "Valve",
+    "2c22": "Qanba",
+    "3285": "Nacon",
+    "33dd": "ZUIKI",
+    "33df": "Mayflash",
+    "3507": "ZENAIM",
+    "3537": "GameSir",
+    "358a": "Backbone",
+    "3651": "CRKD",
+    "37d7": "Flydigi"
+  },
+  "ignore": ["0000", "0001", "0003", "dead", "ffff"],
+  "ids": {
+    "045e:028e": {
+      "copied": true,
+      "note": "Microsoft's wired Xbox 360 controller, which XInput pads of every maker, GP2040-CE's XInput mode, ViGEmBus's virtual pad and the ROG Ally present, as does every Xbox pad over Bluetooth that Linux's xpadneo drives: SDL_GameControllerDB gives it 11 names."
+    },
+    "045e:0291": {
+      "copied": true,
+      "note": "An Xbox 360 wireless receiver, which SDL's list calls a third-party knockoff."
+    },
+    "045e:02a9": {
+      "copied": true,
+      "note": "An Xbox 360 wireless receiver, which SDL's list calls a third-party knockoff and Linux's xpad unofficial."
+    },
+    "045e:02a1": {
+      "copied": true,
+      "note": "The id an Xbox 360 wireless controller has under Windows' Xbox 360 driver (SDL's list), whoever made the pad."
+    },
+    "045e:02ff": {
+      "copied": true,
+      "note": "The id Windows gives any Xbox One pad through its driver (SDL's usb_ids.h and SDL_rawinputjoystick.c)."
+    },
+    "045e:02e0": {
+      "copied": true,
+      "note": "The Xbox One S controller over Bluetooth, which 8BitDo's pads present in their X mode over Bluetooth (Linux's hid-ids.h)."
+    },
+    "045e:0289": {
+      "copied": true,
+      "name": "Xbox Controller S",
+      "note": "The original Xbox's controller, which GP2040-CE's original Xbox mode presents."
+    },
+    "057e:2009": {
+      "copied": true,
+      "name": "Nintendo Switch Pro Controller",
+      "note": "Many third-party Switch pads, 8BitDo's among them, GP2040-CE's Switch Pro mode and PowerA's arcade stick over Bluetooth present it (SDL's controller_list.h)."
+    },
+    "0f0d:0092": {
+      "copied": true,
+      "name": "HORI Pokkén Tournament DX Pro Pad",
+      "note": "GP2040-CE's Switch mode, HayBox and the Switch-Fightstick firmware present it, with HORI's own name too."
+    },
+    "0f0d:00dc": {
+      "copied": true,
+      "note": "The HORIPAD S's id, which SDL says several of HORI's Switch pads share: the Fighting Commander, a GameCube-style pad, the HORIPAD Mini and the HORIPAD FPS."
+    },
+    "0e6f:0186": {
+      "copied": true,
+      "note": "SDL's list: many of PDP's later wireless Switch pads use it."
+    },
+    "20d6:a711": {
+      "copied": true,
+      "layout": null,
+      "note": "SDL's list: PowerA's Wired Controller Plus and its GameCube-style wired pad share it, so SDL's GameCube list, which has it, does not hold for the rest; the GameCube-style pad's name still says what it is."
+    },
+    "1532:0401": {
+      "copied": true,
+      "name": "Razer Panthera",
+      "note": "Razer's Panthera arcade stick for PS4 (SDL's list), whose id GP2040-CE's PS4 and PS5 modes present, so it says nothing of the layout."
+    },
+    "0e6f:02a4": {
+      "copied": true,
+      "note": "PDP's wired Xbox One pad, which GP2040-CE's Xbox One mode presents."
+    },
+    "054c:0268": {
+      "copied": true,
+      "name": "DualShock 3",
+      "note": "GP2040-CE's PS3 mode and SHANWAN's clones (BlueZ's sixaxis.h) present it; SDL_GameControllerDB also names a Rii keyboard by it."
+    },
+    "054c:05c4": {
+      "copied": true,
+      "note": "The first DualShock 4, which ViGEmBus's virtual pad, and so DS4Windows, presents."
+    },
+    "054c:09cc": {
+      "copied": true,
+      "note": "The second DualShock 4, which GP2040-CE's PS4 mode presents when set to emulate one."
+    },
+    "10c4:82c0": {
+      "copied": true,
+      "name": null,
+      "note": "A Silicon Labs id that KADE's encoders and GP2040-CE's Generic HID mode both use; SDL_GameControllerDB's one name for it, KADE, would misname the rest."
+    },
+    "046d:c216": {
+      "copied": true,
+      "note": "Logitech's Dual Action, and the F310 in its DirectInput mode."
+    },
+    "1949:0402": {
+      "copied": true,
+      "note": "Amazon's Fire game controller, whose id Ipega's pads and others present."
+    },
+    "0079:0006": {
+      "copied": true,
+      "note": "SDL's list: DragonRise's generic USB board, in many makers' pads."
+    },
+    "0079:0011": {
+      "copied": true,
+      "note": "A DragonRise chip, in retro pads of several makers."
+    },
+    "0e8f:0003": {
+      "copied": true,
+      "note": "A GreenAsia chip, in pads and adapters of several makers."
+    },
+    "20bc:5500": {
+      "copied": true,
+      "note": "A ShanWan chip, in Betop's and GameSir's pads among others, which GP2040-CE's NEOGEO mini mode also presents."
+    },
+    "2563:0575": {
+      "copied": true,
+      "name": null,
+      "note": "A ShanWan chip, in retro pads of several makers: SDL names it after Retro-bit's, and SDL_GameControllerDB and usb.ids after others."
+    },
+    "0810:0001": {
+      "copied": true,
+      "note": "A PlayStation adapter chip, sold under many names."
+    },
+    "0810:0003": {
+      "copied": true,
+      "note": "A PlayStation 2 adapter chip, sold under many names."
+    },
+    "0c12:0005": {
+      "copied": true,
+      "note": "A Zeroplus adapter chip, sold under many names."
+    },
+    "16c0:05e1": {
+      "copied": true,
+      "note": "usb.ids calls it a free shared id: XinMo's arcade encoders and others use it."
+    },
+    "1a34:0203": {
+      "copied": true,
+      "note": "An ACRUX chip, in Hama's pads and HORI's Fighting Stick Mini among others."
+    },
+    "7545:1122": {
+      "copied": true,
+      "note": "SDL's list: probably used by several firmwares."
+    },
+    "0c12:0ef6": {
+      "copied": true,
+      "layout": null,
+      "note": "Brook's PS4 board, in arcade sticks and Hit Box's leverless boards alike, which SDL lists as a Hitbox arcade stick; SDL_GameControllerDB also calls it a P4 Gamepad."
+    },
+    "0c12:0ef7": {
+      "copied": true,
+      "note": "Brook's Universal Fighting Board, in many makers' arcade sticks and leverless boards."
+    },
+    "0f0d:005e": {
+      "layout": "fight-pad",
+      "note": "HORI Fighting Commander 4, PS4 (SDL's list)."
+    },
+    "0f0d:005f": {
+      "layout": "fight-pad",
+      "note": "HORI Fighting Commander 4, PS3 (SDL's list)."
+    },
+    "0f0d:0084": {
+      "layout": "fight-pad",
+      "note": "HORI Fighting Commander, PS4 (SDL's list)."
+    },
+    "0f0d:0085": {
+      "layout": "fight-pad",
+      "note": "HORI Fighting Commander, PS3 (SDL's list)."
+    },
+    "0f0d:0086": {
+      "layout": "fight-pad",
+      "note": "HORI Fighting Commander, PC: XInput with PlayStation's labels (SDL's list)."
+    },
+    "0f0d:00c5": {
+      "layout": "fight-pad",
+      "note": "HORI Fighting Commander, Xbox One (SDL's list)."
+    },
+    "24c6:5510": {
+      "layout": "fight-pad",
+      "note": "HORI Fighting Commander ONE, Xbox 360 (SDL's list)."
+    },
+    "0e6f:0109": {
+      "layout": "fight-pad",
+      "note": "PDP Versus Fighting Pad, PS3 (SDL's list), which SDL_joystick.c lists as an arcade stick."
+    },
+    "1bad:f904": {
+      "layout": "fight-pad",
+      "note": "PDP Versus Fighting Pad, Xbox 360 (SDL's list)."
+    },
+    "0738:8250": {
+      "layout": "fight-pad",
+      "note": "Mad Catz FightPad PRO, PS4 (SDL's list)."
+    },
+    "0738:3250": {
+      "layout": "fight-pad",
+      "note": "Mad Catz FightPad PRO, PS3 (SDL's list)."
+    },
+    "0738:4728": {
+      "layout": "fight-pad",
+      "note": "Mad Catz Street Fighter IV FightPad, Xbox 360 (SDL's list)."
+    },
+    "1bad:f028": {
+      "layout": "fight-pad",
+      "note": "Street Fighter IV FightPad, Xbox 360 (SDL's list)."
+    },
+    "1bad:f02e": {
+      "layout": "fight-pad",
+      "note": "Mad Catz FightPad, Xbox 360 (SDL's list)."
+    },
+    "20d6:792a": {
+      "layout": "fight-pad",
+      "note": "PowerA Fusion Fight Pad, PS4 (SDL's list)."
+    },
+    "24c6:791a": {
+      "layout": "fight-pad",
+      "note": "PowerA Fusion Fight Pad, Xbox One (SDL's list)."
+    },
+    "20d6:a712": {
+      "layout": "fight-pad",
+      "note": "PowerA Fusion Fight Pad, Switch (SDL's list)."
+    },
+    "0f0d:0087": {
+      "layout": "arcade",
+      "note": "HORI Fighting Stick mini 4, PS4 (SDL's list)."
+    },
+    "0f0d:0088": {
+      "layout": "arcade",
+      "note": "HORI Fighting Stick mini 4, PS3 (SDL's list)."
+    },
+    "1532:1008": {
+      "layout": "arcade",
+      "note": "Razer Panthera Evo (SDL's list)."
+    },
+    "0738:4a01": {
+      "layout": "arcade",
+      "note": "Mad Catz FightStick TE 2, Xbox One (SDL's list)."
+    },
+    "0738:8480": {
+      "layout": "arcade",
+      "note": "Mad Catz FightStick TE 2, PS4 (SDL's list)."
+    },
+    "0738:8481": {
+      "layout": "arcade",
+      "note": "Mad Catz FightStick TE 2+, PS4 (SDL's list)."
+    },
+    "0738:3481": {
+      "layout": "arcade",
+      "note": "Mad Catz FightStick TE 2+, PS3 (SDL's list)."
+    },
+    "0738:8384": {
+      "layout": "arcade",
+      "note": "Mad Catz FightStick TE S+, PS4 (SDL's list)."
+    },
+    "0738:8180": {
+      "layout": "arcade",
+      "note": "Mad Catz FightStick Alpha, PS4 (SDL's list)."
+    },
+    "0738:3180": {
+      "layout": "arcade",
+      "note": "Mad Catz FightStick Alpha, PS3 (SDL's list)."
+    },
+    "1bad:f080": {
+      "layout": "arcade",
+      "note": "Mad Catz FightStick TE2, Xbox 360 (SDL's list)."
+    },
+    "1bad:f038": {
+      "layout": "arcade",
+      "note": "Street Fighter IV FightStick TE, Xbox 360 (SDL's list)."
+    },
+    "2c22:2000": {
+      "layout": "arcade",
+      "note": "Qanba Drone, PS4 (SDL's list)."
+    },
+    "2c22:2003": {
+      "layout": "arcade",
+      "note": "Qanba Drone, PS3 (SDL's list)."
+    },
+    "146b:0d09": {
+      "layout": "arcade",
+      "note": "NACON Daija Fight Stick, PS4 (SDL's list)."
+    },
+    "3507:000b": {
+      "layout": "leverless",
+      "note": "ZENAIM's leverless board, in XInput (Linux's xpad)."
+    },
+    "0738:4726": {
+      "copied": true,
+      "note": "Mad Catz's Xbox 360 pad, whose id HayBox's XInput mode presents (HAL/pico/src/comms/XInputBackend.cpp)."
+    },
+    "0c12:0ef8": {
+      "copied": true,
+      "note": "SDL's list: a homemade fight stick on a Brook board, in XInput."
+    },
+    "0c12:0e30": {
+      "copied": true,
+      "note": "Brook's Audio Fighting Board (SDL_GameControllerDB), in many makers' sticks."
+    },
+    "057e:2068": {
+      "family": "switch-2",
+      "note": "The Switch 2's two Joy-Cons combined, which SDL types as a Joy-Con pair (SDL's list)."
+    },
+    "0738:8838": {
+      "layout": "arcade",
+      "note": "Mad Catz FightStick Pro (SDL's list)."
+    },
+    "0f30:1100": {
+      "layout": "arcade",
+      "note": "Qanba Q1 fight stick (SDL's list)."
+    },
+    "0738:4718": {
+      "layout": "arcade",
+      "note": "Mad Catz Street Fighter IV FightStick SE (SDL's list, Linux's xpad)."
+    },
+    "0738:f738": {
+      "layout": "arcade",
+      "note": "Super SFIV FightStick TE S (SDL's list, Linux's xpad)."
+    },
+    "0738:b738": {
+      "layout": "arcade",
+      "note": "Mad Catz MVC2TE Stick 2 (Linux's xpad)."
+    },
+    "0e6f:0206": {
+      "layout": "arcade",
+      "note": "PDP Mortal Kombat 25th Anniversary Edition stick (SDL's list)."
+    },
+    "0f0d:000a": {
+      "layout": "arcade",
+      "note": "HORI DOA4 FightStick (SDL's list, Linux's xpad)."
+    },
+    "0f0d:000d": {
+      "layout": "arcade",
+      "note": "HORI Fighting Stick EX2 (SDL's list, Linux's xpad)."
+    },
+    "12ab:0303": {
+      "layout": "arcade",
+      "note": "Mortal Kombat Klassic FightStick (SDL's list, Linux's xpad)."
+    },
+    "1bad:f018": {
+      "layout": "arcade",
+      "note": "Mad Catz Street Fighter IV SE Fighting Stick (SDL's list, Linux's xpad)."
+    },
+    "1bad:f019": {
+      "layout": "arcade",
+      "note": "Mad Catz Brawlstick for Xbox 360 (SDL's list, Linux's xpad)."
+    },
+    "1bad:f039": {
+      "layout": "arcade",
+      "note": "Mad Catz MvC2 TE (SDL's list, Linux's xpad)."
+    },
+    "1bad:f03a": {
+      "layout": "arcade",
+      "note": "Mad Catz SFxT Fightstick Pro (SDL's list, Linux's xpad)."
+    },
+    "1bad:f03e": {
+      "layout": "arcade",
+      "note": "Mad Catz MLG FightStick TE (SDL's list, Linux's xpad)."
+    },
+    "1bad:f03f": {
+      "layout": "arcade",
+      "note": "Mad Catz FightStick SoulCaliber (SDL's list, Linux's xpad)."
+    },
+    "1bad:f042": {
+      "layout": "arcade",
+      "note": "Mad Catz FightStick TES+ (SDL's list, Linux's xpad)."
+    },
+    "1bad:f503": {
+      "layout": "arcade",
+      "note": "HORI Fighting Stick VX (SDL's list, Linux's xpad)."
+    },
+    "1bad:f505": {
+      "layout": "arcade",
+      "note": "HORI Fighting Stick EX2B (SDL's list, Linux's xpad)."
+    },
+    "1bad:f906": {
+      "layout": "arcade",
+      "note": "Mortal Kombat FightStick (SDL's list, Linux's xpad)."
+    },
+    "24c6:5502": {
+      "layout": "arcade",
+      "note": "HORI Fighting Stick VX Alt (SDL's list, Linux's xpad)."
+    },
+    "24c6:5503": {
+      "layout": "arcade",
+      "note": "HORI Fighting Edge (SDL's list, Linux's xpad)."
+    },
+    "24c6:5506": {
+      "layout": "arcade",
+      "note": "HORI SOULCALIBUR V Stick (SDL's list, Linux's xpad)."
+    }
+  },
+  "hints": [
+    {
+      "pattern": "hit ?box|leverless|snack ?box|junk ?food|all[ -]?button",
+      "layout": "leverless"
+    },
+    {
+      "pattern": "fight(ing)? ?stick|arcade ?(stick|joystick)",
+      "layout": "arcade"
+    },
+    {
+      "pattern": "fight(ing)? ?pad|fighting commander",
+      "layout": "fight-pad"
+    },
+    {
+      "pattern": "game ?cube",
+      "layout": "gamecube"
+    }
+  ],
+  "generic": [
+    "Controller",
+    "Game Controller",
+    "Gamepad",
+    "Generic USB Joystick",
+    "Generic X-Box pad",
+    "HID-compliant game controller",
+    "Joystick",
+    "Microsoft X-Box 360 pad",
+    "PC Game Controller",
+    "Pro Controller",
+    "Twin USB Joystick",
+    "USB Controller",
+    "USB Gamepad",
+    "USB Joystick",
+    "Wireless Controller",
+    "Wireless Gamepad",
+    "Xbox 360 Controller",
+    "Xbox Controller",
+    "Xbox One Controller"
+  ],
+  "prefixes": [
+    "©Microsoft Corporation",
+    "HORI CO.,LTD.",
+    "Microsoft",
+    "Nintendo Co., Ltd.",
+    "Sony Computer Entertainment",
+    "Sony Interactive Entertainment"
+  ]
+}

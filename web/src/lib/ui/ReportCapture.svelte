@@ -31,8 +31,11 @@
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale } from '$lib/paraglide/runtime';
   import { onDestroy, tick } from 'svelte';
+  import { getScreen } from './screen/screen-state.svelte';
 
   let { controller }: { controller: Controller } = $props();
+
+  const screen = getScreen();
 
   const count = new Intl.NumberFormat(getLocale());
 
@@ -109,7 +112,8 @@
           inverted: false
         })
       : { id: step.buttons[0] };
-    const label = deviceLabel(control, info);
+    // As the pad is drawn, so the capture names each control as the drawing does.
+    const label = deviceLabel(control, screen.drawn(info));
     return (HOLD[step.key] ?? m.capture_hold_other)({ label });
   }
 

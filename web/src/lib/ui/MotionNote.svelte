@@ -13,12 +13,17 @@
   import { MOTION_NAMES } from './motion-names';
   import { controlLabel } from './names';
   import ControlLabel from './ControlLabel.svelte';
+  import { getScreen } from './screen/screen-state.svelte';
 
   let {
     controller,
     labels,
     board = false
   }: { controller: Controller; labels: LabelSet; board?: boolean } = $props();
+
+  const screen = getScreen();
+  /** The family whose words the pad prints, for the attack button's name. */
+  const printed = $derived(screen.recognise(controller.info).printed);
 
   const motions = getControllers().motions;
 
@@ -58,7 +63,7 @@
       <span
         >+ <ControlLabel
           id={shown.control}
-          text={controlLabel(controller.info, shown.control, labels)}
+          text={controlLabel(controller.info, shown.control, { labels, printed })}
           {labels}
         /></span
       >

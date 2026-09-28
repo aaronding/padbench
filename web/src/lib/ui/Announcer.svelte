@@ -24,7 +24,7 @@
         const { find, device } = announcement;
         const controller = controllers.devices.find((c) => c.info.id === device);
         const control = controller
-          ? controlLabel(controller.info, find.control, screen.drawn(controller.info).labels)
+          ? controlLabel(controller.info, find.control, screen.drawn(controller.info))
           : find.control;
         return m.motion_found({
           // Digit by digit, as the notation is read.

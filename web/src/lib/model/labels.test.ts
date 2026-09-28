@@ -114,7 +114,8 @@ describe('shownControls', () => {
   });
 });
 
-// Until models are matched, the vendor alone picks the label set, the same from every source.
+// When nothing recognises the pad, or before models.json is read, the vendor alone picks the
+// label set, the same from every source.
 describe('labelSetOf', () => {
   it('gives Sony pads PlayStation labels, Nintendo pads Nintendo labels, and every other Xbox', () => {
     expect(labelSetOf({ vendor: 0x054c })).toBe('playstation');
@@ -141,17 +142,16 @@ describe('deviceLabel', () => {
   const back = { id: 'back' as const, raw: 'B8' };
   const start = { id: 'start' as const, raw: 'B9' };
 
-  it('calls a DualShock 4’s Share button Share, and a DualSense’s Create', () => {
-    for (const product of [0x05c4, 0x09cc, 0x0ba0]) {
-      expect(deviceLabel(back, { vendor: 0x054c, product })).toBe('Share');
-      expect(deviceLabel(start, { vendor: 0x054c, product })).toBe('Options');
-    }
-    expect(deviceLabel(back, { vendor: 0x054c, product: 0x0ce6 })).toBe('Create');
+  it('calls a PS4 pad’s Share button Share, and a PS5 pad’s Create', () => {
+    expect(deviceLabel(back, { labels: 'playstation', printed: 'ps4' })).toBe('Share');
+    expect(deviceLabel(start, { labels: 'playstation', printed: 'ps4' })).toBe('Options');
+    expect(deviceLabel(back, { labels: 'playstation', printed: 'ps5' })).toBe('Create');
+    expect(deviceLabel(back, { labels: 'playstation' })).toBe('Create');
   });
 
-  it('calls a DualShock 3’s Select and Start by those names', () => {
-    expect(deviceLabel(back, { vendor: 0x054c, product: 0x0268 })).toBe('Select');
-    expect(deviceLabel(start, { vendor: 0x054c, product: 0x0268 })).toBe('Start');
+  it('calls a PS3 pad’s Select and Start by those names', () => {
+    expect(deviceLabel(back, { labels: 'playstation', printed: 'ps3' })).toBe('Select');
+    expect(deviceLabel(start, { labels: 'playstation', printed: 'ps3' })).toBe('Start');
   });
 
   it('keeps Xbox’s labels for a lone Joy-Con, which Chrome turns sideways', () => {
@@ -160,11 +160,9 @@ describe('deviceLabel', () => {
     expect(labelSetOf({ vendor: 0x057e, product: 0x2009 })).toBe('nintendo');
   });
 
-  it('labels a pad in the set the player chose, without its product’s own words', () => {
-    const ds4 = { vendor: 0x054c, product: 0x09cc };
+  it('labels a pad in the set the player chose, without its family’s own words', () => {
     const south = { id: 'south' as const, raw: 'B0' };
-    expect(deviceLabel(south, ds4, 'xbox')).toBe('A');
-    expect(deviceLabel(back, ds4, 'xbox')).toBe('View');
-    expect(deviceLabel(back, ds4, 'playstation')).toBe('Share');
+    expect(deviceLabel(south, { labels: 'xbox', printed: 'ps4' })).toBe('A');
+    expect(deviceLabel(back, { labels: 'xbox', printed: 'ps4' })).toBe('View');
   });
 });

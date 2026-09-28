@@ -70,7 +70,7 @@
     if (ids.length === 0) return undefined;
     const locale = getLocale();
     const controls = new Intl.ListFormat(locale, { type: 'conjunction' }).format(
-      ids.map((id) => deviceLabel({ id }, info))
+      ids.map((id) => deviceLabel({ id }, screen.drawn(info)))
     );
     const readable = advancedReadsOn(info, ids);
     const everywhere = decodedBuses(info).every((bus) => readable.includes(bus));
