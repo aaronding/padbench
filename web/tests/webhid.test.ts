@@ -611,3 +611,21 @@ test("the Debug tab says what the source measures, and Compare draws a pad's two
     })
   ).toBe(0);
 });
+
+test('a pad read in advanced mode shows the time between its reports in the Timing tab', async ({
+  page
+}) => {
+  await fakeWebHid(page);
+  const hid = fakeHid(page);
+  await page.goto('/');
+  await expect(status(page)).toHaveAttribute('data-gamepad', 'live');
+  await page.evaluate(() => (window as unknown as Fakes).fakePad.connect());
+  await openTab(page, 'Device');
+  await card(page).getByRole('button', { name: 'Read in advanced mode…' }).click();
+  // The fake DualSense sends its latest report again every 4 ms while it is open.
+  await hid.report(DUALSENSE, 1, usbReport());
+  await expect(tab(page, DUALSENSE, 'WebHID')).toBeVisible();
+  await openTab(page, 'Timing');
+  await expect(card(page).locator('[data-timing-spread]')).toContainText('Median interval');
+  await expect(card(page).getByRole('img', { name: /histogram of the latest/ })).toBeVisible();
+});

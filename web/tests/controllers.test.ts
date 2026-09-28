@@ -1084,3 +1084,27 @@ test('a motion followed by an attack is named on the drawing, counted and listed
   await page.reload();
   await expect(page.getByRole('button', { name: 'Motions 2/12' })).toBeVisible();
 });
+
+test("the Timing tab asks the engine for a pad's full stream, and shows the time between reports", async ({
+  page
+}) => {
+  await fakeEngine(page, hidDevice());
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'DualSense Wireless Controller' })).toBeVisible();
+  const asked = () => page.evaluate(() => (window as unknown as Fakes).fakeEngine.asked);
+  await openTab(page, 'Timing');
+  // While the tab is open, the engine sends a row for every report.
+  await expect.poll(asked).toEqual(['full']);
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve)));
+  await page.evaluate(() => (window as unknown as Fakes).fakeEngine.still(200, 4000));
+  const spread = page.locator('[data-timing-spread]');
+  await expect(spread).toContainText(/Median interval\s*4 ms/);
+  await expect(spread.locator('[data-jitter]')).toHaveText('0 ms');
+  await expect(
+    page.getByRole('img', { name: /histogram of the latest \d+ intervals/ })
+  ).toBeVisible();
+
+  // Another tab gives the thinned stream back.
+  await openTab(page, 'Buttons');
+  await expect.poll(asked).toEqual(['full', 'thinned']);
+});

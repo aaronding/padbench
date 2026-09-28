@@ -5,6 +5,7 @@
 // stay in plain arrays outside reactivity; whatever draws them reads them on its own frame.
 
 import { createContext } from 'svelte';
+import { ReportIntervals } from '$lib/model/intervals';
 import { MotionInput, type MotionFind } from '$lib/model/motions';
 import { SecretSequence } from '$lib/model/secret';
 import { PadStats } from '$lib/model/stats';
@@ -114,6 +115,9 @@ export class Controller {
    * rest, the axes' ranges and the pad's turn. Not reactive; `version` moves on when a press or a
    * bounce changes what the tiles show. */
   readonly stats = new PadStats();
+  /** The time between reports, from a source that passes on every report's time: WebHID, and
+   * the engine while it sends the full stream. Not reactive; the Timing tab reads it. */
+  readonly intervals = new ReportIntervals();
   /** Watches the directions and attacks for the motion check. Not reactive. */
   readonly motions = new MotionInput();
   /** When each control was last pressed, while its press waits to be paired with the same press
@@ -171,12 +175,14 @@ export class Controller {
     this.reports.clear();
     // Or another stream, whose rows are counted afresh.
     this.#axisRows.reset();
+    this.intervals.reset();
     this.#motionRows.reset();
   }
 
   /** Input went missing. */
   lose(): void {
     this.#lost = true;
+    this.intervals.break();
   }
 
   /** Takes a batch's axis rows. Each row moves the triggers, so a pull too short to outlast a
@@ -425,6 +431,18 @@ export class Controllers implements InputSink {
     if (this.announcements.length > ANNOUNCEMENTS_KEPT) this.announcements.shift();
   }
 
+  /** Times the reports a batch carries, where the source passes on every one: WebHID sends each
+   * report raw, and the engine, while its stream is full, a row for each. */
+  #time(controller: Controller, batch: InputBatch): void {
+    const { source, stream, capabilities } = controller.info;
+    if (capabilities.reportRate !== 'reports') return;
+    if (source === 'webhid') {
+      for (const report of batch.reports ?? []) controller.intervals.add(report.t);
+    } else if (source === 'engine' && stream === 'full') {
+      for (const row of batch.axes) controller.intervals.add(row[0]);
+    }
+  }
+
   /** Keeps a motion the check found, and says so, now and then. */
   #found(controller: Controller, find: MotionFind): void {
     this.motions.record(controller.info.id, find);
@@ -493,6 +511,7 @@ export class Controllers implements InputSink {
     controller.changeCount = batch.firstChange + batch.buttons.length;
     controller.takeRows(batch.axes);
     controller.takeExtras(batch);
+    this.#time(controller, batch);
     controller.motions.facingLeft = this.motions.facingLeft;
     // A motion is found once, through the reading that shows.
     for (const find of controller.motions.flush()) if (!twin) this.#found(controller, find);

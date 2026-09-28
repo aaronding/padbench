@@ -1,14 +1,19 @@
 <!--
   The Timing tab (docs/plan.md, Details panel): the polling rate, labelled by what the source
-  counts, with the average interval it makes; why padbench shows no latency figure; and every
-  chatter bounce, with how the source's readings bound what it can see. The interval spread and
-  its histogram come with the report timings the sources pass on later.
+  counts, with the average interval it makes; from every report's time, where the source passes
+  them on, the median interval, the jitter (p99 − median), the longest gap and a histogram; why
+  padbench shows no latency figure; and every chatter bounce, with how the source's readings
+  bound what it can see. WebHID passes on every report. The engine thins its stream, so while
+  this tab is open it asks for the full stream of a pad whose reports it counts, and gives it
+  back after.
 -->
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import type { Controller } from '$lib/input/controllers.svelte';
   import { getControllers } from '$lib/input/controllers.svelte';
+  import { getEngine } from '$lib/input/engine';
   import { getWebHid } from '$lib/input/webhid';
+  import type { IntervalSummary } from '$lib/model/intervals';
   import type { LabelSet } from '$lib/model/controls';
   import { deviceLabel } from '$lib/model/labels';
   import { m } from '$lib/paraglide/messages.js';
@@ -19,16 +24,47 @@
 
   const controllers = getControllers();
   const webhid = getWebHid();
+  const engine = getEngine();
 
   const whole = new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 0 });
   const ms = new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 2 });
 
   let now = $state(0);
+  /** The latest intervals' summary, read twice a second. */
+  let spread: IntervalSummary | undefined = $state.raw();
   onMount(() => {
     now = performance.now() * 1000;
-    const timer = setInterval(() => (now = performance.now() * 1000), 1000);
-    return () => clearInterval(timer);
+    spread = controller.intervals.summary();
+    const clock = setInterval(() => (now = performance.now() * 1000), 1000);
+    const reader = setInterval(() => (spread = controller.intervals.summary()), 500);
+    return () => {
+      clearInterval(clock);
+      clearInterval(reader);
+    };
   });
+
+  // An engine pad sends every report's row only in its full stream, which this tab asks for
+  // while it is open, and gives back after, unless the pad was already on it. Only the pad shown
+  // reruns this: the engine answers with a new device line, which must not give it back.
+  const deviceId = $derived(controller.info.id);
+  $effect(() => {
+    const id = deviceId;
+    const asked = untrack(() => {
+      const { source, stream, capabilities } = controller.info;
+      if (source !== 'engine' || stream !== 'thinned' || capabilities.reportRate !== 'reports') {
+        return false;
+      }
+      engine.stream(id, 'full');
+      return true;
+    });
+    return () => {
+      if (asked && controllers.devices.some((c) => c.info.id === id)) engine.stream(id, 'thinned');
+    };
+  });
+
+  /** Microseconds as milliseconds, to a tenth or a hundredth as the size asks. */
+  const msOf = (us: number) => m.timing_ms({ ms: ms.format(us / 1000) });
+  const tallest = $derived(spread ? Math.max(1, ...spread.bins) : 1);
 
   const info = $derived(controller.info);
   const kind = $derived(info.capabilities.reportRate);
@@ -89,6 +125,50 @@
       <dd class="num">{m.timing_ms({ ms: ms.format(rate.hz > 0 ? 1000 / rate.hz : 0) })}</dd>
     </dl>
   {/if}
+  {#if kind === 'reports' || kind === 'capped'}
+    {#if spread}
+      <dl data-timing-spread>
+        <dt>{m.timing_median()}</dt>
+        <dd class="num">{msOf(spread.median)}</dd>
+        <dt>{m.timing_jitter()}</dt>
+        <dd class="num" data-jitter>{msOf(spread.jitter)}</dd>
+        <dt>{m.timing_longest()}</dt>
+        <dd class="num" data-longest>{msOf(spread.longest)}</dd>
+      </dl>
+      <figure class="histogram">
+        <svg
+          viewBox="0 0 {spread.bins.length} 40"
+          preserveAspectRatio="none"
+          role="img"
+          aria-label={m.timing_histogram_label({
+            count: whole.format(spread.count),
+            median: msOf(spread.median)
+          })}
+        >
+          {#each spread.bins as count, i (i)}
+            {#if count > 0}
+              <rect
+                x={i + 0.1}
+                y={40 - Math.max(1, (count / tallest) * 40)}
+                width="0.8"
+                height={Math.max(1, (count / tallest) * 40)}
+              />
+            {/if}
+          {/each}
+        </svg>
+        <figcaption>
+          <span class="num">{msOf(0)}</span>
+          <span>{m.timing_histogram({ count: whole.format(spread.count) })}</span>
+          <span class="num">{msOf(spread.binUs * spread.bins.length)}</span>
+        </figcaption>
+      </figure>
+      {#if spread.beyond > 0}
+        <p class="note">{m.timing_beyond({ count: whole.format(spread.beyond) })}</p>
+      {/if}
+    {:else}
+      <p class="note">{m.timing_spread_waiting()}</p>
+    {/if}
+  {/if}
 </section>
 
 <section>
@@ -144,7 +224,8 @@
 
     dl {
       display: grid;
-      grid-template-columns: minmax(7rem, auto) 1fr;
+      /* One label column for both lists of figures, so their values line up. */
+      grid-template-columns: minmax(0, 11rem) 1fr;
       gap: 5px 12px;
       margin: 0;
       font-size: 13px;
@@ -156,6 +237,40 @@
 
     dd {
       margin: 0;
+    }
+
+    .histogram {
+      display: grid;
+      gap: 4px;
+      margin: 0;
+    }
+
+    /* Left to right in every language, as a time axis. */
+    .histogram svg {
+      display: block;
+      inline-size: 100%;
+      block-size: 80px;
+      border-block-end: 1px solid var(--border);
+      direction: ltr;
+    }
+
+    .histogram rect {
+      fill: var(--accent);
+    }
+
+    .histogram figcaption {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--text-muted);
+      direction: ltr;
+    }
+
+    @media (forced-colors: active) {
+      .histogram rect {
+        fill: CanvasText;
+      }
     }
 
     ul {
