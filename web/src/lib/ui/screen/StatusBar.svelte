@@ -156,13 +156,12 @@
       background: none;
       color: var(--text-muted);
       font-size: inherit;
-      text-decoration: none;
+      text-decoration: underline;
+      text-underline-offset: 2px;
     }
 
     .plain:hover {
       color: var(--text);
-      text-decoration: underline;
-      text-underline-offset: 2px;
     }
 
     .plain :global(.icon) {

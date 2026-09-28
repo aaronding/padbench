@@ -1,0 +1,41 @@
+import { describe, expect, it } from 'vitest';
+import { LABEL_MARK, between, labelGlyph } from './control-glyph';
+
+describe('labelGlyph', () => {
+  it('draws PlayStation symbols, arrows and signs', () => {
+    expect(labelGlyph('south', '✕', 'playstation')).toEqual({ name: 'cross', turn: 0 });
+    expect(labelGlyph('north', '△', 'playstation')?.name).toBe('triangle');
+    expect(labelGlyph('dpad_left', '←', 'xbox')).toEqual({ name: 'arrow', turn: 270 });
+    expect(labelGlyph('start', '+', 'nintendo')).toEqual({ name: 'plus', turn: 0 });
+  });
+
+  it("draws a function button's icon as the drawing has it", () => {
+    expect(labelGlyph('back', 'Create', 'playstation')).toEqual({ name: 'create', turn: 0 });
+    expect(labelGlyph('start', 'Options', 'playstation')?.name).toBe('menu');
+    expect(labelGlyph('misc1', 'Mute', 'playstation')?.name).toBe('mute');
+    expect(labelGlyph('guide', 'Xbox', 'xbox')?.name).toBe('home');
+  });
+
+  it('draws PS as its letters', () => {
+    expect(labelGlyph('guide', 'PS', 'playstation')).toEqual({ name: 'ps', turn: 0 });
+  });
+
+  it("gives no icon to a word the set's own icon does not stand for", () => {
+    // A DualShock 4's Share, and a DualShock 3's Select and Start.
+    expect(labelGlyph('back', 'Share', 'playstation')).toBeUndefined();
+    expect(labelGlyph('start', 'Start', 'playstation')).toBeUndefined();
+  });
+
+  it('leaves letters, and a control with no icon, as text', () => {
+    expect(labelGlyph('touchpad', 'Touchpad', 'playstation')).toBeUndefined();
+    expect(labelGlyph('south', 'A', 'xbox')).toBeUndefined();
+    expect(labelGlyph('left_shoulder', 'L1', 'playstation')).toBeUndefined();
+  });
+});
+
+describe('between', () => {
+  it('splits a message around its labels', () => {
+    expect(between(`${LABEL_MARK} released for 3 ms`)).toEqual(['', ' released for 3 ms']);
+    expect(between(`Next: ${LABEL_MARK} · ${LABEL_MARK}`)).toEqual(['Next: ', ' · ', '']);
+  });
+});

@@ -1,9 +1,9 @@
 <!--
   The Buttons tab (docs/plan.md, Details panel): every control the device has, in the screen's
-  order and the label set it is drawn with, whether it has been seen, how often it was pressed,
-  and how often it chattered. It is also the screen reader's view of the drawing: a held control
-  says "pressed" in words, and its row is filled and bold, not only coloured. The columns are
-  fixed, so a row turning bold never moves the others.
+  order and the label set it is drawn with, how often it was pressed ("Not seen" until it is), and
+  how often it chattered. It is also the screen reader's view of the drawing: a held control says
+  "pressed" in words after its name, and its row is filled and bold, not only coloured. The columns
+  are fixed, so a row turning bold never moves the others.
 -->
 <script lang="ts">
   import type { Controller } from '$lib/input/controllers.svelte';
@@ -11,6 +11,7 @@
   import { deviceLabel, shownControls } from '$lib/model/labels';
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale } from '$lib/paraglide/runtime';
+  import ControlLabel from '../ControlLabel.svelte';
 
   let { controller, labels, name }: { controller: Controller; labels: LabelSet; name: string } =
     $props();
@@ -36,14 +37,12 @@
   <caption class="visually-hidden">{m.controller_buttons({ name })}</caption>
   <colgroup>
     <col />
-    <col class="seen" />
     <col class="count" />
     <col class="count" />
   </colgroup>
   <thead>
     <tr>
       <th scope="col">{m.buttons_control()}</th>
-      <th scope="col">{m.buttons_seen()}</th>
       <th scope="col" class="end">{m.buttons_presses()}</th>
       <th scope="col" class="end">{m.buttons_chatter()}</th>
     </tr>
@@ -55,22 +54,26 @@
       {@const presses = counts.presses.get(control.id) ?? 0}
       {@const bounces = counts.bounces.get(control.id) ?? 0}
       <tr data-control={control.id} data-pressed={pressed}>
-        <th scope="row" class="control">
-          <bdi class="label">{text}</bdi>
-          {#if control.raw && control.raw !== text}
-            <span class="raw">{control.raw}</span>
-          {/if}
+        <th scope="row">
+          <span class="control">
+            <span class="name">
+              <span class="label"><ControlLabel id={control.id} {text} {labels} /></span>
+              {#if control.raw && control.raw !== text}
+                <span class="raw">{control.raw}</span>
+              {/if}
+            </span>
+            {#if pressed}
+              <span class="pressed">{m.button_pressed()}</span>
+            {/if}
+          </span>
         </th>
-        <td>
-          {#if pressed}
-            <span class="pressed">{m.button_pressed()}</span>
-          {:else if presses > 0}
-            {m.buttons_seen_yes()}
+        <td class="end num">
+          {#if presses > 0 || pressed}
+            {whole.format(presses)}
           {:else}
-            <span class="muted">{m.buttons_seen_no()}</span>
+            <span class="muted">{m.buttons_not_seen()}</span>
           {/if}
         </td>
-        <td class="end num">{whole.format(presses)}</td>
         <td class="end num" class:chatter={bounces > 0}>{whole.format(bounces)}</td>
       </tr>
     {/each}
@@ -90,12 +93,8 @@
       font-size: 13px;
     }
 
-    col.seen {
-      inline-size: 6.5em;
-    }
-
     col.count {
-      inline-size: 5.6em;
+      inline-size: 6.5em;
     }
 
     th,
@@ -117,11 +116,20 @@
       color: var(--text-muted);
     }
 
+    /* The name, cut short if it must be, and "pressed" at the row's end while it is held. */
     .control {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 600;
+    }
+
+    .name {
+      flex: 1;
+      min-inline-size: 0;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
-      font-weight: 600;
     }
 
     .raw {

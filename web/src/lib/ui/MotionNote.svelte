@@ -12,6 +12,7 @@
   import { m } from '$lib/paraglide/messages.js';
   import { MOTION_NAMES } from './motion-names';
   import { controlLabel } from './names';
+  import ControlLabel from './ControlLabel.svelte';
 
   let {
     controller,
@@ -54,7 +55,13 @@
   {#key shown.id}
     <div class="note cut" class:board class:leaving aria-hidden="true" data-motion={shown.motion}>
       <bdi class="motion" dir="ltr">{shown.motion}</bdi>
-      <span>+ {controlLabel(controller.info, shown.control, labels)}</span>
+      <span
+        >+ <ControlLabel
+          id={shown.control}
+          text={controlLabel(controller.info, shown.control, labels)}
+          {labels}
+        /></span
+      >
       <span class="sep">·</span>
       <span>{MOTION_NAMES[shown.motion]()}</span>
       <span class="sep">·</span>

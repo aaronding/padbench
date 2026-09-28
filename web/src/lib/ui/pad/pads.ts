@@ -10,7 +10,7 @@ export type DpadKind = 'cross' | 'disc' | 'split' | 'octagon';
 
 type Point = { x: number; y: number };
 // A small button: round, or a slim bar, whose icon goes on it (`icon`) or is printed on the body
-// above it (`print`).
+// above it (`print`). Beside a touchpad, back and start lean with its edges.
 type Small = Point &
   ({ r: number } | { width: number; height: number; icon?: boolean; print?: boolean });
 
@@ -65,7 +65,7 @@ export const PADS: Record<LabelSet, Pad> = {
   },
 
   // Sticks side by side below, a d-pad of four separate buttons, a touchpad narrowing towards
-  // the bottom between the d-pad and the face buttons with create and options standing beside
+  // the bottom between the d-pad and the face buttons with create and options leaning beside
   // it, and the guide button between the sticks with mute lying at their lower edge.
   playstation: {
     grips: 'middle',
@@ -74,8 +74,8 @@ export const PADS: Record<LabelSet, Pad> = {
     dpad: { x: 144, y: 162, kind: 'split' },
     face: { x: 456, y: 162, kind: 'diamond' },
     touchpad: { x: 212, y: 94, width: 176, height: 68, narrow: 12 },
-    back: { x: 196, y: 110, width: 11, height: 30, print: true },
-    start: { x: 404, y: 110, width: 11, height: 30, print: true },
+    back: { x: 198, y: 112, width: 8, height: 22, print: true },
+    start: { x: 402, y: 112, width: 8, height: 22, print: true },
     guide: { x: 300, y: 230, r: 15 },
     misc1: { x: 300, y: 278, width: 30, height: 7 }
   }
@@ -113,8 +113,8 @@ export const FIGHT_PADS: Record<LabelSet, Pad> = {
   playstation: {
     ...FIGHT,
     touchpad: { x: 222, y: 94, width: 140, height: 66, narrow: 10 },
-    back: { x: 206, y: 110, width: 11, height: 30, print: true },
-    start: { x: 378, y: 110, width: 11, height: 30, print: true },
+    back: { x: 208, y: 112, width: 8, height: 22, print: true },
+    start: { x: 376, y: 112, width: 8, height: 22, print: true },
     guide: { x: 300, y: 196, r: 15 },
     misc1: { x: 300, y: 280, width: 30, height: 7 }
   }
