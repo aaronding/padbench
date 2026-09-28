@@ -1216,7 +1216,15 @@ takes its column. On a phone they move into the Device tab.
   readers; the action to take sits under the message, at its start, so one is never pressed for
   the other.
 - **Cut corners** mark the stage's cards, the tiles and the notices, as they do the dialogs: the
-  top's start and the bottom's end are cut, drawn on the card's pseudo-elements.
+  top's start and the bottom's end are cut, drawn on the card's pseudo-elements. Controls take
+  them too, smaller: buttons and dropdowns a 6-pixel cut, and the bottom bar's small controls a
+  4-pixel one. A row of segments, such as the mode's, is cut as one group, at its outer corners
+  only, never segment by segment. Tabs, table rows, menu items, links, checkboxes and radio
+  buttons stay square: they are lines of text rather than objects. The cards' outline is a ring on
+  their pseudo-elements, so focus rings are never clipped, and forced colours swap it for a square
+  border. The controls' cut is CSS's `corner-shape: bevel` on their own border, so the outline and
+  the focus ring follow it; a browser without it, Firefox and Safari for now, keeps their corners
+  square rather than rounding them.
 
 ### Tiles
 
@@ -2007,6 +2015,8 @@ DualSense. See WebHID: opt-in advanced mode.
 - [x] The Timing tab's jitter, longest gap and histogram, from the report times the sources pass
       on: every report through WebHID, and the engine's full stream, which the tab asks for
       while it is open.
+- [x] Cut corners on the controls (see The stage): buttons, dropdowns, the bottom bar's small
+      controls, and segment groups cut as one.
 - [x] The dialogs, with About and Privacy at their own addresses and the others closed by Back;
       and the Debug tab behind A B X Y Y B A, which takes over the debugging details.
 - [x] **Icons:** `just icons` generates the app's icons in `desktop/icons/` with `cargo tauri

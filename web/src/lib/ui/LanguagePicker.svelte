@@ -48,6 +48,7 @@
     /* Drawn by the page rather than the system, with a set line height inside a set height, so
        the name is centred whatever the system's own dropdown and font do. */
     select {
+      --cut-control: 4px;
       appearance: none;
       box-sizing: border-box;
       block-size: 24px;

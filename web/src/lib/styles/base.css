@@ -26,6 +26,22 @@
     background: var(--accent-soft);
   }
 
+  /* Cut corners on controls (docs/plan.md, The stage): the start of the top and the end of the
+     bottom bevelled, 6 pixels unless a control says otherwise with --cut-control. The border
+     itself is bevelled, so the outline and the focus ring follow it. A browser without
+     corner-shape keeps square corners rather than rounded ones. Tabs, menu items, links and
+     the like set --cut-control to 0: they are lines of text rather than objects. A link drawn as
+     a button takes the cut with data-cut-control. */
+  @supports (corner-shape: bevel) {
+    button,
+    select,
+    [data-cut-control] {
+      corner-shape: bevel;
+      border-start-start-radius: var(--cut-control, 6px);
+      border-end-end-radius: var(--cut-control, 6px);
+    }
+  }
+
   button:disabled {
     border-style: dashed;
     color: var(--text-muted);

@@ -18,6 +18,21 @@
     margin-inline-start: 0;
   }
 
+  /* A row of segments is cut as one group, at its outer corners only. */
+  .segments > button {
+    --cut-control: 0px;
+  }
+
+  @supports (corner-shape: bevel) {
+    .segments > button:first-child {
+      border-start-start-radius: var(--cut-group, 6px);
+    }
+
+    .segments > button:last-child {
+      border-end-end-radius: var(--cut-group, 6px);
+    }
+  }
+
   .segments > button:hover {
     background: var(--accent-soft);
   }

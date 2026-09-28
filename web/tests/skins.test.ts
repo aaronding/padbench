@@ -107,3 +107,29 @@ test('High contrast turns on from the bottom bar, and is there before the next f
   await toggle.click();
   await expect(page.locator('html')).not.toHaveAttribute('data-skin', 'contrast');
 });
+
+test('controls have cut corners, a segment row is cut as one, and tabs stay square', async ({
+  page
+}) => {
+  await page.goto('/');
+  const corners = (locator: import('@playwright/test').Locator) =>
+    locator.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return [style.borderStartStartRadius, style.borderEndEndRadius];
+    });
+  const bar = page.getByRole('contentinfo');
+  // The Chromium that runs these tests has corner-shape; others keep square corners.
+  expect(await page.evaluate(() => CSS.supports('corner-shape: bevel'))).toBe(true);
+  expect(await corners(page.getByRole('button', { name: 'Details panel' }))).toEqual([
+    '6px',
+    '6px'
+  ]);
+  expect(await corners(bar.getByRole('button', { name: 'High contrast' }))).toEqual(['4px', '4px']);
+  // The mode's three segments: cut at the group's outer corners only.
+  expect(await corners(bar.getByRole('button', { name: 'Auto' }))).toEqual(['4px', '0px']);
+  expect(await corners(bar.getByRole('button', { name: 'Light' }))).toEqual(['0px', '0px']);
+  expect(await corners(bar.getByRole('button', { name: 'Dark' }))).toEqual(['0px', '4px']);
+  // Lines of text stay square.
+  expect(await corners(page.getByRole('tab', { name: 'Buttons' }))).toEqual(['0px', '0px']);
+  expect(await corners(bar.getByRole('button', { name: 'Feedback' }))).toEqual(['0px', '0px']);
+});

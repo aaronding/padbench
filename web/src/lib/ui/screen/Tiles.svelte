@@ -246,6 +246,7 @@
     }
 
     .title {
+      --cut-control: 0px;
       display: flex;
       align-items: center;
       justify-content: space-between;

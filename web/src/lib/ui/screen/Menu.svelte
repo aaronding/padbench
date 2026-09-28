@@ -110,6 +110,7 @@
 
     /* The items, which callers give as <li><button>. */
     .menu :global(li > button) {
+      --cut-control: 0px;
       display: flex;
       align-items: center;
       gap: 8px;

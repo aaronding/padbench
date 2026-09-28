@@ -200,6 +200,7 @@
 
     .tab,
     .tabs :global(.tab) {
+      --cut-control: 0px;
       display: flex;
       align-items: center;
       gap: 6px;

@@ -121,7 +121,7 @@
   </div>
   {#snippet foot()}
     <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- an email, not a page -->
-    <a class="send" href={mailto} data-send>{m.feedback_send()}</a>
+    <a class="send" href={mailto} data-send data-cut-control>{m.feedback_send()}</a>
   {/snippet}
 </Dialog>
 
