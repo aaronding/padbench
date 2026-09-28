@@ -1,0 +1,10 @@
+{
+  "brand": "Nintendo",
+  "name": "Nintendo Switch 2 Pro Controller",
+  "layout": "pad",
+  "labels": "nintendo",
+  "family": "switch-2",
+  "extras": ["misc1", "misc2", "left_paddle1", "right_paddle1"],
+  "ids": [{ "id": "057e:2069", "bus": "usb" }],
+  "names": ["^(Nintendo )?Switch 2 Pro Controller$"]
+}

@@ -1,0 +1,14 @@
+{
+  "brand": "HORI",
+  "name": "Fighting Stick α",
+  "layout": "arcade",
+  "labels": "playstation",
+  "family": "ps5",
+  "extras": ["touchpad"],
+  "ids": [
+    { "id": "0f0d:011c", "mode": "ps4", "bus": "usb" },
+    { "id": "0f0d:0184", "mode": "ps5", "bus": "usb" },
+    { "id": "0f0d:011e", "mode": "xinput", "bus": "usb" }
+  ],
+  "names": ["^(HORI CO\\.,LTD\\. )?HORI FIGHTING STICK α$"]
+}

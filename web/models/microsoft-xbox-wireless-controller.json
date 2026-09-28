@@ -1,0 +1,18 @@
+{
+  "brand": "Microsoft",
+  "name": "Xbox Wireless Controller",
+  "layout": "pad",
+  "labels": "xbox",
+  "family": "xbox-one",
+  "extras": ["misc1"],
+  "ids": [
+    { "id": "045e:0b12", "bus": "usb" },
+    { "id": "045e:0b13", "bus": "bluetooth" }
+  ],
+  "names": [
+    "^Microsoft Controller$",
+    "^Microsoft Xbox Series S\\|X Controller$",
+    "^Xbox Series X Controller$",
+    "^Xbox Wireless Controller$"
+  ]
+}

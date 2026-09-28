@@ -1,0 +1,14 @@
+{
+  "brand": "Qanba",
+  "name": "Obsidian",
+  "layout": "arcade",
+  "labels": "playstation",
+  "family": "ps4",
+  "extras": ["touchpad"],
+  "ids": [
+    { "id": "2c22:2300", "mode": "ps4", "bus": "usb" },
+    { "id": "2c22:2302", "mode": "ps3", "bus": "usb" },
+    { "id": "2c22:2303", "mode": "xinput", "bus": "usb" }
+  ],
+  "names": ["^(QANBA USA, ?LLC )?Qanba Obsidian Arcade Joystick$"]
+}

@@ -1,0 +1,30 @@
+{
+  "brand": "PowerA",
+  "name": "Enhanced Wired Controller for Xbox Series X|S",
+  "layout": "pad",
+  "labels": "xbox",
+  "family": "xbox-one",
+  "extras": ["misc1"],
+  "ids": [
+    { "id": "20d6:2001", "bus": "usb" },
+    { "id": "20d6:2002", "bus": "usb" },
+    { "id": "20d6:2003", "bus": "usb" },
+    { "id": "20d6:2004", "bus": "usb" },
+    { "id": "20d6:2009", "bus": "usb" },
+    { "id": "20d6:200a", "bus": "usb" },
+    { "id": "20d6:200b", "bus": "usb" },
+    { "id": "20d6:200c", "bus": "usb" },
+    { "id": "20d6:200d", "bus": "usb" },
+    { "id": "20d6:200e", "bus": "usb" },
+    { "id": "20d6:200f", "bus": "usb" },
+    { "id": "20d6:2011", "bus": "usb" },
+    { "id": "20d6:2012", "bus": "usb" },
+    { "id": "20d6:2015", "bus": "usb" },
+    { "id": "20d6:2016", "bus": "usb" },
+    { "id": "20d6:2017", "bus": "usb" },
+    { "id": "20d6:2018", "bus": "usb" },
+    { "id": "20d6:2019", "bus": "usb" },
+    { "id": "20d6:201a", "bus": "usb" }
+  ],
+  "names": ["^PowerA Enhanced Wired Controller for Xbox Series X\\|S$"]
+}

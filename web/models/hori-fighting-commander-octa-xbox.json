@@ -1,0 +1,9 @@
+{
+  "brand": "HORI",
+  "name": "Fighting Commander OCTA Designed for Xbox Series X|S",
+  "layout": "fight-pad",
+  "labels": "xbox",
+  "family": "xbox-one",
+  "extras": ["misc1"],
+  "ids": [{ "id": "0f0d:0150", "bus": "usb" }]
+}

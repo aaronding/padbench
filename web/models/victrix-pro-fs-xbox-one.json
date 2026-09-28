@@ -1,0 +1,8 @@
+{
+  "brand": "Victrix",
+  "name": "Pro FS for Xbox One",
+  "layout": "arcade",
+  "labels": "xbox",
+  "family": "xbox-one",
+  "ids": [{ "id": "0e6f:0205", "bus": "usb" }]
+}

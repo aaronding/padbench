@@ -1,0 +1,18 @@
+{
+  "brand": "GameSir",
+  "name": "Tarantula 8K PC",
+  "layout": "pad",
+  "extras": [
+    "misc1",
+    "misc2",
+    "misc3",
+    "misc4",
+    "misc5",
+    "misc6",
+    "left_paddle1",
+    "right_paddle1",
+    "left_paddle2",
+    "right_paddle2"
+  ],
+  "ids": [{ "id": "3537:103c", "mode": "hid", "bus": "usb" }]
+}

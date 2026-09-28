@@ -1,0 +1,9 @@
+{
+  "brand": "Nintendo",
+  "name": "Nintendo GameCube Controller",
+  "layout": "gamecube",
+  "family": "switch-2",
+  "extras": ["misc1", "misc2", "misc3", "misc4"],
+  "ids": [{ "id": "057e:2073", "bus": "usb" }],
+  "names": ["^(Nintendo )?Nintendo GameCube Controller$"]
+}

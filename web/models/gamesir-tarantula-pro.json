@@ -1,0 +1,7 @@
+{
+  "brand": "GameSir",
+  "name": "Tarantula Pro",
+  "layout": "pad",
+  "extras": ["left_paddle1", "right_paddle1"],
+  "ids": [{ "id": "3537:1050", "mode": "xinput", "bus": "usb" }]
+}

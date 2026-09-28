@@ -1,0 +1,8 @@
+{
+  "brand": "Razer",
+  "name": "Panthera Evo",
+  "layout": "arcade",
+  "labels": "playstation",
+  "extras": ["touchpad"],
+  "ids": [{ "id": "1532:1008", "mode": "ps4", "bus": "usb" }]
+}

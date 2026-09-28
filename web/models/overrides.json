@@ -6,6 +6,7 @@
     "12ab": null,
     "12ba": null,
     "146b": "Nacon",
+    "14d8": null,
     "1532": "Razer",
     "1689": "Razer",
     "16d0": null,
@@ -107,7 +108,8 @@
     },
     "046d:c216": {
       "copied": true,
-      "note": "Logitech's Dual Action, and the F310 in its DirectInput mode."
+      "name": "Logitech Dual Action",
+      "note": "Logitech's Dual Action, and the F310 in its DirectInput mode, which borrows it; SDL_GameControllerDB names it both, so the Dual Action's name is set here."
     },
     "1949:0402": {
       "copied": true,
@@ -402,6 +404,63 @@
     "24c6:5506": {
       "layout": "arcade",
       "note": "HORI SOULCALIBUR V Stick (SDL's list, Linux's xpad)."
+    },
+    "3537:103e": {
+      "copied": true,
+      "note": "SDL's list: GameSir's dongle for the Super Nova, 'and maybe others', in XInput mode."
+    },
+    "2dc8:3106": {
+      "copied": true,
+      "note": "8BitDo's shared XInput id: the Ultimate's 2.4G receiver, the Pro 2 Wired Controller and the Wireless Adapter 2 present it (Linux's xpad and its history, SDL's list)."
+    },
+    "2e8a:10c6": {
+      "copied": true,
+      "note": "Handheld Legend's generic SInput id, which any SInput device may present, GP2040-CE's SInput mode among them; SDL takes its name from the device (SDL_hidapi_sinput.c)."
+    },
+    "0ca3:0024": {
+      "copied": true,
+      "name": "SEGA Mega Drive Mini 6B Controller",
+      "note": "SEGA's Mega Drive Mini pad (SDL_GameControllerDB), which GP2040-CE's Mega Drive Mini mode and 8BitDo's M30 2.4G present."
+    },
+    "0ca3:0027": {
+      "name": "SEGA Astro City Mini Controller",
+      "note": "SEGA's Astro City Mini pad (SDL_GameControllerDB), which GP2040-CE's Astro City Mini mode presents."
+    },
+    "0ae4:0702": {
+      "name": "TAITO Egret II Mini Controller",
+      "note": "TAITO's Egret II Mini pad (SDL_GameControllerDB), which GP2040-CE's Egret II Mini mode presents."
+    },
+    "0f0d:0138": {
+      "name": "HORI PC Engine Mini Controller",
+      "note": "HORI's PC Engine Mini pad (SDL_GameControllerDB), which GP2040-CE's PC Engine Mini mode presents."
+    },
+    "054c:0cda": {
+      "name": "Sony PlayStation Classic Controller",
+      "note": "Sony's PlayStation Classic pad (usb.ids, SDL_GameControllerDB), which GP2040-CE's PlayStation Classic mode presents."
+    },
+    "046d:c260": {
+      "name": "Logitech G29 Driving Force Racing Wheel",
+      "note": "Logitech's G29 for PS4 (usb.ids, SDL_joystick.c), which GP2040-CE's PS4 mode presents as a wheel."
+    },
+    "046d:c294": {
+      "name": "Logitech Driving Force",
+      "note": "Logitech's Driving Force wheel (usb.ids, SDL_joystick.c), which GP2040-CE's PS3 mode presents as a wheel."
+    },
+    "12ba:0200": {
+      "name": "Harmonix Guitar for PlayStation 3",
+      "note": "Rock Band's PS3 guitar (usb.ids, SDL's list), which GP2040-CE's PS3 mode presents as a guitar."
+    },
+    "12ba:0210": {
+      "name": "Harmonix Drum Kit for PlayStation 3",
+      "note": "Rock Band's PS3 drums (usb.ids, SDL's list), which GP2040-CE's PS3 mode presents as a drum kit."
+    },
+    "2dc8:5001": {
+      "name": "8BitDo M30 Mod Kit",
+      "note": "The M30 Mod Kit for SEGA's own pads, wired (RetroArch's configs; SDL_GameControllerDB's history, in 8BitDo's own commit, names 5101 so), not the M30."
+    },
+    "2dc8:5101": {
+      "name": "8BitDo M30 Mod Kit",
+      "note": "The M30 Mod Kit for SEGA's own pads, over Bluetooth (SDL_GameControllerDB's history, in 8BitDo's own commit), not the M30."
     }
   },
   "hints": [
@@ -423,6 +482,7 @@
     }
   ],
   "generic": [
+    "Bluetooth Wireless Controller",
     "Controller",
     "Game Controller",
     "Gamepad",
@@ -431,6 +491,7 @@
     "HID-compliant game controller",
     "Joystick",
     "Microsoft X-Box 360 pad",
+    "Nintendo Switch Pro Controller",
     "PC Game Controller",
     "Pro Controller",
     "Twin USB Joystick",

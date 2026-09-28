@@ -1,0 +1,8 @@
+{
+  "brand": "Razer",
+  "name": "Raion Fightpad for PS4",
+  "layout": "fight-pad",
+  "labels": "playstation",
+  "extras": ["touchpad"],
+  "ids": [{ "id": "1532:1100", "mode": "ps4", "bus": "usb" }]
+}

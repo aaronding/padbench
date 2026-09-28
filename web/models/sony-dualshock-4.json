@@ -1,0 +1,20 @@
+{
+  "brand": "Sony",
+  "name": "DualShock 4",
+  "layout": "pad",
+  "labels": "playstation",
+  "family": "ps4",
+  "extras": ["touchpad"],
+  "ids": [
+    { "id": "054c:05c4", "bus": "usb" },
+    { "id": "054c:05c4", "bus": "bluetooth" },
+    { "id": "054c:09cc", "bus": "usb" },
+    { "id": "054c:09cc", "bus": "bluetooth" },
+    { "id": "054c:0ba0", "bus": "dongle" }
+  ],
+  "names": [
+    "^(Sony (Computer|Interactive) Entertainment )?Wireless Controller$",
+    "^DUALSHOCK 4 Wireless Controller$",
+    "^(Sony Interactive Entertainment )?DUALSHOCK®4 USB Wireless Adaptor$"
+  ]
+}
