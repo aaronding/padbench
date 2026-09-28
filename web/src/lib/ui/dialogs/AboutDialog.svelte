@@ -1,7 +1,7 @@
 <!--
-  About (docs/plan.md, Dialogs), also at padbench.com/about: what PadBench is, its version, how
-  to get in touch, and what it is built with. The donation link joins it once PadBench has
-  traffic, and in the app the update check with the app's updates.
+  About (docs/plan.md, Dialogs), also at padbench.com/about, kept short: what PadBench is, its
+  version and how to get in touch, with the third-party notices folded away. The donation link
+  joins it once PadBench has traffic, and in the app the update check with the app's updates.
 -->
 <script lang="ts">
   import { m } from '$lib/paraglide/messages.js';
@@ -13,12 +13,10 @@
   const CONTACT = 'contact@padbench.com';
 
   /** The open-source parts, by name, which are not translated, and licence. */
-  const WEBSITE = [
+  const NOTICES = [
     ['Svelte', 'MIT'],
     ['SvelteKit', 'MIT'],
-    ['Paraglide JS', 'MIT']
-  ] as const;
-  const APP = [
+    ['Paraglide JS', 'MIT'],
     ['Tauri', 'MIT / Apache-2.0'],
     ['serde', 'MIT / Apache-2.0']
   ] as const;
@@ -26,28 +24,21 @@
 
 <Dialog {open} {onclose} name="about" title={m.about_title()} address="padbench.com/about">
   <p>{m.about_what()}</p>
-  <p>{m.about_free()}</p>
   <dl class="facts">
     <dt>{m.about_version()}</dt>
     <dd class="num">{version}</dd>
     <dt>{m.about_contact()}</dt>
     <dd><a href="mailto:{CONTACT}">{CONTACT}</a></dd>
   </dl>
-  <p class="note">{m.about_not_affiliated()}</p>
-  <section>
-    <h3>{m.about_built_with()}</h3>
+  <details>
+    <summary>{m.about_notices()}</summary>
     <ul>
-      {#each WEBSITE as [name, licence] (name)}
+      {#each NOTICES as [name, licence] (name)}
         <li><bdi>{name}</bdi> · {m.about_licence({ licence })}</li>
       {/each}
     </ul>
-    <p class="note">{m.about_in_app()}</p>
-    <ul>
-      {#each APP as [name, licence] (name)}
-        <li><bdi>{name}</bdi> · {m.about_licence({ licence })}</li>
-      {/each}
-    </ul>
-  </section>
+    <p>{m.about_not_affiliated()}</p>
+  </details>
 </Dialog>
 
 <style>
@@ -72,24 +63,21 @@
       margin: 0;
     }
 
-    h3 {
-      margin: 0;
-      font-size: 13px;
-    }
-
-    section {
+    details {
       display: grid;
       gap: 6px;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    summary {
+      cursor: pointer;
     }
 
     ul {
-      margin: 0;
+      margin-block: 6px;
+      margin-inline: 0;
       padding-inline-start: 1.2em;
-    }
-
-    .note {
-      font-size: 13px;
-      color: var(--text-muted);
     }
   }
 </style>

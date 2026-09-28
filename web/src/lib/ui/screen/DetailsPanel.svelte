@@ -1,6 +1,6 @@
 <!--
   The details panel (docs/plan.md, Details panel), beside the stage from 75em, over it from 45em
-  to 75em, where the toolbar's button opens it and its own closes it, and below 45em the phone's
+  to 75em; at either, the toolbar's button shows and hides it and its own closes it, and below 45em the phone's
   details, under the drawing. Its tabs, in order: Buttons, Timing, Sticks, Motion, Device, and
   once A B X Y Y B A has shown it, Debug. The tab shows the chosen controller's details, and
   scrolls inside itself. On a phone the tabs are along the bottom (PhoneTabs.svelte), and the
@@ -152,8 +152,13 @@
       outline-offset: -2px;
     }
 
-    .close {
+    /* Hidden by its own close button or the toolbar's, at every width. */
+    .panel:not(.open) {
       display: none;
+    }
+
+    .close {
+      display: inline-grid;
       align-self: center;
     }
 
@@ -187,14 +192,6 @@
         box-shadow:
           0 0 0 1px var(--border-subtle),
           0 0 30px var(--shadow);
-      }
-
-      .panel:not(.open) {
-        display: none;
-      }
-
-      .close {
-        display: inline-grid;
       }
     }
 

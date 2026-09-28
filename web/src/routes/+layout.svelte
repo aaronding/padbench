@@ -6,7 +6,7 @@
   import type { InputSource } from '$lib/input/contract';
   import { Controllers, setControllers } from '$lib/input/controllers.svelte';
   import { EngineSource, setEngine } from '$lib/input/engine';
-  import { GamepadSource } from '$lib/input/gamepad';
+  import { GamepadSource, setGamepad } from '$lib/input/gamepad';
   import { KeyboardSource, setKeyboard } from '$lib/input/keyboard';
   import { WebHidSource, setWebHid } from '$lib/input/webhid';
   import { locales, localizeHref } from '$lib/paraglide/runtime';
@@ -25,6 +25,9 @@
   // And so the debugging details can reach this; started only inside the app.
   const engine = new EngineSource();
   setEngine(engine);
+  // And so Vibrate can reach the Gamepad API's pads; started only where the browser has it.
+  const gamepad = new GamepadSource();
+  setGamepad(gamepad);
   // And so the keyboard's panel can turn keyboard mode on; started only in a browser, since in
   // the app the engine reads the keyboard.
   const keyboard = new KeyboardSource();
@@ -38,7 +41,7 @@
     // does, through the Gamepad API, in Chromium browsers through WebHID too, for pads the user
     // approves, and through key events in the keyboard's test area.
     if ('__TAURI_INTERNALS__' in window) sources.push(engine);
-    else if (typeof navigator.getGamepads === 'function') sources.push(new GamepadSource());
+    else if (typeof navigator.getGamepads === 'function') sources.push(gamepad);
     if (!('__TAURI_INTERNALS__' in window) && 'hid' in navigator) sources.push(webhid);
     if (sources.length === 0) controllers.status('gamepad', 'unavailable');
     if (!('__TAURI_INTERNALS__' in window)) sources.push(keyboard);

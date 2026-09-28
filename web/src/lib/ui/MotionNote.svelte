@@ -2,7 +2,7 @@
   The motion check's note on the drawing (docs/plan.md, Hidden things): a motion just found, with
   the attack that followed it, its common name and how many frames it took ("623 + ✕ · Dragon
   punch · 7 frames"), for three seconds. It scans in at the drawing's lower edge, between the
-  grips, or on a board in its empty upper corner. Settings can turn it off; screen readers hear
+  grips, or on a board in its empty upper corner. the Motions list can turn it off; screen readers hear
   of finds from the announcer instead, so it is hidden from them.
 -->
 <script lang="ts">
@@ -28,9 +28,17 @@
   let shown: typeof motions.latest = $state.raw();
   let leaving = $state(false);
 
+  /** The latest find shown, so turning the note back on does not show it again. */
+  let last = -1;
+
   $effect(() => {
     const find = motions.latest;
-    if (!find || !motions.show || find.device !== controller.info.id) return;
+    if (!motions.show) {
+      shown = undefined;
+      return;
+    }
+    if (!find || find.id <= last || find.device !== controller.info.id) return;
+    last = find.id;
     shown = find;
     leaving = false;
     const out = setTimeout(() => (leaving = true), SHOWN_MS);

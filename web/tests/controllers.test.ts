@@ -1061,6 +1061,25 @@ test('a motion followed by an attack is named on the drawing, counted and listed
   await expect(page.locator('.live-pad ~ [data-motion="214"]')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Motions 2/12' })).toBeVisible();
 
+  // The Motions list can turn the note off; the check keeps counting.
+  await page.getByRole('button', { name: 'Motions 2/12' }).click();
+  await page
+    .getByRole('dialog', { name: 'Motions · 2 of 12' })
+    .getByRole('checkbox', {
+      name: 'Name each motion on the drawing for three seconds as it is found'
+    })
+    .uncheck();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: /Motions/ })).toBeHidden();
+  await expect(page.locator('.live-pad ~ [data-motion]')).toHaveCount(0);
+  await play();
+  await page.getByRole('button', { name: 'Motions 2/12' }).click();
+  await expect(
+    page.getByRole('dialog', { name: 'Motions · 2 of 12' }).locator('[data-motion="214"]')
+  ).toContainText('2×');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.live-pad ~ [data-motion]')).toHaveCount(0);
+
   // Remembered in this browser.
   await page.reload();
   await expect(page.getByRole('button', { name: 'Motions 2/12' })).toBeVisible();

@@ -1,11 +1,16 @@
 <!--
   The phone layout's tabs, along the bottom (docs/plan.md, Layout): the Overview, which is the
-  drawing, its stick circles and the tiles, then each of the details panel's tabs.
+  drawing, its stick circles and the tiles, then each of the details panel's tabs; and More, since
+  a phone has no bottom bar, with the mode, the language, Feedback, About and Privacy.
 -->
 <script lang="ts">
   import { getControllers } from '$lib/input/controllers.svelte';
   import { m } from '$lib/paraglide/messages.js';
+  import { openDialog } from '../dialogs/dialogs';
   import Icon from '../Icon.svelte';
+  import LanguagePicker from '../LanguagePicker.svelte';
+  import ModePicker from '../ModePicker.svelte';
+  import Menu from './Menu.svelte';
   import { getScreen, type Tab } from './screen-state.svelte';
   import { TAB_ICONS, TAB_NAMES, shownTabs } from './tabs';
 
@@ -13,6 +18,12 @@
   const screen = getScreen();
 
   const tabs = $derived(shownTabs(controllers.details));
+  const MORE = [
+    ['feedback', m.feedback],
+    ['about', m.about],
+    ['privacy', m.privacy_title]
+  ] as const;
+
   const current = (tab: Tab) => screen.section === 'details' && screen.tab === tab;
 </script>
 
@@ -36,6 +47,23 @@
       <span class="bold-width" data-text={TAB_NAMES[tab]()}>{TAB_NAMES[tab]()}</span>
     </button>
   {/each}
+  <Menu class="more" label={m.more()} end up>
+    {#snippet button()}
+      <Icon name="menu" />
+      <span>{m.more()}</span>
+    {/snippet}
+    {#snippet items(done)}
+      <li class="choices">
+        <ModePicker compact />
+        <LanguagePicker />
+      </li>
+      {#each MORE as [dialog, text] (dialog)}
+        <li>
+          <button type="button" onclick={() => (done(), openDialog(dialog))}>{text()}</button>
+        </li>
+      {/each}
+    {/snippet}
+  </Menu>
 </nav>
 
 <style>
@@ -50,7 +78,12 @@
       border-block-start: 1px solid var(--border-subtle);
     }
 
-    button {
+    .phone-tabs :global(.more) {
+      flex: 1;
+    }
+
+    button,
+    .phone-tabs :global(.more) {
       display: grid;
       justify-items: center;
       align-content: center;
@@ -68,6 +101,14 @@
       border-block-start-color: var(--accent);
       color: var(--text);
       font-weight: 700;
+    }
+
+    .choices {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px;
     }
 
     button.debug {

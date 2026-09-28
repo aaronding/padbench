@@ -91,8 +91,8 @@
     --pad-direction: light-dark(var(--light-direction), var(--dark-direction));
     --pad-direction-label: light-dark(var(--light-ground), var(--dark-ink));
     --scrim: light-dark(
-      color-mix(in oklab, var(--light-ink), transparent 60%),
-      color-mix(in oklab, var(--black), transparent 35%)
+      color-mix(in oklab, var(--light-ink), transparent 78%),
+      color-mix(in oklab, var(--black), transparent 55%)
     );
     --shadow: light-dark(
       color-mix(in oklab, var(--light-ink), transparent 88%),

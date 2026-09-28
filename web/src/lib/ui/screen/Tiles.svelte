@@ -111,7 +111,7 @@
 {/snippet}
 
 <div class="tiles">
-  <section class="tile device" class:selected={selected('device')} data-tile="device">
+  <section class="tile cut device" class:selected={selected('device')} data-tile="device">
     {@render title('device', m.tile_device())}
     <div class="big">{nameOf(controller, controllers)}</div>
     <div class="sub">
@@ -122,7 +122,7 @@
     </div>
   </section>
 
-  <section class="tile" data-tile="chatter">
+  <section class="tile cut" data-tile="chatter">
     {@render title('timing', m.tile_chatter())}
     <div class="big num">{whole.format(chatter.count)}</div>
     <div class="sub">
@@ -138,7 +138,7 @@
     </div>
   </section>
 
-  <section class="tile" class:selected={selected('buttons')} data-tile="seen">
+  <section class="tile cut" class:selected={selected('buttons')} data-tile="seen">
     {@render title('buttons', m.tile_seen())}
     <div class="big num">
       {m.tile_seen_value({ seen: whole.format(seen.seen), total: whole.format(seen.total) })}
@@ -150,7 +150,7 @@
     </div>
   </section>
 
-  <section class="tile" class:selected={selected('timing')} data-tile="rate">
+  <section class="tile cut" class:selected={selected('timing')} data-tile="rate">
     {@render title('timing', m.tile_rate())}
     {#if info.capabilities.reportRate === 'none'}
       <div class="big">—</div>
@@ -176,7 +176,7 @@
     {/if}
   </section>
 
-  <section class="tile" class:selected={selected('motion')} data-tile="motion">
+  <section class="tile cut" class:selected={selected('motion')} data-tile="motion">
     {@render title('motion', m.tile_motion())}
     {#if motion.kind === 'read'}
       <div class="turned">
@@ -214,7 +214,11 @@
       gap: 8px;
     }
 
+    /* Cut corners, drawn behind the tile (see components.css). */
     .tile {
+      --c: 10px;
+      --cut-fill: var(--surface);
+      --cut-line: var(--border-subtle);
       position: relative;
       display: grid;
       align-content: start;
@@ -223,19 +227,22 @@
       min-block-size: 88px;
       padding-block: 8px 10px;
       padding-inline: 12px;
-      border: 1px solid var(--border-subtle);
-      background: var(--surface);
     }
 
     .tile:hover {
-      border-color: var(--border);
+      --cut-line: var(--border);
     }
 
     /* The tile whose tab is open, marked as a chosen tab is: in the accent, and heavier. */
     .tile.selected {
-      border: 2px solid var(--accent);
-      padding-block: 7px 9px;
-      padding-inline: 11px;
+      --cut-line: var(--accent);
+      --cut-width: 2px;
+    }
+
+    @media (forced-colors: active) {
+      .tile.selected {
+        border: 2px solid Highlight;
+      }
     }
 
     .title {
@@ -364,9 +371,8 @@
 
       /* A phone shows the tiles only while no tab is, so none is marked as open. */
       .tile.selected {
-        border: 1px solid var(--border-subtle);
-        padding-block: 8px 10px;
-        padding-inline: 12px;
+        --cut-line: var(--border-subtle);
+        --cut-width: 1px;
       }
 
       .big {

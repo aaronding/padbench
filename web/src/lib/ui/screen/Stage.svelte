@@ -3,9 +3,9 @@
   allows, with a stick circle on each side for a pad with sticks, the trigger meters beside the
   triggers, the connection and battery below the pad, and the motion check's note on it; the five
   tiles under it; and notices over its foot, one at a time. All draws every controller at once
-  instead. With no controller, it says what to do, and where the browser has WebHID offers to add
-  one in advanced mode. On a phone it is the Overview, which scrolls; with the details open there,
-  only the drawing stays.
+  instead. With no controller, it says what to do over an empty pad's outline, and where the
+  browser has WebHID offers to add one in advanced mode. On a phone it is the Overview, which
+  scrolls; with the details open there, only the drawing stays.
 -->
 <script lang="ts">
   import type { SourceKind } from '$lib/input/contract';
@@ -17,6 +17,7 @@
   import MotionNote from '../MotionNote.svelte';
   import { nameOf } from '../names';
   import { isPad, viewBoxOf } from '../pad/layouts';
+  import PadDrawing from '../pad/PadDrawing.svelte';
   import PadStatus from '../PadStatus.svelte';
   import StickCircle from '../StickCircle.svelte';
   import TriggerMeters from '../TriggerMeters.svelte';
@@ -74,6 +75,12 @@
       ? m.compare_measures_reports({ hz: String(Math.round(reading.rate.hz)) })
       : m.compare_measures_counting();
   }
+
+  /** The empty pad's width over its height. */
+  const GHOST_ASPECT = (() => {
+    const [, , w, h] = viewBoxOf('pad');
+    return w / h;
+  })();
 
   /** Columns for every controller at once: about as many as rows. */
   const columns = $derived(Math.max(1, Math.ceil(Math.sqrt(devices.length))));
@@ -151,14 +158,22 @@
     </div>
   {:else}
     <div class="empty">
-      {#if unavailable}
-        <p class="message">{m.status_unavailable()}</p>
-      {:else if reading}
-        <p class="message">{m.connect_prompt()}</p>
-      {/if}
-      {#if controllers.sources.webhid === 'live'}
-        <AdvancedOffer />
-      {/if}
+      <!-- An empty pad, only its outline, where one will be drawn. -->
+      <div class="ghost-box">
+        <div class="ghost" aria-hidden="true" data-empty-pad style:--aspect={GHOST_ASPECT}>
+          <PadDrawing layout="pad" labels="xbox" />
+        </div>
+      </div>
+      <div class="prompt">
+        {#if unavailable}
+          <p class="message">{m.status_unavailable()}</p>
+        {:else if reading}
+          <p class="message">{m.connect_prompt()}</p>
+        {/if}
+        {#if controllers.sources.webhid === 'live'}
+          <AdvancedOffer />
+        {/if}
+      </div>
     </div>
   {/if}
 
@@ -303,12 +318,51 @@
       background: var(--accent-soft);
     }
 
+    /* With no controller, an empty pad's outline, where one will be drawn, and what to do under
+       it. */
     .empty {
-      grid-area: draw;
+      grid-area: 1 / 1 / -1 / -1;
       display: grid;
-      place-content: center;
+      grid-template-rows: minmax(0, 1fr) auto;
+      justify-items: center;
+      gap: 8px;
+      /* Where the page scrolls instead, as on a phone, the outline needs a height of its own. */
+      min-block-size: 22rem;
+    }
+
+    .ghost-box {
+      display: grid;
+      place-items: end center;
+      inline-size: 100%;
+      min-block-size: 10rem;
+      container-type: size;
+    }
+
+    .ghost {
+      inline-size: min(100cqi, calc(100cqb * var(--aspect)), 40rem);
+      opacity: 0.55;
+      pointer-events: none;
+      --pad-body: transparent;
+      --pad-button: transparent;
+      --pad-label: color-mix(in oklab, var(--text-muted), transparent 50%);
+      --pad-edge: var(--border);
+    }
+
+    .ghost :global(:is(.shadow, .print)) {
+      display: none;
+    }
+
+    .ghost :global(:is(.body, .cap, .ball, .hub, .rim, .plate)) {
+      stroke-dasharray: 6 5;
+    }
+
+    .prompt {
+      display: grid;
+      align-content: start;
       justify-items: center;
       gap: 12px;
+      max-inline-size: 36rem;
+      padding: 12px;
       text-align: center;
     }
 

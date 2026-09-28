@@ -12,7 +12,8 @@
     items,
     class: className = '',
     label,
-    end = false
+    end = false,
+    up = false
   }: {
     /** What the button shows. */
     button: Snippet;
@@ -23,6 +24,8 @@
     label?: string;
     /** Opens towards the start from the button's end, for a button at the end of a bar. */
     end?: boolean;
+    /** Opens upwards, for a button at the foot of the screen. */
+    up?: boolean;
   } = $props();
 
   const id = $props.id();
@@ -61,7 +64,7 @@
     {@render button()}
   </button>
   <!-- A menu can open over the app's title bar, where a press would otherwise drag the window. -->
-  <div class="menu" class:end {id} hidden={!open} data-no-drag>
+  <div class="menu" class:end class:up {id} hidden={!open} data-no-drag>
     <ul>
       {@render items(() => close(true))}
     </ul>
@@ -91,6 +94,10 @@
 
     .menu.end {
       inset-inline: auto 0;
+    }
+
+    .menu.up {
+      inset-block: auto calc(100% + 4px);
     }
 
     ul {

@@ -54,11 +54,12 @@
   }
 
   /* Cut corners: a box's outline and fill drawn on its pseudo-elements, behind its content, so
-     focus rings inside are never clipped. --c is the cut, --cut-line the outline and --cut-fill
-     the fill. The cuts are at the start of the top and the end of the bottom, mirrored in a
-     right-to-left page. */
+     focus rings inside are never clipped. --c is the cut, --cut-line the outline, --cut-width
+     its thickness and --cut-fill the fill. The cuts are at the start of the top and the end of
+     the bottom, mirrored in a right-to-left page. */
   .cut {
     --c: 8px;
+    --cut-width: 1px;
     --cut-fill: var(--surface);
     --cut-line: var(--border-subtle);
     position: relative;
@@ -81,14 +82,48 @@
     );
   }
 
+  /* The outline is a ring, the outer shape less the inner one, so a see-through fill shows
+     what is behind the box rather than the outline's colour. */
   .cut::before {
+    --w: var(--cut-width);
+    --d: calc(var(--c) + 0.414 * var(--w));
     inset: 0;
     background: var(--cut-line);
+    clip-path: polygon(
+      evenodd,
+      var(--c) 0,
+      100% 0,
+      100% calc(100% - var(--c)),
+      calc(100% - var(--c)) 100%,
+      0 100%,
+      0 var(--c),
+      var(--c) 0,
+      var(--d) var(--w),
+      var(--w) var(--d),
+      var(--w) calc(100% - var(--w)),
+      calc(100% - var(--d)) calc(100% - var(--w)),
+      calc(100% - var(--w)) calc(100% - var(--d)),
+      calc(100% - var(--w)) var(--w),
+      var(--d) var(--w)
+    );
   }
 
   .cut::after {
-    inset: 1px;
+    inset: var(--cut-width);
     background: var(--cut-fill);
+  }
+
+  /* Forced colours drop backgrounds, and with them the drawn outline, so a real border stands
+     in, square-cornered. */
+  @media (forced-colors: active) {
+    .cut {
+      border: 1px solid CanvasText;
+    }
+
+    .cut::before,
+    .cut::after {
+      display: none;
+    }
   }
 
   [dir='rtl'] .cut::before,
