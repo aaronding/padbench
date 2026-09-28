@@ -9,7 +9,8 @@ that measure what browsers cannot. The fighting-game input check from sf6-input-
 developer's earlier Street Fighter 6 tool whose gamepad test page this ports, becomes one feature
 inside it rather than the product.
 
-It is a portfolio project, not a business. No ads, no paywall.
+It is a portfolio project, not a business. No ads, no paywall; only a donation link (see
+Donations).
 
 ## Targets, in order
 
@@ -1235,10 +1236,10 @@ Its tabs, in order:
 - **Addresses:** About and Privacy keep their own, padbench.com/about and /privacy, prerendered for
   search engines and the Microsoft Store listing, and open as dialogs over the tester. The others
   use shallow routing, so Back closes them.
-- **The set:** About (what padbench is, the versions, contact@padbench.com, the third-party
-  notices, and in the app the update check); Privacy; Settings (mode, skin, language, the motion
-  check's switch, Open recording); Feedback (see Feedback); Get the Windows app; the source's
-  details; Motions; the light test.
+- **The set:** About (what padbench is, the versions, contact@padbench.com, the donation link, the
+  third-party notices, and in the app the update check); Privacy; Settings (mode, skin, language,
+  the motion check's switch, Open recording); Feedback (see Feedback); Get the Windows app; the
+  source's details; Motions; the light test.
 
 ### Hidden things
 
@@ -1590,6 +1591,29 @@ design is below; the Worker's destination address is chosen when it is built.
 
 Until then, bugs are reported without telemetry: a global error handler shows a visible notice with
 "Copy details", and /about names a contact channel.
+
+## Donations
+
+padbench is free and stays free. A donation link is the one way to give something back, and the
+tester never asks for it.
+
+- **One link, "Support padbench",** in About beside contact@padbench.com, with a sentence saying
+  padbench has no ads and is built in the developer's spare time. Not in the status bar, a notice
+  or a dialog of its own.
+- **Where it goes:** a donation page on another site, chosen under Open decisions, and the link
+  says which. GitHub Sponsors takes no fee from personal sponsors, and needs no public repo, since
+  sponsors back the account; the developer's other public repos meet its open-source condition.
+  Ko-fi takes no platform fee on one-off tips, only the payment processor's, and suits people
+  without a GitHub account.
+- **A plain link, never an embed:** no platform's button, widget or script, so nothing loads from
+  the platform unless the link is clicked, and the privacy test still passes (see Privacy). It
+  opens in a new tab with `rel="noopener noreferrer"`, so the platform is not told which page sent
+  the visitor.
+- **In the app** the web view has no opener plugin (see milestone 2's relay trust), so the host
+  opens the page in the default browser, through a command that takes a key from a closed list of
+  padbench's own external addresses, never a URL from the page.
+- **On GitHub,** once the repo is public, `.github/FUNDING.yml` points GitHub's Sponsor button at
+  the same place.
 
 ## Source code
 
@@ -1957,7 +1981,8 @@ keeps up with every step, tested locally and not released.
 - [ ] What a public beta needs: `version.json` and the version shown in About; the global error
       handler with "Copy details", and the contact channel on /about; the Playwright privacy test
       (see Privacy); the security policy (`kit.csp` in hash mode, `_headers` as under Build
-      artifacts); a canonical link to padbench.com on every page; /privacy in full, and /about.
+      artifacts); a canonical link to padbench.com on every page; /privacy in full, and /about
+      with the donation link (see Donations).
 - [ ] **Done when** a checklist of Playwright tests covering everything sf6-input-check's tester
       does passes on every source, and beta 1 is deployed and tagged.
 
@@ -2007,6 +2032,8 @@ fallback where there is one.
       `'self' https://padbench.com ipc: http://ipc.localhost`, which any `default-src` or
       `connect-src` in `kit.csp` carries too, because the same prerendered `<meta>` ships inside
       the app, where the web view enforces both policies.
+- [ ] External links opened by the host in the default browser, from a closed list of keys: the
+      donation page first (see Donations).
 - [ ] **THIRD-PARTY-NOTICES,** generated at build time: Rust crates, npm packages, SDL3 and hidapi,
       ppy.SDL3-CS, .NET, `controller_list.h`, SDL_GameControllerDB, usb.ids.
 - [ ] **The download, and `latest.json`, hosted at padbench.com,** because the updater URL is baked
@@ -2081,6 +2108,8 @@ reports and feedback share. See Spec sheets and Feedback.
 - **Signing the app's download,** before milestone 9 links it: without the Store, nothing signs it
   for free, and an unsigned download shows SmartScreen's warning. Azure Artifact Signing (about
   $120 a year; identity validation takes days) or unsigned with SHA-256 checksums.
+- **Where donations go,** before beta 1: GitHub Sponsors (if its review approves the account),
+  Ko-fi, or both, as two links side by side in About.
 - **Results history:** whether v1 keeps past results at all. Keyboard maps, SF6 profiles and any
   history would sit behind one async store.
 - **Feedback and report retention:** how long feedback and report rows stay in D1 before a Cron
