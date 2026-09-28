@@ -125,3 +125,64 @@ export function turner(pitch: number, roll: number, yaw: number): (p: Point3) =>
 export function faceUp(turn: (p: Point3) => Point3): boolean {
   return turn([0, 0, 1])[2] > 0;
 }
+
+/** A sensor's vector in the pad's own axes (the DualSense's: x to the right, y up out of the
+ * face, z towards the player) as a point in the drawing's model (x right, y away from the
+ * player, z up out of the face). */
+export function fromSensor([x, y, z]: readonly number[]): Point3 {
+  return [x, -z, y];
+}
+
+/** How long the accelerometer's arrow is for each g, in the pad's half-widths. */
+export const ARROW_PER_G = 0.45;
+
+/** The accelerometer's arrow, from the pad's centre: gravity's pull as the pad feels it, so a
+ * pad at rest points it straight down at 1 g. The sensor reads the push that holds the pad up,
+ * which is the pull turned round. Its length stops at 2.5 g. */
+export function accelArrow(accel: readonly number[]): Point3 {
+  const [x, y, z] = fromSensor(accel);
+  const g = Math.hypot(x, y, z);
+  const scale = g > 2.5 ? 2.5 / g : 1;
+  return [-x * ARROW_PER_G * scale, -y * ARROW_PER_G * scale, -z * ARROW_PER_G * scale];
+}
+
+/** The gyroscope's axes in the drawing's model, each with its turning arrow's radius: about x
+ * (the nose lifting), about the face's normal (turning flat), and about the axis towards the
+ * player (rolling). */
+export const GYRO_AXES: { axis: Point3; radius: number }[] = [
+  { axis: fromSensor([1, 0, 0]), radius: 0.5 },
+  { axis: fromSensor([0, 1, 0]), radius: 0.78 },
+  { axis: fromSensor([0, 0, 1]), radius: 0.62 }
+];
+
+/** How far a turning arrow sweeps for each °/s, in degrees, and the most it sweeps. */
+export const SWEEP_PER_DPS = 0.6;
+export const MOST_SWEEP = 300;
+
+/** The points of a turning arrow round `axis`, a circle's arc of `radius` from a fixed start,
+ * sweeping one way or the other as the rate's sign says, and further the faster it turns. */
+export function turningArc(axis: Point3, radius: number, rate: number, steps = 32): Point3[] {
+  const sweep = Math.max(-MOST_SWEEP, Math.min(MOST_SWEEP, rate * SWEEP_PER_DPS));
+  // Two directions square to the axis, and to each other, span the circle's plane.
+  const [ax, ay, az] = axis;
+  const helper: Point3 = Math.abs(az) < 0.9 ? [0, 0, 1] : [1, 0, 0];
+  const u = normalise(cross(axis, helper));
+  const v = cross([ax, ay, az], u);
+  const points: Point3[] = [];
+  for (let i = 0; i <= steps; i++) {
+    const a = ((sweep * i) / steps) * (Math.PI / 180);
+    const c = Math.cos(a) * radius;
+    const s = Math.sin(a) * radius;
+    points.push([u[0] * c + v[0] * s, u[1] * c + v[1] * s, u[2] * c + v[2] * s]);
+  }
+  return points;
+}
+
+function cross(a: Point3, b: Point3): Point3 {
+  return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+}
+
+function normalise(v: Point3): Point3 {
+  const length = Math.hypot(...v) || 1;
+  return [v[0] / length, v[1] / length, v[2] / length];
+}

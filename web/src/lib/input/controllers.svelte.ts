@@ -6,6 +6,8 @@
 
 import { createContext } from 'svelte';
 import { ReportIntervals } from '$lib/model/intervals';
+import { motionUnits } from '$lib/model/motion';
+import { MotionHistory } from '$lib/model/motion-history';
 import { MotionInput, type MotionFind } from '$lib/model/motions';
 import { SecretSequence } from '$lib/model/secret';
 import { PadStats } from '$lib/model/stats';
@@ -73,9 +75,6 @@ function sticksOf(info: DeviceInfo): Sticks {
   return sticks;
 }
 
-/** A raw 16-bit motion value's share of the sensor's full scale. */
-const FULL_SCALE = 32768;
-
 /** One connected device as the UI sees it. */
 export class Controller {
   /** Replaced whole by `changed`, never edited in place. */
@@ -118,6 +117,9 @@ export class Controller {
   /** The time between reports, from a source that passes on every report's time: WebHID, and
    * the engine while it sends the full stream. Not reactive; the Timing tab reads it. */
   readonly intervals = new ReportIntervals();
+  /** The last few seconds of the motion sensors, in their units, for the Motion tab's traces.
+   * Not reactive; the traces read it on their own frame. */
+  readonly motionHistory = new MotionHistory();
   /** Watches the directions and attacks for the motion check. Not reactive. */
   readonly motions = new MotionInput();
   /** When each control was last pressed, while its press waits to be paired with the same press
@@ -176,6 +178,7 @@ export class Controller {
     // Or another stream, whose rows are counted afresh.
     this.#axisRows.reset();
     this.intervals.reset();
+    this.motionHistory.clear();
     this.#motionRows.reset();
   }
 
@@ -205,12 +208,15 @@ export class Controller {
     if (touch) this.touch = touch.slice(1);
     const motion = batch.motion;
     if (motion && motion.length > 0) {
-      const range = this.info.motion?.gyroRange;
+      const ranges = this.info.motion;
       for (const row of motion) {
         const perSecond = this.#motionRows.count(row[0]);
         if (perSecond !== undefined) this.motionSamples = perSecond;
+        if (!ranges) continue;
+        const { gyro, accel } = motionUnits(row.slice(1), ranges.gyroRange, ranges.accelRange);
         // The gyroscope's y turns about the axis gravity is on while the pad lies flat.
-        if (range) this.stats.turn((row[2] * range) / FULL_SCALE, row[0]);
+        this.stats.turn(gyro[1], row[0]);
+        this.motionHistory.add(row[0], gyro, accel);
       }
       this.motion = motion[motion.length - 1].slice(1);
     }

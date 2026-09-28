@@ -1,9 +1,10 @@
 <!--
-  The Motion tab (docs/plan.md, Details panel), where the source reads the pad's sensors: its tilt
-  (pitch and roll from gravity, which stay true, and yaw added up from the gyroscope, which drifts
-  slowly until Recentre), with the larger 3D pad turned as the pad is; the gyroscope in degrees a
-  second and the accelerometer in g. Elsewhere it says why there is nothing, and offers advanced
-  mode where WebHID can read the pad.
+  The Motion tab (docs/plan.md, Details panel), where the source reads the pad's sensors. First,
+  what the sensors read: the larger 3D pad, turned as the pad is, with the accelerometer's arrow
+  and the gyroscope's turning arrows, and five seconds of both as traces. Then its tilt (pitch
+  and roll from gravity, which stay true, and yaw added up from the gyroscope, which drifts slowly
+  until Recentre), and the gyroscope in degrees a second and the accelerometer in g. Elsewhere it
+  says why there is nothing, and offers advanced mode where WebHID can read the pad.
 -->
 <script lang="ts">
   import type { Controller } from '$lib/input/controllers.svelte';
@@ -15,6 +16,7 @@
   import { getLocale } from '$lib/paraglide/runtime';
   import { advancedOffered, readInAdvancedMode } from '../advanced';
   import Pad3D from '../Pad3D.svelte';
+  import MotionTraces from './MotionTraces.svelte';
 
   let { controller, labels }: { controller: Controller; labels: LabelSet } = $props();
 
@@ -48,8 +50,13 @@
 
 {#if reading}
   <section>
-    <h3>{m.motion_tilt()}</h3>
+    <h3>{m.motion_sensors()}</h3>
     <Pad3D {controller} {labels} big />
+    <p class="note">{m.motion_sensors_note()}</p>
+    <MotionTraces {controller} />
+  </section>
+  <section>
+    <h3>{m.motion_tilt()}</h3>
     <dl class="num" data-motion-tilt>
       <dt>{m.motion_pitch()}</dt>
       <dd>{m.degrees({ value: one.format(reading.pitch) })}</dd>

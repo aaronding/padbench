@@ -1261,8 +1261,16 @@ Its tabs, in order:
   while open and gives the thinned stream back after. The Gamepad API gives none, and an XInput
   pad's state changes are not reports.
 - **Sticks:** each axis live, with ticks at the lowest and highest it reached, and the triggers.
-- **Motion:** a larger 3D pad with Recentre, the gyro in °/s and the accelerometer in g, and the
-  gyro's drift at rest.
+- **Motion:** the motion view, which shows what the sensors read rather than only the tilt they
+  imply. The larger 3D pad, turned as the controller is, carries the accelerometer as an arrow
+  from its centre, its direction and its length in g: a pad at rest points it straight down at
+  1 g, and moving the pad stretches or shrinks it. The gyroscope is three curved arrows round the
+  pad's own axes, each sweeping further and brighter as that axis turns faster, in °/s. Under the
+  pad, the six values scroll as traces over the last five seconds, the gyroscope's and the
+  accelerometer's in a plot each, every axis in the colour of its turning arrow, each plot's
+  range growing and shrinking in steps with what it shows (±90 to ±2,000 °/s, ±2 to ±16 g);
+  then the tilt with Recentre, the values now, and the gyro's drift at rest. The Motion tile
+  keeps the small 3D pad with pitch, roll and yaw.
 - **Device:** what the pad is (brand, model, what it presents as, connection, ids, lights,
   battery, and which source reads it), its spec sheet, and the tests: Vibrate and the light test.
 - **Debug,** only after A B X Y Y B A (see Hidden things).
@@ -2017,6 +2025,8 @@ DualSense. See WebHID: opt-in advanced mode.
       while it is open.
 - [x] Cut corners on the controls (see The stage): buttons, dropdowns, the bottom bar's small
       controls, and segment groups cut as one.
+- [x] The motion view in the Motion tab (see Details panel): the accelerometer's arrow and the
+      gyroscope's turning arrows on the 3D pad, and five seconds of traces.
 - [x] The dialogs, with About and Privacy at their own addresses and the others closed by Back;
       and the Debug tab behind A B X Y Y B A, which takes over the debugging details.
 - [x] **Icons:** `just icons` generates the app's icons in `desktop/icons/` with `cargo tauri

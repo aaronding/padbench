@@ -1007,6 +1007,21 @@ test('the Motion tile tilts with a DualSense read by the engine, and says why it
   await tile.getByRole('button', { name: 'Motion' }).click();
   await expect.poll(() => inked('#details-tab [data-pad3d]')).toBeGreaterThan(2000);
 
+  // What the sensors read: the traces draw, and the gyroscope's range grows as the pad turns fast.
+  const traces = page.locator('[data-motion-traces]');
+  await expect(traces.locator('[data-gyro-range]')).toHaveText('±90');
+  await expect(traces.locator('[data-accel-range]')).toHaveText('±2');
+  await expect.poll(() => inked('[data-motion-traces] canvas')).toBeGreaterThan(50);
+  await page.evaluate(() =>
+    (window as unknown as Fakes).fakeEngine.extras(
+      [-1, 0, 0, -1, 0, 0],
+      [0, 20000, 0, 0, 8192, 0, 1],
+      9,
+      'full'
+    )
+  );
+  await expect(traces.locator('[data-gyro-range]')).not.toHaveText('±90');
+
   // Through the Gamepad API, a pad's sensors go unread, and an Xbox pad has none.
   const browser = await context.newPage();
   await fakeGamepads(browser);

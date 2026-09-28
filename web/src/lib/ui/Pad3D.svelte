@@ -12,7 +12,18 @@
   import type { LabelSet } from '$lib/model/controls';
   import { motionUnits, tilt } from '$lib/model/motion';
   import { onColoursChange, resolveColours } from './colours';
-  import { FACES, THICKNESS, faceUp, onPad, outlineOf, turner, type Point3 } from './pad3d';
+  import {
+    FACES,
+    GYRO_AXES,
+    THICKNESS,
+    accelArrow,
+    faceUp,
+    onPad,
+    outlineOf,
+    turner,
+    turningArc,
+    type Point3
+  } from './pad3d';
 
   let {
     controller,
@@ -28,8 +39,14 @@
     '--border',
     '--border-subtle',
     '--accent',
-    '--bg'
+    '--bg',
+    '--text',
+    '--good',
+    '--warn'
   ] as const;
+
+  /** Each gyroscope axis's colour, as the traces under the pad draw it. */
+  const AXIS_TOKENS = ['--accent', '--good', '--warn'] as const;
 
   onMount(() => {
     let colours = resolveColours(canvas, TOKENS);
@@ -50,7 +67,7 @@
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       g.clearRect(0, 0, w, h);
 
-      const { accel } = motionUnits(motion, info.motion.gyroRange, info.motion.accelRange);
+      const { gyro, accel } = motionUnits(motion, info.motion.gyroRange, info.motion.accelRange);
       const { pitch, roll } = tilt(...accel);
       const turn = turner(pitch, roll, controller.stats.yaw);
       const held = (id: string) => {
@@ -59,7 +76,8 @@
       };
 
       // A little perspective, so the near edge reads as near.
-      const scale = Math.min(w / 2.45, h / 1.3);
+      // The larger pad leaves room round it for the sensors' arrows.
+      const scale = big ? Math.min(w / 3, h / 1.75) : Math.min(w / 2.45, h / 1.3);
       const project = ([a, b, c]: Point3): [number, number] => {
         const k = 5 / (5 - c);
         return [w / 2 + a * scale * k, h / 2 - b * scale * k];
@@ -95,11 +113,54 @@
       }
       walls.sort((a, b) => a.depth - b.depth);
       for (const wall of walls) polygon(wall.quad.map(at), colours['--border-subtle']);
+      /** What the sensors read, over the pad, on the larger one only: the gyroscope's turning
+       * arrows round the pad's axes, and the accelerometer's arrow from its centre. */
+      const sensors = () => {
+        if (!big) return;
+        g.lineCap = 'round';
+        GYRO_AXES.forEach(({ axis, radius }, i) => {
+          const rate = gyro[i];
+          if (Math.abs(rate) < 3) return;
+          const points = turningArc(axis, radius, rate).map(at);
+          g.globalAlpha = Math.min(1, 0.35 + Math.abs(rate) / 300);
+          g.strokeStyle = colours[AXIS_TOKENS[i]];
+          g.lineWidth = 3;
+          g.beginPath();
+          points.forEach(([x, y], k) => (k ? g.lineTo(x, y) : g.moveTo(x, y)));
+          g.stroke();
+          arrowHead(points[points.length - 2], points[points.length - 1], colours[AXIS_TOKENS[i]]);
+        });
+        g.globalAlpha = 1;
+        const from = at([0, 0, t]);
+        const to = at(accelArrow(accel).map((v, k) => (k === 2 ? v + t : v)) as Point3);
+        g.strokeStyle = colours['--text'];
+        g.lineWidth = 2.5;
+        g.beginPath();
+        g.moveTo(...from);
+        g.lineTo(...to);
+        g.stroke();
+        arrowHead(from, to, colours['--text']);
+      };
+
+      /** A filled head at the end of a line from `a` to `b`. */
+      const arrowHead = (a: [number, number], b: [number, number], colour: string) => {
+        const angle = Math.atan2(b[1] - a[1], b[0] - a[0]);
+        const size = 9;
+        g.fillStyle = colour;
+        g.beginPath();
+        g.moveTo(...b);
+        g.lineTo(b[0] - size * Math.cos(angle - 0.45), b[1] - size * Math.sin(angle - 0.45));
+        g.lineTo(b[0] - size * Math.cos(angle + 0.45), b[1] - size * Math.sin(angle + 0.45));
+        g.closePath();
+        g.fill();
+      };
+
       if (!faceUp(turn)) {
         polygon(
           outline.map(([x, y]) => at([x, y, -t])),
           colours['--surface']
         );
+        sensors();
         return;
       }
       polygon(
@@ -163,6 +224,7 @@
         ['south', 0, 40]
       ];
       for (const [control, u, v] of buttons) circle(fx + u, fy + v, 0.055, held(control));
+      sensors();
     });
     return () => {
       cancelAnimationFrame(frame);
@@ -186,7 +248,7 @@
     .pad3d.big {
       inline-size: min(100%, 22rem);
       block-size: auto;
-      aspect-ratio: 16 / 9;
+      aspect-ratio: 3 / 2;
     }
   }
 </style>

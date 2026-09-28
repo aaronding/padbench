@@ -450,5 +450,8 @@
   "timing_histogram": "The latest {count} intervals",
   "timing_histogram_label": "A histogram of the latest {count} intervals between reports, around a median of {median}.",
   "timing_beyond": "{count} longer than the chart reaches.",
-  "timing_spread_waiting": "Measuring the time between reports…"
+  "timing_spread_waiting": "Measuring the time between reports…",
+  "motion_trace_span": "The last 5 seconds",
+  "motion_sensors": "What the sensors read",
+  "motion_sensors_note": "The arrow from the pad is what the accelerometer feels: gravity, straight down at 1 g while the pad is still, longer or shorter as it is pushed. The curved arrows turn round the pad as the gyroscope does, further the faster it turns."
 }
