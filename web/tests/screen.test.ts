@@ -232,20 +232,26 @@ for (const [name, width, height] of [
   });
 }
 
-test('the details panel opens over the stage from 45em to 75em', async ({ page }) => {
+test('from 45em the details panel is docked beside the stage, level with the toolbar', async ({
+  page
+}) => {
   await page.setViewportSize({ width: 1024, height: 768 });
   await fakeGamepads(page);
   await page.goto('/');
   await connect(page, [DUALSENSE]);
   const panel = page.getByRole('complementary', { name: 'Details' });
-  const button = page.getByRole('button', { name: 'Details panel' });
   await expect(panel).toBeVisible();
-  await expect(button).toHaveAttribute('aria-expanded', 'true');
-  await page.getByRole('button', { name: 'Close the details' }).click();
-  await expect(panel).toBeHidden();
-  await expect(button).toHaveAttribute('aria-expanded', 'false');
-  await button.click();
-  await expect(panel).toBeVisible();
+  // Its head continues the toolbar's line: the same top and the same bottom.
+  const toolbar = (await page.locator('.toolbar').first().boundingBox())!;
+  const head = (await panel.locator('.head').boundingBox())!;
+  const box = (await panel.boundingBox())!;
+  expect(box.y).toBe(toolbar.y);
+  expect(head.y + head.height).toBe(toolbar.y + toolbar.height);
+  // Beside the stage, not over it.
+  const stage = (await page.locator('#stage').boundingBox())!;
+  expect(stage.x + stage.width).toBeLessThanOrEqual(box.x + 1);
+  // The toolbar's button hides it; it has no close button of its own.
+  await expect(panel.getByRole('button', { name: /Close/ })).toHaveCount(0);
 });
 
 test('a phone shows the drawing or the details, by the tabs along the bottom', async ({ page }) => {
@@ -423,9 +429,6 @@ test("the details panel's button hides and shows it at every width", async ({ pa
   expect((await page.locator('#stage').boundingBox())!.width).toBeGreaterThan(narrow + 200);
   await toggle.click();
   await expect(panel).toBeVisible();
-  // The panel's own close button hides it too.
-  await panel.getByRole('button', { name: 'Close the details' }).click();
-  await expect(panel).toBeHidden();
 });
 
 test('Get the Windows app is offered on Windows only, and opens its dialog', async ({
