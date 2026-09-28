@@ -5,7 +5,12 @@ declare global {
     // interface Error {}
     // interface Locals {}
     // interface PageData {}
-    // interface PageState {}
+    /** A dialog opened by shallow routing, and whether /about or /privacy was opened from the
+     * tester, so closing it goes back (see src/lib/ui/screen/dialogs.ts). */
+    interface PageState {
+      dialog?: import('$lib/ui/dialogs/dialogs').ShallowDialog;
+      fromTester?: boolean;
+    }
     // interface Platform {}
   }
 }

@@ -1249,12 +1249,19 @@ Its tabs, in order:
   minimum browsers lack `@starting-style`. The app shows the same dialogs in its own window,
   never a new one.
 - **Addresses:** About and Privacy keep their own, padbench.com/about and /privacy, prerendered for
-  search engines and the Microsoft Store listing, and open as dialogs over the tester. The others
-  use shallow routing, so Back closes them.
+  search engines and the Microsoft Store listing, and open as dialogs over the tester, which stays
+  as it was beneath them. The others use shallow routing, so Back closes them. The close button,
+  Escape and the backdrop go back too; someone who arrived at /about directly goes on to the
+  tester instead. A dialog's contents are in the page only while it is open, so the prerendered
+  /about and /privacy carry their own text and the tester's page carries none.
 - **The set:** About (what padbench is, the versions, contact@padbench.com, the donation link once
   it is added, the third-party notices, and in the app the update check); Privacy; Settings
   (mode, skin, language, the motion check's switch, Open recording); Feedback (see Feedback); Get
-  the Windows app; the source's details; Motions; the light test.
+  the Windows app; Input sources, the source's details, which a status bar chip opens; Motions;
+  the light test. Until the Worker's endpoint, Feedback gives the address to write to and the
+  test details to paste in, shown in full, and sends nothing.
+- **On a phone** a dialog fills the screen, and since the status bar is hidden, the top bar's
+  menu holds Settings, Feedback, About and Privacy.
 
 ### Hidden things
 
