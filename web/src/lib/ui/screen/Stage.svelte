@@ -1,20 +1,25 @@
 <!--
   The stage (docs/plan.md, The stage): the chosen controller's drawing, as large as the stage
-  allows, or every controller's at once; with no controller, what to do, and where the browser
-  has WebHID a way to add one in advanced mode. Notices sit at its foot, one at a time; for now
-  there is the one that says the app's engine is capturing keys. The stick circles, the trigger
-  meters, the connection and battery, and the tiles join it next.
+  allows, with a stick circle on each side for a pad with sticks, the trigger meters beside the
+  triggers, and the connection and battery below the pad; the five tiles under it; and notices
+  over its foot, one at a time. All draws every controller at once instead. With no controller,
+  it says what to do, and where the browser has WebHID offers to add one in advanced mode. On a
+  phone it is the Overview, which scrolls; with the details open there, only the drawing stays.
 -->
 <script lang="ts">
   import { getControllers, type Controller } from '$lib/input/controllers.svelte';
   import { m } from '$lib/paraglide/messages.js';
   import AdvancedOffer from '../AdvancedOffer.svelte';
   import { CONTROLLERS_HEADING } from '../headings';
-  import KeyboardCapture from '../KeyboardCapture.svelte';
   import LivePad from '../LivePad.svelte';
   import { nameOf } from '../names';
-  import { viewBoxOf } from '../pad/layouts';
+  import { isPad, viewBoxOf } from '../pad/layouts';
+  import PadStatus from '../PadStatus.svelte';
+  import StickCircle from '../StickCircle.svelte';
+  import TriggerMeters from '../TriggerMeters.svelte';
+  import Notices from './Notices.svelte';
   import { getScreen } from './screen-state.svelte';
+  import Tiles from './Tiles.svelte';
 
   const controllers = getControllers();
   const screen = getScreen();
@@ -37,6 +42,9 @@
   );
 
   const decoded = (c: Controller) => c.info.buttons.length > 0 || c.info.axes.length > 0;
+  const hasStick = (c: Controller, side: 'left' | 'right') =>
+    c.info.axes.some((axis) => axis.id === `${side}x`) &&
+    c.info.axes.some((axis) => axis.id === `${side}y`);
 
   /** A drawing's width over its height, so it can be as large as the stage allows. */
   function aspect(c: Controller): number {
@@ -48,12 +56,18 @@
   const columns = $derived(Math.max(1, Math.ceil(Math.sqrt(devices.length))));
 </script>
 
-<main class="stage" id="stage" data-section={screen.section} aria-labelledby={CONTROLLERS_HEADING}>
+<main
+  class="stage"
+  class:all={screen.all}
+  id="stage"
+  data-section={screen.section}
+  aria-labelledby={CONTROLLERS_HEADING}
+>
   <!-- Takes focus from script only, when the control a keyboard user was on goes away. -->
   <h2 id={CONTROLLERS_HEADING} class="visually-hidden" tabindex="-1">{m.controllers_heading()}</h2>
 
   {#if screen.all && devices.length > 0}
-    <div class="all" style:--columns={columns}>
+    <div class="everyone" style:--columns={columns}>
       {#each devices as controller (controller.info.id)}
         {@const drawn = screen.drawn(controller.info)}
         <figure>
@@ -70,15 +84,32 @@
       {/each}
     </div>
   {:else if chosen}
+    {@const drawn = screen.drawn(chosen.info)}
     <div class="drawing">
       {#if decoded(chosen)}
-        {@const drawn = screen.drawn(chosen.info)}
         <div class="frame" style:--aspect={aspect(chosen)}>
           <LivePad controller={chosen} layout={drawn.layout} labels={drawn.labels} />
+          {#if isPad(drawn.layout)}
+            <TriggerMeters controller={chosen} labels={drawn.labels} />
+          {/if}
+          <PadStatus controller={chosen} board={!isPad(drawn.layout)} />
         </div>
       {:else}
         <p class="message">{m.not_decoded()}</p>
       {/if}
+    </div>
+    <div class="circle left">
+      {#if hasStick(chosen, 'left')}
+        <StickCircle controller={chosen} side="left" />
+      {/if}
+    </div>
+    <div class="circle right">
+      {#if hasStick(chosen, 'right')}
+        <StickCircle controller={chosen} side="right" />
+      {/if}
+    </div>
+    <div class="tiles">
+      <Tiles controller={chosen} />
     </div>
   {:else}
     <div class="empty">
@@ -94,7 +125,7 @@
   {/if}
 
   <div class="notices">
-    <KeyboardCapture />
+    <Notices />
   </div>
 </main>
 
@@ -104,7 +135,12 @@
       grid-area: stage;
       position: relative;
       display: grid;
-      grid-template-rows: minmax(0, 1fr);
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      grid-template-rows: minmax(0, 1fr) auto;
+      grid-template-areas:
+        'left draw right'
+        'tiles tiles tiles';
+      gap: 10px 14px;
       min-block-size: 0;
       padding-block: 12px 14px;
       padding-inline: 16px;
@@ -114,12 +150,20 @@
         transparent 1.3px
       );
       background-size: 18px 18px;
+      container-type: inline-size;
+    }
+
+    .stage.all {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas: 'draw';
+      grid-template-rows: minmax(0, 1fr);
     }
 
     /* The drawing's cell is a size container, so the drawing takes the largest box of its shape
        that fits, and never more than 62.5rem across. Where the page scrolls instead, it has no
        height of its own, so only its width counts. */
     .drawing {
+      grid-area: draw;
       display: grid;
       place-items: center;
       min-block-size: 0;
@@ -127,10 +171,38 @@
     }
 
     .frame {
+      position: relative;
       inline-size: min(100cqi, 62.5rem);
+      container-type: inline-size;
     }
 
-    .all {
+    .circle {
+      display: grid;
+      align-content: center;
+    }
+
+    .left {
+      grid-area: left;
+    }
+
+    .right {
+      grid-area: right;
+    }
+
+    .tiles {
+      grid-area: tiles;
+    }
+
+    /* The circles keep a stick's left on the left in every language: a right-to-left grid runs
+       from the right, so its areas swap. */
+    :global([dir='rtl']) .stage:not(.all) {
+      grid-template-areas:
+        'right draw left'
+        'tiles tiles tiles';
+    }
+
+    .everyone {
+      grid-area: draw;
       display: grid;
       grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
       align-content: center;
@@ -159,6 +231,7 @@
     }
 
     .empty {
+      grid-area: draw;
       display: grid;
       place-content: center;
       justify-items: center;
@@ -172,11 +245,10 @@
       font-weight: 600;
     }
 
-    /* Notices sit over the foot of the stage, so nothing moves when one appears. */
+    /* Notices sit over the foot of the drawing, so nothing moves when one appears. */
     .notices {
-      position: absolute;
-      inset-inline: 16px;
-      inset-block-end: 14px;
+      grid-area: draw;
+      align-self: end;
       z-index: 3;
       display: grid;
       justify-items: center;
@@ -187,26 +259,66 @@
       pointer-events: auto;
     }
 
-    /* On a phone the drawing is made smaller above the details. */
-    @media (max-width: 44.99em) {
+    @media (min-height: 28em) and (min-width: 45em) {
       .stage {
-        padding-block: 8px;
-        padding-inline: 10px;
-        background-size: 14px 14px;
+        container-type: size;
       }
 
-      .stage[data-section='details'] {
-        block-size: min(40dvh, calc((100vw - 20px) * 0.7));
-      }
-    }
-
-    @media (min-height: 28em) {
       .drawing {
         container-type: size;
       }
 
       .frame {
         inline-size: min(100cqi, calc(100cqb * var(--aspect)), 62.5rem);
+      }
+    }
+
+    /* On a phone, the Overview: the drawing, the circles side by side, and the tiles, scrolling;
+       with the details open, the drawing alone, made smaller above them. */
+    @media (max-width: 44.99em) {
+      .stage {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        grid-template-rows: auto;
+        grid-template-areas:
+          'draw draw'
+          'left right'
+          'tiles tiles';
+        align-content: start;
+        gap: 8px;
+        padding-block: 8px;
+        padding-inline: 10px;
+        background-size: 14px 14px;
+        overflow: auto;
+        overscroll-behavior: contain;
+      }
+
+      .drawing {
+        block-size: min(40dvh, calc((100vw - 20px) * 0.7));
+        container-type: size;
+      }
+
+      .frame {
+        inline-size: min(100cqi, calc(100cqb * var(--aspect)));
+      }
+
+      .circle {
+        justify-items: center;
+      }
+
+      :global([dir='rtl']) .stage:not(.all) {
+        grid-template-areas:
+          'draw draw'
+          'right left'
+          'tiles tiles';
+      }
+
+      .stage[data-section='details'] {
+        grid-template-areas: 'draw draw';
+        overflow: hidden;
+      }
+
+      .stage[data-section='details'] :is(.circle, .tiles) {
+        display: none;
       }
     }
   }

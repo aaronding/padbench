@@ -172,6 +172,11 @@ function card(page: Page) {
   return page.locator('article.controller');
 }
 
+/** Opens a tab of the chosen controller's details. */
+async function openTab(page: Page, name: string): Promise<void> {
+  await page.getByRole('tab', { name, exact: true }).click();
+}
+
 /** A controller's tab, read through advanced mode or not. */
 function tab(page: Page, name: string, via: 'Gamepad API' | 'WebHID') {
   const tabs = page.getByRole('navigation', { name: 'Controllers' }).getByRole('button');
@@ -226,7 +231,8 @@ test('a DualSense read in advanced mode shows its presses, its rate and its repo
   await expect(status(page)).toHaveAttribute('data-gamepad', 'live');
   await page.evaluate(() => (window as unknown as Fakes).fakePad.connect());
 
-  // The Gamepad API leaves the DualSense's Mute out, and its details say where to read it.
+  // The Gamepad API leaves the DualSense's Mute out, and its Device tab says where to read it.
+  await openTab(page, 'Device');
   await expect(card(page)).toContainText(
     "The browser's Gamepad API cannot report Mute on this controller. Advanced mode can, over USB."
   );
@@ -248,7 +254,7 @@ test('a DualSense read in advanced mode shows its presses, its rate and its repo
   // The Gamepad API's reading stays chosen. It no longer offers advanced mode, and a keyboard
   // user is taken to its heading rather than to the page's start.
   await expect(offer).toHaveCount(0);
-  await expect(card(page).getByRole('heading')).toBeFocused();
+  await expect(card(page).getByRole('heading', { level: 2 })).toBeFocused();
   // One pad, two readings, told apart by name as well as by their line saying which source.
   await expect(
     page.getByRole('heading', { name: `${DUALSENSE}, through the Gamepad API`, exact: true })
@@ -260,25 +266,27 @@ test('a DualSense read in advanced mode shows its presses, its rate and its repo
   await expect(card(page)).toContainText('USB');
 
   // ✕ and Mute, which the Gamepad API does not report.
+  await openTab(page, 'Buttons');
   await hid.report(DUALSENSE, 1, usbReport({ 7: 0x28, 9: 0x04 }));
-  await expect(card(page).locator('li[data-control="south"]')).toHaveAttribute(
+  await expect(card(page).locator('tr[data-control="south"]')).toHaveAttribute(
     'data-pressed',
     'true'
   );
-  await expect(card(page).locator('li[data-control="misc1"]')).toHaveAttribute(
+  await expect(card(page).locator('tr[data-control="misc1"]')).toHaveAttribute(
     'data-pressed',
     'true'
   );
   // Mute has its own name, and so does the touchpad's click, which has nothing printed on it.
-  await expect(card(page).locator('li[data-control="misc1"] .label')).toHaveText('Mute');
-  await expect(card(page).locator('li[data-control="touchpad"] .label')).toHaveText('Touchpad');
+  await expect(card(page).locator('tr[data-control="misc1"] .label')).toHaveText('Mute');
+  await expect(card(page).locator('tr[data-control="touchpad"] .label')).toHaveText('Touchpad');
   await hid.report(DUALSENSE, 1, usbReport());
-  await expect(card(page).locator('li[data-control="south"]')).toHaveAttribute(
+  await expect(card(page).locator('tr[data-control="south"]')).toHaveAttribute(
     'data-pressed',
     'false'
   );
 
   // The report rate, counted once a second.
+  await openTab(page, 'Device');
   for (let i = 0; i < 20; i++) await hid.report(DUALSENSE, 1, usbReport({ 0: 100 + i }));
   await expect(card(page)).toContainText(/Report rate: \d+ Hz/, { timeout: 3000 });
 
@@ -296,7 +304,7 @@ test('a DualSense read in advanced mode shows its presses, its rate and its repo
   await card(page).getByRole('button', { name: 'Stop advanced mode' }).focus();
   await page.keyboard.press('Enter');
   await expect(advanced).toHaveCount(0);
-  await expect(card(page).getByRole('heading')).toBeFocused();
+  await expect(card(page).getByRole('heading', { level: 2 })).toBeFocused();
   expect(await hid.forgotten(DUALSENSE)).toBe(true);
   await expect(page.getByText(`${DUALSENSE} left advanced mode.`)).toBeAttached();
   await expect(card(page).getByRole('button', { name: 'Read in advanced mode…' })).toBeVisible();
@@ -309,6 +317,7 @@ test('two identical pads each keep the offer until both are read', async ({ page
   await expect(status(page)).toHaveAttribute('data-gamepad', 'live');
   await page.evaluate(() => (window as unknown as Fakes).fakePad.connect(0));
   await page.evaluate(() => (window as unknown as Fakes).fakePad.connect(1));
+  await openTab(page, 'Device');
   const offer = card(page).getByRole('button', { name: 'Read in advanced mode…' });
   const pads = tab(page, DUALSENSE, 'Gamepad API');
   await expect(pads).toHaveCount(2);
@@ -353,8 +362,9 @@ test('a controller padbench cannot decode shows its rate and raw reports only', 
   ]);
   // The board is the first to connect, so it is chosen.
   const board = card(page).filter({ hasText: 'GP2040-CE (Generic)' });
+  await openTab(page, 'Device');
   await expect(board).toContainText("PadBench cannot decode this controller's reports yet");
-  await expect(board.locator('li.button')).toHaveCount(0);
+  await expect(board.locator('tr[data-control]')).toHaveCount(0);
   await expect(board.locator('.live-pad')).toHaveCount(0);
 
   await hid.report('GP2040-CE (Generic)', 0, [1, 2, 3, 4, 5, 6, 7, 8]);
@@ -394,6 +404,7 @@ test('the guided capture records what each step asks, and saves it as a file', a
   await hid.report(DUALSENSE, 1, usbReport());
   // The board connected first, so the DualSense waits in its tab.
   await tab(page, DUALSENSE, 'WebHID').click();
+  await openTab(page, 'Device');
   const pad = card(page).filter({ has: page.getByRole('heading', { name: DUALSENSE }) });
   await pad.getByText('Raw reports').click();
   await pad.getByRole('button', { name: 'Start a guided capture' }).click();
@@ -524,12 +535,14 @@ test('a DualSense read in the worker shows its presses and its report rate', asy
   await page.goto('/');
   const advanced = card(page);
   await expect(advanced.getByRole('heading', { name: DUALSENSE })).toBeVisible();
-  await expect(advanced.locator('li[data-control="south"]')).toHaveAttribute(
+  await expect(advanced.locator('tr[data-control="south"]')).toHaveAttribute(
     'data-pressed',
     'true',
     { timeout: 2000 }
   );
+  await openTab(page, 'Device');
   await expect(advanced).toContainText(/Report rate: \d+ Hz/, { timeout: 3000 });
+  await openTab(page, 'Debug');
   await expect(advanced.locator('[data-touch]')).toHaveText('No finger');
   await expect(advanced.locator('[data-battery]')).toHaveText('Level 8 of 10, discharging');
   await expect(advanced.locator('[data-motion]')).toContainText('accelerometer 0.00, 1.00, 0.00 g');

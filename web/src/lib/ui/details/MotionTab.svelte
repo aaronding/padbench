@@ -1,0 +1,143 @@
+<!--
+  The Motion tab (docs/plan.md, Details panel), where the source reads the pad's sensors: its tilt
+  (pitch and roll from gravity, which stay true, and yaw added up from the gyroscope, which drifts
+  slowly until Recentre), the gyroscope in degrees a second and the accelerometer in g. Elsewhere
+  it says why there is nothing, and offers advanced mode where WebHID can read the pad. The
+  larger 3D pad comes with the motion check.
+-->
+<script lang="ts">
+  import type { Controller } from '$lib/input/controllers.svelte';
+  import { getControllers } from '$lib/input/controllers.svelte';
+  import { getWebHid } from '$lib/input/webhid';
+  import { hasNoMotion, motionUnits, tilt } from '$lib/model/motion';
+  import { m } from '$lib/paraglide/messages.js';
+  import { getLocale } from '$lib/paraglide/runtime';
+  import { advancedOffered, readInAdvancedMode } from '../advanced';
+
+  let { controller }: { controller: Controller } = $props();
+
+  const controllers = getControllers();
+  const webhid = getWebHid();
+
+  const one = new Intl.NumberFormat(getLocale(), {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+    signDisplay: 'negative'
+  });
+  const two = new Intl.NumberFormat(getLocale(), {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+    signDisplay: 'negative'
+  });
+
+  const info = $derived(controller.info);
+  const reading = $derived.by(() => {
+    const values = controller.motion;
+    if (!info.motion || !values) return undefined;
+    const { gyro, accel } = motionUnits(values, info.motion.gyroRange, info.motion.accelRange);
+    return { gyro, accel, ...tilt(...accel), yaw: controller.stats.yaw };
+  });
+  const none = $derived(hasNoMotion(info));
+
+  function recentre(): void {
+    controller.stats.recentre();
+  }
+</script>
+
+{#if reading}
+  <section>
+    <h3>{m.motion_tilt()}</h3>
+    <dl class="num" data-motion-tilt>
+      <dt>{m.motion_pitch()}</dt>
+      <dd>{m.degrees({ value: one.format(reading.pitch) })}</dd>
+      <dt>{m.motion_roll()}</dt>
+      <dd>{m.degrees({ value: one.format(reading.roll) })}</dd>
+      <dt>{m.motion_yaw()}</dt>
+      <dd>{m.degrees({ value: one.format(reading.yaw) })}</dd>
+    </dl>
+    <p><button type="button" onclick={recentre}>{m.motion_recentre()}</button></p>
+    <p class="note">{m.motion_tilt_note()}</p>
+  </section>
+  <section>
+    <h3>{m.motion_gyro()}</h3>
+    <dl class="num">
+      {#each ['X', 'Y', 'Z'] as axis, i (axis)}
+        <dt>{axis}</dt>
+        <dd>{one.format(reading.gyro[i])}</dd>
+      {/each}
+    </dl>
+  </section>
+  <section>
+    <h3>{m.motion_accel()}</h3>
+    <dl class="num">
+      {#each ['X', 'Y', 'Z'] as axis, i (axis)}
+        <dt>{axis}</dt>
+        <dd>{two.format(reading.accel[i])}</dd>
+      {/each}
+    </dl>
+    <p class="note">
+      {m.motion_gravity({ g: two.format(Math.hypot(...reading.accel)) })}
+    </p>
+  </section>
+{:else if none}
+  <p class="lead">{m.tile_motion_none()}</p>
+  <p class="note">{m.motion_none_note()}</p>
+{:else}
+  <p class="lead">{m.tile_motion_unread()}</p>
+  <p class="note">{m.motion_unread_note()}</p>
+  {#if advancedOffered(info, controllers)}
+    <p>
+      <button type="button" onclick={() => readInAdvancedMode(webhid, info)}
+        >{m.tile_use_advanced()}</button
+      >
+    </p>
+  {/if}
+{/if}
+
+<style>
+  @layer components {
+    section {
+      display: grid;
+      gap: 6px;
+    }
+
+    h3 {
+      margin: 0;
+      font-size: 11px;
+      font-weight: 650;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    dl {
+      display: grid;
+      grid-template-columns: minmax(5rem, auto) 1fr;
+      gap: 5px 12px;
+      margin: 0;
+      font-size: 13px;
+    }
+
+    dt {
+      color: var(--text-muted);
+    }
+
+    dd {
+      margin: 0;
+    }
+
+    p {
+      margin: 0;
+    }
+
+    .lead {
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .note {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+  }
+</style>

@@ -139,6 +139,25 @@
   <g class="control touchpad" data-control="touchpad">
     <path class="cap" d={cutRect(t.x, t.y, t.width, t.height, 9, t.narrow)} />
   </g>
+  <!-- The fingers on the touchpad, placed by the input code from each contact's position: the
+       touchpad's box, and how far it narrows towards the bottom, are on the group. Each finger
+       trails where it just was, so a swipe reads as a swipe. Hidden until a finger lands. -->
+  <g
+    class="fingers"
+    data-fingers
+    data-x={t.x}
+    data-y={t.y}
+    data-width={t.width}
+    data-height={t.height}
+    data-narrow={t.narrow}
+  >
+    {#each [0, 1] as finger (finger)}
+      <g class="finger" data-finger={finger} visibility="hidden">
+        <polyline class="trail" points="" />
+        <circle class="tip" r="7" />
+      </g>
+    {/each}
+  </g>
 {/if}
 
 <Stick

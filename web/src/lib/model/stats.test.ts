@@ -1,0 +1,102 @@
+import { describe, expect, it } from 'vitest';
+import { PadStats, SECTORS, StickTrace } from './stats';
+
+describe('PadStats, presses and chatter', () => {
+  it('counts presses, and counts a control as seen once pressed', () => {
+    const stats = new PadStats();
+    stats.press('south', 0);
+    stats.release('south', 100_000);
+    stats.press('south', 200_000);
+    expect(stats.presses.get('south')).toBe(2);
+    expect(stats.presses.has('east')).toBe(false);
+  });
+
+  it('takes a release and a press within 10 ms as a bounce, and not one after', () => {
+    const stats = new PadStats();
+    stats.press('south', 0);
+    stats.release('south', 50_000);
+    expect(stats.press('south', 53_000)).toEqual({ control: 'south', gapUs: 3_000, t: 53_000 });
+    stats.release('south', 80_000);
+    expect(stats.press('south', 90_001)).toBeUndefined();
+    expect(stats.bounceCount).toBe(1);
+    expect(stats.bounces.get('south')).toBe(1);
+    expect(stats.chatter).toHaveLength(1);
+  });
+
+  it('keeps each control’s releases apart', () => {
+    const stats = new PadStats();
+    stats.release('south', 0);
+    expect(stats.press('east', 1_000)).toBeUndefined();
+  });
+
+  it('forgets the counts on a reset, and not the traces', () => {
+    const stats = new PadStats();
+    stats.release('south', 0);
+    stats.press('south', 1_000);
+    stats.left.sample(1, 0);
+    stats.resetCounts();
+    expect(stats.presses.size).toBe(0);
+    expect(stats.bounceCount).toBe(0);
+    expect(stats.chatter).toEqual([]);
+    expect(stats.left.covered()).toBeGreaterThan(0);
+  });
+});
+
+describe('StickTrace', () => {
+  it('keeps the furthest reach in each sector', () => {
+    const trace = new StickTrace();
+    trace.sample(0.9, 0);
+    trace.sample(1.1, 0);
+    trace.sample(0.95, 0);
+    expect(trace.reach[0]).toBeCloseTo(1.1);
+    expect(trace.covered()).toBe(1 / SECTORS);
+    expect(trace.edge()).toEqual({ low: 1.1, high: 1.1, error: expect.closeTo(0.1) });
+  });
+
+  it('traces a full turn into every sector', () => {
+    const trace = new StickTrace();
+    for (let k = 0; k < 720; k++) {
+      const a = (k / 720) * 2 * Math.PI;
+      trace.sample(Math.cos(a), Math.sin(a));
+    }
+    expect(trace.covered()).toBe(1);
+  });
+
+  it('measures where the stick rests and how much it wanders there', () => {
+    const trace = new StickTrace();
+    expect(trace.rest()).toBeUndefined();
+    trace.sample(0.02, 0);
+    trace.sample(0.04, 0);
+    const rest = trace.rest()!;
+    expect(rest.offset).toBeCloseTo(0.03);
+    expect(rest.spread).toBeCloseTo(0.01);
+  });
+
+  it('counts neither the middle of the travel as rest nor as reach', () => {
+    const trace = new StickTrace();
+    trace.sample(0.3, 0);
+    expect(trace.rest()).toBeUndefined();
+    expect(trace.covered()).toBe(0);
+  });
+});
+
+describe('PadStats, axes and motion', () => {
+  it('keeps each axis’s lowest and highest', () => {
+    const stats = new PadStats();
+    stats.range([0, 0.5]);
+    stats.range([-0.8, 0.2]);
+    expect(stats.low).toEqual([-0.8, 0.2]);
+    expect(stats.high).toEqual([0, 0.5]);
+  });
+
+  it('adds up the turn from the gyroscope, and not across a long gap', () => {
+    const stats = new PadStats();
+    stats.turn(90, 0);
+    stats.turn(90, 500_000);
+    expect(stats.yaw).toBeCloseTo(45);
+    stats.turn(90, 5_000_000);
+    expect(stats.yaw).toBeCloseTo(45);
+    stats.recentre();
+    expect(stats.yaw).toBe(0);
+  });
+});

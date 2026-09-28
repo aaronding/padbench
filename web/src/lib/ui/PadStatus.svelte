@@ -1,0 +1,143 @@
+<!--
+  The connection and the battery, together, like a phone's status bar (docs/plan.md, The stage):
+  just below a pad's lower edge, or in a board's lower corner, wherever the source reports them.
+  USB, Bluetooth or a dongle, and the pad's own battery level and whether it is charging. The
+  Gamepad API reports neither, so through it nothing shows.
+-->
+<script lang="ts">
+  import type { Bus } from '$lib/input/contract';
+  import type { Controller } from '$lib/input/controllers.svelte';
+  import { m } from '$lib/paraglide/messages.js';
+  import { getLocale } from '$lib/paraglide/runtime';
+
+  let { controller, board = false }: { controller: Controller; board?: boolean } = $props();
+
+  const busText: Record<Bus, (() => string) | undefined> = {
+    usb: m.bus_usb,
+    bluetooth: m.bus_bluetooth,
+    dongle: m.bus_dongle,
+    unknown: undefined
+  };
+
+  const percent = new Intl.NumberFormat(getLocale(), {
+    style: 'percent',
+    maximumFractionDigits: 0
+  });
+
+  const bus = $derived(controller.info.bus);
+  /** The battery's level from 0 to 1, and whether it charges, where the source reads it. */
+  const battery = $derived.by(() => {
+    const max = controller.info.battery?.max;
+    const state = controller.battery;
+    if (!max || !state) return undefined;
+    return {
+      level: Math.min(1, Math.max(0, state.level / max)),
+      charging: state.status === 'charging'
+    };
+  });
+</script>
+
+{#if busText[bus] || battery}
+  <div class="pad-status" class:board>
+    {#if busText[bus]}
+      <span class="connection" data-connection={bus}>
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          {#if bus === 'usb'}
+            <path d="M5 1.5h6v4.5H5zM3.5 6h9v4L10 12.5H6L3.5 10zM8 12.5v2.5M7 3.5v.5M9 3.5v.5" />
+          {:else if bus === 'bluetooth'}
+            <path d="m4 4.5 7.5 6.5L8 14.5v-13L11.5 5 4 11.5" />
+          {:else}
+            <path d="M1.5 9.5h8v4h-8zM9.5 10.5h3v2h-3zM3.5 6.5l2-1.5 2 1.5M1.5 4 5.5 1l4 3" />
+          {/if}
+        </svg>
+        {busText[bus]?.()}
+      </span>
+    {/if}
+    {#if battery}
+      <span class="battery" class:low={battery.level <= 0.2} data-battery-level={battery.level}>
+        <svg viewBox="0 0 22 12" aria-hidden="true">
+          <path class="case" d="M0.6 0.6h18.3v10.8H0.6zM18.9 3.8h2.4v4.4h-2.4" />
+          <rect class="level" x="2.2" y="2.2" width={15.1 * battery.level} height="7.6" />
+          {#if battery.charging}
+            <path class="bolt" d="M10.5 1.5 7 6.5h3l-1 4 4-5.5h-3z" />
+          {/if}
+        </svg>
+        {battery.charging
+          ? m.pad_battery_charging({ level: percent.format(battery.level) })
+          : percent.format(battery.level)}
+      </span>
+    {/if}
+  </div>
+{/if}
+
+<style>
+  @layer components {
+    /* Placed on the drawing, which never mirrors: centred under a pad, or in a board's corner. */
+    .pad-status {
+      position: absolute;
+      inset-block-start: 77.5%;
+      inset-inline-start: 50%;
+      translate: -50% 0;
+      z-index: 1;
+      display: flex;
+      gap: 1.1em;
+      align-items: center;
+      font-size: max(10px, 2.1cqi);
+      font-weight: 600;
+      color: var(--text-muted);
+      white-space: nowrap;
+      pointer-events: none;
+      direction: ltr;
+    }
+
+    .pad-status.board {
+      inset-block: auto 4%;
+      inset-inline-start: 4%;
+      translate: none;
+    }
+
+    span {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35em;
+    }
+
+    .connection svg {
+      inline-size: 1.3em;
+      block-size: 1.3em;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.4;
+    }
+
+    .battery {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .battery svg {
+      inline-size: 1.9em;
+      block-size: 1.09em;
+    }
+
+    .case {
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.2;
+    }
+
+    .level {
+      fill: currentColor;
+    }
+
+    .bolt {
+      fill: var(--surface);
+      stroke: currentColor;
+      stroke-width: 0.8;
+    }
+
+    /* Low is said by the level itself and its fill; the colour only adds to it. */
+    .battery.low {
+      color: var(--bad);
+    }
+  }
+</style>

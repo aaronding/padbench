@@ -4,6 +4,11 @@ import { expect, test, type Page } from '@playwright/test';
 // focused test area, the exit key, and a key mapped anew and remembered; in the app, capture
 // turned on and off through a fake engine, with its notice.
 
+/** A control on the drawing, which lights while it is pressed. */
+function drawn(page: Page, control: string) {
+  return page.locator(`.stage [data-control="${control}"]`);
+}
+
 test('a keyboard is read as a controller inside its test area', async ({ page }) => {
   await page.goto('/');
   const toggle = page.getByRole('button', { name: 'Use a keyboard as a controller' });
@@ -19,14 +24,15 @@ test('a keyboard is read as a controller inside its test area', async ({ page })
   await expect(
     page.getByRole('navigation', { name: 'Controllers' }).getByRole('button', { pressed: true })
   ).toHaveText(/^1 Keyboard/);
-  const south = card.locator('li[data-control="south"]');
-  const up = card.locator('li[data-control="dpad_up"]');
-  await expect(south).toHaveAttribute('data-pressed', 'false');
+  // Its Device tab is open, with the test area and mapping; the drawing shows what it presses.
+  const south = drawn(page, 'south');
+  const up = drawn(page, 'dpad_up');
+  await expect(south).not.toHaveClass(/pressed/);
 
   // Outside the area, a mapped key is the page's, and the keyboard reads nothing.
   await toggle.focus();
   await page.keyboard.down('ShiftLeft');
-  await expect(south).toHaveAttribute('data-pressed', 'false');
+  await expect(south).not.toHaveClass(/pressed/);
   await page.keyboard.up('ShiftLeft');
 
   const area = page.getByRole('application', { name: 'Keyboard test area' });
@@ -34,15 +40,15 @@ test('a keyboard is read as a controller inside its test area', async ({ page })
   await expect(area).toContainText('Press Escape to leave.');
   await page.keyboard.down('ShiftLeft');
   await page.keyboard.down('ArrowUp');
-  await expect(south).toHaveAttribute('data-pressed', 'true');
-  await expect(up).toHaveAttribute('data-pressed', 'true');
+  await expect(south).toHaveClass(/pressed/);
+  await expect(up).toHaveClass(/pressed/);
   await page.keyboard.up('ShiftLeft');
-  await expect(south).toHaveAttribute('data-pressed', 'false');
+  await expect(south).not.toHaveClass(/pressed/);
 
   // Escape leaves the area, and releases what was still held.
   await page.keyboard.press('Escape');
   await expect(area).not.toBeFocused();
-  await expect(up).toHaveAttribute('data-pressed', 'false');
+  await expect(up).not.toHaveClass(/pressed/);
   await page.keyboard.up('ArrowUp');
 
   // A new key for south, taken from the next key pressed.
@@ -56,10 +62,10 @@ test('a keyboard is read as a controller inside its test area', async ({ page })
   // The keyboard came back under a new id with the new map: the old key no longer presses.
   await area.focus();
   await page.keyboard.down('ShiftLeft');
-  await expect(card.locator('li[data-control="south"]')).toHaveAttribute('data-pressed', 'false');
+  await expect(drawn(page, 'south')).not.toHaveClass(/pressed/);
   await page.keyboard.up('ShiftLeft');
   await page.keyboard.down('KeyJ');
-  await expect(card.locator('li[data-control="south"]')).toHaveAttribute('data-pressed', 'true');
+  await expect(drawn(page, 'south')).toHaveClass(/pressed/);
   await page.keyboard.up('KeyJ');
 
   // Tab still leaves the area, since it is not mapped.
@@ -211,11 +217,11 @@ test('in the app, the engine captures the mapped keys while a notice says so', a
   const card = page.locator('article.controller', {
     has: page.getByRole('heading', { name: 'Keyboard' })
   });
-  const south = card.locator('li[data-control="south"]');
+  const south = drawn(page, 'south');
   await page.evaluate(() =>
     (window as unknown as { fakeEngine: FakeEngine }).fakeEngine.press(0, true)
   );
-  await expect(south).toHaveAttribute('data-pressed', 'true');
+  await expect(south).toHaveClass(/pressed/);
 
   await page.getByRole('button', { name: 'Turn keyboard capture off' }).click();
   await expect(notice).toHaveCount(0);

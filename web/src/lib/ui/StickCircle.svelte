@@ -1,0 +1,220 @@
+<!--
+  A stick circle, beside the drawing (docs/plan.md, The stage): one stick's both axes at once. The
+  gate is traced in 72 sectors as the stick is rotated along its edge, each filled as far as the
+  stick reached in it; the dashed ring marks a fifth of the travel, inside which the readings at
+  rest are taken; and the diamond is the stick now. Beneath: where it rests and how much it
+  wanders there, its values now, and its reach along the edge once it has gone round. Its size
+  never follows the numbers, so a moving stick never resizes the drawing beside it. It is a
+  canvas, redrawn each frame outside Svelte's reactivity, and hidden from screen readers, who get
+  the Sticks tab. Like the drawing, it keeps a stick's left on the left in every language.
+-->
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import { normalizeAxis } from '$lib/input/contract';
+  import type { Controller } from '$lib/input/controllers.svelte';
+  import { REST_WITHIN, SECTORS } from '$lib/model/stats';
+  import { m } from '$lib/paraglide/messages.js';
+  import { getLocale } from '$lib/paraglide/runtime';
+  import { onColoursChange, resolveColours } from './colours';
+
+  let { controller, side }: { controller: Controller; side: 'left' | 'right' } = $props();
+
+  let canvas: HTMLCanvasElement;
+  let rest: HTMLElement;
+  let edge: HTMLElement;
+  let live: HTMLElement;
+
+  const TOKENS = ['--accent', '--accent-soft', '--border', '--border-subtle'] as const;
+
+  /** The traced reach is drawn out to 1.2 of full travel, so a square gate's corners show. */
+  const OUTER = 1.2;
+  /** Reach traced in this share of the sectors counts as round the whole edge. */
+  const ROUND = 0.9;
+
+  const percent = new Intl.NumberFormat(getLocale(), {
+    style: 'percent',
+    maximumFractionDigits: 1,
+    signDisplay: 'negative'
+  });
+  const whole = new Intl.NumberFormat(getLocale(), { style: 'percent', maximumFractionDigits: 0 });
+
+  function write(element: HTMLElement, text: string): void {
+    if (element.textContent !== text) element.textContent = text;
+  }
+
+  onMount(() => {
+    let colours = resolveColours(canvas, TOKENS);
+    const stop = onColoursChange(() => (colours = resolveColours(canvas, TOKENS)));
+    let frames = 0;
+
+    let frame = requestAnimationFrame(function draw() {
+      frame = requestAnimationFrame(draw);
+      const { info, axes } = controller;
+      const x = info.axes.findIndex((axis) => axis.id === `${side}x`);
+      const y = info.axes.findIndex((axis) => axis.id === `${side}y`);
+      if (x < 0 || y < 0) return;
+      const at = [normalizeAxis(info.axes[x], axes[x]), normalizeAxis(info.axes[y], axes[y])];
+      const trace = side === 'left' ? controller.stats.left : controller.stats.right;
+
+      const size = canvas.clientWidth;
+      if (size === 0) return;
+      const dpr = devicePixelRatio || 1;
+      const pixels = Math.round(size * dpr);
+      if (canvas.width !== pixels) {
+        canvas.width = pixels;
+        canvas.height = pixels;
+      }
+      const g = canvas.getContext('2d');
+      if (!g) return;
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      g.clearRect(0, 0, size, size);
+      const c = size / 2;
+      const full = (size / 2 - 3) / OUTER;
+
+      g.lineWidth = 1;
+      g.strokeStyle = colours['--border-subtle'];
+      g.beginPath();
+      g.moveTo(c - full * 1.15, c);
+      g.lineTo(c + full * 1.15, c);
+      g.moveTo(c, c - full * 1.15);
+      g.lineTo(c, c + full * 1.15);
+      g.stroke();
+
+      // How far the stick reached, sector by sector.
+      g.fillStyle = colours['--accent-soft'];
+      g.strokeStyle = colours['--accent'];
+      g.lineWidth = 1.5;
+      for (let k = 0; k < SECTORS; k++) {
+        const reach = trace.reach[k];
+        if (!reach) continue;
+        const from = (k / SECTORS) * 2 * Math.PI;
+        const to = ((k + 1) / SECTORS) * 2 * Math.PI;
+        const r = Math.min(reach, OUTER) * full;
+        g.beginPath();
+        g.moveTo(c, c);
+        g.arc(c, c, r, from, to);
+        g.closePath();
+        g.fill();
+        g.beginPath();
+        g.arc(c, c, r, from, to);
+        g.stroke();
+      }
+
+      // Full travel, and where readings count as at rest.
+      g.strokeStyle = colours['--border'];
+      g.lineWidth = 1;
+      g.beginPath();
+      g.arc(c, c, full, 0, 2 * Math.PI);
+      g.stroke();
+      g.setLineDash([3, 3]);
+      g.beginPath();
+      g.arc(c, c, full * REST_WITHIN, 0, 2 * Math.PI);
+      g.stroke();
+      g.setLineDash([]);
+
+      // The stick now.
+      const px = c + Math.max(-OUTER, Math.min(OUTER, at[0])) * full;
+      const py = c + Math.max(-OUTER, Math.min(OUTER, at[1])) * full;
+      const d = 4.5;
+      g.fillStyle = colours['--accent'];
+      g.beginPath();
+      g.moveTo(px, py - d);
+      g.lineTo(px + d, py);
+      g.lineTo(px, py + d);
+      g.lineTo(px - d, py);
+      g.closePath();
+      g.fill();
+
+      // The numbers change more slowly than the eye reads them.
+      if (frames++ % 6 !== 0) return;
+      const resting = trace.rest();
+      write(
+        rest,
+        resting
+          ? m.stick_rest_value({
+              offset: percent.format(resting.offset),
+              spread: percent.format(resting.spread)
+            })
+          : '—'
+      );
+      const reach = trace.edge();
+      write(
+        edge,
+        reach && trace.covered() >= ROUND
+          ? m.stick_edge_value({ low: whole.format(reach.low), high: whole.format(reach.high) })
+          : m.stick_edge_rotate()
+      );
+      // Up reads as positive, as in the Sticks tab.
+      write(live, m.stick_live_value({ x: percent.format(at[0]), y: percent.format(-at[1]) }));
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      stop();
+    };
+  });
+</script>
+
+<figure class="stick-circle" data-stick-circle={side}>
+  <figcaption>{side === 'left' ? m.stick_left() : m.stick_right()}</figcaption>
+  <canvas bind:this={canvas} aria-hidden="true"></canvas>
+  <dl>
+    <dt>{m.stick_rest()}</dt>
+    <dd class="num" data-rest bind:this={rest}>—</dd>
+    <dt>{m.stick_live()}</dt>
+    <dd class="num" data-live bind:this={live}>—</dd>
+    <dt>{m.stick_edge()}</dt>
+    <dd data-edge bind:this={edge}>—</dd>
+  </dl>
+</figure>
+
+<style>
+  @layer components {
+    /* A fixed width, whatever the readouts say: the stage sizes the drawing from what is left. */
+    .stick-circle {
+      --circle: clamp(6.5rem, min(15cqi, 34cqb), 12.5rem);
+      display: grid;
+      justify-items: center;
+      gap: 6px;
+      inline-size: max(9rem, var(--circle));
+      margin: 0;
+    }
+
+    figcaption {
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    canvas {
+      display: block;
+      inline-size: var(--circle);
+      aspect-ratio: 1;
+    }
+
+    dl {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: 1px 10px;
+      inline-size: 100%;
+      margin: 0;
+      font-size: 12px;
+    }
+
+    dt {
+      color: var(--text-muted);
+    }
+
+    dd {
+      margin: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* The hint to rotate the stick may take two lines, which stay kept once the reach replaces
+       it, so the circle does not move up when it does. */
+    dd[data-edge] {
+      min-block-size: 2lh;
+      white-space: normal;
+    }
+  }
+</style>

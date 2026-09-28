@@ -1,29 +1,39 @@
 <!--
   The phone layout's tabs, along the bottom (docs/plan.md, Layout): the Overview, which is the
-  drawing, and the details. The details panel's own tabs join them as tabs here.
+  drawing, its stick circles and the tiles, then each of the details panel's tabs.
 -->
 <script lang="ts">
+  import { getControllers } from '$lib/input/controllers.svelte';
   import { m } from '$lib/paraglide/messages.js';
   import Icon from '../Icon.svelte';
-  import { getScreen, type Section } from './screen-state.svelte';
+  import { getScreen, type Tab } from './screen-state.svelte';
+  import { TAB_ICONS, TAB_NAMES, shownTabs } from './tabs';
 
+  const controllers = getControllers();
   const screen = getScreen();
 
-  const sections: { section: Section; icon: 'overview' | 'details'; name: () => string }[] = [
-    { section: 'overview', icon: 'overview', name: m.section_overview },
-    { section: 'details', icon: 'details', name: m.details_label }
-  ];
+  const tabs = $derived(shownTabs(controllers.details));
+  const current = (tab: Tab) => screen.section === 'details' && screen.tab === tab;
 </script>
 
 <nav class="phone-tabs" aria-label={m.sections_label()}>
-  {#each sections as { section, icon, name } (section)}
+  <button
+    type="button"
+    aria-pressed={screen.section === 'overview'}
+    onclick={() => (screen.section = 'overview')}
+  >
+    <Icon name="overview" />
+    <span class="bold-width" data-text={m.section_overview()}>{m.section_overview()}</span>
+  </button>
+  {#each tabs as tab (tab)}
     <button
       type="button"
-      aria-pressed={screen.section === section}
-      onclick={() => (screen.section = section)}
+      class:debug={tab === 'debug'}
+      aria-pressed={current(tab)}
+      onclick={() => screen.open(tab)}
     >
-      <Icon name={icon} />
-      <span class="bold-width" data-text={name()}>{name()}</span>
+      <Icon name={TAB_ICONS[tab]} />
+      <span class="bold-width" data-text={TAB_NAMES[tab]()}>{TAB_NAMES[tab]()}</span>
     </button>
   {/each}
 </nav>
@@ -58,6 +68,10 @@
       border-block-start-color: var(--accent);
       color: var(--text);
       font-weight: 700;
+    }
+
+    button.debug {
+      color: var(--warn);
     }
 
     @media (max-width: 44.99em) {

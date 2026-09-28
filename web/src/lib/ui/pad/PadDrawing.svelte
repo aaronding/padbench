@@ -18,7 +18,10 @@
   //   - --value (0 to 1) on a trigger's data-control element fills it;
   //   - the text of an element with data-readout="numpad", on the arcade stick's ball and beside
   //     the leverless boards' and the fight pad's directions, shows the direction in numpad
-  //     notation (model/notation.ts).
+  //     notation (model/notation.ts);
+  //   - on a pad with a touchpad, each element with data-finger inside the one with data-fingers is
+  //     a finger: shown while it is down, with its tip moved to where it is and its trail through
+  //     where it just was.
   // It is hidden from screen readers, who get the controls table beside it, and always runs left
   // to right: a controller's left stick is on the left in every language.
   //
@@ -231,6 +234,22 @@
 
     .pad-drawing :global(.direction .glyph .solid) {
       fill: var(--direction-label);
+    }
+
+    /* A finger on the touchpad, and where it just was. */
+    .pad-drawing :global(.finger .tip) {
+      fill: var(--lit);
+      stroke: var(--label);
+      stroke-width: 2;
+    }
+
+    .pad-drawing :global(.finger .trail) {
+      fill: none;
+      stroke: var(--lit);
+      stroke-width: 6;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      opacity: 0.5;
     }
 
     /* Pressed: lit, pushed in, and outlined more heavily, so it shows without colour too. */
