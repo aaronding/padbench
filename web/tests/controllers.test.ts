@@ -982,6 +982,16 @@ test('the Motion tile tilts with a DualSense read by the engine, and says why it
     )
   );
   await expect(tile).toContainText(/Pitch\s*0\.0°\s*Roll\s*0\.0°/);
+  // The angles stay inside the tile, however narrow it is.
+  for (const width of [1366, 1024]) {
+    await page.setViewportSize({ width, height: 768 });
+    const [inside, angles] = await Promise.all([
+      tile.boundingBox(),
+      tile.locator('.angles').boundingBox()
+    ]);
+    expect(angles!.x + angles!.width).toBeLessThanOrEqual(inside!.x + inside!.width);
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
 
   // The 3D pad beside the angles, and a larger one in the Motion tab, each drawn.
   const inked = (selector: string) =>
