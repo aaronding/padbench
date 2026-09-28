@@ -1,0 +1,11 @@
+{
+  "brand": "Razer",
+  "name": "Panthera",
+  "layout": "arcade",
+  "labels": "playstation",
+  "extras": ["touchpad"],
+  "ids": [
+    { "id": "1532:0401", "mode": "ps4", "bus": "usb" },
+    { "id": "1532:0402", "mode": "ps3", "bus": "usb" }
+  ]
+}

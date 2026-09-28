@@ -1,0 +1,12 @@
+{
+  "brand": "GameSir",
+  "name": "G7 Pro 8K",
+  "layout": "pad",
+  "extras": ["misc1", "misc2", "misc3", "left_paddle1", "right_paddle1"],
+  "ids": [
+    { "id": "3537:10b7", "mode": "xinput", "bus": "usb" },
+    { "id": "3537:10b8", "mode": "hid", "bus": "usb" },
+    { "id": "3537:10b8", "mode": "hid", "bus": "dongle" },
+    { "id": "3537:10b8", "mode": "hid", "bus": "bluetooth" }
+  ]
+}

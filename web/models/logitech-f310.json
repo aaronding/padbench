@@ -1,0 +1,12 @@
+{
+  "brand": "Logitech",
+  "name": "Gamepad F310",
+  "layout": "pad",
+  "labels": "xbox",
+  "family": "xinput",
+  "ids": [
+    { "id": "046d:c21d", "mode": "xinput", "bus": "usb" },
+    { "id": "046d:c216", "mode": "hid", "bus": "usb", "copied": true }
+  ],
+  "names": ["^(Logitech )?Gamepad F310$"]
+}

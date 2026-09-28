@@ -1,0 +1,21 @@
+{
+  "brand": "Microsoft",
+  "name": "Xbox One Wireless Controller",
+  "layout": "pad",
+  "labels": "xbox",
+  "family": "xbox-one",
+  "ids": [
+    { "id": "045e:02d1", "bus": "usb" },
+    { "id": "045e:02dd", "bus": "usb" },
+    { "id": "045e:02ea", "bus": "usb" },
+    { "id": "045e:02e0", "bus": "bluetooth" },
+    { "id": "045e:02fd", "bus": "bluetooth" },
+    { "id": "045e:0b20", "bus": "bluetooth" }
+  ],
+  "names": [
+    "^Microsoft Controller$",
+    "^Microsoft X-Box One pad( \\(Firmware 2015\\))?$",
+    "^Microsoft X-Box One S pad$",
+    "^Xbox Wireless Controller$"
+  ]
+}

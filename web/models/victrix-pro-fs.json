@@ -1,0 +1,13 @@
+{
+  "brand": "Victrix",
+  "name": "Pro FS",
+  "layout": "arcade",
+  "labels": "playstation",
+  "extras": ["touchpad"],
+  "ids": [
+    { "id": "0e6f:0203", "mode": "ps4", "bus": "usb" },
+    { "id": "0e6f:0207", "mode": "ps4", "bus": "usb" },
+    { "id": "0e6f:020a", "mode": "ps4", "bus": "usb" },
+    { "id": "0e6f:0209", "mode": "ps5", "bus": "usb" }
+  ]
+}

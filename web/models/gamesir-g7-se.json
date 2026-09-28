@@ -1,0 +1,16 @@
+{
+  "brand": "GameSir",
+  "name": "G7 SE Wired Controller for Xbox",
+  "layout": "pad",
+  "labels": "xbox",
+  "family": "xbox-one",
+  "extras": ["misc1"],
+  "ids": [
+    { "id": "3537:1010", "bus": "usb" },
+    { "id": "3537:1082", "mode": "hid", "bus": "usb" }
+  ],
+  "names": [
+    "^(Guangzhou Chicken Run Network Technology Co\\., Ltd\\. )?GameSir-G7 SE Controller for Xbox$",
+    "^GameSir G7 SE$"
+  ]
+}

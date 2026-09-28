@@ -1,0 +1,16 @@
+{
+  "brand": "8BitDo",
+  "name": "Pro 2",
+  "layout": "pad",
+  "labels": "nintendo",
+  "extras": ["left_paddle1", "right_paddle1"],
+  "ids": [
+    { "id": "2dc8:6003", "mode": "hid", "bus": "usb" },
+    { "id": "2dc8:6006", "mode": "hid", "bus": "usb" },
+    { "id": "2dc8:6006", "mode": "hid", "bus": "bluetooth" },
+    { "id": "2dc8:6103", "mode": "hid" },
+    { "id": "045e:02e0", "mode": "xbox-one", "bus": "bluetooth", "copied": true },
+    { "id": "057e:2009", "mode": "switch-pro", "copied": true }
+  ],
+  "names": ["^(8BitDo )?8BitDo Pro 2( Controller)?$"]
+}

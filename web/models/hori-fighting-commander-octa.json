@@ -1,0 +1,14 @@
+{
+  "brand": "HORI",
+  "name": "Fighting Commander OCTA",
+  "layout": "fight-pad",
+  "labels": "playstation",
+  "family": "ps5",
+  "extras": ["touchpad"],
+  "ids": [
+    { "id": "0f0d:0162", "mode": "ps4", "bus": "usb" },
+    { "id": "0f0d:0163", "mode": "ps5", "bus": "usb" },
+    { "id": "0f0d:0164", "mode": "xinput", "bus": "usb" }
+  ],
+  "names": ["^(HORI CO\\.,LTD\\. )?HORI Fighting Commander OCTA$"]
+}

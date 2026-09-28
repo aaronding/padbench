@@ -1,0 +1,45 @@
+{
+  "brand": "Open Stick Community",
+  "name": "GP2040-CE",
+  "extras": ["touchpad", "misc1"],
+  "ids": [
+    {
+      "id": "10c4:82c0",
+      "mode": "hid",
+      "bus": "usb",
+      "copied": true,
+      "names": ["^(Open Stick Community )?GP2040-CE \\((Generic|Custom)\\)$"]
+    },
+    { "id": "057e:2009", "mode": "switch-pro", "bus": "usb", "copied": true },
+    { "id": "0e6f:02a4", "mode": "xbox-one", "bus": "usb", "copied": true },
+    { "id": "cafe:0001", "mode": "keyboard", "bus": "usb" },
+    { "id": "2e8a:10c6", "mode": "sinput", "bus": "usb", "copied": true },
+    { "id": "0f0d:0092", "mode": "switch", "bus": "usb", "copied": true },
+    { "id": "1532:0401", "mode": "ps4", "bus": "usb", "copied": true },
+    { "id": "054c:09cc", "mode": "ps4", "bus": "usb", "copied": true },
+    { "id": "046d:c260", "mode": "ps4", "bus": "usb", "copied": true },
+    { "id": "054c:0268", "mode": "ps3", "bus": "usb", "copied": true },
+    {
+      "id": "10c4:82c0",
+      "mode": "ps3",
+      "bus": "usb",
+      "copied": true,
+      "names": ["^(Open Stick Community )?GP2040-CE \\(PS3\\)$"]
+    },
+    { "id": "046d:c294", "mode": "ps3", "bus": "usb", "copied": true },
+    { "id": "12ba:0200", "mode": "ps3", "bus": "usb", "copied": true },
+    { "id": "12ba:0210", "mode": "ps3", "bus": "usb", "copied": true },
+    { "id": "2b81:0101", "mode": "ps5", "bus": "usb", "copied": true },
+    { "id": "045e:028e", "mode": "xinput", "bus": "usb", "copied": true },
+    { "id": "045e:0289", "bus": "usb", "copied": true },
+    { "id": "0ca3:0024", "mode": "hid", "bus": "usb", "copied": true },
+    { "id": "20bc:5500", "mode": "hid", "bus": "usb", "copied": true },
+    { "id": "0f0d:0138", "mode": "hid", "bus": "usb", "copied": true },
+    { "id": "0ae4:0702", "mode": "hid", "bus": "usb", "copied": true },
+    { "id": "0ca3:0027", "mode": "hid", "bus": "usb", "copied": true },
+    { "id": "054c:0cda", "mode": "hid", "bus": "usb", "copied": true }
+  ],
+  "names": [
+    "^(Open Stick Community )?GP2040-CE \\((Generic|Pro Controller|Xbox One|Keyboard|SInput|PS4|PS3|Custom)\\)$"
+  ]
+}

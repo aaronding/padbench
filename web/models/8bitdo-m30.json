@@ -1,0 +1,13 @@
+{
+  "brand": "8BitDo",
+  "name": "M30",
+  "layout": "retro",
+  "ids": [
+    { "id": "2dc8:5006", "mode": "hid", "bus": "usb" },
+    { "id": "2dc8:0651", "mode": "hid", "bus": "bluetooth" },
+    { "id": "045e:028e", "mode": "xinput", "bus": "usb", "copied": true },
+    { "id": "045e:02e0", "mode": "xbox-one", "bus": "bluetooth", "copied": true },
+    { "id": "057e:2009", "mode": "switch-pro", "copied": true }
+  ],
+  "names": ["^(8BitDo )?8BitDo M30 (gamepad|Controller)$"]
+}

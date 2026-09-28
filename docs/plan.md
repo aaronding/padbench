@@ -999,8 +999,10 @@ controllers it can read, the page offers **advanced mode** for that controller.
   browser cannot report them, and where advanced mode can: over the connections whose reports
   carry them without a switch padbench does not yet make, so over USB for a DualSense's Mute,
   and nowhere for a pad padbench has no decoder for. Nothing is greyed or drawn as dead,
-  which would read as a broken pad. Which controls a model loses is kept by model, from Chrome's
-  mapping source (`web/src/lib/model/unreported.ts`).
+  which would read as a broken pad. The controls a model has beyond a standard pad's are its
+  record's extras (see Model matching), and those the browser does not declare for it are the
+  ones it leaves out, unless it numbers buttons past the standard ones, which could be them
+  (`web/src/lib/model/unreported.ts`).
 - **Every approved controller is opened,** decoded or not: what the pickers could have listed,
   since Chrome's approval can also cover a device's other interfaces, such as a keyboard's. A
   controller padbench has no decoder for yet shows its report rate and its raw reports, with no
@@ -1733,7 +1735,11 @@ claims beside its measurements of the pad in the player's hands.
   checks that the links still answer; it needs the network, so it runs apart from `just verify`,
   and it reports rather than rewrites.
 - **The first set:** the test hardware and about 20 of the most popular pads, arcade sticks and
-  leverless boards. A pad with no record says "No specs yet · Tell us". More come from reports, and
+  leverless boards, whose records hold their ids and names before their spec sheets: the
+  DualSense, GP2040-CE and GameSir's pads; Microsoft's, Sony's and Nintendo's own pads; 8BitDo's,
+  GameSir's, Logitech's and PowerA's popular ones; and HORI's, Razer's, Victrix's, Qanba's and Hit
+  Box's fight pads, arcade sticks and leverless boards. A pad with no record says "No specs yet ·
+  Tell us". More come from reports, and
   from pull requests once the repo is public.
 - **Reports make it grow.** "Report this controller", which is Feedback's controller category (see
   The screen), shows exactly what it will send before it sends it: the same report as Feedback's
@@ -2173,7 +2179,7 @@ keeps up with every step, tested locally and not released.
       Until the engine pins ppy.SDL3-CS (milestone 9), the generator pins its SDL commit itself.
       `store.js` goes with /input-check, not the tester, and the branches for sf6-input-check's
       agent (`Store.detect`, `AgentSource`) are not ported.
-- [ ] The first curated pads' records, with their ids per mode and connection and their name
+- [x] The first curated pads' records, with their ids per mode and connection and their name
       patterns; their spec sheets follow in milestone 11 (see Spec sheets).
 - [ ] Copied ids shown as what the pad presents as, and "Which pad is this?" when several models
       fit, remembered by device key, with a search box over every model for a pad that reports no
@@ -2226,9 +2232,10 @@ fallback where there is one.
       source while the engine is down.
 - [ ] **Update and uninstall while the engine is running,** with an NSIS pre-install hook that ends
       `padengine.exe`.
-- [ ] **A test hardware table:** device, vid:pid per mode, and what each verifies: the GameSir pad
-      with its `3537:103e` dongle (up to 8 kHz), the DualSense, the GP2040-CE board. Synthetic data
-      covers what no device can.
+- [ ] **A test hardware table:** device, vid:pid per mode, and what each verifies: GameSir's G7
+      Pro 8K (`3537:10b7` in XInput mode over USB, up to 8 kHz in its 8K setting, and `3537:10b8`
+      in its HID mode), GameSir's Tarantula Pro (`3537:1050` in XInput mode over USB, 1 kHz), the
+      DualSense, the GP2040-CE board. Synthetic data covers what no device can.
 - [ ] SDL3 for discovery and identity facts, read-only, with its hints set. A USB capture shows
       the engine sends nothing to an idle pad.
 - [ ] The device type (XInput's subtype, as SDL3's joystick type) sent with each `device`, so the

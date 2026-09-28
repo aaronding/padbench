@@ -1,0 +1,13 @@
+{
+  "brand": "Nintendo",
+  "name": "Nintendo Switch Pro Controller",
+  "layout": "pad",
+  "labels": "nintendo",
+  "family": "switch-pro",
+  "extras": ["misc1"],
+  "ids": [
+    { "id": "057e:2009", "bus": "usb" },
+    { "id": "057e:2009", "bus": "bluetooth" }
+  ],
+  "names": ["^(Nintendo Co\\., Ltd\\. )?Pro Controller$"]
+}

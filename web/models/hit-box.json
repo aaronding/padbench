@@ -1,0 +1,10 @@
+{
+  "brand": "Hit Box",
+  "name": "Hit Box",
+  "layout": "leverless",
+  "ids": [
+    { "id": "14d8:6208", "mode": "hid", "bus": "usb" },
+    { "id": "0c12:0ef6", "mode": "ps4", "bus": "usb", "copied": true }
+  ],
+  "names": ["^(Toodles 2008 )?HitBox Edition Cthulhu\\+$"]
+}

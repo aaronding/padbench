@@ -1,27 +1,29 @@
-// Controls a pad has that the browser's Gamepad API leaves out, by model, and where advanced mode
-// reads them instead. Chrome's mappings (device/gamepad/gamepad_standard_mappings_*.cc) cut a
-// DualSense's buttons after the touchpad's click, so its Mute button never reaches a page;
-// advanced mode reads it from the pad's reports, where a report carries it. The page says so in
-// words rather than drawing the control as dead, which would read as a broken pad (see
-// docs/plan.md, WebHID: opt-in advanced mode).
+// Controls a pad has that the browser's Gamepad API leaves out, and where advanced mode reads them
+// instead. The pad's model says which controls it has beyond a standard pad's (its record's
+// extras, in web/models/), and the source declares the ones it reports: Chrome's mappings
+// (device/gamepad/gamepad_standard_mappings_*.cc) cut a DualSense's buttons after the touchpad's
+// click, so its Mute button never reaches a page, and advanced mode reads it from the pad's
+// reports, where a report carries it. The page says so in words rather than drawing the control
+// as dead, which would read as a broken pad (see docs/plan.md, WebHID: opt-in advanced mode).
 
-import { deviceKey, type Bus, type DeviceInfo, type StandardButtonId } from '$lib/input/contract';
+import {
+  NUMBERED_BUTTON,
+  type Bus,
+  type DeviceInfo,
+  type StandardButtonId
+} from '$lib/input/contract';
 import { decoderFor } from '$lib/input/hid/decoders';
 
-const DROPPED: Readonly<Record<string, readonly StandardButtonId[]>> = {
-  // DualSense. Chrome maps the DualSense Edge the same way, which drops its back and function
-  // buttons too; it joins with its decoder, when someone can test one.
-  '054c:0ce6': ['misc1']
-};
-
-/** The controls the Gamepad API does not report for this pad, when its model is one that has
- * them and the pad came through the Gamepad API with the standard layout. */
+/** The controls of its model the Gamepad API does not report for this pad, when it came through
+ * the Gamepad API with the standard layout. A pad with buttons the browser only numbers says
+ * nothing: any of them could be the control. */
 export function unreported(
-  device: Pick<DeviceInfo, 'source' | 'vendor' | 'product' | 'buttons'>
+  device: Pick<DeviceInfo, 'source' | 'buttons'>,
+  extras: readonly StandardButtonId[] = []
 ): readonly StandardButtonId[] {
   if (device.source !== 'gamepad' || !device.buttons.some((b) => b.id === 'south')) return [];
-  const dropped = DROPPED[deviceKey(device.vendor, device.product)] ?? [];
-  return dropped.filter((id) => !device.buttons.some((b) => b.id === id));
+  if (device.buttons.some((b) => NUMBERED_BUTTON.test(b.id))) return [];
+  return extras.filter((id) => !device.buttons.some((b) => b.id === id));
 }
 
 /**

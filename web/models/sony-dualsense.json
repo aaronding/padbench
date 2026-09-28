@@ -1,0 +1,13 @@
+{
+  "brand": "Sony",
+  "name": "DualSense",
+  "layout": "pad",
+  "labels": "playstation",
+  "family": "ps5",
+  "extras": ["touchpad", "misc1"],
+  "ids": [
+    { "id": "054c:0ce6", "bus": "usb" },
+    { "id": "054c:0ce6", "bus": "bluetooth" }
+  ],
+  "names": ["^(Sony Interactive Entertainment )?DualSense Wireless Controller$"]
+}

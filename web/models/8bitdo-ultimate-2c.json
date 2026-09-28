@@ -1,0 +1,14 @@
+{
+  "brand": "8BitDo",
+  "name": "Ultimate 2C Wireless",
+  "layout": "pad",
+  "labels": "xbox",
+  "extras": ["left_paddle1", "right_paddle1"],
+  "ids": [
+    { "id": "2dc8:310a", "mode": "xinput", "bus": "usb" },
+    { "id": "2dc8:310a", "mode": "xinput", "bus": "dongle" },
+    { "id": "2dc8:301c", "mode": "hid" },
+    { "id": "2dc8:301b", "mode": "hid", "bus": "bluetooth" }
+  ],
+  "names": ["^(8BitDo )?8BitDo Ultimate 2C Wireless( Controller)?$"]
+}

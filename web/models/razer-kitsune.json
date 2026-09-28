@@ -1,0 +1,8 @@
+{
+  "brand": "Razer",
+  "name": "Kitsune",
+  "layout": "leverless",
+  "labels": "playstation",
+  "extras": ["touchpad"],
+  "ids": [{ "id": "1532:1012", "mode": "ps5", "bus": "usb" }]
+}

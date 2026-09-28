@@ -1,0 +1,13 @@
+{
+  "brand": "Sony",
+  "name": "DualSense Edge",
+  "layout": "pad",
+  "labels": "playstation",
+  "family": "ps5",
+  "extras": ["misc1", "touchpad", "left_paddle1", "right_paddle1", "left_paddle2", "right_paddle2"],
+  "ids": [
+    { "id": "054c:0df2", "bus": "usb" },
+    { "id": "054c:0df2", "bus": "bluetooth" }
+  ],
+  "names": ["^(Sony Interactive Entertainment )?DualSense Edge Wireless Controller$"]
+}

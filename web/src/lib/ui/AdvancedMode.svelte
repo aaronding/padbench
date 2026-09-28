@@ -66,7 +66,7 @@
    * some of them, or on none.
    */
   const note = $derived.by(() => {
-    const ids = unreported(info);
+    const ids = unreported(info, screen.recognise(info).model?.extras);
     if (ids.length === 0) return undefined;
     const locale = getLocale();
     const controls = new Intl.ListFormat(locale, { type: 'conjunction' }).format(

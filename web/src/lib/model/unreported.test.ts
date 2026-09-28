@@ -6,27 +6,32 @@ const standard = [{ id: 'south' as const }, { id: 'touchpad' as const }];
 
 const pad = (fields: Partial<DeviceInfo>) => ({
   source: 'gamepad' as const,
-  vendor: 0x054c,
-  product: 0x0ce6,
   buttons: standard,
   ...fields
 });
 
+/** A DualSense's controls beyond a standard pad's, as its record lists them. */
+const DUALSENSE = ['touchpad', 'misc1'] as const;
+
 describe('unreported', () => {
   it('names the DualSense’s Mute, which the Gamepad API leaves out', () => {
-    expect(unreported(pad({}))).toEqual(['misc1']);
+    expect(unreported(pad({}), DUALSENSE)).toEqual(['misc1']);
   });
 
-  it('names nothing for a pad whose source reports it, or a model it does not list', () => {
-    expect(unreported(pad({ source: 'webhid' }))).toEqual([]);
-    expect(unreported(pad({ buttons: [...standard, { id: 'misc1' }] }))).toEqual([]);
-    expect(unreported(pad({ product: 0x09cc }))).toEqual([]);
-    // The DualSense Edge, until it can be tested (see DROPPED).
-    expect(unreported(pad({ product: 0x0df2 }))).toEqual([]);
+  it('names nothing for a pad whose source reports it, or a model with no extras', () => {
+    expect(unreported(pad({ source: 'webhid' }), DUALSENSE)).toEqual([]);
+    expect(unreported(pad({ buttons: [...standard, { id: 'misc1' }] }), DUALSENSE)).toEqual([]);
+    expect(unreported(pad({}))).toEqual([]);
   });
 
   it('names nothing for a pad the browser could not map, whose buttons are only numbered', () => {
-    expect(unreported(pad({ buttons: [{ id: 'button0' }, { id: 'button1' }] }))).toEqual([]);
+    expect(unreported(pad({ buttons: [{ id: 'button0' }, { id: 'button1' }] }), DUALSENSE)).toEqual(
+      []
+    );
+  });
+
+  it('names nothing when the browser numbers buttons past the standard ones, which may be them', () => {
+    expect(unreported(pad({ buttons: [...standard, { id: 'button18' }] }), DUALSENSE)).toEqual([]);
   });
 });
 

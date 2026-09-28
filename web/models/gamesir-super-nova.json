@@ -1,0 +1,6 @@
+{
+  "brand": "GameSir",
+  "name": "Super Nova",
+  "layout": "pad",
+  "ids": [{ "id": "3537:103e", "mode": "xinput", "bus": "dongle", "copied": true }]
+}

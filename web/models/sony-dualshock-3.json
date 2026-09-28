@@ -1,0 +1,12 @@
+{
+  "brand": "Sony",
+  "name": "DualShock 3",
+  "layout": "pad",
+  "labels": "playstation",
+  "family": "ps3",
+  "ids": [
+    { "id": "054c:0268", "bus": "usb" },
+    { "id": "054c:0268", "bus": "bluetooth" }
+  ],
+  "names": ["^(Sony )?PLAYSTATION\\(R\\)3 Controller$"]
+}
