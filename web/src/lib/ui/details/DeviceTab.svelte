@@ -1,17 +1,23 @@
 <!--
-  The Device tab (docs/plan.md, Details panel): what the pad is, as far as its source says (its
-  name, connection, ids, battery, and which source reads it); for the keyboard, its test area and
-  key mapping; and what advanced mode and its source measure: the rate, the raw reports, the
-  guided capture, and the way in or out of advanced mode. Its spec sheet, Vibrate and the light
-  test join it with their features.
+  The Device tab (docs/plan.md, Details panel): what the pad is, as recognising it and its source
+  say (its model, or failing one its maker, where its ids are its own, and its family; what a
+  copied id presents it as, and in which mode; its name, connection, ids, battery, and which
+  source reads it), with "Which pad is this?" where that is not settled; for the keyboard, its test area and key mapping; and what
+  advanced mode and its source measure: the rate, the raw reports, the guided capture, and the way
+  in or out of advanced mode. Its spec sheet, Vibrate and the light test join it with their
+  features.
 -->
 <script lang="ts">
   import type { Bus, SourceKind } from '$lib/input/contract';
   import type { Controller } from '$lib/input/controllers.svelte';
+  import { modelName } from '$lib/model/models';
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale } from '$lib/paraglide/runtime';
   import AdvancedMode from '../AdvancedMode.svelte';
   import KeyboardMode from '../KeyboardMode.svelte';
+  import { familyName } from '../names';
+  import { getScreen } from '../screen/screen-state.svelte';
+  import WhichPad from '../WhichPad.svelte';
 
   let { controller, heading }: { controller: Controller; heading: string } = $props();
 
@@ -35,7 +41,12 @@
   });
   const hex = (n: number) => n.toString(16).padStart(4, '0');
 
+  const screen = getScreen();
+
   const info = $derived(controller.info);
+  const known = $derived(screen.recognise(info));
+  /** The mode a multi-mode pad presents in, from its record, when it has more than one. */
+  const mode = $derived(known.model && known.identity?.mode);
   const battery = $derived.by(() => {
     const max = info.battery?.max;
     const state = controller.battery;
@@ -48,10 +59,32 @@
 <section>
   <h3>{m.device_identity()}</h3>
   <dl>
+    {#if known.model}
+      <dt>{m.device_model()}</dt>
+      <dd data-model={known.model.id}>{modelName(known.model)}</dd>
+    {:else if !info.keyboard}
+      <!-- A copied id's vendor says whose ids they are, which Presents as says, not who made it. -->
+      {#if known.maker && !known.listed?.copied}
+        <dt>{m.device_maker()}</dt>
+        <dd>{known.maker}</dd>
+      {/if}
+      {#if known.family}
+        <dt>{m.device_family()}</dt>
+        <dd>{familyName[known.family]()}</dd>
+      {/if}
+    {/if}
+    {#if known.presentsAs}
+      <dt>{m.device_presents_as()}</dt>
+      <dd data-presents-as>{known.presentsAs}</dd>
+    {/if}
+    {#if mode}
+      <dt>{m.device_mode()}</dt>
+      <dd>{familyName[mode]()}</dd>
+    {/if}
     <dt>{m.device_name()}</dt>
     <dd>{info.name ?? '—'}</dd>
     <dt>{m.device_connection()}</dt>
-    <dd>{busText[info.bus]()}</dd>
+    <dd>{busText[info.bus === 'unknown' ? (known.bus ?? 'unknown') : info.bus]()}</dd>
     <dt>{m.device_ids()}</dt>
     <dd class="num">
       {info.vendor !== undefined && info.product !== undefined
@@ -63,6 +96,12 @@
     <dt>{m.device_source()}</dt>
     <dd>{viaText[info.source]()}</dd>
   </dl>
+  {#if !info.keyboard}
+    <!-- Asking again is one pad's; another chosen starts afresh. -->
+    {#key info.id}
+      <WhichPad {controller} />
+    {/key}
+  {/if}
 </section>
 
 {#if info.keyboard}

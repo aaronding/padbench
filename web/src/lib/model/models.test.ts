@@ -12,6 +12,8 @@ import {
   ModelList,
   NONE,
   modelName,
+  narrow,
+  type Model,
   type ModelsFile
 } from './models';
 
@@ -262,6 +264,31 @@ describe('ModelList.search', () => {
       'sony-dualshock-4'
     ]);
     expect(list.search('')).toHaveLength(Object.keys(file.models).length);
+  });
+});
+
+describe('narrow', () => {
+  const [dualsense, ds4, xbox] = [
+    'sony-dualsense',
+    'sony-dualshock-4',
+    'microsoft-xbox-360-controller'
+  ].map((id) => list.model(id)!);
+
+  it('keeps the models that have every extra control the pad was seen to press', () => {
+    const models = [dualsense, ds4, xbox];
+    // The standard controls say nothing.
+    expect(narrow(models, ['south', 'left_trigger'])).toEqual(models);
+    // Mute: only the DualSense has it.
+    expect(narrow(models, ['south', 'misc1'])).toEqual([dualsense]);
+  });
+
+  it('keeps only the models with all of them, not any', () => {
+    const touchpad: Model = { ...ds4, extras: ['touchpad'] };
+    expect(narrow([touchpad, dualsense], ['touchpad', 'misc1'])).toEqual([dualsense]);
+  });
+
+  it('keeps them all rather than none', () => {
+    expect(narrow([ds4, xbox], ['misc1'])).toEqual([ds4, xbox]);
   });
 });
 

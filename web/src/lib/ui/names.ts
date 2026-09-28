@@ -1,11 +1,30 @@
 // How a controller is named on the screen: its name as its source reports it; a pad with none is
 // at least called XInput when the browser says it read it that way, and the keyboard, which has
-// none, is called the keyboard. A number follows when another connected pad shares the name.
+// none, is called the keyboard. A number follows when another connected pad shares the name. The
+// families a pad can present as are named here too.
 
 import type { DeviceInfo } from '$lib/input/contract';
 import type { Controller, Controllers } from '$lib/input/controllers.svelte';
 import { deviceLabel, type Labelling } from '$lib/model/labels';
+import type { Family } from '$lib/model/models';
 import { m } from '$lib/paraglide/messages.js';
+
+/** Each family's name, as the Device tab shows what a pad or its mode presents as. */
+export const familyName: Record<Family, () => string> = {
+  xinput: m.family_xinput,
+  'xbox-one': m.family_xbox_one,
+  ps3: m.family_ps3,
+  ps4: m.family_ps4,
+  ps5: m.family_ps5,
+  switch: m.family_switch,
+  'switch-pro': m.family_switch_pro,
+  'switch-2': m.family_switch_2,
+  'joy-con': m.family_joy_con,
+  steam: m.family_steam,
+  hid: m.family_hid,
+  keyboard: m.family_keyboard,
+  sinput: m.family_sinput
+};
 
 export function title(
   name: string | undefined,

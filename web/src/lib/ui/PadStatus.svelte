@@ -2,13 +2,15 @@
   The connection and the battery, together, like a phone's status bar (docs/plan.md, The stage):
   just below a pad's lower edge, or in a board's lower corner, wherever the source reports them.
   USB, Bluetooth or a dongle, and the pad's own battery level and whether it is charging. The
-  Gamepad API reports neither, so through it nothing shows.
+  Gamepad API reports neither, so through it nothing shows, unless the pad's record tells the
+  connection from ids that differ by it, as an Xbox pad's do over Bluetooth.
 -->
 <script lang="ts">
   import type { Bus } from '$lib/input/contract';
   import type { Controller } from '$lib/input/controllers.svelte';
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale } from '$lib/paraglide/runtime';
+  import { getScreen } from './screen/screen-state.svelte';
 
   let { controller, board = false }: { controller: Controller; board?: boolean } = $props();
 
@@ -24,7 +26,11 @@
     maximumFractionDigits: 0
   });
 
-  const bus = $derived(controller.info.bus);
+  const screen = getScreen();
+  const bus = $derived.by(() => {
+    const { info } = controller;
+    return info.bus === 'unknown' ? (screen.recognise(info).bus ?? 'unknown') : info.bus;
+  });
   /** The battery's level from 0 to 1, and whether it charges, where the source reads it. */
   const battery = $derived.by(() => {
     const max = controller.info.battery?.max;

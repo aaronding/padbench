@@ -219,6 +219,19 @@ export function modelName(model: Pick<Model, 'brand' | 'name'>): string {
 
 const hex = (n: number) => n.toString(16).padStart(4, '0');
 
+/**
+ * The candidates what a pad has been seen to do leaves: those that have every control beyond a
+ * standard pad's it has pressed, such as a touchpad's click or a back button. Should that leave
+ * none, as for a pad padbench's records miss, all of them.
+ */
+export function narrow(candidates: readonly Model[], pressed: Iterable<string>): Model[] {
+  const extras = [...pressed].filter((id): id is Extra =>
+    (EXTRAS as readonly string[]).includes(id)
+  );
+  const left = candidates.filter((model) => extras.every((id) => model.extras?.includes(id)));
+  return left.length > 0 ? left : [...candidates];
+}
+
 /** models.json, read once, with its ids and names indexed for matching. */
 export class ModelList {
   readonly file: ModelsFile;

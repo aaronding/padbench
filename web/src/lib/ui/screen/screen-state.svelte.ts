@@ -2,14 +2,16 @@
 // chosen controller, or all of them at once, which follow the presses unless the player turns that
 // off; the details panel, where it opens over the stage; the phone's section; the controller
 // models, by which each device is recognised; and each device's layout and label set, as
-// recognising it proposes them or as the player chose them, remembered per device key.
+// recognising it proposes them or as the player chose them, and the player's answer to "Which pad
+// is this?", remembered per device key and the name the pad reports, or for a pad that reports
+// neither ids nor a name, only while it is connected.
 
 import { createContext } from 'svelte';
-import type { DeviceId, DeviceInfo, Micros } from '$lib/input/contract';
+import { UNKNOWN_KEY, type DeviceId, type DeviceInfo, type Micros } from '$lib/input/contract';
 import type { Controller } from '$lib/input/controllers.svelte';
 import { LABEL_SETS, type LabelSet } from '$lib/model/controls';
 import { labelSetOf, type Labelling } from '$lib/model/labels';
-import { ModelList, type ModelsFile, type Recognition } from '$lib/model/models';
+import { ModelList, NONE, type ModelsFile, type Recognition } from '$lib/model/models';
 import { LAYOUTS, type Layout } from '$lib/ui/pad/layouts';
 
 /** Where the chosen layouts and label sets are kept, in this browser or web view. */
@@ -32,12 +34,26 @@ export type Tab = (typeof TABS)[number];
 export const NOTICES_KEY = 'padbench.notices';
 export type Notice = 'layout' | 'advanced';
 
-type Choices = Record<string, Partial<Pick<Drawn, 'layout' | 'labels'>>>;
+/** What the player chose for a device: its layout and label set, and which pad it is, a model's
+ * id or NONE, with the name the pad reported then, since pads that borrow each other's ids tell
+ * themselves apart by their names. */
+type Choice = Partial<Pick<Drawn, 'layout' | 'labels'>> & { model?: string; name?: string };
+type Choices = Record<string, Choice>;
+
+/** A model's id, as its file in web/models/ is named, or NONE. */
+const MODEL_ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
+/** What names a device: its key and name, and the device itself, for a pad whose key every pad
+ * that reports nothing shares. */
+type Named = Pick<DeviceInfo, 'key' | 'name'> & Partial<Pick<DeviceInfo, 'id'>>;
+type Recognised = Named & Pick<DeviceInfo, 'vendor' | 'product' | 'keyboard'>;
 
 /** What a device is recognised as, or with no models read, as nothing. */
 const UNKNOWN: Recognition = { candidates: [] };
 
-/** The stored choices, keeping only layouts and label sets that still exist. */
+/** The stored choices, keeping only layouts and label sets that still exist, and answers that
+ * could name a model, with their names; one the models no longer hold is left unused, not
+ * forgotten. */
 export function readChoices(text: string | null): Choices {
   const choices: Choices = {};
   let stored: unknown;
@@ -49,11 +65,15 @@ export function readChoices(text: string | null): Choices {
   if (typeof stored !== 'object' || stored === null) return choices;
   for (const [key, value] of Object.entries(stored)) {
     if (typeof value !== 'object' || value === null) continue;
-    const { layout, labels } = value as Record<string, unknown>;
-    const choice: Choices[string] = {};
+    const { layout, labels, model, name } = value as Record<string, unknown>;
+    const choice: Choice = {};
     if ((LAYOUTS as readonly unknown[]).includes(layout)) choice.layout = layout as Layout;
     if ((LABEL_SETS as readonly unknown[]).includes(labels)) choice.labels = labels as LabelSet;
-    if (choice.layout || choice.labels) choices[key] = choice;
+    if (typeof model === 'string' && MODEL_ID.test(model)) {
+      choice.model = model;
+      if (typeof name === 'string') choice.name = name;
+    }
+    if (choice.layout || choice.labels || choice.model) choices[key] = choice;
   }
   return choices;
 }
@@ -89,6 +109,9 @@ export class Screen {
   /** The layouts and label sets chosen, by device key. Only choices are kept: a device nobody
    * chose for keeps what its model or vendor gives, which can improve later. */
   #choices: Choices = $state({});
+  /** The answers for pads that report no ids and no name, by device, for this visit: their key
+   * says nothing of which pad they are, so one pad's answer names no other, and none is kept. */
+  #visit: Record<DeviceId, string> = $state({});
   /** The devices seen last time, to tell a new one from one that was there. Not reactive: only
    * sync() reads it. */
   #known: readonly DeviceId[] = [];
@@ -127,15 +150,54 @@ export class Screen {
     this.modelsFailed = true;
   }
 
-  /** What a device is recognised as (see ModelList.recognise). */
-  recognise(info: Pick<DeviceInfo, 'vendor' | 'product' | 'name' | 'keyboard'>): Recognition {
-    return this.models?.recognise(info) ?? UNKNOWN;
+  /** What a device is recognised as, with the player's answer to "Which pad is this?" (see
+   * ModelList.recognise). */
+  recognise(info: Recognised): Recognition {
+    return this.models?.recognise(info, this.answer(info)) ?? UNKNOWN;
   }
 
   /** Whether the player chose how a device is drawn, rather than taking what recognising it
    * proposes. */
   chose(info: Pick<DeviceInfo, 'key'>): boolean {
-    return this.#choices[info.key] !== undefined;
+    const choice = this.#choices[info.key];
+    return choice?.layout !== undefined || choice?.labels !== undefined;
+  }
+
+  /** The player's answer to "Which pad is this?" for a device: a model's id, NONE, or undefined
+   * while there is none. An answer holds for the name it was given for, so a board that borrows a
+   * pad's ids and names itself is not taken for the pad; and one naming a model the models no
+   * longer hold is none, so the pad is asked about again. */
+  answer(info: Named): string | undefined {
+    const { model, name } =
+      info.key === UNKNOWN_KEY
+        ? { model: info.id === undefined ? undefined : this.#visit[info.id], name: info.name }
+        : (this.#choices[info.key] ?? {});
+    if (model === undefined || name !== info.name) return undefined;
+    return model === NONE || this.models?.model(model) ? model : undefined;
+  }
+
+  /** Remembers the player's answer for a device, a model's id or NONE, with the name it reports,
+   * or forgets it, to ask again. A pad that reports no ids and no name keeps it for this visit. */
+  setAnswer(
+    info: Named,
+    model: string | undefined,
+    storage: Pick<Storage, 'setItem'> = localStorage
+  ): void {
+    if (info.key === UNKNOWN_KEY) {
+      if (info.id === undefined) return;
+      if (model === undefined) delete this.#visit[info.id];
+      else this.#visit[info.id] = model;
+      return;
+    }
+    const choice: Choice = { ...this.#choices[info.key] };
+    delete choice.model;
+    delete choice.name;
+    if (model !== undefined) {
+      choice.model = model;
+      if (info.name !== undefined) choice.name = info.name;
+    }
+    this.#choices[info.key] = choice;
+    this.#store(storage);
   }
 
   /** Hides a notice, in this browser, from now on. */
@@ -158,7 +220,7 @@ export class Screen {
 
   /** How a device is drawn: the player's choice; failing that, what recognising it proposes; and
    * failing that, a pad with its vendor's labels. */
-  drawn(info: Pick<DeviceInfo, 'key' | 'vendor' | 'product' | 'name' | 'keyboard'>): Drawn {
+  drawn(info: Recognised): Drawn {
     const choice = this.#choices[info.key];
     const known = this.recognise(info);
     return {
@@ -171,10 +233,14 @@ export class Screen {
   /** Draws a device in another layout or with other labels, from now on. */
   setDrawn(
     info: Pick<DeviceInfo, 'key'>,
-    change: Choices[string],
+    change: Partial<Pick<Drawn, 'layout' | 'labels'>>,
     storage: Pick<Storage, 'setItem'> = localStorage
   ): void {
     this.#choices[info.key] = { ...this.#choices[info.key], ...change };
+    this.#store(storage);
+  }
+
+  #store(storage: Pick<Storage, 'setItem'>): void {
     try {
       storage.setItem(DRAWN_KEY, JSON.stringify(this.#choices));
     } catch {

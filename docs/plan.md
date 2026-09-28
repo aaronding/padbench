@@ -649,12 +649,21 @@ to be.
 **Copied ids** are marked in the override file, and in a record for each mode that borrows one:
 ids that other makers' pads present as their own, such as Microsoft's `045e:028e`, which
 SDL_GameControllerDB alone gives 11 names, the ids multi-mode boards borrow, and chips several
-makers use. A copied id never names a model by itself: the UI says what the pad presents as, unless
-its name settles which pad it is (see Multi-mode boards). When several models fit, the UI asks
-**"Which pad is this?"** with three to five of them and "None of these", narrowed by what the
-tester sees (the button count, a touchpad click, back buttons pressed), and remembers the answer.
-A pad that reports no name and no ids, such as an XInput pad in Chrome on Windows, gets a search
-box over every model instead.
+makers use. A copied id never names a model by itself, though a pad's name can settle which pad it
+is (see Multi-mode boards). Either way the UI says what the pad presents as: the product whose
+record lists the id as its own, or failing one the lists' name for it. When models fit a pad and
+none is settled, the Device tile says **"Which pad is this?"**, and the Device tab asks it, with
+up to five of them and "None of these", narrowed by what the tester has seen the pad do: of the
+models that fit, only those with every control beyond a standard pad's it has pressed, such as a
+touchpad's click or a back button. Where more than five fit, and for a pad that reports no name
+and no ids, such as an XInput pad in Chrome on Windows, it asks with a search box over every model
+instead. The answer is remembered for the pad's device key, beside its chosen layout, with the
+name the pad reports, and names the pad from then on, its layout and labels among it, while it
+reports that name: a board that borrows a pad's ids and names itself is not taken for the pad. A
+pad that reports no ids and no name has no key of its own, so its answer holds only while it is
+connected. An answer naming a model the file no longer holds counts as none. "None of these"
+stops the asking; a button asks again, with what fits as though unanswered, "Not this pad?" for a
+pad a model was found for, and "Which pad is this?" for one answered with none.
 
 The website owns the file, as `web/static/models.json`, committed, so the website builds from its
 own files and offline, and the page fetches it as it loads, whatever pads connect, so the request
@@ -669,7 +678,9 @@ file keeps. The app gets the file inside
 `web/build` like the rest of the UI, so nothing is copied to `desktop/`, and the engine never reads
 it. A pad's remembered settings, its answer to "Which pad is this?" among them, are keyed by a
 **device key**: normalized `vid:pid`, or the name when there is none, or `keyboard` for the
-keyboard source's one device; never a serial number or MAC address.
+keyboard source's one device, or `unknown` for a pad that reports neither, as an XInput pad does
+in Chrome on Windows, which every such pad shares, so no answer is kept for it; never a serial
+number or MAC address.
 
 ### Engine messages
 
@@ -835,9 +846,9 @@ descriptors, at its release v0.7.12 and, for the last two, on its main branch:
 
 What follows for the design:
 
-- **"Presents as", not "is".** The device panel says, for example, "presents as a Razer Panthera
-  (PS4 mode)", and says it is GP2040-CE when the name gives it away. The engine can read the USB
-  name; in Chrome it is usually in `Gamepad.id`.
+- **"Presents as", not "is".** The Device tab says, for example, that a board presents as a Razer
+  Panthera, in PlayStation 4 mode, and that it is a GP2040-CE when the name gives it away. The
+  engine can read the USB name; in Chrome it is usually in `Gamepad.id`.
 - **Layout by hand, remembered per device.** Nothing in a PS4-mode id says the board is leverless,
   so the layout picker (see Controller drawings) matters, and the choice is kept for that
   device.
@@ -1318,9 +1329,10 @@ screen readers.
 
 Five tiles under the drawing, each opening its tab in the details panel:
 
-- **Device:** the brand and model, the connection and ids with the advanced-mode mark, and the
-  specs line with Load specs (see Spec sheets), or "No specs yet · Tell us", which opens Feedback
-  on its controller category.
+- **Device:** the brand and model, the connection and ids with the advanced-mode mark, what a
+  copied id presents it as, "Which pad is this?" where that is not settled, and the specs line
+  with Load specs (see Spec sheets), or "No specs yet · Tell us", which opens Feedback on its
+  controller category.
 - **Chatter:** how many bounces, and the latest ("○ released for 3 ms · 12 s ago"). A bounce is a
   control released and pressed again within 10 ms.
 - **Seen:** how many of the drawn controls have been pressed, and the next few not yet seen, on
@@ -1363,8 +1375,11 @@ Its tabs, in order:
   range growing and shrinking in steps with what it shows (±90 to ±2,000 °/s, ±2 to ±16 g);
   then the tilt with Recentre, the values now, and the gyro's drift at rest. The Motion tile
   keeps the small 3D pad with pitch, roll and yaw.
-- **Device:** what the pad is (brand, model, what it presents as, connection, ids, lights,
-  battery, and which source reads it), its spec sheet, and the tests: Vibrate and the light test.
+- **Device:** what the pad is (its model, or failing one its maker, where its ids are its own,
+  and its family; what it presents as, and in which mode; connection, ids, lights, battery, and
+  which source reads it), with
+  "Which pad is this?" or "Not this pad?" (see Model matching), its spec sheet, and the tests:
+  Vibrate and the light test.
 - **Debug,** only after A B X Y Y B A (see Hidden things).
 
 ### Status bar
@@ -1433,9 +1448,9 @@ Its sentences come from `web/messages/` like every other, so it is translated wi
 - **A B X Y Y B A** (by position: south, east, west, north, north, east, south), pressed on the
   controller within four seconds, shows the debugging details: the Debug tab, and a chip in the
   status bar. The tab shows what the source reported (the id, the mapping, the buttons and axes,
-  the device key, whether button changes are complete or sampled, and what the polling rate
-  counts), the raw buttons and axes live, and Copy details; and with advanced mode on, Compare
-  (see Comparison view). The same sequence hides them.
+  the device key and the model it is recognised as, whether button changes are complete or
+  sampled, and what the polling rate counts), the raw buttons and axes live, and Copy details;
+  and with advanced mode on, Compare (see Comparison view). The same sequence hides them.
 - **The motion check** runs unseen while someone tests their pad. It knows twelve fighting-game
   motions, each by its notation and its common name: 236, 214, 623, 421, 41236, 63214, 236236,
   214214, 360, 22, and the charges [4]6 and [2]8. A motion counts only when an attack button (a
@@ -2186,9 +2201,9 @@ keeps up with every step, tested locally and not released.
       agent (`Store.detect`, `AgentSource`) are not ported.
 - [x] The first curated pads' records, with their ids per mode and connection and their name
       patterns; their spec sheets follow in milestone 11 (see Spec sheets).
-- [ ] Copied ids shown as what the pad presents as, and "Which pad is this?" when several models
-      fit, remembered by device key, with a search box over every model for a pad that reports no
-      name or ids (see Model matching).
+- [x] Copied ids shown as what the pad presents as, and "Which pad is this?" when models fit and
+      none is settled, remembered by device key, with a search box over every model for a pad that
+      reports no name or ids (see Model matching).
 - [ ] Mapping by hand, for a pad whose browser gives it no standard layout (Firefox on the Mac and
       Chrome on Android did, in alpha 1): a guided "press A, now B" step, ported from
       sf6-input-check's `mapping.js`, that names its raw buttons and axes, remembered by device
@@ -2305,7 +2320,7 @@ reports and feedback share. See Spec sheets and Feedback.
 - [ ] `web/static/specs.json` from `just models`, fetched whole on Load specs and packed into the
       app. `just verify` checks the records offline, and `just check-links` checks their links.
 - [ ] The spec sheet on the tester: the maker's claims beside padbench's measurements, the maker's
-      links and the date they were checked, and "Not this pad?". A pad with no record shows its
+      links and the date they were checked, beside "Not this pad?". A pad with no record shows its
       brand and family, the DuckDuckGo link and "Report this controller".
 - [ ] `/api/report` and `/api/feedback` on the Worker, with `main` and `run_worker_first` in
       `wrangler.jsonc`, the abuse protection under Hosting and the review queue in D1. Each form
