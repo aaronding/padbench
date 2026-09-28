@@ -91,7 +91,7 @@ test('each controller has a tab that chooses it, and its lamp lights while it is
   await page.goto('/');
   await connect(page, [DUALSENSE, XBOX]);
 
-  await expect(tabs(page)).toHaveText([/^1 DualSense/, /^2 XInput controller/, '+', 'All 2']);
+  await expect(tabs(page)).toHaveText([/^1 DualSense/, /^2 XInput/, '+', 'All 2']);
   // A tab has room for the short name; its tooltip has the full one.
   await expect(tabs(page).nth(0)).toHaveAttribute('title', 'DualSense Wireless Controller');
   await expect(tabs(page).nth(0)).toHaveAttribute('aria-pressed', 'true');
@@ -108,7 +108,7 @@ test('each controller has a tab that chooses it, and its lamp lights while it is
 
   await tabs(page).nth(1).click();
   await expect(tabs(page).nth(1)).toHaveAttribute('aria-pressed', 'true');
-  await expect(chosen(page)).toHaveText('XInput controller');
+  await expect(chosen(page)).toHaveText('XInput');
 });
 
 test('"+N" holds the controllers that do not fit, and chooses the one pressed', async ({
@@ -127,16 +127,16 @@ test('"+N" holds the controllers that do not fit, and chooses the one pressed', 
   // After the controllers that do not fit: choosing the one pressed, and, since Chromium has
   // WebHID, adding one in advanced mode.
   await expect(menu.getByRole('button')).toHaveText([
-    /3\s+XInput controller 2/,
+    /3\s+XInput 2/,
     'Select the controller you press',
     'Add a controller in advanced mode…'
   ]);
 
   // Chosen from the menu, the third takes the second tab's place.
-  await menu.getByRole('button', { name: /3 XInput controller 2/ }).click();
+  await menu.getByRole('button', { name: /3 XInput 2/ }).click();
   await expect(menu).toBeHidden();
-  await expect(chosen(page)).toHaveText('XInput controller 2');
-  await expect(tabs(page).nth(1)).toHaveText(/^3 XInput controller/);
+  await expect(chosen(page)).toHaveText('XInput 2');
+  await expect(tabs(page).nth(1)).toHaveText(/^3 XInput/);
 
   // A press chooses nothing until "Select the controller you press" is on, nor when it is
   // switched on; from then on, a press on another pad chooses it.
@@ -146,7 +146,7 @@ test('"+N" holds the controllers that do not fit, and chooses the one pressed', 
   await afterPoll(page);
   await page.getByRole('button', { name: '1 more controllers' }).click();
   await page.getByRole('button', { name: 'Select the controller you press' }).click();
-  await expect(chosen(page)).toHaveText('XInput controller 2');
+  await expect(chosen(page)).toHaveText('XInput 2');
   await press(page, 0, 0, true);
   await expect(chosen(page)).toHaveText('DualSense Wireless Controller');
   await press(page, 0, 0, false);
@@ -164,10 +164,10 @@ test('All draws every controller at once, and a caption goes back to one', async
 
   await page
     .locator('.stage figcaption')
-    .getByRole('button', { name: /XInput controller/ })
+    .getByRole('button', { name: /XInput/ })
     .click();
   await expect(page.locator('.stage .live-pad')).toHaveCount(1);
-  await expect(chosen(page)).toHaveText('XInput controller');
+  await expect(chosen(page)).toHaveText('XInput');
 });
 
 test('the layout and labels chosen for a pad draw it so, and are kept for it', async ({ page }) => {
@@ -314,8 +314,56 @@ test('a phone shows the drawing or the details, by the tabs along the bottom', a
   // The tabs become a picker.
   await expect(tabs(page).first()).toBeHidden();
   await page.getByRole('button', { name: /1 DualSense Wireless Controller/ }).click();
-  await page.getByRole('button', { name: /^2 XInput controller/ }).click();
-  await expect(chosen(page)).toHaveText('XInput controller');
+  await page.getByRole('button', { name: /^2 XInput/ }).click();
+  await expect(chosen(page)).toHaveText('XInput');
+
+  // More: the mode, High contrast and the language share a row, and the rest are ordinary rows,
+  // not tall like the tabs.
+  await sections.getByRole('button', { name: 'More' }).click();
+  const more = sections.locator('.menu');
+  const auto = (await more.getByRole('button', { name: 'Auto' }).boundingBox())!;
+  const language = (await more.getByRole('combobox').boundingBox())!;
+  expect(Math.abs(auto.y + auto.height / 2 - (language.y + language.height / 2))).toBeLessThan(4);
+  const about = (await more.getByRole('button', { name: 'About' }).boundingBox())!;
+  expect(about.height).toBeLessThan(48);
+});
+
+test.describe('on a touch phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test('More holds Settings, whose controls a finger can hit, and every row is as tall', async ({
+    page,
+    browserName
+  }) => {
+    // Firefox has no mobile emulation, so its pointer stays a mouse.
+    test.skip(browserName === 'firefox', 'no mobile emulation');
+    await page.goto('/');
+    const sections = page.getByRole('navigation', { name: 'Sections' });
+    await sections.getByRole('button', { name: 'More' }).tap();
+    const more = sections.locator('.menu');
+    // The small controls are in Settings rather than in the menu.
+    await expect(more.getByRole('button', { name: 'Auto' })).toHaveCount(0);
+    for (const name of ['Settings', 'Feedback', 'About', 'Privacy']) {
+      const row = (await more.getByRole('button', { name }).boundingBox())!;
+      expect(row.height).toBeGreaterThanOrEqual(48);
+    }
+
+    await more.getByRole('button', { name: 'Settings' }).tap();
+    const settings = page.getByRole('dialog', { name: 'Settings' });
+    await expect(settings).toBeVisible();
+    for (const control of [
+      settings.getByRole('button', { name: 'Dark' }),
+      settings.getByRole('button', { name: 'High contrast' }),
+      settings.getByRole('combobox', { name: 'Language' })
+    ]) {
+      // Measured once the dialog has finished opening, which grows it from a line.
+      await expect
+        .poll(async () => (await control.boundingBox())?.height ?? 0)
+        .toBeGreaterThanOrEqual(48);
+    }
+    await settings.getByRole('button', { name: 'Dark' }).tap();
+    await expect(page.locator('html')).toHaveAttribute('data-mode', 'dark');
+  });
 });
 
 test('the website draws no window buttons', async ({ page }) => {

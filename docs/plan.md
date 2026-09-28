@@ -574,7 +574,11 @@ type is XInput's subtype, which SDL3 reports as the joystick type: gamepad, arca
 recognise an XInput-mode fight stick or fight pad, and a device that should get no drawing, with no
 model list. The browser has no such fact, so there only the model list and the picker decide.
 `models.json` says which pad this is: its ids and name patterns lead to a model, the model's family,
-and its layout and label set. What the model is like is its spec sheet's job (see Spec sheets). The
+and its layout and label set. It also names the model: the name the screen shows is padbench's,
+not the one the pad reports, which is often long or generic ("Wireless Controller"), with a short
+name for its tab where the full one runs long; any word in a name that is not a product's own is
+translated like every other string. Until models are matched, a tab drops the generic words at
+the end of the reported name, and a pad read through XInput with no name is called "XInput". What the model is like is its spec sheet's job (see Spec sheets). The
 file is generated from four sources, each with its licence notice:
 
 - **SDL's `controller_list.h`** (zlib), from the SDL release inside the pinned ppy.SDL3-CS: the
@@ -1149,9 +1153,12 @@ widths, and with each source; this section is what it settled.
 - **The top bar is the controllers', the bottom bar padbench's.** Everything about the pads
   (their tabs, All, keyboard mode) is at the top; the mode, the language, About, Feedback and
   Privacy are at the bottom.
-- **No Settings dialog.** Each setting sits where it applies: the mode and the language in the
-  bottom bar, with High contrast beside the mode; the motion check's note in
-  the Motions list; Open recording in the bottom bar once recordings exist.
+- **Each setting sits where it applies:** the mode and the language in the bottom bar, with High
+  contrast beside the mode; the motion check's note in the Motions list; Open recording in the
+  bottom bar once recordings exist. The one Settings dialog is for touch: on a device whose main
+  pointer is a finger (`pointer: coarse`), a phone or a tablet, More holds Settings, which draws
+  the mode, High contrast and the language at a finger's size, and every row of More is 48 pixels
+  high. A narrow window on a computer keeps them as small controls in More itself.
 - **Right to left:** every margin, padding and position is a logical property, so Arabic and
   Hebrew mirror the screen. The drawing and the stick circles stay left to right (see Controller
   drawings).
@@ -1317,9 +1324,10 @@ Its tabs, in order:
   the donation link once it is added, the third-party notices folded away, and in the app the
   update check); Privacy; Feedback (see
   Feedback); Get the Windows app; Input sources, the source's details, which a status bar chip
-  opens; Motions; the light test.
+  opens; Motions; the light test; and on a touch device, Settings (see Layout).
 - **On a phone** a dialog fills the screen, and since the status bar is hidden, More, at the end
-  of the tabs along the bottom, holds the mode, the language, Feedback, About and Privacy.
+  of the tabs along the bottom, holds the mode, High contrast, the language, Feedback, About and
+  Privacy; on a touch device, Settings in place of the first three.
 
 ### The guide
 

@@ -4,6 +4,7 @@
   a phone has no bottom bar, with the mode, the language, Feedback, About and Privacy.
 -->
 <script lang="ts">
+  import { MediaQuery } from 'svelte/reactivity';
   import { getControllers } from '$lib/input/controllers.svelte';
   import { m } from '$lib/paraglide/messages.js';
   import { openDialog } from '../dialogs/dialogs';
@@ -19,6 +20,9 @@
   const screen = getScreen();
 
   const tabs = $derived(shownTabs(controllers.details));
+  /** A device whose main pointer is a finger: More holds Settings, and every row is a finger's
+   * height. A narrow window on a computer keeps the small controls in More itself. */
+  const touch = new MediaQuery('pointer: coarse');
   const MORE = [
     ['feedback', m.feedback],
     ['about', m.about],
@@ -54,14 +58,29 @@
       <span>{m.more()}</span>
     {/snippet}
     {#snippet items(done)}
-      <li class="choices">
-        <ModePicker compact />
-        <SkinToggle />
-        <LanguagePicker />
-      </li>
+      {#if touch.current}
+        <li>
+          <button type="button" class="finger" onclick={() => (done(), openDialog('settings'))}>
+            {m.settings()}
+          </button>
+        </li>
+      {:else}
+        <!-- In a box of their own, so the menu's item style, meant for its rows, passes them by. -->
+        <li>
+          <div class="choices">
+            <ModePicker compact />
+            <SkinToggle />
+            <LanguagePicker />
+          </div>
+        </li>
+      {/if}
       {#each MORE as [dialog, text] (dialog)}
         <li>
-          <button type="button" onclick={() => (done(), openDialog(dialog))}>{text()}</button>
+          <button
+            type="button"
+            class:finger={touch.current}
+            onclick={() => (done(), openDialog(dialog))}>{text()}</button
+          >
         </li>
       {/each}
     {/snippet}
@@ -84,7 +103,8 @@
       flex: 1;
     }
 
-    button,
+    /* The tabs themselves; the More menu's items are the menu's own. */
+    .phone-tabs > button,
     .phone-tabs :global(.more) {
       --cut-control: 0px;
       display: grid;
@@ -92,29 +112,37 @@
       align-content: center;
       gap: 3px;
       min-block-size: 56px;
-      padding-inline: 2px;
+      padding-inline: 0;
       border: 0;
       border-block-start: 2px solid transparent;
       background: none;
       color: var(--text-muted);
-      font-size: 11px;
+      /* Seven tabs share a phone's width: the labels shrink with it, so the longest, bold, still
+         fits its share on a 320-pixel screen. */
+      font-size: clamp(8.5px, 2.6vw, 11px);
     }
 
-    button[aria-pressed='true'] {
+    .phone-tabs > button[aria-pressed='true'] {
       border-block-start-color: var(--accent);
       color: var(--text);
       font-weight: 700;
     }
 
+    /* A row a finger can hit: 48 pixels high, with 16-pixel text. */
+    .finger {
+      min-block-size: 48px;
+      font-size: 16px;
+    }
+
     .choices {
       display: flex;
       flex-wrap: wrap;
-      justify-content: space-between;
+      align-items: center;
       gap: 8px;
       padding: 6px;
     }
 
-    button.debug {
+    .phone-tabs > button.debug {
       color: var(--warn);
     }
 
