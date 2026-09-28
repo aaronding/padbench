@@ -2,8 +2,9 @@
   The tester's one screen (docs/plan.md, The screen), laid out like an app's window rather than a
   long page: the top bar, the toolbar, the stage, the details panel and the status bar, in a grid
   that fills the window with no page scroll, where only the details panel and dialogs scroll
-  inside themselves. From 75em the panel is docked beside the stage; from 45em to 75em it opens
-  over the stage; below 45em is the phone layout, one column with tabs along the bottom. A window
+  inside themselves. From 45em the panel is docked beside the stage, narrower below 75em, and the
+  toolbar's button hides it; below 45em is the phone layout, one column with tabs along the
+  bottom. A window
   too short for that, as at 400% zoom, gets the same parts in a page that scrolls, as WCAG's
   reflow rule asks.
 -->
@@ -76,6 +77,21 @@
       min-block-size: 100dvh;
     }
 
+    /* A window tall enough holds the screen whole, with no page scroll. */
+    @media (min-height: 28em) {
+      .screen {
+        block-size: 100dvh;
+        overflow: hidden;
+      }
+    }
+
+    /* Narrower, the panel stays docked beside the stage, only narrower too. */
+    @media (max-width: 74.99em) {
+      .screen {
+        grid-template-columns: minmax(0, 1fr) clamp(17rem, 34vw, 22rem);
+      }
+    }
+
     /* With the panel hidden, the stage takes its column. */
     .screen.panel-closed {
       grid-template-columns: minmax(0, 1fr);
@@ -86,30 +102,12 @@
         'status';
     }
 
-    /* A window tall enough holds the screen whole, with no page scroll. */
-    @media (min-height: 28em) {
-      .screen {
-        block-size: 100dvh;
-        overflow: hidden;
-      }
-    }
-
-    /* The panel opens over the stage. */
-    @media (max-width: 74.99em) {
-      .screen {
-        grid-template-columns: minmax(0, 1fr);
-        grid-template-areas:
-          'top'
-          'tool'
-          'stage'
-          'status';
-      }
-    }
-
     /* The phone layout: the drawing, or the drawing made smaller above the details, and the tabs
-       that switch between them. */
+       that switch between them. The panel's button is not there, so its state does not count. */
     @media (max-width: 44.99em) {
-      .screen {
+      .screen,
+      .screen.panel-closed {
+        grid-template-columns: minmax(0, 1fr);
         grid-template-rows: auto minmax(0, 1fr) auto auto;
         grid-template-areas:
           'top'

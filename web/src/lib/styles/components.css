@@ -32,12 +32,14 @@
     font-weight: 700;
   }
 
+  /* No padding: a plain button's would squeeze the icon off centre. */
   .icon-button {
     display: inline-grid;
     place-items: center;
     flex: none;
     inline-size: 36px;
     block-size: 32px;
+    padding: 0;
     border: 1px solid transparent;
     background: none;
     color: var(--text);

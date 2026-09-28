@@ -54,17 +54,19 @@
 
 <style>
   @layer components {
+    /* Even sizes throughout, so the icon sits on whole pixels, centred. */
     .compact > button {
       display: inline-grid;
       place-items: center;
-      min-block-size: 22px;
+      min-block-size: 24px;
+      block-size: 24px;
       inline-size: 28px;
       padding: 0;
     }
 
     .compact :global(.icon) {
-      inline-size: 13px;
-      block-size: 13px;
+      inline-size: 14px;
+      block-size: 14px;
     }
   }
 </style>

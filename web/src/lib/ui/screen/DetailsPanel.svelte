@@ -1,7 +1,6 @@
 <!--
-  The details panel (docs/plan.md, Details panel), beside the stage from 75em, over it from 45em
-  to 75em; at either, the toolbar's button shows and hides it and its own closes it, and below 45em the phone's
-  details, under the drawing. Its tabs, in order: Buttons, Timing, Sticks, Motion, Device, and
+  The details panel (docs/plan.md, Details panel), beside the stage from 45em, where the
+  toolbar's button shows and hides it, and below 45em the phone's details, under the drawing. Its tabs, in order: Buttons, Timing, Sticks, Motion, Device, and
   once A B X Y Y B A has shown it, Debug. The tab shows the chosen controller's details, and
   scrolls inside itself. On a phone the tabs are along the bottom (PhoneTabs.svelte), and the
   toolbar's pickers sit at the top of the details.
@@ -11,7 +10,6 @@
   import { getControllers } from '$lib/input/controllers.svelte';
   import { m } from '$lib/paraglide/messages.js';
   import ControllerDetails from '../ControllerDetails.svelte';
-  import Icon from '../Icon.svelte';
   import { getScreen, type Tab } from './screen-state.svelte';
   import { TAB_NAMES, shownTabs } from './tabs';
   import Toolbar from './Toolbar.svelte';
@@ -71,14 +69,6 @@
         </button>
       {/each}
     </div>
-    <button
-      type="button"
-      class="icon-button close"
-      aria-label={m.details_close()}
-      onclick={() => (screen.panelOpen = false)}
-    >
-      <Icon name="close" />
-    </button>
   </div>
   <div class="body" id="details-tab" role="tabpanel" aria-labelledby="tab-{tab}">
     <div class="phone-tools">
@@ -105,10 +95,11 @@
       border-inline-start: 1px solid var(--border-subtle);
     }
 
+    /* As tall as the toolbar beside it, whose line it continues. */
     .head {
       display: flex;
       align-items: stretch;
-      min-block-size: 44px;
+      block-size: 45px;
       padding-inline: 4px;
       border-block-end: 1px solid var(--border-subtle);
     }
@@ -157,11 +148,6 @@
       display: none;
     }
 
-    .close {
-      display: inline-grid;
-      align-self: center;
-    }
-
     .body {
       display: grid;
       align-content: start;
@@ -180,19 +166,6 @@
     .none {
       margin: 0;
       color: var(--text-muted);
-    }
-
-    /* Over the stage, at its end, until its close button or the toolbar's closes it. */
-    @media (max-width: 74.99em) {
-      .panel {
-        grid-area: stage;
-        justify-self: end;
-        inline-size: min(24rem, 72%);
-        z-index: 6;
-        box-shadow:
-          0 0 0 1px var(--border-subtle),
-          0 0 30px var(--shadow);
-      }
     }
 
     /* The phone's details, below the drawing, whenever a tab along the bottom is chosen. */

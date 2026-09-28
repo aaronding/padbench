@@ -1137,13 +1137,15 @@ widths, and with each source; this section is what it settled.
 - **Still while it reads.** The drawing's size comes from the window alone: the stick circles
   have a fixed width and the tiles a fixed height, whatever their numbers say, so a press or a
   moving stick never resizes or moves the drawing.
-- **Three widths.** From 75em the details panel is docked on the right, and its button in the
-  toolbar hides it, giving the stage its column. From 45em to 75em it opens over the stage from
-  the same button. Below 45em is the phone layout: one
-  column, with the drawing, the stick circles and the tiles as an Overview, and tabs along the
-  bottom for the Overview, each of the details panel's tabs, and More, whose menu holds what the
-  hidden status bar would: the mode, the language, Feedback, About and Privacy. The top bar keeps the logo and
-  a controller picker.
+- **Three widths.** From 45em the details panel is docked beside the stage, level with the
+  toolbar, whose line its head continues at the same height; below 75em it is narrower. The
+  toolbar's button hides it, giving the stage its column, and shows it again; it has no close
+  button of its own. The toolbar keeps to one row: where it is narrow, the dropdown shrinks and
+  Vibrate and the light test keep only their icons. Below 45em is the phone layout: one column,
+  with the drawing, the stick circles and the tiles as an Overview, and tabs along the bottom for
+  the Overview, each of the details panel's tabs, and More, whose menu holds what the hidden
+  status bar would: the mode, High contrast, the language, Feedback, About and Privacy. The top
+  bar keeps the logo and a controller picker.
 - **The top bar is the controllers', the bottom bar padbench's.** Everything about the pads
   (their tabs, All, keyboard mode) is at the top; the mode, the language, About, Feedback and
   Privacy are at the bottom.

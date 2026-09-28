@@ -41,18 +41,39 @@
     }
 
     .language :global(.icon) {
-      inline-size: 13px;
-      block-size: 13px;
+      inline-size: 14px;
+      block-size: 14px;
     }
 
+    /* Drawn by the page rather than the system, with a set line height inside a set height, so
+       the name is centred whatever the system's own dropdown and font do. */
     select {
-      min-block-size: 24px;
+      appearance: none;
+      box-sizing: border-box;
+      block-size: 24px;
       padding-block: 0;
-      padding-inline: 4px;
-      border: 1px solid var(--border-subtle);
-      background: var(--surface-raised);
+      padding-inline: 6px 20px;
+      line-height: 22px;
+      border: 1px solid var(--border);
+      background-color: var(--surface-raised);
+      background-image:
+        linear-gradient(45deg, transparent 50%, currentColor 50%),
+        linear-gradient(-45deg, transparent 50%, currentColor 50%);
+      background-size: 4px 4px;
+      background-repeat: no-repeat;
+      background-position:
+        calc(100% - 11px) 55%,
+        calc(100% - 7px) 55%;
       color: var(--text);
       font-size: 12px;
+    }
+
+    /* The arrow sits at the end the text runs to. */
+    :global([dir='rtl']) select {
+      padding-inline: 20px 6px;
+      background-position:
+        7px 55%,
+        11px 55%;
     }
   }
 </style>

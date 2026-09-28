@@ -119,7 +119,7 @@
         title={vibrateBlocked}
         onclick={vibrate}
       >
-        <Icon name="vibrate" />{m.vibrate()}
+        <Icon name="vibrate" /><span class="label">{m.vibrate()}</span>
       </button>
       <span class="visually-hidden" id="{id}-light">{lightBlocked}</span>
       <button
@@ -129,7 +129,7 @@
         aria-describedby="{id}-light"
         title={lightBlocked}
       >
-        <Icon name="bulb" />{m.light_test()}
+        <Icon name="bulb" /><span class="label">{m.light_test()}</span>
       </button>
     {/if}
   {:else}
@@ -152,21 +152,44 @@
 
 <style>
   @layer components {
+    /* One row, always as tall as the panel's head beside it, whose line it continues: where it
+       is narrow, the dropdown shrinks and the tools keep only their icons. */
     .toolbar {
       grid-area: tool;
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
       gap: 8px;
-      min-block-size: 44px;
-      padding-block: 6px;
+      block-size: 45px;
       padding-inline: 12px;
       border-block-end: 1px solid var(--border-subtle);
+      container-type: inline-size;
     }
 
+    .pick {
+      flex: 0 1 20rem;
+      min-inline-size: 7rem;
+    }
+
+    @container (max-width: 34rem) {
+      .tool .label {
+        position: absolute;
+        inline-size: 1px;
+        block-size: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+
+      .tool {
+        padding-inline: 8px;
+      }
+    }
+
+    /* In the phone's details it may wrap, having no bar to line up with. */
     .toolbar.in-panel {
+      flex-wrap: wrap;
+      block-size: auto;
       padding: 0;
-      min-block-size: 0;
       border: 0;
     }
 
