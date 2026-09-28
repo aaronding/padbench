@@ -35,7 +35,12 @@
   });
 
   // The choice follows the controllers as they come and go.
-  $effect(() => screen.sync(controllers.devices));
+  $effect(() =>
+    screen.sync(controllers.shown, (id) => {
+      const hidden = controllers.devices.find((c) => c.info.id === id);
+      return hidden && controllers.twinOf(hidden)?.info.id;
+    })
+  );
 
   // "Select the controller you press": each press from then on chooses its controller. Only a
   // press runs this, so switching it on does not jump to one pressed before.

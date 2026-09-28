@@ -34,7 +34,7 @@
     return () => wide.removeEventListener('change', fit);
   });
 
-  const devices = $derived(controllers.devices);
+  const devices = $derived(controllers.shown);
   const chosen = $derived(devices.find((c) => c.info.id === screen.chosen));
   /** The tabs shown: the first that fit, with the chosen one always among them. */
   const shown = $derived.by(() => {

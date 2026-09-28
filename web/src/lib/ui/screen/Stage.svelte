@@ -8,6 +8,7 @@
   only the drawing stays.
 -->
 <script lang="ts">
+  import type { SourceKind } from '$lib/input/contract';
   import { getControllers, type Controller } from '$lib/input/controllers.svelte';
   import { m } from '$lib/paraglide/messages.js';
   import AdvancedOffer from '../AdvancedOffer.svelte';
@@ -26,8 +27,12 @@
   const controllers = getControllers();
   const screen = getScreen();
 
-  const devices = $derived(controllers.devices);
+  const devices = $derived(controllers.shown);
   const chosen = $derived(devices.find((c) => c.info.id === screen.chosen));
+  /** The chosen pad's other reading, drawn beside it while Compare is on. */
+  const twin = $derived(
+    chosen && screen.compare && controllers.details ? controllers.twinOf(chosen) : undefined
+  );
 
   // The sources that read pads, which the keyboard does not until keyboard mode is on.
   const statuses = $derived(
@@ -52,6 +57,22 @@
   function aspect(c: Controller): number {
     const [, , w, h] = viewBoxOf(screen.drawn(c.info).layout);
     return w / h;
+  }
+
+  const SOURCE_NAMES: Record<SourceKind, () => string> = {
+    gamepad: m.compare_gamepad,
+    webhid: m.compare_webhid,
+    keyboard: m.compare_keyboard,
+    engine: m.compare_engine
+  };
+
+  /** What a reading can measure, in short, for its heading in the comparison. */
+  function measuresOf(reading: Controller): string {
+    const { capabilities } = reading.info;
+    if (capabilities.reportRate === 'none') return m.compare_measures_polled();
+    return reading.rate
+      ? m.compare_measures_reports({ hz: String(Math.round(reading.rate.hz)) })
+      : m.compare_measures_counting();
   }
 
   /** Columns for every controller at once: about as many as rows. */
@@ -87,20 +108,34 @@
     </div>
   {:else if chosen}
     {@const drawn = screen.drawn(chosen.info)}
-    <div class="drawing">
-      {#if decoded(chosen)}
-        <div class="frame" style:--aspect={aspect(chosen)}>
-          <LivePad controller={chosen} layout={drawn.layout} labels={drawn.labels} />
-          {#if isPad(drawn.layout)}
-            <TriggerMeters controller={chosen} labels={drawn.labels} />
-          {/if}
-          <PadStatus controller={chosen} board={!isPad(drawn.layout)} />
-          <MotionNote controller={chosen} labels={drawn.labels} board={!isPad(drawn.layout)} />
-        </div>
-      {:else}
-        <p class="message">{m.not_decoded()}</p>
-      {/if}
-    </div>
+    {#if twin}
+      <div class="comparing" data-comparing>
+        {#each [chosen, twin] as reading (reading.info.id)}
+          <figure class="reading" data-source={reading.info.source}>
+            <figcaption>
+              <strong>{SOURCE_NAMES[reading.info.source]()}</strong>
+              <span>{measuresOf(reading)}</span>
+            </figcaption>
+            <LivePad controller={reading} layout={drawn.layout} labels={drawn.labels} />
+          </figure>
+        {/each}
+      </div>
+    {:else}
+      <div class="drawing">
+        {#if decoded(chosen)}
+          <div class="frame" style:--aspect={aspect(chosen)}>
+            <LivePad controller={chosen} layout={drawn.layout} labels={drawn.labels} />
+            {#if isPad(drawn.layout)}
+              <TriggerMeters controller={chosen} labels={drawn.labels} />
+            {/if}
+            <PadStatus controller={chosen} board={!isPad(drawn.layout)} />
+            <MotionNote controller={chosen} labels={drawn.labels} board={!isPad(drawn.layout)} />
+          </div>
+        {:else}
+          <p class="message">{m.not_decoded()}</p>
+        {/if}
+      </div>
+    {/if}
     <div class="circle left">
       {#if hasStick(chosen, 'left')}
         <StickCircle controller={chosen} side="left" />
@@ -182,6 +217,41 @@
     .circle {
       display: grid;
       align-content: center;
+    }
+
+    /* Compare: the two readings side by side, or one above the other where two do not fit. */
+    .comparing {
+      grid-area: draw;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+      align-content: center;
+      align-items: start;
+      gap: 12px;
+      min-block-size: 0;
+      overflow: auto;
+    }
+
+    .reading {
+      display: grid;
+      gap: 6px;
+      margin: 0;
+    }
+
+    /* Two lines kept for each heading, so the drawings line up whether one wraps or not. */
+    .reading figcaption {
+      min-block-size: calc(2lh + 2px);
+      align-content: end;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 10px;
+      align-items: baseline;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .reading strong {
+      color: var(--text);
+      font-size: 13px;
     }
 
     .left {

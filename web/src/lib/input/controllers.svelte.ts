@@ -116,6 +116,12 @@ export class Controller {
   readonly stats = new PadStats();
   /** Watches the directions and attacks for the motion check. Not reactive. */
   readonly motions = new MotionInput();
+  /** When each control was last pressed, while its press waits to be paired with the same press
+   * through the pad's other source. Not reactive. */
+  readonly pressedAt: Record<string, Micros> = {};
+  /** On a WebHID reading linked to the Gamepad API's, how much later the Gamepad API saw each of
+   * the latest presses both saw, in microseconds (see Comparison view). */
+  delays: readonly number[] = $state.raw([]);
   version = $state(0);
   #sticks: Sticks;
   /** Each axis's latest value, normalised, reused for every row. */
@@ -295,6 +301,12 @@ const DETAILS_KEY = 'padbench.details';
  * screen reader. */
 const MOTION_ANNOUNCE_MS = 2000;
 
+/** Two sources' presses of one control this close together, in microseconds, are one press. */
+const SAME_PRESS_US = 250_000;
+
+/** The delays kept for the comparison. */
+const DELAYS_KEPT = 32;
+
 /** Announcements kept in the live region: enough for a snapshot of several pads at once. */
 const ANNOUNCEMENTS_KEPT = 8;
 
@@ -318,6 +330,11 @@ export class Controllers implements InputSink {
   lastPress: { device: DeviceId; t: Micros } | undefined = $state.raw();
   /** What the motion check has found. */
   readonly motions = new MotionLog();
+  /** The controllers the screen shows: every one, except a pad's Gamepad API reading once it is
+   * linked to its WebHID reading, which shows in its place (see `twinOf`). */
+  readonly shown: Controller[] = $derived(
+    this.devices.filter((c) => !(c.info.source === 'gamepad' && this.twinOf(c)))
+  );
 
   // An index for the sources' calls, never read by a component: `devices` is what they watch.
   // eslint-disable-next-line svelte/prefer-svelte-reactivity
@@ -350,6 +367,39 @@ export class Controllers implements InputSink {
       controller.number > 1 ||
       this.devices.some((c) => c !== controller && sameName(c.info, controller.info))
     );
+  }
+
+  /** The same pad through its other source, linking a pad's Gamepad API reading and its WebHID
+   * reading by vendor and product id (docs/plan.md, One pad, two sources): only while one pad of
+   * the model is read each way, so the link cannot be wrong, and only once WebHID decodes it. */
+  twinOf(controller: Controller): Controller | undefined {
+    const { vendor, product, source } = controller.info;
+    if (vendor === undefined || product === undefined) return undefined;
+    if (source !== 'gamepad' && source !== 'webhid') return undefined;
+    const readings = (kind: SourceKind) =>
+      this.devices.filter(
+        (c) => c.info.source === kind && c.info.vendor === vendor && c.info.product === product
+      );
+    const hid = readings('webhid');
+    const polled = readings('gamepad');
+    if (hid.length !== 1 || polled.length !== 1) return undefined;
+    if (hid[0].info.buttons.length === 0 && hid[0].info.axes.length === 0) return undefined;
+    return source === 'webhid' ? polled[0] : hid[0];
+  }
+
+  /** Pairs a press with the same press through the pad's other source, and keeps how much later
+   * the Gamepad API saw it. Both sources give page times, so no clock offset is needed. */
+  #pair(controller: Controller, control: string, t: Micros): void {
+    const twin = this.twinOf(controller);
+    const other = twin?.pressedAt[control];
+    if (!twin || other === undefined || Math.abs(t - other) > SAME_PRESS_US) {
+      controller.pressedAt[control] = t;
+      return;
+    }
+    delete twin.pressedAt[control];
+    const [hid, hidT, polledT] =
+      controller.info.source === 'webhid' ? [controller, t, other] : [twin, other, t];
+    hid.delays = [...hid.delays.slice(1 - DELAYS_KEPT), polledT - hidT];
   }
 
   /** Shows the details again if this browser had them shown. Called after the page mounts, since
@@ -430,16 +480,22 @@ export class Controllers implements InputSink {
       controller.count(id, value === 1, t);
       if (value !== 1) continue;
       pressedAt = t;
+      this.#pair(controller, id, t);
       if (controller.secret.press(controller.info.buttons[index].id, t)) {
         this.#sequenceEntered(controller, t);
       }
     }
-    if (pressedAt !== undefined) this.lastPress = { device: batch.device, t: pressedAt };
+    // A reading shown in its twin's place presses as its twin.
+    const twin = controller.info.source === 'gamepad' ? this.twinOf(controller) : undefined;
+    if (pressedAt !== undefined) {
+      this.lastPress = { device: twin ? twin.info.id : batch.device, t: pressedAt };
+    }
     controller.changeCount = batch.firstChange + batch.buttons.length;
     controller.takeRows(batch.axes);
     controller.takeExtras(batch);
     controller.motions.facingLeft = this.motions.facingLeft;
-    for (const find of controller.motions.flush()) this.#found(controller, find);
+    // A motion is found once, through the reading that shows.
+    for (const find of controller.motions.flush()) if (!twin) this.#found(controller, find);
     for (const report of batch.reports ?? []) {
       controller.reports.set(report.id, report);
       controller.recorder?.(report);

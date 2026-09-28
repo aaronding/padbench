@@ -59,6 +59,8 @@ export class Screen {
   chosen: DeviceId | undefined = $state();
   /** Every controller drawn at once. The panel keeps the chosen one's details. */
   all = $state(false);
+  /** Whether the chosen pad's other reading is drawn beside it (docs/plan.md, Comparison view). */
+  compare = $state(false);
   /** Whether a press on any controller chooses it ("Select the controller you press"). */
   follow = $state(false);
   /** Whether the details panel is open, at the widths where it opens over the stage. */
@@ -147,8 +149,13 @@ export class Screen {
 
   /** Keeps the choice among the devices connected now: a keyboard just switched on is chosen,
    * with its Device tab open, where its test area is; and when the chosen device goes, the first
-   * one left is chosen, or none. Any other new device waits in its tab. */
-  sync(devices: readonly Controller[]): void {
+   * one left is chosen, or none; one that stops showing hands over to `successor`'s pick, as a
+   * pad's Gamepad API reading does to its WebHID reading once the two are linked. Any other new
+   * device waits in its tab. */
+  sync(
+    devices: readonly Controller[],
+    successor: (id: DeviceId) => DeviceId | undefined = () => undefined
+  ): void {
     const ids = devices.map((c) => c.info.id);
     const added = devices.filter((c) => !this.#known.includes(c.info.id));
     this.#known = ids;
@@ -156,7 +163,10 @@ export class Screen {
     if (keyboard) {
       this.choose(keyboard.info.id);
       this.open('device');
-    } else if (this.chosen === undefined || !ids.includes(this.chosen)) this.chosen = ids[0];
+    } else if (this.chosen === undefined || !ids.includes(this.chosen)) {
+      const next = this.chosen === undefined ? undefined : successor(this.chosen);
+      this.chosen = next !== undefined && ids.includes(next) ? next : ids[0];
+    }
     if (devices.length === 0) this.all = false;
   }
 }

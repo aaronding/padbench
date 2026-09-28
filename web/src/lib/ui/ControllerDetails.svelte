@@ -76,7 +76,7 @@
   {:else if tab === 'device'}
     <DeviceTab {controller} {heading} />
   {:else}
-    <DebugTab {controller} />
+    <DebugTab {controller} {labels} />
   {/if}
 </article>
 
