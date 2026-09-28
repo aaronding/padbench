@@ -227,6 +227,7 @@
       min-block-size: 88px;
       padding-block: 8px 10px;
       padding-inline: 12px;
+      container: tile / inline-size;
     }
 
     .tile:hover {
@@ -327,19 +328,40 @@
       font-size: 12px;
     }
 
+    /* The pad takes what the angles leave, up to its own size, and goes where the tile is too
+       narrow for both, so the angles never run past the tile's edge. */
     .turned {
-      display: flex;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
       align-items: center;
       gap: 8px;
       min-inline-size: 0;
     }
 
+    .turned :global(.pad3d) {
+      inline-size: 100%;
+      max-inline-size: 100px;
+      block-size: auto;
+      aspect-ratio: 100 / 56;
+    }
+
+    @container tile (max-width: 11rem) {
+      .turned {
+        grid-template-columns: auto;
+      }
+
+      .turned :global(.pad3d) {
+        display: none;
+      }
+    }
+
     .angles {
       display: grid;
-      grid-template-columns: auto 1fr;
+      grid-template-columns: auto auto;
       gap: 1px 8px;
       margin: 0;
       font-size: 12px;
+      white-space: nowrap;
     }
 
     .angles dt {
@@ -349,6 +371,7 @@
     .angles dd {
       margin: 0;
       font-weight: 700;
+      text-align: end;
     }
 
     @media (max-width: 74.99em) {
