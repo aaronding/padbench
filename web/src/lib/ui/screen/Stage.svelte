@@ -23,6 +23,7 @@
   import TriggerMeters from '../TriggerMeters.svelte';
   import { circlesBelow } from './circles';
   import Notices from './Notices.svelte';
+  import PadTools from './PadTools.svelte';
   import { getScreen } from './screen-state.svelte';
   import Tiles from './Tiles.svelte';
 
@@ -115,7 +116,12 @@
       const gap = px(getComputedStyle(figure).rowGap);
       below = circlesBelow({
         width: element.clientWidth - px(style.paddingInlineStart) - px(style.paddingInlineEnd),
-        height: element.clientHeight - px(style.paddingBlockStart) - px(style.paddingBlockEnd),
+        // The pad tools' bar takes its row above the drawing either way.
+        height:
+          element.clientHeight -
+          px(style.paddingBlockStart) -
+          px(style.paddingBlockEnd) -
+          ((element.querySelector('.bar')?.getBoundingClientRect().height ?? 0) + px(style.rowGap)),
         columnGap: px(style.columnGap),
         rowGap: px(style.rowGap),
         tiles: tiles.getBoundingClientRect().height,
@@ -132,7 +138,7 @@
     // sticks are known.
     const observer = new ResizeObserver(measure);
     observer.observe(element);
-    for (const part of element.querySelectorAll('.tiles, .circle')) observer.observe(part);
+    for (const part of element.querySelectorAll('.bar, .tiles, .circle')) observer.observe(part);
     return () => observer.disconnect();
   });
 
@@ -171,6 +177,10 @@
     </div>
   {:else if chosen}
     {@const drawn = screen.drawn(chosen.info)}
+    <!-- The pad's tools, in a small bar over the drawing. -->
+    <div class="bar">
+      <PadTools />
+    </div>
     {#if twin}
       <div class="comparing" data-comparing>
         {#each [chosen, twin] as reading (reading.info.id)}
@@ -214,12 +224,7 @@
     </div>
   {:else}
     <div class="empty">
-      <!-- An empty pad, only its outline, where one will be drawn. -->
-      <div class="ghost-box">
-        <div class="ghost" aria-hidden="true" data-empty-pad style:--aspect={GHOST_ASPECT}>
-          <PadDrawing layout="pad" labels="xbox" />
-        </div>
-      </div>
+      <!-- What to do, over an empty pad, only its outline, where one will be drawn. -->
       <div class="prompt">
         {#if unavailable}
           <p class="message">{m.status_unavailable()}</p>
@@ -230,6 +235,15 @@
           <AdvancedOffer />
         {/if}
       </div>
+      <div class="ghost-box">
+        <div class="ghost" aria-hidden="true" data-empty-pad style:--aspect={GHOST_ASPECT}>
+          <PadDrawing layout="pad" labels="xbox" />
+        </div>
+      </div>
+    </div>
+    <!-- The tiles, waiting, so the screen keeps its shape before and after a pad connects. -->
+    <div class="tiles">
+      <Tiles />
     </div>
   {/if}
 
@@ -245,8 +259,9 @@
       position: relative;
       display: grid;
       grid-template-columns: auto minmax(0, 1fr) auto;
-      grid-template-rows: minmax(0, 1fr) auto;
+      grid-template-rows: auto minmax(0, 1fr) auto;
       grid-template-areas:
+        'bar bar bar'
         'left draw right'
         'tiles tiles tiles';
       gap: 10px 14px;
@@ -340,10 +355,18 @@
       grid-area: tiles;
     }
 
+    /* The bar stands at the stage's start, as wide as what it holds. */
+    .bar {
+      grid-area: bar;
+      display: flex;
+      min-inline-size: 0;
+    }
+
     /* The circles keep a stick's left on the left in every language: a right-to-left grid runs
        from the right, so its areas swap. */
     :global([dir='rtl']) .stage:not(.all) {
       grid-template-areas:
+        'bar bar bar'
         'right draw left'
         'tiles tiles tiles';
     }
@@ -380,9 +403,9 @@
     /* With no controller, an empty pad's outline, where one will be drawn, and what to do under
        it. */
     .empty {
-      grid-area: 1 / 1 / -1 / -1;
+      grid-area: draw;
       display: grid;
-      grid-template-rows: minmax(0, 1fr) auto;
+      grid-template-rows: auto minmax(0, 1fr);
       justify-items: center;
       gap: 8px;
       /* Where the page scrolls instead, as on a phone, the outline needs a height of its own. */
@@ -391,7 +414,7 @@
 
     .ghost-box {
       display: grid;
-      place-items: end center;
+      place-items: start center;
       inline-size: 100%;
       min-block-size: 10rem;
       container-type: size;
@@ -411,7 +434,7 @@
       display: none;
     }
 
-    .ghost :global(:is(.body, .cap, .ball, .hub, .rim, .plate)) {
+    .ghost :global(:is(.body, .cap, .outline, .ball, .hub, .rim, .plate)) {
       stroke-dasharray: 6 5;
     }
 
@@ -449,8 +472,9 @@
        its half, as a phone has them. */
     .stage.below:not(.all) {
       grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-      grid-template-rows: minmax(0, 1fr) auto auto;
+      grid-template-rows: auto minmax(0, 1fr) auto auto;
       grid-template-areas:
+        'bar bar'
         'draw draw'
         'left right'
         'tiles tiles';
@@ -468,6 +492,7 @@
 
     :global([dir='rtl']) .stage.below:not(.all) {
       grid-template-areas:
+        'bar bar'
         'draw draw'
         'right left'
         'tiles tiles';
@@ -494,6 +519,7 @@
         grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
         grid-template-rows: auto;
         grid-template-areas:
+          'bar bar'
           'draw draw'
           'left right'
           'tiles tiles';
@@ -521,13 +547,16 @@
 
       :global([dir='rtl']) .stage:not(.all) {
         grid-template-areas:
+          'bar bar'
           'draw draw'
           'right left'
           'tiles tiles';
       }
 
       .stage[data-section='details'] {
-        grid-template-areas: 'draw draw';
+        grid-template-areas:
+          'bar bar'
+          'draw draw';
         overflow: hidden;
       }
 

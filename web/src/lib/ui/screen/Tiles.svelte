@@ -5,10 +5,13 @@
     - Chatter: how many bounces, and the latest;
     - Seen: how many of the drawn controls have been pressed, and the next few not yet;
     - Polling rate, labelled by what it counts: every report, state changes a second, or "Not
-      measurable here" through the Gamepad API, with advanced mode where WebHID can read the pad;
+      measurable here" through the Gamepad API;
     - Motion: a small 3D pad turned as the controller is, with pitch, roll and yaw beside it,
       where the source reads the sensors, or why not.
-  The tile whose tab is open in the panel is marked, as a chosen tab is.
+  Where WebHID could read the pad, Polling rate and Motion link to advanced mode instead of
+  saying why they cannot; where it could or does, both are tinted with the accent, since they
+  show what most testers cannot. The tile whose tab is open in the panel is marked, as a chosen
+  tab is.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
@@ -28,7 +31,10 @@
   import { controlLabel, nameOf } from '../names';
   import { getScreen, type Tab } from './screen-state.svelte';
 
-  let { controller }: { controller: Controller } = $props();
+  /** The chosen controller; with none, the tiles wait, each with a dash. What follows reads it
+   * only while there is one, since a derived value is worked out only when read. */
+  let { controller: given }: { controller?: Controller } = $props();
+  const controller = $derived(given as Controller);
 
   const controllers = getControllers();
   const screen = getScreen();
@@ -93,6 +99,9 @@
   });
 
   const offered = $derived(advancedOffered(info, controllers));
+  /** What advanced mode measures, which most testers cannot: the polling rate and motion stand
+   * out where it reads this pad or could. */
+  const featured = $derived(offered || info.source === 'webhid');
 
   const motion = $derived.by(() => {
     const values = controller.motion;
@@ -114,111 +123,128 @@
   </button>
 {/snippet}
 
-<div class="tiles">
-  <section class="tile cut device" class:selected={selected('device')} data-tile="device">
-    {@render title('device', m.tile_device())}
-    <div class="big">{nameOf(controller, controllers)}</div>
-    <div class="sub">
-      {ids || m.tile_device_unknown()}
-      {#if info.source === 'webhid'}
-        <span class="mark"><Icon name="hid" />{m.tile_advanced()}</span>
-      {/if}
-    </div>
-  </section>
+<!-- Where advanced mode would measure what the tile shows, the way to it, in place of saying it
+     cannot be measured here. -->
+{#snippet advanced()}
+  <div class="offer">
+    <button type="button" class="link" onclick={() => readInAdvancedMode(webhid, info)}>
+      <Icon name="hid" />{m.tile_use_advanced()}
+    </button>
+  </div>
+{/snippet}
 
-  <section class="tile cut" data-tile="chatter">
-    {@render title('timing', m.tile_chatter())}
-    <div class="big num">{whole.format(chatter.count)}</div>
-    <div class="sub">
-      {#if chatter.last}
-        <LabelledMessage
-          message={m.tile_chatter_last({
-            control: LABEL_MARK,
-            ms: chatter.last.ms,
-            seconds: chatter.last.ago
-          })}
-          controls={[chatter.last.control]}
-          labels={drawn.labels}
-        />
-      {:else}
-        {m.tile_chatter_none()}
-      {/if}
-    </div>
-  </section>
-
-  <section class="tile cut" class:selected={selected('buttons')} data-tile="seen">
-    {@render title('buttons', m.tile_seen())}
-    <div class="big num">
-      {m.tile_seen_value({ seen: whole.format(seen.seen), total: whole.format(seen.total) })}
-    </div>
-    <div class="sub">
-      {#if seen.next.length > 0}
-        <LabelledMessage
-          message={m.tile_seen_next({ controls: seen.next.map(() => LABEL_MARK).join(' · ') })}
-          controls={seen.next}
-          labels={drawn.labels}
-          together
-        />
-      {:else}
-        {m.tile_seen_all()}
-      {/if}
-    </div>
-  </section>
-
-  <section class="tile cut" class:selected={selected('timing')} data-tile="rate">
-    {@render title('timing', m.tile_rate())}
-    {#if info.capabilities.reportRate === 'none'}
-      <div class="big">—</div>
-      <div class="sub">{m.tile_rate_unmeasurable()}</div>
-      {#if offered}
-        <div class="actions">
-          <button type="button" onclick={() => readInAdvancedMode(webhid, info)}>
-            {m.tile_use_advanced()}
-          </button>
-        </div>
-      {/if}
-    {:else if !controller.rate}
-      <div class="big">…</div>
-      <div class="sub">{m.tile_rate_counting()}</div>
-    {:else if controller.rate.kind === 'state_changes'}
-      <div class="big num">{m.tile_rate_changes({ count: whole.format(controller.rate.hz) })}</div>
-      <div class="sub">{m.tile_rate_changes_note()}</div>
-    {:else}
-      <div class="big num">{m.tile_rate_hz({ hz: whole.format(controller.rate.hz) })}</div>
+{#if given}<div class="tiles">
+    <section class="tile cut device" class:selected={selected('device')} data-tile="device">
+      {@render title('device', m.tile_device())}
+      <div class="big">{nameOf(controller, controllers)}</div>
       <div class="sub">
-        {controller.rate.kind === 'capped' ? m.tile_rate_capped() : m.tile_rate_reports()}
+        {ids || m.tile_device_unknown()}
+        {#if info.source === 'webhid'}
+          <span class="mark"><Icon name="hid" />{m.tile_advanced()}</span>
+        {/if}
       </div>
-    {/if}
-  </section>
+    </section>
 
-  <section class="tile cut" class:selected={selected('motion')} data-tile="motion">
-    {@render title('motion', m.tile_motion())}
-    {#if motion.kind === 'read'}
-      <div class="turned">
-        <Pad3D {controller} labels={drawn.labels} />
-        <dl class="angles num">
-          <dt>{m.motion_pitch()}</dt>
-          <dd>{m.degrees({ value: degrees.format(motion.pitch) })}</dd>
-          <dt>{m.motion_roll()}</dt>
-          <dd>{m.degrees({ value: degrees.format(motion.roll) })}</dd>
-          <dt>{m.motion_yaw()}</dt>
-          <dd>{m.degrees({ value: degrees.format(motion.yaw) })}</dd>
-        </dl>
+    <section class="tile cut" data-tile="chatter">
+      {@render title('timing', m.tile_chatter())}
+      <div class="big num">{whole.format(chatter.count)}</div>
+      <div class="sub">
+        {#if chatter.last}
+          <LabelledMessage
+            message={m.tile_chatter_last({
+              control: LABEL_MARK,
+              ms: chatter.last.ms,
+              seconds: chatter.last.ago
+            })}
+            controls={[chatter.last.control]}
+            labels={drawn.labels}
+          />
+        {:else}
+          {m.tile_chatter_none()}
+        {/if}
       </div>
-    {:else if motion.kind === 'none'}
-      <div class="sub">{m.tile_motion_none()}</div>
-    {:else}
-      <div class="sub">{m.tile_motion_unread()}</div>
-      {#if offered}
-        <div class="actions">
-          <button type="button" onclick={() => readInAdvancedMode(webhid, info)}>
-            {m.tile_use_advanced()}
-          </button>
+    </section>
+
+    <section class="tile cut" class:selected={selected('buttons')} data-tile="seen">
+      {@render title('buttons', m.tile_seen())}
+      <div class="big num">
+        {m.tile_seen_value({ seen: whole.format(seen.seen), total: whole.format(seen.total) })}
+      </div>
+      <!-- Once every control is seen, the count says it all. -->
+      <div class="sub">
+        {#if seen.next.length > 0}
+          <LabelledMessage
+            message={m.tile_seen_next({ controls: seen.next.map(() => LABEL_MARK).join(' · ') })}
+            controls={seen.next}
+            labels={drawn.labels}
+            together
+          />
+        {/if}
+      </div>
+    </section>
+
+    <section class="tile cut" class:selected={selected('timing')} class:featured data-tile="rate">
+      {@render title('timing', m.tile_rate())}
+      {#if info.capabilities.reportRate === 'none' && offered}
+        {@render advanced()}
+      {:else if info.capabilities.reportRate === 'none'}
+        <div class="sub">{m.tile_rate_unmeasurable()}</div>
+      {:else if !controller.rate}
+        <div class="big">…</div>
+        <div class="sub">{m.tile_rate_counting()}</div>
+      {:else}
+        {@const { hz, kind } = controller.rate}
+        <!-- Now, the highest since it connected, and what is counted. -->
+        <div class="big num">{m.tile_rate_hz({ hz: whole.format(hz) })}</div>
+        <div class="sub">
+          <span class="line num"
+            >{m.tile_rate_highest({ hz: whole.format(controller.rateHighest ?? hz) })}</span
+          >
+          <span class="line"
+            >{kind === 'state_changes'
+              ? m.tile_rate_changes_note()
+              : kind === 'capped'
+                ? m.tile_rate_capped()
+                : m.tile_rate_reports()}</span
+          >
         </div>
       {/if}
-    {/if}
-  </section>
-</div>
+    </section>
+
+    <section class="tile cut" class:selected={selected('motion')} class:featured data-tile="motion">
+      {@render title('motion', m.tile_motion())}
+      {#if motion.kind === 'read'}
+        <div class="turned">
+          <Pad3D {controller} labels={drawn.labels} />
+          <dl class="angles num">
+            <dt>{m.motion_pitch()}</dt>
+            <dd>{m.degrees({ value: degrees.format(motion.pitch) })}</dd>
+            <dt>{m.motion_roll()}</dt>
+            <dd>{m.degrees({ value: degrees.format(motion.roll) })}</dd>
+            <dt>{m.motion_yaw()}</dt>
+            <dd>{m.degrees({ value: degrees.format(motion.yaw) })}</dd>
+          </dl>
+        </div>
+      {:else if motion.kind === 'none'}
+        <div class="sub">{m.tile_motion_none()}</div>
+      {:else if offered}
+        {@render advanced()}
+      {:else}
+        <div class="sub">{m.tile_motion_unread()}</div>
+      {/if}
+    </section>
+  </div>
+{:else}
+  <div class="tiles" data-tiles-waiting>
+    {#each [m.tile_device(), m.tile_chatter(), m.tile_seen(), m.tile_rate(), m.tile_motion()] as text, i (i)}
+      <section class="tile cut" class:device={i === 0}>
+        <span class="title">{text}</span>
+        <div class="big waiting">—</div>
+        <div class="sub">{i === 0 ? m.tile_waiting() : ''}</div>
+      </section>
+    {/each}
+  </div>
+{/if}
 
 <style>
   @layer components {
@@ -247,6 +273,21 @@
 
     .tile:hover {
       --cut-line: var(--border);
+    }
+
+    /* What advanced mode measures, which most testers cannot: tinted with the accent, its value
+       in the accent's text colour. */
+    .tile.featured {
+      --cut-fill: color-mix(in oklab, var(--surface), var(--accent-soft) 70%);
+      --cut-line: color-mix(in oklab, var(--accent), var(--border-subtle) 45%);
+    }
+
+    .tile.featured:hover {
+      --cut-line: var(--accent);
+    }
+
+    .featured .big {
+      color: var(--accent-text);
     }
 
     /* The tile whose tab is open, marked as a chosen tab is: in the accent, and heavier. */
@@ -317,6 +358,18 @@
       color: var(--text-muted);
     }
 
+    /* A line of its own, cut short where the tile is narrow. */
+    .line {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .waiting {
+      color: var(--text-muted);
+    }
+
     .mark {
       display: inline-flex;
       align-items: center;
@@ -330,17 +383,41 @@
       block-size: 13px;
     }
 
-    .actions {
+    /* Above the tile's own press, which opens its tab. */
+    .offer {
       position: relative;
       z-index: 1;
       display: flex;
-      gap: 6px;
+      align-items: center;
+      padding-block-start: 4px;
     }
 
-    .actions button {
-      min-block-size: 26px;
-      padding-inline: 8px;
-      font-size: 12px;
+    .link {
+      --cut-control: 0px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      min-block-size: 24px;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--accent-text);
+      font-size: 13px;
+      font-weight: 700;
+      text-align: start;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    .link:hover {
+      background: none;
+      text-decoration-thickness: 2px;
+    }
+
+    .link :global(.icon) {
+      flex: none;
+      inline-size: 14px;
+      block-size: 14px;
     }
 
     /* The pad takes what the angles leave, up to its own size, and goes where the tile is too

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 // The screen's frame (docs/plan.md, The screen): the controller tabs, "+N" and All, choosing
-// the controller pressed, the toolbar's layout and label set, the three widths with no page
+// the controller pressed, the pad tools' layout and label set, the three widths with no page
 // scroll, and in the app the window's own title bar.
 
 interface FakePads {
@@ -84,31 +84,42 @@ function chosen(page: Page) {
   return page.locator('article.controller h2');
 }
 
-test('each controller has a tab that chooses it, and its lamp lights while it is held', async ({
+test('a tab or a press chooses a controller, and presses on two show them all', async ({
   page
 }) => {
   await fakeGamepads(page);
   await page.goto('/');
   await connect(page, [DUALSENSE, XBOX]);
 
-  await expect(tabs(page)).toHaveText([/^1 DualSense/, /^2 XInput/, '+', 'All 2']);
+  // All, four squares, is named for screen readers with the count.
+  await expect(tabs(page)).toHaveText([/^1 DualSense/, /^2 XInput/, '+', '']);
+  await expect(tabs(page).nth(3)).toHaveAccessibleName('All 2');
   // A tab has room for the short name; its tooltip has the full one.
   await expect(tabs(page).nth(0)).toHaveAttribute('title', 'DualSense Wireless Controller');
   await expect(tabs(page).nth(0)).toHaveAttribute('aria-pressed', 'true');
   await expect(chosen(page)).toHaveText('DualSense Wireless Controller');
 
-  // Pressing the other pad lights its lamp, without choosing it.
+  // Pressing the other pad lights its lamp while it is held, and chooses it.
   const lamp = tabs(page).nth(1).locator('.lamp');
   await expect(lamp).not.toHaveClass(/\bon\b/);
   await press(page, 1, 0, true);
   await expect(lamp).toHaveClass(/\bon\b/);
+  await expect(chosen(page)).toHaveText('XInput');
   await press(page, 1, 0, false);
   await expect(lamp).not.toHaveClass(/\bon\b/);
-  await expect(chosen(page)).toHaveText('DualSense Wireless Controller');
 
-  await tabs(page).nth(1).click();
-  await expect(tabs(page).nth(1)).toHaveAttribute('aria-pressed', 'true');
-  await expect(chosen(page)).toHaveText('XInput');
+  // The first pressed soon after: both are in use, so both are drawn.
+  await press(page, 0, 0, true);
+  await expect(tabs(page).nth(0).locator('.lamp')).toHaveClass(/\bon\b/);
+  await press(page, 0, 0, false);
+  const all = page.getByRole('button', { name: 'All 2' });
+  await expect(all).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.stage .live-pad')).toHaveCount(2);
+
+  // A tab chooses one again.
+  await tabs(page).nth(0).click();
+  await expect(tabs(page).nth(0)).toHaveAttribute('aria-pressed', 'true');
+  await expect(chosen(page)).toHaveText('DualSense Wireless Controller');
 });
 
 test('"+N" holds the controllers that do not fit, and chooses the one pressed', async ({
@@ -138,18 +149,22 @@ test('"+N" holds the controllers that do not fit, and chooses the one pressed', 
   await expect(chosen(page)).toHaveText('XInput 2');
   await expect(tabs(page).nth(1)).toHaveText(/^3 XInput/);
 
-  // A press chooses nothing until "Select the controller you press" is on, nor when it is
-  // switched on; from then on, a press on another pad chooses it.
-  await press(page, 0, 0, true);
-  await afterPoll(page);
-  await press(page, 0, 0, false);
-  await afterPoll(page);
-  await page.getByRole('button', { name: '1 more controllers' }).click();
-  await page.getByRole('button', { name: 'Select the controller you press' }).click();
-  await expect(chosen(page)).toHaveText('XInput 2');
+  // "Select the controller you press" is on from the start: a press on another pad chooses it.
   await press(page, 0, 0, true);
   await expect(chosen(page)).toHaveText('DualSense Wireless Controller');
   await press(page, 0, 0, false);
+
+  // Switched off, a press chooses nothing, and presses on two show nothing more.
+  await page.getByRole('button', { name: '1 more controllers' }).click();
+  const follow = page.getByRole('button', { name: 'Select the controller you press' });
+  await expect(follow).toHaveAttribute('aria-pressed', 'true');
+  await follow.click();
+  await press(page, 2, 0, true);
+  await afterPoll(page);
+  await press(page, 2, 0, false);
+  await afterPoll(page);
+  await expect(chosen(page)).toHaveText('DualSense Wireless Controller');
+  await expect(page.locator('.stage .live-pad')).toHaveCount(1);
 });
 
 test('All draws every controller at once, and a caption goes back to one', async ({ page }) => {
@@ -271,7 +286,7 @@ test('the drawing and the controls are not selected with the text around them', 
   expect(await selectable(page.locator('tr[data-control="south"] td').first())).toBe(true);
 });
 
-test('from 45em the details panel is docked beside the stage, level with the toolbar', async ({
+test('from 45em the details panel is docked beside the stage, whose bar holds the pad tools', async ({
   page
 }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
@@ -280,16 +295,18 @@ test('from 45em the details panel is docked beside the stage, level with the too
   await connect(page, [DUALSENSE]);
   const panel = page.getByRole('complementary', { name: 'Details' });
   await expect(panel).toBeVisible();
-  // Its head continues the toolbar's line: the same top and the same bottom.
-  const toolbar = (await page.locator('.toolbar').first().boundingBox())!;
-  const head = (await panel.locator('.head').boundingBox())!;
+  // Beside the stage, level with it, not over it.
   const box = (await panel.boundingBox())!;
-  expect(box.y).toBe(toolbar.y);
-  expect(head.y + head.height).toBe(toolbar.y + toolbar.height);
-  // Beside the stage, not over it.
   const stage = (await page.locator('#stage').boundingBox())!;
+  expect(box.y).toBe(stage.y);
   expect(stage.x + stage.width).toBeLessThanOrEqual(box.x + 1);
-  // The toolbar's button hides it; it has no close button of its own.
+  // How the pad is drawn, Vibrate and Light sit in a small bar at the stage's top, no wider than
+  // what they need.
+  const bar = page.locator('#stage .pad-tools');
+  await expect(bar.getByRole('combobox', { name: 'Layout' })).toBeVisible();
+  await expect(bar.getByRole('button', { name: 'Vibrate' })).toBeVisible();
+  expect((await bar.boundingBox())!.width).toBeLessThan(stage.width * 0.6);
+  // The top bar's button hides it; it has no close button of its own.
   await expect(panel.getByRole('button', { name: /Close/ })).toHaveCount(0);
 });
 
@@ -308,13 +325,16 @@ test('a phone shows the drawing or the details, by the tabs along the bottom', a
 
   await sections.getByRole('button', { name: 'Device' }).click();
   await expect(page.getByRole('complementary', { name: 'Details' })).toBeVisible();
-  // The toolbar's pickers are in the details.
+  // The pad tools stay in the stage's bar over the smaller drawing, and the top bar has no panel
+  // button.
   await expect(page.getByRole('combobox', { name: 'Layout' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Vibrate' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Details panel' })).toBeHidden();
 
-  // The tabs become a picker.
-  await expect(tabs(page).first()).toBeHidden();
-  await page.getByRole('button', { name: /1 DualSense Wireless Controller/ }).click();
-  await page.getByRole('button', { name: /^2 XInput/ }).click();
+  // A tab is its place and its lamp; its name is for screen readers.
+  await expect(tabs(page).nth(1)).toHaveAccessibleName(/^2 XInput/);
+  expect((await tabs(page).nth(1).boundingBox())!.width).toBeLessThan(48);
+  await tabs(page).nth(1).click();
   await expect(chosen(page)).toHaveText('XInput');
 
   // More: the mode, High contrast and the language share a row, and the rest are ordinary rows,
@@ -465,13 +485,11 @@ test('a pad of a known family, or one the player chose a drawing for, has no suc
   await expect(page.locator('[data-notice="layout"]')).toHaveCount(0);
 });
 
-test('Vibrate rumbles a pad the browser can, and the light test says why it waits', async ({
-  page
-}) => {
+test('Vibrate rumbles a pad the browser can, and Light says why it waits', async ({ page }) => {
   await fakeGamepads(page);
   await page.goto('/');
   await connect(page, [DUALSENSE, XBOX]);
-  const toolbar = page.locator('.toolbar').first();
+  const toolbar = page.locator('#stage .pad-tools');
   const vibrate = toolbar.getByRole('button', { name: 'Vibrate' });
   // The fakes have no actuator, as a browser without one.
   await expect(vibrate).toHaveAttribute('aria-disabled', 'true');
@@ -495,7 +513,7 @@ test('Vibrate rumbles a pad the browser can, and the light test says why it wait
     500
   ]);
 
-  const light = toolbar.getByRole('button', { name: 'Light test' });
+  const light = toolbar.getByRole('button', { name: 'Light' });
   await expect(light).toHaveAttribute('aria-disabled', 'true');
   await expect(light).toHaveAccessibleDescription(/Gamepad API cannot set a controller's lights/);
 });
@@ -506,7 +524,7 @@ test("the details panel's button hides and shows it at every width", async ({ pa
   await page.goto('/');
   await connect(page, [DUALSENSE]);
   const panel = page.locator('aside.panel');
-  const toggle = page.locator('.toolbar').first().getByRole('button', { name: 'Details panel' });
+  const toggle = page.locator('header.top').getByRole('button', { name: 'Details panel' });
   await expect(panel).toBeVisible();
   const narrow = (await page.locator('#stage').boundingBox())!.width;
   await toggle.click();
@@ -553,7 +571,17 @@ test('with no controller, the stage shows an empty pad and what to do', async ({
   await expect(empty).toBeVisible();
   await expect(page.locator('#stage')).toContainText('Connect a controller');
   expect((await empty.boundingBox())!.width).toBeGreaterThan(300);
-  // It goes as a pad comes.
+  // What to do is above the outline, and the tiles wait under it.
+  const prompt = (await page.locator('#stage .prompt').boundingBox())!;
+  expect(prompt.y).toBeLessThan((await empty.boundingBox())!.y);
+  const waiting = page.locator('[data-tiles-waiting] .tile');
+  await expect(waiting).toHaveCount(5);
+  await expect(waiting.first()).toContainText('No controller yet');
+  // It goes as a pad comes, and the tiles fill in.
   await connect(page, [DUALSENSE]);
   await expect(empty).toHaveCount(0);
+  await expect(page.locator('[data-tiles-waiting]')).toHaveCount(0);
+  await expect(page.locator('[data-tile="device"]')).toBeVisible();
+  // One pad: no All.
+  await expect(page.getByRole('button', { name: /^All/ })).toHaveCount(0);
 });

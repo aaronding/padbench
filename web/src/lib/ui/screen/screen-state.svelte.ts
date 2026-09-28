@@ -1,10 +1,11 @@
 // What the screen shows, apart from what the controllers report (docs/plan.md, The screen): the
-// chosen controller, or all of them at once; whether the pressed controller is chosen by itself;
+// chosen controller, or all of them at once, which follow the presses unless the player turns that
+// off;
 // the details panel, where it opens over the stage; the phone's section; and each device's layout
 // and label set, as the player chose them, remembered per device key.
 
 import { createContext } from 'svelte';
-import type { DeviceId, DeviceInfo } from '$lib/input/contract';
+import type { DeviceId, DeviceInfo, Micros } from '$lib/input/contract';
 import type { Controller } from '$lib/input/controllers.svelte';
 import { LABEL_SETS, type LabelSet } from '$lib/model/controls';
 import { labelSetOf } from '$lib/model/labels';
@@ -53,6 +54,9 @@ export function readChoices(text: string | null): Choices {
   return choices;
 }
 
+/** Presses on two controllers this close together, in microseconds, mean both are in use. */
+export const TOGETHER_US = 2_000_000;
+
 export class Screen {
   /** The chosen controller, whose drawing is on the stage and whose details are in the panel;
    * undefined while none is connected. */
@@ -61,8 +65,9 @@ export class Screen {
   all = $state(false);
   /** Whether the chosen pad's other reading is drawn beside it (docs/plan.md, Comparison view). */
   compare = $state(false);
-  /** Whether a press on any controller chooses it ("Select the controller you press"). */
-  follow = $state(false);
+  /** Whether presses choose what is shown ("Select the controller you press"), which is on until
+   * the player turns it off: see `pressed`. */
+  follow = $state(true);
   /** Whether the details panel is open, at the widths where it opens over the stage. */
   panelOpen = $state(true);
   /** The phone layout's section. */
@@ -78,6 +83,10 @@ export class Screen {
   /** The devices seen last time, to tell a new one from one that was there. Not reactive: only
    * sync() reads it. */
   #known: readonly DeviceId[] = [];
+  /** Each controller's latest press, in page microseconds, for telling when two are in use. */
+  // Read only by `pressed`, never by a component, so it need not be reactive.
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity
+  #pressedAt = new Map<DeviceId, Micros>();
 
   /** Reads the choices kept in this browser. Called after the page mounts, since pages are
    * prerendered in Node, which has no storage. */
@@ -147,17 +156,33 @@ export class Screen {
     this.all = true;
   }
 
+  /** A press on a shown controller: it is chosen, unless another was pressed within TOGETHER_US
+   * before it, when every controller is shown at once, as two players are testing side by side.
+   * All stays until the player chooses one, or one is left. Nothing follows while `follow` is
+   * off. */
+  pressed(device: DeviceId, t: Micros, shown: readonly DeviceId[]): void {
+    const together = [...this.#pressedAt].some(
+      ([other, at]) => other !== device && shown.includes(other) && t - at < TOGETHER_US
+    );
+    this.#pressedAt.set(device, t);
+    if (!this.follow || !shown.includes(device)) return;
+    if (together) this.showAll();
+    else if (!this.all) this.choose(device);
+  }
+
   /** Keeps the choice among the devices connected now: a keyboard just switched on is chosen,
    * with its Device tab open, where its test area is; and when the chosen device goes, the first
    * one left is chosen, or none; one that stops showing hands over to `successor`'s pick, as a
-   * pad's Gamepad API reading does to its WebHID reading once the two are linked. Any other new
-   * device waits in its tab. */
+   * pad's Gamepad API reading does to its WebHID reading once the two are linked. When one goes
+   * and one is left, that one is chosen, out of All. Any other new device waits in its tab, until
+   * a press on it chooses it (see `pressed`). */
   sync(
     devices: readonly Controller[],
     successor: (id: DeviceId) => DeviceId | undefined = () => undefined
   ): void {
     const ids = devices.map((c) => c.info.id);
     const added = devices.filter((c) => !this.#known.includes(c.info.id));
+    const lost = this.#known.length > ids.length;
     this.#known = ids;
     const keyboard = added.find((c) => c.info.keyboard);
     if (keyboard) {
@@ -167,6 +192,7 @@ export class Screen {
       const next = this.chosen === undefined ? undefined : successor(this.chosen);
       this.chosen = next !== undefined && ids.includes(next) ? next : ids[0];
     }
+    if (lost && ids.length === 1) this.choose(ids[0]);
     if (devices.length === 0) this.all = false;
   }
 }

@@ -10,6 +10,8 @@ function drawn(page: Page, control: string) {
 }
 
 test('a keyboard is read as a controller inside its test area', async ({ page }) => {
+  // Keyboard mode's toggle shows only with the debugging details, until it is offered to all.
+  await page.addInitScript(() => localStorage.setItem('padbench.details', '1'));
   await page.goto('/');
   const toggle = page.getByRole('button', { name: 'Use a keyboard as a controller' });
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
@@ -199,6 +201,8 @@ async function fakeEngine(page: Page): Promise<void> {
 
 test('in the app, the engine captures the mapped keys while a notice says so', async ({ page }) => {
   await fakeEngine(page);
+  // Keyboard mode's toggle shows only with the debugging details, until it is offered to all.
+  await page.addInitScript(() => localStorage.setItem('padbench.details', '1'));
   await page.goto('/');
   await expect(page.locator('footer.status')).toHaveAttribute('data-engine', 'live');
   const toggle = page.getByRole('button', { name: 'Use a keyboard as a controller' });

@@ -861,7 +861,8 @@ feature (see Later).
   only when a key changes, and no touch, motion or battery. A new mapping changes its controls, so
   the device is removed and declared again under a new id.
 - **Keyboard mode** is switched on and off by a toggle at the end of the controller tabs (see The
-  screen), and is off on every load and every launch. On, the keyboard is a controller like any
+  screen), and is off on every load and every launch. Until how it is offered is settled (see
+  Open decisions), the toggle shows only with the debugging details. On, the keyboard is a controller like any
   other, with its tab, drawing and buttons, and its mapping in its Device tab.
 
 In a browser:
@@ -1133,23 +1134,22 @@ widths, and with each source; this section is what it settled.
 
 ### Layout
 
-- **No page scroll.** The screen is a grid: the top bar, the toolbar, the stage (the drawing, its
-  stick circles and a row of tiles), the details panel beside the stage, and the status bar. Only
+- **No page scroll.** The screen is a grid: the top bar, the stage (the pad tools' bar, the
+  drawing, its stick circles and a row of tiles), the details panel beside the stage, and the status bar. Only
   the details panel and dialogs scroll, inside themselves. A very small window, or zoom up to
   400%, falls back to scrolling the page, as WCAG's reflow rule requires. Nothing bounces past
   the page's edges, in a browser or the app.
 - **Still while it reads.** The drawing's size comes from the window alone: the stick circles
   have a fixed width and the tiles a fixed height, whatever their numbers say, so a press or a
   moving stick never resizes or moves the drawing.
-- **Three widths.** From 45em the details panel is docked beside the stage, level with the
-  toolbar, whose line its head continues at the same height; below 75em it is narrower. The
-  toolbar's button hides it, giving the stage its column, and shows it again; it has no close
-  button of its own. The toolbar keeps to one row: where it is narrow, the dropdown shrinks and
-  Vibrate and the light test keep only their icons. Below 45em is the phone layout: one column,
-  with the drawing, the stick circles and the tiles as an Overview, and tabs along the bottom for
-  the Overview, each of the details panel's tabs, and More, whose menu holds what the hidden
-  status bar would: the mode, High contrast, the language, Feedback, About and Privacy. The top
-  bar keeps the logo and a controller picker.
+- **Three widths.** From 45em the details panel is docked beside the stage, level with it;
+  below 75em it is narrower. The panel's button, at the top bar's end, hides it, giving the stage
+  its column, and shows it again; the panel has no close button of its own. Below 45em is the
+  phone layout: one column, with the stage (the pad tools, the drawing, the stick circles and the
+  tiles) as an Overview, and tabs along the bottom for the Overview, each of the details panel's
+  tabs, and More, whose menu holds what the hidden status bar would: the mode, High contrast, the
+  language, Feedback, About and Privacy. The top bar keeps the logo and the controller tabs, each only its
+  number, its mark and its lamp.
 - **The top bar is the controllers', the bottom bar padbench's.** Everything about the pads
   (their tabs, All, keyboard mode) is at the top; the mode, the language, About, Feedback and
   Privacy are at the bottom.
@@ -1172,41 +1172,53 @@ widths, and with each source; this section is what it settled.
 
 ### Top bar
 
-- **The logo and the name** (see Logo and name), and the logo alone on a phone.
+- **The logo and the name** (see Logo and name), and the logo alone on a phone, set apart from
+  the tabs by a short divider, since the tabs are the pads' and the name is padbench's.
 - **A tab for each controller:** its number, its short name (its name without the generic words
   at its end, "Wireless Controller" and the like, so a DualSense is "DualSense", unless too little
   would be left), with the full name in its tooltip, a chip mark when advanced mode reads it,
   and its lamp, which lights while any of its controls is held. Up to four tabs from 75em and two
   below, then "+N" for the rest, whose menu lists them and whose lamp lights when any of them is
-  pressed, then "All" with the count, which draws every controller at once. The website shows up
+  pressed, then All, which draws every controller at once: four squares, named with the count
+  ("All 2") for screen readers and in its tooltip, and shown only while there is more than one. The website shows up
   to four controllers, the most a browser reports; the app shows every one the engine finds.
-  "Select the controller you press", in the "+N" menu and the phone's picker, brings up whichever
-  controller is pressed. The menu also adds a controller in advanced mode (see WebHID), so while
-  every controller fits it stays, as "+". The chosen tab's name is never shortened; the others' shorten with an
-  ellipsis when room runs out. On a phone the tabs become a picker.
-- **Keyboard mode's toggle** (see Keyboard source) ends the row of tabs. On, the keyboard is a
-  controller like any other, with a tab of its own, chosen as it comes; its key mapping, and in a
-  browser its test area, are in its Device tab.
+  **What is shown follows the presses,** in every layout, unless "Select the controller you
+  press", in the "+N" menu, is turned off: a press on another controller chooses it, and presses
+  on two within two seconds of each other mean both are in use, so All draws them all, and stays
+  until the player chooses one or one is left. When a controller goes and one is left, that one
+  is chosen. The menu also adds a controller in advanced mode (see WebHID), so while every
+  controller fits it stays, as "+". The chosen tab's name is never shortened; the others' shorten
+  with an ellipsis when room runs out. On a phone every controller has a tab, which shows only
+  its number, its mark and its lamp, with its name for screen readers and in its tooltip.
+- **Keyboard mode's toggle** (see Keyboard source) ends the row of tabs, and for now shows only
+  with the debugging details (see Open decisions). On, the keyboard is a controller like any
+  other, with a tab of its own, chosen as it comes; its key mapping, and in a browser its test
+  area, are in its Device tab.
 - **Get the Windows app,** on the website on Windows only: a standing accent button at the bar's
   end, since the app reads the pads better still, that opens a dialog with what the app adds, the
   Microsoft Store and the installer, which say they come with the first release until it is out.
   Not in the app, and not on other systems or on phones.
+- **The details panel's button** follows, showing and hiding the panel at every width; docked,
+  the stage takes its column. Not on a phone, where the tabs along the bottom open the details.
 - **In the app, the window's buttons** end the bar, which is the window's title bar (see Desktop).
 
-### Toolbar
+### Pad tools
 
-One dropdown for how the pad is drawn: each layout, and within a layout that does not print its
+The chosen pad's own tools, in a small bar at the stage's top, over the drawing they change: only
+as wide as what it holds, never across the stage. One dropdown for how the pad is drawn, as wide
+as the choice it shows where the browser can size it so (`field-sizing`), not its longest option: each layout, and within a layout that does not print its
 own letters, one option for each label set ("Pad · PlayStation"), grouped under the layout.
-Then Vibrate and the light test, each shown where it cannot run, with the reason as its tooltip
-and description: Vibrate rumbles a pad through the Gamepad API where the browser gives it an
-actuator, and comes to advanced mode and the app with their writes, as the light test does. Last,
-the details panel's button, which shows and hides the panel at every width; docked, the stage
-takes its column. On a phone they move into the Device tab.
+Then Vibrate and Light, the light test, each shown where it cannot run, with the reason as its
+tooltip and description: Vibrate rumbles a pad through the Gamepad API where the browser gives it
+an actuator, and comes to advanced mode and the app with their writes, as the light test does.
+On a phone Vibrate and Light keep only their icons, with their names in their tooltips and for
+screen readers.
 
 ### The stage
 
-- **With no controller,** an empty pad's outline, dashed and faint, stands where one will be
-  drawn, with what to do under it.
+- **With no controller,** what to do, then an empty pad's outline, dashed and faint, where one
+  will be drawn, and the tiles under it, each waiting with a dash, so the screen keeps its shape
+  when a pad comes.
 - **The drawing** (see Controller drawings), as large as the stage allows, with a **stick
   circle** for each stick of a pad with sticks: on each side of the drawing, or in a row under it,
   each centred under its half with its readouts beside it and the drawing standing on the row,
@@ -1253,18 +1265,21 @@ Five tiles under the drawing, each opening its tab in the details panel:
 - **Chatter:** how many bounces, and the latest ("○ released for 3 ms · 12 s ago"). A bounce is a
   control released and pressed again within 10 ms.
 - **Seen:** how many of the drawn controls have been pressed, and the next few not yet seen, on
-  one line: as many whole as fit.
-- **Polling rate,** labelled by what it counts: every report, in Hz, through advanced mode or the
-  engine; state changes a second, "not reports", for an Xbox pad in the app, since XInput counts
-  only changes; or "Not measurable here" through the Gamepad API, with no ~250 Hz figure, and the
-  ways to measure it: Advanced mode and Windows app buttons where WebHID can read the pad, and the
-  Windows app alone where it cannot, as in Firefox and Safari or for an Xbox pad.
+  one line: as many whole as fit. Once every one is seen, only the count ("17 of 17").
+- **Polling rate,** in Hz, the latest and the highest since the pad connected, labelled by what
+  it counts: every report, through advanced mode or the engine; state changes, "not reports",
+  for an Xbox pad in the app, since XInput counts only changes. Through the Gamepad API, where
+  WebHID can read the pad, a "Use advanced mode" link in place of any figure; where it cannot, as
+  in Firefox and Safari or for an Xbox pad, "Not measurable here", with no figure at all, not
+  even a dash or a ~250 Hz guess, and the Windows app as the way to measure it.
 - **Motion:** a small 3D pad turned as the controller is, with pitch, roll and yaw beside it,
-  where the source reads the sensors; "Not readable here", with the polling rate's buttons, where
-  it does not; "This pad has no motion sensors" for a pad without them.
+  where the source reads the sensors; where it does not, the same "Use advanced mode" link if
+  WebHID can read the pad, or "Not readable here"; "This pad has no motion sensors" for a pad
+  without them.
 
 Polling rate and Motion sit last, side by side, since both are what advanced mode and the app
-add.
+add. Where WebHID reads the pad or could, both are tinted with the accent and the rate is in the
+accent's colour, since they show what most testers cannot.
 
 ### Details panel
 
@@ -2065,7 +2080,7 @@ DualSense. See WebHID: opt-in advanced mode.
       switching, the Default and High contrast skins in light and dark, RTL-safe from the first
       line, and the "browser too old" notice.
 - [x] The screen's frame: the grid with no page scroll at its three widths, the top bar with the
-      controller tabs, "+N", All and keyboard mode's toggle, the toolbar, the status bar, and the
+      controller tabs, "+N", All and keyboard mode's toggle, the pad tools, the status bar, and the
       phone layout with its tabs along the bottom. It replaces the tester page's sections, one
       part at a time.
 - [x] The app's own title bar: the top bar, with the window's buttons at its end (see Desktop).
@@ -2295,6 +2310,11 @@ any other.
 - **Feedback and report retention:** how long feedback and report rows stay in D1 before a Cron
   Trigger purges them, and how a sender asks for theirs to be erased.
 - **UI and content:** an FAQ on the tester page, guide pages.
+- **How keyboard mode is offered:** its toggle is hidden with the debugging details for now. A
+  keyboard read as a controller suits leverless boards in keyboard mode and people testing their
+  bindings, but in the tabs it sits beside the pads as if it were one, and a stray key press on a
+  page that follows presses would choose it. Where it belongs (a tab of its own, the Device tab,
+  or a page of its own), and what starts it, is still to decide.
 - **The admin page's reach** (milestone 12): pull requests only, or also a small set of live
   overrides, such as a name, served by the Worker between releases, which the website would read
   and the app would not.

@@ -1,9 +1,9 @@
 <!--
-  The details panel (docs/plan.md, Details panel), beside the stage from 45em, where the
-  toolbar's button shows and hides it, and below 45em the phone's details, under the drawing. Its tabs, in order: Buttons, Timing, Sticks, Motion, Device, and
-  once A B X Y Y B A has shown it, Debug. The tab shows the chosen controller's details, and
-  scrolls inside itself. On a phone the tabs are along the bottom (PhoneTabs.svelte), and the
-  toolbar's pickers sit at the top of the details.
+  The details panel (docs/plan.md, Details panel), beside the stage from 45em, where the top
+  bar's button shows and hides it, and below 45em the phone's details, under the drawing. Its
+  tabs, in order: Buttons, Timing, Sticks, Motion, Device, and once A B X Y Y B A has shown it,
+  Debug. The tab shows the chosen controller's details, its tools among them, and scrolls inside
+  itself. On a phone the tabs are along the bottom (PhoneTabs.svelte).
 -->
 <script lang="ts">
   import { tick } from 'svelte';
@@ -12,7 +12,6 @@
   import ControllerDetails from '../ControllerDetails.svelte';
   import { getScreen, type Tab } from './screen-state.svelte';
   import { TAB_NAMES, shownTabs } from './tabs';
-  import Toolbar from './Toolbar.svelte';
 
   const controllers = getControllers();
   const screen = getScreen();
@@ -71,9 +70,6 @@
     </div>
   </div>
   <div class="body" id="details-tab" role="tabpanel" aria-labelledby="tab-{tab}">
-    <div class="phone-tools">
-      <Toolbar inPanel />
-    </div>
     {#if chosen}
       <ControllerDetails controller={chosen} labels={screen.drawn(chosen.info).labels} {tab} />
     {:else}
@@ -95,7 +91,7 @@
       border-inline-start: 1px solid var(--border-subtle);
     }
 
-    /* As tall as the toolbar beside it, whose line it continues. */
+    /* The tabs, in a row along the panel's top. */
     .head {
       display: flex;
       align-items: stretch;
@@ -144,7 +140,7 @@
       outline-offset: -2px;
     }
 
-    /* Hidden by its own close button or the toolbar's, at every width. */
+    /* Hidden by the top bar's button, at every width. */
     .panel:not(.open) {
       display: none;
     }
@@ -158,10 +154,6 @@
       padding-inline: 14px;
       overflow: auto;
       overscroll-behavior: contain;
-    }
-
-    .phone-tools {
-      display: none;
     }
 
     .none {
@@ -188,10 +180,6 @@
 
       .head {
         display: none;
-      }
-
-      .phone-tools {
-        display: block;
       }
     }
   }

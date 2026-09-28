@@ -2,12 +2,14 @@
   A tab for each controller (docs/plan.md, Top bar): its place, its short name, a chip mark when
   advanced mode reads it, and its lamp, which lights while any of its controls is held. Four fit
   where the details panel is docked and two below, then "+N" holds the rest, whose lamp lights
-  when any of them is pressed, then All, which draws every controller at once. The chosen tab's
-  name is never shortened; the others' shorten with an ellipsis when room runs out.
+  when any of them is pressed, then All, four squares, which draws every controller at once and
+  shows only while there is more than one. The chosen tab's
+  name is never shortened; the others' shorten with an ellipsis when room runs out. On a phone
+  every controller has a tab, with its place, its mark and its lamp, and its name for screen
+  readers and in its tooltip.
 
   "+N" also offers "Select the controller you press" and, where the browser has WebHID, a way to
-  add any controller in advanced mode, so it stays, as "+", while nothing is hidden. On a phone
-  the tabs become a picker with all of it.
+  add any controller in advanced mode, so it stays, as "+", while nothing is hidden.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
@@ -24,14 +26,20 @@
   const screen = getScreen();
   const webhid = getWebHid();
 
-  /** How many tabs fit before "+N": four where the details panel is docked, two below. */
+  /** How many tabs fit before "+N": four where the details panel is docked, two below it, and
+   * on a phone, where a tab is only its place, every one. */
   let room = $state(2);
   onMount(() => {
     const wide = matchMedia('(min-width: 75em)');
-    const fit = () => (room = wide.matches ? 4 : 2);
+    const phone = matchMedia('(max-width: 44.99em)');
+    const fit = () => (room = phone.matches ? Infinity : wide.matches ? 4 : 2);
     fit();
     wide.addEventListener('change', fit);
-    return () => wide.removeEventListener('change', fit);
+    phone.addEventListener('change', fit);
+    return () => {
+      wide.removeEventListener('change', fit);
+      phone.removeEventListener('change', fit);
+    };
   });
 
   const devices = $derived(controllers.shown);
@@ -45,7 +53,7 @@
   /** Where WebHID reads, so any controller can be added in advanced mode. */
   const advanced = $derived(controllers.sources.webhid === 'live');
 
-  /** A controller's place, which its tab and the picker show before its name. */
+  /** A controller's place, which its tab and "+N"'s list show before its name. */
   const place = (c: Controller) => String(devices.indexOf(c) + 1);
   /** Whether any of a controller's controls is held, which lights its lamp. */
   const held = (c: Controller) => c.pressed.some(Boolean) || c.triggers.some(Boolean);
@@ -108,7 +116,7 @@
         onclick={() => screen.choose(controller.info.id)}
       >
         <span class="place">{place(controller)}</span>
-        <span class="name bold-width" data-text={name}><span>{name}</span></span>
+        <span class="name pad-name bold-width" data-text={name}><span>{name}</span></span>
         {@render mark(controller)}
         {@render lamp(held(controller))}
       </button>
@@ -135,57 +143,21 @@
         {@render extras(done)}
       {/snippet}
     </Menu>
-    <button type="button" class="tab" aria-pressed={screen.all} onclick={() => screen.showAll()}>
-      <span class="name bold-width" data-text={m.tabs_all({ count: String(devices.length) })}>
-        <span>{m.tabs_all({ count: String(devices.length) })}</span>
-      </span>
-    </button>
+    <!-- Every controller at once, only when there is more than one: four squares, with the count
+         in its name and tooltip. -->
+    {#if devices.length > 1}
+      <button
+        type="button"
+        class="tab all"
+        aria-pressed={screen.all}
+        aria-label={m.tabs_all({ count: String(devices.length) })}
+        title={m.tabs_all({ count: String(devices.length) })}
+        onclick={() => screen.showAll()}
+      >
+        <Icon name="overview" />
+      </button>
+    {/if}
   </nav>
-
-  <div class="picker">
-    <Menu class="picker-button">
-      {#snippet button()}
-        {@render lamp(devices.some(held))}
-        <span class="picked">
-          {#if screen.all || !chosen}
-            {m.tabs_all_controllers()}
-          {:else}
-            {place(chosen)} {nameOf(chosen, controllers)}
-          {/if}
-        </span>
-        <Icon name="chevron" />
-      {/snippet}
-      {#snippet items(done)}
-        {#each devices as controller (controller.info.id)}
-          <li>
-            <button
-              type="button"
-              aria-pressed={selected(controller)}
-              onclick={() => pick(controller, done)}
-            >
-              {@render lamp(held(controller))}
-              {place(controller)}
-              {nameOf(controller, controllers)}
-              {@render mark(controller)}
-            </button>
-          </li>
-        {/each}
-        <li>
-          <button
-            type="button"
-            aria-pressed={screen.all}
-            onclick={() => {
-              screen.showAll();
-              done();
-            }}
-          >
-            {m.tabs_all_controllers()}
-          </button>
-        </li>
-        {@render extras(done)}
-      {/snippet}
-    </Menu>
-  </div>
 {/if}
 
 <style>
@@ -225,6 +197,11 @@
       border-block-end-color: var(--accent);
       color: var(--text);
       font-weight: 700;
+    }
+
+    .all :global(.icon) {
+      inline-size: 16px;
+      block-size: 16px;
     }
 
     .tabs :global(.more) {
@@ -286,47 +263,33 @@
       box-shadow: 0 0 6px var(--accent);
     }
 
-    .picker {
-      display: none;
-      min-inline-size: 0;
-    }
-
-    .picker :global(.picker-button) {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      min-inline-size: 0;
-      min-block-size: 36px;
-      padding-inline: 10px;
-      border: 1px solid var(--border);
-      background: var(--surface-raised);
-      color: var(--text);
-    }
-
-    .picked {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .picker :global(.picker-button .icon) {
-      rotate: 90deg;
-    }
-
     @media (forced-colors: active) {
       .lamp.on {
         background: Highlight;
       }
     }
 
+    /* A phone's tab is its place, its mark and its lamp: the name is for screen readers. */
     @media (max-width: 44.99em) {
       .tabs {
-        display: none;
+        overflow-x: auto;
+        scrollbar-width: none;
       }
 
-      .picker {
-        display: flex;
-        align-self: center;
+      .tab,
+      .tabs :global(.tab) {
+        position: relative;
+        flex: none;
+        gap: 4px;
+        padding-inline: 7px;
+      }
+
+      .pad-name {
+        position: absolute;
+        inline-size: 1px;
+        block-size: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
       }
     }
   }

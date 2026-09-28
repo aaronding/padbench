@@ -117,7 +117,7 @@
   {:else if !rate}
     <p class="lead">{m.tile_rate_counting()}</p>
   {:else if rate.kind === 'state_changes'}
-    <p class="lead" data-timing-rate>{m.tile_rate_changes({ count: whole.format(rate.hz) })}</p>
+    <p class="lead" data-timing-rate>{m.tile_rate_hz({ hz: whole.format(rate.hz) })}</p>
     <p class="note">{m.timing_changes()}</p>
   {:else}
     <p class="lead" data-timing-rate>{m.tile_rate_hz({ hz: whole.format(rate.hz) })}</p>
