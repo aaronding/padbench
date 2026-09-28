@@ -14,18 +14,21 @@ Website: [padbench.com](https://padbench.com)
 
 ## Status
 
-Alpha 5 (milestone 4 of [docs/plan.md](docs/plan.md), which records the decisions made before any
-code: the stack, the input sources and their contract, the desktop app's engine, and the
-milestones). The page draws each connected controller and lights what is pressed, lists its buttons
-and triggers and shows which are pressed, and where its sticks and triggers are: as percentages that
-read the same from every source, with the raw value each source reports beside them, and labels Sony
-and Nintendo pads as their own. On the website it reads them through the browser's Gamepad API. In
-Chrome and Edge, an advanced mode also reads a pad you approve through WebHID, report by report: its
-true report rate and its raw reports, with the DualSense decoded, and its Mute read over USB
-(milestone 4). In the Windows app, the same page is fed by the app's own engine, which reads XInput
-controllers natively, and the DualSense report by report through HID (milestone 5, in progress). The
-tester itself will be ported from the gamepad test page of sf6-input-check, an earlier fighting-game
-tool by the same author (private for now).
+Alpha 5 (milestones 5 to 7 of [docs/plan.md](docs/plan.md), which records the decisions made
+before any code: the stack, the input sources and their contract, the desktop app's engine, and the
+milestones). The tester fills one screen: a tab for each controller, its drawing lit as it is
+pressed, with its sticks and triggers, labelled as Xbox, PlayStation or Switch pads label them;
+tiles that count the controls seen and any bounce; and a details panel for its buttons, timing,
+sticks, motion and device. On a phone, tabs along the bottom take the panel's place. It names
+fighting-game motions as they are made, and turns a 3D pad as a DualSense is turned. On the website
+it reads controllers through the browser's Gamepad API, and a keyboard as a controller, for
+leverless boards in keyboard mode. In Chrome and Edge, an advanced mode also reads a pad you approve
+through WebHID, report by report: its true report rate and its raw reports, with the DualSense
+decoded, touchpad, motion and battery included, and a pad read both ways shown once, its two
+readings compared in the Debug tab. In the Windows app, the same page is fed by the app's own
+engine, which reads XInput controllers natively, the DualSense report by report through HID, and
+the keyboard even while a game has focus. The tester itself will be ported from the gamepad test
+page of sf6-input-check, an earlier fighting-game tool by the same author (private for now).
 
 ## Running it
 
