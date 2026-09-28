@@ -6,8 +6,8 @@
     - Seen: how many of the drawn controls have been pressed, and the next few not yet;
     - Polling rate, labelled by what it counts: every report, state changes a second, or "Not
       measurable here" through the Gamepad API, with advanced mode where WebHID can read the pad;
-    - Motion: pitch, roll and yaw where the source reads the sensors, or why not. Its 3D pad
-      comes with the motion check.
+    - Motion: a small 3D pad turned as the controller is, with pitch, roll and yaw beside it,
+      where the source reads the sensors, or why not.
   The tile whose tab is open in the panel is marked, as a chosen tab is.
 -->
 <script lang="ts">
@@ -22,6 +22,7 @@
   import { advancedOffered, readInAdvancedMode } from '../advanced';
   import { drawnControls } from '../drawn';
   import Icon from '../Icon.svelte';
+  import Pad3D from '../Pad3D.svelte';
   import { controlLabel, nameOf } from '../names';
   import { getScreen, type Tab } from './screen-state.svelte';
 
@@ -178,14 +179,17 @@
   <section class="tile" class:selected={selected('motion')} data-tile="motion">
     {@render title('motion', m.tile_motion())}
     {#if motion.kind === 'read'}
-      <dl class="angles num">
-        <dt>{m.motion_pitch()}</dt>
-        <dd>{m.degrees({ value: degrees.format(motion.pitch) })}</dd>
-        <dt>{m.motion_roll()}</dt>
-        <dd>{m.degrees({ value: degrees.format(motion.roll) })}</dd>
-        <dt>{m.motion_yaw()}</dt>
-        <dd>{m.degrees({ value: degrees.format(motion.yaw) })}</dd>
-      </dl>
+      <div class="turned">
+        <Pad3D {controller} labels={drawn.labels} />
+        <dl class="angles num">
+          <dt>{m.motion_pitch()}</dt>
+          <dd>{m.degrees({ value: degrees.format(motion.pitch) })}</dd>
+          <dt>{m.motion_roll()}</dt>
+          <dd>{m.degrees({ value: degrees.format(motion.roll) })}</dd>
+          <dt>{m.motion_yaw()}</dt>
+          <dd>{m.degrees({ value: degrees.format(motion.yaw) })}</dd>
+        </dl>
+      </div>
     {:else if motion.kind === 'none'}
       <div class="sub">{m.tile_motion_none()}</div>
     {:else}
@@ -313,6 +317,13 @@
       min-block-size: 26px;
       padding-inline: 8px;
       font-size: 12px;
+    }
+
+    .turned {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-inline-size: 0;
     }
 
     .angles {

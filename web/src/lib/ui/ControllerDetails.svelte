@@ -72,7 +72,7 @@
   {:else if tab === 'sticks'}
     <SticksTab {controller} {labels} name={label} />
   {:else if tab === 'motion'}
-    <MotionTab {controller} />
+    <MotionTab {controller} {labels} />
   {:else if tab === 'device'}
     <DeviceTab {controller} {heading} />
   {:else}

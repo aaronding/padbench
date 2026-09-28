@@ -983,6 +983,20 @@ test('the Motion tile tilts with a DualSense read by the engine, and says why it
   );
   await expect(tile).toContainText(/Pitch\s*0\.0°\s*Roll\s*0\.0°/);
 
+  // The 3D pad beside the angles, and a larger one in the Motion tab, each drawn.
+  const inked = (selector: string) =>
+    page.evaluate((selector) => {
+      const canvas = document.querySelector<HTMLCanvasElement>(selector);
+      if (!canvas || canvas.width === 0) return 0;
+      const pixels = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data;
+      let count = 0;
+      for (let i = 3; i < pixels.length; i += 4) if (pixels[i] > 0) count++;
+      return count;
+    }, selector);
+  await expect.poll(() => inked('[data-tile="motion"] [data-pad3d]')).toBeGreaterThan(200);
+  await tile.getByRole('button', { name: 'Motion' }).click();
+  await expect.poll(() => inked('#details-tab [data-pad3d]')).toBeGreaterThan(2000);
+
   // Through the Gamepad API, a pad's sensors go unread, and an Xbox pad has none.
   const browser = await context.newPage();
   await fakeGamepads(browser);
