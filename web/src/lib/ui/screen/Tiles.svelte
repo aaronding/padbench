@@ -21,6 +21,8 @@
   import { getLocale } from '$lib/paraglide/runtime';
   import { advancedOffered, readInAdvancedMode } from '../advanced';
   import { drawnControls } from '../drawn';
+  import LabelledMessage from '../LabelledMessage.svelte';
+  import { LABEL_MARK } from '../control-glyph';
   import Icon from '../Icon.svelte';
   import Pad3D from '../Pad3D.svelte';
   import { controlLabel, nameOf } from '../names';
@@ -70,7 +72,7 @@
     return {
       count: bounceCount,
       last: last && {
-        control: label(last.control),
+        control: { id: last.control, text: label(last.control) },
         ms: whole.format(Math.max(1, last.gapUs / 1000)),
         ago: whole.format(Math.max(0, (now - last.t) / 1_000_000))
       }
@@ -84,7 +86,9 @@
     return {
       seen: all.length - yet.length,
       total: all.length,
-      next: yet.slice(0, 3).map(({ control }) => deviceLabel(control, info, drawn.labels))
+      next: yet
+        .slice(0, 3)
+        .map(({ control }) => ({ id: control.id, text: deviceLabel(control, info, drawn.labels) }))
     };
   });
 
@@ -127,11 +131,15 @@
     <div class="big num">{whole.format(chatter.count)}</div>
     <div class="sub">
       {#if chatter.last}
-        {m.tile_chatter_last({
-          control: chatter.last.control,
-          ms: chatter.last.ms,
-          seconds: chatter.last.ago
-        })}
+        <LabelledMessage
+          message={m.tile_chatter_last({
+            control: LABEL_MARK,
+            ms: chatter.last.ms,
+            seconds: chatter.last.ago
+          })}
+          controls={[chatter.last.control]}
+          labels={drawn.labels}
+        />
       {:else}
         {m.tile_chatter_none()}
       {/if}
@@ -144,9 +152,16 @@
       {m.tile_seen_value({ seen: whole.format(seen.seen), total: whole.format(seen.total) })}
     </div>
     <div class="sub">
-      {seen.next.length > 0
-        ? m.tile_seen_next({ controls: seen.next.join(' · ') })
-        : m.tile_seen_all()}
+      {#if seen.next.length > 0}
+        <LabelledMessage
+          message={m.tile_seen_next({ controls: seen.next.map(() => LABEL_MARK).join(' · ') })}
+          controls={seen.next}
+          labels={drawn.labels}
+          together
+        />
+      {:else}
+        {m.tile_seen_all()}
+      {/if}
     </div>
   </section>
 

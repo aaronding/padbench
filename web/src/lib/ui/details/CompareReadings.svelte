@@ -11,6 +11,8 @@
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale } from '$lib/paraglide/runtime';
   import { controlLabel } from '../names';
+  import LabelledMessage from '../LabelledMessage.svelte';
+  import { LABEL_MARK } from '../control-glyph';
   import { getScreen } from '../screen/screen-state.svelte';
 
   let { controller, twin, labels }: { controller: Controller; twin: Controller; labels: LabelSet } =
@@ -26,7 +28,8 @@
   const onlyHid = $derived(ids(hid).filter((id) => !ids(polled).includes(id)));
   const onlyPolled = $derived(ids(polled).filter((id) => !ids(hid).includes(id)));
   const named = (c: Controller, list: string[]) =>
-    list.map((id) => controlLabel(c.info, id, labels)).join(', ');
+    list.map((id) => ({ id, text: controlLabel(c.info, id, labels) }));
+  const marks = (list: string[]) => list.map(() => LABEL_MARK).join(', ');
 
   /** Steps from centre to one end of the left stick's x, as WebHID reads it. */
   const steps = $derived.by(() => {
@@ -60,10 +63,22 @@
   </div>
   <ul>
     {#if onlyHid.length > 0}
-      <li>{m.compare_only_hid({ controls: named(hid, onlyHid) })}</li>
+      <li>
+        <LabelledMessage
+          message={m.compare_only_hid({ controls: marks(onlyHid) })}
+          controls={named(hid, onlyHid)}
+          {labels}
+        />
+      </li>
     {/if}
     {#if onlyPolled.length > 0}
-      <li>{m.compare_only_polled({ controls: named(polled, onlyPolled) })}</li>
+      <li>
+        <LabelledMessage
+          message={m.compare_only_polled({ controls: marks(onlyPolled) })}
+          controls={named(polled, onlyPolled)}
+          {labels}
+        />
+      </li>
     {/if}
     {#if onlyHid.length === 0 && onlyPolled.length === 0}
       <li>{m.compare_same_controls()}</li>

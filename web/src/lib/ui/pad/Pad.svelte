@@ -55,6 +55,13 @@
   });
 
   const glyphs = $derived(FUNCTION_GLYPHS[labels]);
+  /** Back and start lean with the touchpad's edges beside them, which narrow towards the bottom:
+   * back's top leans left and start's right, in degrees clockwise. */
+  const lean = $derived.by(() => {
+    const t = pad.touchpad;
+    const edge = t ? (Math.atan2(t.narrow, t.height) * 180) / Math.PI : 0;
+    return { back: -edge, start: edge, guide: 0, misc1: 0 };
+  });
   const fight = $derived(pad.rightStick === undefined);
 
   // Each shoulder's front button, and the one behind it where a trigger would be.
@@ -196,6 +203,7 @@
       height={b.height}
       glyph={b.icon ? glyphs[control] : undefined}
       print={b.print ? glyphs[control] : undefined}
+      turn={lean[control]}
     />
   {/if}
 {/each}

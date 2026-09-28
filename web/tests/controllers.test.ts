@@ -952,8 +952,8 @@ test('the tiles count the controls seen and a bounce, and the Timing tab lists i
   await expect(seen).toContainText(/1 of \d+/);
   await expect(chatter).toContainText(/^Chatter\s*1/);
   await expect(chatter).toContainText('A released for 3 ms');
-  await expect(page.locator('tr[data-control="south"] td').nth(1)).toHaveText('2');
-  await expect(page.locator('tr[data-control="south"] td').nth(2)).toHaveText('1');
+  await expect(page.locator('tr[data-control="south"] td').nth(0)).toHaveText('2');
+  await expect(page.locator('tr[data-control="south"] td').nth(1)).toHaveText('1');
 
   // The tile opens the Timing tab, which lists the bounce.
   await chatter.getByRole('button', { name: 'Chatter' }).click();

@@ -19,6 +19,8 @@
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale } from '$lib/paraglide/runtime';
   import { advancedOffered, readInAdvancedMode } from '../advanced';
+  import LabelledMessage from '../LabelledMessage.svelte';
+  import { LABEL_MARK } from '../control-glyph';
 
   let { controller, labels }: { controller: Controller; labels: LabelSet } = $props();
 
@@ -85,8 +87,9 @@
     void controller.version;
     return controller.stats.chatter.map((bounce) => ({
       key: `${bounce.control} ${bounce.t}`,
+      control: { id: bounce.control, text: label(bounce.control) },
       text: m.chatter_bounce({
-        control: label(bounce.control),
+        control: LABEL_MARK,
         ms: ms.format(bounce.gapUs / 1000),
         seconds: whole.format(Math.max(0, (now - bounce.t) / 1_000_000))
       })
@@ -185,7 +188,7 @@
   {#if bounces.length > 0}
     <ul>
       {#each bounces as bounce (bounce.key)}
-        <li>{bounce.text}</li>
+        <li><LabelledMessage message={bounce.text} controls={[bounce.control]} {labels} /></li>
       {/each}
     </ul>
   {/if}

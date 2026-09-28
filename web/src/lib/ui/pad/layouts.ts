@@ -139,7 +139,7 @@ export const FUNCTION_GLYPHS: Record<
   LabelSet,
   Record<'back' | 'start' | 'guide' | 'misc1', GlyphName>
 > = {
-  xbox: { back: 'view', start: 'menu', guide: 'guide', misc1: 'share' },
-  playstation: { back: 'share', start: 'menu', guide: 'guide', misc1: 'mute' },
+  xbox: { back: 'view', start: 'menu', guide: 'home', misc1: 'share' },
+  playstation: { back: 'create', start: 'menu', guide: 'ps', misc1: 'mute' },
   nintendo: { back: 'minus', start: 'plus', guide: 'home', misc1: 'capture' }
 };

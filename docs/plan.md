@@ -1235,7 +1235,8 @@ Five tiles under the drawing, each opening its tab in the details panel:
   on its controller category.
 - **Chatter:** how many bounces, and the latest ("○ released for 3 ms · 12 s ago"). A bounce is a
   control released and pressed again within 10 ms.
-- **Seen:** how many of the drawn controls have been pressed, and the next few not yet seen.
+- **Seen:** how many of the drawn controls have been pressed, and the next few not yet seen, on
+  one line: as many whole as fit.
 - **Polling rate,** labelled by what it counts: every report, in Hz, through advanced mode or the
   engine; state changes a second, "not reports", for an Xbox pad in the app, since XInput counts
   only changes; or "Not measurable here" through the Gamepad API, with no ~250 Hz figure, and the
@@ -1252,8 +1253,8 @@ add.
 
 Its tabs, in order:
 
-- **Buttons:** every control with seen, presses and chatter, which is also the screen reader's
-  view of the drawing (see Accessibility).
+- **Buttons:** every control with its presses ("Not seen" until the first) and chatter, which is
+  also the screen reader's view of the drawing (see Accessibility).
 - **Timing:** the polling rate, with the average interval, and from the latest 2,000 intervals
   between reports the median, jitter (p99 − median), the longest gap and a histogram; why padbench
   shows no latency figure; and every chatter bounce. The intervals need every report's time:
@@ -1277,13 +1278,14 @@ Its tabs, in order:
 
 ### Status bar
 
-- **On the left,** "Private by default", which opens Privacy, then chips that show only when they
-  have something to say: the input source when it needs attention (the app's engine starting,
-  restarting or failed; the Gamepad API needs no label), the motions found, and the debugging
-  details, with a button that hides them.
+- **On the left,** "Private by default", underlined as a link, which opens Privacy, then chips
+  that show only when they have something to say: the input source when it needs attention (the
+  app's engine starting, restarting or failed; the Gamepad API needs no label), the motions found,
+  and the debugging details, with a button that hides them.
 - **On the right,** what is about padbench rather than the pads: the mode as three small icons
   (Auto, Light, Dark) and High contrast's toggle, the language as a dropdown of every language padbench is translated into,
-  each named in itself, About and Feedback. The version is in About.
+  each named in itself, with no icon beside it, and About and Feedback, underlined as links. The
+  version is in About.
 
 ### Dialogs
 
@@ -1448,7 +1450,7 @@ rest of the tester (see Milestones).
 |---|---|---|
 | **Pad, Xbox labels** | Xbox-style pads, and pads with no known model | Broad grips, offset sticks, a cross d-pad on a round disc, a large guide button at the top with back and start below it and a small `misc1` bar under them; and on every pad, four face buttons, shoulders and analog triggers |
 | **Pad, Nintendo labels** | Switch Pro-style pads | Slim grips, offset sticks, a cross d-pad, − and + at the top with capture below − and home below + |
-| **Pad, PlayStation labels** | PlayStation-style pads | Grips between the other two's, sticks side by side below, a d-pad of four separate buttons pointing inward, a touchpad narrowing towards the bottom with create and options standing beside it as slim bars, guide between the sticks with mute as a slim bar at their lower edge |
+| **Pad, PlayStation labels** | PlayStation-style pads | Grips between the other two's, sticks side by side below, a d-pad of four separate buttons pointing inward, a touchpad narrowing towards the bottom with create and options standing beside it as slim bars leaning with its edges, their icons printed above them, guide between the sticks with mute as a slim bar at their lower edge |
 | **Fight pad** | Pads made for fighting games, such as HORI's Fighting Commander OCTA and Razer's Raion, in each label set | A large d-pad on an octagonal plate where a pad's left stick would be, one stick below it with no click, six face buttons in two rows with R1 and R2 among them, L1 and L2 on the right shoulder, the stick clicks on the left shoulder (L3 in front, R3 behind), the direction in numpad notation, and the family's small buttons and touchpad |
 | **Retro six-button pad** | Saturn and Mega Drive-style pads, such as 8BitDo's M30, and other pads with no sticks | A d-pad, six face buttons with X Y Z over A B C, L and R on top, back, start and guide, in a shorter outline with no grips; its own letters in any label set |
 | **GameCube-style pad** | GameCube controllers on adapters, and Nintendo's GameCube controller for the Switch 2 | The neutral pad outline, with a control stick on an octagonal gate, the d-pad below it, a small C-stick, a big A with B, X and Y curving round it, Z and ZL, analog L and R, START, and Home and Capture on the top edge; its own letters in any label set |
@@ -1513,8 +1515,15 @@ rest of the tester (see Milestones).
   behind. (Razer's Raion does this in its L3/R3 bumper mode; in its other mode it repeats R1 and
   R2 on the right shoulder, which the drawing shows on the face.)
 - **No brand imitation:** labels in one neutral colour, not coloured face buttons; the guide
-  button is a plain ring, never a console logo. PlayStation's symbols and the small function
-  buttons' icons are drawn as shapes, so they look the same in every system font.
+  button carries a house, or PlayStation's "PS" in padbench's angular letters, never a console
+  logo. The other function buttons carry icons in the same spirit: Create three rays fanning up,
+  Options three lines, Mute a microphone struck through. PlayStation's symbols and the small
+  function buttons' icons are drawn as shapes, so they look the same in every system font. So are they
+  wherever a label is shown as text, in the details and on the tiles: ✕ ○ □ △, the d-pad's
+  arrows, Nintendo's − and +, and the function buttons' icons (Create, Options, Mute, PS) as the
+  shape alone, with the text kept for screen readers. A control with no icon, such as the
+  touchpad, keeps its word, and so does a word the set's icon does not stand for, such as a
+  DualShock 4's Share.
 - **Built once, changed through the DOM.** Inline SVG in Svelte components in
   `web/src/lib/ui/pad/`. Every control is an element with `data-control="south"` (and so on);
   live input sets the class `pressed` on it, `--x` and `--y` (−1 to 1) on the element with
@@ -1557,7 +1566,7 @@ rest of the tester (see Milestones).
 
 ### Accessibility
 
-The target is WCAG 2.2 AA. The Buttons tab's table of controls (seen, presses, chatter) serves
+The target is WCAG 2.2 AA. The Buttons tab's table of controls (presses, chatter) serves
 screen readers in place of the drawing, the pressed state has a cue that is not colour (a filled,
 bold row that says "pressed" in words), and forced-colors mode (Windows' contrast themes) is
 checked by a Playwright test: a pressed control is in the system's Highlight in the drawing and

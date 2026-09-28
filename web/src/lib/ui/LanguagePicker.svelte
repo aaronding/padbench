@@ -6,7 +6,6 @@
 <script lang="ts">
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale, locales, setLocale, type Locale } from '$lib/paraglide/runtime';
-  import Icon from './Icon.svelte';
 
   const id = $props.id();
 
@@ -17,34 +16,20 @@
   }
 </script>
 
-<span class="language">
-  <Icon name="globe" />
-  <label class="visually-hidden" for={id}>{m.language()}</label>
-  <select
-    {id}
-    value={getLocale()}
-    onchange={(event) => setLocale(event.currentTarget.value as Locale)}
-    data-language
-  >
-    {#each locales as locale (locale)}
-      <option value={locale} lang={locale}>{nameOf(locale)}</option>
-    {/each}
-  </select>
-</span>
+<label class="visually-hidden" for={id}>{m.language()}</label>
+<select
+  {id}
+  value={getLocale()}
+  onchange={(event) => setLocale(event.currentTarget.value as Locale)}
+  data-language
+>
+  {#each locales as locale (locale)}
+    <option value={locale} lang={locale}>{nameOf(locale)}</option>
+  {/each}
+</select>
 
 <style>
   @layer components {
-    .language {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-    }
-
-    .language :global(.icon) {
-      inline-size: 14px;
-      block-size: 14px;
-    }
-
     /* Drawn by the page rather than the system, with a set line height inside a set height, so
        the name is centred whatever the system's own dropdown and font do. */
     select {
