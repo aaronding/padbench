@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DeviceInfo, DeviceState } from '$lib/input/contract';
 import { Controller } from '$lib/input/controllers.svelte';
-import { ModelList } from '$lib/model/models';
+import { ModelList, NONE } from '$lib/model/models';
 import { DRAWN_KEY, Screen, TOGETHER_US, readChoices } from './screen-state.svelte';
 
 function device(id: string, extra: Partial<DeviceInfo> = {}): Controller {
@@ -17,6 +17,27 @@ function device(id: string, extra: Partial<DeviceInfo> = {}): Controller {
   };
   const state: DeviceState = { t: 0, held: [], axes: [], changeCount: 0 };
   return new Controller(info, state, 1);
+}
+
+/** A list where one model borrows Microsoft's copied XInput ids. */
+function boardModels(): ModelList {
+  return new ModelList({
+    format: 1,
+    sources: {},
+    makers: {},
+    ids: { '045e:028e': { family: 'xinput', copied: true } },
+    hints: [],
+    generic: [],
+    prefixes: [],
+    models: {
+      'gp2040-ce': {
+        brand: 'Open Stick Community',
+        name: 'GP2040-CE',
+        ids: [{ id: '045e:028e', mode: 'xinput', copied: true }]
+      }
+    },
+    records: ''
+  });
 }
 
 function memory(entries: Record<string, string> = {}) {
@@ -191,13 +212,92 @@ describe('Screen, how a device is drawn', () => {
     expect(screen.drawn(sony)).toEqual({ layout: 'pad', labels: 'playstation' });
   });
 
+  it('remembers which pad a device is, per device key, apart from how it is drawn', () => {
+    const models = boardModels();
+    const board = { key: '045e:028e', vendor: 0x045e, product: 0x028e };
+    const storage = memory();
+    const screen = new Screen();
+    screen.models = models;
+    expect(screen.recognise(board).candidates.map((m) => m.id)).toEqual(['gp2040-ce']);
+    screen.setAnswer(board, 'gp2040-ce', storage);
+    expect(screen.answer(board)).toBe('gp2040-ce');
+    expect(screen.recognise(board).model?.id).toBe('gp2040-ce');
+    // An answer is no choice of drawing.
+    expect(screen.chose(board)).toBe(false);
+
+    const again = new Screen();
+    again.models = models;
+    again.restore(storage);
+    expect(again.recognise(board).settled).toBe('answer');
+    again.setAnswer(board, undefined, storage);
+    expect(again.answer(board)).toBeUndefined();
+    expect(again.recognise(board).candidates).toHaveLength(1);
+  });
+
+  it('holds an answer only for the name it was given for, and a model that still exists', () => {
+    const models = boardModels();
+    const pad = { key: '045e:028e', vendor: 0x045e, product: 0x028e, name: 'Controller' };
+    const screen = new Screen();
+    screen.models = models;
+    const storage = memory();
+    screen.setAnswer(pad, NONE, storage);
+    expect(screen.answer(pad)).toBe(NONE);
+    expect(JSON.parse(storage.map.get(DRAWN_KEY)!)).toEqual({
+      '045e:028e': { model: NONE, name: 'Controller' }
+    });
+    // A board that borrows the pad's ids and names itself is not taken for the pad.
+    const board = { ...pad, name: 'GP2040-CE (XInput)' };
+    expect(screen.answer(board)).toBeUndefined();
+    expect(screen.recognise(board).candidates).toHaveLength(1);
+
+    // An answer naming a model the models no longer hold is none, so the pad is asked again.
+    const stale = new Screen();
+    stale.models = models;
+    stale.restore(
+      memory({
+        [DRAWN_KEY]: JSON.stringify({ '045e:028e': { model: 'gone', name: 'Controller' } })
+      })
+    );
+    expect(stale.answer(pad)).toBeUndefined();
+    expect(stale.recognise(pad).candidates.map((m) => m.id)).toEqual(['gp2040-ce']);
+  });
+
+  it('keeps a nameless pad’s answer for that pad, while it is connected, and stores none', () => {
+    const models = boardModels();
+    const [one, two] = ['gamepad:0', 'gamepad:1'].map((id) => ({
+      id,
+      key: 'unknown',
+      vendor: undefined,
+      product: undefined
+    }));
+    const screen = new Screen();
+    screen.models = models;
+    const storage = memory();
+    screen.setAnswer(one, 'gp2040-ce', storage);
+    expect(screen.recognise(one).model?.id).toBe('gp2040-ce');
+    // Every pad that reports nothing shares the key, so the answer names no other.
+    expect(screen.answer(two)).toBeUndefined();
+    expect(storage.map.has(DRAWN_KEY)).toBe(false);
+    screen.setAnswer(one, undefined, storage);
+    expect(screen.answer(one)).toBeUndefined();
+  });
+
   it('keeps only layouts and label sets that exist', () => {
     const stored = JSON.stringify({
       a: { layout: 'arcade', labels: 'sega' },
       b: { layout: 'wheel' },
-      c: 'pad'
+      c: 'pad',
+      d: { model: 'sony-dualsense', name: 'DualSense Wireless Controller' },
+      e: { model: '../elsewhere' },
+      f: { layout: 'pad', name: 'Controller' },
+      g: { model: 'none', name: 3 }
     });
-    expect(readChoices(stored)).toEqual({ a: { layout: 'arcade' } });
+    expect(readChoices(stored)).toEqual({
+      a: { layout: 'arcade' },
+      d: { model: 'sony-dualsense', name: 'DualSense Wireless Controller' },
+      f: { layout: 'pad' },
+      g: { model: 'none' }
+    });
     expect(readChoices('not json')).toEqual({});
     expect(readChoices(null)).toEqual({});
     const screen = new Screen();

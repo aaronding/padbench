@@ -1,7 +1,9 @@
 <!--
   The five tiles under the drawing (docs/plan.md, Tiles), each opening its tab in the details:
-    - Device: the controller's name, and its connection and ids, marked when advanced mode reads
-      it. Its spec sheet joins it with spec sheets (milestone 11);
+    - Device: the controller's model, or failing one its name; its connection and ids, marked when
+      advanced mode reads it, and what a copied id presents it as; and "Which pad is this?" where
+      that is not settled, which the Device tab it opens asks. Its spec sheet joins it with spec
+      sheets (milestone 11);
     - Chatter: how many bounces, and the latest;
     - Seen: how many of the drawn controls have been pressed, and the next few not yet;
     - Polling rate, labelled by what it counts: every report, state changes a second, or "Not
@@ -19,6 +21,7 @@
   import { getControllers } from '$lib/input/controllers.svelte';
   import { getWebHid } from '$lib/input/webhid';
   import { deviceLabel } from '$lib/model/labels';
+  import { modelName, NONE } from '$lib/model/models';
   import { hasNoMotion, motionUnits, tilt } from '$lib/model/motion';
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale } from '$lib/paraglide/runtime';
@@ -61,10 +64,22 @@
   /** A control's label, by its id, as the drawing labels it. */
   const label = (id: string) => controlLabel(info, id, drawn);
 
+  const known = $derived(screen.recognise(info));
+  /** Whether the Device tab asks which pad this is: models fit and none is settled, or the pad
+   * reports nothing to find one by. */
+  const asks = $derived(
+    screen.models !== undefined &&
+      !known.model &&
+      screen.answer(info) !== NONE &&
+      !info.keyboard &&
+      (known.candidates.length > 0 || (info.name === undefined && info.vendor === undefined))
+  );
   const busText = { usb: m.bus_usb, bluetooth: m.bus_bluetooth, dongle: m.bus_dongle } as const;
   const ids = $derived.by(() => {
     const parts: string[] = [];
-    if (info.bus !== 'unknown') parts.push(busText[info.bus]());
+    const bus = info.bus === 'unknown' ? known.bus : info.bus;
+    if (known.presentsAs) parts.push(m.tile_presents_as({ name: known.presentsAs }));
+    if (bus) parts.push(busText[bus]());
     if (info.vendor !== undefined && info.product !== undefined) {
       parts.push(`${hex(info.vendor)}:${hex(info.product)}`);
     }
@@ -136,9 +151,14 @@
 {#if given}<div class="tiles">
     <section class="tile cut device" class:selected={selected('device')} data-tile="device">
       {@render title('device', m.tile_device())}
-      <div class="big">{nameOf(controller, controllers)}</div>
+      <div class="big">
+        {known.model ? modelName(known.model) : nameOf(controller, controllers)}
+      </div>
       <div class="sub">
-        {ids || m.tile_device_unknown()}
+        {#if asks}
+          <strong class="ask" data-ask="which-pad">{m.which_pad()}</strong>
+        {/if}
+        {ids || (asks ? '' : m.tile_device_unknown())}
         {#if info.source === 'webhid'}
           <span class="mark"><Icon name="hid" />{m.tile_advanced()}</span>
         {/if}
@@ -368,6 +388,10 @@
 
     .waiting {
       color: var(--text-muted);
+    }
+
+    .ask {
+      color: var(--accent-text);
     }
 
     .mark {

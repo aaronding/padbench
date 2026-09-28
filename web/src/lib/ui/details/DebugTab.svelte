@@ -48,7 +48,8 @@
       testDetails(controller, screen.drawn(info), {
         app: inApp(),
         agent: navigator.userAgent,
-        name: nameOf(controller, controllers)
+        name: nameOf(controller, controllers),
+        known: screen.recognise(info)
       }),
       ...measures
     ].join('\n');
@@ -93,6 +94,8 @@
     {/if}
     <dt>{m.details_key()}</dt>
     <dd><code>{info.key}</code></dd>
+    <dt>{m.details_model()}</dt>
+    <dd><code>{screen.recognise(info).model?.id ?? '—'}</code></dd>
     {#if info.stream}
       <dt>{m.details_samples()}</dt>
       <dd data-samples>

@@ -269,10 +269,13 @@ export interface HidDescription {
   }[];
 }
 
+/** The device key of a pad that reports no ids and no name, which every such pad shares. */
+export const UNKNOWN_KEY = 'unknown';
+
 /**
  * The key a pad's settings are remembered by: `vvvv:pppp` in lowercase hex when both ids are
- * known, otherwise `name:` and the trimmed name, otherwise `unknown`. Never a serial number or a
- * MAC address.
+ * known, otherwise `name:` and the trimmed name, otherwise UNKNOWN_KEY. Never a serial number or
+ * a MAC address.
  */
 export function deviceKey(vendor?: number, product?: number, name?: string): string {
   if (vendor !== undefined && product !== undefined) {
@@ -280,7 +283,7 @@ export function deviceKey(vendor?: number, product?: number, name?: string): str
     return `${hex(vendor)}:${hex(product)}`;
   }
   const trimmed = name?.trim();
-  return trimmed ? `name:${trimmed}` : 'unknown';
+  return trimmed ? `name:${trimmed}` : UNKNOWN_KEY;
 }
 
 /**

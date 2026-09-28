@@ -42,7 +42,8 @@
     return testDetails(chosen, chosen && screen.drawn(chosen.info), {
       app: inApp(),
       agent: navigator.userAgent,
-      name: chosen ? nameOf(chosen, controllers) : ''
+      name: chosen ? nameOf(chosen, controllers) : '',
+      known: chosen && screen.recognise(chosen.info)
     });
   });
 
