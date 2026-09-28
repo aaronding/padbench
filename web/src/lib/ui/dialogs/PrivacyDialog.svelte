@@ -14,7 +14,8 @@
     m.privacy_kept_layouts,
     m.privacy_kept_notices,
     m.privacy_kept_keyboard,
-    m.privacy_kept_details
+    m.privacy_kept_details,
+    m.privacy_kept_motions
   ];
 </script>
 

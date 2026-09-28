@@ -22,7 +22,7 @@
   import { advancedOffered, readInAdvancedMode } from '../advanced';
   import { drawnControls } from '../drawn';
   import Icon from '../Icon.svelte';
-  import { nameOf } from '../names';
+  import { controlLabel, nameOf } from '../names';
   import { getScreen, type Tab } from './screen-state.svelte';
 
   let { controller }: { controller: Controller } = $props();
@@ -50,10 +50,7 @@
   const info = $derived(controller.info);
   const drawn = $derived(screen.drawn(info));
   /** A control's label, by its id, as the drawing labels it. */
-  function label(id: string): string {
-    const control = info.buttons.find((b) => b.id === id) ?? info.axes.find((a) => a.id === id);
-    return control ? deviceLabel(control, info, drawn.labels) : id;
-  }
+  const label = (id: string) => controlLabel(info, id, drawn.labels);
 
   const busText = { usb: m.bus_usb, bluetooth: m.bus_bluetooth, dongle: m.bus_dongle } as const;
   const ids = $derived.by(() => {

@@ -5,6 +5,7 @@
 // stay in plain arrays outside reactivity; whatever draws them reads them on its own frame.
 
 import { createContext } from 'svelte';
+import { MotionInput, type MotionFind } from '$lib/model/motions';
 import { SecretSequence } from '$lib/model/secret';
 import { PadStats } from '$lib/model/stats';
 import { TriggerState } from '$lib/model/triggers';
@@ -24,6 +25,7 @@ import type {
   SourceStatus
 } from './contract';
 import { normalizeAxis } from './contract';
+import { MotionLog } from './motion-log.svelte';
 
 /** How long `Controller.samples` counts rows over, in microseconds. */
 const SAMPLES_WINDOW_US = 1_000_000;
@@ -112,6 +114,8 @@ export class Controller {
    * rest, the axes' ranges and the pad's turn. Not reactive; `version` moves on when a press or a
    * bounce changes what the tiles show. */
   readonly stats = new PadStats();
+  /** Watches the directions and attacks for the motion check. Not reactive. */
+  readonly motions = new MotionInput();
   version = $state(0);
   #sticks: Sticks;
   /** Each axis's latest value, normalised, reused for every row. */
@@ -219,6 +223,7 @@ export class Controller {
       return;
     }
     this.stats.press(control, t);
+    this.motions.press(control, t);
     this.version++;
   }
 
@@ -230,10 +235,21 @@ export class Controller {
     for (let i = 0; i < axes.length; i++) values[i] = normalizeAxis(axes[i], row[i + 1]);
     this.stats.range(values);
     const { left, right } = this.#sticks;
-    if (left) this.stats.left.sample(values[left[0]], values[left[1]]);
+    if (left) {
+      this.stats.left.sample(values[left[0]], values[left[1]]);
+      this.motions.stick(values[left[0]], values[left[1]], row[0]);
+    }
     if (right) this.stats.right.sample(values[right[0]], values[right[1]]);
   }
 }
+
+/** The d-pad's buttons, by the direction each gives the motion check. */
+const DPAD: Record<string, 'up' | 'down' | 'left' | 'right' | undefined> = {
+  dpad_up: 'up',
+  dpad_down: 'down',
+  dpad_left: 'left',
+  dpad_right: 'right'
+};
 
 /** Two devices a source reports under one name, which only a number tells apart. */
 function sameName(a: DeviceInfo, b: DeviceInfo): boolean {
@@ -269,10 +285,15 @@ export type Announcement =
       /** The keyboard, read as a controller, which has no name of its own. */
       keyboard: boolean;
     }
-  | { id: number; kind: 'details_shown' | 'details_hidden' };
+  | { id: number; kind: 'details_shown' | 'details_hidden' }
+  | { id: number; kind: 'motion'; find: MotionFind; device: DeviceId };
 
 /** Where the page remembers, in this browser only, that the debugging details are shown. */
 const DETAILS_KEY = 'padbench.details';
+
+/** A motion found is announced at most this often, in milliseconds, so playing does not drown a
+ * screen reader. */
+const MOTION_ANNOUNCE_MS = 2000;
 
 /** Announcements kept in the live region: enough for a snapshot of several pads at once. */
 const ANNOUNCEMENTS_KEPT = 8;
@@ -295,11 +316,15 @@ export class Controllers implements InputSink {
   /** The latest press of any controller: which, and when. A new object each time, so whatever
    * follows presses, such as choosing the pressed controller, sees every one. */
   lastPress: { device: DeviceId; t: Micros } | undefined = $state.raw();
+  /** What the motion check has found. */
+  readonly motions = new MotionLog();
 
   // An index for the sources' calls, never read by a component: `devices` is what they watch.
   // eslint-disable-next-line svelte/prefer-svelte-reactivity
   #byId = new Map<DeviceId, Controller>();
   #announced = 0;
+  /** When a motion was last announced, in page milliseconds. */
+  #motionAnnounced = -Infinity;
   /** Which controller last toggled the details, and when. */
   #toggled: { by: Controller; t: Micros } | undefined;
 
@@ -350,6 +375,21 @@ export class Controllers implements InputSink {
     if (this.announcements.length > ANNOUNCEMENTS_KEPT) this.announcements.shift();
   }
 
+  /** Keeps a motion the check found, and says so, now and then. */
+  #found(controller: Controller, find: MotionFind): void {
+    this.motions.record(controller.info.id, find);
+    const now = performance.now();
+    if (now - this.#motionAnnounced < MOTION_ANNOUNCE_MS) return;
+    this.#motionAnnounced = now;
+    this.announcements.push({
+      id: this.#announced++,
+      kind: 'motion',
+      find,
+      device: controller.info.id
+    });
+    if (this.announcements.length > ANNOUNCEMENTS_KEPT) this.announcements.shift();
+  }
+
   #announce(kind: 'connected' | 'disconnected', controller: Controller): void {
     const { name, reported } = controller.info;
     const xinput = reported?.xinput === true;
@@ -383,8 +423,11 @@ export class Controllers implements InputSink {
     if (!controller) return;
     let pressedAt: Micros | undefined;
     for (const [t, index, value] of batch.buttons) {
+      const id = controller.info.buttons[index].id;
       controller.pressed[index] = value === 1;
-      controller.count(controller.info.buttons[index].id, value === 1, t);
+      const direction = DPAD[id];
+      if (direction) controller.motions.dpad(direction, value === 1, t);
+      controller.count(id, value === 1, t);
       if (value !== 1) continue;
       pressedAt = t;
       if (controller.secret.press(controller.info.buttons[index].id, t)) {
@@ -395,6 +438,8 @@ export class Controllers implements InputSink {
     controller.changeCount = batch.firstChange + batch.buttons.length;
     controller.takeRows(batch.axes);
     controller.takeExtras(batch);
+    controller.motions.facingLeft = this.motions.facingLeft;
+    for (const find of controller.motions.flush()) this.#found(controller, find);
     for (const report of batch.reports ?? []) {
       controller.reports.set(report.id, report);
       controller.recorder?.(report);
