@@ -1,7 +1,7 @@
 <!--
   A controller's axes as the device reports them: each stick as a dot in a square beside its x and
   y, each trigger as a bar beside its value, with the points where it counts as pressed and
-  released, and any other axis as a value. Each value reads as a percentage, which is the same for
+  released, and any other axis as a value; and under each, the lowest and highest it reached. Each value reads as a percentage, which is the same for
   a pad whichever source reads it, with the source's raw value after it, which is not: the app's
   engine gives XInput's integers and the browser the Gamepad API's fractions, each with its own
   sign for up. Values change up to every frame, so they never pass through Svelte: the markup is
@@ -59,6 +59,9 @@
   // and the inner, the dot, down; a trigger's fills its bar.
   const values: (HTMLElement | null)[] = [];
   const movers: (HTMLElement | null)[] = [];
+  /** Where each axis's lowest and highest so far are written, a few times a second. */
+  const ranges: (HTMLElement | null)[] = [];
+  let frames = 0;
   /** Each axis's value as last written, so an axis at rest costs a comparison a frame. */
   const written: number[] = [];
   /** Set when the markup is rebuilt, so the next frame writes every value into it. */
@@ -97,6 +100,20 @@
         mover.style.setProperty('--at', positionText(step));
       }
     }
+    if (frames++ % 6 === 0) drawRanges(count);
+  }
+
+  /** Writes each axis's lowest and highest so far, as its percentage reads, up as positive. */
+  function drawRanges(count: number): void {
+    const { low, high } = controller.stats;
+    for (let i = 0; i < count; i++) {
+      const element = ranges[i];
+      if (!element || low[i] === undefined) continue;
+      const sign = stickYs.has(i) ? -1 : 1;
+      const [a, b] = [low[i] * sign, high[i] * sign].sort((p, q) => p - q);
+      const text = m.axis_range({ low: percent.format(a), high: percent.format(b) });
+      if (element.textContent !== text) element.textContent = text;
+    }
   }
 
   onMount(() => {
@@ -130,10 +147,12 @@
           <div data-axis={x.id}>
             <dt>{m.stick_x()} <span class="raw">{x.raw}</span></dt>
             <dd class="value" bind:this={values[stick.x]}></dd>
+            <dd class="range" bind:this={ranges[stick.x]}></dd>
           </div>
           <div data-axis={y.id}>
             <dt>{m.stick_y()} <span class="raw">{y.raw}</span></dt>
             <dd class="value" bind:this={values[stick.y]}></dd>
+            <dd class="range" bind:this={ranges[stick.y]}></dd>
           </div>
         </dl>
       </figure>
@@ -159,6 +178,7 @@
               <div class="mark release"></div>
             </div>
             <span class="value" bind:this={values[index]}></span>
+            <span class="range" bind:this={ranges[index]}></span>
           </figure>
         {/each}
       </div>
@@ -173,6 +193,7 @@
             <div data-axis={axis.id}>
               <dt class="raw">{axis.raw}</dt>
               <dd class="value" bind:this={values[index]}></dd>
+              <dd class="range" bind:this={ranges[index]}></dd>
             </div>
           {/each}
         </dl>
@@ -194,6 +215,20 @@
   @layer components {
     .readout {
       margin-block-start: 1rem;
+    }
+
+    .range {
+      font-size: 0.8em;
+      color: var(--text-muted);
+    }
+
+    .values .range {
+      grid-column: 1 / -1;
+      margin-block-start: -0.2rem;
+    }
+
+    .range:empty {
+      display: none;
     }
 
     .axes {

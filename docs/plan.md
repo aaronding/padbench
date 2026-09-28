@@ -1131,7 +1131,11 @@ widths, and with each source; this section is what it settled.
 - **No page scroll.** The screen is a grid: the top bar, the toolbar, the stage (the drawing, its
   stick circles and a row of tiles), the details panel beside the stage, and the status bar. Only
   the details panel and dialogs scroll, inside themselves. A very small window, or zoom up to
-  400%, falls back to scrolling the page, as WCAG's reflow rule requires.
+  400%, falls back to scrolling the page, as WCAG's reflow rule requires. Nothing bounces past
+  the page's edges, in a browser or the app.
+- **Still while it reads.** The drawing's size comes from the window alone: the stick circles
+  have a fixed width and the tiles a fixed height, whatever their numbers say, so a press or a
+  moving stick never resizes or moves the drawing.
 - **Three widths.** From 75em the details panel is docked on the right. From 45em to 75em it
   opens over the stage from its button in the toolbar. Below 45em is the phone layout: one
   column, with the drawing, the stick circles and the tiles as an Overview, and tabs along the
@@ -1431,6 +1435,11 @@ rest of the tester (see Milestones).
   live input sets the class `pressed` on it, `--x` and `--y` (−1 to 1) on the element with
   `data-stick` to move a stick or the lever, and `--value` (0 to 1) on a trigger to fill it. No
   transitions: the drawing shows the input as it is.
+- **Fingers on the touchpad.** On a pad with a touchpad, each finger down shows as a dot where
+  it is on the drawn touchpad, which narrows towards the bottom as the drawing does, with a short
+  trail through where it was in the last 150 ms, so a swipe reads as a swipe. It shows wherever
+  the source reads touch: advanced mode and the app, not the Gamepad API. A click of the touchpad
+  lights it as any button.
 - **Moved is not clicked.** A stick or lever off centre (past the deadzone) takes the class
   `moved`, which lights a stick's gate ring and leaves the knob unlit; a stick click lights the
   knob itself. Both can show at once. The lever has no click, so moving it lights its ball's
@@ -1942,8 +1951,11 @@ DualSense. See WebHID: opt-in advanced mode.
       phone layout with its tabs along the bottom. It replaces the tester page's sections, one
       part at a time.
 - [x] The app's own title bar: the top bar, with the window's buttons at its end (see Desktop).
-- [ ] The stage: the drawing with its stick circles, trigger meters, connection and battery, and
+- [x] The stage: the drawing with its stick circles, trigger meters, connection and battery, and
       notices; the tiles; and the details panel's tabs.
+- [x] Fingers moving on a PlayStation pad's touchpad, with their trail (see Controller drawings).
+- [ ] The Timing tab's jitter, longest gap and histogram, from the report times the sources pass
+      on; until then it shows the rate and its average interval.
 - [ ] The dialogs, with About and Privacy at their own addresses and the others closed by Back;
       and the Debug tab behind A B X Y Y B A, which takes over the debugging details.
 - [x] **Icons:** `just icons` generates the app's icons in `desktop/icons/` with `cargo tauri

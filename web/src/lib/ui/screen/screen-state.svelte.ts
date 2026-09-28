@@ -19,8 +19,16 @@ export interface Drawn {
   labels: LabelSet;
 }
 
-/** The phone layout's sections, one at a time above its tabs. */
+/** The phone layout's sections, one at a time above its tabs: the drawing, or the details. */
 export type Section = 'overview' | 'details';
+
+/** The details panel's tabs, in order; Debug only once A B X Y Y B A shows it. */
+export const TABS = ['buttons', 'timing', 'sticks', 'motion', 'device', 'debug'] as const;
+export type Tab = (typeof TABS)[number];
+
+/** The notices a player can hide with "Not now", kept hidden in this browser. */
+export const NOTICES_KEY = 'padbench.notices';
+export type Notice = 'layout' | 'advanced';
 
 type Choices = Record<string, Partial<Drawn>>;
 
@@ -57,6 +65,10 @@ export class Screen {
   panelOpen = $state(true);
   /** The phone layout's section. */
   section: Section = $state('overview');
+  /** The details panel's tab. */
+  tab: Tab = $state('buttons');
+  /** The notices hidden with "Not now". */
+  dismissed: Notice[] = $state([]);
 
   /** The layouts and label sets chosen, by device key. Only choices are kept: a device nobody
    * chose for keeps what its model or vendor gives, which can improve later. */
@@ -70,9 +82,36 @@ export class Screen {
   restore(storage: Pick<Storage, 'getItem'> = localStorage): void {
     try {
       this.#choices = readChoices(storage.getItem(DRAWN_KEY));
+      const hidden: unknown = JSON.parse(storage.getItem(NOTICES_KEY) ?? '[]');
+      if (Array.isArray(hidden)) {
+        this.dismissed = hidden.filter((n): n is Notice => n === 'layout' || n === 'advanced');
+      }
     } catch {
-      // Storage can be blocked; every device is then drawn as its vendor gives.
+      // Storage can be blocked, or hold something else; the defaults stand.
     }
+  }
+
+  /** Whether the player chose how a device is drawn, rather than taking what its vendor gives. */
+  chose(info: Pick<DeviceInfo, 'key'>): boolean {
+    return this.#choices[info.key] !== undefined;
+  }
+
+  /** Hides a notice, in this browser, from now on. */
+  dismiss(notice: Notice, storage: Pick<Storage, 'setItem'> = localStorage): void {
+    if (!this.dismissed.includes(notice)) this.dismissed.push(notice);
+    try {
+      storage.setItem(NOTICES_KEY, JSON.stringify(this.dismissed));
+    } catch {
+      // Hidden for this visit only.
+    }
+  }
+
+  /** Opens a tab of the details: in the panel, which opens where it goes over the stage, and on
+   * a phone as its section. */
+  open(tab: Tab): void {
+    this.tab = tab;
+    this.panelOpen = true;
+    this.section = 'details';
   }
 
   /** How a device is drawn: the player's choice, or a pad with its vendor's labels. */
@@ -107,15 +146,17 @@ export class Screen {
   }
 
   /** Keeps the choice among the devices connected now: a keyboard just switched on is chosen,
-   * since its test area is in its details, and when the chosen device goes, the first one left
-   * is chosen, or none. Any other new device waits in its tab. */
+   * with its Device tab open, where its test area is; and when the chosen device goes, the first
+   * one left is chosen, or none. Any other new device waits in its tab. */
   sync(devices: readonly Controller[]): void {
     const ids = devices.map((c) => c.info.id);
     const added = devices.filter((c) => !this.#known.includes(c.info.id));
     this.#known = ids;
     const keyboard = added.find((c) => c.info.keyboard);
-    if (keyboard) this.choose(keyboard.info.id);
-    else if (this.chosen === undefined || !ids.includes(this.chosen)) this.chosen = ids[0];
+    if (keyboard) {
+      this.choose(keyboard.info.id);
+      this.open('device');
+    } else if (this.chosen === undefined || !ids.includes(this.chosen)) this.chosen = ids[0];
     if (devices.length === 0) this.all = false;
   }
 }

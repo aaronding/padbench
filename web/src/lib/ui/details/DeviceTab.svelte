@@ -1,0 +1,107 @@
+<!--
+  The Device tab (docs/plan.md, Details panel): what the pad is, as far as its source says (its
+  name, connection, ids, battery, and which source reads it); for the keyboard, its test area and
+  key mapping; and what advanced mode and its source measure: the rate, the raw reports, the
+  guided capture, and the way in or out of advanced mode. Its spec sheet, Vibrate and the light
+  test join it with their features.
+-->
+<script lang="ts">
+  import type { Bus, SourceKind } from '$lib/input/contract';
+  import type { Controller } from '$lib/input/controllers.svelte';
+  import { m } from '$lib/paraglide/messages.js';
+  import { getLocale } from '$lib/paraglide/runtime';
+  import AdvancedMode from '../AdvancedMode.svelte';
+  import KeyboardMode from '../KeyboardMode.svelte';
+
+  let { controller, heading }: { controller: Controller; heading: string } = $props();
+
+  const busText: Record<Bus, () => string> = {
+    usb: m.bus_usb,
+    bluetooth: m.bus_bluetooth,
+    dongle: m.bus_dongle,
+    unknown: m.device_connection_unknown
+  };
+
+  const viaText: Record<SourceKind, () => string> = {
+    gamepad: m.via_gamepad,
+    webhid: m.via_webhid,
+    keyboard: m.via_keyboard,
+    engine: m.via_engine
+  };
+
+  const percent = new Intl.NumberFormat(getLocale(), {
+    style: 'percent',
+    maximumFractionDigits: 0
+  });
+  const hex = (n: number) => n.toString(16).padStart(4, '0');
+
+  const info = $derived(controller.info);
+  const battery = $derived.by(() => {
+    const max = info.battery?.max;
+    const state = controller.battery;
+    if (!max || !state) return m.device_battery_unread();
+    const level = percent.format(Math.min(1, state.level / max));
+    return state.status === 'charging' ? m.pad_battery_charging({ level }) : level;
+  });
+</script>
+
+<section>
+  <h3>{m.device_identity()}</h3>
+  <dl>
+    <dt>{m.device_name()}</dt>
+    <dd>{info.name ?? '—'}</dd>
+    <dt>{m.device_connection()}</dt>
+    <dd>{busText[info.bus]()}</dd>
+    <dt>{m.device_ids()}</dt>
+    <dd class="num">
+      {info.vendor !== undefined && info.product !== undefined
+        ? `${hex(info.vendor)}:${hex(info.product)}`
+        : '—'}
+    </dd>
+    <dt>{m.details_battery()}</dt>
+    <dd>{battery}</dd>
+    <dt>{m.device_source()}</dt>
+    <dd>{viaText[info.source]()}</dd>
+  </dl>
+</section>
+
+{#if info.keyboard}
+  <KeyboardMode />
+{/if}
+
+<AdvancedMode {controller} describedBy={heading} />
+
+<style>
+  @layer components {
+    section {
+      display: grid;
+      gap: 8px;
+    }
+
+    h3 {
+      margin: 0;
+      font-size: 11px;
+      font-weight: 650;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    dl {
+      display: grid;
+      grid-template-columns: minmax(7rem, auto) 1fr;
+      gap: 5px 12px;
+      margin: 0;
+      font-size: 13px;
+    }
+
+    dt {
+      color: var(--text-muted);
+    }
+
+    dd {
+      margin: 0;
+      overflow-wrap: anywhere;
+    }
+  }
+</style>

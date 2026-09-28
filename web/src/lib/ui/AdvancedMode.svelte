@@ -13,7 +13,6 @@
 <script lang="ts">
   import type { Bus } from '$lib/input/contract';
   import { getControllers, type Controller } from '$lib/input/controllers.svelte';
-  import { decoderFor } from '$lib/input/hid/decoders';
   import { deviceLabel } from '$lib/model/labels';
   import { advancedReadsOn, decodedBuses, unreported } from '$lib/model/unreported';
   import { getWebHid } from '$lib/input/webhid';
@@ -21,6 +20,7 @@
   import { getLocale } from '$lib/paraglide/runtime';
   import { tick } from 'svelte';
   import { CONTROLLERS_HEADING, focusHeading, headingId } from './headings';
+  import { advancedOffered, readInAdvancedMode } from './advanced';
   import RawReports from './RawReports.svelte';
   import { getScreen } from './screen/screen-state.svelte';
 
@@ -80,25 +80,7 @@
     return { controls, readable: readable.length > 0, everywhere, buses };
   });
 
-  /** The connected devices of this pad's model through `source`. */
-  function sameModel(source: string): number {
-    return controllers.devices.filter(
-      (c) =>
-        c.info.source === source && c.info.vendor === info.vendor && c.info.product === info.product
-    ).length;
-  }
-
-  /**
-   * Offered for a Gamepad API pad padbench decodes, while WebHID reads fewer pads of its model
-   * than the Gamepad API shows. Until the comparison view links the two sources' pads, which of
-   * two identical pads WebHID reads cannot be told, so both keep the offer until both are read.
-   */
-  const offered = $derived.by(() => {
-    const { source, vendor, product } = info;
-    if (controllers.sources.webhid !== 'live' || source !== 'gamepad') return false;
-    if (vendor === undefined || product === undefined || !decoderFor(vendor, product)) return false;
-    return sameModel('webhid') < sameModel('gamepad');
-  });
+  const offered = $derived(advancedOffered(info, controllers));
 
   // Both buttons take themselves away: Read once the pad is read in advanced mode, Stop with the
   // controller it is for. Focus goes to a heading that stays, rather than to the page's start.
@@ -111,13 +93,6 @@
     if (offered || !readButton || document.activeElement !== readButton) return;
     tick().then(() => focusHeading(describedBy));
   });
-
-  function readInAdvancedMode(): void {
-    const { vendor, product } = info;
-    webhid.request([{ vendorId: vendor, productId: product }]).catch(() => {
-      // The browser refused to show its picker; the button stays for another try.
-    });
-  }
 
   function stopAdvancedMode(): void {
     // Read before anything changes: once another controller is chosen, this component is handed
@@ -181,7 +156,7 @@
       <button
         type="button"
         aria-describedby={describedBy}
-        onclick={readInAdvancedMode}
+        onclick={() => readInAdvancedMode(webhid, info)}
         bind:this={readButton}
       >
         {m.advanced_read()}

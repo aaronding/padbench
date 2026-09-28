@@ -3,7 +3,7 @@
   in, only there and only while it has focus, so the page's own keyboard navigation keeps working
   (Escape leaves it); and the key mapping, everywhere. The toggle ends the controller tabs
   (KeyboardToggle.svelte), and in the app the notice that the engine captures keys is on the
-  stage (KeyboardCapture.svelte). See docs/plan.md, Keyboard source.
+  stage (screen/Notices.svelte). See docs/plan.md, Keyboard source.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';

@@ -2,7 +2,8 @@
   The controller drawing, driven by one controller's input: presses light its buttons, triggers
   fill with their pull and light past the press point, and sticks move, their gate ring lit while
   off centre. On an arcade stick the lever moves with the d-pad, and on the boards and a fight pad
-  the direction reads in numpad notation. The layout and the label set come from the screen: the
+  the direction reads in numpad notation. On a touchpad, each finger shows where it is, trailing
+  where it just was, from a source that reads touch. The layout and the label set come from the screen: the
   player's choice for this device, or until then a pad, with the set its vendor gives
   (model/labels.ts). Layout detection comes later (docs/plan.md, milestone 8).
 
@@ -60,6 +61,88 @@
     lever: { el: HTMLElement; x: number; y: number; moved: boolean } | undefined;
     /** Where the direction reads in numpad notation. */
     readouts: { el: Element; digit: number }[];
+    /** The touchpad's fingers, where the drawing has a touchpad and the device reads touch. */
+    touch: Touch | undefined;
+  }
+
+  /** A finger drawn on the touchpad: the contact it follows, and where it has just been. */
+  interface Finger {
+    el: SVGGElement;
+    tip: SVGCircleElement;
+    trail: SVGPolylineElement;
+    id: number;
+    path: { x: number; y: number; at: number }[];
+  }
+
+  /** The touchpad's box in the drawing, how far it narrows towards the bottom, the touch
+   * surface's range, and its fingers. */
+  interface Touch {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    narrow: number;
+    rangeX: number;
+    rangeY: number;
+    fingers: Finger[];
+  }
+
+  /** How long a finger's trail lasts, in milliseconds. */
+  const TRAIL_MS = 150;
+
+  function touchOf(info: DeviceInfo): Touch | undefined {
+    const group = root.querySelector<SVGGElement>('[data-fingers]');
+    if (!group || !info.touch) return undefined;
+    const n = (name: string) => Number(group.dataset[name]);
+    return {
+      x: n('x'),
+      y: n('y'),
+      width: n('width'),
+      height: n('height'),
+      narrow: n('narrow'),
+      rangeX: Math.max(1, info.touch.width - 1),
+      rangeY: Math.max(1, info.touch.height - 1),
+      fingers: [...group.querySelectorAll<SVGGElement>('[data-finger]')].map((el) => ({
+        el,
+        tip: el.querySelector('circle')!,
+        trail: el.querySelector('polyline')!,
+        id: -1,
+        path: []
+      }))
+    };
+  }
+
+  /** Moves the fingers to the contacts down now, `[id, x, y]` each, and trims their trails. */
+  function drawFingers(touch: Touch, contacts: readonly number[] | undefined, now: number): void {
+    touch.fingers.forEach((finger, i) => {
+      const id = contacts?.[i * 3] ?? -1;
+      if (id < 0) {
+        if (finger.id >= 0) {
+          finger.id = -1;
+          finger.path = [];
+          finger.el.setAttribute('visibility', 'hidden');
+        }
+        return;
+      }
+      // A new finger starts a new trail.
+      if (id !== finger.id) {
+        finger.id = id;
+        finger.path = [];
+        finger.el.setAttribute('visibility', 'visible');
+      }
+      const across = Math.min(1, Math.max(0, contacts![i * 3 + 1] / touch.rangeX));
+      const down = Math.min(1, Math.max(0, contacts![i * 3 + 2] / touch.rangeY));
+      // The pad narrows towards the bottom, and so does the surface drawn.
+      const inset = touch.narrow * down;
+      const x = touch.x + inset + across * (touch.width - 2 * inset);
+      const y = touch.y + down * touch.height;
+      const last = finger.path.at(-1);
+      if (!last || last.x !== x || last.y !== y) finger.path.push({ x, y, at: now });
+      while (finger.path.length > 1 && now - finger.path[0].at > TRAIL_MS) finger.path.shift();
+      finger.tip.setAttribute('cx', String(x));
+      finger.tip.setAttribute('cy', String(y));
+      finger.trail.setAttribute('points', finger.path.map((p) => `${p.x},${p.y}`).join(' '));
+    });
   }
 
   /** The d-pad's buttons, if the device has all four. */
@@ -84,7 +167,8 @@
       readouts: [...root.querySelectorAll('[data-readout="numpad"]')].map((el) => ({
         el,
         digit: 5
-      }))
+      })),
+      touch: touchOf(info)
     };
     info.buttons.forEach((button, index) => {
       const el = find(`[data-control="${button.id}"]`);
@@ -117,7 +201,7 @@
   });
 
   onMount(() => {
-    let frame = requestAnimationFrame(function draw() {
+    let frame = requestAnimationFrame(function draw(now) {
       frame = requestAnimationFrame(draw);
       const { info, pressed, triggers, axes } = controller;
       // A new description (a `changed` with other controls) means other parts.
@@ -165,6 +249,7 @@
         part.moved = moved;
         part.el.classList.toggle('moved', moved);
       }
+      if (parts.touch) drawFingers(parts.touch, controller.touch, now);
       const dpad = parts.dpad;
       if (!dpad) return;
       const up = pressed[dpad.up] === true;

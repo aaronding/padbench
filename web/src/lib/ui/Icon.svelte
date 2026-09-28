@@ -13,7 +13,11 @@
     overview: 'M2 2h5v5H2zM9 2h5v5H9zM2 9h5v5H2zM9 9h5v5H9z',
     panel: 'M1.5 2.5h13v11h-13zM10 2.5v11',
     details: 'M2 3.5h2M6 3.5h8M2 8h2M6 8h8M2 12.5h2M6 12.5h8',
-    debug: 'M5.5 2.5 2 8l3.5 5.5M10.5 2.5 14 8l-3.5 5.5'
+    debug: 'M5.5 2.5 2 8l3.5 5.5M10.5 2.5 14 8l-3.5 5.5',
+    timing: 'M1 8h3l2-5 3 10 2-5h4',
+    sticks: 'M8 1.5 14.5 8 8 14.5 1.5 8zM9.5 6.5h1v1h-1z',
+    motion: 'M1.5 9.5 8 6l6.5 3.5M8 1.5v4.5M5 14.5h6M2 12a8 8 0 0 1 12 0',
+    device: 'M3 4.5h10l2 7-3 1-2-2.5H6L4 12.5l-3-1z'
   } as const;
 
   export type IconName = keyof typeof PATHS;

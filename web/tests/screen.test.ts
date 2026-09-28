@@ -179,7 +179,7 @@ test('the layout and labels chosen for a pad draw it so, and are kept for it', a
   await connect(page, [DUALSENSE]);
   const drawing = page.locator('.stage .pad-drawing');
   await expect(drawing).toHaveAttribute('data-layout', 'pad');
-  await expect(page.locator('li[data-control="south"] .label')).toHaveText('✕');
+  await expect(page.locator('tr[data-control="south"] .label')).toHaveText('✕');
 
   // An arcade stick: the d-pad moves the lever, whose ball reads the direction in numpad
   // notation.
@@ -200,7 +200,7 @@ test('the layout and labels chosen for a pad draw it so, and are kept for it', a
     'aria-pressed',
     'true'
   );
-  await expect(page.locator('li[data-control="south"] .label')).toHaveText('A');
+  await expect(page.locator('tr[data-control="south"] .label')).toHaveText('A');
 
   // A layout that prints its own letters has no label set to choose.
   await page.getByRole('combobox', { name: 'Layout' }).selectOption('retro');
@@ -211,7 +211,7 @@ test('the layout and labels chosen for a pad draw it so, and are kept for it', a
   await page.reload();
   await connect(page, [DUALSENSE]);
   await expect(drawing).toHaveAttribute('data-layout', 'arcade');
-  await expect(page.locator('li[data-control="south"] .label')).toHaveText('A');
+  await expect(page.locator('tr[data-control="south"] .label')).toHaveText('A');
 });
 
 for (const [name, width, height] of [
@@ -262,7 +262,7 @@ test('a phone shows the drawing or the details, by the tabs along the bottom', a
   await expect(page.locator('.stage .live-pad')).toBeVisible();
   await expect(page.getByRole('complementary', { name: 'Details' })).toBeHidden();
 
-  await sections.getByRole('button', { name: 'Details' }).click();
+  await sections.getByRole('button', { name: 'Device' }).click();
   await expect(page.getByRole('complementary', { name: 'Details' })).toBeVisible();
   // The toolbar's pickers are in the details.
   await expect(page.getByRole('combobox', { name: 'Layout' })).toBeVisible();
@@ -334,4 +334,41 @@ test("in the app, the top bar is the window's title bar", async ({ page }) => {
     'toggle_maximize',
     'close'
   ]);
+});
+
+test('a pad drawn by a guess says so, and "Not now" hides it from then on', async ({ page }) => {
+  await fakeGamepads(page);
+  await page.goto('/');
+  // HORI's vendor id: padbench cannot tell its pads apart yet, so the pad drawing is a guess.
+  await connect(page, ['Wireless Controller (STANDARD GAMEPAD Vendor: 0f0d Product: 00c1)']);
+  const notice = page.locator('[data-notice="layout"]');
+  await expect(notice).toHaveText(/Drawn as a pad with Xbox labels\. Not right\?/);
+
+  // Change layout goes to the layout picker.
+  await notice.getByRole('button', { name: 'Change layout' }).click();
+  await expect(page.getByRole('combobox', { name: 'Layout' })).toBeFocused();
+
+  await notice.getByRole('button', { name: 'Not now' }).click();
+  await expect(notice).toHaveCount(0);
+  await page.reload();
+  await connect(page, ['Wireless Controller (STANDARD GAMEPAD Vendor: 0f0d Product: 00c1)']);
+  await expect(chosen(page)).toBeVisible();
+  await expect(page.locator('[data-notice]')).toHaveCount(0);
+});
+
+test('a pad of a known family, or one the player chose a drawing for, has no such notice', async ({
+  page
+}) => {
+  await fakeGamepads(page);
+  await page.goto('/');
+  await connect(page, [
+    DUALSENSE,
+    'Wireless Controller (STANDARD GAMEPAD Vendor: 0f0d Product: 00c1)'
+  ]);
+  await expect(chosen(page)).toHaveText('DualSense Wireless Controller');
+  await expect(page.locator('[data-notice="layout"]')).toHaveCount(0);
+  await tabs(page).nth(1).click();
+  await expect(page.locator('[data-notice="layout"]')).toBeVisible();
+  await page.getByRole('combobox', { name: 'Layout' }).selectOption('fight-pad');
+  await expect(page.locator('[data-notice="layout"]')).toHaveCount(0);
 });

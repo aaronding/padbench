@@ -291,3 +291,58 @@ describe('Controllers, the latest press', () => {
     expect(controllers.lastPress).not.toBe(first);
   });
 });
+
+describe('Controllers, what is measured as the pad is used', () => {
+  // A pad with a button, a trigger and a left stick, read through the engine.
+  const pad: DeviceInfo = {
+    ...info,
+    axes: [
+      ...info.axes,
+      { id: 'leftx', raw: 'sThumbLX', min: -32768, max: 32767, center: 0, inverted: false },
+      { id: 'lefty', raw: 'sThumbLY', min: -32768, max: 32767, center: 0, inverted: false }
+    ]
+  };
+  const still: DeviceState = { t: 0, held: [], axes: [0, 0, 0], changeCount: 0 };
+
+  it('counts presses of buttons and triggers, and a bounce, and moves the version on', () => {
+    const controllers = new Controllers();
+    controllers.connected(pad, still);
+    const controller = controllers.devices[0];
+    controllers.input({
+      device: pad.id,
+      firstChange: 0,
+      buttons: [
+        [1_000, 0, 1],
+        [50_000, 0, 0],
+        [54_000, 0, 1]
+      ],
+      axes: [
+        [60_000, 200, 0, 0],
+        [70_000, 0, 0, 0]
+      ]
+    });
+    expect(controller.stats.presses.get('south')).toBe(2);
+    expect(controller.stats.presses.get('left_trigger')).toBe(1);
+    expect(controller.stats.chatter).toEqual([{ control: 'south', gapUs: 4_000, t: 54_000 }]);
+    expect(controller.version).toBe(3);
+  });
+
+  it('traces each stick and each axis from every row', () => {
+    const controllers = new Controllers();
+    controllers.connected(pad, still);
+    const controller = controllers.devices[0];
+    controllers.input({
+      device: pad.id,
+      firstChange: 0,
+      buttons: [],
+      axes: [
+        [1_000, 0, 32767, 0],
+        [2_000, 0, 0, 0]
+      ]
+    });
+    expect(controller.stats.left.covered()).toBeGreaterThan(0);
+    expect(controller.stats.left.rest()?.offset).toBe(0);
+    expect(controller.stats.high[1]).toBe(1);
+    expect(controller.stats.low[1]).toBe(0);
+  });
+});

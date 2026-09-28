@@ -54,6 +54,7 @@
     <select
       id="{id}-layout"
       class="pick"
+      data-layout-picker
       value={drawn.layout}
       onchange={(event) => screen.setDrawn(info, { layout: event.currentTarget.value as Layout })}
     >

@@ -6,6 +6,7 @@
 
 import { createContext } from 'svelte';
 import { SecretSequence } from '$lib/model/secret';
+import { PadStats } from '$lib/model/stats';
 import { TriggerState } from '$lib/model/triggers';
 import type {
   AxisRow,
@@ -22,6 +23,7 @@ import type {
   SourceKind,
   SourceStatus
 } from './contract';
+import { normalizeAxis } from './contract';
 
 /** How long `Controller.samples` counts rows over, in microseconds. */
 const SAMPLES_WINDOW_US = 1_000_000;
@@ -51,6 +53,25 @@ class RowCount {
     this.#counted = 0;
   }
 }
+
+/** Where a device's sticks are among its axes: each stick's x and y, by index. */
+interface Sticks {
+  left?: [x: number, y: number];
+  right?: [x: number, y: number];
+}
+
+function sticksOf(info: DeviceInfo): Sticks {
+  const sticks: Sticks = {};
+  for (const side of ['left', 'right'] as const) {
+    const x = info.axes.findIndex((axis) => axis.id === `${side}x`);
+    const y = info.axes.findIndex((axis) => axis.id === `${side}y`);
+    if (x >= 0 && y >= 0) sticks[side] = [x, y];
+  }
+  return sticks;
+}
+
+/** A raw 16-bit motion value's share of the sensor's full scale. */
+const FULL_SCALE = 32768;
 
 /** One connected device as the UI sees it. */
 export class Controller {
@@ -87,6 +108,14 @@ export class Controller {
   readonly number: number;
   /** Watches this pad's presses for the sequence that shows the details. Not reactive. */
   readonly secret = new SecretSequence();
+  /** What padbench measures of the pad as it is used: presses, chatter, the sticks' reach and
+   * rest, the axes' ranges and the pad's turn. Not reactive; `version` moves on when a press or a
+   * bounce changes what the tiles show. */
+  readonly stats = new PadStats();
+  version = $state(0);
+  #sticks: Sticks;
+  /** Each axis's latest value, normalised, reused for every row. */
+  #normalised: number[] = [];
   /** The triggers as every axis row moves them, which `triggers` follows. Not reactive. */
   #triggerState: TriggerState;
   /** Set when input went missing: even when only axis rows were lost, they may have held a
@@ -99,6 +128,7 @@ export class Controller {
   constructor(info: DeviceInfo, state: DeviceState, number: number) {
     this.number = number;
     this.info = $state.raw(info);
+    this.#sticks = sticksOf(info);
     this.pressed = $state(heldButtons(info, state));
     this.#triggerState = new TriggerState(info.axes, state.axes);
     this.triggers = $state(pressedTriggers(info, this.#triggerState));
@@ -118,6 +148,7 @@ export class Controller {
    * resting between the thresholds keeps what it was, unless input was lost before the state. */
   reset(info: DeviceInfo, state: DeviceState): void {
     this.info = info;
+    this.#sticks = sticksOf(info);
     this.pressed = heldButtons(info, state);
     const previous = this.#lost ? undefined : this.#triggerState;
     this.#lost = false;
@@ -141,10 +172,11 @@ export class Controller {
   /** Takes a batch's axis rows. Each row moves the triggers, so a pull too short to outlast a
    * batch still counts; only the last is kept as the axes' latest values. */
   takeRows(rows: readonly AxisRow[]): void {
-    for (const row of rows) if (this.#triggerState.sample(row, 1)) this.#syncTriggers();
+    for (const row of rows) if (this.#triggerState.sample(row, 1)) this.#syncTriggers(row[0]);
     for (const row of rows) {
       const perSecond = this.#axisRows.count(row[0]);
       if (perSecond !== undefined) this.samples = perSecond;
+      this.#trace(row);
     }
     const last = rows[rows.length - 1];
     if (last) for (let i = 1; i < last.length; i++) this.axes[i - 1] = last[i];
@@ -157,21 +189,49 @@ export class Controller {
     if (touch) this.touch = touch.slice(1);
     const motion = batch.motion;
     if (motion && motion.length > 0) {
+      const range = this.info.motion?.gyroRange;
       for (const row of motion) {
         const perSecond = this.#motionRows.count(row[0]);
         if (perSecond !== undefined) this.motionSamples = perSecond;
+        // The gyroscope's y turns about the axis gravity is on while the pad lies flat.
+        if (range) this.stats.turn((row[2] * range) / FULL_SCALE, row[0]);
       }
       this.motion = motion[motion.length - 1].slice(1);
     }
     if (batch.battery) this.battery = { level: batch.battery.level, status: batch.battery.status };
   }
 
-  /** Writes the triggers that flipped, and only those, to the reactive state. */
-  #syncTriggers(): void {
+  /** Writes the triggers that flipped at `t`, and only those, to the reactive state, and counts
+   * them as presses and releases. */
+  #syncTriggers(t: Micros): void {
     const { axes, pressed } = this.#triggerState;
     for (let i = 0; i < axes.length; i++) {
-      if (this.triggers[axes[i]] !== pressed[i]) this.triggers[axes[i]] = pressed[i];
+      if (this.triggers[axes[i]] === pressed[i]) continue;
+      this.triggers[axes[i]] = pressed[i];
+      this.count(this.info.axes[axes[i]].id, pressed[i], t);
     }
+  }
+
+  /** Counts a control's press or release at `t`. */
+  count(control: string, down: boolean, t: Micros): void {
+    if (!down) {
+      this.stats.release(control, t);
+      return;
+    }
+    this.stats.press(control, t);
+    this.version++;
+  }
+
+  /** Traces one axis row: every axis's range, and each stick's reach and rest. */
+  #trace(row: AxisRow): void {
+    const { axes } = this.info;
+    const values = this.#normalised;
+    values.length = axes.length;
+    for (let i = 0; i < axes.length; i++) values[i] = normalizeAxis(axes[i], row[i + 1]);
+    this.stats.range(values);
+    const { left, right } = this.#sticks;
+    if (left) this.stats.left.sample(values[left[0]], values[left[1]]);
+    if (right) this.stats.right.sample(values[right[0]], values[right[1]]);
   }
 }
 
@@ -324,6 +384,7 @@ export class Controllers implements InputSink {
     let pressedAt: Micros | undefined;
     for (const [t, index, value] of batch.buttons) {
       controller.pressed[index] = value === 1;
+      controller.count(controller.info.buttons[index].id, value === 1, t);
       if (value !== 1) continue;
       pressedAt = t;
       if (controller.secret.press(controller.info.buttons[index].id, t)) {

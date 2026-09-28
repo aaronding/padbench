@@ -1,0 +1,18 @@
+// Which of a device's controls its drawing shows, in the order the screen lists controls: the
+// ones the Seen tile counts. A control the drawing lacks, such as a numbered button, is listed in
+// the Buttons tab all the same.
+
+import type { DeviceInfo } from '$lib/input/contract';
+import type { LabelSet } from '$lib/model/controls';
+import { shownControls, type ShownControl } from '$lib/model/labels';
+import { PADDLES, shownControls as drawnOn, type Layout } from './pad/layouts';
+
+export function drawnControls(
+  info: Pick<DeviceInfo, 'buttons' | 'axes'>,
+  layout: Layout,
+  labels: LabelSet
+): ShownControl[] {
+  const paddles = PADDLES.filter((id) => info.buttons.some((button) => button.id === id));
+  const drawn = new Set<string>(drawnOn(layout, labels, paddles));
+  return shownControls(info).filter(({ control }) => drawn.has(control.id));
+}

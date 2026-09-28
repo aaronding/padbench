@@ -6,6 +6,14 @@
     box-sizing: border-box;
   }
 
+  /* No bounce past the page's edges: the screen fills the window, and in the app, whose
+     WebView bounces on a touchpad as a browser tab does, it would move the whole window's
+     contents. */
+  html,
+  body {
+    overscroll-behavior: none;
+  }
+
   html {
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
