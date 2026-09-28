@@ -1246,8 +1246,12 @@ Its tabs, in order:
 
 - **Buttons:** every control with seen, presses and chatter, which is also the screen reader's
   view of the drawing (see Accessibility).
-- **Timing:** the polling rate, with the average interval, jitter (p99 − median), the longest gap
-  and a histogram; why padbench shows no latency figure; and every chatter bounce.
+- **Timing:** the polling rate, with the average interval, and from the latest 2,000 intervals
+  between reports the median, jitter (p99 − median), the longest gap and a histogram; why padbench
+  shows no latency figure; and every chatter bounce. The intervals need every report's time:
+  WebHID passes each one on, and the engine's full stream does, so the tab asks the engine for it
+  while open and gives the thinned stream back after. The Gamepad API gives none, and an XInput
+  pad's state changes are not reports.
 - **Sticks:** each axis live, with ticks at the lowest and highest it reached, and the triggers.
 - **Motion:** a larger 3D pad with Recentre, the gyro in °/s and the accelerometer in g, and the
   gyro's drift at rest.
@@ -1997,8 +2001,9 @@ DualSense. See WebHID: opt-in advanced mode.
 - [x] The stage: the drawing with its stick circles, trigger meters, connection and battery, and
       notices; the tiles; and the details panel's tabs.
 - [x] Fingers moving on a PlayStation pad's touchpad, with their trail (see Controller drawings).
-- [ ] The Timing tab's jitter, longest gap and histogram, from the report times the sources pass
-      on; until then it shows the rate and its average interval.
+- [x] The Timing tab's jitter, longest gap and histogram, from the report times the sources pass
+      on: every report through WebHID, and the engine's full stream, which the tab asks for
+      while it is open.
 - [x] The dialogs, with About and Privacy at their own addresses and the others closed by Back;
       and the Debug tab behind A B X Y Y B A, which takes over the debugging details.
 - [x] **Icons:** `just icons` generates the app's icons in `desktop/icons/` with `cargo tauri
