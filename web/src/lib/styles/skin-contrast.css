@@ -1,0 +1,34 @@
+/* The High contrast skin (docs/plan.md, Mode and skins): the same meaning tokens, with plain
+   black and white grounds, edges in the text colour and muted text barely muted, in light and
+   dark alike. It is on while <html> has data-skin="contrast", which static/mode.js puts there
+   before the first paint. Components never know it exists. */
+@layer tokens {
+  :root[data-skin='contrast'] {
+    --bg: light-dark(var(--white), var(--black));
+    --surface: light-dark(var(--white), var(--black));
+    --surface-raised: light-dark(var(--white), #0d0d0d);
+    --border: light-dark(var(--black), var(--white));
+    --border-subtle: light-dark(#333333, #b3b3b3);
+    --text: light-dark(var(--black), var(--white));
+    --text-muted: light-dark(#1a1a1a, #e0e0e0);
+    --accent: light-dark(#00594f, #d2c4ff);
+    --accent-fill: light-dark(#62ddcf, #d2c4ff);
+    --on-accent: light-dark(var(--black), var(--black));
+    --accent-text: light-dark(#00463f, #e1d7ff);
+    --accent-soft: light-dark(#c8f3ee, #3a2f5c);
+    --focus: light-dark(var(--black), var(--white));
+    --good: light-dark(#1d3796, #9df0cc);
+    --warn: light-dark(#4d3000, #ffd27a);
+    --bad: light-dark(#8e0f42, #ff9aad);
+    --pad-body: light-dark(var(--white), var(--black));
+    --pad-edge: light-dark(var(--black), var(--white));
+    --pad-button: light-dark(var(--white), #1f1f1f);
+    --pad-label: light-dark(var(--black), var(--white));
+    --pad-lit: var(--accent-fill);
+    --pad-lit-label: var(--black);
+    --scrim: light-dark(
+      color-mix(in oklab, var(--black), transparent 55%),
+      color-mix(in oklab, var(--black), transparent 30%)
+    );
+  }
+}

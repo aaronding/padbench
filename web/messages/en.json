@@ -441,5 +441,7 @@
   "feedback_yourself_note": "Copy the details, then write to:",
   "feedback_send": "Send feedback",
   "feedback_subject": "PadBench feedback: {category}",
-  "feedback_reply_to": "Reply to: {email}"
+  "feedback_reply_to": "Reply to: {email}",
+  "skin_contrast": "High contrast",
+  "privacy_kept_skin": "High contrast, once you turn it on."
 }
