@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { faceUp, onPad, outlineOf, turner } from './pad3d';
+import { accelArrow, faceUp, onPad, outlineOf, turner, turningArc, GYRO_AXES } from './pad3d';
 
 describe('the 3D pad', () => {
   it('has an outline that is its own mirror, for each label set', () => {
@@ -29,5 +29,33 @@ describe('the 3D pad', () => {
     expect(rolled([1, 0, 0])[2]).toBeGreaterThan(0);
     const turned = turner(0, 0, 180);
     expect(turned([1, 0, 0])[0]).toBeCloseTo(-1);
+  });
+
+  it('points the accelerometer arrow down at rest, and stretches it as the pad is pushed', () => {
+    // At rest the sensor reads 1 g up out of the face.
+    const [x, y, z] = accelArrow([0, 1, 0]);
+    expect([x, y].map((v) => Math.abs(v))).toEqual([0, 0]);
+    expect(z).toBeCloseTo(-0.45);
+    const pushed = accelArrow([0, 2, 0]);
+    expect(Math.hypot(...pushed)).toBeCloseTo(0.9);
+    expect(Math.hypot(...accelArrow([0, 9, 0]))).toBeCloseTo(0.45 * 2.5);
+  });
+
+  it('sweeps a turning arrow round its axis, further the faster, each way by the sign', () => {
+    const { axis, radius } = GYRO_AXES[1];
+    const slow = turningArc(axis, radius, 50);
+    const fast = turningArc(axis, radius, 200);
+    // Every point lies on the circle square to the axis.
+    for (const p of fast) {
+      expect(Math.hypot(...p)).toBeCloseTo(radius);
+      expect(p[0] * axis[0] + p[1] * axis[1] + p[2] * axis[2]).toBeCloseTo(0);
+    }
+    const angle = (points: number[][]) => {
+      const [a, b] = [points[0], points.at(-1)!];
+      return Math.acos((a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / radius ** 2);
+    };
+    expect(angle(fast)).toBeGreaterThan(angle(slow));
+    const back = turningArc(axis, radius, -50);
+    expect(back.at(-1)).not.toEqual(slow.at(-1));
   });
 });
