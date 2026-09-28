@@ -10,6 +10,7 @@
   import FeedbackDialog from './FeedbackDialog.svelte';
   import MotionsDialog from './MotionsDialog.svelte';
   import PrivacyDialog from './PrivacyDialog.svelte';
+  import SettingsDialog from './SettingsDialog.svelte';
   import SourcesDialog from './SourcesDialog.svelte';
 
   const open = $derived(openDialogOf(page));
@@ -22,3 +23,4 @@
 <SourcesDialog open={open === 'source'} onclose={close} />
 <MotionsDialog open={open === 'motions'} onclose={close} />
 <AppDialog open={open === 'app'} onclose={close} />
+<SettingsDialog open={open === 'settings'} onclose={close} />
