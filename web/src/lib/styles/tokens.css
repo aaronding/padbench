@@ -1,0 +1,108 @@
+/* padbench's colour tokens, in two layers (see docs/plan.md, Styling). Seed tokens are a few raw
+   colours per mode; meaning tokens, which components use, are mixed from the seeds with
+   light-dark() and color-mix(), so changing a seed recolours its whole mode. The mode sets only
+   color-scheme: light dark by default, following the system, or the saved choice, which
+   static/mode.js puts on <html> as data-mode before the first paint. Needs Chrome 123, Safari
+   17.5 or Firefox 120. */
+@layer tokens {
+  :root {
+    --black: #000000;
+    --white: #ffffff;
+    --purple: #baa4ff;
+    /* Light mode's accent, teal, in two tones: a line tone for underlines, borders and traces,
+       and a much lighter fill for buttons and pressed controls, which carry dark text. */
+    --light-line: #0e9788;
+    --light-fill: #62ddcf;
+    --dark-ground: color-mix(in oklab, #0b0b0b, var(--purple) 4%);
+    --dark-ink: color-mix(in oklab, #f2f2f2, var(--purple) 4%);
+    --light-ground: var(--white);
+    --light-ink: color-mix(in oklab, #141414, var(--light-line) 5%);
+    --dark-good: #74e8b8;
+    --dark-warn: #f2b53a;
+    --dark-bad: #f0607a;
+    --light-good: #3150c4;
+    --light-warn: #704600;
+    --light-bad: #c0185c;
+    --dark-direction: #8f2621;
+    --light-direction: #96211b;
+
+    --bg: light-dark(
+      color-mix(in oklab, var(--light-ground), var(--light-ink) 4%),
+      var(--dark-ground)
+    );
+    --surface: light-dark(
+      var(--light-ground),
+      color-mix(in oklab, var(--dark-ground), var(--dark-ink) 6%)
+    );
+    --surface-raised: light-dark(
+      var(--light-ground),
+      color-mix(in oklab, var(--dark-ground), var(--dark-ink) 11%)
+    );
+    --border: light-dark(
+      color-mix(in oklab, var(--light-ground), var(--light-ink) 46%),
+      color-mix(in oklab, var(--dark-ground), var(--dark-ink) 50%)
+    );
+    --border-subtle: light-dark(
+      color-mix(in oklab, var(--light-ground), var(--light-ink) 12%),
+      color-mix(in oklab, var(--dark-ground), var(--dark-ink) 16%)
+    );
+    --text: light-dark(var(--light-ink), var(--dark-ink));
+    --text-muted: light-dark(
+      color-mix(in oklab, var(--light-ink), var(--light-ground) 30%),
+      color-mix(in oklab, var(--dark-ink), var(--dark-ground) 30%)
+    );
+    --accent: light-dark(var(--light-line), var(--purple));
+    --accent-fill: light-dark(var(--light-fill), var(--purple));
+    --on-accent: light-dark(var(--light-ink), var(--dark-ground));
+    /* The accent as text: light mode's line tone, darkened just enough for small text on white. */
+    --accent-text: light-dark(
+      color-mix(in oklab, var(--light-line), var(--light-ink) 30%),
+      var(--purple)
+    );
+    --accent-soft: light-dark(
+      color-mix(in oklab, var(--light-ground), var(--light-fill) 30%),
+      color-mix(in oklab, var(--dark-ground), var(--purple) 20%)
+    );
+    --focus: light-dark(
+      color-mix(in oklab, var(--light-line), var(--light-ink) 35%),
+      color-mix(in oklab, var(--purple), var(--dark-ink) 45%)
+    );
+    --good: light-dark(var(--light-good), var(--dark-good));
+    --warn: light-dark(var(--light-warn), var(--dark-warn));
+    --bad: light-dark(var(--light-bad), var(--dark-bad));
+    --pad-body: light-dark(
+      var(--light-ground),
+      color-mix(in oklab, var(--dark-ground), var(--dark-ink) 14%)
+    );
+    --pad-edge: light-dark(
+      color-mix(in oklab, var(--light-ground), var(--light-ink) 34%),
+      color-mix(in oklab, var(--dark-ground), var(--black) 45%)
+    );
+    --pad-button: light-dark(
+      color-mix(in oklab, var(--light-ground), var(--light-ink) 6%),
+      color-mix(in oklab, var(--dark-ground), var(--dark-ink) 24%)
+    );
+    --pad-label: light-dark(var(--light-ink), var(--dark-ink));
+    --pad-lit: light-dark(var(--light-fill), var(--purple));
+    --pad-lit-label: light-dark(var(--black), var(--dark-ground));
+    --pad-direction: light-dark(var(--light-direction), var(--dark-direction));
+    --pad-direction-label: light-dark(var(--light-ground), var(--dark-ink));
+    --scrim: light-dark(
+      color-mix(in oklab, var(--light-ink), transparent 60%),
+      color-mix(in oklab, var(--black), transparent 35%)
+    );
+    --shadow: light-dark(
+      color-mix(in oklab, var(--light-ink), transparent 88%),
+      color-mix(in oklab, var(--black), transparent 55%)
+    );
+  }
+  :root {
+    color-scheme: light dark;
+  }
+  :root[data-mode='dark'] {
+    color-scheme: dark;
+  }
+  :root[data-mode='light'] {
+    color-scheme: light;
+  }
+}

@@ -437,8 +437,9 @@ padbench/
                         in one thin adapter; its wrangler.jsonc also serves web/build as static
                         assets, with run_worker_first for /api/*
   shared/               files more than one project uses, which none of them owns
-    logo.svg            the logo mark, drawn once; just icons makes the app's icons and the
-                        website's favicons from it
+    brand/              the logo, drawn once, its plain version for 16 pixels, and the name;
+                        just icons makes the app's icons, the website's favicons and the top
+                        bar's copies from them
     protocol/           sample engine messages both the TypeScript and C# tests must parse;
                         invalid/messages/ and invalid/commands/ hold lines each side must reject
     fixtures/           hid/<vid-pid>-<bus>/, reports captured from real pads, with a README
@@ -1931,7 +1932,7 @@ DualSense. See WebHID: opt-in advanced mode.
       notices; the tiles; and the details panel's tabs.
 - [ ] The dialogs, with About and Privacy at their own addresses and the others closed by Back;
       and the Debug tab behind A B X Y Y B A, which takes over the debugging details.
-- [ ] **Icons:** `just icons` generates the app's icons in `desktop/icons/` with `cargo tauri
+- [x] **Icons:** `just icons` generates the app's icons in `desktop/icons/` with `cargo tauri
       icon`, and the website's favicons (a `favicon.ico`, and 32, 180, 192 and 512 pixels) in
       `web/static/`, from `shared/brand/logo.svg`, with the 16-pixel sizes from `logo-16.svg`.
       Everything it writes is committed, so the app and the website each build from their own

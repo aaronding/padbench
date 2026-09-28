@@ -1,0 +1,49 @@
+/* The page's defaults, from the meaning tokens alone. */
+@layer base {
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font:
+      14px/1.4 system-ui,
+      -apple-system,
+      'Segoe UI',
+      Roboto,
+      'Noto Sans',
+      sans-serif;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  a {
+    color: var(--accent-text);
+  }
+
+  /* A browser older than the minimum ones (see docs/plan.md, Stack) cannot read the tokens, so
+     the root layout's notice says so. It is shown by CSS alone, in plain colours, so it needs
+     neither the tokens nor the page's script. */
+  .too-old {
+    display: none;
+  }
+
+  @supports not (color: light-dark(#000, #fff)) {
+    .too-old {
+      display: block;
+      margin: 0;
+      padding: 0.75rem 1rem;
+      background: #fff3cd;
+      color: #000;
+      border-block-end: 2px solid #704600;
+    }
+  }
+}

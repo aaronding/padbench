@@ -248,6 +248,8 @@
       --dot: 0.8rem;
       --reach: calc((var(--gate) - var(--dot)) / 2);
       position: relative;
+      /* The reach is measured inside the border, so the border sits outside the square. */
+      box-sizing: content-box;
       inline-size: var(--gate);
       block-size: var(--gate);
       border: 2px solid currentColor;

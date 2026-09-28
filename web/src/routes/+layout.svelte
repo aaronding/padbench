@@ -10,6 +10,8 @@
   import { KeyboardSource, setKeyboard } from '$lib/input/keyboard';
   import { WebHidSource, setWebHid } from '$lib/input/webhid';
   import { locales, localizeHref } from '$lib/paraglide/runtime';
+  import { m } from '$lib/paraglide/messages.js';
+  import '$lib/styles/index.css';
 
   let { children } = $props();
 
@@ -43,6 +45,9 @@
     return () => sources.forEach((source) => source.stop());
   });
 </script>
+
+<!-- Shown by CSS alone, in a browser too old for the tokens (see base.css). -->
+<p class="too-old" role="alert">{m.browser_too_old()}</p>
 
 {@render children()}
 

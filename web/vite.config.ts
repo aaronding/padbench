@@ -13,7 +13,13 @@ export default defineConfig({
       },
       // Every page is prerendered to plain HTML in build/, which both the website and the
       // Windows app serve. There is no server.
-      adapter: adapter()
+      adapter: adapter(),
+      // The website's generators in scripts/, which Node runs directly, are type-checked too.
+      typescript: {
+        config: (config) => {
+          config.include.push('../scripts/**/*.ts');
+        }
+      }
     }),
 
     paraglideVitePlugin({

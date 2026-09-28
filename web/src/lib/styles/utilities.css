@@ -1,0 +1,33 @@
+/* Small helpers that override components, being in the last layer. */
+@layer utilities {
+  /* Read by screen readers, never seen. */
+  .visually-hidden {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* Figures that change in place keep their width, so the text around them never moves. */
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* A label that turns bold when chosen (a tab, a segment, a menu item) is laid out at its bold
+     width from the start, so choosing it never moves anything: the text sits in a span whose
+     ::after repeats it from data-text in bold, hidden and with no height. */
+  .bold-width {
+    display: inline-grid;
+    justify-items: center;
+  }
+
+  .bold-width::after {
+    content: attr(data-text);
+    font-weight: 700;
+    block-size: 0;
+    overflow: hidden;
+    visibility: hidden;
+  }
+}

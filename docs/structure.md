@@ -59,7 +59,7 @@ because they must test against the same bytes.
 | Shared | Home | How the others get it |
 |---|---|---|
 | The UI | `web/src/` | The app packs `web/build`, the same pages the website serves |
-| The logo and the name | `shared/brand/`: `logo.svg`, `logo-16.svg` for 16 pixels, and `name.svg` | `just icons` (milestone 7) writes the app's icons into `desktop/icons/` and the website's favicons into `web/static/`; the website draws the name in its top bar |
+| The logo and the name | `shared/brand/`: `logo.svg`, `logo-16.svg` for 16 pixels, and `name.svg` | `just icons` writes the app's icons into `desktop/icons/`, the website's favicons into `web/static/`, and the top bar's copies of the logo and the name into `web/src/lib/ui/brand/` |
 | Sample engine messages and commands | `shared/protocol/` | The TypeScript, C# and host tests all read them in place |
 | Captured HID reports, then recorded input | `shared/fixtures/hid/`, then `shared/fixtures/` (milestone 5) | The TypeScript and C# tests both read them in place |
 | The tray menu's labels | `web/messages/`, translated with every other string (later) | `just gen` copies the tray's strings into `desktop/` |
@@ -89,7 +89,10 @@ web/
     hooks.ts, hooks.server.ts   Paraglide's URL handling: /ja/... for Japanese, and so on
     routes/             the pages: +page.svelte is the home page, +layout.svelte wraps them all
     lib/                code shared by the pages (see below)
-  static/               files served as they are, such as robots.txt
+  scripts/              the website's generators, which Node runs directly: icons.ts, which
+                        `just icons` runs
+  static/               files served as they are: robots.txt, the favicons, and mode.js, which
+                        puts the saved mode on the page before its first paint
   tests/                Playwright end-to-end tests
 ```
 
@@ -99,13 +102,15 @@ Inside `web/src/lib/`, as the plan lays out:
 |---|---|
 | `input/` | The sources behind one contract (`contract.ts`, which also defines the engine's protocol): the Gamepad API (`gamepad.ts`), WebHID's advanced mode (`webhid.ts`, with `hid/`: the reader that runs in a dedicated worker or on the page, the worker and its messages, the report formats and checksum the decoders share, the decoders, one file per controller model, `decoders.ts`, which lists them and says what counts as a controller, what the pickers list and the reader opens, the guided capture's steps and files (`capture.ts`) and the check of a decoder against a capture (`fixtures.ts`), and `webhid-types.ts`, the WebHID types TypeScript lacks), the keyboard read as a controller in a browser (`keyboard.ts`, with `keymap.ts`, the map from controls to keys, its GP2040-CE default and where it is kept), and the engine in the app (`engine.ts`, with `lines.ts`, the parser that checks every engine line); later recordings. `controllers.svelte.ts` is what the sources feed and the components read |
 | `model/` | Named controls, their labels and the order they are shown in (`labels.ts`), the label sets the controller drawings use (`controls.ts`), numpad notation for directions (`notation.ts`), when a trigger counts as pressed (`triggers.ts`), how axes group into sticks and triggers for display (`axes.ts`), and which controls the Gamepad API leaves out, by model (`unreported.ts`); later controller layouts, controller models (`models.json`) and their spec sheets (`specs.json`), diagnostics such as drift and report rate |
-| `ui/` | Svelte components, such as `Controllers.svelte`, which shows the connected pads and their buttons, and `Axes.svelte`, where their sticks and triggers are, redrawn each frame outside Svelte's reactivity; `AdvancedOffer.svelte` and `AdvancedMode.svelte`, advanced mode's picker buttons and what it shows about a pad, `RawReports.svelte`, its raw report view, with `ReportCapture.svelte`, the guided capture; `ExtrasReadout.svelte`, a pad's touchpad, motion and battery in the debugging details until their panels come; `KeyboardMode.svelte`, keyboard mode's toggle, its key mapping, and its test area in a browser or, in the app, the notice that the engine is capturing keys; and `headings.ts`, the headings that take focus when a control a keyboard user was on goes away; `ui/pad/` holds the controller drawings |
-| `styles/` | padbench's own small CSS framework: tokens, skins, base styles (milestone 7) |
+| `ui/` | Svelte components, such as `Controllers.svelte`, which shows the connected pads and their buttons, and `Axes.svelte`, where their sticks and triggers are, redrawn each frame outside Svelte's reactivity; `AdvancedOffer.svelte` and `AdvancedMode.svelte`, advanced mode's picker buttons and what it shows about a pad, `RawReports.svelte`, its raw report view, with `ReportCapture.svelte`, the guided capture; `ExtrasReadout.svelte`, a pad's touchpad, motion and battery in the debugging details until their panels come; `KeyboardMode.svelte`, keyboard mode's toggle, its key mapping, and its test area in a browser or, in the app, the notice that the engine is capturing keys; and `headings.ts`, the headings that take focus when a control a keyboard user was on goes away; `TopBar.svelte`, the screen's top bar, with `Brand.svelte`, the logo and the name, and `ModePicker.svelte`, the mode until Settings takes it; `ui/pad/` holds the controller drawings, and `ui/brand/` the copies of the logo and the name that `just icons` writes |
+| `styles/` | padbench's own small CSS framework (see the plan's Styling): `index.css`, which the root layout imports and which orders the cascade layers, then `reset.css`, `tokens.css` (the seed and meaning tokens), `base.css` and `utilities.css`; and `mode.ts`, which saves the mode and puts it on the page; later the skins |
 | `paraglide/` | Compiled messages, generated by `just gen`; never edited, never committed |
 
-Unit tests sit next to the code they test, as `*.test.ts` (Vitest). Later, `web/scripts/` holds
-the website's generators, such as the one for `models.json` and `specs.json`: `.ts` files that
-Node runs directly, checked by the website's own TypeScript and Prettier. That generator also reads
+Unit tests sit next to the code they test, as `*.test.ts` (Vitest). `web/scripts/` holds the
+website's generators: `.ts` files that Node runs directly, checked by the website's own
+TypeScript and Prettier. `icons.ts` draws every icon and favicon from `shared/brand/`, with the
+Tauri CLI, and packs the `.ico` files itself, since their 16-pixel size comes from `logo-16.svg`.
+Later the generator for `models.json` and `specs.json` joins it, which also reads
 the hand-edited records in `web/models/`: the override file, and one record per curated pad with
 its ids and, from milestone 11, its spec sheet.
 
@@ -159,7 +164,7 @@ desktop/
   capabilities/             what the page inside the window may ask the host to do: the app's two
                             commands, and nothing else
   permissions/autogenerated/  the permissions tauri-build writes for those commands (ignored)
-  icons/                    the app's icons (placeholders until padbench has a logo)
+  icons/                    the app's icons, which `just icons` draws from shared/brand/
   binaries/                 the compiled engine, put here by engine/build.cs (ignored)
   target/                   Cargo's build output (ignored)
 ```
@@ -250,6 +255,8 @@ Each part formats itself, with its own tool and settings:
 | A page | `web/src/routes/` |
 | A component | `web/src/lib/ui/` |
 | A controller drawing, or a change to one | `web/src/lib/ui/pad/`, with its controls listed in `layouts.ts` |
+| A colour, or anything else every component shares | A token in `web/src/lib/styles/tokens.css`, mixed from the seeds; components use only the meaning tokens |
+| A change to the logo or the name | `shared/brand/`, then `just icons` |
 | A string anyone can read | `web/messages/en.json`, used through Paraglide's `m.` functions |
 | A way of reading controllers in the browser | `web/src/lib/input/` |
 | A controller's WebHID report decoder | `web/src/lib/input/hid/`, one file per model, listed in `decoders.ts` |

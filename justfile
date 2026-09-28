@@ -101,6 +101,12 @@ build-app:
 engine-build *args:
     dotnet run build.cs -- {{ args }}
 
+# Draw the app's icons, the website's favicons and the top bar's logo and name from shared/brand.
+# Needs the Tauri CLI.
+[group('build')]
+icons:
+    node web/scripts/icons.ts
+
 # Generate the translation functions from web/messages.
 [group('build')]
 gen:

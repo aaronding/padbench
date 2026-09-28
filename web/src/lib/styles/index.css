@@ -1,0 +1,9 @@
+/* padbench's own small CSS framework, imported once by the root layout. The layers make
+   precedence explicit: a later layer beats an earlier one, and unlayered styles beat them all, so
+   components wrap their scoped styles in @layer components. */
+@layer reset, tokens, base, components, utilities;
+
+@import './reset.css';
+@import './tokens.css';
+@import './base.css';
+@import './utilities.css';
