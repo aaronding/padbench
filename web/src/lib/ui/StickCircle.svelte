@@ -3,7 +3,8 @@
   gate is traced in 72 sectors as the stick is rotated along its edge, each filled as far as the
   stick reached in it; the dashed ring marks a fifth of the travel, inside which the readings at
   rest are taken; and the diamond is the stick now. Beneath: where it rests and how much it
-  wanders there, its values now, and its reach along the edge once it has gone round. Its size
+  wanders there, its values now, and its reach along the edge once it has gone round; `beside`
+  puts them to its right instead, for a row of circles under the drawing. Its size
   never follows the numbers, so a moving stick never resizes the drawing beside it. It is a
   canvas, redrawn each frame outside Svelte's reactivity, and hidden from screen readers, who get
   the Sticks tab. Like the drawing, it keeps a stick's left on the left in every language.
@@ -17,7 +18,11 @@
   import { getLocale } from '$lib/paraglide/runtime';
   import { onColoursChange, resolveColours } from './colours';
 
-  let { controller, side }: { controller: Controller; side: 'left' | 'right' } = $props();
+  let {
+    controller,
+    side,
+    beside = false
+  }: { controller: Controller; side: 'left' | 'right'; beside?: boolean } = $props();
 
   let canvas: HTMLCanvasElement;
   let rest: HTMLElement;
@@ -154,7 +159,7 @@
   });
 </script>
 
-<figure class="stick-circle" data-stick-circle={side}>
+<figure class="stick-circle" class:beside data-stick-circle={side}>
   <figcaption>{side === 'left' ? m.stick_left() : m.stick_right()}</figcaption>
   <canvas bind:this={canvas} aria-hidden="true"></canvas>
   <dl>
@@ -182,6 +187,42 @@
     figcaption {
       font-size: 12px;
       font-weight: 700;
+    }
+
+    /* The readouts to the circle's right, at a fixed width unless the row is too narrow for it,
+       with the name over the circle. */
+    .beside {
+      grid-template-columns: var(--circle) minmax(0, 10.5rem);
+      grid-template-areas:
+        'caption .'
+        'circle readout';
+      align-items: center;
+      column-gap: 12px;
+      inline-size: auto;
+      max-inline-size: 100%;
+    }
+
+    .beside figcaption {
+      grid-area: caption;
+    }
+
+    .beside canvas {
+      grid-area: circle;
+    }
+
+    .beside dl {
+      grid-area: readout;
+    }
+
+    /* Two lines exactly, however narrow the row, so the row's height never changes when the reach
+       replaces the hint. */
+    .beside dd[data-edge] {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      block-size: 2lh;
+      overflow: hidden;
     }
 
     canvas {

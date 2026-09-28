@@ -232,6 +232,32 @@ for (const [name, width, height] of [
   });
 }
 
+test('the stick circles flank a wide stage, and sit below the drawing on a tall one', async ({
+  page
+}) => {
+  await fakeGamepads(page);
+  const boxes = async () => {
+    const drawing = (await page.locator('.stage .live-pad').boundingBox())!;
+    const circle = (await page.locator('.stick-circle').first().boundingBox())!;
+    return { drawing, circle };
+  };
+
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('/');
+  await connect(page, [DUALSENSE]);
+  await expect(page.locator('.stick-circle')).toHaveCount(2);
+  let { drawing, circle } = await boxes();
+  expect(circle.x + circle.width).toBeLessThanOrEqual(drawing.x + 1);
+
+  // Taller than it is wide: the circles move under the drawing, which grows.
+  const wide = drawing.width;
+  await page.setViewportSize({ width: 1024, height: 1300 });
+  await expect(page.locator('#stage')).toHaveClass(/\bbelow\b/);
+  ({ drawing, circle } = await boxes());
+  expect(circle.y).toBeGreaterThanOrEqual(drawing.y + drawing.height - 1);
+  expect(drawing.width).toBeGreaterThan(wide);
+});
+
 test('from 45em the details panel is docked beside the stage, level with the toolbar', async ({
   page
 }) => {

@@ -1195,9 +1195,13 @@ takes its column. On a phone they move into the Device tab.
 - **With no controller,** an empty pad's outline, dashed and faint, stands where one will be
   drawn, with what to do under it.
 - **The drawing** (see Controller drawings), as large as the stage allows, with a **stick
-  circle** on each side for a pad with sticks. One circle per stick shows both axes at once: the
+  circle** for each stick of a pad with sticks: on each side of the drawing, or in a row under it,
+  each centred under its half with its readouts beside it and the drawing standing on the row,
+  wherever that leaves the drawing larger. A wide stage has them at
+  the sides; one with room above and below the drawing, under it; a phone always under it. The
+  stage decides from its own size, never from the readouts. One circle per stick shows both axes at once: the
   gate as the stick is rotated along its edge, traced in 72 sectors, the spread at rest, and the
-  live dot, with the rest offset and the live values beneath. Each axis's lowest and highest are
+  live dot, with the rest offset and the live values beneath it, or beside it in the row. Each axis's lowest and highest are
   in the Sticks tab, not on the main screen.
 - **Trigger meters beside the triggers,** on the drawing's own box: the live fill and percentage,
   ticks where the trigger counts as released and as pressed, and the highest it reached.
