@@ -1309,6 +1309,31 @@ Its tabs, in order:
 - **On a phone** a dialog fills the screen, and since the status bar is hidden, More, at the end
   of the tabs along the bottom, holds the mode, the language, Feedback, About and Privacy.
 
+### The guide
+
+A page at padbench.com/guide, prerendered like About, which explains in plain words how game
+controllers work and how padbench measures them, so a number on the screen can be understood and
+trusted. The screen links to its sections where a number needs explaining: the Timing tab to
+polling, each tile's title to its section, the notices to the sources.
+
+- **How a pad talks to a computer:** reports, the polling rate and the report interval; USB,
+  Bluetooth and dongles, and what each does to the rate; HID and XInput; and why the same pad
+  can report differently on each connection.
+- **How padbench reads it:** the browser's Gamepad API, which hands the page a snapshot once a
+  frame; advanced mode, which reads every report through WebHID; and the Windows app's engine,
+  which reads every report even while a game has focus. What each can and cannot measure, as
+  the Input sources dialog says in short.
+- **What the numbers mean:** the polling rate, the median interval, jitter (p99 − median) and
+  the longest gap, with the histogram read aloud; why padbench shows no latency figure;
+  chatter, a switch bouncing, and debounce; a stick's rest, drift and dead zone, its gate and
+  how round it is; a trigger's range and the points where it counts as pressed and released;
+  the gyroscope and the accelerometer, tilt, and why yaw drifts.
+- **Fighting-game notation:** numpad directions, the twelve motions the motion check knows, and
+  frames at 60 a second.
+- **Privacy, in a line:** what padbench keeps, which Privacy says in full.
+
+Its sentences come from `web/messages/` like every other, so it is translated with the screen.
+
 ### Hidden things
 
 - **A B X Y Y B A** (by position: south, east, west, north, north, east, south), pressed on the
@@ -2076,6 +2101,7 @@ keeps up with every step, tested locally and not released.
 - [ ] A notice when Chrome stops reporting the pad because the tab is hidden.
 - [ ] The budget test: no long task over 50 ms and main thread under ~4 ms per frame while a
       recording plays (a `PerformanceObserver` for `longtask` in Playwright).
+- [ ] The guide at padbench.com/guide (see The guide), linked from the numbers it explains.
 - [ ] What a public beta needs: `version.json` and the version shown in About; the global error
       handler with "Copy details", and the contact channel on /about; the Playwright privacy test
       (see Privacy); the security policy (`kit.csp` in hash mode, `_headers` as under Build
