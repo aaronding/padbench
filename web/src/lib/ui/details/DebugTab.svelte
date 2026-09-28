@@ -1,19 +1,65 @@
 <!--
   The Debug tab (docs/plan.md, Hidden things), once A B X Y Y B A has shown it: what the source
-  reported, verbatim, so a tester can copy it into a report; the pad's touchpad, motion and
-  battery as read; and for an engine pad, what thinning keeps, with the box that turns it off. The
-  raw live readings, Copy details and Compare join it with the dialogs.
+  reported, verbatim, and what it measures, with Copy details, so a tester can paste it into a
+  report; the pad's touchpad, motion and battery as read; the raw buttons and axes live; for an
+  engine pad, what thinning keeps, with the box that turns it off; and for a pad read through both
+  the Gamepad API and WebHID, Compare.
 -->
 <script lang="ts">
   import type { Controller } from '$lib/input/controllers.svelte';
+  import { getControllers } from '$lib/input/controllers.svelte';
   import { getEngine } from '$lib/input/engine';
+  import type { LabelSet } from '$lib/model/controls';
   import { m } from '$lib/paraglide/messages.js';
+  import { testDetails } from '../dialogs/test-details';
   import ExtrasReadout from '../ExtrasReadout.svelte';
+  import { nameOf } from '../names';
+  import { getScreen } from '../screen/screen-state.svelte';
+  import { inApp } from '../screen/window';
+  import CompareReadings from './CompareReadings.svelte';
+  import RawLive from './RawLive.svelte';
 
-  let { controller }: { controller: Controller } = $props();
+  let { controller, labels }: { controller: Controller; labels: LabelSet } = $props();
 
   const engine = getEngine();
+  const controllers = getControllers();
+  const screen = getScreen();
   const info = $derived(controller.info);
+  const twin = $derived(controllers.twinOf(controller));
+
+  const measures = $derived.by(() => {
+    const { buttonChanges, reportRate } = info.capabilities;
+    const changes =
+      buttonChanges.kind === 'complete'
+        ? m.debug_changes_complete()
+        : m.debug_changes_sampled({ ms: (buttonChanges.intervalUs / 1000).toFixed(1) });
+    const rates = {
+      reports: m.debug_rate_reports,
+      state_changes: m.debug_rate_changes,
+      capped: m.debug_rate_capped,
+      none: m.debug_rate_none
+    };
+    return [changes, rates[reportRate]()];
+  });
+
+  let copied = $state(false);
+  async function copy(): Promise<void> {
+    const text = [
+      testDetails(controller, screen.drawn(info), {
+        app: inApp(),
+        agent: navigator.userAgent,
+        name: nameOf(controller, controllers)
+      }),
+      ...measures
+    ].join('\n');
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      return;
+    }
+    copied = true;
+    setTimeout(() => (copied = false), 2000);
+  }
 
   /** Asks the engine for a pad's full stream or its thinned one. The box changes at once; the
    * pad's next device line, the engine's answer, sets it again, as does every attach, which puts
@@ -63,7 +109,25 @@
       {m.details_full_stream()}
     </label>
   {/if}
+  <h3>{m.debug_measures()}</h3>
+  <ul class="measures">
+    {#each measures as line, i (i)}
+      <li>{line}</li>
+    {/each}
+  </ul>
+  <div>
+    <button type="button" onclick={copy}>{copied ? m.debug_copied() : m.debug_copy()}</button>
+  </div>
 </section>
+
+<section>
+  <h3>{m.debug_raw()}</h3>
+  <RawLive {controller} />
+</section>
+
+{#if twin}
+  <CompareReadings {controller} {twin} {labels} />
+{/if}
 
 <style>
   @layer components {
@@ -96,6 +160,13 @@
     dl :global(dd) {
       margin: 0;
       overflow-wrap: anywhere;
+    }
+
+    .measures {
+      display: grid;
+      gap: 2px;
+      margin: 0;
+      padding-inline-start: 1.2em;
     }
 
     .stream {

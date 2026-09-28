@@ -809,7 +809,8 @@ hides, rounds or delays. It comes almost free once every source speaks the same 
 - **What it points out:** the controls one source does not report, each axis's resolution (the
   pad's 0 to 255 against the Gamepad API's fractions), the report rate one side counts and the
   other cannot, and the delay: for each press both sources saw, how much later the Gamepad API
-  saw it. Both give page times, so the difference needs no clock offset.
+  saw it, as the median of the latest 32 presses both saw. Both give page times, so the
+  difference needs no clock offset.
 - **In the app** the same view compares the engine with the web view's Gamepad API (milestone 9).
 
 ### Keyboard source
@@ -1920,8 +1921,9 @@ DualSense. See WebHID: opt-in advanced mode.
       and the engine keep reading while a game has focus.
 - [ ] The Bluetooth Sony warning before advanced mode switches a pad out of its reduced mode,
       and the panel saying so when the switch did not take.
-- [ ] The comparison view, with the two sources linked by vendor and product id, asking the user
-      when two identical pads make that ambiguous.
+- [x] The comparison view, with the two sources linked by vendor and product id.
+- [ ] Linking the two readings when two identical pads make it ambiguous, by asking the user to
+      press a button on the one they approved; until then both readings show.
 - [ ] Touchpad, motion and battery where The screen shows them: the Motion tile and tab with the 3D
       pad, and the connection and battery on the drawing and in the Device tab; motion calibrated
       from the DualSense's feature report 0x05, read with the switch over Bluetooth and on opening
@@ -1967,7 +1969,7 @@ DualSense. See WebHID: opt-in advanced mode.
 - [x] Fingers moving on a PlayStation pad's touchpad, with their trail (see Controller drawings).
 - [ ] The Timing tab's jitter, longest gap and histogram, from the report times the sources pass
       on; until then it shows the rate and its average interval.
-- [ ] The dialogs, with About and Privacy at their own addresses and the others closed by Back;
+- [x] The dialogs, with About and Privacy at their own addresses and the others closed by Back;
       and the Debug tab behind A B X Y Y B A, which takes over the debugging details.
 - [x] **Icons:** `just icons` generates the app's icons in `desktop/icons/` with `cargo tauri
       icon`, and the website's favicons (a `favicon.ico`, and 32, 180, 192 and 512 pixels) in

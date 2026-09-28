@@ -97,6 +97,8 @@
     .panel {
       grid-area: panel;
       display: grid;
+      /* Its own width, however wide what a tab holds: a long line wraps or scrolls inside. */
+      grid-template-columns: minmax(0, 1fr);
       grid-template-rows: auto minmax(0, 1fr);
       min-block-size: 0;
       background: var(--surface);

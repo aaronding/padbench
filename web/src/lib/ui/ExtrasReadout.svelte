@@ -74,7 +74,7 @@
 <dt>{m.details_touch()}</dt>
 <dd data-touch>
   {#if info.touch && controller.touch}
-    {#each fingers as { id, x, y } (id)}
+    {#each fingers as { id, x, y }, i (i)}
       <span class="contact">
         {m.details_touch_contact({ id: whole.format(id), x: whole.format(x), y: whole.format(y) })}
       </span>

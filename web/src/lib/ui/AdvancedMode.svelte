@@ -91,7 +91,8 @@
   // pad does not open. So focus moves only when the button is about to go while it has it.
   $effect.pre(() => {
     if (offered || !readButton || document.activeElement !== readButton) return;
-    tick().then(() => focusHeading(describedBy));
+    // Once read, the pad shows as its WebHID reading, whose heading takes the focus.
+    tick().then(() => focusHeading(screen.chosen ? headingId(screen.chosen) : describedBy));
   });
 
   function stopAdvancedMode(): void {

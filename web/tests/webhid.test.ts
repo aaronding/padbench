@@ -15,7 +15,13 @@ interface FakeHid {
   forgotten(name: string): boolean;
 }
 
-type Fakes = { fakeHid: FakeHid; fakePad: { connect(slot?: number): void } };
+type Fakes = {
+  fakeHid: FakeHid;
+  fakePad: {
+    connect(slot?: number): void;
+    press(slot: number, index: number, down: boolean): void;
+  };
+};
 
 const DUALSENSE = 'DualSense Wireless Controller';
 
@@ -144,6 +150,11 @@ async function fakeWebHid(page: Page): Promise<void> {
         const event = new Event('gamepadconnected');
         Object.defineProperty(event, 'gamepad', { value: pad });
         window.dispatchEvent(event);
+      },
+      press(slot, index, down) {
+        const pad = slots[slot] as { buttons: unknown[]; timestamp: number };
+        pad.buttons[index] = { pressed: down, touched: down, value: down ? 1 : 0 };
+        pad.timestamp++;
       }
     };
   });
@@ -245,24 +256,20 @@ test('a DualSense read in advanced mode shows its presses, its rate and its repo
   // Until the pad is read, the button stays, and keeps the focus.
   await expect(offer).toBeFocused();
 
-  // It is declared on its first report, with a tab of its own, marked as read in advanced mode.
+  // It is declared on its first report, marked as read in advanced mode. One pad of the model
+  // is read each way, so the two readings are linked, and the pad shows once, as its WebHID
+  // reading, which takes the Gamepad API reading's place, chosen, and a keyboard user is taken
+  // to its heading rather than to the page's start.
   const advanced = tab(page, DUALSENSE, 'WebHID');
+  const polled = tab(page, DUALSENSE, 'Gamepad API');
   await expect(advanced).toHaveCount(0);
   await hid.report(DUALSENSE, 1, usbReport());
   await expect(advanced).toBeVisible();
+  await expect(polled).toHaveCount(0);
   await expect(page.getByText(`${DUALSENSE} connected in advanced mode.`)).toBeAttached();
-  // The Gamepad API's reading stays chosen. It no longer offers advanced mode, and a keyboard
-  // user is taken to its heading rather than to the page's start.
   await expect(offer).toHaveCount(0);
-  await expect(card(page).getByRole('heading', { level: 2 })).toBeFocused();
-  // One pad, two readings, told apart by name as well as by their line saying which source.
-  await expect(
-    page.getByRole('heading', { name: `${DUALSENSE}, through the Gamepad API`, exact: true })
-  ).toBeVisible();
-  await advanced.click();
-  await expect(
-    page.getByRole('heading', { name: `${DUALSENSE}, through WebHID`, exact: true })
-  ).toBeVisible();
+  const heading = page.getByRole('heading', { name: `${DUALSENSE}, through WebHID`, exact: true });
+  await expect(heading).toBeFocused();
   await expect(card(page)).toContainText('USB');
 
   // ✕ and Mute, which the Gamepad API does not report.
@@ -304,7 +311,10 @@ test('a DualSense read in advanced mode shows its presses, its rate and its repo
   await card(page).getByRole('button', { name: 'Stop advanced mode' }).focus();
   await page.keyboard.press('Enter');
   await expect(advanced).toHaveCount(0);
-  await expect(card(page).getByRole('heading', { level: 2 })).toBeFocused();
+  await expect(polled).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: `${DUALSENSE}, through the Gamepad API`, exact: true })
+  ).toBeFocused();
   expect(await hid.forgotten(DUALSENSE)).toBe(true);
   await expect(page.getByText(`${DUALSENSE} left advanced mode.`)).toBeAttached();
   await expect(card(page).getByRole('button', { name: 'Read in advanced mode…' })).toBeVisible();
@@ -552,4 +562,52 @@ test('a DualSense read in the worker shows its presses and its report rate', asy
   const heard = await page.evaluate(() => (window as unknown as { heard: string[] }).heard);
   expect(heard).not.toContain('no_webhid');
   expect(heard).toContain('rate');
+});
+
+test("the Debug tab says what the source measures, and Compare draws a pad's two readings", async ({
+  page
+}) => {
+  await page.addInitScript(() => localStorage.setItem('padbench.details', '1'));
+  await fakeWebHid(page);
+  const hid = fakeHid(page);
+  await page.goto('/');
+  await expect(status(page)).toHaveAttribute('data-gamepad', 'live');
+  await page.evaluate(() => (window as unknown as Fakes).fakePad.connect());
+
+  // Through the Gamepad API alone, nothing to compare.
+  await openTab(page, 'Debug');
+  await expect(card(page)).toContainText('Button changes: sampled every');
+  await expect(card(page).locator('[data-raw-buttons] [data-index]')).toHaveCount(16);
+  await expect(card(page).locator('[data-compare]')).toHaveCount(0);
+
+  await openTab(page, 'Device');
+  await card(page).getByRole('button', { name: 'Read in advanced mode…' }).click();
+  await hid.report(DUALSENSE, 1, usbReport());
+  await expect(tab(page, DUALSENSE, 'WebHID')).toBeVisible();
+
+  await openTab(page, 'Debug');
+  await expect(page.getByRole('tab', { name: 'Debug' })).toHaveAttribute('aria-selected', 'true');
+  await expect(card(page)).toContainText('Button changes: every one');
+  const compare = card(page).locator('[data-compare]');
+  await expect(compare).toContainText('Only WebHID reports: Mute');
+  await compare.getByRole('button', { name: 'Compare' }).click();
+  const readings = page.locator('[data-comparing] figure');
+  await expect(readings).toHaveCount(2);
+  await expect(readings.nth(0)).toHaveAttribute('data-source', 'webhid');
+  await expect(readings.nth(1)).toHaveAttribute('data-source', 'gamepad');
+  await expect(readings.nth(1)).toContainText('rate not measurable');
+
+  // ✕ through WebHID, then through the Gamepad API: how much later the Gamepad API saw it.
+  await hid.report(DUALSENSE, 1, usbReport({ 7: 0x28 }));
+  await page.evaluate(() => (window as unknown as Fakes).fakePad.press(0, 0, true));
+  await expect(compare.locator('[data-delay]')).toContainText(/ms later than WebHID/);
+  // The live raw view follows the press.
+  await expect(card(page).locator('[data-raw-buttons] .held')).not.toHaveCount(0);
+  // However wide the Debug tab's lines, the screen never scrolls sideways.
+  expect(
+    await page.evaluate(() => {
+      const screen = document.querySelector('.screen')!;
+      return screen.scrollWidth - screen.clientWidth;
+    })
+  ).toBe(0);
 });
