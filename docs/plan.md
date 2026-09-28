@@ -1155,6 +1155,10 @@ widths, and with each source; this section is what it settled.
 - **Right to left:** every margin, padding and position is a logical property, so Arabic and
   Hebrew mirror the screen. The drawing and the stick circles stay left to right (see Controller
   drawings).
+- **Controls are not selected as text.** Buttons, dropdowns, tabs, the top and bottom bars and
+  the drawing with what is drawn on it are left out of a drag or Select All, so selecting never
+  paints the pad's labels or the controls; the tables, the tiles' values and the readouts stay
+  selectable, to be copied.
 - **Choosing never moves the rest.** A label that turns bold when chosen (a tab, a segment, a menu
   item) is laid out at its bold width from the start, and the Buttons table has fixed columns, so
   a pressed row never shifts the others.
@@ -1162,7 +1166,9 @@ widths, and with each source; this section is what it settled.
 ### Top bar
 
 - **The logo and the name** (see Logo and name), and the logo alone on a phone.
-- **A tab for each controller:** its number, its name, a chip mark when advanced mode reads it,
+- **A tab for each controller:** its number, its short name (its name without the generic words
+  at its end, "Wireless Controller" and the like, so a DualSense is "DualSense", unless too little
+  would be left), with the full name in its tooltip, a chip mark when advanced mode reads it,
   and its lamp, which lights while any of its controls is held. Up to four tabs from 75em and two
   below, then "+N" for the rest, whose menu lists them and whose lamp lights when any of them is
   pressed, then "All" with the count, which draws every controller at once. The website shows up

@@ -91,12 +91,9 @@ test('each controller has a tab that chooses it, and its lamp lights while it is
   await page.goto('/');
   await connect(page, [DUALSENSE, XBOX]);
 
-  await expect(tabs(page)).toHaveText([
-    /^1 DualSense Wireless Controller/,
-    /^2 XInput controller/,
-    '+',
-    'All 2'
-  ]);
+  await expect(tabs(page)).toHaveText([/^1 DualSense/, /^2 XInput controller/, '+', 'All 2']);
+  // A tab has room for the short name; its tooltip has the full one.
+  await expect(tabs(page).nth(0)).toHaveAttribute('title', 'DualSense Wireless Controller');
   await expect(tabs(page).nth(0)).toHaveAttribute('aria-pressed', 'true');
   await expect(chosen(page)).toHaveText('DualSense Wireless Controller');
 
@@ -256,6 +253,22 @@ test('the stick circles flank a wide stage, and sit below the drawing on a tall 
   ({ drawing, circle } = await boxes());
   expect(circle.y).toBeGreaterThanOrEqual(drawing.y + drawing.height - 1);
   expect(drawing.width).toBeGreaterThan(wide);
+});
+
+test('the drawing and the controls are not selected with the text around them', async ({
+  page
+}) => {
+  await fakeGamepads(page);
+  await page.goto('/');
+  await connect(page, [DUALSENSE]);
+  const selectable = (locator: import('@playwright/test').Locator) =>
+    locator.evaluate((element) => getComputedStyle(element).userSelect !== 'none');
+  expect(await selectable(page.locator('.stage .pad-drawing text').first())).toBe(false);
+  expect(await selectable(page.locator('.stage .meters').first())).toBe(false);
+  expect(await selectable(page.getByRole('combobox', { name: 'Layout' }))).toBe(false);
+  expect(await selectable(page.locator('footer.status'))).toBe(false);
+  // What is read stays selectable, to be copied.
+  expect(await selectable(page.locator('tr[data-control="south"] td').first())).toBe(true);
 });
 
 test('from 45em the details panel is docked beside the stage, level with the toolbar', async ({
