@@ -113,6 +113,7 @@
     }
 
     [role='tab'] {
+      --cut-control: 0px;
       flex: none;
       min-block-size: 0;
       padding-inline: 10px;

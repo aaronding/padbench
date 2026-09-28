@@ -54,6 +54,11 @@
 
 <style>
   @layer components {
+    /* Small, so a smaller cut, at the group's outer corners. */
+    .compact {
+      --cut-group: 4px;
+    }
+
     /* Even sizes throughout, so the icon sits on whole pixels, centred. */
     .compact > button {
       display: inline-grid;

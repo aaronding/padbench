@@ -35,6 +35,7 @@
 <style>
   @layer components {
     .skin {
+      --cut-control: 4px;
       display: inline-grid;
       place-items: center;
       min-block-size: 24px;

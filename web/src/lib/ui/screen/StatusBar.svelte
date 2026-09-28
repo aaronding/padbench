@@ -146,6 +146,7 @@
     }
 
     .plain {
+      --cut-control: 0px;
       display: inline-flex;
       align-items: center;
       gap: 5px;

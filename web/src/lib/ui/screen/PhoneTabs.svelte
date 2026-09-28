@@ -86,6 +86,7 @@
 
     button,
     .phone-tabs :global(.more) {
+      --cut-control: 0px;
       display: grid;
       justify-items: center;
       align-content: center;

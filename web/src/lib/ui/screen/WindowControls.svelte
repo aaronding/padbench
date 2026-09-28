@@ -55,6 +55,7 @@
     }
 
     button {
+      --cut-control: 0px;
       display: grid;
       place-items: center;
       inline-size: 46px;
