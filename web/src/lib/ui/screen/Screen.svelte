@@ -13,6 +13,7 @@
   import { getEngine } from '$lib/input/engine';
   import { getKeyboard } from '$lib/input/keyboard';
   import Announcer from '../Announcer.svelte';
+  import Dialogs from '../dialogs/Dialogs.svelte';
   import { KeyboardMode, setKeyboardMode } from '../keyboard-mode.svelte';
   import DetailsPanel from './DetailsPanel.svelte';
   import PhoneTabs from './PhoneTabs.svelte';
@@ -53,6 +54,7 @@
   <PhoneTabs />
 </div>
 
+<Dialogs />
 <Announcer />
 
 <style>

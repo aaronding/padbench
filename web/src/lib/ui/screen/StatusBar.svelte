@@ -4,12 +4,16 @@
   restarting or stopped; the Gamepad API needs no label, and advanced mode marks each pad it
   reads instead. The debugging details, once shown, say so, with a button that hides them. Every
   source's status is also on the bar as a data attribute, which the page's tests read.
-  "Private by default", About and Feedback join it with their dialogs.
+  It begins with "Private by default", which opens Privacy, and ends with About and Feedback.
 -->
 <script lang="ts">
   import type { SourceKind, SourceStatus } from '$lib/input/contract';
   import { getControllers } from '$lib/input/controllers.svelte';
   import { m } from '$lib/paraglide/messages.js';
+  import type { Pathname } from '$app/types';
+  import { resolve } from '$app/paths';
+  import { localizeHref } from '$lib/paraglide/runtime';
+  import { openDialog, type RoutedDialog } from '../dialogs/dialogs';
   import Icon from '../Icon.svelte';
 
   const controllers = getControllers();
@@ -36,6 +40,16 @@
     return kind === 'engine' && (status === 'starting' || status === 'restarting');
   }
 
+  /** About and Privacy are links to their own addresses, which open over the tester in place;
+   * a press with a modifier opens the address as a link would. */
+  function routed(event: MouseEvent, name: RoutedDialog): void {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+      return;
+    }
+    event.preventDefault();
+    openDialog(name);
+  }
+
   const sources = $derived(Object.entries(controllers.sources) as [SourceKind, SourceStatus][]);
   const attention = $derived(sources.filter(([kind, status]) => needsAttention(kind, status)));
   const attributes = $derived(
@@ -44,11 +58,26 @@
 </script>
 
 <footer class="status" {...attributes}>
+  <a
+    class="plain private"
+    href={resolve(localizeHref('/privacy') as Pathname)}
+    onclick={(e) => routed(e, 'privacy')}
+  >
+    <Icon name="lock" />{m.privacy_link()}
+  </a>
   {#each attention as [kind, status] (kind)}
-    <span class="chip" role="status" data-source={kind}>
-      <span class="dot" class:bad={status !== 'starting' && status !== 'restarting'}></span>
-      {sourceText[kind]()}
-      {statusText[status]()}
+    <span role="status">
+      <button
+        type="button"
+        class="chip"
+        data-source={kind}
+        aria-haspopup="dialog"
+        onclick={() => openDialog('source')}
+      >
+        <span class="dot" class:bad={status !== 'starting' && status !== 'restarting'}></span>
+        {sourceText[kind]()}
+        {statusText[status]()}
+      </button>
     </span>
   {/each}
   {#if controllers.details}
@@ -65,6 +94,15 @@
       </button>
     </span>
   {/if}
+  <span class="spacer"></span>
+  <a
+    class="plain"
+    href={resolve(localizeHref('/about') as Pathname)}
+    onclick={(e) => routed(e, 'about')}>{m.about()}</a
+  >
+  <button type="button" class="plain" aria-haspopup="dialog" onclick={() => openDialog('feedback')}>
+    {m.feedback()}
+  </button>
 </footer>
 
 <style>
@@ -84,8 +122,37 @@
       color: var(--text-muted);
     }
 
+    .spacer {
+      flex: 1;
+    }
+
+    .plain {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      min-block-size: 24px;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--text-muted);
+      font-size: inherit;
+      text-decoration: none;
+    }
+
+    .plain:hover {
+      color: var(--text);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    .plain :global(.icon) {
+      inline-size: 13px;
+      block-size: 13px;
+    }
+
     .chip {
       display: inline-flex;
+      font-size: inherit;
       align-items: center;
       gap: 7px;
       min-block-size: 24px;

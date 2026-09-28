@@ -323,6 +323,7 @@ test("in the app, the top bar is the window's title bar", async ({ page }) => {
   await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2);
   await bar.getByRole('button', { name: 'Settings' }).click();
   await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Settings' })).toBeHidden();
 
   await page.getByRole('button', { name: 'Close', exact: true }).click();
   expect(await asked()).toEqual([

@@ -1,5 +1,5 @@
 /* The framework's primitives, which components use by class: a row of segments with one chosen,
-   and a square button that shows an icon and carries its name as its label. */
+   a square button that shows an icon and carries its name as its label, and cut corners. */
 @layer components {
   .segments {
     display: inline-flex;
@@ -51,5 +51,48 @@
   .icon-button:is([aria-pressed='true'], [aria-expanded='true']) {
     border: 2px solid var(--accent);
     background: var(--accent-soft);
+  }
+
+  /* Cut corners: a box's outline and fill drawn on its pseudo-elements, behind its content, so
+     focus rings inside are never clipped. --c is the cut, --cut-line the outline and --cut-fill
+     the fill. The cuts are at the start of the top and the end of the bottom, mirrored in a
+     right-to-left page. */
+  .cut {
+    --c: 8px;
+    --cut-fill: var(--surface);
+    --cut-line: var(--border-subtle);
+    position: relative;
+    isolation: isolate;
+  }
+
+  .cut::before,
+  .cut::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    pointer-events: none;
+    clip-path: polygon(
+      var(--c) 0,
+      100% 0,
+      100% calc(100% - var(--c)),
+      calc(100% - var(--c)) 100%,
+      0 100%,
+      0 var(--c)
+    );
+  }
+
+  .cut::before {
+    inset: 0;
+    background: var(--cut-line);
+  }
+
+  .cut::after {
+    inset: 1px;
+    background: var(--cut-fill);
+  }
+
+  [dir='rtl'] .cut::before,
+  [dir='rtl'] .cut::after {
+    scale: -1 1;
   }
 }

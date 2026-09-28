@@ -1,0 +1,60 @@
+// The test details, as plain text someone can paste into an email or a report (docs/plan.md,
+// Feedback): the versions, the browser or the app, the source, the controller's reported id,
+// mapping and key, and what was measured. Built only when shown, never sent by PadBench itself.
+
+import { version } from '../../../../package.json';
+import type { SourceKind } from '$lib/input/contract';
+import type { Controller } from '$lib/input/controllers.svelte';
+import type { LabelSet } from '$lib/model/controls';
+import { m } from '$lib/paraglide/messages.js';
+import { drawnControls } from '../drawn';
+import type { Layout } from '../pad/layouts';
+
+export { version };
+
+const sourceName: Record<SourceKind, () => string> = {
+  gamepad: m.source_name_gamepad,
+  webhid: m.source_name_webhid,
+  keyboard: m.source_name_keyboard,
+  engine: m.source_name_engine
+};
+
+export function testDetails(
+  controller: Controller | undefined,
+  drawn: { layout: Layout; labels: LabelSet } | undefined,
+  { app, agent, name }: { app: boolean; agent: string; name: string }
+): string {
+  const lines = [
+    app ? m.details_text_in_app({ version }) : m.details_text_version({ version }),
+    m.details_text_browser({ agent })
+  ];
+  if (!controller || !drawn) return [...lines, m.details_text_none()].join('\n');
+  const { info, rate, stats } = controller;
+  lines.push(
+    m.details_text_source({ source: sourceName[info.source]() }),
+    m.details_text_controller({ name })
+  );
+  if (info.reported) {
+    lines.push(
+      m.details_text_reported({ id: info.reported.id, mapping: info.reported.mapping || '—' })
+    );
+  }
+  lines.push(m.details_text_key({ key: info.key }));
+  const measured =
+    info.capabilities.reportRate === 'none'
+      ? m.details_text_rate_none()
+      : rate
+        ? `${Math.round(rate.hz)} Hz (${rate.kind})`
+        : m.details_text_rate_counting();
+  lines.push(m.details_text_rate({ rate: measured }));
+  const all = drawnControls(info, drawn.layout, drawn.labels);
+  const seen = all.filter(({ control }) => stats.presses.has(control.id)).length;
+  lines.push(
+    m.details_text_seen({
+      seen: String(seen),
+      total: String(all.length),
+      bounces: String(stats.bounceCount)
+    })
+  );
+  return lines.join('\n');
+}
