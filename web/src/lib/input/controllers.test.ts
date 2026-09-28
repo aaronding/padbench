@@ -274,3 +274,20 @@ describe('Controllers, the details sequence', () => {
     expect(controllers.details).toBe(false);
   });
 });
+
+describe('Controllers, the latest press', () => {
+  it('names the controller last pressed, and not one only released', () => {
+    const controllers = new Controllers();
+    controllers.connected(info, at(0, 0));
+    expect(controllers.lastPress).toBeUndefined();
+    controllers.input({ device: info.id, firstChange: 0, buttons: [[40, 0, 1]], axes: [] });
+    const first = controllers.lastPress;
+    expect(first).toEqual({ device: info.id, t: 40 });
+    controllers.input({ device: info.id, firstChange: 1, buttons: [[50, 0, 0]], axes: [] });
+    expect(controllers.lastPress).toBe(first);
+    // Pressed again: a new press, even of the same controller.
+    controllers.input({ device: info.id, firstChange: 2, buttons: [[60, 0, 1]], axes: [] });
+    expect(controllers.lastPress).toEqual({ device: info.id, t: 60 });
+    expect(controllers.lastPress).not.toBe(first);
+  });
+});

@@ -1,0 +1,44 @@
+<!--
+  The screen's line icons, on a 16-unit grid in the angular style of the rest (square caps, mitre
+  joins), drawn in the text colour. They are decoration: whatever carries one also carries its
+  words, as text or as its accessible name.
+-->
+<script lang="ts" module>
+  const PATHS = {
+    chevron: 'm6 3 5 5-5 5',
+    close: 'm3.5 3.5 9 9M12.5 3.5l-9 9',
+    gear: 'M6.8 1.5h2.4l.4 2 1.6.9 1.9-.7 1.2 2.1-1.5 1.3v1.8l1.5 1.3-1.2 2.1-1.9-.7-1.6.9-.4 2H6.8l-.4-2-1.6-.9-1.9.7-1.2-2.1 1.5-1.3V7.1L1.7 5.8l1.2-2.1 1.9.7 1.6-.9zM8 6.2 9.8 8 8 9.8 6.2 8z',
+    hid: 'M4.5 4.5h7v7h-7zM6.5 1.5v3M9.5 1.5v3M6.5 11.5v3M9.5 11.5v3M1.5 6.5h3M1.5 9.5h3M11.5 6.5h3M11.5 9.5h3',
+    keyboard: 'M1.5 4.5h13v7h-13zM4 7h1M7 7h2M11 7h1M5 9.5h6',
+    overview: 'M2 2h5v5H2zM9 2h5v5H9zM2 9h5v5H2zM9 9h5v5H9z',
+    panel: 'M1.5 2.5h13v11h-13zM10 2.5v11',
+    details: 'M2 3.5h2M6 3.5h8M2 8h2M6 8h8M2 12.5h2M6 12.5h8',
+    debug: 'M5.5 2.5 2 8l3.5 5.5M10.5 2.5 14 8l-3.5 5.5'
+  } as const;
+
+  export type IconName = keyof typeof PATHS;
+</script>
+
+<script lang="ts">
+  let { name }: { name: IconName } = $props();
+</script>
+
+<svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+  <path d={PATHS[name]} />
+</svg>
+
+<style>
+  @layer components {
+    .icon {
+      display: block;
+      flex: none;
+      inline-size: 16px;
+      block-size: 16px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.6;
+      stroke-linecap: square;
+      stroke-linejoin: miter;
+    }
+  }
+</style>

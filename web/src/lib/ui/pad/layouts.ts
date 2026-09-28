@@ -24,6 +24,20 @@ export function isPad(layout: Layout): boolean {
   return layout === 'pad' || layout === 'fight-pad' || layout === 'retro' || layout === 'gamecube';
 }
 
+// The layouts that print their own letters whatever the label set, so the picker offers no set
+// for them.
+export function printsOwnLetters(layout: Layout): boolean {
+  return layout === 'retro' || layout === 'gamecube';
+}
+
+// The box a layout is drawn in, as an SVG viewBox: a pad's is taller than a board's, and a retro
+// pad, smaller than the others, gets one cropped close round it, so it does not sit in a margin
+// of empty space. The stage sizes the drawing from its width over its height.
+export function viewBoxOf(layout: Layout): readonly [x: number, y: number, w: number, h: number] {
+  if (layout === 'retro') return [20, 70, 560, 300];
+  return isPad(layout) ? [0, 0, 600, 420] : [0, 0, 600, 340];
+}
+
 // A pad's back buttons or paddles, which a pad or a fight pad shows only when the device has them.
 export const PADDLES = ['left_paddle1', 'left_paddle2', 'right_paddle1', 'right_paddle2'] as const;
 export type Paddle = (typeof PADDLES)[number];

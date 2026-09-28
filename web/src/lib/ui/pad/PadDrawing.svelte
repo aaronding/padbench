@@ -2,7 +2,7 @@
   import type { LabelSet } from '$lib/model/controls';
   import ArcadeStick from './ArcadeStick.svelte';
   import GameCubePad from './GameCubePad.svelte';
-  import { isPad, type Layout, type Paddle } from './layouts';
+  import { viewBoxOf, type Layout, type Paddle } from './layouts';
   import Leverless from './Leverless.svelte';
   import LeverlessKeys from './LeverlessKeys.svelte';
   import Pad from './Pad.svelte';
@@ -29,11 +29,7 @@
     paddles = []
   }: { layout: Layout; labels: LabelSet; paddles?: readonly Paddle[] } = $props();
 
-  // A pad is drawn on a taller box than a board. A retro pad, smaller than the others, gets a box
-  // cropped close round it, so it does not sit in a margin of empty space.
-  const viewBox = $derived(
-    layout === 'retro' ? '20 70 560 300' : isPad(layout) ? '0 0 600 420' : '0 0 600 340'
-  );
+  const viewBox = $derived(viewBoxOf(layout).join(' '));
 </script>
 
 <!-- The frame is a size container, so the drawing adapts to its own width, not the window's. -->

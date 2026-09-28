@@ -33,36 +33,3 @@
     </button>
   {/each}
 </div>
-
-<style>
-  @layer components {
-    .segments {
-      display: inline-flex;
-    }
-
-    button {
-      min-block-size: 32px;
-      padding-inline: 10px;
-      margin-inline-start: -1px;
-      border: 1px solid var(--border);
-      background: var(--surface-raised);
-      color: var(--text);
-    }
-
-    button:first-child {
-      margin-inline-start: 0;
-    }
-
-    button:hover {
-      background: var(--accent-soft);
-    }
-
-    button[aria-pressed='true'] {
-      position: relative;
-      z-index: 1;
-      border-color: var(--accent);
-      background: var(--accent-soft);
-      font-weight: 700;
-    }
-  }
-</style>

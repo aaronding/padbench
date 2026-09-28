@@ -102,8 +102,8 @@ Inside `web/src/lib/`, as the plan lays out:
 |---|---|
 | `input/` | The sources behind one contract (`contract.ts`, which also defines the engine's protocol): the Gamepad API (`gamepad.ts`), WebHID's advanced mode (`webhid.ts`, with `hid/`: the reader that runs in a dedicated worker or on the page, the worker and its messages, the report formats and checksum the decoders share, the decoders, one file per controller model, `decoders.ts`, which lists them and says what counts as a controller, what the pickers list and the reader opens, the guided capture's steps and files (`capture.ts`) and the check of a decoder against a capture (`fixtures.ts`), and `webhid-types.ts`, the WebHID types TypeScript lacks), the keyboard read as a controller in a browser (`keyboard.ts`, with `keymap.ts`, the map from controls to keys, its GP2040-CE default and where it is kept), and the engine in the app (`engine.ts`, with `lines.ts`, the parser that checks every engine line); later recordings. `controllers.svelte.ts` is what the sources feed and the components read |
 | `model/` | Named controls, their labels and the order they are shown in (`labels.ts`), the label sets the controller drawings use (`controls.ts`), numpad notation for directions (`notation.ts`), when a trigger counts as pressed (`triggers.ts`), how axes group into sticks and triggers for display (`axes.ts`), and which controls the Gamepad API leaves out, by model (`unreported.ts`); later controller layouts, controller models (`models.json`) and their spec sheets (`specs.json`), diagnostics such as drift and report rate |
-| `ui/` | Svelte components, such as `Controllers.svelte`, which shows the connected pads and their buttons, and `Axes.svelte`, where their sticks and triggers are, redrawn each frame outside Svelte's reactivity; `AdvancedOffer.svelte` and `AdvancedMode.svelte`, advanced mode's picker buttons and what it shows about a pad, `RawReports.svelte`, its raw report view, with `ReportCapture.svelte`, the guided capture; `ExtrasReadout.svelte`, a pad's touchpad, motion and battery in the debugging details until their panels come; `KeyboardMode.svelte`, keyboard mode's toggle, its key mapping, and its test area in a browser or, in the app, the notice that the engine is capturing keys; and `headings.ts`, the headings that take focus when a control a keyboard user was on goes away; `TopBar.svelte`, the screen's top bar, with `Brand.svelte`, the logo and the name, and `ModePicker.svelte`, the mode until Settings takes it; `ui/pad/` holds the controller drawings, and `ui/brand/` the copies of the logo and the name that `just icons` writes |
-| `styles/` | padbench's own small CSS framework (see the plan's Styling): `index.css`, which the root layout imports and which orders the cascade layers, then `reset.css`, `tokens.css` (the seed and meaning tokens), `base.css` and `utilities.css`; and `mode.ts`, which saves the mode and puts it on the page; later the skins |
+| `ui/` | Svelte components. `ui/screen/` holds the screen's frame (see the plan's The screen): `Screen.svelte`, the grid at its three widths, with `screen-state.svelte.ts`, what it shows (the chosen controller, or all of them, and each device's layout and label set, remembered per device key); `TopBar.svelte` with `ControllerTabs.svelte` ("+N", All and the phone's picker), `Menu.svelte` and `SettingsDialog.svelte` on `Dialog.svelte`; in the app, `WindowControls.svelte` and `window.ts`, the title bar the app draws itself; `Toolbar.svelte`, the layout and label pickers; `Stage.svelte`, the drawing; `DetailsPanel.svelte`; `StatusBar.svelte`; and `PhoneTabs.svelte`. In `ui/` itself: `LivePad.svelte`, the drawing driven by live input; `ControllerCard.svelte`, a controller's details, with `Axes.svelte`, where its sticks and triggers are, redrawn each frame outside Svelte's reactivity; `AdvancedOffer.svelte` and `AdvancedMode.svelte`, advanced mode's picker buttons and what it shows about a pad, `RawReports.svelte`, its raw report view, with `ReportCapture.svelte`, the guided capture; `ExtrasReadout.svelte`, a pad's touchpad, motion and battery in the debugging details until their panels come; keyboard mode's `KeyboardToggle.svelte`, `KeyboardCapture.svelte` (the app's notice that the engine is capturing keys) and `KeyboardMode.svelte` (its key mapping, and its test area in a browser), sharing `keyboard-mode.svelte.ts`; `Announcer.svelte`, what screen readers are told as it happens; `Brand.svelte`, the logo and the name; `ModePicker.svelte`; `Icon.svelte`; `names.ts`, how controllers are named; and `headings.ts`, the headings that take focus when a control a keyboard user was on goes away. `ui/pad/` holds the controller drawings, and `ui/brand/` the copies of the logo and the name that `just icons` writes |
+| `styles/` | padbench's own small CSS framework (see the plan's Styling): `index.css`, which the root layout imports and which orders the cascade layers, then `reset.css`, `tokens.css` (the seed and meaning tokens), `base.css`, `components.css` (the primitives components use by class) and `utilities.css`; and `mode.ts`, which saves the mode and puts it on the page; later the skins |
 | `paraglide/` | Compiled messages, generated by `just gen`; never edited, never committed |
 
 Unit tests sit next to the code they test, as `*.test.ts` (Vitest). `web/scripts/` holds the
@@ -140,8 +140,9 @@ worker/
 ## `desktop/`: the desktop app's host
 
 A Tauri 2 app, in Rust. It has no UI of its own: it opens a window that shows `web/`, starts the
-engine, and relays between them. The page reaches it only through two commands of the app's own,
-`engine_attach` and `engine_send`, which its one capability file allows, and nothing else. The same folder builds the Windows app now, and the Mac and Linux
+engine, and relays between them. The page reaches it only through the app's own commands, which
+its one capability file allows, and nothing else: `engine_attach` and `engine_send` for the
+engine, and `window_control` and `window_maximized` for the title bar the page draws itself. The same folder builds the Windows app now, and the Mac and Linux
 apps later, each on its own OS. It is run and built with the Tauri CLI that cargo installs,
 `cargo tauri`, so it has no JavaScript of its own.
 
@@ -153,16 +154,18 @@ desktop/
   tauri.conf.json           the app: its name, version and identifier, where web/build is, the
                             window, the installer, and the engine it bundles (externalBin)
   src/main.rs               the entry point
-  src/lib.rs                the app: the two commands the page invokes, and detaching the page
-                            when it navigates or its window closes
+  src/lib.rs                the app: the engine's two commands the page invokes, and detaching
+                            the page when it navigates or its window closes
+  src/window.rs             the two commands the page's title bar invokes: minimise, maximise
+                            or restore, close, drag, and whether the window is maximised
   src/engine.rs             starts the engine beside the exe and reads what it writes
   src/job.rs                the Windows Job Object that ends the engine when the host ends
   src/relay.rs              which page gets the engine's lines, and every line written to it
   src/protocol.rs           the commands the page may send and the host writes, as closed enums
   src/lines.rs              splits the engine's output into lines, dropping broken ones
   rust-toolchain.toml       the Rust version, which rustup reads when cargo runs in here
-  capabilities/             what the page inside the window may ask the host to do: the app's two
-                            commands, and nothing else
+  capabilities/             what the page inside the window may ask the host to do: the app's
+                            four commands, and nothing else
   permissions/autogenerated/  the permissions tauri-build writes for those commands (ignored)
   icons/                    the app's icons, which `just icons` draws from shared/brand/
   binaries/                 the compiled engine, put here by engine/build.cs (ignored)

@@ -48,11 +48,17 @@ export function labelSetOf(device: Ids): LabelSet {
   return 'xbox';
 }
 
-/** The label for a control of this pad: its product's own word where it prints one, otherwise
- * its label set's (see controlLabel). */
-export function deviceLabel(control: ButtonInfo | AxisInfo, device: Ids): string {
-  const printed = PRINTED[deviceKey(device.vendor, device.product)]?.[control.id as Control];
-  return printed ? printed() : controlLabel(control, labelSetOf(device));
+/** The label for a control of this pad, in a label set: its vendor's unless the player chose
+ * another. In its vendor's set, a product's own word wins where it prints one; otherwise the
+ * set's (see controlLabel). */
+export function deviceLabel(
+  control: ButtonInfo | AxisInfo,
+  device: Ids,
+  set: LabelSet = labelSetOf(device)
+): string {
+  const own = set === labelSetOf(device);
+  const printed = own && PRINTED[deviceKey(device.vendor, device.product)]?.[control.id as Control];
+  return printed ? printed() : controlLabel(control, set);
 }
 
 /** Labels every set shares: the d-pad's arrows, and the Elite's paddles, numbered as printed on

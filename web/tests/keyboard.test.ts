@@ -11,10 +11,14 @@ test('a keyboard is read as a controller inside its test area', async ({ page })
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
 
+  // The keyboard is chosen as it comes, so its test area and mapping are in the details.
   const card = page.locator('article.controller', {
     has: page.getByRole('heading', { name: 'Keyboard' })
   });
   await expect(card).toBeVisible();
+  await expect(
+    page.getByRole('navigation', { name: 'Controllers' }).getByRole('button', { pressed: true })
+  ).toHaveText(/^1 Keyboard/);
   const south = card.locator('li[data-control="south"]');
   const up = card.locator('li[data-control="dpad_up"]');
   await expect(south).toHaveAttribute('data-pressed', 'false');
@@ -190,7 +194,7 @@ async function fakeEngine(page: Page): Promise<void> {
 test('in the app, the engine captures the mapped keys while a notice says so', async ({ page }) => {
   await fakeEngine(page);
   await page.goto('/');
-  await expect(page.getByText('Reading controllers through the PadBench engine.')).toBeVisible();
+  await expect(page.locator('footer.status')).toHaveAttribute('data-engine', 'live');
   const toggle = page.getByRole('button', { name: 'Use a keyboard as a controller' });
   const notice = page.getByText('Keyboard capture is on.');
   await expect(notice).toHaveCount(0);

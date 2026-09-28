@@ -1,0 +1,109 @@
+<!--
+  The tester's one screen (docs/plan.md, The screen), laid out like an app's window rather than a
+  long page: the top bar, the toolbar, the stage, the details panel and the status bar, in a grid
+  that fills the window with no page scroll, where only the details panel and dialogs scroll
+  inside themselves. From 75em the panel is docked beside the stage; from 45em to 75em it opens
+  over the stage; below 45em is the phone layout, one column with tabs along the bottom. A window
+  too short for that, as at 400% zoom, gets the same parts in a page that scrolls, as WCAG's
+  reflow rule asks.
+-->
+<script lang="ts">
+  import { onMount, untrack } from 'svelte';
+  import { getControllers } from '$lib/input/controllers.svelte';
+  import { getEngine } from '$lib/input/engine';
+  import { getKeyboard } from '$lib/input/keyboard';
+  import Announcer from '../Announcer.svelte';
+  import { KeyboardMode, setKeyboardMode } from '../keyboard-mode.svelte';
+  import DetailsPanel from './DetailsPanel.svelte';
+  import PhoneTabs from './PhoneTabs.svelte';
+  import { Screen, setScreen } from './screen-state.svelte';
+  import Stage from './Stage.svelte';
+  import StatusBar from './StatusBar.svelte';
+  import Toolbar from './Toolbar.svelte';
+  import TopBar from './TopBar.svelte';
+
+  const controllers = getControllers();
+  const screen = new Screen();
+  setScreen(screen);
+  const keyboardMode = new KeyboardMode(controllers, getKeyboard(), getEngine());
+  setKeyboardMode(keyboardMode);
+
+  onMount(() => {
+    screen.restore();
+    keyboardMode.restore();
+  });
+
+  // The choice follows the controllers as they come and go.
+  $effect(() => screen.sync(controllers.devices));
+
+  // "Select the controller you press": each press from then on chooses its controller. Only a
+  // press runs this, so switching it on does not jump to one pressed before.
+  $effect(() => {
+    const press = controllers.lastPress;
+    if (press && untrack(() => screen.follow)) screen.choose(press.device);
+  });
+</script>
+
+<div class="screen" data-section={screen.section}>
+  <TopBar />
+  <Toolbar />
+  <Stage />
+  <DetailsPanel />
+  <StatusBar />
+  <PhoneTabs />
+</div>
+
+<Announcer />
+
+<style>
+  @layer components {
+    .screen {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) clamp(20rem, 28vw, 26rem);
+      grid-template-rows: auto auto minmax(0, 1fr) auto;
+      grid-template-areas:
+        'top top'
+        'tool panel'
+        'stage panel'
+        'status status';
+      min-block-size: 100dvh;
+    }
+
+    /* A window tall enough holds the screen whole, with no page scroll. */
+    @media (min-height: 28em) {
+      .screen {
+        block-size: 100dvh;
+        overflow: hidden;
+      }
+    }
+
+    /* The panel opens over the stage. */
+    @media (max-width: 74.99em) {
+      .screen {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas:
+          'top'
+          'tool'
+          'stage'
+          'status';
+      }
+    }
+
+    /* The phone layout: the drawing, or the drawing made smaller above the details, and the tabs
+       that switch between them. */
+    @media (max-width: 44.99em) {
+      .screen {
+        grid-template-rows: auto minmax(0, 1fr) auto auto;
+        grid-template-areas:
+          'top'
+          'stage'
+          'panel'
+          'tabs';
+      }
+
+      .screen[data-section='details'] {
+        grid-template-rows: auto auto minmax(0, 1fr) auto;
+      }
+    }
+  }
+</style>
