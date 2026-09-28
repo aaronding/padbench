@@ -996,3 +996,58 @@ test('the Motion tile tilts with a DualSense read by the engine, and says why it
     'This pad has no motion sensors'
   );
 });
+
+test('a motion followed by an attack is named on the drawing, counted and listed', async ({
+  page
+}) => {
+  await fakeGamepads(page);
+  await connectGamepad(page);
+  await expect(page.locator('.live-pad')).toBeVisible();
+  // Nothing shows until the first find.
+  await expect(page.getByRole('button', { name: /Motions/ })).toHaveCount(0);
+
+  // 2, 3, 6 on the d-pad, a frame apart, then Square: a quarter-circle forward.
+  const play = () =>
+    page.evaluate(async () => {
+      const pad = (window as unknown as Fakes).fakePad;
+      const frame = () => new Promise((done) => requestAnimationFrame(done));
+      const steps: [number, boolean][][] = [
+        [[13, true]],
+        [[15, true]],
+        [[13, false]],
+        [
+          [15, false],
+          [2, true]
+        ],
+        [[2, false]]
+      ];
+      for (const step of steps) {
+        for (const [index, down] of step) pad.press(index, down);
+        await frame();
+        await frame();
+      }
+    });
+  await play();
+  const note = page.locator('.live-pad ~ [data-motion="236"]');
+  await expect(note).toContainText('236');
+  await expect(note).toContainText('+ □');
+  await expect(note).toContainText('Quarter-circle forward');
+
+  const chip = page.getByRole('button', { name: 'Motions 1/12' });
+  await chip.click();
+  const motions = page.getByRole('dialog', { name: 'Motions · 1 of 12' });
+  await expect(motions.locator('[data-motion="236"]')).toContainText('1× · last');
+  await expect(motions.locator('[data-motion="623"]')).toContainText('Not found yet');
+
+  // Facing left, the same inputs are a quarter-circle back.
+  await motions.getByRole('button', { name: 'Facing left' }).click();
+  await page.keyboard.press('Escape');
+  await expect(motions).toBeHidden();
+  await play();
+  await expect(page.locator('.live-pad ~ [data-motion="214"]')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Motions 2/12' })).toBeVisible();
+
+  // Remembered in this browser.
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Motions 2/12' })).toBeVisible();
+});

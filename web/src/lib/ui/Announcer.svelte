@@ -1,15 +1,18 @@
 <!--
-  What screen readers are told as it happens: controllers connecting and disconnecting, and the
-  debugging details shown or hidden. Announcing every press would drown the reader, so presses
+  What screen readers are told as it happens: controllers connecting and disconnecting, the
+  debugging details shown or hidden, and now and then a motion the motion check found. Announcing every press would drown the reader, so presses
   are not; the Buttons list says what is held. Each announcement is its own element, so one that
   reads like the last is still announced.
 -->
 <script lang="ts">
   import { getControllers, type Announcement } from '$lib/input/controllers.svelte';
   import { m } from '$lib/paraglide/messages.js';
-  import { title } from './names';
+  import { MOTION_NAMES } from './motion-names';
+  import { controlLabel, title } from './names';
+  import { getScreen } from './screen/screen-state.svelte';
 
   const controllers = getControllers();
+  const screen = getScreen();
 
   function announce(announcement: Announcement): string {
     switch (announcement.kind) {
@@ -17,6 +20,20 @@
         return m.details_shown();
       case 'details_hidden':
         return m.details_hidden();
+      case 'motion': {
+        const { find, device } = announcement;
+        const controller = controllers.devices.find((c) => c.info.id === device);
+        const control = controller
+          ? controlLabel(controller.info, find.control, screen.drawn(controller.info).labels)
+          : find.control;
+        return m.motion_found({
+          // Digit by digit, as the notation is read.
+          motion: find.motion.split('').join(' '),
+          control,
+          name: MOTION_NAMES[find.motion](),
+          frames: String(find.frames)
+        });
+      }
       case 'connected':
       case 'disconnected': {
         const { name, xinput, number, source, keyboard } = announcement;

@@ -3,17 +3,31 @@
   language and Open recording join it with their features.
 -->
 <script lang="ts">
+  import { getControllers } from '$lib/input/controllers.svelte';
   import { m } from '$lib/paraglide/messages.js';
   import ModePicker from '../ModePicker.svelte';
   import Dialog from './Dialog.svelte';
 
   let { open, onclose }: { open: boolean; onclose: () => void } = $props();
+
+  const motions = getControllers().motions;
 </script>
 
 <Dialog {open} {onclose} name="settings" title={m.settings()}>
   <section class="setting">
     <h3>{m.mode_label()}</h3>
     <ModePicker />
+  </section>
+  <section class="setting">
+    <h3>{m.settings_motions()}</h3>
+    <label class="check">
+      <input
+        type="checkbox"
+        checked={motions.show}
+        onchange={(e) => motions.showNotes(e.currentTarget.checked)}
+      />
+      {m.settings_motions_show()}
+    </label>
   </section>
 </Dialog>
 
@@ -23,6 +37,16 @@
       display: grid;
       gap: 8px;
       justify-items: start;
+    }
+
+    .check {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .check input {
+      accent-color: var(--accent);
     }
 
     h3 {

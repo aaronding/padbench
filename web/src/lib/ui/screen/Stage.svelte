@@ -1,10 +1,11 @@
 <!--
   The stage (docs/plan.md, The stage): the chosen controller's drawing, as large as the stage
   allows, with a stick circle on each side for a pad with sticks, the trigger meters beside the
-  triggers, and the connection and battery below the pad; the five tiles under it; and notices
-  over its foot, one at a time. All draws every controller at once instead. With no controller,
-  it says what to do, and where the browser has WebHID offers to add one in advanced mode. On a
-  phone it is the Overview, which scrolls; with the details open there, only the drawing stays.
+  triggers, the connection and battery below the pad, and the motion check's note on it; the five
+  tiles under it; and notices over its foot, one at a time. All draws every controller at once
+  instead. With no controller, it says what to do, and where the browser has WebHID offers to add
+  one in advanced mode. On a phone it is the Overview, which scrolls; with the details open there,
+  only the drawing stays.
 -->
 <script lang="ts">
   import { getControllers, type Controller } from '$lib/input/controllers.svelte';
@@ -12,6 +13,7 @@
   import AdvancedOffer from '../AdvancedOffer.svelte';
   import { CONTROLLERS_HEADING } from '../headings';
   import LivePad from '../LivePad.svelte';
+  import MotionNote from '../MotionNote.svelte';
   import { nameOf } from '../names';
   import { isPad, viewBoxOf } from '../pad/layouts';
   import PadStatus from '../PadStatus.svelte';
@@ -93,6 +95,7 @@
             <TriggerMeters controller={chosen} labels={drawn.labels} />
           {/if}
           <PadStatus controller={chosen} board={!isPad(drawn.layout)} />
+          <MotionNote controller={chosen} labels={drawn.labels} board={!isPad(drawn.layout)} />
         </div>
       {:else}
         <p class="message">{m.not_decoded()}</p>

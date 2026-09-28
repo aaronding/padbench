@@ -2,7 +2,8 @@
   The status bar (docs/plan.md, Status bar): chips that show only when they have something to
   say. The input source shows when it needs attention, such as the app's engine starting,
   restarting or stopped; the Gamepad API needs no label, and advanced mode marks each pad it
-  reads instead. The debugging details, once shown, say so, with a button that hides them. Every
+  reads instead. Once the motion check has found one, "Motions n/12" opens their list. The
+  debugging details, once shown, say so, with a button that hides them. Every
   source's status is also on the bar as a data attribute, which the page's tests read.
   It begins with "Private by default", which opens Privacy, and ends with About and Feedback.
 -->
@@ -80,6 +81,17 @@
       </button>
     </span>
   {/each}
+  {#if controllers.motions.count > 0}
+    <button
+      type="button"
+      class="chip motions"
+      aria-haspopup="dialog"
+      onclick={() => openDialog('motions')}
+    >
+      <Icon name="motions" />
+      {m.motions_chip({ count: String(controllers.motions.count) })}
+    </button>
+  {/if}
   {#if controllers.details}
     <span class="debug">
       <Icon name="debug" />

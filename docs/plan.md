@@ -1275,7 +1275,11 @@ Its tabs, in order:
   motions, each by its notation and its common name: 236, 214, 623, 421, 41236, 63214, 236236,
   214214, 360, 22, and the charges [4]6 and [2]8. A motion counts only when an attack button (a
   face button, shoulder or trigger) follows it within 5 frames, so rotating a stick to test it
-  never fires one. Frames are counted from the source's timestamps. Nothing shows until the first
+  never fires one. Frames are counted from the source's timestamps, at 60 a second. Directions
+  come from the d-pad, or while it is at rest from the left stick pushed past half its travel;
+  each motion's directions must come within a window of frames (11 for a quarter-circle or a
+  dragon punch, which takes the shortcuts games accept, 15 for a half-circle, 20 for the doubles,
+  21 for the full circle), and a charge is held for 40 frames. Nothing shows until the first
   find; then a short note on the drawing names it ("623 + ✕ · DP · 7 frames") for three seconds,
   and "Motions n/12" stays in the status bar. It opens the list of motions: the found ones with
   how often, the last and the best frame count, and the rest as question marks. The motions are
@@ -1999,7 +2003,7 @@ keeps up with every step, tested locally and not released.
       `rumble`, with the Bluetooth Sony warning.
 - [ ] Chatter detection, drift, gates and the rest of the tester, as components, in the tiles and
       tabs The screen lays out.
-- [ ] The motion check (see Hidden things).
+- [x] The motion check (see Hidden things).
 - [ ] A steady axes readout. A resting stick that drifts, as a DualSense's did in testing, moves
       its values a little every frame, and numbers changing sixty times a second flicker rather
       than read. The dot keeps following every sample, but the numbers change at most about ten
