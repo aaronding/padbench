@@ -2229,6 +2229,36 @@ reports and feedback share. See Spec sheets and Feedback.
       through WebHID and in the app, and a pad with no record offers the search link and a report
       that reaches the review queue only after its confirmation.
 
+### 12. The admin page
+
+A page for the developer to keep padbench's own records from a browser, rather than by editing
+files: the names and the rest of the model records, and the controller reports and feedback that
+milestone 11 queues. The records stay files in the repository, which remain the one source of
+truth; the page edits them by pull request, so every change is reviewed, tested and deployed as
+any other.
+
+- [ ] **padbench.com/admin,** on the website only: not in the app's build, not linked from any
+      page, not in the sitemap, `noindex`, and with no script from another origin. It is
+      prerendered like every page and does its work through `/api/admin/*` on the Worker.
+- [ ] **Sign-in by Cloudflare Access** in front of `/admin` and `/api/admin/*`, allowing the
+      developer's own address only; the Worker also checks Access's signed token on every
+      request, so a route left out of Access still refuses. padbench keeps no passwords.
+- [ ] **The records:** each curated pad's names (its full name and the short one its tab shows,
+      and the name a maker uses in another market, per language), its ids per mode and
+      connection, its name patterns, family, layout and label set; the override file's
+      corrections and copied ids; and from milestone 11, the spec sheets. The page shows what
+      `models.json` makes of a pad as it is edited: which model its ids and name lead to, and
+      how the tester would name and draw it.
+- [ ] **Saving opens a pull request** with the changed records, through a GitHub App installed on
+      the repository alone, whose key is a Worker secret. CI runs `just models` and `just verify`
+      on it; merging and deploying publishes it, to the website at once and to the app with its
+      next release.
+- [ ] **The review queue:** controller reports and feedback from D1, each turned into a record
+      change or dismissed, and purged on the schedule Open decisions sets.
+- [ ] **Done when** a pad's name and short name, changed on the page, open a pull request that
+      passes CI and, merged and deployed, show on the tester's tab and details, and a report in
+      the queue becomes a record the same way.
+
 ### Later
 
 - **The donation link,** once padbench has traffic (see Donations): the link in About, the host
@@ -2265,3 +2295,6 @@ reports and feedback share. See Spec sheets and Feedback.
 - **Feedback and report retention:** how long feedback and report rows stay in D1 before a Cron
   Trigger purges them, and how a sender asks for theirs to be erased.
 - **UI and content:** an FAQ on the tester page, guide pages.
+- **The admin page's reach** (milestone 12): pull requests only, or also a small set of live
+  overrides, such as a name, served by the Worker between releases, which the website would read
+  and the app would not.
