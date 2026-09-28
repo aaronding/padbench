@@ -9,8 +9,8 @@ that measure what browsers cannot. The fighting-game input check from sf6-input-
 developer's earlier Street Fighter 6 tool whose gamepad test page this ports, becomes one feature
 inside it rather than the product.
 
-It is a portfolio project, not a business. No ads, no paywall; only a donation link (see
-Donations).
+It is a portfolio project, not a business. No ads, no paywall; only a donation link, once people
+use it (see Donations).
 
 ## Targets, in order
 
@@ -1247,10 +1247,10 @@ Its tabs, in order:
 - **Addresses:** About and Privacy keep their own, padbench.com/about and /privacy, prerendered for
   search engines and the Microsoft Store listing, and open as dialogs over the tester. The others
   use shallow routing, so Back closes them.
-- **The set:** About (what padbench is, the versions, contact@padbench.com, the donation link, the
-  third-party notices, and in the app the update check); Privacy; Settings (mode, skin, language,
-  the motion check's switch, Open recording); Feedback (see Feedback); Get the Windows app; the
-  source's details; Motions; the light test.
+- **The set:** About (what padbench is, the versions, contact@padbench.com, the donation link once
+  it is added, the third-party notices, and in the app the update check); Privacy; Settings
+  (mode, skin, language, the motion check's switch, Open recording); Feedback (see Feedback); Get
+  the Windows app; the source's details; Motions; the light test.
 
 ### Hidden things
 
@@ -1608,6 +1608,9 @@ Until then, bugs are reported without telemetry: a global error handler shows a 
 padbench is free and stays free. A donation link is the one way to give something back, and the
 tester never asks for it.
 
+- **Not until padbench has traffic.** The link is added once people use padbench regularly, not at
+  a release; until then About has no link, and nothing is built for it: no host command, no
+  `FUNDING.yml`. What follows is how it works when it comes.
 - **One link, "Support padbench",** in About beside contact@padbench.com, with a sentence saying
   padbench has no ads and is built in the developer's spare time. Not in the status bar, a notice
   or a dialog of its own.
@@ -1993,8 +1996,7 @@ keeps up with every step, tested locally and not released.
 - [ ] What a public beta needs: `version.json` and the version shown in About; the global error
       handler with "Copy details", and the contact channel on /about; the Playwright privacy test
       (see Privacy); the security policy (`kit.csp` in hash mode, `_headers` as under Build
-      artifacts); a canonical link to padbench.com on every page; /privacy in full, and /about
-      with the donation link (see Donations).
+      artifacts); a canonical link to padbench.com on every page; /privacy in full, and /about.
 - [ ] **Done when** a checklist of Playwright tests covering everything sf6-input-check's tester
       does passes on every source, and beta 1 is deployed and tagged.
 
@@ -2044,8 +2046,6 @@ fallback where there is one.
       `'self' https://padbench.com ipc: http://ipc.localhost`, which any `default-src` or
       `connect-src` in `kit.csp` carries too, because the same prerendered `<meta>` ships inside
       the app, where the web view enforces both policies.
-- [ ] External links opened by the host in the default browser, from a closed list of keys: the
-      donation page first (see Donations).
 - [ ] **THIRD-PARTY-NOTICES,** generated at build time: Rust crates, npm packages, SDL3 and hidapi,
       ppy.SDL3-CS, .NET, `controller_list.h`, SDL_GameControllerDB, usb.ids.
 - [ ] **The download, and `latest.json`, hosted at padbench.com,** because the updater URL is baked
@@ -2095,6 +2095,8 @@ reports and feedback share. See Spec sheets and Feedback.
 
 ### Later
 
+- **The donation link,** once padbench has traffic (see Donations): the link in About, the host
+  opening it in the default browser from a closed list of keys, and `FUNDING.yml`.
 - **The Microsoft Store.** A Partner Center account and the name reserved; the MSIX bundle
   carrying x64 and ARM64, with the engine and `SDL3.dll` inside it (Tauri makes NSIS and MSI, not
   MSIX), signed with a self-signed test certificate for local installs, since the Store signs the
@@ -2120,8 +2122,8 @@ reports and feedback share. See Spec sheets and Feedback.
 - **Signing the app's download,** before milestone 9 links it: without the Store, nothing signs it
   for free, and an unsigned download shows SmartScreen's warning. Azure Artifact Signing (about
   $120 a year; identity validation takes days) or unsigned with SHA-256 checksums.
-- **Where donations go,** before beta 1: GitHub Sponsors (if its review approves the account),
-  Ko-fi, or both, as two links side by side in About.
+- **Where donations go,** before the link is added: GitHub Sponsors (if its review approves the
+  account), Ko-fi, or both, as two links side by side in About.
 - **Results history:** whether v1 keeps past results at all. Keyboard maps, SF6 profiles and any
   history would sit behind one async store.
 - **Feedback and report retention:** how long feedback and report rows stay in D1 before a Cron
