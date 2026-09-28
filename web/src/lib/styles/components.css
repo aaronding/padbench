@@ -115,6 +115,18 @@
     background: var(--cut-fill);
   }
 
+  /* Forced colours drop the accent's fill, so what is chosen or on takes the system's own
+     Highlight, as a selected list item does. */
+  @media (forced-colors: active) {
+    .segments > button[aria-pressed='true'],
+    .icon-button:is([aria-pressed='true'], [aria-expanded='true']) {
+      forced-color-adjust: none;
+      border-color: Highlight;
+      background: Highlight;
+      color: HighlightText;
+    }
+  }
+
   /* Forced colours drop backgrounds, and with them the drawn outline, so a real border stands
      in, square-cornered. */
   @media (forced-colors: active) {

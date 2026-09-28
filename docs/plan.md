@@ -1517,8 +1517,11 @@ rest of the tester (see Milestones).
 ### Accessibility
 
 The target is WCAG 2.2 AA. The Buttons tab's table of controls (seen, presses, chatter) serves
-screen readers in place of the drawing, the pressed state has a cue that is not colour, and
-forced-colors mode (Windows high contrast) is checked.
+screen readers in place of the drawing, the pressed state has a cue that is not colour (a filled,
+bold row that says "pressed" in words), and forced-colors mode (Windows' contrast themes) is
+checked by a Playwright test: a pressed control is in the system's Highlight in the drawing and
+the table, the chosen mode is highlighted, and the cut cards, whose outlines are backgrounds the
+system drops, get real borders.
 
 ## Performance
 
@@ -2011,7 +2014,7 @@ DualSense. See WebHID: opt-in advanced mode.
       `web/static/`, from `shared/brand/logo.svg`, with the 16-pixel sizes from `logo-16.svg`.
       Everything it writes is committed, so the app and the website each build from their own
       files.
-- [ ] The accessible controls table in the Buttons tab, a pressed state that does not rely on
+- [x] The accessible controls table in the Buttons tab, a pressed state that does not rely on
       colour, and a forced-colors check.
 
 ### 8. Device recognition and the tester: beta 1

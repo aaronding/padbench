@@ -51,6 +51,15 @@
       background: var(--accent-soft);
     }
 
+    @media (forced-colors: active) {
+      .skin[aria-pressed='true'] {
+        forced-color-adjust: none;
+        border-color: Highlight;
+        background: Highlight;
+        color: HighlightText;
+      }
+    }
+
     .skin :global(.icon) {
       inline-size: 14px;
       block-size: 14px;
