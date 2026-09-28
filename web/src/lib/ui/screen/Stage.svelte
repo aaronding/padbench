@@ -21,6 +21,7 @@
   import PadStatus from '../PadStatus.svelte';
   import StickCircle from '../StickCircle.svelte';
   import TriggerMeters from '../TriggerMeters.svelte';
+  import { circlesBelow } from './circles';
   import Notices from './Notices.svelte';
   import { getScreen } from './screen-state.svelte';
   import Tiles from './Tiles.svelte';
@@ -82,6 +83,59 @@
     return w / h;
   })();
 
+  let stage: HTMLElement | undefined = $state();
+  /** Whether the stick circles are in a row below the drawing rather than at its sides, which
+   * the stage decides from its own size where the details panel fits beside it (see circles.ts).
+   * The phone's layout always has them below. */
+  let below = $state(false);
+
+  $effect(() => {
+    const aspectNow = chosen && !twin && !screen.all ? aspect(chosen) : undefined;
+    const element = stage;
+    if (!element || aspectNow === undefined) {
+      below = false;
+      return;
+    }
+    const measure = () => {
+      const figure = element.querySelector('.stick-circle');
+      const tiles = element.querySelector('.tiles');
+      if (!figure || !tiles || !matchMedia('(min-width: 45em)').matches) {
+        below = false;
+        return;
+      }
+      const style = getComputedStyle(element);
+      const px = (value: string) => parseFloat(value) || 0;
+      const rem = px(getComputedStyle(document.documentElement).fontSize);
+      // A circle's parts are the same size wherever it stands, so both arrangements are measured
+      // from them: at the sides, the readouts under the circle, at least 9rem wide; below, the
+      // readouts beside it.
+      const height = (selector: string) =>
+        figure.querySelector(selector)?.getBoundingClientRect().height ?? 0;
+      const [caption, ring, readouts] = [height('figcaption'), height('canvas'), height('dl')];
+      const gap = px(getComputedStyle(figure).rowGap);
+      below = circlesBelow({
+        width: element.clientWidth - px(style.paddingInlineStart) - px(style.paddingInlineEnd),
+        height: element.clientHeight - px(style.paddingBlockStart) - px(style.paddingBlockEnd),
+        columnGap: px(style.columnGap),
+        rowGap: px(style.rowGap),
+        tiles: tiles.getBoundingClientRect().height,
+        circle: {
+          width: Math.max(9 * rem, ring),
+          height: caption + ring + readouts + 2 * gap,
+          below: caption + Math.max(ring, readouts) + gap
+        },
+        aspect: aspectNow,
+        widest: 62.5 * rem
+      });
+    };
+    // The stage's size, the tiles' and the circles' cells, which a circle fills once the pad's
+    // sticks are known.
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    for (const part of element.querySelectorAll('.tiles, .circle')) observer.observe(part);
+    return () => observer.disconnect();
+  });
+
   /** Columns for every controller at once: about as many as rows. */
   const columns = $derived(Math.max(1, Math.ceil(Math.sqrt(devices.length))));
 </script>
@@ -89,7 +143,9 @@
 <main
   class="stage"
   class:all={screen.all}
+  class:below
   id="stage"
+  bind:this={stage}
   data-section={screen.section}
   aria-labelledby={CONTROLLERS_HEADING}
 >
@@ -145,12 +201,12 @@
     {/if}
     <div class="circle left">
       {#if hasStick(chosen, 'left')}
-        <StickCircle controller={chosen} side="left" />
+        <StickCircle controller={chosen} side="left" beside={below} />
       {/if}
     </div>
     <div class="circle right">
       {#if hasStick(chosen, 'right')}
-        <StickCircle controller={chosen} side="right" />
+        <StickCircle controller={chosen} side="right" beside={below} />
       {/if}
     </div>
     <div class="tiles">
@@ -384,6 +440,34 @@
 
     .notices > :global(*) {
       pointer-events: auto;
+    }
+
+    /* With room above and below the drawing, the circles in a row under it, each centred under
+       its half, as a phone has them. */
+    .stage.below:not(.all) {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr) auto auto;
+      grid-template-areas:
+        'draw draw'
+        'left right'
+        'tiles tiles';
+    }
+
+    .stage.below .circle {
+      justify-items: center;
+      min-inline-size: 0;
+    }
+
+    /* The drawing stands on the circles, whatever room is left above it. */
+    .stage.below .drawing {
+      place-items: end center;
+    }
+
+    :global([dir='rtl']) .stage.below:not(.all) {
+      grid-template-areas:
+        'draw draw'
+        'right left'
+        'tiles tiles';
     }
 
     @media (min-height: 28em) and (min-width: 45em) {
