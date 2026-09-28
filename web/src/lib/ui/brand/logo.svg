@@ -1,0 +1,16 @@
+<!-- Written by just icons from shared/brand/logo.svg. Never edit it by hand. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="3.5 3.5 60 60" width="240" height="240" aria-hidden="true" focusable="false">
+  <mask id="logo-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">
+    <rect width="64" height="64" fill="white"/>
+    <path d="M16.3 24H21.7V29.3H27V34.7H21.7V40H16.3V34.7H11V29.3H16.3Z" fill="black"/>
+    <circle cx="45" cy="25.5" r="3.3" fill="black"/>
+    <circle cx="38.5" cy="32" r="3.3" fill="black"/>
+    <circle cx="51.5" cy="32" r="3.3" fill="black"/>
+    <circle cx="45" cy="38.5" r="3.3" fill="black"/>
+    <circle cx="45" cy="32" r="12" fill="none" stroke="black" stroke-width="7"/>
+    <path d="M53.49 40.49L62 49" stroke="black" stroke-width="7.8"/>
+  </mask>
+  <path d="M15 17H49L60 28V37L50 47H14L4 37V28Z" fill="currentColor" mask="url(#logo-cut)"/>
+  <circle cx="45" cy="32" r="12" fill="none" stroke="currentColor" stroke-width="3.4"/>
+  <path d="M53.49 40.49L60 47" stroke="currentColor" stroke-width="4.2" stroke-linecap="square"/>
+</svg>
