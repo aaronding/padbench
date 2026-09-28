@@ -196,9 +196,10 @@ The project can be developed and built from Windows, macOS or Linux.
 - **Helper programs live with the part they serve,** and just runs them. The engine's build step,
   which publishes it and hands it to Tauri, is `engine/build.cs`, a C# file .NET runs directly:
   the compiler holds it to the engine's rules, and `just engine-check` checks its whitespace. The
-  website's generators, for `models.json`, `specs.json` and `version.json`, will be `.ts` files in
-  `web/scripts/`, run directly by Node, which strips the types itself, and checked by the
-  website's own TypeScript and Prettier. No helper imports another part's code.
+  website's generators are `.ts` files in `web/scripts/`, run directly by Node, which strips the
+  types itself, and checked by the website's own TypeScript, Prettier and unit tests: `icons.ts`
+  for the icons, `models.ts` for `models.json` and from milestone 11 `specs.json`, and later one
+  for `version.json`. No helper imports another part's code.
 - **Vitest** for unit tests of the logic: drift maths, layout detection, message parsing. It runs on
   Vite, so it shares SvelteKit's configuration.
 - **Playwright** for whole pages in Chromium, WebKit and Firefox, driven by the recorded input
@@ -222,7 +223,7 @@ The commands, run from the repository root:
 |---|---|
 | `just install` | The website's and the Worker's dependencies, with pnpm |
 | `just gen` | Generated files: Paraglide's compiled messages, later `version.json`, and the tray's strings copied into `desktop/`. The website's own check, lint, test and build run its part first, so a fresh clone passes `just check` |
-| `just models` | Regenerates `web/static/models.json` and `web/static/specs.json` from SDL's lists, usb.ids and the records in `web/models/`, whenever a pin or a record changes; both files are committed |
+| `just models` | Regenerates `web/static/models.json`, and from milestone 11 `web/static/specs.json`, from SDL's lists, SDL_GameControllerDB and usb.ids at the versions its generator pins and the records in `web/models/`, whenever a pin or a record changes; it needs the network, and both files are committed |
 | `just icons` | Regenerates the app's icons and the website's favicons from `shared/brand/`; the files are committed |
 | `just dev` | Vite dev server with instant reload |
 | `just check` | The website's type checks, with `svelte-check` |
@@ -396,7 +397,7 @@ such as `web-v0.1.0-alpha.1` (see Milestones).
 
 | Artifact | Contents | Built by | Published |
 |---|---|---|---|
-| **Website** | The SvelteKit static build in `web/build/`, including generated `version.json`, `models.json` and `specs.json` (from SDL's lists, usb.ids and padbench's own records) and `_headers` (frame-ancestors, Permissions-Policy allowing gamepad and hid for self, Referrer-Policy, caching). The script policy is a per-page `<meta>` from `kit.csp`, which the app's pages carry too; `tauri.conf.json` adds the app's own | `just build-web` | Cloudflare, by `just deploy-web`. Zipped as `padbench-web-<version>.zip` only as a release asset on GitHub |
+| **Website** | The SvelteKit static build in `web/build/`, including generated `version.json`, `models.json` and `specs.json` (from SDL's lists, SDL_GameControllerDB, usb.ids and padbench's own records) and `_headers` (frame-ancestors, Permissions-Policy allowing gamepad and hid for self, Referrer-Policy, caching). The script policy is a per-page `<meta>` from `kit.csp`, which the app's pages carry too; `tauri.conf.json` adds the app's own | `just build-web` | Cloudflare, by `just deploy-web`. Zipped as `padbench-web-<version>.zip` only as a release asset on GitHub |
 | **Windows app, x64 and ARM64** | The Tauri app with the engine bundled in: a per-user NSIS installer per architecture (not a portable build, which Tauri's updater cannot update); later an MSIX bundle carrying both architectures for the Microsoft Store, which signs it for free | `just build-app` on Windows; `just release` gathers everything into `dist/` | A download on padbench.com, linked from the website; later the Microsoft Store |
 
 **Windows on ARM64** (Snapdragon laptops) ships with the first download, beside x64. Every layer
@@ -422,11 +423,11 @@ padbench/
     vite.config.ts      Vite, SvelteKit (its config lives here) and Vitest
     tsconfig.json, playwright.config.ts
     messages/           translations, one JSON file per language (Paraglide)
-    models/             later: the hand-edited records just models reads, the override file and
-                        one record per curated pad (see Model matching and Spec sheets)
+    models/             the hand-edited records just models reads: the override file and one
+                        record per curated pad (see Model matching and Spec sheets)
     project.inlang/     Paraglide's settings
-    scripts/            Node .ts generators, later: models.json and specs.json for just models,
-                        version.json for just gen
+    scripts/            Node .ts generators: the icons for just icons, models.json (and later
+                        specs.json) for just models; later version.json for just gen
     src/
       routes/           pages: / (tester), /input-check, /privacy, /about, later /guides/...
       lib/
@@ -434,7 +435,7 @@ padbench/
                         report decoders and worker in hid/), keyboard, engine (Tauri), recorded
                         (tests)
         model/          named controls and label sets (controls.ts), layouts, controller
-                        models and their spec sheets, diagnostics
+                        models (models.ts) and their spec sheets, diagnostics
         ui/             Svelte components; the controller drawings in ui/pad/
         styles/         tokens, skins, base, components
         paraglide/      compiled messages, written by just gen and ignored
@@ -574,53 +575,96 @@ on real pads). Both live in the contract. The port renames sf6-input-check's rol
 Chrome 155, 4 before; the engine has none). The UI shows up to 4 at once by default and lets the
 user pick which.
 
-**Model matching** happens in one place, in the UI, from `models.json`, for every source. The engine
-sends only facts (vendor and product id, USB name, bus, and on Windows the device type). The device
-type is XInput's subtype, which SDL3 reports as the joystick type: gamepad, arcade stick, arcade pad
-(a fight pad), wheel, flight stick, throttle, guitar, drum kit or dance pad. It lets the app
-recognise an XInput-mode fight stick or fight pad, and a device that should get no drawing, with no
-model list. The browser has no such fact, so there only the model list and the picker decide.
-`models.json` says which pad this is: its ids and name patterns lead to a model, the model's family,
-and its layout and label set. It also names the model: the name the screen shows is padbench's,
-not the one the pad reports, which is often long or generic ("Wireless Controller"), with a short
-name for its tab where the full one runs long; any word in a name that is not a product's own is
-translated like every other string. Until models are matched, a tab drops the generic words at
-the end of the reported name, and a pad read through XInput with no name is called "XInput". What the model is like is its spec sheet's job (see Spec sheets). The
-file is generated from four sources, each with its licence notice:
+**Model matching** happens in one place, in the UI, from `models.json`, for every source
+(`web/src/lib/model/models.ts`). The engine sends only facts (vendor and product id, USB name, bus,
+and on Windows the device type). The device type is XInput's subtype, which SDL3 reports as the
+joystick type: gamepad, arcade stick, arcade pad (a fight pad), wheel, flight stick, throttle,
+guitar, drum kit or dance pad. It lets the app recognise an XInput-mode fight stick or fight pad,
+and a device that should get no drawing, with no model list. The browser has no such fact, so there
+only the model list and the picker decide. `models.json` says which pad this is: its ids and name
+patterns lead to a model, the model's family, and its layout and label set. It also names the model:
+the name the screen shows is padbench's, not the one the pad reports, which is often long or generic
+("Wireless Controller"), with a short name for its tab where the full one runs long; any word in a
+name that is not a product's own is translated like every other string. Until models are matched, a
+tab drops the generic words at the end of the reported name, and a pad read through XInput with no
+name is called "XInput". What the model is like is its spec sheet's job (see Spec sheets). The file
+is generated from four sources, each with its licence notice, and records each one's version:
 
-- **SDL's `controller_list.h`** (zlib), from the SDL release inside the pinned ppy.SDL3-CS: the
-  family of each vendor and product id, and a name for about a quarter of them (142 of 565 in
-  SDL's current source).
+- **SDL's own lists** (zlib), at the SDL commit inside the pinned ppy.SDL3-CS release, which is a
+  commit on SDL's main branch rather than one of SDL's releases: `controller_list.h` gives the
+  family of each vendor and product id, and a name for about a quarter of them (142 of 605 at
+  ppy.SDL3-CS 2026.722.0), and `SDL_joystick.c` lists the ids of arcade sticks and GameCube
+  controllers, whose layout they give, and of wheels, flight sticks, throttles, guitars and drum
+  kits, which are no pads.
 - **SDL_GameControllerDB** (zlib), at a commit the generator pins: names from the community, used
-  only where an id has exactly one name there and is not a copied id. It has names for about 630
-  ids that SDL's list lacks, and they are uneven: the DualSense is "PS5 Controller".
-- **usb.ids** (under its BSD-3-Clause option), at a version the generator pins: the maker behind
-  each vendor id. It lacks some pad makers, such as GameSir's `3537` and PowerA's `20d6`, and
-  names `0e6f` "Logic3", though the pads that carry it are PDP's.
-- **padbench's own records** in `web/models/`: an override file that corrects the lists
-  (GP2040-CE modes, the layout of models SDL only calls a pad, such as fight pads, and the
-  like, and the makers usb.ids lacks or misnames), and a record for each
-  curated pad with its ids per mode and connection and its name patterns (see Spec sheets).
+  only where an id has exactly one name there, SDL's list has none, and it is not a copied id. It
+  has names for about 620 ids that SDL's list lacks, and they are uneven: the DualSense is "PS5
+  Controller".
+- **usb.ids** (under its BSD-3-Clause option), at a version the generator pins, from the
+  usbids/usbids mirror of linux-usb.org's file: the maker behind each vendor id that SDL's list, a
+  record or the override file names, since many of the ids only SDL_GameControllerDB gives are
+  cheap pads' made-up ones, whose owner made no pad. It lacks some pad makers, such as GameSir's
+  `3537` and PowerA's `20d6`, and names `0e6f` "Logic3", though the pads that carry it are PDP's;
+  and some vendor ids carry several makers' pads, as `24c6` carries HORI's, PowerA's and Razer's,
+  so they name no maker.
+- **padbench's own records** in `web/models/`, whose README gives their fields: an override file
+  that corrects the lists (copied ids and their names, the layout of models SDL only calls a pad,
+  such as fight pads and many arcade sticks, the makers usb.ids lacks or misnames and the vendor
+  ids that name none, names that propose a layout, such as "leverless", names too common to say
+  which pad reports them, such as "Controller", and the makers' names browsers put before a pad's
+  own), and a record for each curated pad with its ids per mode and connection and its name
+  patterns (see Spec sheets).
 
-**Copied ids** are marked in the override file: ids that other makers' pads present as their own,
-such as Microsoft's `045e:028e`, which SDL_GameControllerDB alone gives 11 names, and the ids
-multi-mode boards borrow. A copied id never names a model by itself: the UI says what the pad
-presents as, unless its name settles which pad it is (see Multi-mode boards). When several models
-fit, the UI asks **"Which pad is this?"** with three to five of them and "None of these", narrowed
-by what the tester sees (the button count, a touchpad click, back buttons pressed), and remembers
-the answer. A pad that reports no name and no ids, such as an XInput pad in Chrome on Windows, gets
-a search box over every model instead.
+A **family** is what a pad presents itself as: an Xbox 360 or Xbox One controller, a PS3, PS4 or
+PS5 controller, a Switch pad, a Pro Controller, a Switch 2 pad, a lone Joy-Con or a Steam
+controller, or for generic devices HID, a keyboard or SInput. SDL's list gives each id's, and a
+record each mode's. It gives the label set where the model does not: a board in PS4 mode gets
+PlayStation's, and a lone Joy-Con, which Chrome turns sideways, Xbox's. SDL's types for an XInput
+pad printed with PlayStation's or Nintendo's labels, as the PC modes of HORI's PS4 pads are, take
+that console's family, for its labels.
+
+**Matching** runs for each device. Ids name a model when one record lists them and they are not
+copied. A name settles which of the records that list its ids the pad is, unless the ids are
+copied and the name is a common one, which their copies report too; and it names a model by itself
+when only one record's patterns match it and it is not a common one, as for Safari, whose pads
+report no ids. The patterns match the whole name, compared with runs of spaces as one, and allow
+for what browsers add, such as the USB maker's name Chrome on Linux puts first, which a name is
+also compared with the common ones without. A record that lists one id in several modes, as
+GP2040-CE lists its Generic HID id for its PS3 mode too, gives each mode's own name patterns. What
+fits and is not settled is offered (below). The layout proposed is the model's; failing a model,
+its ids' in the lists, which also place a pad whose listed name says what it is, such as "Hori
+Fighting Commander Octa"; a name that says so; or, for ids not copied, a pad for a family of pads,
+unless SDL lists it as a wheel, a guitar or the like. A model that goes into any case, such as a
+GP2040-CE board, proposes none. The label set is the model's, or the family's of its mode or its
+ids. Where nothing proposes a layout, the pad is drawn as a pad and a notice says it may be drawn
+wrong (see The stage). Until `models.json` is read, and if it cannot be, a pad is drawn with its
+vendor's labels (see Controller drawings), and the notice waits until the file is read or fails
+to be.
+
+**Copied ids** are marked in the override file, and in a record for each mode that borrows one:
+ids that other makers' pads present as their own, such as Microsoft's `045e:028e`, which
+SDL_GameControllerDB alone gives 11 names, the ids multi-mode boards borrow, and chips several
+makers use. A copied id never names a model by itself: the UI says what the pad presents as, unless
+its name settles which pad it is (see Multi-mode boards). When several models fit, the UI asks
+**"Which pad is this?"** with three to five of them and "None of these", narrowed by what the
+tester sees (the button count, a touchpad click, back buttons pressed), and remembers the answer.
+A pad that reports no name and no ids, such as an XInput pad in Chrome on Windows, gets a search
+box over every model instead.
 
 The website owns the file, as `web/static/models.json`, committed, so the website builds from its
-own files and offline. `just models` regenerates it when a pin or a record changes: its generator,
-a `.ts` file in `web/scripts/`, reads which ppy.SDL3-CS the engine pins, takes that release's
-`controller_list.h`, the pinned SDL_GameControllerDB and usb.ids, and applies the records in
-`web/models/`. The file records every source's version, and `just verify` fails if the engine pins
-a different SDL release. The app gets the file inside `web/build` like the rest of the UI, so
-nothing is copied to `desktop/`, and the engine never reads it. A pad's remembered settings, its
-answer to "Which pad is this?" among them, are keyed by a **device key**: normalized `vid:pid`, or
-the name when there is none, or `keyboard` for the keyboard source's one device; never a serial
-number or MAC address.
+own files and offline, and the page fetches it as it loads, whatever pads connect, so the request
+says nothing about them. `just models` regenerates it when a pin or a record changes: its
+generator, `web/scripts/models.ts`, takes SDL's lists at the SDL commit inside the ppy.SDL3-CS
+release it pins, SDL_GameControllerDB and usb.ids at the versions it pins, checks each download
+against its SHA-256, and applies the records in `web/models/`. Until the engine pins ppy.SDL3-CS
+(milestone 9), the generator pins it itself; from then it reads the engine's pin, and `just verify`
+fails if the two differ. The website's unit tests check the records offline, and that
+`models.json` is written from them at the generator's pins, through a digest of the records the
+file keeps. The app gets the file inside
+`web/build` like the rest of the UI, so nothing is copied to `desktop/`, and the engine never reads
+it. A pad's remembered settings, its answer to "Which pad is this?" among them, are keyed by a
+**device key**: normalized `vid:pid`, or the name when there is none, or `keyboard` for the
+keyboard source's one device; never a serial number or MAC address.
 
 ### Engine messages
 
@@ -768,20 +812,21 @@ same TypeScript objects directly.
 Custom boards, most running **GP2040-CE** on a Raspberry Pi Pico, can present themselves as many
 kinds of controller. padbench treats each mode as the controller it presents as, and says so.
 Brook and other commercial boards work the same way, with their own ids. From GP2040-CE's own
-descriptors:
+descriptors, at its release v0.7.12 and, for the last two, on its main branch:
 
 | Mode | Presents as (vendor:product) | USB product name | Can padbench tell it is a GP2040-CE? |
 |---|---|---|---|
-| Generic HID | `10c4:82c0` | "GP2040-CE (Generic)" | Yes, by name |
+| Generic HID | `10c4:82c0` (shared with KADE's encoders) | "GP2040-CE (Generic)" | Yes, by name |
 | Switch Pro | `057e:2009` (Nintendo) | "GP2040-CE (Pro Controller)" | Yes, by name |
 | Xbox One | `0e6f:02a4` (PDP) | "GP2040-CE (Xbox One)" | Yes, by name |
 | Keyboard | `cafe:0001` | "GP2040-CE (Keyboard)" | Yes, by name |
-| SInput | `2e8a:10c6` (Raspberry Pi) | "GP2040-CE (SInput)" | Yes, by name |
 | Switch | `0f0d:0092` (HORI) | "POKKEN CONTROLLER" | No: it copies HORI's name too |
-| PS4 | `1532:0401` (Razer Panthera) | "GP2040-CE (PS4)" | Yes, by name |
-| PS3 | `054c:0268` (Sony) or `10c4:82c0` | "GP2040-CE (PS3)" | Yes, by name |
-| PS5 ("P5General") | `28b1:0101` | "P5General" | Not by id |
+| PS4 | `1532:0401` (Razer Panthera), or `054c:09cc` (Sony) set to emulate a DualShock 4 | "GP2040-CE (PS4)" | Yes, by name |
+| PS5 | The same as PS4 mode | "GP2040-CE (PS4)" | Yes, by name, but not from PS4 mode |
+| PS3 | `054c:0268` (Sony), or `10c4:82c0` as its Gamepad Alt | "GP2040-CE (PS3)" | Yes, by name |
 | XInput | `045e:028e` (Microsoft) | "Controller" | No |
+| SInput | `2e8a:10c6` (Handheld Legend's generic SInput id) | "GP2040-CE (SInput)" | Yes, by name |
+| P5General | `2b81:0101` | "P5General" | No |
 
 What follows for the design:
 
@@ -1498,19 +1543,23 @@ rest of the tester (see Milestones).
 | **Leverless** | All-button boards, in the common all-button layout | Left and down level, right lower and right beside the eight buttons, a larger up button below between the hands, the direction in numpad notation, and the rest as the arcade stick |
 | **Leverless, keyboard keys** | Boards with the directions on keyboard switches, such as the Mixbox | The directions as arrow keys, up straight above down, the cluster turned slightly clockwise, the direction in numpad notation below them, and the rest as the arcade stick |
 
-- **Layout and labels come separately.** The layout comes from the detected model, or from the
+- **Layout and labels come separately.** The layout comes from recognising the pad, or from the
   layout picker (pad, fight pad, retro six-button pad, GameCube-style pad, arcade stick, leverless,
-  leverless with keyboard keys), remembered per device. Fight pads have ids of their own, so a known
-  one gets its layout from the model list's override file (see Model matching); others are picked by
-  hand. Nothing a keyboard-key board reports sets it apart from other leverless boards, so only the
-  picker chooses that layout, and the UI names it by its keys, not by any product. The labels come
-  from the label set, Xbox, PlayStation or Nintendo, taken from the model or from the mode the board
-  presents as. A leverless board in PS4 mode shows □ △ R1 L1 on its buttons. Until models
-  are matched (milestone 8), the vendor id chooses the set, the same from every source: Sony's
-  pads get PlayStation's, Nintendo's get Nintendo's, and every other pad Xbox's. A few products are
-  named where that would misname them: the PlayStation set's words are the DualSense's, so the
-  DualShock 4 keeps its Share and the DualShock 3 its Select and Start; and a lone Joy-Con, which
-  Chrome turns sideways, keeps Xbox's labels, since Nintendo's would name every button wrongly.
+  leverless with keyboard keys), remembered per device. A known model gives its own; failing one,
+  its ids do where the model list places them: SDL's lists of arcade sticks and GameCube
+  controllers, and the override file's fight pads and arcade sticks, which SDL calls only a pad; or
+  a name that says so, such as one with "leverless" in it; or a family of pads, a pad (see Model
+  matching). Others are picked by hand. Nothing a keyboard-key board reports sets it apart from
+  other leverless boards, so only the picker chooses that layout, and the UI names it by its keys,
+  not by any product. The labels come from the label set, Xbox, PlayStation or Nintendo, taken
+  from the model or from the family the pad or its mode presents as. A leverless board in PS4 mode
+  shows □ △ R1 L1 on its buttons. Until the model list is read, and for a pad nothing in it knows,
+  the vendor id chooses the set, the same from every source: Sony's pads get PlayStation's,
+  Nintendo's get Nintendo's, and every other pad Xbox's; a lone Joy-Con, which Chrome turns
+  sideways, keeps Xbox's labels, since Nintendo's would name every button wrongly. The PlayStation
+  set's words are the DualSense's, so a pad of the PS4's family keeps its Share, and one of the
+  PS3's its Select and Start, whoever made it; a model's own family decides for a pad its record
+  names, so a PS5 pad in PS4 mode keeps its Create.
 - **A pad is drawn for its labels.** Each label set's pad borrows its family's layout: where the
   sticks, d-pad and small buttons sit, and the kind of d-pad. Its grips follow the family too, as
   the families' own pads differ most there: slimmest on the Nintendo pad, broadest on the Xbox
@@ -1522,10 +1571,10 @@ rest of the tester (see Milestones).
   one table (`pads.ts`). Fight pads and the GameCube-style pad keep the middle grips whatever the
   label set.
 - **The player chooses the layout,** on the website and in the app alike: the picker is part of
-  the shared UI, so both have it. Detection only proposes a layout, from the model list, a fight
-  pad's id, and in the app the device type (see Model matching); the player can always change
-  it. For layouts drawn in more than one label set, the picker offers the label set too. The
-  choice is remembered per device key, in local storage in both.
+  the shared UI, so both have it. Recognition only proposes a layout, from the model list, and
+  from the device type where the engine reports it (see Model matching); the player can always
+  change it. For layouts drawn in more than one label set, the picker offers the label set too.
+  The choice is remembered per device key, in local storage in both.
 - **Back buttons and paddles** show on a pad or a fight pad only when the device has them: the
   Elite's paddles, the DualSense Edge's back buttons, the Switch 2 Pro Controller's GL and GR.
   They are tabs below the grips along their inner edge, the upper above the lower, labelled P1 to
@@ -1807,10 +1856,11 @@ tester never asks for it.
   on this device unless you choose to send it." After the page loads, nothing is sent unless the
   user asks: feedback and a controller report, each shown in full before it goes, loading specs, and
   the app's update check. Loading specs says nothing about the pad, since every visitor fetches the
-  same file (see Spec sheets). Developer tools show no requests to anyone but padbench.com. That
-  covers padbench's own code; the WebView2 runtime the app runs in is Microsoft's, updates itself
-  through Edge Update, and the installer fetches it from Microsoft when it is missing. /privacy says
-  so.
+  same file (see Spec sheets); nor does `models.json`, which the page fetches from padbench.com as
+  it loads, the same file whatever pads connect (see Model matching). Developer tools show no
+  requests to anyone but padbench.com. That covers padbench's own code; the WebView2 runtime the
+  app runs in is Microsoft's, updates itself through Edge Update, and the installer fetches it from
+  Microsoft when it is missing. /privacy says so.
 - Fonts and scripts are served from padbench.com itself, so there are no third-party requests at
   all. A Playwright test enforces it against the built site: every request goes to the page's own
   origin, none is a POST or carries a body, no cookie is set or sent, and any
@@ -2116,13 +2166,13 @@ DualSense. See WebHID: opt-in advanced mode.
 Everything sf6-input-check's tester does, on every source, released as the first beta. The app
 keeps up with every step, tested locally and not released.
 
-- [ ] Device recognition: port sf6-input-check's model code into `web/src/lib/model`, replacing its
-      XInput bitmask with named controls; `layouts.js`'s detection tables become `models.json` plus
-      the records in `web/models/`, with `just models` and its generator, which also takes names
-      from SDL_GameControllerDB and makers from usb.ids (see Model matching). Until the engine pins
-      ppy.SDL3-CS (milestone 9), the generator pins its SDL release itself. `store.js` goes with
-      /input-check, not the tester, and the branches for sf6-input-check's agent (`Store.detect`,
-      `AgentSource`) are not ported.
+- [x] Device recognition: port sf6-input-check's model code into `web/src/lib/model/models.ts`,
+      replacing its XInput bitmask with named controls; `layouts.js`'s detection tables become
+      `models.json` plus the records in `web/models/`, with `just models` and its generator, which
+      also takes names from SDL_GameControllerDB and makers from usb.ids (see Model matching).
+      Until the engine pins ppy.SDL3-CS (milestone 9), the generator pins its SDL commit itself.
+      `store.js` goes with /input-check, not the tester, and the branches for sf6-input-check's
+      agent (`Store.detect`, `AgentSource`) are not ported.
 - [ ] The first curated pads' records, with their ids per mode and connection and their name
       patterns; their spec sheets follow in milestone 11 (see Spec sheets).
 - [ ] Copied ids shown as what the pad presents as, and "Which pad is this?" when several models
@@ -2165,7 +2215,11 @@ fallback where there is one.
 
 - [ ] **ppy.SDL3-CS under NativeAOT** works, and `SDL3.dll` is placed through `bundle.resources`.
       Fallback: the engine reads vid:pid and the USB name without SDL; `models.json` still comes
-      from SDL's lists, usb.ids and `web/models/`.
+      from SDL's lists at the generator's own pin, SDL_GameControllerDB, usb.ids and
+      `web/models/`.
+- [ ] `just models` reads the ppy.SDL3-CS version the engine pins, in place of its own pin in
+      `web/scripts/models.ts`, and `just verify` fails when `models.json` was written at another
+      (see Model matching).
 - [ ] **Memory** measured with the window open, and with the web view destroyed while the host and
       engine keep running. Fallback: publish the measured numbers; the architecture stays.
 - [ ] **Gamepad API inside WebView2.** Fallback: no "what Chrome sees" in the app, and no stand-in

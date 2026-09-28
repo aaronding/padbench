@@ -107,6 +107,13 @@ engine-build *args:
 icons:
     node web/scripts/icons.ts
 
+# Write web/static/models.json, by which the page recognises controllers, from SDL's lists,
+# SDL_GameControllerDB and usb.ids at the versions its generator pins, and the records in
+# web/models/. Run it when a pin or a record changes. Needs the network.
+[group('build')]
+models:
+    node web/scripts/models.ts
+
 # Generate the translation functions from web/messages.
 [group('build')]
 gen:

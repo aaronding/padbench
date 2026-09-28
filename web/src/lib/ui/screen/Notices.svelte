@@ -3,8 +3,9 @@
   important first:
     - in the app, "Keyboard capture is on", for as long as capture is, with the button that turns
       it off; nothing can hide it. Where the engine refused to start capture, a line says so;
-    - a layout that may be drawn wrong: a pad nobody chose a drawing for, from a vendor whose pads
-      padbench cannot tell apart yet, with the button that goes to the layout picker;
+    - a layout that may be drawn wrong: a pad nobody chose a drawing for, which padbench cannot
+      place from its model, its ids, its name or its family, with the button that goes to the
+      layout picker;
     - advanced mode, for a pad WebHID can read in this browser.
   "+n more" says others wait, and its X, named "Not now", hides any but the first, remembered in
   this browser.
@@ -26,10 +27,6 @@
   const mode = getKeyboardMode();
   const webhid = getWebHid();
 
-  /** Vendors whose pads the vendor's label set draws right, until models are matched: Sony,
-   * Nintendo and Microsoft. Any other pad's drawing is a guess. */
-  const KNOWN_VENDORS = new Set([0x054c, 0x057e, 0x045e]);
-
   const labelSetName: Record<LabelSet, () => string> = {
     xbox: m.labels_xbox,
     playstation: m.labels_playstation,
@@ -47,10 +44,13 @@
     if (!chosen || screen.all) return shown;
     const { info } = chosen;
     const decoded = info.buttons.length > 0 || info.axes.length > 0;
+    // Only once the models are read, or failed to be, so a pad they place never shows it as the
+    // page loads.
     const guessed =
       decoded &&
+      (screen.models !== undefined || screen.modelsFailed) &&
       !screen.chose(info) &&
-      (info.vendor === undefined || !KNOWN_VENDORS.has(info.vendor));
+      !screen.recognise(info).layoutFrom;
     if (guessed && !screen.dismissed.includes('layout')) shown.push('layout');
     if (advancedOffered(info, controllers) && !screen.dismissed.includes('advanced')) {
       shown.push('advanced');

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DeviceInfo, DeviceState } from '$lib/input/contract';
 import { Controller } from '$lib/input/controllers.svelte';
+import { ModelList } from '$lib/model/models';
 import { DRAWN_KEY, Screen, TOGETHER_US, readChoices } from './screen-state.svelte';
 
 function device(id: string, extra: Partial<DeviceInfo> = {}): Controller {
@@ -150,6 +151,44 @@ describe('Screen, how a device is drawn', () => {
     const again = new Screen();
     again.restore(storage);
     expect(again.drawn(sony)).toEqual({ layout: 'arcade', labels: 'xbox' });
+  });
+
+  it('draws a pad as recognising it proposes, once the models are read', async () => {
+    const models = new ModelList({
+      format: 1,
+      sources: {},
+      makers: {},
+      ids: { '0f0d:0084': { family: 'ps4', layout: 'fight-pad' } },
+      hints: [],
+      generic: [],
+      prefixes: [],
+      models: {},
+      records: ''
+    });
+    const hori = { key: '0f0d:0084', vendor: 0x0f0d, product: 0x0084 };
+    const screen = new Screen();
+    expect(screen.drawn(hori)).toEqual({ layout: 'pad', labels: 'xbox' });
+    await screen.load('/models.json', async () => Response.json(models.file));
+    expect(screen.recognise(hori).layoutFrom).toBe('ids');
+    expect(screen.drawn(hori)).toEqual({
+      layout: 'fight-pad',
+      labels: 'playstation',
+      printed: 'ps4'
+    });
+    // The player's choice still comes first.
+    screen.setDrawn(hori, { labels: 'xbox' }, memory());
+    expect(screen.drawn(hori)).toEqual({ layout: 'fight-pad', labels: 'xbox', printed: 'ps4' });
+  });
+
+  it('draws pads as their vendors’ when the models cannot be read', async () => {
+    const screen = new Screen();
+    await screen.load('/models.json', async () => new Response('', { status: 404 }));
+    await screen.load('/models.json', async () => {
+      throw new TypeError('offline');
+    });
+    expect(screen.models).toBeUndefined();
+    expect(screen.modelsFailed).toBe(true);
+    expect(screen.drawn(sony)).toEqual({ layout: 'pad', labels: 'playstation' });
   });
 
   it('keeps only layouts and label sets that exist', () => {

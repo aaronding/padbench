@@ -12,8 +12,13 @@
   import type { LabelSet } from '$lib/model/controls';
   import { deviceLabel } from '$lib/model/labels';
   import { getLocale } from '$lib/paraglide/runtime';
+  import { getScreen } from './screen/screen-state.svelte';
 
   let { controller, labels }: { controller: Controller; labels: LabelSet } = $props();
+
+  const screen = getScreen();
+  /** The family whose words the pad prints, for the triggers' names. */
+  const printed = $derived(screen.recognise(controller.info).printed);
 
   const percent = new Intl.NumberFormat(getLocale(), {
     style: 'percent',
@@ -24,9 +29,7 @@
     (['left_trigger', 'right_trigger'] as const).flatMap((id) => {
       const index = controller.info.axes.findIndex((axis) => axis.id === id);
       if (index < 0) return [];
-      return [
-        { id, index, label: deviceLabel(controller.info.axes[index], controller.info, labels) }
-      ];
+      return [{ id, index, label: deviceLabel(controller.info.axes[index], { labels, printed }) }];
     })
   );
 

@@ -28,7 +28,10 @@
   const onlyHid = $derived(ids(hid).filter((id) => !ids(polled).includes(id)));
   const onlyPolled = $derived(ids(polled).filter((id) => !ids(hid).includes(id)));
   const named = (c: Controller, list: string[]) =>
-    list.map((id) => ({ id, text: controlLabel(c.info, id, labels) }));
+    list.map((id) => ({
+      id,
+      text: controlLabel(c.info, id, { labels, printed: screen.recognise(c.info).printed })
+    }));
   const marks = (list: string[]) => list.map(() => LABEL_MARK).join(', ');
 
   /** Steps from centre to one end of the left stick's x, as WebHID reads it. */

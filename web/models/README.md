@@ -1,0 +1,55 @@
+# Controller models
+
+The hand-edited records `just models` reads, beside SDL's lists, SDL_GameControllerDB and usb.ids,
+to write `web/static/models.json`, by which the page recognises controllers (see Model matching in
+[docs/plan.md](../../docs/plan.md)). Run `just models` after changing any file here, and commit
+what it writes with the change. The website's tests check these files offline, and fail when
+`models.json` is behind them.
+
+## `overrides.json`: corrections to the lists
+
+| Field      | Holds                                                                                                                                                                                                                                                         |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `makers`   | The maker behind a vendor id, by its four hex digits, where usb.ids lacks it or names it otherwise than players do: `"0e6f": "PDP"`, where usb.ids says Logic3. `null` names no maker, for a vendor id several makers' pads carry, such as `24c6`             |
+| `ignore`   | Vendor ids that stand for no maker, such as `0000` and `ffff`: their ids and makers are left out                                                                                                                                                              |
+| `ids`      | Corrections to what the lists say of one `vvvv:pppp`, and why, in `note`                                                                                                                                                                                      |
+| `hints`    | Names that propose a layout for a pad no id or record places, as regular expressions matched ignoring case, such as `leverless`: matched against the name a pad reports, and by the generator against the name the lists give its ids, unless they are copied |
+| `generic`  | Names too common to say which pad reports them, such as `Controller`: never enough to name a model alone, nor to settle which pad a copied id is                                                                                                              |
+| `prefixes` | Makers' names a browser puts before a pad's own, as Chrome on Linux does with the USB maker's: a name is compared with the common ones without them                                                                                                           |
+
+Each entry in `ids` can set:
+
+- `copied`: other products present these ids too, as copies, as a mode of a multi-mode board, or
+  as a chip or board several makers use. They never name a model by themselves: the pad's name
+  settles which it is, or the player does, through "Which pad is this?", and until then it is
+  shown as presenting as the product that owns them.
+- `name`: the name to show for the ids, or `null` to drop the lists' own.
+- `layout`: the layout to propose, or `null` to drop SDL's, for pads SDL lists only as a console's
+  pad, such as fight pads.
+- `family`: the family to take, or `null` to drop SDL's (see below).
+
+## One record per curated pad
+
+Each pad padbench knows by name is a file named by its model id, `sony-dualsense.json`, which the
+page and the answers to "Which pad is this?" use:
+
+| Field           | Holds                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `brand`, `name` | The maker, and the model as printed on it or its box, never translated                                                                                                                                                                                                                                                                                                                                                                |
+| `layout`        | How it is drawn: `pad`, `fight-pad`, `retro`, `gamecube`, `arcade` or `leverless`. Left out for a board that goes into any case, such as GP2040-CE, whose layout the player picks. Never `leverless-keys`, which nothing a board reports sets apart, so only the picker chooses it                                                                                                                                                    |
+| `labels`        | The label set printed on it, `xbox`, `playstation` or `nintendo`; left out where nothing is printed, and each mode's family gives it                                                                                                                                                                                                                                                                                                  |
+| `family`        | The family it belongs to (below), for a match by its name alone                                                                                                                                                                                                                                                                                                                                                                       |
+| `extras`        | The controls it has beyond a standard pad's face buttons, shoulders and triggers, back, start, guide, stick clicks and d-pad: `misc1` to `misc6`, `touchpad`, and the paddles `left_paddle1`, `right_paddle1`, `left_paddle2` and `right_paddle2`                                                                                                                                                                                     |
+| `ids`           | Every way it presents itself: `id` (`vvvv:pppp`), and where they apply, `mode` (the family it presents as in that mode), `bus` (`usb`, `bluetooth` or `dongle`), `labels` (where one mode prints others), `copied` (ids that are not its own: another product's, or shared by several) and `names` (patterns of that mode's own name, on each entry where the record lists the same ids in several modes, so the name picks the mode) |
+| `names`         | Regular expressions its reported names match, ignoring case, as the browsers and the engine report them                                                                                                                                                                                                                                                                                                                               |
+
+Families are what a pad presents itself as: `xinput` (an Xbox 360 controller), `xbox-one`, `ps3`,
+`ps4`, `ps5`, `switch` (a Switch pad that is not a Pro Controller), `switch-pro`, `switch-2`,
+`joy-con`, `steam`, and for generic devices `hid`, `keyboard` and `sinput`. A record's `family` is
+also the one whose words it prints: a PS4 pad's Share, a PS3 pad's Select and Start.
+
+A name pattern should match the whole name, `^...$`, allowing for what browsers add: Chrome on
+Linux puts the USB maker's name first, as in `Sony Interactive Entertainment DualSense Wireless
+Controller`. Every id and name in a record comes from a source that can be checked: SDL's lists,
+Linux's drivers, usb.ids, SDL_GameControllerDB, the maker's firmware or manual, or padbench's own
+captures in `shared/fixtures/`.

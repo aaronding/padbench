@@ -59,7 +59,7 @@
   const info = $derived(controller.info);
   const drawn = $derived(screen.drawn(info));
   /** A control's label, by its id, as the drawing labels it. */
-  const label = (id: string) => controlLabel(info, id, drawn.labels);
+  const label = (id: string) => controlLabel(info, id, drawn);
 
   const busText = { usb: m.bus_usb, bluetooth: m.bus_bluetooth, dongle: m.bus_dongle } as const;
   const ids = $derived.by(() => {
@@ -94,7 +94,7 @@
       total: all.length,
       next: yet
         .slice(0, 3)
-        .map(({ control }) => ({ id: control.id, text: deviceLabel(control, info, drawn.labels) }))
+        .map(({ control }) => ({ id: control.id, text: deviceLabel(control, drawn) }))
     };
   });
 

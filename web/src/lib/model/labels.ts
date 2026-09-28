@@ -1,8 +1,9 @@
 // Labels: what the UI shows for each control, from the label set printed on the controller (see
-// controls.ts). Until models are matched (docs/plan.md, milestone 8), the set comes from the USB
-// vendor, which every source that knows it reports alike: Sony's pads get PlayStation's,
-// Nintendo's get Nintendo's, and every other pad Xbox's, the layout most pads copy. A few
-// products are named where their vendor's set would misname them.
+// controls.ts). Recognising the pad proposes the set (models.ts); failing that, as while the
+// models are read, the set comes from the USB vendor, which every source that knows it reports
+// alike: Sony's pads get PlayStation's, Nintendo's get Nintendo's, and every other pad Xbox's,
+// the layout most pads copy. A lone Joy-Con is named where its vendor's set would misname it, and
+// the pads of an older console print their own words for buttons their set names otherwise.
 //
 // Controls are shown in one order, whichever source read the pad: each source declares a pad's
 // buttons in its own order (the Gamepad API's by index, XInput's by bit), and the same pad must
@@ -18,6 +19,7 @@ import {
 } from '$lib/input/contract';
 import { labelOf, type Control, type LabelSet } from './controls';
 import { m } from '$lib/paraglide/messages.js';
+import { FAMILY_LABELS, type Family } from './models';
 import { isTrigger, type TriggerId } from './triggers';
 
 const SONY = 0x054c;
@@ -27,20 +29,24 @@ const NINTENDO = 0x057e;
  * other places than a Pro Controller's, so Nintendo's labels would name every one wrongly. */
 const SIDEWAYS = new Set(['057e:2006', '057e:2007']);
 
-/** Words a product prints where its vendor's set has others: the PlayStation set's are the
- * DualSense's, and the pads before it named those buttons differently. */
-const PRINTED: Readonly<Record<string, Partial<Record<Control, () => string>>>> = {
-  // DualShock 4, both versions, and its wireless adapter: Share, not Create.
-  '054c:05c4': { back: m.label_share },
-  '054c:09cc': { back: m.label_share },
-  '054c:0ba0': { back: m.label_share },
-  // DualShock 3: Select and Start.
-  '054c:0268': { back: m.label_select, start: m.label_start }
+/** Words a family's pads print where their set has others: the PlayStation set's are the
+ * DualSense's, and the pads before it named those buttons differently, the PS4's Share, and the
+ * PS3's Select and Start. */
+const WORDS: Readonly<Partial<Record<Family, Partial<Record<Control, () => string>>>>> = {
+  ps4: { back: m.label_share },
+  ps3: { back: m.label_select, start: m.label_start }
 };
 
 type Ids = Pick<DeviceInfo, 'vendor' | 'product'>;
 
-/** The label set a pad is shown with, from its vendor. */
+/** How a pad is labelled: its label set, and the family whose words it prints (see
+ * Recognition.printed in models.ts). */
+export interface Labelling {
+  labels: LabelSet;
+  printed?: Family;
+}
+
+/** The label set a pad is shown with when nothing else says, from its vendor. */
 export function labelSetOf(device: Ids): LabelSet {
   if (SIDEWAYS.has(deviceKey(device.vendor, device.product))) return 'xbox';
   if (device.vendor === SONY) return 'playstation';
@@ -48,17 +54,15 @@ export function labelSetOf(device: Ids): LabelSet {
   return 'xbox';
 }
 
-/** The label for a control of this pad, in a label set: its vendor's unless the player chose
- * another. In its vendor's set, a product's own word wins where it prints one; otherwise the
- * set's (see controlLabel). */
+/** The label for a control of a pad, as it is labelled: in its family's own set, the family's
+ * word wins where it prints one; otherwise the set's (see controlLabel). */
 export function deviceLabel(
   control: ButtonInfo | AxisInfo,
-  device: Ids,
-  set: LabelSet = labelSetOf(device)
+  { labels, printed }: Labelling
 ): string {
-  const own = set === labelSetOf(device);
-  const printed = own && PRINTED[deviceKey(device.vendor, device.product)]?.[control.id as Control];
-  return printed ? printed() : controlLabel(control, set);
+  const words = printed && FAMILY_LABELS[printed] === labels ? WORDS[printed] : undefined;
+  const word = words?.[control.id as Control];
+  return word ? word() : controlLabel(control, labels);
 }
 
 /** Labels every set shares: the d-pad's arrows, and the Elite's paddles, numbered as printed on

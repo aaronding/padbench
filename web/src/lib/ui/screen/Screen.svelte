@@ -10,6 +10,7 @@
 -->
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
+  import { asset } from '$app/paths';
   import { getControllers } from '$lib/input/controllers.svelte';
   import { getEngine } from '$lib/input/engine';
   import { getKeyboard } from '$lib/input/keyboard';
@@ -32,6 +33,7 @@
   onMount(() => {
     screen.restore();
     keyboardMode.restore();
+    void screen.load(asset('/models.json'));
   });
 
   // The choice follows the controllers as they come and go.
@@ -58,7 +60,12 @@
   });
 </script>
 
-<div class="screen" class:panel-closed={!screen.panelOpen} data-section={screen.section}>
+<div
+  class="screen"
+  class:panel-closed={!screen.panelOpen}
+  data-section={screen.section}
+  data-models={screen.models ? 'read' : undefined}
+>
   <TopBar />
   <Stage />
   <DetailsPanel />

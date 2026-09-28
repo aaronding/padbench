@@ -1,23 +1,24 @@
 // What the screen shows, apart from what the controllers report (docs/plan.md, The screen): the
 // chosen controller, or all of them at once, which follow the presses unless the player turns that
-// off;
-// the details panel, where it opens over the stage; the phone's section; and each device's layout
-// and label set, as the player chose them, remembered per device key.
+// off; the details panel, where it opens over the stage; the phone's section; the controller
+// models, by which each device is recognised; and each device's layout and label set, as
+// recognising it proposes them or as the player chose them, remembered per device key.
 
 import { createContext } from 'svelte';
 import type { DeviceId, DeviceInfo, Micros } from '$lib/input/contract';
 import type { Controller } from '$lib/input/controllers.svelte';
 import { LABEL_SETS, type LabelSet } from '$lib/model/controls';
-import { labelSetOf } from '$lib/model/labels';
+import { labelSetOf, type Labelling } from '$lib/model/labels';
+import { ModelList, type ModelsFile, type Recognition } from '$lib/model/models';
 import { LAYOUTS, type Layout } from '$lib/ui/pad/layouts';
 
 /** Where the chosen layouts and label sets are kept, in this browser or web view. */
 export const DRAWN_KEY = 'padbench.layouts';
 
-/** How a device is drawn: its layout, and the labels on it. */
-export interface Drawn {
+/** How a device is drawn: its layout, and the labels on it, with the family whose words it
+ * prints. */
+export interface Drawn extends Labelling {
   layout: Layout;
-  labels: LabelSet;
 }
 
 /** The phone layout's sections, one at a time above its tabs: the drawing, or the details. */
@@ -31,7 +32,10 @@ export type Tab = (typeof TABS)[number];
 export const NOTICES_KEY = 'padbench.notices';
 export type Notice = 'layout' | 'advanced';
 
-type Choices = Record<string, Partial<Drawn>>;
+type Choices = Record<string, Partial<Pick<Drawn, 'layout' | 'labels'>>>;
+
+/** What a device is recognised as, or with no models read, as nothing. */
+const UNKNOWN: Recognition = { candidates: [] };
 
 /** The stored choices, keeping only layouts and label sets that still exist. */
 export function readChoices(text: string | null): Choices {
@@ -46,7 +50,7 @@ export function readChoices(text: string | null): Choices {
   for (const [key, value] of Object.entries(stored)) {
     if (typeof value !== 'object' || value === null) continue;
     const { layout, labels } = value as Record<string, unknown>;
-    const choice: Partial<Drawn> = {};
+    const choice: Choices[string] = {};
     if ((LAYOUTS as readonly unknown[]).includes(layout)) choice.layout = layout as Layout;
     if ((LABEL_SETS as readonly unknown[]).includes(labels)) choice.labels = labels as LabelSet;
     if (choice.layout || choice.labels) choices[key] = choice;
@@ -76,6 +80,11 @@ export class Screen {
   tab: Tab = $state('buttons');
   /** The notices hidden with "Not now". */
   dismissed: Notice[] = $state([]);
+  /** models.json, once the page has read it; until then, and if it cannot, each pad is drawn as
+   * its vendor's alone. */
+  models: ModelList | undefined = $state.raw();
+  /** Whether reading models.json failed, so nothing will place a pad this visit. */
+  modelsFailed = $state(false);
 
   /** The layouts and label sets chosen, by device key. Only choices are kept: a device nobody
    * chose for keeps what its model or vendor gives, which can improve later. */
@@ -102,7 +111,29 @@ export class Screen {
     }
   }
 
-  /** Whether the player chose how a device is drawn, rather than taking what its vendor gives. */
+  /** Reads models.json, which the page fetches as it loads, whatever pads connect, so the request
+   * says nothing about them (docs/plan.md, Model matching and Privacy). */
+  async load(url: string, fetcher: typeof fetch = fetch): Promise<void> {
+    try {
+      const response = await fetcher(url);
+      if (response.ok) {
+        this.models = new ModelList((await response.json()) as ModelsFile);
+        return;
+      }
+    } catch {
+      // Offline, or blocked: as below.
+    }
+    // Pads are drawn as their vendors' until the next visit, and each drawing is a guess.
+    this.modelsFailed = true;
+  }
+
+  /** What a device is recognised as (see ModelList.recognise). */
+  recognise(info: Pick<DeviceInfo, 'vendor' | 'product' | 'name' | 'keyboard'>): Recognition {
+    return this.models?.recognise(info) ?? UNKNOWN;
+  }
+
+  /** Whether the player chose how a device is drawn, rather than taking what recognising it
+   * proposes. */
   chose(info: Pick<DeviceInfo, 'key'>): boolean {
     return this.#choices[info.key] !== undefined;
   }
@@ -125,16 +156,22 @@ export class Screen {
     this.section = 'details';
   }
 
-  /** How a device is drawn: the player's choice, or a pad with its vendor's labels. */
-  drawn(info: Pick<DeviceInfo, 'key' | 'vendor' | 'product'>): Drawn {
+  /** How a device is drawn: the player's choice; failing that, what recognising it proposes; and
+   * failing that, a pad with its vendor's labels. */
+  drawn(info: Pick<DeviceInfo, 'key' | 'vendor' | 'product' | 'name' | 'keyboard'>): Drawn {
     const choice = this.#choices[info.key];
-    return { layout: choice?.layout ?? 'pad', labels: choice?.labels ?? labelSetOf(info) };
+    const known = this.recognise(info);
+    return {
+      layout: choice?.layout ?? known.layout ?? 'pad',
+      labels: choice?.labels ?? known.labels ?? labelSetOf(info),
+      printed: known.printed
+    };
   }
 
   /** Draws a device in another layout or with other labels, from now on. */
   setDrawn(
     info: Pick<DeviceInfo, 'key'>,
-    change: Partial<Drawn>,
+    change: Choices[string],
     storage: Pick<Storage, 'setItem'> = localStorage
   ): void {
     this.#choices[info.key] = { ...this.#choices[info.key], ...change };

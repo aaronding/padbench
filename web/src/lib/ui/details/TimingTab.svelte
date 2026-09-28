@@ -21,8 +21,13 @@
   import { advancedOffered, readInAdvancedMode } from '../advanced';
   import LabelledMessage from '../LabelledMessage.svelte';
   import { LABEL_MARK } from '../control-glyph';
+  import { getScreen } from '../screen/screen-state.svelte';
 
   let { controller, labels }: { controller: Controller; labels: LabelSet } = $props();
+
+  const screen = getScreen();
+  /** The family whose words the pad prints, for its controls' names. */
+  const printed = $derived(screen.recognise(controller.info).printed);
 
   const controllers = getControllers();
   const webhid = getWebHid();
@@ -75,7 +80,7 @@
 
   function label(id: string): string {
     const control = info.buttons.find((b) => b.id === id) ?? info.axes.find((a) => a.id === id);
-    return control ? deviceLabel(control, info, labels) : id;
+    return control ? deviceLabel(control, { labels, printed }) : id;
   }
 
   const count = $derived.by(() => {
