@@ -266,8 +266,16 @@ Chosen after comparing C# + WebView2, Electron and fully native UIs.
 
 - **Shell:** Tauri 2 (2.11.x; 3.0 is in alpha). It shows the SvelteKit build in the system web
   view: WebView2 on Windows, WKWebView on macOS, WebKitGTK on Linux. No HTTP server and no open
-  port. The Rust host starts, restarts and relays the engine, and owns the window, tray and title
-  bar: a few hundred lines.
+  port. The Rust host starts, restarts and relays the engine, and owns the window and tray: a few
+  hundred lines.
+- **The app draws its own title bar.** The window has no system title bar: the page's top bar
+  takes its place (see The screen), with minimise, maximise and close at its end, drawn as
+  Windows draws its own, full height, with close turning red. A press on the bar's empty space
+  drags the window, so the system's snapping works, and a double click maximises or restores it.
+  They reach the window through two commands of the app's own, `window_control`, with a closed set
+  of actions (minimise, maximise or restore, close, start dragging), and `window_maximized`, so the
+  page still gets no core or plugin permissions. Without the system's bar, Windows 11's Snap
+  Layouts flyout on the maximise button is lost; Win+Z and dragging to a screen edge still snap.
 - **Engine:** a separate C# program, compiled ahead of time with .NET NativeAOT, which Tauri
   launches as a helper ("sidecar"). It reuses sf6-input-check's XInput and HID readers on Windows,
   for timing, and SDL3 for device discovery and the identity facts (vendor and product id, name,
@@ -1145,15 +1153,17 @@ widths, and with each source; this section is what it settled.
   pressed, then "All" with the count, which draws every controller at once. The website shows up
   to four controllers, the most a browser reports; the app shows every one the engine finds.
   "Select the controller you press", in the "+N" menu and the phone's picker, brings up whichever
-  controller is pressed. The chosen tab's name is never shortened; the others' shorten with an
+  controller is pressed. The menu also adds a controller in advanced mode (see WebHID), so while
+  every controller fits it stays, as "+". The chosen tab's name is never shortened; the others' shorten with an
   ellipsis when room runs out. On a phone the tabs become a picker.
 - **Keyboard mode's toggle** (see Keyboard source) ends the row of tabs. On, the keyboard is a
-  controller like any other, with a tab of its own; its key mapping, and in a browser its test
-  area, are in its Device tab.
+  controller like any other, with a tab of its own, chosen as it comes; its key mapping, and in a
+  browser its test area, are in its Device tab.
 - **Get the Windows app,** on the website on Windows only: a standing accent button that opens a
   dialog with the Microsoft Store and the installer. Not in the app, and not on other systems or
   on phones.
 - **The language and Settings,** at the end.
+- **In the app, the window's buttons** end the bar, which is the window's title bar (see Desktop).
 
 ### Toolbar
 
@@ -1321,7 +1331,7 @@ Details:
   first paint. It is a small same-origin file, together with the language and host scripts, so the
   security policy needs no hash for it.
 - **Saved** in local storage, in the app too, because a `<head>` script cannot read a file before
-  the first paint. The UI tells the host the mode, so Tauri can match the window's title bar.
+  the first paint. The app draws its own title bar, so the mode needs nothing from the host.
 - **Readable in every skin:** text needs 4.5:1 against what it sits on and other UI 3:1, in each
   skin and mode; good, warning and bad never rely on colour alone.
 - **The accent marks only what is on or chosen:** the chosen tab, pressed controls, primary
@@ -1924,10 +1934,11 @@ DualSense. See WebHID: opt-in advanced mode.
 - [ ] The CSS framework they need: tokens mixed from seeds (see Mode and skins), layers, mode
       switching, the Default and High contrast skins in light and dark, RTL-safe from the first
       line, and the "browser too old" notice.
-- [ ] The screen's frame: the grid with no page scroll at its three widths, the top bar with the
+- [x] The screen's frame: the grid with no page scroll at its three widths, the top bar with the
       controller tabs, "+N", All and keyboard mode's toggle, the toolbar, the status bar, and the
       phone layout with its tabs along the bottom. It replaces the tester page's sections, one
       part at a time.
+- [x] The app's own title bar: the top bar, with the window's buttons at its end (see Desktop).
 - [ ] The stage: the drawing with its stick circles, trigger meters, connection and battery, and
       notices; the tiles; and the details panel's tabs.
 - [ ] The dialogs, with About and Privacy at their own addresses and the others closed by Back;

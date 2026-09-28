@@ -12,12 +12,29 @@
       sans-serif;
   }
 
+  /* A plain button, as the page's own content has them; components style theirs. */
   button {
+    min-block-size: 30px;
+    padding-inline: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface-raised);
+    color: var(--text);
     cursor: pointer;
   }
 
+  button:hover:not(:disabled) {
+    background: var(--accent-soft);
+  }
+
   button:disabled {
+    border-style: dashed;
+    color: var(--text-muted);
     cursor: not-allowed;
+  }
+
+  input,
+  select {
+    accent-color: var(--accent);
   }
 
   :focus-visible {
@@ -27,6 +44,22 @@
 
   a {
     color: var(--accent-text);
+  }
+
+  /* A label that turns bold when chosen (a tab, a segment, a menu item) is laid out at its bold
+     width from the start, so choosing it never moves anything: the text sits in a span whose
+     ::after repeats it from data-text in bold, hidden and with no height. */
+  .bold-width {
+    display: inline-grid;
+    justify-items: center;
+  }
+
+  .bold-width::after {
+    content: attr(data-text);
+    font-weight: 700;
+    block-size: 0;
+    overflow: hidden;
+    visibility: hidden;
   }
 
   /* A browser older than the minimum ones (see docs/plan.md, Stack) cannot read the tokens, so

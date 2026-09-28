@@ -20,12 +20,14 @@
     readoutFraction,
     type StickSide
   } from '$lib/model/axes';
+  import type { LabelSet } from '$lib/model/controls';
   import { deviceLabel } from '$lib/model/labels';
   import { isTrigger } from '$lib/model/triggers';
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale, getTextDirection } from '$lib/paraglide/runtime';
 
-  let { controller, name }: { controller: Controller; name: string } = $props();
+  let { controller, name, labels }: { controller: Controller; name: string; labels: LabelSet } =
+    $props();
 
   const groups = $derived(axisGroups(controller.info.axes));
   /** The axes that are a stick's y, whose percentage counts up as positive. */
@@ -143,7 +145,7 @@
           {@const trigger = controller.info.axes[index]}
           <figure class="trigger" data-axis={trigger.id}>
             <figcaption>
-              <span class="label">{deviceLabel(trigger, controller.info)}</span>
+              <span class="label">{deviceLabel(trigger, controller.info, labels)}</span>
               <span class="raw">{trigger.raw}</span>
             </figcaption>
             <div

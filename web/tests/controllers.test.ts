@@ -289,23 +289,27 @@ function axisValue(page: Page, axis: string) {
   return page.locator(`[data-axis="${axis}"] .value`);
 }
 
+/** The status bar, which carries every source's status as a data attribute. */
+function status(page: Page) {
+  return page.locator('footer.status');
+}
+
 async function waitForEngine(page: Page): Promise<void> {
   await page.goto('/');
-  await expect(page.getByText('Reading controllers through the PadBench engine.')).toBeVisible();
-  await expect(page.getByText('Ready.')).toBeVisible();
+  await expect(status(page)).toHaveAttribute('data-engine', 'live');
   // XInput gives no name.
   await expect(page.getByRole('heading', { name: 'Unnamed controller' })).toBeVisible();
 }
 
-/** The Gamepad API source's own line, since Chromium runs WebHID's beside it. */
-function gamepadSource(page: Page) {
-  return page.locator('p[data-source="gamepad"]');
-}
-
 async function connectGamepad(page: Page): Promise<void> {
   await page.goto('/');
-  await expect(gamepadSource(page)).toContainText('Ready.');
+  await expect(status(page)).toHaveAttribute('data-gamepad', 'live');
   await page.evaluate(() => (window as unknown as Fakes).fakePad.connect());
+}
+
+/** The controller tabs in the top bar. */
+function tabs(page: Page) {
+  return page.getByRole('navigation', { name: 'Controllers' }).getByRole('button');
 }
 
 test('a press read through the Gamepad API shows as pressed', async ({ page }) => {
@@ -350,12 +354,25 @@ test('a trigger pulled through the Gamepad API shows as pressed', async ({ page 
 test('two pads of one model are told apart, and each connect is announced', async ({ page }) => {
   await fakeGamepads(page);
   await page.goto('/');
-  await expect(gamepadSource(page)).toContainText('Ready.');
+  await expect(status(page)).toHaveAttribute('data-gamepad', 'live');
   await page.evaluate(() => (window as unknown as Fakes).fakePad.connect(0));
   await page.evaluate(() => (window as unknown as Fakes).fakePad.connect(1));
 
-  const headings = page.getByRole('heading', { level: 3 });
-  await expect(headings).toHaveText(['Wireless Controller 1', 'Wireless Controller 2']);
+  // Each has a tab by its place, and the first to connect is chosen; the details name each in
+  // full.
+  await expect(tabs(page)).toHaveText([
+    /^1 Wireless Controller/,
+    /^2 Wireless Controller/,
+    '+',
+    'All 2'
+  ]);
+  await expect(
+    page.getByRole('heading', { level: 2, name: 'Wireless Controller 1' })
+  ).toBeVisible();
+  await tabs(page).nth(1).click();
+  await expect(
+    page.getByRole('heading', { level: 2, name: 'Wireless Controller 2' })
+  ).toBeVisible();
   const live = page.locator('[aria-live="polite"]');
   await expect(live.locator('p')).toHaveText([
     'Wireless Controller connected.',
@@ -633,6 +650,8 @@ test('a stick pushed all the way does not make the page scroll sideways', async 
   await page.setViewportSize({ width: 320, height: 800 });
   await fakeGamepads(page);
   await connectGamepad(page);
+  // On a phone the readout is in the details.
+  await page.getByRole('button', { name: 'Details', exact: true }).click();
   await page.evaluate(() => (document.documentElement.style.fontSize = '20px'));
   const overflow = () =>
     page.evaluate(() => {
@@ -683,6 +702,8 @@ test('A B X Y Y B A on the pad shows the debugging details, and again hides them
   await expect(details).toBeVisible();
   await expect(page.getByText('Debugging details shown.')).toBeAttached();
   await expect(page.getByText('"standard"')).toBeVisible();
+  // The status bar says so, with a button that hides them.
+  await expect(status(page)).toContainText('Debugging details on');
 
   // Remembered in this browser: a reload keeps them shown.
   await page.reload();
@@ -691,6 +712,13 @@ test('A B X Y Y B A on the pad shows the debugging details, and again hides them
 
   await sequence();
   await expect(details).toBeHidden();
+
+  // The status bar's button hides them too.
+  await sequence();
+  await expect(details).toBeVisible();
+  await status(page).getByRole('button', { name: 'Turn off the debugging details' }).click();
+  await expect(details).toBeHidden();
+  await expect(status(page)).not.toContainText('Debugging details on');
 });
 
 test('the controller drawing follows a press, a stick and a trigger', async ({ page }) => {

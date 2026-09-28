@@ -1,5 +1,5 @@
-// The ids of the controllers section's headings, which take focus when a control a keyboard user
-// was on goes away: the section's own, and each controller's.
+// The ids of the headings that take focus when a control a keyboard user was on goes away: the
+// controllers' own, on the stage, and each controller's, in its details.
 
 import type { DeviceId } from '$lib/input/contract';
 

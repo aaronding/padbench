@@ -3,12 +3,22 @@ import { expect, test } from '@playwright/test';
 const background = (page: import('@playwright/test').Page) =>
   page.evaluate(() => getComputedStyle(document.body).backgroundColor);
 
-// The mode follows the system until one is chosen, and a chosen one is on the page before its
-// first paint, from static/mode.js.
+// The mode follows the system until one is chosen in Settings, and a chosen one is on the page
+// before its first paint, from static/mode.js.
+
+/** Opens Settings, where the mode is chosen. */
+async function settings(page: import('@playwright/test').Page) {
+  await page.getByRole('button', { name: 'Settings' }).click();
+  return page.getByRole('dialog', { name: 'Settings' });
+}
 test('the mode follows the system on Auto', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto('/');
-  await expect(page.getByRole('button', { name: 'Auto' })).toHaveAttribute('aria-pressed', 'true');
+  const dialog = await settings(page);
+  await expect(dialog.getByRole('button', { name: 'Auto' })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
   expect(await page.evaluate(() => document.documentElement.dataset.mode)).toBeUndefined();
   const dark = await background(page);
   await page.emulateMedia({ colorScheme: 'light' });
@@ -19,9 +29,16 @@ test('a chosen mode is kept, and applied before the page runs', async ({ page })
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto('/');
   const light = await background(page);
-  await page.getByRole('button', { name: 'Dark' }).click();
-  await expect(page.getByRole('button', { name: 'Dark' })).toHaveAttribute('aria-pressed', 'true');
+  let dialog = await settings(page);
+  await dialog.getByRole('button', { name: 'Dark' }).click();
+  await expect(dialog.getByRole('button', { name: 'Dark' })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
   const dark = await background(page);
+  // Escape closes Settings, as any dialog.
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
   expect(dark).not.toBe(light);
 
   // With the page's own script blocked, only static/mode.js can have set it.
@@ -32,7 +49,8 @@ test('a chosen mode is kept, and applied before the page runs', async ({ page })
   await page.unroute('**/_app/**/*.js');
 
   await page.reload();
-  await page.getByRole('button', { name: 'Auto' }).click();
+  dialog = await settings(page);
+  await dialog.getByRole('button', { name: 'Auto' }).click();
   await page.reload();
   expect(await page.evaluate(() => document.documentElement.dataset.mode)).toBeUndefined();
   expect(await background(page)).toBe(light);

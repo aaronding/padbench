@@ -4,6 +4,7 @@ mod job;
 mod lines;
 mod protocol;
 mod relay;
+mod window;
 
 use std::str::FromStr;
 
@@ -110,7 +111,12 @@ pub fn run() {
             app.manage::<Host>(engine::start());
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![engine_attach, engine_send])
+        .invoke_handler(tauri::generate_handler![
+            engine_attach,
+            engine_send,
+            window::window_control,
+            window::window_maximized
+        ])
         // A page that starts loading (a dev reload, a language switch) is a new page, which
         // knows nothing and attaches again; the old one must stop receiving first.
         .on_page_load(|webview, payload| {

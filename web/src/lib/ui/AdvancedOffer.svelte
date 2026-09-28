@@ -1,7 +1,7 @@
 <!--
-  Advanced mode for any controller, under the Controllers heading, in browsers with WebHID: what
-  it adds, and a button whose picker lists every controller WebHID can reach, including pads the
-  Gamepad API does not show.
+  Advanced mode for any controller, on the stage while no controller is connected, in browsers
+  with WebHID: what it adds, and a button whose picker lists every controller WebHID can reach,
+  including pads the Gamepad API does not show. The controllers' "+N" menu offers the same.
 -->
 <script lang="ts">
   import { controllerFilters } from '$lib/input/hid/decoders';

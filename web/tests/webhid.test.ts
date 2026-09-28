@@ -162,11 +162,23 @@ function fakeHid(page: Page) {
   };
 }
 
-/** A controller's card, by the source it came through. */
-function card(page: Page, via: 'Gamepad API' | 'WebHID') {
-  return page
-    .locator('article.controller')
-    .filter({ hasText: `Through ${via === 'WebHID' ? 'WebHID' : "the browser's Gamepad API"}` });
+/** The status bar, which carries every source's status as a data attribute. */
+function status(page: Page) {
+  return page.locator('footer.status');
+}
+
+/** The chosen controller's details. */
+function card(page: Page) {
+  return page.locator('article.controller');
+}
+
+/** A controller's tab, read through advanced mode or not. */
+function tab(page: Page, name: string, via: 'Gamepad API' | 'WebHID') {
+  const tabs = page.getByRole('navigation', { name: 'Controllers' }).getByRole('button');
+  const advanced = 'read in advanced mode';
+  return (
+    via === 'WebHID' ? tabs.filter({ hasText: advanced }) : tabs.filter({ hasNotText: advanced })
+  ).filter({ hasText: name });
 }
 
 test('advanced mode is offered where the browser has WebHID, and reads in a worker', async ({
@@ -187,9 +199,7 @@ test('advanced mode is offered where the browser has WebHID, and reads in a work
     };
   });
   await page.goto('/');
-  await expect(page.locator('p[data-source="webhid"]')).toHaveText(
-    'Reading approved controllers through WebHID, in advanced mode. Ready.'
-  );
+  await expect(status(page)).toHaveAttribute('data-webhid', 'live');
   await expect(
     page.getByRole('button', { name: 'Add a controller in advanced mode…' })
   ).toBeVisible();
@@ -202,8 +212,8 @@ test('advanced mode is not offered where the browser has no WebHID', async ({ pa
     delete (Navigator.prototype as { hid?: unknown }).hid;
   });
   await page.goto('/');
-  await expect(page.locator('p[data-source="gamepad"]')).toContainText('Ready.');
-  await expect(page.locator('p[data-source="webhid"]')).toHaveCount(0);
+  await expect(status(page)).toHaveAttribute('data-gamepad', 'live');
+  await expect(status(page)).not.toHaveAttribute('data-webhid');
   await expect(page.getByRole('button', { name: /advanced mode/ })).toHaveCount(0);
 });
 
@@ -213,106 +223,114 @@ test('a DualSense read in advanced mode shows its presses, its rate and its repo
   await fakeWebHid(page);
   const hid = fakeHid(page);
   await page.goto('/');
-  await expect(page.locator('p[data-source="gamepad"]')).toContainText('Ready.');
+  await expect(status(page)).toHaveAttribute('data-gamepad', 'live');
   await page.evaluate(() => (window as unknown as Fakes).fakePad.connect());
 
-  // The Gamepad API leaves the DualSense's Mute out, and the card says where to read it.
-  await expect(card(page, 'Gamepad API')).toContainText(
+  // The Gamepad API leaves the DualSense's Mute out, and its details say where to read it.
+  await expect(card(page)).toContainText(
     "The browser's Gamepad API cannot report Mute on this controller. Advanced mode can, over USB."
   );
 
   // The pad the Gamepad API shows can be read in advanced mode; its picker lists that pad alone.
-  const offer = card(page, 'Gamepad API').getByRole('button', { name: 'Read in advanced mode…' });
+  const offer = card(page).getByRole('button', { name: 'Read in advanced mode…' });
   await offer.focus();
   await page.keyboard.press('Enter');
   expect(await hid.filters()).toEqual([[{ vendorId: 0x054c, productId: 0x0ce6 }]]);
   // Until the pad is read, the button stays, and keeps the focus.
   await expect(offer).toBeFocused();
 
-  // It is declared on its first report.
-  await expect(card(page, 'WebHID')).toHaveCount(0);
+  // It is declared on its first report, with a tab of its own, marked as read in advanced mode.
+  const advanced = tab(page, DUALSENSE, 'WebHID');
+  await expect(advanced).toHaveCount(0);
   await hid.report(DUALSENSE, 1, usbReport());
-  const advanced = card(page, 'WebHID');
-  await expect(advanced.getByRole('heading', { name: DUALSENSE })).toBeVisible();
-  // One pad, two cards, told apart by name as well as by their line saying which source.
-  await expect(
-    page.getByRole('heading', { name: `${DUALSENSE}, through WebHID`, exact: true })
-  ).toBeVisible();
+  await expect(advanced).toBeVisible();
+  await expect(page.getByText(`${DUALSENSE} connected in advanced mode.`)).toBeAttached();
+  // The Gamepad API's reading stays chosen. It no longer offers advanced mode, and a keyboard
+  // user is taken to its heading rather than to the page's start.
+  await expect(offer).toHaveCount(0);
+  await expect(card(page).getByRole('heading')).toBeFocused();
+  // One pad, two readings, told apart by name as well as by their line saying which source.
   await expect(
     page.getByRole('heading', { name: `${DUALSENSE}, through the Gamepad API`, exact: true })
   ).toBeVisible();
-  await expect(advanced).toContainText('USB');
-  await expect(page.getByText(`${DUALSENSE} connected in advanced mode.`)).toBeAttached();
-  // Once WebHID reads it, the Gamepad API's card no longer offers it, and a keyboard user is
-  // taken to that card's heading rather than to the page's start.
-  await expect(offer).toHaveCount(0);
-  await expect(card(page, 'Gamepad API').getByRole('heading')).toBeFocused();
+  await advanced.click();
+  await expect(
+    page.getByRole('heading', { name: `${DUALSENSE}, through WebHID`, exact: true })
+  ).toBeVisible();
+  await expect(card(page)).toContainText('USB');
 
   // ✕ and Mute, which the Gamepad API does not report.
   await hid.report(DUALSENSE, 1, usbReport({ 7: 0x28, 9: 0x04 }));
-  await expect(advanced.locator('li[data-control="south"]')).toHaveAttribute(
+  await expect(card(page).locator('li[data-control="south"]')).toHaveAttribute(
     'data-pressed',
     'true'
   );
-  await expect(advanced.locator('li[data-control="misc1"]')).toHaveAttribute(
+  await expect(card(page).locator('li[data-control="misc1"]')).toHaveAttribute(
     'data-pressed',
     'true'
   );
   // Mute has its own name, and so does the touchpad's click, which has nothing printed on it.
-  await expect(advanced.locator('li[data-control="misc1"] .label')).toHaveText('Mute');
-  await expect(advanced.locator('li[data-control="touchpad"] .label')).toHaveText('Touchpad');
+  await expect(card(page).locator('li[data-control="misc1"] .label')).toHaveText('Mute');
+  await expect(card(page).locator('li[data-control="touchpad"] .label')).toHaveText('Touchpad');
   await hid.report(DUALSENSE, 1, usbReport());
-  await expect(advanced.locator('li[data-control="south"]')).toHaveAttribute(
+  await expect(card(page).locator('li[data-control="south"]')).toHaveAttribute(
     'data-pressed',
     'false'
   );
 
   // The report rate, counted once a second.
   for (let i = 0; i < 20; i++) await hid.report(DUALSENSE, 1, usbReport({ 0: 100 + i }));
-  await expect(advanced).toContainText(/Report rate: \d+ Hz/, { timeout: 3000 });
+  await expect(card(page)).toContainText(/Report rate: \d+ Hz/, { timeout: 3000 });
 
   // The latest report, byte by byte.
-  await advanced.getByText('Raw reports').click();
-  const table = advanced.locator('.raw-reports table');
+  await card(page).getByText('Raw reports').click();
+  const table = card(page).locator('.raw-reports table');
   await expect(table.locator('caption')).toHaveText('Report 0x01: 63 bytes');
   await hid.report(DUALSENSE, 1, usbReport({ 0: 0xab }));
   await expect(table.locator('td').first()).toHaveText('ab');
   await expect(table.locator('tr').first().locator('th')).toHaveText('0');
   await expect(table.locator('tr')).toHaveCount(4);
 
-  // Stopping forgets the approval, and the offer comes back. The button goes with its card, so a
-  // keyboard user is taken to the same pad's other card.
-  await advanced.getByRole('button', { name: 'Stop advanced mode' }).focus();
+  // Stopping forgets the approval, and the offer comes back. The button goes with its reading,
+  // so the same pad's other reading is chosen, and a keyboard user is taken to its heading.
+  await card(page).getByRole('button', { name: 'Stop advanced mode' }).focus();
   await page.keyboard.press('Enter');
-  await expect(card(page, 'WebHID')).toHaveCount(0);
-  await expect(card(page, 'Gamepad API').getByRole('heading')).toBeFocused();
+  await expect(advanced).toHaveCount(0);
+  await expect(card(page).getByRole('heading')).toBeFocused();
   expect(await hid.forgotten(DUALSENSE)).toBe(true);
   await expect(page.getByText(`${DUALSENSE} left advanced mode.`)).toBeAttached();
-  await expect(
-    card(page, 'Gamepad API').getByRole('button', { name: 'Read in advanced mode…' })
-  ).toBeVisible();
+  await expect(card(page).getByRole('button', { name: 'Read in advanced mode…' })).toBeVisible();
 });
 
 test('two identical pads each keep the offer until both are read', async ({ page }) => {
   await fakeWebHid(page);
   const hid = fakeHid(page);
   await page.goto('/');
-  await expect(page.locator('p[data-source="gamepad"]')).toContainText('Ready.');
+  await expect(status(page)).toHaveAttribute('data-gamepad', 'live');
   await page.evaluate(() => (window as unknown as Fakes).fakePad.connect(0));
   await page.evaluate(() => (window as unknown as Fakes).fakePad.connect(1));
-  const offers = page.getByRole('button', { name: 'Read in advanced mode…' });
-  await expect(offers).toHaveCount(2);
+  const offer = card(page).getByRole('button', { name: 'Read in advanced mode…' });
+  const pads = tab(page, DUALSENSE, 'Gamepad API');
+  await expect(pads).toHaveCount(2);
+  await expect(offer).toBeVisible();
+  await pads.nth(1).click();
+  await expect(offer).toBeVisible();
 
-  // One of them read: which Gamepad API card it is cannot be told, so both keep the offer.
-  await offers.nth(1).click();
+  // One of them read: which Gamepad API pad it is cannot be told, so both keep the offer.
+  await offer.click();
   await hid.report(DUALSENSE, 1, usbReport());
-  await expect(card(page, 'WebHID')).toHaveCount(1);
-  await expect(offers).toHaveCount(2);
+  const advanced = tab(page, DUALSENSE, 'WebHID');
+  await expect(advanced).toHaveCount(1);
+  await expect(offer).toBeVisible();
+  await pads.nth(0).click();
+  await expect(offer).toBeVisible();
 
-  // Stopping it cannot tell which card is the same pad either, so focus goes to the section.
-  await card(page, 'WebHID').getByRole('button', { name: 'Stop advanced mode' }).focus();
+  // Stopping it cannot tell which reading is the same pad either, so focus goes to the
+  // controllers' heading.
+  await advanced.click();
+  await card(page).getByRole('button', { name: 'Stop advanced mode' }).focus();
   await page.keyboard.press('Enter');
-  await expect(card(page, 'WebHID')).toHaveCount(0);
+  await expect(advanced).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Controllers', exact: true })).toBeFocused();
 });
 
@@ -333,7 +351,8 @@ test('a controller padbench cannot decode shows its rate and raw reports only', 
       { usagePage: 1, usage: 8 }
     ]
   ]);
-  const board = page.locator('article.controller').filter({ hasText: 'GP2040-CE (Generic)' });
+  // The board is the first to connect, so it is chosen.
+  const board = card(page).filter({ hasText: 'GP2040-CE (Generic)' });
   await expect(board).toContainText("PadBench cannot decode this controller's reports yet");
   await expect(board.locator('li.button')).toHaveCount(0);
   await expect(board.locator('.live-pad')).toHaveCount(0);
@@ -373,9 +392,9 @@ test('the guided capture records what each step asks, and saves it as a file', a
   await page.goto('/');
   await page.getByRole('button', { name: 'Add a controller in advanced mode…' }).click();
   await hid.report(DUALSENSE, 1, usbReport());
-  const pad = page
-    .locator('article.controller')
-    .filter({ has: page.getByRole('heading', { name: DUALSENSE }) });
+  // The board connected first, so the DualSense waits in its tab.
+  await tab(page, DUALSENSE, 'WebHID').click();
+  const pad = card(page).filter({ has: page.getByRole('heading', { name: DUALSENSE }) });
   await pad.getByText('Raw reports').click();
   await pad.getByRole('button', { name: 'Start a guided capture' }).click();
 
@@ -503,7 +522,7 @@ test('a DualSense read in the worker shows its presses and its report rate', asy
     };
   });
   await page.goto('/');
-  const advanced = card(page, 'WebHID');
+  const advanced = card(page);
   await expect(advanced.getByRole('heading', { name: DUALSENSE })).toBeVisible();
   await expect(advanced.locator('li[data-control="south"]')).toHaveAttribute(
     'data-pressed',

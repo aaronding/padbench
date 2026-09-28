@@ -16,8 +16,11 @@
         "title": "padbench",
         "width": 1200,
         "height": 800,
+        "minWidth": 400,
+        "minHeight": 320,
         "resizable": true,
-        "fullscreen": false
+        "fullscreen": false,
+        "decorations": false
       }
     ],
     "security": {

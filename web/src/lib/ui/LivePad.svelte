@@ -1,30 +1,50 @@
 <!--
   The controller drawing, driven by one controller's input: presses light its buttons, triggers
   fill with their pull and light past the press point, and sticks move, their gate ring lit while
-  off centre. For now every pad is drawn as a pad, with the label set its vendor gives
-  (model/labels.ts); the layout picker and layout detection come later (docs/plan.md, milestones 7
-  and 8).
+  off centre. On an arcade stick the lever moves with the d-pad, and on the boards and a fight pad
+  the direction reads in numpad notation. The layout and the label set come from the screen: the
+  player's choice for this device, or until then a pad, with the set its vendor gives
+  (model/labels.ts). Layout detection comes later (docs/plan.md, milestone 8).
 
-  The drawing is built once and never rebuilt: a loop on each animation frame writes classes and
-  custom properties straight onto its parts, only when they change, as the drawing asks (see
-  PadDrawing.svelte). Input stays outside Svelte's reactivity, and the list of buttons beside the
-  drawing stays the accessible view of the same state.
+  The drawing is built once for a layout and never rebuilt: a loop on each animation frame writes
+  classes, custom properties and the numpad digit straight onto its parts, only when they change,
+  as the drawing asks (see PadDrawing.svelte). Input stays outside Svelte's reactivity, and the
+  list of buttons beside the drawing stays the accessible view of the same state.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
   import { normalizeAxis, type DeviceInfo } from '$lib/input/contract';
   import type { Controller } from '$lib/input/controllers.svelte';
-  import { labelSetOf } from '$lib/model/labels';
+  import type { LabelSet } from '$lib/model/controls';
+  import { numpad } from '$lib/model/notation';
   import { isTrigger } from '$lib/model/triggers';
+  import { PADDLES, type Layout } from './pad/layouts';
   import PadDrawing from './pad/PadDrawing.svelte';
 
-  let { controller }: { controller: Controller } = $props();
+  let {
+    controller,
+    layout = 'pad',
+    labels
+  }: { controller: Controller; layout?: Layout; labels: LabelSet } = $props();
 
   let root: HTMLDivElement;
 
   /** How far from centre, of the stick's travel, before its gate ring lights: enough that a
    * stick resting slightly off centre, as worn ones do, does not look moved. */
   const MOVED = 0.1;
+
+  /** The device's back buttons or paddles, which a pad or a fight pad draws. */
+  const paddles = $derived(
+    PADDLES.filter((id) => controller.info.buttons.some((button) => button.id === id))
+  );
+
+  /** The d-pad's four buttons, by their indices in the device's buttons, where it has them. */
+  interface Directions {
+    up: number;
+    down: number;
+    left: number;
+    right: number;
+  }
 
   interface Parts {
     info: DeviceInfo;
@@ -34,13 +54,38 @@
     triggers: { index: number; el: HTMLElement; lit: boolean; value: number }[];
     /** Each stick the drawing has, by the indices of its two axes. */
     sticks: { x: number; y: number; el: HTMLElement; atX: number; atY: number; moved: boolean }[];
+    /** The d-pad, where the device has one and the drawing has a lever or a numpad readout. */
+    dpad: Directions | undefined;
+    /** The arcade stick's lever, which moves with the d-pad. */
+    lever: { el: HTMLElement; x: number; y: number; moved: boolean } | undefined;
+    /** Where the direction reads in numpad notation. */
+    readouts: { el: Element; digit: number }[];
+  }
+
+  /** The d-pad's buttons, if the device has all four. */
+  function directionsOf(info: DeviceInfo): Directions | undefined {
+    const find = (id: string) => info.buttons.findIndex((button) => button.id === id);
+    const [up, down, left, right] = ['dpad_up', 'dpad_down', 'dpad_left', 'dpad_right'].map(find);
+    return up >= 0 && down >= 0 && left >= 0 && right >= 0 ? { up, down, left, right } : undefined;
   }
 
   /** Finds the drawing's parts for a device's controls; controls the drawing has no part for
-   * (numbered buttons, paddles) are shown only in the list beside it. */
+   * (numbered buttons) are shown only in the list beside it. */
   function partsFor(info: DeviceInfo): Parts {
     const find = (selector: string) => root.querySelector<HTMLElement>(selector);
-    const parts: Parts = { info, buttons: [], triggers: [], sticks: [] };
+    const lever = find('[data-stick="dpad"]');
+    const parts: Parts = {
+      info,
+      buttons: [],
+      triggers: [],
+      sticks: [],
+      dpad: directionsOf(info),
+      lever: lever ? { el: lever, x: 0, y: 0, moved: false } : undefined,
+      readouts: [...root.querySelectorAll('[data-readout="numpad"]')].map((el) => ({
+        el,
+        digit: 5
+      }))
+    };
     info.buttons.forEach((button, index) => {
       const el = find(`[data-control="${button.id}"]`);
       if (el) parts.buttons.push({ index, el, lit: false });
@@ -59,8 +104,19 @@
     return parts;
   }
 
+  /** The parts found, until the device's description or the drawing changes. */
+  let parts: Parts | undefined;
+
+  // Another layout, label set or set of paddles is another drawing, whose parts are found anew;
+  // this runs once the new drawing is in place.
+  $effect(() => {
+    void layout;
+    void labels;
+    void paddles;
+    parts = undefined;
+  });
+
   onMount(() => {
-    let parts: Parts | undefined;
     let frame = requestAnimationFrame(function draw() {
       frame = requestAnimationFrame(draw);
       const { info, pressed, triggers, axes } = controller;
@@ -109,20 +165,49 @@
         part.moved = moved;
         part.el.classList.toggle('moved', moved);
       }
+      const dpad = parts.dpad;
+      if (!dpad) return;
+      const up = pressed[dpad.up] === true;
+      const down = pressed[dpad.down] === true;
+      const left = pressed[dpad.left] === true;
+      const right = pressed[dpad.right] === true;
+      // The lever leans the way the d-pad reports; left and right held together cancel, as they
+      // do in the readout, while the bars around the gate show both.
+      const lever = parts.lever;
+      if (lever) {
+        const x = Number(right) - Number(left);
+        const y = Number(down) - Number(up);
+        if (x !== lever.x || y !== lever.y) {
+          lever.x = x;
+          lever.y = y;
+          lever.el.style.setProperty('--x', String(x));
+          lever.el.style.setProperty('--y', String(y));
+        }
+        const moved = x !== 0 || y !== 0;
+        if (moved !== lever.moved) {
+          lever.moved = moved;
+          lever.el.classList.toggle('moved', moved);
+        }
+      }
+      const digit = numpad(up, down, left, right);
+      for (const readout of parts.readouts) {
+        if (readout.digit === digit) continue;
+        readout.digit = digit;
+        readout.el.textContent = String(digit);
+      }
     });
     return () => cancelAnimationFrame(frame);
   });
 </script>
 
 <div class="live-pad" bind:this={root}>
-  <PadDrawing layout="pad" labels={labelSetOf(controller.info)} />
+  <PadDrawing {layout} {labels} {paddles} />
 </div>
 
 <style>
   @layer components {
     .live-pad {
-      max-inline-size: 32rem;
-      margin-block-end: 0.75rem;
+      inline-size: 100%;
     }
   }
 </style>

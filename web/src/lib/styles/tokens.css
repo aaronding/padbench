@@ -25,6 +25,9 @@
     --light-bad: #c0185c;
     --dark-direction: #8f2621;
     --light-direction: #96211b;
+    /* The red Windows gives its own close button, which the app's title bar keeps, since that is
+       where people look for it. */
+    --windows-close: #c42b1c;
 
     --bg: light-dark(
       color-mix(in oklab, var(--light-ground), var(--light-ink) 4%),
@@ -95,6 +98,8 @@
       color-mix(in oklab, var(--light-ink), transparent 88%),
       color-mix(in oklab, var(--black), transparent 55%)
     );
+    --window-close: var(--windows-close);
+    --on-window-close: var(--white);
   }
   :root {
     color-scheme: light dark;

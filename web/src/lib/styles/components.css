@@ -1,0 +1,55 @@
+/* The framework's primitives, which components use by class: a row of segments with one chosen,
+   and a square button that shows an icon and carries its name as its label. */
+@layer components {
+  .segments {
+    display: inline-flex;
+  }
+
+  .segments > button {
+    min-block-size: 32px;
+    padding-inline: 10px;
+    margin-inline-start: -1px;
+    border: 1px solid var(--border);
+    background: var(--surface-raised);
+    color: var(--text);
+  }
+
+  .segments > button:first-child {
+    margin-inline-start: 0;
+  }
+
+  .segments > button:hover {
+    background: var(--accent-soft);
+  }
+
+  /* The chosen segment is bordered in the accent and bold, so it reads without colour. Its label
+     sits in a .bold-width span, so turning bold moves nothing. */
+  .segments > button[aria-pressed='true'] {
+    position: relative;
+    z-index: 1;
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    font-weight: 700;
+  }
+
+  .icon-button {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    inline-size: 36px;
+    block-size: 32px;
+    border: 1px solid transparent;
+    background: none;
+    color: var(--text);
+  }
+
+  .icon-button:hover {
+    background: var(--accent-soft);
+  }
+
+  /* On, or open: bordered and filled, not only coloured. */
+  .icon-button:is([aria-pressed='true'], [aria-expanded='true']) {
+    border: 2px solid var(--accent);
+    background: var(--accent-soft);
+  }
+}

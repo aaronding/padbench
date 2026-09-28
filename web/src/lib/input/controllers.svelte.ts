@@ -232,6 +232,9 @@ export class Controllers implements InputSink {
   /** Whether the debugging details, such as what each source reported, are shown. Off until a
    * pad presses A B X Y Y B A (see SecretSequence), then remembered in this browser. */
   details = $state(false);
+  /** The latest press of any controller: which, and when. A new object each time, so whatever
+   * follows presses, such as choosing the pressed controller, sees every one. */
+  lastPress: { device: DeviceId; t: Micros } | undefined = $state.raw();
 
   // An index for the sources' calls, never read by a component: `devices` is what they watch.
   // eslint-disable-next-line svelte/prefer-svelte-reactivity
@@ -318,12 +321,16 @@ export class Controllers implements InputSink {
   input(batch: InputBatch): void {
     const controller = this.#byId.get(batch.device);
     if (!controller) return;
+    let pressedAt: Micros | undefined;
     for (const [t, index, value] of batch.buttons) {
       controller.pressed[index] = value === 1;
-      if (value === 1 && controller.secret.press(controller.info.buttons[index].id, t)) {
+      if (value !== 1) continue;
+      pressedAt = t;
+      if (controller.secret.press(controller.info.buttons[index].id, t)) {
         this.#sequenceEntered(controller, t);
       }
     }
+    if (pressedAt !== undefined) this.lastPress = { device: batch.device, t: pressedAt };
     controller.changeCount = batch.firstChange + batch.buttons.length;
     controller.takeRows(batch.axes);
     controller.takeExtras(batch);

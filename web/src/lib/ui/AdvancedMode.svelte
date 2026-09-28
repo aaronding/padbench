@@ -22,11 +22,13 @@
   import { tick } from 'svelte';
   import { CONTROLLERS_HEADING, focusHeading, headingId } from './headings';
   import RawReports from './RawReports.svelte';
+  import { getScreen } from './screen/screen-state.svelte';
 
   let { controller, describedBy }: { controller: Controller; describedBy: string } = $props();
 
   const controllers = getControllers();
   const webhid = getWebHid();
+  const screen = getScreen();
 
   const busText: Record<Bus, (() => string) | undefined> = {
     usb: m.bus_usb,
@@ -99,7 +101,7 @@
   });
 
   // Both buttons take themselves away: Read once the pad is read in advanced mode, Stop with the
-  // card it is on. Focus goes to a card that stays, rather than to the page's start.
+  // controller it is for. Focus goes to a heading that stays, rather than to the page's start.
 
   let readButton: HTMLButtonElement | undefined = $state();
 
@@ -118,16 +120,22 @@
   }
 
   function stopAdvancedMode(): void {
+    // Read before anything changes: once another controller is chosen, this component is handed
+    // that one.
+    const { id, vendor, product } = info;
+    webhid.forget(id);
     // The same pad through the Gamepad API, when only one of its model is there, so it can only
-    // be this one; otherwise the section.
+    // be this one, which is chosen in this one's place; otherwise the controllers' heading.
     const others = controllers.devices.filter(
-      (c) =>
-        c.info.source !== 'webhid' &&
-        c.info.vendor === info.vendor &&
-        c.info.product === info.product
+      (c) => c.info.source !== 'webhid' && c.info.vendor === vendor && c.info.product === product
     );
-    focusHeading(others.length === 1 ? headingId(others[0].info.id) : CONTROLLERS_HEADING);
-    webhid.forget(info.id);
+    if (others.length === 1) {
+      const same = others[0].info.id;
+      screen.choose(same);
+      tick().then(() => focusHeading(headingId(same)));
+    } else {
+      focusHeading(CONTROLLERS_HEADING);
+    }
   }
 </script>
 

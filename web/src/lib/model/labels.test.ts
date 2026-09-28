@@ -159,4 +159,12 @@ describe('deviceLabel', () => {
     expect(labelSetOf({ vendor: 0x057e, product: 0x2007 })).toBe('xbox');
     expect(labelSetOf({ vendor: 0x057e, product: 0x2009 })).toBe('nintendo');
   });
+
+  it('labels a pad in the set the player chose, without its product’s own words', () => {
+    const ds4 = { vendor: 0x054c, product: 0x09cc };
+    const south = { id: 'south' as const, raw: 'B0' };
+    expect(deviceLabel(south, ds4, 'xbox')).toBe('A');
+    expect(deviceLabel(back, ds4, 'xbox')).toBe('View');
+    expect(deviceLabel(back, ds4, 'playstation')).toBe('Share');
+  });
 });

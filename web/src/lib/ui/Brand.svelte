@@ -1,8 +1,8 @@
 <!--
-  The logo and the name, the page's main heading (docs/plan.md, Logo and name). Both are drawn in
-  the tokens' colours, so they follow the mode: the logo in the accent, and the name with "Pad"
-  in the text colour and "Bench" in the accent. brand/ holds the copies just icons writes from
-  shared/brand/, never edited by hand.
+  The logo and the name, the page's main heading (docs/plan.md, Logo and name), and the logo
+  alone on a phone. Both are drawn in the tokens' colours, so they follow the mode: the logo in
+  the accent, and the name with "Pad" in the text colour and "Bench" in the accent. brand/ holds
+  the copies just icons writes from shared/brand/, never edited by hand.
 -->
 <script lang="ts">
   import logo from './brand/logo.svg?raw';
@@ -62,6 +62,13 @@
 
     .name :global(.accent) {
       stroke: var(--accent);
+    }
+
+    /* On a phone the logo stands alone. */
+    @media (max-width: 44.99em) {
+      .name {
+        display: none;
+      }
     }
   }
 </style>
