@@ -1,20 +1,22 @@
 <!--
   The Motion tab (docs/plan.md, Details panel), where the source reads the pad's sensors: its tilt
   (pitch and roll from gravity, which stay true, and yaw added up from the gyroscope, which drifts
-  slowly until Recentre), the gyroscope in degrees a second and the accelerometer in g. Elsewhere
-  it says why there is nothing, and offers advanced mode where WebHID can read the pad. The
-  larger 3D pad comes with the motion check.
+  slowly until Recentre), with the larger 3D pad turned as the pad is; the gyroscope in degrees a
+  second and the accelerometer in g. Elsewhere it says why there is nothing, and offers advanced
+  mode where WebHID can read the pad.
 -->
 <script lang="ts">
   import type { Controller } from '$lib/input/controllers.svelte';
   import { getControllers } from '$lib/input/controllers.svelte';
   import { getWebHid } from '$lib/input/webhid';
+  import type { LabelSet } from '$lib/model/controls';
   import { hasNoMotion, motionUnits, tilt } from '$lib/model/motion';
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale } from '$lib/paraglide/runtime';
   import { advancedOffered, readInAdvancedMode } from '../advanced';
+  import Pad3D from '../Pad3D.svelte';
 
-  let { controller }: { controller: Controller } = $props();
+  let { controller, labels }: { controller: Controller; labels: LabelSet } = $props();
 
   const controllers = getControllers();
   const webhid = getWebHid();
@@ -47,6 +49,7 @@
 {#if reading}
   <section>
     <h3>{m.motion_tilt()}</h3>
+    <Pad3D {controller} {labels} big />
     <dl class="num" data-motion-tilt>
       <dt>{m.motion_pitch()}</dt>
       <dd>{m.degrees({ value: one.format(reading.pitch) })}</dd>
