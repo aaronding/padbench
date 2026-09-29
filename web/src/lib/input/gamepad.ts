@@ -73,17 +73,26 @@ export interface GamepadIdentity {
   name?: string;
   vendor?: number;
   product?: number;
-  /** The browser read the pad through XInput, which gives no name. */
+  /** The browser read the pad as an XInput pad, whose name says nothing of which pad it is. */
   xinput?: true;
 }
+
+/** The name Windows gives every XInput pad, whatever the pad, in either case. */
+const XINPUT_NAME = /^xbox 360 controller for windows$/i;
+/** Chrome's words for a pad that gives no name. */
+const NO_NAME = /^unknown( gamepad)?$/i;
 
 /**
  * Reads the name and USB ids out of `Gamepad.id`. Chrome writes `Name (STANDARD GAMEPAD Vendor:
  * 054c Product: 0ce6)`, without `STANDARD GAMEPAD` for other layouts; Firefox writes
  * `54c-ce6-Name`; Safari writes the name and the Apple profile it matched, `Name Extended
- * Gamepad`. For XInput pads Chrome writes `Xbox 360 Controller (XInput STANDARD GAMEPAD)` and
- * Firefox `xinput`: XInput gives no name, so the one Chrome shows is its own, and the pad gets
- * none, only the note that it is XInput.
+ * Gamepad`. Chrome and Edge on Windows read pads through Windows.Gaming.Input and write `Name
+ * (STANDARD GAMEPAD)`, with no ids, for a pad Chrome's own list lacks, which for an XInput pad is
+ * the name Windows gives every one, `Xbox 360 Controller for Windows`; an XInput pad on the list
+ * gets `Xbox 360 Controller (XInput STANDARD GAMEPAD)`, the id every one got when Chrome read
+ * them through XInput, with the pad's type in place of `GAMEPAD`. Firefox writes `xinput`. None of
+ * these says which pad it is, so the pad gets no name, only the note that it is XInput; nor does
+ * `Unknown Gamepad` or `Unknown`, Chrome's name for a pad that gives none.
  */
 export function parseGamepadId(id: string): GamepadIdentity {
   const identity: GamepadIdentity = {};
@@ -100,14 +109,15 @@ export function parseGamepadId(id: string): GamepadIdentity {
     identity.vendor = parseInt(match[1], 16);
     identity.product = parseInt(match[2], 16);
     name = match[3];
-  } else if (/\(XInput STANDARD GAMEPAD\)$/i.test(id) || /^xinput$/i.test(id.trim())) {
+  } else if (/\(XInput STANDARD [^)]+\)$/i.test(id) || /^xinput$/i.test(id.trim())) {
     identity.xinput = true;
     return identity;
   } else {
     name = id.replace(/\s*\(STANDARD GAMEPAD\)$/i, '').replace(/\s+(Extended|Micro) Gamepad$/i, '');
   }
   name = name.trim();
-  if (name) identity.name = name;
+  if (XINPUT_NAME.test(name)) identity.xinput = true;
+  else if (name && !NO_NAME.test(name)) identity.name = name;
   return identity;
 }
 

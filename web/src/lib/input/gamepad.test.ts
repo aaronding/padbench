@@ -313,6 +313,20 @@ describe('parseGamepadId', () => {
       { name: 'USB Joystick', vendor: 0x0079, product: 0x0006 }
     ],
     ['Xbox 360 Controller (XInput STANDARD GAMEPAD)', { xinput: true }],
+    ['Xbox 360 Controller (XInput STANDARD ARCADE_STICK)', { xinput: true }],
+    ['Xbox 360 Controller (XInput STANDARD <UNKNOWN>)', { xinput: true }],
+    // Chrome and Edge on Windows, through Windows.Gaming.Input, for a pad their list lacks.
+    ['Xbox 360 Controller for Windows (STANDARD GAMEPAD)', { xinput: true }],
+    ['XBOX 360 Controller For Windows (STANDARD GAMEPAD)', { xinput: true }],
+    [
+      'Xbox 360 Controller for Windows (STANDARD GAMEPAD Vendor: 045e Product: 028f)',
+      { xinput: true, vendor: 0x045e, product: 0x028f }
+    ],
+    [
+      'Unknown Gamepad (STANDARD GAMEPAD Vendor: 3537 Product: 10b7)',
+      { vendor: 0x3537, product: 0x10b7 }
+    ],
+    ['Unknown (STANDARD GAMEPAD)', {}],
     ['xinput', { xinput: true }],
     ['beitong A1N2 XInput Gamepad Extended Gamepad', { name: 'beitong A1N2 XInput Gamepad' }],
     ['Xbox Wireless Controller Micro Gamepad', { name: 'Xbox Wireless Controller' }],
