@@ -665,6 +665,16 @@ connected. An answer naming a model the file no longer holds counts as none. "No
 stops the asking; a button asks again, with what fits as though unanswered, "Not this pad?" for a
 pad a model was found for, and "Which pad is this?" for one answered with none.
 
+**Browsers with no standard layout** give a pad only numbered buttons and axes, in an order of
+their own: Firefox on the Mac and Chrome on Android did, in alpha 1. The order is the same for a
+given pad in a given browser, so it is worked out once, not by each player: a pad's record gives,
+for each such browser, which of its numbered buttons and axes is which control, taken from reports
+or from a capture of the pad, and the pad is named and drawn there with nothing asked of the
+player. Recognition says which pad it is, and the record which raw button is which, since that
+differs by browser and OS. A pad no record covers keeps its numbered buttons, pressed and counted
+in the Buttons tab as they are, with a notice that the browser does not say which button is which,
+and that Chrome or Edge on a computer does.
+
 The website owns the file, as `web/static/models.json`, committed, so the website builds from its
 own files and offline, and the page fetches it as it loads, whatever pads connect, so the request
 says nothing about them. `just models` regenerates it when a pin or a record changes: its
@@ -1614,8 +1624,8 @@ rest of the tester (see Milestones).
   stick's first three columns, L is L1 and R is L2. The GameCube pad maps as SDL3 does, by
   position: A south, B west, X east, Y north; Z is `right_shoulder`, ZL `left_shoulder`, and L and
   R are the analog triggers, whose click at full press shows as pressed. Z's and the click's
-  mapping are the common ones, not yet checked against SDL's source. A browser that maps any of
-  these otherwise goes through mapping by hand.
+  mapping are the common ones, not yet checked against SDL's source. A browser that gives any of
+  these no standard layout takes its order from the pad's record (see Model matching).
 - **Not every device gets a drawing.** Wheels, flight sticks, throttles, guitars, drum kits and
   dance pads get only the list of controls, never a pad drawing. SNES-style pads with no sticks
   take the retro pad in the picker. Left for later: the Japanese cabinets' button curves and the
@@ -2211,11 +2221,11 @@ keeps up with every step, tested locally and not released.
 - [x] Copied ids shown as what the pad presents as, and "Which pad is this?" when models fit and
       none is settled, remembered by device key, with a search box over every model for a pad that
       reports no name or ids (see Model matching).
-- [ ] Mapping by hand, for a pad whose browser gives it no standard layout (Firefox on the Mac and
-      Chrome on Android did, in alpha 1): a guided "press A, now B" step, ported from
-      sf6-input-check's `mapping.js`, that names its raw buttons and axes, remembered by device
-      key. Recognition says which pad it is; only mapping says which raw button is which, and
-      that differs by browser and OS.
+- [ ] Pads a browser gives no standard layout (Firefox on the Mac and Chrome on Android did, in
+      alpha 1): their records give each such browser's order of numbered buttons and axes, taken
+      from reports or a capture, so the pad is named and drawn there with nothing asked of the
+      player; a pad no record covers keeps its numbered buttons, with a notice that the browser
+      does not say which is which (see Model matching).
 - [ ] Vibration: the Gamepad API's `vibrationActuator`, WebHID's writes, and the engine's
       `rumble`, with the Bluetooth Sony warning.
 - [ ] Chatter detection, drift, gates and the rest of the tester, as components, in the tiles and
