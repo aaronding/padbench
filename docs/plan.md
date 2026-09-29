@@ -580,15 +580,20 @@ user pick which.
 and on Windows the device type). The device type is XInput's subtype, which SDL3 reports as the
 joystick type: gamepad, arcade stick, arcade pad (a fight pad), wheel, flight stick, throttle,
 guitar, drum kit or dance pad. It lets the app recognise an XInput-mode fight stick or fight pad,
-and a device that should get no drawing, with no model list. The browser has no such fact, so there
-only the model list and the picker decide. `models.json` says which pad this is: its ids and name
-patterns lead to a model, the model's family, and its layout and label set. It also names the model:
-the name the screen shows is padbench's, not the one the pad reports, which is often long or generic
-("Wireless Controller"), with a short name for its tab where the full one runs long; any word in a
-name that is not a product's own is translated like every other string. Until models are matched, a
-tab drops the generic words at the end of the reported name, and a pad read through XInput with no
-name is called "XInput". What the model is like is its spec sheet's job (see Spec sheets). The file
-is generated from four sources, each with its licence notice, and records each one's version:
+and a device that should get no drawing, with no model list. No browser gives it: Chrome and Edge on
+Windows read pads through Windows.Gaming.Input, whose ids carry no subtype, so in a browser only the
+model list and the picker decide. There an XInput pad missing from Chrome's own list of pads gets
+`Xbox 360 Controller for Windows (STANDARD GAMEPAD)`, the name Windows gives every XInput pad, with
+no ids; one on the list gets `Xbox 360 Controller (XInput STANDARD GAMEPAD)`; and Firefox writes
+`xinput`. The Gamepad API source takes each as an XInput pad with no name. `models.json` says which
+pad this is: its ids and name patterns lead to a model, the model's family, and its layout and label
+set. It also names the model: the name the screen shows is padbench's, not the one the pad reports,
+which is often long or generic ("Wireless Controller"), with a short name for its tab where the full
+one runs long; any word in a name that is not a product's own is translated like every other string.
+Until models are matched, a tab drops the generic words at the end of the reported name, and a pad
+read through XInput with no name is called "XInput". What the model is like is its spec sheet's job
+(see Spec sheets). The file is generated from four sources, each with its licence notice, and
+records each one's version:
 
 - **SDL's own lists** (zlib), at the SDL commit inside the pinned ppy.SDL3-CS release, which is a
   commit on SDL's main branch rather than one of SDL's releases: `controller_list.h` gives the
@@ -2238,9 +2243,9 @@ fallback where there is one.
       DualSense, the GP2040-CE board. Synthetic data covers what no device can.
 - [ ] SDL3 for discovery and identity facts, read-only, with its hints set. A USB capture shows
       the engine sends nothing to an idle pad.
-- [ ] The device type (XInput's subtype, as SDL3's joystick type) sent with each `device`, so the
-      UI draws an XInput-mode arcade stick or fight pad as one, and gives a wheel or flight stick
-      no drawing.
+- [ ] The device type (XInput's subtype, as SDL3's joystick type) sent with each `device`, so
+      the app draws an XInput-mode arcade stick or fight pad as one, and gives a wheel or flight
+      stick no drawing; the browsers give none (see Model matching).
 - [ ] Old pads recognised but not read (see Known limits): the engine lists the connected USB
       devices by id (through SetupAPI on Windows) and reports these, and the page names each one
       and says it is not supported.

@@ -1414,6 +1414,7 @@
     "Wireless Controller",
     "Wireless Gamepad",
     "Xbox 360 Controller",
+    "Xbox 360 Controller for Windows",
     "Xbox Controller",
     "Xbox One Controller"
   ],
@@ -1460,5 +1461,5 @@
     "victrix-pro-fs": {"brand":"Victrix","name":"Pro FS","layout":"arcade","labels":"playstation","extras":["touchpad"],"ids":[{"id":"0e6f:0203","mode":"ps4","bus":"usb"},{"id":"0e6f:0207","mode":"ps4","bus":"usb"},{"id":"0e6f:020a","mode":"ps4","bus":"usb"},{"id":"0e6f:0209","mode":"ps5","bus":"usb"}]},
     "victrix-pro-fs-xbox-one": {"brand":"Victrix","name":"Pro FS for Xbox One","layout":"arcade","labels":"xbox","family":"xbox-one","ids":[{"id":"0e6f:0205","bus":"usb"}]}
   },
-  "records": "db421fca52926e12ffda1a6ad0e6f6fd43b7d1ffa56355c144e1ea916e7e21e9"
+  "records": "7f8aaac0564d904421a9de14c924ddba4817876dc31aab3aaa93c210e2cda314"
 }

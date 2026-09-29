@@ -31,7 +31,7 @@ export function motionUnits(
 }
 
 /** Whether a device has no motion sensors at all, rather than sensors its source does not read:
- * an Xbox pad, which XInput reads (Microsoft's own, or any the browser read through XInput), and
+ * an Xbox pad, which XInput reads (Microsoft's own, or any the browser read as an XInput pad), and
  * the keyboard. */
 export function hasNoMotion(
   info: Pick<DeviceInfo, 'vendor' | 'keyboard'> & { reported?: { xinput: boolean } }
