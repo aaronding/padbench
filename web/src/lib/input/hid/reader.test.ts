@@ -11,6 +11,11 @@ class FakeDevice extends EventTarget {
   opened = false;
   forgotten = false;
   featureReads: number[] = [];
+  /** The output reports written, by id, and whether to refuse them; and the firmware's update
+   * version its feature report 0x20 gives, none to refuse the read, or 'empty' to give no bytes. */
+  sent: [number, Uint8Array][] = [];
+  refuseWrites = false;
+  updateVersion: number | 'empty' | undefined = 0x0224;
   constructor(
     readonly vendorId: number,
     readonly productId: number,
@@ -31,7 +36,21 @@ class FakeDevice extends EventTarget {
   }
   async receiveFeatureReport(id: number) {
     this.featureReads.push(id);
-    return new DataView(new ArrayBuffer(41));
+    if (id !== 0x20) return new DataView(new ArrayBuffer(41));
+    if (this.updateVersion === undefined) throw new DOMException('Failed', 'NotAllowedError');
+    if (this.updateVersion === 'empty') return new DataView(new ArrayBuffer(0));
+    // As Chrome gives it, the report id first.
+    const view = new DataView(new ArrayBuffer(64));
+    view.setUint8(0, 0x20);
+    view.setUint16(44, this.updateVersion, true);
+    return view;
+  }
+  async sendReport(id: number, data: BufferSource) {
+    // As WebHID does, once the device is closed or forgotten.
+    if (!this.opened)
+      throw new DOMException('The device must be opened first.', 'InvalidStateError');
+    if (this.refuseWrites) throw new DOMException('Failed to write the report.', 'NotAllowedError');
+    this.sent.push([id, new Uint8Array(data as ArrayBuffer)]);
   }
   /** Sends an input report, which the page's WebHID handled at `timeMs`. */
   report(id: number, bytes: Uint8Array, timeMs: number) {
@@ -71,21 +90,40 @@ class FakeHid extends EventTarget {
   }
 }
 
-const reports = (...declared: [id: number, bytes: number][]): HIDCollectionInfo[] => [
-  {
-    usagePage: 0x01,
-    usage: 0x05,
-    inputReports: declared.map(([reportId, bytes]) => ({
-      reportId,
-      items: [{ reportSize: 8, reportCount: bytes }]
-    }))
-  }
+type Declared = [id: number, bytes: number][];
+const items = (declared: Declared) =>
+  declared.map(([reportId, bytes]) => ({
+    reportId,
+    items: [{ reportSize: 8, reportCount: bytes }]
+  }));
+const reports = (...declared: Declared): HIDCollectionInfo[] => [
+  { usagePage: 0x01, usage: 0x05, inputReports: items(declared) }
+];
+/** A gamepad collection with output reports too, as a DualSense's descriptor declares. */
+const withOutputs = (inputs: Declared, outputs: Declared): HIDCollectionInfo[] => [
+  { usagePage: 0x01, usage: 0x05, inputReports: items(inputs), outputReports: items(outputs) }
 ];
 
 const dualSenseUsb = () =>
-  new FakeDevice(0x054c, 0x0ce6, 'DualSense Wireless Controller', reports([0x01, 63]));
+  new FakeDevice(
+    0x054c,
+    0x0ce6,
+    'DualSense Wireless Controller',
+    withOutputs([[0x01, 63]], [[0x02, 47]])
+  );
 const dualSenseBluetooth = () =>
-  new FakeDevice(0x054c, 0x0ce6, 'DualSense Wireless Controller', reports([0x01, 9], [0x31, 77]));
+  new FakeDevice(
+    0x054c,
+    0x0ce6,
+    'DualSense Wireless Controller',
+    withOutputs(
+      [
+        [0x01, 9],
+        [0x31, 77]
+      ],
+      [[0x31, 77]]
+    )
+  );
 
 /** A USB report, or a full Bluetooth report's body: sticks centred, the hat centred. */
 /** A DualSense's full body at rest: sticks and hat centred, no finger on the touchpad, still
@@ -589,6 +627,183 @@ describe('HidReader', () => {
       ['status', 'webhid', 'starting'],
       ['status', 'webhid', 'unavailable']
     ]);
+  });
+});
+
+describe('HidReader, rumbling', () => {
+  /** The bytes as hex, for comparing reports. */
+  const hex = (bytes: Uint8Array) =>
+    Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  /** A USB report's 47 bytes: the flags, the motors, and the newer flag at 38. */
+  const usbReport = (flag0: number, weak: number, strong: number, flag2: number) => {
+    const bytes = new Uint8Array(47);
+    bytes.set([flag0, 0, weak, strong]);
+    bytes[38] = flag2;
+    return hex(bytes);
+  };
+
+  it('rumbles a USB DualSense with its output report, and stops it after the time', async () => {
+    const pad = dualSenseUsb();
+    const reader = await started(pad);
+    pad.report(0x01, body(), 1000);
+    const [[, info]] = of('connected') as [string, DeviceInfo][];
+    expect(info.capabilities.rumble).toBe('write');
+
+    expect(await reader.rumble('webhid:0', 0.8, 0.8, 500)).toBe(true);
+    // Its firmware is asked once, which says it takes the newer rumble.
+    expect(pad.featureReads).toEqual([0x20]);
+    expect(pad.sent.map(([id, bytes]) => [id, hex(bytes)])).toEqual([
+      [0x02, usbReport(0x02, 204, 204, 0x04)]
+    ]);
+    await wait(499);
+    expect(pad.sent).toHaveLength(1);
+    await wait(1);
+    expect(hex(pad.sent[1][1])).toBe(usbReport(0x02, 0, 0, 0x04));
+    await wait(1000);
+    expect(pad.sent).toHaveLength(2);
+    expect(pad.featureReads).toEqual([0x20]);
+  });
+
+  it('takes the older rumble on older firmware, and the newer where the firmware cannot say', async () => {
+    const old = dualSenseUsb();
+    old.updateVersion = 0x0223;
+    const quiet = dualSenseUsb();
+    quiet.updateVersion = undefined;
+    const empty = dualSenseUsb();
+    empty.updateVersion = 'empty';
+    const reader = await started(old, quiet, empty);
+    for (const pad of [old, quiet, empty]) pad.report(0x01, body(), 1000);
+    expect(await reader.rumble('webhid:0', 1, 0.5, 500)).toBe(true);
+    expect(await reader.rumble('webhid:1', 1, 0.5, 500)).toBe(true);
+    expect(await reader.rumble('webhid:2', 1, 0.5, 500)).toBe(true);
+    expect(hex(old.sent[0][1])).toBe(usbReport(0x03, 128, 255, 0));
+    expect(hex(quiet.sent[0][1])).toBe(usbReport(0x02, 128, 255, 0x04));
+    expect(hex(empty.sent[0][1])).toBe(usbReport(0x02, 128, 255, 0x04));
+  });
+
+  it('replaces a rumble going on, with one stop at the new end', async () => {
+    const pad = dualSenseUsb();
+    const reader = await started(pad);
+    pad.report(0x01, body(), 1000);
+    await reader.rumble('webhid:0', 0.8, 0.8, 500);
+    await wait(300);
+    await reader.rumble('webhid:0', 0.4, 0.4, 500);
+    // Its firmware was asked only before the first.
+    expect(pad.featureReads).toEqual([0x20]);
+    await wait(300);
+    expect(pad.sent).toHaveLength(2);
+    await wait(200);
+    expect(pad.sent.map(([, bytes]) => bytes[3])).toEqual([204, 102, 0]);
+  });
+
+  it('still stops a rumble going on when the one replacing it is refused', async () => {
+    const pad = dualSenseUsb();
+    const reader = await started(pad);
+    pad.report(0x01, body(), 1000);
+    await reader.rumble('webhid:0', 0.8, 0.8, 500);
+    await wait(200);
+    pad.refuseWrites = true;
+    expect(await reader.rumble('webhid:0', 0.4, 0.4, 500)).toBe(false);
+    pad.refuseWrites = false;
+    await wait(500);
+    expect(pad.sent.map(([, bytes]) => bytes[3])).toEqual([204, 0]);
+  });
+
+  it('stops a rumble whose write is still under way before the pad is forgotten or closed', async () => {
+    const forgotten = dualSenseUsb();
+    const closed = dualSenseUsb();
+    const reader = await started(forgotten, closed);
+    for (const pad of [forgotten, closed]) pad.report(0x01, body(), 1000);
+    // A first, short rumble, so the firmware is known and the next write starts at once.
+    await reader.rumble('webhid:0', 0.8, 0.8, 1);
+    await reader.rumble('webhid:1', 0.8, 0.8, 1);
+    await wait(10);
+    const rumbles = [
+      reader.rumble('webhid:0', 0.4, 0.4, 500),
+      reader.rumble('webhid:1', 0.4, 0.4, 500)
+    ];
+    await reader.forget('webhid:0');
+    await reader.stop();
+    expect(await Promise.all(rumbles)).toEqual([true, true]);
+    for (const pad of [forgotten, closed]) {
+      expect(pad.sent.map(([, bytes]) => bytes[3])).toEqual([204, 0, 102, 0]);
+    }
+    expect(forgotten.forgotten).toBe(true);
+    expect(closed.opened).toBe(false);
+  });
+
+  it('rumbles a Bluetooth DualSense with its signed report, counting the reports it writes', async () => {
+    const pad = dualSenseBluetooth();
+    const reader = await started(pad);
+    pad.report(0x01, new Uint8Array([128, 128, 128, 128, 0x08, 0, 0, 0, 0]), 1000);
+    const [[, info]] = of('connected') as [string, DeviceInfo][];
+    // Writing to it switches it out of its reduced mode, which the page warns of first.
+    expect(info.capabilities.rumble).toBe('after_switch');
+
+    expect(await reader.rumble('webhid:0', 0.8, 0.8, 500)).toBe(true);
+    await wait(500);
+    const [[id, start], [, stop]] = pad.sent;
+    expect(id).toBe(0x31);
+    expect(start).toHaveLength(77);
+    // The sequence number, the tag, the flags, then the high- and low-frequency motors.
+    expect(hex(start.subarray(0, 8))).toBe('00100200cccc0000');
+    expect(start[40]).toBe(0x04);
+    // The CRC-32 over the seed 0xA2 and the report, as zlib gives it.
+    expect(hex(start.subarray(73))).toBe('67f1a418');
+    expect(hex(stop.subarray(0, 6))).toBe('101002000000');
+    expect(hex(stop.subarray(73))).toBe('410de1eb');
+
+    // Once switched, it rumbles with nothing to warn of.
+    pad.report(0x31, fullBluetooth(body()), 1600);
+    const [[, full]] = of('changed') as [string, DeviceInfo][];
+    expect(full.capabilities.rumble).toBe('write');
+  });
+
+  it('cannot rumble a pad it has no rumble for, or one declaring no output report', async () => {
+    const generic = new FakeDevice(0x10c4, 0x82c0, 'GP2040-CE (Generic)', reports([0, 8]));
+    const silent = new FakeDevice(
+      0x054c,
+      0x0ce6,
+      'DualSense Wireless Controller',
+      reports([1, 63])
+    );
+    const reader = await started(generic, silent);
+    silent.report(0x01, body(), 1000);
+    const declared = of('connected').map((call) => (call[1] as DeviceInfo).capabilities.rumble);
+    expect(declared).toEqual(['none', 'none']);
+    expect(await reader.rumble('webhid:0', 1, 1, 500)).toBe(false);
+    expect(await reader.rumble('webhid:1', 1, 1, 500)).toBe(false);
+    expect(await reader.rumble('webhid:9', 1, 1, 500)).toBe(false);
+    expect([...generic.sent, ...silent.sent]).toEqual([]);
+  });
+
+  it('says so when the pad refuses the report, and sends the stop at its end all the same', async () => {
+    const pad = dualSenseUsb();
+    pad.refuseWrites = true;
+    const reader = await started(pad);
+    pad.report(0x01, body(), 1000);
+    expect(await reader.rumble('webhid:0', 0.8, 0.8, 500)).toBe(false);
+    pad.refuseWrites = false;
+    await wait(1000);
+    expect(pad.sent.map(([, bytes]) => bytes[3])).toEqual([0]);
+  });
+
+  it('stops a rumble going on when the pad goes, or the reader stops', async () => {
+    const pad = dualSenseUsb();
+    const other = dualSenseUsb();
+    const reader = await started(pad, other);
+    pad.report(0x01, body(), 1000);
+    other.report(0x01, body(), 1000);
+    await reader.rumble('webhid:0', 0.8, 0.8, 500);
+    await reader.rumble('webhid:1', 0.8, 0.8, 500);
+    hid.unplug(pad);
+    reader.stop();
+    await settle();
+    expect(pad.sent.map(([, bytes]) => bytes[3])).toEqual([204, 0]);
+    expect(other.sent.map(([, bytes]) => bytes[3])).toEqual([204, 0]);
+    expect(other.opened).toBe(false);
+    await wait(1000);
+    expect(pad.sent).toHaveLength(2);
   });
 });
 

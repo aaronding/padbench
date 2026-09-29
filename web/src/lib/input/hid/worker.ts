@@ -12,6 +12,7 @@ const scope = self as unknown as {
   navigator: { hid?: HID };
   onmessage: ((event: MessageEvent<PageMessage>) => void) | null;
   postMessage(message: WorkerMessage, transfer: Transferable[]): void;
+  close(): void;
 };
 
 let reader: HidReader | undefined;
@@ -39,9 +40,18 @@ scope.onmessage = ({ data: message }) => {
       return void reader?.forget(message.device);
     case 'enhance':
       return void reader?.enhance(message.device);
-    case 'stop':
-      reader?.stop();
+    case 'rumble': {
+      const { req, device, strong, weak, durationMs } = message;
+      const answer = (ok: boolean) => scope.postMessage({ kind: 'rumbled', req, ok }, []);
+      if (!reader) return answer(false);
+      return void reader.rumble(device, strong, weak, durationMs).then(answer, () => answer(false));
+    }
+    case 'stop': {
+      // The page has let go of this worker: it ends itself once its pads are closed, after the
+      // stop of any rumble going on.
+      const stopping = reader?.stop();
       reader = undefined;
-      return;
+      return void Promise.resolve(stopping).then(() => scope.close());
+    }
   }
 };

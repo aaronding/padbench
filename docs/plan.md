@@ -1030,8 +1030,12 @@ controllers it can read, the page offers **advanced mode** for that controller.
   mode" on a pad calls `HIDDevice.forget()`, so undoing it needs no trip to site settings.
 - **What it adds:** every report, so button changes are complete and the report rate is a true
   count; the controls the Gamepad API leaves out, such as the DualSense's Mute; touchpad, motion
-  and battery where the pad has them; and a raw report view. Later, writes: the light test (see
-  Light test) and rumble details.
+  and battery where the pad has them; a raw report view; and writes: rumble, through the output
+  report that sets a pad's motors, for the pads whose report padbench knows, a DualSense for now,
+  the same bytes the engine writes (both are checked against `shared/fixtures/hid/`), and later
+  the light test (see Light test). It reads the firmware's version once, before its first write,
+  to choose the older or the newer rumble, and stops a rumble it started when its time is up, when
+  the pad goes, and when advanced mode stops.
 - **What the Gamepad API leaves out is said, not drawn.** Chrome's mappings drop some controls a
   pad has, such as the DualSense's Mute, so the pad's Device tab says in a note that the
   browser cannot report them, and where advanced mode can: over the connections whose reports
@@ -1313,10 +1317,15 @@ as wide as what it holds, never across the stage. One dropdown for how the pad i
 as the choice it shows where the browser can size it so (`field-sizing`), not its longest option: each layout, and within a layout that does not print its
 own letters, one option for each label set ("Pad · PlayStation"), grouped under the layout.
 Then Vibrate and Light, the light test, each shown where it cannot run, with the reason as its
-tooltip and description: Vibrate rumbles a pad through the Gamepad API where the browser gives it
-an actuator that lists the dual rumble among its effects, and takes a pad the browser refuses to
-rumble as one it cannot; it comes to advanced mode and the app with their writes, as the light
-test does.
+tooltip and description. Vibrate rumbles both motors at 80% for half a second: through the Gamepad
+API where the browser gives the pad an actuator that lists the dual rumble among its effects,
+taking a pad the browser refuses to rumble as one it cannot; and in advanced mode and the app
+through their writes, for the pads padbench knows how to rumble. Where the browser cannot rumble a
+pad that advanced mode can, as Chrome cannot a DualSense on Windows, it says so. A Bluetooth Sony
+pad in its reduced mode gets the warning first (see Dialogs), since the write switches it; and a
+rumble the pad did not take, from Vibrate or after the warning, says so in words beside Vibrate,
+which screen readers are told, and asks again whether it can run. The light test comes to
+advanced mode and the app with their writes too.
 On a phone Vibrate and Light keep only their icons, with their names in their tooltips and for
 screen readers.
 
@@ -1482,7 +1491,10 @@ Its tabs, in order:
   the donation link once it is added, the third-party notices folded away, and in the app the
   update check); Privacy; Feedback (see
   Feedback); Get the Windows app; Input sources, the source's details, which a status bar chip
-  opens; Motions; the light test; and on a touch device, Settings (see Layout).
+  opens; Motions; the light test; the warning before a write switches a Bluetooth Sony pad to its
+  full report, which names the pad, says what changes, until when, and that a running game sees
+  it too, goes on only when asked, and closes by itself when the pad it names is gone, switched
+  already or no longer chosen; and on a touch device, Settings (see Layout).
 - **On a phone** a dialog fills the screen, and since the status bar is hidden, More, at the end
   of the tabs along the bottom, holds the mode, High contrast, the language, Feedback, About and
   Privacy; on a touch device, Settings in place of the first three.
@@ -2279,8 +2291,8 @@ keeps up with every step, tested locally and not released.
       from reports or a capture, so the pad is named and drawn there with nothing asked of the
       player; a pad no record covers keeps its numbered buttons, with a notice that the browser
       does not say which is which (see Model matching).
-- [ ] Vibration: the Gamepad API's `vibrationActuator`, WebHID's writes, and the engine's
-      `rumble`, with the Bluetooth Sony warning.
+- [x] Vibration: the Gamepad API's `vibrationActuator`, WebHID's writes, and the engine's
+      `rumble`, with the Bluetooth Sony warning (see Pad tools).
 - [x] Chatter detection, drift and gates, as components, in the tiles and tabs The screen lays
       out: each stick's rest and drift measured from its releases (see The stage), and each
       axis's lowest and highest marked in the Sticks tab.

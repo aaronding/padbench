@@ -23,6 +23,7 @@ export interface HIDCollectionInfo {
   usage?: number;
   children?: HIDCollectionInfo[];
   inputReports?: HIDReportInfo[];
+  outputReports?: HIDReportInfo[];
 }
 
 export interface HIDInputReportEvent extends Event {
@@ -41,6 +42,7 @@ export interface HIDDevice extends EventTarget {
   close(): Promise<void>;
   forget(): Promise<void>;
   receiveFeatureReport(reportId: number): Promise<DataView>;
+  sendReport(reportId: number, data: BufferSource): Promise<void>;
 }
 
 export interface HIDConnectionEvent extends Event {

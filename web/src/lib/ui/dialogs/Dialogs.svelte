@@ -12,6 +12,7 @@
   import PrivacyDialog from './PrivacyDialog.svelte';
   import SettingsDialog from './SettingsDialog.svelte';
   import SourcesDialog from './SourcesDialog.svelte';
+  import SwitchDialog from './SwitchDialog.svelte';
 
   const open = $derived(openDialogOf(page));
   const close = () => closeDialog(page);
@@ -24,3 +25,4 @@
 <MotionsDialog open={open === 'motions'} onclose={close} />
 <AppDialog open={open === 'app'} onclose={close} />
 <SettingsDialog open={open === 'settings'} onclose={close} />
+<SwitchDialog open={open === 'switch'} onclose={close} device={page.state.device} />

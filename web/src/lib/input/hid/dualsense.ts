@@ -23,9 +23,10 @@
 // high four whether it is charging. The reduced Bluetooth report carries none of them.
 
 import { BATTERY_STATUSES, type BatteryStatus } from '../contract';
-import type { PadModel, ReportFormat, Layout } from './formats';
+import type { Bus } from '../contract';
+import type { PadModel, ReportFormat, Layout, RumbleFormat } from './formats';
 import { declare, readLayout } from './formats';
-import { sonyCrcMatches } from './crc32';
+import { signOutput, sonyCrcMatches } from './crc32';
 
 export const SONY = 0x054c;
 export const DUALSENSE = 0x0ce6;
@@ -176,6 +177,51 @@ const bluetooth: ReportFormat = {
   ...extras(1)
 };
 
+// Rumbling, from Linux's hid-playstation driver. The motors are set by the main output report,
+// 0x02 over USB and 0x31 over Bluetooth, around one 47-byte body: its first byte is valid_flag0,
+// then motor_right, the high-frequency motor, at 2, and motor_left, the low-frequency one, at 3,
+// and valid_flag2 at 38. Firmware from update version 0x0224 takes the newer, "compatible
+// vibration 2", which Sony's own software uses (flag0 0x02 and flag2 0x04); older firmware takes
+// the first (flag0 0x03). The version is in the firmware feature report 0x20, little-endian at
+// byte 44 counting the report id; SDL's line of 0x0224 also covers Linux's of 0x0215. Over
+// Bluetooth the body follows a sequence number in the high four bits of the first byte and the tag
+// 0x10, and the report ends in a CRC-32 over the seed 0xA2 and the rest. Writing it to a
+// Bluetooth DualSense in its reduced mode switches it to its full report until it is turned off.
+const RUMBLE_BODY = 47;
+const FIRMWARE_REPORT = 0x20;
+const NEWER_RUMBLE_FROM = 0x0224;
+
+const DUALSENSE_RUMBLE: RumbleFormat = {
+  reportId: (bus: Bus) => (bus === 'usb' ? 0x02 : bus === 'bluetooth' ? 0x31 : undefined),
+  report(bus, strong, weak, newer, seq, length) {
+    const bluetooth = bus === 'bluetooth';
+    const start = bluetooth ? 2 : 0;
+    if (length < start + RUMBLE_BODY + (bluetooth ? 4 : 0)) return undefined;
+    const data = new Uint8Array(length);
+    if (bluetooth) {
+      data[0] = (seq & 0x0f) << 4;
+      data[1] = 0x10;
+    }
+    data[start] = newer ? 0x02 : 0x03;
+    data[start + 2] = weak;
+    data[start + 3] = strong;
+    if (newer) data[start + 38] = 0x04;
+    if (bluetooth) signOutput(0x31, data);
+    return data;
+  },
+  firmware: {
+    id: FIRMWARE_REPORT,
+    newer(report) {
+      // Browsers give the report with its id first, or without it, or empty when the pad gave
+      // nothing.
+      if (report.byteLength === 0) return undefined;
+      const at = report.getUint8(0) === FIRMWARE_REPORT ? 44 : 43;
+      if (report.byteLength < at + 2) return undefined;
+      return report.getUint16(at, true) >= NEWER_RUMBLE_FROM;
+    }
+  }
+};
+
 export const DUALSENSE_MODEL: PadModel = {
   vendor: SONY,
   product: DUALSENSE,
@@ -183,5 +229,6 @@ export const DUALSENSE_MODEL: PadModel = {
   // Only the Bluetooth descriptor declares the full report 0x31; over USB, 0x01 is the full one.
   busOf: (declared) => (declared.has(0x31) ? 'bluetooth' : declared.size > 0 ? 'usb' : undefined),
   // It reports every 4 ms over USB and more often over Bluetooth, whether or not anything moves.
-  continuous: true
+  continuous: true,
+  rumble: DUALSENSE_RUMBLE
 };

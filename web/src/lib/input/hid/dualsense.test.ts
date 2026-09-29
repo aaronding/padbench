@@ -287,3 +287,39 @@ describe('which DualSense format a report is in', () => {
     expect(formatOf(DUALSENSE_MODEL, 0x01, 77)).toBeUndefined();
   });
 });
+
+describe("the DualSense's rumble", () => {
+  it('builds every report in shared/fixtures/hid/dualsense-output.json, byte for byte', () => {
+    const file = new URL(
+      '../../../../../shared/fixtures/hid/dualsense-output.json',
+      import.meta.url
+    );
+    const { reports } = JSON.parse(readFileSync(file, 'utf8')) as {
+      reports: {
+        bus: 'usb' | 'bluetooth';
+        vibration2: boolean;
+        sequence: number;
+        strong: number;
+        weak: number;
+        report: string;
+      }[];
+    };
+    expect(reports.length).toBeGreaterThan(0);
+    const rumble = DUALSENSE_MODEL.rumble!;
+    for (const { bus, vibration2, sequence, strong, weak, report } of reports) {
+      const view = fromHex(report);
+      const expected = new Uint8Array(view.buffer, view.byteOffset, view.byteLength);
+      // The magnitudes are the engine's 16-bit ones; the pad takes their high bytes.
+      const data = rumble.report(
+        bus,
+        strong >> 8,
+        weak >> 8,
+        vibration2,
+        sequence,
+        expected.length - 1
+      );
+      expect(rumble.reportId(bus)).toBe(expected[0]);
+      expect(data).toEqual(expected.subarray(1));
+    }
+  });
+});

@@ -89,6 +89,9 @@ export class Screen {
   all = $state(false);
   /** Whether the chosen pad's other reading is drawn beside it (docs/plan.md, Comparison view). */
   compare = $state(false);
+  /** The controller the latest rumble did not take on, from Vibrate or the Bluetooth Sony
+   * warning, whose pad tools say so. */
+  vibrateFailed: DeviceId | undefined = $state();
   /** Whether the details panel is open, at the widths where it opens over the stage. */
   panelOpen = $state(true);
   /** The phone layout's section. */

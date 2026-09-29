@@ -10,6 +10,8 @@ import { expect, test, type Page } from '@playwright/test';
 interface FakeHid {
   /** The filters each picker was opened with. */
   filters: Record<string, number>[][];
+  /** The output reports written to the fake device of that product name, as id and bytes. */
+  sent(name: string): [number, number[]][];
   /** Sends an input report from the fake device of that product name. */
   report(name: string, id: number, bytes: number[]): void;
   forgotten(name: string): boolean;
@@ -39,10 +41,16 @@ function usbReport(set: Record<number, number> = {}): number[] {
  * the DualSense as Chrome does. */
 async function fakeWebHid(page: Page): Promise<void> {
   await page.addInitScript(() => {
-    type Collection = { usagePage: number; usage: number; inputReports: unknown[] };
+    type Collection = {
+      usagePage: number;
+      usage: number;
+      inputReports: unknown[];
+      outputReports?: unknown[];
+    };
     class FakeDevice extends EventTarget {
       opened = false;
       forgotten = false;
+      sent: [number, number[]][] = [];
       /** The latest report sent, which a DualSense sends again every 4 ms while it is open, as a
        * real one reports all the time, even at rest. */
       latest: [id: number, bytes: number[]] | undefined;
@@ -69,16 +77,24 @@ async function fakeWebHid(page: Page): Promise<void> {
       async receiveFeatureReport() {
         return new DataView(new ArrayBuffer(41));
       }
+      async sendReport(id: number, data: Uint8Array) {
+        this.sent.push([id, Array.from(data)]);
+      }
     }
-    const gamepad = (bytes: number, id = 1) => [
+    const report = (id: number, bytes: number) => ({
+      reportId: id,
+      items: [{ reportSize: 8, reportCount: bytes }]
+    });
+    const gamepad = (bytes: number, id = 1, output?: [id: number, bytes: number]) => [
       {
         usagePage: 1,
         usage: 5,
-        inputReports: [{ reportId: id, items: [{ reportSize: 8, reportCount: bytes }] }]
+        inputReports: [report(id, bytes)],
+        ...(output && { outputReports: [report(...output)] })
       }
     ];
     const available = [
-      new FakeDevice(0x054c, 0x0ce6, 'DualSense Wireless Controller', gamepad(63)),
+      new FakeDevice(0x054c, 0x0ce6, 'DualSense Wireless Controller', gamepad(63, 1, [2, 47])),
       new FakeDevice(0x10c4, 0x82c0, 'GP2040-CE (Generic)', gamepad(8, 0))
     ];
     const approved: FakeDevice[] = [];
@@ -126,7 +142,8 @@ async function fakeWebHid(page: Page): Promise<void> {
           if (device.opened && device.latest) send(...device.latest);
         }, 4);
       },
-      forgotten: (name) => byName(name).forgotten
+      forgotten: (name) => byName(name).forgotten,
+      sent: (name) => byName(name).sent
     };
 
     // The Gamepad API's view of the same DualSense, as Chrome names it.
@@ -169,7 +186,9 @@ function fakeHid(page: Page) {
       ),
     filters: () => page.evaluate(() => (window as unknown as Fakes).fakeHid.filters),
     forgotten: (name: string) =>
-      page.evaluate((name) => (window as unknown as Fakes).fakeHid.forgotten(name), name)
+      page.evaluate((name) => (window as unknown as Fakes).fakeHid.forgotten(name), name),
+    sent: (name: string) =>
+      page.evaluate((name) => (window as unknown as Fakes).fakeHid.sent(name), name)
   };
 }
 
@@ -350,6 +369,35 @@ test('a DualSense read in advanced mode shows its presses, its rate and its repo
   await expect(card(page).getByRole('button', { name: 'Read in advanced mode…' })).toBeVisible();
 });
 
+test('Vibrate rumbles a DualSense in advanced mode, which the browser cannot', async ({ page }) => {
+  await fakeWebHid(page);
+  const hid = fakeHid(page);
+  await page.goto('/');
+  await expect(status(page)).toHaveAttribute('data-gamepad', 'live');
+  await page.evaluate(() => (window as unknown as Fakes).fakePad.connect());
+
+  // Chrome gives a DualSense no actuator, and advanced mode could rumble it.
+  const vibrate = page.locator('#stage .pad-tools').getByRole('button', { name: 'Vibrate' });
+  await expect(vibrate).toHaveAttribute('aria-disabled', 'true');
+  await expect(vibrate).toHaveAccessibleDescription(
+    'This browser cannot vibrate this controller itself. Advanced mode can.'
+  );
+
+  // Read in advanced mode, it rumbles through its output report, and stops half a second after.
+  await openTab(page, 'Device');
+  await card(page).getByRole('button', { name: 'Read in advanced mode…' }).click();
+  await hid.report(DUALSENSE, 1, usbReport());
+  await expect(vibrate).toHaveAttribute('aria-disabled', 'false');
+  await vibrate.click();
+  await expect.poll(async () => (await hid.sent(DUALSENSE)).length).toBe(2);
+  const [[id, start], [, stop]] = await hid.sent(DUALSENSE);
+  expect(id).toBe(0x02);
+  expect(start).toHaveLength(47);
+  expect(start.slice(0, 4)).toEqual([0x02, 0, 204, 204]);
+  expect(stop.slice(0, 4)).toEqual([0x02, 0, 0, 0]);
+  await expect(vibrate).not.toHaveAttribute('aria-describedby');
+});
+
 test('two identical pads each keep the offer until both are read', async ({ page }) => {
   await fakeWebHid(page);
   const hid = fakeHid(page);
@@ -515,7 +563,8 @@ test('a DualSense read in the worker shows its presses and its report rate', asy
   test.skip(browserName !== 'chromium', "Needs Chromium's WebHID in a dedicated worker.");
   // The worker gets a fake WebHID with one approved DualSense that sends a report every 4 ms,
   // then runs the real worker's code: the page is not faked at all. The debugging details show
-  // what the worker passes on of its touchpad, motion and battery.
+  // what the worker passes on of its touchpad, motion and battery, and the reports it writes
+  // come back to the page on a broadcast channel.
   await page.addInitScript(() => localStorage.setItem('padbench.details', '1'));
   await page.addInitScript(() => {
     const fake = `
@@ -525,7 +574,8 @@ test('a DualSense read in the worker shows its presses and its report rate', asy
         productId = 0x0ce6;
         productName = 'DualSense Wireless Controller';
         collections = [{ usagePage: 1, usage: 5,
-          inputReports: [{ reportId: 1, items: [{ reportSize: 8, reportCount: 63 }] }] }];
+          inputReports: [{ reportId: 1, items: [{ reportSize: 8, reportCount: 63 }] }],
+          outputReports: [{ reportId: 2, items: [{ reportSize: 8, reportCount: 47 }] }] }];
         async open() {
           this.opened = true;
           let n = 0;
@@ -552,13 +602,21 @@ test('a DualSense read in the worker shows its presses and its report rate', asy
         async close() {}
         async forget() {}
         async receiveFeatureReport() { return new DataView(new ArrayBuffer(41)); }
+        async sendReport(id, data) {
+          const bytes = new Uint8Array(data.buffer ?? data);
+          written.postMessage([id, bytes[2], bytes[3]]);
+        }
       }
+      const written = new BroadcastChannel('fake-hid-written');
       const device = new FakeDevice();
       const hid = Object.assign(new EventTarget(), { getDevices: async () => [device] });
       Object.defineProperty(WorkerNavigator.prototype, 'hid', { get: () => hid });
     `;
     const heard: string[] = [];
-    (window as unknown as { heard: string[] }).heard = heard;
+    const written: number[][] = [];
+    const channel = new BroadcastChannel('fake-hid-written');
+    channel.onmessage = (event) => written.push(event.data);
+    Object.assign(window, { heard, written, channel });
     const Real = window.Worker;
     window.Worker = class extends Real {
       constructor(url: string | URL, options?: WorkerOptions) {
@@ -589,9 +647,20 @@ test('a DualSense read in the worker shows its presses and its report rate', asy
   await expect(advanced.locator('[data-motion-samples]')).toHaveText(/^\d+ a second$/, {
     timeout: 3000
   });
+
+  // Vibrate asks the worker, which writes the output report and the stop half a second later.
+  await page.locator('#stage .pad-tools').getByRole('button', { name: 'Vibrate' }).click();
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { written: number[][] }).written))
+    .toEqual([
+      [2, 204, 204],
+      [2, 0, 0]
+    ]);
+  await expect(page.locator('#stage .pad-tools .failed')).toBeEmpty();
   const heard = await page.evaluate(() => (window as unknown as { heard: string[] }).heard);
   expect(heard).not.toContain('no_webhid');
   expect(heard).toContain('rate');
+  expect(heard).toContain('rumbled');
 });
 
 test("the Debug tab says what the source measures, and Compare draws a pad's two readings", async ({

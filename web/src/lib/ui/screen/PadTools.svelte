@@ -3,19 +3,24 @@
   one dropdown for how it is drawn, its layout and, for a layout that does not print its own
   letters, the label set within it, both remembered for the device, as wide as the choice it
   shows; and Vibrate and Light, each saying why where it cannot run, as icons where the stage is
-  narrow. Nothing shows for a device with no drawing.
+  narrow, with a rumble the pad did not take said in words between them. Nothing shows for a
+  device with no drawing.
 -->
 <script lang="ts">
   import { getControllers } from '$lib/input/controllers.svelte';
+  import { getEngine } from '$lib/input/engine';
   import { getGamepad } from '$lib/input/gamepad';
+  import { getWebHid } from '$lib/input/webhid';
   import { LABEL_SETS, type LabelSet } from '$lib/model/controls';
   import { m } from '$lib/paraglide/messages.js';
   import Icon from '../Icon.svelte';
+  import { openDialog } from '../dialogs/dialogs';
   import { LAYOUTS, printsOwnLetters, type Layout } from '../pad/layouts';
+  import { advancedRumbles, rumble, rumbleSupport } from '../vibrate';
   import { getScreen } from './screen-state.svelte';
 
   const controllers = getControllers();
-  const gamepad = getGamepad();
+  const rumblers = { gamepad: getGamepad(), webhid: getWebHid(), engine: getEngine() };
   const screen = getScreen();
   const id = $props.id();
 
@@ -55,18 +60,33 @@
     screen.setDrawn(drawing.info, labels ? { layout, labels } : { layout });
   }
 
-  /** Counts the rumbles the browser refused, so Vibrate asks again whether it can run. */
+  /** Counts the rumbles that did not take, so Vibrate asks again whether it can run. */
   let refused = $state(0);
 
-  /** Why Vibrate cannot run for the chosen controller, or nothing when it can. The Gamepad API
-   * rumbles a pad where the browser gives it an actuator that plays the rumble; advanced mode and
-   * the app come later. */
-  const vibrateBlocked = $derived.by(() => {
+  /** Whether the chosen controller's source can rumble it, and whether that needs the Bluetooth
+   * Sony warning first (see vibrate.ts). */
+  const support = $derived.by(() => {
     void refused;
-    if (!chosen) return m.vibrate_none();
-    if (chosen.info.source !== 'gamepad') return m.vibrate_later();
-    return gamepad.canVibrate(chosen.info.id) ? undefined : m.vibrate_unsupported();
+    return chosen ? rumbleSupport(chosen.info, rumblers) : 'none';
   });
+
+  /** Why Vibrate cannot run for the chosen controller, or nothing when it can: the Gamepad API
+   * rumbles a pad where the browser's actuator plays the rumble, and advanced mode and the app a
+   * pad whose output report padbench knows. For a pad the browser cannot rumble and advanced mode
+   * could, as Chrome cannot a DualSense on Windows, it says so. */
+  const vibrateBlocked = $derived.by(() => {
+    if (!chosen) return m.vibrate_none();
+    if (support !== 'none') return undefined;
+    if (chosen.info.source !== 'gamepad') return m.vibrate_cannot();
+    return advancedRumbles(chosen.info, controllers)
+      ? m.vibrate_advanced()
+      : m.vibrate_unsupported();
+  });
+  /** Whether the latest rumble did not take on the chosen controller, here or after the
+   * Bluetooth Sony warning, which the bar says beside Vibrate. */
+  const failed = $derived(chosen !== undefined && screen.vibrateFailed === chosen.info.id);
+  /** What Vibrate's description says: why it cannot run, or that the latest rumble did not take. */
+  const vibrateNote = $derived(vibrateBlocked ?? (failed ? m.vibrate_failed() : undefined));
 
   /** The light test waits for writes to the pad, in advanced mode and the app (milestone 6). */
   const lightBlocked = $derived(
@@ -76,9 +96,17 @@
   let vibrating = $state(false);
   async function vibrate(): Promise<void> {
     if (vibrateBlocked || !chosen || vibrating) return;
+    const { info } = chosen;
+    // Writing to a Bluetooth Sony pad in its reduced mode switches it: the warning asks first.
+    if (support === 'after_switch') return openDialog('switch', info.id);
     vibrating = true;
-    if (!(await gamepad.vibrate(chosen.info.id))) refused++;
-    vibrating = false;
+    try {
+      const ok = await rumble(info, rumblers).catch(() => false);
+      screen.vibrateFailed = ok ? undefined : info.id;
+      if (!ok) refused++;
+    } finally {
+      vibrating = false;
+    }
   }
 </script>
 
@@ -111,17 +139,21 @@
       {/each}
     </select>
     {#if !info.keyboard}
-      <span class="visually-hidden" id="{id}-vibrate">{vibrateBlocked}</span>
+      <span class="visually-hidden" id="{id}-vibrate">{vibrateNote}</span>
       <button
         type="button"
         class="tool"
         aria-disabled={vibrateBlocked !== undefined}
-        aria-describedby={vibrateBlocked ? `${id}-vibrate` : undefined}
-        title={vibrateBlocked ?? m.vibrate()}
+        aria-describedby={vibrateNote ? `${id}-vibrate` : undefined}
+        title={vibrateNote ?? m.vibrate()}
+        data-vibrate={support}
         onclick={vibrate}
       >
         <Icon name="vibrate" /><span class="label">{m.vibrate()}</span>
       </button>
+      <!-- Said aloud as it changes, and shown, since a tooltip shows on neither a tap nor a
+           key press. -->
+      <span class="failed" role="status">{failed ? m.vibrate_failed() : ''}</span>
       <span class="visually-hidden" id="{id}-light">{lightBlocked}</span>
       <button
         type="button"
@@ -203,6 +235,19 @@
         clip-path: inset(50%);
         white-space: nowrap;
       }
+    }
+
+    /* The latest rumble did not take: said in words beside Vibrate, until the next one does. */
+    .failed {
+      flex: 0 1 auto;
+      min-inline-size: 0;
+      max-inline-size: 16rem;
+      font-size: 12px;
+      color: var(--warn);
+    }
+
+    .failed:empty {
+      display: none;
     }
 
     .tool :global(.icon) {
