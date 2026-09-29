@@ -89,7 +89,8 @@ export class Controller {
   changeCount: number;
   /** The latest report rate, once a second from a source that counts it. */
   rate: RateMeasurement | undefined = $state.raw();
-  /** The highest rate measured since the pad connected, in Hz. */
+  /** The highest rate the pad kept for two readings in a row since it connected, in Hz (see
+   * Controllers.rate); undefined until it has two. */
   rateHighest: number | undefined = $state.raw();
   /** Axis rows received a second, as they reached the page, after any thinning: measured over
    * about a second of rows, by their times. Undefined until a second of rows has come. */
@@ -532,8 +533,15 @@ export class Controllers implements InputSink {
   rate(measurement: RateMeasurement): void {
     const controller = this.#byId.get(measurement.device);
     if (!controller) return;
+    // A rate counts towards the highest once two readings in a row reach it. One reading alone can
+    // be a count that jumped rather than a rate the pad keeps: the engine counts an XInput pad's
+    // packet number, and a 1 kHz pad once read as 4,000 Hz for a single second.
+    const before = controller.rate;
     controller.rate = measurement;
-    controller.rateHighest = Math.max(controller.rateHighest ?? 0, measurement.hz);
+    if (before) {
+      const kept = Math.min(before.hz, measurement.hz);
+      controller.rateHighest = Math.max(controller.rateHighest ?? 0, kept);
+    }
   }
 
   // Gaps have no view yet, but after one the next state cannot be read against the old one.

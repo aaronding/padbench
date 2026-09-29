@@ -214,11 +214,14 @@
         <div class="sub">{m.tile_rate_counting()}</div>
       {:else}
         {@const { hz, kind } = controller.rate}
-        <!-- Now, the highest since it connected, and what is counted. -->
+        <!-- Now, the highest it kept since it connected, never below now, and what is
+             counted. -->
         <div class="big num">{m.tile_rate_hz({ hz: whole.format(hz) })}</div>
         <div class="sub">
           <span class="line num"
-            >{m.tile_rate_highest({ hz: whole.format(controller.rateHighest ?? hz) })}</span
+            >{m.tile_rate_highest({
+              hz: whole.format(Math.max(controller.rateHighest ?? 0, hz))
+            })}</span
           >
           <span class="line"
             >{kind === 'state_changes'
