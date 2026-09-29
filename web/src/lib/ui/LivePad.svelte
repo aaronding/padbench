@@ -1,11 +1,11 @@
 <!--
   The controller drawing, driven by one controller's input: presses light its buttons, triggers
   fill with their pull and light past the press point, and sticks move, their gate ring lit while
-  off centre. On an arcade stick the lever moves with the d-pad, and on the boards and a fight pad
-  the direction reads in numpad notation. On a touchpad, each finger shows where it is, trailing
-  where it just was, from a source that reads touch. The layout and the label set come from the
-  screen: the player's choice for this device, or until then what recognising it proposes
-  (model/models.ts).
+  off centre past their drift. On an arcade stick the lever moves with the d-pad, and on the
+  boards and a fight pad the direction reads in numpad notation. On a touchpad, each finger shows
+  where it is, trailing where it just was, from a source that reads touch. The layout and the
+  label set come from the screen: the player's choice for this device, or until then what
+  recognising it proposes (model/models.ts).
 
   The drawing is built once for a layout and never rebuilt: a loop on each animation frame writes
   classes, custom properties and the numpad digit straight onto its parts, only when they change,
@@ -31,7 +31,9 @@
   let root: HTMLDivElement;
 
   /** How far from centre, of the stick's travel, before its gate ring lights: enough that a
-   * stick resting slightly off centre, as worn ones do, does not look moved. */
+   * stick resting slightly off centre, as worn ones do, does not look moved. A stick that drifts
+   * further lights only where it stops reading as at rest: past its drift and three times its
+   * typical wander. */
   const MOVED = 0.1;
 
   /** The device's back buttons or paddles, which a pad or a fight pad draws. */
@@ -54,7 +56,15 @@
     /** Each trigger the drawing has, by its index in the device's axes. */
     triggers: { index: number; el: HTMLElement; lit: boolean; value: number }[];
     /** Each stick the drawing has, by the indices of its two axes. */
-    sticks: { x: number; y: number; el: HTMLElement; atX: number; atY: number; moved: boolean }[];
+    sticks: {
+      side: 'left' | 'right';
+      x: number;
+      y: number;
+      el: HTMLElement;
+      atX: number;
+      atY: number;
+      moved: boolean;
+    }[];
     /** The d-pad, where the device has one and the drawing has a lever or a numpad readout. */
     dpad: Directions | undefined;
     /** The arcade stick's lever, which moves with the d-pad. */
@@ -183,7 +193,9 @@
       const x = info.axes.findIndex((axis) => axis.id === `${side}x`);
       const y = info.axes.findIndex((axis) => axis.id === `${side}y`);
       const el = find(`[data-stick="${side}"]`);
-      if (x >= 0 && y >= 0 && el) parts.sticks.push({ x, y, el, atX: NaN, atY: NaN, moved: false });
+      if (x >= 0 && y >= 0 && el) {
+        parts.sticks.push({ side, x, y, el, atX: NaN, atY: NaN, moved: false });
+      }
     }
     return parts;
   }
@@ -244,7 +256,8 @@
           part.el.style.setProperty('--x', String(atX / 1000));
           part.el.style.setProperty('--y', String(atY / 1000));
         }
-        const moved = Math.hypot(x, y) > MOVED;
+        const trace = part.side === 'left' ? controller.stats.left : controller.stats.right;
+        const moved = Math.hypot(x, y) > Math.max(MOVED, trace.rest(now * 1000)?.radius ?? 0);
         if (moved === part.moved) continue;
         part.moved = moved;
         part.el.classList.toggle('moved', moved);

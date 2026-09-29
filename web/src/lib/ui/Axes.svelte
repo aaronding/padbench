@@ -3,18 +3,20 @@
   y, each trigger as a bar beside its value, with the points where it counts as pressed and
   released, and any other axis as a value; and under each, the lowest and highest it reached,
   which ticks also mark on the stick's square, x along its lower edge and y along its right, and
-  on the trigger's bar. Each value reads as a percentage, which is the same for
-  a pad whichever source reads it, with the source's raw value after it, which is not: the app's
-  engine gives XInput's integers and the browser the Gamepad API's fractions, each with its own
-  sign for up. Values change up to every frame, so they never pass through Svelte: the markup is
-  built from the device's description alone, and a frame loop writes the latest values straight
-  into it, touching only the ones that moved.
+  on the trigger's bar. Each value reads as a percentage, which is the same for a pad whichever
+  source reads it, with the source's raw value after it, which is not: the app's engine gives
+  XInput's integers and the browser the Gamepad API's fractions, each with its own sign for up. A
+  stick within its drift and three times its typical wander of centre reads as at rest instead.
+  Values change up to every frame, so they never pass through Svelte: the markup is built from the
+  device's description alone, and a frame loop writes into it, moving the dots and fills every
+  frame and changing the numbers at most ten times a second, so they read rather than flicker.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
   import { TRIGGER_PRESS, TRIGGER_RELEASE, normalizeAxis } from '$lib/input/contract';
   import type { Controller } from '$lib/input/controllers.svelte';
   import {
+    NumberPace,
     axisGroups,
     percentFormat,
     positionStep,
@@ -71,9 +73,14 @@
   const ranges: (HTMLElement | null)[] = [];
   const lows: (HTMLElement | null)[] = [];
   const highs: (HTMLElement | null)[] = [];
-  let frames = 0;
-  /** Each axis's value as last written, so an axis at rest costs a comparison a frame. */
-  const written: number[] = [];
+  /** Each axis's value as last drawn, so an axis at rest costs a comparison a frame, and each
+   * value's text as last written. */
+  const drawn: number[] = [];
+  const written: string[] = [];
+  /** Whether each axis is a stick's that reads as at rest, by index, worked out afresh each time
+   * the numbers change. */
+  const resting: boolean[] = [];
+  const pace = new NumberPace();
   /** Set when the markup is rebuilt, so the next frame writes every value into it. */
   let stale = true;
 
@@ -82,9 +89,10 @@
     stale = true;
   });
 
-  /** Writes the axes that moved since the last frame. Nothing is allocated for an axis at rest,
-   * and a moving one costs only its value's text: its position's text is made once, up front. */
-  function draw(): void {
+  /** Moves the dots and fills of the axes that moved since the last frame, and changes the numbers
+   * when they are due. Between those, nothing is allocated: a position's text is made once, up
+   * front. */
+  function draw(now: number): void {
     const { axes } = controller;
     const info = controller.info.axes;
     const all = stale;
@@ -92,25 +100,51 @@
     const count = Math.min(axes.length, info.length);
     for (let i = 0; i < count; i++) {
       const value = axes[i];
-      if (!all && Object.is(value, written[i])) continue;
-      written[i] = value;
-      const text = values[i];
-      if (text) {
-        const formatted = m.axis_value({
-          percent: percent.format(readoutFraction(info[i], value, stickYs.has(i))),
-          raw: rawFormat.format(value)
-        });
-        // Rewriting the text node, rather than textContent, keeps the element's one child.
-        if (text.firstChild) text.firstChild.nodeValue = formatted;
-        else text.textContent = formatted;
-      }
+      if (!all && Object.is(value, drawn[i])) continue;
+      drawn[i] = value;
       const mover = movers[i];
       if (mover) {
         const step = positionStep(normalizeAxis(info[i], value), isTrigger(info[i]) ? 0 : -1);
         mover.style.setProperty('--at', positionText(step));
       }
     }
-    if (frames++ % 6 === 0) drawRanges(count);
+    if (!pace.due(now) && !all) return;
+    writeValues(count, all);
+    drawRanges(count);
+  }
+
+  /** Writes each axis's value, or "At rest" for the axes of a stick that reads as at rest. */
+  function writeValues(count: number, all: boolean): void {
+    const { axes, stats } = controller;
+    const info = controller.info.axes;
+    const now = performance.now() * 1000;
+    resting.fill(false);
+    for (const { side, x, y } of groups.sticks) {
+      if (x >= count || y >= count) continue;
+      const trace = side === 'left' ? stats.left : stats.right;
+      const still = trace.atRest(
+        normalizeAxis(info[x], axes[x]),
+        normalizeAxis(info[y], axes[y]),
+        now
+      );
+      resting[x] = still;
+      resting[y] = still;
+    }
+    for (let i = 0; i < count; i++) {
+      const element = values[i];
+      if (!element) continue;
+      const text = resting[i]
+        ? m.stick_at_rest()
+        : m.axis_value({
+            percent: percent.format(readoutFraction(info[i], axes[i], stickYs.has(i))),
+            raw: rawFormat.format(axes[i])
+          });
+      if (!all && text === written[i]) continue;
+      written[i] = text;
+      // Rewriting the text node, rather than textContent, keeps the element's one child.
+      if (element.firstChild) element.firstChild.nodeValue = text;
+      else element.textContent = text;
+    }
   }
 
   /** Writes each axis's lowest and highest so far, as its percentage reads, up as positive, and
@@ -142,17 +176,17 @@
 
   onMount(() => {
     let frame = 0;
-    const loop = () => {
+    const loop = (now: number) => {
       frame = requestAnimationFrame(loop);
-      draw();
+      draw(now);
     };
     frame = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(frame);
   });
 </script>
 
-<!-- No live region: values change every frame, and a screen reader reads them when it reaches
-     them. Each stick and trigger is named by its caption. -->
+<!-- No live region: values change up to ten times a second, and a screen reader reads them when
+     it reaches them. Each stick and trigger is named by its caption. -->
 <div class="readout">
   <!-- A controller's left stick and trigger are on the left in every language. -->
   <div class="axes" dir="ltr" role="group" aria-label={m.controller_axes({ name })}>

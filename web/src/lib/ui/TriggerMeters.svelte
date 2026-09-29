@@ -2,14 +2,16 @@
   The trigger meters, beside the triggers on the drawing's own box (docs/plan.md, The stage): each
   trigger's pull now as a fill and a percentage, the dotted tick where it counts as released and
   the solid one where it counts as pressed, and the highest it reached. The label lights while the
-  trigger counts as pressed. Redrawn each frame outside Svelte's reactivity, and hidden from
-  screen readers, who get the Sticks tab. The drawing never mirrors, so neither do these.
+  trigger counts as pressed. Redrawn each frame outside Svelte's reactivity, while the percentage
+  changes at most ten times a second, and hidden from screen readers, who get the Sticks tab. The
+  drawing never mirrors, so neither do these.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
   import { TRIGGER_PRESS, TRIGGER_RELEASE, normalizeAxis } from '$lib/input/contract';
   import type { Controller } from '$lib/input/controllers.svelte';
   import type { LabelSet } from '$lib/model/controls';
+  import { NumberPace } from '$lib/model/axes';
   import { deviceLabel } from '$lib/model/labels';
   import { getLocale } from '$lib/paraglide/runtime';
   import { getScreen } from './screen/screen-state.svelte';
@@ -36,16 +38,24 @@
   let root: HTMLDivElement;
 
   onMount(() => {
-    /** What each meter last showed, so a trigger at rest costs a comparison a frame. */
+    /** What each meter last drew, so a trigger at rest costs a comparison a frame. */
     const last: Record<string, string> = {};
-    let frame = requestAnimationFrame(function draw() {
+    const pace = new NumberPace();
+    let frame = requestAnimationFrame(function draw(time) {
       frame = requestAnimationFrame(draw);
       const { info, axes, triggers, stats } = controller;
+      // The fills follow every frame, and the percentages change at most ten times a second.
+      const numbers = pace.due(time);
       for (const el of root.querySelectorAll<HTMLElement>('[data-meter]')) {
         const index = Number(el.dataset.index);
         const axis = info.axes[index];
         if (!axis) continue;
         const value = Math.min(1, Math.max(0, normalizeAxis(axis, axes[index])));
+        if (numbers) {
+          const text = el.querySelector('.value')!;
+          const shown = percent.format(value);
+          if (text.textContent !== shown) text.textContent = shown;
+        }
         const high = Math.min(1, Math.max(0, stats.high[index] ?? 0));
         const key = `${value.toFixed(3)} ${high.toFixed(3)} ${triggers[index]}`;
         if (last[el.dataset.meter!] === key) continue;
@@ -53,7 +63,6 @@
         el.style.setProperty('--value', String(value));
         el.style.setProperty('--high', String(high));
         el.classList.toggle('on', triggers[index] === true);
-        el.querySelector('.value')!.textContent = percent.format(value);
       }
     });
     return () => cancelAnimationFrame(frame);

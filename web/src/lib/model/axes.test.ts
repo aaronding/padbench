@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { type AxisInfo, type DeviceMessage } from '$lib/input/contract';
 import { gamepadLayout } from '$lib/input/gamepad';
 import {
+  NumberPace,
   POSITION_STEPS,
   axisGroups,
   percentFormat,
@@ -209,5 +210,21 @@ describe('percentFormat', () => {
   it('writes a value past its range as more than 100%', () => {
     expect(percent.format(1.2)).toBe('120%');
     expect(percent.format(-3)).toBe('-300%');
+  });
+});
+
+describe('NumberPace', () => {
+  it('lets the numbers change on the first frame, then once in each tenth of a second', () => {
+    const pace = new NumberPace();
+    expect(pace.due(5)).toBe(true);
+    expect(pace.due(99)).toBe(false);
+    expect(pace.due(100)).toBe(true);
+  });
+
+  it('lets them change at most ten times a second, however fast the frames come', () => {
+    const pace = new NumberPace();
+    let changes = 0;
+    for (let now = 0; now < 1000; now += 1000 / 144) if (pace.due(now)) changes++;
+    expect(changes).toBe(10);
   });
 });

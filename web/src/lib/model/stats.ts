@@ -55,6 +55,13 @@ export class StickTrace {
     return this.#rest.measure(now)?.drift;
   }
 
+  /** Whether a reading at `now` shows the stick at rest: within its drift and three times its
+   * typical wander of centre, once it has been let go. */
+  atRest(x: number, y: number, now: Micros): boolean {
+    const rest = this.#rest.measure(now);
+    return rest !== undefined && Math.sqrt(x * x + y * y) <= rest.radius;
+  }
+
   /** The share of sectors the stick has reached into, from 0 to 1. */
   covered(): number {
     return this.reach.filter((r) => r > 0).length / SECTORS;

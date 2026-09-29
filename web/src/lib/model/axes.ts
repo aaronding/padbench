@@ -108,3 +108,22 @@ export function percentFormat(locale: string): Intl.NumberFormat {
     signDisplay: 'negative'
   });
 }
+
+/** The live numbers change at most once in each of these, in milliseconds: about ten times a
+ * second, since a value that changes every frame flickers rather than reads. What is drawn, such
+ * as a stick's dot, follows every sample. */
+export const NUMBERS_EVERY_MS = 100;
+
+/** Says, frame by frame, when the live numbers may change: once in each NUMBERS_EVERY_MS of the
+ * page's clock, so however fast the frames come, they change at most ten times a second. */
+export class NumberPace {
+  #slot = -Infinity;
+
+  /** Whether the numbers may change at `now`, in page milliseconds. */
+  due(now: number): boolean {
+    const slot = Math.floor(now / NUMBERS_EVERY_MS);
+    if (slot === this.#slot) return false;
+    this.#slot = slot;
+    return true;
+  }
+}
