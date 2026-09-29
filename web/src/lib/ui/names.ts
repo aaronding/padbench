@@ -1,12 +1,13 @@
 // How a controller is named on the screen: its name as its source reports it; a pad with none is
 // at least called XInput when the browser says it read it that way, and the keyboard, which has
-// none, is called the keyboard. A number follows when another connected pad shares the name. The
+// none, is called the keyboard. A number follows when another connected pad shares the name. Its
+// tab calls it by its model once one is recognised, or by its brand where there is less room. The
 // families a pad can present as are named here too.
 
 import type { DeviceInfo } from '$lib/input/contract';
 import type { Controller, Controllers } from '$lib/input/controllers.svelte';
 import { deviceLabel, type Labelling } from '$lib/model/labels';
-import type { Family } from '$lib/model/models';
+import { modelName, type Family, type Recognition } from '$lib/model/models';
 import { m } from '$lib/paraglide/messages.js';
 
 /** Each family's name, as the Device tab shows what a pad or its mode presents as. */
@@ -76,6 +77,25 @@ export function shortNameOf(controller: Controller): string {
     );
   }
   return shortened(info.name);
+}
+
+/** What a controller's tab can call it: its name, and its brand for where the name does not fit. */
+export interface TabNames {
+  name: string;
+  brand?: string;
+}
+
+/** A controller's names for its tab: its model's once one is recognised, or else its own short
+ * name (see shortNameOf); and its brand, the model's, or where its ids are its own, their
+ * maker's, when that is shorter than the name. A copied id's maker made the pad it copies, not
+ * this one. */
+export function tabNames(
+  controller: Controller,
+  known: Pick<Recognition, 'model' | 'maker' | 'listed'>
+): TabNames {
+  const name = known.model ? modelName(known.model) : shortNameOf(controller);
+  const brand = known.model?.brand ?? (known.listed?.copied ? undefined : known.maker);
+  return brand && brand.length < name.length ? { name, brand } : { name };
 }
 
 /** A control's label, by its id, as the device is labelled. */

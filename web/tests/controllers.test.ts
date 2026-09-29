@@ -395,14 +395,9 @@ test('two pads of one model are told apart, and each connect is announced', asyn
   await page.evaluate(() => (window as unknown as Fakes).fakePad.connect(0));
   await page.evaluate(() => (window as unknown as Fakes).fakePad.connect(1));
 
-  // Each has a tab by its place, and the first to connect is chosen; the details name each in
-  // full.
-  await expect(tabs(page)).toHaveText([
-    /^1 Wireless Controller/,
-    /^2 Wireless Controller/,
-    '+',
-    ''
-  ]);
+  // Each has a tab by its place and its model, and the first to connect is chosen; the details
+  // name each as it reports itself.
+  await expect(tabs(page)).toHaveText([/^1 Sony DualSense/, /^2 Sony DualSense/, '+', '']);
   await expect(
     page.getByRole('heading', { level: 2, name: 'Wireless Controller 1' })
   ).toBeVisible();

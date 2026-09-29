@@ -86,9 +86,9 @@ test('a tab or a press chooses a controller, and presses on two show them all', 
   await connect(page, [DUALSENSE, XBOX]);
 
   // All, four squares, is named for screen readers with the count.
-  await expect(tabs(page)).toHaveText([/^1 DualSense/, /^2 XInput/, '+', '']);
+  await expect(tabs(page)).toHaveText([/^1 Sony DualSense/, /^2 XInput/, '+', '']);
   await expect(tabs(page).nth(3)).toHaveAccessibleName('All 2');
-  // A tab has room for the short name; its tooltip has the full one.
+  // A tab has room for the model's name; its tooltip has the name the pad reports.
   await expect(tabs(page).nth(0)).toHaveAttribute('title', 'DualSense Wireless Controller');
   await expect(tabs(page).nth(0)).toHaveAttribute('aria-pressed', 'true');
   await expect(chosen(page)).toHaveText('DualSense Wireless Controller');
@@ -114,6 +114,34 @@ test('a tab or a press chooses a controller, and presses on two show them all', 
   await tabs(page).nth(0).click();
   await expect(tabs(page).nth(0)).toHaveAttribute('aria-pressed', 'true');
   await expect(chosen(page)).toHaveText('DualSense Wireless Controller');
+});
+
+test('a tab names its pad by its model, its brand or its place, as room allows', async ({
+  page
+}) => {
+  await fakeGamepads(page);
+  await page.goto('/');
+  await expect(page.locator('.screen')).toHaveAttribute('data-models', 'read');
+  // A lone pad has nothing to be told from, so its tab shows no place, and there is no All.
+  await connect(page, [DUALSENSE]);
+  await expect(tabs(page)).toHaveText(['Sony DualSense', '+']);
+
+  // Two: each shows its place, and All joins them.
+  await page.evaluate((id) => (window as unknown as Fakes).fakePads.connect(1, id), UNKNOWN);
+  await expect(tabs(page)).toHaveText([/^1 Sony DualSense/, /^2 USB Gamepad/, '+', '']);
+
+  // With less room, brands, the model's or the maker's, where the names do not fit; a pad with
+  // no brand keeps its name.
+  await page.setViewportSize({ width: 800, height: 800 });
+  await expect(tabs(page).nth(0)).toHaveText('1 Sony');
+  await expect(tabs(page).nth(0)).toHaveAccessibleName('1 Sony DualSense');
+
+  // With less still, only places, each with its whole name for screen readers.
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.evaluate((id) => (window as unknown as Fakes).fakePads.connect(2, id), XBOX);
+  await expect(tabs(page)).toHaveText(['1', '2', '3', '+', '']);
+  await expect(tabs(page).nth(0)).toHaveAccessibleName('1 Sony DualSense');
+  await expect(tabs(page).nth(2)).toHaveAccessibleName('3 XInput');
 });
 
 test('"+N" holds the controllers that do not fit, and chooses the one pressed', async ({
@@ -312,9 +340,10 @@ test('a phone shows the drawing or the details, by the tabs along the bottom', a
   await expect(page.getByRole('button', { name: 'Vibrate' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Details panel' })).toBeHidden();
 
-  // A tab is its place and its lamp; its name is for screen readers.
+  // With no room for the names, a tab shows its brand, and screen readers hear the whole name.
+  await expect(tabs(page).nth(0)).toHaveText('1 Sony');
+  await expect(tabs(page).nth(0)).toHaveAccessibleName('1 Sony DualSense');
   await expect(tabs(page).nth(1)).toHaveAccessibleName(/^2 XInput/);
-  expect((await tabs(page).nth(1).boundingBox())!.width).toBeLessThan(48);
   await tabs(page).nth(1).click();
   await expect(chosen(page)).toHaveText('XInput');
 
@@ -409,7 +438,7 @@ test("in the app, the top bar is the window's title bar", async ({ page }) => {
   // A press on the bar's empty space drags the window, and a double click maximises it; a press
   // on anything the bar holds is left to it.
   const bar = page.getByRole('banner');
-  const box = (await page.locator('header.top .spacer').boundingBox())!;
+  const box = (await page.locator('header.top .tab-row').boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
   await page.mouse.up();
