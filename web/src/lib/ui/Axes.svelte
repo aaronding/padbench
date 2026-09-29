@@ -1,7 +1,9 @@
 <!--
   A controller's axes as the device reports them: each stick as a dot in a square beside its x and
   y, each trigger as a bar beside its value, with the points where it counts as pressed and
-  released, and any other axis as a value; and under each, the lowest and highest it reached. Each value reads as a percentage, which is the same for
+  released, and any other axis as a value; and under each, the lowest and highest it reached,
+  which ticks also mark on the stick's square, x along its lower edge and y along its right, and
+  on the trigger's bar. Each value reads as a percentage, which is the same for
   a pad whichever source reads it, with the source's raw value after it, which is not: the app's
   engine gives XInput's integers and the browser the Gamepad API's fractions, each with its own
   sign for up. Values change up to every frame, so they never pass through Svelte: the markup is
@@ -64,8 +66,11 @@
   // and the inner, the dot, down; a trigger's fills its bar.
   const values: (HTMLElement | null)[] = [];
   const movers: (HTMLElement | null)[] = [];
-  /** Where each axis's lowest and highest so far are written, a few times a second. */
+  /** Where each axis's lowest and highest so far are written, a few times a second, and the ticks
+   * that mark them on its square or bar. */
   const ranges: (HTMLElement | null)[] = [];
+  const lows: (HTMLElement | null)[] = [];
+  const highs: (HTMLElement | null)[] = [];
   let frames = 0;
   /** Each axis's value as last written, so an axis at rest costs a comparison a frame. */
   const written: number[] = [];
@@ -108,17 +113,31 @@
     if (frames++ % 6 === 0) drawRanges(count);
   }
 
-  /** Writes each axis's lowest and highest so far, as its percentage reads, up as positive. */
+  /** Writes each axis's lowest and highest so far, as its percentage reads, up as positive, and
+   * moves its ticks to them, where the dot or the fill would be. */
   function drawRanges(count: number): void {
     const { low, high } = controller.stats;
+    const info = controller.info.axes;
     for (let i = 0; i < count; i++) {
+      if (low[i] === undefined) continue;
       const element = ranges[i];
-      if (!element || low[i] === undefined) continue;
-      const sign = stickYs.has(i) ? -1 : 1;
-      const [a, b] = [low[i] * sign, high[i] * sign].sort((p, q) => p - q);
-      const text = m.axis_range({ low: percent.format(a), high: percent.format(b) });
-      if (element.textContent !== text) element.textContent = text;
+      if (element) {
+        const sign = stickYs.has(i) ? -1 : 1;
+        const [a, b] = [low[i] * sign, high[i] * sign].sort((p, q) => p - q);
+        const text = m.axis_range({ low: percent.format(a), high: percent.format(b) });
+        if (element.textContent !== text) element.textContent = text;
+      }
+      const lowest = isTrigger(info[i]) ? 0 : -1;
+      mark(lows[i], positionStep(low[i], lowest));
+      mark(highs[i], positionStep(high[i], lowest));
     }
+  }
+
+  /** Shows a tick at a step of its axis's travel. */
+  function mark(tick: HTMLElement | null, step: number): void {
+    if (!tick) return;
+    tick.style.setProperty('--at', positionText(step));
+    tick.hidden = false;
   }
 
   onMount(() => {
@@ -144,6 +163,10 @@
         <figcaption dir={textDir}>{stickCaption[stick.side]()}</figcaption>
         <div class="gate" aria-hidden="true">
           <div class="full"></div>
+          <i class="tick x" data-low bind:this={lows[stick.x]} hidden></i>
+          <i class="tick x" data-high bind:this={highs[stick.x]} hidden></i>
+          <i class="tick y" data-low bind:this={lows[stick.y]} hidden></i>
+          <i class="tick y" data-high bind:this={highs[stick.y]} hidden></i>
           <div class="across" bind:this={movers[stick.x]}>
             <div class="dot" bind:this={movers[stick.y]}></div>
           </div>
@@ -181,6 +204,8 @@
               <div class="fill" bind:this={movers[index]}></div>
               <div class="mark press"></div>
               <div class="mark release"></div>
+              <i class="tick" data-low bind:this={lows[index]} hidden></i>
+              <i class="tick" data-high bind:this={highs[index]} hidden></i>
             </div>
             <span class="value" bind:this={values[index]}></span>
             <span class="range" bind:this={ranges[index]}></span>
@@ -349,6 +374,30 @@
       translate: 0 calc(var(--at) * var(--reach));
     }
 
+    /* The lowest and highest the stick reached on each axis, as ticks on the square's edges where
+       the dot's centre went: x along the lower edge, y along the right. Borders, which forced
+       colours keep. */
+    .gate .tick {
+      --at: 0;
+      position: absolute;
+    }
+
+    .tick.x {
+      inset-block-end: 0;
+      inset-inline-start: calc(50% - 1px);
+      block-size: calc(var(--dot) / 2);
+      border-inline-start: 2px solid currentColor;
+      translate: calc(var(--at) * var(--reach)) 0;
+    }
+
+    .tick.y {
+      inset-inline-end: 0;
+      inset-block-start: calc(50% - 1px);
+      inline-size: calc(var(--dot) / 2);
+      border-block-start: 2px solid currentColor;
+      translate: 0 calc(var(--at) * var(--reach));
+    }
+
     .triggers {
       display: grid;
       gap: 1rem;
@@ -371,7 +420,7 @@
       position: relative;
       inline-size: 8rem;
       block-size: 1rem;
-      margin-block-end: 0.5rem;
+      margin-block: 0.4rem 0.5rem;
       border: 2px solid currentColor;
       border-radius: 0.3rem;
     }
@@ -398,6 +447,18 @@
     .release {
       inset-inline-start: calc(var(--release) * 100%);
       border-inline-start-style: dotted;
+    }
+
+    /* The lowest and highest the trigger reached, above the bar, where the fill cannot hide them
+       and the press and release points beneath do not meet them. */
+    .bar .tick {
+      --at: 0;
+      position: absolute;
+      inset-block-end: calc(100% + 2px);
+      inset-inline-start: calc(var(--at) * 100%);
+      block-size: 0.4rem;
+      border-inline-start: 2px solid currentColor;
+      translate: -1px 0;
     }
 
     .thresholds {
