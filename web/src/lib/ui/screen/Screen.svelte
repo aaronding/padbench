@@ -44,9 +44,8 @@
     })
   );
 
-  // "Select the controller you press": a press chooses its controller, or presses on two show
-  // them all (see Screen.pressed). Only a press runs this, so switching it on does not jump to
-  // one pressed before.
+  // A press chooses its controller, or presses on two show them all (see Screen.pressed). Only a
+  // press runs this, so a controller pressed before the page read it is not chosen for it.
   $effect(() => {
     const press = controllers.lastPress;
     if (!press) return;

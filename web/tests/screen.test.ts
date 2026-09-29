@@ -68,14 +68,6 @@ function press(page: Page, slot: number, index: number, down: boolean) {
   );
 }
 
-/** Waits until the page has polled the Gamepad API again, so a press and its release are both
- * seen. */
-async function afterPoll(page: Page): Promise<void> {
-  await page.evaluate(
-    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
-  );
-}
-
 /** The controller tabs in the top bar, "+N" and All among them. */
 function tabs(page: Page) {
   return page.getByRole('navigation', { name: 'Controllers' }).getByRole('button');
@@ -137,11 +129,10 @@ test('"+N" holds the controllers that do not fit, and chooses the one pressed', 
   await expect(more).toHaveText('+1');
   await more.click();
   const menu = page.locator('.menu:visible');
-  // After the controllers that do not fit: choosing the one pressed, and, since Chromium has
-  // WebHID, adding one in advanced mode.
+  // After the controllers that do not fit, since Chromium has WebHID: adding one in advanced
+  // mode.
   await expect(menu.getByRole('button')).toHaveText([
     /3\s+XInput 2/,
-    'Select the controller you press',
     'Add a controller in advanced mode…'
   ]);
 
@@ -151,22 +142,10 @@ test('"+N" holds the controllers that do not fit, and chooses the one pressed', 
   await expect(chosen(page)).toHaveText('XInput 2');
   await expect(tabs(page).nth(1)).toHaveText(/^3 XInput/);
 
-  // "Select the controller you press" is on from the start: a press on another pad chooses it.
+  // A press on another pad chooses it.
   await press(page, 0, 0, true);
   await expect(chosen(page)).toHaveText('DualSense Wireless Controller');
   await press(page, 0, 0, false);
-
-  // Switched off, a press chooses nothing, and presses on two show nothing more.
-  await page.getByRole('button', { name: '1 more controllers' }).click();
-  const follow = page.getByRole('button', { name: 'Select the controller you press' });
-  await expect(follow).toHaveAttribute('aria-pressed', 'true');
-  await follow.click();
-  await press(page, 2, 0, true);
-  await afterPoll(page);
-  await press(page, 2, 0, false);
-  await afterPoll(page);
-  await expect(chosen(page)).toHaveText('DualSense Wireless Controller');
-  await expect(page.locator('.stage .live-pad')).toHaveCount(1);
 });
 
 test('All draws every controller at once, and a caption goes back to one', async ({ page }) => {

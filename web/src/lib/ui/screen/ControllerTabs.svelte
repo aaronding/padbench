@@ -8,8 +8,8 @@
   every controller has a tab, with its place, its mark and its lamp, and its name for screen
   readers and in its tooltip.
 
-  "+N" also offers "Select the controller you press" and, where the browser has WebHID, a way to
-  add any controller in advanced mode, so it stays, as "+", while nothing is hidden.
+  Where the browser has WebHID, "+N" also adds any controller in advanced mode, so there it stays,
+  as "+", while nothing is hidden.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
@@ -86,20 +86,10 @@
 {/snippet}
 
 {#snippet extras(done: () => void)}
-  <li><hr /></li>
-  <li>
-    <button
-      type="button"
-      aria-pressed={screen.follow}
-      onclick={() => {
-        screen.follow = !screen.follow;
-        done();
-      }}
-    >
-      {m.tabs_follow()}
-    </button>
-  </li>
   {#if advanced}
+    {#if rest.length > 0}
+      <li><hr /></li>
+    {/if}
     <li><button type="button" onclick={() => addController(done)}>{m.advanced_add()}</button></li>
   {/if}
 {/snippet}
@@ -121,28 +111,30 @@
         {@render lamp(held(controller))}
       </button>
     {/each}
-    <Menu
-      class="tab more"
-      label={rest.length > 0 ? m.tabs_more({ count: String(rest.length) }) : m.tabs_options()}
-    >
-      {#snippet button()}
-        <span>+{rest.length > 0 ? rest.length : ''}</span>
-        {@render lamp(rest.some(held))}
-      {/snippet}
-      {#snippet items(done)}
-        {#each rest as controller (controller.info.id)}
-          <li>
-            <button type="button" onclick={() => pick(controller, done)}>
-              {@render lamp(held(controller))}
-              {place(controller)}
-              {nameOf(controller, controllers)}
-              {@render mark(controller)}
-            </button>
-          </li>
-        {/each}
-        {@render extras(done)}
-      {/snippet}
-    </Menu>
+    {#if rest.length > 0 || advanced}
+      <Menu
+        class="tab more"
+        label={rest.length > 0 ? m.tabs_more({ count: String(rest.length) }) : m.tabs_options()}
+      >
+        {#snippet button()}
+          <span>+{rest.length > 0 ? rest.length : ''}</span>
+          {@render lamp(rest.some(held))}
+        {/snippet}
+        {#snippet items(done)}
+          {#each rest as controller (controller.info.id)}
+            <li>
+              <button type="button" onclick={() => pick(controller, done)}>
+                {@render lamp(held(controller))}
+                {place(controller)}
+                {nameOf(controller, controllers)}
+                {@render mark(controller)}
+              </button>
+            </li>
+          {/each}
+          {@render extras(done)}
+        {/snippet}
+      </Menu>
+    {/if}
     <!-- Every controller at once, only when there is more than one: four squares, with the count
          in its name and tooltip. -->
     {#if devices.length > 1}

@@ -80,16 +80,6 @@ describe('Screen, following the presses', () => {
     expect(screen.all).toBe(false);
   });
 
-  it('follows nothing when turned off', () => {
-    const screen = new Screen();
-    screen.sync([device('a'), device('b')]);
-    screen.follow = false;
-    screen.pressed('b', 0, ids);
-    screen.pressed('a', 1, ids);
-    expect(screen.chosen).toBe('a');
-    expect(screen.all).toBe(false);
-  });
-
   it('chooses the one left when a controller goes, out of All', () => {
     const screen = new Screen();
     const [a, b] = [device('a'), device('b')];
