@@ -173,6 +173,26 @@ describe('Controllers, several sources at once', () => {
     expect(controllers.sources).toEqual({ gamepad: 'live', webhid: 'live' });
   });
 
+  it('keeps as the highest rate one kept for two readings in a row', () => {
+    const controllers = new Controllers();
+    controllers.connected(info, at(0, 0));
+    const controller = controllers.devices[0];
+    const rate = {
+      device: info.id,
+      t: 1_000_000,
+      kind: 'state_changes' as const,
+      windowUs: 1_000_000
+    };
+    controllers.rate({ ...rate, hz: 250 });
+    // One reading alone sets none.
+    expect(controller.rateHighest).toBeUndefined();
+    for (const hz of [1000, 250, 1000, 1000, 250]) controllers.rate({ ...rate, hz });
+    expect(controller.rateHighest).toBe(1000);
+    // A count that jumps for one reading, as a 1 kHz pad's once did to 4,000, is not taken for it.
+    for (const hz of [4000, 1000]) controllers.rate({ ...rate, hz });
+    expect(controller.rateHighest).toBe(1000);
+  });
+
   it('keeps each controller rate, and its latest raw report of each id', () => {
     const controllers = new Controllers();
     controllers.connected(info, at(0, 0));

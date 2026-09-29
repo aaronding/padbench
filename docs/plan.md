@@ -1342,12 +1342,14 @@ Five tiles under the drawing, each opening its tab in the details panel:
   control released and pressed again within 10 ms.
 - **Seen:** how many of the drawn controls have been pressed, and the next few not yet seen, on
   one line: as many whole as fit. Once every one is seen, only the count ("17 of 17").
-- **Polling rate,** in Hz, the latest and the highest since the pad connected, labelled by what
-  it counts: every report, through advanced mode or the engine; state changes, "not reports",
-  for an Xbox pad in the app, since XInput counts only changes. Through the Gamepad API, where
-  WebHID can read the pad, a "Use advanced mode" link in place of any figure; where it cannot, as
-  in Firefox and Safari or for an Xbox pad, "Not measurable here", with no figure at all, not
-  even a dash or a ~250 Hz guess, and the Windows app as the way to measure it.
+- **Polling rate,** in Hz, the latest and the highest since the pad connected, labelled by what it
+  counts: every report, through advanced mode or the engine; state changes, "not reports", for an
+  Xbox pad in the app, since XInput counts only changes. The highest is a rate the pad kept for two
+  readings in a row, so a count that jumps for one second, as an XInput pad's packet number can, is
+  not taken for one, and it never shows below the latest. Through the Gamepad API, where WebHID can
+  read the pad, a "Use advanced mode" link in place of any figure; where it cannot, as in Firefox
+  and Safari or for an Xbox pad, "Not measurable here", with no figure at all, not even a dash or a
+  ~250 Hz guess, and the Windows app as the way to measure it.
 - **Motion:** a small 3D pad turned as the controller is, with pitch, roll and yaw beside it,
   where the source reads the sensors; where it does not, the same "Use advanced mode" link if
   WebHID can read the pad, or "Not readable here"; "This pad has no motion sensors" for a pad
