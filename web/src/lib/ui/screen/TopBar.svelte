@@ -4,23 +4,20 @@
   website on Windows, Get the Windows app, which reads them better still. The mode, the language,
   About and Feedback are in the bottom bar. In the app it is the window's title bar as well,
   since the window has no system one: a press on its empty space drags the window, a double click
-  maximises or restores it, and the window's own buttons end it. On a phone the logo stands alone
-  and the tabs become a picker.
+  maximises or restores it, and the window's own buttons end it. On a phone the logo stands
+  alone.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { getControllers } from '$lib/input/controllers.svelte';
   import { m } from '$lib/paraglide/messages.js';
   import Brand from '../Brand.svelte';
   import { openDialog } from '../dialogs/dialogs';
   import Icon from '../Icon.svelte';
-  import KeyboardToggle from '../KeyboardToggle.svelte';
   import ControllerTabs from './ControllerTabs.svelte';
   import { getScreen } from './screen-state.svelte';
   import WindowControls from './WindowControls.svelte';
   import { inApp, pressOnTitleBar, windowControl } from './window';
 
-  const controllers = getControllers();
   const screen = getScreen();
 
   /** Inside the app, where this bar is the window's title bar. Known once the page runs, since
@@ -51,13 +48,8 @@
 <header class="top" onmousedown={press}>
   <Brand />
   <span class="divider" aria-hidden="true"></span>
+  <!-- The tabs take the bar's free width, with keyboard mode's toggle at their end. -->
   <ControllerTabs />
-  <!-- Keyboard mode waits on how it should be offered (docs/plan.md, Keyboard source): until then
-       its toggle shows only with the debugging details. -->
-  {#if controllers.details}
-    <KeyboardToggle />
-  {/if}
-  <span class="spacer"></span>
   {#if windows}
     <button type="button" class="get-app" aria-haspopup="dialog" onclick={() => openDialog('app')}>
       <Icon name="download" />
@@ -104,11 +96,6 @@
       block-size: 24px;
       margin-inline: 6px;
       background: var(--border-subtle);
-    }
-
-    .spacer {
-      flex: 1;
-      align-self: stretch;
     }
 
     /* Pressed while the panel shows, as a toggle is. */

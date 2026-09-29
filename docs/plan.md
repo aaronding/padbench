@@ -588,12 +588,12 @@ no ids; one on the list gets `Xbox 360 Controller (XInput STANDARD GAMEPAD)`; an
 `xinput`. The Gamepad API source takes each as an XInput pad with no name. `models.json` says which
 pad this is: its ids and name patterns lead to a model, the model's family, and its layout and label
 set. It also names the model: the name the screen shows is padbench's, not the one the pad reports,
-which is often long or generic ("Wireless Controller"), with a short name for its tab where the full
-one runs long; any word in a name that is not a product's own is translated like every other string.
-Until models are matched, a tab drops the generic words at the end of the reported name, and a pad
-read through XInput with no name is called "XInput". What the model is like is its spec sheet's job
-(see Spec sheets). The file is generated from four sources, each with its licence notice, and
-records each one's version:
+which is often long or generic ("Wireless Controller"), with its brand for its tab where the full
+one does not fit; any word in a name that is not a product's own is translated like every other
+string. Until models are matched, a tab drops the generic words at the end of the reported name, and
+a pad read through XInput with no name is called "XInput". What the model is like is its spec
+sheet's job (see Spec sheets). The file is generated from four sources, each with its licence
+notice, and records each one's version:
 
 - **SDL's own lists** (zlib), at the SDL commit inside the pinned ppy.SDL3-CS release, which is a
   commit on SDL's main branch rather than one of SDL's releases: `controller_list.h` gives the
@@ -1244,22 +1244,27 @@ widths, and with each source; this section is what it settled.
 
 - **The logo and the name** (see Logo and name), and the logo alone on a phone, set apart from
   the tabs by a short divider, since the tabs are the pads' and the name is padbench's.
-- **A tab for each controller:** its number, its short name (its name without the generic words at
-  its end, "Wireless Controller" and the like, so a DualSense is "DualSense", unless too little
-  would be left), with the full name in its tooltip, a chip mark when advanced mode reads it, and
-  its lamp, which lights while any of its controls is held. Up to four tabs from 75em and two below,
-  then "+N" for the rest, whose menu lists them and whose lamp lights when any of them is pressed,
-  then All, which draws every controller at once: four squares, named with the count ("All 2") for
-  screen readers and in its tooltip, and shown only while there is more than one. The website shows
-  up to four controllers, the most a browser reports; the app shows every one the engine finds.
-  **What is shown follows the presses,** in every layout: a press on another controller chooses it,
-  and presses on two within two seconds of each other mean both are in use, so All draws them all,
-  and stays until the player chooses one or one is left. When a controller goes and one is left,
-  that one is chosen. Where the browser has WebHID, the menu also adds a controller in advanced mode
-  (see WebHID), so there it stays, as "+", while every controller fits. The chosen tab's name is
-  never shortened; the others' shorten with an ellipsis when room runs out. On a phone every
-  controller has a tab, which shows only its number, its mark and its lamp, with its name for screen
-  readers and in its tooltip.
+- **A tab for each controller:** its name, and its number when more than one controller is
+  connected, since a lone one has nothing to be told from; a chip mark when advanced mode reads it;
+  and its lamp, which lights while any of its controls is held. The name is its model's once
+  recognising it names one (see Model matching), and otherwise its short name: its name without the
+  generic words at its end, "Wireless Controller" and the like, so a DualSense is "DualSense",
+  unless too little would be left. Where the tabs have no room for their names, each shows its brand
+  instead, the model's or, for ids that are its own, their maker's; and where they have no room for
+  those either, with several controllers, only its number. Whatever a tab shows, its tooltip has the
+  name the pad reports and screen readers hear its full name. A name shortens with an ellipsis only
+  where even the least the tabs can show has no room, as a lone controller's brand on a narrow
+  phone. Up to four tabs from 75em and two below, then "+N" for the rest, whose menu lists them and
+  whose lamp lights when any of them is pressed, then All, which draws every controller at once:
+  four squares, named with the count ("All 2") for screen readers and in its tooltip, and shown only
+  while there is more than one. The website shows up to four controllers, the most a browser
+  reports; the app shows every one the engine finds. **What is shown follows the presses,** in every
+  layout: a press on another controller chooses it, and presses on two within two seconds of each
+  other mean both are in use, so All draws them all, and stays until the player chooses one or one
+  is left. When a controller goes and one is left, that one is chosen. Where the browser has WebHID,
+  the menu also adds a controller in advanced mode (see WebHID), so there it stays, as "+", while
+  every controller fits. On a phone every controller has a tab, and the row scrolls where even their
+  numbers do not fit.
 - **Keyboard mode's toggle** (see Keyboard source) ends the row of tabs, and for now shows only
   with the debugging details (see Open decisions). On, the keyboard is a controller like any
   other, with a tab of its own, chosen as it comes; its key mapping, and in a browser its test
@@ -2358,7 +2363,7 @@ any other.
       next release.
 - [ ] **The review queue:** controller reports and feedback from D1, each turned into a record
       change or dismissed, and purged on the schedule Open decisions sets.
-- [ ] **Done when** a pad's name and short name, changed on the page, open a pull request that
+- [ ] **Done when** a pad's name and brand, changed on the page, open a pull request that
       passes CI and, merged and deployed, show on the tester's tab and details, and a report in
       the queue becomes a record the same way.
 
