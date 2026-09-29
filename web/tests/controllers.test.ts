@@ -660,6 +660,34 @@ test('a stick moved through the Gamepad API shows how far, with its raw values, 
   await expect(page.locator('.readout [aria-live]')).toHaveCount(0);
 });
 
+test('the Sticks tab marks the lowest and highest each axis reached', async ({ page }) => {
+  await fakeGamepads(page);
+  await connectGamepad(page);
+  await openTab(page, 'Sticks');
+  const gate = page.locator('.readout [data-stick="left"] .gate');
+  // Nothing is marked before the axis has moved.
+  await expect(gate.locator('.tick')).toHaveCount(4);
+  for (const tick of await gate.locator('.tick').all()) await expect(tick).toBeHidden();
+
+  // Left to half its travel, then right to three quarters: the ticks sit where the dot went.
+  await page.evaluate(() => (window as unknown as Fakes).fakePad.tilt(0, -0.5));
+  await afterPoll(page);
+  await page.evaluate(() => (window as unknown as Fakes).fakePad.tilt(0, 0.75));
+  await expect(gate.locator('.tick.x[data-low]')).toHaveCSS('--at', '-0.5');
+  await expect(gate.locator('.tick.x[data-high]')).toHaveCSS('--at', '0.75');
+  await expect(gate.locator('.tick.x[data-high]')).toBeVisible();
+  await expect(gate.locator('.tick.y[data-low]')).toHaveCSS('--at', '0');
+  await expect(page.locator('[data-axis="leftx"] .range')).toHaveText('Lowest -50%, highest 75%');
+
+  // A trigger's highest, marked on its bar.
+  const bar = page.locator('[data-axis="left_trigger"] .bar');
+  await page.evaluate(() => (window as unknown as Fakes).fakePad.pull(6, 0.6));
+  await afterPoll(page);
+  await page.evaluate(() => (window as unknown as Fakes).fakePad.pull(6, 0));
+  await expect(bar.locator('.tick[data-high]')).toHaveCSS('--at', '0.6');
+  await expect(bar.locator('.tick[data-low]')).toHaveCSS('--at', '0');
+});
+
 test('an axis row from the engine shows how far, with its raw integers, and up is up', async ({
   page
 }) => {
