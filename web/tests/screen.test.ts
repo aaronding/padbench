@@ -539,10 +539,12 @@ test('Vibrate rumbles a pad the browser can, and Light says why it waits', async
   await expect(vibrate).toHaveAttribute('aria-disabled', 'true');
   await expect(vibrate).toHaveAccessibleDescription('This browser cannot vibrate this controller.');
 
-  // The Xbox pad gets an actuator, as Chrome gives one.
+  // The Xbox pad gets an actuator that lists the rumble among its effects, as Chrome gives one.
   await page.evaluate(() => {
     const pad = navigator.getGamepads()[1] as unknown as Record<string, unknown>;
     pad.vibrationActuator = {
+      type: 'dual-rumble',
+      effects: ['dual-rumble'],
       playEffect(type: string, params: { duration: number }) {
         (window as unknown as { rumbled: unknown }).rumbled = [type, params.duration];
         return Promise.resolve('complete');
@@ -556,6 +558,30 @@ test('Vibrate rumbles a pad the browser can, and Light says why it waits', async
     'dual-rumble',
     500
   ]);
+
+  // An actuator that lists no rumble cannot vibrate the pad, and nor can one that refuses to.
+  const actuator = (effects: string[], result: string) =>
+    page.evaluate(
+      ([effects, result]) => {
+        const pad = navigator.getGamepads()[0] as unknown as Record<string, unknown>;
+        pad.vibrationActuator = {
+          type: 'dual-rumble',
+          effects,
+          playEffect: () => Promise.resolve(result)
+        };
+      },
+      [effects, result] as const
+    );
+  await actuator([], 'complete');
+  await tabs(page).nth(0).click();
+  await expect(vibrate).toHaveAttribute('aria-disabled', 'true');
+  await actuator(['dual-rumble'], 'not-supported');
+  await tabs(page).nth(1).click();
+  await tabs(page).nth(0).click();
+  await expect(vibrate).toHaveAttribute('aria-disabled', 'false');
+  await vibrate.click();
+  await expect(vibrate).toHaveAttribute('aria-disabled', 'true');
+  await expect(vibrate).toHaveAccessibleDescription('This browser cannot vibrate this controller.');
 
   const light = toolbar.getByRole('button', { name: 'Light' });
   await expect(light).toHaveAttribute('aria-disabled', 'true');

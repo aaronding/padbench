@@ -55,9 +55,14 @@
     screen.setDrawn(drawing.info, labels ? { layout, labels } : { layout });
   }
 
+  /** Counts the rumbles the browser refused, so Vibrate asks again whether it can run. */
+  let refused = $state(0);
+
   /** Why Vibrate cannot run for the chosen controller, or nothing when it can. The Gamepad API
-   * rumbles a pad where the browser gives it an actuator; advanced mode and the app come later. */
+   * rumbles a pad where the browser gives it an actuator that plays the rumble; advanced mode and
+   * the app come later. */
   const vibrateBlocked = $derived.by(() => {
+    void refused;
     if (!chosen) return m.vibrate_none();
     if (chosen.info.source !== 'gamepad') return m.vibrate_later();
     return gamepad.canVibrate(chosen.info.id) ? undefined : m.vibrate_unsupported();
@@ -72,7 +77,7 @@
   async function vibrate(): Promise<void> {
     if (vibrateBlocked || !chosen || vibrating) return;
     vibrating = true;
-    await gamepad.vibrate(chosen.info.id);
+    if (!(await gamepad.vibrate(chosen.info.id))) refused++;
     vibrating = false;
   }
 </script>
