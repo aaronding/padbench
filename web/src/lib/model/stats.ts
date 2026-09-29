@@ -1,11 +1,13 @@
 // What padbench measures of a pad as it is used, beside its live state (docs/plan.md, The stage,
 // Tiles and Details panel): which controls have been pressed and how often; chatter, a control
 // released and pressed again within 10 ms, faster than a finger can; how far each stick reached in
-// each direction, and where it rests; the lowest and highest each axis reached; and the pad's turn
-// about its vertical axis, from its gyroscope. Plain data, fed every press and every row, outside
-// reactivity: the controller says when something the tiles show has changed.
+// each direction, and where it rests once let go, and so its drift (rest.ts); the lowest and
+// highest each axis reached; and the pad's turn about its vertical axis, from its gyroscope. Plain
+// data, fed every press and every row, outside reactivity: the controller says when something the
+// tiles show has changed.
 
 import type { Micros } from '$lib/input/contract';
+import { RestTrace, type RestMeasure } from './rest';
 
 /** A release and a press closer than this are a bounce: no finger is that fast. */
 export const BOUNCE_US = 10_000;
@@ -13,12 +15,8 @@ export const BOUNCE_US = 10_000;
 /** The sectors a stick's reach is traced in, around the circle. */
 export const SECTORS = 72;
 
-/** A stick counts as at rest within this of centre, and as reaching for its edge past this. */
-export const REST_WITHIN = 0.2;
+/** A stick counts as reaching for its edge past this. */
 export const REACHING_PAST = 0.5;
-
-/** Readings at rest kept for the spread: about three seconds of frames. */
-const REST_KEPT = 180;
 
 /** Bounces kept, newest first; the count goes on past them. */
 const BOUNCES_KEPT = 50;
@@ -30,38 +28,31 @@ export interface Bounce {
   t: Micros;
 }
 
-/** One stick's trace: its furthest reach in each sector, and its readings at rest. */
+/** One stick's trace: its furthest reach in each sector, and where it rests once let go. */
 export class StickTrace {
   readonly reach = new Float64Array(SECTORS);
-  readonly #rest: [number, number][] = [];
+  readonly #rest = new RestTrace();
 
-  /** Takes a reading, with up negative, as the axes are normalised. */
-  sample(x: number, y: number): void {
-    const r = Math.hypot(x, y);
+  /** Takes a reading at `t`, with up negative, as the axes are normalised. */
+  sample(x: number, y: number, t: Micros): void {
+    this.#rest.sample(x, y, t);
+    // Not Math.hypot, which allocates in V8.
+    const r = Math.sqrt(x * x + y * y);
     if (r > REACHING_PAST) {
       const angle = (Math.atan2(y, x) + 2 * Math.PI) % (2 * Math.PI);
       const k = Math.floor(angle / ((2 * Math.PI) / SECTORS)) % SECTORS;
       if (r > this.reach[k]) this.reach[k] = r;
-    } else if (r < REST_WITHIN) {
-      this.#rest.push([x, y]);
-      if (this.#rest.length > REST_KEPT) this.#rest.shift();
     }
   }
 
-  /** Where the stick rests, as its distance from centre, and how much it wanders there, as the
-   * readings' standard deviation; undefined before any reading at rest. */
-  rest(): { offset: number; spread: number } | undefined {
-    const n = this.#rest.length;
-    if (n === 0) return undefined;
-    let mx = 0;
-    let my = 0;
-    for (const [x, y] of this.#rest) {
-      mx += x / n;
-      my += y / n;
-    }
-    let variance = 0;
-    for (const [x, y] of this.#rest) variance += ((x - mx) ** 2 + (y - my) ** 2) / n;
-    return { offset: Math.hypot(mx, my), spread: Math.sqrt(variance) };
+  /** Where it rests once let go, and its drift, by `now` (see RestTrace). */
+  rest(now: Micros): RestMeasure | undefined {
+    return this.#rest.measure(now);
+  }
+
+  /** How far from centre it reads once let go, by `now`. */
+  drift(now: Micros): number | undefined {
+    return this.#rest.measure(now)?.drift;
   }
 
   /** The share of sectors the stick has reached into, from 0 to 1. */
@@ -81,9 +72,10 @@ export class StickTrace {
     };
   }
 
+  /** Forgets the reach and the releases, which are measured again. */
   reset(): void {
     this.reach.fill(0);
-    this.#rest.length = 0;
+    this.#rest.reset();
   }
 }
 

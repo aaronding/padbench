@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { STILL_US } from './rest';
 import { PadStats, SECTORS, StickTrace } from './stats';
 
 describe('PadStats, presses and chatter', () => {
@@ -33,7 +34,7 @@ describe('PadStats, presses and chatter', () => {
     const stats = new PadStats();
     stats.release('south', 0);
     stats.press('south', 1_000);
-    stats.left.sample(1, 0);
+    stats.left.sample(1, 0, 0);
     stats.resetCounts();
     expect(stats.presses.size).toBe(0);
     expect(stats.bounceCount).toBe(0);
@@ -45,9 +46,9 @@ describe('PadStats, presses and chatter', () => {
 describe('StickTrace', () => {
   it('keeps the furthest reach in each sector', () => {
     const trace = new StickTrace();
-    trace.sample(0.9, 0);
-    trace.sample(1.1, 0);
-    trace.sample(0.95, 0);
+    trace.sample(0.9, 0, 0);
+    trace.sample(1.1, 0, 1_000);
+    trace.sample(0.95, 0, 2_000);
     expect(trace.reach[0]).toBeCloseTo(1.1);
     expect(trace.covered()).toBe(1 / SECTORS);
     expect(trace.edge()).toEqual({ low: 1.1, high: 1.1, error: expect.closeTo(0.1) });
@@ -57,25 +58,26 @@ describe('StickTrace', () => {
     const trace = new StickTrace();
     for (let k = 0; k < 720; k++) {
       const a = (k / 720) * 2 * Math.PI;
-      trace.sample(Math.cos(a), Math.sin(a));
+      trace.sample(Math.cos(a), Math.sin(a), k * 1_000);
     }
     expect(trace.covered()).toBe(1);
   });
 
-  it('measures where the stick rests and how much it wanders there', () => {
+  it('measures where the stick rests once it springs back', () => {
     const trace = new StickTrace();
-    expect(trace.rest()).toBeUndefined();
-    trace.sample(0.02, 0);
-    trace.sample(0.04, 0);
-    const rest = trace.rest()!;
-    expect(rest.offset).toBeCloseTo(0.03);
-    expect(rest.spread).toBeCloseTo(0.01);
+    trace.sample(0.9, 0, 0);
+    trace.sample(0.04, 0.03, 10_000);
+    const now = 10_000 + STILL_US + 100_000;
+    expect(trace.drift(now)).toBeCloseTo(0.05);
+    expect(trace.rest(now)?.releases).toBe(1);
+    trace.reset();
+    expect(trace.covered()).toBe(0);
+    expect(trace.rest(now)?.releases).toBe(0);
   });
 
-  it('counts neither the middle of the travel as rest nor as reach', () => {
+  it('counts the middle of the travel as no reach', () => {
     const trace = new StickTrace();
-    trace.sample(0.3, 0);
-    expect(trace.rest()).toBeUndefined();
+    trace.sample(0.3, 0, 0);
     expect(trace.covered()).toBe(0);
   });
 });

@@ -1309,10 +1309,39 @@ screen readers.
   each centred under its half with its readouts beside it and the drawing standing on the row,
   wherever that leaves the drawing larger. A wide stage has them at
   the sides; one with room above and below the drawing, under it; a phone always under it. The
-  stage decides from its own size, never from the readouts. One circle per stick shows both axes at once: the
-  gate as the stick is rotated along its edge, traced in 72 sectors, the spread at rest, and the
-  live dot, with the rest offset and the live values beneath it, or beside it in the row. Each axis's lowest and highest are
-  in the Sticks tab, not on the main screen.
+  stage decides from its own size, never from the readouts. One circle per stick shows both axes
+  at once: the gate as the stick is rotated along its edge, traced in 72 sectors, where it reads as
+  at rest as a disc at the centre, and the live dot, with the drift and the live values beneath
+  it, or beside it in the row. Each axis's lowest and highest are in the Sticks tab, not on the main
+  screen.
+- **A stick's rest and drift** are measured from its releases: the moments it springs back from a
+  push and comes to rest, never a thumb holding it still near centre, or the way out of a push.
+  Every hundredth of a second, the stick is judged over the quarter of a second before: it is still
+  while it stays within a quarter of its travel of centre and within 6% of its travel on each
+  axis, and does not creep, its latest eighth of a second resting within 1.2% of where it came to
+  rest. Judged on that grid, the answer is the same however often the screen asks. A still
+  stretch is a release when it began within a fifth of a second of the stick being past 30% of
+  its travel, a reading counting as held until the next row, so a push held without a row still
+  counts; one push makes one release, even if its stretch breaks and opens again. A release
+  leaves out its latest eighth of a second, since the stick may already have begun to move, and
+  counts once it keeps 150 ms after that, the one still going on included, so a number shown is
+  never withdrawn. A spring slower than about a tenth of a second from 30% to rest counts only
+  sometimes; waiting longer would count a thumb that catches the stick as it comes back. Each
+  release gives where the stick rested, the length of its average position, and how much it
+  wandered there, the standard deviation of both axes, each reading counting for as long as it
+  held, since every source sends a row only on a change. **Rest** is the latest release, "2.4%
+  ±0.6%"; **Drift** is the furthest, or the second furthest once there are three releases, so
+  that one release onto a resting thumb stops deciding it once two others disagree. So it can
+  fall: when a first release takes over from an untouched stick, when a third sets the furthest
+  aside, and while the release going on settles. Within its drift and three times its typical
+  wander, the median over its releases, the stick reads as at rest, and never past the quarter of
+  its travel a still stick keeps within. Until its first release, a stick untouched since it
+  connected, or since Reset traces, which measures both again, stands in for one; and a stick
+  that has only read centre has neither, since one that is not reading reads centre too: a dead
+  axis, or one a browser declares and never fills. Readings are summed in 10 ms buckets, so a
+  fast pad costs no more than a slow one, and rows that arrive late, after a stall, count from
+  the latest time already judged. The engine's thinned stream keeps each 4 ms window's extremes,
+  so above 250 Hz the wander reads somewhat larger than it is.
 - **Trigger meters beside the triggers,** on the drawing's own box: the live fill and percentage,
   ticks where the trigger counts as released and as pressed, and the highest it reached.
 - **Connection and battery,** together just below the pad's lower edge, like a phone's status bar
@@ -1381,7 +1410,9 @@ Its tabs, in order:
   WebHID passes each one on, and the engine's full stream does, so the tab asks the engine for it
   while open and gives the thinned stream back after. The Gamepad API gives none, and an XInput
   pad's state changes are not reports.
-- **Sticks:** each axis live, with ticks at the lowest and highest it reached, and the triggers.
+- **Sticks:** for each stick, how far its reach along the edge is from round, how far it
+  reached, its rest and its drift; then each axis live, with ticks at the lowest and highest it
+  reached, and the triggers.
 - **Motion:** the motion view, which shows what the sensors read rather than only the tilt they
   imply. The larger 3D pad, turned as the controller is, carries the accelerometer as an arrow
   from its centre, its direction and its length in g: a pad at rest points it straight down at
@@ -2228,8 +2259,11 @@ keeps up with every step, tested locally and not released.
       does not say which is which (see Model matching).
 - [ ] Vibration: the Gamepad API's `vibrationActuator`, WebHID's writes, and the engine's
       `rumble`, with the Bluetooth Sony warning.
-- [ ] Chatter detection, drift, gates and the rest of the tester, as components, in the tiles and
-      tabs The screen lays out.
+- [x] Chatter detection, drift and gates, as components, in the tiles and tabs The screen lays
+      out: each stick's rest and drift measured from its releases (see The stage), and each
+      axis's lowest and highest marked in the Sticks tab.
+- [ ] The rest of sf6-input-check's tester, once the screen places it: the SOCD check (see
+      Multi-mode boards), the shortest press, and the count of inputs seen.
 - [x] The motion check (see Hidden things).
 - [ ] A steady axes readout. A resting stick that drifts, as a DualSense's did in testing, moves
       its values a little every frame, and numbers changing sixty times a second flicker rather

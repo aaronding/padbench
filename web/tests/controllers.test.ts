@@ -924,11 +924,13 @@ test('the stage traces a stick round its edge, and meters a trigger beside it', 
   await waitForEngine(page);
   const circle = page.locator('[data-stick-circle="left"]');
   await expect(circle.locator('[data-edge]')).toHaveText('Rotate slowly along the edge');
+  // A stick that has only read centre may not be reading at all, so it has no drift yet.
+  await expect(circle.locator('[data-drift]')).toHaveText('—');
   await page.evaluate(() => (window as unknown as Fakes).fakeEngine.circle());
   // Round a round gate at full travel: reached 100% all the way.
   await expect(circle.locator('[data-edge]')).toHaveText('100%–100%');
   await page.evaluate(() => (window as unknown as Fakes).fakeEngine.still(3, 1000));
-  await expect(circle.locator('[data-rest]')).toHaveText('0% ±0%');
+  await expect(circle.locator('[data-drift]')).toHaveText('0%');
 
   // The trigger's pull now, and the highest it reached.
   const meter = page.locator('[data-meter="left_trigger"]');
@@ -938,6 +940,31 @@ test('the stage traces a stick round its edge, and meters a trigger beside it', 
   await page.evaluate(() => (window as unknown as Fakes).fakeEngine.pullLeft(0));
   await expect(meter.locator('.value')).toHaveText('0%');
   await expect(meter).toHaveCSS('--high', /^0\.50/);
+});
+
+test("a stick's drift is measured once it is let go, as a number of its own", async ({ page }) => {
+  await fakeEngine(page);
+  await waitForEngine(page);
+  const move = (values: number[]) =>
+    page.evaluate((values) => (window as unknown as Fakes).fakeEngine.move(values), values);
+  // Pushed all the way, then let go to rest a little off centre.
+  await move([32767, 0, 0, 0, 0, 0]);
+  await move([1300, -900, 0, 0, 0, 0]);
+  await expect(page.locator('[data-stick-circle="left"] [data-drift]')).toHaveText('4.8%');
+
+  // Pushed out through every point on the way, as a thumb pushes: the way out is not rest.
+  for (const x of [2000, 4000, 6000, 8000, 12000, 20000, 32767]) await move([x, -900, 0, 0, 0, 0]);
+  // Let go nearer centre, it keeps the furthest, in the Sticks tab too, where Rest is the latest.
+  await move([300, 0, 0, 0, 0, 0]);
+  await openTab(page, 'Sticks');
+  const drift = page.locator('[data-stick-numbers="left"] [data-drift]');
+  await expect(page.locator('[data-stick-numbers="left"] [data-rest]')).toHaveText('0.9% ±0%');
+  await expect(drift).toHaveText('4.8%');
+  await expect(page.locator('[data-stick-numbers="right"] [data-drift]')).toHaveText('—');
+
+  // Reset traces measures it again, from where the stick rests now.
+  await page.getByRole('button', { name: 'Reset traces' }).click();
+  await expect(drift).toHaveText('0.9%');
 });
 
 test('the drawing keeps its size and place while the readouts around it change', async ({
