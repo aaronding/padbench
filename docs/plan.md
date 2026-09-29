@@ -808,11 +808,24 @@ same TypeScript objects directly.
   carrying it: `ack {req, ok, code}`, with one list of reason codes shared by TypeScript and C#,
   except that an accepted `attach` is answered by its snapshot and an accepted `clock` by a `clock`
   line with the engine's time. A rejected command whose `req` cannot be read gets a `log` line with
-  the code instead. The page can send only the contract's page commands (`clock`, `stream` and
-  `keyboard` now; `rumble`, `light`, `replay` and `enhanced` later), through the host's `engine_send`,
-  which parses each into a closed enum and writes that, never the page's string. An accepted
-  `stream` sends the device's pending batch, then its `device` line with the new stream, then the
-  `ack`; an accepted `keyboard` is answered as Keyboard source says.
+  the code instead. The page can send only the contract's page commands (`clock`, `stream`,
+  `keyboard` and `rumble` now; `light`, `replay` and `enhanced` later), through the host's
+  `engine_send`, which parses each into a closed enum and writes that, never the page's string. An
+  accepted `stream` sends the device's pending batch, then its `device` line with the new stream,
+  then the `ack`; an accepted `keyboard` is answered as Keyboard source says.
+- **`rumble`** sets a pad's two motors, `strong` and `weak` from 0 to 65535, for `durationUs`, at
+  most five seconds, after which the engine stops them itself, as it does for every pad it rumbled
+  when it exits. It is acked once the engine has set an XInput pad's motors, or handed a HID pad's
+  report to the pad's writer, whose write it does not wait for; or `invalid_command` after a
+  `log` line saying why not. The device line's `rumble` says whether the engine can: `write`;
+  `after_switch` for a Bluetooth Sony pad in its reduced mode, which the write switches (see Known
+  limits to design around); or `none`, as when it is absent. The engine writes rumble itself
+  rather than through SDL, which would open the pad a second time: `XInputSetState` for XInput
+  pads, and for a HID pad whose output report it knows, a DualSense for now, that report, through
+  a second handle opened for writing and a writer thread of its own, so the session never waits
+  on the pad. It reads the firmware's version from feature report 0x20 before its first write, to
+  choose the older or the newer rumble. An ack never says the pad has motors: an arcade stick in
+  XInput mode takes the write and nothing turns.
 - **Replay buffers:** every button change (plus stick-direction changes and trigger threshold
   crossings) for the whole session, up
   to a byte cap, so a tray session's SF6 check is not limited to its last minute; and 60 seconds
@@ -827,11 +840,10 @@ same TypeScript objects directly.
 - **Versions:** within a major version, lines only gain new message types and new optional
   fields, which an older UI skips. Anything else is a new major, including a new value in any
   closed list, such as a reason code or a control id. The UI and the engine ship together in the
-  app, so that costs nothing there. The protocol is at 0.5: the `keyboard` line and the device
-  line's `keyboard` flag are a new message type and a new optional field, which a UI that speaks
-  0.4 skips, and the `keyboard` command is one an older engine rejects as unknown. The keys a
-  command may name are a closed list the engine reads, not one it writes, so a key added later
-  needs only an engine that knows it.
+  app, so that costs nothing there. The protocol is at 0.6: the device line's `rumble` is a new
+  optional field, which a UI that speaks 0.5 skips, and the `rumble` command, like `keyboard` at
+  0.5, is one an older engine rejects as unknown. The keys a command may name are a closed list the
+  engine reads, not one it writes, so a key added later needs only an engine that knows it.
 
 ### Multi-mode boards
 
@@ -1161,6 +1173,8 @@ shows which lights a pad has, and offers an opt-in test that sets them while the
 | **macOS** | IOKit HID for raw reports. GameController for pads Apple's drivers own, such as wired Xbox (state snapshots only). Keyboards need Input Monitoring | Later |
 | **Linux** | evdev for kernel-driven pads and keyboards, with kernel timestamps. hidraw for raw reports, which needs a udev rule | Later |
 | **iOS, Android** | No app. The website covers them through the Gamepad API | — |
+
+Rumble is the engine's own too (see Engine messages), not SDL's.
 
 SDL3 wraps most of these and is used for device discovery and the identity facts model matching
 needs. For HID pads the engine's own reader produces the stream, because it has the per-report
@@ -2314,6 +2328,11 @@ fallback where there is one.
       DualSense, the GP2040-CE board. Synthetic data covers what no device can.
 - [ ] SDL3 for discovery and identity facts, read-only, with its hints set. A USB capture shows
       the engine sends nothing to an idle pad.
+- [ ] Rumble on the hardware: `XInputSetState` from the windowless engine, and whether Windows
+      zeroes it when focus changes; a DualSense's output report over USB and Bluetooth, at the
+      length Windows asks for, with the firmware read on the write handle, the switch and the new
+      id that follows it, and the older and the newer rumble; the stops at the deadline and on
+      exit; and an XInput arcade stick with no motors, which takes the write.
 - [ ] The device type (XInput's subtype, as SDL3's joystick type) sent with each `device`, so
       the app draws an XInput-mode arcade stick or fight pad as one, and gives a wheel or flight
       stick no drawing; the browsers give none (see Model matching).

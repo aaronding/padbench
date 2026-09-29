@@ -125,9 +125,9 @@ public interface IBackendSink
 /// <summary>
 /// Several backends read as one, such as XInput and HID on Windows: each is started, polled and
 /// disposed in turn. The first paces the loop; the others read on threads of their own and wake it
-/// when input arrives.
+/// when input arrives. A device is rumbled through the backend that reads it.
 /// </summary>
-public sealed class CompositeBackend(params IInputBackend[] backends) : IInputBackend
+public sealed class CompositeBackend(params IInputBackend[] backends) : IInputBackend, IRumble
 {
     public void WaitForPoll(WaitHandle wake) => backends[0].WaitForPoll(wake);
 
@@ -145,6 +145,19 @@ public sealed class CompositeBackend(params IInputBackend[] backends) : IInputBa
         {
             backend.Poll(sink);
         }
+    }
+
+    public IRumbleTarget? Find(long id)
+    {
+        foreach (IInputBackend backend in backends)
+        {
+            if (backend is IRumble rumble && rumble.Find(id) is { } target)
+            {
+                return target;
+            }
+        }
+
+        return null;
     }
 
     public void Dispose()

@@ -582,6 +582,41 @@ describe('EngineSource', () => {
     await expect(unanswered).resolves.toBe(false);
   });
 
+  it('rumbles a device the engine reads, and says whether the engine set its motors', async () => {
+    const lines = recorded('session.jsonl');
+    await start(7);
+    await snapshot(lines.slice(0, 3));
+    const sent = host.clocks.length;
+    const done = source!.rumble('engine:4f1c2a9e:1', 0.8, 1.5, 500_000);
+    await settle();
+    const command = host.clocks.at(-1)!;
+    // Both motors as the engine's 16-bit values, clamped, for the duration in microseconds.
+    expect(command).toEqual({
+      type: 'rumble',
+      req: expect.any(Number),
+      id: 1,
+      strong: 52428,
+      weak: 65535,
+      durationUs: 500_000
+    });
+    host.replay(JSON.stringify({ type: 'ack', seq: 0, req: command.req, ok: true, code: 'ok' }));
+    await expect(done).resolves.toBe(true);
+
+    // A device it does not have is never asked for; one it refuses, or does not answer for, is
+    // not rumbled.
+    await expect(source!.rumble('engine:ffffffff:1', 1, 1, 500_000)).resolves.toBe(false);
+    expect(host.clocks).toHaveLength(sent + 1);
+    const refused = source!.rumble('engine:4f1c2a9e:1', 1, 1, 500_000);
+    await settle();
+    const req = host.clocks.at(-1)!.req;
+    host.replay(JSON.stringify({ type: 'ack', seq: 0, req, ok: false, code: 'invalid_command' }));
+    await expect(refused).resolves.toBe(false);
+    const unanswered = source!.rumble('engine:4f1c2a9e:1', 1, 1, 500_000);
+    await settle();
+    vi.advanceTimersByTime(1000);
+    await expect(unanswered).resolves.toBe(false);
+  });
+
   it('stops for an engine speaking an unknown major', async () => {
     const lines = recorded('session.jsonl');
     await start(7);

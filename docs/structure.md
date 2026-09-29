@@ -202,13 +202,17 @@ engine/
                             their JSON, the stdin reader and command parser, the session that
                             answers the page and batches input, and the one writer thread; in
                             Hid/, the report decoders, as WebHID's, one per controller model,
-                            and HidPad, which turns a pad's raw reports into its input, touch,
-                            motion and battery included; the thinning of axis, touch and motion
-                            rows on output; the keyboard's keys, controls and declaration, and
-                            the capture it is read through (Keyboard.cs), with Raw Input's
-                            scan codes for its keys (ScanCodes.cs); later the ring buffers
+                            each with the report that rumbles it where the engine can, such as
+                            the DualSense's, and HidPad, which turns a pad's raw reports into
+                            its input, touch, motion and battery included; the rumble command's
+                            limits, how the session reaches a pad's motors and when it stops
+                            them (Rumble.cs); the thinning of axis, touch and motion rows on
+                            output; the keyboard's keys, controls and declaration, and the
+                            capture it is read through (Keyboard.cs), with Raw Input's scan
+                            codes for its keys (ScanCodes.cs); later the ring buffers
   Engine.Windows/           the Windows backends: XInput, HID for the pads Engine.Core
-                            decodes, and Raw Input for the keyboard while capture is on
+                            decodes, each also rumbling its pads, and Raw Input for the keyboard
+                            while capture is on
   Engine.Cli/               the program itself, padengine.exe: a thin front end over the core
   Engine.Tests/             MSTest tests, which also read shared/protocol/ and the captures in
                             shared/fixtures/hid/
@@ -229,8 +233,10 @@ shared/
   protocol/                 sample lines of the engine's protocol, which the TypeScript, C# and
                             host tests read in place; its README says what each folder holds
   fixtures/hid/             reports captured from real pads with the guided capture, one folder
-                            per pad and bus, which the decoders are tested against in place; its
-                            README gives the files' form and what a decoder must give
+                            per pad and bus, which the decoders are tested against in place, and
+                            beside them the reports that rumble a DualSense, which WebHID and the
+                            engine must build byte for byte; its README gives the files' form and
+                            what a decoder must give
 ```
 
 ## Formatting

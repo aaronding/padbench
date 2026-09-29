@@ -62,3 +62,14 @@ For every report of every step, decoded with the format its id, its length and t
 
 Captures of pads padbench cannot decode yet stay here for the decoder that comes later; only the
 folder they are in is checked until then.
+
+## Output reports
+
+`dualsense-output.json`, beside the folders, holds reports that rumble a DualSense, which the
+engine's (`engine/Engine.Tests/DualSenseTests.cs`) and WebHID's must build byte for byte. They are
+written from Linux's hid-playstation and SDL's PS5 driver rather than captured, and the Bluetooth
+ones' CRC-32 was checked with Python's `zlib.crc32`. Each gives its `bus`; whether the pad takes
+the second rumble (`vibration2`, from firmware update version 0x0224); its `sequence`, how many
+reports went to the pad before it; the `strong` and `weak` magnitudes, from 0 to 65535; and the
+whole `report` in hexadecimal, its id first, at its own length: 48 bytes over USB and 78 over
+Bluetooth, before any padding Windows asks for.

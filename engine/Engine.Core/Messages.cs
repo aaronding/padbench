@@ -90,6 +90,24 @@ public enum ExtraSupport
     None,
 }
 
+/// <summary>
+/// Whether the engine can rumble a pad: <c>write</c>, it can; <c>after_switch</c>, it can, but
+/// the write switches the pad to its full report until it is powered off, as a Bluetooth Sony pad
+/// in its reduced mode, so the page warns before it asks; <c>none</c>, it cannot rumble this pad.
+/// </summary>
+[JsonConverter(typeof(WireEnumConverter<WriteSupport>))]
+public enum WriteSupport
+{
+    [JsonStringEnumMemberName("write")]
+    Write,
+
+    [JsonStringEnumMemberName("after_switch")]
+    AfterSwitch,
+
+    [JsonStringEnumMemberName("none")]
+    None,
+}
+
 /// <summary>Whether a battery is charging, as the pad says; <c>error</c> covers every fault it
 /// reports, and <c>unknown</c> a status the engine cannot read.</summary>
 [JsonConverter(typeof(WireEnumConverter<BatteryStatus>))]
@@ -187,6 +205,10 @@ public sealed record Capabilities
     public ExtraSupport? Motion { get; init; }
 
     public ExtraSupport? Battery { get; init; }
+
+    /// <summary>Whether the engine can rumble the pad. The engine says it for every device;
+    /// absent reads as <c>none</c>, as from an engine older than protocol 0.6.</summary>
+    public WriteSupport? Rumble { get; init; }
 }
 
 /// <summary>A touch surface: up to <c>contacts</c> fingers at once, each at a raw x from 0 to

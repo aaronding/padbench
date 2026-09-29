@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 using Engine.Core;
 using Engine.Core.Hid;
@@ -21,8 +22,12 @@ namespace Engine.Windows;
 /// silent, as a Bluetooth DualSense turned off does while Windows keeps its device; its read goes
 /// on, so it comes back when it reports again. The list is scanned again every two seconds for
 /// pads plugged in or paired since.
+///
+/// A pad is rumbled through its reader, which stays the same while the pad is declared again
+/// under new ids, and which opens a second handle to the pad, for writing, on its first rumble
+/// (see <see cref="Writer"/>).
 /// </summary>
-public sealed class HidBackend(IEngineClock clock) : IInputBackend
+public sealed class HidBackend(IEngineClock clock) : IInputBackend, IRumble
 {
     private const long RescanIntervalUs = 2_000_000;
     private const int IdleIntervalMs = 16;
@@ -92,6 +97,20 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend
         }
     }
 
+    /// <summary>The reader of the pad with this id, when its model can be rumbled.</summary>
+    public IRumbleTarget? Find(long id)
+    {
+        foreach (Reader reader in _readers.Values)
+        {
+            if (reader.Pad.Id == id && reader.Rumble is not null)
+            {
+                return reader;
+            }
+        }
+
+        return null;
+    }
+
     public void Dispose()
     {
         foreach (Reader reader in _readers.Values)
@@ -122,6 +141,11 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend
 
             _readers.Add(path, reader);
             sink.Log(LogLevel.Info, $"Reading {reader.Name ?? "a HID pad"} through HID, over {reader.Pad.Bus.ToString().ToLowerInvariant()}.");
+            if (reader.Rumble?.Length(reader.Pad.Bus) is int length && reader.OutputLength > length)
+            {
+                sink.Log(LogLevel.Info, $"Windows gives {reader.Name ?? "the HID pad"}'s output reports as {reader.OutputLength} bytes, so its rumble reports of {length} are padded with zeros.");
+            }
+
             reader.Start(clock, _wake);
         }
 
@@ -194,7 +218,15 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend
                     },
                 ],
             };
-            return new Reader(device, caps.InputReportByteLength, name, new HidPad(model, name, description));
+            return new Reader(
+                path,
+                device,
+                caps.InputReportByteLength,
+                caps.OutputReportByteLength,
+                caps.FeatureReportByteLength,
+                name,
+                new HidPad(model, name, description),
+                model.Rumble);
         }
         finally
         {
@@ -305,21 +337,72 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend
     /// <summary>One report as read: when, its id, and the bytes after the id.</summary>
     private readonly record struct Report(long T, byte Id, byte[] Data);
 
-    /// <summary>One open pad and the thread that reads it.</summary>
-    private sealed class Reader(SafeFileHandle device, int reportLength, string? name, HidPad pad) : IDisposable
+    /// <summary>One open pad, the thread that reads it, and from its first rumble the writer that
+    /// rumbles it. All but the reading runs on the session's thread.</summary>
+    private sealed class Reader(
+        string path,
+        SafeFileHandle device,
+        int reportLength,
+        int outputLength,
+        int featureLength,
+        string? name,
+        HidPad pad,
+        IRumbleReport? rumble) : IRumbleTarget, IDisposable
     {
         private volatile bool _stopping;
         private volatile bool _gone;
+        private Writer? _writer;
 
         public HidPad Pad { get; } = pad;
 
         public string? Name { get; } = name;
+
+        /// <summary>How the pad's model is rumbled, when the engine can rumble it.</summary>
+        public IRumbleReport? Rumble { get; } = rumble;
+
+        /// <summary>The length Windows gives the pad's output reports, the id included, which
+        /// every write must be.</summary>
+        public int OutputLength { get; } = outputLength;
 
         public ConcurrentQueue<Report> Reports { get; } = new();
 
         /// <summary>The read failed: the pad was unplugged or turned off. Set after its last
         /// report is queued.</summary>
         public bool Gone => _gone;
+
+        /// <summary>Hands the report that sets the motors to the pad's writer, opening it on the
+        /// first rumble; the writer writes it on its own thread.</summary>
+        public bool TrySet(ushort strong, ushort weak, [NotNullWhen(false)] out string? failure)
+        {
+            if (_stopping)
+            {
+                failure = "the pad is gone";
+                return false;
+            }
+
+            if (Rumble?.Length(Pad.Bus) is not int length)
+            {
+                failure = "the engine cannot rumble this pad";
+                return false;
+            }
+
+            if (OutputLength < length)
+            {
+                failure = $"Windows gives the pad's output reports as {OutputLength} bytes, fewer than a rumble report's {length}";
+                return false;
+            }
+
+            _writer ??= Writer.Open(path, Rumble, Pad.Bus, OutputLength, featureLength);
+            if (_writer is null)
+            {
+                failure = "the pad would not open for writing, as when another program holds it exclusively";
+                return false;
+            }
+
+            _writer.Want(strong, weak);
+            failure = null;
+            return true;
+        }
 
         public void Start(IEngineClock clock, EventWaitHandle? wake)
         {
@@ -338,6 +421,9 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend
             // and the thread, a background one, then stops, or goes with the process.
             _stopping = true;
             device.Dispose();
+
+            // The writer first writes the last report it was handed, such as a rumble's stop.
+            _writer?.Dispose();
         }
 
         private unsafe void Read(IEngineClock clock, EventWaitHandle? wake)
@@ -369,6 +455,154 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend
 
             _gone = true;
             wake?.Set();
+        }
+    }
+
+    /// <summary>
+    /// Rumbles one pad through a second handle to it, opened for writing only and shared, as the
+    /// reader's is. A thread of its own reads the model's feature report once, then writes the
+    /// latest report it was asked for and only that, so the session never waits on a write, and a
+    /// pad slower than the rumbles sent to it skips to the newest. Every report is written at the
+    /// length Windows gives the pad's output reports, as it asks, padded with zeros.
+    /// </summary>
+    private sealed class Writer : IDisposable
+    {
+        /// <summary>How long disposing waits for the last report asked for, such as a rumble's
+        /// stop as the engine exits, to be written.</summary>
+        private const int FlushTimeoutMs = 500;
+
+        private readonly SafeFileHandle _device;
+        private readonly IRumbleReport _rumble;
+        private readonly Bus _bus;
+        private readonly int _outputLength;
+        private readonly int _featureLength;
+        private readonly Lock _gate = new();
+        private readonly AutoResetEvent _asked = new(false);
+        private readonly Thread _thread;
+        private (ushort Strong, ushort Weak)? _wanted;
+        private bool _stopping;
+
+        private Writer(SafeFileHandle device, IRumbleReport rumble, Bus bus, int outputLength, int featureLength)
+        {
+            _device = device;
+            _rumble = rumble;
+            _bus = bus;
+            _outputLength = outputLength;
+            _featureLength = featureLength;
+            _thread = new Thread(Write) { IsBackground = true, Name = "padengine hid writer" };
+            _thread.Start();
+        }
+
+        /// <summary>Opens the pad at <paramref name="path"/> for writing and starts the thread, or
+        /// returns null when the pad will not open, as when another program holds it
+        /// exclusively.</summary>
+        public static Writer? Open(string path, IRumbleReport rumble, Bus bus, int outputLength, int featureLength)
+        {
+            SafeFileHandle device = HidNative.CreateFile(
+                path,
+                HidNative.GenericWrite,
+                HidNative.FileShareRead | HidNative.FileShareWrite,
+                0,
+                HidNative.OpenExisting,
+                0,
+                0);
+            if (device.IsInvalid)
+            {
+                device.Dispose();
+                return null;
+            }
+
+            return new Writer(device, rumble, bus, outputLength, featureLength);
+        }
+
+        /// <summary>Asks for the motors to be set, in place of whatever was asked for and not yet
+        /// written.</summary>
+        public void Want(ushort strong, ushort weak)
+        {
+            lock (_gate)
+            {
+                _wanted = (strong, weak);
+            }
+
+            _asked.Set();
+        }
+
+        public void Dispose()
+        {
+            lock (_gate)
+            {
+                _stopping = true;
+            }
+
+            _asked.Set();
+
+            // A write still blocked by then is left to return by itself, and the handle closes
+            // once it does; the thread then finds it is stopping, and waits for nothing more.
+            _thread.Join(FlushTimeoutMs);
+            _device.Dispose();
+            _asked.Dispose();
+        }
+
+        private unsafe void Write()
+        {
+            try
+            {
+                byte[] feature = ReadFeature();
+                byte[] report = new byte[_outputLength];
+                int sequence = 0;
+                fixed (byte* pointer = report)
+                {
+                    while (true)
+                    {
+                        (ushort Strong, ushort Weak)? wanted;
+                        bool stopping;
+                        lock (_gate)
+                        {
+                            wanted = _wanted;
+                            _wanted = null;
+                            stopping = _stopping;
+                        }
+
+                        if (wanted is { } motors)
+                        {
+                            Array.Clear(report);
+                            _rumble.Write(report, _bus, feature, sequence++, motors.Strong, motors.Weak);
+
+                            // A write that fails is not tried again: the next report asked for is.
+                            _ = HidNative.WriteFile(_device, pointer, report.Length, out _, 0);
+                        }
+                        else if (stopping)
+                        {
+                            return;
+                        }
+                        else
+                        {
+                            _asked.WaitOne();
+                        }
+                    }
+                }
+            }
+            catch (ObjectDisposedException)
+            {
+                // Closed while stopping.
+            }
+        }
+
+        /// <summary>The model's feature report as the pad gives it, its id first, or empty when
+        /// the model has none or the read fails.</summary>
+        private unsafe byte[] ReadFeature()
+        {
+            if (_rumble.Feature is not byte id || _featureLength < 1)
+            {
+                return [];
+            }
+
+            byte[] buffer = new byte[_featureLength];
+            buffer[0] = id;
+            fixed (byte* pointer = buffer)
+            {
+                return HidNative.HidD_GetFeature(_device, pointer, (uint)buffer.Length) != 0 ? buffer : [];
+            }
         }
     }
 }

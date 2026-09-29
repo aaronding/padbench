@@ -7,8 +7,8 @@ namespace Engine.Core;
 /// Three threads, each with one job:
 /// - the caller's reads stdin, stamps each line and hands it on, so a command's time is taken as
 ///   it arrives, however busy the session is;
-/// - the session loop polls the backend at its pace, carries out commands, and sends batches and
-///   rates when they are due; everything that makes a line happens here;
+/// - the session loop polls the backend at its pace, carries out commands, sends batches and rates
+///   and stops rumbles when they are due; everything that makes a line happens here;
 /// - the writer serializes and writes every line.
 ///
 /// The engine stops when stdin closes, which is how the host tells it to: every command read
@@ -21,8 +21,16 @@ public static class EngineRunner
     private const int IdleIntervalMs = 16;
 
     /// <summary>Runs until <paramref name="input"/> ends. The backend and the keyboard capture are
-    /// the engine's from then on: the loop disposes them as it stops.</summary>
-    public static void Run(Stream input, Stream output, IInputBackend? backend, IEngineClock clock, IKeyboardCapture? keyboard = null)
+    /// the engine's from then on: the loop disposes them as it stops, once it has turned off every
+    /// pad still rumbling through <paramref name="rumble"/>, which is usually the backend
+    /// itself.</summary>
+    public static void Run(
+        Stream input,
+        Stream output,
+        IInputBackend? backend,
+        IEngineClock clock,
+        IKeyboardCapture? keyboard = null,
+        IRumble? rumble = null)
     {
         ArgumentNullException.ThrowIfNull(input);
         ArgumentNullException.ThrowIfNull(output);
@@ -34,7 +42,8 @@ public static class EngineRunner
             clock,
             EngineProtocol.NewSessionId(),
             EngineProtocol.EngineVersion,
-            keyboard);
+            keyboard,
+            rumble);
         using var loop = new SessionLoop(session, backend, keyboard);
 
         var reader = new CommandLineReader(input, clock);
@@ -143,6 +152,8 @@ public static class EngineRunner
             }
             finally
             {
+                // Before the backends go, while they can still reach the pads.
+                _session.StopRumbling();
                 _backend?.Dispose();
                 _keyboard?.Dispose();
             }

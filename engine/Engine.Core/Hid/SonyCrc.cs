@@ -11,6 +11,9 @@ public static class SonyCrc
     /// <summary>The seed byte of an input report, from the pad to the computer.</summary>
     public const byte InputSeed = 0xa1;
 
+    /// <summary>The seed byte of an output report, from the computer to the pad.</summary>
+    public const byte OutputSeed = 0xa2;
+
     private static readonly uint[] Table = MakeTable();
 
     /// <summary>The CRC-32 of <paramref name="seed"/>, <paramref name="id"/>, then

@@ -50,6 +50,7 @@ public static class Keyboard
         Touch = ExtraSupport.None,
         Motion = ExtraSupport.None,
         Battery = ExtraSupport.None,
+        Rumble = WriteSupport.None,
     };
 
     /// <summary>Whether a command's keys are a map: every control and key on the lists, and no key

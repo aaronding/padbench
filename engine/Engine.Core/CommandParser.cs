@@ -28,7 +28,8 @@ public sealed record RejectedCommand(uint? Req, ReasonCode Code, string Message)
 ///
 /// The codes: <c>unknown_command</c> when <c>type</c> is a string that names no command,
 /// <c>line_too_long</c> over the limit, and <c>invalid_command</c> for everything else, a keyboard
-/// command whose keys are not a map among it. No message ever quotes the line.
+/// command whose keys are not a map and a rumble command whose duration is out of range among it.
+/// No message ever quotes the line.
 ///
 /// Member names are compared by the parser's own reading, not System.Text.Json's. JSON allows an
 /// escaped lone surrogate, such as <c>"\ud800"</c>, anywhere a string goes, and .NET refuses to
@@ -145,6 +146,14 @@ public static class CommandParser
                 req,
                 ReasonCode.InvalidCommand,
                 "Skipped a keyboard command whose keys were not a map of known controls and keys.");
+        }
+
+        if (command is RumbleCommand rumble && rumble.DurationUs is < 1 or > Rumble.MaxDurationUs)
+        {
+            return new RejectedCommand(
+                req,
+                ReasonCode.InvalidCommand,
+                $"Skipped a rumble command whose durationUs was not from 1 to {Rumble.MaxDurationUs}.");
         }
 
         return new AcceptedCommand(command);

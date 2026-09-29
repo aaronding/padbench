@@ -70,6 +70,9 @@ internal static partial class XInputNative
 
         [LibraryImport(Dll, EntryPoint = "XInputGetState")]
         public static partial uint GetState(uint index, ref State state);
+
+        [LibraryImport(Dll, EntryPoint = "XInputSetState")]
+        public static partial uint SetState(uint index, in Vibration vibration);
     }
 
     public static partial class X910
@@ -78,6 +81,9 @@ internal static partial class XInputNative
 
         [LibraryImport(Dll, EntryPoint = "XInputGetState")]
         public static partial uint GetState(uint index, ref State state);
+
+        [LibraryImport(Dll, EntryPoint = "XInputSetState")]
+        public static partial uint SetState(uint index, in Vibration vibration);
     }
 
     /// <summary>Ordinal 108: see <see cref="CapabilitiesEx"/>. Null when the export is not

@@ -92,6 +92,39 @@ public sealed class CommandTests
         }
     }
 
+    /// <summary>The rumble samples read as the commands they are, each field's extremes among
+    /// them.</summary>
+    [TestMethod]
+    public void ReadsRumbles()
+    {
+        IEnumerable<RumbleCommand> rumbles = Read(File.ReadAllBytes(Samples.PathOf("commands/rumble.jsonl")))
+            .Select(line => Json.As<RumbleCommand>(Json.As<AcceptedCommand>(CommandParser.Parse(line)).Command));
+        Expect.Strings(
+            rumbles.Select(rumble => $"{rumble.Req} {rumble.Id} {rumble.Strong} {rumble.Weak} {rumble.DurationUs}"),
+            "20 3 52428 52428 500000",
+            "21 3 0 0 1",
+            "22 3 65535 0 5000000",
+            "23 3 0 65535 1",
+            "24 3 26214 13107 250000");
+    }
+
+    /// <summary>Beyond the invalid samples: a magnitude or a duration is a whole number written as
+    /// plain digits, within its range, and never null.</summary>
+    [TestMethod]
+    [DataRow("""{"type":"rumble","req":1,"id":3,"strong":1e0,"weak":0,"durationUs":1}""", DisplayName = "strong with an exponent")]
+    [DataRow("""{"type":"rumble","req":1,"id":3,"strong":0,"weak":65535.0,"durationUs":1}""", DisplayName = "weak with a fraction")]
+    [DataRow("""{"type":"rumble","req":1,"id":3,"strong":0,"weak":0,"durationUs":1e6}""", DisplayName = "duration with an exponent")]
+    [DataRow("""{"type":"rumble","req":1,"id":3,"strong":0,"weak":0,"durationUs":500000.0}""", DisplayName = "duration with a fraction")]
+    [DataRow("""{"type":"rumble","req":1,"id":3,"strong":0,"weak":0,"durationUs":-1}""", DisplayName = "negative duration")]
+    [DataRow("""{"type":"rumble","req":1,"id":3,"strong":0,"weak":0,"durationUs":null}""", DisplayName = "null duration")]
+    [DataRow("""{"type":"rumble","req":1,"id":3,"strong":0,"weak":0,"durationUs":1,"light":1}""", DisplayName = "unknown member")]
+    public void RefusesARumbleOutsideItsBounds(string text)
+    {
+        RejectedCommand rejected = Json.As<RejectedCommand>(Parse(text));
+        Assert.AreEqual(1u, rejected.Req);
+        Assert.AreEqual(ReasonCode.InvalidCommand, rejected.Code);
+    }
+
     /// <summary>Which answer a rejection gets turns on whether its req is readable, and its code on
     /// what is wrong.</summary>
     [TestMethod]

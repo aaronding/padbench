@@ -170,6 +170,7 @@ public sealed class HidPadTests
         Assert.AreEqual(ExtraSupport.Read, device.Caps.Touch);
         Assert.AreEqual(ExtraSupport.Read, device.Caps.Motion);
         Assert.AreEqual(ExtraSupport.Read, device.Caps.Battery);
+        Assert.AreEqual(WriteSupport.Write, device.Caps.Rumble);
         Assert.AreEqual(2, device.Touch!.Contacts);
         Assert.AreEqual(4, device.Motion!.AccelRange);
         Assert.AreEqual(10, device.Battery!.Max);
@@ -220,11 +221,13 @@ public sealed class HidPadTests
         pad.Take(_session, _clock.Now, 1, Convert.FromHexString(capture["steps"]![0]!["reports"]![0]!["data"]!.GetValue<string>()));
         long first = pad.Id;
 
-        // The reduced report carries no touchpad, motion or battery, which the full one does.
+        // The reduced report carries no touchpad, motion or battery, which the full one does, and a
+        // rumble would switch the pad to the full one.
         DeviceMessage reduced = _output.Take().OfType<DeviceMessage>().Single();
         Assert.AreEqual(ExtraSupport.AfterSwitch, reduced.Caps.Touch);
         Assert.AreEqual(ExtraSupport.AfterSwitch, reduced.Caps.Motion);
         Assert.AreEqual(ExtraSupport.AfterSwitch, reduced.Caps.Battery);
+        Assert.AreEqual(WriteSupport.AfterSwitch, reduced.Caps.Rumble);
         Assert.IsNull(reduced.Touch);
         Assert.IsNull(reduced.State.Touch);
 
@@ -245,6 +248,7 @@ public sealed class HidPadTests
         Assert.IsTrue(again.Buttons.Any(button => button.Id == "misc1"), "the full report has Mute");
         Assert.AreEqual("1", string.Join(",", again.State.Held), "✕ held, from the report that declared it");
         Assert.AreEqual(ExtraSupport.Read, again.Caps.Touch);
+        Assert.AreEqual(WriteSupport.Write, again.Caps.Rumble);
         Assert.AreEqual("[33]-[40]", again.Touch!.Raw);
         Assert.HasCount(7, again.State.Motion!);
     }
@@ -280,6 +284,35 @@ public sealed class HidPadTests
         Assert.AreNotEqual(first, again.Id);
         Assert.IsEmpty(again.State.Held);
         Assert.AreEqual(0, again.N);
+    }
+
+    /// <summary>A pad whose model has no rumble report, or none on its bus, cannot be
+    /// rumbled.</summary>
+    [TestMethod]
+    public void APadWithNoRumbleReportCannotBeRumbled()
+    {
+        JsonObject capture = Capture("054c-0ce6-usb/054c-0ce6-usb-2026-09-27.json");
+        byte[] rest = Convert.FromHexString(capture["steps"]![0]!["reports"]![0]!["data"]!.GetValue<string>());
+        HidPad usb = Open(capture);
+        var silent = new HidPad(
+            DualSense.Model with { Rumble = null },
+            "Silent pad",
+            new HidDescription { ProductName = "Silent pad", Collections = [new HidTopLevel { UsagePage = 1, Usage = 5, InputReports = [[1, 63]] }] });
+        var unknown = new HidPad(
+            DualSense.Model with { BusOf = _ => null },
+            "Pad on no bus",
+            new HidDescription { ProductName = "Pad on no bus", Collections = [] });
+        foreach (HidPad pad in new[] { usb, silent, unknown })
+        {
+            _clock.Now += 1000;
+            pad.Take(_session, _clock.Now, 1, rest);
+        }
+
+        Expect.Strings(
+            _output.Take().OfType<DeviceMessage>().Select(device => $"{device.Bus} {device.Caps.Rumble}"),
+            "Usb Write",
+            "Usb None",
+            "Unknown None");
     }
 
     [TestMethod]
