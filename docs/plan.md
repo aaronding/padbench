@@ -152,8 +152,15 @@ retrofitting translations means touching every string, so the plumbing goes in f
 - **Checks before a second language:** a script that flags missing or extra keys, mismatched
   variables and stale translations, and a dev-only pseudo-locale that shows untranslated and
   overflowing text at a glance.
-- **Which languages at launch** is a content decision for later. English first, and the plumbing
-  means adding one is a translation file, not a code change.
+- **Languages at launch:** English, Japanese, Simplified Chinese (`zh-Hans`), Traditional Chinese
+  (`zh-Hant`), Korean, Spanish, Portuguese (`pt-BR`, Brazilian), German and Indonesian. They
+  follow where gamepad testers are searched for: the large gaming markets in East Asia, Latin
+  America and Southeast Asia, plus Germany. India is served by English. Simplified and Traditional
+  Chinese are separate languages and scripts, and a native speaker reviews each language's words
+  for buttons, sticks and triggers before it ships.
+- **Later languages,** in this order: French, Russian, Turkish, Polish, Italian, Arabic and
+  Vietnamese. Padbench's own country counts from Cloudflare, which need no tracking, decide the
+  order once there is traffic. Adding one is a translation file, not a code change.
 
 ### Tooling: each part's own tools, with just across them
 
