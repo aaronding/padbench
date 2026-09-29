@@ -1,8 +1,9 @@
 <!--
   The Sticks tab (docs/plan.md, Details panel): for each stick, how round its reach is along the
-  edge, how far it reached, and where it rests; then every axis live, with the lowest and highest
-  it reached, and the triggers. Reach past full travel on the diagonals is normal for a squarish
-  gate, and is noted, never graded.
+  edge, how far it reached, where it rested after its latest release and how much it wandered
+  there, and its drift, how far from centre it reads once let go; then every axis live, with the
+  lowest and highest it reached, and the triggers. Reach past full travel on the diagonals is
+  normal for a squarish gate, and is noted, never graded.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
@@ -30,13 +31,16 @@
   );
 
   /** The sticks' numbers, read a few times a second, since the traces are not reactive. */
-  let numbers = $state<Record<string, { error: string; edge: string; rest: string }>>({});
+  let numbers = $state<
+    Record<string, { error: string; edge: string; rest: string; drift: string }>
+  >({});
   function read(): void {
     const next: typeof numbers = {};
+    const now = performance.now() * 1000;
     for (const side of sides) {
       const trace = side === 'left' ? controller.stats.left : controller.stats.right;
       const edge = trace.edge();
-      const rest = trace.rest();
+      const rest = trace.rest(now);
       next[side] = {
         error: edge ? percent.format(edge.error) : '—',
         edge:
@@ -45,10 +49,11 @@
             : m.stick_edge_rotate(),
         rest: rest
           ? m.stick_rest_value({
-              offset: percent.format(rest.offset),
-              spread: percent.format(rest.spread)
+              offset: percent.format(rest.latest.offset),
+              wander: percent.format(rest.latest.wander)
             })
-          : '—'
+          : '—',
+        drift: rest ? percent.format(rest.drift) : '—'
       };
     }
     numbers = next;
@@ -75,13 +80,16 @@
       <dt>{m.stick_edge()}</dt>
       <dd>{values?.edge ?? '—'}</dd>
       <dt>{m.stick_rest()}</dt>
-      <dd class="num">{values?.rest ?? '—'}</dd>
+      <dd class="num" data-rest>{values?.rest ?? '—'}</dd>
+      <dt>{m.stick_drift()}</dt>
+      <dd class="num" data-drift>{values?.drift ?? '—'}</dd>
     </dl>
   </section>
 {:else}
   <p class="note">{m.sticks_none()}</p>
 {/each}
 {#if sides.length > 0}
+  <p class="note">{m.sticks_drift_note()}</p>
   <p class="note">{m.sticks_note()}</p>
 {/if}
 

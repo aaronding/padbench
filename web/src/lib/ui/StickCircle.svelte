@@ -1,19 +1,22 @@
 <!--
   A stick circle, beside the drawing (docs/plan.md, The stage): one stick's both axes at once. The
   gate is traced in 72 sectors as the stick is rotated along its edge, each filled as far as the
-  stick reached in it; the dashed ring marks a fifth of the travel, inside which the readings at
-  rest are taken; and the diamond is the stick now. Beneath: where it rests and how much it
-  wanders there, its values now, and its reach along the edge once it has gone round; `beside`
-  puts them to its right instead, for a row of circles under the drawing. Its size
-  never follows the numbers, so a moving stick never resizes the drawing beside it. It is a
-  canvas, redrawn each frame outside Svelte's reactivity, and hidden from screen readers, who get
-  the Sticks tab. Like the drawing, it keeps a stick's left on the left in every language.
+  stick reached in it; the dashed ring marks a quarter of the travel, inside which a let-go stick's
+  rest is measured; the disc at the centre is where it reads as at rest, its drift, how far from
+  centre it reads once let go, and three times its typical wander there, never past the ring; and
+  the diamond is the stick now. Beneath: its drift, its values now, and its reach along the edge
+  once it has gone round; `beside` puts them to its right instead, for a row of circles under the
+  drawing. Its size never follows the numbers, so a moving stick never resizes the drawing beside
+  it. It is a canvas, redrawn each frame outside Svelte's reactivity, and hidden from screen
+  readers, who get the Sticks tab. Like the drawing, it keeps a stick's left on the left in every
+  language.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
   import { normalizeAxis } from '$lib/input/contract';
   import type { Controller } from '$lib/input/controllers.svelte';
-  import { REST_WITHIN, SECTORS } from '$lib/model/stats';
+  import { STILL_WITHIN } from '$lib/model/rest';
+  import { SECTORS } from '$lib/model/stats';
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale } from '$lib/paraglide/runtime';
   import { onColoursChange, resolveColours } from './colours';
@@ -25,7 +28,7 @@
   }: { controller: Controller; side: 'left' | 'right'; beside?: boolean } = $props();
 
   let canvas: HTMLCanvasElement;
-  let rest: HTMLElement;
+  let drift: HTMLElement;
   let edge: HTMLElement;
   let live: HTMLElement;
 
@@ -105,7 +108,7 @@
         g.stroke();
       }
 
-      // Full travel, and where readings count as at rest.
+      // Full travel, and where the stick counts as at rest.
       g.strokeStyle = colours['--border'];
       g.lineWidth = 1;
       g.beginPath();
@@ -113,9 +116,19 @@
       g.stroke();
       g.setLineDash([3, 3]);
       g.beginPath();
-      g.arc(c, c, full * REST_WITHIN, 0, 2 * Math.PI);
+      g.arc(c, c, full * STILL_WITHIN, 0, 2 * Math.PI);
       g.stroke();
       g.setLineDash([]);
+
+      // Where it reads as at rest once let go.
+      const now = performance.now() * 1000;
+      const rest = trace.rest(now);
+      if (rest && rest.radius > 0) {
+        g.fillStyle = colours['--border'];
+        g.beginPath();
+        g.arc(c, c, rest.radius * full, 0, 2 * Math.PI);
+        g.fill();
+      }
 
       // The stick now.
       const px = c + Math.max(-OUTER, Math.min(OUTER, at[0])) * full;
@@ -132,16 +145,7 @@
 
       // The numbers change more slowly than the eye reads them.
       if (frames++ % 6 !== 0) return;
-      const resting = trace.rest();
-      write(
-        rest,
-        resting
-          ? m.stick_rest_value({
-              offset: percent.format(resting.offset),
-              spread: percent.format(resting.spread)
-            })
-          : '—'
-      );
+      write(drift, rest ? percent.format(rest.drift) : '—');
       const reach = trace.edge();
       write(
         edge,
@@ -163,8 +167,8 @@
   <figcaption>{side === 'left' ? m.stick_left() : m.stick_right()}</figcaption>
   <canvas bind:this={canvas} aria-hidden="true"></canvas>
   <dl>
-    <dt>{m.stick_rest()}</dt>
-    <dd class="num" data-rest bind:this={rest}>—</dd>
+    <dt>{m.stick_drift()}</dt>
+    <dd class="num" data-drift bind:this={drift}>—</dd>
     <dt>{m.stick_live()}</dt>
     <dd class="num" data-live bind:this={live}>—</dd>
     <dt>{m.stick_edge()}</dt>

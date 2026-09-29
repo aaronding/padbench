@@ -114,7 +114,7 @@ export class Controller {
   /** Watches this pad's presses for the sequence that shows the details. Not reactive. */
   readonly secret = new SecretSequence();
   /** What padbench measures of the pad as it is used: presses, chatter, the sticks' reach and
-   * rest, the axes' ranges and the pad's turn. Not reactive; `version` moves on when a press or a
+   * drift, the axes' ranges and the pad's turn. Not reactive; `version` moves on when a press or a
    * bounce changes what the tiles show. */
   readonly stats = new PadStats();
   /** The time between reports, from a source that passes on every report's time: WebHID, and
@@ -248,7 +248,7 @@ export class Controller {
     this.version++;
   }
 
-  /** Traces one axis row: every axis's range, and each stick's reach and rest. */
+  /** Traces one axis row: every axis's range, and each stick's reach and drift. */
   #trace(row: AxisRow): void {
     const { axes } = this.info;
     const values = this.#normalised;
@@ -257,10 +257,10 @@ export class Controller {
     this.stats.range(values);
     const { left, right } = this.#sticks;
     if (left) {
-      this.stats.left.sample(values[left[0]], values[left[1]]);
+      this.stats.left.sample(values[left[0]], values[left[1]], row[0]);
       this.motions.stick(values[left[0]], values[left[1]], row[0]);
     }
-    if (right) this.stats.right.sample(values[right[0]], values[right[1]]);
+    if (right) this.stats.right.sample(values[right[0]], values[right[1]], row[0]);
   }
 }
 

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { STILL_US } from '$lib/model/rest';
 import type { DeviceInfo, DeviceState } from './contract';
 import { Controllers } from './controllers.svelte';
 
@@ -361,7 +362,7 @@ describe('Controllers, what is measured as the pad is used', () => {
       ]
     });
     expect(controller.stats.left.covered()).toBeGreaterThan(0);
-    expect(controller.stats.left.rest()?.offset).toBe(0);
+    expect(controller.stats.left.drift(2_000 + STILL_US + 100_000)).toBe(0);
     expect(controller.stats.high[1]).toBe(1);
     expect(controller.stats.low[1]).toBe(0);
   });
