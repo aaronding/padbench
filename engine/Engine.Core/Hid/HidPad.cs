@@ -234,6 +234,19 @@ public sealed class HidPad
             : ExtraSupport.None;
     }
 
+    /// <summary>Whether the pad in <paramref name="format"/> can be rumbled: <c>write</c> when its
+    /// model has a rumble report on its bus, <c>after_switch</c> in a reduced report, since the
+    /// write switches the pad to its full one, and <c>none</c> otherwise.</summary>
+    private WriteSupport RumbleSupport(ReportFormat format)
+    {
+        if (_model.Rumble?.Length(Bus) is null)
+        {
+            return WriteSupport.None;
+        }
+
+        return format.Reduced ? WriteSupport.AfterSwitch : WriteSupport.Write;
+    }
+
     /// <summary>Declares the pad with <paramref name="format"/>'s controls, in the state just
     /// read, removing it first if it was declared with another format's.</summary>
     private void Declare(IBackendSink sink, ReportFormat format, long t)
@@ -266,6 +279,7 @@ public sealed class HidPad
                     Touch = Support(format, e => e.Touch),
                     Motion = Support(format, e => e.Motion),
                     Battery = Support(format, e => e.Battery),
+                    Rumble = RumbleSupport(format),
                 },
                 Hid = _hid,
             },

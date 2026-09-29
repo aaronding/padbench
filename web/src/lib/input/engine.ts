@@ -12,6 +12,7 @@ import {
   ENGINE_ATTACH,
   ENGINE_SEND,
   KEYBOARD_KEY,
+  RUMBLE_MAX_US,
   deviceKey,
   type ClockCommand,
   type DeviceId,
@@ -24,6 +25,7 @@ import {
   type InputSource,
   type KeyMap,
   type KeyboardCommand,
+  type RumbleCommand,
   type Micros,
   type SourceStatus,
   type STREAMS,
@@ -101,8 +103,8 @@ export class EngineSource implements InputSource {
   #declared: Set<DeviceId> | undefined;
   #snapshotTime: Micros = 0;
 
-  /** Keyboard commands waiting for their ack, by req. */
-  readonly #keyboardWaits = new Map<number, (ok: boolean) => void>();
+  /** Keyboard and rumble commands waiting for their ack, by req. */
+  readonly #waits = new Map<number, (ok: boolean) => void>();
 
   /** The clock offset of the current attach, and half the round trip it came from. */
   clock: { offsetUs: number; uncertaintyUs: number } | undefined;
@@ -158,18 +160,42 @@ export class EngineSource implements InputSource {
    * host refused the command, or when no answer came in time.
    */
   keyboard(keys: KeyMap): Promise<boolean> {
+    const req = this.#nextReq();
+    return this.#send({ type: 'keyboard', req, keys });
+  }
+
+  /**
+   * Rumbles a device the engine reads, both motors from 0 to 1, for `durationUs`, which the engine
+   * ends itself. Resolves with whether the engine set the motors: false for a device it does not
+   * have or cannot rumble, when the host refused the command, or when no answer came in time.
+   */
+  rumble(device: DeviceId, strong: number, weak: number, durationUs: number): Promise<boolean> {
+    const prefix = `engine:${this.#session}:`;
+    if (!this.#devices.has(device) || !device.startsWith(prefix)) return Promise.resolve(false);
+    const magnitude = (value: number) => Math.round(Math.min(1, Math.max(0, value)) * 65535);
+    return this.#send({
+      type: 'rumble',
+      req: this.#nextReq(),
+      id: Number(device.slice(prefix.length)),
+      strong: magnitude(strong),
+      weak: magnitude(weak),
+      durationUs: Math.round(Math.min(RUMBLE_MAX_US, Math.max(1, durationUs)))
+    });
+  }
+
+  /** Sends a command answered by an ack, and resolves with whether it was ok. */
+  #send(command: KeyboardCommand | RumbleCommand): Promise<boolean> {
     const core = this.#core;
     if (!core) return Promise.resolve(false);
-    const req = this.#nextReq();
-    const command: KeyboardCommand = { type: 'keyboard', req, keys };
+    const { req } = command;
     return new Promise((resolve) => {
       const done = (ok: boolean) => {
         clearTimeout(timer);
-        this.#keyboardWaits.delete(req);
+        this.#waits.delete(req);
         resolve(ok);
       };
       const timer = setTimeout(() => done(false), ANSWER_TIMEOUT_MS);
-      this.#keyboardWaits.set(req, done);
+      this.#waits.set(req, done);
       core.invoke(ENGINE_SEND, { command }).catch(() => done(false));
     });
   }
@@ -460,7 +486,7 @@ export class EngineSource implements InputSource {
         break;
       }
       case 'ack': {
-        this.#keyboardWaits.get(message.req)?.(message.ok);
+        this.#waits.get(message.req)?.(message.ok);
         // The end of the attach's snapshot: a device it left out went away while detached. When
         // it went is unknown, and whatever it did before then went with the lost lines.
         const declared = this.#declared;

@@ -18,11 +18,29 @@ namespace Engine.Core.Hid;
 /// R2's bits are left out: the triggers are axes, with the UI's own pressed thresholds. After
 /// them come the motion sensors, the touchpad's two contacts and the battery (see
 /// <see cref="Extras"/>), which the reduced report does not carry.
+///
+/// It is rumbled through its main output report (see <see cref="WriteRumble"/>), which over
+/// Bluetooth switches a pad in its reduced mode to its full report until it is powered off.
 /// </summary>
 public static class DualSense
 {
     public const ushort Vendor = 0x054c;
     public const ushort Product = 0x0ce6;
+
+    /// <summary>The feature report that describes the pad's firmware: its update version, at
+    /// bytes 44 and 45 counting the id as byte 0, says which rumble it takes.</summary>
+    public const byte FirmwareReport = 0x20;
+
+    /// <summary>
+    /// The update version from which a pad takes the second rumble, which firmware released in
+    /// 2021 made the default because it feels closer to a classic pad's motors than the first.
+    /// This is SDL's threshold; Linux's hid-playstation takes the second from 0x0215.
+    /// </summary>
+    public const ushort Vibration2From = 0x0224;
+
+    /// <summary>The main output report's common body: flags, the motors, audio, then the lights,
+    /// with a third flag byte at 38.</summary>
+    private const int CommonBody = 47;
 
     /// <summary>The full body's controls, from its first byte.</summary>
     private static readonly Layout Full = new()
@@ -93,7 +111,81 @@ public static class DualSense
         // It reports every 4 ms over USB and more often over Bluetooth, whether or not anything
         // moves.
         Continuous = true,
+
+        Rumble = new RumbleReport(),
     };
+
+    /// <summary>The main output report's length, its id included: 48 bytes over USB, as SDL
+    /// writes it and the USB descriptor declares it, and 78 over Bluetooth.</summary>
+    public static int? RumbleLength(Bus bus) => bus switch
+    {
+        Bus.Usb => 1 + CommonBody,
+        Bus.Bluetooth => 78,
+        _ => null,
+    };
+
+    /// <summary>Whether a pad takes the second rumble, from its firmware feature report, its id
+    /// first. A report that could not be read, empty or too short, counts as the second's, which
+    /// every pad updated since 2021 takes.</summary>
+    public static bool TakesVibration2(ReadOnlySpan<byte> firmware) =>
+        firmware.Length < 46 || BinaryPrimitives.ReadUInt16LittleEndian(firmware[44..]) >= Vibration2From;
+
+    /// <summary>
+    /// Writes the main output report that sets both motors, as Linux's hid-playstation writes it,
+    /// into <paramref name="report"/>, which is zeroed and at least <see cref="RumbleLength"/>
+    /// bytes long. Over USB it is report 0x02, the id then the common body. Over Bluetooth it is
+    /// report 0x31: the id, the sequence number in the high four bits of byte 1, 0x10 in byte 2,
+    /// the common body from byte 3, zeros, then a CRC-32 over bytes 0 to 73, stored in bytes 74
+    /// to 77. In the common body, byte 2 is the right motor, the high-frequency one, and byte 3
+    /// the left, the low-frequency one, each the high byte of its magnitude. The flags choose the
+    /// rumble: for the second, 0x02 in byte 0, which gives the haptics to the rumble rather than
+    /// to audio, and 0x04 in byte 38; for the first, 0x03 in byte 0. The flags stay set when both
+    /// motors are 0, which is how a rumble stops.
+    /// </summary>
+    public static void WriteRumble(Span<byte> report, Bus bus, bool vibration2, int sequence, ushort strong, ushort weak)
+    {
+        int body;
+        if (bus == Bus.Bluetooth)
+        {
+            report[0] = 0x31;
+            report[1] = (byte)((sequence & 0x0f) << 4);
+            report[2] = 0x10;
+            body = 3;
+        }
+        else if (bus == Bus.Usb)
+        {
+            report[0] = 0x02;
+            body = 1;
+        }
+        else
+        {
+            throw new ArgumentOutOfRangeException(nameof(bus), bus, "The DualSense is rumbled over USB or Bluetooth.");
+        }
+
+        report[body] = vibration2 ? (byte)0x02 : (byte)0x03;
+        report[body + 2] = (byte)(weak >> 8);
+        report[body + 3] = (byte)(strong >> 8);
+        if (vibration2)
+        {
+            report[body + 38] = 0x04;
+        }
+
+        if (bus == Bus.Bluetooth)
+        {
+            BinaryPrimitives.WriteUInt32LittleEndian(report[74..], SonyCrc.Compute(SonyCrc.OutputSeed, report[0], report[1..74]));
+        }
+    }
+
+    /// <summary>The DualSense's rumble, for the HID reader: see <see cref="WriteRumble"/>.</summary>
+    private sealed class RumbleReport : IRumbleReport
+    {
+        public byte? Feature => FirmwareReport;
+
+        public int? Length(Bus bus) => RumbleLength(bus);
+
+        public void Write(Span<byte> report, Bus bus, ReadOnlySpan<byte> feature, int sequence, ushort strong, ushort weak) =>
+            WriteRumble(report, bus, TakesVibration2(feature), sequence, strong, weak);
+    }
 
     /// <summary>
     /// The full body's extras, whose first byte is at <paramref name="offset"/> in the report, as

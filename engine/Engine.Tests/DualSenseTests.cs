@@ -297,6 +297,88 @@ public sealed class DualSenseTests
         Assert.AreSame(DualSense.Model, Decoders.For(0x054c, 0x0ce6));
         Assert.IsNull(Decoders.For(0x054c, 0x0000));
     }
+
+    /// <summary>The rumble reports in shared/fixtures/hid/dualsense-output.json, byte for byte,
+    /// which WebHID's are held to as well. Their Bluetooth CRCs were checked with zlib when they
+    /// were written, so this checks <see cref="SonyCrc"/>'s output seed too.</summary>
+    [TestMethod]
+    public void WritesTheRumbleReportsTheFixtureGives()
+    {
+        JsonArray reports = RumbleFixture();
+        Assert.HasCount(4, reports);
+        foreach (JsonNode? entry in reports)
+        {
+            Bus bus = Enum.Parse<Bus>(entry!["bus"]!.GetValue<string>(), ignoreCase: true);
+            var report = new byte[DualSense.RumbleLength(bus)!.Value];
+            DualSense.WriteRumble(
+                report,
+                bus,
+                entry["vibration2"]!.GetValue<bool>(),
+                entry["sequence"]!.GetValue<int>(),
+                entry["strong"]!.GetValue<ushort>(),
+                entry["weak"]!.GetValue<ushort>());
+            Assert.AreEqual(entry["report"]!.GetValue<string>(), Convert.ToHexStringLower(report), entry["about"]!.GetValue<string>());
+        }
+    }
+
+    [TestMethod]
+    public void ARumbleReportIs48BytesOverUsbAnd78OverBluetooth()
+    {
+        Assert.AreEqual(48, DualSense.RumbleLength(Bus.Usb));
+        Assert.AreEqual(78, DualSense.RumbleLength(Bus.Bluetooth));
+        Assert.IsNull(DualSense.RumbleLength(Bus.Unknown));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => DualSense.WriteRumble(new byte[78], Bus.Unknown, true, 0, 1, 1));
+    }
+
+    /// <summary>The second rumble from update version 0x0224, read little-endian from bytes 44 and
+    /// 45 of the firmware report; a report that could not be read counts as the
+    /// second's.</summary>
+    [TestMethod]
+    [DataRow(0x0223, 64, false)]
+    [DataRow(0x0224, 64, true)]
+    [DataRow(0x0310, 64, true)]
+    [DataRow(0x0100, 46, false)]
+    [DataRow(0x0100, 45, true, DisplayName = "too short to hold the version")]
+    [DataRow(0x0100, 0, true, DisplayName = "not read")]
+    public void TakesTheSecondRumbleFromUpdateVersion0x0224(int update, int length, bool second) =>
+        Assert.AreEqual(second, DualSense.TakesVibration2(Firmware((ushort)update).AsSpan(0, length)));
+
+    /// <summary>
+    /// Through the model, as the HID reader writes it: the firmware report the pad gave decides
+    /// the rumble, the sequence number is taken in its low four bits, and a report as long as
+    /// Windows may ask for is the DualSense's own with zeros after it.
+    /// </summary>
+    [TestMethod]
+    public void TheModelWritesTheRumbleItsFirmwareTakes()
+    {
+        IRumbleReport rumble = DualSense.Model.Rumble!;
+        Assert.AreEqual<byte?>(DualSense.FirmwareReport, rumble.Feature);
+        JsonArray reports = RumbleFixture();
+
+        var usb = new byte[48];
+        rumble.Write(usb, Bus.Usb, Firmware(0x0223), 0, 26214, 52428);
+        Assert.AreEqual(reports[1]!["report"]!.GetValue<string>(), Convert.ToHexStringLower(usb));
+        Array.Clear(usb);
+        rumble.Write(usb, Bus.Usb, [], 0, 65535, 13107);
+        Assert.AreEqual(reports[0]!["report"]!.GetValue<string>(), Convert.ToHexStringLower(usb));
+
+        var padded = new byte[547];
+        rumble.Write(padded, Bus.Bluetooth, Firmware(0x0224), 16 + 5, 52428, 32768);
+        Assert.AreEqual(reports[2]!["report"]!.GetValue<string>(), Convert.ToHexStringLower(padded.AsSpan(0, 78)));
+        Assert.AreEqual(-1, padded.AsSpan(78).IndexOfAnyExcept((byte)0));
+    }
+
+    private static JsonArray RumbleFixture() =>
+        JsonNode.Parse(File.ReadAllText(Path.Combine(Samples.Root, "..", "fixtures", "hid", "dualsense-output.json")))!["reports"]!.AsArray();
+
+    /// <summary>The firmware feature report, 0x20, of a pad with this update version.</summary>
+    private static byte[] Firmware(ushort update)
+    {
+        var report = new byte[64];
+        report[0] = DualSense.FirmwareReport;
+        BinaryPrimitives.WriteUInt16LittleEndian(report.AsSpan(44), update);
+        return report;
+    }
 }
 
 /// <summary>Sony's checksum, as crc32.test.ts tests the website's.</summary>

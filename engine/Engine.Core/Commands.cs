@@ -11,6 +11,7 @@ namespace Engine.Core;
 [JsonDerivedType(typeof(ClockCommand), "clock")]
 [JsonDerivedType(typeof(StreamCommand), "stream")]
 [JsonDerivedType(typeof(KeyboardCommand), "keyboard")]
+[JsonDerivedType(typeof(RumbleCommand), "rumble")]
 public abstract record EngineCommand;
 
 /// <summary>Start sending to a new page: hello, a device line per device, then the ack.</summary>
@@ -48,4 +49,23 @@ public sealed record KeyboardCommand : EngineCommand
     public required uint Req { get; init; }
 
     public required Dictionary<string, string> Keys { get; init; }
+}
+
+/// <summary>
+/// Sets one device's two motors for <c>durationUs</c>, in place of any rumble it had: strong is
+/// the low-frequency motor and weak the high-frequency one, as the Gamepad API names them, and
+/// both at 0 stop it at once. <see cref="CommandParser"/> accepts only a duration from 1 to
+/// <see cref="Rumble.MaxDurationUs"/>.
+/// </summary>
+public sealed record RumbleCommand : EngineCommand
+{
+    public required uint Req { get; init; }
+
+    public required long Id { get; init; }
+
+    public required ushort Strong { get; init; }
+
+    public required ushort Weak { get; init; }
+
+    public required long DurationUs { get; init; }
 }

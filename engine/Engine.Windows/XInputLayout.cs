@@ -89,6 +89,9 @@ public static class XInputLayout
                 Touch = ExtraSupport.None,
                 Motion = ExtraSupport.None,
                 Battery = ExtraSupport.None,
+
+                // Every pad XInput reads takes XInputSetState, which sets its two motors.
+                Rumble = WriteSupport.Write,
             },
         };
 

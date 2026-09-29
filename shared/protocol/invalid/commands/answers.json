@@ -131,5 +131,50 @@
     "answer": "ack",
     "req": 1,
     "code": "invalid_command"
+  },
+  "rumble-strong-too-big.jsonl": {
+    "answer": "ack",
+    "req": 1,
+    "code": "invalid_command"
+  },
+  "rumble-strong-negative.jsonl": {
+    "answer": "ack",
+    "req": 1,
+    "code": "invalid_command"
+  },
+  "rumble-weak-fraction.jsonl": {
+    "answer": "ack",
+    "req": 1,
+    "code": "invalid_command"
+  },
+  "rumble-weak-as-string.jsonl": {
+    "answer": "ack",
+    "req": 1,
+    "code": "invalid_command"
+  },
+  "rumble-duration-zero.jsonl": {
+    "answer": "ack",
+    "req": 1,
+    "code": "invalid_command"
+  },
+  "rumble-duration-too-long.jsonl": {
+    "answer": "ack",
+    "req": 1,
+    "code": "invalid_command"
+  },
+  "rumble-without-duration.jsonl": {
+    "answer": "ack",
+    "req": 1,
+    "code": "invalid_command"
+  },
+  "rumble-without-id.jsonl": {
+    "answer": "ack",
+    "req": 1,
+    "code": "invalid_command"
+  },
+  "rumble-without-strong.jsonl": {
+    "answer": "ack",
+    "req": 1,
+    "code": "invalid_command"
   }
 }

@@ -18,6 +18,7 @@ internal static partial class HidNative
     public const uint DigcfDeviceInterface = 0x10;
 
     public const uint GenericRead = 0x80000000;
+    public const uint GenericWrite = 0x40000000;
     public const uint FileShareRead = 1;
     public const uint FileShareWrite = 2;
     public const uint OpenExisting = 3;
@@ -82,6 +83,11 @@ internal static partial class HidNative
     [LibraryImport("hid.dll")]
     public static unsafe partial byte HidD_GetProductString(SafeFileHandle device, void* buffer, uint length);
 
+    /// <summary>Reads the feature report whose id is in the buffer's first byte into the
+    /// buffer, which Windows wants the device's whole feature report length.</summary>
+    [LibraryImport("hid.dll")]
+    public static unsafe partial byte HidD_GetFeature(SafeFileHandle device, void* buffer, uint length);
+
     [LibraryImport("hid.dll")]
     public static partial int HidP_GetCaps(nint preparsed, out Caps caps);
 
@@ -130,4 +136,8 @@ internal static partial class HidNative
     [LibraryImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static unsafe partial bool ReadFile(SafeFileHandle file, byte* buffer, int toRead, out int read, nint overlapped);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static unsafe partial bool WriteFile(SafeFileHandle file, byte* buffer, int toWrite, out int written, nint overlapped);
 }

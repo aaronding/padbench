@@ -141,6 +141,15 @@ export const BUTTON_CHANGE_KINDS = ['complete', 'sampled'] as const;
 export const EXTRA_SUPPORT = ['read', 'after_switch', 'none'] as const;
 export type ExtraSupport = (typeof EXTRA_SUPPORT)[number];
 
+/**
+ * Whether a source can write to a device, such as to rumble it: `write`; `after_switch`, where
+ * the write also switches the pad out of a reduced mode it started in, as it does a Bluetooth Sony
+ * pad until it is turned off, so the page warns first (see the Bluetooth Sony warning in
+ * docs/plan.md); or `none`.
+ */
+export const WRITE_SUPPORT = ['write', 'after_switch', 'none'] as const;
+export type WriteSupport = (typeof WRITE_SUPPORT)[number];
+
 /** What a source can measure for one device. The UI labels every number from this. */
 export interface Capabilities {
   /**
@@ -155,6 +164,10 @@ export interface Capabilities {
   touch?: ExtraSupport;
   motion?: ExtraSupport;
   battery?: ExtraSupport;
+  /** Whether the source can rumble the pad. Absent means `none`, as from an engine older than
+   * protocol 0.6. The Gamepad API's pads say `none`: whether the browser can rumble one is asked
+   * of its actuator, which can come after the pad does. */
+  rumble?: WriteSupport;
 }
 
 /**
@@ -565,7 +578,7 @@ export interface InputSource {
 // engine ship together in the app, so this costs nothing there.
 
 /** The protocol this UI speaks, as `major.minor`. */
-export const PROTOCOL = '0.5';
+export const PROTOCOL = '0.6';
 export const PROTOCOL_PATTERN = /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/;
 
 /**
@@ -860,8 +873,31 @@ export interface KeyboardCommand {
   keys: KeyMap;
 }
 
+/** The longest a rumble may last, in microseconds, as the Gamepad API's spec advises. */
+export const RUMBLE_MAX_US = 5_000_000;
+
+/**
+ * Rumbles a device: `strong` is the low-frequency motor and `weak` the high-frequency one, as the
+ * Gamepad API names them (XInput's left and right), each an integer from 0 to 65535, for
+ * `durationUs`, from 1 to RUMBLE_MAX_US. A later rumble replaces the one going on, and 0 and 0
+ * stop it at once; the engine stops the motors itself when the time is up, and before it exits.
+ * Acked `ok` once the motors are set. A device the engine does not have is rejected with
+ * `invalid_command`, and so, after a `log` line saying why, is one whose `caps.rumble` is not
+ * `write` or `after_switch`, or one the engine could not write to. A pad whose `caps.rumble` is
+ * `after_switch` is switched to its full report by the rumble, and declared again.
+ */
+export interface RumbleCommand {
+  type: 'rumble';
+  req: number;
+  /** The engine's own id for the device, as its `device` line gives it. */
+  id: number;
+  strong: number;
+  weak: number;
+  durationUs: number;
+}
+
 /** What a page may send, through ENGINE_SEND. */
-export type PageCommand = ClockCommand | StreamCommand | KeyboardCommand;
+export type PageCommand = ClockCommand | StreamCommand | KeyboardCommand | RumbleCommand;
 
 /** What only the host writes. */
 export type HostCommand = AttachCommand | DetachCommand;

@@ -31,7 +31,12 @@ public sealed class CaptureTests
     {
         Assert.IsTrue(Directory.Exists(Fixtures), $"{Fixtures} exists");
         var problems = new List<string>();
-        foreach (string file in Directory.EnumerateFiles(Fixtures, "*.json", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
+
+        // Captures are in the pads' folders, as fixtures.test.ts reads them; beside the folders
+        // are other files, such as the DualSense's output reports.
+        IEnumerable<string> captures = Directory.EnumerateDirectories(Fixtures)
+            .SelectMany(folder => Directory.EnumerateFiles(folder, "*.json"));
+        foreach (string file in captures.Order(StringComparer.Ordinal))
         {
             JsonObject capture = JsonNode.Parse(File.ReadAllText(file))!.AsObject();
             JsonObject device = capture["device"]!.AsObject();

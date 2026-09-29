@@ -12,13 +12,19 @@ namespace Engine.Core;
 ///
 /// Keyboard capture, when the engine has one, runs only between a keyboard command with keys and
 /// the next without; the keyboard is then one more device, declared from the map.
+///
+/// A rumble runs until its duration has passed, whatever the page does: the session keeps the
+/// stop by the physical pad, not its id, turns the motors off on the first tick that finds it due,
+/// and turns off every pad still rumbling when the engine stops, so a reload or a crash never
+/// leaves a pad rumbling.
 /// </summary>
 public sealed class EngineSession(
     IMessageOutput output,
     IEngineClock clock,
     string session,
     string engineVersion,
-    IKeyboardCapture? keyboard = null) : IBackendSink
+    IKeyboardCapture? keyboard = null,
+    IRumble? rumble = null) : IBackendSink
 {
     /// <summary>About 60 batches a second per device, when nothing sends one sooner.</summary>
     public const long BatchIntervalUs = 16_667;
@@ -36,6 +42,8 @@ public sealed class EngineSession(
     /// come from: one more for every map.</summary>
     private KeyboardDevice? _keyboard;
     private int _keyboardGeneration;
+
+    private readonly RumbleSchedule _rumbles = new();
 
     public bool Attached => _attached;
 
@@ -78,6 +86,9 @@ public sealed class EngineSession(
             case AcceptedCommand { Command: KeyboardCommand keys }:
                 SetKeyboard(keys);
                 break;
+            case AcceptedCommand { Command: RumbleCommand motors }:
+                SetRumble(motors);
+                break;
             case RejectedCommand { Req: uint req } rejected:
                 output.Send(new AckMessage { Req = req, Ok = false, Code = rejected.Code });
                 break;
@@ -92,11 +103,13 @@ public sealed class EngineSession(
         }
     }
 
-    /// <summary>Sends every batch and rate that is due. The loop calls it after each poll.</summary>
+    /// <summary>Sends every batch and rate that is due, and stops every rumble that is. The loop
+    /// calls it after each poll.</summary>
     public void Tick()
     {
         TakeKeys();
         long now = clock.Now;
+        _rumbles.Stop(now);
         foreach (Device device in _devices)
         {
             if (_attached && device.HasPending && now >= device.NextBatchAt)
@@ -293,6 +306,10 @@ public sealed class EngineSession(
         output.Send(line);
     }
 
+    /// <summary>Turns off every pad still rumbling. The loop calls it as the engine stops, while
+    /// the backends can still reach the pads.</summary>
+    public void StopRumbling() => _rumbles.StopAll();
+
     private void Attach(uint req, long readAt)
     {
         _attached = true;
@@ -394,6 +411,53 @@ public sealed class EngineSession(
         long id = AddDevice(description, clock.Now, [], new long[description.Axes.Length]);
         _keyboard = new KeyboardDevice(id, generation, description.Buttons.Length, description.Axes.Length);
         output.Send(new AckMessage { Req = command.Req, Ok = true, Code = ReasonCode.Ok });
+    }
+
+    /// <summary>
+    /// Sets a device's motors and acks once they are set, keeping when they stop; both at 0 stop
+    /// them at once. A device the engine does not have is acked as invalid, as a stream command's
+    /// is; one it cannot rumble, or whose motors could not be set, is acked as invalid after a log
+    /// line saying why. Attached or not, the same.
+    /// </summary>
+    private void SetRumble(RumbleCommand command)
+    {
+        Device? device = _devices.Find(device => device.Id == command.Id);
+        if (device is null)
+        {
+            output.Send(new AckMessage { Req = command.Req, Ok = false, Code = ReasonCode.InvalidCommand });
+            return;
+        }
+
+        if (device.Description.Caps.Rumble is not (WriteSupport.Write or WriteSupport.AfterSwitch)
+            || rumble?.Find(device.Id) is not { } target)
+        {
+            RefuseRumble(command.Req, "the engine cannot rumble this device");
+            return;
+        }
+
+        if (!target.TrySet(command.Strong, command.Weak, out string? failure))
+        {
+            RefuseRumble(command.Req, failure);
+            return;
+        }
+
+        if (command.Strong == 0 && command.Weak == 0)
+        {
+            _rumbles.Cancel(target);
+        }
+        else
+        {
+            _rumbles.Start(target, clock.Now + command.DurationUs);
+        }
+
+        output.Send(new AckMessage { Req = command.Req, Ok = true, Code = ReasonCode.Ok });
+    }
+
+    /// <summary>Says why a rumble could not start, then acks it as invalid.</summary>
+    private void RefuseRumble(uint req, string why)
+    {
+        Log(LogLevel.Warn, $"Rumble could not start: {why}.");
+        output.Send(new AckMessage { Req = req, Ok = false, Code = ReasonCode.InvalidCommand });
     }
 
     /// <summary>Takes the key changes the capture read since the last tick, for the current map

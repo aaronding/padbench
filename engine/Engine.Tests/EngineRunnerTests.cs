@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.IO.Pipes;
 using System.Text;
 using Engine.Core;
@@ -115,6 +116,26 @@ public sealed class EngineRunnerTests
             types);
     }
 
+    /// <summary>A pad still rumbling when stdin closes is stopped before the backend that reaches
+    /// it is disposed.</summary>
+    [TestMethod]
+    public void StopsEveryRumblingPadBeforeTheBackendGoes()
+    {
+        byte[] input = Encoding.UTF8.GetBytes(
+            """
+            {"type":"rumble","req":1,"id":1,"strong":100,"weak":200,"durationUs":5000000}
+
+            """);
+        var output = new MemoryStream();
+        var events = new List<string>();
+        using var backend = new RumblingBackend(events);
+        EngineRunner.Run(new MemoryStream(input), output, backend, new StopwatchClock(), rumble: backend);
+
+        Expect.Strings(events, "set 100 200", "set 0 0", "disposed");
+        string[] lines = Encoding.UTF8.GetString(output.ToArray()).Split('\n')[..^1];
+        Json.AssertLine("""{"type":"ack","req":1,"ok":true,"code":"ok"}""", Json.Deserialize(lines.Single()));
+    }
+
     private static void Write(Stream stdin, string line)
     {
         byte[] bytes = Encoding.UTF8.GetBytes(line + "\n");
@@ -165,5 +186,47 @@ public sealed class EngineRunnerTests
             Disposed = true;
             Polled.Dispose();
         }
+    }
+
+    /// <summary>One pad that can rumble, and what happens to it and to the backend, in
+    /// order.</summary>
+    private sealed class RumblingBackend(List<string> events) : IInputBackend, IRumble, IRumbleTarget
+    {
+        private long _id;
+
+        public void WaitForPoll(WaitHandle wake) => wake.WaitOne(1);
+
+        public void Start(IBackendSink sink, EventWaitHandle wake) =>
+            _id = sink.AddDevice(
+                new DeviceDescription
+                {
+                    Bus = Bus.Usb,
+                    Buttons = [],
+                    Axes = [],
+                    Caps = new Capabilities
+                    {
+                        ButtonChanges = new CompleteButtonChanges(),
+                        ReportRate = ReportRate.Reports,
+                        Rumble = WriteSupport.Write,
+                    },
+                },
+                0,
+                [],
+                []);
+
+        public void Poll(IBackendSink sink)
+        {
+        }
+
+        public IRumbleTarget? Find(long id) => id == _id ? this : null;
+
+        public bool TrySet(ushort strong, ushort weak, [NotNullWhen(false)] out string? failure)
+        {
+            events.Add($"set {strong} {weak}");
+            failure = null;
+            return true;
+        }
+
+        public void Dispose() => events.Add("disposed");
     }
 }

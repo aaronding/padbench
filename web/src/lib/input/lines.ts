@@ -11,6 +11,7 @@ import {
   BUSES,
   BUTTON_CHANGE_KINDS,
   EXTRA_SUPPORT,
+  WRITE_SUPPORT,
   LOG_LEVELS,
   NUMBERED_AXIS,
   NUMBERED_BUTTON,
@@ -384,6 +385,7 @@ export class LineParser {
         reject('bad_field', `${extra} is declared only when caps.${extra} is read`);
       }
     }
+    optional(caps, 'rumble', (v, name) => oneOf(v, WRITE_SUPPORT, `caps.${name}`));
 
     const state = object(value.state, 'state');
     const held = array(state.held, 'state.held');

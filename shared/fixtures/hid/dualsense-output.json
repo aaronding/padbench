@@ -1,0 +1,40 @@
+{
+  "reports": [
+    {
+      "about": "Over USB, to a pad that takes the second rumble: the strong motor full, the weak at a fifth.",
+      "bus": "usb",
+      "vibration2": true,
+      "sequence": 0,
+      "strong": 65535,
+      "weak": 13107,
+      "report": "02020033ff00000000000000000000000000000000000000000000000000000000000000000000040000000000000000"
+    },
+    {
+      "about": "Over USB, to a pad whose firmware takes only the first rumble.",
+      "bus": "usb",
+      "vibration2": false,
+      "sequence": 0,
+      "strong": 26214,
+      "weak": 52428,
+      "report": "020300cc6600000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "about": "Over Bluetooth, the pad's sixth report, which switches a pad in its reduced mode to its full report.",
+      "bus": "bluetooth",
+      "vibration2": true,
+      "sequence": 5,
+      "strong": 52428,
+      "weak": 32768,
+      "report": "315010020080cc00000000000000000000000000000000000000000000000000000000000000000000040000000000000000000000000000000000000000000000000000000000000000d4358447"
+    },
+    {
+      "about": "Over Bluetooth, the stop after it: the same flags, both motors at 0.",
+      "bus": "bluetooth",
+      "vibration2": true,
+      "sequence": 6,
+      "strong": 0,
+      "weak": 0,
+      "report": "31601002000000000000000000000000000000000000000000000000000000000000000000000000000400000000000000000000000000000000000000000000000000000000000000005fc42644"
+    }
+  ]
+}

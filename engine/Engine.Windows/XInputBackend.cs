@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Engine.Core;
 
 namespace Engine.Windows;
@@ -13,8 +14,12 @@ namespace Engine.Windows;
 /// change for each button whose bit flipped. The packet number only moves when the state does,
 /// so a still pad sends nothing. Each connection gets a new id, so a pad unplugged and plugged in
 /// again is a new device.
+///
+/// A pad is rumbled through its slot, with XInputSetState from the same DLL it is read through,
+/// on the session's thread: XInput's left motor is the strong, low-frequency one, and its right
+/// the weak, high-frequency one.
 /// </summary>
-public sealed class XInputBackend(IEngineClock clock) : IInputBackend
+public sealed class XInputBackend : IInputBackend, IRumble
 {
     private const int SlotCount = 4;
     private const long EmptySlotRecheckUs = 2_000_000;
@@ -30,7 +35,8 @@ public sealed class XInputBackend(IEngineClock clock) : IInputBackend
     /// slow recheck of empty slots.</summary>
     private const int IdleIntervalMs = 16;
 
-    private readonly Slot[] _slots = [new(), new(), new(), new()];
+    private readonly IEngineClock _clock;
+    private readonly Slot[] _slots;
 
     // Reused on every poll, so reading a pad allocates nothing; the session copies what it keeps.
     private readonly ButtonChange[] _changes = new ButtonChange[XInputLayout.MaxButtons];
@@ -44,6 +50,12 @@ public sealed class XInputBackend(IEngineClock clock) : IInputBackend
     /// declared with the guide button.</summary>
     private unsafe delegate* unmanaged<uint, XInputNative.State*, uint> _getStateEx;
     private PollTimer? _timer;
+
+    public XInputBackend(IEngineClock clock)
+    {
+        _clock = clock;
+        _slots = [.. Enumerable.Range(0, SlotCount).Select(index => new Slot(this, (uint)index))];
+    }
 
     private enum Library
     {
@@ -88,7 +100,7 @@ public sealed class XInputBackend(IEngineClock clock) : IInputBackend
             _getStateEx = _library == Library.XInput14 ? XInputNative.FindGetStateEx() : null;
         }
 
-        _timer = new PollTimer(clock);
+        _timer = new PollTimer(_clock);
         if (_timer.IntervalUs != PollTimer.TimerIntervalUs)
         {
             sink.Log(
@@ -110,13 +122,13 @@ public sealed class XInputBackend(IEngineClock clock) : IInputBackend
         for (uint index = 0; index < SlotCount; index++)
         {
             Slot slot = _slots[index];
-            if (slot.Id == 0 && clock.Now < slot.RecheckAt)
+            if (slot.Id == 0 && _clock.Now < slot.RecheckAt)
             {
                 continue;
             }
 
             uint result = GetState(index, ref state);
-            long t = clock.Now;
+            long t = _clock.Now;
             if (result != XInputNative.ErrorSuccess)
             {
                 slot.RecheckAt = t + EmptySlotRecheckUs;
@@ -139,6 +151,9 @@ public sealed class XInputBackend(IEngineClock clock) : IInputBackend
             }
         }
     }
+
+    /// <summary>The slot the pad with this id is in.</summary>
+    public IRumbleTarget? Find(long id) => Array.Find(_slots, slot => slot.Id == id);
 
     public void Dispose()
     {
@@ -277,12 +292,22 @@ public sealed class XInputBackend(IEngineClock clock) : IInputBackend
             : (null, null);
     }
 
-    private sealed class Slot
+    private sealed class Slot(XInputBackend backend, uint index) : IRumbleTarget
     {
         /// <summary>The connected pad's id, or 0 when the slot is empty: ids start at 1.</summary>
         public long Id;
         public uint Packet;
         public ushort Buttons;
         public long RecheckAt;
+
+        public bool TrySet(ushort strong, ushort weak, [NotNullWhen(false)] out string? failure)
+        {
+            var vibration = new XInputNative.Vibration { LeftMotorSpeed = strong, RightMotorSpeed = weak };
+            uint result = backend._library == Library.XInput14
+                ? XInputNative.X14.SetState(index, vibration)
+                : XInputNative.X910.SetState(index, vibration);
+            failure = result == XInputNative.ErrorSuccess ? null : $"XInputSetState failed with error {result}";
+            return failure is null;
+        }
     }
 }

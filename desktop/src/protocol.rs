@@ -29,6 +29,37 @@ pub enum PageCommand {
         req: u32,
         keys: KeyMap,
     },
+    /// A device's two motors for a while: `strong` the low-frequency one, `weak` the
+    /// high-frequency one, both 0 to stop.
+    Rumble {
+        req: u32,
+        id: u64,
+        strong: u16,
+        weak: u16,
+        #[serde(rename = "durationUs")]
+        duration_us: DurationUs,
+    },
+}
+
+/// The longest rumble the engine accepts, in microseconds.
+pub const MAX_RUMBLE_US: u32 = 5_000_000;
+
+/// How long a rumble runs, in microseconds. Read only from 1 to `MAX_RUMBLE_US`, as the engine
+/// accepts, so the host never writes a rumble the engine would refuse.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct DurationUs(u32);
+
+impl<'de> Deserialize<'de> for DurationUs {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let us = u32::deserialize(deserializer)?;
+        if (1..=MAX_RUMBLE_US).contains(&us) {
+            Ok(DurationUs(us))
+        } else {
+            Err(de::Error::custom(
+                "not a rumble's duration: from 1 to 5000000 microseconds",
+            ))
+        }
+    }
 }
 
 /// The keys a keyboard map may use: the contract's `KEY_CODES`.
@@ -345,7 +376,7 @@ mod tests {
 
     #[test]
     fn reads_page_commands_and_writes_host_commands_as_the_samples_do() {
-        let mut seen = [0; 5];
+        let mut seen = [0; 6];
         let mut controls = std::collections::BTreeSet::new();
         let mut keys_seen = std::collections::BTreeSet::new();
         for (name, lines) in samples("commands") {
@@ -384,6 +415,17 @@ mod tests {
                         let written: Value = serde_json::from_str(&command_line(&command)).unwrap();
                         assert_eq!(written, value, "{name}: {line}");
                     }
+                    Some("rumble") => {
+                        seen[5] += 1;
+                        let command = parse_line(&line)
+                            .unwrap_or_else(|e| panic!("{name}: refused {line}: {e:?}"));
+                        assert!(
+                            matches!(command, PageCommand::Rumble { .. }),
+                            "{name}: {line}"
+                        );
+                        let written: Value = serde_json::from_str(&command_line(&command)).unwrap();
+                        assert_eq!(written, value, "{name}: {line}");
+                    }
                     Some(kind @ ("attach" | "detach")) => {
                         assert_eq!(
                             parse_line(&line),
@@ -406,7 +448,7 @@ mod tests {
         }
         assert!(
             seen.iter().all(|&n| n > 0),
-            "clock, attach, detach, stream, keyboard: {seen:?}"
+            "clock, attach, detach, stream, keyboard, rumble: {seen:?}"
         );
         // The keyboard commands name exactly the contract's controls and keys, so a key added on
         // one side only fails.
@@ -452,6 +494,62 @@ mod tests {
                 parse_page_command(value),
                 Err(HostError::InvalidCommand),
                 "{line}"
+            );
+        }
+    }
+
+    #[test]
+    fn reads_a_rumble_only_within_its_bounds() {
+        use serde_json::json;
+
+        let rumble = |strong: &Value, weak: &Value, duration: &Value| {
+            parse_page_command(json!({
+                "type": "rumble",
+                "req": 1,
+                "id": 3,
+                "strong": strong,
+                "weak": weak,
+                "durationUs": duration,
+            }))
+        };
+        assert_eq!(
+            rumble(&json!(65535), &json!(0), &json!(MAX_RUMBLE_US)),
+            Ok(PageCommand::Rumble {
+                req: 1,
+                id: 3,
+                strong: 65535,
+                weak: 0,
+                duration_us: DurationUs(MAX_RUMBLE_US),
+            })
+        );
+        assert_eq!(
+            rumble(&json!(0), &json!(65535), &json!(1)),
+            Ok(PageCommand::Rumble {
+                req: 1,
+                id: 3,
+                strong: 0,
+                weak: 65535,
+                duration_us: DurationUs(1),
+            })
+        );
+        let refused = [
+            (json!(65536), json!(0), json!(1)),
+            (json!(-1), json!(0), json!(1)),
+            (json!(0), json!(0.5), json!(1)),
+            (json!(0), json!("1"), json!(1)),
+            (json!(0), json!(0), json!(0)),
+            (json!(0), json!(0), json!(MAX_RUMBLE_US + 1)),
+            (json!(0), json!(0), json!(-1)),
+            (json!(0), json!(0), json!(1.0)),
+            (json!(0), json!(0), json!("1")),
+            (json!(0), json!(0), Value::Null),
+            (json!(0), json!(0), json!(4_294_967_296u64)),
+        ];
+        for (strong, weak, duration) in refused {
+            assert_eq!(
+                rumble(&strong, &weak, &duration),
+                Err(HostError::InvalidCommand),
+                "{strong} {weak} {duration}"
             );
         }
     }

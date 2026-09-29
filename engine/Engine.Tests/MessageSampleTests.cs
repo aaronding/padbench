@@ -103,6 +103,10 @@ public sealed class MessageSampleTests
         }
 
         CollectionAssert.AreEquivalent(
+            WireNames<WriteSupport>(),
+            Values(line => Of(line, "device", "caps")?["rumble"]).ToList(),
+            "rumble support");
+        CollectionAssert.AreEquivalent(
             WireNames<BatteryStatus>(),
             Values(line => Of(line, "device", "state")?["battery"]?["status"] ?? Of(line, "batch", "p")?["status"]).ToList(),
             "battery status");
