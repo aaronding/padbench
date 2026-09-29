@@ -230,12 +230,73 @@ describe('WebHidSource', () => {
     ]);
   });
 
-  it('ends the worker when stopped, and disconnects every device it had', () => {
+  it('lets the worker stop its pads and end itself when stopped, and disconnects every device it had', () => {
     const source = new WebHidSource();
     source.start(sink);
-    FakeWorker.last!.answer({ kind: 'connected', device: info, state });
+    const worker = FakeWorker.last!;
+    worker.answer({ kind: 'connected', device: info, state });
     source.stop();
-    expect(FakeWorker.last!.terminated).toBe(true);
+    // Not ended at once, so it can stop a rumble going on before it closes the pad.
+    expect(worker.posted.at(-1)).toEqual({ kind: 'stop' });
+    expect(worker.terminated).toBe(false);
+    expect(worker.onmessage).toBeNull();
     expect(calls.at(-1)).toEqual(['disconnected', 'webhid:0']);
+  });
+
+  it('asks the worker to rumble, and takes each answer by its request, or none in time as refused', async () => {
+    vi.useFakeTimers();
+    try {
+      const source = new WebHidSource();
+      source.start(sink);
+      const worker = FakeWorker.last!;
+      const first = source.rumble('webhid:0', 0.8, 0.6, 500);
+      const second = source.rumble('webhid:1', 1, 0, 250);
+      const third = source.rumble('webhid:0', 0.5, 0.5, 500);
+      const asked = worker.posted.slice(1) as Extract<PageMessage, { kind: 'rumble' }>[];
+      expect(asked).toEqual([
+        {
+          kind: 'rumble',
+          req: expect.any(Number),
+          device: 'webhid:0',
+          strong: 0.8,
+          weak: 0.6,
+          durationMs: 500
+        },
+        {
+          kind: 'rumble',
+          req: expect.any(Number),
+          device: 'webhid:1',
+          strong: 1,
+          weak: 0,
+          durationMs: 250
+        },
+        {
+          kind: 'rumble',
+          req: expect.any(Number),
+          device: 'webhid:0',
+          strong: 0.5,
+          weak: 0.5,
+          durationMs: 500
+        }
+      ]);
+      expect(new Set(asked.map((m) => m.req)).size).toBe(3);
+      // Answered out of order, and once more for a request already answered.
+      worker.answer({ kind: 'rumbled', req: asked[1].req, ok: false });
+      worker.answer({ kind: 'rumbled', req: asked[0].req, ok: true });
+      worker.answer({ kind: 'rumbled', req: asked[0].req, ok: false });
+      expect(await first).toBe(true);
+      expect(await second).toBe(false);
+      await vi.advanceTimersByTimeAsync(1999);
+      let late: boolean | undefined;
+      void third.then((ok) => (late = ok));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(late).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(await third).toBe(false);
+      // Answers are not input: nothing reached the sink.
+      expect(calls).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

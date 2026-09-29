@@ -2,8 +2,10 @@
 // one zlib and PNG use), taken over a seed byte for the report's direction, then the report id,
 // then the report up to the checksum, which is stored little-endian in its last four bytes.
 
-/** The seed byte of an input report, from the pad to the computer. */
+/** The seed byte of an input report, from the pad to the computer, and of an output report, from
+ * the computer to the pad. */
 export const INPUT_SEED = 0xa1;
+export const OUTPUT_SEED = 0xa2;
 
 const TABLE = new Uint32Array(256);
 for (let n = 0; n < 256; n++) {
@@ -28,4 +30,11 @@ export function sonyCrcMatches(id: number, data: DataView): boolean {
   const end = data.byteLength - 4;
   if (end < 0) return false;
   return sonyCrc(INPUT_SEED, id, data, end) === data.getUint32(end, true);
+}
+
+/** Puts an output report's checksum in its last four bytes, taken over the rest. */
+export function signOutput(id: number, data: Uint8Array): void {
+  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+  const end = data.byteLength - 4;
+  view.setUint32(end, sonyCrc(OUTPUT_SEED, id, view, end), true);
 }

@@ -36,6 +36,9 @@ interface FakeEngine {
   bounce(): void;
   /** The streams the page asked for, in order. */
   asked: string[];
+  /** The rumbles the page asked for, in order, each acked ok unless `refuseRumbles`. */
+  rumbles: Record<string, unknown>[];
+  refuseRumbles: boolean;
 }
 
 type Fakes = { fakePad: FakePad; fakeEngine: FakeEngine };
@@ -187,6 +190,7 @@ async function fakeEngine(page: Page, declaration = xinputDevice()): Promise<voi
     // Every attach resets the pad to thinned, as the engine does.
     let stream = 'thinned';
     const asked: string[] = [];
+    const rumbles: Record<string, unknown>[] = [];
 
     (window as unknown as { __TAURI_INTERNALS__: unknown }).__TAURI_INTERNALS__ = {
       transformCallback(callback: Callback) {
@@ -220,6 +224,13 @@ async function fakeEngine(page: Page, declaration = xinputDevice()): Promise<voi
         }
         if (cmd === 'engine_send') {
           const command = args.command as { type: string; req: number; stream?: string };
+          if (command.type === 'rumble') {
+            rumbles.push(command);
+            const ok = !(window as unknown as Fakes).fakeEngine.refuseRumbles;
+            const code = ok ? 'ok' : 'invalid_command';
+            setTimeout(() => send({ type: 'ack', req: command.req, ok, code }));
+            return null;
+          }
           if (command.type === 'stream') {
             // As the engine answers: the device line with its new stream, then the ack.
             asked.push(command.stream!);
@@ -238,6 +249,8 @@ async function fakeEngine(page: Page, declaration = xinputDevice()): Promise<voi
     };
     (window as unknown as Fakes).fakeEngine = {
       asked,
+      rumbles,
+      refuseRumbles: false,
       press(down) {
         send({ type: 'batch', id: 1, n: changes++, b: [[engineNow(), 0, down ? 1 : 0]], a: [] });
       },
@@ -965,6 +978,87 @@ test("a stick's drift is measured once it is let go, as a number of its own", as
   // Reset traces measures it again, from where the stick rests now.
   await page.getByRole('button', { name: 'Reset traces' }).click();
   await expect(drift).toHaveText('0.9%');
+});
+
+test('Vibrate rumbles a pad the engine can, and warns before switching a Bluetooth Sony pad', async ({
+  page,
+  context
+}) => {
+  /** A declaration with the rumble its caps say. */
+  const rumbling = (declaration: Record<string, unknown>, rumble: string) => ({
+    ...declaration,
+    caps: { ...(declaration.caps as Record<string, unknown>), rumble }
+  });
+  const vibrate = (on: Page) =>
+    on.locator('#stage .pad-tools').getByRole('button', { name: 'Vibrate' });
+  const failed = (on: Page) => on.locator('#stage .pad-tools [role="status"]');
+  const rumbles = (on: Page) => on.evaluate(() => (window as unknown as Fakes).fakeEngine.rumbles);
+  const refuse = (on: Page, refused: boolean) =>
+    on.evaluate((refused) => {
+      (window as unknown as Fakes).fakeEngine.refuseRumbles = refused;
+    }, refused);
+  const NOT_TAKEN = 'The controller did not take the rumble. Try again, or reconnect it.';
+
+  // An XInput pad the engine rumbles: both motors at 0.8 for half a second.
+  await fakeEngine(page, rumbling(xinputDevice(), 'write'));
+  await waitForEngine(page);
+  await expect(vibrate(page)).toHaveAttribute('aria-disabled', 'false');
+  await vibrate(page).click();
+  await expect
+    .poll(() => rumbles(page))
+    .toEqual([
+      {
+        type: 'rumble',
+        req: expect.any(Number),
+        id: 1,
+        strong: 52428,
+        weak: 52428,
+        durationUs: 500000
+      }
+    ]);
+  await expect(failed(page)).toBeEmpty();
+
+  // One the pad does not take is said beside Vibrate, until one does.
+  await refuse(page, true);
+  await vibrate(page).click();
+  await expect(failed(page)).toHaveText(NOT_TAKEN);
+  await expect(failed(page)).toBeVisible();
+  await expect(vibrate(page)).toHaveAccessibleDescription(NOT_TAKEN);
+  await refuse(page, false);
+  await vibrate(page).click();
+  await expect(failed(page)).toBeEmpty();
+  await expect(vibrate(page)).not.toHaveAttribute('aria-describedby');
+
+  // One whose engine cannot rumble it says so.
+  const plain = await context.newPage();
+  await fakeEngine(plain, rumbling(xinputDevice(), 'none'));
+  await waitForEngine(plain);
+  await expect(vibrate(plain)).toHaveAttribute('aria-disabled', 'true');
+  await expect(vibrate(plain)).toHaveAccessibleDescription(
+    'PadBench cannot vibrate this controller yet.'
+  );
+
+  // A Bluetooth DualSense in its reduced mode is switched by the rumble, so the page asks first.
+  const sony = await context.newPage();
+  await fakeEngine(sony, rumbling(hidDevice(), 'after_switch'));
+  await sony.goto('/');
+  await expect(status(sony)).toHaveAttribute('data-engine', 'live');
+  await vibrate(sony).click();
+  // It names the pad, and says nothing of a browser's reading in the app, where none reads it.
+  const warning = sony.getByRole('dialog', { name: /^Switch .*DualSense.* to its full report\?$/ });
+  await expect(warning).toBeVisible();
+  await expect(warning).toContainText('A game running now sees the change too.');
+  await expect(warning).not.toContainText('browser');
+  await warning.getByRole('button', { name: 'Cancel' }).click();
+  await expect(warning).toBeHidden();
+  expect(await rumbles(sony)).toEqual([]);
+  // One it does not take after the warning is said beside Vibrate too.
+  await refuse(sony, true);
+  await vibrate(sony).click();
+  await warning.getByRole('button', { name: 'Switch and vibrate' }).click();
+  await expect(warning).toBeHidden();
+  await expect.poll(async () => (await rumbles(sony)).length).toBe(1);
+  await expect(failed(sony)).toHaveText(NOT_TAKEN);
 });
 
 test('a stick within its drift and wander of centre reads as at rest, on the stage, the drawing and the Sticks tab', async ({

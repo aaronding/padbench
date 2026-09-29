@@ -535,9 +535,17 @@ test('Vibrate rumbles a pad the browser can, and Light says why it waits', async
   await connect(page, [DUALSENSE, XBOX]);
   const toolbar = page.locator('#stage .pad-tools');
   const vibrate = toolbar.getByRole('button', { name: 'Vibrate' });
-  // The fakes have no actuator, as a browser without one.
+  // The fakes have no actuator, as a browser without one; advanced mode could rumble a DualSense,
+  // where the browser has WebHID.
+  const advanced = (await page.evaluate(() => 'hid' in navigator))
+    ? 'This browser cannot vibrate this controller itself. Advanced mode can.'
+    : 'This browser cannot vibrate this controller.';
   await expect(vibrate).toHaveAttribute('aria-disabled', 'true');
+  await expect(vibrate).toHaveAccessibleDescription(advanced);
+  // Advanced mode cannot read an Xbox pad, so for one the browser cannot rumble, that is all.
+  await tabs(page).nth(1).click();
   await expect(vibrate).toHaveAccessibleDescription('This browser cannot vibrate this controller.');
+  await tabs(page).nth(0).click();
 
   // The Xbox pad gets an actuator that lists the rumble among its effects, as Chrome gives one.
   await page.evaluate(() => {
@@ -581,7 +589,7 @@ test('Vibrate rumbles a pad the browser can, and Light says why it waits', async
   await expect(vibrate).toHaveAttribute('aria-disabled', 'false');
   await vibrate.click();
   await expect(vibrate).toHaveAttribute('aria-disabled', 'true');
-  await expect(vibrate).toHaveAccessibleDescription('This browser cannot vibrate this controller.');
+  await expect(vibrate).toHaveAccessibleDescription(advanced);
 
   const light = toolbar.getByRole('button', { name: 'Light' });
   await expect(light).toHaveAttribute('aria-disabled', 'true');

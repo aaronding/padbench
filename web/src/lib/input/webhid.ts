@@ -13,6 +13,10 @@ import { webHid, type HID, type HIDDevice, type HIDDeviceFilter } from './hid/we
 /** What tells one model from another, when a device's own object cannot be compared. */
 type Model = Pick<DeviceInfo, 'vendor' | 'product' | 'name'>;
 
+/** How long a rumble waits for the worker's answer, in milliseconds: the reader first reads the
+ * pad's firmware report, once. */
+const RUMBLE_ANSWER_MS = 2000;
+
 export class WebHidSource implements InputSource {
   readonly kind = 'webhid';
 
@@ -37,6 +41,9 @@ export class WebHidSource implements InputSource {
   /** Set while a worker the page started in place of another has not said it is live, so the
    * source, live all along to the page, does not show as starting again. */
   #replacing = false;
+  /** Rumbles waiting for the worker's answer, by the number each was sent with. */
+  readonly #rumbles = new Map<number, (ok: boolean) => void>();
+  #nextReq = 0;
 
   start(sink: InputSink): void {
     this.#sink = sink;
@@ -60,6 +67,7 @@ export class WebHidSource implements InputSource {
     this.#forgotten = [];
     worker.onmessage = ({ data }: MessageEvent<WorkerMessage>) => {
       if (data.kind === 'no_webhid') return this.#fallBack();
+      if (data.kind === 'rumbled') return this.#rumbles.get(data.req)?.(data.ok);
       if (data.kind === 'status' && this.#replacing) {
         if (data.status === 'starting') return;
         this.#replacing = false;
@@ -80,8 +88,8 @@ export class WebHidSource implements InputSource {
   stop(): void {
     if (this.#stopped) return;
     this.#stopped = true;
-    this.#endWorker();
-    this.#reader?.stop();
+    this.#endWorker(true);
+    void this.#reader?.stop();
   }
 
   /**
@@ -129,7 +137,30 @@ export class WebHidSource implements InputSource {
     this.#command({ kind: 'enhance', device });
   }
 
-  #command(message: Exclude<PageMessage, { kind: 'start' }>): void {
+  /**
+   * Rumbles a pad advanced mode reads, both motors from 0 to 1, for `durationMs`, which the reader
+   * ends itself. Resolves with whether the pad took it: false for a pad the reader cannot rumble,
+   * or when no answer came in time. A pad whose `capabilities.rumble` is `after_switch` is
+   * switched to its full report by it, so only after the user has read the warning and asked.
+   */
+  rumble(device: DeviceId, strong: number, weak: number, durationMs: number): Promise<boolean> {
+    if (!this.#worker) {
+      return this.#reader?.rumble(device, strong, weak, durationMs) ?? Promise.resolve(false);
+    }
+    const req = this.#nextReq++;
+    return new Promise((resolve) => {
+      const done = (ok: boolean) => {
+        clearTimeout(timer);
+        this.#rumbles.delete(req);
+        resolve(ok);
+      };
+      const timer = setTimeout(() => done(false), RUMBLE_ANSWER_MS);
+      this.#rumbles.set(req, done);
+      this.#post({ kind: 'rumble', req, device, strong, weak, durationMs });
+    });
+  }
+
+  #command(message: Exclude<PageMessage, { kind: 'start' | 'rumble' }>): void {
     if (this.#worker) return this.#post(message);
     switch (message.kind) {
       case 'rescan':
@@ -139,7 +170,7 @@ export class WebHidSource implements InputSource {
       case 'enhance':
         return void this.#reader?.enhance(message.device);
       case 'stop':
-        return this.#reader?.stop();
+        return void this.#reader?.stop();
     }
   }
 
@@ -153,14 +184,16 @@ export class WebHidSource implements InputSource {
     if (!this.#stopped) this.#readHere();
   }
 
-  /** Ends the worker, and disconnects every device it had delivered. */
-  #endWorker(): void {
+  /** Ends the worker, and disconnects every device it had delivered. `drain` lets it stop its
+   * pads first, the stop of any rumble among them, and end itself. */
+  #endWorker(drain = false): void {
     const worker = this.#worker;
     if (!worker) return;
     this.#worker = undefined;
     worker.onmessage = null;
     worker.onerror = null;
-    worker.terminate();
+    if (drain) worker.postMessage({ kind: 'stop' } satisfies PageMessage);
+    else worker.terminate();
     const t = Math.round(performance.now() * 1000);
     for (const id of this.#fromWorker.keys()) this.#sink?.disconnected(id, t);
     this.#fromWorker.clear();

@@ -3,9 +3,10 @@
   backdrop come from the browser (docs/plan.md, Dialogs). It is a see-through pane over the
   blurred screen, which switches on and off like an old screen: on, a point grows to a bright line
   and the line opens to the pane, in a quarter of a second, as scan lines fade; off, the same in
-  reverse. The motion is drawn with keyframes, since the minimum browsers lack @starting-style. The close button, Escape and a press on the backdrop ask `onclose` to close
-  it, which the screen does by going back in history (see dialogs.ts); `open` turning false, as
-  it does on Back, closes it at once. The app shows it in its own window, never a new one; on a
+  reverse. The motion is drawn with keyframes, since the minimum browsers lack @starting-style.
+  The close button, Escape, a press on the backdrop and the buttons at its foot, which are given
+  the same way out, ask `onclose` to close it, which the screen does by going back in history
+  (see dialogs.ts); `open` turning false, as it does on Back, closes it at once. The app shows it in its own window, never a new one; on a
   phone it fills the screen.
 -->
 <script lang="ts">
@@ -32,7 +33,8 @@
     name: string;
     wide?: boolean;
     children: Snippet;
-    foot?: Snippet;
+    /** Its buttons, given its way out, which plays before `onclose` is asked. */
+    foot?: Snippet<[() => void]>;
   } = $props();
 
   const id = $props.id();
@@ -118,7 +120,7 @@
       </div>
       {#if foot}
         <div class="foot">
-          {@render foot()}
+          {@render foot(leave)}
         </div>
       {/if}
     </div>

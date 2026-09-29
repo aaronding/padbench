@@ -8,6 +8,7 @@ import type { Pathname } from '$app/types';
 import { goto, pushState } from '$app/navigation';
 import { resolve } from '$app/paths';
 import type { Page } from '@sveltejs/kit';
+import type { DeviceId } from '$lib/input/contract';
 import { localizeHref } from '$lib/paraglide/runtime';
 
 /** The dialogs with an address of their own. */
@@ -15,7 +16,7 @@ export const ROUTED = ['about', 'privacy'] as const;
 export type RoutedDialog = (typeof ROUTED)[number];
 
 /** The dialogs opened by shallow routing. */
-export type ShallowDialog = 'feedback' | 'source' | 'motions' | 'app' | 'settings';
+export type ShallowDialog = 'feedback' | 'source' | 'motions' | 'app' | 'settings' | 'switch';
 
 export type DialogName = RoutedDialog | ShallowDialog;
 
@@ -26,15 +27,21 @@ export function openDialogOf(page: Page): DialogName | undefined {
 }
 
 /** Opens a dialog. A routed one is a navigation to its address, marked as opened from the tester
- * so closing it goes back rather than forward. */
-export function openDialog(name: DialogName): void {
+ * so closing it goes back rather than forward. A shallow one can be about a `device`, as the
+ * Bluetooth Sony warning is. */
+export function openDialog(name: DialogName, device?: DeviceId): void {
   if ((ROUTED as readonly string[]).includes(name)) {
     void goto(resolve(localizeHref(`/${name}`) as Pathname), {
       state: { fromTester: true },
       noScroll: true
     });
   } else {
-    pushState('', { dialog: name as ShallowDialog });
+    pushState(
+      '',
+      device === undefined
+        ? { dialog: name as ShallowDialog }
+        : { dialog: name as ShallowDialog, device }
+    );
   }
 }
 

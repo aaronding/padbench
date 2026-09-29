@@ -14,7 +14,8 @@ import type {
   SourceStatus
 } from '../contract';
 
-/** From the worker to the page: a sink call, or that its workers have no WebHID. */
+/** From the worker to the page: a sink call, that its workers have no WebHID, or whether the pad
+ * took a rumble the page asked for by `req`. */
 export type WorkerMessage =
   | { kind: 'connected' | 'changed'; device: DeviceInfo; state: DeviceState }
   | { kind: 'input'; batch: InputBatch }
@@ -22,14 +23,23 @@ export type WorkerMessage =
   | { kind: 'gap'; gap: InputGap }
   | { kind: 'disconnected'; device: DeviceId; t: Micros }
   | { kind: 'status'; status: SourceStatus }
-  | { kind: 'no_webhid' };
+  | { kind: 'no_webhid' }
+  | { kind: 'rumbled'; req: number; ok: boolean };
 
 /** From the page to the worker. `start` carries the page's time origin, for converting times,
- * and the first device id the worker may use. */
+ * and the first device id the worker may use; `rumble` a number the answer carries back. */
 export type PageMessage =
   | { kind: 'start'; timeOrigin: number; firstId: number }
   | { kind: 'rescan' | 'stop' }
-  | { kind: 'forget' | 'enhance'; device: DeviceId };
+  | { kind: 'forget' | 'enhance'; device: DeviceId }
+  | {
+      kind: 'rumble';
+      req: number;
+      device: DeviceId;
+      strong: number;
+      weak: number;
+      durationMs: number;
+    };
 
 /** A sink that posts every call as a message, transferring raw reports' buffers. */
 export function postingSink(
@@ -69,6 +79,7 @@ export function deliver(message: WorkerMessage, sink: InputSink): void {
     case 'status':
       return sink.status('webhid', message.status);
     case 'no_webhid':
+    case 'rumbled':
       return;
   }
 }
