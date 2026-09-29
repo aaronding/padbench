@@ -63,13 +63,15 @@ describe('StickTrace', () => {
     expect(trace.covered()).toBe(1);
   });
 
-  it('measures where the stick rests once it springs back', () => {
+  it('measures where the stick rests once it springs back, and reads it as at rest there', () => {
     const trace = new StickTrace();
     trace.sample(0.9, 0, 0);
     trace.sample(0.04, 0.03, 10_000);
     const now = 10_000 + STILL_US + 100_000;
     expect(trace.drift(now)).toBeCloseTo(0.05);
     expect(trace.rest(now)?.releases).toBe(1);
+    expect(trace.atRest(0.04, 0.03, now)).toBe(true);
+    expect(trace.atRest(0.06, 0, now)).toBe(false);
     trace.reset();
     expect(trace.covered()).toBe(0);
     expect(trace.rest(now)?.releases).toBe(0);

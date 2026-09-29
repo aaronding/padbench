@@ -967,6 +967,85 @@ test("a stick's drift is measured once it is let go, as a number of its own", as
   await expect(drift).toHaveText('0.9%');
 });
 
+test('a stick within its drift and wander of centre reads as at rest, on the stage, the drawing and the Sticks tab', async ({
+  page
+}) => {
+  await fakeEngine(page);
+  await waitForEngine(page);
+  const move = (values: number[]) =>
+    page.evaluate((values) => (window as unknown as Fakes).fakeEngine.move(values), values);
+  const live = page.locator('[data-stick-circle="left"] [data-live]');
+  await openTab(page, 'Sticks');
+
+  // Pushed and let go, it rests a little off centre, and reads as at rest once its drift is known.
+  await move([32767, 0, 0, 0, 0, 0]);
+  await move([1300, -900, 0, 0, 0, 0]);
+  await expect(page.locator('[data-stick-circle="left"] [data-drift]')).toHaveText('4.8%');
+  await expect(live).toHaveText('At rest');
+  await expect(axisValue(page, 'leftx')).toHaveText('At rest');
+  await expect(axisValue(page, 'lefty')).toHaveText('At rest');
+
+  // Let go again further off centre, past where the drawing's stick would light as moved: its
+  // drift grows to take it in, and the drawing keeps it unlit.
+  const drawn = page.locator('.live-pad [data-stick="left"]');
+  await move([0, 32767, 0, 0, 0, 0]);
+  await expect(drawn).toHaveClass(/moved/);
+  await move([4000, -3000, 0, 0, 0, 0]);
+  await expect(page.locator('[data-stick-circle="left"] [data-drift]')).toHaveText('15.3%');
+  await expect(axisValue(page, 'leftx')).toHaveText('At rest');
+  await expect(drawn).not.toHaveClass(/moved/);
+
+  // Pushed past where it reads as at rest, it reads its values again, and lights.
+  await move([8000, 0, 0, 0, 0, 0]);
+  await expect(axisValue(page, 'leftx')).toHaveText('24.4% (8000)');
+  await expect(axisValue(page, 'lefty')).toHaveText('0% (0)');
+  await expect(live).toHaveText('x 24.4% y 0%');
+  await expect(drawn).toHaveClass(/moved/);
+  // The right stick has only read centre, so it has no drift to rest within.
+  await expect(axisValue(page, 'rightx')).toHaveText('0% (0)');
+});
+
+test("the readout's numbers change at most ten times a second, while the dot follows the stick", async ({
+  page
+}) => {
+  await fakeGamepads(page);
+  await connectGamepad(page);
+  await openTab(page, 'Sticks');
+  await expect(axisValue(page, 'leftx')).toHaveText('0% (0)');
+
+  // The stick moves every frame for a second, as a drifting one does, and the page counts how
+  // often the readout's number, the stick circle's and the dot change.
+  const counts = await page.evaluate(async () => {
+    const count = (selector: string, options: MutationObserverInit) => {
+      const counted = { n: 0 };
+      const observer = new MutationObserver((records) => (counted.n += records.length));
+      observer.observe(document.querySelector(selector)!, options);
+      return { counted, observer };
+    };
+    const text = { characterData: true, childList: true, subtree: true };
+    const watched = [
+      count('[data-axis="leftx"] .value', text),
+      count('[data-stick-circle="left"] [data-live]', text),
+      count('.readout [data-stick="left"] .across', { attributeFilter: ['style'] })
+    ];
+    const start = performance.now();
+    for (let k = 0; performance.now() - start < 1000; k++) {
+      (window as unknown as Fakes).fakePad.tilt(0, 0.3 + (k % 50) / 100);
+      await new Promise((done) => requestAnimationFrame(done));
+    }
+    return watched.map(({ counted, observer }) => {
+      counted.n += observer.takeRecords().length;
+      observer.disconnect();
+      return counted.n;
+    });
+  });
+  const [value, circle, dot] = counts;
+  expect(value).toBeGreaterThan(0);
+  expect(value).toBeLessThanOrEqual(11);
+  expect(circle).toBeLessThanOrEqual(11);
+  expect(dot).toBeGreaterThan(value);
+});
+
 test('the drawing keeps its size and place while the readouts around it change', async ({
   page
 }) => {

@@ -1221,7 +1221,12 @@ widths, and with each source; this section is what it settled.
   the page's edges, in a browser or the app.
 - **Still while it reads.** The drawing's size comes from the window alone: the stick circles
   have a fixed width and the tiles a fixed height, whatever their numbers say, so a press or a
-  moving stick never resizes or moves the drawing.
+  moving stick never resizes or moves the drawing. Nor do the numbers flicker: a resting stick
+  that drifts, as a DualSense's does, moves a little every frame, and numbers changing sixty times
+  a second cannot be read. So the numbers that follow the sticks and triggers, in the stick
+  circles, the trigger meters and the Sticks tab, change at most ten times a second, while the
+  dots and fills follow every sample; and a stick within its drift and three times its typical
+  wander of centre reads "At rest", and its gate ring on the drawing stays unlit (see The stage).
 - **Three widths.** From 45em the details panel is docked beside the stage, level with it;
   below 75em it is narrower. The panel's button, at the top bar's end, hides it, giving the stage
   its column, and shows it again; the panel has no close button of its own. Below 45em is the
@@ -1693,10 +1698,11 @@ rest of the tester (see Milestones).
   trail through where it was in the last 150 ms, so a swipe reads as a swipe. It shows wherever
   the source reads touch: advanced mode and the app, not the Gamepad API. A click of the touchpad
   lights it as any button.
-- **Moved is not clicked.** A stick or lever off centre (past the deadzone) takes the class
-  `moved`, which lights a stick's gate ring and leaves the knob unlit; a stick click lights the
-  knob itself. Both can show at once. The lever has no click, so moving it lights its ball's
-  border.
+- **Moved is not clicked.** A stick or lever off centre takes the class `moved`: a stick past a
+  tenth of its travel, or past its drift and three times its typical wander where that is
+  further, since within them it reads as at rest (see The stage). It lights a stick's gate ring
+  and leaves the knob unlit; a stick click lights the knob itself. Both can show at once. The
+  lever has no click, so moving it lights its ball's border.
 - **The lever's directions are four bars around its gate,** each lit on its own, as the stick
   reports them: a diagonal lights two bars, and left and right held together light both, which
   the SOCD check needs to see.
@@ -2265,12 +2271,9 @@ keeps up with every step, tested locally and not released.
 - [ ] The rest of sf6-input-check's tester, once the screen places it: the SOCD check (see
       Multi-mode boards), the shortest press, and the count of inputs seen.
 - [x] The motion check (see Hidden things).
-- [ ] A steady axes readout. A resting stick that drifts, as a DualSense's did in testing, moves
-      its values a little every frame, and numbers changing sixty times a second flicker rather
-      than read. The dot keeps following every sample, but the numbers change at most about ten
-      times a second, and a stick at rest within its drift shows as at rest, with the drift
-      itself measured and shown once as a number of its own (see the drift component above),
-      rather than as a percentage that never settles.
+- [x] A steady axes readout (see Layout): the dots follow every sample, the numbers change at
+      most ten times a second, and a stick within its drift and three times its typical wander
+      reads as at rest, with the drift shown once as a number of its own (see The stage).
 - [ ] The rest of the Gamepad API source: browser quirks, tested by faking `getGamepads()`
       snapshots with `addInitScript`; `Gamepad.timestamp` once its unit is checked; and a
       `buttonChanges` interval measured rather than assumed.
