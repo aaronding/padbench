@@ -1244,22 +1244,22 @@ widths, and with each source; this section is what it settled.
 
 - **The logo and the name** (see Logo and name), and the logo alone on a phone, set apart from
   the tabs by a short divider, since the tabs are the pads' and the name is padbench's.
-- **A tab for each controller:** its number, its short name (its name without the generic words
-  at its end, "Wireless Controller" and the like, so a DualSense is "DualSense", unless too little
-  would be left), with the full name in its tooltip, a chip mark when advanced mode reads it,
-  and its lamp, which lights while any of its controls is held. Up to four tabs from 75em and two
-  below, then "+N" for the rest, whose menu lists them and whose lamp lights when any of them is
-  pressed, then All, which draws every controller at once: four squares, named with the count
-  ("All 2") for screen readers and in its tooltip, and shown only while there is more than one. The website shows up
-  to four controllers, the most a browser reports; the app shows every one the engine finds.
-  **What is shown follows the presses,** in every layout, unless "Select the controller you
-  press", in the "+N" menu, is turned off: a press on another controller chooses it, and presses
-  on two within two seconds of each other mean both are in use, so All draws them all, and stays
-  until the player chooses one or one is left. When a controller goes and one is left, that one
-  is chosen. The menu also adds a controller in advanced mode (see WebHID), so while every
-  controller fits it stays, as "+". The chosen tab's name is never shortened; the others' shorten
-  with an ellipsis when room runs out. On a phone every controller has a tab, which shows only
-  its number, its mark and its lamp, with its name for screen readers and in its tooltip.
+- **A tab for each controller:** its number, its short name (its name without the generic words at
+  its end, "Wireless Controller" and the like, so a DualSense is "DualSense", unless too little
+  would be left), with the full name in its tooltip, a chip mark when advanced mode reads it, and
+  its lamp, which lights while any of its controls is held. Up to four tabs from 75em and two below,
+  then "+N" for the rest, whose menu lists them and whose lamp lights when any of them is pressed,
+  then All, which draws every controller at once: four squares, named with the count ("All 2") for
+  screen readers and in its tooltip, and shown only while there is more than one. The website shows
+  up to four controllers, the most a browser reports; the app shows every one the engine finds.
+  **What is shown follows the presses,** in every layout: a press on another controller chooses it,
+  and presses on two within two seconds of each other mean both are in use, so All draws them all,
+  and stays until the player chooses one or one is left. When a controller goes and one is left,
+  that one is chosen. Where the browser has WebHID, the menu also adds a controller in advanced mode
+  (see WebHID), so there it stays, as "+", while every controller fits. The chosen tab's name is
+  never shortened; the others' shorten with an ellipsis when room runs out. On a phone every
+  controller has a tab, which shows only its number, its mark and its lamp, with its name for screen
+  readers and in its tooltip.
 - **Keyboard mode's toggle** (see Keyboard source) ends the row of tabs, and for now shows only
   with the debugging details (see Open decisions). On, the keyboard is a controller like any
   other, with a tab of its own, chosen as it comes; its key mapping, and in a browser its test

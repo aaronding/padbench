@@ -1,10 +1,10 @@
 // What the screen shows, apart from what the controllers report (docs/plan.md, The screen): the
-// chosen controller, or all of them at once, which follow the presses unless the player turns that
-// off; the details panel, where it opens over the stage; the phone's section; the controller
-// models, by which each device is recognised; and each device's layout and label set, as
-// recognising it proposes them or as the player chose them, and the player's answer to "Which pad
-// is this?", remembered per device key and the name the pad reports, or for a pad that reports
-// neither ids nor a name, only while it is connected.
+// chosen controller, or all of them at once, which follow the presses; the details panel, where it
+// opens over the stage; the phone's section; the controller models, by which each device is
+// recognised; and each device's layout and label set, as recognising it proposes them or as the
+// player chose them, and the player's answer to "Which pad is this?", remembered per device key
+// and the name the pad reports, or for a pad that reports neither ids nor a name, only while it
+// is connected.
 
 import { createContext } from 'svelte';
 import { UNKNOWN_KEY, type DeviceId, type DeviceInfo, type Micros } from '$lib/input/contract';
@@ -89,9 +89,6 @@ export class Screen {
   all = $state(false);
   /** Whether the chosen pad's other reading is drawn beside it (docs/plan.md, Comparison view). */
   compare = $state(false);
-  /** Whether presses choose what is shown ("Select the controller you press"), which is on until
-   * the player turns it off: see `pressed`. */
-  follow = $state(true);
   /** Whether the details panel is open, at the widths where it opens over the stage. */
   panelOpen = $state(true);
   /** The phone layout's section. */
@@ -261,14 +258,13 @@ export class Screen {
 
   /** A press on a shown controller: it is chosen, unless another was pressed within TOGETHER_US
    * before it, when every controller is shown at once, as two players are testing side by side.
-   * All stays until the player chooses one, or one is left. Nothing follows while `follow` is
-   * off. */
+   * All stays until the player chooses one, or one is left. */
   pressed(device: DeviceId, t: Micros, shown: readonly DeviceId[]): void {
     const together = [...this.#pressedAt].some(
       ([other, at]) => other !== device && shown.includes(other) && t - at < TOGETHER_US
     );
     this.#pressedAt.set(device, t);
-    if (!this.follow || !shown.includes(device)) return;
+    if (!shown.includes(device)) return;
     if (together) this.showAll();
     else if (!this.all) this.choose(device);
   }
