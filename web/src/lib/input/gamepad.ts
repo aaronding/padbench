@@ -201,6 +201,30 @@ function readAxis(pad: Gamepad, source: number): number {
 /** Vibrate's rumble through the Gamepad API: both motors, half a second. */
 const RUMBLE = { duration: 500, startDelay: 0, strongMagnitude: 0.8, weakMagnitude: 0.8 };
 
+/** A pad's actuator as browsers give it, beyond TypeScript's types: the effects it can play, which
+ * Chrome lists from version 126 as the spec does; Safari's check for one; and the type older
+ * Chrome gives instead. A browser that cannot rumble a pad at all, as Chrome on Windows cannot a
+ * DualSense, gives it no actuator. */
+export interface Actuator {
+  readonly effects?: readonly string[];
+  readonly type?: string;
+  canPlayEffectType?(type: string): boolean;
+  playEffect?(type: 'dual-rumble', params: typeof RUMBLE): Promise<string>;
+}
+
+/** Whether an actuator can play the dual rumble: by the effects it lists, where it lists them; by
+ * asking, where it can be asked; and otherwise by its type, where it has one. */
+export function canRumble(
+  actuator: Actuator | null | undefined
+): actuator is Actuator & Required<Pick<Actuator, 'playEffect'>> {
+  if (typeof actuator?.playEffect !== 'function') return false;
+  if (Array.isArray(actuator.effects)) return actuator.effects.includes('dual-rumble');
+  if (typeof actuator.canPlayEffectType === 'function') {
+    return actuator.canPlayEffectType('dual-rumble');
+  }
+  return actuator.type === undefined || actuator.type === 'dual-rumble';
+}
+
 /** The Gamepad API source, for what the page asks of a pad, such as Vibrate. */
 export const [getGamepad, setGamepad] = createContext<GamepadSource>();
 
@@ -212,6 +236,8 @@ export class GamepadSource implements InputSource {
   #pads = new Map<number, Pad>();
   #counter = 0;
   #frame = 0;
+  /** The pads the browser refused to rumble. */
+  readonly #refused = new Set<DeviceId>();
   /** When the page was hidden: the browser stops animation frames, so input is not read. */
   #hiddenAt: Micros | undefined;
 
@@ -311,20 +337,30 @@ export class GamepadSource implements InputSource {
     return undefined;
   }
 
-  /** Whether the browser can rumble a pad: Chrome and Edge can, through `vibrationActuator`. */
-  canVibrate(id: DeviceId): boolean {
-    return typeof this.#gamepadOf(id)?.vibrationActuator?.playEffect === 'function';
+  #actuatorOf(id: DeviceId): Actuator | null | undefined {
+    return this.#gamepadOf(id)?.vibrationActuator as Actuator | null | undefined;
   }
 
-  /** Rumbles a pad, if the browser can. Resolves to whether it did. */
+  /** Whether the browser can rumble a pad, as far as its actuator says, and it has not refused
+   * to since it connected. */
+  canVibrate(id: DeviceId): boolean {
+    return !this.#refused.has(id) && canRumble(this.#actuatorOf(id));
+  }
+
+  /** Rumbles a pad, if the browser can. Resolves to whether it did. A pad the browser refuses,
+   * with `not-supported` or `invalid-parameter` or by rejecting, counts as one it cannot rumble
+   * from then on; one whose rumble another effect cut short, `preempted`, still can. */
   async vibrate(id: DeviceId): Promise<boolean> {
-    const actuator = this.#gamepadOf(id)?.vibrationActuator;
-    if (typeof actuator?.playEffect !== 'function') return false;
+    const actuator = this.#actuatorOf(id);
+    if (!this.canVibrate(id) || !canRumble(actuator)) return false;
     try {
-      return (await actuator.playEffect('dual-rumble', RUMBLE)) === 'complete';
+      const result = await actuator.playEffect('dual-rumble', RUMBLE);
+      if (result === 'complete' || result === 'preempted') return true;
     } catch {
-      return false;
+      // Refused, as below.
     }
+    this.#refused.add(id);
+    return false;
   }
 
   #connect(gamepad: Gamepad, t: Micros, announced: boolean): void {

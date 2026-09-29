@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { InputSink } from './contract';
-import { GamepadSource, parseGamepadId } from './gamepad';
+import { GamepadSource, canRumble, parseGamepadId } from './gamepad';
 
 // The Gamepad API faked in Node: navigator.getGamepads() returns snapshots the test controls,
 // animation frames run when the test says so, and performance.now() is the test's clock.
@@ -343,5 +343,34 @@ describe('parseGamepadId', () => {
     ['', {}]
   ])('reads %j', (id, identity) => {
     expect(parseGamepadId(id)).toEqual(identity);
+  });
+});
+
+describe('canRumble', () => {
+  const play = () => Promise.resolve('complete');
+
+  it('goes by the effects an actuator lists, where it lists them, as Chrome does', () => {
+    expect(canRumble({ type: 'dual-rumble', effects: ['dual-rumble'], playEffect: play })).toBe(
+      true
+    );
+    expect(canRumble({ type: 'dual-rumble', effects: [], playEffect: play })).toBe(false);
+  });
+
+  it('asks an actuator that can be asked, as Safari does', () => {
+    expect(canRumble({ canPlayEffectType: (t) => t === 'dual-rumble', playEffect: play })).toBe(
+      true
+    );
+    expect(canRumble({ canPlayEffectType: () => false, playEffect: play })).toBe(false);
+  });
+
+  it('goes by the type otherwise, as older Chrome gives it', () => {
+    expect(canRumble({ type: 'dual-rumble', playEffect: play })).toBe(true);
+    expect(canRumble({ type: 'vibration', playEffect: play })).toBe(false);
+  });
+
+  it('refuses a pad with no actuator, or one that cannot play', () => {
+    expect(canRumble(null)).toBe(false);
+    expect(canRumble(undefined)).toBe(false);
+    expect(canRumble({ type: 'dual-rumble' })).toBe(false);
   });
 });

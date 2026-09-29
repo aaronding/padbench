@@ -1300,7 +1300,9 @@ as the choice it shows where the browser can size it so (`field-sizing`), not it
 own letters, one option for each label set ("Pad · PlayStation"), grouped under the layout.
 Then Vibrate and Light, the light test, each shown where it cannot run, with the reason as its
 tooltip and description: Vibrate rumbles a pad through the Gamepad API where the browser gives it
-an actuator, and comes to advanced mode and the app with their writes, as the light test does.
+an actuator that lists the dual rumble among its effects, and takes a pad the browser refuses to
+rumble as one it cannot; it comes to advanced mode and the app with their writes, as the light
+test does.
 On a phone Vibrate and Light keep only their icons, with their names in their tooltips and for
 screen readers.
 
