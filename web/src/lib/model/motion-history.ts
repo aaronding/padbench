@@ -41,15 +41,28 @@ export class MotionHistory {
     return this.#values[((this.#next - 1 + CAPACITY) % CAPACITY) * STRIDE];
   }
 
-  /** Calls `visit` with each reading from `from` on, oldest first: its time and its six values,
-   * gyro x, y, z then accel x, y, z, in a view that is reused, so read it at once. */
-  forEach(from: Micros, visit: (t: Micros, values: Float64Array) => void): void {
+  /**
+   * The readings from `from` on, over `span`, gathered into `count` columns of time, as a trace
+   * `count` pixels wide shows them: for each column and each of the six values, gyro x, y, z then
+   * accel x, y, z, the lowest into `low` and the highest into `high`, at `column * 6 + value`, or
+   * NaN in a column no reading fell in. One pass, and nothing allocated, however fast the pad.
+   */
+  columns(from: Micros, span: Micros, count: number, low: Float64Array, high: Float64Array): void {
+    low.fill(NaN, 0, count * 6);
+    high.fill(NaN, 0, count * 6);
+    const values = this.#values;
     const first = (this.#next - this.#count + CAPACITY) % CAPACITY;
     for (let i = 0; i < this.#count; i++) {
       const at = ((first + i) % CAPACITY) * STRIDE;
-      const t = this.#values[at];
+      const t = values[at];
       if (t < from) continue;
-      visit(t, this.#values.subarray(at + 1, at + STRIDE));
+      const base = Math.min(count - 1, Math.floor(((t - from) / span) * count)) * 6;
+      for (let v = 0; v < 6; v++) {
+        const value = values[at + 1 + v];
+        // A comparison with NaN is false, so the column's first reading sets both.
+        if (!(low[base + v] <= value)) low[base + v] = value;
+        if (!(high[base + v] >= value)) high[base + v] = value;
+      }
     }
   }
 }
