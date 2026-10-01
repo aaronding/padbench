@@ -980,6 +980,32 @@ test("a stick's drift is measured once it is let go, as a number of its own", as
   await expect(drift).toHaveText('0.9%');
 });
 
+test('a drift past 10% reads High in the Sticks tab, once two releases agree on it', async ({
+  page
+}) => {
+  await fakeEngine(page);
+  await waitForEngine(page);
+  const move = (values: number[]) =>
+    page.evaluate((values) => (window as unknown as Fakes).fakeEngine.move(values), values);
+  await openTab(page, 'Sticks');
+  const drift = page.locator('[data-stick-numbers="left"] [data-drift]');
+  const high = page.locator('[data-stick-numbers="left"] [data-drift-high]');
+
+  // One release far off centre is a figure, not yet a fault: it may have been a thumb.
+  await move([32767, 0, 0, 0, 0, 0]);
+  await move([4000, -3000, 0, 0, 0, 0]);
+  await expect(drift).toHaveText('15.3%');
+  await expect(high).toHaveCount(0);
+
+  // A second that rests near it agrees, and the drift reads High, in words.
+  await move([0, 32767, 0, 0, 0, 0]);
+  await move([4100, -3000, 0, 0, 0, 0]);
+  await expect(drift).toHaveText('15.5%');
+  await expect(high).toHaveText('High');
+  // The stick circle on the stage keeps its figure alone.
+  await expect(page.locator('[data-stick-circle="left"] [data-drift]')).toHaveText('15.5%');
+});
+
 test('Vibrate rumbles a pad the engine can, and warns before switching a Bluetooth Sony pad', async ({
   page,
   context

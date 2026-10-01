@@ -19,7 +19,8 @@
 // as far as it would be kept. The drift is the furthest release, or the second furthest once
 // there are three, so one release onto a resting thumb stops deciding it once two others
 // disagree. So it can fall: when a first release takes over from an untouched stick, when a third
-// sets the furthest aside, and while the release going on settles. The stick reads as at rest
+// sets the furthest aside, and while the release going on settles. Once two releases agree on it,
+// resting within 2% of it or past it, a drift past 10% reads as high. The stick reads as at rest
 // within its drift and three times its typical wander of centre, the median over its releases,
 // and never past the quarter of its travel a still stick keeps within.
 //
@@ -43,6 +44,17 @@ const SPRUNG_FROM = 0.3;
 /** What a stretch drops from its end, and the least it must keep after that. */
 const LAG_US = 125_000;
 const LEAST_US = 150_000;
+/** How close two releases must rest for the drift to be agreed, and past what an agreed drift
+ * reads as high: a resting stick there reaches past the dead zone many games leave it. */
+export const DRIFT_AGREE = 0.02;
+export const DRIFT_HIGH = 0.1;
+
+/** Whether a stick's drift reads as high: agreed, and past `DRIFT_HIGH` as the screen shows it,
+ * to a tenth of a percent, so a drift marked High never reads as 10% itself. */
+export function driftHigh(rest: RestMeasure): boolean {
+  return rest.agreed && Math.round(rest.drift * 1000) > Math.round(DRIFT_HIGH * 1000);
+}
+
 /** The releases whose wander is remembered, for the typical wander. */
 const WANDER_KEPT = 32;
 
@@ -66,6 +78,9 @@ export interface RestMeasure {
   drift: number;
   /** Within this of centre it reads as at rest: its drift and three times its typical wander. */
   radius: number;
+  /** Whether two releases rest within `DRIFT_AGREE` of the drift or past it, so that one release
+   * alone does not decide it; always so from three, where the drift is the second furthest. */
+  agreed: boolean;
   /** How many releases it has made. */
   releases: number;
 }
@@ -195,7 +210,13 @@ export class RestTrace {
   readonly #going: Rest = { offset: 0, wander: 0 };
   readonly #sorted = new Float64Array(WANDER_KEPT + 1);
   /** What `measure` answers, written afresh by each call. */
-  readonly #measured = { latest: { offset: 0, wander: 0 }, drift: 0, radius: 0, releases: 0 };
+  readonly #measured = {
+    latest: { offset: 0, wander: 0 },
+    drift: 0,
+    radius: 0,
+    releases: 0,
+    agreed: false
+  };
 
   /** Takes a reading at `t`, normalised, with up negative. A row that comes after a later time
    * was asked for, as a batch after a stall does, counts from that time. */
@@ -246,6 +267,7 @@ export class RestTrace {
       measured.latest.wander = rest.wander;
       measured.drift = rest.offset;
       measured.radius = Math.min(STILL_WITHIN, rest.offset + 3 * rest.wander);
+      measured.agreed = false;
       return measured;
     }
     let furthest = this.#furthest;
@@ -260,6 +282,7 @@ export class RestTrace {
     measured.latest.offset = latest.offset;
     measured.latest.wander = latest.wander;
     measured.drift = releases >= 3 ? second : furthest;
+    measured.agreed = releases >= 2 && second >= measured.drift - DRIFT_AGREE;
     const wander = this.#typicalWander(counted ? going.wander : undefined);
     measured.radius = Math.min(STILL_WITHIN, measured.drift + 3 * wander);
     return measured;

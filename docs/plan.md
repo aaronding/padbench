@@ -1365,7 +1365,15 @@ screen readers.
   fall: when a first release takes over from an untouched stick, when a third sets the furthest
   aside, and while the release going on settles. Within its drift and three times its typical
   wander, the median over its releases, the stick reads as at rest, and never past the quarter of
-  its travel a still stick keeps within. Until its first release, a stick untouched since it
+  its travel a still stick keeps within. Once two releases agree on the drift, resting within 2%
+  of it or past it, a drift past 10% of travel reads **High** in the Sticks tab, in words, judged
+  on the figure shown to a tenth of a percent, so one that reads 10% never does: a stick resting
+  there reaches past the dead zone many games leave it (Microsoft's sample uses 10%,
+  DS4Windows 8%). A browser or the pad itself may apply a dead zone of its own and hide drift, so
+  a low figure is what reaches padbench, not a promise. Nothing is graded good, and besides
+  chatter, where it is counted, no other figure is graded: not the reach, the gate's roundness,
+  the polling rate or Seen, since testers disagree on every line and a squarish gate is often
+  meant. Until its first release, a stick untouched since it
   connected, or since Reset traces, which measures both again, stands in for one; and a stick
   that has only read centre has neither, since one that is not reading reads centre too: a dead
   axis, or one a browser declares and never fills. Readings are summed in 10 ms buckets, so a
@@ -1457,8 +1465,8 @@ Its tabs, in order:
   while open and gives the thinned stream back after. The Gamepad API gives none, and an XInput
   pad's state changes are not reports.
 - **Sticks:** for each stick, how far its reach along the edge is from round, how far it
-  reached, its rest and its drift; then each axis live, with ticks at the lowest and highest it
-  reached, and the triggers.
+  reached, its rest and its drift, marked High past 10% once two releases agree (see The stage);
+  then each axis live, with ticks at the lowest and highest it reached, and the triggers.
 - **Motion:** the motion view, which shows what the sensors read rather than only the tilt they
   imply. The larger 3D pad, turned as the controller is, carries the accelerometer as an arrow
   from its centre, its direction and its length in g: a pad at rest points it straight down at
