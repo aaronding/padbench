@@ -75,9 +75,20 @@ function capabilities(intervalUs: Micros): Capabilities {
 
 /** One animation frame at 60 Hz, the most common refresh rate, until the frames are measured. */
 const FIRST_INTERVAL_US = 16667;
-/** No browser hands the page a pad's state more often than this, however fast the screen: Chrome
- * and Firefox poll pads every 4 ms at best, and Safari sends them at most 120 times a second. */
-const BROWSER_READS_US = 4000;
+
+/**
+ * How often, at best, the browser hands the page a pad's state, however fast the screen: Chrome
+ * and Firefox poll pads every 4 ms; Safari sends them at most 120 times a second; and WebKitGTK,
+ * and Firefox on macOS up to 158, gather them into one burst every 50 ms.
+ */
+function browserReadsUs(webkit?: 'apple' | 'gtk'): Micros {
+  if (webkit === 'apple') return 8334;
+  if (webkit === 'gtk') return 50_000;
+  const agent = navigator.userAgent ?? '';
+  const firefox = /Firefox\/(\d+)/.exec(agent);
+  if (firefox && Number(firefox[1]) <= 158 && /Macintosh/.test(agent)) return 50_000;
+  return 4000;
+}
 /** A measured interval this far from the one declared, as a share, is declared anew. */
 const INTERVAL_CHANGE = 0.2;
 
@@ -303,6 +314,8 @@ export class GamepadSource implements InputSource {
   #hiddenAt: Micros | undefined;
   readonly #clock = new GamepadClock();
   readonly #frames = new FrameIntervals();
+  /** How often, at best, the browser hands over a pad's state. */
+  #browserUs = 0;
   /** How often pads are read, as declared to the sink. */
   #intervalUs = FIRST_INTERVAL_US;
 
@@ -319,6 +332,8 @@ export class GamepadSource implements InputSource {
       sink.status('gamepad', 'unavailable');
       return;
     }
+    this.#browserUs = browserReadsUs();
+    this.#intervalUs = Math.max(FIRST_INTERVAL_US, this.#browserUs);
     window.addEventListener('gamepadconnected', this.#onConnected);
     window.addEventListener('gamepaddisconnected', this.#onDisconnected);
     document.addEventListener('visibilitychange', this.#onVisibility);
@@ -409,7 +424,7 @@ export class GamepadSource implements InputSource {
   /** Declares every pad anew when the frames' measured interval, or the browser's own, if
    * longer, moved far from the one declared. */
   #measured(frameUs: Micros): void {
-    const intervalUs = Math.max(frameUs, BROWSER_READS_US);
+    const intervalUs = Math.max(frameUs, this.#browserUs);
     if (Math.abs(intervalUs - this.#intervalUs) <= this.#intervalUs * INTERVAL_CHANGE) return;
     this.#intervalUs = intervalUs;
     for (const pad of this.#pads.values()) {
@@ -462,7 +477,13 @@ export class GamepadSource implements InputSource {
 
   #connect(gamepad: Gamepad, t: Micros, announced: boolean): void {
     const { mapping, buttons, axes } = gamepad;
-    const identity = parseGamepadId(gamepad.id, { webkit: webKitOf({ buttons }) === 'apple' });
+    const webkit = webKitOf({ buttons });
+    const identity = parseGamepadId(gamepad.id, { webkit: webkit === 'apple' });
+    // WebKit is told apart only by its pads.
+    if (webkit) {
+      this.#browserUs = browserReadsUs(webkit);
+      this.#intervalUs = Math.max(this.#intervalUs, this.#browserUs);
+    }
     const layout = gamepadLayout({ mapping, buttons, axes }, identity.vendor);
     const id: DeviceId = `gamepad:${this.#counter++}`;
     const info: DeviceInfo = {

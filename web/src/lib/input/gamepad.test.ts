@@ -371,6 +371,52 @@ describe('GamepadSource', () => {
     source.stop();
   });
 
+  it.each([
+    [
+      'Firefox on macOS up to 158, which reads pads in a burst every 50 ms',
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:157.0) Gecko/20100101 Firefox/157.0',
+      true,
+      50_000
+    ],
+    [
+      'Firefox on macOS from 159',
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:159.0) Gecko/20100101 Firefox/159.0',
+      true,
+      4000
+    ],
+    [
+      'Safari, which sends pads at most 120 times a second',
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15',
+      false,
+      8334
+    ],
+    [
+      'WebKitGTK, which gathers them every 50 ms',
+      'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 Epiphany/605.1.15',
+      false,
+      50_000
+    ]
+  ])('declares no shorter interval than %s', (_, userAgent, touched, intervalUs) => {
+    vi.stubGlobal('navigator', { getGamepads: () => [...slots], userAgent });
+    const source = new GamepadSource();
+    source.start(sink);
+    const buttons = pad(0).buttons.map(({ pressed, value }) =>
+      touched ? { pressed, touched: false, value } : { pressed, value }
+    );
+    slots[0] = pad(0, { buttons });
+    gamepadEvent('gamepadconnected', slots[0]);
+    // A fast screen reads more often than the browser hands pads over.
+    for (let i = 0; i < 33; i++) frame(4);
+    const declared = [...of('connected'), ...of('changed')].map(
+      ([, device]) =>
+        (device as { capabilities: { buttonChanges: { intervalUs: number } } }).capabilities
+          .buttonChanges.intervalUs
+    );
+    expect(declared.at(-1)).toBe(intervalUs);
+    if (intervalUs > 16_667) expect(declared).toEqual([intervalUs]);
+    source.stop();
+  });
+
   it("times a change by the pad's timestamp once its unit is told", () => {
     const source = new GamepadSource();
     source.start(sink);
@@ -458,7 +504,7 @@ describe('GamepadSource', () => {
     ['Safari', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15', 'Example'],
     ['WebKitGTK', 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15', 'Example Gamepad']
   ])("names a pad as %s's WebKit writes its id", (_, userAgent, name) => {
-    vi.stubGlobal('navigator', { getGamepads: () => slots, userAgent });
+    vi.stubGlobal('navigator', { getGamepads: () => [...slots], userAgent });
     const source = new GamepadSource();
     source.start(sink);
     // WebKit's buttons, without `touched`.
