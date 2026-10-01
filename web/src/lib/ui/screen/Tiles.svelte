@@ -1,9 +1,5 @@
 <!--
-  The five tiles under the drawing (docs/plan.md, Tiles), each opening its tab in the details:
-    - Device: the controller's model, or failing one its name; its connection and ids, marked when
-      advanced mode reads it, and what a copied id presents it as; and "Which pad is this?" where
-      that is not settled, which the Device tab it opens asks. Its spec sheet joins it with spec
-      sheets (milestone 11);
+  The four tiles under the drawing (docs/plan.md, Tiles), each opening its tab in the details:
     - Chatter: how many bounces, and the latest, where the source reads often enough to see one;
       through the Gamepad API no figure, but the way to advanced mode where WebHID could read the
       pad, or "Not measurable here";
@@ -23,7 +19,6 @@
   import { getControllers } from '$lib/input/controllers.svelte';
   import { getWebHid } from '$lib/input/webhid';
   import { deviceLabel } from '$lib/model/labels';
-  import { modelName, NONE } from '$lib/model/models';
   import { hasNoMotion, motionUnits, tilt } from '$lib/model/motion';
   import { countsChatter } from '$lib/model/stats';
   import { m } from '$lib/paraglide/messages.js';
@@ -34,7 +29,7 @@
   import { LABEL_MARK } from '../control-glyph';
   import Icon from '../Icon.svelte';
   import Pad3D from '../Pad3D.svelte';
-  import { controlLabel, nameOf } from '../names';
+  import { controlLabel } from '../names';
   import { getScreen, type Tab } from './screen-state.svelte';
 
   /** The chosen controller; with none, the tiles wait, each with a dash. What follows reads it
@@ -52,7 +47,6 @@
     minimumFractionDigits: 1,
     signDisplay: 'negative'
   });
-  const hex = (n: number) => n.toString(16).padStart(4, '0');
 
   /** Now, in page microseconds, a second at a time, for how long ago the latest bounce was. */
   let now = $state(0);
@@ -66,28 +60,6 @@
   const drawn = $derived(screen.drawn(info));
   /** A control's label, by its id, as the drawing labels it. */
   const label = (id: string) => controlLabel(info, id, drawn);
-
-  const known = $derived(screen.recognise(info));
-  /** Whether the Device tab asks which pad this is: models fit and none is settled, or the pad
-   * reports nothing to find one by. */
-  const asks = $derived(
-    screen.models !== undefined &&
-      !known.model &&
-      screen.answer(info) !== NONE &&
-      !info.keyboard &&
-      (known.candidates.length > 0 || (info.name === undefined && info.vendor === undefined))
-  );
-  const busText = { usb: m.bus_usb, bluetooth: m.bus_bluetooth, dongle: m.bus_dongle } as const;
-  const ids = $derived.by(() => {
-    const parts: string[] = [];
-    const bus = info.bus === 'unknown' ? known.bus : info.bus;
-    if (known.presentsAs) parts.push(m.tile_presents_as({ name: known.presentsAs }));
-    if (bus) parts.push(busText[bus]());
-    if (info.vendor !== undefined && info.product !== undefined) {
-      parts.push(`${hex(info.vendor)}:${hex(info.product)}`);
-    }
-    return parts.join(' · ');
-  });
 
   const chatter = $derived.by(() => {
     void controller.version;
@@ -131,7 +103,7 @@
     return { kind: hasNoMotion(info) ? ('none' as const) : ('unread' as const) };
   });
 
-  const selected = (tab: Tab) => screen.panelOpen && screen.tab === tab;
+  const selected = (tab: Tab) => screen.panelShown && screen.tab === tab;
 </script>
 
 {#snippet title(tab: Tab, text: string)}
@@ -152,22 +124,6 @@
 {/snippet}
 
 {#if given}<div class="tiles">
-    <section class="tile cut device" class:selected={selected('device')} data-tile="device">
-      {@render title('device', m.tile_device())}
-      <div class="big">
-        {known.model ? modelName(known.model) : nameOf(controller, controllers)}
-      </div>
-      <div class="sub">
-        {#if asks}
-          <strong class="ask" data-ask="which-pad">{m.which_pad()}</strong>
-        {/if}
-        {ids || (asks ? '' : m.tile_device_unknown())}
-        {#if info.source === 'webhid'}
-          <span class="mark"><Icon name="hid" />{m.tile_advanced()}</span>
-        {/if}
-      </div>
-    </section>
-
     <section class="tile cut" data-tile="chatter">
       {@render title('timing', m.tile_chatter())}
       {#if !countsChatter(info.capabilities.buttonChanges)}
@@ -271,11 +227,11 @@
   </div>
 {:else}
   <div class="tiles" data-tiles-waiting>
-    {#each [m.tile_device(), m.tile_chatter(), m.tile_seen(), m.tile_rate(), m.tile_motion()] as text, i (i)}
-      <section class="tile cut" class:device={i === 0}>
+    {#each [m.tile_chatter(), m.tile_seen(), m.tile_rate(), m.tile_motion()] as text, i (i)}
+      <section class="tile cut">
         <span class="title">{text}</span>
         <div class="big waiting">—</div>
-        <div class="sub">{i === 0 ? m.tile_waiting() : ''}</div>
+        <div class="sub"></div>
       </section>
     {/each}
   </div>
@@ -286,7 +242,7 @@
     .tiles {
       grid-area: tiles;
       display: grid;
-      grid-template-columns: minmax(0, 1.7fr) repeat(3, minmax(0, 1fr)) minmax(0, 1.35fr);
+      grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.35fr);
       gap: 8px;
     }
 
@@ -405,23 +361,6 @@
       color: var(--text-muted);
     }
 
-    .ask {
-      color: var(--accent-text);
-    }
-
-    .mark {
-      display: inline-flex;
-      align-items: center;
-      gap: 3px;
-      color: var(--accent-text);
-      font-weight: 700;
-    }
-
-    .mark :global(.icon) {
-      inline-size: 13px;
-      block-size: 13px;
-    }
-
     /* Above the tile's own press, which opens its tab. */
     .offer {
       position: relative;
@@ -507,17 +446,13 @@
 
     @media (max-width: 74.99em) {
       .tiles {
-        grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr)) minmax(0, 1.3fr);
+        grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.3fr);
       }
     }
 
     @media (max-width: 44.99em) {
       .tiles {
         grid-template-columns: 1fr 1fr;
-      }
-
-      .device {
-        grid-column: 1 / -1;
       }
 
       .tile {

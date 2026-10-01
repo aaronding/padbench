@@ -1,11 +1,13 @@
 <!--
-  The stage (docs/plan.md, The stage): the chosen controller's drawing, as large as the stage
-  allows, with a stick circle on each side for a pad with sticks, the trigger meters beside the
-  triggers, the connection and battery below the pad, and the motion check's note on it; the five
-  tiles under it; and notices over its foot, one at a time. All draws every controller at once
-  instead. With no controller, it says what to do over an empty pad's outline, and where the
-  browser has WebHID offers to add one in advanced mode. On a phone it is the Overview, which
-  scrolls; with the details open there, only the drawing stays.
+  The stage (docs/plan.md, The stage): headed by the chosen controller's name, with its pad tools
+  at the heading's end, or under the name where the stage is narrow; its drawing, as large as the
+  stage allows, with a stick circle on each side for a pad with sticks, the trigger meters beside
+  the triggers, the connection and battery below the pad, and the motion check's note on it; the
+  four tiles under it; and notices over its foot, one at a time. All draws every controller at
+  once instead, each under a heading of its own that chooses it, and the stage has none. With no
+  controller, it says what to do over an empty pad's outline, and where the browser has WebHID
+  offers to add one in advanced mode. On a phone it is the Overview, which scrolls; with the
+  details open there, only the heading and the drawing stay.
 -->
 <script lang="ts">
   import type { SourceKind } from '$lib/input/contract';
@@ -23,6 +25,7 @@
   import TriggerMeters from '../TriggerMeters.svelte';
   import { circlesBelow } from './circles';
   import Notices from './Notices.svelte';
+  import PadName from './PadName.svelte';
   import PadTools from './PadTools.svelte';
   import { getScreen } from './screen-state.svelte';
   import Tiles from './Tiles.svelte';
@@ -116,12 +119,13 @@
       const gap = px(getComputedStyle(figure).rowGap);
       below = circlesBelow({
         width: element.clientWidth - px(style.paddingInlineStart) - px(style.paddingInlineEnd),
-        // The pad tools' bar takes its row above the drawing either way.
+        // The heading takes its row above the drawing either way.
         height:
           element.clientHeight -
           px(style.paddingBlockStart) -
           px(style.paddingBlockEnd) -
-          ((element.querySelector('.bar')?.getBoundingClientRect().height ?? 0) + px(style.rowGap)),
+          ((element.querySelector('.head')?.getBoundingClientRect().height ?? 0) +
+            px(style.rowGap)),
         columnGap: px(style.columnGap),
         rowGap: px(style.rowGap),
         tiles: tiles.getBoundingClientRect().height,
@@ -138,12 +142,18 @@
     // sticks are known.
     const observer = new ResizeObserver(measure);
     observer.observe(element);
-    for (const part of element.querySelectorAll('.bar, .tiles, .circle')) observer.observe(part);
+    for (const part of element.querySelectorAll('.head, .tiles, .circle')) observer.observe(part);
     return () => observer.disconnect();
   });
 
   /** Columns for every controller at once: about as many as rows. */
   const columns = $derived(Math.max(1, Math.ceil(Math.sqrt(devices.length))));
+
+  /** A drawing's heading in All: its controller is chosen, and the details panel comes back. */
+  function pick(c: Controller): void {
+    screen.choose(c.info.id);
+    screen.panelOpen = true;
+  }
 </script>
 
 <main
@@ -164,7 +174,7 @@
         {@const drawn = screen.drawn(controller.info)}
         <figure>
           <figcaption>
-            <button type="button" onclick={() => screen.choose(controller.info.id)}>
+            <button type="button" onclick={() => pick(controller)}>
               {devices.indexOf(controller) + 1}
               {nameOf(controller, controllers)}
             </button>
@@ -177,8 +187,9 @@
     </div>
   {:else if chosen}
     {@const drawn = screen.drawn(chosen.info)}
-    <!-- The pad's tools, in a small bar over the drawing. -->
-    <div class="bar">
+    <!-- The pad's name, which opens its Device tab, with its tools at the heading's end. -->
+    <div class="head">
+      <PadName controller={chosen} />
       <PadTools />
     </div>
     {#if twin}
@@ -261,7 +272,7 @@
       grid-template-columns: auto minmax(0, 1fr) auto;
       grid-template-rows: auto minmax(0, 1fr) auto;
       grid-template-areas:
-        'bar bar bar'
+        'head head head'
         'left draw right'
         'tiles tiles tiles';
       gap: 10px 14px;
@@ -355,18 +366,41 @@
       grid-area: tiles;
     }
 
-    /* The bar stands at the stage's start, as wide as what it holds. */
-    .bar {
-      grid-area: bar;
+    /* The name at the heading's start, the pad tools at its end; on a narrow stage, the name on
+       top, and the tools under it. */
+    .head {
+      grid-area: head;
       display: flex;
+      align-items: start;
+      justify-content: space-between;
+      gap: 6px 16px;
       min-inline-size: 0;
+    }
+
+    .head > :global(.pad-name) {
+      flex: 0 1 auto;
+    }
+
+    .head > :global(.pad-tools) {
+      flex: none;
+    }
+
+    @container (max-width: 40rem) {
+      .head {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .head > :global(.pad-tools) {
+        align-self: start;
+      }
     }
 
     /* The circles keep a stick's left on the left in every language: a right-to-left grid runs
        from the right, so its areas swap. */
     :global([dir='rtl']) .stage:not(.all) {
       grid-template-areas:
-        'bar bar bar'
+        'head head head'
         'right draw left'
         'tiles tiles tiles';
     }
@@ -474,7 +508,7 @@
       grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
       grid-template-rows: auto minmax(0, 1fr) auto auto;
       grid-template-areas:
-        'bar bar'
+        'head head'
         'draw draw'
         'left right'
         'tiles tiles';
@@ -492,7 +526,7 @@
 
     :global([dir='rtl']) .stage.below:not(.all) {
       grid-template-areas:
-        'bar bar'
+        'head head'
         'draw draw'
         'right left'
         'tiles tiles';
@@ -519,7 +553,7 @@
         grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
         grid-template-rows: auto;
         grid-template-areas:
-          'bar bar'
+          'head head'
           'draw draw'
           'left right'
           'tiles tiles';
@@ -547,7 +581,7 @@
 
       :global([dir='rtl']) .stage:not(.all) {
         grid-template-areas:
-          'bar bar'
+          'head head'
           'draw draw'
           'right left'
           'tiles tiles';
@@ -555,7 +589,7 @@
 
       .stage[data-section='details'] {
         grid-template-areas:
-          'bar bar'
+          'head head'
           'draw draw';
         overflow: hidden;
       }

@@ -1,11 +1,12 @@
 <!--
   The top bar, which holds what is about the controllers alone (docs/plan.md, Top bar): the logo
-  and the name, a tab for each controller with "+N" and All, keyboard mode's toggle, and on the
-  website on Windows, Get the Windows app, which reads them better still. The mode, the language,
-  About and Feedback are in the bottom bar. In the app it is the window's title bar as well,
-  since the window has no system one: a press on its empty space drags the window, a double click
-  maximises or restores it, and the window's own buttons end it. On a phone the logo stands
-  alone.
+  and the name, a tab for each controller with "+N" and All, keyboard mode's toggle, and once the
+  app's download exists, on the website on Windows, Get the Windows app, which reads them better
+  still; then the details panel's button, which All leaves out, since it hides the panel. The
+  mode, the language, About and Feedback are in the bottom bar. In the app it is the window's
+  title bar as well, since the window has no system one: a press on its empty space drags the
+  window, a double click maximises or restores it, and the window's own buttons end it. On a
+  phone the logo stands alone.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
@@ -24,12 +25,16 @@
    * pages are prerendered for the website and the app alike. */
   let app = $state(false);
 
+  /** Whether the app's download exists (milestone 9). Until it does, there is nothing to get, so
+   * Get the Windows app is not offered, and its dialog waits. */
+  const DOWNLOAD = false;
+
   /** On the website on Windows, where Get the Windows app is offered. */
   let windows = $state(false);
 
   onMount(() => {
     app = inApp();
-    windows = !app && /\bWindows\b/.test(navigator.userAgent);
+    windows = DOWNLOAD && !app && /\bWindows\b/.test(navigator.userAgent);
   });
 
   function press(event: MouseEvent): void {
@@ -57,17 +62,19 @@
       <span class="short">{m.get_app_short()}</span>
     </button>
   {/if}
-  <button
-    type="button"
-    class="icon-button panel-button"
-    aria-label={m.details_panel()}
-    title={m.details_panel()}
-    aria-expanded={screen.panelOpen}
-    aria-controls="details"
-    onclick={() => (screen.panelOpen = !screen.panelOpen)}
-  >
-    <Icon name="panel" />
-  </button>
+  {#if !screen.all}
+    <button
+      type="button"
+      class="icon-button panel-button"
+      aria-label={m.details_panel()}
+      title={m.details_panel()}
+      aria-expanded={screen.panelOpen}
+      aria-controls="details"
+      onclick={() => (screen.panelOpen = !screen.panelOpen)}
+    >
+      <Icon name="panel" />
+    </button>
+  {/if}
   {#if app}
     <WindowControls />
   {/if}

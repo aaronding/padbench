@@ -46,7 +46,7 @@
 
 <aside
   class="panel"
-  class:open={screen.panelOpen}
+  class:open={screen.panelShown}
   data-section={screen.section}
   id="details"
   aria-label={m.details_label()}

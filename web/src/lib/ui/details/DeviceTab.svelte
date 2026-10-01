@@ -6,20 +6,26 @@
   test area and key mapping; what it does with opposite directions held together, for any pad
   with a d-pad, with the way to the SOCD check, since a board that presents as an Xbox pad looks
   like one until it is checked; and what advanced mode and its source measure: the rate, the raw
-  reports, the guided capture, and the way in or out of advanced mode. Its spec sheet, Vibrate and
-  the light test join it with their features.
+  reports, the guided capture, and the way in or out of advanced mode. Where Vibrate cannot run, so
+  the pad tools leave it out, it says why, and why there is no light test yet. Its spec sheet and
+  the light test itself join it with their features.
 -->
 <script lang="ts">
   import type { Bus, SourceKind } from '$lib/input/contract';
-  import type { Controller } from '$lib/input/controllers.svelte';
+  import { getControllers, type Controller } from '$lib/input/controllers.svelte';
+  import { getEngine } from '$lib/input/engine';
+  import { getGamepad } from '$lib/input/gamepad';
+  import { getWebHid } from '$lib/input/webhid';
   import { modelName } from '$lib/model/models';
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale } from '$lib/paraglide/runtime';
+  import { advancedOffered } from '../advanced';
   import AdvancedMode from '../AdvancedMode.svelte';
   import KeyboardMode from '../KeyboardMode.svelte';
   import { familyName } from '../names';
   import { outcomeText } from '../socd-text';
   import { getScreen } from '../screen/screen-state.svelte';
+  import { noRumble, type NoRumble } from '../vibrate';
   import WhichPad from '../WhichPad.svelte';
 
   let { controller, heading }: { controller: Controller; heading: string } = $props();
@@ -44,7 +50,15 @@
   });
   const hex = (n: number) => n.toString(16).padStart(4, '0');
 
+  const noRumbleText: Record<NoRumble, () => string> = {
+    advanced: m.device_vibrate_advanced,
+    browser: m.device_vibrate_browser,
+    later: m.device_vibrate_later
+  };
+
   const screen = getScreen();
+  const controllers = getControllers();
+  const rumblers = { gamepad: getGamepad(), webhid: getWebHid(), engine: getEngine() };
 
   const info = $derived(controller.info);
   const known = $derived(screen.recognise(info));
@@ -65,6 +79,22 @@
       vertical: outcomeText(controller.socd, 'vertical')
     });
   });
+
+  /** Why Vibrate is not in the pad tools, asked again after each rumble, as they ask. */
+  const vibrate = $derived.by(() => {
+    void screen.rumbles;
+    const why = noRumble(info, rumblers, controllers);
+    return why && noRumbleText[why]();
+  });
+  /** Why there is no light test: it comes with the writes that set a pad's lights, which the
+   * Gamepad API has none of. */
+  const light = $derived(
+    info.source !== 'gamepad'
+      ? m.device_light_later()
+      : advancedOffered(info, controllers)
+        ? m.device_light_advanced()
+        : m.device_light_browser()
+  );
 
   function checkSocd(): void {
     controller.checkSocd();
@@ -111,6 +141,14 @@
     <dd>{battery}</dd>
     <dt>{m.device_source()}</dt>
     <dd>{viaText[info.source]()}</dd>
+    {#if !info.keyboard}
+      {#if vibrate}
+        <dt>{m.vibrate()}</dt>
+        <dd data-no-vibrate>{vibrate}</dd>
+      {/if}
+      <dt>{m.device_light()}</dt>
+      <dd data-no-light>{light}</dd>
+    {/if}
   </dl>
   {#if !info.keyboard}
     <!-- Asking again is one pad's; another chosen starts afresh. -->

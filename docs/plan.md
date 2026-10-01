@@ -645,12 +645,12 @@ no ids; one on the list gets `Xbox 360 Controller (XInput STANDARD GAMEPAD)`; an
 `xinput`. The Gamepad API source takes each as an XInput pad with no name. `models.json` says which
 pad this is: its ids and name patterns lead to a model, the model's family, and its layout and label
 set. It also names the model: the name the screen shows is padbench's, not the one the pad reports,
-which is often long or generic ("Wireless Controller"), with its brand for its tab where the full
-one does not fit; any word in a name that is not a product's own is translated like every other
-string. Until models are matched, a tab drops the generic words at the end of the reported name, and
-a pad read through XInput with no name is called "XInput". What the model is like is its spec
-sheet's job (see Spec sheets). The file is generated from four sources, each with its licence
-notice, and records each one's version:
+which is often long or generic ("Wireless Controller"), with its brand for its tab; any word in a
+name that is not a product's own is translated like every other string. A pad no model names is
+called by the name it reports, and where its tab has no brand to show, by that name without the
+generic words at its end; a pad read through XInput with no name is called "XInput". What the model
+is like is its spec sheet's job (see Spec sheets). The file is generated from four sources, each
+with its licence notice, and records each one's version:
 
 - **SDL's own lists** (zlib), at the SDL commit inside the pinned ppy.SDL3-CS release, which is a
   commit on SDL's main branch rather than one of SDL's releases: `controller_list.h` gives the
@@ -709,18 +709,18 @@ SDL_GameControllerDB alone gives 11 names, the ids multi-mode boards borrow, and
 makers use. A copied id never names a model by itself, though a pad's name can settle which pad it
 is (see Multi-mode boards). Either way the UI says what the pad presents as: the product whose
 record lists the id as its own, or failing one the lists' name for it. When models fit a pad and
-none is settled, the Device tile says **"Which pad is this?"**, and the Device tab asks it, with
-up to five of them and "None of these", narrowed by what the tester has seen the pad do: of the
-models that fit, only those with every control beyond a standard pad's it has pressed, such as a
-touchpad's click or a back button. Where more than five fit, and for a pad that reports no name
-and no ids, such as an XInput pad in Chrome on Windows, it asks with a search box over every model
-instead. The answer is remembered for the pad's device key, beside its chosen layout, with the
+none is settled, the stage says **"Which pad is this?"** under the pad's name, and the Device tab
+asks it, with up to five of them and "None of these", narrowed by what the tester has seen the pad
+do: of the models that fit, only those with every control beyond a standard pad's it has pressed,
+such as a touchpad's click or a back button. Where more than five fit, and for a pad that reports no
+name and no ids, such as an XInput pad in Chrome on Windows, it asks with a search box over every
+model instead. The answer is remembered for the pad's device key, beside its chosen layout, with the
 name the pad reports, and names the pad from then on, its layout and labels among it, while it
-reports that name: a board that borrows a pad's ids and names itself is not taken for the pad. A
-pad that reports no ids and no name has no key of its own, so its answer holds only while it is
-connected. An answer naming a model the file no longer holds counts as none. "None of these"
-stops the asking; a button asks again, with what fits as though unanswered, "Not this pad?" for a
-pad a model was found for, and "Which pad is this?" for one answered with none.
+reports that name: a board that borrows a pad's ids and names itself is not taken for the pad. A pad
+that reports no ids and no name has no key of its own, so its answer holds only while it is
+connected. An answer naming a model the file no longer holds counts as none. "None of these" stops
+the asking; a button asks again, with what fits as though unanswered, "Not this pad?" for a pad a
+model was found for, and "Which pad is this?" for one answered with none.
 
 **Browsers with no standard layout** give a pad only numbered buttons and axes, in an order of
 their own: Firefox on the Mac and Chrome on Android did, in alpha 1. The order is the same for a
@@ -1293,11 +1293,11 @@ widths, and with each source; this section is what it settled.
 
 ### Layout
 
-- **No page scroll.** The screen is a grid: the top bar, the stage (the pad tools' bar, the
-  drawing, its stick circles and a row of tiles), the details panel beside the stage, and the status bar. Only
-  the details panel and dialogs scroll, inside themselves. A very small window, or zoom up to
-  400%, falls back to scrolling the page, as WCAG's reflow rule requires. Nothing bounces past
-  the page's edges, in a browser or the app.
+- **No page scroll.** The screen is a grid: the top bar, the stage (its heading, with the chosen
+  pad's name and its tools, the drawing, its stick circles and a row of tiles), the details panel
+  beside the stage, and the status bar. Only the details panel and dialogs scroll, inside
+  themselves. A very small window, or zoom up to 400%, falls back to scrolling the page, as WCAG's
+  reflow rule requires. Nothing bounces past the page's edges, in a browser or the app.
 - **Still while it reads.** The drawing's size comes from the window alone: the stick circles
   have a fixed width and the tiles a fixed height, whatever their numbers say, so a press or a
   moving stick never resizes or moves the drawing. Nor do the numbers flicker: a resting stick
@@ -1308,12 +1308,13 @@ widths, and with each source; this section is what it settled.
   wander of centre reads "At rest", and its gate ring on the drawing stays unlit (see The stage).
 - **Three widths.** From 45em the details panel is docked beside the stage, level with it;
   below 75em it is narrower. The panel's button, at the top bar's end, hides it, giving the stage
-  its column, and shows it again; the panel has no close button of its own. Below 45em is the
-  phone layout: one column, with the stage (the pad tools, the drawing, the stick circles and the
+  its column, and shows it again; the panel has no close button of its own. All, which draws every
+  controller and so no one pad's details, hides the panel and its button. Below 45em is the
+  phone layout: one column, with the stage (its heading, the drawing, the stick circles and the
   tiles) as an Overview, and tabs along the bottom for the Overview, each of the details panel's
   tabs, and More, whose menu holds what the hidden status bar would: the mode, High contrast, the
-  language, Feedback, About and Privacy. The top bar keeps the logo and the controller tabs, each only its
-  number, its mark and its lamp.
+  language, Feedback, About and Privacy; in All, only the Overview and More. The top bar keeps the
+  logo and the controller tabs.
 - **The top bar is the controllers', the bottom bar padbench's.** Everything about the pads
   (their tabs, All, keyboard mode) is at the top; the mode, the language, About, Feedback and
   Privacy are at the bottom.
@@ -1338,67 +1339,75 @@ widths, and with each source; this section is what it settled.
 
 - **The logo and the name** (see Logo and name), and the logo alone on a phone, set apart from
   the tabs by a short divider, since the tabs are the pads' and the name is padbench's.
-- **A tab for each controller:** its name, and its number when more than one controller is
-  connected, since a lone one has nothing to be told from; a chip mark when advanced mode reads it;
-  and its lamp, which lights while any of its controls is held. The name is its model's once
-  recognising it names one (see Model matching), and otherwise its short name: its name without the
-  generic words at its end, "Wireless Controller" and the like, so a DualSense is "DualSense",
-  unless too little would be left. Where the tabs have no room for their names, each shows its brand
-  instead, the model's or, for ids that are its own, their maker's; and where they have no room for
-  those either, with several controllers, only its number. Whatever a tab shows, its tooltip has the
-  name the pad reports and screen readers hear its full name. A name shortens with an ellipsis only
-  where even the least the tabs can show has no room, as a lone controller's brand on a narrow
-  phone. Up to four tabs from 75em and two below, then "+N" for the rest, whose menu lists them and
-  whose lamp lights when any of them is pressed, then All, which draws every controller at once:
-  four squares, named with the count ("All 2") for screen readers and in its tooltip, and shown only
-  while there is more than one. The website shows up to four controllers, the most a browser
-  reports; the app shows every one the engine finds. **What is shown follows the presses,** in every
-  layout: a press on another controller chooses it, and presses on two within two seconds of each
-  other mean both are in use, so All draws them all, and stays until the player chooses one or one
-  is left. When a controller goes and one is left, that one is chosen. Where the browser has WebHID,
-  the menu also adds a controller in advanced mode (see WebHID), so there it stays, as "+", while
-  every controller fits. On a phone every controller has a tab, and the row scrolls where even their
-  numbers do not fit.
+- **A tab for each controller,** only while more than one is connected: a lone one is named at the
+  stage's head (see The stage), and has nothing to be told from. Each shows its number and its
+  brand, the model's once recognising it names one (see Model matching) or, for ids that are its
+  own, their maker's, and for a pad with neither, its short name: its name without the generic words
+  at its end, "Wireless Controller" and the like, unless too little would be left. Where the tabs
+  have no room for those, each shows only its number. Whatever a tab shows, its tooltip has the name
+  the pad reports and screen readers hear its full name, "1 Sony DualSense". A chip mark says
+  advanced mode reads it, and its lamp lights while any of its controls is held. Up to four tabs
+  from 75em and two below, then "+N" for the rest, whose menu lists them and whose lamp lights when
+  any of them is pressed, then All, which draws every controller at once: four squares, named with
+  the count ("All 2") for screen readers and in its tooltip. The website shows up to four
+  controllers, the most a browser reports; the app shows every one the engine finds. **What is shown
+  follows the presses,** in every layout: a press on another controller chooses it, and presses on
+  two within two seconds of each other mean both are in use, so All draws them all, and stays until
+  the player chooses one or one is left. When a controller goes and one is left, that one is chosen.
+  Where the browser has WebHID, the menu also adds a controller in advanced mode (see WebHID), so
+  there it stays, as "+", while every controller fits, even beside a lone one with no tab. On a
+  phone every controller has a tab, and the row scrolls where even their numbers do not fit.
 - **Keyboard mode's toggle** (see Keyboard source) ends the row of tabs, and for now shows only
   with the debugging details (see Open decisions). On, the keyboard is a controller like any
-  other, with a tab of its own, chosen as it comes; its key mapping, and in a browser its test
-  area, are in its Device tab.
-- **Get the Windows app,** on the website on Windows only: a standing accent button at the bar's
-  end, since the app reads the pads better still, that opens a dialog with what the app adds, the
-  Microsoft Store and the installer, which say they come with the first release until it is out.
-  Not in the app, and not on other systems or on phones.
+  other, chosen as it comes, with a tab of its own beside any other's; its key mapping, and in a
+  browser its test area, are in its Device tab.
+- **Get the Windows app,** once the app's download exists (milestone 9), and hidden until then,
+  though its dialog is built: on the website on Windows only, a standing accent button at the
+  bar's end, since the app reads the pads better still, that opens a dialog with what the app
+  adds, the Microsoft Store and the installer. Not in the app, and not on other systems or on
+  phones.
 - **The details panel's button** follows, showing and hiding the panel at every width; docked,
-  the stage takes its column. Not on a phone, where the tabs along the bottom open the details.
+  the stage takes its column. Not on a phone, where the tabs along the bottom open the details,
+  nor in All, which hides the panel.
 - **In the app, the window's buttons** end the bar, which is the window's title bar (see Desktop).
 
 ### Pad tools
 
-The chosen pad's own tools, in a small bar at the stage's top, over the drawing they change: only
-as wide as what it holds, never across the stage. One dropdown for how the pad is drawn, as wide
-as the choice it shows where the browser can size it so (`field-sizing`), not its longest option: each layout, and within a layout that does not print its
-own letters, one option for each label set ("Pad · PlayStation"), grouped under the layout.
-Then Vibrate and Light, the light test, each shown where it cannot run, with the reason as its
-tooltip and description. Vibrate rumbles both motors at 80% for half a second: through the Gamepad
+The chosen pad's own tools, in a small bar at the end of the stage's heading, beside the pad's name
+and over the drawing they change (see The stage): only as wide as what it holds, never across the
+stage. One dropdown for how the pad is drawn, as wide as the choice it shows where the browser can
+size it so (`field-sizing`), not its longest option: each layout, and within a layout that does
+not print its own letters, one option for each label set ("Pad · PlayStation"), grouped under the
+layout. Then Vibrate, only where it can run; where it cannot, the pad's Device tab says why
+("Through the browser, no rumble; advanced mode can"). Light, the light test, joins it the same
+way once the test exists (see Light test), so until then it is in no pad's tools, and the Device
+tab says so. Vibrate rumbles both motors at 80% for half a second: through the Gamepad
 API where the browser gives the pad an actuator that lists the dual rumble among its effects, taking
 a pad the browser refuses to rumble as one it cannot, and a rumble cut short, `preempted`, as played
 only where padbench's own next one cut it: Safari says the same when the pad's haptics fail to start
 and when another page plays on the pad. In advanced mode and the app it rumbles through their
 writes, for the pads padbench knows how to rumble. Where the browser cannot rumble a pad that
-advanced mode can, as Chrome cannot a DualSense on Windows, it says so. A Bluetooth Sony pad in its
-reduced mode gets the warning first (see Dialogs), since the write switches it, and so does a
-DualShock 4 in Chrome on Windows until it has rumbled once: Chrome rumbles one on Bluetooth by the
-report that switches it, and the page cannot tell Bluetooth from USB, so the warning says "if". A
-rumble the pad did not take, from Vibrate or after the warning, says so in words beside Vibrate,
-which screen readers are told, and asks again whether it can run. The light test comes to advanced
-mode and the app with their writes too.
-On a phone Vibrate and Light keep only their icons, with their names in their tooltips and for
-screen readers.
+advanced mode can, as Chrome cannot a DualSense on Windows, the Device tab says so. A Bluetooth Sony
+pad in its reduced mode gets the warning first (see Dialogs), since the write switches it, and so
+does a DualShock 4 in Chrome on Windows until it has rumbled once: Chrome rumbles one on Bluetooth
+by the report that switches it, and the page cannot tell Bluetooth from USB, so the warning says
+"if". A rumble the pad did not take, from Vibrate or after the warning, says so in words beside
+Vibrate, which screen readers are told, and asks again whether it can run: a pad the browser refused
+loses Vibrate, and the words stay to say why it went. On a phone Vibrate keeps only its icon, with
+its name in its tooltip and for screen readers.
 
 ### The stage
 
 - **With no controller,** what to do, then an empty pad's outline, dashed and faint, where one
   will be drawn, and the tiles under it, each waiting with a dash, so the screen keeps its shape
   when a pad comes.
+- **The chosen pad's name heads the stage:** its model's once recognising it names one (see Model
+  matching), or the name it reports, and under it its connection and ids, marked when advanced mode
+  reads it, what a copied id presents it as, and "Which pad is this?" where the model is not
+  settled. The name opens the pad's Device tab. Its tools (see Pad tools) are at the heading's end;
+  on a narrow stage, the name is on top and the tools under it. In All, each drawing has a heading
+  of its own, its number and its name, which chooses that pad and brings the details panel back,
+  and the stage has none.
 - **The drawing** (see Controller drawings), as large as the stage allows, with a **stick
   circle** for each stick of a pad with sticks: on each side of the drawing, or in a row under it,
   each centred under its half with its readouts beside it and the drawing standing on the row,
@@ -1476,12 +1485,8 @@ screen readers.
 
 ### Tiles
 
-Five tiles under the drawing, each opening its tab in the details panel:
+Four tiles under the drawing, each opening its tab in the details panel:
 
-- **Device:** the brand and model, the connection and ids with the advanced-mode mark, what a
-  copied id presents it as, "Which pad is this?" where that is not settled, and the specs line
-  with Load specs (see Spec sheets), or "No specs yet · Tell us", which opens Feedback with its
-  controller category ticked.
 - **Chatter:** how many bounces, and the latest ("○ released for 3 ms · 12 s ago"). A bounce is a
   control released and pressed again within 10 ms. It is counted where the source reads every
   change, or reads more often than every 4 ms, as the engine reads an XInput pad, every millisecond.
@@ -1570,9 +1575,11 @@ Its tabs, in order:
 - **Device:** what the pad is (its model, or failing one its maker, where its ids are its own,
   and its family; what it presents as, and in which mode; connection, ids, lights, battery, and
   which source reads it), with
-  "Which pad is this?" or "Not this pad?" (see Model matching), its spec sheet, and the tests:
-  Vibrate, the light test, and, for any pad with a d-pad, what it does with opposite directions,
-  with the way to the SOCD check in the Buttons tab, which takes focus there.
+  "Which pad is this?" or "Not this pad?" (see Model matching); its spec sheet, with Load specs
+  (see Spec sheets), or "No specs yet · Tell us", which opens Feedback with its controller category
+  ticked; and the tests: why Vibrate is not in the pad tools, where it cannot run, and why there is
+  no light test yet (see Pad tools), and, for any pad with a d-pad, what it does with opposite
+  directions, with the way to the SOCD check in the Buttons tab, which takes focus there.
 - **Debug,** only after A B X Y Y B A (see Hidden things).
 
 ### Status bar
@@ -1605,13 +1612,14 @@ Its tabs, in order:
 - **The set:** About, kept short (what padbench is in a line, the versions, contact@padbench.com,
   the donation link once it is added, the third-party notices folded away, which name the
   open-source code the website and the app are built with and the lists `models.json` is written
-  from, and in the app the update check); Privacy; Feedback (see Feedback); Get the Windows app;
-  Input sources, the source's details, which a status bar chip opens; Motions; the light test; the
-  warning before a write switches a Bluetooth Sony pad to its full report, which names the pad, says
-  what changes, until when, and that a running game sees it too, or, for a DualShock 4 the browser
-  rumbles, that it changes only if the pad is on Bluetooth, which the page cannot tell, goes on only
-  when asked, and closes by itself when the pad it names is gone, switched already or no longer
-  chosen; and on a touch device, Settings (see Layout).
+  from, and in the app the update check); Privacy; Feedback (see Feedback); Get the Windows app,
+  once its download exists (see Top bar); Input sources, the source's details, which a status bar
+  chip opens; Motions; the light test; the warning before a write switches a Bluetooth Sony pad to
+  its full report, which names the pad, says what changes, until when, and that a running game sees
+  it too, or, for a DualShock 4 the browser rumbles, that it changes only if the pad is on
+  Bluetooth, which the page cannot tell, goes on only when asked, and closes by itself when the pad
+  it names is gone, switched already or no longer chosen; and on a touch device, Settings (see
+  Layout).
 - **On a phone** a dialog fills the screen, and since the status bar is hidden, More, at the end
   of the tabs along the bottom, holds the mode, High contrast, the language, Feedback, About and
   Privacy; on a touch device, Settings in place of the first three.
@@ -2479,6 +2487,10 @@ keeps up with every step, tested locally and not released.
       interval measured rather than assumed. The quirks that need a pad's own layout come with
       pads a browser gives no standard layout.
 - [x] A notice when the browser stops reporting a pad because the tab is hidden (see The stage).
+- [x] The stage headed by the chosen pad's name, with its connection, ids and "Which pad is
+      this?" under it and its tools at the end, over four tiles; tabs only for several
+      controllers, by number and brand; All without the details; and Vibrate only where it can
+      run, with the reason, and the light test's, in the Device tab (see The screen).
 - [x] The budget test (see Performance): no long task over 50 ms, and padbench's own main-thread
       work under 4 ms a frame, while a fast pad streams in with each tab that draws open.
 - [ ] **With pads in hand,** what the tests check only against fakes: in Chrome on Windows, a
@@ -2558,7 +2570,8 @@ fallback where there is one.
 - [ ] **THIRD-PARTY-NOTICES,** generated at build time: Rust crates, npm packages, SDL3 and hidapi,
       ppy.SDL3-CS, .NET, `controller_list.h`, SDL_GameControllerDB, usb.ids.
 - [ ] **The download, and `latest.json`, hosted at padbench.com,** because the updater URL is baked
-      into every build, and linked from the website through Get the Windows app. `just release`
+      into every build, and linked from the website through Get the Windows app, whose button
+      shows from then on (see Top bar). `just release`
       gathers the installers and `padbench-web-<version>.zip` into `dist/`. Signing is decided first
       (see Open decisions).
 - [ ] **Deploys:** `just deploy-web` from CI once the repo is on GitHub, the same command as

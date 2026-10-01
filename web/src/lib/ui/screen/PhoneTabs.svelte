@@ -1,7 +1,8 @@
 <!--
   The phone layout's tabs, along the bottom (docs/plan.md, Layout): the Overview, which is the
-  drawing, its stick circles and the tiles, then each of the details panel's tabs; and More, since
-  a phone has no bottom bar, with the mode, the language, Feedback, About and Privacy.
+  drawing, its stick circles and the tiles, then each of the details panel's tabs, which All
+  leaves out, since it shows no details; and More, since a phone has no bottom bar, with the mode,
+  the language, Feedback, About and Privacy.
 -->
 <script lang="ts">
   import { MediaQuery } from 'svelte/reactivity';
@@ -19,7 +20,7 @@
   const controllers = getControllers();
   const screen = getScreen();
 
-  const tabs = $derived(shownTabs(controllers.details));
+  const tabs = $derived(screen.all ? [] : shownTabs(controllers.details));
   /** A device whose main pointer is a finger: More holds Settings, and every row is a finger's
    * height. A narrow window on a computer keeps the small controls in More itself. */
   const touch = new MediaQuery('pointer: coarse');

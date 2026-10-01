@@ -25,8 +25,8 @@
   /** The phone's layout, where the details are a section in place of the overview. */
   const phone = new MediaQuery('max-width: 44.99em');
   /** Whether the details panel, and so the block, is on screen: the top bar's button hides it,
-   * and on a phone the overview takes its place. */
-  const onScreen = $derived(phone.current ? screen.section !== 'overview' : screen.panelOpen);
+   * as All does, and on a phone the overview takes its place. */
+  const onScreen = $derived(phone.current ? screen.section !== 'overview' : screen.panelShown);
 
   const pairs: { pair: Pair; name: () => string }[] = [
     { pair: 'horizontal', name: m.socd_horizontal },
