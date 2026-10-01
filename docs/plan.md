@@ -37,9 +37,9 @@ The order of work is under Milestones.
   build time, so search engines and link previews (Reddit, Discord) see real content and each page
   has its own title, description and preview tags, and a canonical link to its own address on
   padbench.com, in its language, so search engines index that one whatever address served it, such
-  as a preview address or a link with a query. The output is static files. The only server
-  code is the feedback and report endpoints (see Feedback and Spec sheets), in the small
-  Cloudflare Worker that also serves the static site.
+  as a preview address or a link with a query (see Search engines and link previews). The output
+  is static files. The only server code is the feedback and report endpoints (see Feedback and
+  Spec sheets), in the small Cloudflare Worker that also serves the static site.
 - **Why Svelte:** it compiles components to plain JavaScript that updates only the elements that
   changed, with no virtual DOM and a runtime of a few KB. That suits a page updating 60 times a
   second, and keeps the app's web view small.
@@ -64,6 +64,33 @@ The order of work is under Milestones.
   notice rather than a page whose colours have silently vanished.
 - **Hosting:** Cloudflare Workers with static assets, on the Free plan, at padbench.com (see
   Hosting below). The domain is registered at Namecheap, with DNS on Cloudflare.
+
+### Search engines and link previews
+
+Every page carries in its prerendered HTML what search engines and link previews read, before any
+script runs, and its words come from `web/messages/` like every other string.
+
+- **Each page's title and description,** which `PageHead.svelte` writes, and with them the
+  preview tags `og:title` and `og:description`, from the same messages. The home page's title says
+  what padbench is, "PadBench · Gamepad tester"; every other page's is its own name, then the
+  site's, as in "About · PadBench" and "Privacy · PadBench".
+- **What every page shares,** from the root layout: the canonical link to the page's own address
+  on padbench.com, the same address as `og:url`, `og:type` `website`, `og:site_name` PadBench, the
+  preview image with its type, size and alt text, and `twitter:card` `summary_large_image`, so X
+  shows the large image as the others do. Every address in them is absolute, on
+  https://padbench.com. They are only text: nothing in them is fetched by the page, so the privacy
+  promise holds.
+- **The preview image,** `link-preview.png`, 1200 by 630 pixels, served from padbench.com: the
+  logo and the name, the landing's headline, and the pad drawing with a button, a trigger and a
+  stick in use, on dark mode's ground. It is opaque, so it reads alike in light and dark feeds.
+  `just link-preview` draws it from the built site in Playwright's Chromium, so the logo, the
+  words and the drawing are the website's own; the headline is set in Noto Sans, one of the fonts
+  the page asks for, from its npm package, so the image looks the same whichever machine draws it.
+  The image is committed, and drawn again when the logo, the headline or the drawing changes. With
+  the first translation, each language's pages get an image of their own, drawn from that
+  language's landing.
+- **Tested** by `tests/head.test.ts`, which reads each prerendered page's head as it is served:
+  its title, description, canonical link and preview tags, and the image's type and size.
 
 ### Hosting: Cloudflare Workers with static assets
 
@@ -399,7 +426,7 @@ such as `web-v0.1.0-alpha.1` (see Milestones).
 
 | Artifact | Contents | Built by | Published |
 |---|---|---|---|
-| **Website** | The SvelteKit static build in `web/build/`, including generated `version.json`, `models.json` and `specs.json` (from SDL's lists, SDL_GameControllerDB, usb.ids and padbench's own records) and `_headers` (frame-ancestors, Permissions-Policy allowing gamepad and hid for self, Referrer-Policy, caching; see below). The security policy is a per-page `<meta>` from `kit.csp`, which the app's pages carry too; `tauri.conf.json` adds the app's own | `just build-web` | Cloudflare, by `just deploy-web`. Zipped as `padbench-web-<version>.zip` only as a release asset on GitHub |
+| **Website** | The SvelteKit static build in `web/build/`, including generated `version.json`, `models.json` and `specs.json` (from SDL's lists, SDL_GameControllerDB, usb.ids and padbench's own records), the committed `link-preview.png` (see Search engines and link previews) and `_headers` (frame-ancestors, Permissions-Policy allowing gamepad and hid for self, Referrer-Policy, caching; see below). The security policy is a per-page `<meta>` from `kit.csp`, which the app's pages carry too; `tauri.conf.json` adds the app's own | `just build-web` | Cloudflare, by `just deploy-web`. Zipped as `padbench-web-<version>.zip` only as a release asset on GitHub |
 | **Windows app, x64 and ARM64** | The Tauri app with the engine bundled in: a per-user NSIS installer per architecture (not a portable build, which Tauri's updater cannot update); later an MSIX bundle carrying both architectures for the Microsoft Store, which signs it for free | `just build-app` on Windows; `just release` gathers everything into `dist/` | A download on padbench.com, linked from the website; later the Microsoft Store |
 
 **The security policy** is a `<meta>` in every prerendered page, from `kit.csp` in hash mode, so
@@ -442,7 +469,8 @@ padbench/
                         record per curated pad (see Model matching and Spec sheets)
     project.inlang/     Paraglide's settings
     scripts/            Node .ts generators: the icons for just icons, models.json (and later
-                        specs.json) for just models, and version.json for just gen
+                        specs.json) for just models, version.json for just gen, and the link
+                        preview for just link-preview
     src/
       routes/           pages: / (tester), /input-check, /privacy, /about, later /guides/...
       lib/
@@ -454,8 +482,9 @@ padbench/
         ui/             Svelte components; the controller drawings in ui/pad/
         styles/         tokens, skins, base, components
         paraglide/      compiled messages, written by just gen and ignored
-    static/             favicons, _headers, models.json, specs.json, anything served as it is;
-                        just gen writes version.json here (ignored)
+    static/             favicons, the link preview, robots.txt, _headers, models.json,
+                        specs.json, anything served as it is; just gen writes version.json here
+                        (ignored)
     tests/              Playwright (unit tests sit next to the code they test)
   desktop/              the Windows app's host (Tauri, Rust): Cargo.toml, tauri.conf.json with
                         the app's version, src/, capabilities/, icons/, rust-toolchain.toml;
@@ -2679,6 +2708,9 @@ keeps up with every step, tested locally and not released.
 - [x] The Playwright privacy test (see Privacy).
 - [x] The security policy: `kit.csp` in hash mode, and `_headers` as under Build artifacts.
 - [x] A canonical link to padbench.com on every page.
+- [x] Search engines and link previews: each page's title, description and preview tags, the home
+      page's title saying what padbench is, and the preview image and `just link-preview` (see
+      Search engines and link previews).
 - [x] /privacy in full, and /about.
 - [ ] **Done when** a checklist of Playwright tests covering everything sf6-input-check's tester
       does passes on every source, and beta 1 is deployed and tagged.

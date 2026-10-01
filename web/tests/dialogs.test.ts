@@ -53,7 +53,7 @@ test('/about and /privacy are prerendered, and open with their dialog', async ({
   await page.keyboard.press('Escape');
   await expect(about).toBeHidden();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page).toHaveTitle('PadBench');
+  await expect(page).toHaveTitle('PadBench · Gamepad tester');
 });
 
 test("/privacy says what the website keeps and how to erase it, and nothing of the app's", async ({

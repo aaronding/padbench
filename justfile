@@ -107,6 +107,12 @@ engine-build *args:
 icons:
     node web/scripts/icons.ts
 
+# Draw the website's link preview, web/static/link-preview.png, from the built site: run it when the
+# logo, the landing's headline or the pad drawing changes. Needs Playwright's browsers.
+[group('build')]
+link-preview: build-web
+    node web/scripts/link-preview.ts
+
 # Write web/static/models.json, by which the page recognises controllers, from SDL's lists,
 # SDL_GameControllerDB and usb.ids at the versions its generator pins, and the records in
 # web/models/. Run it when a pin or a record changes. Needs the network.
