@@ -199,6 +199,38 @@ async function fakeEngine(page: Page): Promise<void> {
   });
 }
 
+test('a key for a trigger is timed like a button, and one never seen let go of is not', async ({
+  page
+}) => {
+  await page.addInitScript(() => localStorage.setItem('padbench.details', '1'));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Use a keyboard as a controller' }).click();
+  const area = page.getByRole('application', { name: 'Keyboard test area' });
+  const tab = (name: string) => page.getByRole('tab', { name, exact: true }).click();
+  const shortest = (control: string) =>
+    page.locator(`tr[data-control="${control}"] [data-shortest]`);
+
+  // Held over a second, it reads in seconds; the keyboard's triggers are keys, so no note says a
+  // trigger has none.
+  await area.focus();
+  await page.keyboard.down('KeyV');
+  await page.waitForTimeout(1_100);
+  await page.keyboard.up('KeyV');
+  await tab('Buttons');
+  await expect(shortest('left_trigger')).toHaveText(/^1\.\d s$/);
+  await expect(page.getByText('how fast it is pulled')).toHaveCount(0);
+
+  // Escape lets go of a held key the area then never sees let go of, which times nothing.
+  await tab('Device');
+  await area.focus();
+  await page.keyboard.down('ArrowUp');
+  await page.keyboard.press('Escape');
+  await page.keyboard.up('ArrowUp');
+  await tab('Buttons');
+  await expect(page.locator('tr[data-control="dpad_up"] td').first()).toHaveText('1');
+  await expect(shortest('dpad_up')).toHaveText('—');
+});
+
 test('in the app, the engine captures the mapped keys while a notice says so', async ({ page }) => {
   await fakeEngine(page);
   // Keyboard mode's toggle shows only with the debugging details, until it is offered to all.

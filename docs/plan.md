@@ -965,8 +965,8 @@ In a browser:
   mapped. **Escape is the exit key:** it takes focus off the area, whatever is mapped. The area says
   whether it is reading, and how to leave.
 - **Leaving the area releases every held key** at that time, since their `keyup` will not come
-  to it, and the time until focus comes back is a gap (`lost: 'all'`): the keys may have moved
-  unseen.
+  to it. A gap from that time comes first, so none of those releases times a press, and the time
+  until focus comes back is a gap too (`lost: 'all'`): the keys may have moved unseen.
 - Browsers keep a few shortcuts for themselves, such as closing the tab, whatever the page does; the
   Device tab says so, and the default map, mostly letters and modifiers pressed one at a time,
   rarely meets them.
@@ -1437,9 +1437,18 @@ plain look, as it is counted from every change the other sources read.
 
 Its tabs, in order:
 
-- **Buttons:** every control with its presses ("Not seen" until the first) and chatter, a column
-  left out through the Gamepad API rather than filled with zeros that mean nothing, which is
-  also the screen reader's view of the drawing (see Accessibility).
+- **Buttons:** every control with its presses ("Not seen" until the first); its chatter, a column
+  left out through the Gamepad API rather than filled with zeros that mean nothing; and each
+  button's shortest press, from a press to its release, both seen, so never one held when the pad
+  connected or across lost input (lost axis rows lose only the triggers'). The shortest press
+  carries no verdict, since a turbo pulse, a direction cut short by SOCD cleaning or a short hop
+  make short presses on purpose, and a short press is not counted as chatter either: every bounce
+  already holds a release under 10 ms, so it would be counted twice. Through the Gamepad API it is
+  timed by the screen's refreshes. An analog trigger has none, since its press is only how fast it
+  is pulled; one that is a button, as the keyboard's and those of the fight pad, arcade and
+  leverless layouts are, is timed like the rest. From a second up it is in seconds, and no figure
+  wraps, so a row turning bold never grows. The tab is also the screen reader's view of the drawing
+  (see Accessibility).
 - **Timing:** the polling rate, with the average interval, and from the latest 2,000 intervals
   between reports the median, jitter (p99 − median), the longest gap and a histogram; why padbench
   shows no latency figure; and every chatter bounce, or through the Gamepad API why chatter is not
@@ -1766,8 +1775,8 @@ rest of the tester (see Milestones).
 
 ### Accessibility
 
-The target is WCAG 2.2 AA. The Buttons tab's table of controls (presses, chatter) serves
-screen readers in place of the drawing, the pressed state has a cue that is not colour (a filled,
+The target is WCAG 2.2 AA. The Buttons tab's table of controls, with their presses, chatter and
+shortest presses, serves screen readers in place of the drawing, the pressed state has a cue that is not colour (a filled,
 bold row that says "pressed" in words), and forced-colors mode (Windows' contrast themes) is
 checked by a Playwright test: a pressed control is in the system's Highlight in the drawing and
 the table, the chosen mode is highlighted, and the cut cards, whose outlines are backgrounds the

@@ -169,9 +169,14 @@ export class KeyboardSource implements InputSource {
     this.#releaseAll(now());
   };
 
+  /** Lets go of every key held, which the area will not see let go of: input is lost from here,
+   * said first, so none of them is timed as a press. */
   #releaseAll(t: Micros): void {
     const keyboard = this.#keyboard;
     if (!keyboard) return;
+    if (keyboard.held.includes(1) || keyboard.axes.includes(1)) {
+      this.#sink!.gap({ device: keyboard.id, from: t, to: t, lost: 'all' });
+    }
     for (let i = 0; i < keyboard.held.length; i++) if (keyboard.held[i]) this.#set(i, 0, t);
     for (let i = 0; i < keyboard.axes.length; i++) {
       if (keyboard.axes[i]) this.#set(keyboard.held.length + i, 0, t);

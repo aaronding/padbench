@@ -345,7 +345,10 @@ describe('Controllers, what is measured as the pad is used', () => {
     expect(controller.stats.presses.get('south')).toBe(2);
     expect(controller.stats.presses.get('left_trigger')).toBe(1);
     expect(controller.stats.chatter).toEqual([{ control: 'south', gapUs: 4_000, t: 54_000 }]);
-    expect(controller.version).toBe(3);
+    expect(controller.stats.shortest.get('south')).toBe(49_000);
+    expect(controller.stats.shortest.get('left_trigger')).toBe(10_000);
+    // Three presses, and two releases that each made a shortest press.
+    expect(controller.version).toBe(5);
   });
 
   it('traces each stick and each axis from every row', () => {
