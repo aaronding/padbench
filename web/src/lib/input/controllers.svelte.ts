@@ -8,8 +8,9 @@ import { createContext } from 'svelte';
 import { ReportIntervals } from '$lib/model/intervals';
 import { motionUnits } from '$lib/model/motion';
 import { MotionHistory } from '$lib/model/motion-history';
-import { MotionInput, type MotionFind } from '$lib/model/motions';
+import { ATTACKS, MotionInput, type MotionFind } from '$lib/model/motions';
 import { SecretSequence } from '$lib/model/secret';
+import { DPAD_IDS, SocdCheck, type Direction, type Held } from '$lib/model/socd';
 import { PadStats } from '$lib/model/stats';
 import { TriggerState } from '$lib/model/triggers';
 import type {
@@ -63,6 +64,12 @@ class RowCount {
 interface Sticks {
   left?: [x: number, y: number];
   right?: [x: number, y: number];
+}
+
+function dpadOf(info: DeviceInfo): Record<Direction, number> {
+  const at = (direction: Direction) =>
+    info.buttons.findIndex((button) => button.id === DPAD_IDS[direction]);
+  return { up: at('up'), down: at('down'), left: at('left'), right: at('right') };
 }
 
 function sticksOf(info: DeviceInfo): Sticks {
@@ -125,6 +132,11 @@ export class Controller {
   readonly motionHistory = new MotionHistory();
   /** Watches the directions and attacks for the motion check. Not reactive. */
   readonly motions = new MotionInput();
+  /** The SOCD check, and the pairs of opposite directions the pad reported together. Not
+   * reactive; `version` moves on when it changes what is shown. */
+  readonly socd = new SocdCheck();
+  /** Whether an attack button went down in the report being taken, the SOCD check's marker. */
+  #marker = false;
   /** When each control was last pressed, while its press waits to be paired with the same press
    * through the pad's other source. Not reactive. */
   readonly pressedAt: Record<string, Micros> = {};
@@ -133,6 +145,10 @@ export class Controller {
   delays: readonly number[] = $state.raw([]);
   version = $state(0);
   #sticks: Sticks;
+  /** Where the d-pad's directions are among the buttons, or -1, and what they hold now, reused
+   * for every press. */
+  #dpad: Record<Direction, number>;
+  readonly #held: Held = { up: false, down: false, left: false, right: false };
   /** Each axis's latest value, normalised, reused for every row. */
   #normalised: number[] = [];
   /** The triggers as every axis row moves them, which `triggers` follows. Not reactive. */
@@ -148,6 +164,7 @@ export class Controller {
     this.number = number;
     this.info = $state.raw(info);
     this.#sticks = sticksOf(info);
+    this.#dpad = dpadOf(info);
     this.pressed = $state(heldButtons(info, state));
     this.#triggerState = new TriggerState(info.axes, state.axes);
     this.triggers = $state(pressedTriggers(info, this.#triggerState));
@@ -168,6 +185,7 @@ export class Controller {
   reset(info: DeviceInfo, state: DeviceState): void {
     this.info = info;
     this.#sticks = sticksOf(info);
+    this.#dpad = dpadOf(info);
     this.pressed = heldButtons(info, state);
     const previous = this.#lost ? undefined : this.#triggerState;
     this.#lost = false;
@@ -237,6 +255,7 @@ export class Controller {
       this.triggers[axes[i]] = pressed[i];
       this.count(this.info.axes[axes[i]].id, pressed[i], t);
     }
+    this.settle();
   }
 
   /** Counts a control's press or release at `t`; a release changes what is shown only when it
@@ -246,9 +265,43 @@ export class Controller {
       if (this.stats.release(control, t)) this.version++;
       return;
     }
+    if (ATTACKS.has(control)) this.#marker = true;
     this.stats.press(control, t);
     this.motions.press(control, t);
     this.version++;
+  }
+
+  /** Hands the SOCD check the report just counted, once all of its changes are in. */
+  settle(): void {
+    const marker = this.#marker;
+    this.#marker = false;
+    if (this.socd.take(this.#dpadHeld(), marker)) this.version++;
+  }
+
+  /** Whether the pad has all four of a d-pad's directions, which the SOCD check needs. */
+  get hasDpad(): boolean {
+    return Object.values(this.#dpad).every((index) => index >= 0);
+  }
+
+  /** Starts the SOCD check afresh. */
+  checkSocd(): void {
+    this.socd.start(this.#dpadHeld());
+    this.version++;
+  }
+
+  cancelSocd(): void {
+    this.socd.cancel();
+    this.version++;
+  }
+
+  /** The d-pad's directions held now. */
+  #dpadHeld(): Held {
+    const held = this.#held;
+    for (const direction of ['up', 'down', 'left', 'right'] as const) {
+      const index = this.#dpad[direction];
+      held[direction] = index >= 0 && this.pressed[index] === true;
+    }
+    return held;
   }
 
   /** Traces one axis row: every axis's range, and each stick's reach and drift. */
@@ -502,12 +555,15 @@ export class Controllers implements InputSink {
     const controller = this.#byId.get(batch.device);
     if (!controller) return;
     let pressedAt: Micros | undefined;
-    for (const [t, index, value] of batch.buttons) {
+    const { buttons } = batch;
+    for (const [i, [t, index, value]] of buttons.entries()) {
       const id = controller.info.buttons[index].id;
       controller.pressed[index] = value === 1;
       const direction = DPAD[id];
       if (direction) controller.motions.dpad(direction, value === 1, t);
       controller.count(id, value === 1, t);
+      // A report's changes share its time, and the SOCD check reads them all together.
+      if (buttons[i + 1]?.[0] !== t) controller.settle();
       if (value !== 1) continue;
       pressedAt = t;
       this.#pair(controller, id, t);

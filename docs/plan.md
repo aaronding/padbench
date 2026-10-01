@@ -880,9 +880,11 @@ What follows for the design:
   WebHID advanced mode (whose picker lists them by their gamepad usage, and by product once a
   decoder reads their reports); XInput mode gets XInput's state-change counts; keyboard mode goes
   through the keyboard source.
-- **The SOCD check** (what a board does when opposite directions are held together; ported with
-  the rest of sf6-input-check's tester in milestone 8) is especially useful here, since these
-  boards clean SOCD in firmware and the setting varies by mode.
+- **The SOCD check** (what a board does when opposite directions are held together; see Details
+  panel) is especially useful here, since these boards clean SOCD in firmware, by a setting that
+  varies by mode and changes by hotkey. GP2040-CE's default mode, XInput, presents as an Xbox
+  pad, so the check is offered for any pad with a d-pad, not only for the boards padbench can
+  name.
 - **To test with real boards,** since everything above comes from reading GP2040-CE's source. The
   developer owns a GP2040-CE board, tested through WebHID in its Generic HID, PS4 and Switch Pro
   modes in milestone 6, and through the engine mode by mode in milestone 9. It is
@@ -960,7 +962,9 @@ In a browser:
 - **The source kind is `keyboard`,** beside `gamepad` and `webhid`: `keydown` and `keyup`, each
   timed by its event's `timeStamp`, which is on the page's clock. Key repeats are ignored.
 - **Only inside a focused test area,** so it never fights keyboard navigation: a box in the
-  keyboard's Device tab, which a click or Tab focuses. Inside it, a mapped key is the controller's,
+  keyboard's Device tab, and one beside the SOCD check's steps in the Buttons tab, so the check is
+  played where it is read. A click or Tab focuses either, and the check's Check focuses its own;
+  only one is there at a time. Inside it, a mapped key is the controller's,
   with `preventDefault`, and every other key does what it always does, so Tab leaves unless it is
   mapped. **Escape is the exit key:** it takes focus off the area, whatever is mapped. The area says
   whether it is reading, and how to leave.
@@ -1456,7 +1460,28 @@ Its tabs, in order:
   is pulled; one that is a button, as the keyboard's and those of the fight pad, arcade and
   leverless layouts are, is timed like the rest. From a second up it is in seconds, and no figure
   wraps, so a row turning bold never grows. The tab is also the screen reader's view of the drawing
-  (see Accessibility).
+  (see Accessibility). Under it, for a leverless layout, the keyboard, and any pad once it reported
+  a pair together or the check was started for it, **Opposite directions (SOCD)**: what the pad does
+  with left and right, and with up and down, held together: both reported, neutral, last or first
+  pressed wins, or one direction that always wins. Watching alone proves only that both were
+  reported, which is counted while the pad is used and stands until a later check. The rest takes a
+  guided check of eight steps, each holding a direction, adding or letting go of its opposite, and
+  pressing an attack button as a marker. The check is handed a report at a time, once all of its
+  changes are in, since a source hands a report's changes over one by one, the attack buttons before
+  the d-pad: a marker is read with the directions its report brought, and one direction swapped for
+  the other in a report is never both. A step counts only if its first direction was pressed alone
+  before it, reported on its own straight after neither or both, and the other not since, and each
+  step that adds is followed by one that lets go of the first and keeps the other, which reads the
+  other alone on every board if the player held it, so a direction never added is caught; both still
+  reported there asks for the first to be let go. One let go too early cannot be caught, so any
+  result but both reported and neutral is said to be read as the player held them. The check runs
+  only while its block shows: leaving the tab or hiding the panel stops it. A screen reader hears
+  each step, why a press did not count, even the same reason again, and the results from one live
+  region that is always there, and the block's one button keeps focus as it turns from Check to Stop
+  checking and back. Neutral comes with a note that where a pad, or the way it is read, cannot
+  report both at once, as a hat cannot (the DualSense's d-pad, Chrome's and Firefox's hat
+  conversion, Apple's GameController), neither is what a game receives too. Results last for the
+  connection.
 - **Timing:** the polling rate, with the average interval, and from the latest 2,000 intervals
   between reports the median, jitter (p99 − median), the longest gap and a histogram; why padbench
   shows no latency figure; and every chatter bounce, or through the Gamepad API why chatter is not
@@ -1481,7 +1506,8 @@ Its tabs, in order:
   and its family; what it presents as, and in which mode; connection, ids, lights, battery, and
   which source reads it), with
   "Which pad is this?" or "Not this pad?" (see Model matching), its spec sheet, and the tests:
-  Vibrate and the light test.
+  Vibrate, the light test, and, for any pad with a d-pad, what it does with opposite directions,
+  with the way to the SOCD check in the Buttons tab, which takes focus there.
 - **Debug,** only after A B X Y Y B A (see Hidden things).
 
 ### Status bar
@@ -1541,7 +1567,10 @@ polling, each tile's title to its section, the notices to the sources.
   the longest gap, with the histogram read aloud; why padbench shows no latency figure;
   chatter, a switch bouncing, and debounce; a stick's rest, drift and dead zone, its gate and
   how round it is; a trigger's range and the points where it counts as pressed and released;
-  the gyroscope and the accelerometer, tilt, and why yaw drifts.
+  the gyroscope and the accelerometer, tilt, and why yaw drifts; and what a board does with
+  opposite directions, the firmware settings behind each result (GP2040-CE's Off, Neutral, Last
+  Win, First Win and Up Priority, and that its 4-way mode reads as last pressed wins and its
+  d-pad-as-stick modes show the check nothing) and the rules tournaments set.
 - **Fighting-game notation:** numpad directions, the twelve motions the motion check knows, and
   frames at 60 a second.
 - **Privacy, in a line:** what padbench keeps, which Privacy says in full.
@@ -2320,8 +2349,9 @@ keeps up with every step, tested locally and not released.
 - [x] Chatter detection, drift and gates, as components, in the tiles and tabs The screen lays
       out: each stick's rest and drift measured from its releases (see The stage), and each
       axis's lowest and highest marked in the Sticks tab.
-- [ ] The rest of sf6-input-check's tester, once the screen places it: the SOCD check (see
-      Multi-mode boards), the shortest press, and the count of inputs seen.
+- [x] The rest of sf6-input-check's tester: the SOCD check and each button's shortest press (see
+      Details panel). Its count of inputs seen is left out: it counted different things on each
+      source, and the Buttons tab's presses and the Seen tile already show the pad is read.
 - [x] The motion check (see Hidden things).
 - [x] A steady axes readout (see Layout): the dots follow every sample, the numbers change at
       most ten times a second, and a stick within its drift and three times its typical wander

@@ -231,6 +231,54 @@ test('a key for a trigger is timed like a button, and one never seen let go of i
   await expect(shortest('dpad_up')).toHaveText('—');
 });
 
+test('the keyboard plays the SOCD check in the Buttons tab, where its test area is', async ({
+  page
+}) => {
+  await page.addInitScript(() => localStorage.setItem('padbench.details', '1'));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Use a keyboard as a controller' }).click();
+  await page.getByRole('tab', { name: 'Buttons', exact: true }).click();
+
+  // Check gives the block's own test area focus, so the keys are read straight away.
+  await page.getByRole('button', { name: 'Check', exact: true }).click();
+  const area = page.locator('#socd').getByRole('application', { name: 'Keyboard test area' });
+  await expect(area).toBeFocused();
+  const step = page.locator('[data-socd-step]');
+  const keys = page.keyboard;
+  const attack = async (next: string) => {
+    await keys.press('ShiftLeft');
+    await expect(step).toContainText(next);
+  };
+  await keys.down('ArrowLeft');
+  await keys.down('ArrowRight');
+  await attack('Let go of left');
+  await keys.up('ArrowLeft');
+  await attack('Keep right held, add left');
+  await keys.down('ArrowLeft');
+  await attack('Let go of right');
+  await keys.up('ArrowRight');
+  await attack('Let go of everything, hold up');
+  await keys.up('ArrowLeft');
+  await keys.down('ArrowUp');
+  await keys.down('ArrowDown');
+  await attack('Let go of up');
+  await keys.up('ArrowUp');
+  await attack('Keep down held, add up');
+  await keys.down('ArrowUp');
+  await attack('Let go of down');
+  await keys.up('ArrowDown');
+  await keys.press('ShiftLeft');
+
+  // A keyboard reports both, and the results are said aloud; focus stays in the area.
+  const results = page.locator('#socd');
+  await expect(results.locator('[data-socd="horizontal"]')).toHaveText('Both reported');
+  await expect(results.locator('[data-socd="vertical"]')).toHaveText('Both reported');
+  await expect(results.locator('[aria-live="polite"]')).toHaveText(
+    'Checked. Left + right: Both reported. Up + down: Both reported.'
+  );
+  await expect(area).toBeFocused();
+});
+
 test('in the app, the engine captures the mapped keys while a notice says so', async ({ page }) => {
   await fakeEngine(page);
   // Keyboard mode's toggle shows only with the debugging details, until it is offered to all.
