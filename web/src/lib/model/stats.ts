@@ -1,16 +1,29 @@
 // What padbench measures of a pad as it is used, beside its live state (docs/plan.md, The stage,
 // Tiles and Details panel): which controls have been pressed and how often; chatter, a control
-// released and pressed again within 10 ms, faster than a finger can; how far each stick reached in
+// released and pressed again within 10 ms, faster than a finger can, where the source reads often
+// enough to see one; how far each stick reached in
 // each direction, and where it rests once let go, and so its drift (rest.ts); the lowest and
 // highest each axis reached; and the pad's turn about its vertical axis, from its gyroscope. Plain
 // data, fed every press and every row, outside reactivity: the controller says when something the
 // tiles show has changed.
 
-import type { Micros } from '$lib/input/contract';
+import type { Capabilities, Micros } from '$lib/input/contract';
 import { RestTrace, type RestMeasure } from './rest';
 
 /** A release and a press closer than this are a bounce: no finger is that fast. */
 export const BOUNCE_US = 10_000;
+
+/** The furthest apart readings may be for chatter to be counted from them. Through the Gamepad
+ * API, read once a frame, a bounce falls between readings at 60 Hz every time, and at faster
+ * refresh rates often, so a count from it is no result; the engine's XInput, read every
+ * millisecond, sees most. */
+export const CHATTER_READINGS_US = 4000;
+
+/** Whether chatter is counted from a source's button changes: every one, or readings at most
+ * `CHATTER_READINGS_US` apart. */
+export function countsChatter(changes: Capabilities['buttonChanges']): boolean {
+  return changes.kind === 'complete' || changes.intervalUs <= CHATTER_READINGS_US;
+}
 
 /** The sectors a stick's reach is traced in, around the circle. */
 export const SECTORS = 72;

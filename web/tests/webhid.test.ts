@@ -261,13 +261,16 @@ test('the Polling rate and Motion tiles offer advanced mode, and stand out where
   await expect(status(page)).toHaveAttribute('data-gamepad', 'live');
   await page.evaluate(() => (window as unknown as Fakes).fakePad.connect());
 
-  // Through the Gamepad API, each links to advanced mode rather than saying why it cannot.
+  // Through the Gamepad API, each links to advanced mode rather than saying why it cannot, and
+  // so does Chatter, which a frame's readings cannot count.
   const rate = page.locator('[data-tile="rate"]');
   const motion = page.locator('[data-tile="motion"]');
+  const chatter = page.locator('[data-tile="chatter"]');
   for (const tile of [rate, motion]) {
     await expect(tile).toHaveClass(/\bfeatured\b/);
     await expect(tile.getByRole('button', { name: 'Use advanced mode' })).toBeVisible();
   }
+  await expect(chatter.getByRole('button', { name: 'Use advanced mode' })).toBeVisible();
   await expect(rate).not.toContainText('Not measurable here');
   await expect(motion).not.toContainText('Not readable here');
   await rate.getByRole('button', { name: 'Use advanced mode' }).click();
@@ -279,7 +282,9 @@ test('the Polling rate and Motion tiles offer advanced mode, and stand out where
   await expect(rate).toContainText(/Hz/);
   await expect(rate).toHaveClass(/\bfeatured\b/);
   await expect(motion).toHaveClass(/\bfeatured\b/);
-  await expect(page.locator('[data-tile="chatter"]')).not.toHaveClass(/\bfeatured\b/);
+  // Chatter counts there, from every report.
+  await expect(chatter).toContainText('None so far');
+  await expect(chatter).not.toHaveClass(/\bfeatured\b/);
 });
 
 test('a DualSense read in advanced mode shows its presses, its rate and its reports', async ({

@@ -1408,7 +1408,11 @@ Five tiles under the drawing, each opening its tab in the details panel:
   with Load specs (see Spec sheets), or "No specs yet · Tell us", which opens Feedback on its
   controller category.
 - **Chatter:** how many bounces, and the latest ("○ released for 3 ms · 12 s ago"). A bounce is a
-  control released and pressed again within 10 ms.
+  control released and pressed again within 10 ms. It is counted where the source reads every
+  change, or reads at least every 4 ms, as the engine reads an XInput pad. Through the Gamepad
+  API, read once a frame, a bounce falls between readings, every time at 60 Hz and often at
+  faster refresh rates, so a count there is no result: as on Polling rate, no figure at all, but
+  a "Use advanced mode" link where WebHID can read the pad, or "Not measurable here".
 - **Seen:** how many of the drawn controls have been pressed, and the next few not yet seen, on
   one line: as many whole as fit. Once every one is seen, only the count ("17 of 17").
 - **Polling rate,** in Hz, the latest and the highest since the pad connected, labelled by what it
@@ -1426,17 +1430,20 @@ Five tiles under the drawing, each opening its tab in the details panel:
 
 Polling rate and Motion sit last, side by side, since both are what advanced mode and the app
 add. Where WebHID reads the pad or could, both are tinted with the accent and the rate is in the
-accent's colour, since they show what most testers cannot.
+accent's colour, since they show what most testers cannot. Chatter, which they add too, keeps the
+plain look, as it is counted from every change the other sources read.
 
 ### Details panel
 
 Its tabs, in order:
 
-- **Buttons:** every control with its presses ("Not seen" until the first) and chatter, which is
+- **Buttons:** every control with its presses ("Not seen" until the first) and chatter, a column
+  left out through the Gamepad API rather than filled with zeros that mean nothing, which is
   also the screen reader's view of the drawing (see Accessibility).
 - **Timing:** the polling rate, with the average interval, and from the latest 2,000 intervals
   between reports the median, jitter (p99 − median), the longest gap and a histogram; why padbench
-  shows no latency figure; and every chatter bounce. The intervals need every report's time:
+  shows no latency figure; and every chatter bounce, or through the Gamepad API why chatter is not
+  counted there, and where it can be. The intervals need every report's time:
   WebHID passes each one on, and the engine's full stream does, so the tab asks the engine for it
   while open and gives the thinned stream back after. The Gamepad API gives none, and an XInput
   pad's state changes are not reports.
