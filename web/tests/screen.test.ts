@@ -1,14 +1,16 @@
 import { expect, test, type Page } from '@playwright/test';
 
 // The screen's frame (docs/plan.md, The screen): the controller tabs, "+N" and All, choosing
-// the controller pressed, the stage's heading with the pad's name and its tools, the layout and
-// label set, the three widths with no page scroll, and in the app the window's own title bar.
+// the controller with input, the stage's heading with the pad's name and its tools, the layout
+// and label set, the three widths with no page scroll, and in the app the window's own title bar.
 
 interface FakePads {
   /** Plugs in a pad at `slot`, named `id` as `Gamepad.id` names it. */
   connect(slot: number, id: string): void;
   /** Presses or releases a button of the pad in `slot`. */
   press(slot: number, index: number, down: boolean): void;
+  /** Moves an axis of the pad in `slot`. */
+  tilt(slot: number, axis: number, value: number): void;
 }
 
 type Fakes = { fakePads: FakePads };
@@ -27,7 +29,7 @@ async function fakeGamepads(page: Page): Promise<void> {
       // A new array each call, as every browser gives.
       value: () => [...slots]
     });
-    type Pad = { buttons: unknown[]; timestamp: number };
+    type Pad = { buttons: unknown[]; axes: number[]; timestamp: number };
     (window as unknown as Fakes).fakePads = {
       connect(slot, id) {
         const pad = {
@@ -48,6 +50,11 @@ async function fakeGamepads(page: Page): Promise<void> {
         const pad = slots[slot] as Pad;
         pad.buttons[index] = { pressed: down, touched: down, value: down ? 1 : 0 };
         pad.timestamp = performance.now();
+      },
+      tilt(slot, axis, value) {
+        const pad = slots[slot] as Pad;
+        pad.axes[axis] = value;
+        pad.timestamp = performance.now();
       }
     };
   });
@@ -58,6 +65,13 @@ async function connect(page: Page, ids: string[]): Promise<void> {
   await page.evaluate(
     (ids) => ids.forEach((id, slot) => (window as unknown as Fakes).fakePads.connect(slot, id)),
     ids
+  );
+}
+
+function tilt(page: Page, slot: number, axis: number, value: number) {
+  return page.evaluate(
+    ([slot, axis, value]) => (window as unknown as Fakes).fakePads.tilt(slot, axis, value),
+    [slot, axis, value]
   );
 }
 
@@ -84,7 +98,7 @@ function heading(page: Page) {
   return page.locator('#stage [data-pad-name]');
 }
 
-test('a tab or a press chooses a controller, and presses on two show them all', async ({
+test('input chooses a controller unless the chosen one is in use, and All is chosen by hand', async ({
   page
 }) => {
   await fakeGamepads(page);
@@ -92,14 +106,15 @@ test('a tab or a press chooses a controller, and presses on two show them all', 
   await connect(page, [DUALSENSE, XBOX]);
 
   // All, four squares, is named for screen readers with the count.
-  await expect(tabs(page)).toHaveText(['1 Sony', '2 XInput', '+', '']);
-  await expect(tabs(page).nth(3)).toHaveAccessibleName('All 2');
+  await expect(tabs(page)).toHaveText(['1 Sony', '2 XInput', '']);
+  await expect(tabs(page).nth(2)).toHaveAccessibleName('All 2');
   // A tab's tooltip has the name the pad reports.
   await expect(tabs(page).nth(0)).toHaveAttribute('title', 'DualSense Wireless Controller');
   await expect(tabs(page).nth(0)).toHaveAttribute('aria-pressed', 'true');
   await expect(chosen(page)).toHaveText('DualSense Wireless Controller');
 
-  // Pressing the other pad lights its lamp while it is held, and chooses it.
+  // Pressing the other pad lights its lamp while it is held, and chooses it, since the chosen one
+  // has had no input.
   const lamp = tabs(page).nth(1).locator('.lamp');
   await expect(lamp).not.toHaveClass(/\bon\b/);
   await press(page, 1, 0, true);
@@ -108,13 +123,33 @@ test('a tab or a press chooses a controller, and presses on two show them all', 
   await press(page, 1, 0, false);
   await expect(lamp).not.toHaveClass(/\bon\b/);
 
-  // The first pressed soon after: both are in use, so both are drawn.
+  // The first pressed soon after: the chosen one is in use, so it stays, and nothing goes to All.
   await press(page, 0, 0, true);
   await expect(tabs(page).nth(0).locator('.lamp')).toHaveClass(/\bon\b/);
   await press(page, 0, 0, false);
   const all = page.getByRole('button', { name: 'All 2' });
+  await expect(chosen(page)).toHaveText('XInput');
+  await expect(all).toHaveAttribute('aria-pressed', 'false');
+
+  // Two seconds after the chosen one's last input, a stick pushed past a quarter of its travel
+  // chooses its pad; a drifting one never does.
+  await page.waitForTimeout(2_100);
+  await tilt(page, 0, 0, 0.1);
+  await page.waitForTimeout(100);
+  await expect(chosen(page)).toHaveText('XInput');
+  await tilt(page, 0, 0, 0.6);
+  await expect(chosen(page)).toHaveText('DualSense Wireless Controller');
+  await tilt(page, 0, 0, 0);
+
+  // All only by hand, and it stays whatever the input.
+  await all.click();
   await expect(all).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.stage .live-pad')).toHaveCount(2);
+  await page.waitForTimeout(2_100);
+  await press(page, 1, 0, true);
+  await press(page, 1, 0, false);
+  await page.waitForTimeout(100);
+  await expect(all).toHaveAttribute('aria-pressed', 'true');
 
   // A tab chooses one again.
   await tabs(page).nth(0).click();
@@ -128,29 +163,26 @@ test('tabs show only with several controllers, each by its place and brand, or i
   await fakeGamepads(page);
   await page.goto('/');
   await expect(page.locator('.screen')).toHaveAttribute('data-models', 'read');
-  // A lone pad has no tab, since the stage's heading names it, and there is no All. Chromium has
-  // WebHID, so "+" stays, to add a controller in advanced mode.
+  // A lone pad has no tab, since the stage's heading names it, and there is no All.
   await connect(page, [DUALSENSE]);
   await expect(heading(page).locator('.name')).toHaveText('Sony DualSense');
-  await expect(tabs(page)).toHaveText(['+']);
+  await expect(tabs(page)).toHaveCount(0);
 
   // Two: each shows its place and its brand, the model's or the maker's, and a pad with no brand
   // its short name; All joins them. Screen readers hear the whole name.
   await page.evaluate((id) => (window as unknown as Fakes).fakePads.connect(1, id), UNKNOWN);
-  await expect(tabs(page)).toHaveText(['1 Sony', '2 USB Gamepad', '+', '']);
+  await expect(tabs(page)).toHaveText(['1 Sony', '2 USB Gamepad', '']);
   await expect(tabs(page).nth(0)).toHaveAccessibleName('1 Sony DualSense');
 
   // With no room for the brands, only places, each with its whole name for screen readers.
   await page.setViewportSize({ width: 320, height: 800 });
   await page.evaluate((id) => (window as unknown as Fakes).fakePads.connect(2, id), XBOX);
-  await expect(tabs(page)).toHaveText(['1', '2', '3', '+', '']);
+  await expect(tabs(page)).toHaveText(['1', '2', '3', '']);
   await expect(tabs(page).nth(0)).toHaveAccessibleName('1 Sony DualSense');
   await expect(tabs(page).nth(2)).toHaveAccessibleName('3 XInput');
 });
 
-test('"+N" holds the controllers that do not fit, and chooses the one pressed', async ({
-  page
-}) => {
+test('"+N" holds the controllers that do not fit, and input chooses one', async ({ page }) => {
   // Below 75em two tabs fit.
   await page.setViewportSize({ width: 1024, height: 768 });
   await fakeGamepads(page);
@@ -161,12 +193,8 @@ test('"+N" holds the controllers that do not fit, and chooses the one pressed', 
   await expect(more).toHaveText('+1');
   await more.click();
   const menu = page.locator('.menu:visible');
-  // After the controllers that do not fit, since Chromium has WebHID: adding one in advanced
-  // mode.
-  await expect(menu.getByRole('button')).toHaveText([
-    /3\s+XInput 2/,
-    'Add a controller in advanced mode…'
-  ]);
+  // Adding a controller in advanced mode is the Advanced view's, so here there is no more.
+  await expect(menu.getByRole('button')).toHaveText([/3\s+XInput 2/]);
 
   // Chosen from the menu, the third takes the second tab's place.
   await menu.getByRole('button', { name: /3 XInput 2/ }).click();
@@ -174,7 +202,7 @@ test('"+N" holds the controllers that do not fit, and chooses the one pressed', 
   await expect(chosen(page)).toHaveText('XInput 2');
   await expect(tabs(page).nth(1)).toHaveText(/^3 XInput/);
 
-  // A press on another pad chooses it.
+  // A press on another pad chooses it, since the one chosen from the menu has had no input.
   await press(page, 0, 0, true);
   await expect(chosen(page)).toHaveText('DualSense Wireless Controller');
   await press(page, 0, 0, false);
@@ -367,8 +395,9 @@ test('a phone shows the drawing or the details, by the tabs along the bottom', a
   expect((await layout.boundingBox())!.y).toBeGreaterThanOrEqual(name.y + name.height - 1);
   await expect(page.getByRole('button', { name: 'Details panel' })).toBeHidden();
 
-  // A tab shows its place and brand, and screen readers hear the whole name.
-  await expect(tabs(page).nth(0)).toHaveText('1 Sony');
+  // Beside Standard | Advanced, a tab has room only for its place, and screen readers hear the
+  // whole name.
+  await expect(tabs(page).nth(0)).toHaveText('1');
   await expect(tabs(page).nth(0)).toHaveAccessibleName('1 Sony DualSense');
   await expect(tabs(page).nth(1)).toHaveAccessibleName(/^2 XInput/);
   await tabs(page).nth(1).click();

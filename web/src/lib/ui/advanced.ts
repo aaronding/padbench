@@ -1,33 +1,83 @@
-// When a pad can be read in advanced mode, which the screen offers in several places: the notice
-// on the stage, the Polling rate and Motion tiles, and the pad's Device tab (docs/plan.md, WebHID:
-// opt-in advanced mode).
+// Advanced mode's ways in (docs/plan.md, WebHID: opt-in advanced mode): the top bar's Standard |
+// Advanced, which picks the view; the links to it where a pad the Gamepad API reads could be
+// measured there, on the Polling rate, Chatter and Motion tiles and in the details; and adding a
+// controller, in the Advanced view. The browser's picker opens only from a click, so each opens it
+// before anything else the click does.
 
+import { tick } from 'svelte';
 import type { DeviceInfo } from '$lib/input/contract';
 import type { Controllers } from '$lib/input/controllers.svelte';
-import { decoderFor } from '$lib/input/hid/decoders';
+import { controllerFilters, decoderFor } from '$lib/input/hid/decoders';
 import type { WebHidSource } from '$lib/input/webhid';
+import { CONTROLLERS_HEADING, focusHeading, headingId } from './headings';
+import type { Screen } from './screen/screen-state.svelte';
+import { inApp } from './screen/window';
+
+/** What a way into advanced mode acts on. */
+export interface AdvancedWays {
+  webhid: WebHidSource;
+  screen: Screen;
+  controllers: Controllers;
+}
+
+/** Whether this browser has WebHID, so choosing Advanced opens its picker rather than saying
+ * where advanced mode runs. Decided by the feature, never by the browser's name; the app's engine
+ * reads HID itself, so it has no Advanced. */
+export function hasWebHid(): boolean {
+  return !inApp() && typeof navigator !== 'undefined' && 'hid' in navigator;
+}
 
 /**
- * Whether advanced mode is offered for a pad: one read through the Gamepad API that padbench can
- * decode, where WebHID runs, while WebHID reads fewer pads of its model than the Gamepad API
- * shows. Until the comparison view links the two sources' pads, which of two identical pads
- * WebHID reads cannot be told, so both keep the offer until both are read.
+ * Whether a pad could be measured in advanced mode: one read through the Gamepad API that padbench
+ * can decode, where WebHID runs. Its link switches to the Advanced view, whether or not WebHID
+ * already reads it there.
  */
 export function advancedOffered(info: DeviceInfo, controllers: Controllers): boolean {
   const { source, vendor, product } = info;
   if (controllers.sources.webhid !== 'live' || source !== 'gamepad') return false;
-  if (vendor === undefined || product === undefined || !decoderFor(vendor, product)) return false;
-  const sameModel = (kind: string) =>
-    controllers.devices.filter(
-      (c) => c.info.source === kind && c.info.vendor === vendor && c.info.product === product
-    ).length;
-  return sameModel('webhid') < sameModel('gamepad');
+  return vendor !== undefined && product !== undefined && decoderFor(vendor, product) !== undefined;
 }
 
-/** Opens the browser's picker for this pad's model alone. It opens only from a click, so this is
- * called before anything else the click does. */
-export function readInAdvancedMode(webhid: WebHidSource, info: DeviceInfo): void {
-  webhid.request([{ vendorId: info.vendor, productId: info.product }]).catch(() => {
-    // The browser refused to show its picker; the offer stays for another try.
+/** Whether advanced mode has a pad approved: one the browser lists, as the page last heard, or one
+ * WebHID reads now. */
+function approved({ webhid, controllers }: AdvancedWays): boolean {
+  return webhid.approved || controllers.devices.some((c) => c.info.source === 'webhid');
+}
+
+/** Opens the browser's picker, listing what `filters` allow. Where it approves nothing and
+ * advanced mode has no pad approved, the Standard view comes back. */
+export function pickInAdvancedMode(ways: AdvancedWays, filters = controllerFilters()): void {
+  const back = () => {
+    if (!approved(ways) && ways.screen.view === 'advanced') ways.screen.setView('standard');
+  };
+  ways.webhid.request(filters).then((count) => {
+    if (count === 0) back();
+  }, back);
+}
+
+/**
+ * Shows the Advanced view, from a click. Where advanced mode has no pad approved yet, the picker
+ * opens, for any controller; asked for a pad the Gamepad API reads, it opens unless WebHID reads a
+ * pad of that model already, which is then chosen, and lists that model alone. Focus that was on
+ * something the switch took away goes to the chosen pad's heading, or the controllers'.
+ */
+export function chooseAdvanced(ways: AdvancedWays, pad?: DeviceInfo): void {
+  const { screen, controllers } = ways;
+  const from = document.activeElement;
+  screen.setView('advanced');
+  if (pad) {
+    const read = controllers.devices.find(
+      (c) =>
+        c.info.source === 'webhid' && c.info.vendor === pad.vendor && c.info.product === pad.product
+    );
+    if (read) screen.choose(read.info.id);
+    else pickInAdvancedMode(ways, [{ vendorId: pad.vendor, productId: pad.product }]);
+  } else if (!approved(ways)) {
+    pickInAdvancedMode(ways);
+  }
+  void tick().then(() => {
+    if (!from || from.isConnected) return;
+    if (screen.chosen) focusHeading(headingId(screen.chosen));
+    if (document.activeElement === document.body) focusHeading(CONTROLLERS_HEADING);
   });
 }

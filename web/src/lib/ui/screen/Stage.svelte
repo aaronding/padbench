@@ -5,9 +5,10 @@
   the triggers, the connection and battery below the pad, and the motion check's note on it; the
   four tiles under it; and notices over its foot, one at a time. All draws every controller at
   once instead, each under a heading of its own that chooses it, and the stage has none. With no
-  controller, it says what to do over an empty pad's outline, and where the browser has WebHID
-  offers to add one in advanced mode. On a phone it is the Overview, which scrolls; with the
-  details open there, only the heading and the drawing stay.
+  controller, it says what to do over an empty pad's outline: in the Standard view, to connect one,
+  and in the Advanced view, which pads advanced mode reads, with the button that adds one. On a
+  phone it is the Overview, which scrolls; with the details open there, only the heading and the
+  drawing stay.
 -->
 <script lang="ts">
   import type { SourceKind } from '$lib/input/contract';
@@ -33,7 +34,7 @@
   const controllers = getControllers();
   const screen = getScreen();
 
-  const devices = $derived(controllers.shown);
+  const devices = $derived(screen.shownOf(controllers.devices));
   const chosen = $derived(devices.find((c) => c.info.id === screen.chosen));
   /** The chosen pad's other reading, drawn beside it while Compare is on. */
   const twin = $derived(
@@ -237,13 +238,12 @@
     <div class="empty">
       <!-- What to do, over an empty pad, only its outline, where one will be drawn. -->
       <div class="prompt">
-        {#if unavailable}
+        {#if screen.view === 'advanced'}
+          <AdvancedOffer />
+        {:else if unavailable}
           <p class="message">{m.status_unavailable()}</p>
         {:else if reading}
           <p class="message">{m.connect_prompt()}</p>
-        {/if}
-        {#if controllers.sources.webhid === 'live'}
-          <AdvancedOffer />
         {/if}
       </div>
       <div class="ghost-box">

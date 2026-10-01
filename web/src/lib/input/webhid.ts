@@ -1,11 +1,13 @@
 // The WebHID source, advanced mode: reads approved controllers report by report, beside the
 // Gamepad API source, in Chromium browsers only. The reading itself is HidReader's
 // (hid/reader.ts), in a dedicated worker where the browser gives workers WebHID, and on the page
-// where it does not. The page keeps what only it can do: the device picker, which needs a click.
+// where it does not. The page keeps what only it can do: the device picker, which needs a click,
+// and so whether any controller is approved, which a click must know before it opens the picker.
 // See docs/plan.md, WebHID: opt-in advanced mode.
 
 import { createContext } from 'svelte';
 import type { DeviceId, DeviceInfo, InputSink, InputSource } from './contract';
+import { isController } from './hid/decoders';
 import { HidReader } from './hid/reader';
 import { deliver, type PageMessage, type WorkerMessage } from './hid/relay';
 import { webHid, type HID, type HIDDevice, type HIDDeviceFilter } from './hid/webhid-types';
@@ -44,6 +46,15 @@ export class WebHidSource implements InputSource {
   /** Rumbles waiting for the worker's answer, by the number each was sent with. */
   readonly #rumbles = new Map<number, (ok: boolean) => void>();
   #nextReq = 0;
+  /** How many controllers the browser lists as approved, as the page last asked. */
+  #approved = 0;
+
+  /** Whether the user has approved any controller for advanced mode, as far as the page knows:
+   * kept up to date as approvals change, since a click that may open the picker cannot wait to
+   * ask. */
+  get approved(): boolean {
+    return this.#approved > 0;
+  }
 
   start(sink: InputSink): void {
     this.#sink = sink;
@@ -52,7 +63,22 @@ export class WebHidSource implements InputSource {
       sink.status('webhid', 'unavailable');
       return;
     }
+    void this.#countApproved();
+    // Chrome forgets some devices' approval when they are unplugged.
+    this.#hid.addEventListener('disconnect', this.#onDisconnect);
     this.#startWorker();
+  }
+
+  readonly #onDisconnect = () => void this.#countApproved();
+
+  /** Asks the browser how many controllers are approved. */
+  async #countApproved(): Promise<void> {
+    try {
+      this.#approved = (await this.#hid!.getDevices()).filter(isController).length;
+    } catch {
+      // A permissions policy can forbid WebHID: nothing is approved, then.
+      this.#approved = 0;
+    }
   }
 
   #startWorker(): void {
@@ -68,6 +94,7 @@ export class WebHidSource implements InputSource {
     worker.onmessage = ({ data }: MessageEvent<WorkerMessage>) => {
       if (data.kind === 'no_webhid') return this.#fallBack();
       if (data.kind === 'rumbled') return this.#rumbles.get(data.req)?.(data.ok);
+      if (data.kind === 'forgotten') return void this.#countApproved();
       if (data.kind === 'status' && this.#replacing) {
         if (data.status === 'starting') return;
         this.#replacing = false;
@@ -88,6 +115,7 @@ export class WebHidSource implements InputSource {
   stop(): void {
     if (this.#stopped) return;
     this.#stopped = true;
+    this.#hid?.removeEventListener('disconnect', this.#onDisconnect);
     this.#endWorker(true);
     void this.#reader?.stop();
   }
@@ -95,11 +123,13 @@ export class WebHidSource implements InputSource {
   /**
    * Opens the browser's device picker, which lists what `filters` allow, and reads whatever the
    * user approves. Call it straight from a click, before anything is awaited: the browser shows
-   * the picker only while it is handling one. Resolves with how many devices were approved.
+   * the picker only while it is handling one. Resolves with how many devices were approved, once
+   * `approved` says so.
    */
   async request(filters: HIDDeviceFilter[]): Promise<number> {
     if (!this.#hid || this.#stopped) return 0;
     const devices = await this.#hid.requestDevice({ filters });
+    await this.#countApproved();
     if (devices.length === 0 || this.#stopped) return devices.length;
     const forgotten = this.#forgotten.length > 0 && devices.some((d) => this.#wasForgotten(d));
     if (this.#worker && forgotten) {
@@ -113,11 +143,13 @@ export class WebHidSource implements InputSource {
     return devices.length;
   }
 
-  /** Stops reading a device through WebHID, and forgets the user's approval for it. */
+  /** Stops reading a device through WebHID, and forgets the user's approval for it. The worker
+   * says when it has, and the page's reader once its promise settles, so `approved` follows. */
   forget(device: DeviceId): void {
     const model = this.#fromWorker.get(device);
     if (this.#worker && model) this.#forgotten.push(model);
-    this.#command({ kind: 'forget', device });
+    if (this.#worker) return this.#post({ kind: 'forget', device });
+    void this.#reader?.forget(device).then(() => this.#countApproved());
   }
 
   /** Whether a device the picker returned is of a model the worker has forgotten. */
@@ -160,13 +192,11 @@ export class WebHidSource implements InputSource {
     });
   }
 
-  #command(message: Exclude<PageMessage, { kind: 'start' | 'rumble' }>): void {
+  #command(message: Exclude<PageMessage, { kind: 'start' | 'rumble' | 'forget' }>): void {
     if (this.#worker) return this.#post(message);
     switch (message.kind) {
       case 'rescan':
         return this.#reader?.rescan();
-      case 'forget':
-        return void this.#reader?.forget(message.device);
       case 'enhance':
         return void this.#reader?.enhance(message.device);
       case 'stop':

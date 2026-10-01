@@ -5,6 +5,7 @@
 <script lang="ts">
   import { page } from '$app/state';
   import AboutDialog from './AboutDialog.svelte';
+  import AdvancedDialog from './AdvancedDialog.svelte';
   import AppDialog from './AppDialog.svelte';
   import { closeDialog, openDialogOf } from './dialogs';
   import FeedbackDialog from './FeedbackDialog.svelte';
@@ -24,5 +25,6 @@
 <SourcesDialog open={open === 'source'} onclose={close} />
 <MotionsDialog open={open === 'motions'} onclose={close} />
 <AppDialog open={open === 'app'} onclose={close} />
+<AdvancedDialog open={open === 'advanced'} onclose={close} />
 <SettingsDialog open={open === 'settings'} onclose={close} />
 <SwitchDialog open={open === 'switch'} onclose={close} device={page.state.device} />

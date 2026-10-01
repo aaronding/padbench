@@ -14,7 +14,8 @@ const LISTED: Record<string, string> = {
   'padbench.notices': 'privacy_kept_notices',
   'padbench.keyboard': 'privacy_kept_keyboard',
   'padbench.details': 'privacy_kept_details',
-  'padbench.motions': 'privacy_kept_motions'
+  'padbench.motions': 'privacy_kept_motions',
+  'padbench.view': 'privacy_kept_view'
 };
 
 describe('the items /privacy lists', () => {

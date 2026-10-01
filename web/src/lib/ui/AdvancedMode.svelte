@@ -2,9 +2,11 @@
   Advanced mode, for one controller, and what any source measures beyond the controls. A pad whose
   source counts a report rate shows it, with how the pad is connected, and one whose source passes
   on raw reports gets the raw report view: WebHID in a browser, and the engine's HID reader in the
-  app. A pad read through WebHID also has a way to stop advanced mode. A pad read through the
-  Gamepad API that padbench can decode through WebHID gets a button whose picker lists that pad
-  alone. The picker opens only from a click, so the button calls it before anything else.
+  app. A pad read through WebHID also has a way to stop advanced mode, which forgets it, and goes
+  back to the Standard view once no pad is left in the Advanced one. A pad read through the
+  Gamepad API that padbench can decode through WebHID gets the way to the Advanced view, whose
+  picker, where it opens, lists that pad's model alone. The picker opens only from a click, so the
+  button asks for it before anything else.
 
   A pad whose buttons the Gamepad API leaves out, such as a DualSense's Mute, says so in words,
   and where advanced mode reads them instead: over every connection, some, or none, since a
@@ -20,7 +22,7 @@
   import { getLocale } from '$lib/paraglide/runtime';
   import { tick } from 'svelte';
   import { CONTROLLERS_HEADING, focusHeading, headingId } from './headings';
-  import { advancedOffered, readInAdvancedMode } from './advanced';
+  import { advancedOffered, chooseAdvanced } from './advanced';
   import RawReports from './RawReports.svelte';
   import { getScreen } from './screen/screen-state.svelte';
 
@@ -82,30 +84,23 @@
 
   const offered = $derived(advancedOffered(info, controllers));
 
-  // Both buttons take themselves away: Read once the pad is read in advanced mode, Stop with the
-  // controller it is for. Focus goes to a heading that stays, rather than to the page's start.
-
-  let readButton: HTMLButtonElement | undefined = $state();
-
-  // Read goes when its pad is read, which may be long after the picker closes, or never, if the
-  // pad does not open. So focus moves only when the button is about to go while it has it.
-  $effect.pre(() => {
-    if (offered || !readButton || document.activeElement !== readButton) return;
-    // Once read, the pad shows as its WebHID reading, whose heading takes the focus.
-    tick().then(() => focusHeading(screen.chosen ? headingId(screen.chosen) : describedBy));
-  });
+  // Stop takes itself away, with the controller it is for. Focus goes to a heading that stays,
+  // rather than to the page's start; Use advanced mode moves it so too (see chooseAdvanced).
 
   function stopAdvancedMode(): void {
     // Read before anything changes: once another controller is chosen, this component is handed
     // that one.
     const { id, vendor, product } = info;
     webhid.forget(id);
-    // The same pad through the Gamepad API, when only one of its model is there, so it can only
-    // be this one, which is chosen in this one's place; otherwise the controllers' heading.
+    // With no other pad in the Advanced view, the Standard view comes back, with the same pad
+    // through the Gamepad API chosen, when only one of its model is there, so it can only be this
+    // one; otherwise the controllers' heading takes the focus.
+    const left = controllers.devices.some((c) => c.info.source === 'webhid' && c.info.id !== id);
     const others = controllers.devices.filter(
-      (c) => c.info.source !== 'webhid' && c.info.vendor === vendor && c.info.product === product
+      (c) => c.info.source === 'gamepad' && c.info.vendor === vendor && c.info.product === product
     );
-    if (others.length === 1) {
+    if (!left) screen.setView('standard');
+    if (!left && others.length === 1) {
       const same = others[0].info.id;
       screen.choose(same);
       tick().then(() => focusHeading(headingId(same)));
@@ -157,10 +152,9 @@
       <button
         type="button"
         aria-describedby={describedBy}
-        onclick={() => readInAdvancedMode(webhid, info)}
-        bind:this={readButton}
+        onclick={() => chooseAdvanced({ webhid, screen, controllers }, info)}
       >
-        {m.advanced_read()}
+        {m.tile_use_advanced()}
       </button>
     </p>
   {/if}

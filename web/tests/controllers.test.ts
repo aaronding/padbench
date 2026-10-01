@@ -417,7 +417,7 @@ test('two pads of one model are told apart, and each connect is announced', asyn
 
   // Each has a tab by its place and its brand, and the first to connect is chosen; the details
   // name each as it reports itself.
-  await expect(tabs(page)).toHaveText(['1 Sony', '2 Sony', '+', '']);
+  await expect(tabs(page)).toHaveText(['1 Sony', '2 Sony', '']);
   await expect(
     page.getByRole('heading', { level: 2, name: 'Wireless Controller 1' })
   ).toBeVisible();
@@ -456,10 +456,10 @@ test('a notice says how long the browser passed on nothing while the tab was hid
     'While this tab was hidden, minimised or covered, the browser passed on no controller input for 1 second'
   );
 
-  // Its X dismisses it, and the next notice shows.
+  // Its X dismisses it.
   await notice.getByRole('button', { name: 'Dismiss' }).click();
   await expect(notice).toHaveCount(0);
-  await expect(page.locator('[data-notice]')).toHaveAttribute('data-notice', 'advanced');
+  await expect(page.locator('[data-notice]')).toHaveCount(0);
 });
 
 test('a press read through the engine shows as pressed', async ({ page }) => {

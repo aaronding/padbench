@@ -8,8 +8,7 @@
       dismisses it;
     - a layout that may be drawn wrong: a pad nobody chose a drawing for, which padbench cannot
       place from its model, its ids, its name or its family, with the button that goes to the
-      layout picker;
-    - advanced mode, for a pad WebHID can read in this browser.
+      layout picker.
   "+n more" says others wait, and its X, named "Not now", hides any but the first, remembered in
   this browser.
   The Windows app's notice joins them once there is an app to get.
@@ -18,11 +17,9 @@
   import { tick } from 'svelte';
   import { getControllers } from '$lib/input/controllers.svelte';
   import type { Micros } from '$lib/input/contract';
-  import { getWebHid } from '$lib/input/webhid';
   import type { LabelSet } from '$lib/model/controls';
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale } from '$lib/paraglide/runtime';
-  import { advancedOffered, readInAdvancedMode } from '../advanced';
   import Icon from '../Icon.svelte';
   import { getKeyboardMode } from '../keyboard-mode.svelte';
   import { getScreen, type Notice } from './screen-state.svelte';
@@ -30,7 +27,6 @@
   const controllers = getControllers();
   const screen = getScreen();
   const mode = getKeyboardMode();
-  const webhid = getWebHid();
 
   const labelSetName: Record<LabelSet, () => string> = {
     xbox: m.labels_xbox,
@@ -44,7 +40,8 @@
    * pad shown. */
   const hidden = $derived.by(() => {
     let latest: { from: Micros; to: Micros; cause: 'hidden' | 'unfocused' } | undefined;
-    for (const controller of screen.all ? controllers.devices : chosen ? [chosen] : []) {
+    const shown = screen.all ? screen.shownOf(controllers.devices) : chosen ? [chosen] : [];
+    for (const controller of shown) {
       const { hidden } = controller;
       if (hidden && (!latest || hidden.to > latest.to)) latest = hidden;
     }
@@ -84,9 +81,6 @@
       !screen.chose(info) &&
       !screen.recognise(info).layoutFrom;
     if (guessed && !screen.dismissed.includes('layout')) shown.push('layout');
-    if (advancedOffered(info, controllers) && !screen.dismissed.includes('advanced')) {
-      shown.push('advanced');
-    }
     return shown;
   });
 
@@ -105,7 +99,6 @@
 {#if first}
   <div
     class="notice cut"
-    class:promo={first === 'advanced'}
     class:warn={first === 'capture' || first === 'failed' || first === 'hidden'}
     role="status"
     data-notice={first}
@@ -148,29 +141,6 @@
       >
         <Icon name="close" />
       </button>
-    {:else if first === 'advanced' && chosen}
-      <p class="message">
-        <strong>{m.notice_advanced_title()}</strong>
-        {m.notice_advanced()}
-      </p>
-      <span class="actions">
-        <button
-          type="button"
-          class="primary"
-          onclick={() => readInAdvancedMode(webhid, chosen.info)}
-        >
-          {m.notice_advanced_use()}
-        </button>
-      </span>
-      <button
-        type="button"
-        class="icon-button not-now"
-        aria-label={m.notice_not_now()}
-        title={m.notice_not_now()}
-        onclick={() => screen.dismiss('advanced')}
-      >
-        <Icon name="close" />
-      </button>
     {/if}
     {#if more > 0}
       <span class="more">{m.notice_more({ count: String(more) })}</span>
@@ -197,12 +167,8 @@
       filter: drop-shadow(0 4px 10px var(--shadow));
     }
 
-    /* A suggestion is edged in the accent; what the player must know, in the warning colour and
-       heavier, so it reads without colour too. */
-    .notice.promo {
-      --cut-line: var(--accent);
-    }
-
+    /* What the player must know is edged in the warning colour and heavier, so it reads without
+       colour too. */
     .notice.warn {
       --cut-line: var(--warn);
       --cut-width: 2px;
@@ -238,17 +204,6 @@
       display: flex;
       gap: 6px;
       align-items: center;
-    }
-
-    .primary {
-      border-color: var(--accent);
-      background: var(--accent-fill);
-      color: var(--on-accent);
-      font-weight: 600;
-    }
-
-    .primary:hover {
-      background: color-mix(in oklab, var(--accent-fill), var(--accent) 25%);
     }
 
     .more {

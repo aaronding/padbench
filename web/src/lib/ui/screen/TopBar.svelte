@@ -1,6 +1,7 @@
 <!--
   The top bar, which holds what is about the controllers alone (docs/plan.md, Top bar): the logo
-  and the name, a tab for each controller with "+N" and All, keyboard mode's toggle, and once the
+  and the name, on the website Standard | Advanced, which picks the view, a tab for each controller
+  with "+N" and All, keyboard mode's toggle, and once the
   app's download exists, on the website on Windows, Get the Windows app, which reads them better
   still; then the details panel's button, which All leaves out, since it hides the panel. The
   mode, the language, About and Feedback are in the bottom bar. In the app it is the window's
@@ -16,6 +17,7 @@
   import Icon from '../Icon.svelte';
   import ControllerTabs from './ControllerTabs.svelte';
   import { getScreen } from './screen-state.svelte';
+  import ViewSwitch from './ViewSwitch.svelte';
   import WindowControls from './WindowControls.svelte';
   import { inApp, pressOnTitleBar, windowControl } from './window';
 
@@ -53,7 +55,11 @@
 <header class="top" onmousedown={press}>
   <Brand />
   <span class="divider" aria-hidden="true"></span>
-  <!-- The tabs take the bar's free width, with keyboard mode's toggle at their end. -->
+  <!-- Which pads show, then their tabs, which take the bar's free width, with keyboard mode's
+       toggle at their end. -->
+  {#if !app}
+    <ViewSwitch />
+  {/if}
   <ControllerTabs />
   {#if windows}
     <button type="button" class="get-app" aria-haspopup="dialog" onclick={() => openDialog('app')}>

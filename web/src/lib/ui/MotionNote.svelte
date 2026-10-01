@@ -2,8 +2,10 @@
   The motion check's note on the drawing (docs/plan.md, Hidden things): a motion just found, with
   the attack that followed it, its common name and how many frames it took ("623 + ✕ · Dragon
   punch · 7 frames"), for three seconds. It scans in at the drawing's lower edge, between the
-  grips, or on a board in its empty upper corner. the Motions list can turn it off; screen readers hear
-  of finds from the announcer instead, so it is hidden from them.
+  grips, or on a board in its empty upper corner. A pad read through both the Gamepad API and
+  WebHID finds its motions through its WebHID reading, so its Gamepad API reading's drawing names
+  those. The Motions list can turn it off; screen readers hear of finds from the announcer instead,
+  so it is hidden from them.
 -->
 <script lang="ts">
   import type { Controller } from '$lib/input/controllers.svelte';
@@ -25,7 +27,8 @@
   /** The family whose words the pad prints, for the attack button's name. */
   const printed = $derived(screen.recognise(controller.info).printed);
 
-  const motions = getControllers().motions;
+  const controllers = getControllers();
+  const motions = controllers.motions;
 
   /** How long the note stays, and how long it takes to go, in milliseconds. */
   const SHOWN_MS = 3000;
@@ -43,7 +46,9 @@
       shown = undefined;
       return;
     }
-    if (!find || find.id <= last || find.device !== controller.info.id) return;
+    if (!find || find.id <= last) return;
+    const twin = controllers.twinOf(controller);
+    if (find.device !== controller.info.id && find.device !== twin?.info.id) return;
     last = find.id;
     shown = find;
     leaving = false;

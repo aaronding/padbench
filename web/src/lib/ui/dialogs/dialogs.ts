@@ -16,7 +16,8 @@ export const ROUTED = ['about', 'privacy'] as const;
 export type RoutedDialog = (typeof ROUTED)[number];
 
 /** The dialogs opened by shallow routing. */
-export type ShallowDialog = 'feedback' | 'source' | 'motions' | 'app' | 'settings' | 'switch';
+export type ShallowDialog =
+  'feedback' | 'source' | 'motions' | 'app' | 'advanced' | 'settings' | 'switch';
 
 export type DialogName = RoutedDialog | ShallowDialog;
 
