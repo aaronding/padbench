@@ -1178,6 +1178,10 @@ test('the tiles count the controls seen and a bounce, and the Timing tab lists i
   await expect(chatter).toContainText('A released for 3 ms');
   await expect(page.locator('tr[data-control="south"] td').nth(0)).toHaveText('2');
   await expect(page.locator('tr[data-control="south"] td').nth(1)).toHaveText('1');
+  // Held 40 ms, then 37 ms: the shortest, read every millisecond, to a tenth.
+  await expect(page.locator('tr[data-control="south"] [data-shortest]')).toHaveText('37 ms');
+  await expect(page.locator('tr[data-control="east"] [data-shortest]')).toHaveText('—');
+  await expect(page.locator('tr[data-control="left_trigger"] [data-shortest]')).toHaveText('');
 
   // The tile opens the Timing tab, which lists the bounce.
   await chatter.getByRole('button', { name: 'Chatter' }).click();
@@ -1203,9 +1207,15 @@ test('through the Gamepad API, chatter is not counted, and says where it can be'
   }
   await expect(chatter).not.toContainText('None so far');
   await expect(chatter.locator('.big')).toHaveCount(0);
-  // The Buttons tab has no Chatter column, and the Timing tab says why.
+  // The Buttons tab has no Chatter column, and the Timing tab says why. Its shortest presses are
+  // timed by the screen's refreshes, which it says.
   await openTab(page, 'Buttons');
-  await expect(page.locator('table.buttons thead th')).toHaveText(['Control', 'Presses']);
+  await expect(page.locator('table.buttons thead th')).toHaveText([
+    'Control',
+    'Presses',
+    'Shortest'
+  ]);
+  await expect(page.locator('#details .note')).toContainText('one reading per screen refresh');
   await openTab(page, 'Timing');
   await expect(page.locator('#chatter')).toContainText("chatter isn't counted here");
   await expect(page.locator('#chatter').getByRole('button', { name: 'Reset counts' })).toHaveCount(

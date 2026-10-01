@@ -120,7 +120,7 @@ describe('KeyboardSource', () => {
     expect(inputs().map((batch) => batch.axes)).toEqual([[[1_002_000, 1]], [[1_003_000, 0]]]);
   });
 
-  it('leaves on Escape, releasing held keys, and counts the time away as a gap', () => {
+  it('leaves on Escape, releasing held keys after a gap, and counts the time away as one', () => {
     const { area } = started();
     clock = 1001;
     area.focus();
@@ -133,13 +133,16 @@ describe('KeyboardSource', () => {
     clock = 1004;
     expect(key(area, 'keydown', 'Escape', 1004)).toBe(false);
     expect(doc.activeElement).toBe(null);
-    expect(inputs().slice(2)).toEqual([
-      { device: 'keyboard:0', firstChange: 1, buttons: [[1_004_000, 1, 0]], axes: [] },
-      { device: 'keyboard:0', firstChange: 2, buttons: [], axes: [[1_004_001, 0]] }
+    // The keys were not seen let go of: the gap comes first, so no press is timed by them.
+    const away = { device: 'keyboard:0', from: 1_004_000, to: 1_004_000, lost: 'all' };
+    expect(calls.slice(-3)).toEqual([
+      ['gap', away],
+      ['input', { device: 'keyboard:0', firstChange: 1, buttons: [[1_004_000, 1, 0]], axes: [] }],
+      ['input', { device: 'keyboard:0', firstChange: 2, buttons: [], axes: [[1_004_001, 0]] }]
     ]);
     clock = 1010;
     area.focus();
-    expect(of('gap')[1]).toEqual([
+    expect(of('gap')[2]).toEqual([
       'gap',
       { device: 'keyboard:0', from: 1_004_000, to: 1_010_000, lost: 'all' }
     ]);

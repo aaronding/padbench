@@ -1,11 +1,11 @@
 // What padbench measures of a pad as it is used, beside its live state (docs/plan.md, The stage,
-// Tiles and Details panel): which controls have been pressed and how often; chatter, a control
-// released and pressed again within 10 ms, faster than a finger can, where the source reads often
-// enough to see one; how far each stick reached in
-// each direction, and where it rests once let go, and so its drift (rest.ts); the lowest and
-// highest each axis reached; and the pad's turn about its vertical axis, from its gyroscope. Plain
-// data, fed every press and every row, outside reactivity: the controller says when something the
-// tiles show has changed.
+// Tiles and Details panel): which controls have been pressed, how often, and the shortest press
+// each made, from a press to a release both seen; chatter, a control released and pressed again
+// within 10 ms, faster than a finger can, where the source reads often enough to see one; how far
+// each stick reached in each direction, and where it rests once let go, and so its drift
+// (rest.ts); the lowest and highest each axis reached; and the pad's turn about its vertical axis,
+// from its gyroscope. Plain data, fed every press and every row, outside reactivity: the
+// controller says when something the tiles show has changed.
 
 import type { Capabilities, Micros } from '$lib/input/contract';
 import { RestTrace, type RestMeasure } from './rest';
@@ -108,6 +108,9 @@ export class PadStats {
   chatter: Bounce[] = [];
   /** All bounces so far. */
   bounceCount = 0;
+  /** The shortest press each control made, in microseconds, by control id: from a press to its
+   * release, both seen, so never a press held when the pad connected or across lost input. */
+  readonly shortest = new Map<string, Micros>();
   readonly left = new StickTrace();
   readonly right = new StickTrace();
   /** The lowest and highest each axis reached, normalised, by the axis's index. */
@@ -116,13 +119,16 @@ export class PadStats {
   /** The pad's turn about its vertical axis, in degrees, added up from the gyroscope. */
   yaw = 0;
 
-  /** When each control was last released. */
+  /** When each control was last released, and when each held now was pressed, where that press
+   * was seen. */
   readonly #released = new Map<string, Micros>();
+  readonly #pressedAt = new Map<string, Micros>();
   #motionAt: Micros | undefined;
 
   /** Takes a press, and returns the bounce it makes, if any. */
   press(control: string, t: Micros): Bounce | undefined {
     this.presses.set(control, (this.presses.get(control) ?? 0) + 1);
+    this.#pressedAt.set(control, t);
     const released = this.#released.get(control);
     if (released === undefined || t - released > BOUNCE_US || t < released) return undefined;
     const bounce = { control, gapUs: t - released, t };
@@ -133,8 +139,23 @@ export class PadStats {
     return bounce;
   }
 
-  release(control: string, t: Micros): void {
+  /** Takes a release, and returns whether it made the control's shortest press. */
+  release(control: string, t: Micros): boolean {
     this.#released.set(control, t);
+    const pressed = this.#pressedAt.get(control);
+    this.#pressedAt.delete(control);
+    if (pressed === undefined || t < pressed) return false;
+    const before = this.shortest.get(control);
+    if (before !== undefined && before <= t - pressed) return false;
+    this.shortest.set(control, t - pressed);
+    return true;
+  }
+
+  /** Input went missing: a press held across it is not timed, since its release and another
+   * press may be among what was lost. Only `controls`' presses, where only theirs could be. */
+  lose(controls?: readonly string[]): void {
+    if (!controls) this.#pressedAt.clear();
+    else for (const control of controls) this.#pressedAt.delete(control);
   }
 
   /** Takes one reading of every axis, normalised, by the axes' indices. */
@@ -160,9 +181,11 @@ export class PadStats {
     this.yaw = 0;
   }
 
-  /** Forgets the presses and chatter, for "Reset counts". */
+  /** Forgets the presses, their shortest and chatter, for "Reset counts". */
   resetCounts(): void {
     this.presses.clear();
+    this.shortest.clear();
+    this.#pressedAt.clear();
     this.bounces.clear();
     this.chatter = [];
     this.bounceCount = 0;

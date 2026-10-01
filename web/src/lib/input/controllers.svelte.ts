@@ -185,10 +185,12 @@ export class Controller {
     this.#motionRows.reset();
   }
 
-  /** Input went missing. */
-  lose(): void {
+  /** Input went missing: all of it, or only axis rows, which hold the triggers' crossings. */
+  lose(lost: InputGap['lost'] = 'all'): void {
     this.#lost = true;
     this.intervals.break();
+    const { axes } = this.#triggerState;
+    this.stats.lose(lost === 'all' ? undefined : axes.map((i) => this.info.axes[i].id));
   }
 
   /** Takes a batch's axis rows. Each row moves the triggers, so a pull too short to outlast a
@@ -237,10 +239,11 @@ export class Controller {
     }
   }
 
-  /** Counts a control's press or release at `t`. */
+  /** Counts a control's press or release at `t`; a release changes what is shown only when it
+   * makes the control's shortest press. */
   count(control: string, down: boolean, t: Micros): void {
     if (!down) {
-      this.stats.release(control, t);
+      if (this.stats.release(control, t)) this.version++;
       return;
     }
     this.stats.press(control, t);
@@ -546,7 +549,7 @@ export class Controllers implements InputSink {
 
   // Gaps have no view yet, but after one the next state cannot be read against the old one.
   gap(gap: InputGap): void {
-    this.#byId.get(gap.device)?.lose();
+    this.#byId.get(gap.device)?.lose(gap.lost);
   }
 
   disconnected(device: DeviceId, t: Micros): void {

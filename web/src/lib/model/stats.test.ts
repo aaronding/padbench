@@ -24,6 +24,43 @@ describe('PadStats, presses and chatter', () => {
     expect(stats.chatter).toHaveLength(1);
   });
 
+  it('keeps each control’s shortest press, from a press to its release, both seen', () => {
+    const stats = new PadStats();
+    // Held when the pad connected: its press was not seen, so it is not timed.
+    expect(stats.release('south', 10_000)).toBe(false);
+    stats.press('south', 20_000);
+    expect(stats.release('south', 60_000)).toBe(true);
+    expect(stats.shortest.get('south')).toBe(40_000);
+    // A longer one changes nothing; a shorter one is the shortest.
+    stats.press('south', 100_000);
+    expect(stats.release('south', 200_000)).toBe(false);
+    stats.press('south', 300_000);
+    expect(stats.release('south', 312_000)).toBe(true);
+    expect(stats.shortest.get('south')).toBe(12_000);
+    expect(stats.shortest.has('east')).toBe(false);
+  });
+
+  it('never times a press held across lost input, and forgets them all on a reset', () => {
+    const stats = new PadStats();
+    stats.press('south', 0);
+    stats.lose();
+    expect(stats.release('south', 5_000)).toBe(false);
+    expect(stats.shortest.has('south')).toBe(false);
+    // Lost axis rows lose only the triggers' presses.
+    stats.press('south', 6_000);
+    stats.press('left_trigger', 6_000);
+    stats.lose(['left_trigger']);
+    expect(stats.release('left_trigger', 8_000)).toBe(false);
+    expect(stats.release('south', 8_000)).toBe(true);
+    stats.press('east', 10_000);
+    stats.release('east', 30_000);
+    stats.press('east', 40_000);
+    stats.resetCounts();
+    expect(stats.shortest.size).toBe(0);
+    // The press held through the reset is not timed either.
+    expect(stats.release('east', 41_000)).toBe(false);
+  });
+
   it('keeps each control’s releases apart', () => {
     const stats = new PadStats();
     stats.release('south', 0);
