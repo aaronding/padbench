@@ -12,13 +12,19 @@
 
   const CONTACT = 'contact@padbench.com';
 
-  /** The open-source parts, by name, which are not translated, and licence. */
+  /** The open-source parts, by name, which are not translated, and licence: the code the website
+   * and the app are built with, then the lists models.json is written from (see its sources). */
   const NOTICES = [
     ['Svelte', 'MIT'],
     ['SvelteKit', 'MIT'],
+    ['devalue', 'MIT'],
+    ['clsx', 'MIT'],
     ['Paraglide JS', 'MIT'],
     ['Tauri', 'MIT / Apache-2.0'],
-    ['serde', 'MIT / Apache-2.0']
+    ['serde', 'MIT / Apache-2.0'],
+    ['SDL', 'Zlib'],
+    ['SDL_GameControllerDB', 'Zlib'],
+    ['usb.ids', 'BSD-3-Clause']
   ] as const;
 </script>
 

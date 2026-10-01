@@ -9,6 +9,8 @@ game has focus.
 **Nothing is uploaded.** The page reads your controller locally. After it loads, nothing is sent
 unless you ask for it (the feedback form; in the Windows app, an update check you start yourself).
 You can check this in your browser's developer tools: no request goes anywhere but padbench.com.
+[padbench.com/privacy](https://padbench.com/privacy) lists what is kept on your device, and how to
+erase it.
 
 Website: [padbench.com](https://padbench.com)
 

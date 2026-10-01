@@ -1603,14 +1603,15 @@ Its tabs, in order:
   tester instead. A dialog's contents are in the page only while it is open, so the prerendered
   /about and /privacy carry their own text and the tester's page carries none.
 - **The set:** About, kept short (what padbench is in a line, the versions, contact@padbench.com,
-  the donation link once it is added, the third-party notices folded away, and in the app the update
-  check); Privacy; Feedback (see Feedback); Get the Windows app; Input sources, the source's
-  details, which a status bar chip opens; Motions; the light test; the warning before a write
-  switches a Bluetooth Sony pad to its full report, which names the pad, says what changes, until
-  when, and that a running game sees it too, or, for a DualShock 4 the browser rumbles, that it
-  changes only if the pad is on Bluetooth, which the page cannot tell, goes on only when asked, and
-  closes by itself when the pad it names is gone, switched already or no longer chosen; and on a
-  touch device, Settings (see Layout).
+  the donation link once it is added, the third-party notices folded away, which name the
+  open-source code the website and the app are built with and the lists `models.json` is written
+  from, and in the app the update check); Privacy; Feedback (see Feedback); Get the Windows app;
+  Input sources, the source's details, which a status bar chip opens; Motions; the light test; the
+  warning before a write switches a Bluetooth Sony pad to its full report, which names the pad, says
+  what changes, until when, and that a running game sees it too, or, for a DualShock 4 the browser
+  rumbles, that it changes only if the pad is on Bluetooth, which the page cannot tell, goes on only
+  when asked, and closes by itself when the pad it names is gone, switched already or no longer
+  chosen; and on a touch device, Settings (see Layout).
 - **On a phone** a dialog fills the screen, and since the status bar is hidden, More, at the end
   of the tabs along the bottom, holds the mode, High contrast, the language, Feedback, About and
   Privacy; on a touch device, Settings in place of the first three.
@@ -2127,9 +2128,19 @@ tester never asks for it.
   off-origin `<script src>`.
 - **Analytics are server-side only:** Cloudflare's analytics for traffic through its network, with
   no script on the page.
-- **The /privacy page** lists every stored item, where it lives, how long it is kept and how to
-  erase it, including the WebView2 data the uninstaller leaves behind, and discloses the update
-  check.
+- **The /privacy page** says only what applies where it is read: on the website, what the page
+  loads and what Cloudflare sees; in the app, that it loads nothing, the update check, and what
+  WebView2 is. The page is prerendered as the website's, and the app's shows once the page runs,
+  which in the app is before Privacy can open. Each lists every stored item, where it lives, how
+  long it is kept and how to erase it: in the browser's storage for padbench.com, or the app's web
+  view, until changed or erased; on the website, the controllers allowed in advanced mode, in the
+  browser's own permissions; and scroll positions and dialogs in the tab's history, or in the app
+  while its window is open. Each item is erased by its own control where it has one (Auto, High
+  contrast off, hiding the debugging details, the motions' Clear, Stop advanced mode), and all of
+  it by clearing the site's data, or in the app by deleting the `com.padbench.desktop` folder in
+  `%LOCALAPPDATA%`, which the uninstaller leaves behind unless its "Delete the application data"
+  box is ticked. A unit test fails when the page keeps an item in storage that /privacy does not
+  list.
 - **"Report this controller"** is opt-in and shows exactly what it will send before it sends it
   (see Spec sheets). Collected data is published openly, never sold.
 
@@ -2484,7 +2495,7 @@ keeps up with every step, tested locally and not released.
 - [x] The Playwright privacy test (see Privacy).
 - [x] The security policy: `kit.csp` in hash mode, and `_headers` as under Build artifacts.
 - [x] A canonical link to padbench.com on every page.
-- [ ] /privacy in full, and /about.
+- [x] /privacy in full, and /about.
 - [ ] **Done when** a checklist of Playwright tests covering everything sf6-input-check's tester
       does passes on every source, and beta 1 is deployed and tagged.
 

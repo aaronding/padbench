@@ -1,0 +1,38 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+
+// /privacy lists every item PadBench keeps on the device (docs/plan.md, Privacy), so a new one
+// fails here until PrivacyDialog.svelte lists it too, and it joins the list below.
+
+/** Each key PadBench keeps in local storage, and the line of /privacy that says what it holds. */
+const LISTED: Record<string, string> = {
+  'padbench.mode': 'privacy_kept_mode',
+  'padbench.skin': 'privacy_kept_skin',
+  'padbench.layouts': 'privacy_kept_layouts',
+  'padbench.notices': 'privacy_kept_notices',
+  'padbench.keyboard': 'privacy_kept_keyboard',
+  'padbench.details': 'privacy_kept_details',
+  'padbench.motions': 'privacy_kept_motions'
+};
+
+describe('the items /privacy lists', () => {
+  it('are every key the page keeps', () => {
+    const web = fileURLToPath(new URL('../../../../', import.meta.url));
+    const keys = new Set<string>();
+    for (const folder of ['src', 'static']) {
+      const files = readdirSync(join(web, folder), { recursive: true, encoding: 'utf8' }).filter(
+        (file) => /\.(svelte|ts|js)$/.test(file) && !/paraglide|\.test\.ts$/.test(file)
+      );
+      for (const file of files) {
+        const text = readFileSync(join(web, folder, file), 'utf8');
+        for (const [, key] of text.matchAll(/'(padbench\.[a-z]+)'/g)) keys.add(key);
+      }
+    }
+    expect([...keys].sort()).toEqual(Object.keys(LISTED).sort());
+
+    const dialog = readFileSync(new URL('PrivacyDialog.svelte', import.meta.url), 'utf8');
+    for (const message of Object.values(LISTED)) expect(dialog).toContain(`m.${message},`);
+  });
+});
