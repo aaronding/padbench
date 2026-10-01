@@ -14,6 +14,24 @@ export default defineConfig({
       // Every page is prerendered to plain HTML in build/, which both the website and the
       // Windows app serve. There is no server.
       adapter: adapter(),
+      // The security policy, a <meta> in every prerendered page, so the app's pages carry it too
+      // (docs/plan.md, Build artifacts). In hash mode SvelteKit adds the hash of each inline
+      // script it writes; everything else comes from padbench itself. Style attributes stay
+      // allowed, since Svelte writes its style: directives as attributes in prerendered pages,
+      // but style elements do not. Connections may go to padbench.com, which the app's feedback
+      // will post to, and to Tauri's IPC, for the app's commands. Framing is refused by a header,
+      // in static/_headers, since a <meta> policy cannot.
+      csp: {
+        mode: 'hash',
+        directives: {
+          'default-src': ['self'],
+          'style-src-attr': ['unsafe-inline'],
+          'connect-src': ['self', 'https://padbench.com', 'ipc:', 'http://ipc.localhost'],
+          'object-src': ['none'],
+          'base-uri': ['none'],
+          'form-action': ['self']
+        }
+      },
       // The website's generators in scripts/, which Node runs directly, are type-checked too.
       typescript: {
         config: (config) => {
