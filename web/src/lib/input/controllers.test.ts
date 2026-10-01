@@ -370,3 +370,56 @@ describe('Controllers, what is measured as the pad is used', () => {
     expect(controller.stats.low[1]).toBe(0);
   });
 });
+
+describe('Controllers, the SOCD check', () => {
+  // A leverless board through the engine: an attack button and the d-pad, in the standard order.
+  const board: DeviceInfo = {
+    ...info,
+    buttons: (['south', 'dpad_up', 'dpad_down', 'dpad_left', 'dpad_right'] as const).map((id) => ({
+      id,
+      raw: id
+    })),
+    axes: []
+  };
+  const still: DeviceState = { t: 0, held: [], axes: [], changeCount: 0 };
+  const [SOUTH, , , LEFT, RIGHT] = [0, 1, 2, 3, 4];
+
+  it('reads a report that swaps one direction for the other as never both', () => {
+    const controllers = new Controllers();
+    controllers.connected(board, still);
+    const { socd } = controllers.devices[0];
+    // Right let go of and left pressed in one report, handed over left first.
+    controllers.input({
+      device: board.id,
+      firstChange: 0,
+      buttons: [
+        [1_000, RIGHT, 1],
+        [2_000, LEFT, 1],
+        [2_000, RIGHT, 0]
+      ],
+      axes: []
+    });
+    expect(socd.pairs.horizontal.together).toBe(0);
+    controllers.input({ device: board.id, firstChange: 3, buttons: [[3_000, RIGHT, 1]], axes: [] });
+    expect(socd.pairs.horizontal.together).toBe(1);
+  });
+
+  it('reads a marker with the directions its report brought, whatever their order in it', () => {
+    const controllers = new Controllers();
+    controllers.connected(board, still);
+    const controller = controllers.devices[0];
+    controller.checkSocd();
+    // Left pressed on its own in the marker's report, handed over after it.
+    controllers.input({
+      device: board.id,
+      firstChange: 0,
+      buttons: [
+        [1_000, SOUTH, 1],
+        [1_000, LEFT, 1]
+      ],
+      axes: []
+    });
+    expect(controller.socd.retry).toBeUndefined();
+    expect(controller.socd.step).toBe(1);
+  });
+});

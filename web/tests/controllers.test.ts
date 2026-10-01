@@ -18,6 +18,8 @@ interface FakePad {
 
 interface FakeEngine {
   press(down: boolean): void;
+  /** Presses or lets go of the button at `index` of the pad's declaration, now. */
+  button(index: number, down: boolean): void;
   /** Sends an axis row with the left trigger at `value`, from 0 to 255. */
   pullLeft(value: number): void;
   /** Sends an axis row with every axis at the given raw values, in the device's order. */
@@ -253,6 +255,10 @@ async function fakeEngine(page: Page, declaration = xinputDevice()): Promise<voi
       refuseRumbles: false,
       press(down) {
         send({ type: 'batch', id: 1, n: changes++, b: [[engineNow(), 0, down ? 1 : 0]], a: [] });
+      },
+      button(index, down) {
+        const b = [[engineNow(), index, down ? 1 : 0]];
+        send({ type: 'batch', id: 1, n: changes++, b, a: [] });
       },
       pullLeft(value) {
         // The XInput pad's axes: the sticks, then the left and right triggers.
@@ -1253,6 +1259,127 @@ test('through the Gamepad API, chatter is not counted, and says where it can be'
   await fakeGamepads(xbox, XBOX_360);
   await connectGamepad(xbox);
   await expect(xbox.locator('[data-tile="chatter"]')).toContainText('Not measurable here');
+});
+
+test('the SOCD check reads a board that cleans a pair to neither, and play that reports both', async ({
+  page
+}) => {
+  // A GP2040-CE board in XInput mode looks like an Xbox pad, so the check is reached from the
+  // Device tab. The test is the board: set to Neutral, it reports neither of a pair held together.
+  await fakeEngine(page);
+  await waitForEngine(page);
+  const ids = (xinputDevice().buttons as { id: string }[]).map((button) => button.id);
+  const set = (id: string, down: boolean) =>
+    page.evaluate(([index, down]) => (window as unknown as Fakes).fakeEngine.button(index, down), [
+      ids.indexOf(id),
+      down
+    ] as [number, boolean]);
+  const step = page.locator('[data-socd-step]');
+  const attack = async () => {
+    const before = await step.textContent();
+    await set('south', true);
+    await set('south', false);
+    await expect(step).not.toHaveText(before!);
+  };
+
+  await openTab(page, 'Buttons');
+  await expect(page.locator('#socd')).toHaveCount(0);
+  await openTab(page, 'Device');
+  await expect(page.locator('[data-socd-summary]')).toHaveText(
+    'Left + right: Not checked · Up + down: Not checked'
+  );
+  // What the live region holds, each time it changes: a screen reader says a change, never what
+  // a region already held when it was added.
+  await page.evaluate(() => {
+    const held: string[] = [];
+    (window as unknown as { held: string[] }).held = held;
+    new MutationObserver(() => {
+      const text = document.querySelector('#socd [aria-live]')?.textContent;
+      if (text !== undefined && text !== null && held.at(-1) !== text) held.push(text);
+    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+  });
+  const held = () => page.evaluate(() => (window as unknown as { held: string[] }).held);
+  await page.getByRole('button', { name: 'Check in the Buttons tab' }).click();
+  await expect(page.getByRole('tab', { name: 'Buttons' })).toHaveAttribute('aria-selected', 'true');
+  await expect(step).toContainText('Hold left, add right');
+  // Focus comes to the check, and its first step is said: the region comes empty, then holds it.
+  await expect(page.getByRole('heading', { name: 'Opposite directions (SOCD)' })).toBeFocused();
+  const live = page.locator('#socd [aria-live="polite"]');
+  await expect(live).toContainText('Step 1 of 8 Hold left, add right');
+  expect((await held()).slice(0, 2)).toEqual(['', expect.stringContaining('Step 1 of 8')]);
+
+  // The check stops when its tab is left, and when the panel is hidden, and the one button keeps
+  // focus as it turns.
+  await openTab(page, 'Device');
+  await openTab(page, 'Buttons');
+  await expect(step).toHaveCount(0);
+  const toggle = page.locator('#socd button');
+  await toggle.click();
+  await expect(toggle).toHaveText('Stop checking');
+  const panel = page.getByRole('button', { name: 'Details panel' });
+  await panel.click();
+  await panel.click();
+  await expect(step).toHaveCount(0);
+  await toggle.click();
+  await expect(toggle).toHaveText('Stop checking');
+  await expect(toggle).toBeFocused();
+
+  // A marker before left was reported alone does not count, and saying so again is said again.
+  await set('south', true);
+  await set('south', false);
+  await expect(page.locator('[data-socd-retry]')).toContainText(
+    'The pad did not report left pressed on its own before right.'
+  );
+  await expect(live).toContainText('The pad did not report left');
+  await page.evaluate(() => ((window as unknown as { held: string[] }).held.length = 0));
+  await set('south', true);
+  await set('south', false);
+  await expect.poll(held).toEqual(['', expect.stringContaining('The pad did not report left')]);
+  // Left, then right added: neither, as the board cleans it.
+  await set('dpad_left', true);
+  await set('dpad_left', false);
+  await attack();
+  await expect(step).toContainText('Let go of left, keep right held');
+  await set('dpad_right', true);
+  await attack();
+  await set('dpad_right', false);
+  await attack();
+  await set('dpad_left', true);
+  await attack();
+  await expect(step).toContainText('Let go of everything, hold up, add down');
+  await set('dpad_left', false);
+  await set('dpad_up', true);
+  await set('dpad_up', false);
+  await attack();
+  await set('dpad_down', true);
+  await attack();
+  await set('dpad_down', false);
+  await attack();
+  await set('dpad_up', true);
+  await set('south', true);
+  await set('south', false);
+
+  const results = page.locator('#socd');
+  await expect(results.locator('[data-socd="horizontal"]')).toHaveText('Neutral: neither');
+  await expect(results.locator('[data-socd="vertical"]')).toHaveText('Neutral: neither');
+  await expect(results).toContainText('neither is what a game here receives too');
+  await expect(toggle).toHaveText('Check again');
+  await expect(toggle).toBeFocused();
+  await expect(live).toHaveText(
+    'Checked. Left + right: Neutral: neither. Up + down: Neutral: neither.'
+  );
+
+  // Switched to Off by a hotkey, a dash reports both: what the board does now.
+  await set('dpad_up', false);
+  await set('dpad_left', true);
+  await set('dpad_right', true);
+  await expect(results.locator('[data-socd="horizontal"]')).toHaveText(
+    'Both reported while you played (1)'
+  );
+  await openTab(page, 'Device');
+  await expect(page.locator('[data-socd-summary]')).toHaveText(
+    'Left + right: Both reported while you played (1) · Up + down: Neutral: neither'
+  );
 });
 
 test('the Motion tile tilts with a DualSense read by the engine, and says why it cannot elsewhere', async ({

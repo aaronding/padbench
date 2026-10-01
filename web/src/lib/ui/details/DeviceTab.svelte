@@ -2,10 +2,12 @@
   The Device tab (docs/plan.md, Details panel): what the pad is, as recognising it and its source
   say (its model, or failing one its maker, where its ids are its own, and its family; what a
   copied id presents it as, and in which mode; its name, connection, ids, battery, and which
-  source reads it), with "Which pad is this?" where that is not settled; for the keyboard, its test area and key mapping; and what
-  advanced mode and its source measure: the rate, the raw reports, the guided capture, and the way
-  in or out of advanced mode. Its spec sheet, Vibrate and the light test join it with their
-  features.
+  source reads it), with "Which pad is this?" where that is not settled; for the keyboard, its
+  test area and key mapping; what it does with opposite directions held together, for any pad
+  with a d-pad, with the way to the SOCD check, since a board that presents as an Xbox pad looks
+  like one until it is checked; and what advanced mode and its source measure: the rate, the raw
+  reports, the guided capture, and the way in or out of advanced mode. Its spec sheet, Vibrate and
+  the light test join it with their features.
 -->
 <script lang="ts">
   import type { Bus, SourceKind } from '$lib/input/contract';
@@ -16,6 +18,7 @@
   import AdvancedMode from '../AdvancedMode.svelte';
   import KeyboardMode from '../KeyboardMode.svelte';
   import { familyName } from '../names';
+  import { outcomeText } from '../socd-text';
   import { getScreen } from '../screen/screen-state.svelte';
   import WhichPad from '../WhichPad.svelte';
 
@@ -54,6 +57,19 @@
     const level = percent.format(Math.min(1, state.level / max));
     return state.status === 'charging' ? m.pad_battery_charging({ level }) : level;
   });
+  /** What it does with opposite directions held together, as far as is known. */
+  const socd = $derived.by(() => {
+    void controller.version;
+    return m.socd_device_value({
+      horizontal: outcomeText(controller.socd, 'horizontal'),
+      vertical: outcomeText(controller.socd, 'vertical')
+    });
+  });
+
+  function checkSocd(): void {
+    controller.checkSocd();
+    screen.open('buttons');
+  }
 </script>
 
 <section>
@@ -108,6 +124,14 @@
   <KeyboardMode />
 {/if}
 
+{#if controller.hasDpad}
+  <section>
+    <h3>{m.socd_device()}</h3>
+    <p data-socd-summary>{socd}</p>
+    <p><button type="button" onclick={checkSocd}>{m.socd_device_check()}</button></p>
+  </section>
+{/if}
+
 <AdvancedMode {controller} describedBy={heading} />
 
 <style>
@@ -141,6 +165,11 @@
     dd {
       margin: 0;
       overflow-wrap: anywhere;
+    }
+
+    p {
+      margin: 0;
+      font-size: 13px;
     }
   }
 </style>

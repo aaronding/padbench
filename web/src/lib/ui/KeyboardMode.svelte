@@ -1,20 +1,18 @@
 <!--
   Keyboard mode's part of the keyboard's details: in a browser, the test area the keyboard is read
-  in, only there and only while it has focus, so the page's own keyboard navigation keeps working
-  (Escape leaves it); and the key mapping, everywhere. The toggle ends the controller tabs
+  in (KeyboardArea.svelte); and the key mapping, everywhere. The toggle ends the controller tabs
   (KeyboardToggle.svelte), and in the app the notice that the engine captures keys is on the
   stage (screen/Notices.svelte). See docs/plan.md, Keyboard source.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
   import { KEYBOARD_CONTROLS, type ButtonInfo, type KeyboardControl } from '$lib/input/contract';
-  import { getKeyboard } from '$lib/input/keyboard';
   import { GP2040_KEYS, assign, keyLabel, mappable } from '$lib/input/keymap';
   import { controlLabel } from '$lib/model/labels';
   import { m } from '$lib/paraglide/messages.js';
+  import KeyboardArea from './KeyboardArea.svelte';
   import { getKeyboardMode } from './keyboard-mode.svelte';
 
-  const keyboard = getKeyboard();
   const mode = getKeyboardMode();
 
   /** The layout's own labels for keys, where the browser gives them. */
@@ -22,8 +20,6 @@
   /** The control waiting for its new key, and whether the last key pressed for it was refused. */
   let changing: KeyboardControl | undefined = $state();
   let refused = $state(false);
-  /** Whether the test area has focus, so it reads keys. */
-  let reading = $state(false);
 
   onMount(() => {
     // Chromium's Keyboard Map API, which TypeScript's DOM types lack.
@@ -63,12 +59,6 @@
     mode.setMap(assign(mode.map, control, event.code));
   }
 
-  /** The test area reads keys while it is there; the source releases every held key when it
-   * goes. */
-  function area(element: HTMLElement): () => void {
-    return keyboard.listen(element);
-  }
-
   const label = (control: KeyboardControl) => controlLabel({ id: control } as ButtonInfo);
 </script>
 
@@ -77,23 +67,7 @@
 {#if mode.on}
   <div class="keyboard-mode">
     {#if !mode.inApp}
-      <!-- The area takes focus to read keys, and says so to screen readers as an application,
-           which passes keys to it rather than using them to move through the page. -->
-      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-      <div
-        class="area"
-        role="application"
-        tabindex="0"
-        aria-label={m.keyboard_area_label()}
-        aria-describedby="keyboard-area-hint"
-        data-reading={reading}
-        onfocus={() => (reading = true)}
-        onblur={() => (reading = false)}
-        {@attach area}
-      >
-        {reading ? m.keyboard_area_reading() : m.keyboard_area_idle()}
-      </div>
-      <p id="keyboard-area-hint" class="hint">{m.keyboard_area_hint()}</p>
+      <KeyboardArea />
     {/if}
 
     <details class="mapping">
@@ -149,22 +123,6 @@
   @layer components {
     .keyboard-mode {
       margin-block: 0.75rem;
-    }
-
-    .area {
-      margin-block-start: 0.5rem;
-      padding: 1.25rem;
-      border: 2px dashed currentColor;
-      border-radius: 0.4rem;
-      text-align: center;
-    }
-
-    .area[data-reading='true'] {
-      border-style: solid;
-    }
-
-    .hint {
-      font-size: 0.9em;
     }
 
     .mapping table {
