@@ -89,8 +89,13 @@ script runs, and its words come from `web/messages/` like every other string.
   The image is committed, and drawn again when the logo, the headline or the drawing changes. With
   the first translation, each language's pages get an image of their own, drawn from that
   language's landing.
+- **The sitemap,** padbench.com/sitemap.xml, built with the site from the pages' files: every page
+  in every language, by its canonical address, and no dates, since a build's date would say every
+  page changed. `robots.txt` allows every page and names the sitemap. A page that must not be
+  indexed, such as the admin page (milestone 12), says `noindex` and is left out.
 - **Tested** by `tests/head.test.ts`, which reads each prerendered page's head as it is served:
-  its title, description, canonical link and preview tags, and the image's type and size.
+  its title, description, canonical link and preview tags, the image's type and size, and that
+  the sitemap lists every page but those that say `noindex`.
 
 ### Hosting: Cloudflare Workers with static assets
 
@@ -426,7 +431,7 @@ such as `web-v0.1.0-alpha.1` (see Milestones).
 
 | Artifact | Contents | Built by | Published |
 |---|---|---|---|
-| **Website** | The SvelteKit static build in `web/build/`, including generated `version.json`, `models.json` and `specs.json` (from SDL's lists, SDL_GameControllerDB, usb.ids and padbench's own records), the committed `link-preview.png` (see Search engines and link previews) and `_headers` (frame-ancestors, Permissions-Policy allowing gamepad and hid for self, Referrer-Policy, caching; see below). The security policy is a per-page `<meta>` from `kit.csp`, which the app's pages carry too; `tauri.conf.json` adds the app's own | `just build-web` | Cloudflare, by `just deploy-web`. Zipped as `padbench-web-<version>.zip` only as a release asset on GitHub |
+| **Website** | The SvelteKit static build in `web/build/`, including generated `version.json`, `sitemap.xml`, `models.json` and `specs.json` (from SDL's lists, SDL_GameControllerDB, usb.ids and padbench's own records), the committed `link-preview.png` (see Search engines and link previews) and `_headers` (frame-ancestors, Permissions-Policy allowing gamepad and hid for self, Referrer-Policy, caching; see below). The security policy is a per-page `<meta>` from `kit.csp`, which the app's pages carry too; `tauri.conf.json` adds the app's own | `just build-web` | Cloudflare, by `just deploy-web`. Zipped as `padbench-web-<version>.zip` only as a release asset on GitHub |
 | **Windows app, x64 and ARM64** | The Tauri app with the engine bundled in: a per-user NSIS installer per architecture (not a portable build, which Tauri's updater cannot update); later an MSIX bundle carrying both architectures for the Microsoft Store, which signs it for free | `just build-app` on Windows; `just release` gathers everything into `dist/` | A download on padbench.com, linked from the website; later the Microsoft Store |
 
 **The security policy** is a `<meta>` in every prerendered page, from `kit.csp` in hash mode, so
@@ -472,7 +477,8 @@ padbench/
                         specs.json) for just models, version.json for just gen, and the link
                         preview for just link-preview
     src/
-      routes/           pages: / (tester), /input-check, /privacy, /about, later /guides/...
+      routes/           pages: / (tester), /input-check, /privacy, /about, later /guides/...;
+                        and sitemap.xml, built from them
       lib/
         input/          sources behind one contract (contract.ts): Gamepad API, WebHID (its
                         report decoders and worker in hid/), keyboard, engine (Tauri), recorded
@@ -2709,8 +2715,8 @@ keeps up with every step, tested locally and not released.
 - [x] The security policy: `kit.csp` in hash mode, and `_headers` as under Build artifacts.
 - [x] A canonical link to padbench.com on every page.
 - [x] Search engines and link previews: each page's title, description and preview tags, the home
-      page's title saying what padbench is, and the preview image and `just link-preview` (see
-      Search engines and link previews).
+      page's title saying what padbench is, the preview image and `just link-preview`, and the
+      sitemap and `robots.txt` (see Search engines and link previews).
 - [x] /privacy in full, and /about.
 - [ ] **Done when** a checklist of Playwright tests covering everything sf6-input-check's tester
       does passes on every source, and beta 1 is deployed and tagged.

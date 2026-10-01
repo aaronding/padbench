@@ -4,7 +4,8 @@ import { fileURLToPath } from 'node:url';
 
 // Each prerendered page's head as search engines and link previews read it, before any script
 // runs (docs/plan.md, Search engines and link previews): its title and description, its address
-// on padbench.com, and the preview tags and the image they name.
+// on padbench.com, the preview tags and the image they name; and the sitemap, which robots.txt
+// names, listing every page to index.
 
 const SITE = 'https://padbench.com';
 
@@ -96,4 +97,20 @@ test('the preview image is a 1200 by 630 PNG on the site itself', async ({ page 
   expect([...png.subarray(0, 8)]).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
   expect(png.subarray(12, 16).toString('ascii')).toBe('IHDR');
   expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630]);
+});
+
+test('the sitemap lists every page but those that say noindex, and robots.txt names it', async ({
+  page
+}) => {
+  const indexed: string[] = [];
+  for (const path of builtPages()) {
+    const robots = Object.fromEntries((await head(page, path)).meta).robots ?? '';
+    if (!robots.includes('noindex')) indexed.push(new URL(path, SITE).href);
+  }
+  const sitemap = await page.request.get('/sitemap.xml');
+  expect(sitemap.headers()['content-type']).toContain('xml');
+  const listed = [...(await sitemap.text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, loc]) => loc);
+  expect(listed).toEqual(indexed);
+  const robots = await (await page.request.get('/robots.txt')).text();
+  expect(robots).toContain(`Sitemap: ${SITE}/sitemap.xml`);
 });
