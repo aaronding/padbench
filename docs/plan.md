@@ -1847,6 +1847,11 @@ runs next to games.
   checking that nothing breaks.
 - **No allocation in the hot loop.** Per-frame code reuses buffers, so the garbage collector does
   not pause the page mid-test.
+- **Canvases draw only what changed, at the screen's resolution.** A stick circle's gate, its
+  sectors and rings, is drawn into a canvas of its own only when the stick reaches further, and
+  copied each frame under the rest and the stick now; a motion trace draws each pixel column's
+  lowest and highest reading, so a pad reporting a thousand times a second costs no more to draw
+  than one reporting sixty.
 - **Budgets:** no long task over 50 ms while testing and main thread under ~4 ms per frame at
   60 fps, checked by a Playwright test in `just verify` (a `PerformanceObserver` for `longtask`
   while a recording plays); and the memory targets under Desktop, which are process numbers,

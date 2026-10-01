@@ -9,7 +9,9 @@
   a row of circles under the drawing. Its size never follows the numbers, so a moving stick never
   resizes the drawing beside it. It is a canvas, redrawn each frame outside Svelte's reactivity,
   while its numbers change at most ten times a second, and hidden from screen readers, who get the
-  Sticks tab. Like the drawing, it keeps a stick's left on the left in every language.
+  Sticks tab. Like the drawing, it keeps a stick's left on the left in every language. What only
+  changes as the stick reaches further, the gate's sectors, the rings and the cross, is drawn into
+  a canvas of its own then, and copied each frame under the rest and the stick now.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
@@ -17,7 +19,7 @@
   import type { Controller } from '$lib/input/controllers.svelte';
   import { NumberPace } from '$lib/model/axes';
   import { STILL_WITHIN } from '$lib/model/rest';
-  import { SECTORS } from '$lib/model/stats';
+  import { SECTORS, type StickTrace } from '$lib/model/stats';
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale } from '$lib/paraglide/runtime';
   import { onColoursChange, resolveColours } from './colours';
@@ -51,10 +53,72 @@
     if (element.textContent !== text) element.textContent = text;
   }
 
+  /** Draws what changes only as the stick reaches further: the cross, the sectors as far as it
+   * reached in each, full travel, and the ring a let-go stick's rest is measured within. */
+  function drawGate(
+    g: CanvasRenderingContext2D,
+    reach: Float64Array,
+    colours: Record<(typeof TOKENS)[number], string>,
+    size: number
+  ): void {
+    g.clearRect(0, 0, size, size);
+    const c = size / 2;
+    const full = (size / 2 - 3) / OUTER;
+
+    g.lineWidth = 1;
+    g.strokeStyle = colours['--border-subtle'];
+    g.beginPath();
+    g.moveTo(c - full * 1.15, c);
+    g.lineTo(c + full * 1.15, c);
+    g.moveTo(c, c - full * 1.15);
+    g.lineTo(c, c + full * 1.15);
+    g.stroke();
+
+    // How far the stick reached, sector by sector.
+    g.fillStyle = colours['--accent-soft'];
+    g.strokeStyle = colours['--accent'];
+    g.lineWidth = 1.5;
+    for (let k = 0; k < SECTORS; k++) {
+      if (!reach[k]) continue;
+      const from = (k / SECTORS) * 2 * Math.PI;
+      const to = ((k + 1) / SECTORS) * 2 * Math.PI;
+      const r = Math.min(reach[k], OUTER) * full;
+      g.beginPath();
+      g.moveTo(c, c);
+      g.arc(c, c, r, from, to);
+      g.closePath();
+      g.fill();
+      g.beginPath();
+      g.arc(c, c, r, from, to);
+      g.stroke();
+    }
+
+    // Full travel, and where the stick counts as at rest.
+    g.strokeStyle = colours['--border'];
+    g.lineWidth = 1;
+    g.beginPath();
+    g.arc(c, c, full, 0, 2 * Math.PI);
+    g.stroke();
+    g.setLineDash([3, 3]);
+    g.beginPath();
+    g.arc(c, c, full * STILL_WITHIN, 0, 2 * Math.PI);
+    g.stroke();
+    g.setLineDash([]);
+  }
+
   onMount(() => {
     let colours = resolveColours(canvas, TOKENS);
     const stop = onColoursChange(() => (colours = resolveColours(canvas, TOKENS)));
     const pace = new NumberPace();
+    /** The gate, and what it was drawn for. */
+    const gate = document.createElement('canvas');
+    let gateTrace: StickTrace | undefined;
+    let gateVersion = -1;
+    let gateColours = colours;
+    /** Its size and the screen's pixel density, apart: a zoom can change both and keep the
+     * canvas's pixels, while its lines and margins follow each. */
+    let gateSize = 0;
+    let gateDpr = 0;
 
     let frame = requestAnimationFrame(function draw(time) {
       frame = requestAnimationFrame(draw);
@@ -75,51 +139,33 @@
       }
       const g = canvas.getContext('2d');
       if (!g) return;
+      if (
+        gateSize !== size ||
+        gateDpr !== dpr ||
+        gateTrace !== trace ||
+        gateVersion !== trace.reachVersion ||
+        gateColours !== colours
+      ) {
+        if (gate.width !== pixels) {
+          gate.width = pixels;
+          gate.height = pixels;
+        }
+        const gg = gate.getContext('2d');
+        if (!gg) return;
+        gg.setTransform(dpr, 0, 0, dpr, 0, 0);
+        drawGate(gg, trace.reach, colours, size);
+        gateTrace = trace;
+        gateVersion = trace.reachVersion;
+        gateColours = colours;
+        gateSize = size;
+        gateDpr = dpr;
+      }
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.clearRect(0, 0, pixels, pixels);
+      g.drawImage(gate, 0, 0);
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
-      g.clearRect(0, 0, size, size);
       const c = size / 2;
       const full = (size / 2 - 3) / OUTER;
-
-      g.lineWidth = 1;
-      g.strokeStyle = colours['--border-subtle'];
-      g.beginPath();
-      g.moveTo(c - full * 1.15, c);
-      g.lineTo(c + full * 1.15, c);
-      g.moveTo(c, c - full * 1.15);
-      g.lineTo(c, c + full * 1.15);
-      g.stroke();
-
-      // How far the stick reached, sector by sector.
-      g.fillStyle = colours['--accent-soft'];
-      g.strokeStyle = colours['--accent'];
-      g.lineWidth = 1.5;
-      for (let k = 0; k < SECTORS; k++) {
-        const reach = trace.reach[k];
-        if (!reach) continue;
-        const from = (k / SECTORS) * 2 * Math.PI;
-        const to = ((k + 1) / SECTORS) * 2 * Math.PI;
-        const r = Math.min(reach, OUTER) * full;
-        g.beginPath();
-        g.moveTo(c, c);
-        g.arc(c, c, r, from, to);
-        g.closePath();
-        g.fill();
-        g.beginPath();
-        g.arc(c, c, r, from, to);
-        g.stroke();
-      }
-
-      // Full travel, and where the stick counts as at rest.
-      g.strokeStyle = colours['--border'];
-      g.lineWidth = 1;
-      g.beginPath();
-      g.arc(c, c, full, 0, 2 * Math.PI);
-      g.stroke();
-      g.setLineDash([3, 3]);
-      g.beginPath();
-      g.arc(c, c, full * STILL_WITHIN, 0, 2 * Math.PI);
-      g.stroke();
-      g.setLineDash([]);
 
       // Where it reads as at rest once let go.
       const now = performance.now() * 1000;

@@ -3,7 +3,9 @@
   the gyroscope's three axes in degrees a second, and the accelerometer's in g, each axis in its
   own line and in the same colour as its turning arrow on the 3D pad. Each plot's range grows and
   shrinks in steps with what it shows, and says what it is. Canvases, redrawn each frame outside
-  Svelte's reactivity, and hidden from screen readers, who get the values listed beside them.
+  Svelte's reactivity, and hidden from screen readers, who get the values listed beside them. Each
+  pixel's column of a line draws the lowest and highest the readings in it reached, which is what
+  every reading drawn would show, so a pad reporting a thousand times a second costs no more.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
@@ -52,6 +54,10 @@
     const stepFor = (steps: number[], peak: number) =>
       steps.find((step) => peak * 1.1 <= step) ?? steps[steps.length - 1];
 
+    /** The readings by pixel column, lowest and highest, kept from frame to frame. */
+    let low = new Float64Array(0);
+    let high = new Float64Array(0);
+
     let frame = requestAnimationFrame(function draw() {
       frame = requestAnimationFrame(draw);
       const history = controller.motionHistory;
@@ -70,34 +76,45 @@
       }
       if (latest === undefined) return;
       const from = latest - HISTORY_US;
+      const columns = Math.max(1, Math.round(plots[0].w));
+      if (low.length !== columns * 6) {
+        low = new Float64Array(columns * 6);
+        high = new Float64Array(columns * 6);
+      }
+      history.columns(from, HISTORY_US, columns, low, high);
 
       let gyroPeak = 0;
       let accelPeak = 0;
-      history.forEach(from, (_, values) => {
-        for (let i = 0; i < 3; i++) {
-          gyroPeak = Math.max(gyroPeak, Math.abs(values[i]));
-          accelPeak = Math.max(accelPeak, Math.abs(values[3 + i]));
-        }
-      });
+      for (let k = 0; k < columns * 6; k++) {
+        // An empty column is NaN, which is never past a peak.
+        const peak = Math.max(Math.abs(low[k]), Math.abs(high[k]));
+        if (k % 6 < 3) {
+          if (peak > gyroPeak) gyroPeak = peak;
+        } else if (peak > accelPeak) accelPeak = peak;
+      }
       const nextGyro = stepFor(GYRO_STEPS, gyroPeak);
       const nextAccel = stepFor(ACCEL_STEPS, accelPeak);
       if (nextGyro !== gyroRange) gyroRange = nextGyro;
       if (nextAccel !== accelRange) accelRange = nextAccel;
 
       for (const { g, w, h, offset, range } of plots) {
+        const y = (v: number) =>
+          h / 2 - (Math.max(-range, Math.min(range, v)) / range) * (h / 2 - 2);
         for (let axis = 0; axis < 3; axis++) {
           g.strokeStyle = colours[AXES[axis]];
           g.lineWidth = 1.5;
           g.beginPath();
           let first = true;
-          history.forEach(from, (t, values) => {
-            const x = ((t - from) / HISTORY_US) * w;
-            const v = Math.max(-range, Math.min(range, values[offset + axis]));
-            const y = h / 2 - (v / range) * (h / 2 - 2);
-            if (first) g.moveTo(x, y);
-            else g.lineTo(x, y);
+          for (let column = 0; column < columns; column++) {
+            const k = column * 6 + offset + axis;
+            const lowest = low[k];
+            if (Number.isNaN(lowest)) continue;
+            const x = ((column + 0.5) / columns) * w;
+            if (first) g.moveTo(x, y(lowest));
+            else g.lineTo(x, y(lowest));
+            if (high[k] !== lowest) g.lineTo(x, y(high[k]));
             first = false;
-          });
+          }
           g.stroke();
         }
       }

@@ -44,6 +44,8 @@ export interface Bounce {
 /** One stick's trace: its furthest reach in each sector, and where it rests once let go. */
 export class StickTrace {
   readonly reach = new Float64Array(SECTORS);
+  /** Moves on whenever the reach grows or is forgotten, so a drawing of it is redrawn only then. */
+  reachVersion = 0;
   readonly #rest = new RestTrace();
 
   /** Takes a reading at `t`, with up negative, as the axes are normalised. */
@@ -54,7 +56,10 @@ export class StickTrace {
     if (r > REACHING_PAST) {
       const angle = (Math.atan2(y, x) + 2 * Math.PI) % (2 * Math.PI);
       const k = Math.floor(angle / ((2 * Math.PI) / SECTORS)) % SECTORS;
-      if (r > this.reach[k]) this.reach[k] = r;
+      if (r > this.reach[k]) {
+        this.reach[k] = r;
+        this.reachVersion++;
+      }
     }
   }
 
@@ -95,6 +100,7 @@ export class StickTrace {
   /** Forgets the reach and the releases, which are measured again. */
   reset(): void {
     this.reach.fill(0);
+    this.reachVersion++;
     this.#rest.reset();
   }
 }
