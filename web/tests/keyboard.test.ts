@@ -23,9 +23,7 @@ test('a keyboard is read as a controller inside its test area', async ({ page })
     has: page.getByRole('heading', { name: 'Keyboard' })
   });
   await expect(card).toBeVisible();
-  await expect(
-    page.getByRole('navigation', { name: 'Controllers' }).getByRole('button', { pressed: true })
-  ).toHaveText('Keyboard');
+  await expect(page.locator('#stage [data-pad-name] .name')).toHaveText('Keyboard');
   // Its Device tab is open, with the test area and mapping; the drawing shows what it presses.
   const south = drawn(page, 'south');
   const up = drawn(page, 'dpad_up');

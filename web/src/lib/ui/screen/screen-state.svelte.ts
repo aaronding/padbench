@@ -85,7 +85,7 @@ export class Screen {
   /** The chosen controller, whose drawing is on the stage and whose details are in the panel;
    * undefined while none is connected. */
   chosen: DeviceId | undefined = $state();
-  /** Every controller drawn at once. The panel keeps the chosen one's details. */
+  /** Every controller drawn at once, with the details panel hidden. */
   all = $state(false);
   /** Whether the chosen pad's other reading is drawn beside it (docs/plan.md, Comparison view). */
   compare = $state(false);
@@ -257,9 +257,17 @@ export class Screen {
     this.all = false;
   }
 
-  /** Draws every controller at once. */
+  /** Draws every controller at once, with no details: the panel is hidden, and a phone shows the
+   * Overview. */
   showAll(): void {
     this.all = true;
+    this.section = 'overview';
+  }
+
+  /** Whether the details panel shows, at the widths where it is docked: hidden by its button,
+   * and while every controller is drawn. */
+  get panelShown(): boolean {
+    return this.panelOpen && !this.all;
   }
 
   /** A press on a shown controller: it is chosen, unless another was pressed within TOGETHER_US

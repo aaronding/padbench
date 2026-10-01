@@ -1,16 +1,15 @@
 <!--
-  A tab for each controller (docs/plan.md, Top bar): its name, its place when there is more than
-  one controller, a chip mark when advanced mode reads it, and its lamp, which lights while any of
-  its controls is held. The name is its model's once one is recognised, or else its own short
-  name; where the tabs have no room for the names, each shows its brand instead, and where they
-  have no room for those, with several controllers, only its place, with its name still in its
-  tooltip and for screen readers. Four tabs fit where the details panel is docked and two below,
-  then "+N" holds the rest, whose lamp lights when any of them is pressed, then All, four squares,
-  which draws every controller at once and shows only while there is more than one. Keyboard
-  mode's toggle ends the row.
+  A tab for each controller, only while there is more than one (docs/plan.md, Top bar), since a
+  lone one is named at the stage's head: its place and its brand, the model's or its maker's, or
+  for a pad with neither its own short name; where the tabs have no room for those, only its
+  place. Its full name is in its tooltip and for screen readers. A chip mark says advanced mode
+  reads it, and its lamp lights while any of its controls is held. Four tabs fit where the details
+  panel is docked and two below, then "+N" holds the rest, whose lamp lights when any of them is
+  pressed, then All, four squares, which draws every controller at once. Keyboard mode's toggle
+  ends the row.
 
   Where the browser has WebHID, "+N" also adds any controller in advanced mode, so there it stays,
-  as "+", while nothing is hidden.
+  as "+", while nothing is hidden, even with one controller and no tabs.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
@@ -55,26 +54,24 @@
   /** Where WebHID reads, so any controller can be added in advanced mode. */
   const advanced = $derived(controllers.sources.webhid === 'live');
 
+  /** Whether there are tabs: only with more than one controller. */
+  const tabbed = $derived(devices.length > 1);
+
   /** A controller's place, which its tab and "+N"'s list show before its name. */
   const place = (c: Controller) => String(devices.indexOf(c) + 1);
 
-  /** How much of its name each tab shows: the whole, its brand, or with several controllers only
-   * its place, since a lone controller has nothing to be told from and so shows no place. */
-  type Level = 'name' | 'brand' | 'place';
-  const numbered = $derived(devices.length > 1);
-  const levels: Level[] = $derived(numbered ? ['name', 'brand', 'place'] : ['name', 'brand']);
+  /** How much each tab shows beside its place: its brand, or nothing. */
+  type Level = 'brand' | 'place';
+  const LEVELS: Level[] = ['brand', 'place'];
   const names = $derived(new Map(devices.map((c) => [c, tabNames(c, screen.recognise(c.info))])));
-  const label = (c: Controller, level: Level) => {
+  /** The brand, or for a pad with none, its short name. */
+  const brandOf = (c: Controller) => {
     const { name, brand } = names.get(c) ?? { name: '' };
-    return level === 'name' ? name : level === 'brand' ? (brand ?? name) : '';
+    return brand ?? name;
   };
   /** What a tab is called for screen readers, whatever it has room to show. */
   const spoken = (c: Controller) =>
-    [
-      numbered ? place(c) : '',
-      names.get(c)?.name,
-      c.info.source === 'webhid' ? m.tab_advanced() : ''
-    ]
+    [place(c), names.get(c)?.name, c.info.source === 'webhid' ? m.tab_advanced() : '']
       .filter(Boolean)
       .join(' ');
 
@@ -82,17 +79,15 @@
    * tabs need at each level, measured from copies laid out unseen. */
   let space = $state(0);
   let after = $state(0);
-  const needs: Record<Level, number> = $state({ name: 0, brand: 0, place: 0 });
+  const needs: Record<Level, number> = $state({ brand: 0, place: 0 });
   /** The gap between the tabs and the toggle, as the row's CSS sets it. */
   const GAP = 10;
-  /** The most of their names the tabs have room for; failing all, the least. Until the row is
-   * measured, the whole names. */
+  /** The brands, where the tabs have room for them; otherwise the places alone. Until the row is
+   * measured, the brands. */
   const level = $derived.by((): Level => {
-    if (space === 0) return 'name';
+    if (space === 0) return 'brand';
     const toggle = controllers.details ? after + GAP : 0;
-    return (
-      levels.find((l) => needs[l] > 0 && needs[l] + toggle <= space) ?? levels[levels.length - 1]
-    );
+    return LEVELS.find((l) => needs[l] > 0 && needs[l] + toggle <= space) ?? 'place';
   });
   /** Whether any of a controller's controls is held, which lights its lamp. */
   const held = (c: Controller) => c.pressed.some(Boolean) || c.triggers.some(Boolean);
@@ -134,11 +129,9 @@
 {/snippet}
 
 {#snippet inside(c: Controller, at: Level)}
-  {#if numbered}
-    <span class="place">{place(c)}</span>
-  {/if}
-  {#if at !== 'place'}
-    {@const text = label(c, at)}
+  <span class="place">{place(c)}</span>
+  {#if at === 'brand'}
+    {@const text = brandOf(c)}
     <span class="name bold-width" data-text={text}><span>{text}</span></span>
   {/if}
   {@render mark(c)}
@@ -146,20 +139,22 @@
 {/snippet}
 
 <div class="tab-row" bind:clientWidth={space}>
-  {#if devices.length > 0}
+  {#if tabbed || (devices.length > 0 && advanced)}
     <nav class="tabs" aria-label={m.controllers_heading()}>
-      {#each shown as controller (controller.info.id)}
-        <button
-          type="button"
-          class="tab"
-          aria-pressed={selected(controller)}
-          aria-label={level === 'name' ? undefined : spoken(controller)}
-          title={nameOf(controller, controllers)}
-          onclick={() => screen.choose(controller.info.id)}
-        >
-          {@render inside(controller, level)}
-        </button>
-      {/each}
+      {#if tabbed}
+        {#each shown as controller (controller.info.id)}
+          <button
+            type="button"
+            class="tab"
+            aria-pressed={selected(controller)}
+            aria-label={spoken(controller)}
+            title={nameOf(controller, controllers)}
+            onclick={() => screen.choose(controller.info.id)}
+          >
+            {@render inside(controller, level)}
+          </button>
+        {/each}
+      {/if}
       {#if rest.length > 0 || advanced}
         <Menu
           class="tab more"
@@ -184,9 +179,8 @@
           {/snippet}
         </Menu>
       {/if}
-      <!-- Every controller at once, only when there is more than one: four squares, with the count
-         in its name and tooltip. -->
-      {#if devices.length > 1}
+      <!-- Every controller at once: four squares, with the count in its name and tooltip. -->
+      {#if tabbed}
         <button
           type="button"
           class="tab all"
@@ -199,9 +193,11 @@
         </button>
       {/if}
     </nav>
+  {/if}
+  {#if tabbed}
     <!-- The tabs at each level, laid out unseen to measure what each needs. -->
     <div class="measure" aria-hidden="true" inert>
-      {#each levels as at (at)}
+      {#each LEVELS as at (at)}
         <div class="tabs" bind:offsetWidth={needs[at]}>
           {#each shown as controller (controller.info.id)}
             <span class="tab">{@render inside(controller, at)}</span>
@@ -211,9 +207,7 @@
               ><span>+{rest.length > 0 ? rest.length : ''}</span>{@render lamp(false)}</span
             >
           {/if}
-          {#if numbered}
-            <span class="tab all"><Icon name="overview" /></span>
-          {/if}
+          <span class="tab all"><Icon name="overview" /></span>
         </div>
       {/each}
     </div>
@@ -314,9 +308,8 @@
       font-weight: 700;
     }
 
-    /* The name's width is its bold width from the start. It shortens with an ellipsis only where
-       even the least the tabs can show has no room, as a lone controller's brand on a narrow
-       phone. */
+    /* The brand's width is its bold width from the start, and it shortens with an ellipsis
+       rather than run past its tab while the row is measured again. */
     .name {
       min-inline-size: 0;
       grid-template-columns: minmax(0, max-content);

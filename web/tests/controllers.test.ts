@@ -415,9 +415,9 @@ test('two pads of one model are told apart, and each connect is announced', asyn
   await page.evaluate(() => (window as unknown as Fakes).fakePad.connect(0));
   await page.evaluate(() => (window as unknown as Fakes).fakePad.connect(1));
 
-  // Each has a tab by its place and its model, and the first to connect is chosen; the details
+  // Each has a tab by its place and its brand, and the first to connect is chosen; the details
   // name each as it reports itself.
-  await expect(tabs(page)).toHaveText([/^1 Sony DualSense/, /^2 Sony DualSense/, '+', '']);
+  await expect(tabs(page)).toHaveText(['1 Sony', '2 Sony', '+', '']);
   await expect(
     page.getByRole('heading', { level: 2, name: 'Wireless Controller 1' })
   ).toBeVisible();
@@ -1065,7 +1065,6 @@ test('Vibrate rumbles a pad the engine can, and warns before switching a Bluetoo
   // An XInput pad the engine rumbles: both motors at 0.8 for half a second.
   await fakeEngine(page, rumbling(xinputDevice(), 'write'));
   await waitForEngine(page);
-  await expect(vibrate(page)).toHaveAttribute('aria-disabled', 'false');
   await vibrate(page).click();
   await expect
     .poll(() => rumbles(page))
@@ -1092,13 +1091,15 @@ test('Vibrate rumbles a pad the engine can, and warns before switching a Bluetoo
   await expect(failed(page)).toBeEmpty();
   await expect(vibrate(page)).not.toHaveAttribute('aria-describedby');
 
-  // One whose engine cannot rumble it says so.
+  // One whose engine cannot rumble it has no Vibrate, and its Device tab says why.
   const plain = await context.newPage();
   await fakeEngine(plain, rumbling(xinputDevice(), 'none'));
   await waitForEngine(plain);
-  await expect(vibrate(plain)).toHaveAttribute('aria-disabled', 'true');
-  await expect(vibrate(plain)).toHaveAccessibleDescription(
-    'PadBench cannot vibrate this controller yet.'
+  await expect(plain.getByRole('combobox', { name: 'Layout' })).toBeVisible();
+  await expect(vibrate(plain)).toHaveCount(0);
+  await openTab(plain, 'Device');
+  await expect(plain.locator('article.controller [data-no-vibrate]')).toHaveText(
+    'PadBench cannot rumble this controller yet'
   );
 
   // A Bluetooth DualSense in its reduced mode is switched by the rumble, so the page asks first.

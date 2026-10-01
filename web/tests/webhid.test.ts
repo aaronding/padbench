@@ -208,7 +208,14 @@ async function openTab(page: Page, name: string): Promise<void> {
   await page.getByRole('tab', { name, exact: true }).click();
 }
 
-/** A controller's tab, read through advanced mode or not, by the full name in its tooltip. */
+/** The chosen controller's heading in its details, which names the source it is read through. */
+function reading(page: Page, via: 'Gamepad API' | 'WebHID') {
+  const source = via === 'WebHID' ? 'WebHID' : 'the Gamepad API';
+  return page.getByRole('heading', { name: `${DUALSENSE}, through ${source}`, exact: true });
+}
+
+/** A controller's tab, read through advanced mode or not, by the full name in its tooltip. Tabs
+ * show only while more than one controller does. */
 function tab(page: Page, name: string, via: 'Gamepad API' | 'WebHID') {
   const tabs = page.getByRole('navigation', { name: 'Controllers' }).getByRole('button');
   const advanced = 'read in advanced mode';
@@ -279,7 +286,7 @@ test('the Polling rate and Motion tiles offer advanced mode, and stand out where
 
   // Read in advanced mode, they measure, and still stand out; the others do not.
   await hid.report(DUALSENSE, 1, usbReport());
-  await expect(tab(page, DUALSENSE, 'WebHID')).toBeVisible();
+  await expect(reading(page, 'WebHID')).toBeAttached();
   await expect(rate).toContainText(/Hz/);
   await expect(rate).toHaveClass(/\bfeatured\b/);
   await expect(motion).toHaveClass(/\bfeatured\b/);
@@ -313,18 +320,19 @@ test('a DualSense read in advanced mode shows its presses, its rate and its repo
 
   // It is declared on its first report, marked as read in advanced mode. One pad of the model
   // is read each way, so the two readings are linked, and the pad shows once, as its WebHID
-  // reading, which takes the Gamepad API reading's place, chosen, and a keyboard user is taken
-  // to its heading rather than to the page's start.
-  const advanced = tab(page, DUALSENSE, 'WebHID');
-  const polled = tab(page, DUALSENSE, 'Gamepad API');
+  // reading, which takes the Gamepad API reading's place, chosen, with no tabs, and a keyboard
+  // user is taken to its heading rather than to the page's start.
+  const advanced = reading(page, 'WebHID');
+  const polled = reading(page, 'Gamepad API');
   await expect(advanced).toHaveCount(0);
   await hid.report(DUALSENSE, 1, usbReport());
   await expect(advanced).toBeVisible();
   await expect(polled).toHaveCount(0);
+  await expect(tab(page, DUALSENSE, 'Gamepad API')).toHaveCount(0);
+  await expect(page.locator('#stage [data-pad-name] .about')).toContainText('Advanced mode');
   await expect(page.getByText(`${DUALSENSE} connected in advanced mode.`)).toBeAttached();
   await expect(offer).toHaveCount(0);
-  const heading = page.getByRole('heading', { name: `${DUALSENSE}, through WebHID`, exact: true });
-  await expect(heading).toBeFocused();
+  await expect(advanced).toBeFocused();
   await expect(card(page)).toContainText('USB');
 
   // ✕ and Mute, which the Gamepad API does not report.
@@ -367,9 +375,7 @@ test('a DualSense read in advanced mode shows its presses, its rate and its repo
   await page.keyboard.press('Enter');
   await expect(advanced).toHaveCount(0);
   await expect(polled).toBeVisible();
-  await expect(
-    page.getByRole('heading', { name: `${DUALSENSE}, through the Gamepad API`, exact: true })
-  ).toBeFocused();
+  await expect(polled).toBeFocused();
   expect(await hid.forgotten(DUALSENSE)).toBe(true);
   await expect(page.getByText(`${DUALSENSE} left advanced mode.`)).toBeAttached();
   await expect(card(page).getByRole('button', { name: 'Read in advanced mode…' })).toBeVisible();
@@ -382,18 +388,20 @@ test('Vibrate rumbles a DualSense in advanced mode, which the browser cannot', a
   await expect(status(page)).toHaveAttribute('data-gamepad', 'live');
   await page.evaluate(() => (window as unknown as Fakes).fakePad.connect());
 
-  // Chrome gives a DualSense no actuator, and advanced mode could rumble it.
+  // Chrome gives a DualSense no actuator, and advanced mode could rumble it: no Vibrate, and its
+  // Device tab says so.
   const vibrate = page.locator('#stage .pad-tools').getByRole('button', { name: 'Vibrate' });
-  await expect(vibrate).toHaveAttribute('aria-disabled', 'true');
-  await expect(vibrate).toHaveAccessibleDescription(
-    'This browser cannot vibrate this controller itself. Advanced mode can.'
+  await openTab(page, 'Device');
+  await expect(page.getByRole('combobox', { name: 'Layout' })).toBeVisible();
+  await expect(vibrate).toHaveCount(0);
+  await expect(card(page).locator('[data-no-vibrate]')).toHaveText(
+    'Through the browser, no rumble; advanced mode can'
   );
 
   // Read in advanced mode, it rumbles through its output report, and stops half a second after.
-  await openTab(page, 'Device');
   await card(page).getByRole('button', { name: 'Read in advanced mode…' }).click();
   await hid.report(DUALSENSE, 1, usbReport());
-  await expect(vibrate).toHaveAttribute('aria-disabled', 'false');
+  await expect(card(page).locator('[data-no-vibrate]')).toHaveCount(0);
   await vibrate.click();
   await expect.poll(async () => (await hid.sent(DUALSENSE)).length).toBe(2);
   const [[id, start], [, stop]] = await hid.sent(DUALSENSE);
@@ -698,7 +706,7 @@ test("the Debug tab says what the source measures, and Compare draws a pad's two
   await openTab(page, 'Device');
   await card(page).getByRole('button', { name: 'Read in advanced mode…' }).click();
   await hid.report(DUALSENSE, 1, usbReport());
-  await expect(tab(page, DUALSENSE, 'WebHID')).toBeVisible();
+  await expect(reading(page, 'WebHID')).toBeVisible();
 
   await openTab(page, 'Debug');
   await expect(page.getByRole('tab', { name: 'Debug' })).toHaveAttribute('aria-selected', 'true');
@@ -739,7 +747,7 @@ test('a pad read in advanced mode shows the time between its reports in the Timi
   await card(page).getByRole('button', { name: 'Read in advanced mode…' }).click();
   // The fake DualSense sends its latest report again every 4 ms while it is open.
   await hid.report(DUALSENSE, 1, usbReport());
-  await expect(tab(page, DUALSENSE, 'WebHID')).toBeVisible();
+  await expect(reading(page, 'WebHID')).toBeVisible();
   await openTab(page, 'Timing');
   await expect(card(page).locator('[data-timing-spread]')).toContainText('Median interval');
   await expect(card(page).getByRole('img', { name: /histogram of the latest/ })).toBeVisible();

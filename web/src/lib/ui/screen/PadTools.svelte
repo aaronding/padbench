@@ -1,10 +1,10 @@
 <!--
-  The chosen controller's tools, a small bar at the top of the stage (docs/plan.md, Pad tools):
-  one dropdown for how it is drawn, its layout and, for a layout that does not print its own
-  letters, the label set within it, both remembered for the device, as wide as the choice it
-  shows; and Vibrate and Light, each saying why where it cannot run, as icons where the stage is
-  narrow, with a rumble the pad did not take said in words between them. Nothing shows for a
-  device with no drawing.
+  The chosen controller's tools, a small bar at the end of the stage's heading (docs/plan.md, Pad
+  tools): one dropdown for how it is drawn, its layout and, for a layout that does not print its
+  own letters, the label set within it, both remembered for the device, as wide as the choice it
+  shows; and Vibrate, only where it can run, as an icon where the stage is narrow, with a rumble
+  the pad did not take said in words beside it. Where it cannot run, the pad's Device tab says why.
+  The light test joins them once it exists. Nothing shows for a device with no drawing.
 -->
 <script lang="ts">
   import { getControllers } from '$lib/input/controllers.svelte';
@@ -16,7 +16,7 @@
   import Icon from '../Icon.svelte';
   import { openDialog } from '../dialogs/dialogs';
   import { LAYOUTS, printsOwnLetters, type Layout } from '../pad/layouts';
-  import { advancedRumbles, rumble, rumbleSupport } from '../vibrate';
+  import { rumble, rumbleSupport } from '../vibrate';
   import { getScreen } from './screen-state.svelte';
 
   const controllers = getControllers();
@@ -67,32 +67,14 @@
     return chosen ? rumbleSupport(chosen.info, rumblers) : 'none';
   });
 
-  /** Why Vibrate cannot run for the chosen controller, or nothing when it can: the Gamepad API
-   * rumbles a pad where the browser's actuator plays the rumble, and advanced mode and the app a
-   * pad whose output report padbench knows. For a pad the browser cannot rumble and advanced mode
-   * could, as Chrome cannot a DualSense on Windows, it says so. */
-  const vibrateBlocked = $derived.by(() => {
-    if (!chosen) return m.vibrate_none();
-    if (support !== 'none') return undefined;
-    if (chosen.info.source !== 'gamepad') return m.vibrate_cannot();
-    return advancedRumbles(chosen.info, controllers)
-      ? m.vibrate_advanced()
-      : m.vibrate_unsupported();
-  });
   /** Whether the latest rumble did not take on the chosen controller, here or after the
-   * Bluetooth Sony warning, which the bar says beside Vibrate. */
+   * Bluetooth Sony warning, which the bar says beside Vibrate. A pad the browser refused to rumble
+   * loses Vibrate with it, so this says why it went. */
   const failed = $derived(chosen !== undefined && screen.vibrateFailed === chosen.info.id);
-  /** What Vibrate's description says: why it cannot run, or that the latest rumble did not take. */
-  const vibrateNote = $derived(vibrateBlocked ?? (failed ? m.vibrate_failed() : undefined));
-
-  /** The light test waits for writes to the pad, in advanced mode and the app (milestone 6). */
-  const lightBlocked = $derived(
-    chosen?.info.source === 'gamepad' ? m.light_test_gamepad() : m.light_test_later()
-  );
 
   let vibrating = $state(false);
   async function vibrate(): Promise<void> {
-    if (vibrateBlocked || !chosen || vibrating) return;
+    if (support === 'none' || !chosen || vibrating) return;
     const { info } = chosen;
     // Writing to a Bluetooth Sony pad in its reduced mode switches it: the warning asks first.
     if (support === 'after_switch') return openDialog('switch', info.id);
@@ -136,31 +118,21 @@
       {/each}
     </select>
     {#if !info.keyboard}
-      <span class="visually-hidden" id="{id}-vibrate">{vibrateNote}</span>
-      <button
-        type="button"
-        class="tool"
-        aria-disabled={vibrateBlocked !== undefined}
-        aria-describedby={vibrateNote ? `${id}-vibrate` : undefined}
-        title={vibrateNote ?? m.vibrate()}
-        data-vibrate={support}
-        onclick={vibrate}
-      >
-        <Icon name="vibrate" /><span class="label">{m.vibrate()}</span>
-      </button>
+      {#if support !== 'none'}
+        <button
+          type="button"
+          class="tool"
+          aria-describedby={failed ? `${id}-failed` : undefined}
+          title={m.vibrate()}
+          data-vibrate={support}
+          onclick={vibrate}
+        >
+          <Icon name="vibrate" /><span class="label">{m.vibrate()}</span>
+        </button>
+      {/if}
       <!-- Said aloud as it changes, and shown, since a tooltip shows on neither a tap nor a
            key press. -->
-      <span class="failed" role="status">{failed ? m.vibrate_failed() : ''}</span>
-      <span class="visually-hidden" id="{id}-light">{lightBlocked}</span>
-      <button
-        type="button"
-        class="tool"
-        aria-disabled="true"
-        aria-describedby="{id}-light"
-        title={lightBlocked}
-      >
-        <Icon name="bulb" /><span class="label">{m.light_test()}</span>
-      </button>
+      <span class="failed" id="{id}-failed" role="status">{failed ? m.vibrate_failed() : ''}</span>
     {/if}
   </div>
 {/if}
@@ -217,8 +189,8 @@
       padding-inline: 10px;
     }
 
-    /* On a narrow stage, Vibrate and Light keep only their icons, their names in their tooltips
-       and for screen readers. */
+    /* On a narrow stage, Vibrate keeps only its icon, its name in its tooltip and for screen
+       readers. */
     @media (max-width: 44.99em) {
       .tool {
         padding-inline: 8px;
@@ -250,13 +222,6 @@
     .tool :global(.icon) {
       inline-size: 15px;
       block-size: 15px;
-    }
-
-    /* Present but not available here: the reason is its tooltip and its description. */
-    .tool[aria-disabled='true'] {
-      color: var(--text-muted);
-      border-style: dashed;
-      cursor: not-allowed;
     }
   }
 </style>

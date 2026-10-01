@@ -58,15 +58,17 @@ async function openDevice(page: Page): Promise<void> {
 
 const question = (page: Page) => page.locator('[data-question="which-pad"]');
 
+/** The chosen pad's name at the stage's head, with what is known of it under it. */
+const heading = (page: Page) => page.locator('#stage [data-pad-name]');
+
 test('a pad its ids settle is named by its model, with no question', async ({ page }) => {
   await fakeGamepads(page);
   await connect(
     page,
     'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)'
   );
-  const tile = page.locator('[data-tile="device"]');
-  await expect(tile.locator('.big')).toHaveText('Sony DualSense');
-  await expect(tile.locator('[data-ask]')).toHaveCount(0);
+  await expect(heading(page).locator('.name')).toHaveText('Sony DualSense');
+  await expect(heading(page).locator('[data-ask]')).toHaveCount(0);
   await openDevice(page);
   await expect(device(page).locator('dd[data-model="sony-dualsense"]')).toHaveText(
     'Sony DualSense'
@@ -79,11 +81,13 @@ test('a copied id says what the pad presents as, and asks which pad it is', asyn
   await fakeGamepads(page);
   // What every XInput pad presents over USB in Chrome on Linux, and GP2040-CE's XInput mode too.
   await connect(page, 'Controller (STANDARD GAMEPAD Vendor: 045e Product: 028e)');
-  const tile = page.locator('[data-tile="device"]');
-  await expect(tile.locator('[data-ask="which-pad"]')).toHaveText('Which pad is this?');
-  await expect(tile.locator('.sub')).toContainText('Presents as Microsoft Xbox 360 Controller');
+  await expect(heading(page).locator('[data-ask="which-pad"]')).toHaveText('Which pad is this?');
+  await expect(heading(page).locator('.about')).toContainText(
+    'Presents as Microsoft Xbox 360 Controller'
+  );
 
-  await tile.getByRole('button', { name: 'Device' }).click();
+  // The name opens the Device tab, which asks.
+  await heading(page).getByRole('button', { name: 'Controller' }).click();
   await expect(device(page).locator('dd[data-presents-as]')).toHaveText(
     'Microsoft Xbox 360 Controller'
   );
@@ -105,7 +109,8 @@ test('a copied id says what the pad presents as, and asks which pad it is', asyn
     'Microsoft Xbox 360 Controller'
   );
   await expect(device(page)).toContainText('Xbox 360 (XInput)');
-  await expect(tile.locator('[data-ask]')).toHaveCount(0);
+  await expect(heading(page).locator('[data-ask]')).toHaveCount(0);
+  await expect(heading(page).locator('.name')).toHaveText('Open Stick Community GP2040-CE');
 
   await connect(page, 'Controller (STANDARD GAMEPAD Vendor: 045e Product: 028e)');
   await openDevice(page);
@@ -131,7 +136,7 @@ test('"None of these" asks no more, until asked again', async ({ page }) => {
   await openDevice(page);
   await question(page).getByRole('button', { name: 'None of these' }).click();
   await expect(question(page)).toHaveCount(0);
-  await expect(page.locator('[data-tile="device"] [data-ask]')).toHaveCount(0);
+  await expect(heading(page).locator('[data-ask]')).toHaveCount(0);
   await expect(device(page).locator('dd[data-presents-as]')).toBeVisible();
   await device(page).getByRole('button', { name: 'Which pad is this?' }).click();
   await expect(question(page)).toBeVisible();

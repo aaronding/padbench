@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 
 // The screen's frame (docs/plan.md, The screen): the controller tabs, "+N" and All, choosing
-// the controller pressed, the pad tools' layout and label set, the three widths with no page
-// scroll, and in the app the window's own title bar.
+// the controller pressed, the stage's heading with the pad's name and its tools, the layout and
+// label set, the three widths with no page scroll, and in the app the window's own title bar.
 
 interface FakePads {
   /** Plugs in a pad at `slot`, named `id` as `Gamepad.id` names it. */
@@ -79,6 +79,11 @@ function chosen(page: Page) {
   return page.locator('article.controller h2');
 }
 
+/** The chosen controller's name at the stage's head, with what is known of it under it. */
+function heading(page: Page) {
+  return page.locator('#stage [data-pad-name]');
+}
+
 test('a tab or a press chooses a controller, and presses on two show them all', async ({
   page
 }) => {
@@ -87,9 +92,9 @@ test('a tab or a press chooses a controller, and presses on two show them all', 
   await connect(page, [DUALSENSE, XBOX]);
 
   // All, four squares, is named for screen readers with the count.
-  await expect(tabs(page)).toHaveText([/^1 Sony DualSense/, /^2 XInput/, '+', '']);
+  await expect(tabs(page)).toHaveText(['1 Sony', '2 XInput', '+', '']);
   await expect(tabs(page).nth(3)).toHaveAccessibleName('All 2');
-  // A tab has room for the model's name; its tooltip has the name the pad reports.
+  // A tab's tooltip has the name the pad reports.
   await expect(tabs(page).nth(0)).toHaveAttribute('title', 'DualSense Wireless Controller');
   await expect(tabs(page).nth(0)).toHaveAttribute('aria-pressed', 'true');
   await expect(chosen(page)).toHaveText('DualSense Wireless Controller');
@@ -117,27 +122,25 @@ test('a tab or a press chooses a controller, and presses on two show them all', 
   await expect(chosen(page)).toHaveText('DualSense Wireless Controller');
 });
 
-test('a tab names its pad by its model, its brand or its place, as room allows', async ({
+test('tabs show only with several controllers, each by its place and brand, or its place alone', async ({
   page
 }) => {
   await fakeGamepads(page);
   await page.goto('/');
   await expect(page.locator('.screen')).toHaveAttribute('data-models', 'read');
-  // A lone pad has nothing to be told from, so its tab shows no place, and there is no All.
+  // A lone pad has no tab, since the stage's heading names it, and there is no All. Chromium has
+  // WebHID, so "+" stays, to add a controller in advanced mode.
   await connect(page, [DUALSENSE]);
-  await expect(tabs(page)).toHaveText(['Sony DualSense', '+']);
+  await expect(heading(page).locator('.name')).toHaveText('Sony DualSense');
+  await expect(tabs(page)).toHaveText(['+']);
 
-  // Two: each shows its place, and All joins them.
+  // Two: each shows its place and its brand, the model's or the maker's, and a pad with no brand
+  // its short name; All joins them. Screen readers hear the whole name.
   await page.evaluate((id) => (window as unknown as Fakes).fakePads.connect(1, id), UNKNOWN);
-  await expect(tabs(page)).toHaveText([/^1 Sony DualSense/, /^2 USB Gamepad/, '+', '']);
-
-  // With less room, brands, the model's or the maker's, where the names do not fit; a pad with
-  // no brand keeps its name.
-  await page.setViewportSize({ width: 800, height: 800 });
-  await expect(tabs(page).nth(0)).toHaveText('1 Sony');
+  await expect(tabs(page)).toHaveText(['1 Sony', '2 USB Gamepad', '+', '']);
   await expect(tabs(page).nth(0)).toHaveAccessibleName('1 Sony DualSense');
 
-  // With less still, only places, each with its whole name for screen readers.
+  // With no room for the brands, only places, each with its whole name for screen readers.
   await page.setViewportSize({ width: 320, height: 800 });
   await page.evaluate((id) => (window as unknown as Fakes).fakePads.connect(2, id), XBOX);
   await expect(tabs(page)).toHaveText(['1', '2', '3', '+', '']);
@@ -177,15 +180,26 @@ test('"+N" holds the controllers that do not fit, and chooses the one pressed', 
   await press(page, 0, 0, false);
 });
 
-test('All draws every controller at once, and a caption goes back to one', async ({ page }) => {
+test('All draws every controller at once, with no details, and a caption goes back to one', async ({
+  page
+}) => {
   await fakeGamepads(page);
   await page.goto('/');
   await connect(page, [DUALSENSE, XBOX]);
   await expect(page.locator('.stage .live-pad')).toHaveCount(1);
+  const panel = page.getByRole('complementary', { name: 'Details' });
+  const button = page.getByRole('button', { name: 'Details panel' });
+  // Hidden by its button before All, the panel comes back with a pad chosen from its caption.
+  await button.click();
+  await expect(panel).toBeHidden();
 
   await page.getByRole('button', { name: 'All 2' }).click();
   await expect(page.getByRole('button', { name: 'All 2' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.stage .live-pad')).toHaveCount(2);
+  // Each drawing has its own heading, and the stage none; the details and their button go.
+  await expect(heading(page)).toHaveCount(0);
+  await expect(panel).toBeHidden();
+  await expect(button).toHaveCount(0);
 
   await page
     .locator('.stage figcaption')
@@ -193,6 +207,8 @@ test('All draws every controller at once, and a caption goes back to one', async
     .click();
   await expect(page.locator('.stage .live-pad')).toHaveCount(1);
   await expect(chosen(page)).toHaveText('XInput');
+  await expect(panel).toBeVisible();
+  await expect(button).toHaveAttribute('aria-expanded', 'true');
 });
 
 test('the layout and labels chosen for a pad draw it so, and are kept for it', async ({ page }) => {
@@ -296,7 +312,7 @@ test('the drawing and the controls are not selected with the text around them', 
   expect(await selectable(page.locator('tr[data-control="south"] td').first())).toBe(true);
 });
 
-test('from 45em the details panel is docked beside the stage, whose bar holds the pad tools', async ({
+test("from 45em the details panel is docked beside the stage, headed by the pad's name and tools", async ({
   page
 }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
@@ -310,12 +326,20 @@ test('from 45em the details panel is docked beside the stage, whose bar holds th
   const stage = (await page.locator('#stage').boundingBox())!;
   expect(box.y).toBe(stage.y);
   expect(stage.x + stage.width).toBeLessThanOrEqual(box.x + 1);
-  // How the pad is drawn, Vibrate and Light sit in a small bar at the stage's top, no wider than
-  // what they need.
+  // The pad's name heads the stage, with its connection and ids under it, and its tools at the
+  // heading's end, in a small bar no wider than what it holds.
+  await expect(heading(page).locator('.name')).toHaveText('Sony DualSense');
+  await expect(heading(page).locator('.about')).toHaveText('054c:0ce6');
   const bar = page.locator('#stage .pad-tools');
   await expect(bar.getByRole('combobox', { name: 'Layout' })).toBeVisible();
-  await expect(bar.getByRole('button', { name: 'Vibrate' })).toBeVisible();
-  expect((await bar.boundingBox())!.width).toBeLessThan(stage.width * 0.6);
+  const name = (await heading(page).boundingBox())!;
+  const tools = (await bar.boundingBox())!;
+  expect(tools.x).toBeGreaterThan(name.x + name.width);
+  expect(Math.abs(tools.x + tools.width - (stage.x + stage.width))).toBeLessThan(24);
+  expect(tools.width).toBeLessThan(stage.width * 0.6);
+  // The name opens the Device tab.
+  await heading(page).getByRole('button', { name: 'Sony DualSense' }).click();
+  await expect(page.getByRole('tab', { name: 'Device' })).toHaveAttribute('aria-selected', 'true');
   // The top bar's button hides it; it has no close button of its own.
   await expect(panel.getByRole('button', { name: /Close/ })).toHaveCount(0);
 });
@@ -335,18 +359,33 @@ test('a phone shows the drawing or the details, by the tabs along the bottom', a
 
   await sections.getByRole('button', { name: 'Device' }).click();
   await expect(page.getByRole('complementary', { name: 'Details' })).toBeVisible();
-  // The pad tools stay in the stage's bar over the smaller drawing, and the top bar has no panel
-  // button.
-  await expect(page.getByRole('combobox', { name: 'Layout' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Vibrate' })).toBeVisible();
+  // The stage's heading stays over the smaller drawing: the name on top, its tools under it; and
+  // the top bar has no panel button.
+  const layout = page.getByRole('combobox', { name: 'Layout' });
+  await expect(layout).toBeVisible();
+  const name = (await heading(page).boundingBox())!;
+  expect((await layout.boundingBox())!.y).toBeGreaterThanOrEqual(name.y + name.height - 1);
   await expect(page.getByRole('button', { name: 'Details panel' })).toBeHidden();
 
-  // With no room for the names, a tab shows its brand, and screen readers hear the whole name.
+  // A tab shows its place and brand, and screen readers hear the whole name.
   await expect(tabs(page).nth(0)).toHaveText('1 Sony');
   await expect(tabs(page).nth(0)).toHaveAccessibleName('1 Sony DualSense');
   await expect(tabs(page).nth(1)).toHaveAccessibleName(/^2 XInput/);
   await tabs(page).nth(1).click();
   await expect(chosen(page)).toHaveText('XInput');
+
+  // All shows no details, so the tabs along the bottom shrink to the Overview and More.
+  await page.getByRole('button', { name: 'All 2' }).click();
+  await expect(sections.getByRole('button')).toHaveText(['Overview', 'More']);
+  await expect(sections.getByRole('button', { name: 'Overview' })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
+  await page
+    .locator('.stage figcaption')
+    .getByRole('button', { name: /XInput/ })
+    .click();
+  await expect(sections.getByRole('button', { name: 'Device' })).toBeVisible();
 
   // More: the mode, High contrast and the language share a row, and the rest are ordinary rows,
   // not tall like the tabs.
@@ -530,22 +569,32 @@ test('a pad is drawn as a guess, and says so, when the models cannot be read', a
   );
 });
 
-test('Vibrate rumbles a pad the browser can, and Light says why it waits', async ({ page }) => {
+test('Vibrate is offered where it can run, and the Device tab says why where it cannot', async ({
+  page
+}) => {
   await fakeGamepads(page);
   await page.goto('/');
   await connect(page, [DUALSENSE, XBOX]);
   const toolbar = page.locator('#stage .pad-tools');
   const vibrate = toolbar.getByRole('button', { name: 'Vibrate' });
-  // The fakes have no actuator, as a browser without one; advanced mode could rumble a DualSense,
-  // where the browser has WebHID.
+  const reason = page.locator('article.controller [data-no-vibrate]');
+  await page.getByRole('tab', { name: 'Device', exact: true }).click();
+  // The fakes have no actuator, as a browser without one, so neither pad has Vibrate. Advanced
+  // mode could rumble a DualSense, where the browser has WebHID.
   const advanced = (await page.evaluate(() => 'hid' in navigator))
-    ? 'This browser cannot vibrate this controller itself. Advanced mode can.'
-    : 'This browser cannot vibrate this controller.';
-  await expect(vibrate).toHaveAttribute('aria-disabled', 'true');
-  await expect(vibrate).toHaveAccessibleDescription(advanced);
+    ? 'Through the browser, no rumble; advanced mode can'
+    : 'Through the browser, no rumble';
+  await expect(toolbar.getByRole('combobox', { name: 'Layout' })).toBeVisible();
+  await expect(vibrate).toHaveCount(0);
+  await expect(reason).toHaveText(advanced);
   // Advanced mode cannot read an Xbox pad, so for one the browser cannot rumble, that is all.
   await tabs(page).nth(1).click();
-  await expect(vibrate).toHaveAccessibleDescription('This browser cannot vibrate this controller.');
+  await expect(reason).toHaveText('Through the browser, no rumble');
+  // No pad has the light test yet, so Light is never in the tools, and the tab says why.
+  await expect(toolbar.getByRole('button', { name: 'Light' })).toHaveCount(0);
+  await expect(page.locator('article.controller [data-no-light]')).toHaveText(
+    'Through the browser, none'
+  );
   await tabs(page).nth(0).click();
 
   // The Xbox pad gets an actuator that lists the rumble among its effects, as Chrome gives one.
@@ -561,14 +610,15 @@ test('Vibrate rumbles a pad the browser can, and Light says why it waits', async
     };
   });
   await tabs(page).nth(1).click();
-  await expect(vibrate).toHaveAttribute('aria-disabled', 'false');
+  await expect(reason).toHaveCount(0);
   await vibrate.click();
   expect(await page.evaluate(() => (window as unknown as { rumbled: unknown }).rumbled)).toEqual([
     'dual-rumble',
     500
   ]);
 
-  // An actuator that lists no rumble cannot vibrate the pad, and nor can one that refuses to.
+  // An actuator that lists no rumble cannot vibrate the pad, and nor can one that refuses to: a
+  // refusal takes Vibrate away, says the rumble did not take, and the tab says why.
   const actuator = (effects: string[], result: string) =>
     page.evaluate(
       ([effects, result]) => {
@@ -583,18 +633,16 @@ test('Vibrate rumbles a pad the browser can, and Light says why it waits', async
     );
   await actuator([], 'complete');
   await tabs(page).nth(0).click();
-  await expect(vibrate).toHaveAttribute('aria-disabled', 'true');
+  await expect(vibrate).toHaveCount(0);
   await actuator(['dual-rumble'], 'not-supported');
   await tabs(page).nth(1).click();
   await tabs(page).nth(0).click();
-  await expect(vibrate).toHaveAttribute('aria-disabled', 'false');
   await vibrate.click();
-  await expect(vibrate).toHaveAttribute('aria-disabled', 'true');
-  await expect(vibrate).toHaveAccessibleDescription(advanced);
-
-  const light = toolbar.getByRole('button', { name: 'Light' });
-  await expect(light).toHaveAttribute('aria-disabled', 'true');
-  await expect(light).toHaveAccessibleDescription(/Gamepad API cannot set a controller's lights/);
+  await expect(vibrate).toHaveCount(0);
+  await expect(toolbar.locator('[role="status"]')).toHaveText(
+    'The controller did not take the rumble. Try again, or reconnect it.'
+  );
+  await expect(reason).toHaveText(advanced);
 });
 
 test("the details panel's button hides and shows it at every width", async ({ page }) => {
@@ -615,31 +663,15 @@ test("the details panel's button hides and shows it at every width", async ({ pa
   await expect(panel).toBeVisible();
 });
 
-test('Get the Windows app is offered on Windows only, and opens its dialog', async ({
-  browser
-}) => {
-  // Playwright's desktop Chrome says it runs on Windows, so a Mac is made up here.
-  const mac = await browser.newPage({
-    userAgent:
-      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36'
-  });
-  await mac.goto('/');
-  await expect(mac.locator('footer.status')).toBeVisible();
-  await expect(mac.getByRole('button', { name: /Get the/ })).toHaveCount(0);
-  await mac.close();
-
+test('Get the Windows app waits for its download, even on Windows', async ({ browser }) => {
   const windows = await browser.newPage({
     userAgent:
       'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36',
     viewport: { width: 1366, height: 768 }
   });
   await windows.goto('/');
-  await windows.getByRole('banner').getByRole('button', { name: 'Get the Windows app' }).click();
-  const dialog = windows.getByRole('dialog', { name: 'PadBench for Windows' });
-  await expect(dialog).toContainText('The true polling rate');
-  await expect(
-    dialog.getByRole('button', { name: 'Get it from the Microsoft Store' })
-  ).toHaveAttribute('aria-disabled', 'true');
+  await expect(windows.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
+  await expect(windows.getByRole('button', { name: /Get the/ })).toHaveCount(0);
   await windows.close();
 });
 
@@ -654,13 +686,15 @@ test('with no controller, the stage shows an empty pad and what to do', async ({
   const prompt = (await page.locator('#stage .prompt').boundingBox())!;
   expect(prompt.y).toBeLessThan((await empty.boundingBox())!.y);
   const waiting = page.locator('[data-tiles-waiting] .tile');
-  await expect(waiting).toHaveCount(5);
-  await expect(waiting.first()).toContainText('No controller yet');
-  // It goes as a pad comes, and the tiles fill in.
+  await expect(waiting).toHaveCount(4);
+  await expect(waiting.first()).toContainText('—');
+  await expect(heading(page)).toHaveCount(0);
+  // It goes as a pad comes, named at the stage's head, and the tiles fill in.
   await connect(page, [DUALSENSE]);
   await expect(empty).toHaveCount(0);
   await expect(page.locator('[data-tiles-waiting]')).toHaveCount(0);
-  await expect(page.locator('[data-tile="device"]')).toBeVisible();
+  await expect(heading(page)).toBeVisible();
+  await expect(page.locator('#stage [data-tile]')).toHaveCount(4);
   // One pad: no All.
   await expect(page.getByRole('button', { name: /^All/ })).toHaveCount(0);
 });

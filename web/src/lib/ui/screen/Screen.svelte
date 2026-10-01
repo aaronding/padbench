@@ -61,7 +61,7 @@
 
 <div
   class="screen"
-  class:panel-closed={!screen.panelOpen}
+  class:panel-closed={!screen.panelShown}
   data-section={screen.section}
   data-models={screen.models ? 'read' : undefined}
 >
