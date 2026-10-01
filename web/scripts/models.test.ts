@@ -6,6 +6,7 @@ import {
   parseDeviceList,
   parseGameControllerDb,
   parseUsbIds,
+  parseWindowsMappings,
   serialize,
   singleNames,
   tidyMaker,
@@ -98,6 +99,26 @@ describe('parseGameControllerDb', () => {
   });
 });
 
+describe('parseWindowsMappings', () => {
+  const text = [
+    // Every field padbench uses, in order; a hat's directions, a half axis, the platform and a
+    // field SDL names that padbench does not are left out.
+    '03000000c82d00000631000000000000,8BitDo Ultimate,a:b1,dpup:h0.1,leftx:a0,lefty:a1~,' +
+      'lefttrigger:+a2,misc2:b14,start:b9,platform:Windows,',
+    // Another mapping of the same ids, from macOS, and one from Linux: Windows' alone.
+    '030000004c050000e60c000000000000,PS5 Controller,a:b1,platform:Mac OS X,',
+    '030000004c050000e60c000000010000,PS5 Controller,a:b2,platform:Linux,',
+    // Nothing padbench can use.
+    '03000000c82d00000731000000000000,8BitDo Pad,dpup:h0.1,platform:Windows,'
+  ].join('\n');
+
+  it("keeps the fields of Windows' mappings that name a control from a button or an axis", () => {
+    expect(Object.fromEntries(parseWindowsMappings(text))).toEqual({
+      '2dc8:3106': ['a:b1,leftx:a0,lefty:a1~,start:b9']
+    });
+  });
+});
+
 describe('singleNames', () => {
   it('keeps an id given one name, however it is spaced or cased, as most often written', () => {
     const names = new Map([
@@ -181,6 +202,11 @@ describe('build', () => {
       ['0f0d:0162', ['Hori Fighting Commander Octa']],
       ['0f0d:0092', ['Hori Pokken Fighting Pad']]
     ]),
+    mappings: new Map([
+      ['abcd:0002', ['a:b1,leftx:a0']],
+      ['2dc8:3106', ['a:b1', 'a:b0']],
+      ['10c4:82c0', ['a:b1,righty:a5']]
+    ]),
     usbids: {
       version: '2026.06.26',
       vendors: new Map([
@@ -244,6 +270,12 @@ describe('build', () => {
     expect(file.ids['abcd:0001']).toEqual({ name: 'Cheap Pad' });
     // SDL's own name stands.
     expect(file.ids['28de:1205']).toEqual({ family: 'steam', name: 'Steam Deck' });
+  });
+
+  it('keeps SDL_GameControllerDB’s mapping where every one for an id agrees, and it is not copied', () => {
+    expect(file.ids['abcd:0002']).toEqual({ sdl: 'a:b1,leftx:a0' });
+    expect(file.ids['2dc8:3106']).toBeUndefined();
+    expect(file.ids['10c4:82c0']?.sdl).toBeUndefined();
   });
 
   it('applies the override file, and marks copied the ids a record borrows', () => {
@@ -327,6 +359,7 @@ describe('serialize', () => {
         layouts: new Map(),
         kinds: new Map(),
         names: new Map(),
+        mappings: new Map(),
         usbids: {
           version: '1',
           vendors: new Map([

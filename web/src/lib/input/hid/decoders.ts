@@ -1,16 +1,40 @@
 // The controller models padbench decodes through WebHID, and what counts as a controller: what
-// its device pickers list, and what the reader opens. An approved controller with no decoder is
-// still opened: its reports are counted for the report rate and shown in the raw report view,
-// with no controls, until a decoder for it exists.
+// its device pickers list, and what the reader opens. A controller with no model decoder is read
+// through its own report descriptor (generic.ts), its controls numbered; one whose descriptor
+// gives it no control padbench reads is still opened: its reports are counted for the report rate
+// and shown in the raw report view, with no controls.
 
+import type { DeviceInfo } from '../contract';
 import { DUALSENSE_MODEL } from './dualsense';
 import type { PadModel } from './formats';
+import { genericModel } from './generic';
 import type { HIDDevice, HIDDeviceFilter } from './webhid-types';
 
 export const DECODED: readonly PadModel[] = [DUALSENSE_MODEL];
 
+/** The model decoder for a pad's ids, where padbench has one. */
 export function decoderFor(vendor: number, product: number): PadModel | undefined {
   return DECODED.find((model) => model.vendor === vendor && model.product === product);
+}
+
+/**
+ * Nintendo's pads speak the Joy-Con protocol, whose reports their descriptors do not describe: a
+ * Pro Controller's declares a report 0x30 unlike the one it sends once a host has shaken hands
+ * with it, as SDL and Steam do. So the generic decoder reads none of them, the boards that borrow
+ * their ids included, such as GP2040-CE in its Switch Pro mode; they wait for a decoder of their
+ * own.
+ */
+const NINTENDO = 0x057e;
+
+/** The decoder for a HID device: its model's, or failing one the one its descriptor makes. */
+export function decoderOf(
+  device: Pick<DeviceInfo, 'vendor' | 'product' | 'hid'>
+): PadModel | undefined {
+  const { vendor, product, hid } = device;
+  if (vendor === undefined || product === undefined) return undefined;
+  const model = decoderFor(vendor, product);
+  if (model || vendor === NINTENDO || !hid) return model;
+  return genericModel(vendor, product, hid.collections);
 }
 
 /** Generic Desktop's controller usages: joystick, gamepad, and multi-axis controller. */

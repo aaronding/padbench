@@ -4,7 +4,9 @@
   id, as the raw names of the controls number them ([7].5 is bit 5 of byte 7), and each shows in
   hexadecimal. A byte that changed in the last half second is marked, so pressing a button shows
   where it lives. Each id has a table of its own, so a device that interleaves several ids shows
-  each steadily. The guided capture sits below the tables, so its steps can be watched in them.
+  each steadily. The guided capture sits below the tables, so its steps can be watched in them,
+  from the first report on; it stays when a new description of the pad clears them, as naming a
+  generic pad's controls from the capture's own labels does.
 
   Reports come up to thousands of times a second, so they never pass through Svelte: while the
   view is open, a frame loop writes the latest reports straight into the cells, touching only the
@@ -41,6 +43,8 @@
     rows: { start: number; bytes: number[] }[];
   }
   let shapes: Shape[] = $state([]);
+  /** Whether a report has come, from when the guided capture can start. */
+  let reported = $state(false);
 
   /** Each id's cells, each byte as last written, and when each last changed, on the page's
    * clock. Not reactive: the frame loop reads and writes them. */
@@ -83,6 +87,7 @@
         shapes = [...latest.values()]
           .map((report) => shapeOf(report.id, report.data.byteLength))
           .sort((a, b) => a.id - b.id);
+        if (shapes.length > 0) reported = true;
         tables.clear();
         for (const { id, length } of shapes) {
           tables.set(id, {
@@ -152,6 +157,8 @@
         </tbody>
       </table>
     {/each}
+  {/if}
+  {#if reported}
     <ReportCapture {controller} />
   {/if}
 </details>

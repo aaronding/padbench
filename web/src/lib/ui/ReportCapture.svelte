@@ -6,7 +6,9 @@
   is back at rest. The labels come from the person, not from a decoder: the capture notices only
   that something is held, never what. Record now takes a second of reports by hand, for a pad or
   a control it does not notice, and refuses one that did not change from rest. At the end the
-  capture is saved as a file on the device, for shared/fixtures/hid/; nothing is sent.
+  capture is saved as a file on the device, for shared/fixtures/hid/; nothing is sent. A finished
+  capture of a pad whose controls are only numbered, as a generic pad's are, also names them in
+  this browser from its labels, until the pad's record names them for everyone.
 
   A pad that reports only when something changes sends nothing while a control is held still, so
   a hold is timed rather than counted in reports, and a recording that hears none takes the latest
@@ -21,6 +23,7 @@
     captureSteps,
     changedFromRest,
     controlBits,
+    controlsFrom,
     RECORD_MS,
     restTest,
     settledReports,
@@ -31,11 +34,13 @@
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale } from '$lib/paraglide/runtime';
   import { onDestroy, tick } from 'svelte';
+  import { getPadNames } from './pad-names.svelte';
   import { getScreen } from './screen/screen-state.svelte';
 
   let { controller }: { controller: Controller } = $props();
 
   const screen = getScreen();
+  const names = getPadNames();
 
   const count = new Intl.NumberFormat(getLocale());
 
@@ -53,6 +58,8 @@
     $state('waiting');
   /** Each step's kept reports, by its index; a skipped step has none. */
   let recorded: (RawReport[] | undefined)[] = $state.raw([]);
+  /** Whether the finished capture named the pad's numbered controls in this browser. */
+  let named = $state(false);
   let timer: ReturnType<typeof setTimeout> | undefined;
   /** The reports of the recording in progress. Not reactive. */
   let heard: RawReport[] = [];
@@ -165,6 +172,7 @@
   async function start(): Promise<void> {
     capture = { info: controller.info, steps: captureSteps(controller.info) };
     recorded = [];
+    named = false;
     controller.recorder = hear;
     await tick();
     recordButton?.focus();
@@ -226,9 +234,27 @@
     index += 1;
     phase = then;
     if (capture && index >= capture.steps.length) {
+      nameControls(capture.info);
       await tick();
       saveButton?.focus();
     }
+  }
+
+  /** The steps recorded, with their reports; the skipped ones left out. */
+  function stepsRecorded(steps: readonly CaptureStep[]) {
+    return steps.flatMap((step, i) => {
+      const reports = recorded[i];
+      return reports ? [{ step, reports }] : [];
+    });
+  }
+
+  /** Names the numbered controls of the pad captured, from its labels, in this browser; it says so
+   * where the pad's record does not name them already. */
+  function nameControls(info: DeviceInfo): void {
+    const map = controlsFrom(info, stepsRecorded(capture!.steps));
+    if (!map) return;
+    names.teach(info, map);
+    named = !screen.recognise(info).identity?.controls?.hid;
   }
 
   function back(): void {
@@ -251,16 +277,15 @@
   function save(): void {
     if (!capture) return;
     const now = new Date();
-    const steps = capture.steps.flatMap((step, i) => {
-      const reports = recorded[i];
-      return reports ? [{ step, reports }] : [];
-    });
-    const file = captureFile(capture.info, steps, now);
+    const { info } = capture;
+    // A generic pad's descriptor says nothing of how it is connected; its record may.
+    const bus = info.bus === 'unknown' ? (screen.recognise(info).bus ?? info.bus) : info.bus;
+    const file = captureFile(info, stepsRecorded(capture.steps), now, bus);
     const blob = new Blob([`${JSON.stringify(file, null, 2)}\n`], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = captureFileName(capture.info, now);
+    link.download = captureFileName(info, now, bus);
     link.click();
     // The download has taken what it needs once the click is handled.
     setTimeout(() => URL.revokeObjectURL(url), 1000);
@@ -317,7 +342,10 @@
       <button type="button" onclick={stop}>{m.capture_stop()}</button>
     </div>
   {:else}
-    <p aria-live="polite">{m.capture_done()}</p>
+    <p aria-live="polite">
+      {m.capture_done()}
+      {#if named}{m.capture_named()}{/if}
+    </p>
     <div class="actions">
       <button type="button" onclick={save} bind:this={saveButton}>{m.capture_save()}</button>
       <button type="button" onclick={start}>{m.capture_again()}</button>

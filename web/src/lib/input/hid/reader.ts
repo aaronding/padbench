@@ -4,11 +4,12 @@
 // is the same code in both, and knows nothing about which. See docs/plan.md, WebHID: opt-in
 // advanced mode.
 //
-// A decoded pad is declared on its first report, whose format sets its controls and bus; a
-// device with no decoder is declared when it opens, with no controls, so its report rate and raw
-// reports still show. Only controllers are opened: what the pickers could have listed, though
-// Chrome's approval may cover a device's other interfaces too. Every report is counted and passed
-// on as it came; nothing is thinned, touch and motion rows included.
+// A decoded pad is declared on its first report, whose format sets its controls and bus: its
+// model decoder's, or the one its own report descriptor makes (generic.ts). A device neither
+// decodes is declared when it opens, with no controls, so its report rate and raw reports still
+// show. Only controllers are opened: what the pickers could have listed, though Chrome's approval
+// may cover a device's other interfaces too. Every report is counted and passed on as it came;
+// nothing is thinned, touch and motion rows included.
 
 import {
   BATTERY_STATUSES,
@@ -23,6 +24,8 @@ import {
   type DeviceInfo,
   type DeviceState,
   type ExtraSupport,
+  type HidDescription,
+  type HidItem,
   type InputBatch,
   type InputSink,
   type Micros,
@@ -33,8 +36,8 @@ import {
   motionValues,
   touchValues
 } from '../contract';
-import { decoderFor, isController } from './decoders';
-import { formatOf, type PadModel, type ReportFormat } from './formats';
+import { decoderOf, isController } from './decoders';
+import { formatOf, sameControls, type PadModel, type ReportFormat } from './formats';
 import type {
   HID,
   HIDCollectionInfo,
@@ -123,6 +126,8 @@ interface Pending {
 interface Pad {
   id: DeviceId;
   device: HIDDevice;
+  /** What WebHID reported of its descriptor, for its details. */
+  hid: HidDescription;
   model: PadModel | undefined;
   /** The bus its descriptor gives, when it gives one. */
   bus: Bus | undefined;
@@ -161,14 +166,14 @@ interface Pad {
 }
 
 /** Each input report a descriptor declares, by id (0 for a device that numbers none), with its
- * length in bytes after the id, summed over every collection that has items in it; or each
- * output report, with `output`. */
+ * length in bytes after the id, summed over the top-level collections, whose reports Chromium
+ * gives every item of their child collections too; or each output report, with `output`. */
 export function declaredReports(
   collections: readonly HIDCollectionInfo[],
   output = false
 ): Map<number, number> {
   const bits = new Map<number, number>();
-  const visit = (collection: HIDCollectionInfo) => {
+  for (const collection of collections) {
     for (const report of (output ? collection.outputReports : collection.inputReports) ?? []) {
       const id = report.reportId ?? 0;
       let size = bits.get(id) ?? 0;
@@ -176,20 +181,44 @@ export function declaredReports(
         size += (item.reportSize ?? 0) * (item.reportCount ?? 0);
       bits.set(id, size);
     }
-    for (const child of collection.children ?? []) visit(child);
-  };
-  collections.forEach(visit);
+  }
   return new Map([...bits].map(([id, size]) => [id, Math.ceil(size / 8)]));
 }
 
-/** What WebHID reported about a device, for its details line. */
-function reported(device: HIDDevice): NonNullable<DeviceInfo['hid']> {
+/** Every item of a top-level collection's input reports, report by report, as the contract
+ * keeps them. */
+function itemsOf(collection: HIDCollectionInfo): HidItem[] {
+  return (collection.inputReports ?? []).flatMap((report) =>
+    (report.items ?? []).map((item): HidItem => ({
+      reportId: report.reportId ?? 0,
+      reportSize: item.reportSize ?? 0,
+      reportCount: item.reportCount ?? 0,
+      ...(item.usages && item.usages.length > 0 && { usages: [...item.usages] }),
+      ...(item.usageMinimum !== undefined &&
+        item.usageMaximum !== undefined && {
+          usageMinimum: item.usageMinimum,
+          usageMaximum: item.usageMaximum
+        }),
+      logicalMinimum: item.logicalMinimum ?? 0,
+      logicalMaximum: item.logicalMaximum ?? 0,
+      isConstant: item.isConstant ?? false,
+      isArray: item.isArray ?? false,
+      isAbsolute: item.isAbsolute ?? true,
+      hasNull: item.hasNull ?? false
+    }))
+  );
+}
+
+/** What WebHID reported about a device, for its details line and the decoder its descriptor
+ * makes. */
+function reported(device: HIDDevice): HidDescription {
   return {
     productName: device.productName,
     collections: device.collections.map((collection) => ({
       usagePage: collection.usagePage ?? 0,
       usage: collection.usage ?? 0,
-      inputReports: [...declaredReports([collection])]
+      inputReports: [...declaredReports([collection])],
+      items: itemsOf(collection)
     }))
   };
 }
@@ -378,10 +407,12 @@ export class HidReader {
 
   async #open(device: HIDDevice): Promise<void> {
     if (this.#stopped || this.#pads.has(device) || !isController(device)) return;
-    const model = decoderFor(device.vendorId, device.productId);
+    const hid = reported(device);
+    const model = decoderOf({ vendor: device.vendorId, product: device.productId, hid });
     const pad: Pad = {
       id: `webhid:${this.#counter++}`,
       device,
+      hid,
       model,
       bus: model?.busOf(declaredReports(device.collections)),
       format: undefined,
@@ -439,7 +470,7 @@ export class HidReader {
       buttons: format?.buttons ?? [],
       axes: format?.axes ?? [],
       capabilities: { ...capabilities(pad.model, format), rumble: this.#rumbles(pad, format) },
-      hid: reported(device)
+      hid: pad.hid
     };
     if (name) info.name = name;
     if (format?.touch) info.touch = format.touch;
@@ -482,22 +513,28 @@ export class HidReader {
     let format = pad.format;
     let declared = false;
     if (pad.model && !(format?.id === reportId && format.length <= data.byteLength)) {
-      // Another report than the pad's format: a first one, a switch to a full report, or a
+      // Another report than the pad's format: a first one, a switch to a full report, another
+      // report of the controls the pad was declared with, as a generic pad's report ids are, or a
       // report no decoder reads, or whose checksum fails, which is passed on only raw.
       const other = formatOf(pad.model, reportId, data.byteLength, pad.bus);
-      format = undefined;
-      const buttons = new Uint8Array(other?.buttons.length ?? 0);
-      const axes = new Int32Array(other?.axes.length ?? 0);
-      if (other?.read(data, buttons, axes)) {
-        const reading = extrasFor(other);
-        other.readExtras?.(data, reading.touch, reading.motion, reading.battery);
-        this.#flush(pad);
-        pad.buttons = buttons;
-        pad.axes = axes;
-        pad.reading = reading;
-        // The report's controls are the state it declares; it still counts, and shows raw.
-        this.#declare(pad, other, t);
-        declared = true;
+      if (format && other && sameControls(format, other)) {
+        format = pad.format = other;
+      } else {
+        format = undefined;
+        const buttons = new Uint8Array(other?.buttons.length ?? 0);
+        // An axis another of the pad's reports carries rests at its centre until that one comes.
+        const axes = Int32Array.from(other?.axes ?? [], (axis) => axis.center);
+        if (other?.read(data, buttons, axes)) {
+          const reading = extrasFor(other);
+          other.readExtras?.(data, reading.touch, reading.motion, reading.battery);
+          this.#flush(pad);
+          pad.buttons = buttons;
+          pad.axes = axes;
+          pad.reading = reading;
+          // The report's controls are the state it declares; it still counts, and shows raw.
+          this.#declare(pad, other, t);
+          declared = true;
+        }
       }
     }
     if (!pad.connected) return;

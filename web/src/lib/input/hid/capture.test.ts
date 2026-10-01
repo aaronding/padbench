@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { fromHex } from '../hex';
-import type { DeviceInfo, RawReport } from '../contract';
+import type { DeviceInfo, HidDescription, HidItem, RawReport } from '../contract';
 import {
   captureFile,
   captureFileName,
@@ -9,11 +9,42 @@ import {
   type CaptureFile,
   changedFromRest,
   controlBits,
+  controlsFrom,
   KEPT_PER_ID,
   restTest,
   sample,
   settledReports
 } from './capture';
+
+/** GP2040-CE's descriptor at v0.7.12, as WebHID gives it: 32 buttons, a hat and its padding, then
+ * X, Y, Z and Rz. */
+const BOARD: HidDescription = {
+  productName: 'GP2040-CE (Generic)',
+  collections: [
+    {
+      usagePage: 1,
+      usage: 5,
+      inputReports: [[0, 9]],
+      items: [
+        [1, 32, { usageMinimum: 0x9_0001, usageMaximum: 0x9_0020 }],
+        [4, 1, { usages: [0x1_0039], logicalMaximum: 7, hasNull: true }],
+        [4, 1, { isConstant: true, isArray: true }],
+        [8, 4, { usages: [0x1_0030, 0x1_0031, 0x1_0032, 0x1_0035], logicalMaximum: 255 }]
+      ].map(([size, count, rest]) => ({
+        reportId: 0,
+        reportSize: size as number,
+        reportCount: count as number,
+        logicalMinimum: 0,
+        logicalMaximum: 1,
+        isConstant: false,
+        isArray: false,
+        isAbsolute: true,
+        hasNull: false,
+        ...(rest as Partial<HidItem>)
+      }))
+    }
+  ]
+};
 
 const report = (id: number, bytes: number[], t = 0): RawReport => ({
   t,
@@ -39,6 +70,12 @@ describe('the steps', () => {
     expect(steps.map((step) => step.key)).not.toContain('touchpad');
     expect(steps.at(-1)?.key).toBe('guide');
     expect(captureSteps({})).toEqual(steps);
+  });
+
+  it('add the named buttons a generic pad has, but none it only numbers', () => {
+    const buttons = [{ id: 'button13' as const }, { id: 'misc1' as const }];
+    const steps = captureSteps({ vendor: 0x10c4, product: 0x82c0, buttons, hid: BOARD });
+    expect(steps.map((step) => step.key).slice(-2)).toEqual(['guide', 'misc1']);
   });
 
   it('say what is held: one button, or one axis at one end', () => {
@@ -114,7 +151,9 @@ describe('controlBits', () => {
     const { bits, axes } = usb.get(1)!;
     // Sticks and triggers as axes; byte 6, a counter, not at all; the hat and face buttons; L1
     // R1, Create, Options, L3 R3 but not L2 and R2's bits; PS, the touchpad's click and Mute.
-    expect([...axes].sort()).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(axes.map(({ bit, size, travel }) => [bit / 8, size, travel])).toEqual(
+      [0, 1, 2, 3, 4, 5].map((byte) => [byte, 8, 64])
+    );
     expect([...bits.slice(0, 10)]).toEqual([0, 0, 0, 0, 0, 0, 0, 0xff, 0xf3, 0x07]);
     // Motion, touch and battery, from byte 15, are left alone.
     expect(bits.slice(10).every((byte) => byte === 0)).toBe(true);
@@ -125,10 +164,24 @@ describe('controlBits', () => {
     expect([...bluetooth.keys()].sort()).toEqual([0x01, 0x31]);
     expect(bluetooth.get(0x31)!.bits[8]).toBe(0xff);
     expect(bluetooth.get(0x01)!.bits[6]).toBe(0x03);
-    expect([...bluetooth.get(0x01)!.axes].sort()).toEqual([0, 1, 2, 3, 7, 8]);
+    expect(bluetooth.get(0x01)!.axes.map(({ bit }) => bit / 8)).toEqual([0, 1, 2, 3, 7, 8]);
   });
 
-  it('watches everything for a pad padbench cannot decode', () => {
+  it("watches a generic pad's controls, from its descriptor", () => {
+    const watched = controlBits({ vendor: 0x10c4, product: 0x82c0, bus: 'unknown', hid: BOARD })!;
+    expect([...watched.keys()]).toEqual([0]);
+    const { bits, axes } = watched.get(0)!;
+    // 32 buttons, the hat, and not the padding beside it; X, Y, Z and Rz.
+    expect([...bits]).toEqual([0xff, 0xff, 0xff, 0xff, 0x0f, 0, 0, 0, 0]);
+    expect(axes.map(({ bit, travel }) => [bit / 8, travel])).toEqual([
+      [5, 64],
+      [6, 64],
+      [7, 64],
+      [8, 64]
+    ]);
+  });
+
+  it('watches everything for a pad padbench decodes nothing of', () => {
     expect(controlBits({ vendor: 0x10c4, product: 0x82c0, bus: 'usb' })).toBeUndefined();
     expect(controlBits({ bus: 'usb' })).toBeUndefined();
   });
@@ -199,6 +252,94 @@ describe('noticing a hold on a real DualSense', () => {
   });
 });
 
+describe('controlsFrom', () => {
+  const steps = captureSteps({});
+  const at = (key: string) => steps.find((step) => step.key === key)!;
+  /** A GP2040-CE report: the Buttons held, by their bit, the hat, and X, Y, Z and Rz. */
+  const board = (held: number[] = [], hat = 8, axes = [128, 128, 128, 128]) => {
+    const bytes = [0, 0, 0, 0, hat, ...axes];
+    for (const bit of held) bytes[bit >> 3] |= 1 << (bit & 7);
+    return [report(0, bytes)];
+  };
+  const pad = { vendor: 0x10c4, product: 0x82c0, hid: BOARD };
+
+  it("names a generic pad's numbered controls from what each step held", () => {
+    const map = controlsFrom(pad, [
+      { step: at('rest'), reports: board([], 8, [130, 126, 128, 128]) },
+      { step: at('south'), reports: board([1]) },
+      // Up on the hat, which names the d-pad, and Button 17, which repeats it.
+      { step: at('dpad_up'), reports: board([16], 0) },
+      // L2, a trigger that only clicks.
+      { step: at('left_trigger_max'), reports: board([6]) },
+      { step: at('lefty_min'), reports: board([], 8, [128, 0, 128, 128]) },
+      { step: at('lefty_max'), reports: board([], 8, [128, 255, 128, 128]) },
+      { step: at('righty_min'), reports: board([], 8, [128, 128, 128, 2]) },
+      { step: at('guide'), reports: board([12]) }
+    ]);
+    expect(map).toEqual({
+      map: {
+        south: 'button1',
+        left_trigger: 'button6',
+        lefty: 'axis1',
+        righty: 'axis5',
+        guide: 'button12'
+      },
+      repeats: ['button16']
+    });
+  });
+
+  it('turns an axis that moved the other way, and leaves a control two steps disagree on', () => {
+    const map = controlsFrom(pad, [
+      { step: at('rest'), reports: board() },
+      // Up reads high, as on a pad whose y grows upward.
+      { step: at('lefty_min'), reports: board([], 8, [128, 255, 128, 128]) },
+      { step: at('leftx_min'), reports: board([], 8, [0, 128, 128, 128]) },
+      { step: at('leftx_max'), reports: board([], 8, [128, 128, 255, 128]) }
+    ]);
+    expect(map).toEqual({ map: { lefty: 'axis1~' } });
+  });
+
+  it('names a trigger by its axis where a button beside it repeats it', () => {
+    // A DualShock 4's report 1 over USB, in short: Rx is L2's axis, and Button 7 its click.
+    const ds4: HidDescription = {
+      productName: 'Wireless Controller',
+      collections: [
+        {
+          usagePage: 1,
+          usage: 5,
+          inputReports: [[1, 2]],
+          items: [
+            { size: 1, count: 8, rest: { usageMinimum: 0x9_0001, usageMaximum: 0x9_0008 } },
+            { size: 8, count: 1, rest: { usages: [0x1_0033], logicalMaximum: 255 } }
+          ].map(({ size, count, rest }) => ({
+            reportId: 1,
+            reportSize: size,
+            reportCount: count,
+            logicalMinimum: 0,
+            logicalMaximum: 1,
+            isConstant: false,
+            isArray: false,
+            isAbsolute: true,
+            hasNull: false,
+            ...rest
+          }))
+        }
+      ]
+    };
+    const map = controlsFrom({ vendor: 0x054c, product: 0x05c4, hid: ds4 }, [
+      { step: at('rest'), reports: [report(1, [0, 0])] },
+      { step: at('left_trigger_max'), reports: [report(1, [0x40, 255])] }
+    ]);
+    expect(map).toEqual({ map: { left_trigger: 'axis3' }, repeats: ['button6'] });
+  });
+
+  it('names nothing for a pad with a model decoder, or a capture that holds nothing', () => {
+    const dualsense = { vendor: 0x054c, product: 0x0ce6, hid: BOARD };
+    expect(controlsFrom(dualsense, [{ step: at('rest'), reports: board() }])).toBeUndefined();
+    expect(controlsFrom(pad, [{ step: at('rest'), reports: board() }])).toBeUndefined();
+  });
+});
+
 describe('the file', () => {
   const info: DeviceInfo = {
     id: 'webhid:0',
@@ -229,7 +370,7 @@ describe('the file', () => {
       date
     );
     expect(file).toEqual({
-      padbench_capture: 1,
+      padbench_capture: 2,
       date: '2026-09-07',
       device: {
         vendor: '054c',
@@ -245,6 +386,23 @@ describe('the file', () => {
     });
     // It survives JSON as it is.
     expect(JSON.parse(JSON.stringify(file))).toEqual(file);
+  });
+
+  it('keeps the descriptor’s items, and the connection the pad’s record gives where its own says none', () => {
+    const board: DeviceInfo = {
+      ...info,
+      key: '10c4:82c0',
+      name: 'GP2040-CE (Generic)',
+      vendor: 0x10c4,
+      product: 0x82c0,
+      bus: 'unknown',
+      hid: BOARD
+    };
+    const file = captureFile(board, [], date, 'usb');
+    expect(file.device.bus).toBe('usb');
+    expect(file.device.collections[0].items).toEqual(BOARD.collections[0].items);
+    expect(captureFileName(board, date, 'usb')).toBe('10c4-82c0-usb-2026-09-07.json');
+    expect(captureFile(board, [], date).device.bus).toBe('unknown');
   });
 
   it('is named for the folder it goes into, and its day', () => {

@@ -411,6 +411,63 @@ describe('LineParser', () => {
     expect(parser.parse(changed)).toMatchObject({ reason: 'unknown_major' });
   });
 
+  it("reads the items of a HID device's descriptor, which are part of its declaration", () => {
+    const sample = new URL('../../../../shared/protocol/messages/hid.jsonl', import.meta.url);
+    const [hello, usb] = readFileSync(sample, 'utf8').split('\n');
+    const device = JSON.parse(usb);
+    device.hid.collections[0].items = [
+      {
+        reportId: 1,
+        reportSize: 8,
+        reportCount: 4,
+        usages: [0x1_0030, 0x1_0031, 0x1_0032, 0x1_0035],
+        logicalMinimum: 0,
+        logicalMaximum: 255,
+        isConstant: false,
+        isArray: false,
+        isAbsolute: true,
+        hasNull: false
+      },
+      {
+        reportId: 1,
+        reportSize: 1,
+        reportCount: 15,
+        usageMinimum: 0x9_0001,
+        usageMaximum: 0x9_000f,
+        logicalMinimum: 0,
+        logicalMaximum: 1,
+        isConstant: false,
+        isArray: false,
+        isAbsolute: true,
+        hasNull: false
+      }
+    ];
+    const parser = new LineParser();
+    parser.parse(hello);
+    expect(parser.parse(JSON.stringify(device))).toMatchObject({ kind: 'message' });
+    // Declared again with the same items, and then with others.
+    expect(parser.parse(JSON.stringify({ ...device, seq: 3 }))).toMatchObject({ kind: 'message' });
+    const other = structuredClone(device);
+    other.seq = 4;
+    other.hid.collections[0].items[1].usageMaximum = 0x9_000e;
+    expect(parser.parse(JSON.stringify(other))).toMatchObject({ reason: 'redeclared' });
+    // A list and a range at once, half a range, a usage past 32 bits, and a flag no boolean.
+    for (const change of [
+      { usages: [0x9_0001] },
+      { usageMaximum: undefined },
+      { usageMinimum: 2 ** 32 },
+      { isConstant: 0 }
+    ]) {
+      const fresh = new LineParser();
+      fresh.parse(hello);
+      const wrong = structuredClone(device);
+      Object.assign(wrong.hid.collections[0].items[1], change);
+      expect(fresh.parse(JSON.stringify(wrong)), JSON.stringify(change)).toMatchObject({
+        reason: 'bad_field'
+      });
+    }
+  });
+
   it('refuses null for an optional field', () => {
     const parser = attached();
     expect(parser.parse(line(deviceLine, { seq: 4, id: 2, name: null }))).toMatchObject({

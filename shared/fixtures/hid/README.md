@@ -17,19 +17,26 @@ website's tests (`web/src/lib/input/hid/fixtures.test.ts`) and the engine's
    not change from rest. Skip what the pad does not have.
 3. **Save the capture.** The file is named `<vvvv>-<pppp>-<bus>-<date>.json`, and goes in the
    folder `<vvvv>-<pppp>-<bus>/` here: the pad's USB vendor and product ids in lowercase hex, and
-   how it was connected (`usb` or `bluetooth`). One folder can hold several captures; a second
-   one made the same day is renamed with a suffix saying what it adds, such as `-app` for one
-   made in the app.
+   how it was connected (`usb` or `bluetooth`), or `unknown` for a pad whose descriptor and record
+   do not say, which the person can say when they attach it. One folder can hold several
+   captures; a second one made the same day is renamed with a suffix saying what it adds, such as
+   `-app` for one made in the app.
 
 ## What a file holds
 
-JSON, version 1 (`padbench_capture`):
+JSON, version 2 (`padbench_capture`); version 1, which has no `items`, is still read:
 
 - `date`: the day it was captured.
 - `device`: `vendor` and `product` as four hex digits; `name`, as the pad reports it; `bus`,
-  which padbench takes from the report descriptor; and `collections`, what WebHID reported of the
-  descriptor: each top-level collection's usage page and usage, and the input reports it declares,
-  as `[id, bytes after the id]`.
+  which padbench takes from the report descriptor, or for a pad whose descriptor does not say,
+  as a generic pad's does not, from the pad's record; and `collections`, what WebHID or the
+  engine reported of the descriptor: each top-level collection's usage page and usage, the input
+  reports it declares, as `[id, bytes after the id]`, and `items`, the input items of those
+  reports, in the descriptor's order, padding included. Each item gives its `reportId`,
+  `reportSize` in bits and `reportCount`; its usages, as `usages` or as `usageMinimum` and
+  `usageMaximum`, each with its usage page in the high 16 bits; its `logicalMinimum` and
+  `logicalMaximum`; and whether it `isConstant`, `isArray`, `isAbsolute` and `hasNull`. The
+  generic decoder reads the pad from them, as it did when the pad was captured.
 - `steps`, in the order they were recorded; skipped steps are left out. Each has a `key` (`rest`,
   a button's id, or an axis's id and `_min` or `_max`), the `buttons` held (none, or one), the
   `axes` held at an end (`min`, a stick's left or up, since its raw value grows downward; `max`,
@@ -38,11 +45,14 @@ JSON, version 1 (`padbench_capture`):
   settled at its end), each as its `id` and its `data` in hexadecimal, from the first byte
   after the id.
 
-Ids are SDL's names for gamepad controls, as in `web/src/lib/input/contract.ts`.
+Ids are SDL's names for gamepad controls, as in `web/src/lib/input/contract.ts`. They name what
+the person held, whatever numbers a generic pad gives it.
 
 ## What a decoder must give
 
-For every report of every step, decoded with the format its id, its length and the bus choose:
+For every report of every step, decoded with the format its id, its length and the bus choose
+(any bus, for a generic pad), and for a generic pad named by the map its record gives, or failing
+one, SDL_GameControllerDB's (see `web/models/README.md`):
 
 - The report is not damaged (a Bluetooth report's checksum matches).
 - Of the buttons the format declares, exactly the step's buttons read as held. A control the
@@ -58,10 +68,14 @@ For every report of every step, decoded with the format its id, its length and t
   gyroscope axis under 60 degrees a second, by the full scale the format declares, since the pad
   is held still through every step. A sensor read from the wrong bytes fails this.
 - Where it carries a battery: a status padbench can read, never `unknown`.
-- The bus the descriptor gives is the bus the capture was made on.
+- The bus the descriptor gives is the bus the capture was made on, where it gives one.
+- A generic pad's map names every control its steps hold, so a capture checks its pad's map too.
+  Controls the map leaves numbered are not checked, since nothing says what they are, nor the
+  buttons it lists as repeats.
 
-Captures of pads padbench cannot decode yet stay here for the decoder that comes later; only the
-folder they are in is checked until then.
+Captures of pads padbench cannot decode yet stay here for the decoder that comes later, and those
+of a generic pad no map names, for its record's map, which the capture itself gives (see Model
+matching in the plan); only the folder they are in is checked until then.
 
 ## Output reports
 

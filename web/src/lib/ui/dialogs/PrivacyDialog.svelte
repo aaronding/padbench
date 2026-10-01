@@ -23,6 +23,7 @@
     m.privacy_kept_skin,
     m.privacy_kept_language,
     m.privacy_kept_layouts,
+    m.privacy_kept_controls,
     m.privacy_kept_notices,
     m.privacy_kept_keyboard,
     m.privacy_kept_details,

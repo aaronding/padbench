@@ -29,6 +29,20 @@ type Fakes = {
 };
 
 const DUALSENSE = 'DualSense Wireless Controller';
+const BOARD = 'GP2040-CE (Generic)';
+const MAYFLASH = 'Mayflash Magic NS';
+const GENERIC = 'Generic Pad';
+const VENDOR = 'Vendor Pad';
+
+/** A report of a generic pad's descriptor below: the buttons held, by their bit, then the hat,
+ * centred at 8, in a byte of its own, then its axes, each a byte. */
+function generic(buttonBytes: number, held: number[] = [], hat = 8, axes = [128, 128, 128, 128]) {
+  const bytes = [...new Array<number>(buttonBytes).fill(0), hat, ...axes];
+  for (const bit of held) bytes[bit >> 3] |= 1 << (bit & 7);
+  return bytes;
+}
+/** GP2040-CE's report: 32 buttons, the hat, then X, Y, Z and Rz. */
+const board = (held?: number[], hat?: number, axes?: number[]) => generic(4, held, hat, axes);
 
 /** A DualSense's USB report: sticks centred, the hat centred, and `set` applied on top. */
 function usbReport(set: Record<number, number> = {}): number[] {
@@ -39,9 +53,10 @@ function usbReport(set: Record<number, number> = {}): number[] {
   return bytes;
 }
 
-/** Fakes WebHID with two devices the pickers can offer, a DualSense over USB and a GP2040-CE
- * board in its Generic HID mode, which padbench has no decoder for; and a Gamepad API that shows
- * the DualSense as Chrome does. */
+/** Fakes WebHID with devices the pickers can offer: a DualSense over USB; generic pads read through
+ * their descriptors, a GP2040-CE board in its Generic HID mode, which its record names, Mayflash's
+ * Magic NS, which SDL_GameControllerDB names, and a pad nothing names; and a pad whose descriptor
+ * gives padbench nothing to read. And a Gamepad API that shows the DualSense as Chrome does. */
 async function fakeWebHid(page: Page): Promise<void> {
   await page.addInitScript(() => {
     type Collection = {
@@ -96,9 +111,52 @@ async function fakeWebHid(page: Page): Promise<void> {
         ...(output && { outputReports: [report(...output)] })
       }
     ];
+    // Items as Chromium gives them, with their usages, for the generic pads.
+    const field = (size: number, count: number, rest: object) => ({
+      reportSize: size,
+      reportCount: count,
+      logicalMinimum: 0,
+      logicalMaximum: 1,
+      isConstant: false,
+      isArray: false,
+      isAbsolute: true,
+      hasNull: false,
+      ...rest
+    });
+    const buttons = (count: number) =>
+      field(1, count, { usageMinimum: 0x9_0001, usageMaximum: 0x9_0000 + count });
+    const hat = [
+      field(4, 1, { usages: [0x1_0039], logicalMaximum: 7, hasNull: true }),
+      field(4, 1, { isConstant: true, isArray: true })
+    ];
+    const axes = (usages: number[]) => field(8, usages.length, { usages, logicalMaximum: 255 });
+    const descriptor = (...items: object[]) => [
+      { usagePage: 1, usage: 5, inputReports: [{ reportId: 0, items }] }
+    ];
+    const [x, y, z, rz] = [0x1_0030, 0x1_0031, 0x1_0032, 0x1_0035];
     const available = [
       new FakeDevice(0x054c, 0x0ce6, 'DualSense Wireless Controller', gamepad(63, 1, [2, 47])),
-      new FakeDevice(0x10c4, 0x82c0, 'GP2040-CE (Generic)', gamepad(8, 0))
+      // GP2040-CE's Generic HID descriptor at its release v0.7.12.
+      new FakeDevice(
+        0x10c4,
+        0x82c0,
+        'GP2040-CE (Generic)',
+        descriptor(buttons(32), ...hat, axes([x, y, z, rz]))
+      ),
+      new FakeDevice(
+        0x0079,
+        0x18d2,
+        'Mayflash Magic NS',
+        descriptor(buttons(16), ...hat, axes([x, y, z, rz]))
+      ),
+      new FakeDevice(0x1234, 0x0001, 'Generic Pad', descriptor(buttons(8), ...hat, axes([x, y]))),
+      new FakeDevice(0x1234, 0x5678, 'Vendor Pad', [
+        {
+          usagePage: 1,
+          usage: 5,
+          inputReports: [{ reportId: 0, items: [field(8, 8, { usages: [0xff00_0001] })] }]
+        }
+      ])
     ];
     const approved: FakeDevice[] = [];
     const filters: Record<string, number>[][] = [];
@@ -324,12 +382,12 @@ test('Advanced opens the picker until a pad is approved, then switches, and is r
   await expect(standard).toHaveAttribute('aria-pressed', 'true');
   await expect(reading(page, 'Gamepad API')).toBeAttached();
 
-  // Approved: the Advanced view shows WebHID's pads alone. The board, which padbench cannot
-  // decode, is declared as it opens, and the DualSense on its first report.
+  // Approved: the Advanced view shows WebHID's pads alone. The pad with nothing padbench can read
+  // is declared as it opens, and the others on their first report.
   await advanced.click();
   expect(await hid.filters()).toHaveLength(2);
   await expect(advanced).toHaveAttribute('aria-pressed', 'true');
-  await expect(card(page)).toContainText('GP2040-CE (Generic)');
+  await expect(card(page)).toContainText(VENDOR);
   await hid.report(DUALSENSE, 1, usbReport());
   await expect(tab(page, DUALSENSE, 'WebHID')).toBeVisible();
   await expect(tab(page, DUALSENSE, 'Gamepad API')).toHaveCount(0);
@@ -364,7 +422,7 @@ test('Advanced opens the picker until a pad is approved, then switches, and is r
   await expect(empty).toContainText('Not Xbox pads, which WebHID cannot reach.');
   await empty.getByRole('button', { name: 'Add a controller in advanced mode…' }).click();
   expect(await hid.filters()).toEqual([ANY]);
-  await expect(card(page)).toContainText('GP2040-CE (Generic)');
+  await expect(card(page)).toContainText(VENDOR);
 });
 
 test('the Polling rate and Motion tiles link to the Advanced view, and stand out where it can read', async ({
@@ -572,7 +630,7 @@ test('each pad of a model keeps its way to the Advanced view, and Stop there goe
   await expect(page.getByRole('heading', { name: 'Controllers', exact: true })).toBeFocused();
 });
 
-test('a controller padbench cannot decode shows its rate and raw reports only', async ({
+test('a controller with nothing padbench can read shows its rate and raw reports only', async ({
   page
 }) => {
   await fakeWebHid(page);
@@ -583,17 +641,18 @@ test('a controller padbench cannot decode shows its rate and raw reports only', 
 
   // The picker for any controller: decoded models by their ids, and the controller usages.
   expect(await hid.filters()).toEqual([ANY]);
-  // The board is the first to connect, so it is chosen.
-  const board = card(page).filter({ hasText: 'GP2040-CE (Generic)' });
+  // Declared as it opens, with no controls, where the others wait for their first report, it is
+  // the first to connect, so it is chosen.
+  const pad = card(page).filter({ hasText: VENDOR });
   await openTab(page, 'Controller');
-  await expect(board).toContainText("PadBench cannot decode this controller's reports yet");
-  await expect(board.locator('tr[data-control]')).toHaveCount(0);
-  await expect(board.locator('.live-pad')).toHaveCount(0);
+  await expect(pad).toContainText("PadBench finds no control it can read in this controller's");
+  await expect(pad.locator('tr[data-control]')).toHaveCount(0);
+  await expect(pad.locator('.live-pad')).toHaveCount(0);
 
-  await hid.report('GP2040-CE (Generic)', 0, [1, 2, 3, 4, 5, 6, 7, 8]);
-  await board.getByText('Raw reports').click();
-  await expect(board.locator('.raw-reports caption')).toHaveText('Report 0x00: 8 bytes');
-  await expect(board.locator('.raw-reports td')).toHaveText([
+  await hid.report(VENDOR, 0, [1, 2, 3, 4, 5, 6, 7, 8]);
+  await pad.getByText('Raw reports').click();
+  await expect(pad.locator('.raw-reports caption')).toHaveText('Report 0x00: 8 bytes');
+  await expect(pad.locator('.raw-reports td')).toHaveText([
     '01',
     '02',
     '03',
@@ -606,17 +665,156 @@ test('a controller padbench cannot decode shows its rate and raw reports only', 
 
   // A device that interleaves report ids shows each in a table of its own, both kept current.
   for (let i = 0; i < 6; i++) {
-    await hid.report('GP2040-CE (Generic)', 0, [i, 2, 3, 4, 5, 6, 7, 8]);
-    await hid.report('GP2040-CE (Generic)', 3, [0xf0 + i, 0]);
+    await hid.report(VENDOR, 0, [i, 2, 3, 4, 5, 6, 7, 8]);
+    await hid.report(VENDOR, 3, [0xf0 + i, 0]);
   }
-  await hid.report('GP2040-CE (Generic)', 5, [7]);
-  await expect(board.locator('.raw-reports caption')).toHaveText([
+  await hid.report(VENDOR, 5, [7]);
+  await expect(pad.locator('.raw-reports caption')).toHaveText([
     'Report 0x00: 8 bytes',
     'Report 0x03: 2 bytes',
     'Report 0x05: 1 byte'
   ]);
-  await expect(board.locator('.raw-reports table[data-report="0"] td').first()).toHaveText('05');
-  await expect(board.locator('.raw-reports table[data-report="3"] td').first()).toHaveText('f5');
+  await expect(pad.locator('.raw-reports table[data-report="0"] td').first()).toHaveText('05');
+  await expect(pad.locator('.raw-reports table[data-report="3"] td').first()).toHaveText('f5');
+});
+
+/** Adds every fake controller in advanced mode, once the models are read, and chooses `name`'s,
+ * once its first report declares it. */
+async function addGeneric(page: Page, name: string, first: number[]): Promise<void> {
+  await expect(page.locator('.screen[data-models="read"]')).toBeAttached();
+  await expect(status(page)).toHaveAttribute('data-webhid', 'live');
+  await view(page, 'Advanced').click();
+  await fakeHid(page).report(name, 0, first);
+  await tab(page, name, 'WebHID').click();
+}
+
+test('a generic pad is read through its descriptor, and named and drawn as its record says', async ({
+  page
+}) => {
+  await fakeWebHid(page);
+  const hid = fakeHid(page);
+  await page.goto('/');
+  await addGeneric(page, BOARD, board());
+  const drawn = (selector: string) => page.locator(`.stage .live-pad ${selector}`);
+
+  // Its record says Button 2 is GP2040-CE's B1, the bottom face button.
+  await openTab(page, 'Controller');
+  await hid.report(BOARD, 0, board([1]));
+  await expect(card(page).locator('tr[data-control="south"]')).toHaveAttribute(
+    'data-pressed',
+    'true'
+  );
+  await expect(drawn('[data-control="south"]')).toHaveClass(/pressed/);
+  // L2 only clicks, and pulls its trigger all the way; up on the hat is the d-pad's up, and
+  // Button 17, which repeats it, is left out; the left stick, X, pushed right.
+  await hid.report(BOARD, 0, board([6, 16], 0, [255, 128, 128, 128]));
+  await expect(drawn('[data-control="left_trigger"]')).toHaveClass(/pressed/);
+  await expect(card(page).locator('tr[data-control="dpad_up"]')).toHaveAttribute(
+    'data-pressed',
+    'true'
+  );
+  await expect(card(page).locator('tr[data-control="button16"]')).toHaveCount(0);
+  await expect(drawn('[data-stick="left"]')).toHaveClass(/moved/);
+  // A button its record leaves numbered keeps its number, as Chrome numbers it.
+  await expect(card(page).locator('tr[data-control="button14"] .label')).toHaveText('B14');
+  await expect(page.locator('[data-notice="unnamed"]')).toHaveCount(0);
+
+  // Its guided capture keeps the descriptor's items, and the connection its record gives, which
+  // the descriptor cannot.
+  await hid.report(BOARD, 0, board());
+  await openTab(page, 'Controller');
+  await card(page).getByText('Raw reports').click();
+  await card(page).getByRole('button', { name: 'Start a guided capture' }).click();
+  await expect(card(page).locator('.capture .prompt')).toHaveText(/^Hold the bottom face button/, {
+    timeout: 3000
+  });
+  const skip = card(page).getByRole('button', { name: 'Skip' });
+  while ((await skip.count()) > 0) await skip.click();
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    card(page).getByRole('button', { name: 'Save the capture' }).click()
+  ]);
+  expect(download.suggestedFilename()).toMatch(/^10c4-82c0-usb-\d{4}-\d\d-\d\d\.json$/);
+  const file = JSON.parse(readFileSync(await download.path(), 'utf8'));
+  expect(file.padbench_capture).toBe(2);
+  expect(file.device.bus).toBe('usb');
+  expect(file.device.collections[0].inputReports).toEqual([[0, 9]]);
+  expect(file.device.collections[0].items[1]).toMatchObject({
+    reportSize: 4,
+    usages: [0x1_0039],
+    logicalMaximum: 7,
+    hasNull: true
+  });
+});
+
+test('a generic pad its record does not name is named by SDL_GameControllerDB', async ({
+  page
+}) => {
+  await fakeWebHid(page);
+  const hid = fakeHid(page);
+  await page.goto('/');
+  // Its mapping in SDL_GameControllerDB: a:b2, and rightx and righty DirectInput's third and
+  // fourth axes, which are its Z and Rz.
+  await addGeneric(page, MAYFLASH, generic(2));
+  await openTab(page, 'Controller');
+  await hid.report(MAYFLASH, 0, generic(2, [2], 8, [128, 128, 128, 0]));
+  await expect(card(page).locator('tr[data-control="south"]')).toHaveAttribute(
+    'data-pressed',
+    'true'
+  );
+  await expect(page.locator('.stage .live-pad [data-stick="right"]')).toHaveClass(/moved/);
+  await expect(page.locator('[data-notice="unnamed"]')).toHaveCount(0);
+});
+
+test('a generic pad nothing names keeps its numbers, until its guided capture names it', async ({
+  page
+}) => {
+  await fakeWebHid(page);
+  const hid = fakeHid(page);
+  await page.goto('/');
+  await addGeneric(page, GENERIC, generic(1, [], 8, [128, 128]));
+
+  // Its buttons are numbered as Chrome numbers them, and a notice says why.
+  await openTab(page, 'Controller');
+  await hid.report(GENERIC, 0, generic(1, [2], 8, [128, 128]));
+  await expect(card(page).locator('tr[data-control="button2"]')).toHaveAttribute(
+    'data-pressed',
+    'true'
+  );
+  await expect(card(page).locator('tr[data-control="button2"] .label')).toHaveText('B2');
+  await hid.report(GENERIC, 0, generic(1, [], 8, [128, 128]));
+  const notice = page.locator('[data-notice="unnamed"]');
+  await expect(notice).toContainText('does not know which of its buttons is which');
+
+  // The notice goes to the guided capture.
+  await notice.getByRole('button', { name: 'Name them with a guided capture' }).click();
+  const start = card(page).getByRole('button', { name: 'Start a guided capture' });
+  await expect(start).toBeFocused();
+  await start.click();
+  // At rest, from the latest report, as a pad that reports only on a change sends nothing more;
+  // then Button 3 held for its bottom face button.
+  const prompt = card(page).locator('.capture .prompt');
+  await expect(prompt).toHaveText('Hold the bottom face button, A.', { timeout: 3000 });
+  await hid.report(GENERIC, 0, generic(1, [2], 8, [128, 128]));
+  await expect(prompt).toContainText('Recording. Keep holding.');
+  await expect(prompt).toContainText('Recorded. Let go of everything first.', { timeout: 3000 });
+  await hid.report(GENERIC, 0, generic(1, [], 8, [128, 128]));
+  await expect(prompt).toHaveText('Hold the right face button, B.');
+  const skip = card(page).getByRole('button', { name: 'Skip' });
+  while ((await skip.count()) > 0) await skip.click();
+  await expect(card(page).locator('.capture')).toContainText(
+    "PadBench now names this controller's controls from your capture, in this browser."
+  );
+
+  // Named in this browser: Button 3 is its bottom face button, and the notice has gone.
+  await openTab(page, 'Controller');
+  await hid.report(GENERIC, 0, generic(1, [2], 8, [128, 128]));
+  await expect(card(page).locator('tr[data-control="south"]')).toHaveAttribute(
+    'data-pressed',
+    'true'
+  );
+  await expect(card(page).locator('tr[data-control="button2"]')).toHaveCount(0);
+  await expect(notice).toHaveCount(0);
 });
 
 test('the guided capture records what each step asks, and saves it as a file', async ({ page }) => {
@@ -626,7 +824,8 @@ test('the guided capture records what each step asks, and saves it as a file', a
   await expect(status(page)).toHaveAttribute('data-webhid', 'live');
   await view(page, 'Advanced').click();
   await hid.report(DUALSENSE, 1, usbReport());
-  // The board connected first, so the DualSense waits in its tab.
+  // The pad with nothing to read connected first, as it opened, so the DualSense waits in its
+  // tab.
   await tab(page, DUALSENSE, 'WebHID').click();
   await openTab(page, 'Controller');
   const pad = card(page).filter({ has: page.getByRole('heading', { name: DUALSENSE }) });
@@ -670,13 +869,33 @@ test('the guided capture records what each step asks, and saves it as a file', a
   const [download] = await Promise.all([page.waitForEvent('download'), save.click()]);
   expect(download.suggestedFilename()).toMatch(/^054c-0ce6-usb-\d{4}-\d\d-\d\d\.json$/);
   const file = JSON.parse(readFileSync(await download.path(), 'utf8'));
-  expect(file.padbench_capture).toBe(1);
+  expect(file.padbench_capture).toBe(2);
   expect(file.device).toEqual({
     vendor: '054c',
     product: '0ce6',
     name: DUALSENSE,
     bus: 'usb',
-    collections: [{ usagePage: 1, usage: 5, inputReports: [[1, 63]] }]
+    collections: [
+      {
+        usagePage: 1,
+        usage: 5,
+        inputReports: [[1, 63]],
+        // As the fake describes it, its items with no usages.
+        items: [
+          {
+            reportId: 1,
+            reportSize: 8,
+            reportCount: 63,
+            logicalMinimum: 0,
+            logicalMaximum: 0,
+            isConstant: false,
+            isArray: false,
+            isAbsolute: true,
+            hasNull: false
+          }
+        ]
+      }
+    ]
   });
   const hex = (bytes: number[]) => bytes.map((b) => b.toString(16).padStart(2, '0')).join('');
   // Four reports of each step's second: at rest, the same report four times; with ✕ held, from

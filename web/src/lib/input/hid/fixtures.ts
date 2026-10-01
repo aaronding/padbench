@@ -13,13 +13,27 @@
 //   `STILL_G` of a g by the declared full scale, and each gyroscope axis under `STILL_DPS`, since
 //   the pad is held still through every step; and a battery status padbench can read.
 //
+// A generic pad's capture is checked through the map that names its numbered controls
+// (../control-map.ts): its record's, or failing one SDL_GameControllerDB's, which a capture then
+// checks too. Every step's control must be one the map names; a control the map leaves numbered
+// is not checked, since no step can ask for it by name. With no map, labels say nothing of numbers,
+// and the capture waits for one.
+//
 // The engine's tests apply the same rules to its decoders (engine/Engine.Tests/CaptureTests.cs),
 // and shared/fixtures/hid/README.md writes them out.
 
-import { BATTERY_STATUSES, motionValues, normalizeAxis, touchValues } from '../contract';
+import {
+  BATTERY_STATUSES,
+  NUMBERED_AXIS,
+  NUMBERED_BUTTON,
+  motionValues,
+  normalizeAxis,
+  touchValues
+} from '../contract';
+import { nameControls, nameState, type ControlMap } from '../control-map';
 import { fromHex } from '../hex';
-import { CAPTURE_VERSION, type CaptureFile } from './capture';
-import { decoderFor } from './decoders';
+import { CAPTURE_VERSIONS, type CaptureFile } from './capture';
+import { decoderFor, decoderOf } from './decoders';
 import { formatOf, type PadModel, type ReportFormat } from './formats';
 
 export const END = 0.8;
@@ -35,18 +49,28 @@ const FULL_SCALE = 32768;
 
 const TRIGGERS = new Set(['left_trigger', 'right_trigger']);
 
-/** The decoder a capture is for, or undefined when padbench has none for its pad yet. */
+/** The decoder a capture is for: its model's, or the one the descriptor's items it keeps make;
+ * undefined when padbench has neither for its pad yet. */
 export function modelOf(file: CaptureFile): PadModel | undefined {
-  return decoderFor(parseInt(file.device.vendor, 16), parseInt(file.device.product, 16));
+  const { vendor, product, name, collections } = file.device;
+  return decoderOf({
+    vendor: parseInt(vendor, 16),
+    product: parseInt(product, 16),
+    hid: { productName: name ?? '', collections }
+  });
 }
 
-/** Everything in a capture its pad's decoder gets wrong, in words; empty when it gets it all. */
-export function checkCapture(file: CaptureFile): string[] {
-  if (file.padbench_capture !== CAPTURE_VERSION) {
+/** Everything in a capture its pad's decoder gets wrong, in words; empty when it gets it all. A
+ * generic pad's is read through `controls`, the map that names its numbered controls. */
+export function checkCapture(file: CaptureFile, controls?: ControlMap): string[] {
+  if (!(CAPTURE_VERSIONS as readonly number[]).includes(file.padbench_capture)) {
     return [`A capture of version ${file.padbench_capture}, which this checker does not know.`];
   }
   const model = modelOf(file);
-  if (!model) return [`No decoder for ${file.device.vendor}:${file.device.product}.`];
+  const ids = `${file.device.vendor}:${file.device.product}`;
+  if (!model) return [`No decoder for ${ids}.`];
+  const generic = !decoderFor(model.vendor, model.product);
+  if (generic && !controls) return [`No map names the controls of ${ids}.`];
   const problems: string[] = [];
   const { bus, collections } = file.device;
 
@@ -56,7 +80,7 @@ export function checkCapture(file: CaptureFile): string[] {
     for (const [id, length] of collection.inputReports) declared.set(id, length);
   }
   const busOf = model.busOf(declared);
-  if (collections.length > 0 && busOf !== bus) {
+  if (collections.length > 0 && busOf !== 'unknown' && busOf !== bus) {
     problems.push(`The descriptor gives the bus as ${busOf}, but it was captured over ${bus}.`);
   }
 
@@ -64,19 +88,43 @@ export function checkCapture(file: CaptureFile): string[] {
     step.reports.forEach(({ id, data: hex }, n) => {
       const at = `${step.key}, report ${n + 1} (0x${id.toString(16).padStart(2, '0')})`;
       const data = fromHex(hex);
-      const format = formatOf(model, id, data.byteLength, bus);
+      // A generic pad's descriptor gives no bus, so its formats are read with none.
+      const readAs = busOf === 'unknown' ? busOf : bus;
+      const format = formatOf(model, id, data.byteLength, readAs);
       if (!format) {
-        problems.push(`${at}: no format for ${data.byteLength} bytes over ${bus}.`);
+        problems.push(`${at}: no format for ${data.byteLength} bytes over ${readAs}.`);
         return;
       }
-      const buttons = new Uint8Array(format.buttons.length);
-      const axes = new Int32Array(format.axes.length);
-      if (!format.read(data, buttons, axes)) {
+      const read = new Uint8Array(format.buttons.length);
+      const values = Int32Array.from(format.axes, (axis) => axis.center);
+      if (!format.read(data, read, values)) {
         problems.push(`${at}: read as damaged.`);
         return;
       }
+      // What the pad's map names, for a generic pad; the format's own controls, for the rest.
+      const naming = controls && nameControls(format, controls);
+      const declared = naming ?? format;
+      const named = naming
+        ? nameState(naming, {
+            t: 0,
+            held: [...read.keys()].filter((i) => read[i]),
+            axes: [...values],
+            changeCount: 0
+          })
+        : undefined;
+      const buttons = named ? declared.buttons.map((_, i) => +named.held.includes(i)) : read;
+      const axes = named?.axes ?? values;
 
-      format.buttons.forEach(({ id }, i) => {
+      if (controls) {
+        for (const id of [...step.buttons, ...Object.keys(step.axes)]) {
+          const names = [...declared.buttons, ...declared.axes].some(
+            (control) => control.id === id
+          );
+          if (!names) problems.push(`${at}: the map does not name ${id}.`);
+        }
+      }
+      declared.buttons.forEach(({ id }, i) => {
+        if (NUMBERED_BUTTON.test(id)) return;
         const held = buttons[i] === 1;
         if (held !== step.buttons.includes(id)) {
           problems.push(`${at}: ${id} ${held ? 'held' : 'not held'}.`);
@@ -84,11 +132,12 @@ export function checkCapture(file: CaptureFile): string[] {
       });
 
       for (const end of Object.keys(step.axes)) {
-        if (!format.axes.some((axis) => axis.id === end)) {
+        if (!controls && !declared.axes.some((axis) => axis.id === end)) {
           problems.push(`${at}: ${end} was held, but this format has no such axis.`);
         }
       }
-      format.axes.forEach((axis, i) => {
+      declared.axes.forEach((axis, i) => {
+        if (NUMBERED_AXIS.test(axis.id)) return;
         const value = normalizeAxis(axis, axes[i]);
         const end = step.axes[axis.id];
         const trigger = TRIGGERS.has(axis.id);

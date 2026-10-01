@@ -8,7 +8,32 @@
       "mode": "hid",
       "bus": "usb",
       "copied": true,
-      "names": ["^(Open Stick Community )?GP2040-CE \\((Generic|Custom)\\)$"]
+      "names": ["^(Open Stick Community )?GP2040-CE \\((Generic|Custom)\\)$"],
+      "controls": {
+        "hid": {
+          "map": {
+            "west": "button0",
+            "south": "button1",
+            "east": "button2",
+            "north": "button3",
+            "left_shoulder": "button4",
+            "right_shoulder": "button5",
+            "left_trigger": "button6",
+            "right_trigger": "button7",
+            "back": "button8",
+            "start": "button9",
+            "left_stick": "button10",
+            "right_stick": "button11",
+            "guide": "button12",
+            "misc1": "button13",
+            "leftx": "axis0",
+            "lefty": "axis1",
+            "rightx": "axis2",
+            "righty": "axis5"
+          },
+          "repeats": ["button16", "button17", "button18", "button19"]
+        }
+      }
     },
     { "id": "057e:2009", "mode": "switch-pro", "bus": "usb", "copied": true },
     { "id": "0e6f:02a4", "mode": "xbox-one", "bus": "usb", "copied": true },

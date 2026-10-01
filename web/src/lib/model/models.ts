@@ -14,6 +14,7 @@
 // is this?", and until then the pad is shown as what it presents as.
 
 import { deviceKey, type Bus, type DeviceInfo, type StandardButtonId } from '$lib/input/contract';
+import type { ControlMap } from '$lib/input/control-map';
 import type { Layout } from '$lib/ui/pad/layouts';
 import type { LabelSet } from './controls';
 
@@ -96,7 +97,15 @@ export interface Identity {
    * one mode, as GP2040-CE lists 10c4:82c0 for its Generic HID mode and its PS3 mode's Gamepad
    * Alt: the entry whose names match is the one taken. */
   names?: string[];
+  /** Which of the controls a source can only number is which, in this mode, by the way they are
+   * numbered: `hid` for padbench's own numbering of a HID pad's descriptor, in WebHID and the
+   * engine alike (see input/control-map.ts). */
+  controls?: Partial<Record<Numbering, ControlMap>>;
 }
+
+/** The ways a pad's controls are numbered that a record can map: padbench's for HID pads. */
+export const NUMBERINGS = ['hid'] as const;
+export type Numbering = (typeof NUMBERINGS)[number];
 
 /** A curated pad's record, as `web/models/<id>.json` holds it. */
 export interface ModelRecord {
@@ -129,6 +138,10 @@ export interface Listed {
   name?: string;
   /** Other products present these ids too (see `Identity`), so they never name a model alone. */
   copied?: true;
+  /** SDL_GameControllerDB's Windows mapping for the ids, when it has exactly one and they are not
+   * copied: the fields padbench can use, in SDL's own syntax, such as `a:b1,lefty:a1`, which
+   * input/control-map.ts turns into a map against the pad's own controls. */
+  sdl?: string;
 }
 
 /** Where models.json came from: each source at the version the generator pinned. */
