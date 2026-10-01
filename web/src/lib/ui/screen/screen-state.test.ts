@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { DeviceInfo, DeviceState } from '$lib/input/contract';
 import { Controller } from '$lib/input/controllers.svelte';
 import { ModelList, NONE } from '$lib/model/models';
-import { DRAWN_KEY, Screen, TOGETHER_US, readChoices } from './screen-state.svelte';
+import { DRAWN_KEY, QUIET_US, Screen, VIEW_KEY, readChoices } from './screen-state.svelte';
 
 function device(id: string, extra: Partial<DeviceInfo> = {}): Controller {
   const info: DeviceInfo = {
@@ -49,44 +49,102 @@ function memory(entries: Record<string, string> = {}) {
   };
 }
 
-describe('Screen, following the presses', () => {
-  const ids = ['a', 'b', 'c'];
+/** Gives a controller input at `t`, as Controllers does, and tells the screen. */
+function use(screen: Screen, c: Controller, t: number, shown: readonly Controller[]): void {
+  c.lastInput = t;
+  screen.input(c.info.id, t, shown);
+}
 
-  it('chooses the controller pressed', () => {
+describe('Screen, following input', () => {
+  it('chooses the controller with input, while the chosen one has had none', () => {
     const screen = new Screen();
-    screen.sync([device('a'), device('b')]);
-    screen.pressed('b', 1_000, ids);
+    const [a, b] = [device('a'), device('b')];
+    screen.sync([a, b]);
+    use(screen, b, 1_000, [a, b]);
     expect(screen.chosen).toBe('b');
     expect(screen.all).toBe(false);
   });
 
-  it('shows them all when two are pressed close together, and keeps All', () => {
+  it('keeps the chosen one while it had input within two seconds', () => {
     const screen = new Screen();
-    screen.sync([device('a'), device('b')]);
-    screen.pressed('a', 0, ids);
-    screen.pressed('b', TOGETHER_US / 2, ids);
-    expect(screen.all).toBe(true);
-    // One pad on its own later leaves All as it is.
-    screen.pressed('a', 10 * TOGETHER_US, ids);
-    expect(screen.all).toBe(true);
-  });
-
-  it('chooses the later one when the presses are far apart', () => {
-    const screen = new Screen();
-    screen.sync([device('a'), device('b')]);
-    screen.pressed('a', 0, ids);
-    screen.pressed('b', TOGETHER_US * 2, ids);
-    expect(screen.chosen).toBe('b');
+    const [a, b] = [device('a'), device('b')];
+    screen.sync([a, b]);
+    use(screen, a, 0, [a, b]);
+    use(screen, b, QUIET_US / 2, [a, b]);
+    expect(screen.chosen).toBe('a');
+    // Never All: only the player chooses it.
     expect(screen.all).toBe(false);
+    // Once the chosen one has been quiet for two seconds, another's input chooses it.
+    use(screen, b, QUIET_US, [a, b]);
+    expect(screen.chosen).toBe('b');
   });
 
-  it('chooses the one left when a controller goes, out of All', () => {
+  it('keeps All, chosen by hand, whatever the input', () => {
     const screen = new Screen();
     const [a, b] = [device('a'), device('b')];
     screen.sync([a, b]);
     screen.showAll();
+    use(screen, b, 10 * QUIET_US, [a, b]);
+    expect(screen.all).toBe(true);
+  });
+
+  it('takes no input from a controller the view does not show', () => {
+    const screen = new Screen();
+    const a = device('a');
+    const hid = device('webhid:0', { source: 'webhid' });
+    screen.sync([a, hid], [a]);
+    use(screen, hid, 10 * QUIET_US, [a]);
+    expect(screen.chosen).toBe('a');
+  });
+
+  it('chooses the one with the latest input when the chosen one goes, and the one left, out of All', () => {
+    const screen = new Screen();
+    const [a, b, c] = [device('a'), device('b'), device('c')];
+    screen.sync([a, b, c]);
+    c.lastInput = 50;
+    b.lastInput = 20;
+    screen.sync([b, c]);
+    expect(screen.chosen).toBe('c');
+    screen.showAll();
     screen.sync([b]);
     expect(screen.chosen).toBe('b');
+    expect(screen.all).toBe(false);
+  });
+});
+
+describe('Screen, the view', () => {
+  it('shows WebHID’s pads in Advanced and every other source’s in Standard', () => {
+    const screen = new Screen();
+    const pad = device('gamepad:0');
+    const keyboard = device('keyboard:1', { source: 'keyboard', keyboard: true, key: 'keyboard' });
+    const hid = device('webhid:0', { source: 'webhid' });
+    expect(screen.shownOf([pad, hid, keyboard])).toEqual([pad, keyboard]);
+    screen.setView('advanced', memory());
+    expect(screen.shownOf([pad, hid, keyboard])).toEqual([hid]);
+  });
+
+  it('is remembered in this browser', () => {
+    const storage = memory();
+    const screen = new Screen();
+    screen.setView('advanced', storage);
+    expect(storage.map.get(VIEW_KEY)).toBe('advanced');
+    const again = new Screen();
+    again.restore(storage);
+    expect(again.view).toBe('advanced');
+    expect(new Screen().view).toBe('standard');
+  });
+
+  it('chooses within the view it switches to, and ends All there with fewer than two', () => {
+    const screen = new Screen();
+    const [a, b] = [device('gamepad:0'), device('gamepad:1')];
+    const hid = device('webhid:0', { source: 'webhid' });
+    const all = [a, b, hid];
+    screen.sync(all, screen.shownOf(all));
+    screen.choose('gamepad:1');
+    screen.showAll();
+    screen.setView('advanced', memory());
+    screen.sync(all, screen.shownOf(all));
+    expect(screen.chosen).toBe('webhid:0');
     expect(screen.all).toBe(false);
   });
 });

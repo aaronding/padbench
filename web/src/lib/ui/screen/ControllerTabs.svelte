@@ -8,15 +8,16 @@
   pressed, then All, four squares, which draws every controller at once. Keyboard mode's toggle
   ends the row.
 
-  Where the browser has WebHID, "+N" also adds any controller in advanced mode, so there it stays,
-  as "+", while nothing is hidden, even with one controller and no tabs.
+  In the Advanced view, "+N" also adds a controller in advanced mode, so there it stays, as "+",
+  while nothing is hidden, even with one controller and no tabs. Keyboard mode is a Standard
+  source's, so its toggle is in the Standard view alone.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
   import { getControllers, type Controller } from '$lib/input/controllers.svelte';
-  import { controllerFilters } from '$lib/input/hid/decoders';
   import { getWebHid } from '$lib/input/webhid';
   import { m } from '$lib/paraglide/messages.js';
+  import { pickInAdvancedMode } from '../advanced';
   import Icon from '../Icon.svelte';
   import KeyboardToggle from '../KeyboardToggle.svelte';
   import { nameOf, tabNames } from '../names';
@@ -43,7 +44,7 @@
     };
   });
 
-  const devices = $derived(controllers.shown);
+  const devices = $derived(screen.shownOf(controllers.devices));
   const chosen = $derived(devices.find((c) => c.info.id === screen.chosen));
   /** The tabs shown: the first that fit, with the chosen one always among them. */
   const shown = $derived.by(() => {
@@ -51,8 +52,10 @@
     return chosen && !first.includes(chosen) ? [...first.slice(0, room - 1), chosen] : first;
   });
   const rest = $derived(devices.filter((c) => !shown.includes(c)));
-  /** Where WebHID reads, so any controller can be added in advanced mode. */
-  const advanced = $derived(controllers.sources.webhid === 'live');
+  /** In the Advanced view, where WebHID reads, so a controller can be added in advanced mode. */
+  const advanced = $derived(screen.view === 'advanced' && controllers.sources.webhid === 'live');
+  /** Keyboard mode's toggle: with the debugging details, in the Standard view. */
+  const toggle = $derived(controllers.details && screen.view === 'standard');
 
   /** Whether there are tabs: only with more than one controller. */
   const tabbed = $derived(devices.length > 1);
@@ -86,8 +89,8 @@
    * measured, the brands. */
   const level = $derived.by((): Level => {
     if (space === 0) return 'brand';
-    const toggle = controllers.details ? after + GAP : 0;
-    return LEVELS.find((l) => needs[l] > 0 && needs[l] + toggle <= space) ?? 'place';
+    const end = toggle ? after + GAP : 0;
+    return LEVELS.find((l) => needs[l] > 0 && needs[l] + end <= space) ?? 'place';
   });
   /** Whether any of a controller's controls is held, which lights its lamp. */
   const held = (c: Controller) => c.pressed.some(Boolean) || c.triggers.some(Boolean);
@@ -100,9 +103,7 @@
 
   // The browser's picker opens only from a click, so it is asked for before anything else.
   function addController(done: () => void): void {
-    webhid.request(controllerFilters()).catch(() => {
-      // The browser refused to show its picker; the item stays for another try.
-    });
+    pickInAdvancedMode({ webhid, screen, controllers });
     done();
   }
 </script>
@@ -214,7 +215,7 @@
   {/if}
   <!-- Keyboard mode waits on how it should be offered (docs/plan.md, Keyboard source): until then
      its toggle shows only with the debugging details. -->
-  {#if controllers.details}
+  {#if toggle}
     <span class="after" bind:offsetWidth={after}><KeyboardToggle /></span>
   {/if}
 </div>

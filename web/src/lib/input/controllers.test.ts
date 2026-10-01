@@ -296,20 +296,72 @@ describe('Controllers, the details sequence', () => {
   });
 });
 
-describe('Controllers, the latest press', () => {
+describe('Controllers, the latest input', () => {
+  /** The pad above with a left stick too, from -32768 to 32767. */
+  const stick: DeviceInfo = {
+    ...info,
+    axes: [
+      ...info.axes,
+      { id: 'leftx', raw: 'sThumbLX', min: -32768, max: 32767, center: 0, inverted: false },
+      { id: 'lefty', raw: 'sThumbLY', min: -32768, max: 32767, center: 0, inverted: false }
+    ]
+  };
+  /** An axis row at `t`: the trigger, then the stick's x and y, as fractions of their travel. */
+  const row = (t: number, trigger: number, x: number, y = 0): [number, ...number[]] => [
+    t,
+    Math.round(trigger * 255),
+    Math.round(x * 32767),
+    Math.round(y * 32767)
+  ];
+
   it('names the controller last pressed, and not one only released', () => {
     const controllers = new Controllers();
     controllers.connected(info, at(0, 0));
-    expect(controllers.lastPress).toBeUndefined();
+    expect(controllers.lastInput).toBeUndefined();
     controllers.input({ device: info.id, firstChange: 0, buttons: [[40, 0, 1]], axes: [] });
-    const first = controllers.lastPress;
+    const first = controllers.lastInput;
     expect(first).toEqual({ device: info.id, t: 40 });
+    expect(controllers.devices[0].lastInput).toBe(40);
     controllers.input({ device: info.id, firstChange: 1, buttons: [[50, 0, 0]], axes: [] });
-    expect(controllers.lastPress).toBe(first);
-    // Pressed again: a new press, even of the same controller.
+    expect(controllers.lastInput).toBe(first);
+    // Pressed again: new input, even of the same controller.
     controllers.input({ device: info.id, firstChange: 2, buttons: [[60, 0, 1]], axes: [] });
-    expect(controllers.lastPress).toEqual({ device: info.id, t: 60 });
-    expect(controllers.lastPress).not.toBe(first);
+    expect(controllers.lastInput).toEqual({ device: info.id, t: 60 });
+    expect(controllers.lastInput).not.toBe(first);
+  });
+
+  it('takes a stick or trigger past a quarter of its travel as input, as it goes past', () => {
+    const controllers = new Controllers();
+    controllers.connected(stick, { t: 0, held: [], axes: [0, 0, 0], changeCount: 0 });
+    const move = (rows: [number, ...number[]][]) =>
+      controllers.input({ device: info.id, firstChange: 0, buttons: [], axes: rows });
+    // Drift, and a push short of a quarter, are no input.
+    move([row(10, 0, 0.08), row(20, 0, 0.2, 0.1)]);
+    expect(controllers.lastInput).toBeUndefined();
+    // Past a quarter, along a diagonal whose axes each stay short of it.
+    move([row(30, 0, 0.2, 0.2)]);
+    expect(controllers.lastInput).toEqual({ device: info.id, t: 30 });
+    // Held there, it is no new input; back and past again, it is.
+    move([row(40, 0, 0.3, 0.3)]);
+    expect(controllers.lastInput?.t).toBe(30);
+    move([row(50, 0, 0, 0), row(60, 0, -0.9, 0)]);
+    expect(controllers.lastInput?.t).toBe(60);
+    // A trigger pulled past a quarter.
+    move([row(70, 0.1, 0), row(80, 0.5, 0)]);
+    expect(controllers.lastInput?.t).toBe(80);
+  });
+
+  it('takes a stick resting past a quarter as it connects for no input', () => {
+    const controllers = new Controllers();
+    const resting = { t: 0, held: [], axes: [0, 9830, 0], changeCount: 0 };
+    controllers.connected(stick, resting);
+    controllers.input({
+      device: info.id,
+      firstChange: 0,
+      buttons: [],
+      axes: [row(10, 0, 0.31), row(20, 0, 0.29)]
+    });
+    expect(controllers.lastInput).toBeUndefined();
   });
 });
 

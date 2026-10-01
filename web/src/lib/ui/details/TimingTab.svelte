@@ -19,7 +19,7 @@
   import { deviceLabel } from '$lib/model/labels';
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale } from '$lib/paraglide/runtime';
-  import { advancedOffered, readInAdvancedMode } from '../advanced';
+  import { advancedOffered, chooseAdvanced } from '../advanced';
   import LabelledMessage from '../LabelledMessage.svelte';
   import { LABEL_MARK } from '../control-glyph';
   import { getScreen } from '../screen/screen-state.svelte';
@@ -115,7 +115,7 @@
     <p class="note">{m.timing_unmeasurable()}</p>
     {#if advancedOffered(info, controllers)}
       <p>
-        <button type="button" onclick={() => readInAdvancedMode(webhid, info)}
+        <button type="button" onclick={() => chooseAdvanced({ webhid, screen, controllers }, info)}
           >{m.tile_use_advanced()}</button
         >
       </p>
@@ -192,7 +192,7 @@
     <p class="note">{m.timing_chatter_unmeasurable()}</p>
     {#if advancedOffered(info, controllers)}
       <p>
-        <button type="button" onclick={() => readInAdvancedMode(webhid, info)}
+        <button type="button" onclick={() => chooseAdvanced({ webhid, screen, controllers }, info)}
           >{m.tile_use_advanced()}</button
         >
       </p>

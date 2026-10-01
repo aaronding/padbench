@@ -219,6 +219,38 @@ describe('WebHidSource', () => {
     expect(FakeWorker.last!.posted).toHaveLength(2);
   });
 
+  it('knows whether any controller is approved, before a click asks', async () => {
+    const dualSense = {
+      vendorId: 0x054c,
+      productId: 0x0ce6,
+      productName: 'DualSense Wireless Controller',
+      collections: [{ usagePage: 1, usage: 5 }]
+    };
+    // A keyboard's interface, which Chrome's approval of a device can cover, is no controller.
+    const keyboard = { ...dualSense, vendorId: 0x046d, collections: [{ usagePage: 1, usage: 6 }] };
+    let approved: unknown[] = [keyboard];
+    hid.getDevices = async () => approved;
+    const source = new WebHidSource();
+    source.start(sink);
+    await Promise.resolve();
+    expect(source.approved).toBe(false);
+
+    // Approved in the picker: known once the request resolves.
+    hid.requestDevice.mockImplementationOnce(async () => {
+      approved = [keyboard, dualSense];
+      return [dualSense];
+    });
+    await source.request([]);
+    expect(source.approved).toBe(true);
+
+    // Forgotten in the worker, which says when it is done.
+    source.forget('webhid:0');
+    approved = [keyboard];
+    FakeWorker.last!.answer({ kind: 'forgotten', device: 'webhid:0' });
+    await new Promise((done) => setTimeout(done));
+    expect(source.approved).toBe(false);
+  });
+
   it('passes forget and the switch to the full report on to the worker', () => {
     const source = new WebHidSource();
     source.start(sink);

@@ -1,17 +1,17 @@
 <!--
   The four tiles under the drawing (docs/plan.md, Tiles), each opening its tab in the details:
     - Chatter: how many bounces, and the latest, where the source reads often enough to see one;
-      through the Gamepad API no figure, but the way to advanced mode where WebHID could read the
-      pad, or "Not measurable here";
+      through the Gamepad API no figure, but the way to the Advanced view where WebHID could read
+      the pad, or "Not measurable here";
     - Seen: how many of the drawn controls have been pressed, and the next few not yet;
     - Polling rate, labelled by what it counts: every report, state changes a second, or "Not
       measurable here" through the Gamepad API;
     - Motion: a small 3D pad turned as the controller is, with pitch, roll and yaw beside it,
       where the source reads the sensors, or why not.
-  Where WebHID could read the pad, Chatter, Polling rate and Motion link to advanced mode instead
-  of saying why they cannot; where it could or does, Polling rate and Motion are tinted with the
-  accent, since they show what most testers cannot. The tile whose tab is open in the panel is
-  marked, as a chosen tab is.
+  Where WebHID could read the pad, Chatter, Polling rate and Motion link to the Advanced view
+  instead of saying why they cannot; where it could or does, Polling rate and Motion are tinted
+  with the accent, since they show what most testers cannot. The tile whose tab is open in the
+  panel is marked, as a chosen tab is.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
@@ -23,7 +23,7 @@
   import { countsChatter } from '$lib/model/stats';
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale } from '$lib/paraglide/runtime';
-  import { advancedOffered, readInAdvancedMode } from '../advanced';
+  import { advancedOffered, chooseAdvanced } from '../advanced';
   import { drawnControls } from '../drawn';
   import LabelledMessage from '../LabelledMessage.svelte';
   import { LABEL_MARK } from '../control-glyph';
@@ -117,7 +117,11 @@
      cannot be measured here. -->
 {#snippet advanced()}
   <div class="offer">
-    <button type="button" class="link" onclick={() => readInAdvancedMode(webhid, info)}>
+    <button
+      type="button"
+      class="link"
+      onclick={() => chooseAdvanced({ webhid, screen, controllers }, info)}
+    >
       <Icon name="hid" />{m.tile_use_advanced()}
     </button>
   </div>

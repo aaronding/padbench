@@ -14,6 +14,7 @@
   import { getControllers } from '$lib/input/controllers.svelte';
   import { getEngine } from '$lib/input/engine';
   import { getKeyboard } from '$lib/input/keyboard';
+  import { hasWebHid } from '../advanced';
   import Announcer from '../Announcer.svelte';
   import Dialogs from '../dialogs/Dialogs.svelte';
   import { KeyboardMode, setKeyboardMode } from '../keyboard-mode.svelte';
@@ -32,30 +33,24 @@
 
   onMount(() => {
     screen.restore();
+    // Advanced mode needs WebHID, which this browser may not have and the app does not use.
+    if (!hasWebHid()) screen.view = 'standard';
     keyboardMode.restore();
     void screen.load(asset('/models.json'));
   });
 
-  // The choice follows the controllers as they come and go.
-  $effect(() =>
-    screen.sync(controllers.shown, (id) => {
-      const hidden = controllers.devices.find((c) => c.info.id === id);
-      return hidden && controllers.twinOf(hidden)?.info.id;
-    })
-  );
+  /** The controllers the view shows. */
+  const shown = $derived(screen.shownOf(controllers.devices));
 
-  // A press chooses its controller, or presses on two show them all (see Screen.pressed). Only a
-  // press runs this, so a controller pressed before the page read it is not chosen for it.
+  // The choice follows the controllers as they come and go, and the view as it changes.
+  $effect(() => screen.sync(controllers.devices, shown));
+
+  // Input chooses its controller, unless the chosen one is in use (see Screen.input). Only input
+  // runs this, so a controller used before the page read it is not chosen for it.
   $effect(() => {
-    const press = controllers.lastPress;
-    if (!press) return;
-    untrack(() =>
-      screen.pressed(
-        press.device,
-        press.t,
-        controllers.shown.map((c) => c.info.id)
-      )
-    );
+    const input = controllers.lastInput;
+    if (!input) return;
+    untrack(() => screen.input(input.device, input.t, shown));
   });
 </script>
 

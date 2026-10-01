@@ -1,10 +1,11 @@
 // What the screen shows, apart from what the controllers report (docs/plan.md, The screen): the
-// chosen controller, or all of them at once, which follow the presses; the details panel, where it
-// opens over the stage; the phone's section; the controller models, by which each device is
-// recognised; and each device's layout and label set, as recognising it proposes them or as the
-// player chose them, and the player's answer to "Which pad is this?", remembered per device key
-// and the name the pad reports, or for a pad that reports neither ids nor a name, only while it
-// is connected.
+// view, Standard or Advanced, which picks the sources whose pads it shows, remembered in this
+// browser; the chosen controller, which follows input, or all of them at once; the details panel,
+// where it opens over the stage; the phone's section; the controller models, by which each device
+// is recognised; and each device's layout and label set, as recognising it proposes them or as
+// the player chose them, and the player's answer to "Which pad is this?", remembered per device
+// key and the name the pad reports, or for a pad that reports neither ids nor a name, only while
+// it is connected.
 
 import { createContext } from 'svelte';
 import { UNKNOWN_KEY, type DeviceId, type DeviceInfo, type Micros } from '$lib/input/contract';
@@ -32,7 +33,14 @@ export type Tab = (typeof TABS)[number];
 
 /** The notices a player can hide with "Not now", kept hidden in this browser. */
 export const NOTICES_KEY = 'padbench.notices';
-export type Notice = 'layout' | 'advanced';
+export type Notice = 'layout';
+
+/** Which pads the screen shows (docs/plan.md, WebHID: opt-in advanced mode): Standard, every
+ * source's but WebHID's, or Advanced, WebHID's alone, so a pad never shows twice. */
+export type View = 'standard' | 'advanced';
+
+/** Where the view chosen is kept, in this browser. */
+export const VIEW_KEY = 'padbench.view';
 
 /** What the player chose for a device: its layout and label set, and which pad it is, a model's
  * id or NONE, with the name the pad reported then, since pads that borrow each other's ids tell
@@ -78,10 +86,13 @@ export function readChoices(text: string | null): Choices {
   return choices;
 }
 
-/** Presses on two controllers this close together, in microseconds, mean both are in use. */
-export const TOGETHER_US = 2_000_000;
+/** Input on another controller chooses it only once the chosen one has had none for this long,
+ * in microseconds, so a pad in use keeps the screen. */
+export const QUIET_US = 2_000_000;
 
 export class Screen {
+  /** Which pads the screen shows, Standard or Advanced. */
+  view: View = $state('standard');
   /** The chosen controller, whose drawing is on the stage and whose details are in the panel;
    * undefined while none is connected. */
   chosen: DeviceId | undefined = $state();
@@ -118,19 +129,16 @@ export class Screen {
   /** The devices seen last time, to tell a new one from one that was there. Not reactive: only
    * sync() reads it. */
   #known: readonly DeviceId[] = [];
-  /** Each controller's latest press, in page microseconds, for telling when two are in use. */
-  // Read only by `pressed`, never by a component, so it need not be reactive.
-  // eslint-disable-next-line svelte/prefer-svelte-reactivity
-  #pressedAt = new Map<DeviceId, Micros>();
 
   /** Reads the choices kept in this browser. Called after the page mounts, since pages are
    * prerendered in Node, which has no storage. */
   restore(storage: Pick<Storage, 'getItem'> = localStorage): void {
     try {
       this.#choices = readChoices(storage.getItem(DRAWN_KEY));
+      if (storage.getItem(VIEW_KEY) === 'advanced') this.view = 'advanced';
       const hidden: unknown = JSON.parse(storage.getItem(NOTICES_KEY) ?? '[]');
       if (Array.isArray(hidden)) {
-        this.dismissed = hidden.filter((n): n is Notice => n === 'layout' || n === 'advanced');
+        this.dismissed = hidden.filter((n): n is Notice => n === 'layout');
       }
     } catch {
       // Storage can be blocked, or hold something else; the defaults stand.
@@ -251,6 +259,23 @@ export class Screen {
     }
   }
 
+  /** Shows the pads of a view from now on, in this browser. */
+  setView(view: View, storage: Pick<Storage, 'setItem'> = localStorage): void {
+    this.view = view;
+    try {
+      storage.setItem(VIEW_KEY, view);
+    } catch {
+      // Not remembered, then; the view still holds for this visit.
+    }
+  }
+
+  /** The controllers the view shows, of those connected: WebHID's in Advanced, and in Standard
+   * every other source's, the Gamepad API's, the keyboard's and the engine's. */
+  shownOf(devices: readonly Controller[]): Controller[] {
+    const advanced = this.view === 'advanced';
+    return devices.filter((c) => (c.info.source === 'webhid') === advanced);
+  }
+
   /** Shows one controller. */
   choose(id: DeviceId): void {
     this.chosen = id;
@@ -270,44 +295,41 @@ export class Screen {
     return this.panelOpen && !this.all;
   }
 
-  /** A press on a shown controller: it is chosen, unless another was pressed within TOGETHER_US
-   * before it, when every controller is shown at once, as two players are testing side by side.
-   * All stays until the player chooses one, or one is left. */
-  pressed(device: DeviceId, t: Micros, shown: readonly DeviceId[]): void {
-    const together = [...this.#pressedAt].some(
-      ([other, at]) => other !== device && shown.includes(other) && t - at < TOGETHER_US
-    );
-    this.#pressedAt.set(device, t);
-    if (!shown.includes(device)) return;
-    if (together) this.showAll();
-    else if (!this.all) this.choose(device);
+  /** Input on a controller at `t` (see `Controller.lastInput`): one shown is chosen, unless the
+   * chosen one had input within QUIET_US before it. All stays, since only the player chooses it,
+   * and leaves it. */
+  input(device: DeviceId, t: Micros, shown: readonly Controller[]): void {
+    if (this.all || device === this.chosen || !shown.some((c) => c.info.id === device)) return;
+    const last = shown.find((c) => c.info.id === this.chosen)?.lastInput;
+    if (last === undefined || t - last >= QUIET_US) this.choose(device);
   }
 
-  /** Keeps the choice among the devices connected now: a keyboard just switched on is chosen,
-   * with its Device tab open, where its test area is; and when the chosen device goes, the first
-   * one left is chosen, or none; one that stops showing hands over to `successor`'s pick, as a
-   * pad's Gamepad API reading does to its WebHID reading once the two are linked. When one goes
-   * and one is left, that one is chosen, out of All. Any other new device waits in its tab, until
-   * a press on it chooses it (see `pressed`). */
-  sync(
-    devices: readonly Controller[],
-    successor: (id: DeviceId) => DeviceId | undefined = () => undefined
-  ): void {
-    const ids = devices.map((c) => c.info.id);
+  /** Keeps the choice among the controllers shown now, `shown`, of `devices`, every one
+   * connected: a keyboard just switched on is chosen, with its Device tab open, where its test
+   * area is; when the chosen controller goes, or the view no longer shows it, the shown one with
+   * the latest input is chosen, failing any the first, or none; and All ends with fewer than two.
+   * Any other new controller waits in its tab, until its input chooses it (see `input`). */
+  sync(devices: readonly Controller[], shown: readonly Controller[] = devices): void {
     const added = devices.filter((c) => !this.#known.includes(c.info.id));
-    const lost = this.#known.length > ids.length;
-    this.#known = ids;
-    const keyboard = added.find((c) => c.info.keyboard);
+    this.#known = devices.map((c) => c.info.id);
+    const keyboard = added.find((c) => c.info.keyboard && shown.includes(c));
     if (keyboard) {
       this.choose(keyboard.info.id);
       this.open('device');
-    } else if (this.chosen === undefined || !ids.includes(this.chosen)) {
-      const next = this.chosen === undefined ? undefined : successor(this.chosen);
-      this.chosen = next !== undefined && ids.includes(next) ? next : ids[0];
+    } else if (!shown.some((c) => c.info.id === this.chosen)) {
+      this.chosen = latestInput(shown)?.info.id;
     }
-    if (lost && ids.length === 1) this.choose(ids[0]);
-    if (devices.length === 0) this.all = false;
+    if (shown.length < 2) this.all = false;
   }
+}
+
+/** The controller with the latest input, or with none, the first. */
+function latestInput(devices: readonly Controller[]): Controller | undefined {
+  let latest = devices[0];
+  for (const c of devices) {
+    if (c.lastInput !== undefined && c.lastInput > (latest.lastInput ?? -Infinity)) latest = c;
+  }
+  return latest;
 }
 
 /** The screen makes one Screen, which its parts read from here. */

@@ -34,6 +34,10 @@ import { MotionLog } from './motion-log.svelte';
 /** How long `Controller.samples` counts rows over, in microseconds. */
 const SAMPLES_WINDOW_US = 1_000_000;
 
+/** A stick or trigger is input once pushed past this much of its travel, which no drift reaches
+ * (see `Controller.lastInput`). */
+export const INPUT_TRAVEL = 0.25;
+
 /** Counts rows as they reach the page, by their times: how many came a second, over about a
  * second of them. */
 class RowCount {
@@ -94,6 +98,10 @@ export class Controller {
   axes: number[];
   /** Button changes so far. Not reactive. */
   changeCount: number;
+  /** When the pad last had input, in page microseconds: a button pressed, or a stick or trigger
+   * pushed past INPUT_TRAVEL, counted as it goes past rather than while it stays, so neither a
+   * drifting stick nor one resting past it counts. Undefined until its first. Not reactive. */
+  lastInput: Micros | undefined;
   /** The latest report rate, once a second from a source that counts it. */
   rate: RateMeasurement | undefined = $state.raw();
   /** The highest rate the pad kept for two readings in a row since it connected, in Hz (see
@@ -163,6 +171,9 @@ export class Controller {
   /** Counts the axis and motion rows for `samples` and `motionSamples`. Not reactive. */
   #axisRows = new RowCount();
   #motionRows = new RowCount();
+  /** Whether the left stick, the right stick, then each trigger, is pushed past INPUT_TRAVEL
+   * now, reused for every row. */
+  readonly #pushed: boolean[] = [];
 
   constructor(info: DeviceInfo, state: DeviceState, number: number) {
     this.number = number;
@@ -175,6 +186,7 @@ export class Controller {
     this.axes = [...state.axes];
     this.changeCount = state.changeCount;
     this.#takeExtras(state);
+    this.#pushes(state.axes.map((v, i) => normalizeAxis(info.axes[i], v)));
   }
 
   /** Takes the touch, motion and battery a device's state gives, or none. */
@@ -198,6 +210,7 @@ export class Controller {
     this.axes = [...state.axes];
     this.changeCount = state.changeCount;
     this.#takeExtras(state);
+    this.#pushes(state.axes.map((v, i) => normalizeAxis(info.axes[i], v)));
     // A new description can mean other reports, such as a Bluetooth pad's full ones.
     this.reports.clear();
     // Or another stream, whose rows are counted afresh.
@@ -308,13 +321,34 @@ export class Controller {
     return held;
   }
 
-  /** Traces one axis row: every axis's range, and each stick's reach and drift. */
+  /** Notes which sticks and triggers are pushed past INPUT_TRAVEL, from the axes' normalised
+   * values, and returns whether any went past since the last time. */
+  #pushes(values: readonly number[]): boolean {
+    const { left, right } = this.#sticks;
+    const triggers = this.#triggerState.axes;
+    const pushed = this.#pushed;
+    pushed.length = 2 + triggers.length;
+    let went = false;
+    for (let i = 0; i < pushed.length; i++) {
+      const stick = i === 0 ? left : right;
+      const past =
+        i < 2
+          ? stick !== undefined && Math.hypot(values[stick[0]], values[stick[1]]) > INPUT_TRAVEL
+          : values[triggers[i - 2]] > INPUT_TRAVEL;
+      if (past && !pushed[i]) went = true;
+      pushed[i] = past;
+    }
+    return went;
+  }
+
+  /** Traces one axis row: every axis's range, each stick's reach and drift, and input. */
   #trace(row: AxisRow): void {
     const { axes } = this.info;
     const values = this.#normalised;
     values.length = axes.length;
     for (let i = 0; i < axes.length; i++) values[i] = normalizeAxis(axes[i], row[i + 1]);
     this.stats.range(values);
+    if (this.#pushes(values)) this.lastInput = row[0];
     const { left, right } = this.#sticks;
     if (left) {
       this.stats.left.sample(values[left[0]], values[left[1]], row[0]);
@@ -404,16 +438,12 @@ export class Controllers implements InputSink {
   /** Whether the debugging details, such as what each source reported, are shown. Off until a
    * pad presses A B X Y Y B A (see SecretSequence), then remembered in this browser. */
   details = $state(false);
-  /** The latest press of any controller: which, and when. A new object each time, so whatever
-   * follows presses, such as choosing the pressed controller, sees every one. */
-  lastPress: { device: DeviceId; t: Micros } | undefined = $state.raw();
+  /** The latest input on any controller (see `Controller.lastInput`): which, and when. A new
+   * object each time, so whatever follows input, such as choosing the controller it came from,
+   * sees it again. */
+  lastInput: { device: DeviceId; t: Micros } | undefined = $state.raw();
   /** What the motion check has found. */
   readonly motions = new MotionLog();
-  /** The controllers the screen shows: every one, except a pad's Gamepad API reading once it is
-   * linked to its WebHID reading, which shows in its place (see `twinOf`). */
-  readonly shown: Controller[] = $derived(
-    this.devices.filter((c) => !(c.info.source === 'gamepad' && this.twinOf(c)))
-  );
 
   // An index for the sources' calls, never read by a component: `devices` is what they watch.
   // eslint-disable-next-line svelte/prefer-svelte-reactivity
@@ -449,8 +479,9 @@ export class Controllers implements InputSink {
   }
 
   /** The same pad through its other source, linking a pad's Gamepad API reading and its WebHID
-   * reading by vendor and product id (docs/plan.md, One pad, two sources): only while one pad of
-   * the model is read each way, so the link cannot be wrong, and only once WebHID decodes it. */
+   * reading by vendor and product id for the comparison (docs/plan.md, One pad, two sources): only
+   * while one pad of the model is read each way, so the link cannot be wrong, and only once WebHID
+   * decodes it. */
   twinOf(controller: Controller): Controller | undefined {
     const { vendor, product, source } = controller.info;
     if (vendor === undefined || product === undefined) return undefined;
@@ -562,6 +593,7 @@ export class Controllers implements InputSink {
   input(batch: InputBatch): void {
     const controller = this.#byId.get(batch.device);
     if (!controller) return;
+    const before = controller.lastInput;
     let pressedAt: Micros | undefined;
     const { buttons } = batch;
     for (const [i, [t, index, value]] of buttons.entries()) {
@@ -579,17 +611,20 @@ export class Controllers implements InputSink {
         this.#sequenceEntered(controller, t);
       }
     }
-    // A reading shown in its twin's place presses as its twin.
-    const twin = controller.info.source === 'gamepad' ? this.twinOf(controller) : undefined;
-    if (pressedAt !== undefined) {
-      this.lastPress = { device: twin ? twin.info.id : batch.device, t: pressedAt };
-    }
     controller.changeCount = batch.firstChange + batch.buttons.length;
     controller.takeRows(batch.axes);
+    // A press is input too, the latest of it or the rows'.
+    if (pressedAt !== undefined && pressedAt > (controller.lastInput ?? -Infinity)) {
+      controller.lastInput = pressedAt;
+    }
+    if (controller.lastInput !== before && controller.lastInput !== undefined) {
+      this.lastInput = { device: batch.device, t: controller.lastInput };
+    }
     controller.takeExtras(batch);
     this.#time(controller, batch);
     controller.motions.facingLeft = this.motions.facingLeft;
-    // A motion is found once, through the reading that shows.
+    // A motion is found once, through a pad's WebHID reading where the Gamepad API reads it too.
+    const twin = controller.info.source === 'gamepad' ? this.twinOf(controller) : undefined;
     for (const find of controller.motions.flush()) if (!twin) this.#found(controller, find);
     for (const report of batch.reports ?? []) {
       controller.reports.set(report.id, report);

@@ -36,8 +36,11 @@ scope.onmessage = ({ data: message }) => {
     }
     case 'rescan':
       return reader?.rescan();
-    case 'forget':
-      return void reader?.forget(message.device);
+    case 'forget': {
+      const { device } = message;
+      const said = () => scope.postMessage({ kind: 'forgotten', device }, []);
+      return void reader?.forget(device).then(said, said);
+    }
     case 'enhance':
       return void reader?.enhance(message.device);
     case 'rumble': {
