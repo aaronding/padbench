@@ -2756,6 +2756,11 @@ any other.
 - **Feedback and report retention:** how long feedback and report rows stay in D1 before a Cron
   Trigger purges them, and how a sender asks for theirs to be erased.
 - **UI and content:** an FAQ on the tester page, guide pages.
+- **What's new:** a dated line on the website's landing naming padbench's latest change, such as a
+  controller it newly recognises, linking to release notes; perhaps fed by the date each record
+  joined `models.json`, so a short list of recently added controllers keeps itself current. Not
+  general gamepad news, which goes stale without upkeep, and which fetched from other sites would
+  break the privacy promise.
 - **How the feedback Worker sends mail** (milestone 11): Cloudflare's email binding for Workers
   sends free only to addresses verified in Email Routing, which needs its own MX records, and
   padbench.com's are iCloud's. Either Email Routing on a subdomain alone, with the developer's
