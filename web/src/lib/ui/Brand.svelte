@@ -15,7 +15,7 @@
   <span class="logo">{@html logo}</span>
   <!-- eslint-disable-next-line svelte/no-at-html-tags -- the committed copies of our own files -->
   <span class="name">{@html name}</span>
-  <span class="visually-hidden">{m.page_title()}</span>
+  <span class="visually-hidden">{m.site_name()}</span>
 </h1>
 
 <style>

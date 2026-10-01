@@ -17,6 +17,8 @@
 
   let { children } = $props();
 
+  const address = $derived(new URL(page.url.pathname, 'https://padbench.com').href);
+
   // Sources start here, in the root layout, so moving between pages does not reset them; and
   // after the page mounts, since pages are prerendered in Node, which has no controllers.
   const controllers = new Controllers();
@@ -59,7 +61,19 @@
 <svelte:head>
   <!-- The page's own address on padbench.com, whatever address served it, so search engines
        index that one: a preview address, the app's pages and a link with a query all name it. -->
-  <link rel="canonical" href={new URL(page.url.pathname, 'https://padbench.com').href} />
+  <link rel="canonical" href={address} />
+  <!-- What a link to any page shows on Reddit, Discord and the like, beside the page's own title
+       and description (PageHead.svelte): the site's name and the preview image, which
+       `just link-preview` draws (docs/plan.md, Search engines and link previews). -->
+  <meta property="og:url" content={address} />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content={m.site_name()} />
+  <meta property="og:image" content="https://padbench.com/link-preview.png" />
+  <meta property="og:image:type" content="image/png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content={m.link_preview_alt({ headline: m.landing_title() })} />
+  <meta name="twitter:card" content="summary_large_image" />
 </svelte:head>
 
 <!-- Shown by CSS alone, in a browser too old for the tokens (see base.css). -->

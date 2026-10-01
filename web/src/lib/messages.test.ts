@@ -5,7 +5,7 @@ import { m } from '$lib/paraglide/messages.js';
 // variables included.
 describe('messages', () => {
   it('names the site in English', () => {
-    expect(m.page_title({}, { locale: 'en' })).toBe('PadBench');
+    expect(m.site_name({}, { locale: 'en' })).toBe('PadBench');
   });
 
   it('fills in variables', () => {

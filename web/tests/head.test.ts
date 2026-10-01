@@ -1,0 +1,99 @@
+import { expect, test, type Page } from '@playwright/test';
+import { readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+// Each prerendered page's head as search engines and link previews read it, before any script
+// runs (docs/plan.md, Search engines and link previews): its title and description, its address
+// on padbench.com, and the preview tags and the image they name.
+
+const SITE = 'https://padbench.com';
+
+/** Every page's title and description. A new page joins here. */
+const PAGES: Record<string, { title: string; description: string }> = {
+  '/': {
+    title: 'PadBench · Gamepad tester',
+    description: 'A gamepad tester: see every button your controller presses, as it reports it.'
+  },
+  '/about': {
+    title: 'About · PadBench',
+    description: 'What PadBench is, its version and how to get in touch.'
+  },
+  '/privacy': {
+    title: 'Privacy · PadBench',
+    description:
+      'PadBench keeps what it measures on your device, sends nothing unless you ask, and sets no cookies.'
+  }
+};
+
+/** Every page the build prerendered, by its address: about.html is /about. */
+function builtPages(): string[] {
+  const build = fileURLToPath(new URL('../build/', import.meta.url));
+  return readdirSync(build, { recursive: true, encoding: 'utf8' })
+    .filter((file) => file.endsWith('.html'))
+    .map((file) => file.replaceAll('\\', '/').replace(/\.html$/, ''))
+    .map((file) => `/${file.replace(/(^|\/)index$/, '')}`)
+    .toSorted();
+}
+
+/** A page's head as the server sends it, read without running it. */
+async function head(page: Page, path: string) {
+  const response = await page.request.get(path);
+  expect(response.ok(), path).toBe(true);
+  return page.evaluate(
+    (html) => {
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      const all = (selector: string) => [...doc.head.querySelectorAll(selector)];
+      return {
+        title: doc.title,
+        canonical: all('link[rel="canonical"]').map((link) => link.getAttribute('href')),
+        // Each tag by its name or property, in order, so a tag written twice shows.
+        meta: all('meta[name], meta[property]').map(
+          (meta) =>
+            [
+              meta.getAttribute('name') ?? meta.getAttribute('property')!,
+              meta.getAttribute('content') ?? ''
+            ] as const
+        )
+      };
+    },
+    await response.text()
+  );
+}
+
+test('every page has its own title, description, address and preview tags', async ({ page }) => {
+  expect(builtPages()).toEqual(Object.keys(PAGES).toSorted());
+  for (const [path, { title, description }] of Object.entries(PAGES)) {
+    const tags = await head(page, path);
+    const address = new URL(path, SITE).href;
+    expect(tags.title).toBe(title);
+    expect(tags.canonical).toEqual([address]);
+    const names = tags.meta.map(([name]) => name);
+    expect(names, `${path}: each tag once`).toEqual([...new Set(names)]);
+    expect(Object.fromEntries(tags.meta)).toMatchObject({
+      description,
+      'og:title': title,
+      'og:description': description,
+      'og:url': address,
+      'og:type': 'website',
+      'og:site_name': 'PadBench',
+      'og:image': `${SITE}/link-preview.png`,
+      'og:image:type': 'image/png',
+      'og:image:width': '1200',
+      'og:image:height': '630',
+      'og:image:alt':
+        'The PadBench logo and “A gamepad tester that measures, not just lights up buttons”,' +
+        ' beside a drawing of a gamepad with a button, a trigger and a stick in use.',
+      'twitter:card': 'summary_large_image'
+    });
+  }
+});
+
+test('the preview image is a 1200 by 630 PNG on the site itself', async ({ page }) => {
+  const response = await page.request.get('/link-preview.png');
+  expect(response.headers()['content-type']).toBe('image/png');
+  const png = await response.body();
+  // The PNG signature, then the first chunk, IHDR, which starts with the width and the height.
+  expect([...png.subarray(0, 8)]).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  expect(png.subarray(12, 16).toString('ascii')).toBe('IHDR');
+  expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630]);
+});
