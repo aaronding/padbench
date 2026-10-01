@@ -7,6 +7,7 @@ import { version } from '../../../../package.json';
 import type { SourceKind } from '$lib/input/contract';
 import type { Controller } from '$lib/input/controllers.svelte';
 import type { LabelSet } from '$lib/model/controls';
+import { countsChatter } from '$lib/model/stats';
 import type { Recognition } from '$lib/model/models';
 import { m } from '$lib/paraglide/messages.js';
 import { drawnControls } from '../drawn';
@@ -67,7 +68,9 @@ export function testDetails(
     m.details_text_seen({
       seen: String(seen),
       total: String(all.length),
-      bounces: String(stats.bounceCount)
+      bounces: countsChatter(info.capabilities.buttonChanges)
+        ? String(stats.bounceCount)
+        : m.details_text_chatter_unmeasurable()
     })
   );
   return lines.join('\n');

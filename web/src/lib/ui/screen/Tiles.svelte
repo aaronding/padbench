@@ -4,16 +4,18 @@
       advanced mode reads it, and what a copied id presents it as; and "Which pad is this?" where
       that is not settled, which the Device tab it opens asks. Its spec sheet joins it with spec
       sheets (milestone 11);
-    - Chatter: how many bounces, and the latest;
+    - Chatter: how many bounces, and the latest, where the source reads often enough to see one;
+      through the Gamepad API no figure, but the way to advanced mode where WebHID could read the
+      pad, or "Not measurable here";
     - Seen: how many of the drawn controls have been pressed, and the next few not yet;
     - Polling rate, labelled by what it counts: every report, state changes a second, or "Not
       measurable here" through the Gamepad API;
     - Motion: a small 3D pad turned as the controller is, with pitch, roll and yaw beside it,
       where the source reads the sensors, or why not.
-  Where WebHID could read the pad, Polling rate and Motion link to advanced mode instead of
-  saying why they cannot; where it could or does, both are tinted with the accent, since they
-  show what most testers cannot. The tile whose tab is open in the panel is marked, as a chosen
-  tab is.
+  Where WebHID could read the pad, Chatter, Polling rate and Motion link to advanced mode instead
+  of saying why they cannot; where it could or does, Polling rate and Motion are tinted with the
+  accent, since they show what most testers cannot. The tile whose tab is open in the panel is
+  marked, as a chosen tab is.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
@@ -23,6 +25,7 @@
   import { deviceLabel } from '$lib/model/labels';
   import { modelName, NONE } from '$lib/model/models';
   import { hasNoMotion, motionUnits, tilt } from '$lib/model/motion';
+  import { countsChatter } from '$lib/model/stats';
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale } from '$lib/paraglide/runtime';
   import { advancedOffered, readInAdvancedMode } from '../advanced';
@@ -167,22 +170,31 @@
 
     <section class="tile cut" data-tile="chatter">
       {@render title('timing', m.tile_chatter())}
-      <div class="big num">{whole.format(chatter.count)}</div>
-      <div class="sub">
-        {#if chatter.last}
-          <LabelledMessage
-            message={m.tile_chatter_last({
-              control: LABEL_MARK,
-              ms: chatter.last.ms,
-              seconds: chatter.last.ago
-            })}
-            controls={[chatter.last.control]}
-            labels={drawn.labels}
-          />
+      {#if !countsChatter(info.capabilities.buttonChanges)}
+        <!-- No figure, not even 0: a zero from readings too far apart is no result. -->
+        {#if offered}
+          {@render advanced()}
         {:else}
-          {m.tile_chatter_none()}
+          <div class="sub">{m.tile_unmeasurable()}</div>
         {/if}
-      </div>
+      {:else}
+        <div class="big num">{whole.format(chatter.count)}</div>
+        <div class="sub">
+          {#if chatter.last}
+            <LabelledMessage
+              message={m.tile_chatter_last({
+                control: LABEL_MARK,
+                ms: chatter.last.ms,
+                seconds: chatter.last.ago
+              })}
+              controls={[chatter.last.control]}
+              labels={drawn.labels}
+            />
+          {:else}
+            {m.tile_chatter_none()}
+          {/if}
+        </div>
+      {/if}
     </section>
 
     <section class="tile cut" class:selected={selected('buttons')} data-tile="seen">
@@ -208,7 +220,7 @@
       {#if info.capabilities.reportRate === 'none' && offered}
         {@render advanced()}
       {:else if info.capabilities.reportRate === 'none'}
-        <div class="sub">{m.tile_rate_unmeasurable()}</div>
+        <div class="sub">{m.tile_unmeasurable()}</div>
       {:else if !controller.rate}
         <div class="big">…</div>
         <div class="sub">{m.tile_rate_counting()}</div>

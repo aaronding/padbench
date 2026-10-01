@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { STILL_US } from './rest';
-import { PadStats, SECTORS, StickTrace } from './stats';
+import { countsChatter, PadStats, SECTORS, StickTrace } from './stats';
 
 describe('PadStats, presses and chatter', () => {
   it('counts presses, and counts a control as seen once pressed', () => {
@@ -102,5 +102,17 @@ describe('PadStats, axes and motion', () => {
     expect(stats.yaw).toBeCloseTo(45);
     stats.recentre();
     expect(stats.yaw).toBe(0);
+  });
+});
+
+describe('countsChatter', () => {
+  it('counts chatter from every change, or readings at most 4 ms apart, never once a frame', () => {
+    expect(countsChatter({ kind: 'complete' })).toBe(true);
+    // The engine's XInput, read every millisecond, or every 2 ms where the timer is coarse.
+    expect(countsChatter({ kind: 'sampled', intervalUs: 1000 })).toBe(true);
+    expect(countsChatter({ kind: 'sampled', intervalUs: 2000 })).toBe(true);
+    // The Gamepad API, read once a frame at 60 Hz, or 144 Hz.
+    expect(countsChatter({ kind: 'sampled', intervalUs: 16_667 })).toBe(false);
+    expect(countsChatter({ kind: 'sampled', intervalUs: 6944 })).toBe(false);
   });
 });

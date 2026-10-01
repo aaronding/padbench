@@ -3,9 +3,9 @@
   counts, with the average interval it makes; from every report's time, where the source passes
   them on, the median interval, the jitter (p99 − median), the longest gap and a histogram; why
   padbench shows no latency figure; and every chatter bounce, with how the source's readings
-  bound what it can see. WebHID passes on every report. The engine thins its stream, so while
-  this tab is open it asks for the full stream of a pad whose reports it counts, and gives it
-  back after.
+  bound what it can see, or, through the Gamepad API, why chatter is not counted there. WebHID
+  passes on every report. The engine thins its stream, so while this tab is open it asks for the
+  full stream of a pad whose reports it counts, and gives it back after.
 -->
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
@@ -15,6 +15,7 @@
   import { getWebHid } from '$lib/input/webhid';
   import type { IntervalSummary } from '$lib/model/intervals';
   import type { LabelSet } from '$lib/model/controls';
+  import { countsChatter } from '$lib/model/stats';
   import { deviceLabel } from '$lib/model/labels';
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale } from '$lib/paraglide/runtime';
@@ -76,7 +77,7 @@
   const info = $derived(controller.info);
   const kind = $derived(info.capabilities.reportRate);
   const rate = $derived(controller.rate);
-  const complete = $derived(info.capabilities.buttonChanges.kind === 'complete');
+  const changes = $derived(info.capabilities.buttonChanges);
 
   function label(id: string): string {
     const control = info.buttons.find((b) => b.id === id) ?? info.axes.find((a) => a.id === id);
@@ -110,7 +111,7 @@
 <section>
   <h3>{m.tile_rate()}</h3>
   {#if kind === 'none'}
-    <p class="lead">{m.tile_rate_unmeasurable()}</p>
+    <p class="lead">{m.tile_unmeasurable()}</p>
     <p class="note">{m.timing_unmeasurable()}</p>
     {#if advancedOffered(info, controllers)}
       <p>
@@ -186,18 +187,32 @@
 
 <section id="chatter">
   <h3>{m.tile_chatter()}</h3>
-  <p class="note">
-    {complete ? m.timing_chatter_complete() : m.timing_chatter_sampled()}
-  </p>
-  <p class="lead num">{m.timing_chatter_count({ count: whole.format(count) })}</p>
-  {#if bounces.length > 0}
-    <ul>
-      {#each bounces as bounce (bounce.key)}
-        <li><LabelledMessage message={bounce.text} controls={[bounce.control]} {labels} /></li>
-      {/each}
-    </ul>
+  {#if !countsChatter(changes)}
+    <p class="lead">{m.tile_unmeasurable()}</p>
+    <p class="note">{m.timing_chatter_unmeasurable()}</p>
+    {#if advancedOffered(info, controllers)}
+      <p>
+        <button type="button" onclick={() => readInAdvancedMode(webhid, info)}
+          >{m.tile_use_advanced()}</button
+        >
+      </p>
+    {/if}
+  {:else}
+    <p class="note">
+      {changes.kind === 'complete'
+        ? m.timing_chatter_complete()
+        : m.timing_chatter_sampled({ ms: ms.format(changes.intervalUs / 1000) })}
+    </p>
+    <p class="lead num">{m.timing_chatter_count({ count: whole.format(count) })}</p>
+    {#if bounces.length > 0}
+      <ul>
+        {#each bounces as bounce (bounce.key)}
+          <li><LabelledMessage message={bounce.text} controls={[bounce.control]} {labels} /></li>
+        {/each}
+      </ul>
+    {/if}
+    <p><button type="button" onclick={reset}>{m.buttons_reset()}</button></p>
   {/if}
-  <p><button type="button" onclick={reset}>{m.buttons_reset()}</button></p>
 </section>
 
 <style>

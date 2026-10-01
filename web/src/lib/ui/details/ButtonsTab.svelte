@@ -1,14 +1,17 @@
 <!--
   The Buttons tab (docs/plan.md, Details panel): every control the device has, in the screen's
   order and the label set it is drawn with, how often it was pressed ("Not seen" until it is), and
-  how often it chattered. It is also the screen reader's view of the drawing: a held control says
-  "pressed" in words after its name, and its row is filled and bold, not only coloured. The columns
-  are fixed, so a row turning bold never moves the others.
+  how often it chattered, where the source reads often enough to see a bounce; through the Gamepad
+  API that column is left out rather than filled with zeros that mean nothing. It is also the
+  screen reader's view of the drawing: a held control says "pressed" in words after its name, and
+  its row is filled and bold, not only coloured. The columns are fixed, so a row turning bold
+  never moves the others.
 -->
 <script lang="ts">
   import type { Controller } from '$lib/input/controllers.svelte';
   import type { LabelSet } from '$lib/model/controls';
   import { deviceLabel, shownControls } from '$lib/model/labels';
+  import { countsChatter } from '$lib/model/stats';
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale } from '$lib/paraglide/runtime';
   import ControlLabel from '../ControlLabel.svelte';
@@ -25,6 +28,7 @@
 
   const info = $derived(controller.info);
   const rows = $derived(shownControls(info));
+  const chatters = $derived(countsChatter(info.capabilities.buttonChanges));
   /** The counts, which move on with each press. */
   const counts = $derived.by(() => {
     void controller.version;
@@ -43,13 +47,17 @@
   <colgroup>
     <col />
     <col class="count" />
-    <col class="count" />
+    {#if chatters}
+      <col class="count" />
+    {/if}
   </colgroup>
   <thead>
     <tr>
       <th scope="col">{m.buttons_control()}</th>
       <th scope="col" class="end">{m.buttons_presses()}</th>
-      <th scope="col" class="end">{m.buttons_chatter()}</th>
+      {#if chatters}
+        <th scope="col" class="end">{m.buttons_chatter()}</th>
+      {/if}
     </tr>
   </thead>
   <tbody>
@@ -79,7 +87,9 @@
             <span class="muted">{m.buttons_not_seen()}</span>
           {/if}
         </td>
-        <td class="end num" class:chatter={bounces > 0}>{whole.format(bounces)}</td>
+        {#if chatters}
+          <td class="end num" class:chatter={bounces > 0}>{whole.format(bounces)}</td>
+        {/if}
       </tr>
     {/each}
   </tbody>

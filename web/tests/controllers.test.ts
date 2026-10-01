@@ -1188,6 +1188,37 @@ test('the tiles count the controls seen and a bounce, and the Timing tab lists i
   await expect(chatter).toContainText('None so far');
 });
 
+test('through the Gamepad API, chatter is not counted, and says where it can be', async ({
+  page,
+  context
+}) => {
+  // Read once a frame, a bounce falls between readings, so there is no figure, not even 0.
+  await fakeGamepads(page);
+  await connectGamepad(page);
+  const chatter = page.locator('[data-tile="chatter"]');
+  if (await page.evaluate(() => 'hid' in navigator)) {
+    await expect(chatter.getByRole('button', { name: 'Use advanced mode' })).toBeVisible();
+  } else {
+    await expect(chatter).toContainText('Not measurable here');
+  }
+  await expect(chatter).not.toContainText('None so far');
+  await expect(chatter.locator('.big')).toHaveCount(0);
+  // The Buttons tab has no Chatter column, and the Timing tab says why.
+  await openTab(page, 'Buttons');
+  await expect(page.locator('table.buttons thead th')).toHaveText(['Control', 'Presses']);
+  await openTab(page, 'Timing');
+  await expect(page.locator('#chatter')).toContainText("chatter isn't counted here");
+  await expect(page.locator('#chatter').getByRole('button', { name: 'Reset counts' })).toHaveCount(
+    0
+  );
+
+  // An Xbox pad, which advanced mode cannot read, is not measurable here in every browser.
+  const xbox = await context.newPage();
+  await fakeGamepads(xbox, XBOX_360);
+  await connectGamepad(xbox);
+  await expect(xbox.locator('[data-tile="chatter"]')).toContainText('Not measurable here');
+});
+
 test('the Motion tile tilts with a DualSense read by the engine, and says why it cannot elsewhere', async ({
   page,
   context
