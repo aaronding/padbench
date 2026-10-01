@@ -585,6 +585,10 @@ test("in the app, the top bar is the window's title bar", async ({ page }) => {
   });
   await page.goto('/');
   const asked = () => page.evaluate(() => (window as unknown as { asked: unknown[] }).asked);
+  // Its players have chosen it already, so the stage asks for a pad, with no landing.
+  await expect(page.locator('#stage')).toContainText('Connect a controller and press any button.');
+  await expect(page.locator('[data-landing]')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'What each tab shows' })).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Minimise' }).click();
   await page.getByRole('button', { name: 'Maximise' }).click();
@@ -796,23 +800,42 @@ test('Get the Windows app waits for its download, even on Windows', async ({ bro
   await windows.close();
 });
 
-test('with no controller, the stage shows an empty pad and what to do', async ({ page }) => {
+test('with no controller, the website says what padbench is over an empty pad', async ({
+  page
+}) => {
   await fakeGamepads(page);
   await page.goto('/');
   const empty = page.locator('[data-empty-pad]');
   await expect(empty).toBeVisible();
-  await expect(page.locator('#stage')).toContainText('Connect a controller');
-  expect((await empty.boundingBox())!.width).toBeGreaterThan(300);
-  // What to do is above the outline, and the tiles wait under it.
+  // What padbench is, the steps that bring a pad, and that the page waits for one.
+  const landing = page.locator('#stage [data-landing]');
+  await expect(
+    landing.getByRole('heading', {
+      name: 'A gamepad tester that measures, not just lights up buttons'
+    })
+  ).toBeVisible();
+  await expect(landing.getByRole('listitem')).toHaveCount(3);
+  await expect(landing.getByRole('listitem').first()).toContainText('Connect');
+  await expect(landing).toContainText('Waiting for a controller');
+  expect((await empty.boundingBox())!.width).toBeGreaterThan(200);
+  // It is above the outline, and the tiles wait under it, each saying what it will show.
   const prompt = (await page.locator('#stage .prompt').boundingBox())!;
   expect(prompt.y).toBeLessThan((await empty.boundingBox())!.y);
   const waiting = page.locator('[data-tiles-waiting] .tile');
   await expect(waiting).toHaveCount(4);
-  await expect(waiting.first()).toContainText('—');
+  await expect(waiting.first()).toContainText('A button that registers twice from one press.');
+  await expect(waiting.first()).not.toContainText('—');
   await expect(heading(page)).toHaveCount(0);
+  // The panel says what each tab will show, the open one marked.
+  const about = page.getByRole('region', { name: 'What each tab shows' });
+  await expect(about.locator('dt')).toHaveText(['Controller', 'Timing', 'Sticks', 'Motion']);
+  await expect(about.locator('.current dt')).toHaveText('Controller');
+  await expect(about).toContainText('advanced mode reads a pad report by report');
   // It goes as a pad comes, named at the stage's head, and the tiles fill in.
   await connect(page, [DUALSENSE]);
   await expect(empty).toHaveCount(0);
+  await expect(landing).toHaveCount(0);
+  await expect(about).toHaveCount(0);
   await expect(page.locator('[data-tiles-waiting]')).toHaveCount(0);
   await expect(heading(page)).toBeVisible();
   await expect(page.locator('#stage [data-tile]')).toHaveCount(4);

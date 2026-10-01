@@ -375,7 +375,7 @@ test('a press read through the Gamepad API shows as pressed', async ({ page }) =
 
   await expect(page.getByRole('heading', { name: 'Wireless Controller' })).toBeVisible();
   await expect(page.getByText('Wireless Controller connected.')).toBeAttached();
-  await expect(page.getByText('Connect a controller and press any button.')).toBeHidden();
+  await expect(page.locator('[data-landing]')).toHaveCount(0);
   await expectPressed(page, 'south', false);
 
   await page.evaluate(() => (window as unknown as Fakes).fakePad.press(0, true));

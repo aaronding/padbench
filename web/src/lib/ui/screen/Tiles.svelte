@@ -13,7 +13,8 @@
   Where WebHID could read the pad, Chatter, Polling rate and Motion link to the Advanced view
   instead of saying why they cannot; where it could or does, Polling rate and Motion are tinted
   with the accent, since they show what most testers cannot. The tile whose tab is open in the
-  panel is marked, as a chosen tab is.
+  panel is marked, as a chosen tab is. Before any pad, each waits with a dash, or on the website's
+  landing says what it will show.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
@@ -34,9 +35,10 @@
   import { controlLabel } from '../names';
   import { getScreen, type Part, type Tab } from './screen-state.svelte';
 
-  /** The chosen controller; with none, the tiles wait, each with a dash. What follows reads it
-   * only while there is one, since a derived value is worked out only when read. */
-  let { controller: given }: { controller?: Controller } = $props();
+  /** The chosen controller; with none, the tiles wait, each with a dash, or where `about` is set,
+   * as on the website's landing, saying what it will show. What follows reads the controller only
+   * while there is one, since a derived value is worked out only when read. */
+  let { controller: given, about = false }: { controller?: Controller; about?: boolean } = $props();
   const controller = $derived(given as Controller);
 
   const controllers = getControllers();
@@ -106,6 +108,14 @@
   });
 
   const selected = (tab: Tab) => screen.panelShown && screen.tab === tab;
+
+  /** The tiles before any pad: each one's title, and what it will show. */
+  const WAITING = [
+    [m.tile_chatter, m.tile_chatter_about],
+    [m.tile_seen, m.tile_seen_about],
+    [m.tile_rate, m.tile_rate_about],
+    [m.tile_motion, m.tile_motion_about]
+  ] as const;
 </script>
 
 {#snippet title(tab: Tab, text: string, part?: Part)}
@@ -238,11 +248,15 @@
   </div>
 {:else}
   <div class="tiles" data-tiles-waiting>
-    {#each [m.tile_chatter(), m.tile_seen(), m.tile_rate(), m.tile_motion()] as text, i (i)}
+    {#each WAITING as [text, says], i (i)}
       <section class="tile cut">
-        <span class="title">{text}</span>
-        <div class="big waiting">—</div>
-        <div class="sub"></div>
+        <span class="title">{text()}</span>
+        {#if about}
+          <p class="about">{says()}</p>
+        {:else}
+          <div class="big waiting">—</div>
+          <div class="sub"></div>
+        {/if}
       </section>
     {/each}
   </div>
@@ -345,6 +359,14 @@
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+    }
+
+    /* Before any pad, on the website, what the tile will show. */
+    .about {
+      margin: 2px 0 0;
+      font-size: 13px;
+      line-height: 1.35;
+      color: var(--text-muted);
     }
 
     /* Two lines, kept even when one would do, so the tiles' height never follows what they
