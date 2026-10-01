@@ -2446,6 +2446,14 @@ keeps up with every step, tested locally and not released.
 - [x] A notice when the browser stops reporting a pad because the tab is hidden (see The stage).
 - [x] The budget test (see Performance): no long task over 50 ms, and padbench's own main-thread
       work under 4 ms a frame, while a fast pad streams in with each tab that draws open.
+- [ ] **With pads in hand,** what the tests check only against fakes: in Chrome on Windows, a
+      DualSense rumbled through WebHID over USB and Bluetooth, and a DualShock 4, when one is to
+      hand, rumbled through the Gamepad API over Bluetooth after the warning, and still read by
+      Chrome after; each stick's rest and drift on the DualSense and the G7 Pro 8K; in Safari on the
+      Mac and in Firefox, a short press timed by `Gamepad.timestamp`; in Safari, the pad named
+      without its profile, and the notice after another window was in front; in Chrome, the notice
+      after a hidden tab; and the SOCD check on the GP2040-CE board at each of its SOCD settings, as
+      a pad and as a keyboard.
 - [ ] The guide at padbench.com/guide (see The guide), linked from the numbers it explains.
 - [ ] What a public beta needs: `version.json` and the version shown in About; the global error
       handler with "Copy details", and the contact channel on /about; the Playwright privacy test
