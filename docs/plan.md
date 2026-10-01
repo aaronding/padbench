@@ -1429,10 +1429,17 @@ screen readers.
 
 ### The stage
 
-- **With no controller,** what to do, then an empty pad's outline, dashed and faint, where one
-  will be drawn, and the tiles under it, each waiting with a dash, so the screen keeps its shape
-  when a pad comes. In the Advanced view, what to do is to add one: which pads advanced mode reads,
-  and not Xbox pads, with the button that opens the picker (see WebHID).
+- **With no controller,** what to do, then an empty pad's outline, dashed and faint, where one will
+  be drawn, and the tiles under it, each waiting with a dash, so the screen keeps its shape when a
+  pad comes. On the website, in the Standard view, this is the page a first visit lands on, so it
+  says what padbench is too: a heading ("A gamepad tester that measures, not just lights up
+  buttons"), a line on which pads it reads and that nothing pressed leaves the page, the three steps
+  that bring a pad onto the screen (connect it, press any button, read it), and that the page is
+  waiting for one, over a smaller outline; each tile says what it will show in place of its dash,
+  and the details panel what each tab will. On a phone the Overview scrolls through them. The app
+  keeps the plain prompt, since its players have chosen it already. In the Advanced view, what to do
+  is to add one: which pads advanced mode reads, and not Xbox pads, with the button that opens the
+  picker (see WebHID).
 - **The chosen pad's name heads the stage:** its model's once recognising it names one (see Model
   matching), or the name it reports, and under it its connection and ids, marked when advanced mode
   reads it, what a copied id presents it as, and "Which pad is this?" where the model is not
@@ -1629,6 +1636,10 @@ leave it, the icons alone, each named in its tooltip and for screen readers:
   then the tilt with Recentre, the values now, and the gyro's drift at rest. The Motion tile
   keeps the small 3D pad with pitch, roll and yaw.
 - **Debug,** only after A B X Y Y B A (see Hidden things).
+
+With no controller, on the website in the Standard view, the panel says what each tab will show, one
+line each by its icon, the open one marked, and what advanced mode adds in Chrome and Edge (see The
+stage).
 
 ### Status bar
 
@@ -2550,6 +2561,9 @@ keeps up with every step, tested locally and not released.
       which the pad's name and the Seen tile open at their parts; the details' tabs as icons over
       their names, the icons alone where the names have no room; and a narrow Motion tile that keeps
       the turning pad over the angles (see Details panel and Tiles).
+- [x] The website's first screen says what padbench is: before any pad, a heading, the three steps
+      and that the page waits for one, over the empty pad, with the tiles and the details panel
+      saying what they will show (see The stage).
 - [x] The budget test (see Performance): no long task over 50 ms, and padbench's own main-thread
       work under 4 ms a frame, while a fast pad streams in with each tab that draws open.
 - [ ] **With pads in hand,** what the tests check only against fakes: in Chrome on Windows, a

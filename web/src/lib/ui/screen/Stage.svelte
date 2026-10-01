@@ -1,13 +1,14 @@
 <!--
-  The stage (docs/plan.md, The stage): headed by the chosen controller's name, with its pad tools
-  at the heading's end; its drawing, as large as the stage allows, with a stick circle on each side
-  for a pad with sticks, the trigger meters beside the triggers, the connection and battery below
-  the pad, and the motion check's note on it; the four tiles under it; and notices over its foot,
-  one at a time. All draws every controller at once instead, each under a heading of its own that
-  chooses it, and the stage has none. With no controller, it says what to do over an empty pad's
-  outline: in the Standard view, to connect one, and in the Advanced view, which pads advanced mode
-  reads, with the button that adds one. On a phone it is the Overview, which scrolls; with the
-  details open there, only the heading and the drawing stay.
+  The stage (docs/plan.md, The stage): headed by the chosen controller's name, with its pad tools at
+  the heading's end; its drawing, as large as the stage allows, with a stick circle on each side for
+  a pad with sticks, the trigger meters beside the triggers, the connection and battery below the
+  pad, and the motion check's note on it; the four tiles under it; and notices over its foot, one at
+  a time. All draws every controller at once instead, each under a heading of its own that chooses
+  it, and the stage has none. With no controller, it says what to do over an empty pad's outline: in
+  the Standard view, to connect one, and on the website what padbench is too (Landing.svelte), with
+  the tiles saying what they will show; and in the Advanced view, which pads advanced mode reads,
+  with the button that adds one. On a phone it is the Overview, which scrolls; with the details open
+  there, only the heading and the drawing stay.
 -->
 <script lang="ts">
   import type { SourceKind } from '$lib/input/contract';
@@ -27,8 +28,10 @@
   import Notices from './Notices.svelte';
   import PadName from './PadName.svelte';
   import PadTools from './PadTools.svelte';
+  import Landing from './Landing.svelte';
   import { getScreen } from './screen-state.svelte';
   import Tiles from './Tiles.svelte';
+  import { inApp } from './window';
 
   const controllers = getControllers();
   const screen = getScreen();
@@ -53,6 +56,10 @@
     statuses.length === 0 ||
       statuses.some(([, s]) => s === 'starting' || s === 'live' || s === 'restarting')
   );
+
+  /** Whether the stage is the website's landing: no pad yet, in the Standard view, where a
+   * source is reading. */
+  const landing = $derived(!inApp() && screen.view === 'standard' && reading && !unavailable);
 
   const decoded = (c: Controller) => c.info.buttons.length > 0 || c.info.axes.length > 0;
   const hasStick = (c: Controller, side: 'left' | 'right') =>
@@ -234,13 +241,15 @@
       <Tiles controller={chosen} />
     </div>
   {:else}
-    <div class="empty">
+    <div class="empty" class:landing>
       <!-- What to do, over an empty pad, only its outline, where one will be drawn. -->
       <div class="prompt">
         {#if screen.view === 'advanced'}
           <AdvancedOffer />
         {:else if unavailable}
           <p class="message">{m.status_unavailable()}</p>
+        {:else if landing}
+          <Landing />
         {:else if reading}
           <p class="message">{m.connect_prompt()}</p>
         {/if}
@@ -253,7 +262,7 @@
     </div>
     <!-- The tiles, waiting, so the screen keeps its shape before and after a pad connects. -->
     <div class="tiles">
-      <Tiles />
+      <Tiles about={landing} />
     </div>
   {/if}
 
@@ -476,6 +485,11 @@
       font-weight: 600;
     }
 
+    /* The website's landing is wider, so its heading keeps to two lines. */
+    .landing .prompt {
+      max-inline-size: 50rem;
+    }
+
     /* Notices sit over the foot of the drawing, so nothing moves when one appears. */
     .notices {
       grid-area: draw;
@@ -557,6 +571,13 @@
       .drawing {
         block-size: min(40dvh, calc((100vw - 20px) * 0.7));
         container-type: size;
+      }
+
+      /* Where the landing is taller than the screen, the outline under it keeps its own height,
+         and the page scrolls to the tiles. */
+      .empty.landing {
+        grid-template-rows: auto 11rem;
+        min-block-size: auto;
       }
 
       .frame {

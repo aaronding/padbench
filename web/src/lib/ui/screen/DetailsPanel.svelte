@@ -5,7 +5,8 @@
   icon over its name, as the phone's are; where the row has no room for the names, which a
   language's long words can take, the icons alone, the names in their tooltips and for screen
   readers. The tab shows the chosen controller's details, its tools among them, and scrolls inside
-  itself. On a phone the tabs are along the bottom (PhoneTabs.svelte).
+  itself. With no controller, on the website, it says what each tab will show. On a phone the tabs
+  are along the bottom (PhoneTabs.svelte).
 -->
 <script lang="ts">
   import { tick } from 'svelte';
@@ -15,12 +16,23 @@
   import Icon from '../Icon.svelte';
   import { getScreen, type Tab } from './screen-state.svelte';
   import { TAB_ICONS, TAB_NAMES, shownTabs } from './tabs';
+  import { inApp } from './window';
 
   const controllers = getControllers();
   const screen = getScreen();
 
   const chosen = $derived(controllers.devices.find((c) => c.info.id === screen.chosen));
   const tabs = $derived(shownTabs(controllers.details));
+  /** What each tab shows, said before any pad on the website. */
+  const ABOUT = [
+    ['controller', m.tab_controller_about],
+    ['timing', m.tab_timing_about],
+    ['sticks', m.tab_sticks_about],
+    ['motion', m.tab_motion_about]
+  ] as const;
+  /** Whether, with no controller, the panel is part of the website's landing (Landing.svelte). */
+  const landing = $derived(!inApp() && screen.view === 'standard');
+
   /** The open tab, or Controller once Debug is hidden again. */
   const tab = $derived(tabs.includes(screen.tab) ? screen.tab : 'controller');
 
@@ -107,7 +119,22 @@
     {#if chosen}
       <ControllerDetails controller={chosen} labels={screen.drawn(chosen.info).labels} {tab} />
     {:else}
-      <p class="none">{m.details_none()}</p>
+      {#if landing}
+        <section class="about" aria-labelledby="details-about">
+          <h3 id="details-about">{m.details_about()}</h3>
+          <dl>
+            {#each ABOUT as [each, says] (each)}
+              <div class:current={each === tab}>
+                <dt><Icon name={TAB_ICONS[each]} />{TAB_NAMES[each]()}</dt>
+                <dd>{says()}</dd>
+              </div>
+            {/each}
+          </dl>
+          <p class="advanced"><Icon name="hid" />{m.details_about_advanced()}</p>
+        </section>
+      {:else}
+        <p class="none">{m.details_none()}</p>
+      {/if}
     {/if}
   </div>
 </aside>
@@ -226,6 +253,74 @@
     .none {
       margin: 0;
       color: var(--text-muted);
+    }
+
+    /* Before any pad, on the website: what each tab will show, the open one marked. */
+    .about {
+      display: grid;
+      gap: 12px;
+    }
+
+    .about h3 {
+      margin: 0;
+      font-size: 11px;
+      font-weight: 650;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .about dl {
+      display: grid;
+      gap: 4px;
+      margin: 0;
+    }
+
+    .about dl > div {
+      padding-block: 8px;
+      padding-inline: 10px;
+      border-inline-start: 3px solid transparent;
+    }
+
+    .about dl > .current {
+      border-inline-start-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .about dt {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .about dd {
+      margin: 2px 0 0;
+      padding-inline-start: 22px;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .about :global(.icon) {
+      flex: none;
+      inline-size: 16px;
+      block-size: 16px;
+    }
+
+    .advanced {
+      display: flex;
+      gap: 6px;
+      margin: 4px 0 0;
+      padding-block-start: 12px;
+      border-block-start: 1px solid var(--border-subtle);
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .advanced :global(.icon) {
+      margin-block-start: 2px;
+      color: var(--accent-text);
     }
 
     /* The phone's details, below the drawing, whenever a tab along the bottom is chosen. */
