@@ -303,7 +303,7 @@ export class GamepadSource implements InputSource {
     if (from === undefined) return;
     this.#hiddenAt = undefined;
     for (const pad of this.#pads.values()) {
-      this.#sink!.gap({ device: pad.id, from, to: t, lost: 'all' });
+      this.#sink!.gap({ device: pad.id, from, to: t, lost: 'all', cause: 'hidden' });
     }
   };
 

@@ -293,7 +293,7 @@ describe('GamepadSource', () => {
     doc.visibilityState = 'visible';
     doc.dispatchEvent(new Event('visibilitychange'));
     expect(of('gap')).toEqual([
-      ['gap', { device: 'gamepad:0', from: 1_000_000, to: 6_000_000, lost: 'all' }]
+      ['gap', { device: 'gamepad:0', from: 1_000_000, to: 6_000_000, lost: 'all', cause: 'hidden' }]
     ]);
     source.stop();
   });
