@@ -1892,7 +1892,9 @@ runs next to games.
   headers. Cloudflare sends them for static assets through `_headers` (the Worker sets them in code
   on its own responses), and Tauri 2 sets them on its own pages through `app.security.headers`.
   Use `postMessage` until shared memory is measured to be needed, and add those headers only after
-  checking that nothing breaks.
+  checking that nothing breaks. They would also make the page's times finer: `performance.now()`,
+  and with it every Gamepad API time, is clamped to 1 ms in Firefox and Safari and 100 µs in
+  Chrome, and to 20 µs and 5 µs in a page that is cross-origin isolated.
 - **No allocation in the hot loop.** Per-frame code reuses buffers, so the garbage collector does
   not pause the page mid-test.
 - **Canvases draw only what changed, at the screen's resolution.** A stick circle's gate, its
@@ -2116,8 +2118,18 @@ tester never asks for it.
   an Xbox report rate.
 - **Chrome** samples controllers every 4 ms, so the web version cannot tell 250 Hz from 1000 Hz.
   WebHID, in Chromium browsers only, sees every report from Sony, Switch and most generic HID pads.
-- **Safari** reports at most 17 buttons and about 120 updates a second. On iPhone and iPad it only
-  sees controllers Apple supports.
+- **Safari** reports at most 17 buttons and about 120 updates a second, and hands them only to the
+  page in the window in front. On the Mac as on iPhone and iPad it sees only the controllers
+  Apple's GameController supports, less any Safari leaves out by a list its open source does not
+  show, so most arcade sticks and generic pads are not seen.
+- **Firefox** on Windows stops reading a pad that is not XInput, with nothing to tell the page,
+  while another app that reads controllers itself is in front, such as Chrome, Steam or a game.
+  With resist fingerprinting on, as in Tor Browser and LibreWolf, it shows no pads at all.
+- **What browsers do to readings** cannot be undone by the page. Chrome reads a button held since
+  it first saw the pad as released until it is let go, and an axis as 0 until it has come near
+  centre. Chrome and Firefox give Switch pads, and Chrome on Linux generic ones, a dead zone that
+  reads exactly 0, which hides any drift inside it. Chrome on Windows reports the guide button of
+  every XInput pad on the one in the lowest slot.
 - **Sony pads over Bluetooth** start in a reduced mode. Switching them to the full mode (touchpad,
   gyro, battery) lasts until they are powered off and changes what a running game sees, so it must
   be opt-in with a warning. SDL3 does this by default to every pad it opens, so the engine sets
@@ -2408,7 +2420,12 @@ keeps up with every step, tested locally and not released.
       alpha 1): their records give each such browser's order of numbered buttons and axes, taken
       from reports or a capture, so the pad is named and drawn there with nothing asked of the
       player; a pad no record covers keeps its numbered buttons, with a notice that the browser
-      does not say which is which (see Model matching).
+      does not say which is which (see Model matching). With them, what such pads report beside
+      their controls: a hat switch given as one axis resting outside -1..1, or on Linux as two
+      axes of -1, 0 and 1, read as the d-pad's four buttons; slots the browser lists that never
+      move; triggers given as axes resting at -1; and pads a browser calls standard though it
+      scrambles them, as Firefox does Nintendo's pads read from their HID descriptor and generic
+      pads on Linux, or calls not standard though their order is, as Chrome on Android does.
 - [x] Vibration: the Gamepad API's `vibrationActuator`, WebHID's writes, and the engine's
       `rumble`, with the Bluetooth Sony warning (see Pad tools).
 - [x] Chatter detection, drift and gates, as components, in the tiles and tabs The screen lays
@@ -2421,9 +2438,11 @@ keeps up with every step, tested locally and not released.
 - [x] A steady axes readout (see Layout): the dots follow every sample, the numbers change at
       most ten times a second, and a stick within its drift and three times its typical wander
       reads as at rest, with the drift shown once as a number of its own (see The stage).
-- [ ] The rest of the Gamepad API source: browser quirks, tested by faking `getGamepads()`
-      snapshots with `addInitScript`; `Gamepad.timestamp` once its unit is checked; and a
-      `buttonChanges` interval measured rather than assumed.
+- [x] The rest of the Gamepad API source (see Input contract): each engine's quirks, read from
+      Chromium's, Firefox's and WebKit's own source and tested with `getGamepads()` snapshots
+      faked in each engine's shape; changes timed by `Gamepad.timestamp`; and the `buttonChanges`
+      interval measured rather than assumed. The quirks that need a pad's own layout come with
+      pads a browser gives no standard layout.
 - [x] A notice when the browser stops reporting a pad because the tab is hidden (see The stage).
 - [x] The budget test (see Performance): no long task over 50 ms, and padbench's own main-thread
       work under 4 ms a frame, while a fast pad streams in with each tab that draws open.
