@@ -145,7 +145,7 @@ test('nothing goes anywhere but the page itself, and nothing is posted or rememb
   await expect(motions).toBeVisible();
 
   // Every tab of the details, as the pad plays on.
-  for (const name of ['Buttons', 'Timing', 'Sticks', 'Motion', 'Device', 'Debug']) {
+  for (const name of ['Controller', 'Timing', 'Sticks', 'Motion', 'Debug']) {
     const tab = page.getByRole('tab', { name, exact: true });
     await tab.click();
     await expect(tab).toHaveAttribute('aria-selected', 'true');

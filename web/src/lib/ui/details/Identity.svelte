@@ -1,14 +1,10 @@
 <!--
-  The Device tab (docs/plan.md, Details panel): what the pad is, as recognising it and its source
-  say (its model, or failing one its maker, where its ids are its own, and its family; what a
-  copied id presents it as, and in which mode; its name, connection, ids, battery, and which
-  source reads it), with "Which pad is this?" where that is not settled; for the keyboard, its
-  test area and key mapping; what it does with opposite directions held together, for any pad
-  with a d-pad, with the way to the SOCD check, since a board that presents as an Xbox pad looks
-  like one until it is checked; and what advanced mode and its source measure: the rate, the raw
-  reports, the guided capture, and the way in or out of advanced mode. Where Vibrate cannot run, so
-  the pad tools leave it out, it says why, and why there is no light test yet. Its spec sheet and
-  the light test itself join it with their features.
+  What the pad is, at the top of the Controller tab (docs/plan.md, Details panel), as recognising
+  it and its source say: its model, or failing one its maker, where its ids are its own, and its
+  family; what a copied id presents it as, and in which mode; its name, connection, ids, battery,
+  and which source reads it; where Vibrate cannot run, so the pad tools leave it out, why, and why
+  there is no light test yet; and "Which pad is this?" where that is not settled. Its spec sheet
+  joins it with spec sheets.
 -->
 <script lang="ts">
   import type { Bus, SourceKind } from '$lib/input/contract';
@@ -20,15 +16,12 @@
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale } from '$lib/paraglide/runtime';
   import { advancedOffered } from '../advanced';
-  import AdvancedMode from '../AdvancedMode.svelte';
-  import KeyboardMode from '../KeyboardMode.svelte';
   import { familyName } from '../names';
-  import { outcomeText } from '../socd-text';
   import { getScreen } from '../screen/screen-state.svelte';
   import { noRumble, type NoRumble } from '../vibrate';
   import WhichPad from '../WhichPad.svelte';
 
-  let { controller, heading }: { controller: Controller; heading: string } = $props();
+  let { controller }: { controller: Controller } = $props();
 
   const busText: Record<Bus, () => string> = {
     usb: m.bus_usb,
@@ -71,15 +64,6 @@
     const level = percent.format(Math.min(1, state.level / max));
     return state.status === 'charging' ? m.pad_battery_charging({ level }) : level;
   });
-  /** What it does with opposite directions held together, as far as is known. */
-  const socd = $derived.by(() => {
-    void controller.version;
-    return m.socd_device_value({
-      horizontal: outcomeText(controller.socd, 'horizontal'),
-      vertical: outcomeText(controller.socd, 'vertical')
-    });
-  });
-
   /** Why Vibrate is not in the pad tools, asked again after each rumble, as they ask. */
   const vibrate = $derived.by(() => {
     void screen.rumbles;
@@ -95,11 +79,6 @@
         ? m.device_light_advanced()
         : m.device_light_browser()
   );
-
-  function checkSocd(): void {
-    controller.checkSocd();
-    screen.open('buttons');
-  }
 </script>
 
 <section>
@@ -158,20 +137,6 @@
   {/if}
 </section>
 
-{#if info.keyboard}
-  <KeyboardMode />
-{/if}
-
-{#if controller.hasDpad}
-  <section>
-    <h3>{m.socd_device()}</h3>
-    <p data-socd-summary>{socd}</p>
-    <p><button type="button" onclick={checkSocd}>{m.socd_device_check()}</button></p>
-  </section>
-{/if}
-
-<AdvancedMode {controller} describedBy={heading} />
-
 <style>
   @layer components {
     section {
@@ -203,11 +168,6 @@
     dd {
       margin: 0;
       overflow-wrap: anywhere;
-    }
-
-    p {
-      margin: 0;
-      font-size: 13px;
     }
   }
 </style>

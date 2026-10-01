@@ -28,8 +28,12 @@ export interface Drawn extends Labelling {
 export type Section = 'overview' | 'details';
 
 /** The details panel's tabs, in order; Debug only once A B X Y Y B A shows it. */
-export const TABS = ['buttons', 'timing', 'sticks', 'motion', 'device', 'debug'] as const;
+export const TABS = ['controller', 'timing', 'sticks', 'motion', 'debug'] as const;
 export type Tab = (typeof TABS)[number];
+
+/** The parts of the Controller tab a press elsewhere opens it at: what the pad is, and its
+ * buttons. */
+export type Part = 'identity' | 'buttons';
 
 /** The notices a player can hide with "Not now", kept hidden in this browser. */
 export const NOTICES_KEY = 'padbench.notices';
@@ -111,7 +115,9 @@ export class Screen {
   /** The phone layout's section. */
   section: Section = $state('overview');
   /** The details panel's tab. */
-  tab: Tab = $state('buttons');
+  tab: Tab = $state('controller');
+  /** The part of the tab to bring into view once it shows, until the tab has. */
+  part: Part | undefined = $state();
   /** The notices hidden with "Not now". */
   dismissed: Notice[] = $state([]);
   /** models.json, once the page has read it; until then, and if it cannot, each pad is drawn as
@@ -221,10 +227,11 @@ export class Screen {
     }
   }
 
-  /** Opens a tab of the details: in the panel, which opens where it goes over the stage, and on
-   * a phone as its section. */
-  open(tab: Tab): void {
+  /** Opens a tab of the details, at one of its parts where given: in the panel, which opens where
+   * it goes over the stage, and on a phone as its section. */
+  open(tab: Tab, part?: Part): void {
     this.tab = tab;
+    this.part = part;
     this.panelOpen = true;
     this.section = 'details';
   }
@@ -305,17 +312,18 @@ export class Screen {
   }
 
   /** Keeps the choice among the controllers shown now, `shown`, of `devices`, every one
-   * connected: a keyboard just switched on is chosen, with its Device tab open, where its test
-   * area is; when the chosen controller goes, or the view no longer shows it, the shown one with
-   * the latest input is chosen, failing any the first, or none; and All ends with fewer than two.
-   * Any other new controller waits in its tab, until its input chooses it (see `input`). */
+   * connected: a keyboard just switched on is chosen, with its Controller tab open at the top,
+   * where its test area is; when the chosen controller goes, or the view no longer shows it, the
+   * shown one with the latest input is chosen, failing any the first, or none; and All ends with
+   * fewer than two. Any other new controller waits in its tab, until its input chooses it (see
+   * `input`). */
   sync(devices: readonly Controller[], shown: readonly Controller[] = devices): void {
     const added = devices.filter((c) => !this.#known.includes(c.info.id));
     this.#known = devices.map((c) => c.info.id);
     const keyboard = added.find((c) => c.info.keyboard && shown.includes(c));
     if (keyboard) {
       this.choose(keyboard.info.id);
-      this.open('device');
+      this.open('controller', 'identity');
     } else if (!shown.some((c) => c.info.id === this.chosen)) {
       this.chosen = latestInput(shown)?.info.id;
     }

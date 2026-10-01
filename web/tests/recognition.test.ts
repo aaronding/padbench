@@ -53,7 +53,7 @@ function device(page: Page) {
 }
 
 async function openDevice(page: Page): Promise<void> {
-  await page.getByRole('tab', { name: 'Device', exact: true }).click();
+  await page.getByRole('tab', { name: 'Controller', exact: true }).click();
 }
 
 const question = (page: Page) => page.locator('[data-question="which-pad"]');
@@ -86,7 +86,7 @@ test('a copied id says what the pad presents as, and asks which pad it is', asyn
     'Presents as Microsoft Xbox 360 Controller'
   );
 
-  // The name opens the Device tab, which asks.
+  // The name opens the Controller tab, which asks.
   await heading(page).getByRole('button', { name: 'Controller' }).click();
   await expect(device(page).locator('dd[data-presents-as]')).toHaveText(
     'Microsoft Xbox 360 Controller'

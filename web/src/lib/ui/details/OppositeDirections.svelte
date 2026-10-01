@@ -1,13 +1,13 @@
 <!--
-  The SOCD check's block in the Buttons tab (docs/plan.md, Details panel): what the pad does with
-  left and right, and with up and down, held together, from a guided check or from both reported
-  while the pad was used; the check itself, a step at a time; and what the results cannot tell, in
-  words. Shown for leverless layouts and the keyboard, and for any pad once it reported a pair
-  together or the check was started from the Device tab. A check runs only while the block shows.
-  A screen reader hears each step, why a press did not count, and the results, from one live
-  region that is always there; the one button keeps focus as it turns from Check to Stop checking
-  and back. In a browser the keyboard is read in a test area in the block, so its check is played
-  where it is read.
+  The SOCD check's block in the Controller tab (docs/plan.md, Details panel): what the pad does
+  with left and right, and with up and down, held together, from a guided check or from both
+  reported while the pad was used; the check itself, a step at a time; and what the results cannot
+  tell, in words. Shown for leverless layouts and the keyboard, and for any pad once it reported a
+  pair together or the check was started for it (ControllerTab.svelte). A check runs only while
+  the block shows. A screen reader hears each step, why a press did not count, and the results,
+  from one live region that is always there; the one button keeps focus as it turns from Check to
+  Stop checking and back. In a browser the keyboard's test area is in the block while the check
+  runs, so it is played where it is read, and focus in it goes to the button when it ends.
 -->
 <script lang="ts">
   import { onMount, tick, untrack } from 'svelte';
@@ -37,6 +37,7 @@
   const keys = $derived(controller.info.source === 'keyboard');
   let area: KeyboardArea | undefined = $state();
   let heading: HTMLElement | undefined = $state();
+  let button: HTMLButtonElement | undefined = $state();
 
   /** What the block shows, afresh whenever the check or the pad's presses move on. */
   const shown = $derived.by(() => {
@@ -128,8 +129,15 @@
     if (!onScreen && untrack(() => controller.socd.step !== undefined)) controller.cancelSocd();
   });
 
-  // A check started from the Device tab opens this block running: focus goes where it is played,
-  // and the first step is said once the live region is there.
+  // The test area goes with the steps: focus in it, when the check ends, goes to the button, by
+  // the results, before the area is taken away.
+  $effect.pre(() => {
+    if (shown.running) return;
+    if (untrack(() => area?.focused())) void tick().then(() => button?.focus());
+  });
+
+  // A check started from the line that stood for this block opens it running: focus goes where it
+  // is played, and the first step is said once the live region is there.
   onMount(() => {
     if (controller.socd.step !== undefined) {
       pause();
@@ -154,7 +162,7 @@
 <section class="socd" id="socd" aria-labelledby="socd-title">
   <h3 id="socd-title" tabindex="-1" bind:this={heading}>{m.socd_title()}</h3>
   <p class="note">{m.socd_lead()}</p>
-  {#if keys}
+  {#if keys && shown.running}
     <KeyboardArea bind:this={area} />
   {/if}
   <p class="visually-hidden" aria-live="polite">{said}</p>
@@ -181,7 +189,7 @@
     {/if}
   {/if}
   <p>
-    <button type="button" onclick={toggle}>
+    <button type="button" onclick={toggle} bind:this={button}>
       {shown.running ? m.socd_cancel() : shown.checked ? m.socd_check_again() : m.socd_check()}
     </button>
   </p>

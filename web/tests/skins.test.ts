@@ -130,6 +130,6 @@ test('controls have cut corners, a segment row is cut as one, and tabs stay squa
   expect(await corners(bar.getByRole('button', { name: 'Light' }))).toEqual(['0px', '0px']);
   expect(await corners(bar.getByRole('button', { name: 'Dark' }))).toEqual(['0px', '4px']);
   // Lines of text stay square.
-  expect(await corners(page.getByRole('tab', { name: 'Buttons' }))).toEqual(['0px', '0px']);
+  expect(await corners(page.getByRole('tab', { name: 'Controller' }))).toEqual(['0px', '0px']);
   expect(await corners(bar.getByRole('button', { name: 'Feedback' }))).toEqual(['0px', '0px']);
 });

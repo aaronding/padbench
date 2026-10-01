@@ -180,7 +180,8 @@ describe('Screen, choosing a controller', () => {
     const keyboard = device('keyboard:1', { source: 'keyboard', keyboard: true, key: 'keyboard' });
     screen.sync([pad, keyboard]);
     expect(screen.chosen).toBe('keyboard:1');
-    expect(screen.tab).toBe('device');
+    expect(screen.tab).toBe('controller');
+    expect(screen.part).toBe('identity');
     // A new mapping brings the keyboard back under a new id, which is chosen again.
     const again = device('keyboard:2', { source: 'keyboard', keyboard: true, key: 'keyboard' });
     screen.sync([pad, again]);

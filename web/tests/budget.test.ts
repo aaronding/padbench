@@ -197,7 +197,7 @@ test('a fast pad streams into the screen within the budget, with each tab that d
   await expect(page.locator('footer.status')).toHaveAttribute('data-engine', 'live');
   await expect(page.getByRole('heading', { name: 'DualSense Wireless Controller' })).toBeVisible();
   await page.evaluate(() => (window as unknown as { stream: () => void }).stream());
-  const tabs = ['Buttons', 'Sticks', 'Motion', 'Timing'];
+  const tabs = ['Controller', 'Sticks', 'Motion', 'Timing'];
   const open = (tab: string) => page.getByRole('tab', { name: tab, exact: true }).click();
 
   // Warmed up: the stream started, and every tab opened once.

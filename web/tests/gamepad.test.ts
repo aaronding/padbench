@@ -127,7 +127,7 @@ test('the press that reveals a pad counts like any other', async ({ page }) => {
   );
   const pad = fake(page);
   await pad.reveal([0]);
-  await page.getByRole('tab', { name: 'Buttons', exact: true }).click();
+  await page.getByRole('tab', { name: 'Controller', exact: true }).click();
   const south = page.locator('tr[data-control="south"]');
   await expect(south).toHaveAttribute('data-pressed', 'true');
   await expect(south.locator('td').first()).toHaveText('1');
@@ -171,7 +171,7 @@ test.describe('in Safari', () => {
       };
       fake.stampAt(at + 12.3);
     }, pressed);
-    await page.getByRole('tab', { name: 'Buttons', exact: true }).click();
+    await page.getByRole('tab', { name: 'Controller', exact: true }).click();
     await expect(page.locator('tr[data-control="south"] [data-shortest]')).toHaveText('12 ms');
   });
 

@@ -1,11 +1,11 @@
 <!--
-  "Which pad is this?" (docs/plan.md, Model matching), in a controller's Device tab. When models
-  fit its ids or its name and nothing settles which, up to five of them, narrowed by the controls
-  beyond a standard pad's it has been seen to press, and "None of these"; where more fit, or the
-  pad reports no name and no ids, as an XInput pad does in Chrome on Windows, a search box over
-  every model. The answer is remembered for the pad's device key and name, or for a pad that
-  reports neither ids nor a name, while it is connected. "Not this pad?" asks
-  again, of any pad a model was found for, however it was found, with what fits it unanswered.
+  "Which pad is this?" (docs/plan.md, Model matching), in what a pad is, at the top of its
+  Controller tab. When models fit its ids or its name and nothing settles which, up to five of them,
+  narrowed by the controls beyond a standard pad's it has been seen to press, and "None of these";
+  where more fit, or the pad reports no name and no ids, as an XInput pad does in Chrome on Windows,
+  a search box over every model. The answer is remembered for the pad's device key and name, or for
+  a pad that reports neither ids nor a name, while it is connected. "Not this pad?" asks again, of
+  any pad a model was found for, however it was found, with what fits it unanswered.
 -->
 <script lang="ts">
   import type { Controller } from '$lib/input/controllers.svelte';

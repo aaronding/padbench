@@ -1,7 +1,7 @@
 <!--
   The chosen controller's details, in the details panel (docs/plan.md, Details panel): its name,
-  which source it came through when several run, and the open tab: Buttons, Timing, Sticks,
-  Motion, Device, or once A B X Y Y B A has shown it, Debug. The same details show a pad read
+  which source it came through when several run, and the open tab: Controller, Timing, Sticks,
+  Motion, or once A B X Y Y B A has shown it, Debug. The same details show a pad read
   through the Gamepad API or WebHID in a browser and through the engine in the app, with its
   controls in the same order and in the label set it is drawn with.
 -->
@@ -10,9 +10,8 @@
   import { getControllers, type Controller } from '$lib/input/controllers.svelte';
   import type { LabelSet } from '$lib/model/controls';
   import { m } from '$lib/paraglide/messages.js';
-  import ButtonsTab from './details/ButtonsTab.svelte';
+  import ControllerTab from './details/ControllerTab.svelte';
   import DebugTab from './details/DebugTab.svelte';
-  import DeviceTab from './details/DeviceTab.svelte';
   import MotionTab from './details/MotionTab.svelte';
   import SticksTab from './details/SticksTab.svelte';
   import TimingTab from './details/TimingTab.svelte';
@@ -65,16 +64,14 @@
   {#if several}
     <p class="via">{viaText[info.source]()}</p>
   {/if}
-  {#if tab === 'buttons'}
-    <ButtonsTab {controller} {labels} name={label} />
+  {#if tab === 'controller'}
+    <ControllerTab {controller} {labels} name={label} {heading} />
   {:else if tab === 'timing'}
     <TimingTab {controller} {labels} />
   {:else if tab === 'sticks'}
     <SticksTab {controller} {labels} name={label} />
   {:else if tab === 'motion'}
     <MotionTab {controller} {labels} />
-  {:else if tab === 'device'}
-    <DeviceTab {controller} {heading} />
   {:else}
     <DebugTab {controller} {labels} />
   {/if}

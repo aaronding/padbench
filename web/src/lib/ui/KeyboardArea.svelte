@@ -1,8 +1,8 @@
 <!--
   The keyboard's test area in a browser (docs/plan.md, Keyboard source): keys are read in it, only
   there and only while it has focus, so the page's own keyboard navigation keeps working (Escape
-  leaves it). In the keyboard's Device tab, and beside the SOCD check's steps, so the check is
-  played where it is read.
+  leaves it). In the keyboard's Controller tab, under what it is, or while the SOCD check runs,
+  beside its steps instead, so the check is played where it is read: one area at a time.
 -->
 <script lang="ts">
   import { getKeyboard } from '$lib/input/keyboard';
@@ -18,6 +18,11 @@
   /** Gives the area focus, so it reads keys straight away. */
   export function focus(): void {
     element?.focus();
+  }
+
+  /** Whether the area has focus, so reads keys. */
+  export function focused(): boolean {
+    return reading;
   }
 
   /** The area reads keys while it is there; the source releases every held key when it goes. */

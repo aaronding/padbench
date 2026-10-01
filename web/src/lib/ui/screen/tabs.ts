@@ -6,20 +6,18 @@ import type { IconName } from '../Icon.svelte';
 import { TABS, type Tab } from './screen-state.svelte';
 
 export const TAB_NAMES: Record<Tab, () => string> = {
-  buttons: m.tab_buttons,
+  controller: m.tab_controller,
   timing: m.tab_timing,
   sticks: m.tab_sticks,
   motion: m.tab_motion,
-  device: m.tab_device,
   debug: m.tab_debug
 };
 
 export const TAB_ICONS: Record<Tab, IconName> = {
-  buttons: 'details',
+  controller: 'device',
   timing: 'timing',
   sticks: 'sticks',
   motion: 'motion',
-  device: 'device',
   debug: 'debug'
 };
 

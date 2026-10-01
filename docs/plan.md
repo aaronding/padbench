@@ -709,18 +709,18 @@ SDL_GameControllerDB alone gives 11 names, the ids multi-mode boards borrow, and
 makers use. A copied id never names a model by itself, though a pad's name can settle which pad it
 is (see Multi-mode boards). Either way the UI says what the pad presents as: the product whose
 record lists the id as its own, or failing one the lists' name for it. When models fit a pad and
-none is settled, the stage says **"Which pad is this?"** under the pad's name, and the Device tab
-asks it, with up to five of them and "None of these", narrowed by what the tester has seen the pad
-do: of the models that fit, only those with every control beyond a standard pad's it has pressed,
-such as a touchpad's click or a back button. Where more than five fit, and for a pad that reports no
-name and no ids, such as an XInput pad in Chrome on Windows, it asks with a search box over every
-model instead. The answer is remembered for the pad's device key, beside its chosen layout, with the
-name the pad reports, and names the pad from then on, its layout and labels among it, while it
-reports that name: a board that borrows a pad's ids and names itself is not taken for the pad. A pad
-that reports no ids and no name has no key of its own, so its answer holds only while it is
-connected. An answer naming a model the file no longer holds counts as none. "None of these" stops
-the asking; a button asks again, with what fits as though unanswered, "Not this pad?" for a pad a
-model was found for, and "Which pad is this?" for one answered with none.
+none is settled, the stage says **"Which pad is this?"** under the pad's name, and the Controller
+tab asks it, with up to five of them and "None of these", narrowed by what the tester has seen the
+pad do: of the models that fit, only those with every control beyond a standard pad's it has
+pressed, such as a touchpad's click or a back button. Where more than five fit, and for a pad that
+reports no name and no ids, such as an XInput pad in Chrome on Windows, it asks with a search box
+over every model instead. The answer is remembered for the pad's device key, beside its chosen
+layout, with the name the pad reports, and names the pad from then on, its layout and labels among
+it, while it reports that name: a board that borrows a pad's ids and names itself is not taken for
+the pad. A pad that reports no ids and no name has no key of its own, so its answer holds only while
+it is connected. An answer naming a model the file no longer holds counts as none. "None of these"
+stops the asking; a button asks again, with what fits as though unanswered, "Not this pad?" for a
+pad a model was found for, and "Which pad is this?" for one answered with none.
 
 **Browsers with no standard layout** give a pad only numbered buttons and axes, in an order of
 their own: Firefox on the Mac and Chrome on Android did, in alpha 1. The order is the same for a
@@ -729,8 +729,8 @@ for each such browser, which of its numbered buttons and axes is which control, 
 or from a capture of the pad, and the pad is named and drawn there with nothing asked of the
 player. Recognition says which pad it is, and the record which raw button is which, since that
 differs by browser and OS. A pad no record covers keeps its numbered buttons, pressed and counted
-in the Buttons tab as they are, with a notice that the browser does not say which button is which,
-and that Chrome or Edge on a computer does.
+in the Controller tab as they are, with a notice that the browser does not say which button is
+which, and that Chrome or Edge on a computer does.
 
 The website owns the file, as `web/static/models.json`, committed, so the website builds from its
 own files and offline, and the page fetches it as it loads, whatever pads connect, so the request
@@ -925,8 +925,8 @@ descriptors, at its release v0.7.12 and, for the last two, on its main branch:
 
 What follows for the design:
 
-- **"Presents as", not "is".** The Device tab says, for example, that a board presents as a Razer
-  Panthera, in PlayStation 4 mode, and that it is a GP2040-CE when the name gives it away. The
+- **"Presents as", not "is".** The Controller tab says, for example, that a board presents as a
+  Razer Panthera, in PlayStation 4 mode, and that it is a GP2040-CE when the name gives it away. The
   engine can read the USB name; in Chrome it is usually in `Gamepad.id`.
 - **Layout by hand, remembered per device.** Nothing in a PS4-mode id says the board is leverless,
   so the layout picker (see Controller drawings) matters, and the choice is kept for that
@@ -992,12 +992,12 @@ feature (see Later).
   and Left Alt for south, east, west and north; C and Space for the shoulders; V and X for the
   left and right triggers; 5 and 1 for `back` and `start`; = and − for the stick clicks; 9 for
   `guide`; F2 for `misc1`.
-- **Setting it:** the keyboard's Device tab lists every control with its key and a "Change" button;
-  the next key pressed becomes that control's, taken from any control that had it, and Escape
-  cancels. A key outside `KEY_CODES` is refused with a note. "Clear" leaves a control unmapped, and
-  "Use GP2040-CE's keys" puts the default back. A key shows as its layout's own label where the
-  browser gives one (Chromium's `navigator.keyboard.getLayoutMap()`), otherwise as its code, which
-  is a name like `ShiftLeft`, never translated.
+- **Setting it:** the keyboard's Controller tab lists every control with its key and a "Change"
+  button; the next key pressed becomes that control's, taken from any control that had it, and
+  Escape cancels. A key outside `KEY_CODES` is refused with a note. "Clear" leaves a control
+  unmapped, and "Use GP2040-CE's keys" puts the default back. A key shows as its layout's own label
+  where the browser gives one (Chromium's `navigator.keyboard.getLayoutMap()`), otherwise as its
+  code, which is a name like `ShiftLeft`, never translated.
 - **Storing it:** in local storage, under `padbench.keyboard`, as the map from control id to key
   code, in this browser or the app's web view only. It moves behind the one async store if one
   comes (see Open decisions). A stored key or control this version does not know is dropped.
@@ -1013,24 +1013,25 @@ feature (see Later).
   Standard view, whose source it is (see The screen), and is off on every load and every launch.
   Until how it is offered is settled (see Open decisions), the toggle shows only with the debugging
   details. On, the keyboard is a controller like any other, with its tab, drawing and buttons, and
-  its mapping in its Device tab.
+  its mapping in its Controller tab.
 
 In a browser:
 
 - **The source kind is `keyboard`,** beside `gamepad` and `webhid`: `keydown` and `keyup`, each
   timed by its event's `timeStamp`, which is on the page's clock. Key repeats are ignored.
 - **Only inside a focused test area,** so it never fights keyboard navigation: a box in the
-  keyboard's Device tab, and one beside the SOCD check's steps in the Buttons tab, so the check is
-  played where it is read. A click or Tab focuses either, and the check's Check focuses its own;
-  only one is there at a time. Inside it, a mapped key is the controller's,
-  with `preventDefault`, and every other key does what it always does, so Tab leaves unless it is
-  mapped. **Escape is the exit key:** it takes focus off the area, whatever is mapped. The area says
-  whether it is reading, and how to leave.
+  keyboard's Controller tab, under what it is, which moves beside the SOCD check's steps while the
+  check runs, so the check is played where it is read; there is one at a time. A click or Tab
+  focuses it, and the check's Check focuses it beside the steps; where it has focus when the check
+  ends, focus goes to the check's button, by the results. Inside it, a mapped key is the
+  controller's, with `preventDefault`, and every other key does what it always does, so Tab leaves
+  unless it is mapped. **Escape is the exit key:** it takes focus off the area, whatever is mapped.
+  The area says whether it is reading, and how to leave.
 - **Leaving the area releases every held key** at that time, since their `keyup` will not come
   to it. A gap from that time comes first, so none of those releases times a press, and the time
   until focus comes back is a gap too (`lost: 'all'`): the keys may have moved unseen.
 - Browsers keep a few shortcuts for themselves, such as closing the tab, whatever the page does; the
-  Device tab says so, and the default map, mostly letters and modifiers pressed one at a time,
+  Controller tab says so, and the default map, mostly letters and modifiers pressed one at a time,
   rarely meets them.
 
 In the app:
@@ -1096,7 +1097,7 @@ WebHID instead, report by report, and the screen shows it as a view of its own.
   lives in the Advanced view too: "+" beside Standard | Advanced opens the same picker at once. In
   the Standard view, a pad padbench can decode links to the Advanced view where advanced mode would
   measure what the Gamepad API cannot: "Use advanced mode" on the Chatter, Polling rate and Motion
-  tiles, and in the Timing, Motion and Device tabs (see The screen). It switches to the Advanced
+  tiles, and in the Timing, Motion and Controller tabs (see The screen). It switches to the Advanced
   view, choosing that pad's WebHID reading where there is one, and otherwise opens the picker for
   that pad's model alone, by its vendor and product id.
 - **Remembered afterwards.** On every visit the WebHID source opens the pads
@@ -1104,9 +1105,9 @@ WebHID instead, report by report, and the screen shows it as a view of its own.
   `connect` and `disconnect` for them. The page keeps count of the approved controllers, asking
   again as approvals change, so a click knows at once whether it must open the picker. For some
   devices Chrome forgets the approval when they are unplugged. "Stop advanced mode" in a pad's
-  Device tab calls `HIDDevice.forget()`, so undoing it needs no trip to site settings; with no
-  other pad left in the Advanced view, the Standard view comes back, with the same pad's Gamepad
-  API reading chosen where it can only be that one.
+  Controller tab calls `HIDDevice.forget()`, so undoing it needs no trip to site settings; with no
+  other pad left in the Advanced view, the Standard view comes back, with the same pad's Gamepad API
+  reading chosen where it can only be that one.
 - **What it adds:** every report, so button changes are complete and the report rate is a true
   count; the controls the Gamepad API leaves out, such as the DualSense's Mute; touchpad, motion
   and battery where the pad has them; a raw report view; and writes: rumble, through the output
@@ -1116,14 +1117,13 @@ WebHID instead, report by report, and the screen shows it as a view of its own.
   to choose the older or the newer rumble, and stops a rumble it started when its time is up, when
   the pad goes, and when advanced mode stops.
 - **What the Gamepad API leaves out is said, not drawn.** Chrome's mappings drop some controls a
-  pad has, such as the DualSense's Mute, so the pad's Device tab says in a note that the
-  browser cannot report them, and where advanced mode can: over the connections whose reports
-  carry them without a switch padbench does not yet make, so over USB for a DualSense's Mute,
-  and nowhere for a pad padbench has no decoder for. Nothing is greyed or drawn as dead,
-  which would read as a broken pad. The controls a model has beyond a standard pad's are its
-  record's extras (see Model matching), and those the browser does not declare for it are the
-  ones it leaves out, unless it numbers buttons past the standard ones, which could be them
-  (`web/src/lib/model/unreported.ts`).
+  pad has, such as the DualSense's Mute, so the pad's Controller tab says in a note that the browser
+  cannot report them, and where advanced mode can: over the connections whose reports carry them
+  without a switch padbench does not yet make, so over USB for a DualSense's Mute, and nowhere for a
+  pad padbench has no decoder for. Nothing is greyed or drawn as dead, which would read as a broken
+  pad. The controls a model has beyond a standard pad's are its record's extras (see Model
+  matching), and those the browser does not declare for it are the ones it leaves out, unless it
+  numbers buttons past the standard ones, which could be them (`web/src/lib/model/unreported.ts`).
 - **Every approved controller is opened,** decoded or not: what the pickers could have listed,
   since Chrome's approval can also cover a device's other interfaces, such as a keyboard's. A
   controller padbench has no decoder for yet shows its report rate and its raw reports, with no
@@ -1385,7 +1385,7 @@ widths, and with each source; this section is what it settled.
 - **Keyboard mode's toggle** (see Keyboard source) ends the row of tabs in the Standard view, whose
   source it is, and for now shows only with the debugging details (see Open decisions). On, the
   keyboard is a controller like any other, chosen as it comes, with a tab of its own beside any
-  other's; its key mapping, and in a browser its test area, are in its Device tab.
+  other's; its key mapping, and in a browser its test area, are in its Controller tab.
 - **Standard | Advanced,** on the website, after the tabs at the bar's end: which pads the screen
   shows, the Gamepad API's and the keyboard's or advanced mode's (see WebHID: opt-in advanced
   mode), remembered in this browser. Where the browser has no WebHID, Advanced opens a dialog that
@@ -1409,22 +1409,23 @@ and over the drawing they change (see The stage): only as wide as what it holds,
 stage. Layout, a button with its icon, whose tooltip names how the pad is drawn ("Pad ·
 PlayStation"), opens the choices: each layout, and under them, for a layout that does not print its
 own letters, its label sets as a row of segments. Then Vibrate, only where it can run; where it
-cannot, the pad's Device tab says why ("Through the browser, no rumble; advanced mode can"). Light,
-the light test, joins it the same way once the test exists (see Light test), so until then it is in
-no pad's tools, and the Device tab says so. Vibrate rumbles both motors at 80% for half a second:
-through the Gamepad API where the browser gives the pad an actuator that lists the dual rumble among
-its effects, taking a pad the browser refuses to rumble as one it cannot, and a rumble cut short,
-`preempted`, as played only where padbench's own next one cut it: Safari says the same when the
-pad's haptics fail to start and when another page plays on the pad. In advanced mode and the app it
-rumbles through their writes, for the pads padbench knows how to rumble. Where the browser cannot
-rumble a pad that advanced mode can, as Chrome cannot a DualSense on Windows, the Device tab says
-so. A Bluetooth Sony pad in its reduced mode gets the warning first (see Dialogs), since the write
-switches it, and so does a DualShock 4 in Chrome on Windows until it has rumbled once: Chrome
-rumbles one on Bluetooth by the report that switches it, and the page cannot tell Bluetooth from
-USB, so the warning says "if". A rumble the pad did not take, from Vibrate or after the warning,
-says so in words beside Vibrate, which screen readers are told, and asks again whether it can run: a
-pad the browser refused loses Vibrate, and the words stay to say why it went. On a phone Layout and
-Vibrate keep only their icons, with their names in their tooltips and for screen readers.
+cannot, the pad's Controller tab says why ("Through the browser, no rumble; advanced mode can").
+Light, the light test, joins it the same way once the test exists (see Light test), so until then it
+is in no pad's tools, and the Controller tab says so. Vibrate rumbles both motors at 80% for half a
+second: through the Gamepad API where the browser gives the pad an actuator that lists the dual
+rumble among its effects, taking a pad the browser refuses to rumble as one it cannot, and a rumble
+cut short, `preempted`, as played only where padbench's own next one cut it: Safari says the same
+when the pad's haptics fail to start and when another page plays on the pad. In advanced mode and
+the app it rumbles through their writes, for the pads padbench knows how to rumble. Where the
+browser cannot rumble a pad that advanced mode can, as Chrome cannot a DualSense on Windows, the
+Controller tab says so. A Bluetooth Sony pad in its reduced mode gets the warning first (see
+Dialogs), since the write switches it, and so does a DualShock 4 in Chrome on Windows until it has
+rumbled once: Chrome rumbles one on Bluetooth by the report that switches it, and the page cannot
+tell Bluetooth from USB, so the warning says "if". A rumble the pad did not take, from Vibrate or
+after the warning, says so in words beside Vibrate, which screen readers are told, and asks again
+whether it can run: a pad the browser refused loses Vibrate, and the words stay to say why it went.
+On a phone Layout and Vibrate keep only their icons, with their names in their tooltips and for
+screen readers.
 
 ### The stage
 
@@ -1435,10 +1436,10 @@ Vibrate keep only their icons, with their names in their tooltips and for screen
 - **The chosen pad's name heads the stage:** its model's once recognising it names one (see Model
   matching), or the name it reports, and under it its connection and ids, marked when advanced mode
   reads it, what a copied id presents it as, and "Which pad is this?" where the model is not
-  settled. The name opens the pad's Device tab. Its tools (see Pad tools) are at the heading's end
-  at every width: they are small, and the name gives way to them, its line under it wrapping. In
-  All, each drawing has a heading of its own, its number and its name, which chooses that pad and
-  brings the details panel back, and the stage has none.
+  settled. The name opens the pad's Controller tab, at what the pad is. Its tools (see Pad tools)
+  are at the heading's end at every width: they are small, and the name gives way to them, its line
+  under it wrapping. In All, each drawing has a heading of its own, its number and its name, which
+  chooses that pad and brings the details panel back, and the stage has none.
 - **The drawing** (see Controller drawings), as large as the stage allows, with a **stick
   circle** for each stick of a pad with sticks: on each side of the drawing, or in a row under it,
   each centred under its half with its readouts beside it and the drawing standing on the row,
@@ -1527,7 +1528,8 @@ Four tiles under the drawing, each opening its tab in the details panel:
   which switches to the Advanced view (see WebHID), where WebHID can read the pad, or "Not
   measurable here".
 - **Seen:** how many of the drawn controls have been pressed, and the next few not yet seen, on
-  one line: as many whole as fit. Once every one is seen, only the count ("17 of 17").
+  one line: as many whole as fit. Once every one is seen, only the count ("17 of 17"). It opens
+  the Controller tab at the buttons.
 - **Polling rate,** in Hz, the latest and the highest since the pad connected, labelled by what it
   counts: every report, through advanced mode or the engine; state changes, "not reports", for an
   Xbox pad in the app, since XInput counts only changes. The highest is a rate the pad kept for two
@@ -1536,10 +1538,11 @@ Four tiles under the drawing, each opening its tab in the details panel:
   read the pad, a "Use advanced mode" link in place of any figure; where it cannot, as in Firefox
   and Safari or for an Xbox pad, "Not measurable here", with no figure at all, not even a dash or a
   ~250 Hz guess, and the Windows app as the way to measure it.
-- **Motion:** a small 3D pad turned as the controller is, with pitch, roll and yaw beside it,
-  where the source reads the sensors; where it does not, the same "Use advanced mode" link if
-  WebHID can read the pad, or "Not readable here"; "This pad has no motion sensors" for a pad
-  without them.
+- **Motion:** where the source reads the sensors, a small 3D pad turned as the controller is, with
+  pitch, roll and yaw beside it; in a tile too narrow for both, the pad alone, since it shows the
+  motion at a glance, the angles kept for screen readers. Where it does not, the same "Use advanced
+  mode" link if WebHID can read the pad, or "Not readable here"; "This pad has no motion sensors"
+  for a pad without them.
 
 Polling rate and Motion sit last, side by side, since both are what advanced mode and the app
 add. Where WebHID reads the pad or could, both are tinted with the accent and the rate is in the
@@ -1548,42 +1551,63 @@ plain look, as it is counted from every change the other sources read.
 
 ### Details panel
 
-Its tabs, in order:
+Its tabs, in order, each an icon over its name in small type, as on a phone, so the names fit the
+panel's width in more languages; where the row has no room for them, as a language's long words can
+leave it, the icons alone, each named in its tooltip and for screen readers:
 
-- **Buttons:** every control with its presses ("Not seen" until the first); its chatter, a column
-  left out through the Gamepad API rather than filled with zeros that mean nothing; and each
-  button's shortest press, from a press to its release, both seen, so never one held when the pad
-  connected or across lost input (lost axis rows lose only the triggers'). The shortest press
-  carries no verdict, since a turbo pulse, a direction cut short by SOCD cleaning or a short hop
-  make short presses on purpose, and a short press is not counted as chatter either: every bounce
-  already holds a release under 10 ms, so it would be counted twice. Through the Gamepad API, read
-  once a frame, a press that starts and ends between two readings is missed, and the rest are timed
-  by the browser's own clock, which Chrome on Windows sets at its latest reading rather than at the
-  press. An analog trigger has none, since its press is only how fast it is pulled; one that is a
-  button, as the keyboard's and those of the fight pad, arcade and leverless layouts are, is timed
-  like the rest. From a second up it is in seconds, and no figure wraps, so a row turning bold never
-  grows. The tab is also the screen reader's view of the drawing (see Accessibility). Under it, for
-  a leverless layout, the keyboard, and any pad once it reported a pair together or the check was
-  started for it, **Opposite directions (SOCD)**: what the pad does with left and right, and with up
-  and down, held together: both reported, neutral, last or first pressed wins, or one direction that
-  always wins. Watching alone proves only that both were reported, which is counted while the pad is
-  used and stands until a later check. The rest takes a guided check of eight steps, each holding a
-  direction, adding or letting go of its opposite, and pressing an attack button as a marker. The
-  check is handed a report at a time, once all of its changes are in, since a source hands a
-  report's changes over one by one, the attack buttons before the d-pad: a marker is read with the
-  directions its report brought, and one direction swapped for the other in a report is never both.
-  A step counts only if its first direction was pressed alone before it, reported on its own
-  straight after neither or both, and the other not since, and each step that adds is followed by
-  one that lets go of the first and keeps the other, which reads the other alone on every board if
-  the player held it, so a direction never added is caught; both still reported there asks for the
-  first to be let go. One let go too early cannot be caught, so any result but both reported and
-  neutral is said to be read as the player held them. The check runs only while its block shows:
-  leaving the tab or hiding the panel stops it. A screen reader hears each step, why a press did not
-  count, even the same reason again, and the results from one live region that is always there, and
-  the block's one button keeps focus as it turns from Check to Stop checking and back. Neutral comes
-  with a note that where a pad, or the way it is read, cannot report both at once, as a hat cannot
-  (the DualSense's d-pad, Chrome's and Firefox's hat conversion, Apple's GameController), neither is
-  what a game receives too. Results last for the connection.
+- **Controller:** the pad itself, one part under another, in this order. The pad's name on the stage
+  opens it at the top, and the Seen tile at the buttons.
+  - **What it is:** its model, or failing one its maker, where its ids are its own, and its family;
+    what it presents as, and in which mode; connection, ids, lights, battery, and which source reads
+    it; "Which pad is this?" or "Not this pad?" (see Model matching); its spec sheet, with Load
+    specs (see Spec sheets), or "No specs yet · Tell us", which opens Feedback with its controller
+    category ticked; and why Vibrate is not in the pad tools, where it cannot run, and why there is
+    no light test yet (see Pad tools). For the keyboard, its test area and key mapping follow (see
+    Keyboard source).
+  - **Buttons:** every control with its presses ("Not seen" until the first); its chatter, a column
+    left out through the Gamepad API rather than filled with zeros that mean nothing; and each
+    button's shortest press, from a press to its release, both seen, so never one held when the pad
+    connected or across lost input (lost axis rows lose only the triggers'). The shortest press
+    carries no verdict, since a turbo pulse, a direction cut short by SOCD cleaning or a short hop
+    make short presses on purpose, and a short press is not counted as chatter either: every bounce
+    already holds a release under 10 ms, so it would be counted twice. Through the Gamepad API, read
+    once a frame, a press that starts and ends between two readings is missed, and the rest are
+    timed by the browser's own clock, which Chrome on Windows sets at its latest reading rather than
+    at the press. An analog trigger has none, since its press is only how fast it is pulled; one
+    that is a button, as the keyboard's and those of the fight pad, arcade and leverless layouts
+    are, is timed like the rest. From a second up it is in seconds, and no figure wraps, so a row
+    turning bold never grows. It is also the screen reader's view of the drawing (see
+    Accessibility).
+  - **Opposite directions (SOCD),** for a leverless layout, the keyboard, and any pad once it
+    reported a pair together or the check was started for it: what the pad does with left and right,
+    and with up and down, held together: both reported, neutral, last or first pressed wins, or one
+    direction that always wins. Watching alone proves only that both were reported, which is counted
+    while the pad is used and stands until a later check. The rest takes a guided check of eight
+    steps, each holding a direction, adding or letting go of its opposite, and pressing an attack
+    button as a marker. The check is handed a report at a time, once all of its changes are in,
+    since a source hands a report's changes over one by one, the attack buttons before the d-pad: a
+    marker is read with the directions its report brought, and one direction swapped for the other
+    in a report is never both. A step counts only if its first direction was pressed alone before
+    it, reported on its own straight after neither or both, and the other not since, and each step
+    that adds is followed by one that lets go of the first and keeps the other, which reads the
+    other alone on every board if the player held it, so a direction never added is caught; both
+    still reported there asks for the first to be let go. One let go too early cannot be caught, so
+    any result but both reported and neutral is said to be read as the player held them. The check
+    runs only while its block shows: leaving the tab or hiding the panel stops it. A screen reader
+    hears each step, why a press did not count, even the same reason again, and the results from one
+    live region that is always there, and the block's one button keeps focus as it turns from Check
+    to Stop checking and back. The keyboard's test area moves into the block while the check runs
+    (see Keyboard source). Neutral comes with a note that where a pad, or the way it is read, cannot
+    report both at once, as a hat cannot (the DualSense's d-pad, Chrome's and Firefox's hat
+    conversion, Apple's GameController), neither is what a game receives too. Results last for the
+    connection. Any other pad with a d-pad has a line of what is known in its place, with Check,
+    which starts the check, turns the line into the block and takes focus there, since a board that
+    presents as an Xbox pad looks like one until it is checked; a lever or a rocker d-pad cannot
+    press both.
+  - **Advanced mode:** what advanced mode and the pad's source measure: the report rate, the raw
+    reports and the guided capture; the controls the Gamepad API leaves out, and where advanced mode
+    reads them; for a pad read through WebHID, Stop advanced mode; and for one the Gamepad API reads
+    that WebHID could, the way to the Advanced view (see WebHID).
 - **Timing:** the polling rate, with the average interval, and from the latest 2,000 intervals
   between reports the median, jitter (p99 − median), the longest gap and a histogram; why padbench
   shows no latency figure; and every chatter bounce, or through the Gamepad API why chatter is not
@@ -1604,14 +1628,6 @@ Its tabs, in order:
   range growing and shrinking in steps with what it shows (±90 to ±2,000 °/s, ±2 to ±16 g);
   then the tilt with Recentre, the values now, and the gyro's drift at rest. The Motion tile
   keeps the small 3D pad with pitch, roll and yaw.
-- **Device:** what the pad is (its model, or failing one its maker, where its ids are its own,
-  and its family; what it presents as, and in which mode; connection, ids, lights, battery, and
-  which source reads it), with
-  "Which pad is this?" or "Not this pad?" (see Model matching); its spec sheet, with Load specs
-  (see Spec sheets), or "No specs yet · Tell us", which opens Feedback with its controller category
-  ticked; and the tests: why Vibrate is not in the pad tools, where it cannot run, and why there is
-  no light test yet (see Pad tools), and, for any pad with a d-pad, what it does with opposite
-  directions, with the way to the SOCD check in the Buttons tab, which takes focus there.
 - **Debug,** only after A B X Y Y B A (see Hidden things).
 
 ### Status bar
@@ -1919,12 +1935,12 @@ rest of the tester (see Milestones).
 
 ### Accessibility
 
-The target is WCAG 2.2 AA. The Buttons tab's table of controls, with their presses, chatter and
-shortest presses, serves screen readers in place of the drawing, the pressed state has a cue that is not colour (a filled,
-bold row that says "pressed" in words), and forced-colors mode (Windows' contrast themes) is
-checked by a Playwright test: a pressed control is in the system's Highlight in the drawing and
-the table, the chosen mode is highlighted, and the cut cards, whose outlines are backgrounds the
-system drops, get real borders.
+The target is WCAG 2.2 AA. The Controller tab's table of controls, with their presses, chatter and
+shortest presses, serves screen readers in place of the drawing, the pressed state has a cue that is
+not colour (a filled, bold row that says "pressed" in words), and forced-colors mode (Windows'
+contrast themes) is checked by a Playwright test: a pressed control is in the system's Highlight in
+the drawing and the table, the chosen mode is highlighted, and the cut cards, whose outlines are
+backgrounds the system drops, get real borders.
 
 ## Performance
 
@@ -2416,9 +2432,9 @@ DualSense. See WebHID: opt-in advanced mode.
       the user presses a button on the one they approved; until then Compare is not offered for
       them.
 - [ ] Touchpad, motion and battery where The screen shows them: the Motion tile and tab with the 3D
-      pad, and the connection and battery on the drawing and in the Device tab; motion calibrated
-      from the DualSense's feature report 0x05, read with the switch over Bluetooth and on opening
-      over USB.
+      pad, and the connection and battery on the drawing and in the Controller tab; motion
+      calibrated from the DualSense's feature report 0x05, read with the switch over Bluetooth and
+      on opening over USB.
 - [ ] Generic HID pads through their report descriptors, in WebHID and the engine, tested with
       the GP2040-CE board in its Generic HID mode.
 - [ ] The DualShock 4 and the Switch Pro Controller, in WebHID and the engine, tested first with
@@ -2472,7 +2488,7 @@ DualSense. See WebHID: opt-in advanced mode.
       `web/static/`, from `shared/brand/logo.svg`, with the 16-pixel sizes from `logo-16.svg`.
       Everything it writes is committed, so the app and the website each build from their own
       files.
-- [x] The accessible controls table in the Buttons tab, a pressed state that does not rely on
+- [x] The accessible controls table in the Controller tab, a pressed state that does not rely on
       colour, and a forced-colors check.
 
 ### 8. Device recognition and the tester: beta 1
@@ -2509,7 +2525,7 @@ keeps up with every step, tested locally and not released.
       axis's lowest and highest marked in the Sticks tab.
 - [x] The rest of sf6-input-check's tester: the SOCD check and each button's shortest press (see
       Details panel). Its count of inputs seen is left out: it counted different things on each
-      source, and the Buttons tab's presses and the Seen tile already show the pad is read.
+      source, and the Controller tab's presses and the Seen tile already show the pad is read.
 - [x] The motion check (see Hidden things).
 - [x] A steady axes readout (see Layout): the dots follow every sample, the numbers change at
       most ten times a second, and a stick within its drift and three times its typical wander
@@ -2523,13 +2539,17 @@ keeps up with every step, tested locally and not released.
 - [x] The stage headed by the chosen pad's name, with its connection, ids and "Which pad is
       this?" under it and its tools at the end, over four tiles; tabs only for several
       controllers, by number and brand; All without the details; and Vibrate only where it can
-      run, with the reason, and the light test's, in the Device tab (see The screen).
+      run, with the reason, and the light test's, in the Controller tab (see The screen).
 - [x] Standard and Advanced views, picked by one control in the top bar and remembered: each shows
       one source, so a pad never shows twice; Advanced opens the picker until a pad is approved,
       or where the browser has no WebHID a dialog, and its empty view offers to add one; the
       tiles link to it. What is shown follows input, a press or a stick or trigger past a quarter
       of its travel, unless the chosen pad was used in the last two seconds, and never goes into
       All (see Top bar and WebHID).
+- [x] One Controller tab for what the pad is, its buttons, opposite directions and advanced mode,
+      which the pad's name and the Seen tile open at their parts; the details' tabs as icons over
+      their names, the icons alone where the names have no room; and a narrow Motion tile that keeps
+      the turning pad over the angles (see Details panel and Tiles).
 - [x] The budget test (see Performance): no long task over 50 ms, and padbench's own main-thread
       work under 4 ms a frame, while a fast pad streams in with each tab that draws open.
 - [ ] **With pads in hand,** what the tests check only against fakes: in Chrome on Windows, a
@@ -2723,7 +2743,7 @@ any other.
 - **How keyboard mode is offered:** its toggle is hidden with the debugging details for now. A
   keyboard read as a controller suits leverless boards in keyboard mode and people testing their
   bindings, but in the tabs it sits beside the pads as if it were one, and a stray key press on a
-  page that follows presses would choose it. Where it belongs (a tab of its own, the Device tab,
+  page that follows presses would choose it. Where it belongs (a tab of its own, the Controller tab,
   or a page of its own), and what starts it, is still to decide.
 - **The admin page's reach** (milestone 12): pull requests only, or also a small set of live
   overrides, such as a name, served by the Worker between releases, which the website would read

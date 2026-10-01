@@ -493,7 +493,7 @@ test('an XInput pad read through the engine shows its rate as state changes', as
   // The Polling rate tile says what XInput counts: state changes, not reports.
   const tile = page.locator('[data-tile="rate"]');
   await expect(tile).toContainText('Counting…');
-  await openTab(page, 'Device');
+  await openTab(page, 'Controller');
   const card = page.locator('article.controller');
   await expect(card.locator('[data-rate]')).toHaveText('State changes: counting…');
   await page.evaluate(() => (window as unknown as Fakes).fakeEngine.rate(212, 'state_changes'));
@@ -513,7 +513,7 @@ test("a DualSense read by the engine's HID reader shows its bus, rate and raw re
   await page.goto('/');
   // Its connection and battery below the drawing, and full at 9 of 10.
   await expect(page.locator('.stage .pad-status')).toHaveText(/USB\s*90%/);
-  await openTab(page, 'Device');
+  await openTab(page, 'Controller');
   const card = page
     .locator('article.controller')
     .filter({ has: page.getByRole('heading', { name: 'DualSense Wireless Controller' }) });
@@ -1091,13 +1091,13 @@ test('Vibrate rumbles a pad the engine can, and warns before switching a Bluetoo
   await expect(failed(page)).toBeEmpty();
   await expect(vibrate(page)).not.toHaveAttribute('aria-describedby');
 
-  // One whose engine cannot rumble it has no Vibrate, and its Device tab says why.
+  // One whose engine cannot rumble it has no Vibrate, and its Controller tab says why.
   const plain = await context.newPage();
   await fakeEngine(plain, rumbling(xinputDevice(), 'none'));
   await waitForEngine(plain);
   await expect(plain.getByRole('button', { name: 'Layout', exact: true })).toBeVisible();
   await expect(vibrate(plain)).toHaveCount(0);
-  await openTab(plain, 'Device');
+  await openTab(plain, 'Controller');
   await expect(plain.locator('article.controller [data-no-vibrate]')).toHaveText(
     'PadBench cannot rumble this controller yet'
   );
@@ -1271,9 +1271,9 @@ test('through the Gamepad API, chatter is not counted, and says where it can be'
   }
   await expect(chatter).not.toContainText('None so far');
   await expect(chatter.locator('.big')).toHaveCount(0);
-  // The Buttons tab has no Chatter column, and the Timing tab says why. Its note says a press
+  // The Controller tab's buttons have no Chatter column, and the Timing tab says why. Its note says a press
   // between two of the page's readings is missed.
-  await openTab(page, 'Buttons');
+  await openTab(page, 'Controller');
   await expect(page.locator('table.buttons thead th')).toHaveText([
     'Control',
     'Presses',
@@ -1296,8 +1296,9 @@ test('through the Gamepad API, chatter is not counted, and says where it can be'
 test('the SOCD check reads a board that cleans a pair to neither, and play that reports both', async ({
   page
 }) => {
-  // A GP2040-CE board in XInput mode looks like an Xbox pad, so the check is reached from the
-  // Device tab. The test is the board: set to Neutral, it reports neither of a pair held together.
+  // A GP2040-CE board in XInput mode looks like an Xbox pad, so the check is reached from a line
+  // of what is known. The test is the board: set to Neutral, it reports neither of a pair held
+  // together.
   await fakeEngine(page);
   await waitForEngine(page);
   const ids = (xinputDevice().buttons as { id: string }[]).map((button) => button.id);
@@ -1314,9 +1315,8 @@ test('the SOCD check reads a board that cleans a pair to neither, and play that 
     await expect(step).not.toHaveText(before!);
   };
 
-  await openTab(page, 'Buttons');
+  await openTab(page, 'Controller');
   await expect(page.locator('#socd')).toHaveCount(0);
-  await openTab(page, 'Device');
   await expect(page.locator('[data-socd-summary]')).toHaveText(
     'Left + right: Not checked · Up + down: Not checked'
   );
@@ -1331,10 +1331,13 @@ test('the SOCD check reads a board that cleans a pair to neither, and play that 
     }).observe(document.body, { subtree: true, childList: true, characterData: true });
   });
   const held = () => page.evaluate(() => (window as unknown as { held: string[] }).held);
-  await page.getByRole('button', { name: 'Check in the Buttons tab' }).click();
-  await expect(page.getByRole('tab', { name: 'Buttons' })).toHaveAttribute('aria-selected', 'true');
+  await page
+    .getByRole('region', { name: 'Opposite directions (SOCD)' })
+    .getByRole('button', { name: 'Check', exact: true })
+    .click();
   await expect(step).toContainText('Hold left, add right');
-  // Focus comes to the check, and its first step is said: the region comes empty, then holds it.
+  // The line turns into the check's block. Focus comes to the check, and its first step is said:
+  // the region comes empty, then holds it.
   await expect(page.getByRole('heading', { name: 'Opposite directions (SOCD)' })).toBeFocused();
   const live = page.locator('#socd [aria-live="polite"]');
   await expect(live).toContainText('Step 1 of 8 Hold left, add right');
@@ -1342,8 +1345,8 @@ test('the SOCD check reads a board that cleans a pair to neither, and play that 
 
   // The check stops when its tab is left, and when the panel is hidden, and the one button keeps
   // focus as it turns.
-  await openTab(page, 'Device');
-  await openTab(page, 'Buttons');
+  await openTab(page, 'Timing');
+  await openTab(page, 'Controller');
   await expect(step).toHaveCount(0);
   const toggle = page.locator('#socd button');
   await toggle.click();
@@ -1408,10 +1411,14 @@ test('the SOCD check reads a board that cleans a pair to neither, and play that 
   await expect(results.locator('[data-socd="horizontal"]')).toHaveText(
     'Both reported while you played (1)'
   );
-  await openTab(page, 'Device');
-  await expect(page.locator('[data-socd-summary]')).toHaveText(
-    'Left + right: Both reported while you played (1) · Up + down: Neutral: neither'
+  await expect(results.locator('[data-socd="vertical"]')).toHaveText('Neutral: neither');
+  // The block stays once the check was started, in place of the line it turned from.
+  await openTab(page, 'Timing');
+  await openTab(page, 'Controller');
+  await expect(results.locator('[data-socd="horizontal"]')).toHaveText(
+    'Both reported while you played (1)'
   );
+  await expect(page.locator('[data-socd-summary]')).toHaveCount(0);
 });
 
 test('the Motion tile tilts with a DualSense read by the engine, and says why it cannot elsewhere', async ({
@@ -1432,18 +1439,6 @@ test('the Motion tile tilts with a DualSense read by the engine, and says why it
     )
   );
   await expect(tile).toContainText(/Pitch\s*0\.0°\s*Roll\s*0\.0°/);
-  // The angles stay inside the tile, however narrow it is.
-  for (const width of [1366, 1024]) {
-    await page.setViewportSize({ width, height: 768 });
-    const [inside, angles] = await Promise.all([
-      tile.boundingBox(),
-      tile.locator('.angles').boundingBox()
-    ]);
-    expect(angles!.x + angles!.width).toBeLessThanOrEqual(inside!.x + inside!.width);
-  }
-  await page.setViewportSize({ width: 1280, height: 720 });
-
-  // The 3D pad beside the angles, and a larger one in the Motion tab, each drawn.
   const inked = (selector: string) =>
     page.evaluate((selector) => {
       const canvas = document.querySelector<HTMLCanvasElement>(selector);
@@ -1453,7 +1448,21 @@ test('the Motion tile tilts with a DualSense read by the engine, and says why it
       for (let i = 3; i < pixels.length; i += 4) if (pixels[i] > 0) count++;
       return count;
     }, selector);
-  await expect.poll(() => inked('[data-tile="motion"] [data-pad3d]')).toBeGreaterThan(200);
+  // The angles stay inside the tile, however narrow it is. Where it is too narrow for both, the
+  // pad stays, drawn, and the angles are kept for screen readers alone.
+  const angles = tile.locator('.angles');
+  for (const width of [1366, 1024]) {
+    await page.setViewportSize({ width, height: 768 });
+    const [inside, box] = await Promise.all([tile.boundingBox(), angles.boundingBox()]);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(inside!.x + inside!.width);
+    await expect.poll(() => inked('[data-tile="motion"] [data-pad3d]')).toBeGreaterThan(200);
+  }
+  expect((await angles.boundingBox())!.width).toBeLessThanOrEqual(1);
+  await expect(angles).toContainText(/Pitch\s*0\.0°/);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  expect((await angles.boundingBox())!.width).toBeGreaterThan(40);
+
+  // The 3D pad beside the angles, and a larger one in the Motion tab, each drawn.
   await tile.getByRole('button', { name: 'Motion' }).click();
   await expect.poll(() => inked('#details-tab [data-pad3d]')).toBeGreaterThan(2000);
 
@@ -1589,6 +1598,6 @@ test("the Timing tab asks the engine for a pad's full stream, and shows the time
   ).toBeVisible();
 
   // Another tab gives the thinned stream back.
-  await openTab(page, 'Buttons');
+  await openTab(page, 'Controller');
   await expect.poll(asked).toEqual(['full', 'thinned']);
 });
