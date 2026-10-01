@@ -453,7 +453,7 @@ test('a notice says how long the browser passed on nothing while the tab was hid
   await visibility('visible');
   const notice = page.locator('[data-notice="hidden"]');
   await expect(notice).toContainText(
-    'While this tab was hidden, the browser passed on no controller input for 1 second'
+    'While this tab was hidden, minimised or covered, the browser passed on no controller input for 1 second'
   );
 
   // Its X dismisses it, and the next notice shows.

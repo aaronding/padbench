@@ -118,32 +118,66 @@ test('the press that reveals a pad counts like any other', async ({ page }) => {
   await expect(page.locator('[data-tile="seen"]')).toContainText(/^Seen\s*1 of/);
 });
 
-test("Safari's pad is named without its profile, and timed by its timestamps", async ({ page }) => {
-  await fakeBrowser(page, 'safari', 'DualSense Wireless Controller Extended Gamepad');
-  const pad = fake(page);
-  await pad.reveal([]);
-  await pad.tilt(0, 0.2);
-  // The whole name, with nothing of the profile left after it.
-  await expect(page.locator('article.controller h2')).toHaveText('DualSense Wireless Controller');
+test.describe('in Safari', () => {
+  test.use({
+    userAgent:
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15'
+  });
 
-  // A few stamps far enough apart tell the unit, seconds, and the offset.
-  for (let i = 0; i < 4; i++) {
-    await page.waitForTimeout(60);
-    await pad.tilt(0, 0.2 + i / 100);
-  }
-  // A press, and its release stamped 12.3 ms after it, though the page reads it 200 ms later.
-  await pad.press(0, true);
-  const pressed = await pad.stampedAt();
-  await page.waitForTimeout(200);
-  await page.evaluate((at) => {
-    const fake = (window as unknown as { fakeBrowser: FakeBrowser }).fakeBrowser;
-    const pad = navigator.getGamepads()[0]!;
-    (pad.buttons as unknown as { pressed: boolean; value: number }[])[0] = {
-      pressed: false,
-      value: 0
-    };
-    fake.stampAt(at + 12.3);
-  }, pressed);
-  await page.getByRole('tab', { name: 'Buttons', exact: true }).click();
-  await expect(page.locator('tr[data-control="south"] [data-shortest]')).toHaveText('12 ms');
+  test("Safari's pad is named without its profile, and timed by its timestamps", async ({
+    page
+  }) => {
+    await fakeBrowser(page, 'safari', 'DualSense Wireless Controller Extended Gamepad');
+    const pad = fake(page);
+    await pad.reveal([]);
+    await pad.tilt(0, 0.2);
+    // The whole name, with nothing of the profile left after it.
+    await expect(page.locator('article.controller h2')).toHaveText('DualSense Wireless Controller');
+
+    // A few stamps far enough apart tell the unit, seconds, and the offset.
+    for (let i = 0; i < 4; i++) {
+      await page.waitForTimeout(60);
+      await pad.tilt(0, 0.2 + i / 100);
+    }
+    // A press, and its release stamped 12.3 ms after it, though the page reads it 200 ms later.
+    await pad.press(0, true);
+    const pressed = await pad.stampedAt();
+    await page.waitForTimeout(200);
+    await page.evaluate((at) => {
+      const fake = (window as unknown as { fakeBrowser: FakeBrowser }).fakeBrowser;
+      const pad = navigator.getGamepads()[0]!;
+      (pad.buttons as unknown as { pressed: boolean; value: number }[])[0] = {
+        pressed: false,
+        value: 0
+      };
+      fake.stampAt(at + 12.3);
+    }, pressed);
+    await page.getByRole('tab', { name: 'Buttons', exact: true }).click();
+    await expect(page.locator('tr[data-control="south"] [data-shortest]')).toHaveText('12 ms');
+  });
+
+  test('a notice says how long Safari passed on nothing while its window was not in front', async ({
+    page
+  }) => {
+    await fakeBrowser(page, 'safari', 'DualSense Wireless Controller Extended Gamepad');
+    const pad = fake(page);
+    await pad.reveal([0]);
+    await expect(
+      page.getByRole('heading', { name: 'DualSense Wireless Controller' })
+    ).toBeVisible();
+    const focus = (focused: boolean) =>
+      page.evaluate((focused) => {
+        document.hasFocus = () => focused;
+        window.dispatchEvent(new Event(focused ? 'focus' : 'blur'));
+      }, focused);
+
+    // Another window in front for over a second: said once it is back in front.
+    await focus(false);
+    await page.waitForTimeout(1_200);
+    await focus(true);
+    const notice = page.locator('[data-notice="hidden"]');
+    await expect(notice).toContainText(
+      'While this window was not in front, the browser passed on no controller input for 1 second'
+    );
+  });
 });

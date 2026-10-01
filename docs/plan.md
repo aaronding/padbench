@@ -525,7 +525,8 @@ them.
    - **Gaps:** when input went missing (an engine queue dropped axis rows, lines were lost on the
      way, or the browser stopped reporting while the tab was hidden), the source says from when to
      when, whether button changes may be among what was lost, so no panel bridges it silently, and
-     why where it knows: a hidden tab, which the stage then says (see The stage).
+     why where it knows: a hidden tab, or in WebKit a window not in front, which the stage then
+     says (see The stage).
 3. **Measurements:** the report rate with its kind, and the window it covers.
 4. **Commands** from the UI to the source: rumble, the light test, keyboard capture on and off.
 
@@ -558,7 +559,11 @@ as whether it can rumble, is answered from the latest read, a frame's or a `game
 event's, since Chrome can fire that event inside `getGamepads()`, which must not happen inside a
 reactive read; only a rumble itself asks the browser afresh. Safari fires `gamepadconnected` again
 for a pad a page already reads when another of its windows first sees it, with the very object the
-page reads, which is the same connection.
+page reads, which is the same connection. Chrome and Firefox keep reading a page whose window is not
+in front. WebKit, Safari's and WebKitGTK's alike, hands input only to the page in the window in
+front, so there the time out of front is lost as a hidden page's is, and counted as a gap once the
+page is back. WebKit resends nothing then, so its pads read as they were until their next input,
+which the gap keeps from being timed against what came before.
 
 Each browser writes `Gamepad.id` its own way, and the source reads the name and ids from every form.
 Chrome writes `Name (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)`, cut to 127 characters, which can
@@ -1431,14 +1436,14 @@ screen readers.
 - **Notices,** at the foot of the stage, one at a time, the most important first: in the app,
   "Keyboard capture is on" (see Keyboard source), which stays as long as capture does, with the
   button that turns it off; how long the browser passed on no input from a pad shown while its tab
-  was hidden for a second or more, so nothing pressed then is counted, with the advice to keep the
-  tab in view, until its X dismisses it; a layout that may be drawn wrong ("Drawn as a pad with Xbox
-  labels. Not right?"); advanced mode, for a pad WebHID can read in this browser; then the Windows
-  app, where the browser falls short for this very pad: an Xbox pad, or any pad in a browser without
-  WebHID. "+n more" says others wait, and "Not now" hides any but the first, remembered in local
-  storage. "Not now" is an X at the far end of the message's line, named "Not now" for screen
-  readers; the action to take sits under the message, at its start, so one is never pressed for the
-  other.
+  was hidden, minimised or covered for a second or more, or in WebKit its window was not in front,
+  so nothing pressed then is counted, with the advice to keep the tab in view, until its X dismisses
+  it; a layout that may be drawn wrong ("Drawn as a pad with Xbox labels. Not right?"); advanced
+  mode, for a pad WebHID can read in this browser; then the Windows app, where the browser falls
+  short for this very pad: an Xbox pad, or any pad in a browser without WebHID. "+n more" says
+  others wait, and "Not now" hides any but the first, remembered in local storage. "Not now" is an X
+  at the far end of the message's line, named "Not now" for screen readers; the action to take sits
+  under the message, at its start, so one is never pressed for the other.
 - **Cut corners** mark the stage's cards, the tiles and the notices, as they do the dialogs: the
   top's start and the bottom's end are cut, drawn on the card's pseudo-elements. Controls take
   them too, smaller: buttons and dropdowns a 6-pixel cut, and the bottom bar's small controls a

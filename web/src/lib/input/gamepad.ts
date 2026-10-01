@@ -312,6 +312,11 @@ export class GamepadSource implements InputSource {
   #latest: readonly (Gamepad | null)[] = [];
   /** When the page was hidden: the browser stops animation frames, so input is not read. */
   #hiddenAt: Micros | undefined;
+  /** Whether pads are read through WebKit, which hands input only to the page in the window in
+   * front, Safari's and WebKitGTK's alike. */
+  #webkit = false;
+  /** In WebKit, since when input has not reached the page, hidden or out of front, and why. */
+  #away: { from: Micros; cause: 'hidden' | 'unfocused' } | undefined;
   readonly #clock = new GamepadClock();
   readonly #frames = new FrameIntervals();
   /** How often, at best, the browser hands over a pad's state. */
@@ -337,6 +342,8 @@ export class GamepadSource implements InputSource {
     window.addEventListener('gamepadconnected', this.#onConnected);
     window.addEventListener('gamepaddisconnected', this.#onDisconnected);
     document.addEventListener('visibilitychange', this.#onVisibility);
+    window.addEventListener('blur', this.#onFocus);
+    window.addEventListener('focus', this.#onFocus);
     sink.status('gamepad', 'live');
     this.#poll();
   }
@@ -348,6 +355,8 @@ export class GamepadSource implements InputSource {
     window.removeEventListener('gamepadconnected', this.#onConnected);
     window.removeEventListener('gamepaddisconnected', this.#onDisconnected);
     document.removeEventListener('visibilitychange', this.#onVisibility);
+    window.removeEventListener('blur', this.#onFocus);
+    window.removeEventListener('focus', this.#onFocus);
     const t = now();
     for (const pad of this.#pads.values()) this.#disconnect(pad, t);
   }
@@ -383,6 +392,10 @@ export class GamepadSource implements InputSource {
 
   #onVisibility = (): void => {
     const t = now();
+    if (this.#webkit) {
+      this.#awayOrBack(t, 'hidden');
+      return;
+    }
     if (document.visibilityState === 'hidden') {
       this.#hiddenAt ??= t;
       return;
@@ -394,6 +407,32 @@ export class GamepadSource implements InputSource {
       this.#sink!.gap({ device: pad.id, from, to: t, lost: 'all', cause: 'hidden' });
     }
   };
+
+  /** WebKit hands input only to the page in the window in front; other browsers keep reading. */
+  #onFocus = (): void => {
+    if (this.#webkit) this.#awayOrBack(now(), 'unfocused');
+  };
+
+  /**
+   * In WebKit: notes when input stopped reaching the page, hidden or out of front, and once it is
+   * back, counts the time away as a gap. WebKit resends nothing on the page's return, so its pads
+   * read as they were until their next input, which a gap keeps from being timed against what
+   * came before.
+   */
+  #awayOrBack(t: Micros, cause: 'hidden' | 'unfocused'): void {
+    const back = document.visibilityState !== 'hidden' && (document.hasFocus?.() ?? true);
+    if (!back) {
+      if (!this.#away) this.#away = { from: t, cause };
+      else if (cause === 'hidden') this.#away.cause = 'hidden';
+      return;
+    }
+    const away = this.#away;
+    if (!away) return;
+    this.#away = undefined;
+    for (const pad of this.#pads.values()) {
+      this.#sink!.gap({ device: pad.id, from: away.from, to: t, lost: 'all', cause: away.cause });
+    }
+  }
 
   #poll = (time?: number): void => {
     if (this.#stopped) return;
@@ -481,6 +520,7 @@ export class GamepadSource implements InputSource {
     const identity = parseGamepadId(gamepad.id, { webkit: webkit === 'apple' });
     // WebKit is told apart only by its pads.
     if (webkit) {
+      this.#webkit = true;
       this.#browserUs = browserReadsUs(webkit);
       this.#intervalUs = Math.max(this.#intervalUs, this.#browserUs);
     }

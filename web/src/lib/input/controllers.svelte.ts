@@ -110,9 +110,10 @@ export class Controller {
   touch: readonly number[] | undefined = $state.raw();
   motion: readonly number[] | undefined = $state.raw();
   battery: BatteryState | undefined = $state.raw();
-  /** The latest time the page was hidden for long enough to say so, while the browser stopped
-   * reporting this pad, until its notice is dismissed (screen/Notices.svelte). */
-  hidden: { from: Micros; to: Micros } | undefined = $state.raw();
+  /** The latest time the page was hidden, or out of focus where that stops the browser too, for
+   * long enough to say so, while the browser stopped reporting this pad, until its notice is
+   * dismissed (screen/Notices.svelte). */
+  hidden: { from: Micros; to: Micros; cause: 'hidden' | 'unfocused' } | undefined = $state.raw();
   /** The latest report of each report id, as the device sent it, from a source that sees them.
    * Not reactive: the raw report view reads it on its own frame. */
   // eslint-disable-next-line svelte/prefer-svelte-reactivity
@@ -610,14 +611,14 @@ export class Controllers implements InputSink {
     }
   }
 
-  // After a gap the next state cannot be read against the old one. One the hidden page caused is
-  // said on the stage, since what was pressed then is not counted.
+  // After a gap the next state cannot be read against the old one. One a hidden page, or one out
+  // of focus, caused is said on the stage, since what was pressed then is not counted.
   gap(gap: InputGap): void {
     const controller = this.#byId.get(gap.device);
     if (!controller) return;
     controller.lose(gap.lost);
-    if (gap.cause === 'hidden' && gap.to - gap.from >= HIDDEN_NOTICE_US) {
-      controller.hidden = { from: gap.from, to: gap.to };
+    if (gap.cause && gap.to - gap.from >= HIDDEN_NOTICE_US) {
+      controller.hidden = { from: gap.from, to: gap.to, cause: gap.cause };
     }
   }
 

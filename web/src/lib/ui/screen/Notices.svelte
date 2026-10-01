@@ -3,8 +3,9 @@
   important first:
     - in the app, "Keyboard capture is on", for as long as capture is, with the button that turns
       it off; nothing can hide it. Where the engine refused to start capture, a line says so;
-    - how long the browser passed on nothing from a pad shown while the page was hidden, so what
-      was pressed then is not counted, until its X dismisses it;
+    - how long the browser passed on nothing from a pad shown while the page was hidden, or, in
+      WebKit, its window not in front, so what was pressed then is not counted, until its X
+      dismisses it;
     - a layout that may be drawn wrong: a pad nobody chose a drawing for, which padbench cannot
       place from its model, its ids, its name or its family, with the button that goes to the
       layout picker;
@@ -39,9 +40,10 @@
 
   const chosen = $derived(controllers.devices.find((c) => c.info.id === screen.chosen));
 
-  /** The latest time the page was hidden while the browser stopped reporting a pad shown. */
+  /** The latest time the page was hidden, or out of focus, while the browser stopped reporting a
+   * pad shown. */
   const hidden = $derived.by(() => {
-    let latest: { from: Micros; to: Micros } | undefined;
+    let latest: { from: Micros; to: Micros; cause: 'hidden' | 'unfocused' } | undefined;
     for (const controller of screen.all ? controllers.devices : chosen ? [chosen] : []) {
       const { hidden } = controller;
       if (hidden && (!latest || hidden.to > latest.to)) latest = hidden;
@@ -116,7 +118,11 @@
     {:else if first === 'failed'}
       <p class="message">{m.keyboard_capture_failed()}</p>
     {:else if first === 'hidden' && hidden}
-      <p class="message">{m.notice_hidden({ time: duration(hidden.to - hidden.from) })}</p>
+      <p class="message">
+        {(hidden.cause === 'hidden' ? m.notice_hidden : m.notice_unfocused)({
+          time: duration(hidden.to - hidden.from)
+        })}
+      </p>
       <button
         type="button"
         class="icon-button not-now"
