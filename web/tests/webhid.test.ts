@@ -333,21 +333,24 @@ test('Advanced opens the picker until a pad is approved, then switches, and is r
   await hid.report(DUALSENSE, 1, usbReport());
   await expect(tab(page, DUALSENSE, 'WebHID')).toBeVisible();
   await expect(tab(page, DUALSENSE, 'Gamepad API')).toHaveCount(0);
-  // Adding another lives in the Advanced view, in "+".
-  await page.getByRole('button', { name: 'More', exact: true }).click();
-  await expect(
-    page.getByRole('button', { name: 'Add a controller in advanced mode…' })
-  ).toBeVisible();
-  await page.keyboard.press('Escape');
+  // Adding another lives in the Advanced view: "+" at the end of the tabs opens the picker at
+  // once, with its name in its tooltip.
+  const add = page
+    .getByRole('banner')
+    .getByRole('button', { name: 'Add a controller in advanced mode…' });
+  await expect(add).toHaveAttribute('title', 'Add a controller in advanced mode…');
+  await add.click();
+  expect(await hid.filters()).toEqual([ANY, ANY, ANY]);
 
-  // Standard shows the Gamepad API's pad alone, with no tabs; WebHID keeps reading, so Advanced
-  // switches back at once, with no picker.
+  // Standard shows the Gamepad API's pad alone, with no tabs and no "+"; WebHID keeps reading, so
+  // Advanced switches back at once, with no picker.
   await standard.click();
   await expect(reading(page, 'Gamepad API')).toBeAttached();
   await expect(page.getByRole('navigation', { name: 'Controllers' })).toHaveCount(0);
+  await expect(add).toHaveCount(0);
   await advanced.click();
   await expect(tab(page, DUALSENSE, 'WebHID')).toBeVisible();
-  expect(await hid.filters()).toHaveLength(2);
+  expect(await hid.filters()).toHaveLength(3);
 
   // Remembered on the next visit, which here finds nothing approved: the Advanced view says which
   // pads advanced mode reads, and offers to add one.

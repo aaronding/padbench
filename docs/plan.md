@@ -1092,13 +1092,13 @@ WebHID instead, report by report, and the screen shows it as a view of its own.
   measures, and to use Chrome or Edge on a computer. That is decided by the feature, never by the
   browser's name.
 - **The Advanced view with no pad** says which pads advanced mode reads, and not Xbox pads, which
-  WebHID cannot reach, with the button that opens the picker for any controller. Adding another
-  pad lives in the Advanced view too, in the controllers' "+N" menu. In the Standard view, a pad
-  padbench can decode links to the Advanced view where advanced mode would measure what the
-  Gamepad API cannot: "Use advanced mode" on the Chatter, Polling rate and Motion tiles, and in
-  the Timing, Motion and Device tabs (see The screen). It switches to the Advanced view, choosing
-  that pad's WebHID reading where there is one, and otherwise opens the picker for that pad's
-  model alone, by its vendor and product id.
+  WebHID cannot reach, with the button that opens the picker for any controller. Adding another pad
+  lives in the Advanced view too: the "+" at the end of the controller tabs opens the same picker at
+  once. In the Standard view, a pad padbench can decode links to the Advanced view where advanced
+  mode would measure what the Gamepad API cannot: "Use advanced mode" on the Chatter, Polling rate
+  and Motion tiles, and in the Timing, Motion and Device tabs (see The screen). It switches to the
+  Advanced view, choosing that pad's WebHID reading where there is one, and otherwise opens the
+  picker for that pad's model alone, by its vendor and product id.
 - **Remembered afterwards.** On every visit the WebHID source opens the pads
   `navigator.hid.getDevices()` returns, with no picker, whichever view is shown, and follows
   `connect` and `disconnect` for them. The page keeps count of the approved controllers, asking
@@ -1361,10 +1361,6 @@ widths, and with each source; this section is what it settled.
 
 - **The logo and the name** (see Logo and name), and the logo alone on a phone, set apart from
   the tabs by a short divider, since the tabs are the pads' and the name is padbench's.
-- **Standard | Advanced,** on the website, before the tabs: which pads the screen shows, the
-  Gamepad API's and the keyboard's or advanced mode's (see WebHID: opt-in advanced mode),
-  remembered in this browser. Where the browser has no WebHID, Advanced opens a dialog that says
-  what advanced mode measures and where it runs. Not in the app.
 - **A tab for each controller,** only while more than one is connected: a lone one is named at the
   stage's head (see The stage), and has nothing to be told from. Each shows its number and its
   brand, the model's once recognising it names one (see Model matching) or, for ids that are its
@@ -1376,10 +1372,8 @@ widths, and with each source; this section is what it settled.
   from 75em and two below, then "+N" for the rest, whose menu lists them and whose lamp lights when
   any of them is pressed, then All, which draws every controller at once: four squares, named with
   the count ("All 2") for screen readers and in its tooltip. The website shows up to four
-  controllers, the most a browser reports; the app shows every one the engine finds. In the
-  Advanced view, the menu also adds a controller in advanced mode (see WebHID), so there it stays,
-  as "+", while every controller fits, even beside a lone one with no tab. On a phone every
-  controller has a tab, and the row scrolls where even their numbers do not fit.
+  controllers, the most a browser reports; the app shows every one the engine finds. On a phone
+  every controller has a tab, and the row scrolls where even their numbers do not fit.
 - **What is shown follows input,** in every layout, and never goes into All: input on another
   controller chooses it only once the chosen one has had none for two seconds, so a pad in use
   keeps the screen. Input is a button pressed, or a stick or trigger pushed past about a quarter
@@ -1392,6 +1386,13 @@ widths, and with each source; this section is what it settled.
   source it is, and for now shows only with the debugging details (see Open decisions). On, the
   keyboard is a controller like any other, chosen as it comes, with a tab of its own beside any
   other's; its key mapping, and in a browser its test area, are in its Device tab.
+- **Adding a controller** ends the row in the Advanced view, even beside a lone controller with
+  no tab: a "+" button that opens the browser's picker straight from the click (see WebHID),
+  named "Add a controller in advanced mode…" in its tooltip and for screen readers.
+- **Standard | Advanced,** on the website, after the tabs at the bar's end: which pads the screen
+  shows, the Gamepad API's and the keyboard's or advanced mode's (see WebHID: opt-in advanced
+  mode), remembered in this browser. Where the browser has no WebHID, Advanced opens a dialog that
+  says what advanced mode measures and where it runs. Not in the app.
 - **Get the Windows app,** once the app's download exists (milestone 9), and hidden until then,
   though its dialog is built: on the website on Windows only, a standing accent button at the
   bar's end, since the app reads the pads better still, that opens a dialog with what the app
