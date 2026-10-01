@@ -1,7 +1,8 @@
 // Vibrate, the pad tools' rumble (docs/plan.md, Pad tools): asked of whichever source reads the
 // pad, which says beforehand whether it can. Through the Gamepad API the browser's actuator is
 // asked; advanced mode and the app write the pad's own output report, and a Bluetooth Sony pad in
-// its reduced mode is switched to its full report by it, so the page warns first.
+// its reduced mode is switched to its full report by it, so the page warns first, as it does for
+// a DualShock 4 that Chrome on Windows would switch the same way, if it is on Bluetooth.
 
 import type { DeviceInfo } from '$lib/input/contract';
 import type { Controllers } from '$lib/input/controllers.svelte';
@@ -27,7 +28,10 @@ export function rumbleSupport(
   info: DeviceInfo,
   rumblers: Rumblers
 ): 'write' | 'after_switch' | 'none' {
-  if (info.source === 'gamepad') return rumblers.gamepad.canVibrate(info.id) ? 'write' : 'none';
+  if (info.source === 'gamepad') {
+    if (!rumblers.gamepad.canVibrate(info.id)) return 'none';
+    return rumblers.gamepad.mayHaveToSwitch(info.id) ? 'after_switch' : 'write';
+  }
   return info.capabilities.rumble ?? 'none';
 }
 

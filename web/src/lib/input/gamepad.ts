@@ -305,8 +305,11 @@ export class GamepadSource implements InputSource {
   #pads = new Map<number, Pad>();
   #counter = 0;
   #frame = 0;
-  /** The pads the browser refused to rumble. */
+  /** The pads the browser refused to rumble, and those it rumbled. */
   readonly #refused = new Set<DeviceId>();
+  readonly #rumbled = new Set<DeviceId>();
+  /** Each pad's latest rumble, numbered, so one cut short by a newer is told from one refused. */
+  readonly #rumbles = new Map<DeviceId, number>();
   /** The latest poll's snapshots, for what the page asks between polls: Chrome can fire
    * `gamepadconnected` inside `getGamepads()`, which must not run inside a reactive read. */
   #latest: readonly (Gamepad | null)[] = [];
@@ -498,20 +501,46 @@ export class GamepadSource implements InputSource {
     return !this.#refused.has(id) && canRumble(this.#actuatorOf(id));
   }
 
+  /** Whether rumbling a pad through the browser may switch it to its full report, until it has
+   * rumbled once: a DualShock 4, which Chrome on Windows rumbles over Bluetooth by the output
+   * report that switches it, and which the page cannot tell from one on USB. */
+  mayHaveToSwitch(id: DeviceId): boolean {
+    if (this.#rumbled.has(id)) return false;
+    const { vendor, product } = this.#padOf(id)?.info ?? {};
+    return (
+      vendor === 0x054c &&
+      (product === 0x05c4 || product === 0x09cc) &&
+      /Windows/.test(navigator.userAgent ?? '')
+    );
+  }
+
   /** Rumbles a pad, if the browser can. Resolves to whether it did. A pad the browser refuses,
    * with `not-supported` or `invalid-parameter` or by rejecting, counts as one it cannot rumble
-   * from then on; one whose rumble another effect cut short, `preempted`, still can. */
+   * from then on. A rumble cut short, `preempted`, played if a newer one of padbench's own cut
+   * it, and did not otherwise: Safari says so when the pad's haptics fail to start, and when
+   * another page plays on the pad, so the pad may still rumble later. */
   async vibrate(id: DeviceId): Promise<boolean> {
     const actuator = this.#actuatorOf(id, true);
     if (!this.canVibrate(id) || !canRumble(actuator)) return false;
+    const turn = (this.#rumbles.get(id) ?? 0) + 1;
+    this.#rumbles.set(id, turn);
     try {
       const result = await actuator.playEffect('dual-rumble', RUMBLE);
-      if (result === 'complete' || result === 'preempted') return true;
+      if (result === 'complete' || (result === 'preempted' && this.#rumbles.get(id) !== turn)) {
+        this.#rumbled.add(id);
+        return true;
+      }
+      if (result === 'preempted') return false;
     } catch {
       // Refused, as below.
     }
     this.#refused.add(id);
     return false;
+  }
+
+  #padOf(id: DeviceId): Pad | undefined {
+    for (const pad of this.#pads.values()) if (pad.id === id) return pad;
+    return undefined;
   }
 
   #connect(gamepad: Gamepad, t: Micros, announced: boolean): void {

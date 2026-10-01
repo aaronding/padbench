@@ -628,6 +628,54 @@ describe('GamepadSource', () => {
     source.stop();
   });
 
+  it('counts a rumble cut short by its own next one as played, and none other', async () => {
+    const source = new GamepadSource();
+    source.start(sink);
+    const results: ((result: string) => void)[] = [];
+    const actuator = {
+      effects: ['dual-rumble'],
+      playEffect: () => new Promise<string>((done) => results.push(done))
+    };
+    slots[0] = Object.assign(pad(0), { vibrationActuator: actuator });
+    gamepadEvent('gamepadconnected', slots[0]);
+    frame();
+    // Cut short by another page, or by haptics that failed to start, as Safari says: not played,
+    // but the pad can still be asked again.
+    const alone = source.vibrate('gamepad:0');
+    results.shift()!('preempted');
+    expect(await alone).toBe(false);
+    expect(source.canVibrate('gamepad:0')).toBe(true);
+    // Cut short by padbench's own next rumble: played.
+    const first = source.vibrate('gamepad:0');
+    const second = source.vibrate('gamepad:0');
+    results.shift()!('preempted');
+    results.shift()!('complete');
+    expect(await first).toBe(true);
+    expect(await second).toBe(true);
+    source.stop();
+  });
+
+  const DUALSHOCK_4 = 'Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 05c4)';
+  const DUALSENSE = 'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)';
+
+  it.each([
+    ['a DualShock 4 in Chrome on Windows', DUALSHOCK_4, 'Windows NT 10.0', true],
+    ['a DualShock 4 elsewhere', DUALSHOCK_4, 'Macintosh', false],
+    ['a DualSense in Chrome on Windows', DUALSENSE, 'Windows NT 10.0', false]
+  ])('may switch %s to its full report by rumbling it, until it has', async (_, id, os, maybe) => {
+    vi.stubGlobal('navigator', { getGamepads: () => slots, userAgent: `Mozilla/5.0 (${os})` });
+    const source = new GamepadSource();
+    source.start(sink);
+    const actuator = { effects: ['dual-rumble'], playEffect: async () => 'complete' };
+    slots[0] = Object.assign(pad(0, { id }), { vibrationActuator: actuator });
+    gamepadEvent('gamepadconnected', slots[0]);
+    frame();
+    expect(source.mayHaveToSwitch('gamepad:0')).toBe(maybe);
+    await source.vibrate('gamepad:0');
+    expect(source.mayHaveToSwitch('gamepad:0')).toBe(false);
+    source.stop();
+  });
+
   it('is unavailable without the Gamepad API', () => {
     vi.stubGlobal('navigator', {});
     new GamepadSource().start(sink);

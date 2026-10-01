@@ -1364,14 +1364,18 @@ as the choice it shows where the browser can size it so (`field-sizing`), not it
 own letters, one option for each label set ("Pad · PlayStation"), grouped under the layout.
 Then Vibrate and Light, the light test, each shown where it cannot run, with the reason as its
 tooltip and description. Vibrate rumbles both motors at 80% for half a second: through the Gamepad
-API where the browser gives the pad an actuator that lists the dual rumble among its effects,
-taking a pad the browser refuses to rumble as one it cannot; and in advanced mode and the app
-through their writes, for the pads padbench knows how to rumble. Where the browser cannot rumble a
-pad that advanced mode can, as Chrome cannot a DualSense on Windows, it says so. A Bluetooth Sony
-pad in its reduced mode gets the warning first (see Dialogs), since the write switches it; and a
+API where the browser gives the pad an actuator that lists the dual rumble among its effects, taking
+a pad the browser refuses to rumble as one it cannot, and a rumble cut short, `preempted`, as played
+only where padbench's own next one cut it: Safari says the same when the pad's haptics fail to start
+and when another page plays on the pad. In advanced mode and the app it rumbles through their
+writes, for the pads padbench knows how to rumble. Where the browser cannot rumble a pad that
+advanced mode can, as Chrome cannot a DualSense on Windows, it says so. A Bluetooth Sony pad in its
+reduced mode gets the warning first (see Dialogs), since the write switches it, and so does a
+DualShock 4 in Chrome on Windows until it has rumbled once: Chrome rumbles one on Bluetooth by the
+report that switches it, and the page cannot tell Bluetooth from USB, so the warning says "if". A
 rumble the pad did not take, from Vibrate or after the warning, says so in words beside Vibrate,
-which screen readers are told, and asks again whether it can run. The light test comes to
-advanced mode and the app with their writes too.
+which screen readers are told, and asks again whether it can run. The light test comes to advanced
+mode and the app with their writes too.
 On a phone Vibrate and Light keep only their icons, with their names in their tooltips and for
 screen readers.
 
@@ -1584,13 +1588,14 @@ Its tabs, in order:
   tester instead. A dialog's contents are in the page only while it is open, so the prerendered
   /about and /privacy carry their own text and the tester's page carries none.
 - **The set:** About, kept short (what padbench is in a line, the versions, contact@padbench.com,
-  the donation link once it is added, the third-party notices folded away, and in the app the
-  update check); Privacy; Feedback (see
-  Feedback); Get the Windows app; Input sources, the source's details, which a status bar chip
-  opens; Motions; the light test; the warning before a write switches a Bluetooth Sony pad to its
-  full report, which names the pad, says what changes, until when, and that a running game sees
-  it too, goes on only when asked, and closes by itself when the pad it names is gone, switched
-  already or no longer chosen; and on a touch device, Settings (see Layout).
+  the donation link once it is added, the third-party notices folded away, and in the app the update
+  check); Privacy; Feedback (see Feedback); Get the Windows app; Input sources, the source's
+  details, which a status bar chip opens; Motions; the light test; the warning before a write
+  switches a Bluetooth Sony pad to its full report, which names the pad, says what changes, until
+  when, and that a running game sees it too, or, for a DualShock 4 the browser rumbles, that it
+  changes only if the pad is on Bluetooth, which the page cannot tell, goes on only when asked, and
+  closes by itself when the pad it names is gone, switched already or no longer chosen; and on a
+  touch device, Settings (see Layout).
 - **On a phone** a dialog fills the screen, and since the status bar is hidden, More, at the end
   of the tabs along the bottom, holds the mode, High contrast, the language, Feedback, About and
   Privacy; on a touch device, Settings in place of the first three.
