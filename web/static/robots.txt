@@ -1,3 +1,5 @@
-# allow crawling everything by default
+# Every page may be crawled, and the sitemap lists them.
 User-agent: *
 Disallow:
+
+Sitemap: https://padbench.com/sitemap.xml

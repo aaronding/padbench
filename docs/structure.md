@@ -94,18 +94,19 @@ web/
                         notice that says something went wrong
     routes/             the pages: +layout.svelte wraps them all, and (tester)/ holds the tester,
                         whose +layout.svelte is the screen, with about/ and privacy/, the pages
-                        that open their dialog over it
+                        that open their dialog over it; and sitemap.xml/, the sitemap, built
+                        from the pages' files
     lib/                code shared by the pages (see below)
   scripts/              the website's generators, which Node runs directly: icons.ts, which
                         `just icons` runs, models.ts, which `just models` runs, with its tests,
                         version.ts, which `just gen` runs, and link-preview.ts, which
                         `just link-preview` runs
-  static/               files served as they are: robots.txt, the favicons, link-preview.png,
-                        the image a link to padbench.com shows, which `just link-preview` draws,
-                        mode.js, which puts the saved mode on the page before its first paint,
-                        models.json, which `just models` writes, version.json, the website's
-                        version, which `just gen` writes (ignored), and _headers, the headers
-                        Cloudflare sends with them
+  static/               files served as they are: robots.txt, which names the sitemap, the
+                        favicons, link-preview.png, the image a link to padbench.com shows,
+                        which `just link-preview` draws, mode.js, which puts the saved mode on
+                        the page before its first paint, models.json, which `just models`
+                        writes, version.json, the website's version, which `just gen` writes
+                        (ignored), and _headers, the headers Cloudflare sends with them
   tests/                Playwright end-to-end tests, head.test.ts among them, which reads each
                         page's head as search engines and link previews do
 ```
