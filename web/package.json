@@ -6,7 +6,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "gen": "paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide",
+    "gen": "paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide && node scripts/version.ts",
     "dev": "vite dev",
     "prepare": "svelte-kit sync || echo ''",
     "check": "pnpm gen && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
