@@ -93,9 +93,14 @@ script runs, and its words come from `web/messages/` like every other string.
   in every language, by its canonical address, and no dates, since a build's date would say every
   page changed. `robots.txt` allows every page and names the sitemap. A page that must not be
   indexed, such as the admin page (milestone 12), says `noindex` and is left out.
+- **Structured data on the home page:** a JSON-LD block naming the site (`WebSite`, so search
+  results can call it PadBench) and the tester (`WebApplication`: a free utility, in any browser).
+  It is a data block, which no browser runs, so the security policy needs no hash for it, and
+  SvelteKit adds none.
 - **Tested** by `tests/head.test.ts`, which reads each prerendered page's head as it is served:
-  its title, description, canonical link and preview tags, the image's type and size, and that
-  the sitemap lists every page but those that say `noindex`.
+  its title, description, canonical link and preview tags, the image's type and size, the
+  structured data, and that the sitemap lists every page but those that say `noindex`. The privacy
+  test loads the home page, structured data and all, and fails on any policy violation.
 
 ### Hosting: Cloudflare Workers with static assets
 
@@ -436,9 +441,10 @@ such as `web-v0.1.0-alpha.1` (see Milestones).
 
 **The security policy** is a `<meta>` in every prerendered page, from `kit.csp` in hash mode, so
 the app's pages carry it too: `default-src 'self'`, to which SvelteKit adds the hash of each
-inline script it writes; `style-src-attr 'unsafe-inline'`, since Svelte writes its `style:`
-directives as `style` attributes in prerendered pages, which a policy without it leaves unapplied
-until their values change, while style elements stay refused; `connect-src 'self'
+inline script it writes, while the home page's structured data, a data block no browser runs,
+needs none; `style-src-attr 'unsafe-inline'`, since Svelte writes its `style:` directives as
+`style` attributes in prerendered pages, which a policy without it leaves unapplied until their
+values change, while style elements stay refused; `connect-src 'self'
 https://padbench.com ipc: http://ipc.localhost`, for the app's feedback and Tauri's IPC; and
 `object-src 'none'`, `base-uri 'none'` and `form-action 'self'`. Under `just dev`, SvelteKit sends
 it as a header and allows the inline styles Vite injects. A `<meta>` policy cannot refuse framing,
@@ -2715,8 +2721,9 @@ keeps up with every step, tested locally and not released.
 - [x] The security policy: `kit.csp` in hash mode, and `_headers` as under Build artifacts.
 - [x] A canonical link to padbench.com on every page.
 - [x] Search engines and link previews: each page's title, description and preview tags, the home
-      page's title saying what padbench is, the preview image and `just link-preview`, and the
-      sitemap and `robots.txt` (see Search engines and link previews).
+      page's title saying what padbench is, the preview image and `just link-preview`, the
+      sitemap and `robots.txt`, and structured data on the home page (see Search engines and link
+      previews).
 - [x] /privacy in full, and /about.
 - [ ] **Done when** a checklist of Playwright tests covering everything sf6-input-check's tester
       does passes on every source, and beta 1 is deployed and tagged.

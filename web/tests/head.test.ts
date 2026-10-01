@@ -4,8 +4,9 @@ import { fileURLToPath } from 'node:url';
 
 // Each prerendered page's head as search engines and link previews read it, before any script
 // runs (docs/plan.md, Search engines and link previews): its title and description, its address
-// on padbench.com, the preview tags and the image they name; and the sitemap, which robots.txt
-// names, listing every page to index.
+// on padbench.com, the preview tags and the image they name; the structured data on the home
+// page; and the sitemap, which robots.txt names, listing every page to index. That the structured
+// data breaks no security policy, the privacy test checks with every other part of the page.
 
 const SITE = 'https://padbench.com';
 
@@ -54,7 +55,8 @@ async function head(page: Page, path: string) {
               meta.getAttribute('name') ?? meta.getAttribute('property')!,
               meta.getAttribute('content') ?? ''
             ] as const
-        )
+        ),
+        data: all('script[type="application/ld+json"]').map((script) => script.textContent ?? '')
       };
     },
     await response.text()
@@ -97,6 +99,29 @@ test('the preview image is a 1200 by 630 PNG on the site itself', async ({ page 
   expect([...png.subarray(0, 8)]).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
   expect(png.subarray(12, 16).toString('ascii')).toBe('IHDR');
   expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630]);
+});
+
+test('the home page says what padbench is as structured data, and no other does', async ({
+  page
+}) => {
+  const [data, ...more] = (await head(page, '/')).data;
+  expect(more).toEqual([]);
+  expect(JSON.parse(data)).toEqual({
+    '@context': 'https://schema.org',
+    '@graph': [
+      { '@type': 'WebSite', name: 'PadBench', url: `${SITE}/` },
+      {
+        '@type': 'WebApplication',
+        name: 'PadBench',
+        url: `${SITE}/`,
+        description: PAGES['/'].description,
+        applicationCategory: 'UtilitiesApplication',
+        operatingSystem: 'Any',
+        offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' }
+      }
+    ]
+  });
+  for (const path of ['/about', '/privacy']) expect((await head(page, path)).data).toEqual([]);
 });
 
 test('the sitemap lists every page but those that say noindex, and robots.txt names it', async ({
