@@ -1,0 +1,192 @@
+import { expect, test, type Page } from '@playwright/test';
+
+// The privacy test (docs/plan.md, Privacy), against the built site: every request goes to the
+// page's own origin, none is a POST or carries a body, no cookie is set or sent, and no security
+// policy violation happens, all while a pad plays through every part of the page.
+//
+// Until recordings exist, the pad is a Gamepad API one faked in the page, playing a fixed
+// sequence: A B X Y Y B A, which shows the debugging details, a quarter-circle forward and Square,
+// which the motion check finds, then every button in turn, both sticks going round and the
+// triggers pulled and let go, over and over.
+
+type Player = { connect(): void; play(): void };
+
+async function fakePlayingPad(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const pad = {
+      id: 'Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)',
+      index: 0,
+      connected: true,
+      mapping: 'standard',
+      timestamp: 0,
+      axes: [0, 0, 0, 0],
+      buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 }))
+    };
+    let connected = false;
+    Object.defineProperty(Navigator.prototype, 'getGamepads', {
+      configurable: true,
+      value: () => [connected ? pad : null, null, null, null]
+    });
+    const set = (index: number, value: number) => {
+      pad.buttons[index] = { pressed: value > 0.1, touched: value > 0, value };
+    };
+
+    // Each step is a list of buttons and how far each is pressed, played two frames apart.
+    const intro: [number, number][][] = [
+      ...[0, 1, 2, 3, 3, 1, 0].flatMap((index): [number, number][][] => [
+        [[index, 1]],
+        [[index, 0]]
+      ]),
+      [[13, 1]],
+      [[15, 1]],
+      [[13, 0]],
+      [
+        [15, 0],
+        [2, 1]
+      ],
+      [[2, 0]]
+    ];
+    let step = 0;
+    let frame = 0;
+    const tick = () => {
+      if (frame++ % 2 === 0) {
+        if (step < intro.length) {
+          for (const [index, value] of intro[step]) set(index, value);
+        } else {
+          const n = step - intro.length;
+          const angle = n * 0.25;
+          const released = (n + 16) % 17;
+          const pressed = n % 17;
+          if (released !== 6 && released !== 7) set(released, 0);
+          if (pressed !== 6 && pressed !== 7) set(pressed, 1);
+          set(6, (Math.sin(angle) + 1) / 2);
+          set(7, (Math.cos(angle) + 1) / 2);
+          pad.axes = [Math.cos(angle), Math.sin(angle), -Math.cos(angle), Math.sin(angle)];
+        }
+        pad.timestamp = performance.now();
+        step++;
+      }
+      requestAnimationFrame(tick);
+    };
+
+    (window as unknown as { player: Player }).player = {
+      connect() {
+        connected = true;
+        const event = new Event('gamepadconnected');
+        Object.defineProperty(event, 'gamepad', { value: pad });
+        window.dispatchEvent(event);
+      },
+      play() {
+        requestAnimationFrame(tick);
+      }
+    };
+  });
+}
+
+/** Opens the tester with the pad connected and playing. */
+async function openPlaying(page: Page, path = '/'): Promise<void> {
+  await page.goto(path);
+  await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
+  await page.evaluate(() => {
+    const { player } = window as unknown as { player: Player };
+    player.connect();
+    player.play();
+  });
+  await expect(page.getByRole('heading', { name: 'Wireless Controller' })).toBeVisible();
+}
+
+test('nothing goes anywhere but the page itself, and nothing is posted or remembered by cookie', async ({
+  page,
+  context,
+  baseURL
+}) => {
+  const origin = new URL(baseURL!).origin;
+  const requests: { url: string; method: string; body: string | null; cookie?: string }[] = [];
+  const cookiesSet: string[] = [];
+  const violations: string[] = [];
+  const reads: Promise<void>[] = [];
+  context.on('request', (request) => {
+    reads.push(
+      request.allHeaders().then((headers) => {
+        requests.push({
+          url: request.url(),
+          method: request.method(),
+          body: request.postData(),
+          cookie: headers.cookie
+        });
+      })
+    );
+  });
+  context.on('response', (response) => {
+    reads.push(
+      response.headerValue('set-cookie').then((value) => {
+        if (value !== null) cookiesSet.push(`${response.url()}: ${value}`);
+      })
+    );
+  });
+  await page.exposeFunction('violated', (text: string) => violations.push(text));
+  await page.addInitScript(() => {
+    document.addEventListener(
+      'securitypolicyviolation',
+      (event) => {
+        const { violated } = window as unknown as { violated: (text: string) => void };
+        violated(`${event.effectiveDirective} ${event.blockedURI} on ${location.pathname}`);
+      },
+      true
+    );
+  });
+  await fakePlayingPad(page);
+
+  await openPlaying(page);
+  // A B X Y Y B A showed the debugging details, and the motion check found the quarter-circle.
+  const debug = page.getByRole('tab', { name: 'Debug' });
+  await expect(debug).toBeVisible();
+  const motions = page.getByRole('button', { name: /^Motions \d+\/12$/ });
+  await expect(motions).toBeVisible();
+
+  // Every tab of the details, as the pad plays on.
+  for (const name of ['Buttons', 'Timing', 'Sticks', 'Motion', 'Device', 'Debug']) {
+    const tab = page.getByRole('tab', { name, exact: true });
+    await tab.click();
+    await expect(tab).toHaveAttribute('aria-selected', 'true');
+  }
+  await page.getByRole('button', { name: 'Copy details' }).click();
+
+  // The dialogs, the mode and High contrast.
+  await motions.click();
+  await expect(page.getByRole('dialog', { name: /^Motions/ })).toBeVisible();
+  await page.keyboard.press('Escape');
+  const bar = page.getByRole('contentinfo');
+  for (const mode of ['Dark', 'Light', 'Auto'])
+    await bar.getByRole('button', { name: mode }).click();
+  await bar.getByRole('button', { name: 'High contrast' }).click();
+  await bar.getByRole('button', { name: 'High contrast' }).click();
+  await bar.getByRole('link', { name: 'About' }).click();
+  await expect(page.getByRole('dialog', { name: 'About PadBench' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await bar.getByRole('link', { name: 'Private by default' }).click();
+  await expect(page.getByRole('dialog', { name: 'Privacy' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await bar.getByRole('button', { name: 'Feedback' }).click();
+  const feedback = page.getByRole('dialog', { name: 'Send feedback' });
+  await feedback.getByRole('textbox', { name: 'What happened' }).fill('The left stick drifts.');
+  await feedback.getByText('What the test details are').click();
+  await expect(feedback).toContainText('Wireless Controller');
+  await page.keyboard.press('Escape');
+  await expect(feedback).toBeHidden();
+
+  // About and Privacy at their own addresses, loaded afresh.
+  await openPlaying(page, '/about');
+  await expect(page.getByRole('dialog', { name: 'About PadBench' })).toBeVisible();
+  await openPlaying(page, '/privacy');
+  await expect(page.getByRole('dialog', { name: 'Privacy' })).toBeVisible();
+
+  await Promise.all(reads);
+  expect(requests.length).toBeGreaterThan(0);
+  expect(requests.filter(({ url }) => new URL(url).origin !== origin)).toEqual([]);
+  expect(requests.filter(({ method, body }) => method !== 'GET' || body !== null)).toEqual([]);
+  expect(requests.filter(({ cookie }) => cookie !== undefined)).toEqual([]);
+  expect(cookiesSet).toEqual([]);
+  expect(await context.cookies()).toEqual([]);
+  expect(violations).toEqual([]);
+});
