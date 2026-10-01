@@ -1,6 +1,7 @@
 <!--
   Keyboard mode's part of the keyboard's details: in a browser, the test area the keyboard is read
-  in (KeyboardArea.svelte); and the key mapping, everywhere. The toggle ends the controller tabs
+  in (KeyboardArea.svelte), except while the SOCD check runs, which has it beside its steps; and
+  the key mapping, everywhere. The toggle ends the controller tabs
   (KeyboardToggle.svelte), and in the app the notice that the engine captures keys is on the
   stage (screen/Notices.svelte). See docs/plan.md, Keyboard source.
 -->
@@ -12,6 +13,9 @@
   import { m } from '$lib/paraglide/messages.js';
   import KeyboardArea from './KeyboardArea.svelte';
   import { getKeyboardMode } from './keyboard-mode.svelte';
+
+  /** Whether the test area is here: the SOCD check has it while it runs. */
+  let { area = true }: { area?: boolean } = $props();
 
   const mode = getKeyboardMode();
 
@@ -66,7 +70,7 @@
 
 {#if mode.on}
   <div class="keyboard-mode">
-    {#if !mode.inApp}
+    {#if area && !mode.inApp}
       <KeyboardArea />
     {/if}
 

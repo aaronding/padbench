@@ -10,7 +10,7 @@ import { deviceLabel, type Labelling } from '$lib/model/labels';
 import { modelName, type Family, type Recognition } from '$lib/model/models';
 import { m } from '$lib/paraglide/messages.js';
 
-/** Each family's name, as the Device tab shows what a pad or its mode presents as. */
+/** Each family's name, as the Controller tab shows what a pad or its mode presents as. */
 export const familyName: Record<Family, () => string> = {
   xinput: m.family_xinput,
   'xbox-one': m.family_xbox_one,

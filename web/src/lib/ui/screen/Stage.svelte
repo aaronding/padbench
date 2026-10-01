@@ -187,7 +187,7 @@
     </div>
   {:else if chosen}
     {@const drawn = screen.drawn(chosen.info)}
-    <!-- The pad's name, which opens its Device tab, with its tools at the heading's end. -->
+    <!-- The pad's name, which opens its Controller tab, with its tools at the heading's end. -->
     <div class="head">
       <PadName controller={chosen} />
       <PadTools />

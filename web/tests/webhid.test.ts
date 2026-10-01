@@ -420,8 +420,8 @@ test('a DualSense read in advanced mode shows its presses, its rate and its repo
   await expect(status(page)).toHaveAttribute('data-gamepad', 'live');
   await page.evaluate(() => (window as unknown as Fakes).fakePad.connect());
 
-  // The Gamepad API leaves the DualSense's Mute out, and its Device tab says where to read it.
-  await openTab(page, 'Device');
+  // The Gamepad API leaves the DualSense's Mute out, and its Controller tab says where to read it.
+  await openTab(page, 'Controller');
   await expect(card(page)).toContainText(
     "The browser's Gamepad API cannot report Mute on this controller. Advanced mode can, over USB."
   );
@@ -449,7 +449,7 @@ test('a DualSense read in advanced mode shows its presses, its rate and its repo
   await expect(card(page)).toContainText('USB');
 
   // ✕ and Mute, which the Gamepad API does not report.
-  await openTab(page, 'Buttons');
+  await openTab(page, 'Controller');
   await hid.report(DUALSENSE, 1, usbReport({ 7: 0x28, 9: 0x04 }));
   await expect(card(page).locator('tr[data-control="south"]')).toHaveAttribute(
     'data-pressed',
@@ -469,7 +469,7 @@ test('a DualSense read in advanced mode shows its presses, its rate and its repo
   );
 
   // The report rate, counted once a second.
-  await openTab(page, 'Device');
+  await openTab(page, 'Controller');
   for (let i = 0; i < 20; i++) await hid.report(DUALSENSE, 1, usbReport({ 0: 100 + i }));
   await expect(card(page)).toContainText(/Report rate: \d+ Hz/, { timeout: 3000 });
 
@@ -507,9 +507,9 @@ test('Vibrate rumbles a DualSense in advanced mode, which the browser cannot', a
   await page.evaluate(() => (window as unknown as Fakes).fakePad.connect());
 
   // Chrome gives a DualSense no actuator, and advanced mode could rumble it: no Vibrate, and its
-  // Device tab says so.
+  // Controller tab says so.
   const vibrate = page.locator('#stage .pad-tools').getByRole('button', { name: 'Vibrate' });
-  await openTab(page, 'Device');
+  await openTab(page, 'Controller');
   await expect(page.getByRole('button', { name: 'Layout', exact: true })).toBeVisible();
   await expect(vibrate).toHaveCount(0);
   await expect(card(page).locator('[data-no-vibrate]')).toHaveText(
@@ -540,7 +540,7 @@ test('each pad of a model keeps its way to the Advanced view, and Stop there goe
   await expect(status(page)).toHaveAttribute('data-gamepad', 'live');
   await page.evaluate(() => (window as unknown as Fakes).fakePad.connect(0));
   await page.evaluate(() => (window as unknown as Fakes).fakePad.connect(1));
-  await openTab(page, 'Device');
+  await openTab(page, 'Controller');
   const offer = card(page).getByRole('button', { name: 'Use advanced mode' });
   const pads = tab(page, DUALSENSE, 'Gamepad API');
   await expect(pads).toHaveCount(2);
@@ -585,7 +585,7 @@ test('a controller padbench cannot decode shows its rate and raw reports only', 
   expect(await hid.filters()).toEqual([ANY]);
   // The board is the first to connect, so it is chosen.
   const board = card(page).filter({ hasText: 'GP2040-CE (Generic)' });
-  await openTab(page, 'Device');
+  await openTab(page, 'Controller');
   await expect(board).toContainText("PadBench cannot decode this controller's reports yet");
   await expect(board.locator('tr[data-control]')).toHaveCount(0);
   await expect(board.locator('.live-pad')).toHaveCount(0);
@@ -628,7 +628,7 @@ test('the guided capture records what each step asks, and saves it as a file', a
   await hid.report(DUALSENSE, 1, usbReport());
   // The board connected first, so the DualSense waits in its tab.
   await tab(page, DUALSENSE, 'WebHID').click();
-  await openTab(page, 'Device');
+  await openTab(page, 'Controller');
   const pad = card(page).filter({ has: page.getByRole('heading', { name: DUALSENSE }) });
   await pad.getByText('Raw reports').click();
   await pad.getByRole('button', { name: 'Start a guided capture' }).click();
@@ -788,7 +788,7 @@ test('a DualSense read in the worker shows its presses and its report rate', asy
     'true',
     { timeout: 2000 }
   );
-  await openTab(page, 'Device');
+  await openTab(page, 'Controller');
   await expect(advanced).toContainText(/Report rate: \d+ Hz/, { timeout: 3000 });
   await openTab(page, 'Debug');
   await expect(advanced.locator('[data-touch]')).toHaveText('No finger');
@@ -829,7 +829,7 @@ test("the Debug tab says what the source measures, and Compare draws a pad's two
   await expect(card(page).locator('[data-raw-buttons] [data-index]')).toHaveCount(16);
   await expect(card(page).locator('[data-compare]')).toHaveCount(0);
 
-  await openTab(page, 'Device');
+  await openTab(page, 'Controller');
   await card(page).getByRole('button', { name: 'Use advanced mode' }).click();
   await hid.report(DUALSENSE, 1, usbReport());
   await expect(reading(page, 'WebHID')).toBeVisible();
@@ -869,7 +869,7 @@ test('a pad read in advanced mode shows the time between its reports in the Timi
   await page.goto('/');
   await expect(status(page)).toHaveAttribute('data-gamepad', 'live');
   await page.evaluate(() => (window as unknown as Fakes).fakePad.connect());
-  await openTab(page, 'Device');
+  await openTab(page, 'Controller');
   await card(page).getByRole('button', { name: 'Use advanced mode' }).click();
   // The fake DualSense sends its latest report again every 4 ms while it is open.
   await hid.report(DUALSENSE, 1, usbReport());

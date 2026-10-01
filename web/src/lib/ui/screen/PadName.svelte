@@ -2,8 +2,8 @@
   The chosen controller's name, heading the stage (docs/plan.md, The stage): its model's once one
   is recognised, or failing one the name it reports; and under it what is known of it: what a
   copied id presents it as, its connection and ids, marked when advanced mode reads it, and "Which
-  pad is this?" where that is not settled, which the Device tab asks. The name opens its Device
-  tab, and so does a press anywhere on what is under it.
+  pad is this?" where that is not settled, which the Controller tab asks. The name opens its
+  Controller tab at what the pad is, and so does a press anywhere on what is under it.
 -->
 <script lang="ts">
   import type { Controller } from '$lib/input/controllers.svelte';
@@ -25,7 +25,7 @@
   const info = $derived(controller.info);
   const known = $derived(screen.recognise(info));
   const name = $derived(known.model ? modelName(known.model) : nameOf(controller, controllers));
-  /** Whether the Device tab asks which pad this is: models fit and none is settled, or the pad
+  /** Whether the Controller tab asks which pad this is: models fit and none is settled, or the pad
    * reports nothing to find one by. */
   const asks = $derived(
     screen.models !== undefined &&
@@ -47,7 +47,12 @@
 </script>
 
 <div class="pad-name" data-pad-name>
-  <button type="button" class="name" aria-controls="details" onclick={() => screen.open('device')}>
+  <button
+    type="button"
+    class="name"
+    aria-controls="details"
+    onclick={() => screen.open('controller', 'identity')}
+  >
     <span>{name}</span>
     <Icon name="chevron" />
   </button>
@@ -99,7 +104,7 @@
       white-space: nowrap;
     }
 
-    /* What is under the name opens the Device tab too. */
+    /* What is under the name opens the Controller tab too. */
     .name::after {
       content: '';
       position: absolute;

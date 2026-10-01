@@ -24,7 +24,7 @@ test('a keyboard is read as a controller inside its test area', async ({ page })
   });
   await expect(card).toBeVisible();
   await expect(page.locator('#stage [data-pad-name] .name')).toHaveText('Keyboard');
-  // Its Device tab is open, with the test area and mapping; the drawing shows what it presses.
+  // Its Controller tab is open, with the test area and mapping; the drawing shows what it presses.
   const south = drawn(page, 'south');
   const up = drawn(page, 'dpad_up');
   await expect(south).not.toHaveClass(/pressed/);
@@ -204,9 +204,8 @@ test('a key for a trigger is timed like a button, and one never seen let go of i
   await page.goto('/');
   await page.getByRole('button', { name: 'Use a keyboard as a controller' }).click();
   const area = page.getByRole('application', { name: 'Keyboard test area' });
-  const tab = (name: string) => page.getByRole('tab', { name, exact: true }).click();
   const shortest = (control: string) =>
-    page.locator(`tr[data-control="${control}"] [data-shortest]`);
+    page.locator(`table.buttons tr[data-control="${control}"] [data-shortest]`);
 
   // Held over a second, it reads in seconds; the keyboard's triggers are keys, so no note says a
   // trigger has none.
@@ -214,33 +213,35 @@ test('a key for a trigger is timed like a button, and one never seen let go of i
   await page.keyboard.down('KeyV');
   await page.waitForTimeout(1_100);
   await page.keyboard.up('KeyV');
-  await tab('Buttons');
   await expect(shortest('left_trigger')).toHaveText(/^1\.\d s$/);
   await expect(page.getByText('how fast it is pulled')).toHaveCount(0);
 
   // Escape lets go of a held key the area then never sees let go of, which times nothing.
-  await tab('Device');
   await area.focus();
   await page.keyboard.down('ArrowUp');
   await page.keyboard.press('Escape');
   await page.keyboard.up('ArrowUp');
-  await tab('Buttons');
-  await expect(page.locator('tr[data-control="dpad_up"] td').first()).toHaveText('1');
+  await expect(page.locator('table.buttons tr[data-control="dpad_up"] td').first()).toHaveText('1');
   await expect(shortest('dpad_up')).toHaveText('—');
 });
 
-test('the keyboard plays the SOCD check in the Buttons tab, where its test area is', async ({
+test('the keyboard plays the SOCD check beside its steps, its one test area moved there', async ({
   page
 }) => {
   await page.addInitScript(() => localStorage.setItem('padbench.details', '1'));
   await page.goto('/');
   await page.getByRole('button', { name: 'Use a keyboard as a controller' }).click();
-  await page.getByRole('tab', { name: 'Buttons', exact: true }).click();
+  const areas = page.getByRole('application', { name: 'Keyboard test area' });
+  const socd = page.locator('#socd');
+  await expect(areas).toHaveCount(1);
+  await expect(socd.getByRole('application')).toHaveCount(0);
 
-  // Check gives the block's own test area focus, so the keys are read straight away.
-  await page.getByRole('button', { name: 'Check', exact: true }).click();
-  const area = page.locator('#socd').getByRole('application', { name: 'Keyboard test area' });
+  // Check moves the test area into the block and gives it focus, so the keys are read straight
+  // away.
+  await socd.getByRole('button', { name: 'Check', exact: true }).click();
+  const area = socd.getByRole('application', { name: 'Keyboard test area' });
   await expect(area).toBeFocused();
+  await expect(areas).toHaveCount(1);
   const step = page.locator('[data-socd-step]');
   const keys = page.keyboard;
   const attack = async (next: string) => {
@@ -267,14 +268,16 @@ test('the keyboard plays the SOCD check in the Buttons tab, where its test area 
   await keys.up('ArrowDown');
   await keys.press('ShiftLeft');
 
-  // A keyboard reports both, and the results are said aloud; focus stays in the area.
-  const results = page.locator('#socd');
-  await expect(results.locator('[data-socd="horizontal"]')).toHaveText('Both reported');
-  await expect(results.locator('[data-socd="vertical"]')).toHaveText('Both reported');
-  await expect(results.locator('[aria-live="polite"]')).toHaveText(
+  // A keyboard reports both, and the results are said aloud. The test area goes back under the
+  // keyboard's identity, and focus goes to the button, by the results.
+  await expect(socd.locator('[data-socd="horizontal"]')).toHaveText('Both reported');
+  await expect(socd.locator('[data-socd="vertical"]')).toHaveText('Both reported');
+  await expect(socd.locator('[aria-live="polite"]')).toHaveText(
     'Checked. Left + right: Both reported. Up + down: Both reported.'
   );
-  await expect(area).toBeFocused();
+  await expect(socd.getByRole('button', { name: 'Check again' })).toBeFocused();
+  await expect(areas).toHaveCount(1);
+  await expect(socd.getByRole('application')).toHaveCount(0);
 });
 
 test('in the app, the engine captures the mapped keys while a notice says so', async ({ page }) => {

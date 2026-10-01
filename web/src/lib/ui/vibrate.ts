@@ -1,6 +1,6 @@
 // Vibrate, the pad tools' rumble (docs/plan.md, Pad tools): asked of whichever source reads the
 // pad, which says beforehand whether it can, and offered only where it can, with the reason in the
-// pad's Device tab where it cannot. Through the Gamepad API the browser's actuator is asked;
+// pad's Controller tab where it cannot. Through the Gamepad API the browser's actuator is asked;
 // advanced mode and the app write the pad's own output report, and a Bluetooth Sony pad in its
 // reduced mode is switched to its full report by it, so the page warns first, as it does for a
 // DualShock 4 that Chrome on Windows would switch the same way, if it is on Bluetooth.
@@ -46,9 +46,9 @@ export function advancedRumbles(info: DeviceInfo, controllers: Controllers): boo
   return decoderFor(vendor, product)?.rumble !== undefined;
 }
 
-/** Why Vibrate is not offered for a pad, which its Device tab says: the browser cannot rumble it,
- * though advanced mode could; the browser cannot; or its source could, but padbench cannot rumble
- * this pad yet. Undefined where it can. */
+/** Why Vibrate is not offered for a pad, which its Controller tab says: the browser cannot rumble
+ * it, though advanced mode could; the browser cannot; or its source could, but padbench cannot
+ * rumble this pad yet. Undefined where it can. */
 export type NoRumble = 'advanced' | 'browser' | 'later';
 
 export function noRumble(

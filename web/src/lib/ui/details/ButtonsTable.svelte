@@ -1,14 +1,14 @@
 <!--
-  The Buttons tab (docs/plan.md, Details panel): every control the device has, in the screen's
-  order and the label set it is drawn with, how often it was pressed ("Not seen" until it is), and
-  how often it chattered, where the source reads often enough to see a bounce; through the Gamepad
-  API that column is left out rather than filled with zeros that mean nothing; and each button's
-  shortest press, with no verdict, since turbo and fast play make short presses on purpose. An
-  analog trigger has none, since its press is how fast it is pulled; one that is a button, as the
-  keyboard's and a fight stick's are, is timed like the rest. It is also the screen reader's view
-  of the drawing: a held control says "pressed" in words after its name, and its row is filled
-  and bold, not only coloured. The columns are fixed, so a row turning bold never moves the
-  others. Under it, for a pad that can press opposite directions together, the SOCD check.
+  The Controller tab's buttons (docs/plan.md, Details panel): every control the device has, in the
+  screen's order and the label set it is drawn with, how often it was pressed ("Not seen" until it
+  is), and how often it chattered, where the source reads often enough to see a bounce; through
+  the Gamepad API that column is left out rather than filled with zeros that mean nothing; and
+  each button's shortest press, with no verdict, since turbo and fast play make short presses on
+  purpose. An analog trigger has none, since its press is how fast it is pulled; one that is a
+  button, as the keyboard's and a fight stick's are, is timed like the rest. It is also the screen
+  reader's view of the drawing: a held control says "pressed" in words after its name, and its
+  row is filled and bold, not only coloured. The columns are fixed, so a row turning bold never
+  moves the others.
 -->
 <script lang="ts">
   import type { Controller } from '$lib/input/controllers.svelte';
@@ -18,7 +18,6 @@
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale } from '$lib/paraglide/runtime';
   import ControlLabel from '../ControlLabel.svelte';
-  import OppositeDirections from './OppositeDirections.svelte';
   import { getScreen } from '../screen/screen-state.svelte';
 
   let { controller, labels, name }: { controller: Controller; labels: LabelSet; name: string } =
@@ -62,23 +61,6 @@
   );
   /** Whether the pad has a trigger that is pulled, which the note says has no shortest press. */
   const analog = $derived(!digital && rows.some(({ kind }) => kind !== 'button'));
-
-  /** Whether the SOCD check shows: for a pad whose directions are buttons pressed apart, as a
-   * leverless board's and a keyboard's are, and for any other once it reported a pair together or
-   * the check was started for it. A lever or a rocker d-pad cannot press both. */
-  const opposite = $derived.by(() => {
-    void controller.version;
-    if (!controller.hasDpad) return false;
-    const { layout } = screen.drawn(info);
-    const { socd } = controller;
-    return (
-      layout === 'leverless' ||
-      layout === 'leverless-keys' ||
-      info.keyboard === true ||
-      socd.started ||
-      socd.pairs.horizontal.together + socd.pairs.vertical.together > 0
-    );
-  });
 
   function reset(): void {
     controller.stats.resetCounts();
@@ -154,9 +136,6 @@
 <div class="actions">
   <button type="button" onclick={reset}>{m.buttons_reset()}</button>
 </div>
-{#if opposite}
-  <OppositeDirections {controller} />
-{/if}
 
 <style>
   @layer components {

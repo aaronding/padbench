@@ -1,8 +1,10 @@
 <!--
-  The details panel (docs/plan.md, Details panel), beside the stage from 45em, where the top
-  bar's button shows and hides it, and below 45em the phone's details, under the drawing. Its
-  tabs, in order: Buttons, Timing, Sticks, Motion, Device, and once A B X Y Y B A has shown it,
-  Debug. The tab shows the chosen controller's details, its tools among them, and scrolls inside
+  The details panel (docs/plan.md, Details panel), beside the stage from 45em, where the top bar's
+  button shows and hides it, and below 45em the phone's details, under the drawing. Its tabs, in
+  order: Controller, Timing, Sticks, Motion, and once A B X Y Y B A has shown it, Debug, each an
+  icon over its name, as the phone's are; where the row has no room for the names, which a
+  language's long words can take, the icons alone, the names in their tooltips and for screen
+  readers. The tab shows the chosen controller's details, its tools among them, and scrolls inside
   itself. On a phone the tabs are along the bottom (PhoneTabs.svelte).
 -->
 <script lang="ts">
@@ -10,16 +12,24 @@
   import { getControllers } from '$lib/input/controllers.svelte';
   import { m } from '$lib/paraglide/messages.js';
   import ControllerDetails from '../ControllerDetails.svelte';
+  import Icon from '../Icon.svelte';
   import { getScreen, type Tab } from './screen-state.svelte';
-  import { TAB_NAMES, shownTabs } from './tabs';
+  import { TAB_ICONS, TAB_NAMES, shownTabs } from './tabs';
 
   const controllers = getControllers();
   const screen = getScreen();
 
   const chosen = $derived(controllers.devices.find((c) => c.info.id === screen.chosen));
   const tabs = $derived(shownTabs(controllers.details));
-  /** The open tab, or Buttons once Debug is hidden again. */
-  const tab = $derived(tabs.includes(screen.tab) ? screen.tab : 'buttons');
+  /** The open tab, or Controller once Debug is hidden again. */
+  const tab = $derived(tabs.includes(screen.tab) ? screen.tab : 'controller');
+
+  /** The row's width, and the width the tabs need with their names, measured from a copy laid
+   * out unseen. */
+  let space = $state(0);
+  let needs = $state(0);
+  /** Whether the tabs show their names: where they fit, and until the row is measured. */
+  const named = $derived(space === 0 || needs === 0 || needs <= space);
 
   /** Arrow keys move between the tabs, as in any tab list; Home and End go to either end. */
   async function keys(event: KeyboardEvent): Promise<void> {
@@ -44,6 +54,13 @@
   }
 </script>
 
+{#snippet inside(each: Tab, name: boolean)}
+  <Icon name={TAB_ICONS[each]} />
+  {#if name}
+    <span class="bold-width" data-text={TAB_NAMES[each]()}>{TAB_NAMES[each]()}</span>
+  {/if}
+{/snippet}
+
 <aside
   class="panel"
   class:open={screen.panelShown}
@@ -52,7 +69,14 @@
   aria-label={m.details_label()}
 >
   <div class="head">
-    <div class="tabs" role="tablist" aria-label={m.details_label()} tabindex="-1" onkeydown={keys}>
+    <div
+      class="tabs"
+      role="tablist"
+      aria-label={m.details_label()}
+      tabindex="-1"
+      onkeydown={keys}
+      bind:clientWidth={space}
+    >
       {#each tabs as each (each)}
         <button
           type="button"
@@ -62,11 +86,21 @@
           aria-selected={each === tab}
           aria-controls="details-tab"
           tabindex={each === tab ? 0 : -1}
+          aria-label={named ? undefined : TAB_NAMES[each]()}
+          title={named ? undefined : TAB_NAMES[each]()}
           onclick={() => choose(each)}
         >
-          <span class="bold-width" data-text={TAB_NAMES[each]()}>{TAB_NAMES[each]()}</span>
+          {@render inside(each, named)}
         </button>
       {/each}
+    </div>
+    <!-- The tabs with their names, laid out unseen to measure what they need. -->
+    <div class="measure" aria-hidden="true" inert>
+      <div class="row" bind:offsetWidth={needs}>
+        {#each tabs as each (each)}
+          <span class="tab">{@render inside(each, true)}</span>
+        {/each}
+      </div>
     </div>
   </div>
   <div class="body" id="details-tab" role="tabpanel" aria-labelledby="tab-{tab}">
@@ -93,6 +127,7 @@
 
     /* The tabs, in a row along the panel's top. */
     .head {
+      position: relative;
       display: flex;
       align-items: stretch;
       block-size: 45px;
@@ -108,16 +143,48 @@
       scrollbar-width: none;
     }
 
-    [role='tab'] {
+    /* An icon over a name in small type, so the names fit the panel's width in more languages. */
+    [role='tab'],
+    .tab {
       --cut-control: 0px;
+      display: grid;
       flex: none;
+      justify-items: center;
+      align-content: center;
+      gap: 2px;
       min-block-size: 0;
-      padding-inline: 10px;
+      min-inline-size: 40px;
+      padding-inline: 8px;
       border: 0;
       border-block: 2px solid transparent;
       background: none;
       color: var(--text-muted);
+      font-size: 12px;
+      line-height: 1.2;
       white-space: nowrap;
+    }
+
+    [role='tab'] :global(.icon),
+    .tab :global(.icon) {
+      inline-size: 16px;
+      block-size: 16px;
+    }
+
+    /* A copy of the tabs, at its natural width, for measuring alone: clipped to nothing, so a
+       copy wider than the panel never widens the screen. */
+    .measure {
+      position: absolute;
+      inset-block-start: 0;
+      inset-inline-start: 0;
+      inline-size: 0;
+      overflow: hidden;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .row {
+      display: flex;
+      inline-size: max-content;
     }
 
     [role='tab']:hover {

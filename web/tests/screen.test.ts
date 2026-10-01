@@ -407,11 +407,55 @@ test("from 45em the details panel is docked beside the stage, headed by the pad'
   expect(tools.x).toBeGreaterThan(name.x + name.width);
   expect(Math.abs(tools.x + tools.width - (stage.x + stage.width))).toBeLessThan(24);
   expect(tools.width).toBeLessThan(stage.width * 0.6);
-  // The name opens the Device tab.
+  // The Seen tile opens the Controller tab at the pad's buttons, and the name at what it is, at
+  // the tab's top.
+  const controller = page.getByRole('tab', { name: 'Controller' });
+  const body = panel.locator('#details-tab');
+  const scrolled = () => body.evaluate((element) => element.scrollTop);
+  await page.getByRole('tab', { name: 'Timing' }).click();
+  await page.locator('[data-tile="seen"] .title').click();
+  await expect(controller).toHaveAttribute('aria-selected', 'true');
+  await expect.poll(scrolled).toBeGreaterThan(0);
+  const buttons = (await panel.getByRole('heading', { name: 'Buttons' }).boundingBox())!;
+  expect(buttons.y - (await body.boundingBox())!.y).toBeCloseTo(12, -1);
   await heading(page).getByRole('button', { name: 'Sony DualSense' }).click();
-  await expect(page.getByRole('tab', { name: 'Device' })).toHaveAttribute('aria-selected', 'true');
+  await expect(controller).toHaveAttribute('aria-selected', 'true');
+  await expect.poll(scrolled).toBe(0);
   // The top bar's button hides it; it has no close button of its own.
   await expect(panel.getByRole('button', { name: /Close/ })).toHaveCount(0);
+});
+
+test("the details' tabs show their names, or where those have no room, their icons alone", async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.addInitScript(() => localStorage.setItem('padbench.details', '1'));
+  await fakeGamepads(page);
+  await page.goto('/');
+  await connect(page, [DUALSENSE]);
+  const tabs = page.getByRole('tablist', { name: 'Details' }).getByRole('tab');
+  const names = ['Controller', 'Timing', 'Sticks', 'Motion', 'Debug'];
+  // All five, Debug among them, have room for their names, each under its icon.
+  await expect(tabs).toHaveText(names);
+  for (const tab of await tabs.all()) await expect(tab.locator('svg')).toHaveCount(1);
+
+  // Names as long as some languages' leave the icons alone, each still named, in its tooltip too.
+  // The rule goes in through the CSSOM, which the page's security policy allows, unlike a tag.
+  await page.evaluate(() => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync('#details .tab, #details [role="tab"] { font-size: 24px }');
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+  });
+  await expect(tabs).toHaveText(['', '', '', '', '']);
+  for (const [i, name] of names.entries()) {
+    await expect(tabs.nth(i)).toHaveAccessibleName(name);
+    await expect(tabs.nth(i)).toHaveAttribute('title', name);
+  }
+  const row = (await page.locator('#details .tabs').boundingBox())!;
+  const last = (await tabs.last().boundingBox())!;
+  expect(last.x + last.width).toBeLessThanOrEqual(row.x + row.width);
+  await page.getByRole('tab', { name: 'Timing' }).click();
+  await expect(page.getByRole('tab', { name: 'Timing' })).toHaveAttribute('aria-selected', 'true');
 });
 
 test('a phone shows the drawing or the details, by the tabs along the bottom', async ({ page }) => {
@@ -427,7 +471,7 @@ test('a phone shows the drawing or the details, by the tabs along the bottom', a
   await expect(page.locator('.stage .live-pad')).toBeVisible();
   await expect(page.getByRole('complementary', { name: 'Details' })).toBeHidden();
 
-  await sections.getByRole('button', { name: 'Device' }).click();
+  await sections.getByRole('button', { name: 'Controller' }).click();
   await expect(page.getByRole('complementary', { name: 'Details' })).toBeVisible();
   // The stage's heading stays over the smaller drawing, its tools beside the name, as icons; and
   // the top bar has no panel button.
@@ -458,7 +502,7 @@ test('a phone shows the drawing or the details, by the tabs along the bottom', a
     .locator('.stage figcaption')
     .getByRole('button', { name: /XInput/ })
     .click();
-  await expect(sections.getByRole('button', { name: 'Device' })).toBeVisible();
+  await expect(sections.getByRole('button', { name: 'Controller' })).toBeVisible();
 
   // More: the mode, High contrast and the language share a row, and the rest are ordinary rows,
   // not tall like the tabs.
@@ -646,7 +690,7 @@ test('a pad is drawn as a guess, and says so, when the models cannot be read', a
   );
 });
 
-test('Vibrate is offered where it can run, and the Device tab says why where it cannot', async ({
+test('Vibrate is offered where it can run, and the Controller tab says why where it cannot', async ({
   page
 }) => {
   await fakeGamepads(page);
@@ -655,7 +699,7 @@ test('Vibrate is offered where it can run, and the Device tab says why where it 
   const toolbar = page.locator('#stage .pad-tools');
   const vibrate = toolbar.getByRole('button', { name: 'Vibrate' });
   const reason = page.locator('article.controller [data-no-vibrate]');
-  await page.getByRole('tab', { name: 'Device', exact: true }).click();
+  await page.getByRole('tab', { name: 'Controller', exact: true }).click();
   // The fakes have no actuator, as a browser without one, so neither pad has Vibrate. Advanced
   // mode could rumble a DualSense, where the browser has WebHID.
   const advanced = (await page.evaluate(() => 'hid' in navigator))

@@ -3,11 +3,13 @@
     - Chatter: how many bounces, and the latest, where the source reads often enough to see one;
       through the Gamepad API no figure, but the way to the Advanced view where WebHID could read
       the pad, or "Not measurable here";
-    - Seen: how many of the drawn controls have been pressed, and the next few not yet;
+    - Seen: how many of the drawn controls have been pressed, and the next few not yet, opening the
+      Controller tab at its buttons;
     - Polling rate, labelled by what it counts: every report, state changes a second, or "Not
       measurable here" through the Gamepad API;
-    - Motion: a small 3D pad turned as the controller is, with pitch, roll and yaw beside it,
-      where the source reads the sensors, or why not.
+    - Motion: a small 3D pad turned as the controller is, with pitch, roll and yaw beside it, or
+      in a tile too narrow for both, the pad alone, the angles kept for screen readers; where the
+      source reads the sensors, or why not.
   Where WebHID could read the pad, Chatter, Polling rate and Motion link to the Advanced view
   instead of saying why they cannot; where it could or does, Polling rate and Motion are tinted
   with the accent, since they show what most testers cannot. The tile whose tab is open in the
@@ -30,7 +32,7 @@
   import Icon from '../Icon.svelte';
   import Pad3D from '../Pad3D.svelte';
   import { controlLabel } from '../names';
-  import { getScreen, type Tab } from './screen-state.svelte';
+  import { getScreen, type Part, type Tab } from './screen-state.svelte';
 
   /** The chosen controller; with none, the tiles wait, each with a dash. What follows reads it
    * only while there is one, since a derived value is worked out only when read. */
@@ -106,8 +108,13 @@
   const selected = (tab: Tab) => screen.panelShown && screen.tab === tab;
 </script>
 
-{#snippet title(tab: Tab, text: string)}
-  <button type="button" class="title" aria-controls="details" onclick={() => screen.open(tab)}>
+{#snippet title(tab: Tab, text: string, part?: Part)}
+  <button
+    type="button"
+    class="title"
+    aria-controls="details"
+    onclick={() => screen.open(tab, part)}
+  >
     <span>{text}</span>
     <Icon name="chevron" />
   </button>
@@ -157,8 +164,8 @@
       {/if}
     </section>
 
-    <section class="tile cut" class:selected={selected('buttons')} data-tile="seen">
-      {@render title('buttons', m.tile_seen())}
+    <section class="tile cut" class:selected={selected('controller')} data-tile="seen">
+      {@render title('controller', m.tile_seen(), 'buttons')}
       <div class="big num">
         {m.tile_seen_value({ seen: whole.format(seen.seen), total: whole.format(seen.total) })}
       </div>
@@ -402,8 +409,9 @@
       block-size: 14px;
     }
 
-    /* The pad takes what the angles leave, up to its own size, and goes where the tile is too
-       narrow for both, so the angles never run past the tile's edge. */
+    /* The pad takes what the angles leave, up to its own size. Where the tile is too narrow for
+       both, the pad stays, since it shows the motion at a glance, and the angles are kept for
+       screen readers alone, so they never run past the tile's edge. */
     .turned {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
@@ -421,11 +429,16 @@
 
     @container tile (max-width: 11rem) {
       .turned {
-        grid-template-columns: auto;
+        grid-template-columns: minmax(0, 1fr);
       }
 
-      .turned :global(.pad3d) {
-        display: none;
+      .angles {
+        position: absolute;
+        inset-block-start: 0;
+        inline-size: 1px;
+        block-size: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
       }
     }
 

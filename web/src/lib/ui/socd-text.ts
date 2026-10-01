@@ -1,5 +1,5 @@
 // What the SOCD check says (docs/plan.md, Details panel): a pair's outcome in words, a reading,
-// and each step's instruction, for the Buttons tab's block and the Device tab's line alike.
+// and each step's instruction, for the Controller tab's SOCD block and the line in its place alike.
 
 import {
   STEPS,
