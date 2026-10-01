@@ -333,12 +333,15 @@ test('Advanced opens the picker until a pad is approved, then switches, and is r
   await hid.report(DUALSENSE, 1, usbReport());
   await expect(tab(page, DUALSENSE, 'WebHID')).toBeVisible();
   await expect(tab(page, DUALSENSE, 'Gamepad API')).toHaveCount(0);
-  // Adding another lives in the Advanced view: "+" at the end of the tabs opens the picker at
+  // Adding another lives in the Advanced view: "+" beside Standard | Advanced opens the picker at
   // once, with its name in its tooltip.
   const add = page
     .getByRole('banner')
     .getByRole('button', { name: 'Add a controller in advanced mode…' });
   await expect(add).toHaveAttribute('title', 'Add a controller in advanced mode…');
+  const switcher = (await page.getByRole('group', { name: 'Controllers shown' }).boundingBox())!;
+  const plus = (await add.boundingBox())!;
+  expect(plus.x - (switcher.x + switcher.width)).toBeLessThan(12);
   await add.click();
   expect(await hid.filters()).toEqual([ANY, ANY, ANY]);
 
@@ -507,7 +510,7 @@ test('Vibrate rumbles a DualSense in advanced mode, which the browser cannot', a
   // Device tab says so.
   const vibrate = page.locator('#stage .pad-tools').getByRole('button', { name: 'Vibrate' });
   await openTab(page, 'Device');
-  await expect(page.getByRole('combobox', { name: 'Layout' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Layout', exact: true })).toBeVisible();
   await expect(vibrate).toHaveCount(0);
   await expect(card(page).locator('[data-no-vibrate]')).toHaveText(
     'Through the browser, no rumble; advanced mode can'

@@ -1,14 +1,13 @@
 <!--
   The stage (docs/plan.md, The stage): headed by the chosen controller's name, with its pad tools
-  at the heading's end, or under the name where the stage is narrow; its drawing, as large as the
-  stage allows, with a stick circle on each side for a pad with sticks, the trigger meters beside
-  the triggers, the connection and battery below the pad, and the motion check's note on it; the
-  four tiles under it; and notices over its foot, one at a time. All draws every controller at
-  once instead, each under a heading of its own that chooses it, and the stage has none. With no
-  controller, it says what to do over an empty pad's outline: in the Standard view, to connect one,
-  and in the Advanced view, which pads advanced mode reads, with the button that adds one. On a
-  phone it is the Overview, which scrolls; with the details open there, only the heading and the
-  drawing stay.
+  at the heading's end; its drawing, as large as the stage allows, with a stick circle on each side
+  for a pad with sticks, the trigger meters beside the triggers, the connection and battery below
+  the pad, and the motion check's note on it; the four tiles under it; and notices over its foot,
+  one at a time. All draws every controller at once instead, each under a heading of its own that
+  chooses it, and the stage has none. With no controller, it says what to do over an empty pad's
+  outline: in the Standard view, to connect one, and in the Advanced view, which pads advanced mode
+  reads, with the button that adds one. On a phone it is the Overview, which scrolls; with the
+  details open there, only the heading and the drawing stay.
 -->
 <script lang="ts">
   import type { SourceKind } from '$lib/input/contract';
@@ -366,14 +365,14 @@
       grid-area: tiles;
     }
 
-    /* The name at the heading's start, the pad tools at its end; on a narrow stage, the name on
-       top, and the tools under it. */
+    /* The name at the heading's start, the pad tools at its end, which they keep however narrow
+       the stage: they are small, and the name gives way, its line under it wrapping. */
     .head {
       grid-area: head;
       display: flex;
       align-items: start;
       justify-content: space-between;
-      gap: 6px 16px;
+      gap: 16px;
       min-inline-size: 0;
     }
 
@@ -383,17 +382,6 @@
 
     .head > :global(.pad-tools) {
       flex: none;
-    }
-
-    @container (max-width: 40rem) {
-      .head {
-        flex-direction: column;
-        align-items: stretch;
-      }
-
-      .head > :global(.pad-tools) {
-        align-self: start;
-      }
     }
 
     /* The circles keep a stick's left on the left in every language: a right-to-left grid runs

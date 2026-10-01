@@ -1093,12 +1093,12 @@ WebHID instead, report by report, and the screen shows it as a view of its own.
   browser's name.
 - **The Advanced view with no pad** says which pads advanced mode reads, and not Xbox pads, which
   WebHID cannot reach, with the button that opens the picker for any controller. Adding another pad
-  lives in the Advanced view too: the "+" at the end of the controller tabs opens the same picker at
-  once. In the Standard view, a pad padbench can decode links to the Advanced view where advanced
-  mode would measure what the Gamepad API cannot: "Use advanced mode" on the Chatter, Polling rate
-  and Motion tiles, and in the Timing, Motion and Device tabs (see The screen). It switches to the
-  Advanced view, choosing that pad's WebHID reading where there is one, and otherwise opens the
-  picker for that pad's model alone, by its vendor and product id.
+  lives in the Advanced view too: "+" beside Standard | Advanced opens the same picker at once. In
+  the Standard view, a pad padbench can decode links to the Advanced view where advanced mode would
+  measure what the Gamepad API cannot: "Use advanced mode" on the Chatter, Polling rate and Motion
+  tiles, and in the Timing, Motion and Device tabs (see The screen). It switches to the Advanced
+  view, choosing that pad's WebHID reading where there is one, and otherwise opens the picker for
+  that pad's model alone, by its vendor and product id.
 - **Remembered afterwards.** On every visit the WebHID source opens the pads
   `navigator.hid.getDevices()` returns, with no picker, whichever view is shown, and follows
   `connect` and `disconnect` for them. The page keeps count of the approved controllers, asking
@@ -1386,13 +1386,12 @@ widths, and with each source; this section is what it settled.
   source it is, and for now shows only with the debugging details (see Open decisions). On, the
   keyboard is a controller like any other, chosen as it comes, with a tab of its own beside any
   other's; its key mapping, and in a browser its test area, are in its Device tab.
-- **Adding a controller** ends the row in the Advanced view, even beside a lone controller with
-  no tab: a "+" button that opens the browser's picker straight from the click (see WebHID),
-  named "Add a controller in advanced mode…" in its tooltip and for screen readers.
 - **Standard | Advanced,** on the website, after the tabs at the bar's end: which pads the screen
   shows, the Gamepad API's and the keyboard's or advanced mode's (see WebHID: opt-in advanced
   mode), remembered in this browser. Where the browser has no WebHID, Advanced opens a dialog that
-  says what advanced mode measures and where it runs. Not in the app.
+  says what advanced mode measures and where it runs. In the Advanced view, "+" beside it adds a
+  controller: it opens the browser's picker straight from the click (see WebHID), and is named
+  "Add a controller in advanced mode…" in its tooltip and for screen readers. Not in the app.
 - **Get the Windows app,** once the app's download exists (milestone 9), and hidden until then,
   though its dialog is built: on the website on Windows only, a standing accent button at the
   bar's end, since the app reads the pads better still, that opens a dialog with what the app
@@ -1407,26 +1406,25 @@ widths, and with each source; this section is what it settled.
 
 The chosen pad's own tools, in a small bar at the end of the stage's heading, beside the pad's name
 and over the drawing they change (see The stage): only as wide as what it holds, never across the
-stage. One dropdown for how the pad is drawn, as wide as the choice it shows where the browser can
-size it so (`field-sizing`), not its longest option: each layout, and within a layout that does
-not print its own letters, one option for each label set ("Pad · PlayStation"), grouped under the
-layout. Then Vibrate, only where it can run; where it cannot, the pad's Device tab says why
-("Through the browser, no rumble; advanced mode can"). Light, the light test, joins it the same
-way once the test exists (see Light test), so until then it is in no pad's tools, and the Device
-tab says so. Vibrate rumbles both motors at 80% for half a second: through the Gamepad
-API where the browser gives the pad an actuator that lists the dual rumble among its effects, taking
-a pad the browser refuses to rumble as one it cannot, and a rumble cut short, `preempted`, as played
-only where padbench's own next one cut it: Safari says the same when the pad's haptics fail to start
-and when another page plays on the pad. In advanced mode and the app it rumbles through their
-writes, for the pads padbench knows how to rumble. Where the browser cannot rumble a pad that
-advanced mode can, as Chrome cannot a DualSense on Windows, the Device tab says so. A Bluetooth Sony
-pad in its reduced mode gets the warning first (see Dialogs), since the write switches it, and so
-does a DualShock 4 in Chrome on Windows until it has rumbled once: Chrome rumbles one on Bluetooth
-by the report that switches it, and the page cannot tell Bluetooth from USB, so the warning says
-"if". A rumble the pad did not take, from Vibrate or after the warning, says so in words beside
-Vibrate, which screen readers are told, and asks again whether it can run: a pad the browser refused
-loses Vibrate, and the words stay to say why it went. On a phone Vibrate keeps only its icon, with
-its name in its tooltip and for screen readers.
+stage. Layout, a button with its icon, whose tooltip names how the pad is drawn ("Pad ·
+PlayStation"), opens the choices: each layout, and under them, for a layout that does not print its
+own letters, its label sets as a row of segments. Then Vibrate, only where it can run; where it
+cannot, the pad's Device tab says why ("Through the browser, no rumble; advanced mode can"). Light,
+the light test, joins it the same way once the test exists (see Light test), so until then it is in
+no pad's tools, and the Device tab says so. Vibrate rumbles both motors at 80% for half a second:
+through the Gamepad API where the browser gives the pad an actuator that lists the dual rumble among
+its effects, taking a pad the browser refuses to rumble as one it cannot, and a rumble cut short,
+`preempted`, as played only where padbench's own next one cut it: Safari says the same when the
+pad's haptics fail to start and when another page plays on the pad. In advanced mode and the app it
+rumbles through their writes, for the pads padbench knows how to rumble. Where the browser cannot
+rumble a pad that advanced mode can, as Chrome cannot a DualSense on Windows, the Device tab says
+so. A Bluetooth Sony pad in its reduced mode gets the warning first (see Dialogs), since the write
+switches it, and so does a DualShock 4 in Chrome on Windows until it has rumbled once: Chrome
+rumbles one on Bluetooth by the report that switches it, and the page cannot tell Bluetooth from
+USB, so the warning says "if". A rumble the pad did not take, from Vibrate or after the warning,
+says so in words beside Vibrate, which screen readers are told, and asks again whether it can run: a
+pad the browser refused loses Vibrate, and the words stay to say why it went. On a phone Layout and
+Vibrate keep only their icons, with their names in their tooltips and for screen readers.
 
 ### The stage
 
@@ -1437,10 +1435,10 @@ its name in its tooltip and for screen readers.
 - **The chosen pad's name heads the stage:** its model's once recognising it names one (see Model
   matching), or the name it reports, and under it its connection and ids, marked when advanced mode
   reads it, what a copied id presents it as, and "Which pad is this?" where the model is not
-  settled. The name opens the pad's Device tab. Its tools (see Pad tools) are at the heading's end;
-  on a narrow stage, the name is on top and the tools under it. In All, each drawing has a heading
-  of its own, its number and its name, which chooses that pad and brings the details panel back,
-  and the stage has none.
+  settled. The name opens the pad's Device tab. Its tools (see Pad tools) are at the heading's end
+  at every width: they are small, and the name gives way to them, its line under it wrapping. In
+  All, each drawing has a heading of its own, its number and its name, which chooses that pad and
+  brings the details panel back, and the stage has none.
 - **The drawing** (see Controller drawings), as large as the stage allows, with a **stick
   circle** for each stick of a pad with sticks: on each side of the drawing, or in a row under it,
   each centred under its half with its readouts beside it and the drawing standing on the row,
