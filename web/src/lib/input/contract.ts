@@ -517,13 +517,14 @@ export interface RateMeasurement {
 }
 
 /** Input from `from` to `to` is missing: only axis rows, or everything, button changes too; and
- * why, where the source knows: `hidden`, the browser stopped reporting while the page was hidden. */
+ * why, where the source knows: the browser stopped reporting while the page was `hidden`, or, as
+ * WebKit does, while its window was not in front (`unfocused`). */
 export interface InputGap {
   device: DeviceId;
   from: Micros;
   to: Micros;
   lost: 'axes' | 'all';
-  cause?: 'hidden';
+  cause?: 'hidden' | 'unfocused';
 }
 
 // ---- Sources ----------------------------------------------------------------------------------

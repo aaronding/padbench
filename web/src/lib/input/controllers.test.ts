@@ -436,7 +436,10 @@ describe('Controllers, a page hidden while the browser stopped reporting', () =>
     controllers.gap({ device: info.id, from: 3_000_000, to: 9_000_000, lost: 'all' });
     expect(controller.hidden).toBeUndefined();
     hidden(10_000_000, 15_000_000);
-    expect(controller.hidden).toEqual({ from: 10_000_000, to: 15_000_000 });
+    expect(controller.hidden).toEqual({ from: 10_000_000, to: 15_000_000, cause: 'hidden' });
+    // Safari's window out of focus says so too.
+    controllers.gap({ device: info.id, from: 20e6, to: 23e6, lost: 'all', cause: 'unfocused' });
+    expect(controller.hidden).toEqual({ from: 20e6, to: 23e6, cause: 'unfocused' });
     controllers.dismissHidden();
     expect(controller.hidden).toBeUndefined();
   });

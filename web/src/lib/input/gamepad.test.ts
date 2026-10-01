@@ -555,6 +555,79 @@ describe('GamepadSource', () => {
     source.stop();
   });
 
+  it('counts the time WebKit kept input from a page out of front as a gap', () => {
+    let focused = true;
+    Object.assign(doc, { hasFocus: () => focused });
+    const source = new GamepadSource();
+    source.start(sink);
+    // WebKit's pad: its buttons have no `touched`.
+    slots[0] = pad(0, {
+      buttons: pad(0).buttons.map(({ pressed, value }) => ({ pressed, value }))
+    });
+    slots[0].buttons[0] = { pressed: true, value: 1 };
+    gamepadEvent('gamepadconnected', slots[0]);
+    frame();
+    // Another window in front: the snapshot freezes, button 0 still held.
+    focused = false;
+    win.dispatchEvent(new Event('blur'));
+    for (let i = 0; i < 5; i++) frame();
+    focused = true;
+    win.dispatchEvent(new Event('focus'));
+    expect(of('gap')).toEqual([
+      [
+        'gap',
+        { device: 'gamepad:0', from: 1_010_000, to: 1_060_000, lost: 'all', cause: 'unfocused' }
+      ]
+    ]);
+    source.stop();
+  });
+
+  it('counts a WebKit page hidden while out of front as hidden, until it is back in front', () => {
+    let focused = true;
+    Object.assign(doc, { hasFocus: () => focused });
+    const source = new GamepadSource();
+    source.start(sink);
+    slots[0] = pad(0, {
+      buttons: pad(0).buttons.map(({ pressed, value }) => ({ pressed, value }))
+    });
+    gamepadEvent('gamepadconnected', slots[0]);
+    focused = false;
+    win.dispatchEvent(new Event('blur'));
+    doc.visibilityState = 'hidden';
+    doc.dispatchEvent(new Event('visibilitychange'));
+    clock += 5000;
+    // Shown again, but its window still not in front: input still does not reach it.
+    doc.visibilityState = 'visible';
+    doc.dispatchEvent(new Event('visibilitychange'));
+    expect(of('gap')).toEqual([]);
+    clock += 1000;
+    focused = true;
+    win.dispatchEvent(new Event('focus'));
+    expect(of('gap')).toEqual([
+      ['gap', { device: 'gamepad:0', from: 1_000_000, to: 7_000_000, lost: 'all', cause: 'hidden' }]
+    ]);
+    source.stop();
+  });
+
+  it('counts no gap for a page out of focus in other browsers, which keep reading', () => {
+    let focused = true;
+    Object.assign(doc, { hasFocus: () => focused });
+    const source = new GamepadSource();
+    source.start(sink);
+    slots[0] = pad(0);
+    gamepadEvent('gamepadconnected', slots[0]);
+    focused = false;
+    win.dispatchEvent(new Event('blur'));
+    // Read while out of front, as Chrome and Firefox do.
+    slots[0].buttons[0] = { pressed: true, touched: true, value: 1 };
+    frame();
+    focused = true;
+    win.dispatchEvent(new Event('focus'));
+    expect(of('gap')).toEqual([]);
+    expect(of('input')).toHaveLength(1);
+    source.stop();
+  });
+
   it('is unavailable without the Gamepad API', () => {
     vi.stubGlobal('navigator', {});
     new GamepadSource().start(sink);
