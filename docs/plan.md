@@ -510,8 +510,10 @@ them.
      polled source (the Gamepad API) can miss a press and release inside one poll interval, and
      its capabilities say so: `buttonChanges: complete | sampled`, with the interval. The Gamepad
      API's is measured, not assumed: the median interval between the page's frames, never less
-     than the 4 ms its browser polls at best, declared anew when it moves by a fifth, as when the
-     window goes to a faster screen.
+     than how often its browser hands a pad's state over, every 4 ms at best in Chrome and
+     Firefox, 120 times a second in Safari, and in a burst every 50 ms in WebKitGTK and in Firefox
+     on macOS up to 158; declared anew when it moves by a fifth, as when the window goes to a
+     faster screen.
    - **Stick and trigger samples, thinned when fast:** at high rates, each interval keeps its
      outermost and innermost samples per stick and trigger, so the gate trace keeps every edge the
      stick reached without sending 8,000 points a second.
