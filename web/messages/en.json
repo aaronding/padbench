@@ -100,7 +100,7 @@
   "buttons_shortest_seconds": "{s} s",
   "buttons_shortest_note": "Shortest is the shortest press each button made, from press to release.",
   "buttons_shortest_triggers": "A trigger's depends on how fast it is pulled, so it has none.",
-  "buttons_shortest_frames": "The browser hands padbench one reading per screen refresh, so a press is timed by them: one shorter than a refresh reads as one, or is missed.",
+  "buttons_shortest_frames": "The browser hands padbench one reading per screen refresh, or fewer, so a press that starts and ends between two readings is missed. The others are timed by the browser's own clock, which some browsers, such as Chrome on Windows, set at their latest reading rather than at the press.",
   "buttons_not_seen": "Not seen",
   "buttons_reset": "Reset counts",
   "socd_title": "Opposite directions (SOCD)",

@@ -38,7 +38,8 @@
   const info = $derived(controller.info);
   const rows = $derived(shownControls(info));
   /** Whether the source reads often enough for chatter, and to time a press finer than a frame:
-   * through the Gamepad API it is timed by the screen's refreshes, to the whole millisecond. */
+   * through the Gamepad API it is read once a frame and timed by the browser's own clock, to the
+   * whole millisecond. */
   const chatters = $derived(countsChatter(info.capabilities.buttonChanges));
   /** The counts, which move on with each press and with a release that makes a shortest press. */
   const counts = $derived.by(() => {
