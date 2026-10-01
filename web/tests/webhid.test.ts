@@ -572,8 +572,7 @@ test('a DualSense read in the worker shows its presses and its report rate', asy
   // what the worker passes on of its touchpad, motion and battery, and the reports it writes
   // come back to the page on a broadcast channel.
   await page.addInitScript(() => localStorage.setItem('padbench.details', '1'));
-  await page.addInitScript(() => {
-    const fake = `
+  const fake = `
       class FakeDevice extends EventTarget {
         opened = false;
         vendorId = 0x054c;
@@ -617,7 +616,22 @@ test('a DualSense read in the worker shows its presses and its report rate', asy
       const device = new FakeDevice();
       const hid = Object.assign(new EventTarget(), { getDevices: async () => [device] });
       Object.defineProperty(WorkerNavigator.prototype, 'hid', { get: () => hid });
-    `;
+  `;
+  // The worker's scripts come from the page's own origin, as the security policy wants: static
+  // imports, evaluated in order before any message arrives, of the fake, then of the real worker,
+  // which sets its message handler as it is evaluated.
+  await page.route('**/fake-hid.js', (route) =>
+    route.fulfill({ contentType: 'text/javascript', body: fake })
+  );
+  await page.route(
+    (url) => url.pathname === '/fake-worker.js',
+    (route) => {
+      const real = new URL(route.request().url()).searchParams.get('real');
+      const body = `import '/fake-hid.js';\nimport '${real}';`;
+      return route.fulfill({ contentType: 'text/javascript', body });
+    }
+  );
+  await page.addInitScript(() => {
     const heard: string[] = [];
     const written: number[][] = [];
     const channel = new BroadcastChannel('fake-hid-written');
@@ -626,12 +640,8 @@ test('a DualSense read in the worker shows its presses and its report rate', asy
     const Real = window.Worker;
     window.Worker = class extends Real {
       constructor(url: string | URL, options?: WorkerOptions) {
-        // Static imports, evaluated in order before any message arrives: the fake, then the
-        // real worker, which sets its message handler as it is evaluated.
-        const blob = (text: string) =>
-          URL.createObjectURL(new Blob([text], { type: 'text/javascript' }));
         const real = new URL(url, location.href).href;
-        super(blob(`import '${blob(fake)}';\nimport '${real}';`), options);
+        super(new URL(`/fake-worker.js?real=${encodeURIComponent(real)}`, location.href), options);
         this.addEventListener('message', (event) => heard.push(event.data.kind));
       }
     };

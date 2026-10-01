@@ -77,7 +77,8 @@ web/
   pnpm-lock.yaml        the exact version of every dependency, written by pnpm
   pnpm-workspace.yaml   pnpm's settings, such as the one-day hold on new releases; pnpm reads
                         them only from this file
-  vite.config.ts        Vite, SvelteKit's configuration, and Vitest
+  vite.config.ts        Vite, SvelteKit's configuration with the pages' security policy, and
+                        Vitest
   tsconfig.json
   eslint.config.js      lint rules for the UI: JavaScript, TypeScript and Svelte
   .prettierignore       what its formatter skips: generated and built files, static/, the lockfile
@@ -99,8 +100,9 @@ web/
                         and version.ts, which `just gen` runs
   static/               files served as they are: robots.txt, the favicons, mode.js, which puts
                         the saved mode on the page before its first paint, models.json, which
-                        `just models` writes, and version.json, the website's version, which
-                        `just gen` writes (ignored)
+                        `just models` writes, version.json, the website's version, which
+                        `just gen` writes (ignored), and _headers, the headers Cloudflare sends
+                        with them
   tests/                Playwright end-to-end tests
 ```
 

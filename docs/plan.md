@@ -397,8 +397,21 @@ such as `web-v0.1.0-alpha.1` (see Milestones).
 
 | Artifact | Contents | Built by | Published |
 |---|---|---|---|
-| **Website** | The SvelteKit static build in `web/build/`, including generated `version.json`, `models.json` and `specs.json` (from SDL's lists, SDL_GameControllerDB, usb.ids and padbench's own records) and `_headers` (frame-ancestors, Permissions-Policy allowing gamepad and hid for self, Referrer-Policy, caching). The script policy is a per-page `<meta>` from `kit.csp`, which the app's pages carry too; `tauri.conf.json` adds the app's own | `just build-web` | Cloudflare, by `just deploy-web`. Zipped as `padbench-web-<version>.zip` only as a release asset on GitHub |
+| **Website** | The SvelteKit static build in `web/build/`, including generated `version.json`, `models.json` and `specs.json` (from SDL's lists, SDL_GameControllerDB, usb.ids and padbench's own records) and `_headers` (frame-ancestors, Permissions-Policy allowing gamepad and hid for self, Referrer-Policy, caching; see below). The security policy is a per-page `<meta>` from `kit.csp`, which the app's pages carry too; `tauri.conf.json` adds the app's own | `just build-web` | Cloudflare, by `just deploy-web`. Zipped as `padbench-web-<version>.zip` only as a release asset on GitHub |
 | **Windows app, x64 and ARM64** | The Tauri app with the engine bundled in: a per-user NSIS installer per architecture (not a portable build, which Tauri's updater cannot update); later an MSIX bundle carrying both architectures for the Microsoft Store, which signs it for free | `just build-app` on Windows; `just release` gathers everything into `dist/` | A download on padbench.com, linked from the website; later the Microsoft Store |
+
+**The security policy** is a `<meta>` in every prerendered page, from `kit.csp` in hash mode, so
+the app's pages carry it too: `default-src 'self'`, to which SvelteKit adds the hash of each
+inline script it writes; `style-src-attr 'unsafe-inline'`, since Svelte writes its `style:`
+directives as `style` attributes in prerendered pages, which a policy without it leaves unapplied
+until their values change, while style elements stay refused; `connect-src 'self'
+https://padbench.com ipc: http://ipc.localhost`, for the app's feedback and Tauri's IPC; and
+`object-src 'none'`, `base-uri 'none'` and `form-action 'self'`. Under `just dev`, SvelteKit sends
+it as a header and allows the inline styles Vite injects. A `<meta>` policy cannot refuse framing,
+so `_headers` does, with `frame-ancestors 'none'`, beside `Permissions-Policy: gamepad=(self),
+hid=(self)`, `Referrer-Policy: no-referrer`, so no address is passed on to another site, and a
+year's immutable caching for `/_app/immutable/`, whose files are named by their contents. Every
+other file keeps Cloudflare's default, revalidated on each load.
 
 **Windows on ARM64** (Snapdragon laptops) ships with the first download, beside x64. Every layer
 supports it: Tauri (`aarch64-pc-windows-msvc`), .NET NativeAOT (`win-arm64`), ppy.SDL3-CS (ships
@@ -2467,7 +2480,7 @@ keeps up with every step, tested locally and not released.
       padbench.com/version.json, and the version shown in About, both from `web/package.json`.
 - [x] The global error handler with "Copy details", and the contact channel on /about.
 - [x] The Playwright privacy test (see Privacy).
-- [ ] The security policy: `kit.csp` in hash mode, and `_headers` as under Build artifacts.
+- [x] The security policy: `kit.csp` in hash mode, and `_headers` as under Build artifacts.
 - [ ] A canonical link to padbench.com on every page.
 - [ ] /privacy in full, and /about.
 - [ ] **Done when** a checklist of Playwright tests covering everything sf6-input-check's tester
@@ -2525,10 +2538,9 @@ fallback where there is one.
 - [ ] **Versions,** one per app. The desktop app's is in `desktop/tauri.conf.json`, as Tauri
       recommends; the engine ships only inside the app, so its build gets the same version through
       `-p:Version=`; no text prerelease tags, which Tauri's MSI target rejects.
-- [ ] `tauri.conf.json` gets its own `csp` (not `null`), with the same `connect-src` as `kit.csp`:
-      `'self' https://padbench.com ipc: http://ipc.localhost`, which any `default-src` or
-      `connect-src` in `kit.csp` carries too, because the same prerendered `<meta>` ships inside
-      the app, where the web view enforces both policies.
+- [ ] `tauri.conf.json` gets its own `csp` (not `null`), with the same `connect-src` as `kit.csp`,
+      `'self' https://padbench.com ipc: http://ipc.localhost`, since the same prerendered `<meta>`
+      ships inside the app, where the web view enforces both policies.
 - [ ] **THIRD-PARTY-NOTICES,** generated at build time: Rust crates, npm packages, SDL3 and hidapi,
       ppy.SDL3-CS, .NET, `controller_list.h`, SDL_GameControllerDB, usb.ids.
 - [ ] **The download, and `latest.json`, hosted at padbench.com,** because the updater URL is baked
