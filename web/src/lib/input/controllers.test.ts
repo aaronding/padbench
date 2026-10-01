@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { STILL_US } from '$lib/model/rest';
 import type { DeviceInfo, DeviceState } from './contract';
-import { Controllers } from './controllers.svelte';
+import { Controllers, HIDDEN_NOTICE_US } from './controllers.svelte';
 
 // A pad with one trigger, 0 at rest and 255 fully pulled.
 const info: DeviceInfo = {
@@ -421,5 +421,23 @@ describe('Controllers, the SOCD check', () => {
     });
     expect(controller.socd.retry).toBeUndefined();
     expect(controller.socd.step).toBe(1);
+  });
+});
+
+describe('Controllers, a page hidden while the browser stopped reporting', () => {
+  it('keeps the latest hidden time long enough to say so, until it is dismissed', () => {
+    const controllers = new Controllers();
+    controllers.connected(info, at(0, 0));
+    const controller = controllers.devices[0];
+    const hidden = (from: number, to: number) =>
+      controllers.gap({ device: info.id, from, to, lost: 'all', cause: 'hidden' });
+    // A quick switch away and back, and a gap of another cause, say nothing.
+    hidden(1_000_000, 1_000_000 + HIDDEN_NOTICE_US - 1);
+    controllers.gap({ device: info.id, from: 3_000_000, to: 9_000_000, lost: 'all' });
+    expect(controller.hidden).toBeUndefined();
+    hidden(10_000_000, 15_000_000);
+    expect(controller.hidden).toEqual({ from: 10_000_000, to: 15_000_000 });
+    controllers.dismissHidden();
+    expect(controller.hidden).toBeUndefined();
   });
 });

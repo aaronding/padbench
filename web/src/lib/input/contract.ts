@@ -516,12 +516,14 @@ export interface RateMeasurement {
   windowUs: number;
 }
 
-/** Input from `from` to `to` is missing: only axis rows, or everything, button changes too. */
+/** Input from `from` to `to` is missing: only axis rows, or everything, button changes too; and
+ * why, where the source knows: `hidden`, the browser stopped reporting while the page was hidden. */
 export interface InputGap {
   device: DeviceId;
   from: Micros;
   to: Micros;
   lost: 'axes' | 'all';
+  cause?: 'hidden';
 }
 
 // ---- Sources ----------------------------------------------------------------------------------

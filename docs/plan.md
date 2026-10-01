@@ -519,7 +519,8 @@ them.
      a switch, or whether the source cannot read it at all.
    - **Gaps:** when input went missing (an engine queue dropped axis rows, lines were lost on the
      way, or the browser stopped reporting while the tab was hidden), the source says from when to
-     when, and whether button changes may be among what was lost, so no panel bridges it silently.
+     when, whether button changes may be among what was lost, so no panel bridges it silently, and
+     why where it knows: a hidden tab, which the stage then says (see The stage).
 3. **Measurements:** the report rate with its kind, and the window it covers.
 4. **Commands** from the UI to the source: rumble, the light test, keyboard capture on and off.
 
@@ -1393,13 +1394,15 @@ screen readers.
   as an Xbox pad's do over Bluetooth.
 - **Notices,** at the foot of the stage, one at a time, the most important first: in the app,
   "Keyboard capture is on" (see Keyboard source), which stays as long as capture does, with the
-  button that turns it off; a layout that may be drawn wrong ("Drawn as a pad with Xbox labels.
-  Not right?"); advanced mode, for a pad WebHID can read in this browser; then the Windows app,
-  where the browser falls short for this very pad: an Xbox pad, or any pad in a browser without
+  button that turns it off; how long the browser passed on no input from a pad shown while its tab
+  was hidden for a second or more, so nothing pressed then is counted, with the advice to keep the
+  tab in view, until its X dismisses it; a layout that may be drawn wrong ("Drawn as a pad with Xbox
+  labels. Not right?"); advanced mode, for a pad WebHID can read in this browser; then the Windows
+  app, where the browser falls short for this very pad: an Xbox pad, or any pad in a browser without
   WebHID. "+n more" says others wait, and "Not now" hides any but the first, remembered in local
   storage. "Not now" is an X at the far end of the message's line, named "Not now" for screen
-  readers; the action to take sits under the message, at its start, so one is never pressed for
-  the other.
+  readers; the action to take sits under the message, at its start, so one is never pressed for the
+  other.
 - **Cut corners** mark the stage's cards, the tiles and the notices, as they do the dialogs: the
   top's start and the bottom's end are cut, drawn on the card's pseudo-elements. Controls take
   them too, smaller: buttons and dropdowns a 6-pixel cut, and the bottom bar's small controls a
@@ -2359,7 +2362,7 @@ keeps up with every step, tested locally and not released.
 - [ ] The rest of the Gamepad API source: browser quirks, tested by faking `getGamepads()`
       snapshots with `addInitScript`; `Gamepad.timestamp` once its unit is checked; and a
       `buttonChanges` interval measured rather than assumed.
-- [ ] A notice when Chrome stops reporting the pad because the tab is hidden.
+- [x] A notice when the browser stops reporting a pad because the tab is hidden (see The stage).
 - [ ] The budget test: no long task over 50 ms and main thread under ~4 ms per frame while a
       recording plays (a `PerformanceObserver` for `longtask` in Playwright).
 - [ ] The guide at padbench.com/guide (see The guide), linked from the numbers it explains.

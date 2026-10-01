@@ -166,6 +166,8 @@
   "notice_advanced_title": "This controller can be read directly.",
   "notice_advanced": "Advanced mode adds its true polling rate, motion, touchpad and battery, right here in the browser.",
   "notice_advanced_use": "Use advanced mode",
+  "notice_hidden": "While this tab was hidden, the browser passed on no controller input for {time}, so nothing pressed then is counted. Keep the tab in view while you test.",
+  "notice_dismiss": "Dismiss",
   "notice_not_now": "Not now",
   "notice_more": "+{count} more",
   "controllers_heading": "Controllers",

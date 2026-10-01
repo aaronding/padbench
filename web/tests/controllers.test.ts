@@ -431,6 +431,36 @@ test('two pads of one model are told apart, and each connect is announced', asyn
   ]);
 });
 
+test('a notice says how long the browser passed on nothing while the tab was hidden', async ({
+  page
+}) => {
+  await fakeGamepads(page);
+  await connectGamepad(page);
+  await expect(page.getByRole('heading', { name: 'Wireless Controller' })).toBeVisible();
+  const visibility = (state: 'hidden' | 'visible') =>
+    page.evaluate((state) => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, state);
+
+  // A quick switch away and back says nothing; a longer one says how long.
+  await visibility('hidden');
+  await visibility('visible');
+  await expect(page.locator('[data-notice="hidden"]')).toHaveCount(0);
+  await visibility('hidden');
+  await page.waitForTimeout(1_200);
+  await visibility('visible');
+  const notice = page.locator('[data-notice="hidden"]');
+  await expect(notice).toContainText(
+    'While this tab was hidden, the browser passed on no controller input for 1 second'
+  );
+
+  // Its X dismisses it, and the next notice shows.
+  await notice.getByRole('button', { name: 'Dismiss' }).click();
+  await expect(notice).toHaveCount(0);
+  await expect(page.locator('[data-notice]')).toHaveAttribute('data-notice', 'advanced');
+});
+
 test('a press read through the engine shows as pressed', async ({ page }) => {
   await fakeEngine(page);
   await waitForEngine(page);

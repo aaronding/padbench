@@ -3,6 +3,8 @@
   important first:
     - in the app, "Keyboard capture is on", for as long as capture is, with the button that turns
       it off; nothing can hide it. Where the engine refused to start capture, a line says so;
+    - how long the browser passed on nothing from a pad shown while the page was hidden, so what
+      was pressed then is not counted, until its X dismisses it;
     - a layout that may be drawn wrong: a pad nobody chose a drawing for, which padbench cannot
       place from its model, its ids, its name or its family, with the button that goes to the
       layout picker;
@@ -14,9 +16,11 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import { getControllers } from '$lib/input/controllers.svelte';
+  import type { Micros } from '$lib/input/contract';
   import { getWebHid } from '$lib/input/webhid';
   import type { LabelSet } from '$lib/model/controls';
   import { m } from '$lib/paraglide/messages.js';
+  import { getLocale } from '$lib/paraglide/runtime';
   import { advancedOffered, readInAdvancedMode } from '../advanced';
   import Icon from '../Icon.svelte';
   import { getKeyboardMode } from '../keyboard-mode.svelte';
@@ -35,12 +39,38 @@
 
   const chosen = $derived(controllers.devices.find((c) => c.info.id === screen.chosen));
 
-  type Shown = 'capture' | 'failed' | Notice;
+  /** The latest time the page was hidden while the browser stopped reporting a pad shown. */
+  const hidden = $derived.by(() => {
+    let latest: { from: Micros; to: Micros } | undefined;
+    for (const controller of screen.all ? controllers.devices : chosen ? [chosen] : []) {
+      const { hidden } = controller;
+      if (hidden && (!latest || hidden.to > latest.to)) latest = hidden;
+    }
+    return latest;
+  });
+
+  /** How long, in whole seconds, minutes or hours, in words. */
+  function duration(us: Micros): string {
+    const seconds = Math.round(us / 1_000_000);
+    const minutes = Math.round(seconds / 60);
+    const [unit, count] =
+      seconds < 60
+        ? ['second', seconds]
+        : minutes < 60
+          ? ['minute', minutes]
+          : ['hour', Math.round(minutes / 60)];
+    return new Intl.NumberFormat(getLocale(), { style: 'unit', unit, unitDisplay: 'long' }).format(
+      count
+    );
+  }
+
+  type Shown = 'capture' | 'failed' | 'hidden' | Notice;
 
   const queue = $derived.by(() => {
     const shown: Shown[] = [];
     if (mode.inApp && mode.on) shown.push('capture');
     else if (mode.failed && !mode.on) shown.push('failed');
+    if (hidden) shown.push('hidden');
     if (!chosen || screen.all) return shown;
     const { info } = chosen;
     const decoded = info.buttons.length > 0 || info.axes.length > 0;
@@ -74,7 +104,7 @@
   <div
     class="notice cut"
     class:promo={first === 'advanced'}
-    class:warn={first === 'capture' || first === 'failed'}
+    class:warn={first === 'capture' || first === 'failed' || first === 'hidden'}
     role="status"
     data-notice={first}
   >
@@ -85,6 +115,17 @@
       </span>
     {:else if first === 'failed'}
       <p class="message">{m.keyboard_capture_failed()}</p>
+    {:else if first === 'hidden' && hidden}
+      <p class="message">{m.notice_hidden({ time: duration(hidden.to - hidden.from) })}</p>
+      <button
+        type="button"
+        class="icon-button not-now"
+        aria-label={m.notice_dismiss()}
+        title={m.notice_dismiss()}
+        onclick={() => controllers.dismissHidden()}
+      >
+        <Icon name="close" />
+      </button>
     {:else if first === 'layout' && chosen}
       <p class="message">
         {m.notice_layout({ labels: labelSetName[screen.drawn(chosen.info).labels]() })}
