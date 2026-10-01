@@ -75,7 +75,8 @@ beforeEach(() => {
   calls = [];
   win = new EventTarget();
   doc = Object.assign(new EventTarget(), { visibilityState: 'visible' });
-  vi.stubGlobal('navigator', { getGamepads: () => slots });
+  // A new array each call, as every browser gives.
+  vi.stubGlobal('navigator', { getGamepads: () => [...slots] });
   vi.stubGlobal('window', win);
   vi.stubGlobal('document', doc);
   vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
@@ -368,6 +369,109 @@ describe('GamepadSource', () => {
     const times = of('input').map(([, batch]) => (batch as { buttons: number[][] }).buttons[0][0]);
     // The first is timed by its poll, while one stamp alone cannot tell the unit.
     expect(times).toEqual([1_010_000, 1_114_000]);
+    source.stop();
+  });
+
+  it("reads a snapshot's buttons and axes once, as Safari makes them afresh each time", () => {
+    const source = new GamepadSource();
+    source.start(sink);
+    const real = pad(0);
+    const reads = { buttons: 0, axes: 0 };
+    // Safari's Gamepad: each read of buttons or axes builds a new array.
+    const safari = {
+      ...real,
+      get buttons() {
+        reads.buttons++;
+        return real.buttons.map((b) => ({ ...b }));
+      },
+      get axes() {
+        reads.axes++;
+        return [...real.axes];
+      }
+    };
+    slots[0] = safari as unknown as FakePad;
+    gamepadEvent('gamepadconnected', slots[0]);
+    // Once each on a frame with a change, and on one without.
+    for (const change of [true, false]) {
+      reads.buttons = reads.axes = 0;
+      if (change) real.buttons[0] = { pressed: true, value: 1 };
+      frame();
+      expect(reads).toEqual({ buttons: 1, axes: 1 });
+    }
+    expect(of('input')).toHaveLength(1);
+    source.stop();
+  });
+
+  it('keeps the last value of an axis that reads as no number', () => {
+    const source = new GamepadSource();
+    source.start(sink);
+    slots[0] = pad(0);
+    gamepadEvent('gamepadconnected', slots[0]);
+    slots[0].axes[0] = 0.25;
+    frame();
+    slots[0].axes[0] = Number.NaN;
+    frame();
+    frame();
+    slots[0].axes[0] = 0.5;
+    frame();
+    const rows = of('input').flatMap(([, batch]) => (batch as { axes: number[][] }).axes);
+    expect(rows.map((row) => row[1])).toEqual([0.25, 0.5]);
+    source.stop();
+  });
+
+  it('takes another pad of the same name in a slot, with no event, as a new connection', () => {
+    const source = new GamepadSource();
+    source.start(sink);
+    slots[0] = pad(0);
+    gamepadEvent('gamepadconnected', slots[0]);
+    // The same id, but 18 buttons: another pad, as Chrome can swap one in without an event.
+    slots[0] = pad(0, { buttons: pad(0).buttons.concat({ pressed: false, value: 0 }) });
+    frame();
+    expect(of('disconnected')).toEqual([['disconnected', 'gamepad:0', 1_010_000]]);
+    expect(of('connected').map((call) => (call[1] as { id: string }).id)).toEqual([
+      'gamepad:0',
+      'gamepad:1'
+    ]);
+    source.stop();
+  });
+
+  it("ignores Safari's second gamepadconnected for a pad it already reads", () => {
+    const source = new GamepadSource();
+    source.start(sink);
+    slots[0] = pad(0);
+    gamepadEvent('gamepadconnected', slots[0]);
+    frame();
+    // Safari's live object: the very one the last poll read.
+    gamepadEvent('gamepadconnected', slots[0]);
+    expect(of('connected')).toHaveLength(1);
+    expect(of('disconnected')).toEqual([]);
+    source.stop();
+  });
+
+  it('answers whether a pad can rumble at once when it connects between frames', () => {
+    const source = new GamepadSource();
+    source.start(sink);
+    frame();
+    // The press that reveals a pad comes in its own task, before the next frame.
+    const actuator = { effects: ['dual-rumble'], playEffect: async () => 'complete' };
+    slots[0] = Object.assign(pad(0), { vibrationActuator: actuator });
+    gamepadEvent('gamepadconnected', slots[0]);
+    expect(source.canVibrate('gamepad:0')).toBe(true);
+    source.stop();
+  });
+
+  it('answers whether a pad can rumble from the last poll, never asking the browser', () => {
+    const source = new GamepadSource();
+    source.start(sink);
+    const actuator = { effects: ['dual-rumble'], playEffect: async () => 'complete' };
+    slots[0] = Object.assign(pad(0), { vibrationActuator: actuator });
+    gamepadEvent('gamepadconnected', slots[0]);
+    frame();
+    // Chrome can fire gamepadconnected inside getGamepads(), which a reactive read must not do.
+    const asked = vi.fn(() => slots);
+    vi.stubGlobal('navigator', { getGamepads: asked });
+    expect(source.canVibrate('gamepad:0')).toBe(true);
+    expect(asked).not.toHaveBeenCalled();
     source.stop();
   });
 

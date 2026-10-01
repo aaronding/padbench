@@ -150,7 +150,8 @@ async function fakeWebHid(page: Page): Promise<void> {
     const slots: unknown[] = [null, null, null, null];
     Object.defineProperty(Navigator.prototype, 'getGamepads', {
       configurable: true,
-      value: () => slots
+      // A new array each call, as every browser gives.
+      value: () => [...slots]
     });
     (window as unknown as Fakes).fakePad = {
       connect(slot = 0) {

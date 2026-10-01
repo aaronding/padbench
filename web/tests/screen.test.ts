@@ -24,7 +24,8 @@ async function fakeGamepads(page: Page): Promise<void> {
     const slots: unknown[] = [null, null, null, null];
     Object.defineProperty(Navigator.prototype, 'getGamepads', {
       configurable: true,
-      value: () => slots
+      // A new array each call, as every browser gives.
+      value: () => [...slots]
     });
     type Pad = { buttons: unknown[]; timestamp: number };
     (window as unknown as Fakes).fakePads = {

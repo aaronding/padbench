@@ -211,8 +211,16 @@ interface Pad {
   stateT: Micros;
 }
 
-function readAxis(pad: Gamepad, source: number): number {
-  return source >= 0 ? (pad.axes[source] ?? 0) : (pad.buttons[-1 - source]?.value ?? 0);
+/** An axis's value, from `axes` or, for a trigger, from a button's value. Safari makes a new
+ * array each time `Gamepad.axes` or `Gamepad.buttons` is read, so a snapshot's are read once and
+ * passed in. A value that is no number, which Safari passes on unchecked, reads as `NaN`. */
+function readAxis(
+  buttons: readonly GamepadButton[],
+  axes: readonly number[],
+  source: number
+): number {
+  const value = source >= 0 ? axes[source] : buttons[-1 - source]?.value;
+  return value ?? 0;
 }
 
 /** Vibrate's rumble through the Gamepad API: both motors, half a second. */
@@ -255,6 +263,9 @@ export class GamepadSource implements InputSource {
   #frame = 0;
   /** The pads the browser refused to rumble. */
   readonly #refused = new Set<DeviceId>();
+  /** The latest poll's snapshots, for what the page asks between polls: Chrome can fire
+   * `gamepadconnected` inside `getGamepads()`, which must not run inside a reactive read. */
+  #latest: readonly (Gamepad | null)[] = [];
   /** When the page was hidden: the browser stops animation frames, so input is not read. */
   #hiddenAt: Micros | undefined;
   readonly #clock = new GamepadClock();
@@ -296,7 +307,9 @@ export class GamepadSource implements InputSource {
   #onConnected = (event: Event): void => {
     const index = (event as GamepadEvent).gamepad?.index;
     if (index === undefined) return;
-    const gamepad = navigator.getGamepads()[index] ?? (event as GamepadEvent).gamepad;
+    // Read afresh: Safari's event carries a pad whose values are filled in only by this call.
+    const gamepads = navigator.getGamepads();
+    const gamepad = gamepads[index] ?? (event as GamepadEvent).gamepad;
     const t = now();
     const known = this.#pads.get(index);
     // A poll that found the pad first already connected it: this is the same connection.
@@ -304,6 +317,12 @@ export class GamepadSource implements InputSource {
       known.announced = true;
       return;
     }
+    // Safari tells every window again when another one first sees a pad, with the very object
+    // this page already reads: the same connection too.
+    if (known && known.gamepadId === gamepad.id && this.#latest[index] === gamepad) return;
+    // The event comes between frames, and what the page asks of the pad before the next one,
+    // such as whether it can rumble, is answered from the latest read.
+    this.#latest = gamepads;
     if (known) this.#disconnect(known, t);
     this.#connect(gamepad, t, true);
   };
@@ -332,6 +351,7 @@ export class GamepadSource implements InputSource {
     if (this.#stopped) return;
     this.#frame = requestAnimationFrame(this.#poll);
     const gamepads = navigator.getGamepads();
+    this.#latest = gamepads;
     const ms = performance.now();
     const t = Math.round(ms * 1000);
     const measured = time === undefined ? undefined : this.#frames.frame(time);
@@ -340,8 +360,10 @@ export class GamepadSource implements InputSource {
       const gamepad = gamepads[pad.index];
       if (!gamepad || !gamepad.connected || gamepad.id !== pad.gamepadId) {
         this.#disconnect(pad, t);
-      } else {
-        this.#read(pad, gamepad, t, ms);
+      } else if (!this.#read(pad, gamepad, t, ms)) {
+        // Another pad of the same name in its slot, with no event, as Chrome can give.
+        this.#disconnect(pad, t);
+        this.#connect(gamepad, t, true);
       }
     }
     // A pad the page never heard about, such as one connected before the source started.
@@ -368,18 +390,19 @@ export class GamepadSource implements InputSource {
     }
   }
 
-  /** The browser's own object for a pad this source reads, while it is connected. */
-  #gamepadOf(id: DeviceId): Gamepad | undefined {
+  /** The browser's own object for a pad this source reads, from the latest poll, or `fresh`
+   * from the browser, while it is connected. */
+  #gamepadOf(id: DeviceId, fresh = false): Gamepad | undefined {
     for (const pad of this.#pads.values()) {
       if (pad.id !== id) continue;
-      const gamepad = navigator.getGamepads()[pad.index];
+      const gamepad = (fresh ? navigator.getGamepads() : this.#latest)[pad.index];
       return gamepad && gamepad.id === pad.gamepadId ? gamepad : undefined;
     }
     return undefined;
   }
 
-  #actuatorOf(id: DeviceId): Actuator | null | undefined {
-    return this.#gamepadOf(id)?.vibrationActuator as Actuator | null | undefined;
+  #actuatorOf(id: DeviceId, fresh = false): Actuator | null | undefined {
+    return this.#gamepadOf(id, fresh)?.vibrationActuator as Actuator | null | undefined;
   }
 
   /** Whether the browser can rumble a pad, as far as its actuator says, and it has not refused
@@ -392,7 +415,7 @@ export class GamepadSource implements InputSource {
    * with `not-supported` or `invalid-parameter` or by rejecting, counts as one it cannot rumble
    * from then on; one whose rumble another effect cut short, `preempted`, still can. */
   async vibrate(id: DeviceId): Promise<boolean> {
-    const actuator = this.#actuatorOf(id);
+    const actuator = this.#actuatorOf(id, true);
     if (!this.canVibrate(id) || !canRumble(actuator)) return false;
     try {
       const result = await actuator.playEffect('dual-rumble', RUMBLE);
@@ -405,8 +428,9 @@ export class GamepadSource implements InputSource {
   }
 
   #connect(gamepad: Gamepad, t: Micros, announced: boolean): void {
+    const { mapping, buttons, axes } = gamepad;
     const identity = parseGamepadId(gamepad.id);
-    const layout = gamepadLayout(gamepad, identity.vendor);
+    const layout = gamepadLayout({ mapping, buttons, axes }, identity.vendor);
     const id: DeviceId = `gamepad:${this.#counter++}`;
     const info: DeviceInfo = {
       id,
@@ -418,9 +442,9 @@ export class GamepadSource implements InputSource {
       capabilities: capabilities(this.#intervalUs),
       reported: {
         id: gamepad.id,
-        mapping: gamepad.mapping,
-        buttons: gamepad.buttons.length,
-        axes: gamepad.axes.length,
+        mapping,
+        buttons: buttons.length,
+        axes: axes.length,
         xinput: identity.xinput === true
       }
     };
@@ -444,12 +468,15 @@ export class GamepadSource implements InputSource {
     };
     const held: number[] = [];
     layout.buttonSources.forEach((source, i) => {
-      if (gamepad.buttons[source]?.pressed) {
+      if (buttons[source]?.pressed) {
         pad.pressed[i] = 1;
         held.push(i);
       }
     });
-    layout.axisSources.forEach((source, i) => (pad.values[i] = readAxis(gamepad, source)));
+    layout.axisSources.forEach((source, i) => {
+      const value = readAxis(buttons, axes, source);
+      pad.values[i] = Number.isFinite(value) ? value : 0;
+    });
     this.#pads.set(gamepad.index, pad);
     this.#sink!.connected(info, { t, held, axes: Array.from(pad.values), changeCount: 0 });
   }
@@ -459,26 +486,40 @@ export class GamepadSource implements InputSource {
     this.#sink!.disconnected(pad.id, t);
   }
 
-  /** Compares a snapshot, read at the poll at `ms`, with the last one. Its changes are timed by
-   * the pad's timestamp, never before the pad's latest, and always after the state it was last
-   * declared with. Nothing is allocated unless something changed. */
-  #read(pad: Pad, gamepad: Gamepad, poll: Micros, ms: number): void {
+  /**
+   * Compares a snapshot, read at the poll at `ms`, with the last one, and says whether it is of
+   * the pad as it was declared, with the same layout and as many controls; one that is not is not
+   * read. Its changes are timed by the pad's timestamp, never before the pad's latest, and always
+   * after the state it was last declared with. Its buttons and axes are read once, and nothing is
+   * allocated unless something changed.
+   */
+  #read(pad: Pad, gamepad: Gamepad, poll: Micros, ms: number): boolean {
     const { buttonSources, axisSources } = pad.layout;
+    const { buttons, axes } = gamepad;
+    const { reported } = pad.info;
+    if (
+      reported?.mapping !== gamepad.mapping ||
+      reported.buttons !== buttons.length ||
+      reported.axes !== axes.length
+    ) {
+      return false;
+    }
     let changes: ButtonChange[] | undefined;
     for (let i = 0; i < buttonSources.length; i++) {
-      const pressed = gamepad.buttons[buttonSources[i]]?.pressed ? 1 : 0;
+      const pressed = buttons[buttonSources[i]]?.pressed ? 1 : 0;
       if (pressed === pad.pressed[i]) continue;
       pad.pressed[i] = pressed;
       (changes ??= []).push([poll, i, pressed]);
     }
     let axisChanged = false;
     for (let i = 0; i < axisSources.length; i++) {
-      const value = readAxis(gamepad, axisSources[i]);
-      if (value === pad.values[i]) continue;
+      const value = readAxis(buttons, axes, axisSources[i]);
+      // A value that is no number keeps the last one.
+      if (value === pad.values[i] || !Number.isFinite(value)) continue;
       pad.values[i] = value;
       axisChanged = true;
     }
-    if (!changes && !axisChanged) return;
+    if (!changes && !axisChanged) return true;
 
     const t = Math.max(pad.t, pad.stateT + 1, this.#clock.at(gamepad.timestamp, ms));
     pad.t = t;
@@ -486,8 +527,9 @@ export class GamepadSource implements InputSource {
 
     const firstChange = pad.changeCount;
     pad.changeCount += changes?.length ?? 0;
-    const axes = axisChanged ? [[t, ...pad.values]] : [];
-    this.#sink!.input({ device: pad.id, firstChange, buttons: changes ?? [], axes });
+    const rows = axisChanged ? [[t, ...pad.values]] : [];
+    this.#sink!.input({ device: pad.id, firstChange, buttons: changes ?? [], axes: rows });
+    return true;
   }
 }
 

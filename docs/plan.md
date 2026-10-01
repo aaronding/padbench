@@ -543,6 +543,17 @@ that arrive before the offset exists, then converts and delivers them in order, 
 stays fixed until the next attach, so page times never jump. Every engine timestamp is converted
 to the page's timebase before anything else sees it.
 
+**Reading the Gamepad API.** Each animation frame the source calls `getGamepads()` once and compares
+each pad's snapshot with the last, reading its buttons and axes once, since Safari builds them
+afresh each time they are read. A slot whose pad has another mapping, or another count of buttons or
+axes, than the one declared holds another pad, though its id is the same and no event came, as
+Chrome can swap one in. An axis that reads as no number, which Safari passes on unchecked, keeps its
+last value. What the page asks of a pad between frames, such as whether it can rumble, is answered
+from the latest read, a frame's or a `gamepadconnected` event's, since Chrome can fire that event
+inside `getGamepads()`, which must not happen inside a reactive read; only a rumble itself asks the
+browser afresh. Safari fires `gamepadconnected` again for a pad a page already reads when another of
+its windows first sees it, with the very object the page reads, which is the same connection.
+
 **Named controls use SDL3's names**: neutral and positional. The ids are SDL3's
 enum names, lowercased without the `SDL_GAMEPAD_BUTTON_` / `SDL_GAMEPAD_AXIS_` prefix. SDL's own
 mapping strings differ (`a`, `leftshoulder`, `dpup`), so the engine maps through a fixed table and
