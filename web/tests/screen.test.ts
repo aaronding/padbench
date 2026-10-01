@@ -324,6 +324,31 @@ test('the stick circles flank a wide stage, and sit below the drawing on a tall 
   expect(drawing.width).toBeGreaterThan(wide);
 });
 
+test.describe('at 150% scaling', () => {
+  test.use({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1.5 });
+
+  test('a stick circle is drawn round and whole when it needs a new canvas’s own width', async ({
+    page
+  }) => {
+    // At its largest, 200 pixels, a circle needs 300 device pixels here, the width a new canvas
+    // starts at, beside a height of 150.
+    await fakeGamepads(page);
+    await page.goto('/');
+    await connect(page, [DUALSENSE]);
+    const canvas = page.locator('[data-stick-circle="left"] canvas');
+    await expect
+      .poll(() => canvas.evaluate((c: HTMLCanvasElement) => [c.clientWidth, c.width, c.height]))
+      .toEqual([200, 300, 300]);
+    // The gate, drawn on a canvas of its own and copied in, reaches the lower half too: its
+    // cross and its ring of full travel, under the centre.
+    const below = await canvas.evaluate((c: HTMLCanvasElement) => {
+      const pixels = c.getContext('2d')!.getImageData(140, 200, 20, 90).data;
+      return pixels.filter((_, i) => i % 4 === 3 && pixels[i] > 0).length;
+    });
+    expect(below).toBeGreaterThan(0);
+  });
+});
+
 test('the drawing and the controls are not selected with the text around them', async ({
   page
 }) => {
