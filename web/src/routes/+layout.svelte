@@ -51,6 +51,12 @@
   });
 </script>
 
+<svelte:head>
+  <!-- The page's own address on padbench.com, whatever address served it, so search engines
+       index that one: a preview address, the app's pages and a link with a query all name it. -->
+  <link rel="canonical" href={new URL(page.url.pathname, 'https://padbench.com').href} />
+</svelte:head>
+
 <!-- Shown by CSS alone, in a browser too old for the tokens (see base.css). -->
 <p class="too-old" role="alert">{m.browser_too_old()}</p>
 

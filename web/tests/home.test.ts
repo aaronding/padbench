@@ -8,3 +8,17 @@ test('the home page asks for a controller', async ({ page }) => {
   await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
   await expect(page.getByText('Connect a controller and press any button.')).toBeVisible();
 });
+
+test('every page names its own address on padbench.com as the canonical one', async ({ page }) => {
+  for (const path of ['/', '/about', '/privacy']) {
+    const html = await (await page.request.get(path)).text();
+    expect(html).toContain(`<link rel="canonical" href="https://padbench.com${path}"`);
+  }
+  // And on the page as it moves to another.
+  await page.goto('/?from=a-link');
+  const canonical = page.locator('link[rel="canonical"]');
+  await expect(canonical).toHaveAttribute('href', 'https://padbench.com/');
+  await page.getByRole('contentinfo').getByRole('link', { name: 'About' }).click();
+  await expect(canonical).toHaveAttribute('href', 'https://padbench.com/about');
+  await expect(canonical).toHaveCount(1);
+});

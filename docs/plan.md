@@ -35,7 +35,9 @@ The order of work is under Milestones.
 
 - **SvelteKit** with `adapter-static`, built by Vite. Every page is prerendered to plain HTML at
   build time, so search engines and link previews (Reddit, Discord) see real content and each page
-  has its own title, description and preview tags. The output is static files. The only server
+  has its own title, description and preview tags, and a canonical link to its own address on
+  padbench.com, in its language, so search engines index that one whatever address served it, such
+  as a preview address or a link with a query. The output is static files. The only server
   code is the feedback and report endpoints (see Feedback and Spec sheets), in the small
   Cloudflare Worker that also serves the static site.
 - **Why Svelte:** it compiles components to plain JavaScript that updates only the elements that
@@ -2481,7 +2483,7 @@ keeps up with every step, tested locally and not released.
 - [x] The global error handler with "Copy details", and the contact channel on /about.
 - [x] The Playwright privacy test (see Privacy).
 - [x] The security policy: `kit.csp` in hash mode, and `_headers` as under Build artifacts.
-- [ ] A canonical link to padbench.com on every page.
+- [x] A canonical link to padbench.com on every page.
 - [ ] /privacy in full, and /about.
 - [ ] **Done when** a checklist of Playwright tests covering everything sf6-input-check's tester
       does passes on every source, and beta 1 is deployed and tagged.
