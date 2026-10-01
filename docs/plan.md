@@ -2096,7 +2096,11 @@ tester never asks for it.
 - Fonts and scripts are served from padbench.com itself, so there are no third-party requests at
   all. A Playwright test enforces it against the built site: every request goes to the page's own
   origin, none is a POST or carries a body, no cookie is set or sent, and any
-  `securitypolicyviolation` fails the test, all while a recording plays. A second test sends a
+  `securitypolicyviolation` fails the test, all while a pad plays through every part of the page:
+  each tab of the details, the debugging details, the dialogs, the mode, and /about and /privacy
+  loaded afresh. Until recordings exist, the pad is a Gamepad API one faked in the page, playing a
+  fixed sequence that shows the debugging details and makes a motion, then goes round every button,
+  stick and trigger. A second test, with "Report this controller" (milestone 11), sends a
   controller report and checks that nothing goes before its confirmation, and that what goes after
   it is exactly what it showed.
 - **Cloudflare features that inject scripts or requests are off** on the padbench.com zone: Email
@@ -2462,7 +2466,7 @@ keeps up with every step, tested locally and not released.
 - [x] What a public beta needs, first: `version.json`, which the build serves at
       padbench.com/version.json, and the version shown in About, both from `web/package.json`.
 - [x] The global error handler with "Copy details", and the contact channel on /about.
-- [ ] The Playwright privacy test (see Privacy).
+- [x] The Playwright privacy test (see Privacy).
 - [ ] The security policy: `kit.csp` in hash mode, and `_headers` as under Build artifacts.
 - [ ] A canonical link to padbench.com on every page.
 - [ ] /privacy in full, and /about.
