@@ -1,6 +1,7 @@
 <!--
-  A button that opens a short list of choices below it: "+N" and the phone's controller picker.
-  It is a disclosure rather than an ARIA menu, so its items are ordinary buttons reached with Tab.
+  A button that opens a short list of choices below it: "+N", the phone's More, and the layout
+  picker in the pad tools. It is a disclosure rather than an ARIA menu, so its items are ordinary
+  buttons reached with Tab.
   It closes on Escape, which returns focus to its button, on a press outside it, and when an item
   says it is done.
 -->
@@ -12,8 +13,10 @@
     items,
     class: className = '',
     label,
+    title,
     end = false,
-    up = false
+    up = false,
+    ...attributes
   }: {
     /** What the button shows. */
     button: Snippet;
@@ -22,10 +25,14 @@
     class?: string;
     /** The button's accessible name, where its content does not say it. */
     label?: string;
+    /** The button's tooltip. */
+    title?: string;
     /** Opens towards the start from the button's end, for a button at the end of a bar. */
     end?: boolean;
     /** Opens upwards, for a button at the foot of the screen. */
     up?: boolean;
+    /** Data attributes for the button, such as the page's own markers. */
+    [data: `data-${string}`]: string | undefined;
   } = $props();
 
   const id = $props.id();
@@ -58,6 +65,8 @@
     aria-expanded={open}
     aria-controls={id}
     aria-label={label}
+    {title}
+    {...attributes}
     bind:this={toggle}
     onclick={() => (open = !open)}
   >

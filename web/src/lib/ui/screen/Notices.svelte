@@ -87,12 +87,15 @@
   const first = $derived(queue[0]);
   const more = $derived(queue.length - 1);
 
-  /** Goes to the layout picker: in the toolbar, or on a phone in the details. */
+  /** Opens the layout picker, at the stage's head, with the layout it draws now focused. */
   async function changeLayout(): Promise<void> {
-    if (matchMedia('(max-width: 44.99em)').matches) screen.open('device');
+    const pickers = document.querySelectorAll<HTMLButtonElement>('[data-layout-picker]');
+    const picker = [...pickers].find((button) => button.offsetParent !== null);
+    if (!picker) return;
+    if (picker.getAttribute('aria-expanded') !== 'true') picker.click();
     await tick();
-    const pickers = document.querySelectorAll<HTMLSelectElement>('select[data-layout-picker]');
-    [...pickers].find((picker) => picker.offsetParent !== null)?.focus();
+    const menu = document.getElementById(picker.getAttribute('aria-controls') ?? '');
+    menu?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')?.focus();
   }
 </script>
 

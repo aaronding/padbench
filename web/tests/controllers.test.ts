@@ -1095,7 +1095,7 @@ test('Vibrate rumbles a pad the engine can, and warns before switching a Bluetoo
   const plain = await context.newPage();
   await fakeEngine(plain, rumbling(xinputDevice(), 'none'));
   await waitForEngine(plain);
-  await expect(plain.getByRole('combobox', { name: 'Layout' })).toBeVisible();
+  await expect(plain.getByRole('button', { name: 'Layout', exact: true })).toBeVisible();
   await expect(vibrate(plain)).toHaveCount(0);
   await openTab(plain, 'Device');
   await expect(plain.locator('article.controller [data-no-vibrate]')).toHaveText(

@@ -98,6 +98,20 @@ function heading(page: Page) {
   return page.locator('#stage [data-pad-name]');
 }
 
+/** The pad tools' Layout, whose tooltip names how the chosen pad is drawn. */
+function layout(page: Page) {
+  return page.locator('#stage').getByRole('button', { name: 'Layout', exact: true });
+}
+
+/** Draws the chosen pad as a layout, and with a label set where one is given, from Layout's
+ * choices. */
+async function pickLayout(page: Page, name: string, labels?: string): Promise<void> {
+  for (const choice of labels ? [name, labels] : [name]) {
+    await layout(page).click();
+    await page.locator('.menu:visible').getByRole('button', { name: choice, exact: true }).click();
+  }
+}
+
 test('input chooses a controller unless the chosen one is in use, and All is chosen by hand', async ({
   page
 }) => {
@@ -247,11 +261,12 @@ test('the layout and labels chosen for a pad draw it so, and are kept for it', a
   await expect(drawing).toHaveAttribute('data-layout', 'pad');
   await expect(page.locator('tr[data-control="south"] .label')).toHaveText('✕');
 
-  // One dropdown holds the layout and, within it, the label set. An arcade stick: the d-pad
-  // moves the lever, whose ball reads the direction in numpad notation.
-  const layout = page.getByRole('combobox', { name: 'Layout' });
-  await expect(layout).toHaveValue('pad:playstation');
-  await layout.selectOption('arcade:playstation');
+  // Layout names the choice in its tooltip, and opens the layouts, with the label sets under
+  // them. An arcade stick: the d-pad moves the lever, whose ball reads the direction in numpad
+  // notation.
+  await expect(layout(page)).toHaveAttribute('title', 'Pad · PlayStation');
+  await pickLayout(page, 'Arcade stick');
+  await expect(layout(page)).toHaveAttribute('title', 'Arcade stick · PlayStation');
   await expect(drawing).toHaveAttribute('data-layout', 'arcade');
   await press(page, 0, 14, true);
   const lever = page.locator('.stage [data-stick="dpad"]');
@@ -262,15 +277,17 @@ test('the layout and labels chosen for a pad draw it so, and are kept for it', a
   await expect(page.locator('.stage [data-readout="numpad"]')).toHaveText('5');
 
   // Xbox's labels, in the drawing and the list alike.
-  await layout.selectOption({ label: 'Arcade stick · Xbox' });
-  await expect(layout).toHaveValue('arcade:xbox');
+  await pickLayout(page, 'Arcade stick', 'Xbox');
+  await expect(layout(page)).toHaveAttribute('title', 'Arcade stick · Xbox');
   await expect(page.locator('tr[data-control="south"] .label')).toHaveText('A');
 
   // A layout that prints its own letters has no label set to choose, and keeps the one chosen.
-  await layout.selectOption('retro');
-  await expect(layout).toHaveValue('retro');
-  await expect(layout.locator('option[value^="retro:"]')).toHaveCount(0);
-  await layout.selectOption('arcade:xbox');
+  await pickLayout(page, 'Retro six-button pad');
+  await expect(layout(page)).toHaveAttribute('title', 'Retro six-button pad');
+  await layout(page).click();
+  await expect(page.locator('.menu:visible').getByRole('button', { name: 'Xbox' })).toHaveCount(0);
+  await page.locator('.menu:visible').getByRole('button', { name: 'Arcade stick' }).click();
+  await expect(layout(page)).toHaveAttribute('title', 'Arcade stick · Xbox');
 
   // Kept for this pad.
   await page.reload();
@@ -359,7 +376,7 @@ test('the drawing and the controls are not selected with the text around them', 
     locator.evaluate((element) => getComputedStyle(element).userSelect !== 'none');
   expect(await selectable(page.locator('.stage .pad-drawing text').first())).toBe(false);
   expect(await selectable(page.locator('.stage .meters').first())).toBe(false);
-  expect(await selectable(page.getByRole('combobox', { name: 'Layout' }))).toBe(false);
+  expect(await selectable(layout(page))).toBe(false);
   expect(await selectable(page.locator('footer.status'))).toBe(false);
   // What is read stays selectable, to be copied.
   expect(await selectable(page.locator('tr[data-control="south"] td').first())).toBe(true);
@@ -384,7 +401,7 @@ test("from 45em the details panel is docked beside the stage, headed by the pad'
   await expect(heading(page).locator('.name')).toHaveText('Sony DualSense');
   await expect(heading(page).locator('.about')).toHaveText('054c:0ce6');
   const bar = page.locator('#stage .pad-tools');
-  await expect(bar.getByRole('combobox', { name: 'Layout' })).toBeVisible();
+  await expect(bar.getByRole('button', { name: 'Layout', exact: true })).toBeVisible();
   const name = (await heading(page).boundingBox())!;
   const tools = (await bar.boundingBox())!;
   expect(tools.x).toBeGreaterThan(name.x + name.width);
@@ -412,12 +429,14 @@ test('a phone shows the drawing or the details, by the tabs along the bottom', a
 
   await sections.getByRole('button', { name: 'Device' }).click();
   await expect(page.getByRole('complementary', { name: 'Details' })).toBeVisible();
-  // The stage's heading stays over the smaller drawing: the name on top, its tools under it; and
+  // The stage's heading stays over the smaller drawing, its tools beside the name, as icons; and
   // the top bar has no panel button.
-  const layout = page.getByRole('combobox', { name: 'Layout' });
-  await expect(layout).toBeVisible();
+  await expect(layout(page)).toBeVisible();
   const name = (await heading(page).boundingBox())!;
-  expect((await layout.boundingBox())!.y).toBeGreaterThanOrEqual(name.y + name.height - 1);
+  const tools = (await layout(page).boundingBox())!;
+  expect(tools.x).toBeGreaterThan(name.x + name.width);
+  expect(tools.y).toBeLessThan(name.y + name.height);
+  expect(tools.width).toBeLessThan(48);
   await expect(page.getByRole('button', { name: 'Details panel' })).toBeHidden();
 
   // Beside Standard | Advanced, a tab has room only for its place, and screen readers hear the
@@ -560,9 +579,13 @@ test('a pad drawn by a guess says so, and "Not now" hides it from then on', asyn
   const notice = page.locator('[data-notice="layout"]');
   await expect(notice).toHaveText(/Drawn as a pad with Xbox labels\. Not right\?/);
 
-  // Change layout goes to the layout picker.
+  // Change layout opens the layout picker, on the layout it draws now.
   await notice.getByRole('button', { name: 'Change layout' }).click();
-  await expect(page.getByRole('combobox', { name: 'Layout' })).toBeFocused();
+  await expect(
+    page.locator('.menu:visible').getByRole('button', { name: 'Pad', exact: true })
+  ).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(layout(page)).toBeFocused();
 
   await notice.getByRole('button', { name: 'Not now' }).click();
   await expect(notice).toHaveCount(0);
@@ -584,7 +607,7 @@ test('a pad padbench can place, or one the player chose a drawing for, has no su
   await expect(page.locator('[data-notice="layout"]')).toHaveCount(0);
   await tabs(page).nth(1).click();
   await expect(page.locator('[data-notice="layout"]')).toBeVisible();
-  await page.getByRole('combobox', { name: 'Layout' }).selectOption('fight-pad:playstation');
+  await pickLayout(page, 'Fight pad', 'PlayStation');
   await expect(page.locator('[data-notice="layout"]')).toHaveCount(0);
 });
 
@@ -594,7 +617,7 @@ test('a pad whose ids padbench knows is drawn as they say, with their labels', a
   // HORI's Fighting Commander for PS4: SDL's list gives the family, the override file the layout.
   await connect(page, ['Wireless Controller (STANDARD GAMEPAD Vendor: 0f0d Product: 0084)']);
   await expect(page.locator('.stage .pad-drawing')).toHaveAttribute('data-layout', 'fight-pad');
-  await expect(page.getByRole('combobox', { name: 'Layout' })).toHaveValue('fight-pad:playstation');
+  await expect(layout(page)).toHaveAttribute('title', 'Fight pad · PlayStation');
   await expect(page.locator('tr[data-control="south"] .label')).toHaveText('✕');
   // A PS4 pad prints Share where the DualSense prints Create.
   await expect(page.locator('tr[data-control="back"] .label')).toHaveText('Share');
@@ -609,7 +632,7 @@ test('a pad whose ids padbench knows is drawn as they say, with their labels', a
     )
   );
   await tabs(page).nth(1).click();
-  await expect(page.getByRole('combobox', { name: 'Layout' })).toHaveValue('pad:nintendo');
+  await expect(layout(page)).toHaveAttribute('title', 'Pad · Nintendo');
   await expect(page.locator('tr[data-control="south"] .label')).toHaveText('B');
 });
 
@@ -638,7 +661,7 @@ test('Vibrate is offered where it can run, and the Device tab says why where it 
   const advanced = (await page.evaluate(() => 'hid' in navigator))
     ? 'Through the browser, no rumble; advanced mode can'
     : 'Through the browser, no rumble';
-  await expect(toolbar.getByRole('combobox', { name: 'Layout' })).toBeVisible();
+  await expect(toolbar.getByRole('button', { name: 'Layout', exact: true })).toBeVisible();
   await expect(vibrate).toHaveCount(0);
   await expect(reason).toHaveText(advanced);
   // Advanced mode cannot read an Xbox pad, so for one the browser cannot rumble, that is all.

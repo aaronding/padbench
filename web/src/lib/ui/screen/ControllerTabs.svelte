@@ -5,16 +5,13 @@
   place. Its full name is in its tooltip and for screen readers. A chip mark says advanced mode
   reads it, and its lamp lights while any of its controls is held. Four tabs fit where the details
   panel is docked and two below, then "+N" holds the rest, whose lamp lights when any of them is
-  pressed, then All, four squares, which draws every controller at once. The row ends with what
-  its view adds: in the Standard view keyboard mode's toggle, and in the Advanced view the button
-  that adds a controller, whose picker it opens at once, even with one controller and no tabs.
+  pressed, then All, four squares, which draws every controller at once. Keyboard mode is a
+  Standard source's, so its toggle ends the row in the Standard view alone.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
   import { getControllers, type Controller } from '$lib/input/controllers.svelte';
-  import { getWebHid } from '$lib/input/webhid';
   import { m } from '$lib/paraglide/messages.js';
-  import { pickInAdvancedMode } from '../advanced';
   import Icon from '../Icon.svelte';
   import KeyboardToggle from '../KeyboardToggle.svelte';
   import { nameOf, tabNames } from '../names';
@@ -23,7 +20,6 @@
 
   const controllers = getControllers();
   const screen = getScreen();
-  const webhid = getWebHid();
 
   /** How many tabs fit before "+N": four where the details panel is docked, two below it, and
    * on a phone, where the row scrolls, every one. */
@@ -49,9 +45,6 @@
     return chosen && !first.includes(chosen) ? [...first.slice(0, room - 1), chosen] : first;
   });
   const rest = $derived(devices.filter((c) => !shown.includes(c)));
-  /** In the Advanced view, where WebHID reads, so the row ends with the button that adds a
-   * controller in advanced mode. */
-  const advanced = $derived(screen.view === 'advanced' && controllers.sources.webhid === 'live');
   /** Keyboard mode's toggle: with the debugging details, in the Standard view. */
   const toggle = $derived(controllers.details && screen.view === 'standard');
 
@@ -76,18 +69,18 @@
       .filter(Boolean)
       .join(' ');
 
-  /** The row's width, what the toggle or the button after the tabs takes of it, and the width the
-   * tabs need at each level, measured from copies laid out unseen. */
+  /** The row's width, what the keyboard toggle after the tabs takes of it, and the width the tabs
+   * need at each level, measured from copies laid out unseen. */
   let space = $state(0);
   let after = $state(0);
   const needs: Record<Level, number> = $state({ brand: 0, place: 0 });
-  /** The gap between the tabs and what ends the row, as the row's CSS sets it. */
+  /** The gap between the tabs and the toggle, as the row's CSS sets it. */
   const GAP = 10;
   /** The brands, where the tabs have room for them; otherwise the places alone. Until the row is
    * measured, the brands. */
   const level = $derived.by((): Level => {
     if (space === 0) return 'brand';
-    const end = toggle || advanced ? after + GAP : 0;
+    const end = toggle ? after + GAP : 0;
     return LEVELS.find((l) => needs[l] > 0 && needs[l] + end <= space) ?? 'place';
   });
   /** Whether any of a controller's controls is held, which lights its lamp. */
@@ -185,24 +178,9 @@
     </div>
   {/if}
   <!-- Keyboard mode waits on how it should be offered (docs/plan.md, Keyboard source): until then
-     its toggle shows only with the debugging details. Adding a controller opens the browser's
-     picker straight from the click, which it must. -->
-  {#if toggle || advanced}
-    <span class="after" bind:offsetWidth={after}>
-      {#if advanced}
-        <button
-          type="button"
-          class="icon-button add"
-          aria-label={m.advanced_add()}
-          title={m.advanced_add()}
-          onclick={() => pickInAdvancedMode({ webhid, screen, controllers })}
-        >
-          <Icon name="plus" />
-        </button>
-      {:else}
-        <KeyboardToggle />
-      {/if}
-    </span>
+     its toggle shows only with the debugging details. -->
+  {#if toggle}
+    <span class="after" bind:offsetWidth={after}><KeyboardToggle /></span>
   {/if}
 </div>
 
@@ -222,12 +200,6 @@
     .after {
       display: flex;
       flex: none;
-    }
-
-    /* Adding a controller, outlined as keyboard mode's toggle is. */
-    .add {
-      margin-inline-start: 4px;
-      border-color: var(--border-subtle);
     }
 
     /* Copies of the tabs, at their natural width, for measuring alone. */

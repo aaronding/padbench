@@ -165,7 +165,10 @@ test('a pad that reports no name and no ids is found by a search', async ({ page
   await question(page).locator('button[data-model="sony-dualsense"]').click();
   await expect(device(page).locator('dd[data-model="sony-dualsense"]')).toBeVisible();
   // The model's labels now draw it.
-  await expect(page.getByRole('combobox', { name: 'Layout' })).toHaveValue('pad:playstation');
+  await expect(page.getByRole('button', { name: 'Layout', exact: true })).toHaveAttribute(
+    'title',
+    'Pad · PlayStation'
+  );
 });
 
 test('a multi-mode board is named by its name, as presenting as the pad whose ids it borrows', async ({
@@ -180,6 +183,9 @@ test('a multi-mode board is named by its name, as presenting as the pad whose id
   await expect(question(page)).toHaveCount(0);
   // Its PS4 mode prints PlayStation's labels; a board goes into any case, so its layout is a
   // guess, and says so.
-  await expect(page.getByRole('combobox', { name: 'Layout' })).toHaveValue('pad:playstation');
+  await expect(page.getByRole('button', { name: 'Layout', exact: true })).toHaveAttribute(
+    'title',
+    'Pad · PlayStation'
+  );
   await expect(page.locator('[data-notice="layout"]')).toBeVisible();
 });
