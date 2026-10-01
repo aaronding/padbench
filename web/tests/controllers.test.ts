@@ -132,7 +132,7 @@ async function fakeGamepads(
       const set = (index: number, pressed: boolean, value: number) => {
         const pad = slots[0]!;
         pad.buttons[index] = { pressed, touched: pressed, value };
-        pad.timestamp++;
+        pad.timestamp = performance.now();
       };
       (window as unknown as Fakes).fakePad = {
         connect(slot = 0) {
@@ -153,7 +153,7 @@ async function fakeGamepads(
         tilt(index, value) {
           const pad = slots[0]!;
           pad.axes[index] = value;
-          pad.timestamp++;
+          pad.timestamp = performance.now();
         }
       };
     },
@@ -1269,8 +1269,8 @@ test('through the Gamepad API, chatter is not counted, and says where it can be'
   }
   await expect(chatter).not.toContainText('None so far');
   await expect(chatter.locator('.big')).toHaveCount(0);
-  // The Buttons tab has no Chatter column, and the Timing tab says why. Its shortest presses are
-  // timed by the screen's refreshes, which it says.
+  // The Buttons tab has no Chatter column, and the Timing tab says why. Its note says a press
+  // between two of the page's readings is missed.
   await openTab(page, 'Buttons');
   await expect(page.locator('table.buttons thead th')).toHaveText([
     'Control',

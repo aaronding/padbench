@@ -51,9 +51,9 @@ const sink: InputSink = {
   status: (kind, status) => calls.push(['status', kind, status])
 };
 
-/** Runs the next animation frame, 10 ms after the last. */
-function frame(): void {
-  clock += 10;
+/** Runs the next animation frame, `ms` after the last. */
+function frame(ms = 10): void {
+  clock += ms;
   frames.shift()!(clock);
 }
 
@@ -295,6 +295,79 @@ describe('GamepadSource', () => {
     expect(of('gap')).toEqual([
       ['gap', { device: 'gamepad:0', from: 1_000_000, to: 6_000_000, lost: 'all', cause: 'hidden' }]
     ]);
+    source.stop();
+  });
+
+  it('declares the interval its frames are measured at, never less than the browser reads', () => {
+    const source = new GamepadSource();
+    source.start(sink);
+    slots[0] = pad(0, { buttons: pad(0).buttons.map((b, i) => ({ ...b, pressed: i === 0 })) });
+    gamepadEvent('gamepadconnected', slots[0]);
+    const declared = () =>
+      of('changed').map(([, device, state]) => [
+        (device as { capabilities: { buttonChanges: { intervalUs: number } } }).capabilities
+          .buttonChanges.intervalUs,
+        (state as { held: number[] }).held
+      ]);
+    // 60 Hz is what was declared: nothing changes.
+    for (let i = 0; i < 33; i++) frame(16.667);
+    expect(declared()).toEqual([]);
+    // A 120 Hz screen reads twice as often; the pad is declared anew as it stands.
+    for (let i = 0; i < 33; i++) frame(8.333);
+    expect(declared()).toEqual([[8333, [0]]]);
+    // A 500 Hz one reads no more than the browser does.
+    for (let i = 0; i < 33; i++) frame(2);
+    expect(declared()).toEqual([
+      [8333, [0]],
+      [4000, [0]]
+    ]);
+    source.stop();
+  });
+
+  it('times a change read with a new declaration after it, though stamped before', () => {
+    const source = new GamepadSource();
+    source.start(sink);
+    slots[0] = pad(0, { timestamp: clock });
+    gamepadEvent('gamepadconnected', slots[0]);
+    const press = (down: boolean, stamp: number) => {
+      slots[0]!.buttons[0] = { pressed: down, value: down ? 1 : 0 };
+      slots[0]!.timestamp = stamp;
+    };
+    // A 120 Hz screen: two changes 100 ms apart tell the unit, milliseconds.
+    press(true, clock + 5);
+    frame(8.333);
+    for (let i = 0; i < 18; i++) frame(8.333);
+    press(false, clock + 5);
+    const stamped = clock + 5;
+    for (let i = 0; i < 13; i++) frame(8.333);
+    // Read with the poll that declares the pad anew, its 33rd, a change stamped no later than the
+    // last.
+    press(true, stamped);
+    frame(8.333);
+    const [[, , state]] = of('changed') as [string, unknown, { t: number }][];
+    const last = of('input').at(-1)![1] as { buttons: number[][] };
+    expect(state.t).toBe(Math.round(stamped * 1000));
+    expect(last.buttons[0][0]).toBeGreaterThan(state.t);
+    source.stop();
+  });
+
+  it("times a change by the pad's timestamp once its unit is told", () => {
+    const source = new GamepadSource();
+    source.start(sink);
+    slots[0] = pad(0, { timestamp: clock });
+    gamepadEvent('gamepadconnected', slots[0]);
+    // Chrome's stamp: when the browser's poll found the change, 6 ms before this frame.
+    const press = (down: boolean) => {
+      slots[0]!.buttons[0] = { pressed: down, value: down ? 1 : 0 };
+      slots[0]!.timestamp = clock + 4;
+      frame();
+    };
+    press(true);
+    for (let i = 0; i < 10; i++) frame();
+    press(false);
+    const times = of('input').map(([, batch]) => (batch as { buttons: number[][] }).buttons[0][0]);
+    // The first is timed by its poll, while one stamp alone cannot tell the unit.
+    expect(times).toEqual([1_010_000, 1_114_000]);
     source.stop();
   });
 

@@ -13,16 +13,16 @@ import { RestTrace, type RestMeasure } from './rest';
 /** A release and a press closer than this are a bounce: no finger is that fast. */
 export const BOUNCE_US = 10_000;
 
-/** The furthest apart readings may be for chatter to be counted from them. Through the Gamepad
- * API, read once a frame, a bounce falls between readings at 60 Hz every time, and at faster
- * refresh rates often, so a count from it is no result; the engine's XInput, read every
- * millisecond, sees most. */
+/** Readings must come closer together than this for chatter to be counted from them. Through
+ * the Gamepad API, read once a frame and never more often than the browser polls, every 4 ms at
+ * best, a bounce falls between readings at 60 Hz every time and often at any refresh rate, so a
+ * count from it is no result; the engine's XInput, read every millisecond, sees most. */
 export const CHATTER_READINGS_US = 4000;
 
-/** Whether chatter is counted from a source's button changes: every one, or readings at most
- * `CHATTER_READINGS_US` apart. */
+/** Whether chatter is counted from a source's button changes: every one, or readings closer
+ * together than `CHATTER_READINGS_US`. */
 export function countsChatter(changes: Capabilities['buttonChanges']): boolean {
-  return changes.kind === 'complete' || changes.intervalUs <= CHATTER_READINGS_US;
+  return changes.kind === 'complete' || changes.intervalUs < CHATTER_READINGS_US;
 }
 
 /** The sectors a stick's reach is traced in, around the circle. */

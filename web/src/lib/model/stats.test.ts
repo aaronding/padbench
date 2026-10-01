@@ -143,13 +143,14 @@ describe('PadStats, axes and motion', () => {
 });
 
 describe('countsChatter', () => {
-  it('counts chatter from every change, or readings at most 4 ms apart, never once a frame', () => {
+  it('counts chatter from every change, or readings under 4 ms apart, never once a frame', () => {
     expect(countsChatter({ kind: 'complete' })).toBe(true);
     // The engine's XInput, read every millisecond, or every 2 ms where the timer is coarse.
     expect(countsChatter({ kind: 'sampled', intervalUs: 1000 })).toBe(true);
     expect(countsChatter({ kind: 'sampled', intervalUs: 2000 })).toBe(true);
-    // The Gamepad API, read once a frame at 60 Hz, or 144 Hz.
+    // The Gamepad API, read once a frame at 60 Hz, or 144 Hz, or as often as the browser polls.
     expect(countsChatter({ kind: 'sampled', intervalUs: 16_667 })).toBe(false);
     expect(countsChatter({ kind: 'sampled', intervalUs: 6944 })).toBe(false);
+    expect(countsChatter({ kind: 'sampled', intervalUs: 4000 })).toBe(false);
   });
 });

@@ -26,7 +26,7 @@ async function fakePad(page: Page): Promise<void> {
     });
     (window as unknown as { press(down: boolean): void }).press = (down) => {
       pad.buttons[0] = { pressed: down, touched: down, value: down ? 1 : 0 };
-      pad.timestamp++;
+      pad.timestamp = performance.now();
     };
     (window as unknown as { plug(): void }).plug = () => {
       slots[0] = pad;

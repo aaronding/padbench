@@ -508,7 +508,10 @@ them.
    - **Button changes, never dropped:** every press and release, in order, with a timestamp and a
      sequence number. The checklist, chatter detection and the SF6 input check need every one. A
      polled source (the Gamepad API) can miss a press and release inside one poll interval, and
-     its capabilities say so: `buttonChanges: complete | sampled`, with the interval.
+     its capabilities say so: `buttonChanges: complete | sampled`, with the interval. The Gamepad
+     API's is measured, not assumed: the median interval between the page's frames, never less
+     than the 4 ms its browser polls at best, declared anew when it moves by a fifth, as when the
+     window goes to a faster screen.
    - **Stick and trigger samples, thinned when fast:** at high rates, each interval keeps its
      outermost and innermost samples per stick and trigger, so the gate trace keeps every edge the
      stick reached without sending 8,000 points a second.
@@ -524,10 +527,15 @@ them.
 3. **Measurements:** the report rate with its kind, and the window it covers.
 4. **Commands** from the UI to the source: rumble, the light test, keyboard capture on and off.
 
-**Timestamps** are microseconds on one clock per session. Web sources use `performance.now()`.
-The Gamepad API source uses `Gamepad.timestamp` only after its unit has been checked in each
-browser (Safari's is seconds on the system's monotonic clock, not since the page's time origin,
-so it needs an offset as well as ×1000), and converts it before anything else sees it.
+**Timestamps** are microseconds on one clock per session. Web sources use `performance.now()`. The
+Gamepad API source times a change by `Gamepad.timestamp`, converted before anything else sees it.
+Chrome's and Firefox's are milliseconds on `performance.now()`'s own clock and origin: Firefox
+stamps the moment the page's copy took the change, and Chrome, by platform, the change itself or the
+pad's latest report or the browser's latest poll before the page saw it, as on Windows. Safari's are
+seconds on the same monotonic clock, but counted from the system's start, so they need an offset as
+well as ×1000; the offset stays the same for the page's life, and is learnt as the most any stamp
+ran ahead of the poll that read it. The source tells the unit by how fast the stamps move against
+its polls, times changes by the poll until it can, and never times one after the poll that read it.
 The engine takes every timestamp from the OS's high-precision timer, and the page works out the
 offset on every attach: several `clock` round trips, one at a time, using the midpoint of the
 fastest, with half its round-trip time shown as the uncertainty. The engine source holds the lines
@@ -1424,10 +1432,11 @@ Five tiles under the drawing, each opening its tab in the details panel:
   controller category.
 - **Chatter:** how many bounces, and the latest ("○ released for 3 ms · 12 s ago"). A bounce is a
   control released and pressed again within 10 ms. It is counted where the source reads every
-  change, or reads at least every 4 ms, as the engine reads an XInput pad. Through the Gamepad
-  API, read once a frame, a bounce falls between readings, every time at 60 Hz and often at
-  faster refresh rates, so a count there is no result: as on Polling rate, no figure at all, but
-  a "Use advanced mode" link where WebHID can read the pad, or "Not measurable here".
+  change, or reads more often than every 4 ms, as the engine reads an XInput pad, every millisecond.
+  Through the Gamepad API, read once a frame and never more often than its browser polls, every 4 ms
+  at best, a bounce falls between readings, every time at 60 Hz and often at any refresh rate, so a
+  count there is no result: as on Polling rate, no figure at all, but a "Use advanced mode" link
+  where WebHID can read the pad, or "Not measurable here".
 - **Seen:** how many of the drawn controls have been pressed, and the next few not yet seen, on
   one line: as many whole as fit. Once every one is seen, only the count ("17 of 17").
 - **Polling rate,** in Hz, the latest and the highest since the pad connected, labelled by what it
@@ -1458,33 +1467,34 @@ Its tabs, in order:
   connected or across lost input (lost axis rows lose only the triggers'). The shortest press
   carries no verdict, since a turbo pulse, a direction cut short by SOCD cleaning or a short hop
   make short presses on purpose, and a short press is not counted as chatter either: every bounce
-  already holds a release under 10 ms, so it would be counted twice. Through the Gamepad API it is
-  timed by the screen's refreshes. An analog trigger has none, since its press is only how fast it
-  is pulled; one that is a button, as the keyboard's and those of the fight pad, arcade and
-  leverless layouts are, is timed like the rest. From a second up it is in seconds, and no figure
-  wraps, so a row turning bold never grows. The tab is also the screen reader's view of the drawing
-  (see Accessibility). Under it, for a leverless layout, the keyboard, and any pad once it reported
-  a pair together or the check was started for it, **Opposite directions (SOCD)**: what the pad does
-  with left and right, and with up and down, held together: both reported, neutral, last or first
-  pressed wins, or one direction that always wins. Watching alone proves only that both were
-  reported, which is counted while the pad is used and stands until a later check. The rest takes a
-  guided check of eight steps, each holding a direction, adding or letting go of its opposite, and
-  pressing an attack button as a marker. The check is handed a report at a time, once all of its
-  changes are in, since a source hands a report's changes over one by one, the attack buttons before
-  the d-pad: a marker is read with the directions its report brought, and one direction swapped for
-  the other in a report is never both. A step counts only if its first direction was pressed alone
-  before it, reported on its own straight after neither or both, and the other not since, and each
-  step that adds is followed by one that lets go of the first and keeps the other, which reads the
-  other alone on every board if the player held it, so a direction never added is caught; both still
-  reported there asks for the first to be let go. One let go too early cannot be caught, so any
-  result but both reported and neutral is said to be read as the player held them. The check runs
-  only while its block shows: leaving the tab or hiding the panel stops it. A screen reader hears
-  each step, why a press did not count, even the same reason again, and the results from one live
-  region that is always there, and the block's one button keeps focus as it turns from Check to Stop
-  checking and back. Neutral comes with a note that where a pad, or the way it is read, cannot
-  report both at once, as a hat cannot (the DualSense's d-pad, Chrome's and Firefox's hat
-  conversion, Apple's GameController), neither is what a game receives too. Results last for the
-  connection.
+  already holds a release under 10 ms, so it would be counted twice. Through the Gamepad API, read
+  once a frame, a press that starts and ends between two readings is missed, and the rest are timed
+  by the browser's own clock, which Chrome on Windows sets at its latest reading rather than at the
+  press. An analog trigger has none, since its press is only how fast it is pulled; one that is a
+  button, as the keyboard's and those of the fight pad, arcade and leverless layouts are, is timed
+  like the rest. From a second up it is in seconds, and no figure wraps, so a row turning bold never
+  grows. The tab is also the screen reader's view of the drawing (see Accessibility). Under it, for
+  a leverless layout, the keyboard, and any pad once it reported a pair together or the check was
+  started for it, **Opposite directions (SOCD)**: what the pad does with left and right, and with up
+  and down, held together: both reported, neutral, last or first pressed wins, or one direction that
+  always wins. Watching alone proves only that both were reported, which is counted while the pad is
+  used and stands until a later check. The rest takes a guided check of eight steps, each holding a
+  direction, adding or letting go of its opposite, and pressing an attack button as a marker. The
+  check is handed a report at a time, once all of its changes are in, since a source hands a
+  report's changes over one by one, the attack buttons before the d-pad: a marker is read with the
+  directions its report brought, and one direction swapped for the other in a report is never both.
+  A step counts only if its first direction was pressed alone before it, reported on its own
+  straight after neither or both, and the other not since, and each step that adds is followed by
+  one that lets go of the first and keeps the other, which reads the other alone on every board if
+  the player held it, so a direction never added is caught; both still reported there asks for the
+  first to be let go. One let go too early cannot be caught, so any result but both reported and
+  neutral is said to be read as the player held them. The check runs only while its block shows:
+  leaving the tab or hiding the panel stops it. A screen reader hears each step, why a press did not
+  count, even the same reason again, and the results from one live region that is always there, and
+  the block's one button keeps focus as it turns from Check to Stop checking and back. Neutral comes
+  with a note that where a pad, or the way it is read, cannot report both at once, as a hat cannot
+  (the DualSense's d-pad, Chrome's and Firefox's hat conversion, Apple's GameController), neither is
+  what a game receives too. Results last for the connection.
 - **Timing:** the polling rate, with the average interval, and from the latest 2,000 intervals
   between reports the median, jitter (p99 − median), the longest gap and a histogram; why padbench
   shows no latency figure; and every chatter bounce, or through the Gamepad API why chatter is not

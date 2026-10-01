@@ -1,12 +1,13 @@
 // The Gamepad API source, the default in every browser. The browser polls each pad in its own
 // process and the page reads a snapshot, so this source reads once per animation frame and turns
 // the difference between two snapshots into button changes and an axis row. A press and release
-// between two frames is never seen, which the capabilities say.
-//
-// Gamepad.timestamp is not used yet: its unit and origin differ between browsers (Safari's is
-// seconds on another clock), so every time here is the page time of the poll that saw it.
+// between two frames is never seen, which the capabilities say, with the frames' interval as
+// measured: a 120 Hz screen reads twice as often as a 60 Hz one. A change is timed by
+// `Gamepad.timestamp`, once its unit is told, which is when the browser had it, at best a frame
+// before the page read it (gamepad-clock.ts).
 
 import { createContext } from 'svelte';
+import { FrameIntervals, GamepadClock } from './gamepad-clock';
 import {
   deviceKey,
   type AxisInfo,
@@ -58,15 +59,25 @@ const STANDARD_STICKS = ['leftx', 'lefty', 'rightx', 'righty'] as const;
 const LEFT_TRIGGER = 6;
 const RIGHT_TRIGGER = 7;
 
-/** One animation frame at 60 Hz: the best this source can do, and often what it gets. The
- * Gamepad API gives no touch, motion or battery, whatever the pad has. */
-const CAPABILITIES: Capabilities = {
-  buttonChanges: { kind: 'sampled', intervalUs: 16667 },
-  reportRate: 'none',
-  touch: 'none',
-  motion: 'none',
-  battery: 'none'
-};
+/** What the Gamepad API reads, read every `intervalUs`. It gives no touch, motion or battery,
+ * whatever the pad has. */
+function capabilities(intervalUs: Micros): Capabilities {
+  return {
+    buttonChanges: { kind: 'sampled', intervalUs },
+    reportRate: 'none',
+    touch: 'none',
+    motion: 'none',
+    battery: 'none'
+  };
+}
+
+/** One animation frame at 60 Hz, the most common refresh rate, until the frames are measured. */
+const FIRST_INTERVAL_US = 16667;
+/** No browser hands the page a pad's state more often than this, however fast the screen: Chrome
+ * and Firefox poll pads every 4 ms at best, and Safari sends them at most 120 times a second. */
+const BROWSER_READS_US = 4000;
+/** A measured interval this far from the one declared, as a share, is declared anew. */
+const INTERVAL_CHANGE = 0.2;
 
 /** What `Gamepad.id` says about the pad, with the browser's decoration removed. */
 export interface GamepadIdentity {
@@ -188,10 +199,16 @@ interface Pad {
   /** Whether its `gamepadconnected` event has come; a poll may find a pad before it does. */
   announced: boolean;
   layout: Layout;
+  /** As declared, capabilities and all. */
+  info: DeviceInfo;
   /** The last snapshot's pressed buttons and axis values, in device order. */
   pressed: Uint8Array;
   values: Float64Array;
   changeCount: number;
+  /** The time of its latest change, which the next is never before. */
+  t: Micros;
+  /** The time of the state it was last declared with, which every change after is later than. */
+  stateT: Micros;
 }
 
 function readAxis(pad: Gamepad, source: number): number {
@@ -240,6 +257,10 @@ export class GamepadSource implements InputSource {
   readonly #refused = new Set<DeviceId>();
   /** When the page was hidden: the browser stops animation frames, so input is not read. */
   #hiddenAt: Micros | undefined;
+  readonly #clock = new GamepadClock();
+  readonly #frames = new FrameIntervals();
+  /** How often pads are read, as declared to the sink. */
+  #intervalUs = FIRST_INTERVAL_US;
 
   start(sink: InputSink): void {
     this.#sink = sink;
@@ -307,17 +328,20 @@ export class GamepadSource implements InputSource {
     }
   };
 
-  #poll = (): void => {
+  #poll = (time?: number): void => {
     if (this.#stopped) return;
     this.#frame = requestAnimationFrame(this.#poll);
     const gamepads = navigator.getGamepads();
-    const t = now();
+    const ms = performance.now();
+    const t = Math.round(ms * 1000);
+    const measured = time === undefined ? undefined : this.#frames.frame(time);
+    if (measured !== undefined) this.#measured(measured);
     for (const pad of this.#pads.values()) {
       const gamepad = gamepads[pad.index];
       if (!gamepad || !gamepad.connected || gamepad.id !== pad.gamepadId) {
         this.#disconnect(pad, t);
       } else {
-        this.#read(pad, gamepad, t);
+        this.#read(pad, gamepad, t, ms);
       }
     }
     // A pad the page never heard about, such as one connected before the source started.
@@ -326,6 +350,23 @@ export class GamepadSource implements InputSource {
       if (gamepad && gamepad.connected && !this.#pads.has(i)) this.#connect(gamepad, t, false);
     }
   };
+
+  /** Declares every pad anew when the frames' measured interval, or the browser's own, if
+   * longer, moved far from the one declared. */
+  #measured(frameUs: Micros): void {
+    const intervalUs = Math.max(frameUs, BROWSER_READS_US);
+    if (Math.abs(intervalUs - this.#intervalUs) <= this.#intervalUs * INTERVAL_CHANGE) return;
+    this.#intervalUs = intervalUs;
+    for (const pad of this.#pads.values()) {
+      pad.info = { ...pad.info, capabilities: capabilities(intervalUs) };
+      const held: number[] = [];
+      pad.pressed.forEach((pressed, i) => pressed && held.push(i));
+      // As of its latest change, so a change of this poll, stamped before it, still comes after.
+      pad.stateT = pad.t;
+      const state = { t: pad.t, held, axes: Array.from(pad.values) };
+      this.#sink!.changed(pad.info, { ...state, changeCount: pad.changeCount });
+    }
+  }
 
   /** The browser's own object for a pad this source reads, while it is connected. */
   #gamepadOf(id: DeviceId): Gamepad | undefined {
@@ -366,33 +407,15 @@ export class GamepadSource implements InputSource {
   #connect(gamepad: Gamepad, t: Micros, announced: boolean): void {
     const identity = parseGamepadId(gamepad.id);
     const layout = gamepadLayout(gamepad, identity.vendor);
-    const pad: Pad = {
-      id: `gamepad:${this.#counter++}`,
-      index: gamepad.index,
-      gamepadId: gamepad.id,
-      announced,
-      layout,
-      pressed: new Uint8Array(layout.buttons.length),
-      values: new Float64Array(layout.axes.length),
-      changeCount: 0
-    };
-    const held: number[] = [];
-    layout.buttonSources.forEach((source, i) => {
-      if (gamepad.buttons[source]?.pressed) {
-        pad.pressed[i] = 1;
-        held.push(i);
-      }
-    });
-    layout.axisSources.forEach((source, i) => (pad.values[i] = readAxis(gamepad, source)));
-
+    const id: DeviceId = `gamepad:${this.#counter++}`;
     const info: DeviceInfo = {
-      id: pad.id,
+      id,
       source: 'gamepad',
       key: deviceKey(identity.vendor, identity.product, identity.name),
       bus: 'unknown',
       buttons: layout.buttons,
       axes: layout.axes,
-      capabilities: CAPABILITIES,
+      capabilities: capabilities(this.#intervalUs),
       reported: {
         id: gamepad.id,
         mapping: gamepad.mapping,
@@ -406,6 +429,27 @@ export class GamepadSource implements InputSource {
       info.vendor = identity.vendor;
       info.product = identity.product;
     }
+    const pad: Pad = {
+      id,
+      index: gamepad.index,
+      gamepadId: gamepad.id,
+      announced,
+      layout,
+      info,
+      pressed: new Uint8Array(layout.buttons.length),
+      values: new Float64Array(layout.axes.length),
+      changeCount: 0,
+      t,
+      stateT: t
+    };
+    const held: number[] = [];
+    layout.buttonSources.forEach((source, i) => {
+      if (gamepad.buttons[source]?.pressed) {
+        pad.pressed[i] = 1;
+        held.push(i);
+      }
+    });
+    layout.axisSources.forEach((source, i) => (pad.values[i] = readAxis(gamepad, source)));
     this.#pads.set(gamepad.index, pad);
     this.#sink!.connected(info, { t, held, axes: Array.from(pad.values), changeCount: 0 });
   }
@@ -415,15 +459,17 @@ export class GamepadSource implements InputSource {
     this.#sink!.disconnected(pad.id, t);
   }
 
-  /** Compares a snapshot with the last one. Nothing is allocated unless something changed. */
-  #read(pad: Pad, gamepad: Gamepad, t: Micros): void {
+  /** Compares a snapshot, read at the poll at `ms`, with the last one. Its changes are timed by
+   * the pad's timestamp, never before the pad's latest, and always after the state it was last
+   * declared with. Nothing is allocated unless something changed. */
+  #read(pad: Pad, gamepad: Gamepad, poll: Micros, ms: number): void {
     const { buttonSources, axisSources } = pad.layout;
     let changes: ButtonChange[] | undefined;
     for (let i = 0; i < buttonSources.length; i++) {
       const pressed = gamepad.buttons[buttonSources[i]]?.pressed ? 1 : 0;
       if (pressed === pad.pressed[i]) continue;
       pad.pressed[i] = pressed;
-      (changes ??= []).push([t, i, pressed]);
+      (changes ??= []).push([poll, i, pressed]);
     }
     let axisChanged = false;
     for (let i = 0; i < axisSources.length; i++) {
@@ -433,6 +479,10 @@ export class GamepadSource implements InputSource {
       axisChanged = true;
     }
     if (!changes && !axisChanged) return;
+
+    const t = Math.max(pad.t, pad.stateT + 1, this.#clock.at(gamepad.timestamp, ms));
+    pad.t = t;
+    if (changes) for (const change of changes) change[0] = t;
 
     const firstChange = pad.changeCount;
     pad.changeCount += changes?.length ?? 0;

@@ -171,7 +171,7 @@ async function fakeWebHid(page: Page): Promise<void> {
       press(slot, index, down) {
         const pad = slots[slot] as { buttons: unknown[]; timestamp: number };
         pad.buttons[index] = { pressed: down, touched: down, value: down ? 1 : 0 };
-        pad.timestamp++;
+        pad.timestamp = performance.now();
       }
     };
   });
