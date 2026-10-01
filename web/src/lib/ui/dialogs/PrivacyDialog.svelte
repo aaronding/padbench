@@ -1,23 +1,34 @@
 <!--
-  Privacy (docs/plan.md, Privacy), also at padbench.com/privacy: that nothing leaves the device
-  unless someone sends it, every item kept on the device and how to erase it, and what Cloudflare
-  and Microsoft's WebView2 see, which are not PadBench's.
+  Privacy (docs/plan.md, Privacy), also at padbench.com/privacy, saying only what applies where it
+  is read: that nothing leaves the device unless someone sends it; on the website what the page
+  loads and what Cloudflare sees, and in the app that it loads nothing, its update check and
+  Microsoft's WebView2, which are not PadBench's; and every item kept on the device, where, for how
+  long and how to erase it. The page is prerendered as the website's, and the app's shows once it
+  runs, which in the app is before the dialog can open.
 -->
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { m } from '$lib/paraglide/messages.js';
+  import { inApp } from '../screen/window';
   import Dialog from './Dialog.svelte';
 
   let { open, onclose }: { open: boolean; onclose: () => void } = $props();
 
-  const kept = [
+  /** Inside the app, rather than on the website. */
+  let app = $state(false);
+  onMount(() => (app = inApp()));
+
+  const kept = $derived([
     m.privacy_kept_mode,
     m.privacy_kept_skin,
+    m.privacy_kept_language,
     m.privacy_kept_layouts,
     m.privacy_kept_notices,
     m.privacy_kept_keyboard,
     m.privacy_kept_details,
-    m.privacy_kept_motions
-  ];
+    m.privacy_kept_motions,
+    ...(app ? [m.privacy_kept_tab_app] : [m.privacy_kept_advanced, m.privacy_kept_tab])
+  ]);
 </script>
 
 <Dialog
@@ -29,11 +40,21 @@
   wide
 >
   <p class="lead">{m.privacy_lead()}</p>
-  <p>{m.privacy_reads()}</p>
-  <p>{m.privacy_nothing_sent()}</p>
-  <p>{m.privacy_host()}</p>
+  {#if app}
+    <p>{m.privacy_reads_app()}</p>
+    <p>{m.privacy_nothing_sent_app()}</p>
+    <p>{m.privacy_loads_app()}</p>
+    <p>{m.privacy_updates()}</p>
+    <p>{m.privacy_webview()}</p>
+  {:else}
+    <p>{m.privacy_reads()}</p>
+    <p>{m.privacy_nothing_sent()}</p>
+    <p>{m.privacy_loads()}</p>
+    <p>{m.privacy_host()}</p>
+  {/if}
   <section>
     <h3>{m.privacy_kept_heading()}</h3>
+    <p>{app ? m.privacy_kept_where_app() : m.privacy_kept_where()}</p>
     <ul>
       {#each kept as item, i (i)}
         <li>{item()}</li>
@@ -42,8 +63,7 @@
   </section>
   <section>
     <h3>{m.privacy_erase_heading()}</h3>
-    <p>{m.privacy_erase()}</p>
-    <p>{m.privacy_webview()}</p>
+    <p>{app ? m.privacy_erase_app() : m.privacy_erase()}</p>
   </section>
 </Dialog>
 

@@ -56,6 +56,44 @@ test('/about and /privacy are prerendered, and open with their dialog', async ({
   await expect(page).toHaveTitle('PadBench');
 });
 
+test("/privacy says what the website keeps and how to erase it, and nothing of the app's", async ({
+  page
+}) => {
+  const html = await (await page.request.get('/privacy')).text();
+  for (const text of [
+    'the same file for every visitor',
+    'Choosing Auto erases it.',
+    'The controllers you allowed in advanced mode',
+    "Clearing this site's data in your browser erases all of it."
+  ]) {
+    expect(html).toContain(text);
+  }
+  for (const text of ['WebView2', 'Check for updates', 'LOCALAPPDATA']) {
+    expect(html).not.toContain(text);
+  }
+});
+
+test("in the app, Privacy says what the app keeps and how to erase it, and nothing of the website's", async ({
+  page
+}) => {
+  // A fake Tauri host whose engine never answers.
+  await page.addInitScript(() => {
+    (window as unknown as { __TAURI_INTERNALS__: unknown }).__TAURI_INTERNALS__ = {
+      transformCallback: () => 1,
+      unregisterCallback: () => {},
+      invoke: () => new Promise(() => {})
+    };
+  });
+  await page.goto('/');
+  await page.getByRole('contentinfo').getByRole('link', { name: 'Private by default' }).click();
+  const privacy = page.getByRole('dialog', { name: 'Privacy' });
+  await expect(privacy).toContainText('only when you press Check for updates');
+  await expect(privacy).toContainText('Delete the application data');
+  await expect(privacy).toContainText("Microsoft's WebView2");
+  await expect(privacy).not.toContainText('Cloudflare');
+  await expect(privacy).not.toContainText('advanced mode');
+});
+
 test('Feedback opens on a shallow route: the address stays, and Back closes it', async ({
   page
 }) => {
