@@ -3,5 +3,10 @@
   "name": "Tarantula Pro",
   "layout": "pad",
   "extras": ["left_paddle1", "right_paddle1"],
-  "ids": [{ "id": "3537:1050", "mode": "xinput", "bus": "usb" }]
+  "ids": [
+    { "id": "3537:1050", "mode": "xinput", "bus": "usb" },
+    { "id": "054c:09cc", "mode": "ps4", "bus": "usb", "copied": true },
+    { "id": "057e:2009", "mode": "switch-pro", "bus": "usb", "copied": true },
+    { "id": "3537:1051", "mode": "hid", "bus": "bluetooth" }
+  ]
 }
