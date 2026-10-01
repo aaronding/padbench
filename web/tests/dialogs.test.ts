@@ -20,6 +20,14 @@ test('About opens over the tester at its own address, and Back closes it', async
   await expect(page).toHaveURL(/\/$/);
 });
 
+test('the build serves its version at /version.json, the one About shows', async ({ page }) => {
+  const response = await page.request.get('/version.json');
+  const { version } = (await response.json()) as { version: string };
+  expect(version).toMatch(/^\d+\.\d+\.\d+/);
+  await page.goto('/about');
+  await expect(page.getByRole('dialog', { name: 'About PadBench' })).toContainText(version);
+});
+
 test('the close button goes back too, so Forward opens the dialog again', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('contentinfo').getByRole('link', { name: 'Private by default' }).click();

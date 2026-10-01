@@ -114,7 +114,8 @@ icons:
 models:
     node web/scripts/models.ts
 
-# Generate the translation functions from web/messages.
+# Generate the translation functions from web/messages, and web/static/version.json, the website's
+# version, which the build serves.
 [group('build')]
 gen:
     pnpm --dir web run gen

@@ -93,10 +93,12 @@ web/
                         that open their dialog over it
     lib/                code shared by the pages (see below)
   scripts/              the website's generators, which Node runs directly: icons.ts, which
-                        `just icons` runs, and models.ts, which `just models` runs, with its tests
+                        `just icons` runs, models.ts, which `just models` runs, with its tests,
+                        and version.ts, which `just gen` runs
   static/               files served as they are: robots.txt, the favicons, mode.js, which puts
-                        the saved mode on the page before its first paint, and models.json, which
-                        `just models` writes
+                        the saved mode on the page before its first paint, models.json, which
+                        `just models` writes, and version.json, the website's version, which
+                        `just gen` writes (ignored)
   tests/                Playwright end-to-end tests
 ```
 
@@ -116,7 +118,9 @@ TypeScript, Prettier and unit tests. `icons.ts` draws every icon and favicon fro
 with the Tauri CLI, and packs the `.ico` files itself, since their 16-pixel size comes from
 `logo-16.svg`. `models.ts` writes `static/models.json` from SDL's lists, SDL_GameControllerDB and
 usb.ids, which it downloads at the versions it pins and checks against their SHA-256, and the
-records in `web/models/`; from milestone 11 it writes `specs.json` too.
+records in `web/models/`; from milestone 11 it writes `specs.json` too. `version.ts` writes
+`static/version.json`, the website's version from `package.json`, which the build serves as it
+is.
 
 `web/models/` holds those records, edited by hand, with a README of their fields:
 `overrides.json`, which corrects the lists (copied ids, names, layouts, makers, names that propose

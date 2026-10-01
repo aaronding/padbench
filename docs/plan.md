@@ -198,7 +198,7 @@ The project can be developed and built from Windows, macOS or Linux.
   the compiler holds it to the engine's rules, and `just engine-check` checks its whitespace. The
   website's generators are `.ts` files in `web/scripts/`, run directly by Node, which strips the
   types itself, and checked by the website's own TypeScript, Prettier and unit tests: `icons.ts`
-  for the icons, `models.ts` for `models.json` and from milestone 11 `specs.json`, and later one
+  for the icons, `models.ts` for `models.json` and from milestone 11 `specs.json`, and `version.ts`
   for `version.json`. No helper imports another part's code.
 - **Vitest** for unit tests of the logic: drift maths, layout detection, message parsing. It runs on
   Vite, so it shares SvelteKit's configuration.
@@ -222,7 +222,7 @@ The commands, run from the repository root:
 | Command | Does |
 |---|---|
 | `just install` | The website's and the Worker's dependencies, with pnpm |
-| `just gen` | Generated files: Paraglide's compiled messages, later `version.json`, and the tray's strings copied into `desktop/`. The website's own check, lint, test and build run its part first, so a fresh clone passes `just check` |
+| `just gen` | Generated files: Paraglide's compiled messages and `version.json`, the website's version from `web/package.json`, and later the tray's strings copied into `desktop/`. The website's own check, lint, test and build run its part first, so a fresh clone passes `just check` |
 | `just models` | Regenerates `web/static/models.json`, and from milestone 11 `web/static/specs.json`, from SDL's lists, SDL_GameControllerDB and usb.ids at the versions its generator pins and the records in `web/models/`, whenever a pin or a record changes; it needs the network, and both files are committed |
 | `just icons` | Regenerates the app's icons and the website's favicons from `shared/brand/`; the files are committed |
 | `just dev` | Vite dev server with instant reload |
@@ -427,7 +427,7 @@ padbench/
                         record per curated pad (see Model matching and Spec sheets)
     project.inlang/     Paraglide's settings
     scripts/            Node .ts generators: the icons for just icons, models.json (and later
-                        specs.json) for just models; later version.json for just gen
+                        specs.json) for just models, and version.json for just gen
     src/
       routes/           pages: / (tester), /input-check, /privacy, /about, later /guides/...
       lib/
@@ -2455,10 +2455,13 @@ keeps up with every step, tested locally and not released.
       after a hidden tab; and the SOCD check on the GP2040-CE board at each of its SOCD settings, as
       a pad and as a keyboard.
 - [ ] The guide at padbench.com/guide (see The guide), linked from the numbers it explains.
-- [ ] What a public beta needs: `version.json` and the version shown in About; the global error
-      handler with "Copy details", and the contact channel on /about; the Playwright privacy test
-      (see Privacy); the security policy (`kit.csp` in hash mode, `_headers` as under Build
-      artifacts); a canonical link to padbench.com on every page; /privacy in full, and /about.
+- [x] What a public beta needs, first: `version.json`, which the build serves at
+      padbench.com/version.json, and the version shown in About, both from `web/package.json`.
+- [ ] The global error handler with "Copy details", and the contact channel on /about.
+- [ ] The Playwright privacy test (see Privacy).
+- [ ] The security policy: `kit.csp` in hash mode, and `_headers` as under Build artifacts.
+- [ ] A canonical link to padbench.com on every page.
+- [ ] /privacy in full, and /about.
 - [ ] **Done when** a checklist of Playwright tests covering everything sf6-input-check's tester
       does passes on every source, and beta 1 is deployed and tagged.
 
