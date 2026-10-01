@@ -2025,8 +2025,12 @@ design is below; the Worker's destination address is chosen when it is built.
   answers CORS.
 - **Also:** a link to GitHub Issues for people who prefer it, once the repo is public.
 
-Until then, bugs are reported without telemetry: a global error handler shows a visible notice with
-"Copy details", and /about names a contact channel.
+Until then, bugs are reported without telemetry. A global error handler takes every error nothing
+else caught: what a page threw as SvelteKit loaded or drew it, and what reached the window, thrown
+or rejected and never handled. A notice over whatever page is open says something went wrong, with
+"Copy details", what the details are (the version, the browser, the page's address, and each error
+with where it was thrown and how often it came), and contact@padbench.com, the contact channel
+About names too. Its X hides it until a new error comes. Nothing is sent.
 
 ## Donations
 
@@ -2457,7 +2461,7 @@ keeps up with every step, tested locally and not released.
 - [ ] The guide at padbench.com/guide (see The guide), linked from the numbers it explains.
 - [x] What a public beta needs, first: `version.json`, which the build serves at
       padbench.com/version.json, and the version shown in About, both from `web/package.json`.
-- [ ] The global error handler with "Copy details", and the contact channel on /about.
+- [x] The global error handler with "Copy details", and the contact channel on /about.
 - [ ] The Playwright privacy test (see Privacy).
 - [ ] The security policy: `kit.csp` in hash mode, and `_headers` as under Build artifacts.
 - [ ] A canonical link to padbench.com on every page.

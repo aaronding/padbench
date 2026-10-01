@@ -11,6 +11,7 @@
   import { WebHidSource, setWebHid } from '$lib/input/webhid';
   import { locales, localizeHref } from '$lib/paraglide/runtime';
   import { m } from '$lib/paraglide/messages.js';
+  import { caughtErrors } from '$lib/ui/errors.svelte';
   import '$lib/styles/index.css';
 
   let { children } = $props();
@@ -54,6 +55,15 @@
 <p class="too-old" role="alert">{m.browser_too_old()}</p>
 
 {@render children()}
+
+<!-- What the global error handler shows, over any page (see hooks.client.ts), loaded once an error
+     comes. Loaded with the page, its styles and its icons' would come first, in a file of their
+     own, before index.css could order the cascade layers they name. -->
+{#if caughtErrors.shown}
+  {#await import('$lib/ui/ErrorNotice.svelte') then { default: ErrorNotice }}
+    <ErrorNotice />
+  {/await}
+{/if}
 
 <!-- One link per language, hidden, so the prerenderer finds and builds every language's pages. -->
 <div style="display:none">
