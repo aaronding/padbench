@@ -53,6 +53,14 @@
     if (element.textContent !== text) element.textContent = text;
   }
 
+  /** Makes a canvas `pixels` square. Both sides are checked: a new canvas is 300 by 150, so one
+   * that needs 300 pixels, as a 200-pixel circle does at 150% scaling, would keep half its height
+   * and draw the circle stretched and cut at its centre. */
+  function square(target: HTMLCanvasElement, pixels: number): void {
+    if (target.width !== pixels) target.width = pixels;
+    if (target.height !== pixels) target.height = pixels;
+  }
+
   /** Draws what changes only as the stick reaches further: the cross, the sectors as far as it
    * reached in each, full travel, and the ring a let-go stick's rest is measured within. */
   function drawGate(
@@ -133,10 +141,7 @@
       if (size === 0) return;
       const dpr = devicePixelRatio || 1;
       const pixels = Math.round(size * dpr);
-      if (canvas.width !== pixels) {
-        canvas.width = pixels;
-        canvas.height = pixels;
-      }
+      square(canvas, pixels);
       const g = canvas.getContext('2d');
       if (!g) return;
       if (
@@ -146,10 +151,7 @@
         gateVersion !== trace.reachVersion ||
         gateColours !== colours
       ) {
-        if (gate.width !== pixels) {
-          gate.width = pixels;
-          gate.height = pixels;
-        }
+        square(gate, pixels);
         const gg = gate.getContext('2d');
         if (!gg) return;
         gg.setTransform(dpr, 0, 0, dpr, 0, 0);
