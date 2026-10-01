@@ -127,7 +127,8 @@ async function fakeGamepads(
       const slots: (Pad | null)[] = [null, null, null, null];
       Object.defineProperty(Navigator.prototype, 'getGamepads', {
         configurable: true,
-        value: () => slots
+        // A new array each call, as every browser gives.
+        value: () => [...slots]
       });
       const set = (index: number, pressed: boolean, value: number) => {
         const pad = slots[0]!;
