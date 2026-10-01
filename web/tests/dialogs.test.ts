@@ -124,9 +124,13 @@ test('Feedback fills in an email to send, shows the test details, and posts noth
   await page.goto('/');
   await page.getByRole('contentinfo').getByRole('button', { name: 'Feedback' }).click();
   const feedback = page.getByRole('dialog', { name: 'Send feedback' });
-  await feedback.getByRole('radio', { name: 'An idea' }).check();
   await feedback.getByRole('textbox', { name: 'What happened' }).fill('Show the dead zone.');
-  await feedback.getByRole('textbox', { name: /Your email/ }).fill('me@example.com');
+  // No field for an address: what happened says to include one for a reply.
+  await expect(feedback.getByRole('textbox')).toHaveCount(1);
+  await expect(feedback.getByRole('textbox', { name: 'What happened' })).toHaveAttribute(
+    'placeholder',
+    /Include your email if you'd like a reply\.$/
+  );
   await feedback.getByText('What the test details are').click();
   await expect(feedback.locator('[data-test-details]')).toContainText('PadBench 0.1.0');
   await expect(feedback.locator('[data-test-details]')).toContainText('No controller connected.');
@@ -138,12 +142,15 @@ test('Feedback fills in an email to send, shows the test details, and posts noth
     const query = new URLSearchParams(href.slice(href.indexOf('?') + 1));
     return [query.get('subject'), query.get('body')];
   };
-  const [subject, first] = await body();
-  let text = first;
-  expect(subject).toBe('PadBench feedback: An idea');
+  let [subject, text] = await body();
+  expect(subject).toBe('PadBench feedback');
   expect(text).toContain('Show the dead zone.');
-  expect(text).toContain('Reply to: me@example.com');
   expect(text).toContain('No controller connected.');
+  // It can be about more than one thing, and its subject names each.
+  await feedback.getByRole('checkbox', { name: "Something's wrong" }).check();
+  await feedback.getByRole('checkbox', { name: 'An idea' }).check();
+  [subject] = await body();
+  expect(subject).toBe("PadBench feedback: Something's wrong, An idea");
   // Without the test details, only what was written.
   await feedback.getByRole('checkbox', { name: 'Include the test details' }).uncheck();
   [, text] = await body();

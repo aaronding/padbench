@@ -1,13 +1,15 @@
 <!--
-  Send feedback (docs/plan.md, Feedback): what it is about, what happened, an email for a reply if
-  wanted, and "Include the test details", which shows exactly what they are; or the address and
-  the details to email by hand. Until the Worker's endpoint takes it, Send opens the person's own
-  email app with it all filled in, addressed to contact@padbench.com, so nothing leaves until they
-  send that email.
+  Send feedback (docs/plan.md, Feedback): what it is about, any of the four; what happened, with an
+  email in it for anyone who wants a reply, as its placeholder says, since there is no field for
+  one; and "Include the test details", which shows exactly what they are; or the address and the
+  details to email by hand. Until the Worker's endpoint takes it, Send opens the person's own email
+  app with it all filled in, addressed to contact@padbench.com, so nothing leaves until they send
+  that email.
 -->
 <script lang="ts">
   import { getControllers } from '$lib/input/controllers.svelte';
   import { m } from '$lib/paraglide/messages.js';
+  import { getLocale } from '$lib/paraglide/runtime';
   import Icon from '../Icon.svelte';
   import { nameOf } from '../names';
   import { getScreen } from '../screen/screen-state.svelte';
@@ -20,7 +22,6 @@
   const controllers = getControllers();
   const screen = getScreen();
   const CONTACT = 'contact@padbench.com';
-  const id = $props.id();
 
   const CATEGORIES = [
     ['bug', m.feedback_bug],
@@ -30,9 +31,8 @@
   ] as const;
   type Category = (typeof CATEGORIES)[number][0];
 
-  let category: Category = $state('bug');
+  let categories: Category[] = $state([]);
   let message = $state('');
-  let email = $state('');
   let include = $state(true);
 
   const chosen = $derived(controllers.devices.find((c) => c.info.id === screen.chosen));
@@ -47,13 +47,17 @@
     });
   });
 
-  /** The email Send opens, with everything filled in. */
+  /** The email Send opens, with everything filled in, its subject naming what it is about. */
   const mailto = $derived.by(() => {
-    const name = CATEGORIES.find(([key]) => key === category)![1]();
+    const names = CATEGORIES.filter(([key]) => categories.includes(key)).map(([, text]) => text());
     const parts = [message.trim()];
-    if (email.trim()) parts.push(m.feedback_reply_to({ email: email.trim() }));
     if (include) parts.push(details);
-    const subject = m.feedback_subject({ category: name });
+    const subject =
+      names.length === 0
+        ? m.feedback_subject_plain()
+        : m.feedback_subject({
+            categories: new Intl.ListFormat(getLocale(), { type: 'unit' }).format(names)
+          });
     const body = parts.filter(Boolean).join('\n\n');
     return `mailto:${CONTACT}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   });
@@ -79,8 +83,8 @@
     <legend>{m.feedback_about()}</legend>
     <div class="choice">
       {#each CATEGORIES as [key, text] (key)}
-        <label class:on={category === key}>
-          <input type="radio" name="{id}-category" value={key} bind:group={category} />
+        <label class:on={categories.includes(key)}>
+          <input type="checkbox" value={key} bind:group={categories} />
           {text()}
         </label>
       {/each}
@@ -90,11 +94,6 @@
     <label class="field">
       {m.feedback_happened()}
       <textarea bind:value={message} placeholder={m.feedback_happened_hint()}></textarea>
-    </label>
-    <label class="field">
-      {m.feedback_email()}
-      <input type="email" autocomplete="email" bind:value={email} aria-describedby="{id}-email" />
-      <span class="hint" id="{id}-email">{m.feedback_email_hint()}</span>
     </label>
     <label class="check">
       <input type="checkbox" bind:checked={include} />
@@ -176,7 +175,6 @@
       font-weight: 600;
     }
 
-    input[type='radio'],
     input[type='checkbox'] {
       accent-color: var(--accent);
     }
@@ -187,21 +185,17 @@
       font-size: 13px;
     }
 
-    .field :is(input, textarea) {
+    textarea {
+      min-block-size: 5.5em;
       padding-block: 7px;
       padding-inline: 9px;
       border: 1px solid var(--border);
       background: var(--surface);
       color: var(--text);
       font: inherit;
-    }
-
-    textarea {
-      min-block-size: 5.5em;
       resize: vertical;
     }
 
-    .hint,
     .note {
       font-size: 12px;
       color: var(--text-muted);
