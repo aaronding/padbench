@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RestTrace, STILL_US, STILL_WITHIN } from './rest';
+import { driftHigh, RestTrace, STILL_US, STILL_WITHIN } from './rest';
 
 /** Feeds `trace` a reading every `step` µs from `from` up to `to`, at `at(t)`. */
 function feed(
@@ -93,6 +93,36 @@ describe('RestTrace', () => {
     // Pushed again, so the third is kept and none is going on: still the second furthest.
     t = feed(trace, t, t + 150_000, 4000, () => [1, 0]);
     expect(trace.measure(t)).toMatchObject({ releases: 3, drift: expect.closeTo(0.03, 2) });
+  });
+
+  it('reads a drift past 10% as high only once two releases agree on it', () => {
+    const trace = new RestTrace();
+    let t = release(trace, 0, 0.15, 0);
+    // One release alone may have been a thumb.
+    expect(trace.measure(t)).toMatchObject({ releases: 1, agreed: false });
+    expect(driftHigh(trace.measure(t)!)).toBe(false);
+    // A second further than 2% from it does not agree...
+    t = release(trace, t, 0.12, 0);
+    expect(trace.measure(t)).toMatchObject({ releases: 2, agreed: false });
+    // ...one within 2% does, and from three the second furthest agrees by itself.
+    t = release(trace, t, 0, 0.14);
+    expect(trace.measure(t)).toMatchObject({ releases: 3, agreed: true });
+    expect(trace.measure(t)!.drift).toBeCloseTo(0.14, 2);
+    expect(driftHigh(trace.measure(t)!)).toBe(true);
+
+    // Agreed but within 10% is no fault; nor is an untouched stick, however far off.
+    const low = new RestTrace();
+    t = release(low, 0, 0.08, 0);
+    t = release(low, t, 0.07, 0);
+    expect(low.measure(t)).toMatchObject({ agreed: true });
+    expect(driftHigh(low.measure(t)!)).toBe(false);
+    const untouched = new RestTrace();
+    t = feed(untouched, 0, 1_000_000, 4000, (at) => wobble(at, 0.2, 0));
+    expect(untouched.measure(t)).toMatchObject({ releases: 0, agreed: false });
+    // Judged on the figure shown, to a tenth of a percent: 10.04% shows as 10%, which is not past.
+    const measure = trace.measure(t)!;
+    expect(driftHigh({ ...measure, drift: 0.1004 })).toBe(false);
+    expect(driftHigh({ ...measure, drift: 0.1005 })).toBe(true);
   });
 
   it('reads as at rest within its drift and three times the median wander of its releases', () => {

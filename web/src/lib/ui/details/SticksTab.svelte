@@ -1,14 +1,16 @@
 <!--
   The Sticks tab (docs/plan.md, Details panel): for each stick, how round its reach is along the
   edge, how far it reached, where it rested after its latest release and how much it wandered
-  there, and its drift, how far from centre it reads once let go; then every axis live, with the
-  lowest and highest it reached, and the triggers. Reach past full travel on the diagonals is
-  normal for a squarish gate, and is noted, never graded.
+  there, and its drift, how far from centre it reads once let go, marked High in words past 10%
+  once two releases agree on it; then every axis live, with the lowest and highest it reached, and
+  the triggers. Reach past full travel on the diagonals is normal for a squarish gate, and is
+  noted, never graded; nothing is graded good.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
   import type { Controller } from '$lib/input/controllers.svelte';
   import type { LabelSet } from '$lib/model/controls';
+  import { driftHigh } from '$lib/model/rest';
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale } from '$lib/paraglide/runtime';
   import Axes from '../Axes.svelte';
@@ -32,7 +34,7 @@
 
   /** The sticks' numbers, read a few times a second, since the traces are not reactive. */
   let numbers = $state<
-    Record<string, { error: string; edge: string; rest: string; drift: string }>
+    Record<string, { error: string; edge: string; rest: string; drift: string; high: boolean }>
   >({});
   function read(): void {
     const next: typeof numbers = {};
@@ -53,7 +55,8 @@
               wander: percent.format(rest.latest.wander)
             })
           : '—',
-        drift: rest ? percent.format(rest.drift) : '—'
+        drift: rest ? percent.format(rest.drift) : '—',
+        high: rest !== undefined && driftHigh(rest)
       };
     }
     numbers = next;
@@ -82,7 +85,12 @@
       <dt>{m.stick_rest()}</dt>
       <dd class="num" data-rest>{values?.rest ?? '—'}</dd>
       <dt>{m.stick_drift()}</dt>
-      <dd class="num" data-drift>{values?.drift ?? '—'}</dd>
+      <dd class="num">
+        <span data-drift>{values?.drift ?? '—'}</span>
+        {#if values?.high}
+          <strong class="high" data-drift-high>{m.stick_drift_high()}</strong>
+        {/if}
+      </dd>
     </dl>
   </section>
 {:else}
@@ -90,6 +98,7 @@
 {/each}
 {#if sides.length > 0}
   <p class="note">{m.sticks_drift_note()}</p>
+  <p class="note">{m.sticks_drift_high_note()}</p>
   <p class="note">{m.sticks_note()}</p>
 {/if}
 
@@ -129,6 +138,16 @@
 
     dd {
       margin: 0;
+    }
+
+    /* A fault, in words as well as colour, as "pressed" is marked. */
+    .high {
+      margin-inline-start: 0.5em;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--warn);
     }
 
     p {
