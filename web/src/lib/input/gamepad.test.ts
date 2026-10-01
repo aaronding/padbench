@@ -7,6 +7,7 @@ import { GamepadSource, canRumble, parseGamepadId } from './gamepad';
 
 interface FakeButton {
   pressed: boolean;
+  touched?: boolean;
   value: number;
 }
 interface FakePad {
@@ -27,7 +28,7 @@ function pad(index: number, fields: Partial<FakePad> = {}): FakePad {
     index,
     connected: true,
     mapping: 'standard',
-    buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })),
+    buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })),
     axes: [0, 0, 0, 0],
     timestamp: 1,
     ...fields
@@ -243,29 +244,34 @@ describe('GamepadSource', () => {
     source.stop();
   });
 
+  const XBOX_SERIES = 'Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)';
+  const ELITE =
+    'Xbox Elite Wireless Controller Series 2 (STANDARD GAMEPAD Vendor: 045e Product: 0b22)';
+
   it.each([
-    ['a Sony pad', DS4, 'touchpad'],
-    ['a Switch Pro', 'Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)', 'misc1'],
-    [
-      'an Xbox Series pad',
-      'Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)',
-      'misc1'
-    ],
-    ['another maker', '8BitDo Pro 2 (STANDARD GAMEPAD Vendor: 2dc8 Product: 6006)', 'button17'],
-    ['a pad without ids', 'Some Pad (STANDARD GAMEPAD)', 'button17']
-  ])('names button 17 of %s by its maker, and numbers extra buttons', (_, id, button17) => {
+    ['a Sony pad', DS4, 18, 'touchpad'],
+    ['a Switch Pro', 'Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)', 18, 'misc1'],
+    ['an Xbox Series pad', XBOX_SERIES, 18, 'misc1'],
+    // An Elite's 17 to 20 are its paddles, not Share.
+    ['an Xbox Elite pad', ELITE, 21, 'button17'],
+    ['another maker', '8BitDo Pro 2 (STANDARD GAMEPAD Vendor: 2dc8 Product: 6006)', 19, 'button17'],
+    ['a pad without ids', 'Some Pad (STANDARD GAMEPAD)', 19, 'button17']
+  ])('names button 17 of %s by its maker, and numbers the rest', (_, id, count, button17) => {
     const source = new GamepadSource();
     source.start(sink);
     slots[0] = pad(0, {
       id,
-      buttons: Array.from({ length: 19 }, () => ({ pressed: false, value: 0 }))
+      buttons: Array.from({ length: count }, () => ({ pressed: false, touched: false, value: 0 }))
     });
     gamepadEvent('gamepadconnected', slots[0]);
     const info = of('connected')[0][1] as { buttons: { id: string; raw: string }[] };
-    expect(info.buttons.slice(-3)).toEqual([
+    expect(info.buttons.slice(info.buttons.findIndex((b) => b.raw === 'B16'))).toEqual([
       { id: 'guide', raw: 'B16' },
       { id: button17, raw: 'B17' },
-      { id: 'button18', raw: 'B18' }
+      ...Array.from({ length: count - 18 }, (_, i) => ({
+        id: `button${18 + i}`,
+        raw: `B${18 + i}`
+      }))
     ]);
     source.stop();
   });
@@ -435,6 +441,21 @@ describe('GamepadSource', () => {
     source.stop();
   });
 
+  it.each([
+    ['Safari', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15', 'Example'],
+    ['WebKitGTK', 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15', 'Example Gamepad']
+  ])("names a pad as %s's WebKit writes its id", (_, userAgent, name) => {
+    vi.stubGlobal('navigator', { getGamepads: () => slots, userAgent });
+    const source = new GamepadSource();
+    source.start(sink);
+    // WebKit's buttons, without `touched`.
+    const buttons = pad(0).buttons.map(({ pressed, value }) => ({ pressed, value }));
+    slots[0] = pad(0, { id: 'Example Gamepad', buttons });
+    gamepadEvent('gamepadconnected', slots[0]);
+    expect((of('connected')[0][1] as { name: string }).name).toBe(name);
+    source.stop();
+  });
+
   it("ignores Safari's second gamepadconnected for a pad it already reads", () => {
     const source = new GamepadSource();
     source.start(sink);
@@ -506,7 +527,6 @@ describe('parseGamepadId', () => {
     ['Unknown (STANDARD GAMEPAD)', {}],
     ['xinput', { xinput: true }],
     ['beitong A1N2 XInput Gamepad Extended Gamepad', { name: 'beitong A1N2 XInput Gamepad' }],
-    ['Xbox Wireless Controller Micro Gamepad', { name: 'Xbox Wireless Controller' }],
     [
       '54c-ce6-Wireless Controller',
       { name: 'Wireless Controller', vendor: 0x054c, product: 0x0ce6 }
@@ -517,9 +537,28 @@ describe('parseGamepadId', () => {
     ],
     ['Some Pad (STANDARD GAMEPAD)', { name: 'Some Pad' }],
     ['Pro Controller', { name: 'Pro Controller' }],
+    // Firefox's words and ids for none.
+    ['054c-0ce6-Unknown Device', { vendor: 0x054c, product: 0x0ce6 }],
+    ['0000-0000-Virtual Gamepad', { name: 'Virtual Gamepad' }],
+    // Chrome's, cut to 127 characters: only whole ids count.
+    [
+      `${'A'.repeat(84)} (STANDARD GAMEPAD Vendor: 054c Product: 0c`,
+      { name: 'A'.repeat(84), vendor: 0x054c }
+    ],
+    [`${'A'.repeat(98)} (STANDARD GAMEPAD Vendor: 05`, { name: 'A'.repeat(98) }],
+    [`${'A'.repeat(111)} (STANDARD GAMEP`, { name: 'A'.repeat(111) }],
     ['', {}]
   ])('reads %j', (id, identity) => {
+    expect(id.length === 127 || !id.startsWith('AAA')).toBe(true);
     expect(parseGamepadId(id)).toEqual(identity);
+  });
+
+  it.each([
+    ['DualSense Wireless Controller Extended Gamepad', { name: 'DualSense Wireless Controller' }],
+    ['Example Gamepad', { name: 'Example' }],
+    [' Extended Gamepad', {}]
+  ])("reads Safari's %j", (id, identity) => {
+    expect(parseGamepadId(id, { webkit: true })).toEqual(identity);
   });
 });
 

@@ -47,7 +47,9 @@ const STANDARD_LAYOUT: readonly (ButtonId | undefined)[] = [
 /**
  * Button 17, one past the W3C layout, which Chrome fills with a different button by maker: the
  * touchpad's click on Sony's pads, Capture on Nintendo's and Share on Microsoft's Series pads,
- * both of which SDL calls misc1. Any other maker's stays numbered, since nothing says what it is.
+ * both of which SDL calls misc1. Any other maker's stays numbered, since nothing says what it is,
+ * and so does Microsoft's on a pad with more than 18 buttons, where 17 to 20 are an Elite pad's
+ * paddles.
  */
 const BUTTON_17 = 17;
 const BUTTON_17_BY_VENDOR: ReadonlyMap<number, ButtonId> = new Map([
@@ -90,22 +92,27 @@ export interface GamepadIdentity {
 
 /** The name Windows gives every XInput pad, whatever the pad, in either case. */
 const XINPUT_NAME = /^xbox 360 controller for windows$/i;
-/** Chrome's words for a pad that gives no name. */
-const NO_NAME = /^unknown( gamepad)?$/i;
+/** Chrome's and Firefox's words for a pad that gives no name. */
+const NO_NAME = /^unknown( gamepad| device)?$/i;
+/** The length Chrome cuts `Gamepad.id` to, which can leave its ids half written. */
+const CHROME_ID_LENGTH = 127;
 
 /**
  * Reads the name and USB ids out of `Gamepad.id`. Chrome writes `Name (STANDARD GAMEPAD Vendor:
- * 054c Product: 0ce6)`, without `STANDARD GAMEPAD` for other layouts; Firefox writes
- * `54c-ce6-Name`; Safari writes the name and the Apple profile it matched, `Name Extended
- * Gamepad`. Chrome and Edge on Windows read pads through Windows.Gaming.Input and write `Name
- * (STANDARD GAMEPAD)`, with no ids, for a pad Chrome's own list lacks, which for an XInput pad is
- * the name Windows gives every one, `Xbox 360 Controller for Windows`; an XInput pad on the list
- * gets `Xbox 360 Controller (XInput STANDARD GAMEPAD)`, the id every one got when Chrome read
- * them through XInput, with the pad's type in place of `GAMEPAD`. Firefox writes `xinput`. None of
- * these says which pad it is, so the pad gets no name, only the note that it is XInput; nor does
- * `Unknown Gamepad` or `Unknown`, Chrome's name for a pad that gives none.
+ * 054c Product: 0ce6)`, without `STANDARD GAMEPAD` for other layouts, cut to 127 characters, which
+ * a long name leaves with its ids half written or gone: only whole ones count. Firefox writes
+ * `054c-0ce6-Name`, and `54c-ce6-Name` on macOS before 140; `0000-0000` is no ids, and `Unknown
+ * Device` no name. Safari (`webkit`) writes the name and the Apple profile it matched, `Name
+ * Extended Gamepad`, or `Name Gamepad` for a simpler pad, with no ids. Chrome and Edge on Windows
+ * read pads through Windows.Gaming.Input and write `Name (STANDARD GAMEPAD)`, with no ids, for a
+ * pad Chrome's own list lacks, which for an XInput pad is the name Windows gives every one, `Xbox
+ * 360 Controller for Windows`; an XInput pad on the list gets `Xbox 360 Controller (XInput
+ * STANDARD GAMEPAD)`, the id every one got when Chrome read them through XInput, with the pad's
+ * type in place of `GAMEPAD`. Firefox writes `xinput`. None of these says which pad it is, so the
+ * pad gets no name, only the note that it is XInput; nor does `Unknown Gamepad` or `Unknown`,
+ * Chrome's name for a pad that gives none.
  */
-export function parseGamepadId(id: string): GamepadIdentity {
+export function parseGamepadId(id: string, { webkit = false } = {}): GamepadIdentity {
   const identity: GamepadIdentity = {};
   const chrome =
     /^(.*?)\s*\((?:STANDARD GAMEPAD )?Vendor: ([0-9a-f]{4}) Product: ([0-9a-f]{4})\)$/i;
@@ -123,13 +130,38 @@ export function parseGamepadId(id: string): GamepadIdentity {
   } else if (/\(XInput STANDARD [^)]+\)$/i.test(id) || /^xinput$/i.test(id.trim())) {
     identity.xinput = true;
     return identity;
+  } else if (id.length === CHROME_ID_LENGTH && id.lastIndexOf(' (') >= 0) {
+    // Cut short in its ids: the name before them, and whichever of them is whole.
+    const cut = id.lastIndexOf(' (');
+    const vendor = /Vendor: ([0-9a-f]{4})(?![0-9a-f])/i.exec(id.slice(cut));
+    const product = /Product: ([0-9a-f]{4})(?![0-9a-f])/i.exec(id.slice(cut));
+    if (vendor) identity.vendor = parseInt(vendor[1], 16);
+    if (vendor && product) identity.product = parseInt(product[1], 16);
+    name = id.slice(0, cut);
   } else {
-    name = id.replace(/\s*\(STANDARD GAMEPAD\)$/i, '').replace(/\s+(Extended|Micro) Gamepad$/i, '');
+    name = id.replace(/\s*\(STANDARD GAMEPAD\)$/i, '').replace(/\s+Extended Gamepad$/i, '');
+    if (webkit) name = name.replace(/\s*Gamepad$/i, '');
+  }
+  // Ids of 0 are none.
+  if (identity.vendor === 0 && identity.product === 0) {
+    delete identity.vendor;
+    delete identity.product;
   }
   name = name.trim();
   if (XINPUT_NAME.test(name)) identity.xinput = true;
   else if (name && !NO_NAME.test(name)) identity.name = name;
   return identity;
+}
+
+/**
+ * Which WebKit reads a pad, if one does, told by its buttons, the only ones without `touched`:
+ * Apple's, in Safari and every browser on iPhone and iPad, or WebKitGTK, in GNOME's browser and
+ * Linux's web views, which writes the device's own name.
+ */
+function webKitOf(gamepad: Pick<Gamepad, 'buttons'>): 'apple' | 'gtk' | undefined {
+  const button = gamepad.buttons[0];
+  if (button === undefined || 'touched' in button) return undefined;
+  return /Macintosh|iPhone|iPad/.test(navigator.userAgent ?? '') ? 'apple' : 'gtk';
 }
 
 /** Where each of a device's controls comes from in the Gamepad object. */
@@ -160,7 +192,8 @@ export function gamepadLayout(
 ): Layout {
   const layout: Layout = { buttons: [], axes: [], buttonSources: [], axisSources: [] };
   const standard = pad.mapping === 'standard';
-  const button17 = vendor === undefined ? undefined : BUTTON_17_BY_VENDOR.get(vendor);
+  const elite = vendor === 0x045e && pad.buttons.length > BUTTON_17 + 1;
+  const button17 = vendor === undefined || elite ? undefined : BUTTON_17_BY_VENDOR.get(vendor);
   for (let i = 0; i < pad.buttons.length; i++) {
     if (standard && (i === LEFT_TRIGGER || i === RIGHT_TRIGGER)) continue;
     const named = i === BUTTON_17 ? button17 : STANDARD_LAYOUT[i];
@@ -429,7 +462,7 @@ export class GamepadSource implements InputSource {
 
   #connect(gamepad: Gamepad, t: Micros, announced: boolean): void {
     const { mapping, buttons, axes } = gamepad;
-    const identity = parseGamepadId(gamepad.id);
+    const identity = parseGamepadId(gamepad.id, { webkit: webKitOf({ buttons }) === 'apple' });
     const layout = gamepadLayout({ mapping, buttons, axes }, identity.vendor);
     const id: DeviceId = `gamepad:${this.#counter++}`;
     const info: DeviceInfo = {

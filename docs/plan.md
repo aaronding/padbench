@@ -554,6 +554,17 @@ inside `getGamepads()`, which must not happen inside a reactive read; only a rum
 browser afresh. Safari fires `gamepadconnected` again for a pad a page already reads when another of
 its windows first sees it, with the very object the page reads, which is the same connection.
 
+Each browser writes `Gamepad.id` its own way, and the source reads the name and ids from every form.
+Chrome writes `Name (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)`, cut to 127 characters, which can
+leave a long name's ids half written or gone, so only whole ids count. Firefox writes
+`054c-0ce6-Name` (`54c-ce6-Name` on macOS before 140), where ids of `0000` are none and `Unknown
+Device` is no name. Safari writes the name and the Apple profile it matched, `Name Extended
+Gamepad`, or `Name Gamepad` for a simpler pad, with no ids. WebKit is told apart by its buttons, the
+only ones without `touched`, and Apple's from WebKitGTK, Linux's, which writes the device's own
+name, by the platform. Button 17, past the standard layout, is named by the pad's maker where
+Chrome's use of it is known: Sony's touchpad, Nintendo's Capture, Microsoft's Share, though not on
+an Elite pad, whose 17 to 20 are its paddles.
+
 **Named controls use SDL3's names**: neutral and positional. The ids are SDL3's
 enum names, lowercased without the `SDL_GAMEPAD_BUTTON_` / `SDL_GAMEPAD_AXIS_` prefix. SDL's own
 mapping strings differ (`a`, `leftshoulder`, `dpup`), so the engine maps through a fixed table and
