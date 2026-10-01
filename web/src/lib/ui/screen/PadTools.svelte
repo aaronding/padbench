@@ -60,13 +60,10 @@
     screen.setDrawn(drawing.info, labels ? { layout, labels } : { layout });
   }
 
-  /** Counts the rumbles that did not take, so Vibrate asks again whether it can run. */
-  let refused = $state(0);
-
   /** Whether the chosen controller's source can rumble it, and whether that needs the Bluetooth
    * Sony warning first (see vibrate.ts). */
   const support = $derived.by(() => {
-    void refused;
+    void screen.rumbles;
     return chosen ? rumbleSupport(chosen.info, rumblers) : 'none';
   });
 
@@ -103,7 +100,7 @@
     try {
       const ok = await rumble(info, rumblers).catch(() => false);
       screen.vibrateFailed = ok ? undefined : info.id;
-      if (!ok) refused++;
+      screen.rumbles++;
     } finally {
       vibrating = false;
     }

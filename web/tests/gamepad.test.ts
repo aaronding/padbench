@@ -21,9 +21,14 @@ interface FakeBrowser {
   stampedAt: number;
 }
 
-async function fakeBrowser(page: Page, engine: Engine, id: string): Promise<void> {
+async function fakeBrowser(
+  page: Page,
+  engine: Engine,
+  id: string,
+  { rumbles = false } = {}
+): Promise<void> {
   await page.addInitScript(
-    ({ engine, id }) => {
+    ({ engine, id, rumbles }) => {
       // Safari counts from the system's start, which here was 500 s before the page's.
       const stamp = (ms: number) => (engine === 'safari' ? (ms + 500_000) / 1000 : ms);
       const button = () =>
@@ -39,6 +44,20 @@ async function fakeBrowser(page: Page, engine: Engine, id: string): Promise<void
         axes: [0, 0, 0, 0],
         buttons: Array.from({ length: 17 }, button)
       };
+      // An actuator that plays every rumble, and counts them.
+      const played = { count: 0 };
+      if (rumbles) {
+        Object.assign(pad, {
+          vibrationActuator: {
+            effects: ['dual-rumble'],
+            playEffect: async () => {
+              played.count++;
+              return 'complete';
+            }
+          }
+        });
+      }
+      (window as unknown as { played: typeof played }).played = played;
       const slots: (typeof pad | null)[] = [];
       Object.defineProperty(Navigator.prototype, 'getGamepads', {
         configurable: true,
@@ -70,7 +89,7 @@ async function fakeBrowser(page: Page, engine: Engine, id: string): Promise<void
       };
       (window as unknown as { fakeBrowser: FakeBrowser }).fakeBrowser = fake;
     },
-    { engine, id }
+    { engine, id, rumbles }
   );
   await page.goto('/');
   await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
@@ -179,5 +198,38 @@ test.describe('in Safari', () => {
     await expect(notice).toContainText(
       'While this window was not in front, the browser passed on no controller input for 1 second'
     );
+  });
+});
+
+test.describe('in Chrome on Windows', () => {
+  test.use({
+    userAgent:
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36'
+  });
+
+  test('Vibrate warns once that a DualShock 4 on Bluetooth would be switched', async ({ page }) => {
+    await fakeBrowser(
+      page,
+      'chrome',
+      'Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 05c4)',
+      { rumbles: true }
+    );
+    await fake(page).reveal([]);
+    const vibrate = page.locator('#stage .pad-tools').getByRole('button', { name: 'Vibrate' });
+    const played = () =>
+      page.evaluate(() => (window as unknown as { played: { count: number } }).played.count);
+    await vibrate.click();
+    const warning = page.getByRole('dialog', { name: /to its full report\?$/ });
+    await expect(warning).toContainText('cannot tell whether it is on Bluetooth or USB');
+    // The browser's own reading is padbench's here, and Chrome keeps it.
+    await expect(warning).not.toContainText("browser's own reading");
+    expect(await played()).toBe(0);
+    await warning.getByRole('button', { name: 'Switch and vibrate' }).click();
+    await expect(warning).toBeHidden();
+    await expect.poll(played).toBe(1);
+    // Rumbled once, it is switched if it was on Bluetooth: Vibrate rumbles it straight away.
+    await vibrate.click();
+    await expect.poll(played).toBe(2);
+    await expect(warning).toBeHidden();
   });
 });

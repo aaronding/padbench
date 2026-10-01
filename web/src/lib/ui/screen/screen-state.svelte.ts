@@ -92,6 +92,9 @@ export class Screen {
   /** The controller the latest rumble did not take on, from Vibrate or the Bluetooth Sony
    * warning, whose pad tools say so. */
   vibrateFailed: DeviceId | undefined = $state();
+  /** Rumbles done, from Vibrate or the warning, so whether a pad can rumble, and whether it must
+   * be warned about first, is asked again after each. */
+  rumbles = $state(0);
   /** Whether the details panel is open, at the widths where it opens over the stage. */
   panelOpen = $state(true);
   /** The phone layout's section. */

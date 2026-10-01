@@ -459,6 +459,7 @@
   "vibrate_failed": "The controller did not take the rumble. Try again, or reconnect it.",
   "switch_title": "Switch {name} to its full report?",
   "switch_lead": "Over Bluetooth, Sony's pads start in a reduced mode. Vibrating it switches it to its full report, with its touchpad, motion and battery, until it is turned off.",
+  "switch_lead_maybe": "Over Bluetooth, a DualShock 4 starts in a reduced mode, and the browser vibrates it by switching it to its full report until it is turned off. padbench cannot tell whether it is on Bluetooth or USB; over USB nothing changes.",
   "switch_note": "A game running now sees the change too.",
   "switch_note_browser": "The browser's own reading of the pad may stop until the pad is turned off too.",
   "switch_vibrate": "Switch and vibrate",
