@@ -147,7 +147,20 @@ describe('GamepadSource', () => {
       { id: 'left_trigger', raw: 'B6', min: 0, max: 1, center: 0, inverted: false },
       { id: 'right_trigger', raw: 'B7', min: 0, max: 1, center: 0, inverted: false }
     ]);
-    expect(state).toEqual({ t: 1_000_000, held: [3], axes: [0, 0, 0, 0, 0, 0.5], changeCount: 0 });
+    // Declared at rest just before what the first snapshot holds, which revealed the pad and
+    // comes as changes, so the press counts.
+    expect(state).toEqual({ t: 999_999, held: [], axes: [0, 0, 0, 0, 0, 0], changeCount: 0 });
+    expect(of('input')).toEqual([
+      [
+        'input',
+        {
+          device: 'gamepad:0',
+          firstChange: 0,
+          buttons: [[1_000_000, 3, 1]],
+          axes: [[1_000_000, 0, 0, 0, 0, 0, 0.5]]
+        }
+      ]
+    ]);
     source.stop();
   });
 

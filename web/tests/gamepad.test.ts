@@ -1,0 +1,149 @@
+import { expect, test, type Page } from '@playwright/test';
+
+// The Gamepad API as each browser engine gives it, faked with addInitScript: Chrome's and
+// Firefox's pads, whose buttons have `touched` and whose timestamps are milliseconds of page time,
+// and Safari's, whose buttons do not and whose timestamps are seconds from the system's start.
+// Every browser shows a pad only once the page has seen input from it, so a pad appears with what
+// revealed it already held.
+
+type Engine = 'chrome' | 'firefox' | 'safari';
+
+interface FakeBrowser {
+  /** Puts the pad in slot 0 with these buttons held, and says it connected. */
+  reveal(held: number[]): void;
+  /** Presses or lets go of a button, stamped `ago` ms before now. */
+  press(index: number, down: boolean, ago?: number): void;
+  /** Moves an axis, stamped now. */
+  tilt(axis: number, value: number): void;
+  /** Stamps the pad with a time `ms` of page time, in the engine's own unit and origin. */
+  stampAt(ms: number): void;
+  /** Page time of the latest stamp, in ms. */
+  stampedAt: number;
+}
+
+async function fakeBrowser(page: Page, engine: Engine, id: string): Promise<void> {
+  await page.addInitScript(
+    ({ engine, id }) => {
+      // Safari counts from the system's start, which here was 500 s before the page's.
+      const stamp = (ms: number) => (engine === 'safari' ? (ms + 500_000) / 1000 : ms);
+      const button = () =>
+        engine === 'safari'
+          ? { pressed: false, value: 0 }
+          : { pressed: false, touched: false, value: 0 };
+      const pad = {
+        id,
+        index: 0,
+        connected: true,
+        mapping: 'standard',
+        timestamp: 0,
+        axes: [0, 0, 0, 0],
+        buttons: Array.from({ length: 17 }, button)
+      };
+      const slots: (typeof pad | null)[] = [];
+      Object.defineProperty(Navigator.prototype, 'getGamepads', {
+        configurable: true,
+        // A new array each call, as every browser gives.
+        value: () => [...slots]
+      });
+      const fake: FakeBrowser = {
+        stampedAt: 0,
+        stampAt(ms) {
+          pad.timestamp = stamp(ms);
+          fake.stampedAt = ms;
+        },
+        reveal(held) {
+          for (const i of held) pad.buttons[i] = { ...button(), pressed: true, value: 1 };
+          fake.stampAt(performance.now());
+          slots[0] = pad;
+          const event = new Event('gamepadconnected');
+          Object.defineProperty(event, 'gamepad', { value: pad });
+          window.dispatchEvent(event);
+        },
+        press(index, down, ago = 0) {
+          pad.buttons[index] = { ...button(), pressed: down, value: down ? 1 : 0 };
+          fake.stampAt(performance.now() - ago);
+        },
+        tilt(axis, value) {
+          pad.axes[axis] = value;
+          fake.stampAt(performance.now());
+        }
+      };
+      (window as unknown as { fakeBrowser: FakeBrowser }).fakeBrowser = fake;
+    },
+    { engine, id }
+  );
+  await page.goto('/');
+  await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
+}
+
+function fake(page: Page) {
+  return {
+    reveal: (held: number[]) =>
+      page.evaluate(
+        (held) => (window as unknown as { fakeBrowser: FakeBrowser }).fakeBrowser.reveal(held),
+        held
+      ),
+    press: (index: number, down: boolean, ago = 0) =>
+      page.evaluate(
+        ([index, down, ago]) =>
+          (window as unknown as { fakeBrowser: FakeBrowser }).fakeBrowser.press(index, down, ago),
+        [index, down, ago] as [number, boolean, number]
+      ),
+    tilt: (axis: number, value: number) =>
+      page.evaluate(
+        ([axis, value]) =>
+          (window as unknown as { fakeBrowser: FakeBrowser }).fakeBrowser.tilt(axis, value),
+        [axis, value]
+      ),
+    stampedAt: () =>
+      page.evaluate(() => (window as unknown as { fakeBrowser: FakeBrowser }).fakeBrowser.stampedAt)
+  };
+}
+
+test('the press that reveals a pad counts like any other', async ({ page }) => {
+  await fakeBrowser(
+    page,
+    'chrome',
+    'Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)'
+  );
+  const pad = fake(page);
+  await pad.reveal([0]);
+  await page.getByRole('tab', { name: 'Buttons', exact: true }).click();
+  const south = page.locator('tr[data-control="south"]');
+  await expect(south).toHaveAttribute('data-pressed', 'true');
+  await expect(south.locator('td').first()).toHaveText('1');
+  await pad.press(0, false);
+  await expect(south).toHaveAttribute('data-pressed', 'false');
+  await expect(south.locator('td').first()).toHaveText('1');
+  await expect(page.locator('[data-tile="seen"]')).toContainText(/^Seen\s*1 of/);
+});
+
+test("Safari's pad is named without its profile, and timed by its timestamps", async ({ page }) => {
+  await fakeBrowser(page, 'safari', 'DualSense Wireless Controller Extended Gamepad');
+  const pad = fake(page);
+  await pad.reveal([]);
+  await pad.tilt(0, 0.2);
+  // The whole name, with nothing of the profile left after it.
+  await expect(page.locator('article.controller h2')).toHaveText('DualSense Wireless Controller');
+
+  // A few stamps far enough apart tell the unit, seconds, and the offset.
+  for (let i = 0; i < 4; i++) {
+    await page.waitForTimeout(60);
+    await pad.tilt(0, 0.2 + i / 100);
+  }
+  // A press, and its release stamped 12.3 ms after it, though the page reads it 200 ms later.
+  await pad.press(0, true);
+  const pressed = await pad.stampedAt();
+  await page.waitForTimeout(200);
+  await page.evaluate((at) => {
+    const fake = (window as unknown as { fakeBrowser: FakeBrowser }).fakeBrowser;
+    const pad = navigator.getGamepads()[0]!;
+    (pad.buttons as unknown as { pressed: boolean; value: number }[])[0] = {
+      pressed: false,
+      value: 0
+    };
+    fake.stampAt(at + 12.3);
+  }, pressed);
+  await page.getByRole('tab', { name: 'Buttons', exact: true }).click();
+  await expect(page.locator('tr[data-control="south"] [data-shortest]')).toHaveText('12 ms');
+});

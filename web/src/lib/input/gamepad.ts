@@ -496,22 +496,17 @@ export class GamepadSource implements InputSource {
       pressed: new Uint8Array(layout.buttons.length),
       values: new Float64Array(layout.axes.length),
       changeCount: 0,
-      t,
-      stateT: t
+      // Declared at rest a microsecond before what revealed it, which comes at `t`.
+      t: t - 1,
+      stateT: t - 1
     };
-    const held: number[] = [];
-    layout.buttonSources.forEach((source, i) => {
-      if (buttons[source]?.pressed) {
-        pad.pressed[i] = 1;
-        held.push(i);
-      }
-    });
-    layout.axisSources.forEach((source, i) => {
-      const value = readAxis(buttons, axes, source);
-      pad.values[i] = Number.isFinite(value) ? value : 0;
-    });
+    // Every browser shows a pad only once the page has seen input from it, so what its first
+    // snapshot holds is what revealed it: the pad is declared at rest, and that comes as its first
+    // changes, so the press that revealed it counts like any other.
     this.#pads.set(gamepad.index, pad);
-    this.#sink!.connected(info, { t, held, axes: Array.from(pad.values), changeCount: 0 });
+    const state = { t: t - 1, held: [], axes: Array.from(pad.values), changeCount: 0 };
+    this.#sink!.connected(info, state);
+    this.#read(pad, gamepad, t, t / 1000);
   }
 
   #disconnect(pad: Pad, t: Micros): void {
