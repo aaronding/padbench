@@ -1480,8 +1480,8 @@ Five tiles under the drawing, each opening its tab in the details panel:
 
 - **Device:** the brand and model, the connection and ids with the advanced-mode mark, what a
   copied id presents it as, "Which pad is this?" where that is not settled, and the specs line
-  with Load specs (see Spec sheets), or "No specs yet · Tell us", which opens Feedback on its
-  controller category.
+  with Load specs (see Spec sheets), or "No specs yet · Tell us", which opens Feedback with its
+  controller category ticked.
 - **Chatter:** how many bounces, and the latest ("○ released for 3 ms · 12 s ago"). A bounce is a
   control released and pressed again within 10 ms. It is counted where the source reads every
   change, or reads more often than every 4 ms, as the engine reads an XInput pad, every millisecond.
@@ -2010,12 +2010,13 @@ Wanted, at **lower priority**: built after the core tester works, in milestone 1
 reports, since both are Worker endpoints that share its code, its abuse protection and D1. The
 design is below; the Worker's destination address is chosen when it is built.
 
-- **A first-party form,** the Feedback dialog (see The screen): a category (something's wrong,
-  controller not recognised, an idea, a translation), what happened, an optional email for a
-  reply, and **"Include the test details"**, which shows exactly what would be attached: the
-  versions, the browser or app, the source and what it can measure, the controller's id, mapping
-  and key, what was detected, and the measurements. The same report format as "Report this
-  controller" (see Spec sheets).
+- **A first-party form,** the Feedback dialog (see The screen): what it is about, any of
+  something's wrong, controller not recognised, an idea and a translation, each named in the
+  email's subject; what happened; and **"Include the test details"**, which shows exactly what
+  would be attached: the versions, the browser or app, the source and what it can measure, the
+  controller's id, mapping and key, what was detected, and the measurements. The same report
+  format as "Report this controller" (see Spec sheets). There is no field for an address: what
+  happened has a placeholder that asks for an email there, for anyone who wants a reply.
 - **Two ways to send it:** Send, which posts it to padbench.com, or copy the details and email
   them to contact@padbench.com, the public address, which Cloudflare Email Routing forwards to the
   developer. The dialog offers both, split by "or". Until the endpoint exists, Send opens the
