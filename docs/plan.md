@@ -661,7 +661,8 @@ with its licence notice, and records each one's version:
 - **SDL_GameControllerDB** (zlib), at a commit the generator pins: names from the community, used
   only where an id has exactly one name there, SDL's list has none, and it is not a copied id. It
   has names for about 620 ids that SDL's list lacks, and they are uneven: the DualSense is "PS5
-  Controller".
+  Controller". Its Windows mappings, where an id's all agree and it is not copied, name a generic
+  HID pad's numbered controls where nothing better does (below); about 830 ids have one.
 - **usb.ids** (under its BSD-3-Clause option), at a version the generator pins, from the
   usbids/usbids mirror of linux-usb.org's file: the maker behind each vendor id that SDL's list, a
   record or the override file names, since many of the ids only SDL_GameControllerDB gives are
@@ -722,15 +723,49 @@ it is connected. An answer naming a model the file no longer holds counts as non
 stops the asking; a button asks again, with what fits as though unanswered, "Not this pad?" for a
 pad a model was found for, and "Which pad is this?" for one answered with none.
 
+**Numbered controls are named by a map.** A generic HID pad's controls are numbered (see WebHID:
+opt-in advanced mode), and a map says which numbered button or axis is which control: for each
+control it names, the button or axis behind it, with `~` after an axis that runs the other way,
+and the numbered buttons that repeat a named control, such as the four buttons some pads report
+beside their hat for the d-pad, which are left out. A trigger a map names from a button reads as
+a trigger fully pulled or let go, and a stick's axis as the stick; what a map leaves unnamed keeps
+its number. Maps come from three places, the first that has one for the pad naming it:
+
+1. **The pad's record,** for the mode recognition finds, under its numbering (`hid`, the generic
+   decoder's, the same in WebHID and the engine), taken from a guided capture or the maker's
+   source, and checked by every capture of the pad in `shared/fixtures/hid/`. A multi-mode
+   board's modes that share ids take one each, told apart by name, as GP2040-CE's Generic HID
+   and PS3 modes are.
+2. **The person's own guided capture,** which at its end works out the map from the steps it
+   recorded: which numbered button each button's step held, and which axis each stick's or
+   trigger's step moved, and which way. It names the pad in that browser from then on, kept in
+   local storage by its device key with the name the pad reports, until its record has a map.
+   The saved capture holds everything the map is worked out from, so one attached to an issue
+   gives the pad's record its map.
+3. **SDL_GameControllerDB's Windows mapping** for the pad's ids, where every one there agrees and
+   the ids are not copied, converted from the DirectInput numbering SDL gives (buttons in order
+   of their usages, axes counted among those the pad has) where that leaves no doubt: buttons
+   where all of the pad's run from Button 1 with no gap, and axes where none took a number left
+   over, as an accelerator does. Nothing checks these, but they name most pads that are not
+   curated.
+
+A pad none of them names is drawn as a pad, its hat as the d-pad, and its tabs list its numbered
+buttons and axes as `B0`, `A0` and so on, while a notice offers the guided capture that names it
+(see The stage). Names are given in one layer between the sources and the screen, so the drawing,
+the tiles, the comparison view and the debugging details see named controls, as from any other
+source, and a map found later, from a capture or once `models.json` is read, declares the pad anew.
+Raw reports and captures stay as the pad sent them, so a map can be checked against them, or
+corrected, later.
+
 **Browsers with no standard layout** give a pad only numbered buttons and axes, in an order of
 their own: Firefox on the Mac and Chrome on Android did, in alpha 1. The order is the same for a
-given pad in a given browser, so it is worked out once, not by each player: a pad's record gives,
-for each such browser, which of its numbered buttons and axes is which control, taken from reports
-or from a capture of the pad, and the pad is named and drawn there with nothing asked of the
-player. Recognition says which pad it is, and the record which raw button is which, since that
-differs by browser and OS. A pad no record covers keeps its numbered buttons, pressed and counted
-in the Controller tab as they are, with a notice that the browser does not say which button is
-which, and that Chrome or Edge on a computer does.
+given pad in a given browser, so it is worked out once, not by each player: a pad's record gives a
+map for each such browser's numbering, beside its `hid` one, taken from reports or from a capture
+of the pad, and the pad is named and drawn there with nothing asked of the player. Recognition
+says which pad it is, and the record which raw button is which, since that differs by browser and
+OS. A pad no record covers keeps its numbered buttons, pressed and counted in the Controller tab as
+they are, with a notice that the browser does not say which button is which, and that Chrome or
+Edge on a computer does.
 
 The website owns the file, as `web/static/models.json`, committed, so the website builds from its
 own files and offline, and the page fetches it as it loads, whatever pads connect, so the request
@@ -788,7 +823,12 @@ same TypeScript objects directly.
   identity or controls change, or that is unplugged and plugged in again, is `removed` and comes
   back under a new id. A HID device's line also carries `hid`, what its report descriptor
   declares, in the same form as WebHID's details, so the raw report view, the guided capture and
-  a decoder's bus read it alike from either source.
+  a decoder's bus read it alike from either source: each top-level collection's usage, its input
+  reports' ids and lengths, and their items, each with its report id, size and count, its usages
+  as a list or a range, its logical range, and whether it is a constant, an array, absolute and
+  has a null state, in the order the descriptor gives them, padding included. They are what the
+  generic decoder reads a pad by, so the guided capture keeps them, and finds a generic pad's
+  controls and works out its map by them, in the app as in the browser.
 - **Raw integers:** axis values are sent as the device reports them, and the UI converts them. The
   raw-axes panel shows true device values and nothing is rounded on the way.
 - **`batch`, one per controller,** about 60 a second, and at once on any button change, so button
@@ -897,10 +937,11 @@ same TypeScript objects directly.
 - **Versions:** within a major version, lines only gain new message types and new optional
   fields, which an older UI skips. Anything else is a new major, including a new value in any
   closed list, such as a reason code or a control id. The UI and the engine ship together in the
-  app, so that costs nothing there. The protocol is at 0.6: the device line's `rumble` is a new
-  optional field, which a UI that speaks 0.5 skips, and the `rumble` command, like `keyboard` at
-  0.5, is one an older engine rejects as unknown. The keys a command may name are a closed list the
-  engine reads, not one it writes, so a key added later needs only an engine that knows it.
+  app, so that costs nothing there. The protocol is at 0.7: the items in `hid`'s collections are
+  a new optional field, which a UI that speaks 0.6 skips. At 0.6 the device line gained
+  `rumble`, and the `rumble` command, like `keyboard` at 0.5, is one an older engine rejects as
+  unknown. The keys a command may name are a closed list the engine reads, not one it writes, so
+  a key added later needs only an engine that knows it.
 
 ### Multi-mode boards
 
@@ -1084,22 +1125,25 @@ WebHID instead, report by report, and the screen shows it as a view of its own.
 - **The user must approve it.** `navigator.hid.requestDevice()` works only on the page itself,
   from a click or key press (a gamepad button does not count), and opens the browser's own device
   picker. **Where `navigator.hid` exists,** choosing Advanced the first time opens the picker from
-  that click, for any controller: it lists every decoded model by vendor and product id, and
-  anything whose top-level collection is a gamepad, joystick or multi-axis controller. Models are
-  listed by product rather than by whole vendor, because Sony, Nintendo and Razer also make
-  headsets, keyboards and mice. Once a pad is approved, choosing Advanced just switches. Cancelling
-  the picker with nothing approved goes back to Standard. **Where it does not,** as in Safari,
-  Firefox and Chrome on Android, choosing Advanced opens a dialog instead: what advanced mode
-  measures, and to use Chrome or Edge on a computer. That is decided by the feature, never by the
-  browser's name.
+  that click, for any controller: it lists every model with a decoder of its own by vendor and
+  product id, and anything whose top-level collection is a gamepad, joystick or multi-axis
+  controller. Models are listed by product rather than by whole vendor, because Sony, Nintendo and
+  Razer also make headsets, keyboards and mice. Once a pad is approved, choosing Advanced just
+  switches. Cancelling the picker with nothing approved goes back to Standard. **Where it does
+  not,** as in Safari, Firefox and Chrome on Android, choosing Advanced opens a dialog instead: what
+  advanced mode measures, and to use Chrome or Edge on a computer. That is decided by the feature,
+  never by the browser's name.
 - **The Advanced view with no pad** says which pads advanced mode reads, and not Xbox pads, which
   WebHID cannot reach, with the button that opens the picker for any controller. Adding another pad
   lives in the Advanced view too: "+" beside Standard | Advanced opens the same picker at once. In
-  the Standard view, a pad padbench can decode links to the Advanced view where advanced mode would
-  measure what the Gamepad API cannot: "Use advanced mode" on the Chatter, Polling rate and Motion
-  tiles, and in the Timing, Motion and Controller tabs (see The screen). It switches to the Advanced
-  view, choosing that pad's WebHID reading where there is one, and otherwise opens the picker for
-  that pad's model alone, by its vendor and product id.
+  the Standard view, a pad with a decoder of its own links to the Advanced view where advanced mode
+  would measure what the Gamepad API cannot: "Use advanced mode" on the Chatter, Polling rate and
+  Motion tiles, and in the Timing, Motion and Controller tabs (see The screen). It switches to the
+  Advanced view, choosing that pad's WebHID reading where there is one, and otherwise opens the
+  picker for that pad's model alone, by its vendor and product id. A pad only the generic decoder
+  would read gets no link: from the Gamepad API nothing says whether WebHID can reach it, and where
+  it can, the generic reading adds the true report rate and every button change, but no control;
+  Advanced and its picker for any controller reach it.
 - **Remembered afterwards.** On every visit the WebHID source opens the pads
   `navigator.hid.getDevices()` returns, with no picker, whichever view is shown, and follows
   `connect` and `disconnect` for them. The page keeps count of the approved controllers, asking
@@ -1120,17 +1164,18 @@ WebHID instead, report by report, and the screen shows it as a view of its own.
   pad has, such as the DualSense's Mute, so the pad's Controller tab says in a note that the browser
   cannot report them, and where advanced mode can: over the connections whose reports carry them
   without a switch padbench does not yet make, so over USB for a DualSense's Mute, and nowhere for a
-  pad padbench has no decoder for. Nothing is greyed or drawn as dead, which would read as a broken
+  pad with no decoder of its own. Nothing is greyed or drawn as dead, which would read as a broken
   pad. The controls a model has beyond a standard pad's are its record's extras (see Model
   matching), and those the browser does not declare for it are the ones it leaves out, unless it
   numbers buttons past the standard ones, which could be them (`web/src/lib/model/unreported.ts`).
 - **Every approved controller is opened,** decoded or not: what the pickers could have listed,
   since Chrome's approval can also cover a device's other interfaces, such as a keyboard's. A
-  controller padbench has no decoder for yet shows its report rate and its raw reports, with no
-  controls.
+  controller whose reports carry no control padbench can read, as one whose descriptor declares
+  only vendor-defined data, shows its report rate and its raw reports, with no controls.
 - **Not linked from Xbox pads,** which WebHID mostly cannot reach; Safari and Firefox, which have
   no WebHID, get the dialog; and the app, whose engine reads HID itself, has no Advanced.
-- **Decoders, in this order:**
+- **Decoders:** a model's own, which knows its reports byte by byte, and failing one the generic
+  decoder its report descriptor makes. In this order:
   1. **The DualSense,** over USB and Bluetooth: the developer has one, and it has every extra. Its
      USB report (0x01) and its full Bluetooth report (0x31) share one 63-byte body; the Bluetooth
      one adds a byte before it and ends in a CRC-32, which the decoder checks. Until it is
@@ -1138,13 +1183,34 @@ WebHID instead, report by report, and the screen shows it as a view of its own.
      without Mute, then the triggers. Windows may pad a short report to the length of the longest,
      so the bus comes from the descriptor, which declares 0x31 only over Bluetooth, never from a
      report's length.
-  2. **Generic HID pads,** read through the report descriptor WebHID parses
-     (`HIDDevice.collections`): buttons and axes numbered, a hat switch read as the d-pad. This
-     covers the GP2040-CE board in its Generic HID mode, and most third-party pads.
+  2. **Generic HID pads,** any controller with no decoder of its own, read through the report
+     descriptor WebHID parses (`HIDDevice.collections`, whose top-level collections Chromium fills
+     with the items of every collection inside them). From each gamepad, joystick or multi-axis
+     top-level collection it reads the Button page's buttons; Generic Desktop's axes (X, Y, Z, Rx,
+     Ry, Rz, sliders, dials and wheels) and Simulation's accelerator and brake, each over its
+     logical range; and a hat switch, read as the d-pad's four buttons by the angle of each
+     position. Items may sit at any bit, of any size up to 32 bits, in any report id. Constants
+     and padding, arrays, relative items and vendor-defined pages are skipped, and a usage
+     declared twice in one report is read once. Controls are numbered as Chrome numbers a HID pad
+     on Windows and the Mac, so a pad reads alike there and in advanced mode: `button0` is
+     Button 1, the buttons Chrome adds from other pages (Generic Desktop's System Main Menu,
+     Consumer's Power, Search, Home and Back) take the first free numbers, an axis's number is its
+     usage's offset from X, and the rest take the first free slots, as Simulation's do. A map names them
+     (see Model matching). A report id with the same controls as the one the pad was declared
+     with is read as it, with nothing declared anew; one with others declares the pad anew. A
+     controller whose reports carry none of these controls is still opened (below). This covers
+     the GP2040-CE board's Generic HID mode and its PS3 mode's Gamepad Alt, which share
+     `10c4:82c0` and are told apart by their names, each mode with its own map, and most
+     third-party pads. Nintendo's vendor id is left to its own decoders, the boards that borrow it
+     included, since its pads' descriptors do not describe the reports they send.
   3. **The DualShock 4,** whose report GP2040-CE's PS4 mode also sends, presenting as a Razer
-     Panthera, so the board tests its buttons, sticks and triggers.
+     Panthera, so the board tests its buttons, sticks and triggers. Until its decoder comes, the
+     generic decoder reads it, at Sony's ids or the board's: its buttons, hat, sticks and triggers,
+     which its descriptor declares, but not its touchpad, motion or battery, which sit in
+     vendor-defined bytes.
   4. **The Switch Pro Controller,** the first that needs writes, a handshake, before it sends its
-     full report. GP2040-CE's Switch Pro mode answers the same handshake.
+     full report. GP2040-CE's Switch Pro mode answers the same handshake. Until then advanced
+     mode shows only the report rate and raw reports of either.
 
   The DualSense Edge shares the DualSense's reports, with two function buttons and two back
   paddles in the high bits of its third button byte, and joins when someone can test one.
@@ -1166,13 +1232,14 @@ WebHID instead, report by report, and the screen shows it as a view of its own.
   - **Capabilities:** `buttonChanges: complete`, and a report rate of kind `reports`, counted from
     every input report and sent once a second. Touch, motion and battery are `read` where the
     pad's format carries them, `after_switch` in a Bluetooth Sony pad's reduced report, and `none`
-    for a pad with no decoder. The Gamepad API source says `none` for all three.
+    for a pad with no decoder of its own. The Gamepad API source says `none` for all three.
   - **Times:** a report's page time is its event's `timeStamp`, which is when the browser created
     the event on the thread that reads it, not when the pad sent the report; WebHID gives nothing
     earlier. Chrome rounds it to 100 µs, or to 5 µs once the page is cross-origin isolated. The
     count behind the rate is exact either way, since Chrome queues every report and drops none.
   - **Declared on its first report,** whose format sets the pad's controls and bus. A Bluetooth
-    Sony pad's switch to its full report is a `changed` with the new controls.
+    Sony pad's switch to its full report is a `changed` with the new controls. A generic pad's
+    bus is `unknown`, since a descriptor that declares no model's reports says nothing of it.
   - **Gone when it goes silent.** A Bluetooth DualSense turned off sends nothing more, but
     Windows keeps its device, so Chrome sends no `disconnect` and the engine's read never fails:
     the pad would stay, holding the PS button held to turn it off. A model that reports all the
@@ -1217,16 +1284,23 @@ WebHID instead, report by report, and the screen shows it as a view of its own.
   person holds what each step asks, with both hands on the pad: the capture notices the hold,
   records a second of it, keeping four reports of each report id from its second half, once the
   control has settled (the hold is noticed as a stick or trigger passes a quarter of its travel,
-  still on its way to the end), and moves on once the pad is let go. The labels come from the person holding the pad, never from the decoder under test: the
-  capture notices only that a report differs from the rest step in a bit that stayed still at
-  rest, never which control it is. For a decoded pad it watches only where its controls sit, from
-  their raw names, so the motion sensors, counters and clocks that move whenever the pad is
-  handled start nothing, and a stick or trigger counts only once it has moved a quarter of its
-  travel, which no drifting stick does. "Record now" takes a second by hand, for a pad or a control it does
-  not notice, and turns down one that did not change from rest. It saves a file on the device, which nothing
-  sends; a person attaches it to an issue. Vitest, and later the C# tests, decode every report and
+  still on its way to the end), and moves on once the pad is let go. The labels come from the
+  person holding the pad, never from the decoder under test: the capture notices only that a
+  report differs from the rest step in a bit that stayed still at rest, never which control it
+  is. For a decoded pad, generic ones included, it watches only the bits its decoder reads
+  controls from, so the motion sensors, counters and clocks that move whenever the pad is handled
+  start nothing, and a stick or trigger counts only once it has moved a quarter of its travel,
+  which no drifting stick does. "Record now" takes a second by hand, for a pad or a control it
+  does not notice, and turns down one that did not change from rest. It saves a file on the
+  device, which nothing sends; a person attaches it to an issue. The file keeps what the
+  descriptor declares, each report's items among it, so a generic pad's capture is decoded as the
+  pad was read; and the bus, which a generic pad's descriptor does not give, from the pad's
+  record where recognition finds one. Vitest, and later the C# tests, decode every report and
   must give its labels, by the rules in `shared/fixtures/hid/README.md`, so the WebHID decoder and
-  the engine's cannot drift apart.
+  the engine's cannot drift apart. A generic pad's numbered controls are checked through the map
+  that names them (see Model matching), its record's or failing one SDL_GameControllerDB's, so
+  the captures check the maps too; a capture of a pad with neither waits, with only its folder
+  checked, until its record gets the map the capture gives.
 
 ### Light test
 
@@ -1505,12 +1579,13 @@ screen readers.
   button that turns it off; how long the browser passed on no input from a pad shown while its tab
   was hidden, minimised or covered for a second or more, or in WebKit its window was not in front,
   so nothing pressed then is counted, with the advice to keep the tab in view, until its X dismisses
-  it; a layout that may be drawn wrong ("Drawn as a pad with Xbox labels. Not right?"); then the
-  Windows app, where the browser falls short for this very pad: an Xbox pad, or any pad in a browser
-  without WebHID. "+n more" says others wait, and "Not now" hides any but the first, remembered in
-  local storage. "Not now" is an X at the far end of the message's line, named "Not now" for screen
-  readers; the action to take sits under the message, at its start, so one is never pressed for the
-  other.
+  it; a pad whose buttons are only numbered, since no map names them (see Model matching), with
+  the guided capture that names them; a layout that may be drawn wrong ("Drawn as a pad with Xbox
+  labels. Not right?"); then the Windows app, where the browser falls short for this very pad: an
+  Xbox pad, or any pad in a browser without WebHID. "+n more" says others wait, and "Not now" hides
+  any but the first, remembered in local storage. "Not now" is an X at the far end of the message's
+  line, named "Not now" for screen readers; the action to take sits under the message, at its
+  start, so one is never pressed for the other.
 - **Cut corners** mark the stage's cards, the tiles and the notices, as they do the dialogs: the
   top's start and the bottom's end are cut, drawn on the card's pseudo-elements. Controls take
   them too, smaller: buttons and dropdowns a 6-pixel cut, and the bottom bar's small controls a
@@ -2448,8 +2523,20 @@ DualSense. See WebHID: opt-in advanced mode.
       pad, and the connection and battery on the drawing and in the Controller tab; motion
       calibrated from the DualSense's feature report 0x05, read with the switch over Bluetooth and
       on opening over USB.
-- [ ] Generic HID pads through their report descriptors, in WebHID and the engine, tested with
-      the GP2040-CE board in its Generic HID mode.
+- [x] Generic HID pads through their report descriptors in WebHID: the generic decoder, its
+      controls named by maps from the pads' records, a person's own guided capture and
+      SDL_GameControllerDB, and the notice that offers the capture where none names them; the
+      descriptor's items in `hid` and in the captures, and generic captures checked through the
+      maps. GP2040-CE's Generic HID mode has a map, from its descriptor and firmware source.
+- [ ] Generic HID pads in the engine: each report's items rebuilt in order from
+      `HidP_GetButtonCaps` and `HidP_GetValueCaps`, padding included, finding where each sits by
+      setting it in a blank report with `HidP_SetUsages` and `HidP_SetUsageValue`, sent in `hid`
+      at protocol 0.7; and a C# generic decoder in `Engine.Core` that numbers controls as
+      WebHID's does, checked against the same captures by the same rules.
+- [ ] **With the GP2040-CE board** in its Generic HID mode, and the GameSir Tarantula Pro in its
+      HID mode over Bluetooth (`3537:1051`): a guided capture of each in `shared/fixtures/hid/`,
+      where the generic decoder passes it through its record's map, the Tarantula Pro's taken from
+      its capture.
 - [ ] The DualShock 4 and the Switch Pro Controller, in WebHID and the engine, tested first with
       the GP2040-CE board in its PS4 and Switch Pro modes.
 - [ ] The light test in advanced mode (see Light test).
@@ -2522,15 +2609,16 @@ keeps up with every step, tested locally and not released.
       none is settled, remembered by device key, with a search box over every model for a pad that
       reports no name or ids (see Model matching).
 - [ ] Pads a browser gives no standard layout (Firefox on the Mac and Chrome on Android did, in
-      alpha 1): their records give each such browser's order of numbered buttons and axes, taken
-      from reports or a capture, so the pad is named and drawn there with nothing asked of the
-      player; a pad no record covers keeps its numbered buttons, with a notice that the browser
-      does not say which is which (see Model matching). With them, what such pads report beside
-      their controls: a hat switch given as one axis resting outside -1..1, or on Linux as two
-      axes of -1, 0 and 1, read as the d-pad's four buttons; slots the browser lists that never
-      move; triggers given as axes resting at -1; and pads a browser calls standard though it
-      scrambles them, as Firefox does Nintendo's pads read from their HID descriptor and generic
-      pads on Linux, or calls not standard though their order is, as Chrome on Android does.
+      alpha 1): their records give each such browser's order of numbered buttons and axes, as
+      maps like a generic HID pad's, taken from reports or a capture, so the pad is named and
+      drawn there with nothing asked of the player; a pad no record covers keeps its numbered
+      buttons, with a notice that the browser does not say which is which (see Model
+      matching). With them, what such pads report beside their controls: a hat switch given as
+      one axis resting outside -1..1, or on Linux as two axes of -1, 0 and 1, read as the d-pad's
+      four buttons; slots the browser lists that never move; triggers given as axes resting at
+      -1; and pads a browser calls standard though it scrambles them, as Firefox does Nintendo's
+      pads read from their HID descriptor and generic pads on Linux, or calls not standard though
+      their order is, as Chrome on Android does.
 - [x] Vibration: the Gamepad API's `vibrationActuator`, WebHID's writes, and the engine's
       `rumble`, with the Bluetooth Sony warning (see Pad tools).
 - [x] Chatter detection, drift and gates, as components, in the tiles and tabs The screen lays

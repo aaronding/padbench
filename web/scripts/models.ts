@@ -5,7 +5,8 @@
 //     SDL_joystick.c's lists of arcade sticks and GameCube controllers, whose layout they give,
 //     and of wheels, flight sticks, throttles, guitars and drum kits, which are no pads;
 //   - SDL_GameControllerDB, at a pinned commit: a name for an id it gives exactly one, where SDL's
-//     list has none and the id is not copied;
+//     list has none and the id is not copied, and its Windows mapping, where it has exactly one,
+//     which names a generic HID pad's controls where its record does not;
 //   - usb.ids, at a pinned version: the maker behind each vendor id;
 //   - padbench's own records in web/models/: the override file, which corrects the lists, and one
 //     record per curated pad, with its ids per mode and connection and its name patterns.
@@ -152,19 +153,24 @@ export function parseDeviceList(text: string, list: string): string[] {
   return ids;
 }
 
+/** One mapping of SDL_GameControllerDB: the ids it is for, its name, its fields and platform. */
+interface DbEntry {
+  id: string;
+  name: string;
+  fields: string[];
+  platform?: string;
+}
+
 /**
- * The names SDL_GameControllerDB gives each vendor and product id, one per mapping. Its GUIDs
- * carry the ids for USB and Bluetooth devices: the bus, a checksum of the name, then the vendor,
- * a zero, the product and a zero, each 16 bits and little-endian. The rest are skipped: GUIDs
- * that hold a name instead; iOS's, whose ids are Apple's own stand-ins; Linux's virtual devices,
- * whose ids a driver such as joycond presents, as it presents two Joy-Cons combined under a lone
- * one's; and the placeholder vendors.
+ * SDL_GameControllerDB's mappings for vendor and product ids. Its GUIDs carry the ids for USB and
+ * Bluetooth devices: the bus, a checksum of the name, then the vendor, a zero, the product and a
+ * zero, each 16 bits and little-endian. The rest are skipped: GUIDs that hold a name instead;
+ * iOS's, whose ids are Apple's own stand-ins; Linux's virtual devices, whose ids a driver such as
+ * joycond presents, as it presents two Joy-Cons combined under a lone one's; and the placeholder
+ * vendors.
  */
-export function parseGameControllerDb(
-  text: string,
-  ignored: ReadonlySet<string> = new Set()
-): Map<string, string[]> {
-  const names = new Map<string, string[]>();
+function dbEntries(text: string, ignored: ReadonlySet<string>): DbEntry[] {
+  const entries: DbEntry[] = [];
   const le = (hex: string) => hex.slice(2, 4) + hex.slice(0, 2);
   for (const line of text.split('\n')) {
     if (line === '' || line.startsWith('#')) continue;
@@ -177,9 +183,78 @@ export function parseGameControllerDb(
     const vendor = le(guid.slice(8, 12)).toLowerCase();
     if (ignored.has(vendor)) continue;
     const id = `${vendor}:${le(guid.slice(16, 20)).toLowerCase()}`;
-    names.set(id, [...(names.get(id) ?? []), name.trim()]);
+    entries.push({ id, name: name.trim(), fields, platform });
+  }
+  return entries;
+}
+
+/** The names SDL_GameControllerDB gives each vendor and product id, one per mapping. */
+export function parseGameControllerDb(
+  text: string,
+  ignored: ReadonlySet<string> = new Set()
+): Map<string, string[]> {
+  const names = new Map<string, string[]>();
+  for (const { id, name } of dbEntries(text, ignored)) {
+    names.set(id, [...(names.get(id) ?? []), name]);
   }
   return names;
+}
+
+/** The controls SDL_GameControllerDB names that padbench can name, as SDL writes them. */
+const SDL_CONTROLS = new Set([
+  'a',
+  'b',
+  'x',
+  'y',
+  'back',
+  'guide',
+  'start',
+  'leftstick',
+  'rightstick',
+  'leftshoulder',
+  'rightshoulder',
+  'dpup',
+  'dpdown',
+  'dpleft',
+  'dpright',
+  'misc1',
+  'paddle1',
+  'paddle2',
+  'paddle3',
+  'paddle4',
+  'touchpad',
+  'leftx',
+  'lefty',
+  'rightx',
+  'righty',
+  'lefttrigger',
+  'righttrigger'
+]);
+
+/**
+ * SDL_GameControllerDB's Windows mappings, by vendor and product id, one per mapping: the fields
+ * padbench can use, in order, as SDL writes them, a control SDL names from a button (`a:b1`) or a
+ * whole axis (`leftx:a0`, or `lefty:a1~` for one that runs the other way). A hat's directions,
+ * which padbench reads as the d-pad already, half axes and the platform are left out. SDL numbered
+ * these mappings' controls through DirectInput, which the page turns into padbench's own
+ * numbering against each pad's descriptor (input/control-map.ts).
+ */
+export function parseWindowsMappings(
+  text: string,
+  ignored: ReadonlySet<string> = new Set()
+): Map<string, string[]> {
+  const mappings = new Map<string, string[]>();
+  for (const { id, fields, platform } of dbEntries(text, ignored)) {
+    if (platform !== 'Windows') continue;
+    const kept = fields
+      .filter((field) => {
+        const match = /^([a-z0-9]+):(b\d+|a\d+~?)$/.exec(field);
+        return match !== null && SDL_CONTROLS.has(match[1]);
+      })
+      .sort();
+    if (kept.length > 0) mappings.set(id, [...(mappings.get(id) ?? []), kept.join(',')]);
+  }
+  return mappings;
 }
 
 /** For each id given exactly one name, ignoring case and spacing, that name as most often
@@ -255,6 +330,7 @@ export interface Lists {
   layouts: Map<string, Layout>;
   kinds: Map<string, Kind>;
   names: Map<string, string[]>;
+  mappings: Map<string, string[]>;
   usbids: { version: string; vendors: Map<string, string> };
 }
 
@@ -333,6 +409,10 @@ export function build(
   for (const [id, name] of singleNames(lists.names)) {
     if (!copied.has(id) && !ids.get(id)?.name) entry(id).name = name;
   }
+  // A mapping only where every one for the id agrees: a copied id's are other pads'.
+  for (const [id, mappings] of lists.mappings) {
+    if (!copied.has(id) && new Set(mappings).size === 1) entry(id).sdl = mappings[0];
+  }
 
   for (const [id, change] of Object.entries(overrides.ids)) {
     const listed = entry(id);
@@ -377,13 +457,14 @@ export function build(
   const sorted: Record<string, Listed> = {};
   for (const id of [...ids.keys()].sort()) {
     if (ignored.has(id.slice(0, 4))) continue;
-    const { family, layout, kind, name, copied } = ids.get(id)!;
+    const { family, layout, kind, name, copied, sdl: mapping } = ids.get(id)!;
     const listed: Listed = {};
     if (family) listed.family = family;
     if (layout) listed.layout = layout;
     if (kind) listed.kind = kind;
     if (name) listed.name = name;
     if (copied) listed.copied = true;
+    if (mapping) listed.sdl = mapping;
     if (Object.keys(listed).length > 0) sorted[id] = listed;
   }
 
@@ -509,6 +590,7 @@ async function main(): Promise<void> {
     layouts,
     kinds,
     names: parseGameControllerDb(gcdb, new Set(overrides.ignore)),
+    mappings: parseWindowsMappings(gcdb, new Set(overrides.ignore)),
     usbids: parseUsbIds(usbids)
   };
   const file = build(lists, overrides, models);

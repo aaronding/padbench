@@ -10,6 +10,7 @@
 // read the same in the browser and in the app.
 
 import {
+  NUMBERED_AXIS,
   NUMBERED_BUTTON,
   deviceKey,
   type AxisInfo,
@@ -83,8 +84,9 @@ const UNPRINTED: Partial<Record<StandardButtonId, () => string>> = {
   touchpad: m.label_touchpad
 };
 
-/** The label for a control: the set's for a standard id, otherwise a word for it, otherwise the
- * device's own name for it, otherwise its id. */
+/** The label for a control: the set's for a standard id, otherwise a word for it; for a control
+ * only numbered, B or A and its number, as the Gamepad API's are known (B4, A2), whichever source
+ * numbered it; otherwise the device's own name for it, otherwise its id. */
 export function controlLabel(control: ButtonInfo | AxisInfo, set: LabelSet = 'xbox'): string {
   const id = control.id as Control;
   const word = UNPRINTED[id as StandardButtonId];
@@ -92,9 +94,17 @@ export function controlLabel(control: ButtonInfo | AxisInfo, set: LabelSet = 'xb
     labelOf(set, id) ??
     SHARED_LABELS[id as StandardButtonId] ??
     word?.() ??
+    numberedLabel(control.id) ??
     control.raw ??
     control.id
   );
+}
+
+/** A numbered control's label: `B4` for `button4`, `A2` for `axis2`. */
+function numberedLabel(id: string): string | undefined {
+  if (NUMBERED_BUTTON.test(id)) return `B${id.slice('button'.length)}`;
+  if (NUMBERED_AXIS.test(id)) return `A${id.slice('axis'.length)}`;
+  return undefined;
 }
 
 /**

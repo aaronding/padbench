@@ -6,6 +6,9 @@
     - how long the browser passed on nothing from a pad shown while the page was hidden, or, in
       WebKit, its window not in front, so what was pressed then is not counted, until its X
       dismisses it;
+    - a pad whose controls padbench reads but can only number, as a generic HID pad's are until
+      its record, a capture or SDL_GameControllerDB names them, with the button that goes to the
+      guided capture, which names them;
     - a layout that may be drawn wrong: a pad nobody chose a drawing for, which padbench cannot
       place from its model, its ids, its name or its family, with the button that goes to the
       layout picker.
@@ -17,6 +20,7 @@
   import { tick } from 'svelte';
   import { getControllers } from '$lib/input/controllers.svelte';
   import type { Micros } from '$lib/input/contract';
+  import { hasNumbered } from '$lib/input/control-map';
   import type { LabelSet } from '$lib/model/controls';
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale } from '$lib/paraglide/runtime';
@@ -75,17 +79,32 @@
     const decoded = info.buttons.length > 0 || info.axes.length > 0;
     // Only once the models are read, or failed to be, so a pad they place never shows it as the
     // page loads.
-    const guessed =
-      decoded &&
-      (screen.models !== undefined || screen.modelsFailed) &&
-      !screen.chose(info) &&
-      !screen.recognise(info).layoutFrom;
+    const read = screen.models !== undefined || screen.modelsFailed;
+    const unnamed = read && info.hid !== undefined && !info.named && hasNumbered(info);
+    if (unnamed && !screen.dismissed.includes('unnamed')) shown.push('unnamed');
+    const guessed = decoded && read && !screen.chose(info) && !screen.recognise(info).layoutFrom;
     if (guessed && !screen.dismissed.includes('layout')) shown.push('layout');
     return shown;
   });
 
   const first = $derived(queue[0]);
   const more = $derived(queue.length - 1);
+
+  /** Goes to the guided capture, in the Controller tab's raw reports, which it opens. */
+  async function toCapture(): Promise<void> {
+    screen.open('controller');
+    await tick();
+    const views = document.querySelectorAll<HTMLDetailsElement>('details.raw-reports');
+    const view = [...views].find((details) => details.offsetParent !== null);
+    if (!view) return;
+    view.open = true;
+    // The view builds its tables, and the capture under them, on a frame once it is open.
+    for (let frame = 0; frame < 10; frame++) {
+      const start = view.querySelector<HTMLButtonElement>('.capture button');
+      if (start) return start.focus();
+      await new Promise(requestAnimationFrame);
+    }
+  }
 
   /** Opens the layout picker, at the stage's head, with the layout it draws now focused. */
   async function changeLayout(): Promise<void> {
@@ -125,6 +144,20 @@
         aria-label={m.notice_dismiss()}
         title={m.notice_dismiss()}
         onclick={() => controllers.dismissHidden()}
+      >
+        <Icon name="close" />
+      </button>
+    {:else if first === 'unnamed'}
+      <p class="message">{m.notice_unnamed()}</p>
+      <span class="actions">
+        <button type="button" onclick={toCapture}>{m.notice_unnamed_capture()}</button>
+      </span>
+      <button
+        type="button"
+        class="icon-button not-now"
+        aria-label={m.notice_not_now()}
+        title={m.notice_not_now()}
+        onclick={() => screen.dismiss('unnamed')}
       >
         <Icon name="close" />
       </button>

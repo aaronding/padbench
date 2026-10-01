@@ -6,7 +6,10 @@
 //
 // Raw names point into the report as WebHID gives it, after the report id: `[4]` is byte 4, a
 // one-byte axis; `[7].5` is bit 5 of byte 7; `[7].0-3` is the low four bits of byte 7, a hat
-// switch, which gives all four d-pad directions. The raw report view numbers bytes the same way.
+// switch, which gives all four d-pad directions; `[3]-[4]` is bytes 3 and 4, a 16-bit axis; and
+// `[1].4-[2].7` runs from bit 4 of byte 1 to bit 7 of byte 2, a field that starts inside a byte.
+// The raw report view numbers bytes the same way. Raw names are for people: what the guided
+// capture watches is each format's `spots`.
 
 import type {
   AxisId,
@@ -35,9 +38,13 @@ export interface ReportFormat {
   /**
    * Reads one report of this format: each declared button into `buttons`, 1 held and 0 not, and
    * each declared axis's raw value into `axes`. Returns false for a damaged report, such as a
-   * Bluetooth report whose checksum does not match, and reads nothing from it.
+   * Bluetooth report whose checksum does not match, and reads nothing from it. A format that
+   * shares its controls with the pad's other reports, as a generic pad's report ids do, reads only
+   * the ones its report carries and leaves the rest as they were.
    */
   read(data: DataView, buttons: Uint8Array, axes: Int32Array): boolean;
+  /** Where the controls this format reads sit in its reports. */
+  readonly spots: Spots;
   /** The touch surface, motion sensors and battery this format's reports carry, if any. */
   readonly touch?: TouchInfo;
   readonly motion?: MotionInfo;
@@ -48,6 +55,53 @@ export interface ReportFormat {
    * status in BATTERY_STATUSES. Each array is sized for what is declared, and empty otherwise.
    */
   readExtras?(data: DataView, touch: Float64Array, motion: Float64Array, battery: Int32Array): void;
+}
+
+/**
+ * Where a format's controls sit in its reports, counted from the first byte after the report id:
+ * a mask per byte of the bits its buttons and hat switch use, and each axis's field. The guided
+ * capture watches only these, so the motion sensors, counters and clocks that move whenever a pad
+ * is handled start nothing (capture.ts).
+ */
+export interface Spots {
+  readonly bits: Uint8Array;
+  readonly axes: readonly AxisSpot[];
+}
+
+/** An axis's field: its first bit, its size in bits, whether it is signed, and how far it must
+ * move from where it rested to count as held, a quarter of its travel, which no drifting stick
+ * reaches. */
+export interface AxisSpot {
+  readonly bit: number;
+  readonly size: number;
+  readonly signed: boolean;
+  readonly travel: number;
+}
+
+/**
+ * Reads a field of `size` bits, up to 32, starting at bit `at` of a report, as HID packs them:
+ * from the least significant bit of each byte, and from the least significant byte. Signed, the
+ * top bit is the sign, in two's complement.
+ */
+export function readBits(data: DataView, at: number, size: number, signed = false): number {
+  let value = 0;
+  for (let i = 0; i < size;) {
+    const bit = at + i;
+    const shift = bit & 7;
+    const take = Math.min(8 - shift, size - i);
+    value += ((data.getUint8(bit >> 3) >> shift) & ((1 << take) - 1)) * 2 ** i;
+    i += take;
+  }
+  return signed && value >= 2 ** (size - 1) ? value - 2 ** size : value;
+}
+
+/** A field's raw name: where it sits, as the raw report view numbers bytes (see above). */
+export function fieldName(at: number, size: number): string {
+  const [first, last] = [at >> 3, (at + size - 1) >> 3];
+  const [low, high] = [at & 7, (at + size - 1) & 7];
+  if (low === 0 && high === 7) return first === last ? `[${first}]` : `[${first}]-[${last}]`;
+  if (first === last) return size === 1 ? `[${first}].${low}` : `[${first}].${low}-${high}`;
+  return `[${first}].${low}-[${last}].${high}`;
 }
 
 /**
@@ -95,6 +149,13 @@ export interface PadModel {
   readonly continuous: boolean;
   /** How to rumble it, where padbench can. */
   readonly rumble?: RumbleFormat;
+}
+
+/** Whether two formats declare the very same controls, as a generic pad's report ids do, each
+ * reading its own of them: a pad declared in one reads a report of the other without being
+ * declared again. */
+export function sameControls(a: ReportFormat, b: ReportFormat): boolean {
+  return a.buttons === b.buttons && a.axes === b.axes;
 }
 
 /**
@@ -148,12 +209,12 @@ const DPAD = ['dpad_up', 'dpad_right', 'dpad_down', 'dpad_left'] as const;
 /**
  * The declared buttons and axes of a layout whose first byte is at `offset` in the report, in its
  * order: the bits, then the hat's four directions; the axes. A stick's raw value grows downward,
- * as SDL's does, so none is inverted.
+ * as SDL's does, so none is inverted. With them, where they sit.
  */
 export function declare(
   layout: Layout,
   offset: number
-): { buttons: ButtonInfo[]; axes: AxisInfo[] } {
+): { buttons: ButtonInfo[]; axes: AxisInfo[]; spots: Spots } {
   const buttons: ButtonInfo[] = layout.bits.map(([id, byte, bit]) => ({
     id,
     raw: `[${offset + byte}].${bit}`
@@ -169,7 +230,23 @@ export function declare(
     center: TRIGGER_AXES.includes(id) ? 0 : 128,
     inverted: false
   }));
-  return { buttons, axes };
+  const bytes = [
+    ...layout.bits.map(([, byte]) => byte),
+    ...(layout.hat === undefined ? [] : [layout.hat])
+  ];
+  const bits = new Uint8Array(offset + Math.max(-1, ...bytes) + 1);
+  for (const [, byte, bit] of layout.bits) bits[offset + byte] |= 1 << bit;
+  if (layout.hat !== undefined) bits[offset + layout.hat] |= 0x0f;
+  const spots: Spots = {
+    bits,
+    axes: layout.bytes.map(([, byte]) => ({
+      bit: (offset + byte) * 8,
+      size: 8,
+      signed: false,
+      travel: 64
+    }))
+  };
+  return { buttons, axes, spots };
 }
 
 /** Reads a layout's controls from a report whose first byte is at `offset`, into the order

@@ -7,9 +7,19 @@
 //
 // Nothing here is sent anywhere: the capture is a file saved on the device.
 
-import type { AxisId, ButtonId, DeviceInfo, RawReport } from '../contract';
+import {
+  NUMBERED_AXIS,
+  NUMBERED_BUTTON,
+  STANDARD_BUTTONS,
+  type AxisId,
+  type ButtonId,
+  type DeviceInfo,
+  type RawReport
+} from '../contract';
+import type { ControlMap } from '../control-map';
 import { toHex } from '../hex';
-import { decoderFor } from './decoders';
+import { decoderFor, decoderOf } from './decoders';
+import { formatOf, readBits, type AxisSpot } from './formats';
 
 /** Which end of its travel an axis is held at: a stick's `min` is left or up, since a stick's
  * raw value grows downward, as SDL's does; a trigger's `max` is pulled all the way. */
@@ -54,19 +64,19 @@ const axis = (id: AxisId, end: AxisEnd): CaptureStep => ({
 /**
  * What to hold, in order, for a pad: the pad at rest first, which the others are compared with;
  * then every control a gamepad has, which the person skips where the pad has none; then the
- * buttons its model has beyond those, such as a DualSense's touchpad and Mute, from every report
- * format its decoder knows, so a control one connection's report leaves out is captured there too.
+ * buttons it has beyond those, such as a DualSense's touchpad and Mute: the named ones it declares,
+ * and its model decoder's from every report format it knows, so a control one connection's report
+ * leaves out is captured there too. A button only numbered is no step: nobody can be asked to
+ * hold it.
  */
-export function captureSteps(info: Pick<DeviceInfo, 'vendor' | 'product'>): CaptureStep[] {
+export function captureSteps(
+  info: Pick<DeviceInfo, 'vendor' | 'product'> & Partial<Pick<DeviceInfo, 'buttons' | 'hid'>>
+): CaptureStep[] {
   const extras: ButtonId[] = [];
-  const model =
-    info.vendor === undefined || info.product === undefined
-      ? undefined
-      : decoderFor(info.vendor, info.product);
-  for (const format of model?.formats ?? []) {
-    for (const { id } of format.buttons) {
-      if (!COMMON.has(id) && !extras.includes(id)) extras.push(id);
-    }
+  const named: readonly string[] = STANDARD_BUTTONS;
+  const formats = decoderOf(info)?.formats ?? [];
+  for (const { id } of [...(info.buttons ?? []), ...formats.flatMap((f) => f.buttons)]) {
+    if (named.includes(id) && !COMMON.has(id) && !extras.includes(id)) extras.push(id);
   }
   return [
     { key: 'rest', buttons: [], axes: {} },
@@ -115,57 +125,52 @@ export function sample(reports: readonly RawReport[]): RawReport[] {
 }
 
 /**
- * What to watch in each report id for a held control: the bits buttons sit in, a mask per byte,
- * and the bytes axes sit in, which count as held only once they move `AXIS_TRAVEL` from rest.
+ * What to watch in each report id for a held control: the bits buttons and hat switches sit in, a
+ * mask per byte, and the fields axes sit in, which count as held only once they move a quarter of
+ * their travel from rest, which no drifting stick does and every step's full push or pull passes.
  */
-export type Watched = ReadonlyMap<number, { bits: Uint8Array; axes: ReadonlySet<number> }>;
-
-/** How far an axis byte must move from rest to count as held: a quarter of its travel, which no
- * drifting stick reaches, and every step's full push or pull passes. */
-export const AXIS_TRAVEL = 64;
+export type Watched = ReadonlyMap<number, { bits: Uint8Array; axes: readonly AxisSpot[] }>;
 
 /**
- * Where a pad's controls sit, by report id, from the raw names its decoder's formats give (`[4]`
- * an axis's byte, `[7].5` a button's bit, `[7].0-3` a hat's four), so the capture notices a held
- * control but not the motion sensors, counters and clocks around it, which move whenever the pad
- * is handled, nor a stick drifting at rest. Which control moved is never asked, only that one did. On an unknown bus, every
- * format's bits; for a pad with no decoder, undefined, and every bit is watched.
+ * Where a pad's controls sit, by report id, from its decoder's formats (see `Spots` in
+ * formats.ts), so the capture notices a held control but not the motion sensors, counters and
+ * clocks around it, which move whenever the pad is handled, nor a stick drifting at rest. Which
+ * control moved is never asked, only that one did. On an unknown bus, every format's; for a pad
+ * padbench decodes nothing of, undefined, and every bit is watched.
  */
 export function controlBits(
-  info: Pick<DeviceInfo, 'vendor' | 'product' | 'bus'>
+  info: Pick<DeviceInfo, 'vendor' | 'product' | 'bus'> & Partial<Pick<DeviceInfo, 'hid'>>
 ): Watched | undefined {
-  if (info.vendor === undefined || info.product === undefined) return undefined;
-  const model = decoderFor(info.vendor, info.product);
+  const model = decoderOf(info);
   if (!model) return undefined;
-  const watched = new Map<number, { bits: Uint8Array; axes: Set<number> }>();
+  const watched = new Map<number, { bits: Uint8Array; axes: AxisSpot[] }>();
   for (const format of model.formats) {
     if (info.bus !== 'unknown' && format.bus !== info.bus) continue;
-    let spots = watched.get(format.id);
-    if (!spots) {
-      spots = { bits: new Uint8Array(format.length), axes: new Set() };
-      watched.set(format.id, spots);
+    const spots = watched.get(format.id) ?? { bits: new Uint8Array(0), axes: [] };
+    const bits = new Uint8Array(Math.max(spots.bits.length, format.spots.bits.length));
+    bits.set(spots.bits);
+    format.spots.bits.forEach((mask, i) => (bits[i] |= mask));
+    const axes = [...spots.axes];
+    for (const axis of format.spots.axes) {
+      if (!axes.some((other) => other.bit === axis.bit && other.size === axis.size))
+        axes.push(axis);
     }
-    for (const { raw } of format.axes) {
-      const match = raw?.match(/^\[(\d+)\]$/);
-      if (match) spots.axes.add(Number(match[1]));
-    }
-    for (const { raw } of format.buttons) {
-      const match = raw?.match(/^\[(\d+)\]\.(\d+)(?:-(\d+))?$/);
-      if (!match) continue;
-      const [byte, low] = [Number(match[1]), Number(match[2])];
-      const high = Number(match[3] ?? match[2]);
-      for (let bit = low; bit <= high; bit++) spots.bits[byte] |= 1 << bit;
-    }
+    watched.set(format.id, { bits, axes });
   }
   return watched;
+}
+
+/** An axis's value in a report, or undefined where the report is too short to hold it. */
+function axisValue(data: DataView, { bit, size, signed }: AxisSpot): number | undefined {
+  return bit + size <= data.byteLength * 8 ? readBits(data, bit, size, signed) : undefined;
 }
 
 /**
  * From the pad's reports at rest, a test of whether a report shows something held: whether it
  * differs from rest in a bit that stayed still at rest, among the `watched` bits when there are
- * some, or has a watched axis `AXIS_TRAVEL` or more from where it rested. It reads only the bytes, never a decoder,
- * so it works on any pad. A report id the rest step never saw counts as held when it is watched,
- * or when nothing is.
+ * some, or has a watched axis a quarter of its travel or more from where it rested. It reads only
+ * where controls sit, never what a decoder makes of them, so it works on any pad. A report id the
+ * rest step never saw counts as held when it is watched, or when nothing is.
  */
 export function restTest(
   rest: readonly RawReport[],
@@ -183,6 +188,15 @@ export function restTest(
       known.moving[i] |= (bytes[i] ?? 0) ^ known.first[i];
     }
   }
+  const restsAt = new Map<number, (number | undefined)[]>();
+  for (const [id, spots] of watched ?? []) {
+    const first = rest.find((report) => report.id === id);
+    if (first)
+      restsAt.set(
+        id,
+        spots.axes.map((axis) => axisValue(first.data, axis))
+      );
+  }
   return (report) => {
     const spots = watched?.get(report.id);
     if (watched && !spots) return false;
@@ -191,14 +205,14 @@ export function restTest(
     const bytes = bytesOf(report);
     for (let i = 0; i < Math.max(bytes.length, known.first.length); i++) {
       const [now, then] = [bytes[i] ?? 0, known.first[i] ?? 0];
-      if (spots?.axes.has(i)) {
-        if (Math.abs(now - then) >= AXIS_TRAVEL) return true;
-        continue;
-      }
       const moved = (now ^ then) & ~(known.moving[i] ?? 0);
       if ((spots ? moved & (spots.bits[i] ?? 0) : moved) !== 0) return true;
     }
-    return false;
+    const rested = restsAt.get(report.id) ?? [];
+    return (spots?.axes ?? []).some((axis, i) => {
+      const [now, then] = [axisValue(report.data, axis), rested[i]];
+      return now !== undefined && then !== undefined && Math.abs(now - then) >= axis.travel;
+    });
   };
 }
 
@@ -216,12 +230,111 @@ function bytesOf(report: RawReport): Uint8Array {
   return new Uint8Array(buffer, byteOffset, byteLength);
 }
 
-/** The capture file's version, which a reader refuses when it does not know it. */
-export const CAPTURE_VERSION = 1;
+/** How far an axis must move from rest, as a share of its range, to be the one a step moved. */
+const MOVED = 0.25;
+
+/**
+ * The map a finished capture of a generic pad gives (../control-map.ts): which of its numbered
+ * controls each step's control is, from what changed from rest while the person held it. A button's
+ * step names the numbered button held, and a button held beside it, or beside a control the pad
+ * names already, as its hat names the d-pad, repeats it. A stick's or a trigger's step names the
+ * numbered axis that moved furthest, a quarter of its range or more, with `~` where it moved the
+ * other way from SDL's; failing one, a trigger's names the button held, for a trigger that only
+ * clicks, and a button held beside an axis that moved repeats it. Steps that disagree leave their
+ * control unnamed. Undefined for a pad with a model decoder, or a capture that names nothing.
+ */
+export function controlsFrom(
+  info: Pick<DeviceInfo, 'vendor' | 'product' | 'hid'>,
+  recorded: readonly { step: CaptureStep; reports: readonly RawReport[] }[]
+): ControlMap | undefined {
+  if (info.vendor === undefined || info.product === undefined) return undefined;
+  const model = decoderFor(info.vendor, info.product) ? undefined : decoderOf(info);
+  const rest = recorded.find(({ step }) => step.key === 'rest');
+  if (!model || !rest) return undefined;
+  const { buttons, axes } = model.formats[0];
+  // Each report read in turn over the last, as each of a pad's report ids carries its own.
+  const held = new Uint8Array(buttons.length);
+  const values = Int32Array.from(axes, (axis) => axis.center);
+  const read = (reports: readonly RawReport[]) => {
+    for (const report of reports) {
+      formatOf(model, report.id, report.data.byteLength, 'unknown')?.read(
+        report.data,
+        held,
+        values
+      );
+    }
+    return { held: held.slice(), values: values.slice() };
+  };
+  const still = read(rest.reports);
+
+  const map: Record<string, string> = {};
+  const repeats = new Set<string>();
+  const disagreed = new Set<string>();
+  const name = (control: string, numbered: string) => {
+    if (disagreed.has(control)) return;
+    if (map[control] === undefined || map[control] === numbered) {
+      map[control] = numbered;
+      return;
+    }
+    delete map[control];
+    disagreed.add(control);
+  };
+  for (const { step, reports } of recorded) {
+    if (step === rest.step) continue;
+    held.set(still.held);
+    values.set(still.values);
+    const now = read(reports);
+    const pressed = buttons.filter((_, i) => now.held[i] && !still.held[i]).map(({ id }) => id);
+    const numbered = pressed.filter((id) => NUMBERED_BUTTON.test(id));
+    const [axis] = Object.keys(step.axes) as AxisId[];
+    let moved: { id: string; by: number } | undefined;
+    axes.forEach(({ id, min, max }, i) => {
+      const by = (now.values[i] - still.values[i]) / (max - min);
+      if (
+        NUMBERED_AXIS.test(id) &&
+        Math.abs(by) >= MOVED &&
+        Math.abs(by) > Math.abs(moved?.by ?? 0)
+      ) {
+        moved = { id, by };
+      }
+    });
+    if (axis && moved) {
+      name(axis, moved.by > 0 === (step.axes[axis] === 'max') ? moved.id : `${moved.id}~`);
+      numbered.forEach((id) => repeats.add(id));
+    } else if ((axis ? TRIGGERS.includes(axis) : true) && numbered.length > 0) {
+      const control: string = axis ?? step.buttons[0];
+      // The pad names it already, as its hat names the d-pad: what it numbers repeats it.
+      if ((pressed as string[]).includes(control)) numbered.forEach((id) => repeats.add(id));
+      else {
+        name(control, numbered[0]);
+        numbered.slice(1).forEach((id) => repeats.add(id));
+      }
+    }
+  }
+  if (Object.keys(map).length === 0) return undefined;
+  const used = new Set(Object.values(map).map((numbered) => numbered.replace(/~$/, '')));
+  const left = [...repeats].filter((id) => !used.has(id)).sort(byNumber);
+  return left.length > 0 ? { map, repeats: left } : { map };
+}
+
+/** Numbered controls in the order of their numbers, buttons first. */
+function byNumber(a: string, b: string): number {
+  const [kind, number] = [
+    (id: string) => (id.startsWith('button') ? 0 : 1),
+    (id: string) => Number(id.replace(/\D/g, ''))
+  ];
+  return kind(a) - kind(b) || number(a) - number(b);
+}
+
+/** The capture file's version, which a reader refuses when it does not know it. Version 2 keeps
+ * the descriptor's items, from which a generic pad's decoder is made; a version 1 file, which has
+ * none, reads as one whose source gave none. */
+export const CAPTURE_VERSION = 2;
+export const CAPTURE_VERSIONS = [1, CAPTURE_VERSION] as const;
 
 /** A capture as it is saved: JSON, with ids as four hex digits and reports in hexadecimal. */
 export interface CaptureFile {
-  padbench_capture: typeof CAPTURE_VERSION;
+  padbench_capture: (typeof CAPTURE_VERSIONS)[number];
   /** The day it was captured, `YYYY-MM-DD`. */
   date: string;
   device: {
@@ -229,8 +342,8 @@ export interface CaptureFile {
     product: string;
     name?: string;
     bus: DeviceInfo['bus'];
-    /** What WebHID reported of the descriptor: each top-level collection's usage, and the input
-     * reports it declares, by id and length in bytes after the id. */
+    /** What the source reported of the descriptor: each top-level collection's usage, the input
+     * reports it declares, by id and length in bytes after the id, and their items. */
     collections: NonNullable<DeviceInfo['hid']>['collections'];
   };
   /** The steps recorded, in order; a skipped step is left out. */
@@ -239,11 +352,14 @@ export interface CaptureFile {
 
 const hex4 = (n: number | undefined) => (n ?? 0).toString(16).padStart(4, '0');
 
-/** The file for a pad's recorded steps, captured on `date`. */
+/** The file for a pad's recorded steps, captured on `date` over `bus`: the source's, or where
+ * the source cannot say, as for a generic pad, whose descriptor never does, the one the pad's
+ * record gives. */
 export function captureFile(
   info: DeviceInfo,
   recorded: readonly { step: CaptureStep; reports: readonly RawReport[] }[],
-  date: Date
+  date: Date,
+  bus = info.bus
 ): CaptureFile {
   return {
     padbench_capture: CAPTURE_VERSION,
@@ -252,7 +368,7 @@ export function captureFile(
       vendor: hex4(info.vendor),
       product: hex4(info.product),
       ...(info.name === undefined ? {} : { name: info.name }),
-      bus: info.bus,
+      bus,
       collections: info.hid?.collections ?? []
     },
     steps: recorded.map(({ step, reports }) => ({
@@ -263,8 +379,8 @@ export function captureFile(
 }
 
 /** The name to save a capture as: the folder it goes into, `vvvv-pppp-bus`, and its day. */
-export function captureFileName(info: DeviceInfo, date: Date): string {
-  return `${hex4(info.vendor)}-${hex4(info.product)}-${info.bus}-${day(date)}.json`;
+export function captureFileName(info: DeviceInfo, date: Date, bus = info.bus): string {
+  return `${hex4(info.vendor)}-${hex4(info.product)}-${bus}-${day(date)}.json`;
 }
 
 function day(date: Date): string {

@@ -37,7 +37,8 @@ export type Part = 'identity' | 'buttons';
 
 /** The notices a player can hide with "Not now", kept hidden in this browser. */
 export const NOTICES_KEY = 'padbench.notices';
-export type Notice = 'layout';
+export const NOTICES = ['unnamed', 'layout'] as const;
+export type Notice = (typeof NOTICES)[number];
 
 /** Which pads the screen shows (docs/plan.md, WebHID: opt-in advanced mode): Standard, every
  * source's but WebHID's, or Advanced, WebHID's alone, so a pad never shows twice. */
@@ -144,7 +145,9 @@ export class Screen {
       if (storage.getItem(VIEW_KEY) === 'advanced') this.view = 'advanced';
       const hidden: unknown = JSON.parse(storage.getItem(NOTICES_KEY) ?? '[]');
       if (Array.isArray(hidden)) {
-        this.dismissed = hidden.filter((n): n is Notice => n === 'layout');
+        this.dismissed = hidden.filter((n): n is Notice =>
+          (NOTICES as readonly unknown[]).includes(n)
+        );
       }
     } catch {
       // Storage can be blocked, or hold something else; the defaults stand.

@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { STANDARD_BUTTONS } from '$lib/input/contract';
+import { STANDARD_AXES, STANDARD_BUTTONS } from '$lib/input/contract';
+import { SDL_FIELD } from '$lib/input/control-map';
 import { LAYOUTS } from '$lib/ui/pad/layouts';
 import { PINS, readRecords, recordsDigest } from '../../../scripts/models';
 import { LABEL_SETS } from './controls';
@@ -11,8 +12,10 @@ import {
   KINDS,
   ModelList,
   NONE,
+  NUMBERINGS,
   modelName,
   narrow,
+  type Identity,
   type Model,
   type ModelsFile
 } from './models';
@@ -301,7 +304,7 @@ describe('modelName', () => {
   });
 });
 
-/** Every field a record may hold (see web/models/README.md). */
+/** Every field a record may hold (see web/models/README.md), and each of its ids. */
 const TEMPLATE = {
   brand: 0,
   name: 0,
@@ -312,6 +315,38 @@ const TEMPLATE = {
   ids: 0,
   names: 0
 };
+const ID_TEMPLATE = { id: 0, mode: 0, bus: 0, labels: 0, copied: 0, names: 0, controls: 0 };
+
+/** What is wrong with a mode's map of numbered controls, in words; nothing when nothing is. */
+function mapProblems(controls: NonNullable<Identity['controls']>): string[] {
+  const problems: string[] = [];
+  const buttons: readonly string[] = STANDARD_BUTTONS;
+  const axes: readonly string[] = STANDARD_AXES;
+  const triggers = ['left_trigger', 'right_trigger'];
+  for (const [numbering, { map, repeats = [], ...rest }] of Object.entries(controls)) {
+    if (!(NUMBERINGS as readonly string[]).includes(numbering)) problems.push(`${numbering}?`);
+    if (Object.keys(rest).length > 0) problems.push(`${Object.keys(rest)} in ${numbering}`);
+    const used = new Set<string>();
+    for (const [named, numbered = ''] of Object.entries(map)) {
+      const button = /^button(0|[1-9][0-9]*)$/.test(numbered);
+      const axis = /^axis(0|[1-9][0-9]*)~?$/.test(numbered);
+      const fits = buttons.includes(named)
+        ? button
+        : axes.includes(named) && (axis || (button && triggers.includes(named)));
+      if (!fits) problems.push(`${named}: ${numbered}`);
+      const control = numbered.replace(/~$/, '');
+      if (used.has(control)) problems.push(`${control} twice`);
+      used.add(control);
+    }
+    for (const repeat of repeats) {
+      if (!/^(button|axis)(0|[1-9][0-9]*)$/.test(repeat) || used.has(repeat)) {
+        problems.push(`repeats ${repeat}`);
+      }
+      used.add(repeat);
+    }
+  }
+  return problems;
+}
 
 // The hand-edited files in web/models/, and models.json, which must be written from them.
 describe('web/models and models.json', () => {
@@ -346,6 +381,11 @@ describe('web/models and models.json', () => {
       for (const extra of record.extras ?? []) expect(EXTRAS, where).toContain(extra);
       for (const entry of record.ids ?? []) {
         expect(entry.id, where).toMatch(id);
+        expect(
+          Object.keys(entry).every((field) => field in ID_TEMPLATE),
+          where
+        ).toBe(true);
+        expect(mapProblems(entry.controls ?? {}), `${where}: ${entry.id}`).toEqual([]);
         for (const name of entry.names ?? []) expect(name, where).toMatch(/^\^.*\$$/);
         expect(oneOf(FAMILIES)(entry.mode), where).toBe(true);
         expect(oneOf(['usb', 'bluetooth', 'dongle'])(entry.bus), where).toBe(true);
@@ -424,5 +464,13 @@ describe('web/models and models.json', () => {
     for (const family of Object.keys(FAMILY_LABELS)) expect(FAMILIES).toContain(family);
     // A record's extras are standard controls, named as the sources name them.
     for (const extra of EXTRAS) expect(STANDARD_BUTTONS).toContain(extra);
+  });
+
+  it("keeps SDL_GameControllerDB's mappings in fields the page reads", () => {
+    for (const [key, listed] of Object.entries(written.ids)) {
+      if (listed.sdl === undefined) continue;
+      expect(listed.copied, key).toBeUndefined();
+      for (const field of listed.sdl.split(',')) expect(field, key).toMatch(SDL_FIELD);
+    }
   });
 });

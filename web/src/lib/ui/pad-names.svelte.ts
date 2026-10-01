@@ -1,0 +1,102 @@
+// What names the controls a pad's source could only number, such as a generic HID pad's (see
+// input/control-map.ts and docs/plan.md, Model matching), in this order: the pad's record, for the
+// mode recognising it finds, which the captures in shared/fixtures/hid/ check; the person's own
+// guided capture of it, kept in this browser by the pad's device key and the name it reports, so it
+// names that pad here until its record does; and SDL_GameControllerDB's mapping for its ids, which
+// nothing here checks.
+
+import { createContext } from 'svelte';
+import type { DeviceInfo } from '$lib/input/contract';
+import { fromSdl, type ControlMap, type Resolved } from '$lib/input/control-map';
+import { genericLayout } from '$lib/input/hid/generic';
+import type { Screen } from './screen/screen-state.svelte';
+
+/** Where the maps people's captures gave are kept, in this browser or web view. */
+export const NAMES_KEY = 'padbench.controls';
+
+/** A capture's map, with the name the pad reported then: a board that borrows a pad's ids and
+ * names itself is not named as the pad. */
+interface Taught {
+  name?: string;
+  map: ControlMap;
+}
+
+/** The stored maps, keeping only those that read as maps; what each names is checked as it is
+ * used, and what cannot apply passed over. */
+export function readTaught(text: string | null): Record<string, Taught> {
+  const taught: Record<string, Taught> = {};
+  let stored: unknown;
+  try {
+    stored = JSON.parse(text ?? '{}');
+  } catch {
+    return taught;
+  }
+  if (typeof stored !== 'object' || stored === null) return taught;
+  const strings = (value: unknown) =>
+    Array.isArray(value) && value.every((item) => typeof item === 'string');
+  for (const [key, value] of Object.entries(stored)) {
+    const { name, map } = (value ?? {}) as Record<string, unknown>;
+    if (typeof map !== 'object' || map === null) continue;
+    const { map: names, repeats } = map as Record<string, unknown>;
+    if (typeof names !== 'object' || names === null || Array.isArray(names)) continue;
+    if (!Object.values(names).every((numbered) => typeof numbered === 'string')) continue;
+    if (repeats !== undefined && !strings(repeats)) continue;
+    taught[key] = {
+      ...(typeof name === 'string' && { name }),
+      map: map as ControlMap
+    };
+  }
+  return taught;
+}
+
+export class PadNames {
+  #taught: Record<string, Taught> = $state({});
+
+  /** Reads the maps kept in this browser. Called after the page mounts, since pages are
+   * prerendered in Node, which has no storage. */
+  restore(storage: Pick<Storage, 'getItem'> = localStorage): void {
+    try {
+      this.#taught = readTaught(storage.getItem(NAMES_KEY));
+    } catch {
+      // Storage refused, as in some private windows: nothing is kept.
+    }
+  }
+
+  /** Names a pad's controls in this browser by the map its guided capture gave. */
+  teach(
+    info: Pick<DeviceInfo, 'key' | 'name'>,
+    map: ControlMap,
+    storage: Pick<Storage, 'setItem'> = localStorage
+  ): void {
+    this.#taught = { ...this.#taught, [info.key]: { ...(info.name && { name: info.name }), map } };
+    try {
+      storage.setItem(NAMES_KEY, JSON.stringify(this.#taught));
+    } catch {
+      // Kept for this visit only.
+    }
+  }
+
+  /** The map a pad's own capture gave, while it reports the name it was captured with. */
+  taught(info: Pick<DeviceInfo, 'key' | 'name'>): ControlMap | undefined {
+    const taught = this.#taught[info.key];
+    return taught && taught.name === info.name ? taught.map : undefined;
+  }
+
+  /** What names a device's numbered controls, and where it came from: for a HID source, whose
+   * numbering is padbench's own. */
+  resolve(screen: Screen, info: DeviceInfo): Resolved | undefined {
+    if (!info.hid) return undefined;
+    const recognised = screen.recognise(info);
+    const record = recognised.identity?.controls?.hid;
+    if (record) return { map: record, from: 'record' };
+    const taught = this.taught(info);
+    if (taught) return { map: taught, from: 'capture' };
+    const sdl = recognised.listed?.sdl;
+    const layout = sdl ? genericLayout(info.hid.collections) : undefined;
+    const map = sdl && layout ? fromSdl(sdl, layout) : undefined;
+    return map ? { map, from: 'sdl' } : undefined;
+  }
+}
+
+/** Screen.svelte makes it, and the guided capture teaches it. */
+export const [getPadNames, setPadNames] = createContext<PadNames>();

@@ -11,6 +11,7 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
   import { asset } from '$app/paths';
+  import { getNamedControls } from '$lib/input/control-map';
   import { getControllers } from '$lib/input/controllers.svelte';
   import { getEngine } from '$lib/input/engine';
   import { getKeyboard } from '$lib/input/keyboard';
@@ -18,6 +19,7 @@
   import Announcer from '../Announcer.svelte';
   import Dialogs from '../dialogs/Dialogs.svelte';
   import { KeyboardMode, setKeyboardMode } from '../keyboard-mode.svelte';
+  import { PadNames, setPadNames } from '../pad-names.svelte';
   import DetailsPanel from './DetailsPanel.svelte';
   import PhoneTabs from './PhoneTabs.svelte';
   import { Screen, setScreen } from './screen-state.svelte';
@@ -30,17 +32,29 @@
   setScreen(screen);
   const keyboardMode = new KeyboardMode(controllers, getKeyboard(), getEngine());
   setKeyboardMode(keyboardMode);
+  const named = getNamedControls();
+  const names = new PadNames();
+  setPadNames(names);
 
   onMount(() => {
     screen.restore();
     // Advanced mode needs WebHID, which this browser may not have and the app does not use.
     if (!hasWebHid()) screen.view = 'standard';
     keyboardMode.restore();
+    names.restore();
     void screen.load(asset('/models.json'));
   });
 
   /** The controllers the view shows. */
   const shown = $derived(screen.shownOf(controllers.devices));
+
+  // The controls a pad's source could only number are named as recognising the pad finds them:
+  // again as pads come and go, and whenever what names them changes, the models read, a pad
+  // answered for, or a capture made.
+  $effect(() => {
+    void controllers.devices.length;
+    named.resolveWith((info) => names.resolve(screen, info));
+  });
 
   // The choice follows the controllers as they come and go, and the view as it changes.
   $effect(() => screen.sync(controllers.devices, shown));

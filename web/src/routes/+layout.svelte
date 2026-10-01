@@ -4,6 +4,7 @@
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import type { InputSource } from '$lib/input/contract';
+  import { NamedControls, setNamedControls } from '$lib/input/control-map';
   import { Controllers, setControllers } from '$lib/input/controllers.svelte';
   import { EngineSource, setEngine } from '$lib/input/engine';
   import { GamepadSource, setGamepad } from '$lib/input/gamepad';
@@ -20,6 +21,10 @@
   // after the page mounts, since pages are prerendered in Node, which has no controllers.
   const controllers = new Controllers();
   setControllers(controllers);
+  // Every source feeds the controllers through what names the controls a source could only
+  // number, once the screen can recognise the pads.
+  const named = new NamedControls(controllers);
+  setNamedControls(named);
   // Made here so the pages' picker buttons can reach it; started only where WebHID exists.
   const webhid = new WebHidSource();
   setWebHid(webhid);
@@ -46,7 +51,7 @@
     if (!('__TAURI_INTERNALS__' in window) && 'hid' in navigator) sources.push(webhid);
     if (sources.length === 0) controllers.status('gamepad', 'unavailable');
     if (!('__TAURI_INTERNALS__' in window)) sources.push(keyboard);
-    for (const source of sources) source.start(controllers);
+    for (const source of sources) source.start(named);
     return () => sources.forEach((source) => source.stop());
   });
 </script>

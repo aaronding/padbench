@@ -1,0 +1,382 @@
+import { describe, expect, it } from 'vitest';
+import type { DeviceInfo, DeviceState, HidItem, InputBatch, InputSink } from './contract';
+import {
+  NamedControls,
+  fromSdl,
+  hasNumbered,
+  nameControls,
+  nameState,
+  type ControlMap,
+  type Resolved
+} from './control-map';
+import { genericLayout, genericModel } from './hid/generic';
+
+function item(size: number, count: number, rest: Partial<HidItem>): HidItem {
+  return {
+    reportId: 0,
+    reportSize: size,
+    reportCount: count,
+    logicalMinimum: 0,
+    logicalMaximum: 1,
+    isConstant: false,
+    isArray: false,
+    isAbsolute: true,
+    hasNull: false,
+    ...rest
+  };
+}
+
+/** GP2040-CE's Generic HID descriptor at v0.7.12: 32 buttons, a hat, X, Y, Z and Rz. */
+const GP2040 = [
+  {
+    usagePage: 1,
+    usage: 5,
+    inputReports: [[0, 9]] as [number, number][],
+    items: [
+      item(1, 32, { usageMinimum: 0x9_0001, usageMaximum: 0x9_0020 }),
+      item(4, 1, { usages: [0x1_0039], logicalMaximum: 7, hasNull: true }),
+      item(4, 1, { isConstant: true, isArray: true }),
+      item(8, 4, { usages: [0x1_0030, 0x1_0031, 0x1_0032, 0x1_0035], logicalMaximum: 255 })
+    ]
+  }
+];
+
+/** Its record's map, from its firmware's HIDDriver.cpp: B3 B1 B2 B4 as Buttons 1 to 4, then L1
+ * R1, L2 R2, S1 S2, L3 R3, A1 A2; Buttons 17 to 20 repeat the d-pad its hat gives. */
+const GP2040_MAP: ControlMap = {
+  map: {
+    west: 'button0',
+    south: 'button1',
+    east: 'button2',
+    north: 'button3',
+    left_shoulder: 'button4',
+    right_shoulder: 'button5',
+    left_trigger: 'button6',
+    right_trigger: 'button7',
+    back: 'button8',
+    start: 'button9',
+    left_stick: 'button10',
+    right_stick: 'button11',
+    guide: 'button12',
+    misc1: 'button13',
+    leftx: 'axis0',
+    lefty: 'axis1',
+    rightx: 'axis2',
+    righty: 'axis5'
+  },
+  repeats: ['button16', 'button17', 'button18', 'button19']
+};
+
+const format = genericModel(0x10c4, 0x82c0, GP2040)!.formats[0];
+const BOARD: DeviceInfo = {
+  id: 'webhid:0',
+  source: 'webhid',
+  key: '10c4:82c0',
+  name: 'GP2040-CE (Generic)',
+  vendor: 0x10c4,
+  product: 0x82c0,
+  bus: 'unknown',
+  buttons: format.buttons,
+  axes: format.axes,
+  capabilities: { buttonChanges: { kind: 'complete' }, reportRate: 'reports' },
+  hid: { productName: 'GP2040-CE (Generic)', collections: GP2040 }
+};
+const index = (list: readonly { id: string }[], id: string) => list.findIndex((c) => c.id === id);
+const sourceButton = (id: string) => index(BOARD.buttons, id);
+
+describe('nameControls', () => {
+  const naming = nameControls(BOARD, GP2040_MAP)!;
+
+  it('names GP2040-CE as its record says, its triggers that only click as axes', () => {
+    expect(naming.buttons.map(({ id }) => id)).toEqual([
+      'west',
+      'south',
+      'east',
+      'north',
+      'left_shoulder',
+      'right_shoulder',
+      'back',
+      'start',
+      'left_stick',
+      'right_stick',
+      'guide',
+      'misc1',
+      'button14',
+      'button15',
+      ...Array.from({ length: 12 }, (_, i) => `button${20 + i}`),
+      'dpad_up',
+      'dpad_right',
+      'dpad_down',
+      'dpad_left'
+    ]);
+    // Raw names stay the source's.
+    expect(naming.buttons[1]).toEqual({ id: 'south', raw: '[0].1' });
+    expect(naming.axes).toEqual([
+      { id: 'leftx', raw: '[5]', min: 0, max: 255, center: 128, inverted: false },
+      { id: 'lefty', raw: '[6]', min: 0, max: 255, center: 128, inverted: false },
+      { id: 'rightx', raw: '[7]', min: 0, max: 255, center: 128, inverted: false },
+      { id: 'righty', raw: '[8]', min: 0, max: 255, center: 128, inverted: false },
+      { id: 'left_trigger', raw: '[0].6', min: 0, max: 1, center: 0, inverted: false },
+      { id: 'right_trigger', raw: '[0].7', min: 0, max: 1, center: 0, inverted: false }
+    ]);
+  });
+
+  it('says where each value comes from', () => {
+    expect(naming.buttonOf[sourceButton('button1')]).toBe(1);
+    expect(naming.buttonOf[sourceButton('button6')]).toBe(-1);
+    expect(naming.clickOf[sourceButton('button6')]).toBe(4);
+    expect(naming.buttonOf[sourceButton('button16')]).toBe(-1);
+    expect(naming.clickOf[sourceButton('button16')]).toBe(-1);
+    expect(naming.buttonOf[sourceButton('dpad_up')]).toBe(index(naming.buttons, 'dpad_up'));
+    expect([...naming.sourceOf]).toEqual([0, 1, 2, 3, -1 - 6, -1 - 7]);
+  });
+
+  it('turns a state into the names', () => {
+    const state: DeviceState = {
+      t: 5,
+      held: [sourceButton('button1'), sourceButton('button6'), sourceButton('button16')],
+      axes: [0, 128, 255, 64],
+      changeCount: 3
+    };
+    expect(nameState(naming, state)).toEqual({
+      t: 5,
+      held: [1],
+      axes: [0, 128, 255, 64, 1, 0],
+      changeCount: 3
+    });
+  });
+
+  it('rests a trigger named from an axis at its end, and turns an axis that runs the other way', () => {
+    const named = nameControls(BOARD, {
+      map: { left_trigger: 'axis2', right_trigger: 'axis5~', lefty: 'axis1~' }
+    })!;
+    const axis = (id: string) => named.axes.find((a) => a.id === id);
+    expect(axis('left_trigger')).toMatchObject({ center: 0, inverted: false });
+    expect(axis('right_trigger')).toMatchObject({ center: 255, inverted: true });
+    expect(axis('lefty')).toMatchObject({ center: 128, inverted: true });
+  });
+
+  it('passes over what cannot apply, and names nothing where nothing does', () => {
+    const named = nameControls(BOARD, {
+      map: {
+        // The hat gives the d-pad already; there is no button 40; a button is no axis, nor an
+        // axis a stick's button; and one numbered control names one control.
+        dpad_up: 'button16',
+        south: 'button40',
+        east: 'axis0',
+        leftx: 'button3',
+        west: 'button2',
+        north: 'button2'
+      }
+    })!;
+    expect(named.buttons.filter(({ id }) => !id.startsWith('button')).map(({ id }) => id)).toEqual([
+      'west',
+      'dpad_up',
+      'dpad_right',
+      'dpad_down',
+      'dpad_left'
+    ]);
+    expect(named.axes.map(({ id }) => id)).toEqual(['axis0', 'axis1', 'axis2', 'axis5']);
+    expect(nameControls(BOARD, { map: { south: 'button40' }, repeats: ['button99'] })).toBe(
+      undefined
+    );
+  });
+
+  it('knows a device with nothing to name', () => {
+    expect(hasNumbered(BOARD)).toBe(true);
+    expect(hasNumbered({ buttons: [{ id: 'south' }], axes: [] })).toBe(false);
+  });
+});
+
+describe('fromSdl', () => {
+  const layout = genericLayout(GP2040)!;
+
+  it("takes SDL_GameControllerDB's buttons as padbench numbers them, and its axes by their order", () => {
+    // The database's one entry for 10c4:82c0, KADE's, whose right stick is its sixth axis: on
+    // GP2040-CE, with four, that is no axis at all.
+    const kade =
+      'a:b1,b:b2,back:b8,leftshoulder:b4,leftstick:b10,lefttrigger:b6,leftx:a0,lefty:a1,' +
+      'rightshoulder:b5,rightstick:b11,righttrigger:b7,rightx:a2,righty:a5,start:b9,x:b0,y:b3';
+    expect(fromSdl(kade, layout)?.map).toEqual({
+      south: 'button1',
+      east: 'button2',
+      back: 'button8',
+      left_shoulder: 'button4',
+      left_stick: 'button10',
+      left_trigger: 'button6',
+      leftx: 'axis0',
+      lefty: 'axis1',
+      right_shoulder: 'button5',
+      right_stick: 'button11',
+      right_trigger: 'button7',
+      rightx: 'axis2',
+      start: 'button9',
+      west: 'button0',
+      north: 'button3'
+    });
+    // DirectInput's fourth axis is GP2040-CE's Rz, whose own number is 5.
+    expect(fromSdl('righty:a3~,dpup:h0.1,lefttrigger:+a2', layout)?.map).toEqual({
+      righty: 'axis5~'
+    });
+  });
+
+  it('matches no axis where one took a number left over, nor a button where they skip', () => {
+    const android = genericLayout([
+      {
+        usagePage: 1,
+        usage: 5,
+        inputReports: [],
+        items: [
+          item(1, 2, { usages: [0x9_0001, 0x9_0003] }),
+          item(6, 1, { isConstant: true }),
+          item(8, 3, { usages: [0x1_0030, 0x1_0031, 0x2_00c5], logicalMaximum: 255 })
+        ]
+      }
+    ])!;
+    expect(fromSdl('a:b0,b:b1,leftx:a0,lefttrigger:a2', android)).toBeUndefined();
+  });
+});
+
+/** A sink that keeps every call. */
+function recorder() {
+  const calls: [string, ...unknown[]][] = [];
+  const sink: InputSink = {
+    connected: (device, state) => calls.push(['connected', device, state]),
+    changed: (device, state) => calls.push(['changed', device, state]),
+    input: (batch) => calls.push(['input', batch]),
+    rate: (measurement) => calls.push(['rate', measurement]),
+    gap: (gap) => calls.push(['gap', gap]),
+    disconnected: (device, t) => calls.push(['disconnected', device, t]),
+    status: (kind, status) => calls.push(['status', kind, status])
+  };
+  return { calls, sink };
+}
+
+const AT_REST: DeviceState = { t: 100, held: [], axes: [128, 128, 128, 128], changeCount: 0 };
+const fromRecord: Resolved = { map: GP2040_MAP, from: 'record' };
+
+describe('NamedControls', () => {
+  it('passes a device it has nothing to name as it came', () => {
+    const { calls, sink } = recorder();
+    const named = new NamedControls(sink);
+    named.resolveWith(() => fromRecord);
+    const pad: DeviceInfo = { ...BOARD, id: 'webhid:1', buttons: [{ id: 'south' }], axes: [] };
+    const batch: InputBatch = {
+      device: 'webhid:1',
+      firstChange: 0,
+      buttons: [[200, 0, 1]],
+      axes: []
+    };
+    named.connected(pad, AT_REST);
+    named.input(batch);
+    expect(calls).toEqual([
+      ['connected', pad, AT_REST],
+      ['input', batch]
+    ]);
+    expect(calls[1][1]).toBe(batch);
+  });
+
+  it('names a pad its map covers, and its input with it', () => {
+    const { calls, sink } = recorder();
+    const named = new NamedControls(sink);
+    named.resolveWith((device) => (device.key === '10c4:82c0' ? fromRecord : undefined));
+    named.connected(BOARD, AT_REST);
+    const [, info, state] = calls[0] as [string, DeviceInfo, DeviceState];
+    expect(info.named).toBe('record');
+    expect(info.buttons[1].id).toBe('south');
+    expect(state).toEqual({ ...AT_REST, axes: [128, 128, 128, 128, 0, 0] });
+
+    // South, then L2, which only clicks, and Button 17, which repeats the hat's up; and the left
+    // stick pushed in the same report as L2.
+    named.input({
+      device: BOARD.id,
+      firstChange: 0,
+      buttons: [
+        [200, sourceButton('button1'), 1],
+        [300, sourceButton('button6'), 1],
+        [300, sourceButton('button16'), 1],
+        [300, sourceButton('dpad_up'), 1]
+      ],
+      axes: [[300, 0, 128, 128, 128]],
+      reports: []
+    });
+    expect(calls[1]).toEqual([
+      'input',
+      {
+        device: BOARD.id,
+        firstChange: 0,
+        buttons: [
+          [200, 1, 1],
+          [300, index(info.buttons, 'dpad_up'), 1]
+        ],
+        axes: [[300, 0, 128, 128, 128, 1, 0]],
+        reports: []
+      }
+    ]);
+    // The changes it delivered are counted, not the source's.
+    named.input({
+      device: BOARD.id,
+      firstChange: 4,
+      buttons: [[400, sourceButton('button6'), 0]],
+      axes: []
+    });
+    expect(calls[2]).toEqual([
+      'input',
+      { device: BOARD.id, firstChange: 2, buttons: [], axes: [[400, 0, 128, 128, 128, 0, 0]] }
+    ]);
+  });
+
+  it('declares a pad again when its map comes, as it was then, and keeps what follows later', () => {
+    const { calls, sink } = recorder();
+    const named = new NamedControls(sink);
+    named.connected(BOARD, AT_REST);
+    expect(calls[0]).toEqual(['connected', BOARD, AT_REST]);
+    named.input({
+      device: BOARD.id,
+      firstChange: 0,
+      buttons: [[200, sourceButton('button6'), 1]],
+      axes: [[250, 10, 128, 128, 128]]
+    });
+    // The models are read: the board is named, as it stands at its latest time.
+    named.resolveWith(() => fromRecord);
+    expect(calls[2]).toEqual([
+      'changed',
+      {
+        ...BOARD,
+        buttons: nameControls(BOARD, GP2040_MAP)!.buttons,
+        axes: expect.any(Array),
+        named: 'record'
+      },
+      { t: 250, held: [], axes: [10, 128, 128, 128, 1, 0], changeCount: 1 }
+    ]);
+    // Asked again with nothing changed, it says nothing.
+    named.refresh();
+    expect(calls).toHaveLength(3);
+    // Input at that same time comes after the declaration.
+    named.input({
+      device: BOARD.id,
+      firstChange: 1,
+      buttons: [[250, sourceButton('button1'), 1]],
+      axes: []
+    });
+    expect(calls[3]).toEqual([
+      'input',
+      { device: BOARD.id, firstChange: 1, buttons: [[251, 1, 1]], axes: [] }
+    ]);
+    // A map that goes declares the board as its source did.
+    named.resolveWith(() => undefined);
+    expect(calls[4]).toEqual([
+      'changed',
+      BOARD,
+      {
+        t: 251,
+        held: [sourceButton('button6'), sourceButton('button1')].sort((a, b) => a - b),
+        axes: [10, 128, 128, 128],
+        changeCount: 2
+      }
+    ]);
+    named.disconnected(BOARD.id, 300);
+    named.refresh();
+    expect(calls.at(-1)).toEqual(['disconnected', BOARD.id, 300]);
+  });
+});

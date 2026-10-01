@@ -2,7 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DeviceInfo, DeviceState, InputBatch, InputSink } from '../contract';
 import { INPUT_SEED, sonyCrc } from './crc32';
 import { HidReader, declaredReports } from './reader';
-import type { HID, HIDCollectionInfo, HIDDevice, HIDDeviceFilter } from './webhid-types';
+import type {
+  HID,
+  HIDCollectionInfo,
+  HIDDevice,
+  HIDDeviceFilter,
+  HIDReportItem
+} from './webhid-types';
 
 // WebHID faked in Node: devices that open, close and send input reports at page times the test
 // chooses, and a clock and timers the test moves.
@@ -125,7 +131,40 @@ const dualSenseBluetooth = () =>
     )
   );
 
-/** A USB report, or a full Bluetooth report's body: sticks centred, the hat centred. */
+/** A report's item as Chromium gives it, a button by default. */
+const item = (size: number, count: number, rest: Partial<HIDReportItem> = {}): HIDReportItem => ({
+  reportSize: size,
+  reportCount: count,
+  logicalMinimum: 0,
+  logicalMaximum: 1,
+  isConstant: false,
+  isArray: false,
+  isAbsolute: true,
+  hasNull: false,
+  ...rest
+});
+
+/** GP2040-CE's Generic HID descriptor at v0.7.12: 32 buttons, a hat and its padding, then X, Y, Z
+ * and Rz, with no report id. */
+const gp2040 = () =>
+  new FakeDevice(0x10c4, 0x82c0, 'GP2040-CE (Generic)', [
+    {
+      usagePage: 0x01,
+      usage: 0x05,
+      inputReports: [
+        {
+          reportId: 0,
+          items: [
+            item(1, 32, { usageMinimum: 0x9_0001, usageMaximum: 0x9_0020 }),
+            item(4, 1, { usages: [0x1_0039], logicalMaximum: 7, hasNull: true }),
+            item(4, 1, { isConstant: true, isArray: true }),
+            item(8, 4, { usages: [0x1_0030, 0x1_0031, 0x1_0032, 0x1_0035], logicalMaximum: 255 })
+          ]
+        }
+      ]
+    }
+  ]);
+
 /** A DualSense's full body at rest: sticks and hat centred, no finger on the touchpad, still
  * sensors, and the battery at 0 and discharging; then `change`. */
 function body(change: (bytes: Uint8Array) => void = () => {}): Uint8Array {
@@ -478,15 +517,16 @@ describe('HidReader', () => {
     expect(batches()[0].reports?.map((r) => r.id)).toEqual([0x01, 0x31]);
   });
 
-  it('declares a device it cannot decode when it opens, and passes its reports on raw', async () => {
-    const stick = new FakeDevice(0x10c4, 0x82c0, 'GP2040-CE (Generic)', reports([0x00, 8]));
+  it('declares a device whose descriptor gives it nothing to read when it opens, and passes its reports on raw', async () => {
+    // Items with no usages: the descriptor numbers no button and no axis.
+    const stick = new FakeDevice(0x1234, 0x0001, 'Pad', reports([0x00, 8]));
     await started(stick);
     expect(of('connected')).toEqual([
       [
         'connected',
         expect.objectContaining({
           id: 'webhid:0',
-          name: 'GP2040-CE (Generic)',
+          name: 'Pad',
           bus: 'unknown',
           buttons: [],
           axes: []
@@ -497,6 +537,115 @@ describe('HidReader', () => {
     stick.report(0x00, new Uint8Array(8), 1001);
     await wait(16);
     expect(batches().map((b) => [b.buttons, b.axes, b.reports?.length])).toEqual([[[], [], 1]]);
+  });
+
+  it('reads a pad with no model decoder through its descriptor, its controls numbered', async () => {
+    const board = gp2040();
+    await started(board);
+    expect(of('connected')).toEqual([]);
+    // Button 2 held, the hat centred, the sticks at rest.
+    board.report(0x00, new Uint8Array([0x02, 0, 0, 0, 0x08, 128, 128, 128, 128]), 1000);
+    const [[, info, state]] = of('connected') as [string, DeviceInfo, DeviceState][];
+    expect(info).toMatchObject({ bus: 'unknown', name: 'GP2040-CE (Generic)' });
+    expect(info.buttons.map(({ id }) => id).slice(0, 3)).toEqual(['button0', 'button1', 'button2']);
+    expect(info.buttons.slice(-4).map(({ id }) => id)).toEqual([
+      'dpad_up',
+      'dpad_right',
+      'dpad_down',
+      'dpad_left'
+    ]);
+    expect(info.axes.map(({ id }) => id)).toEqual(['axis0', 'axis1', 'axis2', 'axis5']);
+    expect(info.capabilities).toEqual({
+      buttonChanges: { kind: 'complete' },
+      reportRate: 'reports',
+      touch: 'none',
+      motion: 'none',
+      battery: 'none',
+      rumble: 'none'
+    });
+    // What WebHID gave of the descriptor, its items with it, for the details and the capture.
+    expect(info.hid?.collections[0].inputReports).toEqual([[0, 9]]);
+    expect(info.hid?.collections[0].items).toHaveLength(4);
+    expect(info.hid?.collections[0].items?.[1]).toEqual({
+      reportId: 0,
+      reportSize: 4,
+      reportCount: 1,
+      usages: [0x1_0039],
+      logicalMinimum: 0,
+      logicalMaximum: 7,
+      isConstant: false,
+      isArray: false,
+      isAbsolute: true,
+      hasNull: true
+    });
+    expect(state).toEqual({
+      t: 1_000_000,
+      held: [1],
+      axes: [128, 128, 128, 128],
+      changeCount: 0
+    });
+    // Let go, up on the hat, and the left stick pushed right.
+    board.report(0x00, new Uint8Array([0, 0, 0, 0, 0x00, 255, 128, 128, 128]), 1001);
+    await wait(16);
+    const up = info.buttons.findIndex(({ id }) => id === 'dpad_up');
+    expect(batches()[0].buttons).toEqual([
+      [1_001_000, 1, 0],
+      [1_001_000, up, 1]
+    ]);
+    expect(batches()[0].axes).toEqual([[1_001_000, 255, 128, 128, 128]]);
+  });
+
+  it("reads each of a generic pad's reports into its one declaration", async () => {
+    const pad = new FakeDevice(0x1234, 0x0002, 'Two Reports', [
+      {
+        usagePage: 0x01,
+        usage: 0x05,
+        inputReports: [
+          {
+            reportId: 1,
+            items: [
+              item(1, 8, { usageMinimum: 0x9_0001, usageMaximum: 0x9_0008 }),
+              item(8, 1, { usages: [0x1_0030], logicalMaximum: 255 })
+            ]
+          },
+          { reportId: 2, items: [item(8, 1, { usages: [0x1_0035], logicalMaximum: 255 })] }
+        ]
+      }
+    ]);
+    await started(pad);
+    pad.report(0x01, new Uint8Array([0x01, 200]), 1000);
+    // The axis report 2 carries rests at its centre until that report comes.
+    expect(of('connected')[0][2]).toEqual({
+      t: 1_000_000,
+      held: [0],
+      axes: [200, 128],
+      changeCount: 0
+    });
+    pad.report(0x02, new Uint8Array([40]), 1001);
+    pad.report(0x01, new Uint8Array([0x00, 200]), 1002);
+    await wait(16);
+    expect(of('changed')).toEqual([]);
+    expect(batches()[0].buttons).toEqual([[1_002_000, 0, 0]]);
+    expect(batches()[0].axes).toEqual([[1_001_000, 200, 40]]);
+  });
+
+  it("leaves Nintendo's pads, whose descriptors do not say what they send, to their own decoder", async () => {
+    const pro = new FakeDevice(0x057e, 0x2009, 'Pro Controller', [
+      {
+        usagePage: 0x01,
+        usage: 0x04,
+        inputReports: [
+          {
+            reportId: 0x30,
+            items: [item(1, 10, { usageMinimum: 0x9_0001, usageMaximum: 0x9_000a })]
+          }
+        ]
+      }
+    ]);
+    await started(pro);
+    expect(of('connected')).toEqual([
+      ['connected', expect.objectContaining({ buttons: [], axes: [] }), expect.anything()]
+    ]);
   });
 
   it('follows devices plugged in and unplugged, sending what was pending first', async () => {
@@ -808,7 +957,8 @@ describe('HidReader, rumbling', () => {
 });
 
 describe('declaredReports', () => {
-  it('sums each report’s items across every collection, in bytes', () => {
+  it('sums each report’s items across the top-level collections, in bytes', () => {
+    // As Chromium gives them: a child collection's items in its parent's reports too.
     expect(
       declaredReports([
         {
@@ -817,19 +967,20 @@ describe('declaredReports', () => {
               reportId: 1,
               items: [
                 { reportSize: 8, reportCount: 4 },
+                { reportSize: 16, reportCount: 2 },
                 { reportSize: 1, reportCount: 14 }
               ]
             }
           ],
           children: [
-            { inputReports: [{ reportId: 1, items: [{ reportSize: 2, reportCount: 1 }] }] }
+            { inputReports: [{ reportId: 1, items: [{ reportSize: 16, reportCount: 2 }] }] }
           ]
         },
         { inputReports: [{ reportId: 0x31, items: [{ reportSize: 8, reportCount: 77 }] }] }
       ])
     ).toEqual(
       new Map([
-        [1, 6],
+        [1, 10],
         [0x31, 77]
       ])
     );

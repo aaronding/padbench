@@ -1,7 +1,12 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import type { HidItem } from '../contract';
+import { fromSdl, type ControlMap } from '../control-map';
+import { ModelList, type ModelsFile } from '$lib/model/models';
 import { captureSteps, type CaptureFile, type CaptureStep } from './capture';
+import { decoderFor } from './decoders';
 import { checkCapture, modelOf } from './fixtures';
+import { genericLayout } from './generic';
 
 // Guided captures from real pads, in shared/fixtures/hid/<vvvv-pppp-bus>/, read in place, so the
 // engine's HID reader is checked against the same bytes later. Captures of pads padbench has no
@@ -22,6 +27,25 @@ function captures(): [string, CaptureFile][] {
   );
 }
 
+/** The map that names a generic pad's controls, as the page finds it in models.json: its record's
+ * for the mode its ids and name give, or failing one SDL_GameControllerDB's. */
+function mapOf(file: CaptureFile): ControlMap | undefined {
+  const models = new ModelList(
+    JSON.parse(
+      readFileSync(new URL('../../../../static/models.json', import.meta.url), 'utf8')
+    ) as ModelsFile
+  );
+  const { vendor, product, name, collections } = file.device;
+  const recognised = models.recognise({
+    vendor: parseInt(vendor, 16),
+    product: parseInt(product, 16),
+    name
+  });
+  const layout = genericLayout(collections);
+  const sdl = recognised.listed?.sdl;
+  return recognised.identity?.controls?.hid ?? (sdl && layout ? fromSdl(sdl, layout) : undefined);
+}
+
 it('every capture in shared/fixtures/hid decodes as it was held, in the folder for its pad', () => {
   const problems: Record<string, string[]> = {};
   for (const [path, file] of captures()) {
@@ -29,7 +53,12 @@ it('every capture in shared/fixtures/hid decodes as it was held, in the folder f
     const found = path.startsWith(`${vendor}-${product}-${bus}/`)
       ? []
       : [`It belongs in ${vendor}-${product}-${bus}/.`];
-    if (modelOf(file)) found.push(...checkCapture(file));
+    // A model decoder's captures, and a generic pad's once a map names its controls.
+    const model = modelOf(file);
+    const map = model && !decoderFor(model.vendor, model.product) ? mapOf(file) : undefined;
+    if (model && (map || decoderFor(model.vendor, model.product))) {
+      found.push(...checkCapture(file, map));
+    }
     if (found.length > 0) problems[path] = found;
   }
   expect(problems).toEqual({});
@@ -176,9 +205,95 @@ describe('checkCapture', () => {
     other.device.product = '0000';
     expect(checkCapture(other)).toEqual(['No decoder for 054c:0000.']);
     expect(modelOf(other)).toBeUndefined();
-    const newer = { ...capture('usb', []), padbench_capture: 2 } as unknown as CaptureFile;
+    const newer = { ...capture('usb', []), padbench_capture: 3 } as unknown as CaptureFile;
     expect(checkCapture(newer)).toEqual([
-      'A capture of version 2, which this checker does not know.'
+      'A capture of version 3, which this checker does not know.'
     ]);
+  });
+});
+
+// The checker on a generic pad, against captures made up from GP2040-CE's descriptor at v0.7.12
+// and read through its record's map.
+
+function item(size: number, count: number, rest: Partial<HidItem>): HidItem {
+  return {
+    reportId: 0,
+    reportSize: size,
+    reportCount: count,
+    logicalMinimum: 0,
+    logicalMaximum: 1,
+    isConstant: false,
+    isArray: false,
+    isAbsolute: true,
+    hasNull: false,
+    ...rest
+  };
+}
+
+const BOARD_ITEMS = [
+  item(1, 32, { usageMinimum: 0x9_0001, usageMaximum: 0x9_0020 }),
+  item(4, 1, { usages: [0x1_0039], logicalMaximum: 7, hasNull: true }),
+  item(4, 1, { isConstant: true, isArray: true }),
+  item(8, 4, { usages: [0x1_0030, 0x1_0031, 0x1_0032, 0x1_0035], logicalMaximum: 255 })
+];
+
+/** A GP2040-CE report: the Buttons held, by their bit, the hat, and X, Y, Z and Rz. */
+function board(held: number[] = [], hat = 8, axes = [128, 128, 128, 128]): string {
+  const bytes = [0, 0, 0, 0, hat, ...axes];
+  for (const bit of held) bytes[bit >> 3] |= 1 << (bit & 7);
+  return bytes.map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function boardCapture(steps: [CaptureStep, string][]): CaptureFile {
+  return {
+    padbench_capture: 2,
+    date: '2026-10-01',
+    device: {
+      vendor: '10c4',
+      product: '82c0',
+      name: 'GP2040-CE (Generic)',
+      bus: 'usb',
+      collections: [{ usagePage: 1, usage: 5, inputReports: [[0, 9]], items: BOARD_ITEMS }]
+    },
+    steps: steps.map(([s, data]) => ({ ...s, reports: [{ id: 0, data }] }))
+  };
+}
+
+describe('checkCapture, on a generic pad', () => {
+  const file = boardCapture([
+    [step('rest'), board([], 8, [130, 126, 128, 128])],
+    [step('south'), board([1])],
+    // Up on the hat, and Button 17, which repeats it.
+    [step('dpad_up'), board([16], 0)],
+    // L2, a trigger that only clicks.
+    [step('left_trigger_max'), board([6])],
+    [step('lefty_min'), board([], 8, [128, 0, 128, 128])],
+    [step('righty_max'), board([], 8, [128, 128, 128, 255])],
+    [step('guide'), board([12])],
+    [mute, board([13])]
+  ]);
+  const map = mapOf(file)!;
+
+  it("passes a capture its record's map reads as it was held", () => {
+    expect(map).toBeDefined();
+    expect(checkCapture(file, map)).toEqual([]);
+  });
+
+  it('names a control the map gets wrong, or does not name', () => {
+    const swapped: ControlMap = { ...map, map: { ...map.map, south: 'button2', east: 'button1' } };
+    expect(checkCapture(file, swapped)).toEqual([
+      'south, report 1 (0x00): east held.',
+      'south, report 1 (0x00): south not held.'
+    ]);
+    const touchpad: CaptureStep = { key: 'touchpad', buttons: ['touchpad'], axes: {} };
+    // GP2040-CE's A3, which the map leaves numbered.
+    expect(checkCapture(boardCapture([[touchpad, board([14])]]), map)).toEqual([
+      'touchpad, report 1 (0x00): the map does not name touchpad.'
+    ]);
+  });
+
+  it('waits for a map, without which its labels say nothing of numbers', () => {
+    expect(modelOf(file)).toBeDefined();
+    expect(checkCapture(file)).toEqual(['No map names the controls of 10c4:82c0.']);
   });
 });

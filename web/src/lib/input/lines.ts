@@ -29,6 +29,7 @@ import {
   type DeviceMessage,
   type EngineMessage,
   type HidDescription,
+  type HidItem,
   type MotionInfo,
   type TouchInfo,
   motionValues,
@@ -69,6 +70,11 @@ export type LineResult =
 const MAX_REQ = 4294967295;
 const MAX_ID16 = 65535;
 const MAX_REPORT_ID = 255;
+/** An extended usage: the usage page in the high 16 bits, the usage in the low 16. */
+const MAX_USAGE = 0xffff_ffff;
+/** A logical bound, a signed 32-bit integer. */
+const MIN_LOGICAL = -(2 ** 31);
+const MAX_LOGICAL = 2 ** 31 - 1;
 const OUR_MAJOR = PROTOCOL.split('.')[0];
 
 const BUTTON_IDS: readonly string[] = STANDARD_BUTTONS;
@@ -659,8 +665,35 @@ function hidDescription(value: unknown, name: string): HidDescription {
       integer(report[0], `${at}.inputReports[${j}][0]`, 0, MAX_REPORT_ID);
       count(report[1], `${at}.inputReports[${j}][1]`);
     });
+    optional(collection, 'items', (v, name) =>
+      array(v, `${at}.${name}`).forEach((item, j) => hidItem(item, `${at}.items[${j}]`))
+    );
   });
   return hid as unknown as HidDescription;
+}
+
+/** One item of a HID device's input reports, as `HidItem` gives it: its usages listed, or a
+ * range, never both. */
+function hidItem(value: unknown, name: string): void {
+  const item = object(value, name);
+  integer(item.reportId, `${name}.reportId`, 0, MAX_REPORT_ID);
+  count(item.reportSize, `${name}.reportSize`);
+  count(item.reportCount, `${name}.reportCount`);
+  const usage = (v: unknown, at: string) => integer(v, at, 0, MAX_USAGE);
+  optional(item, 'usages', (v, at) =>
+    array(v, `${name}.${at}`).forEach((u, i) => usage(u, `${name}.${at}[${i}]`))
+  );
+  optional(item, 'usageMinimum', (v, at) => usage(v, `${name}.${at}`));
+  optional(item, 'usageMaximum', (v, at) => usage(v, `${name}.${at}`));
+  const range = 'usageMinimum' in item;
+  if (range !== 'usageMaximum' in item || (range && 'usages' in item)) {
+    reject('bad_field', `${name} gives its usages as a list or a range, not both or half of one`);
+  }
+  integer(item.logicalMinimum, `${name}.logicalMinimum`, MIN_LOGICAL, MAX_LOGICAL);
+  integer(item.logicalMaximum, `${name}.logicalMaximum`, MIN_LOGICAL, MAX_LOGICAL);
+  for (const flag of ['isConstant', 'isArray', 'isAbsolute', 'hasNull']) {
+    boolean(item[flag], `${name}.${flag}`);
+  }
 }
 
 /** Whether two declarations of one id agree on everything but caps, stream, t, state and n. */
@@ -710,6 +743,11 @@ function sameAxis(a: AxisInfo, b: AxisInfo): boolean {
   );
 }
 
+function sameItem(a: HidItem, b: HidItem): boolean {
+  const usages = (item: HidItem) => (item.usages ?? []).join();
+  return sameJson({ ...a, usages: usages(a) }, { ...b, usages: usages(b) });
+}
+
 function sameHid(a: HidDescription | undefined, b: HidDescription | undefined): boolean {
   if (!a || !b) return a === b;
   return (
@@ -724,7 +762,10 @@ function sameHid(a: HidDescription | undefined, b: HidDescription | undefined): 
         c.inputReports.every(([id, bytes], j) => {
           const [otherId, otherBytes] = d.inputReports[j];
           return id === otherId && bytes === otherBytes;
-        })
+        }) &&
+        (c.items === undefined) === (d.items === undefined) &&
+        (c.items ?? []).length === (d.items ?? []).length &&
+        (c.items ?? []).every((item, j) => sameItem(item, d.items![j]))
       );
     })
   );

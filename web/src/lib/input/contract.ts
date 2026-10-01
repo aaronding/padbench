@@ -258,6 +258,10 @@ export interface DeviceInfo {
   reported?: { id: string; mapping: string; buttons: number; axes: number; xinput: boolean };
   /** What a HID source reported of the device's report descriptor (see `HidDescription`). */
   hid?: HidDescription;
+  /** Where the names of controls its source could only number came from, once the page named
+   * them (control-map.ts): its record, the person's own guided capture of it, or
+   * SDL_GameControllerDB. Never from a source itself. */
+  named?: 'record' | 'capture' | 'sdl';
   /** From a source that thins its axis rows, the engine: whether it sends them `thinned` or, as
    * the debugging details can ask, in `full`. Absent from a source that thins nothing. */
   stream?: (typeof STREAMS)[number];
@@ -269,9 +273,10 @@ export interface DeviceInfo {
 /**
  * What a HID device reports of itself, verbatim, from WebHID or the engine's HID reader: its
  * product name, and each top-level collection's usage page and usage, with the input reports it
- * declares, by id (0 to 255, 0 when the device uses none) and length in bytes after the id. For
- * the details line people copy into a report, for the bus a decoder reads from the declared
- * reports, and for the guided capture's file. Never translated.
+ * declares, by id (0 to 255, 0 when the device uses none) and length in bytes after the id, and
+ * the items those reports are made of. For the details line people copy into a report, for the
+ * bus a decoder reads from the declared reports, for the decoder a generic pad's items make, and
+ * for the guided capture's file. Never translated.
  */
 export interface HidDescription {
   productName: string;
@@ -279,7 +284,38 @@ export interface HidDescription {
     usagePage: number;
     usage: number;
     inputReports: [id: number, bytes: number][];
+    /** Every item of the collection's input reports, its child collections' included, in the
+     * order the descriptor declares them within each report. Absent from an engine older than
+     * protocol 0.7. */
+    items?: HidItem[];
   }[];
+}
+
+/**
+ * One main item of an input report, as WebHID's `HIDReportItem` gives it, in its names: what
+ * decides where its fields are and how they read. It has `reportCount` fields of `reportSize`
+ * bits each, which follow the item before it in the same report, the first from the first bit
+ * after the report id. Its usages are extended ones, the usage page in the high 16 bits: one per
+ * field in `usages`, the last standing for any fields after it, or a range from `usageMinimum` to
+ * `usageMaximum`; a constant item, padding, has none. The logical range is signed, as WebHID
+ * gives it, extended from the descriptor's own byte count, so a maximum written as the byte 0xFF
+ * reads −1 there; a decoder reads it in the field's own width (see hid/generic.ts).
+ */
+export interface HidItem {
+  /** The report it is in, 0 for a device that numbers none. */
+  reportId: number;
+  reportSize: number;
+  reportCount: number;
+  usages?: number[];
+  usageMinimum?: number;
+  usageMaximum?: number;
+  logicalMinimum: number;
+  logicalMaximum: number;
+  isConstant: boolean;
+  /** An array's fields each hold the index of a usage in effect, rather than one usage's value. */
+  isArray: boolean;
+  isAbsolute: boolean;
+  hasNull: boolean;
 }
 
 /** The device key of a pad that reports no ids and no name, which every such pad shares. */
@@ -581,7 +617,7 @@ export interface InputSource {
 // engine ship together in the app, so this costs nothing there.
 
 /** The protocol this UI speaks, as `major.minor`. */
-export const PROTOCOL = '0.6';
+export const PROTOCOL = '0.7';
 export const PROTOCOL_PATTERN = /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/;
 
 /**

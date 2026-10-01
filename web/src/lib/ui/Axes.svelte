@@ -25,7 +25,7 @@
     type StickSide
   } from '$lib/model/axes';
   import type { LabelSet } from '$lib/model/controls';
-  import { deviceLabel } from '$lib/model/labels';
+  import { controlLabel, deviceLabel } from '$lib/model/labels';
   import { isTrigger } from '$lib/model/triggers';
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale, getTextDirection } from '$lib/paraglide/runtime';
@@ -254,8 +254,10 @@
         <dl class="values">
           {#each groups.others as index (index)}
             {@const axis = controller.info.axes[index]}
+            {@const label = controlLabel(axis)}
             <div data-axis={axis.id}>
-              <dt class="raw">{axis.raw}</dt>
+              <!-- A numbered axis by its number, with where it sits where that says more. -->
+              <dt class="raw">{label === axis.raw ? label : `${label} ${axis.raw}`}</dt>
               <dd class="value" bind:this={values[index]}></dd>
               <dd class="range" bind:this={ranges[index]}></dd>
             </div>
