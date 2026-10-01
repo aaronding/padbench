@@ -2084,17 +2084,19 @@ design is below; the Worker's destination address is chosen when it is built.
   controller's id, mapping and key, what was detected, and the measurements. The same report
   format as "Report this controller" (see Spec sheets). There is no field for an address: what
   happened has a placeholder that asks for an email there, for anyone who wants a reply.
-- **Two ways to send it:** Send, which posts it to padbench.com, or copy the details and email
-  them to contact@padbench.com, the public address, which Cloudflare Email Routing forwards to the
-  developer. The dialog offers both, split by "or". Until the endpoint exists, Send opens the
-  person's own email app with the form filled in, addressed to contact@padbench.com, so nothing
-  leaves until they send that email.
-- **A small Cloudflare Worker** at `/api/feedback` receives it. That endpoint and `/api/report`
-  are the site's only server code, and they stay on padbench.com, so no third-party form service
-  sees what they receive. The Worker forwards each message to the developer's email through
-  Cloudflare's email sending for Workers (so that mailbox's provider does see it), and can store
-  it in D1, Cloudflare's database. The destination address is a Worker secret, never in
-  `wrangler.jsonc` or source. Once the repo is public it could also open a GitHub issue.
+- **Two ways to send it:** Send, which posts it to padbench.com, or copy the details and email them
+  to contact@padbench.com, the public address. It is an iCloud+ custom email domain: its MX, SPF and
+  DKIM records in padbench.com's DNS point at iCloud Mail, so mail to it arrives in the developer's
+  iCloud mailbox, and replies go out from the same address. The dialog offers both ways, split by
+  "or". Until the endpoint exists, Send opens the person's own email app with the form filled in,
+  addressed to contact@padbench.com, so nothing leaves until they send that email.
+- **A small Cloudflare Worker** at `/api/feedback` receives it. That endpoint and `/api/report` are
+  the site's only server code, and they stay on padbench.com, so no third-party form service sees
+  what they receive. The Worker sends each message on to the developer's email (so that mailbox's
+  provider, Apple, does see it), and can store it in D1, Cloudflare's database; how it sends is
+  still to settle, since padbench.com's mail is iCloud's (see Open decisions). The destination
+  address is a Worker secret, never in `wrangler.jsonc` or source. Once the repo is public it could
+  also open a GitHub issue.
 - **Spam:** a hidden honeypot field and per-address rate limiting in the Worker first. Turnstile,
   Cloudflare's CAPTCHA alternative, only if spam gets through, since it loads a script from a
   Cloudflare domain.
@@ -2754,6 +2756,12 @@ any other.
 - **Feedback and report retention:** how long feedback and report rows stay in D1 before a Cron
   Trigger purges them, and how a sender asks for theirs to be erased.
 - **UI and content:** an FAQ on the tester page, guide pages.
+- **How the feedback Worker sends mail** (milestone 11): Cloudflare's email binding for Workers
+  sends free only to addresses verified in Email Routing, which needs its own MX records, and
+  padbench.com's are iCloud's. Either Email Routing on a subdomain alone, with the developer's
+  address verified there, if Cloudflare allows it beside another provider's MX at the root; Email
+  Sending onboarded on a subdomain, which sends to any address but needs the Workers Paid plan; or
+  no email, the messages kept in D1 and read on the admin page.
 - **How keyboard mode is offered:** its toggle is hidden with the debugging details for now. A
   keyboard read as a controller suits leverless boards in keyboard mode and people testing their
   bindings, but in the tabs it sits beside the pads as if it were one, and a stray key press on a
