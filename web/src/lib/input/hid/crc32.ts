@@ -25,10 +25,11 @@ export function sonyCrc(seed: number, id: number, data: DataView, length: number
   return (crc ^ 0xffffffff) >>> 0;
 }
 
-/** Whether an input report's last four bytes are its checksum. */
-export function sonyCrcMatches(id: number, data: DataView): boolean {
-  const end = data.byteLength - 4;
-  if (end < 0) return false;
+/** Whether an input report `length` bytes long ends in its checksum: its own length, since
+ * Windows may pad a report to the length of the device's longest. */
+export function sonyCrcMatches(id: number, data: DataView, length = data.byteLength): boolean {
+  const end = length - 4;
+  if (end < 0 || length > data.byteLength) return false;
   return sonyCrc(INPUT_SEED, id, data, end) === data.getUint32(end, true);
 }
 

@@ -67,9 +67,11 @@ ids, or failing both, SDL_GameControllerDB's (see `web/models/README.md`):
   are within 0.25 of centre, which a drifting stick stays inside, and triggers within 0.1.
 - Where the format carries a touchpad: at rest no finger is on it, and in the touchpad's step at
   least one is, within the surface it declares.
-- Where it carries motion sensors: the accelerometer reads between 0.8 and 1.2 g, and each
+- Where it carries motion sensors: the accelerometer reads between 0.7 and 1.3 g, and each
   gyroscope axis under 60 degrees a second, by the full scale the format declares, since the pad
-  is held still through every step. A sensor read from the wrong bytes fails this.
+  is held still through every step. A sensor read from the wrong bytes fails this. The
+  accelerometer's room is for a pad copying another's report, whose sensor may read at another
+  scale: the Tarantula Pro's reads 1.13 to 1.19 g held still, by the DualShock 4's.
 - Where it carries a battery: a status padbench can read, never `unknown`.
 - The bus the descriptor gives is the bus the capture was made on, where it gives one.
 - A generic pad's map names every control its steps hold, so a capture checks its pad's map too.

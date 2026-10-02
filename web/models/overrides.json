@@ -82,23 +82,6 @@
     "1532:0401": {
       "copied": true,
       "name": "Razer Panthera",
-      "note": "Razer's Panthera arcade stick for PS4 (SDL's list), whose id GP2040-CE's PS4 and PS5 modes present, so it says nothing of the layout."
-    },
-    "0e6f:02a4": {
-      "copied": true,
-      "note": "PDP's wired Xbox One pad, which GP2040-CE's Xbox One mode presents."
-    },
-    "054c:0268": {
-      "copied": true,
-      "name": "DualShock 3",
-      "note": "GP2040-CE's PS3 mode and SHANWAN's clones (BlueZ's sixaxis.h) present it; SDL_GameControllerDB also names a Rii keyboard by it."
-    },
-    "054c:05c4": {
-      "copied": true,
-      "note": "The first DualShock 4, which ViGEmBus's virtual pad, and so DS4Windows, presents."
-    },
-    "054c:09cc": {
-      "copied": true,
       "controls": {
         "hid": {
           "map": {
@@ -124,7 +107,24 @@
           "repeats": ["button6", "button7"]
         }
       },
-      "note": "The second DualShock 4, which GP2040-CE's PS4 mode and the GameSir Tarantula Pro's PS4 mode present. Every pad presenting it sends the DualShock 4's report, which a PS4 reads, so one map names them all: Sony's buttons in the order its descriptor gives, Square, Cross, Circle, Triangle, L1, R1, L2, R2, Share, Options, L3, R3, PS and the touchpad's click, as SDL_GameControllerDB's one Windows mapping for the ids reads them; the sticks on X, Y, Z and Rz, and the triggers on Rx and Ry, beside the L2 and R2 buttons, which only repeat them."
+      "note": "Razer's Panthera arcade stick for PS4 (SDL's list), whose id GP2040-CE's PS4 and PS5 modes present, so it says nothing of the layout. Pads presenting it send the DualShock 4's report, which a PS4 reads, and GP2040-CE sends it under the DualShock 4's own descriptor (its PS4Descriptors.h), so one map names them, as the Tarantula Pro's capture of that descriptor checks: Sony's buttons in the order the descriptor gives, Square, Cross, Circle, Triangle, L1, R1, L2, R2, Share, Options, L3, R3, PS and the touchpad's click; the sticks on X, Y, Z and Rz, and the triggers on Rx and Ry, beside the L2 and R2 buttons, which only repeat them. Razer's own descriptor is not checked yet."
+    },
+    "0e6f:02a4": {
+      "copied": true,
+      "note": "PDP's wired Xbox One pad, which GP2040-CE's Xbox One mode presents."
+    },
+    "054c:0268": {
+      "copied": true,
+      "name": "DualShock 3",
+      "note": "GP2040-CE's PS3 mode and SHANWAN's clones (BlueZ's sixaxis.h) present it; SDL_GameControllerDB also names a Rii keyboard by it."
+    },
+    "054c:05c4": {
+      "copied": true,
+      "note": "The first DualShock 4, which ViGEmBus's virtual pad, and so DS4Windows, presents."
+    },
+    "054c:09cc": {
+      "copied": true,
+      "note": "The second DualShock 4, which the GameSir Tarantula Pro's PS4 mode presents, and GP2040-CE's set to Sony's ids. Every pad presenting it sends the DualShock 4's report, which a PS4 reads, so padbench's decoder for the DualShock 4 reads them all."
     },
     "10c4:82c0": {
       "copied": true,

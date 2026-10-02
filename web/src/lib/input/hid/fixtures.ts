@@ -40,8 +40,10 @@ export const END = 0.8;
 export const REST_STICK = 0.25;
 export const REST_TRIGGER = 0.1;
 /** How far from 1 g the accelerometer may read, and how fast in degrees a second each gyroscope
- * axis may turn, while the pad is held for a step. */
-export const STILL_G = [0.8, 1.2] as const;
+ * axis may turn, while the pad is held for a step. The accelerometer's room is for a pad copying
+ * another's report with a sensor of its own, whose scale may differ: the Tarantula Pro's reads
+ * 1.13 to 1.19 g held still by the DualShock 4's, and 1.26 g as a shoulder button goes down. */
+export const STILL_G = [0.7, 1.3] as const;
 export const STILL_DPS = 60;
 
 /** A raw 16-bit motion value as its share of the sensor's full scale. */
