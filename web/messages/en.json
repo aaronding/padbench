@@ -2,7 +2,7 @@
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "site_name": "PadBench",
   "home_page_title": "PadBench · Gamepad tester",
-  "home_page_description": "A gamepad tester: see every button your controller presses, as it reports it.",
+  "home_page_description": "Test your controller for stick drift, button chatter and polling rate, in your browser. Xbox, PlayStation and Switch pads, arcade sticks and leverless boards.",
   "link_preview_alt": "The PadBench logo and “{headline}”, beside a drawing of a gamepad with a button, a trigger and a stick in use.",
   "browser_too_old": "This browser is too old for PadBench. It needs Chrome or Edge 123, Safari 17.5 or Firefox 120, or later.",
   "mode_label": "Mode",

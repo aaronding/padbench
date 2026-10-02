@@ -14,7 +14,8 @@ const SITE = 'https://padbench.com';
 const PAGES: Record<string, { title: string; description: string }> = {
   '/': {
     title: 'PadBench · Gamepad tester',
-    description: 'A gamepad tester: see every button your controller presses, as it reports it.'
+    description:
+      'Test your controller for stick drift, button chatter and polling rate, in your browser. Xbox, PlayStation and Switch pads, arcade sticks and leverless boards.'
   },
   '/about': {
     title: 'About · PadBench',
