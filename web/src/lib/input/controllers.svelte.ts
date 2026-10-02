@@ -30,6 +30,7 @@ import type {
 } from './contract';
 import { normalizeAxis } from './contract';
 import { MotionTest } from './motion-test.svelte';
+import { ShooterTest, type ShooterReadings } from './shooter-test.svelte';
 
 /** How long `Controller.samples` counts rows over, in microseconds. */
 const SAMPLES_WINDOW_US = 1_000_000;
@@ -160,6 +161,10 @@ export class Controller {
   delays: readonly number[] = $state.raw([]);
   version = $state(0);
   #sticks: Sticks;
+  /** Where the right trigger is among the axes, or -1. */
+  #rightTrigger: number;
+  /** What the shooter test reads from every row, while it watches this pad. Not reactive. */
+  shooter: ShooterReadings | undefined;
   /** Where the d-pad's directions are among the buttons, or -1, and what they hold now, reused
    * for every press. */
   #dpad: Record<Direction, number>;
@@ -182,6 +187,7 @@ export class Controller {
     this.number = number;
     this.info = $state.raw(info);
     this.#sticks = sticksOf(info);
+    this.#rightTrigger = info.axes.findIndex((axis) => axis.id === 'right_trigger');
     this.#dpad = dpadOf(info);
     this.pressed = $state(heldButtons(info, state));
     this.#triggerState = new TriggerState(info.axes, state.axes);
@@ -204,6 +210,7 @@ export class Controller {
   reset(info: DeviceInfo, state: DeviceState): void {
     this.info = info;
     this.#sticks = sticksOf(info);
+    this.#rightTrigger = info.axes.findIndex((axis) => axis.id === 'right_trigger');
     this.#dpad = dpadOf(info);
     this.pressed = heldButtons(info, state);
     const previous = this.#lost ? undefined : this.#triggerState;
@@ -359,6 +366,13 @@ export class Controller {
       this.motions.stick(values[left[0]], values[left[1]], row[0]);
     }
     if (right) this.stats.right.sample(values[right[0]], values[right[1]], row[0]);
+    const trigger = this.#rightTrigger;
+    this.shooter?.sample(
+      right && values[right[0]],
+      right && values[right[1]],
+      trigger >= 0 ? values[trigger] : undefined,
+      row[0]
+    );
   }
 }
 
@@ -446,6 +460,8 @@ export class Controllers implements InputSink {
   links: Record<DeviceId, DeviceId> = $state({});
   /** The motion test: the pad it watches, the motions performed and its input history. */
   readonly motionTest = new MotionTest();
+  /** The shooter test: the pad it watches, its readings and its games. */
+  readonly shooterTest = new ShooterTest();
 
   // An index for the sources' calls, never read by a component: `devices` is what they watch.
   // eslint-disable-next-line svelte/prefer-svelte-reactivity
@@ -681,6 +697,9 @@ export class Controllers implements InputSink {
       }
     }
     controller.changeCount = batch.firstChange + batch.buttons.length;
+    // The shooter test reads every row of the pad it watches.
+    const shooter = this.shooterTest;
+    controller.shooter = shooter.device === controller.info.id ? shooter.readings : undefined;
     controller.takeRows(batch.axes);
     // A press is input too, the latest of it or the rows'.
     if (pressedAt !== undefined && pressedAt > (controller.lastInput ?? -Infinity)) {

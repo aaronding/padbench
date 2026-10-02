@@ -17,7 +17,7 @@ export type RoutedDialog = (typeof ROUTED)[number];
 
 /** The dialogs opened by shallow routing. */
 export type ShallowDialog =
-  'feedback' | 'source' | 'motion-test' | 'app' | 'webhid' | 'settings' | 'switch';
+  'feedback' | 'source' | 'motion-test' | 'shooter-test' | 'app' | 'webhid' | 'settings' | 'switch';
 
 export type DialogName = RoutedDialog | ShallowDialog;
 
@@ -29,7 +29,7 @@ export function openDialogOf(page: Page): DialogName | undefined {
 
 /** Opens a dialog. A routed one is a navigation to its address, marked as opened from the tester
  * so closing it goes back rather than forward. A shallow one can be about a `device`, as the
- * Bluetooth Sony warning and the motion test are. */
+ * Bluetooth Sony warning and the tests are. */
 export function openDialog(name: DialogName, device?: DeviceId): void {
   if ((ROUTED as readonly string[]).includes(name)) {
     void goto(resolve(localizeHref(`/${name}`) as Pathname), {

@@ -13,8 +13,9 @@ interface FakePad {
   press(index: number, down: boolean, at?: number): void;
   /** Sets how far a button of the pad in slot 0 is pulled, from 0 to 1, as a trigger is. */
   pull(index: number, value: number): void;
-  /** Moves an axis of the pad in slot 0, from -1 to 1, as a stick does; up is negative. */
-  tilt(index: number, value: number): void;
+  /** Moves an axis of the pad in slot 0, from -1 to 1, as a stick does; up is negative. Stamped
+   * `at`, in page milliseconds, or now. */
+  tilt(index: number, value: number, at?: number): void;
 }
 
 interface FakeEngine {
@@ -152,10 +153,10 @@ async function fakeGamepads(
         pull(index, value) {
           set(index, value > 0.1, value);
         },
-        tilt(index, value) {
+        tilt(index, value, at = performance.now()) {
           const pad = slots[0]!;
           pad.axes[index] = value;
-          pad.timestamp = performance.now();
+          pad.timestamp = at;
         }
       };
     },
@@ -1599,6 +1600,86 @@ test('the motion test marks each command performed, beside the input history', a
     'true'
   );
   await expect(dialog).toContainText('0 of 12 performed');
+});
+
+test('the shooter test reads the right stick and trigger in three still games', async ({
+  page
+}) => {
+  await fakeGamepads(page);
+  await connectGamepad(page);
+  await expect(page.locator('.live-pad')).toBeVisible();
+
+  /** Plays steps on the pad, each read on a frame of its own and stamped a frame at 60 a second
+   * after the last: a stick's axis tilted, or a trigger pulled. */
+  const play = (steps: ['tilt' | 'pull', index: number, value: number][]) =>
+    page.evaluate(async (steps) => {
+      const pad = (window as unknown as Fakes).fakePad;
+      const frame = () => new Promise((done) => requestAnimationFrame(done));
+      const start = performance.now();
+      for (const [k, [kind, index, value]] of steps.entries()) {
+        if (kind === 'tilt') pad.tilt(index, value, start + (k * 1000) / 60);
+        else pad.pull(index, value);
+        await frame();
+        await frame();
+      }
+    }, steps);
+
+  // A few presses first, a few frames apart in real time, so the page learns what the pad's
+  // timestamps count in before the stamped steps below.
+  await page.evaluate(async () => {
+    const pad = (window as unknown as Fakes).fakePad;
+    const frames = (n: number) =>
+      new Promise<void>((done) => {
+        const next = () => (n-- <= 0 ? done() : requestAnimationFrame(next));
+        next();
+      });
+    for (let i = 0; i < 6; i++) {
+      pad.press(9, i % 2 === 0);
+      await frames(3);
+    }
+  });
+
+  await page.getByRole('button', { name: 'Tests', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Fighting-game motions' })).toBeVisible();
+  await page.getByRole('button', { name: 'Shooter: aim, tracking and rapid fire' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Shooter test' });
+  await expect(dialog.getByRole('button', { name: 'Aim' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(dialog.locator('[data-field] [data-crosshair]')).toBeVisible();
+  const reading = (name: string) => dialog.locator(`[data-reading="${name}"] .value`);
+  await expect(reading('dead-zone')).toHaveText('Not yet');
+
+  // Out to the edge, let go: it swings 12% past centre. When it rests is the unit tests' to check,
+  // since the dialog closes a release by the page's clock, which these stamped steps lag.
+  await play([
+    ['tilt', 2, 0.3],
+    ['tilt', 2, 1],
+    ['tilt', 2, -0.12],
+    ['tilt', 2, 0.03],
+    ['tilt', 2, 0]
+  ]);
+  await expect(reading('snap-back')).toContainText('Swings 12% past centre');
+  await expect(reading('dead-zone')).toHaveText('None: it reads from 3%');
+  await expect(reading('step')).toContainText('levels across');
+
+  await dialog.getByRole('button', { name: 'Tracking' }).click();
+  await expect(dialog.locator('[data-target="tracked"]')).toBeVisible();
+  await expect(reading('angles')).toContainText('of 72');
+
+  // Two pulls of R2, counted from 18% and ended below 8%.
+  await dialog.getByRole('button', { name: 'Rapid fire' }).click();
+  await play([
+    ['pull', 7, 0.5],
+    ['pull', 7, 1],
+    ['pull', 7, 0.3],
+    ['pull', 7, 0.02],
+    ['pull', 7, 0.9],
+    ['pull', 7, 0]
+  ]);
+  await expect(reading('pulls')).toContainText('2,');
+  await expect(reading('range')).toHaveText('0% at rest to 100%');
+  await expect(reading('peak')).toHaveText('95%, the median of 2');
+  await expect(dialog.locator('[data-field] .mark')).toHaveCount(2);
+  await expect(dialog).toContainText('a swing past centre can fall between readings');
 });
 
 test("the Timing tab asks the engine for a pad's full stream, and shows the time between reports", async ({

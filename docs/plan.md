@@ -1625,9 +1625,9 @@ they name the sources the Sources dialog explains. Then Layout, a button with it
 tooltip names how the pad is drawn ("Pad · PlayStation"), opens the choices: each layout, and
 under them, for a layout that does not print its own letters, its label sets as a row of segments.
 Then Tests, a button with its icon, which opens the tests the pad can take, each of which opens in
-a dialog of its own: for now Fighting-game motions (see The motion test), on a controller with a
-d-pad or a left stick, the keyboard read as a controller included; more join the list as they are
-built (see Later). Then Vibrate, only where it can run; where it
+a dialog of its own: Fighting-game motions (see The motion test), on a controller with a d-pad or
+a left stick, the keyboard read as a controller included; and Shooter (see The shooter test), on
+one with a right stick or a right trigger. More join the list as they are built (see Later). Then Vibrate, only where it can run; where it
 cannot, the pad's Controller tab says why ("Through the browser, no rumble; WebHID can").
 Light, the light test, joins it the same way once the test exists (see Light test), so until then it
 is in no pad's tools, and the Controller tab says so; on the PlayStation stage it is in the light
@@ -1926,7 +1926,7 @@ stage).
   from, and in the app the update check); Privacy; Feedback (see Feedback); Get the Windows app,
   once its download exists (see Top bar); WebHID, where the browser has none (see WebHID); Input
   sources, the source's details, which a status bar chip opens; the motion test (see The motion
-  test); the light test; the warning before a write switches a Bluetooth Sony pad to its full
+  test); the shooter test (see The shooter test); the light test; the warning before a write switches a Bluetooth Sony pad to its full
   report, which names the pad, says what changes, until when, and that a running game sees it too,
   or, for a DualShock 4 the browser rumbles, that it changes only if the pad is on Bluetooth, which
   the page cannot tell, goes on only when asked, and closes by itself when the pad it names is gone,
@@ -1986,6 +1986,57 @@ motions until its dialog is open.
   view while the player plays, and the commands under it by notation, name and Performed.
 - **Its matcher** is the one the input check builds on (see Later), and once the input check
   exists, the dialog links to it.
+
+### The shooter test
+
+Three small games for shooters, each a measurement of the pad dressed as a game: never a score of
+the player, and never a reaction time, since padbench shows no latency figure. Like the motion
+test it is opt-in, and watches only the pad it was opened for.
+
+- **Where:** Tests, in the pad tools (see Pad tools), lists Shooter for a pad with a right stick or
+  a right trigger. It opens one dialog with three tabs, Aim, Tracking and Rapid fire, each a field
+  to play in beside the readings it gives. A tab whose stick or trigger the pad lacks says so. The
+  readings stay while the page is open, for the pad they were taken on, and start over for
+  another; none of them is kept on the device.
+- **The view never moves, so no one is made motion sick:** a flat, fixed field inside the dialog,
+  never the whole screen, in which only a small crosshair and the targets move. No first-person
+  camera, panning, zoom, parallax, screen shake, flashes or strobing, and no sound. The crosshair is
+  never faster than the field's width in a second and a half, the tracked target takes ten seconds
+  a lap, and a hit fills its target's ring rather than flashing. Where the system asks for less
+  motion, the target laps in sixteen seconds and nothing fades or grows.
+- **Aim:** the right stick moves the crosshair as games do, its push the speed, with no dead zone
+  of padbench's own, so the pad's own shows. Targets come one at a time, a small one a short way
+  off, for small nudges, then a larger one across the field, for a flick; holding the crosshair on
+  one for a quarter of a second hits it, and the next appears. Its readings:
+  - the **dead zone**, the smallest push the stick reports past centre: a pad that holds its
+    reading at 0 until then shows it as a jump, and one within two of its smallest steps is none;
+  - the **smallest step**, the smallest change between two readings of an axis, and how many levels
+    that makes across its travel;
+  - the **snap-back**: when the stick is let go from past 80% of its travel and is back within 20%
+    in a tenth of a second, as a spring brings it, how far it swings past centre the other way and
+    how many frames until it rests within 5% of centre, the latest and the worst;
+  - the targets hit, as context.
+- **Tracking:** a target goes round a circle at an even, slow pace, one lap each way in turn, for
+  the crosshair to follow, which needs every angle. Its readings:
+  - the **angles reached**, of 72 five-degree sectors, with the stick past 10% of its travel, which
+    following the target at its slower pace still needs;
+  - the **axial dead zone**, where a pad reads exactly 0 on one axis while the other is pushed, so
+    the crosshair moves only straight up, down or across until a push leans far enough: the
+    smallest lean off an axis the stick reports, as a share of its travel, and none within two of
+    its smallest steps;
+  - the time on target, as context.
+- **Rapid fire:** each pull of the right trigger that padbench counts as pressed (from 18% of its
+  travel, released below 8%, as everywhere) fires at a target, which keeps a mark for each, beside a
+  meter of the trigger's travel with those two points marked. Its readings:
+  - the **range** the trigger reads, at rest and fully pulled;
+  - its **levels**, from its smallest step as the stick's, so a trigger that reads only on and off
+    shows as two;
+  - **how far a pull goes** and **how far it comes back** between pulls, the medians of each
+    pull's peak and of the low between pulls;
+  - pulls a second over the latest two seconds, as context.
+- **The source,** named in the dialog: through the Gamepad API the page reads once a frame, so a
+  swing past centre can fall between readings and the snap-back is measured in whole frames, and
+  the dialog says so; WebHID and the app read every report.
 
 ### The guide
 
@@ -2867,6 +2918,7 @@ keeps up with every step, tested locally and not released.
       Details panel). Its count of inputs seen is left out: it counted different things on each
       source, and the Controller tab's presses and the Seen tile already show the pad is read.
 - [x] The motion test, from Tests in the pad tools (see The motion test).
+- [x] The shooter test, from Tests in the pad tools (see The shooter test).
 - [x] A steady axes readout (see Layout): the dots follow every sample, the numbers change at
       most ten times a second, and a stick within its drift and three times its typical wander
       reads as at rest, with the drift shown once as a number of its own (see The stage).
@@ -3079,12 +3131,10 @@ any other.
   counted from the source's timestamps, `floor((t − t0) / 16 667 µs)`, not from animation frames,
   and profiles are keyed by the device key (see Model matching).
 - **More tests in Tests** (see Pad tools), each a measurement of the pad dressed as a small game,
-  never a score of the player, and never a reaction time, since padbench shows no latency figure.
-  For shooters: aiming the right stick at small targets, which shows the smallest movement the
-  stick registers, its dead zone and how far it overshoots; and tapping a trigger, which shows
-  where it counts as pressed and released, and how fast it repeats. For open-world and racing
-  games: holding a steady walk on the stick and easing a trigger like a throttle, which show how
-  much the reading wanders while held, how even its curve is, and any drift.
+  never a score of the player and never a reaction time, and as still as the shooter test: for
+  open-world and racing games, holding a steady walk on the stick and easing a trigger like a
+  throttle, which show how much the reading wanders while held, how even its curve is, and any
+  drift.
 - Mac and Linux apps.
 - **Keyboard and mouse testing,** if padbench ever grows to it: a keyboard's and a mouse's own
   polling rate, key rollover, chatter and sensor, measured in their own ways. Not the keyboard
