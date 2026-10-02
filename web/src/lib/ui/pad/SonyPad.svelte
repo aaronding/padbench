@@ -4,12 +4,15 @@
   import Glyph from './Glyph.svelte';
   import Round from './Round.svelte';
   import { smooth } from './shapes';
-  import { mirror, SONY_PADS, whole, type Skin } from './sony';
+  import { mirror, SONY_PADS, triggerFill, whole, type Skin, type Touchpad } from './sony';
   import Stick from './Stick.svelte';
 
   // A DualSense or a DualShock 4, drawn as itself from its entry in SONY_PADS: the real pad's
-  // outline, parts and colours, whose colours the drawing's styles give by its skin. Its controls
-  // carry data-control as every drawing's do, and its triggers fill with --value. The light bar
+  // outline and parts, in the colours every drawing has. Its controls carry data-control as every
+  // drawing's do, and its triggers fill with --value. Its triggers and shoulders are drawn first,
+  // behind the body, so only what stands above its top edge shows, as on the pad; and since a
+  // trigger stands behind its shoulder too, its fill rises from behind the shoulder, in the
+  // shoulder's shape, so all of the trigger that shows fills from the first pull. The light bar
   // and the player lights are drawn as padbench set them, and unlit until it does: the light
   // bar's colour comes from PadDrawing, and each player light set is lit (`on`).
   let { skin, players = 0 }: { skin: Skin; players?: number } = $props();
@@ -19,59 +22,62 @@
   const label = (control: Parameters<typeof labelOf>[1]) => labelOf('playstation', control);
 
   const body = $derived(smooth(whole(pad.outline)));
-  /** The core, cut by the body's outline, so its lower edge is the body's own. */
-  const core = $derived(pad.core && smooth(whole(pad.core)));
+
+  /** A part on the right, as the table gives it, and its mirror on the left. */
+  const both = (points: readonly (readonly [number, number])[]) => [points, points.map(mirror)];
+
+  /** The seams where the shell's parts meet, open lines on both sides. */
+  const seams = $derived(pad.seam ? both(pad.seam).map((points) => smooth(points, false)) : []);
 
   /** The two of a part, right as the table gives it and left mirrored, with their controls. */
   const sides = $derived(
     (['left', 'right'] as const).map((side) => {
       const flip = (points: readonly (readonly [number, number])[]) =>
         side === 'left' ? points.map(mirror) : points;
-      const trigger = flip(pad.trigger.outline);
-      const xs = trigger.map(([x]) => x);
-      const ys = trigger.map(([, y]) => y);
+      const shoulder = smooth(flip(pad.shoulder.outline));
+      const fill = triggerFill(pad);
       return {
         side,
         trigger: {
           control: `${side}_trigger` as const,
-          d: smooth(trigger),
-          box: {
-            x: Math.min(...xs),
-            y: Math.min(...ys),
-            width: Math.max(...xs) - Math.min(...xs),
-            height: Math.max(...ys) - Math.min(...ys)
+          d: smooth(flip(pad.trigger.outline)),
+          fill: {
+            ...fill,
+            shoulder,
+            x: side === 'left' ? 600 - fill.x - fill.width : fill.x
           },
           label: flip([pad.trigger.label])[0]
         },
         shoulder: {
           control: `${side}_shoulder` as const,
-          d: smooth(flip(pad.shoulder.outline)),
+          d: shoulder,
           label: flip([pad.shoulder.label])[0]
         }
       };
     })
   );
 
-  /** The light bar's strips: one along each side of the touchpad, or one along the top edge. */
+  /** The light bar's strips: one along each side of the touchpad, turning round its lower
+   * corner, or one along the top edge. */
   const light = $derived(
     'side' in pad.light
-      ? [pad.light.side, pad.light.side.map(mirror)].map(
-          ([from, via, to]) => `M ${from.join(' ')} Q ${via.join(' ')} ${to.join(' ')}`
-        )
+      ? both(pad.light.side).map((points) => smooth(points, false))
       : [`M ${pad.light.top[0].join(' ')} H ${pad.light.top[1][0]}`]
   );
 
-  /** The touchpad, narrowing towards the bottom, with rounded corners. */
-  const touchpad = $derived.by(() => {
-    const { x, y, width, height, narrow, radius: r } = pad.touchpad;
-    const [right, bottom] = [x + width, y + height];
+  /** A touchpad, or its bezel: its top a curve that rises to its middle, its sides narrowing
+   * towards the bottom, and rounded corners. */
+  function shape({ x, y, width, height, narrow, radius: r, foot = r, crown = 0 }: Touchpad) {
+    const [middle, right, top, bottom] = [x + width / 2, x + width, y + crown, y + height];
     return (
-      `M ${x + r} ${y} H ${right - r} Q ${right} ${y} ${right} ${y + r} ` +
-      `L ${right - narrow} ${bottom - r} Q ${right - narrow} ${bottom} ${right - narrow - r} ${bottom} ` +
-      `H ${x + narrow + r} Q ${x + narrow} ${bottom} ${x + narrow} ${bottom - r} ` +
-      `L ${x} ${y + r} Q ${x} ${y} ${x + r} ${y} Z`
+      `M ${x + r} ${top} Q ${middle} ${y - crown} ${right - r} ${top} ` +
+      `Q ${right} ${top} ${right} ${top + r} ` +
+      `L ${right - narrow} ${bottom - foot} ` +
+      `Q ${right - narrow} ${bottom} ${right - narrow - foot} ${bottom} ` +
+      `H ${x + narrow + foot} Q ${x + narrow} ${bottom} ${x + narrow} ${bottom - foot} ` +
+      `L ${x} ${top + r} Q ${x} ${top} ${x + r} ${top} Z`
     );
-  });
+  }
 
   const holes = $derived(
     pad.speaker.rows.flatMap((count, row) =>
@@ -97,31 +103,28 @@
   ]);
 </script>
 
+<!-- Behind the body, as on the pad: the triggers, then the shoulder buttons in front of them. -->
 {#each sides as { side, trigger } (side)}
   <g class="control trigger" data-control={trigger.control}>
     <clipPath id="{clip}-{side}"><path d={trigger.d} /></clipPath>
     <path class="cap" d={trigger.d} />
-    <rect
-      class="level"
-      clip-path="url(#{clip}-{side})"
-      x={trigger.box.x}
-      y={trigger.box.y}
-      width={trigger.box.width}
-      height={trigger.box.height}
-    />
+    <g clip-path="url(#{clip}-{side})">
+      <g class="rise" style:--reach={trigger.fill.reach}>
+        <path d={trigger.fill.shoulder} />
+        <rect
+          x={trigger.fill.x}
+          y={trigger.fill.y}
+          width={trigger.fill.width}
+          height={trigger.fill.reach}
+        />
+      </g>
+    </g>
     <path class="outline" d={trigger.d} />
     <text class="label" x={trigger.label[0]} y={trigger.label[1]} font-size="12"
       >{label(trigger.control)}</text
     >
   </g>
 {/each}
-
-<path class="shadow" d={body} transform="translate(0 7)" />
-<path class="body" d={body} />
-{#if core}
-  <clipPath id="{clip}-body"><path d={body} /></clipPath>
-  <path class="core" d={core} clip-path="url(#{clip}-body)" />
-{/if}
 
 {#each sides as { side, shoulder } (side)}
   <g class="control bar" data-control={shoulder.control}>
@@ -132,16 +135,28 @@
   </g>
 {/each}
 
+<path class="shadow" d={body} transform="translate(0 7)" />
+<path class="body" d={body} />
+
+{#each seams as d (d)}
+  <path class="seam" {d} />
+{/each}
+
+{#if pad.bezel}
+  <path class="bezel" d={shape(pad.bezel)} />
+{/if}
+
 <!-- As padbench set it, or unlit: no pad says what its lights show. -->
 {#each light as d (d)}
   <path class="light" data-light {d} />
 {/each}
 
 <g class="control touchpad" data-control="touchpad">
-  <path class="cap surface" d={touchpad} />
+  <path class="cap" d={shape(pad.touchpad)} />
 </g>
 <!-- The fingers on the touchpad, placed by the input code from each contact's position, as on
-     every drawing with a touchpad (see Pad.svelte). -->
+     every drawing with a touchpad (see Pad.svelte): its sides narrow between its corners, which
+     keep the fingers inside them. -->
 <g
   class="fingers"
   data-fingers
@@ -150,6 +165,9 @@
   data-width={pad.touchpad.width}
   data-height={pad.touchpad.height}
   data-narrow={pad.touchpad.narrow}
+  data-crown={pad.touchpad.crown}
+  data-radius={pad.touchpad.radius}
+  data-foot={pad.touchpad.foot ?? pad.touchpad.radius}
 >
   {#each [0, 1] as finger (finger)}
     <g class="finger" data-finger={finger} visibility="hidden">
@@ -159,6 +177,7 @@
   {/each}
 </g>
 
+<!-- On the bezel's lip, under the touchpad's lower edge. -->
 {#if pad.players}
   {@const p = pad.players}
   {#each [0, 1, 2, 3, 4] as i (i)}
@@ -170,6 +189,7 @@
       y={p.y - p.height / 2}
       width={p.width}
       height={p.height}
+      rx={p.height / 2}
     />
   {/each}
 {/if}
@@ -249,30 +269,28 @@
   label={label('right_stick')}
 />
 
-<g class="on-core">
-  <Round control="guide" x={pad.guide.x} y={pad.guide.y} r={pad.guide.r} small />
+<Round control="guide" x={pad.guide.x} y={pad.guide.y} r={pad.guide.r} small />
 
-  {#if pad.mute}
-    {@const mute = pad.mute}
-    <g class="control slim small" data-control="misc1" transform="translate({mute.x} {mute.y})">
-      <g class="face">
-        <rect
-          class="socket"
-          x={-mute.width / 2 - 2}
-          y={-mute.height / 2 - 2}
-          width={mute.width + 4}
-          height={mute.height + 4}
-          rx={mute.height / 2 + 2}
-        />
-        <rect
-          class="cap"
-          x={-mute.width / 2}
-          y={-mute.height / 2}
-          width={mute.width}
-          height={mute.height}
-          rx={mute.height / 2}
-        />
-      </g>
+{#if pad.mute}
+  {@const mute = pad.mute}
+  <g class="control slim small" data-control="misc1" transform="translate({mute.x} {mute.y})">
+    <g class="face">
+      <rect
+        class="socket"
+        x={-mute.width / 2 - 2}
+        y={-mute.height / 2 - 2}
+        width={mute.width + 4}
+        height={mute.height + 4}
+        rx={mute.height / 2 + 2}
+      />
+      <rect
+        class="cap"
+        x={-mute.width / 2}
+        y={-mute.height / 2}
+        width={mute.width}
+        height={mute.height}
+        rx={mute.height / 2}
+      />
     </g>
-  {/if}
-</g>
+  </g>
+{/if}

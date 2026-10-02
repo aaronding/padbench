@@ -26,8 +26,6 @@
     --pad-label: light-dark(var(--black), var(--white));
     --pad-lit: var(--accent-fill);
     --pad-lit-label: var(--black);
-    --dualsense-edge: light-dark(var(--black), var(--white));
-    --dualshock-edge: light-dark(var(--black), var(--white));
     --scrim: light-dark(
       color-mix(in oklab, var(--black), transparent 55%),
       color-mix(in oklab, var(--black), transparent 30%)

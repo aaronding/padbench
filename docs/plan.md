@@ -1473,9 +1473,9 @@ shows which lights a pad has, and offers an opt-in test that sets them while the
   test is, and so it is when the pad goes, WebHID stops or the engine exits, as far as the pad
   still listens.
 - **The drawing shows what padbench set:** a DualSense's or a DualShock 4's light bar is drawn in
-  the colour the test or the player last set, and its player lights in their pattern, and both
-  unlit while padbench has set nothing, since the pad never says what they show (see Controller
-  drawings).
+  the colour the test or the player last set, with a glow, and a DualSense's player lights in
+  their pattern on the bezel under its touchpad, and both unlit while padbench has set nothing,
+  since the pad never says what they show (see Controller drawings).
 - **Pads that present as a DualShock 4 or a DualSense,** such as GameSir's Tarantula Pro in its
   PS4 mode, take the same output report, and whether their own lights follow it is up to their
   firmware. They are offered the test like the pad they present as, and the player's answer says
@@ -2124,8 +2124,8 @@ Two independent settings:
   Default, and High contrast (`skin-contrast.css`), with plain black and white grounds, edges in
   the text colour and muted text barely muted, turned on by a toggle beside the mode.
 - **Pad colour,** optional: the drawn controller's colours (a black Xbox pad) through the
-  `--pad-*` tokens, to match the one in your hands. The DualSense and the DualShock 4 are drawn in
-  their own colours already (see Controller drawings).
+  `--pad-*` tokens, to match the one in your hands, on every drawing, the DualSense's and the
+  DualShock 4's among them (see Controller drawings).
 
 Details:
 
@@ -2144,8 +2144,8 @@ Details:
   buttons, focus, traces, and the tile whose tab is open. Card borders stay neutral. The accent is
   not a setting.
 - **No brand imitation:** no console logos or trademarked styling, but in the DualSense's and the
-  DualShock 4's own drawings, which keep their pads' shapes and colours and still carry no logos
-  (see Controller drawings).
+  DualShock 4's own drawings, which keep their pads' shapes and still carry no logos (see
+  Controller drawings).
 
 Starting set: **Default** and **High contrast**, which doubles as an accessibility feature.
 Default's dark mode is black and purple (`#baa4ff`). Its light mode is white and teal in two
@@ -2161,15 +2161,15 @@ The drawings are padbench's own, in one flat style with soft depth and angular s
 sharp corners of the rest of the UI, rather than the ones in sf6-input-check: straight edges, small
 cut corners on rectangles, and trapezoid triggers. Buttons, sticks and the lever's ball stay round,
 as the real parts are. They depend on nothing but the named controls, so they are built ahead of the
-rest of the tester (see Milestones). Two pads are drawn as themselves instead, in their own shapes
-and colours: the DualSense and the DualShock 4 (below).
+rest of the tester (see Milestones). Two pads are drawn as themselves instead, in their own shapes:
+the DualSense and the DualShock 4 (below).
 
 | Drawing | For | Shows |
 |---|---|---|
 | **Pad, Xbox labels** | Xbox-style pads, and pads with no known model | Broad grips, offset sticks, a cross d-pad on a round disc, a large guide button at the top with back and start below it and a small `misc1` bar under them; and on every pad, four face buttons, shoulders and analog triggers |
 | **Pad, Nintendo labels** | Switch Pro-style pads | Slim grips, offset sticks, a cross d-pad, − and + at the top with capture below − and home below + |
-| **DualSense** | A pad recognised as a DualSense, or presenting as one by its ids, `054c:0ce6` | The real pad, in its white and black: its outline, the white shell and the black core between the grips, a d-pad of four separate buttons, smoked face buttons with grey symbols, the touchpad with a light bar curving along each side and the five player lights under its lower edge, Create and Options beside its top corners with their icons, the speaker grille under it, the sticks, a plain PS button with Mute as a slim bar under it, and L2 and R2 as the deeper triggers whose travel the trigger test sets |
-| **DualShock 4** | A pad recognised as a DualShock 4, or presenting as one by its ids, `054c:05c4` or `054c:09cc` | The real pad, in its black: its outline with the shorter grips, the d-pad and the face buttons each in a round well, the face buttons' coloured symbols, the wide flat touchpad, the light bar along the top edge between the shoulders, Share and Options as small buttons beside the touchpad, the speaker grille under it, the sticks, a plain PS button, and the shorter triggers |
+| **DualSense** | A pad recognised as a DualSense, or presenting as one by its ids, `054c:0ce6` | The real pad's shape, measured from it: the long grips, flaring out to their widest near their tips, with the wide, nearly flat edge between them; the seams where its shell's parts meet, from beside the light bar down to each grip's tip; L1 and R1 as humps above the top edge, with L2 and R2 behind them as the deeper triggers whose travel the trigger test sets; the large touchpad, narrowing towards the bottom, its top along the body's top edge, in a bezel that holds the light bar along each side and round the lower corners, and the five player lights on its lip; a d-pad of four separate buttons, the face buttons, Create and Options beside the touchpad's top corners with their icons, the speaker grille as a row of five holes over a row of four, the sticks, and a plain PS button between them with Mute as a slim bar under it |
+| **DualShock 4** | A pad recognised as a DualShock 4, or presenting as one by its ids, `054c:05c4` or `054c:09cc` | The real pad's shape: its outline with the shorter grips, L1 and R1 as humps above the top edge with the shorter triggers behind them, the d-pad and the face buttons each in a round well, the face buttons' coloured symbols, the wide flat touchpad, the light bar along the top edge between the shoulders, Share and Options as small buttons beside the touchpad, the speaker grille under it, the sticks, and a plain PS button |
 | **Pad, PlayStation labels** | PlayStation-style pads | Grips between the other two's, sticks side by side below, a d-pad of four separate buttons pointing inward, a touchpad narrowing towards the bottom with create and options standing beside it as slim bars leaning with its edges, their icons printed above them, guide between the sticks with mute as a slim bar at their lower edge |
 | **Fight pad** | Pads made for fighting games, such as HORI's Fighting Commander OCTA and Razer's Raion, in each label set | A large d-pad on an octagonal plate where a pad's left stick would be, one stick below it with no click, six face buttons in two rows with R1 and R2 among them, L1 and L2 on the right shoulder, the stick clicks on the left shoulder (L3 in front, R3 behind), the direction in numpad notation, and the family's small buttons and touchpad |
 | **Retro six-button pad** | Saturn and Mega Drive-style pads, such as 8BitDo's M30, and other pads with no sticks | A d-pad, six face buttons with X Y Z over A B C, L and R on top, back, start and guide, in a shorter outline with no grips; its own letters in any label set |
@@ -2207,14 +2207,23 @@ and colours: the DualSense and the DualShock 4 (below).
   label set.
 - **The DualSense and the DualShock 4 are drawn as themselves,** as other pad testers draw them:
   their own parts are what the tester tests, and the PlayStation stage is built around their
-  triggers, light bars, touchpads and motion (see The stage). Each has the real pad's outline,
-  parts and colours, the DualSense's white and black and the DualShock 4's black, the same in
-  light and dark, as the pads are, with the light bar drawn in the colour the light test set (see
-  Light test), and unlit while padbench has set none, since no pad says what its lights show.
-  They are the exception to the style above and to its rule against imitation below, for these
-  two pads only. They are still padbench's own SVG, never copied from another tester's artwork or
-  from Sony's, and they leave out Sony's logos and wordmarks: the PS button is drawn plain, and
-  Share and Options carry no words. A pressed control lights as on every drawing.
+  triggers, light bars, touchpads and motion (see The stage). Each has the real pad's outline and
+  parts. The DualSense's proportions are measured from the pad, and its outline runs through
+  landmarks placed by hand; the DualShock 4's is drawn by eye until it is measured the same way.
+  Their shoulders and triggers sit behind the body, so only what stands above its top edge shows, as
+  on the pads. A trigger stands behind its shoulder too, so its fill rises from behind the shoulder,
+  in the shoulder's shape, from the shoulder's top to the trigger's: all of the trigger that shows
+  fills from the first pull. They are drawn in the colours every drawing has, the same `--pad-*`
+  tokens, so each follows the mode and the skin as the other drawings do, with no black parts. Only
+  what the pads show of themselves has colours of its own: the light bar, drawn in the colour the
+  light test set (see Light test) with a glow; a lit player light, white with its glow, ringed in
+  the edge colour so it keeps 3:1 against the bezel in every skin and mode; and the DualShock 4's
+  coloured symbols. The lights are drawn unlit, in shades mixed from the shell's, while padbench has
+  set none, since no pad says what its lights show. In their shapes, these two drawings are the
+  exception to the style above and to its rule against imitation below. They are still padbench's
+  own SVG, never copied from another tester's artwork or from Sony's, and they leave out Sony's
+  logos and wordmarks: the PS button is drawn plain, and Share and Options carry no words. A pressed
+  control lights as on every drawing.
 
   A pad is drawn as one when it is recognised as a DualSense or a DualShock 4, or presents as one
   by its ids, `054c:0ce6`, and `054c:05c4` or `054c:09cc`, whoever made it, since a pad that
@@ -2275,8 +2284,9 @@ and colours: the DualSense and the DualShock 4 (below).
   `data-stick` to move a stick or the lever, and `--value` (0 to 1) on a trigger to fill it. No
   transitions: the drawing shows the input as it is.
 - **Fingers on the touchpad.** On a pad with a touchpad, each finger down shows as a dot where
-  it is on the drawn touchpad, which narrows towards the bottom as the drawing does, with a short
-  trail through where it was in the last 150 ms, so a swipe reads as a swipe. It shows wherever
+  it is on the drawn touchpad, which narrows towards the bottom as the drawing does, and stays
+  inside its outline at an edge or a rounded corner, with a short trail through where it was in
+  the last 150 ms, so a swipe reads as a swipe. It shows wherever
   the source reads touch: WebHID and the app, not the Gamepad API. A click of the touchpad
   lights it as any button.
 - **Moved is not clicked.** A stick or lever off centre takes the class `moved`: a stick past a
@@ -2303,8 +2313,12 @@ and colours: the DualSense and the DualShock 4 (below).
   guide, the stick clicks, the lever's lamps) grow whole, icon and all. They are spaced so the
   grown buttons never touch.
 - **Colours only through the `--pad-*` tokens,** with every other shade mixed from them with
-  `color-mix()`; the DualSense's and the DualShock 4's own colours are seed tokens of their own,
-  which no mode or skin changes. In forced-colors mode they all become system colours.
+  `color-mix()`, the DualSense's and the DualShock 4's included. Their only seed colours are a lit
+  player light and its glow, and the DualShock 4's symbols, deeper in light mode so that each
+  keeps 3:1 on its button; the light bar takes the colour padbench set. In forced-colors mode they
+  all become system colours, and a light shows it is lit by its shape as well: the light bar is a
+  thin line until it is lit and a full bar once it is, and a player light an outline until it is
+  lit and filled once it is.
 - **Outside the accessibility tree** (`aria-hidden`), since the controls table beside it serves
   screen readers, and always left to right.
 - **The named controls and label sets** live in `web/src/lib/model/controls.ts`, which the port of

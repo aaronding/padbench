@@ -28,8 +28,9 @@
   // to right: a controller's left stick is on the left in every language.
   //
   // `paddles` lists the back buttons or paddles the device has, which a pad or a fight pad draws.
-  // `skin` draws a DualSense or a DualShock 4 as itself, in its own colours, whatever the layout,
-  // with its light bar and player lights as `lights` says padbench set them.
+  // `skin` draws a DualSense or a DualShock 4 as itself, in the colours every drawing has, whatever
+  // the layout, with its light bar and player lights as `lights` says padbench set them; the light
+  // bar glows while it is lit (data-lit).
   let {
     layout,
     labels,
@@ -60,6 +61,7 @@
     aria-hidden="true"
     data-layout={layout}
     data-skin={skin}
+    data-lit={lightBar ? '' : undefined}
     style:--light-on={lightBar}
   >
     {#if skin}
@@ -111,34 +113,18 @@
       stroke-linecap: round;
     }
 
-    /* A DualSense or a DualShock 4 drawn as itself keeps its pad's own colours in light and dark
-       alike, as the pad does, and only its edge follows the mode, to set it off the page. */
+    /* A DualSense or a DualShock 4 drawn as itself takes the same tokens as every drawing, so it
+       follows the mode and the skin as they do, and only adds the shades of what the others
+       lack: the bezel round a DualSense's touchpad, and the lights unlit, the strips a frosted
+       shade of the bezel they lie in and the player lights a deeper one on its lip. */
     .pad-drawing[data-skin] {
-      --button: var(--sony-part);
-      --label: var(--sony-ink);
-      --deep: color-mix(in oklab, var(--sony-part), black 55%);
+      --bezel: color-mix(in oklab, var(--body), var(--label) 24%);
+      --light-off: color-mix(in oklab, var(--bezel), var(--body) 45%);
+      --player-off: color-mix(in oklab, var(--bezel), var(--label) 30%);
     }
 
-    .pad-drawing[data-skin='dualsense'] {
-      --body: var(--dualsense-white);
-      --edge: var(--dualsense-edge);
-      --core: var(--dualsense-black);
-      --surface: var(--dualsense-white);
-      --print: color-mix(in oklab, var(--dualsense-black), var(--dualsense-white) 35%);
-      --light-off: color-mix(in oklab, var(--dualsense-white), var(--dualsense-edge) 35%);
-    }
-
-    .pad-drawing[data-skin='dualshock-4'] {
-      --body: var(--dualshock-black);
-      --edge: var(--dualshock-edge);
-      --core: var(--dualshock-black);
-      --surface: color-mix(in oklab, var(--dualshock-black), var(--sony-ink) 5%);
-      --print: var(--sony-ink);
-      --light-off: color-mix(in oklab, var(--dualshock-black), var(--sony-ink) 22%);
-      --well: var(--deep);
-    }
-
-    /* The DualShock 4's face buttons carry their symbols in their colours. */
+    /* The DualShock 4's face buttons carry their symbols in their colours, each deep enough in
+       light mode to read on its button. */
     .pad-drawing[data-skin='dualshock-4'] :global([data-control='north']) {
       --label: var(--ps-triangle);
     }
@@ -161,28 +147,23 @@
       stroke-width: 2;
     }
 
-    .pad-drawing :global(.core) {
-      fill: var(--core);
+    /* Where the DualSense's shell's parts meet. */
+    .pad-drawing :global(.seam) {
+      fill: none;
+      stroke: var(--edge);
+      stroke-width: 1.25;
     }
 
-    .pad-drawing[data-skin] :global(.shadow) {
-      fill: black;
+    .pad-drawing :global(.bezel) {
+      fill: var(--bezel);
+      stroke: var(--edge);
+      stroke-width: 1.5;
     }
 
-    .pad-drawing[data-skin] :global(.stick > .well) {
-      fill: var(--deep);
-    }
-
-    .pad-drawing :global(.cap.surface) {
-      fill: var(--surface);
-    }
-
-    /* What sits on the DualSense's black core is set in it, not in the white shell. */
-    .pad-drawing :global(.on-core .socket) {
-      fill: var(--deep);
-    }
-
-    /* The light bar and the player lights, as padbench set them, and unlit until it does. */
+    /* The light bar and the player lights, as padbench set them, and unlit until it does. Lit,
+       each glows in its colour, as the pad's own shine through its shell: the light bar in the
+       colour padbench set, and a player light white with its blue glow, ringed in the edge colour
+       under its fill, so it stands out at 3:1 from the bezel even where that is a light grey. */
     .pad-drawing :global(.light) {
       fill: none;
       stroke: var(--light-on, var(--light-off));
@@ -190,18 +171,24 @@
       stroke-linecap: round;
     }
 
-    .pad-drawing :global(.player) {
-      fill: var(--light-off);
+    .pad-drawing[data-lit] :global(.light) {
+      filter: drop-shadow(0 0 2.5px var(--light-on));
     }
 
-    /* Lit, white with the blue glow the pad's own show through its shell. */
+    .pad-drawing :global(.player) {
+      fill: var(--player-off);
+    }
+
     .pad-drawing :global(.player.on) {
       fill: var(--sony-led);
+      stroke: var(--edge);
+      stroke-width: 1.5;
+      paint-order: stroke;
       filter: drop-shadow(0 0 1.5px var(--sony-led-glow));
     }
 
     .pad-drawing :global(.hole) {
-      fill: var(--deep);
+      fill: color-mix(in oklab, var(--body), var(--edge) 55%);
     }
 
     .pad-drawing :global(.shadow) {
@@ -233,14 +220,9 @@
       stroke-width: 1.5;
     }
 
+    /* What is printed on the body rather than on a button. */
     .pad-drawing :global(.print) {
       opacity: 0.7;
-    }
-
-    /* What is printed on the body rather than on a button, in the body's own ink where it has
-       one. */
-    .pad-drawing :global(.print .glyph) {
-      stroke: var(--print, var(--label));
     }
 
     .pad-drawing :global(.plate) {
@@ -312,6 +294,14 @@
       transform-box: fill-box;
       transform-origin: bottom;
       transform: scaleY(var(--value, 0));
+    }
+
+    /* A DualSense's or a DualShock 4's trigger stands behind its shoulder, so its fill rises from
+       behind the shoulder, in the shoulder's shape: --value of the way from the shoulder's top to
+       the trigger's (--reach), so all of the trigger that shows fills from the first pull. */
+    .pad-drawing :global(.rise) {
+      fill: var(--lit);
+      transform: translateY(calc(var(--value, 0) * var(--reach, 0) * -1px));
     }
 
     .pad-drawing :global(.trigger .outline) {
@@ -433,24 +423,33 @@
       }
 
       .pad-drawing[data-skin] {
-        --body: Canvas;
-        --edge: CanvasText;
-        --button: Canvas;
-        --label: CanvasText;
-        --core: Canvas;
-        --surface: Canvas;
-        --print: CanvasText;
+        --bezel: Canvas;
         --light-off: Canvas;
-        --deep: Canvas;
-        --well: Canvas;
+        --player-off: Canvas;
       }
 
       .pad-drawing[data-skin] :global([data-control]) {
         --label: CanvasText;
       }
 
+      /* The lights in the system's colours too, with no glow, lit and unlit told apart by shape
+         as well: the light bar a thin line until it is lit, and a player light an outline until
+         it is lit, and then filled. */
       .pad-drawing :global(:is(.light, .player)) {
         stroke: CanvasText;
+      }
+
+      .pad-drawing:not([data-lit]) :global(.light) {
+        stroke-width: 1.5;
+      }
+
+      .pad-drawing[data-lit] :global(.light) {
+        filter: none;
+      }
+
+      .pad-drawing :global(.player.on) {
+        fill: CanvasText;
+        filter: none;
       }
 
       .pad-drawing :global(.key:not(.pressed) > :is(.cap, .dish)) {
