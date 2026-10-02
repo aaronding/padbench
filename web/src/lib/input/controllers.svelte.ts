@@ -102,9 +102,18 @@ export class Controller {
    * pushed past INPUT_TRAVEL, counted as it goes past rather than while it stays, so neither a
    * drifting stick nor one resting past it counts. Undefined until its first. Not reactive. */
   lastInput: Micros | undefined;
-  /** The control last pressed, and when, by which a press seen through the pad's other source
-   * links its two readings (see Controllers.#linkByPress). Not reactive. */
-  lastPress: { control: string; t: Micros } | undefined;
+  /** When each control was pressed lately, by which a press seen through the pad's other source
+   * links its two readings (see Controllers.#decideLink): the times within PRESSES_KEPT_US of its
+   * latest. Not reactive. */
+  readonly pressTimes: Record<string, Micros[]> = {};
+  /** When the source declared the pad, the time of the state it connected with. */
+  readonly listedAt: Micros;
+  /** The buttons its listing held, by id: those held in the state it connected with, and those
+   * the source delivered with the listing (see Controllers.input). Not reactive. */
+  readonly listedHolding: string[];
+  /** Whether the pad has changed since its source listed it: a button change or an axis row
+   * after what the listing held (see Controllers.heldBack). */
+  changed = $state(false);
   /** The latest report rate, once a second from a source that counts it. */
   rate: RateMeasurement | undefined = $state.raw();
   /** The highest rate the pad kept for two readings in a row since it connected, in Hz (see
@@ -184,6 +193,8 @@ export class Controller {
 
   constructor(info: DeviceInfo, state: DeviceState, number: number) {
     this.number = number;
+    this.listedAt = state.t;
+    this.listedHolding = state.held.map((index) => info.buttons[index].id);
     this.info = $state.raw(info);
     this.#sticks = sticksOf(info);
     this.#dpad = dpadOf(info);
@@ -399,8 +410,10 @@ export type Announcement =
       name: string | undefined;
       /** Read through XInput, which gives no name. */
       xinput: boolean;
-      /** The controller's number, shown when it is above 1. */
+      /** The controller's number, and whether its name shows it, as the screen names it as the
+       * announcement is made (see Controllers.numberOf and numbered). */
       number: number;
+      numbered: boolean;
       /** The source it came through, since a pad WebHID starts or stops reading is the same
        * pad the Gamepad API still reads. */
       source: SourceKind;
@@ -419,6 +432,25 @@ const MOTION_ANNOUNCE_MS = 2000;
 
 /** Two sources' presses of one control this close together, in microseconds, are one press. */
 const SAME_PRESS_US = 250_000;
+
+/** How much earlier than WebHID the Gamepad API can stamp one press, in microseconds: Chrome
+ * stamps its by the poll or the report that brought it, which can come out a little before the
+ * time of WebHID's event. */
+const STAMP_SLACK_US = 8_000;
+
+/** How long after a press reaches the page the link it may make is decided, in milliseconds: its
+ * window, and a poll of the Gamepad API's, however slow a frame comes, so every press of the same
+ * control within the window has reached the page by then. */
+const LINK_DECIDED_MS = SAME_PRESS_US / 1000 + 50;
+
+/** A reading keeps the press times of a control this far back from its latest, in microseconds,
+ * which covers every decision still to come. */
+const PRESSES_KEPT_US = 1_000_000;
+
+/** Whether a batch holds a button change or an axis row after `t`. */
+function changesAfter(batch: InputBatch, t: Micros): boolean {
+  return batch.buttons.some((change) => change[0] > t) || batch.axes.some((row) => row[0] > t);
+}
 
 /** Whether a reading is of a pad in a reduced report, which a switch to its full one would give
  * more: a Bluetooth Sony pad's, read through WebHID. */
@@ -456,8 +488,8 @@ export class Controllers implements InputSink {
    * object each time, so whatever follows input, such as choosing the controller it came from,
    * sees it again. */
   lastInput: { device: DeviceId; t: Micros } | undefined = $state.raw();
-  /** The pads whose Gamepad API and WebHID readings input linked, each reading to the other's,
-   * where their ids could not (see linkOf). */
+  /** The pads whose Gamepad API and WebHID readings a press linked, each reading to the other's
+   * (see #decideLink); others are linked by their ids alone (see linkOf). */
   links: Record<DeviceId, DeviceId> = $state({});
   /** What the motion check has found. */
   readonly motions = new MotionLog();
@@ -473,34 +505,47 @@ export class Controllers implements InputSink {
 
   connected(device: DeviceInfo, state: DeviceState): void {
     // The lowest number no connected pad of the same name from the same source has, so two
-    // unnamed pads, or two of one model, can be told apart within what one source shows; a pad
-    // keeps its number while it stays connected. Each source numbers its own pads, so one pad
-    // read by two sources is not "2" through the second, but two pads of one model can be
-    // numbered differently by each: numbers do not say which pad is which across sources, which
-    // linking them (the comparison view) will.
+    // unnamed pads, or two of one model, can be told apart within what one source shows. A
+    // reading keeps it while it stays connected, but its name shows it less the readings held
+    // back below it, which take no number (see numberOf): a pad's shown number counts the
+    // readings of its name shown before it, so it moves as one of those shows or waits. Each
+    // source numbers its own pads, so one pad read by two sources is not "2" through the second,
+    // but two pads of one model can be numbered differently by each: numbers do not say which pad
+    // is which across sources, which linking them (the comparison view) will.
     const taken = this.devices.filter((c) => sameName(c.info, device)).map((c) => c.number);
     let number = 1;
     while (taken.includes(number)) number++;
     const controller = new Controller(device, state, number);
-    // A pad its ids linked stays linked when another of its model comes, whose ids it then
-    // shares.
-    const same = this.#sameIds(controller);
-    if (same?.hid.length === 1 && same.polled.length === 1) {
-      const [hid, polled] = [same.hid[0].info.id, same.polled[0].info.id];
-      this.links[hid] ??= polled;
-      this.links[polled] ??= hid;
-    }
     this.#byId.set(device.id, controller);
     this.devices.push(controller);
+    // Every reading's coming is announced, by its source: as Chrome lists pads, nothing yet says
+    // which will be held back, and one held back now may be a pad that shows once it is used.
     this.#announce('connected', controller);
   }
 
-  /** Whether a controller's name needs its number to tell it from another connected one. */
+  /** Whether a controller's name needs its number to tell it from another connected one shown. */
   numbered(controller: Controller): boolean {
     return (
-      controller.number > 1 ||
-      this.devices.some((c) => c !== controller && sameName(c.info, controller.info))
+      this.numberOf(controller) > 1 ||
+      this.devices.some(
+        (c) => c !== controller && sameName(c.info, controller.info) && !this.heldBack(c)
+      )
     );
+  }
+
+  /** The number a controller's name shows: its own, less one for each reading of its name below
+   * it that waits unseen (see heldBack), so it counts the readings of its name shown before it. A
+   * pad the browser listed after the Bluetooth device Windows keeps for it is not "2" while it
+   * shows alone, and an untouched pad that shows once it is used moves the next one's up. */
+  numberOf(controller: Controller): number {
+    const below = this.devices.filter(
+      (c) =>
+        c !== controller &&
+        c.number < controller.number &&
+        sameName(c.info, controller.info) &&
+        this.heldBack(c)
+    );
+    return controller.number - below.length;
   }
 
   /** The connected readings that could be the same pad as `controller` through either source, the
@@ -517,9 +562,9 @@ export class Controllers implements InputSink {
   }
 
   /** The same pad through its other source (docs/plan.md, WebHID: opt-in, pad by pad): linked by
-   * vendor and product id while one connected pad in each source has them, and otherwise, or
-   * where a press shows the ids wrong, by a press seen through both (see #linkByPress), for as
-   * long as both stay connected. */
+   * a press seen through both (see #decideLink), for as long as both stay connected; failing
+   * such a press, by vendor and product id, while the two are the only connected readings with
+   * them, one in each source. */
   linkOf(controller: Controller): Controller | undefined {
     const linked = this.links[controller.info.id];
     if (linked !== undefined) return this.#byId.get(linked);
@@ -528,11 +573,24 @@ export class Controllers implements InputSink {
     return controller.info.source === 'webhid' ? same.polled[0] : same.hid[0];
   }
 
-  /** Whether another pad shares `controller`'s ids, so its readings wait for a press to link them:
-   * two of one model, such as two DualSenses. */
+  /** Whether another reading shares `controller`'s ids through the same source, so its readings
+   * wait for a press to link them: two of one model, such as two DualSenses, or a pad beside the
+   * Bluetooth device Windows keeps for it. */
   matchesOthers(controller: Controller): boolean {
     const same = this.#sameIds(controller);
     return same !== undefined && (same.hid.length > 1 || same.polled.length > 1);
+  }
+
+  /** Whether another pad in use shares `controller`'s ids: as matchesOthers, less a Gamepad API
+   * reading that has not changed since it was listed while another with its ids has, which the
+   * player does not see as a pad of its own (see heldBack). */
+  matchesOthersInUse(controller: Controller): boolean {
+    const same = this.#sameIds(controller);
+    if (!same) return false;
+    const inUse = same.polled.filter(
+      (c) => c.changed || !same.polled.some((other) => other !== c && other.changed)
+    );
+    return same.hid.length > 1 || inUse.length > 1;
   }
 
   /** Whether a press on `controller` could link it: no link yet, and a reading through its other
@@ -545,11 +603,23 @@ export class Controllers implements InputSink {
     return other.some((c) => this.links[c.info.id] === undefined);
   }
 
-  /** Whether a WebHID reading waits, unseen, for its Gamepad API reading: one whose ids a pad the
-   * Gamepad API reads has, not yet linked to it, so the pad never shows twice. */
+  /** Whether a reading waits unseen, so a pad never shows twice. Never a linked one, nor one with
+   * no ids. A WebHID reading waits for its Gamepad API reading: one whose ids a pad the Gamepad
+   * API reads has, not yet linked. A Gamepad API reading waits while it has not changed since the
+   * browser listed it and another reading with its ids, through either source, has: the
+   * Bluetooth device Windows keeps for a pad now on its cable never changes, and an untouched
+   * second pad of the model shows once it is used. A reading that waits itself holds none back:
+   * a pad WebHID reads, whose press has just listed it beside another pad with its ids, would
+   * otherwise go unseen through both sources until its Gamepad API reading changed. */
   heldBack(controller: Controller): boolean {
-    if (controller.info.source !== 'webhid' || this.linkOf(controller)) return false;
-    return (this.#sameIds(controller)?.polled.length ?? 0) > 0;
+    if (this.linkOf(controller)) return false;
+    const same = this.#sameIds(controller);
+    if (!same) return false;
+    if (controller.info.source === 'webhid') return same.polled.some((c) => !this.linkOf(c));
+    if (controller.changed) return false;
+    return [...same.polled, ...same.hid].some(
+      (c) => c !== controller && c.changed && !this.heldBack(c)
+    );
   }
 
   /** The same pad through its other source, for the comparison: its link, once WebHID decodes it
@@ -563,30 +633,59 @@ export class Controllers implements InputSink {
     return twin;
   }
 
-  /** Links a reading to the same pad's through its other source by a press of `control` at `t`:
-   * the same control pressed through exactly one reading with its ids through the other source
-   * within SAME_PRESS_US, and through no other reading with them through its own, so two pads
-   * used at once are never taken for one. A control, rather than any input, so a stick resting at
-   * the edge of its travel on another pad cannot spoil it, and the window the comparison's, since
-   * the Gamepad API can see a press well after WebHID does. A press that clear outweighs ids, so
-   * it also mends a link the ids made between two pads, as when one pad was approved for WebHID
-   * while the Gamepad API listed only the other. Either reading's press can come second, so each
-   * one checks. */
+  /** Keeps a press of `control` at `t` through a reading with ids, and decides whether it links
+   * the reading once every press that could pair with it has reached the page (see
+   * #decideLink). */
   #linkByPress(controller: Controller, control: string, t: Micros): void {
-    controller.lastPress = { control, t };
+    if (!this.#sameIds(controller)) return;
+    const times = (controller.pressTimes[control] ??= []);
+    times.push(t);
+    while (times[0] < t - PRESSES_KEPT_US) times.shift();
+    setTimeout(() => this.#decideLink(controller, control, t), LINK_DECIDED_MS);
+  }
+
+  /** Links two readings of one pad by a press of `control` at `t`: the same control pressed
+   * through exactly one Gamepad API reading and exactly one WebHID reading with the ids of the
+   * reading it came through, and through no other reading with them. Decided once the window has
+   * passed, so a press through two pads at once links neither, whichever the browser read first.
+   * A control, rather than any input, so a stick resting at the edge of its travel on another pad
+   * cannot spoil it. The window opens one way between the sources, since the Gamepad API can see
+   * a press well after WebHID does, but not before it, past a few milliseconds of stamping: so a
+   * pad's press through the Gamepad API never pairs with another pad's through WebHID that came
+   * well after it. Each press through either reading decides, so one that reaches the page late
+   * still links.
+   *
+   * What the listing delivered, on a Gamepad API reading that has not changed since, is no press
+   * of its own: it may be the PS button the Bluetooth device Windows keeps was listed holding, so
+   * the press links nothing. A press records its link even where the ids link the two already,
+   * and the link lasts while both stay connected: a later press never moves it, whatever other
+   * pads of the model come, so a press one reading missed cannot take it to another pad. */
+  #decideLink(controller: Controller, control: string, t: Micros): void {
+    if (this.#byId.get(controller.info.id) !== controller) return;
     const same = this.#sameIds(controller);
     if (!same) return;
-    const pressed = (c: Controller) =>
-      c.lastPress?.control === control && Math.abs(c.lastPress.t - t) <= SAME_PRESS_US;
-    const [own, other] =
-      controller.info.source === 'webhid' ? [same.hid, same.polled] : [same.polled, same.hid];
-    if (own.some((c) => c !== controller && pressed(c))) return;
-    const found = other.filter(pressed);
-    if (found.length !== 1 || this.linkOf(controller) === found[0]) return;
-    this.#unlink(controller.info.id);
-    this.#unlink(found[0].info.id);
-    this.links[controller.info.id] = found[0].info.id;
-    this.links[found[0].info.id] = controller.info.id;
+    const deciding = controller.info.source;
+    /** When a press of the control through `kind` is this press: either side of it through the
+     * deciding reading's source, and across the sources only where the Gamepad API's comes after
+     * WebHID's, or a moment before. */
+    const near = (kind: SourceKind): [Micros, Micros] => {
+      if (kind === deciding) return [t - SAME_PRESS_US, t + SAME_PRESS_US];
+      return kind === 'webhid'
+        ? [t - SAME_PRESS_US, t + STAMP_SLACK_US]
+        : [t - STAMP_SLACK_US, t + SAME_PRESS_US];
+    };
+    const pressesNear = (c: Controller) => {
+      const [from, to] = near(c.info.source);
+      return (c.pressTimes[control] ?? []).filter((at) => at >= from && at <= to);
+    };
+    const polled = same.polled.filter((c) => pressesNear(c).length > 0);
+    const hid = same.hid.filter((c) => pressesNear(c).length > 0);
+    if (polled.length !== 1 || hid.length !== 1) return;
+    const [a, b] = [polled[0], hid[0]];
+    if (!a.changed && pressesNear(a).every((at) => at <= a.listedAt + 1)) return;
+    if (this.links[a.info.id] !== undefined || this.links[b.info.id] !== undefined) return;
+    this.links[a.info.id] = b.info.id;
+    this.links[b.info.id] = a.info.id;
   }
 
   /** Forgets the link a reading has, from both its ends. */
@@ -681,6 +780,8 @@ export class Controllers implements InputSink {
     if (this.announcements.length > ANNOUNCEMENTS_KEPT) this.announcements.shift();
   }
 
+  /** Says a controller came or went, by the name the screen gives it now, so call it while the
+   * controller is still among `devices`. */
   #announce(kind: 'connected' | 'disconnected', controller: Controller): void {
     const { name, reported } = controller.info;
     const xinput = reported?.xinput === true;
@@ -689,7 +790,8 @@ export class Controllers implements InputSink {
       kind,
       name,
       xinput,
-      number: controller.number,
+      number: this.numberOf(controller),
+      numbered: this.numbered(controller),
       source: controller.info.source,
       keyboard: controller.info.keyboard === true
     });
@@ -731,6 +833,7 @@ export class Controllers implements InputSink {
       if (buttons[i + 1]?.[0] !== t) controller.settle();
       if (value !== 1) continue;
       pressedAt = t;
+      if (t <= controller.listedAt + 1) controller.listedHolding.push(id);
       this.#linkByPress(controller, id, t);
       this.#pair(controller, id, t);
       if (controller.secret.press(controller.info.buttons[index].id, t)) {
@@ -738,6 +841,11 @@ export class Controllers implements InputSink {
       }
     }
     controller.changeCount = batch.firstChange + batch.buttons.length;
+    // The Gamepad API source declares a pad at rest just before its listing, and delivers what the
+    // listing held a microsecond later, as changes, so only what comes after that is a change.
+    if (!controller.changed && changesAfter(batch, controller.listedAt + 1)) {
+      controller.changed = true;
+    }
     controller.takeRows(batch.axes);
     // A press is input too, the latest of it or the rows'.
     if (pressedAt !== undefined && pressedAt > (controller.lastInput ?? -Infinity)) {
@@ -749,9 +857,15 @@ export class Controllers implements InputSink {
     controller.takeExtras(batch);
     this.#time(controller, batch);
     controller.motions.facingLeft = this.motions.facingLeft;
-    // A motion is found once, through a pad's WebHID reading where the Gamepad API reads it too.
-    const twin = controller.info.source === 'gamepad' ? this.twinOf(controller) : undefined;
-    for (const find of controller.motions.flush()) if (!twin) this.#found(controller, find);
+    // A motion is found once: through a pad's WebHID reading where the Gamepad API reads it too,
+    // and never through a reading held back, whose pad shows through another.
+    const finds = controller.motions.flush();
+    if (finds.length > 0) {
+      const twin = controller.info.source === 'gamepad' ? this.twinOf(controller) : undefined;
+      if (!twin && !this.heldBack(controller)) {
+        for (const find of finds) this.#found(controller, find);
+      }
+    }
     for (const report of batch.reports ?? []) {
       controller.reports.set(report.id, report);
       controller.recorder?.(report);
@@ -792,10 +906,11 @@ export class Controllers implements InputSink {
     void t;
     const controller = this.#byId.get(device);
     if (!controller) return;
+    // Named as the screen names it up to now, before it goes.
+    this.#announce('disconnected', controller);
     this.#byId.delete(device);
     this.devices = this.devices.filter((c) => c !== controller);
     this.#unlink(device);
-    this.#announce('disconnected', controller);
   }
 
   status(kind: SourceKind, status: SourceStatus): void {

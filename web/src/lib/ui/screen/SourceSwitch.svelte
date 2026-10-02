@@ -1,11 +1,14 @@
 <!--
   "Gamepad API | WebHID", first in the chosen pad's tools (docs/plan.md, Pad tools, and WebHID:
-  opt-in, pad by pad): the source the pad is read through, remembered per device key. WebHID on a
-  pad not yet approved opens the browser's picker from that click, for its model alone; on a pad
-  whose ids another pad shares, it asks for a press on this one, said in words beside it, which
-  links its two readings. Where the browser has no WebHID, WebHID opens a dialog that says what it
-  measures and where it runs. The segments keep their words at every width, since they name the
-  sources the Sources dialog explains.
+  opt-in, pad by pad): the source the pad is read through, kept for the pad this visit and
+  remembered per device key as the source a pad of its model starts in. WebHID on a pad not yet
+  approved opens the browser's picker from that click, for its model alone; on a pad whose ids
+  another pad shares, it asks for a press on this one, said in words beside it, which links its two
+  readings, and once asked, it opens the picker again, which may have approved the other pad;
+  Gamepad API, while it asks, ends the request.
+  Where the browser has no WebHID, WebHID opens a dialog that says what it measures and where it
+  runs. The segments keep their words at every width, since they name the sources the Sources
+  dialog explains.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
@@ -33,6 +36,13 @@
 
   /** Whether this pad waits for a press to link its two readings. */
   const linking = $derived(screen.linking === info.id);
+  /** Whether another pad in use shares its ids, which the request names; otherwise the only
+   * other reading is one the player never sees, as the Bluetooth device Windows keeps for a pad
+   * on its cable. */
+  const others = $derived.by(() => {
+    const controller = controllers.devices.find((c) => c.info.id === info.id);
+    return controller !== undefined && controllers.matchesOthersInUse(controller);
+  });
 
   // The picker opens only from a click, so it is asked for before anything else.
   function webhid(): void {
@@ -41,8 +51,10 @@
     else openDialog('webhid');
   }
 
+  // A pad asked for a press shows through the Gamepad API already, and choosing it there ends
+  // the request.
   function gamepad(): void {
-    if (info.source !== 'gamepad') chooseGamepad(ways, info);
+    if (info.source !== 'gamepad' || linking) chooseGamepad(ways, info);
   }
 </script>
 
@@ -73,7 +85,9 @@
 </div>
 <!-- Said aloud as it changes, and shown, since a tooltip shows on neither a tap nor a key
      press. -->
-<span class="press" id="{id}-press" role="status">{linking ? m.pad_source_press() : ''}</span>
+<span class="press" id="{id}-press" role="status"
+  >{linking ? (others ? m.pad_source_press() : m.pad_source_press_alone()) : ''}</span
+>
 
 <style>
   @layer components {
@@ -104,8 +118,10 @@
       color: var(--accent-text);
     }
 
+    /* Empty, it takes no room, yet stays a live region screen readers know, so they hear what it
+       says once it speaks. */
     .press:empty {
-      display: none;
+      position: absolute;
     }
   }
 </style>

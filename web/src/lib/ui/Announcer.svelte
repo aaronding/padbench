@@ -1,8 +1,9 @@
 <!--
-  What screen readers are told as it happens: controllers connecting and disconnecting, the
-  debugging details shown or hidden, and now and then a motion the motion check found. Announcing every press would drown the reader, so presses
-  are not; the Buttons list says what is held. Each announcement is its own element, so one that
-  reads like the last is still announced.
+  What screen readers are told as it happens: controllers connecting and disconnecting, each by
+  the name the screen gave it then, the debugging details shown or hidden, and now and then a
+  motion the motion check found. Announcing every press would drown the reader, so presses are
+  not; the Buttons list says what is held. Each announcement is its own element, so one that reads
+  like the last is still announced.
 -->
 <script lang="ts">
   import { getControllers, type Announcement } from '$lib/input/controllers.svelte';
@@ -36,8 +37,8 @@
       }
       case 'connected':
       case 'disconnected': {
-        const { name, xinput, number, source, keyboard } = announcement;
-        const shown = title(name, xinput, number, number > 1, keyboard);
+        const { name, xinput, number, numbered, source, keyboard } = announcement;
+        const shown = title(name, xinput, number, numbered, keyboard);
         if (source === 'webhid') {
           return announcement.kind === 'connected'
             ? m.controller_connected_webhid({ name: shown })

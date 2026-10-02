@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DeviceInfo, DeviceState } from '$lib/input/contract';
 import { Controller, Controllers } from '$lib/input/controllers.svelte';
 import { ModelList, NONE } from '$lib/model/models';
@@ -141,7 +141,7 @@ describe('Screen, each pad’s source', () => {
     const controllers = readings();
     const screen = new Screen();
     expect(ids(screen.shownOf(controllers))).toEqual(['webhid:0', 'keyboard:1']);
-    screen.setSource({ key: '054c:0ce6' }, 'gamepad', memory());
+    screen.setSource(controllers.devices[1].info, 'gamepad', controllers, memory());
     expect(ids(screen.shownOf(controllers))).toEqual(['gamepad:0', 'keyboard:1']);
   });
 
@@ -154,22 +154,27 @@ describe('Screen, each pad’s source', () => {
     expect(ids(new Screen().shownOf(controllers))).toEqual(['webhid:0']);
   });
 
-  it('holds back a WebHID reading until its Gamepad API reading is linked to it', () => {
+  it('holds back the WebHID readings of two pads of a model until a press links each', () => {
     const controllers = readings();
     const pad = { key: '054c:0ce6', vendor: 0x054c, product: 0x0ce6 };
     controllers.connected(device('gamepad:1', pad).info, state);
     controllers.connected(device('webhid:1', { ...pad, source: 'webhid' }).info, state);
-    expect(ids(new Screen().shownOf(controllers))).toEqual(['webhid:0', 'keyboard:1', 'gamepad:1']);
+    expect(ids(new Screen().shownOf(controllers))).toEqual([
+      'gamepad:0',
+      'keyboard:1',
+      'gamepad:1'
+    ]);
   });
 
   it('is remembered per device key in this browser, and forgets the old view', () => {
     const storage = memory({ 'padbench.view': 'advanced' });
-    new Screen().setSource({ key: '054c:0ce6' }, 'gamepad', storage);
+    new Screen().setSource({ id: 'gamepad:0', key: '054c:0ce6' }, 'gamepad', undefined, storage);
     expect(JSON.parse(storage.map.get(SOURCES_KEY) ?? '')).toEqual({ '054c:0ce6': 'gamepad' });
     const again = new Screen();
     again.restore(storage);
-    expect(again.sourceOf({ key: '054c:0ce6' })).toBe('gamepad');
-    expect(again.sourceOf({ key: '057e:2009' })).toBe('webhid');
+    // A pad of that model starts in it, on the next visit.
+    expect(again.sourceOf({ id: 'gamepad:3', key: '054c:0ce6' })).toBe('gamepad');
+    expect(again.sourceOf({ id: 'gamepad:4', key: '057e:2009' })).toBe('webhid');
     expect(storage.map.has('padbench.view')).toBe(false);
     expect(readSources('{"a":"gamepad","b":"advanced","c":3}')).toEqual({ a: 'gamepad' });
   });
@@ -181,12 +186,204 @@ describe('Screen, each pad’s source', () => {
     // A keyboard just switched on is chosen first; the pad is chosen by hand.
     screen.sync(controllers.devices, screen.shownOf(controllers), linkOf);
     screen.choose('webhid:0');
-    screen.setSource({ key: '054c:0ce6' }, 'gamepad', memory());
+    screen.setSource(controllers.devices[1].info, 'gamepad', controllers, memory());
     screen.sync(controllers.devices, screen.shownOf(controllers), linkOf);
     expect(screen.chosen).toBe('gamepad:0');
-    screen.setSource({ key: '054c:0ce6' }, 'webhid', memory());
+    screen.setSource(controllers.devices[0].info, 'webhid', controllers, memory());
     screen.sync(controllers.devices, screen.shownOf(controllers), linkOf);
     expect(screen.chosen).toBe('webhid:0');
+  });
+});
+
+// Two pads of one model, as two DualSenses, each read through both sources once a press links
+// its readings (docs/plan.md, WebHID: opt-in, pad by pad).
+describe('Screen, two pads of one model', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const state: DeviceState = { t: 0, held: [], axes: [], changeCount: 0 };
+  const pad = { key: '054c:0ce6', vendor: 0x054c, product: 0x0ce6 };
+  const ids = (shown: readonly Controller[]) => shown.map((c) => c.info.id);
+  /** Connects readings of the model, as listed by their sources at `t`. */
+  function connect(controllers: Controllers, readingIds: string[], t = 0): void {
+    for (const id of readingIds) {
+      const source = id.startsWith('webhid') ? 'webhid' : 'gamepad';
+      controllers.connected(device(id, { ...pad, source }).info, { ...state, t });
+    }
+  }
+  /** Presses ✕ through each reading at `t`, and lets every press's window pass. */
+  function press(controllers: Controllers, readingIds: string[], t: number): void {
+    for (const device of readingIds) {
+      controllers.input({ device, firstChange: 0, buttons: [[t, 0, 1]], axes: [] });
+    }
+    vi.runAllTimers();
+  }
+  const byId = (controllers: Controllers, id: string) =>
+    controllers.devices.find((c) => c.info.id === id)!;
+
+  it('keeps each pad’s source for the visit, and the key the one last chosen', () => {
+    const controllers = new Controllers();
+    connect(controllers, ['gamepad:0', 'gamepad:1', 'webhid:0', 'webhid:1']);
+    press(controllers, ['webhid:0', 'gamepad:0'], 1_000_000);
+    press(controllers, ['webhid:1', 'gamepad:1'], 2_000_000);
+    const screen = new Screen();
+    const storage = memory();
+    expect(ids(screen.shownOf(controllers))).toEqual(['webhid:0', 'webhid:1']);
+
+    // The Gamepad API on the second leaves the first in WebHID, and the key remembers it.
+    screen.setSource(byId(controllers, 'webhid:1').info, 'gamepad', controllers, storage);
+    expect(ids(screen.shownOf(controllers))).toEqual(['gamepad:1', 'webhid:0']);
+    expect(JSON.parse(storage.map.get(SOURCES_KEY)!)).toEqual({ '054c:0ce6': 'gamepad' });
+    // WebHID on the second again, then the Gamepad API on the first: each keeps its own.
+    screen.setSource(byId(controllers, 'gamepad:1').info, 'webhid', controllers, storage);
+    expect(ids(screen.shownOf(controllers))).toEqual(['webhid:0', 'webhid:1']);
+    screen.setSource(byId(controllers, 'webhid:0').info, 'gamepad', controllers, storage);
+    expect(ids(screen.shownOf(controllers))).toEqual(['gamepad:0', 'webhid:1']);
+
+    // A WebHID reading that comes back under a new id keeps its pad's source, by the link.
+    controllers.disconnected('webhid:1', 3_000_000);
+    connect(controllers, ['webhid:2'], 3_500_000);
+    press(controllers, ['webhid:2', 'gamepad:1'], 4_000_000);
+    expect(ids(screen.shownOf(controllers))).toEqual(['gamepad:0', 'webhid:2']);
+    // A third pad of the model starts in the one last chosen.
+    connect(controllers, ['gamepad:3', 'webhid:3'], 5_000_000);
+    press(controllers, ['webhid:3', 'gamepad:3'], 6_000_000);
+    expect(ids(screen.shownOf(controllers))).toEqual(['gamepad:0', 'webhid:2', 'gamepad:3']);
+  });
+
+  it('shows each of two pads once when one is read through WebHID', () => {
+    const controllers = new Controllers();
+    // Pad A, approved on an earlier visit, then both pads listed at once by a press on B.
+    connect(controllers, ['webhid:0']);
+    connect(controllers, ['gamepad:0', 'gamepad:1'], 999_999);
+    controllers.input({
+      device: 'gamepad:0',
+      firstChange: 0,
+      buttons: [[1_000_000, 0, 1]],
+      axes: []
+    });
+    controllers.input({
+      device: 'gamepad:0',
+      firstChange: 1,
+      buttons: [[1_100_000, 0, 0]],
+      axes: []
+    });
+    vi.runAllTimers();
+    // B shows; A, untouched, waits unseen through both sources.
+    const screen = new Screen();
+    expect(ids(screen.shownOf(controllers))).toEqual(['gamepad:0']);
+    // Used, A shows once, through WebHID, in the place its first reading came.
+    press(controllers, ['webhid:0', 'gamepad:1'], 2_000_000);
+    expect(ids(screen.shownOf(controllers))).toEqual(['webhid:0', 'gamepad:0']);
+  });
+
+  it('ends the press asked for once no WebHID reading of its ids waits unlinked', () => {
+    const controllers = new Controllers();
+    connect(controllers, ['gamepad:0', 'gamepad:1']);
+    const screen = new Screen();
+    const sync = () =>
+      screen.sync(
+        controllers.devices,
+        screen.shownOf(controllers),
+        (c) => controllers.linkOf(c),
+        (c) => controllers.awaitsPress(c)
+      );
+    // Asked on the second pad, while the WebHID reading the picker approved is still to come.
+    screen.askForPress('gamepad:1');
+    sync();
+    expect(screen.linking).toBe('gamepad:1');
+    // The picker approved the first pad: a press on the second links nothing, and it still asks.
+    connect(controllers, ['webhid:0'], 500_000);
+    sync();
+    press(controllers, ['gamepad:1'], 1_000_000);
+    sync();
+    expect(screen.linking).toBe('gamepad:1');
+    // A press on the first links its readings, which leaves nothing for the second.
+    press(controllers, ['webhid:0', 'gamepad:0'], 2_000_000);
+    sync();
+    expect(screen.linking).toBeUndefined();
+  });
+
+  it('ends the press asked for once a short wait brings no WebHID reading to link', () => {
+    const controllers = new Controllers();
+    connect(controllers, ['gamepad:0', 'gamepad:1', 'webhid:0']);
+    press(controllers, ['webhid:0', 'gamepad:0'], 1_000_000);
+    const screen = new Screen();
+    const sync = () =>
+      screen.sync(
+        controllers.devices,
+        screen.shownOf(controllers),
+        (c) => controllers.linkOf(c),
+        (c) => controllers.awaitsPress(c)
+      );
+    // WebHID on the second pad, and the picker approved the first again, whose readings are
+    // linked already: nothing comes to link, so the request ends two seconds after it was asked.
+    screen.askForPress('gamepad:1');
+    sync();
+    vi.advanceTimersByTime(1_999);
+    sync();
+    expect(screen.linking).toBe('gamepad:1');
+    vi.advanceTimersByTime(1);
+    sync();
+    expect(screen.linking).toBeUndefined();
+  });
+
+  it('ends the press asked for when the Gamepad API is chosen on the pad instead', () => {
+    const controllers = new Controllers();
+    connect(controllers, ['gamepad:0', 'gamepad:1', 'webhid:0']);
+    const screen = new Screen();
+    const storage = memory();
+    // The picker approved a pad whose WebHID reading waits for its press.
+    screen.setSource(byId(controllers, 'gamepad:1').info, 'webhid', controllers, storage);
+    screen.askForPress('gamepad:1');
+    screen.sync(
+      controllers.devices,
+      screen.shownOf(controllers),
+      (c) => controllers.linkOf(c),
+      (c) => controllers.awaitsPress(c)
+    );
+    expect(screen.linking).toBe('gamepad:1');
+    // The Gamepad API instead: the request ends, and the pad stays there once a press links it.
+    screen.setSource(byId(controllers, 'gamepad:1').info, 'gamepad', controllers, storage);
+    expect(screen.linking).toBeUndefined();
+    press(controllers, ['webhid:0', 'gamepad:1'], 1_000_000);
+    expect(controllers.links['gamepad:1']).toBe('webhid:0');
+    expect(ids(screen.shownOf(controllers))).toEqual(['gamepad:1']);
+  });
+
+  it('chooses the pad, not the Bluetooth device Windows keeps, when one poll lists both', () => {
+    const controllers = new Controllers();
+    const buttons: DeviceInfo['buttons'] = [
+      { id: 'south', raw: 'B0' },
+      { id: 'guide', raw: 'B16' }
+    ];
+    const screen = new Screen();
+    const sync = () =>
+      screen.sync(
+        controllers.devices,
+        screen.shownOf(controllers),
+        (c) => controllers.linkOf(c),
+        (c) => controllers.awaitsPress(c)
+      );
+    // The pad, approved for WebHID on an earlier visit, read as the page loads.
+    controllers.connected(device('webhid:0', { ...pad, source: 'webhid', buttons }).info, state);
+    sync();
+    expect(screen.chosen).toBe('webhid:0');
+    // ✕ on it lists, in one poll, the Bluetooth device holding PS, and the pad holding ✕.
+    controllers.input({ device: 'webhid:0', firstChange: 0, buttons: [[980_000, 0, 1]], axes: [] });
+    for (const [id, held] of [
+      ['gamepad:0', 1],
+      ['gamepad:1', 0]
+    ] as const) {
+      controllers.connected(device(id, { ...pad, buttons }).info, { ...state, t: 999_999 });
+      controllers.input({ device: id, firstChange: 0, buttons: [[1_000_000, held, 1]], axes: [] });
+    }
+    sync();
+    expect(screen.chosen).toBe('gamepad:1');
   });
 });
 
