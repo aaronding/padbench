@@ -8,6 +8,8 @@
   import Pad from './Pad.svelte';
   import { FIGHT_PADS, PADS } from './pads';
   import RetroPad from './RetroPad.svelte';
+  import SonyPad from './SonyPad.svelte';
+  import type { Skin } from './sony';
 
   // The controller drawing. It is built once; live input only changes it through the DOM, never by
   // rebuilding it:
@@ -26,19 +28,23 @@
   // to right: a controller's left stick is on the left in every language.
   //
   // `paddles` lists the back buttons or paddles the device has, which a pad or a fight pad draws.
+  // `skin` draws a DualSense or a DualShock 4 as itself, in its own colours, whatever the layout.
   let {
     layout,
     labels,
-    paddles = []
-  }: { layout: Layout; labels: LabelSet; paddles?: readonly Paddle[] } = $props();
+    paddles = [],
+    skin
+  }: { layout: Layout; labels: LabelSet; paddles?: readonly Paddle[]; skin?: Skin } = $props();
 
-  const viewBox = $derived(viewBoxOf(layout).join(' '));
+  const viewBox = $derived(viewBoxOf(layout, skin).join(' '));
 </script>
 
 <!-- The frame is a size container, so the drawing adapts to its own width, not the window's. -->
 <div class="pad-frame">
-  <svg class="pad-drawing" {viewBox} aria-hidden="true" data-layout={layout}>
-    {#if layout === 'pad'}
+  <svg class="pad-drawing" {viewBox} aria-hidden="true" data-layout={layout} data-skin={skin}>
+    {#if skin}
+      <SonyPad {skin} />
+    {:else if layout === 'pad'}
       <Pad pad={PADS[labels]} {labels} {paddles} />
     {:else if layout === 'fight-pad'}
       <Pad pad={FIGHT_PADS[labels]} {labels} {paddles} />
@@ -85,10 +91,91 @@
       stroke-linecap: round;
     }
 
+    /* A DualSense or a DualShock 4 drawn as itself keeps its pad's own colours in light and dark
+       alike, as the pad does, and only its edge follows the mode, to set it off the page. */
+    .pad-drawing[data-skin] {
+      --button: var(--sony-part);
+      --label: var(--sony-ink);
+      --deep: color-mix(in oklab, var(--sony-part), black 55%);
+    }
+
+    .pad-drawing[data-skin='dualsense'] {
+      --body: var(--dualsense-white);
+      --edge: var(--dualsense-edge);
+      --core: var(--dualsense-black);
+      --surface: var(--dualsense-white);
+      --print: color-mix(in oklab, var(--dualsense-black), var(--dualsense-white) 35%);
+      --light-off: color-mix(in oklab, var(--dualsense-white), var(--dualsense-edge) 35%);
+    }
+
+    .pad-drawing[data-skin='dualshock-4'] {
+      --body: var(--dualshock-black);
+      --edge: var(--dualshock-edge);
+      --core: var(--dualshock-black);
+      --surface: color-mix(in oklab, var(--dualshock-black), var(--sony-ink) 5%);
+      --print: var(--sony-ink);
+      --light-off: color-mix(in oklab, var(--dualshock-black), var(--sony-ink) 22%);
+      --well: var(--deep);
+    }
+
+    /* The DualShock 4's face buttons carry their symbols in their colours. */
+    .pad-drawing[data-skin='dualshock-4'] :global([data-control='north']) {
+      --label: var(--ps-triangle);
+    }
+
+    .pad-drawing[data-skin='dualshock-4'] :global([data-control='east']) {
+      --label: var(--ps-circle);
+    }
+
+    .pad-drawing[data-skin='dualshock-4'] :global([data-control='south']) {
+      --label: var(--ps-cross);
+    }
+
+    .pad-drawing[data-skin='dualshock-4'] :global([data-control='west']) {
+      --label: var(--ps-square);
+    }
+
     .pad-drawing :global(.body) {
       fill: var(--body);
       stroke: var(--edge);
       stroke-width: 2;
+    }
+
+    .pad-drawing :global(.core) {
+      fill: var(--core);
+    }
+
+    .pad-drawing[data-skin] :global(.shadow) {
+      fill: black;
+    }
+
+    .pad-drawing[data-skin] :global(.stick > .well) {
+      fill: var(--deep);
+    }
+
+    .pad-drawing :global(.cap.surface) {
+      fill: var(--surface);
+    }
+
+    /* What sits on the DualSense's black core is set in it, not in the white shell. */
+    .pad-drawing :global(.on-core .socket) {
+      fill: var(--deep);
+    }
+
+    /* The light bar and the player lights, unlit until the light test sets them. */
+    .pad-drawing :global(.light) {
+      fill: none;
+      stroke: var(--light-off);
+      stroke-width: 5;
+      stroke-linecap: round;
+    }
+
+    .pad-drawing :global(.player) {
+      fill: var(--light-off);
+    }
+
+    .pad-drawing :global(.hole) {
+      fill: var(--deep);
     }
 
     .pad-drawing :global(.shadow) {
@@ -122,6 +209,12 @@
 
     .pad-drawing :global(.print) {
       opacity: 0.7;
+    }
+
+    /* What is printed on the body rather than on a button, in the body's own ink where it has
+       one. */
+    .pad-drawing :global(.print .glyph) {
+      stroke: var(--print, var(--label));
     }
 
     .pad-drawing :global(.plate) {
@@ -311,6 +404,27 @@
         --direction: Canvas;
         --direction-label: CanvasText;
         --well: Canvas;
+      }
+
+      .pad-drawing[data-skin] {
+        --body: Canvas;
+        --edge: CanvasText;
+        --button: Canvas;
+        --label: CanvasText;
+        --core: Canvas;
+        --surface: Canvas;
+        --print: CanvasText;
+        --light-off: Canvas;
+        --deep: Canvas;
+        --well: Canvas;
+      }
+
+      .pad-drawing[data-skin] :global([data-control]) {
+        --label: CanvasText;
+      }
+
+      .pad-drawing :global(:is(.light, .player)) {
+        stroke: CanvasText;
       }
 
       .pad-drawing :global(.key:not(.pressed) > :is(.cap, .dish)) {

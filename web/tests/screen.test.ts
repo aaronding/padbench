@@ -16,6 +16,8 @@ interface FakePads {
 type Fakes = { fakePads: FakePads };
 
 const DUALSENSE = 'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)';
+/** A PlayStation pad that is not drawn as itself, so its layout is chosen as any pad's is. */
+const EDGE = 'DualSense Edge Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0df2)';
 const XBOX = 'Xbox 360 Controller (XInput STANDARD GAMEPAD)';
 /** A pad with ids no list or record knows. */
 const UNKNOWN = 'USB Gamepad (STANDARD GAMEPAD Vendor: abcd Product: 1234)';
@@ -256,7 +258,7 @@ test('All draws every controller at once, with no details, and a caption goes ba
 test('the layout and labels chosen for a pad draw it so, and are kept for it', async ({ page }) => {
   await fakeGamepads(page);
   await page.goto('/');
-  await connect(page, [DUALSENSE]);
+  await connect(page, [EDGE]);
   const drawing = page.locator('.stage .pad-drawing');
   await expect(drawing).toHaveAttribute('data-layout', 'pad');
   await expect(page.locator('tr[data-control="south"] .label')).toHaveText('✕');
@@ -291,7 +293,7 @@ test('the layout and labels chosen for a pad draw it so, and are kept for it', a
 
   // Kept for this pad.
   await page.reload();
-  await connect(page, [DUALSENSE]);
+  await connect(page, [EDGE]);
   await expect(drawing).toHaveAttribute('data-layout', 'arcade');
   await expect(page.locator('tr[data-control="south"] .label')).toHaveText('A');
 });
@@ -327,7 +329,7 @@ test('the stick circles flank a wide stage, and sit below the drawing on a tall 
 
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('/');
-  await connect(page, [DUALSENSE]);
+  await connect(page, [XBOX]);
   await expect(page.locator('.stick-circle')).toHaveCount(2);
   let { drawing, circle } = await boxes();
   expect(circle.x + circle.width).toBeLessThanOrEqual(drawing.x + 1);
@@ -371,12 +373,15 @@ test('the drawing and the controls are not selected with the text around them', 
 }) => {
   await fakeGamepads(page);
   await page.goto('/');
-  await connect(page, [DUALSENSE]);
+  await connect(page, [XBOX, DUALSENSE]);
   const selectable = (locator: import('@playwright/test').Locator) =>
     locator.evaluate((element) => getComputedStyle(element).userSelect !== 'none');
   expect(await selectable(page.locator('.stage .pad-drawing text').first())).toBe(false);
   expect(await selectable(page.locator('.stage .meters').first())).toBe(false);
   expect(await selectable(layout(page))).toBe(false);
+  // The PlayStation stage's trigger columns are meters too.
+  await tabs(page).nth(1).click();
+  expect(await selectable(page.locator('.stage [data-meter]').first())).toBe(false);
   expect(await selectable(page.locator('footer.status'))).toBe(false);
   // What is read stays selectable, to be copied.
   expect(await selectable(page.locator('tr[data-control="south"] td').first())).toBe(true);
@@ -401,7 +406,7 @@ test("from 45em the details panel is docked beside the stage, headed by the pad'
   await expect(heading(page).locator('.name')).toHaveText('Sony DualSense');
   await expect(heading(page).locator('.about')).toHaveText('054c:0ce6');
   const bar = page.locator('#stage .pad-tools');
-  await expect(bar.getByRole('button', { name: 'Layout', exact: true })).toBeVisible();
+  await expect(bar.getByRole('button', { name: 'Light', exact: true })).toBeVisible();
   const name = (await heading(page).boundingBox())!;
   const tools = (await bar.boundingBox())!;
   expect(tools.x).toBeGreaterThan(name.x + name.width);
@@ -475,9 +480,10 @@ test('a phone shows the drawing or the details, by the tabs along the bottom', a
   await expect(page.getByRole('complementary', { name: 'Details' })).toBeVisible();
   // The stage's heading stays over the smaller drawing, its tools beside the name, as icons; and
   // the top bar has no panel button.
-  await expect(layout(page)).toBeVisible();
+  const light = page.locator('#stage').getByRole('button', { name: 'Light', exact: true });
+  await expect(light).toBeVisible();
   const name = (await heading(page).boundingBox())!;
-  const tools = (await layout(page).boundingBox())!;
+  const tools = (await light.boundingBox())!;
   expect(tools.x).toBeGreaterThan(name.x + name.width);
   expect(tools.y).toBeLessThan(name.y + name.height);
   expect(tools.width).toBeLessThan(48);
@@ -709,13 +715,14 @@ test('Vibrate is offered where it can run, and the Controller tab says why where
   const webhid = (await page.evaluate(() => 'hid' in navigator))
     ? 'Through the browser, no rumble; WebHID can'
     : 'Through the browser, no rumble';
-  await expect(toolbar.getByRole('button', { name: 'Layout', exact: true })).toBeVisible();
+  await expect(toolbar.getByRole('button', { name: 'Light', exact: true })).toBeVisible();
   await expect(vibrate).toHaveCount(0);
   await expect(reason).toHaveText(webhid);
   // WebHID cannot read an Xbox pad, so for one the browser cannot rumble, that is all.
   await tabs(page).nth(1).click();
   await expect(reason).toHaveText('Through the browser, no rumble');
-  // No pad has the light test yet, so Light is never in the tools, and the tab says why.
+  // Off the PlayStation stage no pad has the light test yet, so Light is not in its tools, and
+  // the tab says why.
   await expect(toolbar.getByRole('button', { name: 'Light' })).toHaveCount(0);
   await expect(page.locator('article.controller [data-no-light]')).toHaveText(
     'Through the browser, none'

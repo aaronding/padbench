@@ -1,6 +1,7 @@
 import type { Control, LabelSet } from '$lib/model/controls';
 import type { GlyphName } from './Glyph.svelte';
 import { FIGHT_PADS, PADS } from './pads';
+import { SONY_PADS, type Skin } from './sony';
 
 // The layouts, as the layout picker offers them. Which one a controller gets comes from its model,
 // or from the picker, on the website and in the app alike; its labels come from the label set. A
@@ -32,8 +33,13 @@ export function printsOwnLetters(layout: Layout): boolean {
 
 // The box a layout is drawn in, as an SVG viewBox: a pad's is taller than a board's, and a retro
 // pad, smaller than the others, gets one cropped close round it, so it does not sit in a margin
-// of empty space. The stage sizes the drawing from its width over its height.
-export function viewBoxOf(layout: Layout): readonly [x: number, y: number, w: number, h: number] {
+// of empty space. A pad drawn as itself has its own (sony.ts). The stage sizes the drawing from
+// its width over its height.
+export function viewBoxOf(
+  layout: Layout,
+  skin?: Skin
+): readonly [x: number, y: number, w: number, h: number] {
+  if (skin) return SONY_PADS[skin].viewBox;
   if (layout === 'retro') return [20, 70, 560, 300];
   return isPad(layout) ? [0, 0, 600, 420] : [0, 0, 600, 340];
 }
@@ -117,14 +123,23 @@ const GAMECUBE: readonly Control[] = [
   'dpad_right'
 ];
 
+// The controls of a pad drawn as itself: a pad's, with the touchpad, and Mute on a DualSense
+// alone.
+const SKINNED: Record<Skin, readonly Control[]> = {
+  dualsense: [...PAD, 'touchpad'],
+  'dualshock-4': [...PAD.filter((control) => control !== 'misc1'), 'touchpad']
+};
+
 // Every control a drawing shows. A control a drawing lacks is never "broken", only unseen. A fight
 // pad shows a pad's controls, some of them moved: R1, R2 and the stick clicks. A pad or a fight
-// pad also shows the paddles the device has.
+// pad also shows the paddles the device has. A pad drawn as itself shows its own.
 export function shownControls(
   layout: Layout,
   labels: LabelSet,
-  paddles: readonly Paddle[] = []
+  paddles: readonly Paddle[] = [],
+  skin?: Skin
 ): readonly Control[] {
+  if (skin) return SKINNED[skin];
   if (layout === 'pad' || layout === 'fight-pad') {
     const pad = (layout === 'pad' ? PADS : FIGHT_PADS)[labels];
     return [...(pad.touchpad ? [...PAD, 'touchpad' as const] : PAD), ...paddles];

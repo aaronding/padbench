@@ -6,13 +6,15 @@ import type { DeviceInfo } from '$lib/input/contract';
 import type { LabelSet } from '$lib/model/controls';
 import { shownControls, type ShownControl } from '$lib/model/labels';
 import { PADDLES, shownControls as drawnOn, type Layout } from './pad/layouts';
+import type { Skin } from './pad/sony';
 
 export function drawnControls(
   info: Pick<DeviceInfo, 'buttons' | 'axes'>,
   layout: Layout,
-  labels: LabelSet
+  labels: LabelSet,
+  skin?: Skin
 ): ShownControl[] {
   const paddles = PADDLES.filter((id) => info.buttons.some((button) => button.id === id));
-  const drawn = new Set<string>(drawnOn(layout, labels, paddles));
+  const drawn = new Set<string>(drawnOn(layout, labels, paddles, skin));
   return shownControls(info).filter(({ control }) => drawn.has(control.id));
 }

@@ -17,6 +17,27 @@ export function cutRect(
   );
 }
 
+type Point = readonly [x: number, y: number];
+
+// A curve through points, with no corners: each point is joined to the next by a cubic Bézier
+// whose handles follow the line between its neighbours (a Catmull-Rom spline). Closed, the last
+// point joins the first; open, the ends take themselves as their missing neighbours.
+export function smooth(points: readonly Point[], closed = true): string {
+  const at = (i: number) =>
+    closed
+      ? points[(i + points.length) % points.length]
+      : points[Math.max(0, Math.min(points.length - 1, i))];
+  const n = (v: number) => +v.toFixed(1);
+  let d = `M ${points[0][0]} ${points[0][1]}`;
+  for (let i = 0; i < (closed ? points.length : points.length - 1); i++) {
+    const [before, from, to, after] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
+    const first = [n(from[0] + (to[0] - before[0]) / 6), n(from[1] + (to[1] - before[1]) / 6)];
+    const second = [n(to[0] - (after[0] - from[0]) / 6), n(to[1] - (after[1] - from[1]) / 6)];
+    d += ` C ${first.join(' ')} ${second.join(' ')} ${to[0]} ${to[1]}`;
+  }
+  return closed ? `${d} Z` : d;
+}
+
 // A band of a ring, from angle `from` to `to` in degrees (0 pointing right, turning clockwise),
 // between two radii round the origin: the shape of a button curving round a larger one.
 export function sector(inner: number, outer: number, from: number, to: number): string {

@@ -3,31 +3,42 @@
   the heading's end; its drawing, as large as the stage allows, with a stick circle on each side for
   a pad with sticks, the trigger meters beside the triggers, the connection and battery below the
   pad, and the motion check's note on it; the four tiles under it; and notices over its foot, one at
-  a time. All draws every controller at once instead, each under a heading of its own that chooses
-  it, and the stage has none. With no controller, it says what to do over an empty pad's outline:
+  a time. A pad that presents as a DualSense or a DualShock 4 gets the PlayStation stage: a trigger
+  column on each side of the drawing in place of the meters on it, or lying under it where they do
+  not fit, as on a phone, and the stick circles in a row under the drawing with the light panel
+  between them, or under them where the row has no room, which Light in the pad tools opens, as
+  Triggers opens the trigger test in the columns, or on a phone in one panel under them. All draws
+  every controller at once instead, each under a heading of its own that chooses it, and the
+  stage has none. With no controller, it says what to do over an empty pad's outline:
   to connect one, and on the website what padbench is too (Landing.svelte), with the tiles saying
   what they will show, and where WebHID reads, that "+" adds a controller the browser does not
   list. On a phone it is the Overview, which scrolls; with the details open
   there, only the heading and the drawing stay.
 -->
 <script lang="ts">
+  import { onMount } from 'svelte';
   import type { SourceKind } from '$lib/input/contract';
   import { getControllers, type Controller } from '$lib/input/controllers.svelte';
   import { m } from '$lib/paraglide/messages.js';
   import { CONTROLLERS_HEADING } from '../headings';
+  import LightPanel from '../LightPanel.svelte';
   import LivePad from '../LivePad.svelte';
   import MotionNote from '../MotionNote.svelte';
   import { nameOf } from '../names';
   import { isPad, viewBoxOf } from '../pad/layouts';
   import PadDrawing from '../pad/PadDrawing.svelte';
+  import { SONY_PADS } from '../pad/sony';
   import PadStatus from '../PadStatus.svelte';
+  import PanelSource from '../PanelSource.svelte';
   import StickCircle from '../StickCircle.svelte';
+  import TriggerColumn from '../TriggerColumn.svelte';
   import TriggerMeters from '../TriggerMeters.svelte';
   import { circlesBelow } from './circles';
   import Notices from './Notices.svelte';
   import PadName from './PadName.svelte';
   import PadTools from './PadTools.svelte';
   import Landing from './Landing.svelte';
+  import { columnsBeside, playstationStage } from './playstation';
   import { getScreen } from './screen-state.svelte';
   import Tiles from './Tiles.svelte';
   import { inApp } from './window';
@@ -41,6 +52,19 @@
   const twin = $derived(
     chosen && screen.compare && controllers.details ? controllers.twinOf(chosen) : undefined
   );
+  /** The PlayStation stage the chosen pad gets, as what it presents as. */
+  const playstation = $derived(playstationStage(chosen, screen, controllers));
+
+  /** Whether the phone's layout is on, where the PlayStation stage lays its trigger columns
+   * under the drawing, and its trigger test in one panel under them. */
+  let phone = $state(false);
+  onMount(() => {
+    const query = matchMedia('(max-width: 44.99em)');
+    const update = () => (phone = query.matches);
+    update();
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  });
 
   // The sources that read pads, which the keyboard does not until keyboard mode is on.
   const statuses = $derived(
@@ -68,7 +92,8 @@
 
   /** A drawing's width over its height, so it can be as large as the stage allows. */
   function aspect(c: Controller): number {
-    const [, , w, h] = viewBoxOf(screen.drawn(c.info).layout);
+    const { layout, skin } = screen.drawn(c.info);
+    const [, , w, h] = viewBoxOf(layout, skin);
     return w / h;
   }
 
@@ -97,14 +122,24 @@
   let stage: HTMLElement | undefined = $state();
   /** Whether the stick circles are in a row below the drawing rather than at its sides, which
    * the stage decides from its own size where the details panel fits beside it (see circles.ts).
-   * The phone's layout always has them below. */
+   * The phone's layout always has them below, and so does the PlayStation stage. */
   let below = $state(false);
+  /** Whether the PlayStation stage's trigger columns stand beside the drawing, which it decides
+   * from its own size, or lie under it (see playstation.ts). */
+  let beside = $state(true);
+
+  /** A trigger column's width beside the drawing, in rem: a DualShock 4's, with no trigger
+   * test, is narrower. Its height under the drawing, lying, without the test. */
+  const COLUMN_REM = { dualsense: 8.5, 'dualshock-4': 6 } as const;
+  const LYING_REM = 3.25;
 
   $effect(() => {
     const aspectNow = chosen && !twin && !screen.all ? aspect(chosen) : undefined;
     const element = stage;
+    const pad = playstation;
     if (!element || aspectNow === undefined) {
       below = false;
+      beside = true;
       return;
     }
     const measure = () => {
@@ -112,11 +147,37 @@
       const tiles = element.querySelector('.tiles');
       if (!figure || !tiles || !matchMedia('(min-width: 45em)').matches) {
         below = false;
+        beside = true;
         return;
       }
       const style = getComputedStyle(element);
       const px = (value: string) => parseFloat(value) || 0;
       const rem = px(getComputedStyle(document.documentElement).fontSize);
+      if (pad) {
+        // The circles' row, with the light panel in it, and the tiles under the drawing either
+        // way; the trigger test, where it shows, adds to a column lying under it.
+        const height = (selector: string) =>
+          element.querySelector(selector)?.getBoundingClientRect().height ?? 0;
+        below = false;
+        beside = columnsBeside({
+          width: element.clientWidth - px(style.paddingInlineStart) - px(style.paddingInlineEnd),
+          height:
+            element.clientHeight -
+            px(style.paddingBlockStart) -
+            px(style.paddingBlockEnd) -
+            (height('.head') + px(style.rowGap)),
+          columnGap: px(style.columnGap),
+          rowGap: px(style.rowGap),
+          below: height('.row') + height('.tiles') + 2 * px(style.rowGap),
+          column: {
+            width: COLUMN_REM[pad] * rem,
+            under: LYING_REM * rem + height('.trigger-column .test')
+          },
+          aspect: aspectNow,
+          widest: 62.5 * rem
+        });
+        return;
+      }
       // A circle's parts are the same size wherever it stands, so both arrangements are measured
       // from them: at the sides, the readouts under the circle, at least 9rem wide; below, the
       // readouts beside it.
@@ -146,10 +207,12 @@
       });
     };
     // The stage's size, the tiles' and the circles' cells, which a circle fills once the pad's
-    // sticks are known.
+    // sticks are known, and on the PlayStation stage, the circles' row and the trigger test.
     const observer = new ResizeObserver(measure);
     observer.observe(element);
-    for (const part of element.querySelectorAll('.head, .tiles, .circle')) observer.observe(part);
+    for (const part of element.querySelectorAll('.head, .tiles, .circle, .row, .test')) {
+      observer.observe(part);
+    }
     return () => observer.disconnect();
   });
 
@@ -163,10 +226,20 @@
   }
 </script>
 
+{#snippet circle(controller: Controller, side: 'left' | 'right')}
+  <div class="circle {side}">
+    {#if hasStick(controller, side)}
+      <StickCircle {controller} {side} beside={below || playstation !== undefined} />
+    {/if}
+  </div>
+{/snippet}
+
 <main
   class="stage"
   class:all={screen.all}
   class:below
+  class:ps={playstation !== undefined}
+  class:under={playstation !== undefined && !beside}
   id="stage"
   bind:this={stage}
   data-section={screen.section}
@@ -187,7 +260,7 @@
             </button>
           </figcaption>
           {#if decoded(controller)}
-            <LivePad {controller} layout={drawn.layout} labels={drawn.labels} />
+            <LivePad {controller} layout={drawn.layout} labels={drawn.labels} skin={drawn.skin} />
           {/if}
         </figure>
       {/each}
@@ -207,7 +280,12 @@
               <strong>{SOURCE_NAMES[reading.info.source]()}</strong>
               <span>{measuresOf(reading)}</span>
             </figcaption>
-            <LivePad controller={reading} layout={drawn.layout} labels={drawn.labels} />
+            <LivePad
+              controller={reading}
+              layout={drawn.layout}
+              labels={drawn.labels}
+              skin={drawn.skin}
+            />
           </figure>
         {/each}
       </div>
@@ -215,28 +293,67 @@
       <div class="drawing">
         {#if decoded(chosen)}
           <div class="frame" style:--aspect={aspect(chosen)}>
-            <LivePad controller={chosen} layout={drawn.layout} labels={drawn.labels} />
-            {#if isPad(drawn.layout)}
+            <LivePad
+              controller={chosen}
+              layout={drawn.layout}
+              labels={drawn.labels}
+              skin={drawn.skin}
+            />
+            <!-- On the PlayStation stage the trigger columns take their place. -->
+            {#if isPad(drawn.layout) && !playstation}
               <TriggerMeters controller={chosen} labels={drawn.labels} />
             {/if}
-            <PadStatus controller={chosen} board={!isPad(drawn.layout)} />
+            <PadStatus
+              controller={chosen}
+              board={!isPad(drawn.layout)}
+              at={drawn.skin && SONY_PADS[drawn.skin].status}
+            />
             <MotionNote controller={chosen} labels={drawn.labels} board={!isPad(drawn.layout)} />
           </div>
         {:else}
           <p class="message">{m.not_decoded()}</p>
         {/if}
       </div>
+      {#if playstation}
+        {#each ['left_trigger', 'right_trigger'] as const as trigger (trigger)}
+          <div class="trigger-column {trigger === 'left_trigger' ? 'l2' : 'r2'}">
+            <TriggerColumn
+              controller={chosen}
+              {trigger}
+              labelling={drawn}
+              lying={!beside || phone}
+              narrow={playstation === 'dualshock-4'}
+              test={playstation === 'dualsense' && screen.triggersOpen && !phone
+                ? triggerTest
+                : undefined}
+            />
+          </div>
+        {/each}
+      {/if}
     {/if}
-    <div class="circle left">
-      {#if hasStick(chosen, 'left')}
-        <StickCircle controller={chosen} side="left" beside={below} />
+    {#snippet triggerTest()}
+      <PanelSource info={chosen.info} sets="triggers" />
+    {/snippet}
+    {#if playstation}
+      <!-- On a phone, the trigger test in one panel under the drawing. -->
+      {#if phone && playstation === 'dualsense' && screen.triggersOpen}
+        <div class="trigger-panel cut" role="group" aria-label={m.toolbar_triggers()}>
+          <PanelSource info={chosen.info} sets="triggers" />
+        </div>
       {/if}
-    </div>
-    <div class="circle right">
-      {#if hasStick(chosen, 'right')}
-        <StickCircle controller={chosen} side="right" beside={below} />
-      {/if}
-    </div>
+      <div class="row" class:lit={screen.lightOpen}>
+        {@render circle(chosen, 'left')}
+        {#if screen.lightOpen}
+          <div class="light">
+            <LightPanel controller={chosen} pad={playstation} />
+          </div>
+        {/if}
+        {@render circle(chosen, 'right')}
+      </div>
+    {:else}
+      {@render circle(chosen, 'left')}
+      {@render circle(chosen, 'right')}
+    {/if}
     <div class="tiles">
       <Tiles controller={chosen} />
     </div>
@@ -543,6 +660,119 @@
         'tiles tiles';
     }
 
+    /* The PlayStation stage: a trigger column on each side of the drawing, L2 on the left and R2
+       on the right whatever the page's direction, as the drawing is, and under the drawing the
+       stick circles' row, with the light panel between them while it shows. */
+    .stage.ps:not(.all) {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      grid-template-rows: auto minmax(0, 1fr) auto auto;
+      grid-template-areas:
+        'head head head'
+        'l2 draw r2'
+        'row row row'
+        'tiles tiles tiles';
+    }
+
+    :global([dir='rtl']) .stage.ps:not(.all) {
+      grid-template-areas:
+        'head head head'
+        'r2 draw l2'
+        'row row row'
+        'tiles tiles tiles';
+    }
+
+    /* Where the columns do not fit beside the drawing, they stand side by side under it, lying
+       along the stage, over the circles' row. */
+    .stage.ps.under:not(.all) {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr) auto auto auto;
+      grid-template-areas:
+        'head head'
+        'draw draw'
+        'l2 r2'
+        'row row'
+        'tiles tiles';
+    }
+
+    :global([dir='rtl']) .stage.ps.under:not(.all) {
+      grid-template-areas:
+        'head head'
+        'draw draw'
+        'r2 l2'
+        'row row'
+        'tiles tiles';
+    }
+
+    .trigger-column {
+      display: grid;
+    }
+
+    /* Beside the drawing, a column is as tall as the drawing's row, never taller. */
+    @media (min-width: 45em) {
+      .stage.ps:not(.under) .trigger-column {
+        min-block-size: 0;
+      }
+    }
+
+    .l2 {
+      grid-area: l2;
+    }
+
+    .r2 {
+      grid-area: r2;
+    }
+
+    /* The stick circles, each centred under its half, with the light panel between them. */
+    .row {
+      grid-area: row;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      grid-template-areas: 'left light right';
+      align-items: center;
+      gap: 10px 14px;
+      min-inline-size: 0;
+    }
+
+    :global([dir='rtl']) .row {
+      grid-template-areas: 'right light left';
+    }
+
+    /* Where the row has no room for the panel between the circles, it goes under them. */
+    @container (width < 56rem) {
+      .row.lit {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        grid-template-areas:
+          'left right'
+          'light light';
+      }
+
+      :global([dir='rtl']) .row.lit {
+        grid-template-areas:
+          'right left'
+          'light light';
+      }
+    }
+
+    .row .circle {
+      justify-items: center;
+      min-inline-size: 0;
+    }
+
+    .light {
+      grid-area: light;
+      display: grid;
+      justify-items: center;
+      min-inline-size: 0;
+    }
+
+    /* The phone's trigger panel, under the drawing. */
+    .trigger-panel {
+      grid-area: trig;
+      display: grid;
+      gap: 8px;
+      padding: 10px 12px;
+    }
+
     @media (min-height: 28em) and (min-width: 45em) {
       .stage {
         container-type: size;
@@ -613,6 +843,56 @@
       }
 
       .stage[data-section='details'] :is(.circle, .tiles) {
+        display: none;
+      }
+
+      /* The PlayStation stage on a phone: the trigger columns lying under the drawing, and under
+         them the trigger panel and the light panel, over the circles. */
+      .stage.ps:not(.all),
+      .stage.ps.under:not(.all) {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        grid-template-rows: auto;
+        grid-template-areas:
+          'head head'
+          'draw draw'
+          'l2 r2'
+          'trig trig'
+          'row row'
+          'tiles tiles';
+      }
+
+      :global([dir='rtl']) .stage.ps:not(.all),
+      :global([dir='rtl']) .stage.ps.under:not(.all) {
+        grid-template-areas:
+          'head head'
+          'draw draw'
+          'r2 l2'
+          'trig trig'
+          'row row'
+          'tiles tiles';
+      }
+
+      .row,
+      .row.lit {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        grid-template-areas:
+          'light light'
+          'left right';
+      }
+
+      :global([dir='rtl']) :is(.row, .row.lit) {
+        grid-template-areas:
+          'light light'
+          'right left';
+      }
+
+      .stage.ps[data-section='details'] {
+        grid-template-areas:
+          'head head'
+          'draw draw';
+      }
+
+      .stage[data-section='details'] :is(.row, .trigger-panel, .trigger-column) {
         display: none;
       }
     }

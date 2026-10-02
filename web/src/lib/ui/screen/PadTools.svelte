@@ -3,10 +3,12 @@
   tools): on the website, the source it is read through, "Gamepad API | WebHID", on a pad that
   has the choice (SourceSwitch.svelte), even one with no drawing, so a pad WebHID cannot decode
   can go back; Layout, which opens how it is drawn, its layout and, for a layout that does not print its
-  own letters, the label set (LayoutPicker.svelte); and Vibrate, only where it can run, with a
-  rumble the pad did not take said in words beside it. Where Vibrate cannot run, the pad's Device
-  tab says why. Both keep only their icons on a phone. The light test joins them once it exists.
-  Layout and Vibrate show only for a device with a drawing.
+  own letters, the label set (LayoutPicker.svelte), but not for a DualSense or a DualShock 4 drawn
+  as itself; Vibrate, only where it can run, with a rumble the pad did not take said in words
+  beside it; and on the PlayStation stage, Light, and on a pad presenting as a DualSense,
+  Triggers, toggles that open the stage's light panel and the trigger test in its trigger columns.
+  Where Vibrate cannot run, the pad's Controller tab says why. All but the source keep only their
+  icons on a phone, and show only for a device with a drawing.
 -->
 <script lang="ts">
   import { getControllers } from '$lib/input/controllers.svelte';
@@ -19,6 +21,7 @@
   import { sourceChoice } from '../pad-source';
   import { rumble, rumbleSupport } from '../vibrate';
   import LayoutPicker from './LayoutPicker.svelte';
+  import { playstationStage } from './playstation';
   import { getScreen } from './screen-state.svelte';
   import SourceSwitch from './SourceSwitch.svelte';
 
@@ -40,6 +43,8 @@
   const choice = $derived(
     chosen !== undefined && !screen.all && sourceChoice(chosen.info, controllers)
   );
+  /** The PlayStation stage the chosen pad gets, whose panels Light and Triggers open. */
+  const playstation = $derived(drawing && playstationStage(chosen, screen, controllers));
 
   /** Whether the chosen controller's source can rumble it, and whether that needs the Bluetooth
    * Sony warning first (see vibrate.ts). */
@@ -75,7 +80,7 @@
     {#if choice}
       <SourceSwitch info={chosen.info} />
     {/if}
-    {#if drawing}
+    {#if drawing && !drawing.drawn.skin}
       {@const { info, drawn } = drawing}
       <LayoutPicker {info} {drawn} />
     {/if}
@@ -95,6 +100,34 @@
       <!-- Said aloud as it changes, and shown, since a tooltip shows on neither a tap nor a
            key press. -->
       <span class="failed" id="{id}-failed" role="status">{failed ? m.vibrate_failed() : ''}</span>
+    {/if}
+    {#if playstation}
+      <button
+        type="button"
+        class="tool"
+        aria-pressed={screen.lightOpen}
+        title={m.toolbar_light()}
+        data-tool="light"
+        onclick={() => (screen.lightOpen = !screen.lightOpen)}
+      >
+        <Icon name="light" /><span class="label bold-width" data-text={m.toolbar_light()}
+          >{m.toolbar_light()}</span
+        >
+      </button>
+      {#if playstation === 'dualsense'}
+        <button
+          type="button"
+          class="tool"
+          aria-pressed={screen.triggersOpen}
+          title={m.toolbar_triggers()}
+          data-tool="triggers"
+          onclick={() => (screen.triggersOpen = !screen.triggersOpen)}
+        >
+          <Icon name="trigger" /><span class="label bold-width" data-text={m.toolbar_triggers()}
+            >{m.toolbar_triggers()}</span
+          >
+        </button>
+      {/if}
     {/if}
   </div>
 {/if}
@@ -120,6 +153,24 @@
       gap: 6px;
       min-block-size: 32px;
       padding-inline: 10px;
+    }
+
+    /* On a stage too narrow for their names beside the pad's, Light and Triggers keep only their
+       icons, as every tool does on a phone, their names in their tooltips and for screen
+       readers. */
+    @container (width < 52rem) {
+      .pad-tools :global(.tool[data-tool] .label) {
+        position: absolute;
+        inline-size: 1px;
+        block-size: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+
+      .pad-tools :global(.tool[data-tool]) {
+        padding-inline: 8px;
+      }
     }
 
     /* On a phone, each keeps only its icon, its name in its tooltip and for screen readers. */
@@ -154,6 +205,15 @@
     .pad-tools :global(.tool .icon) {
       inline-size: 15px;
       block-size: 15px;
+    }
+
+    /* Light and Triggers, while their panels show: bordered and filled, not only coloured, as an
+       icon button that is on, and bold, laid out at its bold width from the start. */
+    .tool[aria-pressed='true'] {
+      border-color: var(--accent);
+      box-shadow: inset 0 0 0 1px var(--accent);
+      background: var(--accent-soft);
+      font-weight: 700;
     }
   }
 </style>

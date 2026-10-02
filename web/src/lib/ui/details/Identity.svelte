@@ -17,6 +17,7 @@
   import { getLocale } from '$lib/paraglide/runtime';
   import { webHidOffered } from '../pad-source';
   import { familyName } from '../names';
+  import { presentsAs } from '../pad/sony';
   import { getScreen } from '../screen/screen-state.svelte';
   import { noRumble, type NoRumble } from '../vibrate';
   import WhichPad from '../WhichPad.svelte';
@@ -71,13 +72,16 @@
     return why && noRumbleText[why]();
   });
   /** Why there is no light test: it comes with the writes that set a pad's lights, which the
-   * Gamepad API has none of. */
+   * Gamepad API has none of. A pad on the PlayStation stage has Light in its pad tools instead,
+   * whose panel says what can set its lights. */
   const light = $derived(
-    info.source !== 'gamepad'
-      ? m.device_light_later()
-      : webHidOffered(info, controllers)
-        ? m.device_light_webhid()
-        : m.device_light_browser()
+    presentsAs(info, known)
+      ? undefined
+      : info.source !== 'gamepad'
+        ? m.device_light_later()
+        : webHidOffered(info, controllers)
+          ? m.device_light_webhid()
+          : m.device_light_browser()
   );
 </script>
 
@@ -125,8 +129,10 @@
         <dt>{m.vibrate()}</dt>
         <dd data-no-vibrate>{vibrate}</dd>
       {/if}
-      <dt>{m.device_light()}</dt>
-      <dd data-no-light>{light}</dd>
+      {#if light}
+        <dt>{m.device_light()}</dt>
+        <dd data-no-light>{light}</dd>
+      {/if}
     {/if}
   </dl>
   {#if !info.keyboard}
