@@ -22,6 +22,7 @@ import type {
   MotionInfo,
   TouchInfo
 } from '../contract';
+import type { CalibrationReport } from './calibration';
 
 /** One input report format, and how to read the controls it carries. */
 export interface ReportFormat {
@@ -32,7 +33,7 @@ export interface ReportFormat {
   /** A reduced report, which a Bluetooth Sony pad sends until it is switched to its full one. */
   readonly reduced: boolean;
   /** A report the pad sends only once it is switched to it, such as a Bluetooth Sony pad's full
-   * report; padbench does not switch a pad yet, so what only these carry cannot be read. */
+   * report, which padbench switches it to only when the player asks (reader.ts, `enhance`). */
   readonly afterSwitch: boolean;
   readonly buttons: readonly ButtonInfo[];
   readonly axes: readonly AxisInfo[];
@@ -179,6 +180,13 @@ export interface PadModel {
   readonly continuous: boolean;
   /** How to write to it, to rumble it and set its lights and triggers, where padbench can. */
   readonly output?: OutputFormat;
+  /** The feature report that holds its motion sensors' calibration on `bus`, where it has one
+   * (calibration.ts). */
+  calibration?(bus: Bus): CalibrationReport | undefined;
+  /** For a model whose Bluetooth pads start in a reduced report: the feature reports the switch
+   * to the full one reads after the calibration, should the full report not have followed it,
+   * before it writes an output report that sets nothing (reader.ts, `enhance`). */
+  readonly switchReads?: readonly number[];
 }
 
 /** Whether two formats declare the very same controls, as a generic pad's report ids do, each

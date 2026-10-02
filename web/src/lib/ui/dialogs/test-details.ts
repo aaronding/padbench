@@ -1,7 +1,7 @@
 // The test details, as plain text someone can paste into an email or a report (docs/plan.md,
 // Feedback): the versions, the browser or the app, the source, the controller's reported id,
-// mapping and key, the model it was recognised as and what it presents as, what was measured, and
-// how the player answered the light test.
+// mapping and key, the model it was recognised as and what it presents as, what was measured, how
+// the player answered the light test, and how a switch to the pad's full report went.
 // Built only when shown, never sent by PadBench itself.
 
 import { version } from '../../../../package.json';
@@ -14,6 +14,7 @@ import { m } from '$lib/paraglide/messages.js';
 import { drawnControls } from '../drawn';
 import type { Layout } from '../pad/layouts';
 import type { Skin } from '../pad/sony';
+import type { SwitchResult } from '$lib/input/hid/reader';
 import type { LightAnswers } from '../pad-writes.svelte';
 
 export { version };
@@ -33,7 +34,8 @@ export function testDetails(
     agent,
     name,
     known,
-    lights
+    lights,
+    switched
   }: {
     app: boolean;
     agent: string;
@@ -41,6 +43,8 @@ export function testDetails(
     known?: Pick<Recognition, 'model' | 'presentsAs'>;
     /** How the player answered the light test, where they did. */
     lights?: LightAnswers;
+    /** How the pad's latest switch to its full report went, where there was one. */
+    switched?: SwitchResult;
   }
 ): string {
   const lines = [
@@ -84,6 +88,19 @@ export function testDetails(
     lines.push(m.details_text_light({ result: result(lights.light) }));
   if (lights?.players !== undefined) {
     lines.push(m.details_text_players({ result: result(lights.players) }));
+  }
+  // What switched it, for the hardware check (docs/plan.md, WebHID: opt-in, pad by pad); nothing
+  // where it was switched already.
+  const after = switched?.after;
+  const hex = (id: number) => `0x${id.toString(16).padStart(2, '0')}`;
+  if (after) {
+    const how =
+      after.kind === 'feature'
+        ? m.details_text_switch_feature({ id: hex(after.id) })
+        : m.details_text_switch_output({ id: hex(after.id) });
+    lines.push(m.details_text_switch({ result: how }));
+  } else if (switched && !switched.full) {
+    lines.push(m.details_text_switch({ result: m.details_text_switch_failed() }));
   }
   return lines.join('\n');
 }

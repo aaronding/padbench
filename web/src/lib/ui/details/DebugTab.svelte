@@ -52,7 +52,8 @@
         agent: navigator.userAgent,
         name: nameOf(controller, controllers),
         known: screen.recognise(info),
-        lights: writes.answers(info.id)
+        lights: writes.answers(info.id),
+        switched: writes.switched(info.id)
       }),
       ...measures
     ].join('\n');

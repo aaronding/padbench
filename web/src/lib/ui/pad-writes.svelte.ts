@@ -2,7 +2,8 @@
 // and Trigger test): its light bar and player lights, and its adaptive triggers' effects, with
 // what each pad was last set to, which the drawing and the panels show, and how the player
 // answered the light test, which the test details carry. Through WebHID for now; the app's engine
-// sets none yet, and the Gamepad API cannot.
+// sets none yet, and the Gamepad API cannot. With them, the switch of a Bluetooth Sony pad to its
+// full report, which the pad's Controller tab offers, and how it went.
 //
 // Everything set is put back as the player leaves it: a panel puts back what it set as it closes,
 // which it also does as another pad is chosen, and the page puts back every pad's as it is hidden
@@ -13,6 +14,7 @@
 import { createContext } from 'svelte';
 import type { DeviceId, DeviceInfo, WriteSupport } from '$lib/input/contract';
 import { TRIGGER_OFF } from '$lib/input/hid/formats';
+import type { SwitchResult } from '$lib/input/hid/reader';
 import type { WebHidSource } from '$lib/input/webhid';
 import { triggerEffect, type TriggerEffect } from '$lib/model/trigger-effects';
 
@@ -35,10 +37,11 @@ export interface LightAnswers {
   players?: boolean;
 }
 
-/** A write that waits for the Bluetooth Sony warning, which the dialog carries out when asked. */
+/** A write that waits for the Bluetooth Sony warning, which the dialog carries out when asked, or
+ * the switch to the full report itself, `full`. */
 export interface PendingWrite {
   device: DeviceId;
-  what: Settable;
+  what: Settable | 'full';
   run: () => void;
 }
 
@@ -52,6 +55,9 @@ export class PadWrites {
   pending = $state<PendingWrite | undefined>();
   /** The pad whose latest write it did not take, which its panel says. */
   failed = $state<DeviceId | undefined>();
+  /** The pad a switch to its full report is under way on, and how each pad's latest went. */
+  switching = $state<DeviceId | undefined>();
+  #switched = $state<Record<DeviceId, SwitchResult>>({});
   /** Writes under way, by pad and what they set, and the latest asked for while they are: no
    * state, since nothing shows them. */
   // eslint-disable-next-line svelte/prefer-svelte-reactivity
@@ -83,9 +89,31 @@ export class PadWrites {
   }
 
   /** Whether a pad's source can set `what`, and whether that needs the Bluetooth Sony warning
-   * first: `after_switch`. Through WebHID alone, for now. */
-  support(info: DeviceInfo, what: Settable): WriteSupport {
-    return info.source === 'webhid' ? (info.capabilities[what] ?? 'none') : 'none';
+   * first: `after_switch`. Through WebHID alone, for now. For `full`, the switch itself:
+   * `after_switch` while WebHID reads the pad in a reduced report, and `none` otherwise. */
+  support(info: DeviceInfo, what: Settable | 'full'): WriteSupport {
+    if (info.source !== 'webhid') return 'none';
+    if (what !== 'full') return info.capabilities[what] ?? 'none';
+    const { touch, motion, battery } = info.capabilities;
+    return [touch, motion, battery].includes('after_switch') ? 'after_switch' : 'none';
+  }
+
+  /** How a pad's latest switch to its full report went, where there was one. */
+  switched(device: DeviceId): SwitchResult | undefined {
+    return this.#switched[device];
+  }
+
+  /** Holds the switch of a pad to its full report for the Bluetooth Sony warning, which the
+   * caller opens and which carries it out. */
+  askSwitch(info: DeviceInfo): void {
+    this.pending = { device: info.id, what: 'full', run: () => void this.#switch(info.id) };
+  }
+
+  async #switch(device: DeviceId): Promise<void> {
+    this.switching = device;
+    const result = await this.#webhid.enhance(device).catch(() => ({ full: false }));
+    if (this.switching === device) this.switching = undefined;
+    this.#switched = { ...this.#switched, [device]: result };
   }
 
   /** Sets a pad's light bar or player lights, each where given; what it was set to shows at once,

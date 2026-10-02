@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DeviceInfo, WriteSupport } from '$lib/input/contract';
 import { TRIGGER_OFF } from '$lib/input/hid/formats';
+import type { SwitchResult } from '$lib/input/hid/reader';
 import type { WebHidSource } from '$lib/input/webhid';
 import { DEFAULT_EFFECTS, triggerEffect } from '$lib/model/trigger-effects';
 import { PadWrites } from './pad-writes.svelte';
@@ -137,5 +138,48 @@ describe('PadWrites', () => {
     writes.answer('webhid:0', 'players', false);
     expect(writes.answers('webhid:0')).toEqual({ light: true, players: false });
     expect(writes.answers('webhid:1')).toEqual({});
+  });
+});
+
+describe('PadWrites, the switch to the full report', () => {
+  const reduced = (info: DeviceInfo): DeviceInfo => ({
+    ...info,
+    capabilities: {
+      ...info.capabilities,
+      touch: 'after_switch',
+      motion: 'after_switch',
+      battery: 'after_switch'
+    }
+  });
+
+  it('offers it only for a pad WebHID reads in its reduced report', () => {
+    const writes = new PadWrites(fakeWebHid().source);
+    expect(writes.support(reduced(pad()), 'full')).toBe('after_switch');
+    expect(writes.support(pad(), 'full')).toBe('none');
+    expect(writes.support(reduced(pad('write', 'gamepad')), 'full')).toBe('none');
+  });
+
+  it('holds it for the warning, then keeps how it went', async () => {
+    let answer: (result: SwitchResult) => void = () => {};
+    const asked: string[] = [];
+    const source = {
+      enhance: (device: string) => {
+        asked.push(device);
+        return new Promise<SwitchResult>((resolve) => (answer = resolve));
+      }
+    } as unknown as WebHidSource;
+    const writes = new PadWrites(source);
+    const info = reduced(pad());
+    writes.askSwitch(info);
+    expect(writes.pending).toMatchObject({ device: info.id, what: 'full' });
+    expect(asked).toEqual([]);
+    // The warning carries it out.
+    writes.pending!.run();
+    expect(asked).toEqual([info.id]);
+    expect(writes.switching).toBe(info.id);
+    answer({ full: false });
+    await settle();
+    expect(writes.switching).toBeUndefined();
+    expect(writes.switched(info.id)).toEqual({ full: false });
   });
 });

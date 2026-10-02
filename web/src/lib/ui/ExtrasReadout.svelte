@@ -1,8 +1,9 @@
 <!--
   A pad's touchpad, motion sensors and battery as its source reads them, in the debugging details,
   so they can be checked on hardware until their panels come (milestone 6). It renders terms and
-  descriptions for the details' list. Motion is uncalibrated, so its units come from the sensors'
-  nominal full scale and are approximate: at rest the accelerometer reads about 1 g.
+  descriptions for the details' list. Motion is in the sensors' nominal units, calibrated where
+  the source read the pad's own calibration, and approximate where it did not: at rest the
+  accelerometer reads about 1 g either way.
 -->
 <script lang="ts">
   import type { BatteryStatus, ExtraSupport } from '$lib/input/contract';
@@ -85,7 +86,7 @@
     {unread(info.capabilities.touch)}
   {/if}
 </dd>
-<dt>{m.details_motion()}</dt>
+<dt>{info.motion?.calibrated ? m.details_motion_calibrated() : m.details_motion()}</dt>
 <dd data-motion>{motionText}</dd>
 {#if info.motion}
   <dt>{m.details_motion_samples()}</dt>

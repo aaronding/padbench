@@ -1,11 +1,13 @@
 // The checksum Sony's pads put at the end of every Bluetooth report: the standard CRC-32 (the
-// one zlib and PNG use), taken over a seed byte for the report's direction, then the report id,
-// then the report up to the checksum, which is stored little-endian in its last four bytes.
+// one zlib and PNG use), taken over a seed byte for the kind of report, input, output or feature,
+// then the report id, then the report up to the checksum, stored little-endian in its last four
+// bytes.
 
-/** The seed byte of an input report, from the pad to the computer, and of an output report, from
- * the computer to the pad. */
+/** The seed byte of an input report, from the pad to the computer, of an output report, from the
+ * computer to the pad, and of a feature report the computer reads. */
 export const INPUT_SEED = 0xa1;
 export const OUTPUT_SEED = 0xa2;
+export const FEATURE_SEED = 0xa3;
 
 const TABLE = new Uint32Array(256);
 for (let n = 0; n < 256; n++) {
@@ -25,12 +27,18 @@ export function sonyCrc(seed: number, id: number, data: DataView, length: number
   return (crc ^ 0xffffffff) >>> 0;
 }
 
-/** Whether an input report `length` bytes long ends in its checksum: its own length, since
- * Windows may pad a report to the length of the device's longest. */
-export function sonyCrcMatches(id: number, data: DataView, length = data.byteLength): boolean {
+/** Whether a report `length` bytes long ends in its checksum: its own length, since Windows may
+ * pad a report to the length of the device's longest. An input report, unless `seed` says
+ * otherwise. */
+export function sonyCrcMatches(
+  id: number,
+  data: DataView,
+  length = data.byteLength,
+  seed = INPUT_SEED
+): boolean {
   const end = length - 4;
   if (end < 0 || length > data.byteLength) return false;
-  return sonyCrc(INPUT_SEED, id, data, end) === data.getUint32(end, true);
+  return sonyCrc(seed, id, data, end) === data.getUint32(end, true);
 }
 
 /** Puts an output report's checksum in its last four bytes, taken over the rest. */
