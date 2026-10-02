@@ -34,6 +34,7 @@ const MAYFLASH = 'Mayflash Magic NS';
 const GENERIC = 'Generic Pad';
 const VENDOR = 'Vendor Pad';
 const DS4 = 'Wireless Controller';
+const PANTHERA = 'GP2040-CE (PS4)';
 
 /** A report of a generic pad's descriptor below: the buttons held, by their bit, then the hat,
  * centred at 8, in a byte of its own, then its axes, each a byte. */
@@ -45,11 +46,19 @@ function generic(buttonBytes: number, held: number[] = [], hat = 8, axes = [128,
 /** GP2040-CE's report: 32 buttons, the hat, then X, Y, Z and Rz. */
 const board = (held?: number[], hat?: number, axes?: number[]) => generic(4, held, hat, axes);
 
-/** A DualShock 4's report 0x01: X, Y, Z and Rz, the hat, then 14 buttons from bit 36, a counter,
- * Rx and Ry, and 54 bytes of its own. */
-function ds4(held: number[] = [], hat = 8, triggers = [0, 0]): number[] {
+/** A DualShock 4's report 0x01 over USB, as its descriptor declares it: X, Y, Z and Rz, the hat,
+ * then 14 buttons from bit 36, a counter, Rx and Ry, and 54 bytes of its own, which its decoder
+ * reads as the motion sensors, the battery and the touchpad. Here lying flat, 1 g on the
+ * accelerometer's y, the battery at 6 and discharging, and no finger on the touchpad, or `finger`
+ * as its first contact's four bytes. */
+function ds4(held: number[] = [], hat = 8, triggers = [0, 0], finger = [0x80, 0, 0, 0]): number[] {
   const bytes = [128, 128, 128, 128, hat, 0, 0, ...triggers, ...new Array<number>(54).fill(0)];
   for (const button of held) bytes[(36 + button) >> 3] |= 1 << ((36 + button) & 7);
+  bytes[21] = 0x20;
+  bytes[29] = 0x06;
+  bytes[32] = 1;
+  bytes.splice(34, 4, ...finger);
+  bytes[38] = 0x80;
   return bytes;
 }
 
@@ -143,6 +152,27 @@ async function fakeWebHid(page: Page): Promise<void> {
       { usagePage: 1, usage: 5, inputReports: [{ reportId: 0, items }] }
     ];
     const [x, y, z, rz] = [0x1_0030, 0x1_0031, 0x1_0032, 0x1_0035];
+    // A DualShock 4's descriptor, which every pad presenting its ids or the Razer Panthera's
+    // copies.
+    const ds4 = [
+      {
+        usagePage: 1,
+        usage: 5,
+        inputReports: [
+          {
+            reportId: 1,
+            items: [
+              axes([x, y, z, rz]),
+              hat[0],
+              buttons(14),
+              field(6, 1, { usages: [0xff00_0020], logicalMaximum: 127 }),
+              axes([0x1_0033, 0x1_0034]),
+              field(8, 54, { usages: [0xff00_0021], logicalMaximum: 255 })
+            ].map((item) => ({ ...item, reportId: 1 }))
+          }
+        ]
+      }
+    ];
     const available = [
       new FakeDevice(0x054c, 0x0ce6, 'DualSense Wireless Controller', gamepad(63, 1, [2, 47])),
       // GP2040-CE's Generic HID descriptor at its release v0.7.12.
@@ -159,26 +189,8 @@ async function fakeWebHid(page: Page): Promise<void> {
         descriptor(buttons(16), ...hat, axes([x, y, z, rz]))
       ),
       new FakeDevice(0x1234, 0x0001, 'Generic Pad', descriptor(buttons(8), ...hat, axes([x, y]))),
-      // A DualShock 4's descriptor, which every pad presenting its ids copies.
-      new FakeDevice(0x054c, 0x09cc, 'Wireless Controller', [
-        {
-          usagePage: 1,
-          usage: 5,
-          inputReports: [
-            {
-              reportId: 1,
-              items: [
-                axes([x, y, z, rz]),
-                hat[0],
-                buttons(14),
-                field(6, 1, { usages: [0xff00_0020], logicalMaximum: 127 }),
-                axes([0x1_0033, 0x1_0034]),
-                field(8, 54, { usages: [0xff00_0021], logicalMaximum: 255 })
-              ].map((item) => ({ ...item, reportId: 1 }))
-            }
-          ]
-        }
-      ]),
+      new FakeDevice(0x054c, 0x09cc, 'Wireless Controller', ds4),
+      new FakeDevice(0x1532, 0x0401, 'GP2040-CE (PS4)', ds4),
       new FakeDevice(0x1234, 0x5678, 'Vendor Pad', [
         {
           usagePage: 1,
@@ -309,6 +321,8 @@ function add(page: Page) {
 /** The filters for any controller: decoded models by their ids, and the controller usages. */
 const ANY = [
   { vendorId: 0x054c, productId: 0x0ce6 },
+  { vendorId: 0x054c, productId: 0x05c4 },
+  { vendorId: 0x054c, productId: 0x09cc },
   { usagePage: 1, usage: 4 },
   { usagePage: 1, usage: 5 },
   { usagePage: 1, usage: 8 }
@@ -723,7 +737,8 @@ test('a controller with nothing padbench can read shows its rate and raw reports
 
 /** Adds every fake controller through WebHID, once the models are read, and chooses `name`'s,
  * once its first report, of report id `id`, declares it. */
-async function addGeneric(page: Page, name: string, first: number[], id = 0): Promise<void> {
+/** Adds the pads through "+", and shows the one named `name` once `first` declares it. */
+async function addThroughPlus(page: Page, name: string, first: number[], id = 0): Promise<void> {
   await expect(page.locator('.screen[data-models="read"]')).toBeAttached();
   await expect(status(page)).toHaveAttribute('data-webhid', 'live');
   await add(page).click();
@@ -737,7 +752,7 @@ test('a generic pad is read through its descriptor, and named and drawn as its r
   await fakeWebHid(page);
   const hid = fakeHid(page);
   await page.goto('/');
-  await addGeneric(page, BOARD, board());
+  await addThroughPlus(page, BOARD, board());
   const drawn = (selector: string) => page.locator(`.stage .live-pad ${selector}`);
 
   // Its record says Button 2 is GP2040-CE's B1, the bottom face button.
@@ -798,7 +813,7 @@ test('a generic pad its record does not name is named by SDL_GameControllerDB', 
   await page.goto('/');
   // Its mapping in SDL_GameControllerDB: a:b2, and rightx and righty DirectInput's third and
   // fourth axes, which are its Z and Rz.
-  await addGeneric(page, MAYFLASH, generic(2));
+  await addThroughPlus(page, MAYFLASH, generic(2));
   await openTab(page, 'Controller');
   await hid.report(MAYFLASH, 0, generic(2, [2], 8, [128, 128, 128, 0]));
   await expect(card(page).locator('tr[data-control="south"]')).toHaveAttribute(
@@ -809,17 +824,19 @@ test('a generic pad its record does not name is named by SDL_GameControllerDB', 
   await expect(page.locator('[data-notice="unnamed"]')).toHaveCount(0);
 });
 
-test('a pad presenting a DualShock 4 is named by its ids, whichever pad it is', async ({
+test('a DualShock 4 is read by its own decoder, with its touchpad, motion and battery', async ({
   page
 }) => {
+  await page.addInitScript(() => localStorage.setItem('padbench.details', '1'));
   await fakeWebHid(page);
   const hid = fakeHid(page);
   await page.goto('/');
-  // "Wireless Controller" at copied ids could be a DualShock 4 or a pad presenting as one, so no
-  // record names it; the ids' map does, since every such pad sends the DualShock 4's report.
-  await addGeneric(page, DS4, ds4(), 1);
+  // "Wireless Controller" at Sony's second ids, as the Tarantula Pro presents them in its PS4
+  // mode: its decoder names every control, and it is drawn as a DualShock 4.
+  await addThroughPlus(page, DS4, ds4(), 1);
+  await expect(page.locator('.stage .live-pad [data-skin="dualshock-4"]')).toBeVisible();
   await openTab(page, 'Controller');
-  // Cross, Button 2, is the bottom face button, and the touchpad's click is Button 14.
+  await expect(card(page)).toContainText('USB');
   await hid.report(DS4, 1, ds4([1, 13]));
   for (const control of ['south', 'touchpad']) {
     await expect(card(page).locator(`tr[data-control="${control}"]`)).toHaveAttribute(
@@ -827,8 +844,47 @@ test('a pad presenting a DualShock 4 is named by its ids, whichever pad it is', 
       'true'
     );
   }
-  // L2 pulls its trigger, Rx; its button, Button 7, repeats it and is left out.
+  // L2 pulls its trigger; its button is left out, as the trigger's own pull says when it is
+  // pressed.
   await hid.report(DS4, 1, ds4([6], 8, [255, 0]));
+  await expect(page.locator('.stage .live-pad [data-control="left_trigger"]')).toHaveClass(
+    /pressed/
+  );
+  await expect(card(page).locator('tr[data-control^="button"]')).toHaveCount(0);
+  await expect(page.locator('[data-notice="unnamed"]')).toHaveCount(0);
+
+  // Its touchpad, motion sensors and battery, in the debugging details: finger 5 down at 960,
+  // 540.
+  await openTab(page, 'Debug');
+  const pad = card(page);
+  await expect(pad.locator('[data-touch]')).toHaveText('No finger');
+  await expect(pad.locator('[data-battery]')).toHaveText('Level 6 of 10, discharging');
+  await expect(pad.locator('[data-motion]')).toContainText('accelerometer 0.00, 1.00, 0.00 g');
+  await hid.report(DS4, 1, ds4([], 8, [0, 0], [0x05, 0xc0, 0xc3, 0x21]));
+  await expect(pad.locator('[data-touch]')).toHaveText('Finger 5 at 960, 540');
+});
+
+test("a pad presenting the Razer Panthera's ids is named by them, whichever pad it is", async ({
+  page
+}) => {
+  await fakeWebHid(page);
+  const hid = fakeHid(page);
+  await page.goto('/');
+  // GP2040-CE's PS4 mode presents them, with a DualShock 4's report and descriptor, which the
+  // generic decoder reads; the ids' map names its numbered controls, since every pad presenting
+  // them sends that report.
+  await addThroughPlus(page, PANTHERA, ds4(), 1);
+  await openTab(page, 'Controller');
+  // Cross, Button 2, is the bottom face button, and the touchpad's click is Button 14.
+  await hid.report(PANTHERA, 1, ds4([1, 13]));
+  for (const control of ['south', 'touchpad']) {
+    await expect(card(page).locator(`tr[data-control="${control}"]`)).toHaveAttribute(
+      'data-pressed',
+      'true'
+    );
+  }
+  // L2 pulls its trigger, Rx; its button, Button 7, repeats it and is left out.
+  await hid.report(PANTHERA, 1, ds4([6], 8, [255, 0]));
   await expect(page.locator('.stage .live-pad [data-control="left_trigger"]')).toHaveClass(
     /pressed/
   );
@@ -842,7 +898,7 @@ test('a generic pad nothing names keeps its numbers, until its guided capture na
   await fakeWebHid(page);
   const hid = fakeHid(page);
   await page.goto('/');
-  await addGeneric(page, GENERIC, generic(1, [], 8, [128, 128]));
+  await addThroughPlus(page, GENERIC, generic(1, [], 8, [128, 128]));
 
   // Its buttons are numbered as Chrome numbers them, and a notice says why.
   await openTab(page, 'Controller');

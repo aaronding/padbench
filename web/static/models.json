@@ -273,7 +273,7 @@
     "054c:0268": {"family":"ps3","name":"DualShock 3","copied":true},
     "054c:05c4": {"family":"ps4","copied":true},
     "054c:05c5": {"family":"ps4","name":"CronusMax Adapter","sdl":"a:b1,b:b2,back:b8,leftshoulder:b4,leftstick:b10,lefttrigger:a3,leftx:a0,lefty:a1,rightshoulder:b5,rightstick:b11,righttrigger:a4,rightx:a2,righty:a5,start:b9,x:b0,y:b3"},
-    "054c:09cc": {"family":"ps4","copied":true,"controls":{"hid":{"map":{"west":"button0","south":"button1","east":"button2","north":"button3","left_shoulder":"button4","right_shoulder":"button5","back":"button8","start":"button9","left_stick":"button10","right_stick":"button11","guide":"button12","touchpad":"button13","leftx":"axis0","lefty":"axis1","rightx":"axis2","righty":"axis5","left_trigger":"axis3","right_trigger":"axis4"},"repeats":["button6","button7"]}}},
+    "054c:09cc": {"family":"ps4","copied":true},
     "054c:0ba0": {"family":"ps4","sdl":"a:b1,b:b2,back:b8,guide:b12,leftshoulder:b4,leftstick:b10,lefttrigger:a3,leftx:a0,lefty:a1,rightshoulder:b5,rightstick:b11,righttrigger:a4,rightx:a2,righty:a5,start:b9,touchpad:b13,x:b0,y:b3"},
     "054c:0cda": {"name":"Sony PlayStation Classic Controller","copied":true},
     "054c:0ce6": {"family":"ps5","name":"PS5 Controller","sdl":"a:b1,b:b2,back:b8,guide:b12,leftshoulder:b4,leftstick:b10,lefttrigger:a3,leftx:a0,lefty:a1,misc1:b14,rightshoulder:b5,rightstick:b11,righttrigger:a4,rightx:a2,righty:a5,start:b9,touchpad:b13,x:b0,y:b3"},
@@ -934,7 +934,7 @@
     "14fe:232a": {"name":"Sony PlayStation Adapter","sdl":"a:b0,b:b1,dpdown:b14,dpleft:b15,dpright:b13,dpup:b12,leftshoulder:b4,leftstick:b10,lefttrigger:b5,leftx:a0,lefty:a1,rightshoulder:b6,rightstick:b11,righttrigger:b7,rightx:a2,righty:a5,x:b2,y:b3"},
     "1532:02a6": {"name":"Razer Huntsman V3 Pro","sdl":"a:b0,b:b1,back:b6,dpdown:b14,dpleft:b12,dpright:b13,dpup:b11,guide:b10,leftshoulder:b4,leftstick:b8,leftx:a0,lefty:a1,rightshoulder:b5,rightstick:b9,rightx:a3,righty:a4,start:b7,x:b2,y:b3"},
     "1532:0300": {"name":"Razer Hydra","sdl":"a:b0,b:b1,back:b6,leftshoulder:b4,leftstick:b8,leftx:a0,lefty:a1,rightshoulder:b5,rightstick:b9,righttrigger:a2,rightx:a3,righty:a4,start:b7,x:b2,y:b3"},
-    "1532:0401": {"family":"ps4","name":"Razer Panthera","copied":true},
+    "1532:0401": {"family":"ps4","name":"Razer Panthera","copied":true,"controls":{"hid":{"map":{"west":"button0","south":"button1","east":"button2","north":"button3","left_shoulder":"button4","right_shoulder":"button5","back":"button8","start":"button9","left_stick":"button10","right_stick":"button11","guide":"button12","touchpad":"button13","leftx":"axis0","lefty":"axis1","rightx":"axis2","righty":"axis5","left_trigger":"axis3","right_trigger":"axis4"},"repeats":["button6","button7"]}}},
     "1532:0402": {"sdl":"a:b1,b:b2,back:b8,guide:b12,leftshoulder:b4,leftstick:b10,lefttrigger:b6,leftx:a0,lefty:a1,rightshoulder:b5,rightstick:b11,righttrigger:b7,rightx:a2,righty:a3,start:b9,x:b0,y:b3"},
     "1532:0705": {"name":"Razer Raiju Mobile","sdl":"a:b0,b:b1,back:b10,leftshoulder:b6,leftstick:b13,lefttrigger:b8,leftx:a0,lefty:a1,rightshoulder:b7,rightstick:b14,righttrigger:b9,rightx:a3,righty:a4,start:b11,x:b3,y:b4"},
     "1532:0707": {"name":"Razer Raiju Mobile","sdl":"a:b0,b:b1,back:b10,leftshoulder:b6,leftstick:b13,lefttrigger:b8,leftx:a0,lefty:a1,rightshoulder:b7,rightstick:b14,righttrigger:b9,rightx:a3,righty:a4,start:b11,x:b3,y:b4"},
@@ -1558,5 +1558,5 @@
     "victrix-pro-fs": {"brand":"Victrix","name":"Pro FS","layout":"arcade","labels":"playstation","extras":["touchpad"],"ids":[{"id":"0e6f:0203","mode":"ps4","bus":"usb"},{"id":"0e6f:0207","mode":"ps4","bus":"usb"},{"id":"0e6f:020a","mode":"ps4","bus":"usb"},{"id":"0e6f:0209","mode":"ps5","bus":"usb"}]},
     "victrix-pro-fs-xbox-one": {"brand":"Victrix","name":"Pro FS for Xbox One","layout":"arcade","labels":"xbox","family":"xbox-one","ids":[{"id":"0e6f:0205","bus":"usb"}]}
   },
-  "records": "d73d1c5b564deb573011108f347aab2ba109f28b7a4eaa13b3f9e97934a21563"
+  "records": "56267011485183eb2323798ac607924c13b21b4bd7daf2045df08a969eb1d4de"
 }

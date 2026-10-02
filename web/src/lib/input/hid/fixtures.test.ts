@@ -68,6 +68,21 @@ it('every capture in shared/fixtures/hid decodes as it was held, in the folder f
   expect(problems).toEqual({});
 });
 
+it("names a pad presenting the Razer Panthera's ids by their map, from the DualShock 4's descriptor", () => {
+  // GP2040-CE's PS4 mode presents those ids under the DualShock 4's own descriptor, which the
+  // Tarantula Pro's capture at Sony's ids holds. Read through the generic decoder at the board's
+  // ids and name, the map those ids carry must give the capture's labels.
+  const [, tarantula] = captures().find(([path]) => path.endsWith('-tarantula-pro.json'))!;
+  const board: CaptureFile = {
+    ...tarantula,
+    device: { ...tarantula.device, vendor: '1532', product: '0401', name: 'GP2040-CE (PS4)' }
+  };
+  expect(decoderFor(0x1532, 0x0401)).toBeUndefined();
+  const map = mapOf(board);
+  expect(map).toBeDefined();
+  expect(checkCapture(board, map)).toEqual([]);
+});
+
 // The checker itself, against captures made up from the DualSense's layout.
 
 /** A DualSense's USB body: sticks centred, the hat centred, lying flat (1 g on the accelerometer's
