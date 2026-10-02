@@ -98,7 +98,10 @@ script runs, and its words come from `web/messages/` like every other string.
   It is a data block, which no browser runs, so the security policy needs no hash for it, and
   SvelteKit adds none.
 - **Headings:** the logo and the name are every page's `<h1>`, in the top bar, and the landing's
-  headline is an `<h2>` (see Open decisions).
+  headline is an `<h2>`. The headline as the landing's `<h1>` would change with the page's state:
+  the landing goes once a pad comes, /about and /privacy prerender it under their dialog, and the
+  app has none. The title, the description and the headline's own words already tell search
+  engines what the page is.
 - **Tested** by `tests/head.test.ts`, which reads each prerendered page's head as it is served:
   its title, description, canonical link and preview tags, the image's type and size, the
   structured data, and that the sitemap lists every page but those that say `noindex`. The privacy
@@ -2899,12 +2902,6 @@ any other.
 - **Feedback and report retention:** how long feedback and report rows stay in D1 before a Cron
   Trigger purges them, and how a sender asks for theirs to be erased.
 - **UI and content:** an FAQ on the tester page, guide pages.
-- **The landing's heading:** the logo and the name are every page's `<h1>`, and the landing's
-  headline is an `<h2>`. The headline could be the `<h1>` of the website's landing instead, which
-  would tell search engines a little more of what the page is. The landing goes once a pad
-  comes, so the logo would become the `<h1>` again then; /about and /privacy, which prerender the
-  landing under their dialog, would keep the logo; and the app, which has no landing, keeps it
-  anyway.
 - **What's new:** a dated line on the website's landing naming padbench's latest change, such as a
   controller it newly recognises, linking to release notes; perhaps fed by the date each record
   joined `models.json`, so a short list of recently added controllers keeps itself current. Not
