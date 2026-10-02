@@ -1,16 +1,19 @@
 <!--
   The light panel on the PlayStation stage (docs/plan.md, The stage, and Light test), which Light in
   the pad tools opens. Where the pad's source can set them: the light bar's colour, a swatch of
-  what padbench set and a picker that sets it as it moves, with Off; on a DualSense its five player
-  lights, each lit or not; and the light test, a button per light that steps it through its
-  colours or counts it up, then asks whether the player saw it, and keeps the answer for the test
-  details. Nothing is set until the player asks, a Bluetooth pad in its reduced mode only after
-  the warning, and the panel puts back what it set as it closes, which it also does as another pad
-  is chosen (pad-writes.svelte.ts). Where nothing here can set them yet, it says what can.
+  what padbench set and a picker that sets it as it moves, with Off; on a DualSense its player
+  lights in the three groups it lights together, the middle, the inner pair and the outer pair,
+  each lit or not (model/player-lights.ts); and the light test, a button per light that steps it
+  through its colours or counts it up, then asks whether the player saw it, and keeps the answer
+  for the test details. Nothing is set until the player asks, a Bluetooth pad in its reduced mode
+  only after the warning, and the panel puts back what it set as it closes, which it also does as
+  another pad is chosen (pad-writes.svelte.ts). Where nothing here can set them yet, it says what
+  can.
 -->
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import type { Controller } from '$lib/input/controllers.svelte';
+  import { PLAYER_GROUPS, PLAYER_STEPS, type PlayerGroup } from '$lib/model/player-lights';
   import { m } from '$lib/paraglide/messages.js';
   import { openDialog } from './dialogs/dialogs';
   import type { Skin } from './pad/sony';
@@ -28,16 +31,22 @@
   const light = $derived(writes.support(info, 'light'));
   const players = $derived(pad === 'dualsense' ? writes.support(info, 'players') : 'none');
 
-  /** The light test's steps: the light bar's colours, and the player lights from one to five, as
-   * Sony's own consoles number players, a second each. */
+  /** The light test's steps, a second each: the light bar's colours, and the player lights from
+   * one to five (PLAYER_STEPS). */
   const COLOURS: Rgb[] = [
     [255, 0, 0],
     [0, 255, 0],
     [0, 0, 255],
     [255, 255, 255]
   ];
-  const PLAYERS = [0b00100, 0b01010, 0b10101, 0b11011, 0b11111];
   const STEP_MS = 1000;
+
+  /** Each group of player lights by its name. */
+  const GROUP_NAMES: Record<PlayerGroup['name'], () => string> = {
+    middle: m.light_player_middle,
+    inner: m.light_player_inner,
+    outer: m.light_player_outer
+  };
 
   const lit = (rgb: Rgb | undefined): rgb is Rgb => rgb !== undefined && rgb.some((c) => c > 0);
   const hex = (rgb: Rgb) => `#${rgb.map((c) => c.toString(16).padStart(2, '0')).join('')}`;
@@ -56,8 +65,9 @@
     ask('light', () => writes.setLights(info, { light: rgbOf(value) }));
   }
 
-  function toggle(light: number): void {
-    const bits = (set.players ?? 0) ^ (1 << light);
+  /** Lights a group of player lights, or puts it out. */
+  function toggle(group: number): void {
+    const bits = (set.players ?? 0) ^ group;
     ask('players', () => writes.setLights(info, { players: bits }));
   }
 
@@ -77,7 +87,9 @@
     testing = which;
     asking = undefined;
     const each =
-      which === 'light' ? COLOURS.map((c) => ({ light: c })) : PLAYERS.map((p) => ({ players: p }));
+      which === 'light'
+        ? COLOURS.map((c) => ({ light: c }))
+        : PLAYER_STEPS.map((p) => ({ players: p }));
     for (const step of each) {
       if (run !== mine) return;
       writes.setLights(info, step);
@@ -156,21 +168,28 @@
           role={players === 'none' ? undefined : 'group'}
           aria-label={players === 'none' ? undefined : m.light_players()}
         >
-          {#each [0, 1, 2, 3, 4] as light (light)}
-            {@const on = ((set.players ?? 0) >> light) & 1}
-            {#if players === 'none'}
-              <i class:on={on === 1} aria-hidden="true"></i>
-            {:else}
+          {#if players === 'none'}
+            {#each [0, 1, 2, 3, 4] as light (light)}
+              <i class:on={(((set.players ?? 0) >> light) & 1) === 1} aria-hidden="true"></i>
+            {/each}
+          {:else}
+            <!-- A button for each group the pad lights together, its lights drawn among the five:
+                 pressed while the whole group is lit. -->
+            {#each PLAYER_GROUPS as group (group.name)}
               <button
                 type="button"
-                class="player"
-                aria-pressed={on === 1}
-                aria-label={m.light_player({ n: String(light + 1) })}
+                class="group"
+                aria-pressed={((set.players ?? 0) & group.mask) === group.mask}
+                aria-label={GROUP_NAMES[group.name]()}
                 disabled={testing !== undefined}
-                onclick={() => toggle(light)}
-              ></button>
-            {/if}
-          {/each}
+                onclick={() => toggle(group.mask)}
+              >
+                {#each [0, 1, 2, 3, 4] as light (light)}
+                  <i class:on={((group.mask >> light) & 1) === 1}></i>
+                {/each}
+              </button>
+            {/each}
+          {/if}
         </span>
         {#if players === 'none'}{m.light_unset()}{/if}
       </dd>
@@ -194,7 +213,7 @@
         {m.light_watch_players()}
       {:else if asking}
         {asking === 'light' ? m.light_ask_bar() : m.light_ask_players()}
-      {:else if writes.failed === info.id}
+      {:else if writes.failedOn(info.id, 'lights')}
         {m.light_failed()}
       {/if}
     </p>
@@ -295,26 +314,44 @@
       gap: 3px;
     }
 
-    .players i,
-    .player {
+    /* A player light: a small bar, filled when lit. */
+    .players i {
       inline-size: 6px;
       block-size: 4px;
       border: 1px solid var(--border);
     }
 
-    /* A player light as a button, as wide as a finger can press, its light drawn inside. */
-    .player {
-      box-sizing: content-box;
-      inline-size: 12px;
-      block-size: 8px;
-      min-block-size: 0;
-      padding: 6px 3px;
-      background-clip: content-box;
+    .players .on {
+      background-color: var(--text);
     }
 
-    .players .on,
-    .player[aria-pressed='true'] {
-      background-color: var(--text);
+    /* A group of player lights as a button, as tall as a finger can press, the five lights drawn
+       inside as the drawing has them: its group's lit, the others faint. Pressed, it is bordered
+       in the accent and filled, as the pad tools' toggles are, at its size, so nothing moves. */
+    .group {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      inline-size: 44px;
+      block-size: 22px;
+      min-block-size: 0;
+      padding: 0;
+    }
+
+    .group i {
+      inline-size: 6px;
+      border: none;
+      background-color: color-mix(in oklab, currentColor 22%, transparent);
+    }
+
+    .group .on {
+      background-color: currentColor;
+    }
+
+    .group[aria-pressed='true'] {
+      border: 2px solid var(--accent);
+      background: var(--accent-soft);
     }
 
     .tests,
@@ -339,8 +376,10 @@
       color: var(--text-muted);
     }
 
+    /* Empty, it takes no room, and stays in the accessibility tree, so what it says later is
+       heard. */
     .said:empty {
-      display: none;
+      position: absolute;
     }
 
     .answers {
@@ -352,10 +391,30 @@
       gap: 6px;
     }
 
+    /* Forced colours drop the fills: a light is outlined and, lit, filled in the text's colour,
+       and a pressed group takes the system's Highlight, as a chosen segment does. */
     @media (forced-colors: active) {
-      .players .on,
-      .player[aria-pressed='true'] {
+      .group i {
+        border: 1px solid CanvasText;
+      }
+
+      .players .on {
         background-color: CanvasText;
+      }
+
+      .group[aria-pressed='true'] {
+        forced-color-adjust: none;
+        border-color: Highlight;
+        background: Highlight;
+        color: HighlightText;
+      }
+
+      .group[aria-pressed='true'] i {
+        border-color: HighlightText;
+      }
+
+      .group[aria-pressed='true'] .on {
+        background-color: HighlightText;
       }
     }
   }

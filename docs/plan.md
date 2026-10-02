@@ -1463,15 +1463,25 @@ shows which lights a pad has, and offers an opt-in test that sets them while the
   in WebHID, whose capabilities say which each can set. For XInput pads it shows the player
   number (1 to 4), which is the quarter an Xbox 360 pad's ring lights.
 - **The test:** a button per light, never automatic. The RGB light steps through red, green, blue
-  and white, a second each; the player lights count up from one to five. Each then asks whether
-  the player saw it, Yes or No, and the answer shows in the panel and with the other results in
-  the test details.
+  and white, a second each; a DualSense's player lights count up from one to five as a PS5
+  numbers its players, from the middle out: the middle light, the inner pair, the outer pair with
+  the middle, both pairs, then all five. Each then asks whether the player saw it, Yes or No, and
+  the answer shows in the panel and with the other results in the test details.
 - **A colour of the player's own:** on the PlayStation stage (see The stage), the light panel,
   which Light in the pad tools opens, also sets the RGB light to a colour the player picks, as the
-  picker moves, and each player light on or off, held until the player puts it out or leaves:
-  closes the panel, chooses another pad, or hides or closes the page. Then it is put back as the
-  test is, and so it is when the pad goes, WebHID stops or the engine exits, as far as the pad
-  still listens.
+  picker moves, and a DualSense's player lights in the three groups it lights together, each on or
+  off: the middle light, the inner pair and the outer pair, each a button that draws its group
+  among the five lights. Each is held until the player puts it out or leaves: closes the panel,
+  chooses another pad, or hides or closes the page. Then it is put back as the test is, and so it
+  is when the pad goes, WebHID stops or the engine exits, as far as the pad still listens.
+- **A DualSense's player lights in mirrored pairs:** its output report has a bit for each of the
+  five lights, from the left, and the first DualSense boards light each on its own. From the
+  fourth hardware generation, which the pad's feature report 0x20 gives, a bit lights its mirror
+  with it, the first light with the fifth and the second with the fourth, so the pad shows only
+  patterns that read the same from either side (SpecialK's notes and the controllers wiki;
+  MissionControl changed its player lights for it in 2022). padbench sets only those eight
+  patterns, among them a PS5's player numbers, which every DualSense shows as written, so the
+  drawing matches the pad without reading its generation.
 - **The drawing shows what padbench set:** a DualSense's or a DualShock 4's light bar is drawn in
   the colour the test or the player last set, with a glow, and a DualSense's player lights in
   their pattern on the bezel under its touchpad, and both unlit while padbench has set nothing,
@@ -1504,13 +1514,14 @@ effect against the trigger's live reading, so a trigger whose motor is weak, dea
 shows it.
 
 - **Sony's effects,** the ones Sony's own games use, by the names and bytes Nielk1's
-  TriggerEffectGenerator gives them: Off; Feedback, a resistance of one strength from a position
-  to the end; Weapon, a resistance between a start and an end that gives way with a click, like a
-  gun's trigger; Vibration, a buzz from a position, at an amplitude and a frequency; Slope feedback, a
+  TriggerEffectGenerator gives them: Off; Feedback, a resistance of one strength from a position to
+  the end; Weapon, a resistance between a start and an end that gives way with a click, like a gun's
+  trigger; Vibration, a buzz from a position, at an amplitude and a frequency; Slope feedback, a
   resistance rising or falling from a start to an end; Multi-position feedback and Multi-position
   vibration, a strength for each of the ten zones of the travel; and Bow, Galloping and Machine.
-  Positions are in tenths of the travel, as the pad takes them, and shown as percentages;
-  strengths from 1 to 8. The older raw modes, which Sony's own games do not use, are left out.
+  Positions are in tenths of the travel, as the pad takes them, and shown as percentages; strengths
+  as levels over their scale, "6 / 8", since most run from 1 to 8 and Machine's from 0 to 7. The
+  older raw modes, which Sony's own games do not use, are left out.
 - **One builder for the bytes:** `triggerEffect()` in the website builds each effect's eleven bytes,
   which WebHID writes and the app hands the engine (see Engine messages), checked against samples
   that TriggerEffectGenerator, at its revision 6, printed when run in .NET, in
@@ -1524,16 +1535,25 @@ shows it.
   it is running and its state, such as where the motor stopped the finger. Where those sit and
   what their values mean is confirmed from guided captures with each effect set, and only what a
   capture confirms is shown.
-- **Never automatic:** nothing is written until the player picks an effect. Picking Off, closing
-  the test with Triggers, choosing another pad, the pad going, WebHID stopping and the page being
-  hidden or closed
-  (`pagehide`, as far as a closing page can still write) each set both triggers back to off, and
-  in the app the engine does the same as it exits (see Known limits to design around).
-- **Where:** in WebHID and the app, for a DualSense, whose report padbench knows.
+- **Never automatic:** nothing is written until the player picks an effect. Picking Off sets that
+  trigger back to off, and both while R2 follows L2 or while Both is chosen on a phone. Closing the
+  test with Triggers, choosing another pad, the pad going, WebHID stopping and the page being
+  hidden or closed (`pagehide`, as far as a closing page can still write) each set both triggers
+  back to off, and in the app the engine does the same as it exits (see Known limits to design
+  around).
+- **Same on both:** R2's test has "Same as L2", by the pad's labels. While it is on, R2 follows
+  L2: its settings give way to a line saying so, and L2's write both triggers. Turning it on gives
+  R2 L2's effect at once, or sets both off where only R2 had one; turning it off leaves R2 with
+  that effect, to change on its own. Each pad keeps it for the visit. On a phone, Both among the
+  panel's segments does the same for the trigger the panel shows: both take its effect, or go off
+  where only the other had one.
+- **Where:** in WebHID and the app, for a DualSense, whose report padbench knows, on the
+  PlayStation stage (see The stage): while Triggers in the pad tools shows the test, a card for
+  each trigger under the drawing, in the stick circles' place, and on a phone one panel for both.
   The Gamepad API cannot: Chrome's `trigger-rumble` is the Xbox pads' impulse triggers, not these.
-  Through it the PlayStation stage keeps a DualSense's trigger columns (see The stage), with the
-  meters live and, while Triggers in the pad tools shows the test, the effects in their place
-  saying WebHID can set them, with the button that turns it on.
+  Through it the stage keeps a DualSense's trigger columns, with the meters live, and the test is
+  one note across the row in place of the two cards, saying WebHID can set the effects, with the
+  button that turns it on.
 - **Bluetooth Sony pads** get the same warning as rumble, since the write switches a DualSense in
   its reduced mode to its full report until it is turned off.
 
@@ -1604,16 +1624,19 @@ widths, and with each source; this section is what it settled.
 - **No page scroll.** The screen is a grid: the top bar, the stage (its heading, with the chosen
   pad's name and its tools, the drawing, its stick circles and a row of tiles), the details panel
   beside the stage, and the status bar. Only the details panel and dialogs scroll, inside
-  themselves. A very small window, or zoom up to 400%, falls back to scrolling the page, as WCAG's
-  reflow rule requires. Nothing bounces past the page's edges, in a browser or the app.
-- **Still while it reads.** The drawing's size comes from the window alone: the stick circles
-  have a fixed width and the tiles a fixed height, whatever their numbers say, so a press or a
-  moving stick never resizes or moves the drawing. Nor do the numbers flicker: a resting stick
-  that drifts, as a DualSense's does, moves a little every frame, and numbers changing sixty times
-  a second cannot be read. So the numbers that follow the sticks and triggers, in the stick
-  circles, the trigger meters and the Sticks tab, change at most ten times a second, while the
-  dots and fills follow every sample; and a stick within its drift and three times its typical
-  wander of centre reads "At rest", and its gate ring on the drawing stays unlit (see The stage).
+  themselves, and as a last resort the PlayStation stage, on a window too short for its drawing
+  beside what its panels show (see The stage). A very small window, or zoom up to 400%, falls back
+  to scrolling the page, as WCAG's reflow rule requires. Nothing bounces past the page's edges, in a
+  browser or the app.
+- **Still while it reads.** The drawing's size comes from the window and from what the player opens
+  or sets in the stage's panels, never from what the pad sends: the stick circles have a fixed width
+  and the tiles a fixed height, whatever their numbers say, so a press or a moving stick never
+  resizes or moves the drawing. Nor do the numbers flicker: a resting stick that drifts, as a
+  DualSense's does, moves a little every frame, and numbers changing sixty times a second cannot be
+  read. So the numbers that follow the sticks and triggers, in the stick circles, the trigger meters
+  and the Sticks tab, change at most ten times a second, while the dots and fills follow every
+  sample; and a stick within its drift and three times its typical wander of centre reads "At rest",
+  and its gate ring on the drawing stays unlit (see The stage).
 - **Three widths.** From 45em the details panel is docked beside the stage, level with it;
   below 75em it is narrower. The panel's button, at the top bar's end, hides it, giving the stage
   its column, and shows it again; the panel has no close button of its own. All, which draws every
@@ -1716,7 +1739,8 @@ a pad the browser refused loses Vibrate, and the words stay to say why it went.
 
 Then, on the PlayStation stage (see The stage), Light, and Triggers on a pad presenting as a
 DualSense, since a DualShock 4's triggers have no motors. Each is a toggle, pressed while its panel
-shows: Light opens and closes the stage's light panel, and Triggers the trigger test in its trigger
+shows: Light opens and closes the stage's light panel, and Triggers the trigger test, which takes
+the stick circles' place under the drawing, or on a phone opens in one panel under the trigger
 columns. They open the stage's own panels rather than a popover over it: the panels sit beside what
 they act on, so the drawing, the meters and the effect stay in view while the player presses the
 pad, and nothing closes when a click lands elsewhere. They show wherever the stage does, whatever
@@ -1805,30 +1829,44 @@ names beside the pad's.
   what it is (see Controller drawings), so a DualSense or a DualShock 4 is drawn as itself, as is
   the Tarantula Pro until its answer to "Which pad is this?" says what it is, when it gets its own
   drawing and Layout back. It keeps what every stage has, the heading and its tools, the stick
-  circles, connection and battery, the notices and the tiles under it, and arranges the rest
-  itself, with Light and Triggers in its tools opening its panels (see Pad tools):
+  circles (save while the trigger test takes their place), connection and battery, the notices and
+  the tiles under it, and arranges the rest itself, with Light and Triggers in its tools opening
+  its panels (see Pad tools):
   - **On a wide stage,** the drawing in the middle, a trigger column on each side, L2 on the left
     and R2 on the right whatever the page's direction, as the drawing is, and the stick circles in
     the row under the drawing, with the light panel between them while Light shows it, or under
     them where the row has no room for it. Each column takes the place of that trigger's meter on
     the drawing: a tall meter of the trigger's travel in its ten zones, with its label and
     percentage over it, the live fill, the ticks where it counts as released and as pressed, and
-    the highest it reached. On a DualSense, Triggers adds the trigger test to both (see Trigger
-    test): the effect drawn over the zones as each zone's strength, and what the pad says of its
-    effect; under the meter, the effect, a dropdown, its settings as sliders that write as they
-    move, and "Same on both", which gives the other trigger the same effect. A DualShock 4's
-    triggers have no motors, so its columns keep the meter alone, narrower.
+    the highest it reached. On a DualSense, the effect the trigger test set is drawn over the
+    zones as each zone's strength, striped where it buzzes, under a fill light enough to show it
+    where the finger is, with what the pad says of its effect.
+  - **The trigger test,** which Triggers opens on a DualSense (see Trigger test), takes the stick
+    circles' place in the row under the drawing: a card under each side, cut as the stage's cards
+    are, headed by its trigger's label, L2 or R2 as the pad's labels name it, with the light panel
+    between the two or under them, as it is between the circles. Each has the effect, a dropdown,
+    and its settings as sliders that write as they move, in as many columns as the card has room
+    for; R2's has "Same as L2". The columns beside the drawing keep their meters alone, at full
+    height, so the effect stays in view while the player presses. Closing the test brings the
+    circles back, their traces kept meanwhile. A DualShock 4's triggers have no motors, so it has
+    no test, and its columns are narrower.
   - **The light panel,** which Light opens: the light bar's colour, a swatch and a picker, the
-    player lights where the pad has them, and the light test (see Light test).
-  - **Where the columns do not fit beside the drawing,** they stand side by side under it, over
-    the stick circles' row, their meters lying along it.
+    player lights where the pad has them, a button for each group a DualSense lights together,
+    and the light test (see Light test).
+  - **Where the columns do not fit beside the drawing,** or its row is shorter than a meter needs,
+    its track and its head, they stand side by side under it, above the row of circles or cards,
+    their meters lying along it. Where even that leaves the drawing less than a meter's height, as
+    with both panels open on a short window, the stage scrolls inside itself rather than shrink
+    the drawing further or let its parts overlap.
   - **On a phone,** the columns lie side by side under the drawing, as where they do not fit
-    beside it, and Triggers opens one trigger panel under them, with L2 | R2 | Both as segments,
-    and Light the light panel under that, over the stick circles.
+    beside it, and Triggers opens one trigger panel under them, with the two triggers, named by
+    the pad's labels as the cards are, and Both as segments, and Light the light panel under
+    that, over the stick circles.
   - **What needs a write or a report the Gamepad API does not give** (the trigger effects, the
     light panel, and the battery and motion in the tiles) keeps its place while the Gamepad API
     reads the pad, saying that WebHID can, with the button that turns it on, so the stage keeps
-    its shape when it does.
+    its shape when it does; the trigger test says so once, across the row, rather than in each
+    trigger's card.
   - **In All, and while Compare draws a pad's two readings,** such a pad keeps its drawing but has
     no columns or panels: the stage is for one pad, read one way.
 - **Connection and battery,** together just below the pad's lower edge, like a phone's status bar

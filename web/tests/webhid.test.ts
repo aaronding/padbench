@@ -26,6 +26,9 @@ interface FakeHid {
   /** Has the fake device of that product name start sending a report once a feature report is
    * read, as a Bluetooth pad switching to its full report does. */
   switchOn(name: string, feature: number, id: number, bytes: number[]): void;
+  /** Has the fake device of that product name refuse every output report from now on, as a pad
+   * whose link fails does. */
+  refuse(name: string): void;
 }
 
 type Fakes = {
@@ -110,6 +113,7 @@ async function fakeWebHid(page: Page): Promise<void> {
       sent: [number, number[]][] = [];
       featureReads: number[] = [];
       onFeature: ((id: number) => void) | undefined;
+      refusing = false;
       /** The latest report sent, which a DualSense sends again every 4 ms while it is open, as a
        * real one reports all the time, even at rest. */
       latest: [id: number, bytes: number[]] | undefined;
@@ -139,6 +143,7 @@ async function fakeWebHid(page: Page): Promise<void> {
         return new DataView(new ArrayBuffer(41));
       }
       async sendReport(id: number, data: Uint8Array) {
+        if (this.refusing) throw new DOMException('Failed to write the report.', 'NotAllowedError');
         this.sent.push([id, Array.from(data)]);
       }
     }
@@ -278,6 +283,7 @@ async function fakeWebHid(page: Page): Promise<void> {
       forgotten: (name) => byName(name).forgotten,
       sent: (name) => byName(name).sent,
       featureReads: (name) => byName(name).featureReads,
+      refuse: (name) => void (byName(name).refusing = true),
       switchOn(name, feature, id, bytes) {
         byName(name).onFeature = (read) => {
           if (read === feature) (window as unknown as Fakes).fakeHid.report(name, id, bytes);
@@ -351,6 +357,8 @@ function fakeHid(page: Page) {
           (window as unknown as Fakes).fakeHid.switchOn(name, feature, id, bytes),
         [name, feature, id, bytes] as const
       ),
+    refuse: (name: string) =>
+      page.evaluate((name) => (window as unknown as Fakes).fakeHid.refuse(name), name),
     cancelNext: () =>
       page.evaluate(() => {
         (window as unknown as Fakes).fakeHid.cancel = true;
@@ -733,20 +741,59 @@ test('Light sets a DualSense’s light bar and player lights through WebHID, and
   await expect(drawing).toHaveAttribute('data-lit');
   await expect(panel.locator('[data-swatch]')).toHaveClass(/lit/);
 
-  // The middle player light, lit at once.
-  await panel.getByRole('button', { name: 'Player light 3' }).click();
+  // The player lights in the groups the pad lights together, each a button that draws its group
+  // among the five lights.
+  const middle = panel.getByRole('button', { name: 'Middle player light' });
+  const inner = panel.getByRole('button', { name: 'Inner player lights' });
+  const outer = panel.getByRole('button', { name: 'Outer player lights' });
+  const glyph = (button: typeof middle) =>
+    button
+      .locator('i')
+      .evaluateAll((lights) =>
+        lights.map((i) => (i.classList.contains('on') ? 'x' : '-')).join('')
+      );
+  expect([await glyph(middle), await glyph(inner), await glyph(outer)]).toEqual([
+    '--x--',
+    '-x-x-',
+    'x---x'
+  ]);
+  const drawn = (i: number) => drawing.locator(`[data-player="${i}"]`);
+  const lit = async (players: number) => {
+    for (let i = 0; i < 5; i++) {
+      if ((players >> i) & 1) await expect(drawn(i)).toHaveClass(/\bon\b/);
+      else await expect(drawn(i)).not.toHaveClass(/\bon\b/);
+    }
+  };
+
+  // The middle light, lit at once, and plain to tell from the unlit ones beside it.
+  await middle.click();
   await expect.poll(async () => (await hid.sent(DUALSENSE)).length).toBe(3);
   const players = (await hid.sent(DUALSENSE))[2][1];
   expect([players[1], players[43]]).toEqual([0x10, 0x24]);
-  await expect(page.locator('#stage .live-pad [data-player="2"]')).toHaveClass(/\bon\b/);
+  await expect(middle).toHaveAttribute('aria-pressed', 'true');
+  await lit(0b00100);
   expect((await litContrast(page)).unlit).toBeGreaterThanOrEqual(3);
+
+  // The outer pair with it, then the middle put out, the outer pair kept.
+  await outer.click();
+  await expect.poll(async () => (await hid.sent(DUALSENSE)).length).toBe(4);
+  expect((await hid.sent(DUALSENSE))[3][1][43]).toBe(0x35);
+  await lit(0b10101);
+  await expect(middle).toHaveAttribute('aria-pressed', 'true');
+  await expect(outer).toHaveAttribute('aria-pressed', 'true');
+  await expect(inner).toHaveAttribute('aria-pressed', 'false');
+  await middle.click();
+  await expect.poll(async () => (await hid.sent(DUALSENSE)).length).toBe(5);
+  expect((await hid.sent(DUALSENSE))[4][1][43]).toBe(0x31);
+  await lit(0b10001);
+  await expect(middle).toHaveAttribute('aria-pressed', 'false');
 
   // Closing the panel puts both out, and the drawing with them.
   await tool(page, 'Light').click();
-  await expect.poll(async () => (await hid.sent(DUALSENSE)).length).toBe(4);
-  const out = (await hid.sent(DUALSENSE))[3][1];
+  await expect.poll(async () => (await hid.sent(DUALSENSE)).length).toBe(6);
+  const out = (await hid.sent(DUALSENSE))[5][1];
   expect([out[1], out[43], ...out.slice(44, 47)]).toEqual([0x14, 0, 0, 0, 0]);
-  await expect(page.locator('#stage .live-pad [data-player="2"]')).not.toHaveClass(/\bon\b/);
+  await lit(0);
   await expect(drawing).not.toHaveAttribute('data-lit');
 });
 
@@ -806,15 +853,14 @@ for (const skin of ['default', 'contrast'] as const) {
       const panel = page.locator('[data-light-panel]');
       const drawn = (i: number) => page.locator(`#stage .live-pad [data-player="${i}"]`);
 
-      await panel.getByRole('button', { name: 'Player light 3' }).click();
+      await panel.getByRole('button', { name: 'Middle player light' }).click();
       await expect(drawn(2)).toHaveClass(/\bon\b/);
       const middle = await litContrast(page);
       expect(middle.unlit).toBeGreaterThanOrEqual(3);
       expect(middle.bezel).toBeGreaterThanOrEqual(3);
 
-      for (const n of [1, 2, 4, 5]) {
-        await panel.getByRole('button', { name: `Player light ${n}` }).click();
-      }
+      await panel.getByRole('button', { name: 'Inner player lights' }).click();
+      await panel.getByRole('button', { name: 'Outer player lights' }).click();
       for (let i = 0; i < 5; i++) await expect(drawn(i)).toHaveClass(/\bon\b/);
       const all = await litContrast(page);
       expect(all.unlit).toBeUndefined();
@@ -845,7 +891,7 @@ test('in forced colours, a lit light bar and player light differ from unlit ones
   await tool(page, 'Light').click();
   const panel = page.locator('[data-light-panel]');
   await panel.getByLabel('Light bar colour').fill('#ff0040');
-  await panel.getByRole('button', { name: 'Player light 3' }).click();
+  await panel.getByRole('button', { name: 'Middle player light' }).click();
   await expect(drawing).toHaveAttribute('data-lit');
   await expect(player(2)).toHaveClass(/\bon\b/);
   // The light bar: in the system's text colour either way, a thin line unlit and a full bar lit.
@@ -901,8 +947,11 @@ test('Triggers set a DualSense’s effects through WebHID, drawn over the zones,
   await page.goto('/');
   await dualSenseThroughWebHid(page);
   await tool(page, 'Triggers').click();
-  const l2 = page.locator('[data-trigger-column="left_trigger"]');
-  const r2 = page.locator('[data-trigger-column="right_trigger"]');
+  // Each trigger's test, a card under the drawing, and its column beside it, with its meter.
+  const l2 = page.getByRole('group', { name: 'L2', exact: true });
+  const r2 = page.getByRole('group', { name: 'R2', exact: true });
+  const l2Meter = page.locator('[data-trigger-column="left_trigger"]');
+  const r2Meter = page.locator('[data-trigger-column="right_trigger"]');
 
   // Nothing is written until an effect is picked: Feedback on L2, from 30% at strength 6.
   expect(await hid.sent(DUALSENSE)).toEqual([]);
@@ -910,30 +959,365 @@ test('Triggers set a DualSense’s effects through WebHID, drawn over the zones,
   await expect.poll(async () => (await hid.sent(DUALSENSE)).length).toBe(1);
   let [, bytes] = (await hid.sent(DUALSENSE))[0];
   expect([bytes[0], bytes[21], bytes[22], bytes[23]]).toEqual([0x08, 0x21, 0xf8, 0x03]);
-  await expect(l2.locator('[data-effect="feedback"]')).toBeAttached();
-  await expect(r2.locator('[data-effect]')).toHaveCount(0);
+  await expect(l2Meter.locator('[data-effect="feedback"]')).toBeAttached();
+  await expect(r2Meter.locator('[data-effect]')).toHaveCount(0);
 
-  // A slider writes as it moves: strength 8 from 30%, three bits a zone.
+  // A slider writes as it moves: strength 8 from 30%, three bits a zone, shown over its scale.
   await l2.getByLabel('Strength').fill('8');
   await expect.poll(async () => (await hid.sent(DUALSENSE)).length).toBe(2);
   [, bytes] = (await hid.sent(DUALSENSE))[1];
   expect(bytes.slice(24, 28)).toEqual([0x00, 0xfe, 0xff, 0x3f]);
+  await expect(l2.getByText('8 / 8', { exact: true })).toBeVisible();
 
-  // Same on both gives R2 the same effect.
-  await l2.getByLabel('Same on both').check();
+  // Same as L2, on R2's card, gives R2 L2's effect at once, and R2 follows L2 while it is on:
+  // its own settings give way to a line saying so.
+  await r2.getByLabel('Same as L2').check();
   await expect.poll(async () => (await hid.sent(DUALSENSE)).length).toBe(3);
   [, bytes] = (await hid.sent(DUALSENSE))[2];
   expect(bytes[0]).toBe(0x0c);
   expect(bytes.slice(10, 21)).toEqual(bytes.slice(21, 32));
-  await expect(r2.locator('[data-effect="feedback"]')).toBeAttached();
+  await expect(r2Meter.locator('[data-effect="feedback"]')).toBeAttached();
+  await expect(r2.getByLabel('Effect')).toHaveCount(0);
+  await expect(r2).toContainText('Follows L2, whose settings set both triggers.');
+  // L2's settings set both.
+  await l2.getByLabel('Strength').fill('4');
+  await expect.poll(async () => (await hid.sent(DUALSENSE)).length).toBe(4);
+  [, bytes] = (await hid.sent(DUALSENSE))[3];
+  expect(bytes[0]).toBe(0x0c);
+  expect(bytes.slice(10, 21)).toEqual(bytes.slice(21, 32));
+  // Off again, R2 keeps the effect, to change on its own.
+  await r2.getByLabel('Same as L2').uncheck();
+  await expect(r2.getByLabel('Effect')).toHaveValue('feedback');
+  await expect(r2.getByText('4 / 8', { exact: true })).toBeVisible();
 
   // Closing the test sets both off.
   await tool(page, 'Triggers').click();
-  await expect.poll(async () => (await hid.sent(DUALSENSE)).length).toBe(4);
-  [, bytes] = (await hid.sent(DUALSENSE))[3];
+  await expect.poll(async () => (await hid.sent(DUALSENSE)).length).toBe(5);
+  [, bytes] = (await hid.sent(DUALSENSE))[4];
   expect([bytes[0], bytes[10], bytes[21]]).toEqual([0x0c, 0x05, 0x05]);
   await expect(page.locator('[data-effect]')).toHaveCount(0);
 });
+
+test('Triggers puts the trigger test in the stick circles’ place under the drawing, and closing it brings them back', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await fakeWebHid(page);
+  await page.goto('/');
+  await dualSenseThroughWebHid(page);
+  const circles = page.locator('#stage [data-stick-circle]');
+  await expect(circles).toHaveCount(2);
+  await tool(page, 'Triggers').click();
+
+  // The circles go, and a card for each trigger takes their place, under its own half of the
+  // drawing, with the meters beside the drawing at the drawing's height.
+  await expect(circles).toHaveCount(0);
+  const [pad, left, right, meter] = await Promise.all(
+    [
+      page.locator('#stage .live-pad'),
+      page.getByRole('group', { name: 'L2', exact: true }),
+      page.getByRole('group', { name: 'R2', exact: true }),
+      page.locator('[data-trigger-column="left_trigger"] [data-meter]')
+    ].map(async (part) => (await part.boundingBox())!)
+  );
+  const middle = pad.x + pad.width / 2;
+  expect(left.y).toBeGreaterThanOrEqual(pad.y + pad.height - 1);
+  expect(right.y).toBeGreaterThanOrEqual(pad.y + pad.height - 1);
+  expect(left.x + left.width).toBeLessThanOrEqual(middle);
+  expect(right.x).toBeGreaterThanOrEqual(middle);
+  expect(meter.y + meter.height).toBeLessThanOrEqual(left.y);
+  expect(meter.height).toBeGreaterThanOrEqual(pad.height - 1);
+
+  // Closing it brings the circles back.
+  await tool(page, 'Triggers').click();
+  await expect(circles).toHaveCount(2);
+  await expect(page.getByRole('group', { name: 'L2', exact: true })).toHaveCount(0);
+});
+
+test('the trigger test’s cards and the light panel are reached in the order they stand in', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await fakeWebHid(page);
+  await page.goto('/');
+  await dualSenseThroughWebHid(page);
+  await tool(page, 'Light').click();
+  await tool(page, 'Triggers').click();
+  const l2 = page.getByRole('group', { name: 'L2', exact: true });
+  const r2 = page.getByRole('group', { name: 'R2', exact: true });
+  const panel = page.locator('[data-light-panel]');
+  const boxes = () => Promise.all([l2, panel, r2].map(async (part) => (await part.boundingBox())!));
+  /** The parts Tab reaches from L2's first control, in turn, until it leaves them. */
+  const tabbed = async () => {
+    await l2.getByLabel('Effect').focus();
+    const reached: string[] = [];
+    for (let presses = 0; presses < 40; presses++) {
+      const part = await page.evaluate(() => {
+        const at = document.activeElement;
+        if (at?.closest('[data-trigger-test="left"]')) return 'L2';
+        if (at?.closest('[data-light-panel]')) return 'light panel';
+        if (at?.closest('[data-trigger-test="right"]')) return 'R2';
+        return 'past them';
+      });
+      if (part === 'past them') break;
+      if (reached.at(-1) !== part) reached.push(part);
+      await page.keyboard.press('Tab');
+    }
+    return reached;
+  };
+
+  // L2's card, then the light panel between the two, then R2's, as the circles stand round it;
+  // and Tab goes through them in that order, as a screen reader reads them.
+  let [left, light, right] = await boxes();
+  expect(left.x + left.width).toBeLessThanOrEqual(light.x);
+  expect(light.x + light.width).toBeLessThanOrEqual(right.x);
+  expect(await tabbed()).toEqual(['L2', 'light panel', 'R2']);
+
+  // Where the panel goes under the cards, Tab follows the rows: L2, R2, then the panel.
+  await page.setViewportSize({ width: 1100, height: 900 });
+  await expect
+    .poll(async () => {
+      [left, light, right] = await boxes();
+      return light.y >= left.y + left.height;
+    })
+    .toBe(true);
+  expect(left.x + left.width).toBeLessThanOrEqual(right.x);
+  expect(light.y).toBeGreaterThanOrEqual(Math.max(left.y + left.height, right.y + right.height));
+  expect(await tabbed()).toEqual(['L2', 'R2', 'light panel']);
+});
+
+test('on a phone, Both gives both triggers the shown one’s effect, Off too where the other had one', async ({
+  page
+}) => {
+  await fakeWebHid(page);
+  const hid = fakeHid(page);
+  await page.goto('/');
+  await dualSenseThroughWebHid(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await tool(page, 'Triggers').click();
+  const panel = page.locator('#stage .trigger-panel');
+  const segment = (name: string) =>
+    panel.getByRole('group', { name: 'Trigger' }).getByRole('button', { name, exact: true });
+  const r2Meter = page.locator('[data-trigger-column="right_trigger"]');
+  // Its status is there for screen readers before it has anything to say.
+  await expect(panel.getByRole('status')).toHaveCount(1);
+  await expect(panel.getByRole('status')).toBeEmpty();
+
+  // Where neither trigger has an effect yet, Both writes nothing.
+  await segment('Both').click();
+  await expect(segment('Both')).toHaveAttribute('aria-pressed', 'true');
+  await page.waitForTimeout(200);
+  expect(await hid.sent(DUALSENSE)).toEqual([]);
+
+  // Weapon on R2 alone.
+  await segment('R2').click();
+  await panel.getByLabel('Effect').selectOption('weapon');
+  await expect.poll(async () => (await hid.sent(DUALSENSE)).length).toBe(1);
+  expect((await hid.sent(DUALSENSE))[0][1][0]).toBe(0x04);
+  await expect(r2Meter.locator('[data-effect="weapon"]')).toBeAttached();
+
+  // L2 shows Off. Both gives R2 that Off at once, rather than say both are off while R2 still
+  // runs Weapon.
+  await segment('L2').click();
+  await expect(panel.getByLabel('Effect')).toHaveValue('off');
+  await segment('Both').click();
+  await expect(segment('Both')).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(async () => (await hid.sent(DUALSENSE)).length).toBe(2);
+  const [, bytes] = (await hid.sent(DUALSENSE))[1];
+  expect([bytes[0], bytes[10], bytes[21]]).toEqual([0x0c, 0x05, 0x05]);
+  await expect(r2Meter.locator('[data-effect]')).toHaveCount(0);
+});
+
+test('on a phone, the trigger panel’s segments name the triggers by the pad’s labels', async ({
+  page
+}) => {
+  await fakeWebHid(page);
+  await page.goto('/');
+  await dualSenseThroughWebHid(page);
+  // Answered as none of the models, the pad gets Layout back on the same stage, and with Xbox's
+  // labels its triggers are LT and RT.
+  await openTab(page, 'Controller');
+  await card(page).getByRole('button', { name: 'Not this pad?' }).click();
+  await page
+    .locator('[data-question="which-pad"]')
+    .getByRole('button', { name: 'None of these' })
+    .click();
+  await page.locator('#stage .pad-tools').getByRole('button', { name: 'Layout' }).click();
+  await page.locator('.menu:visible').getByRole('button', { name: 'Xbox', exact: true }).click();
+  await expect(page.locator('[data-trigger-column="left_trigger"] [data-meter] .label')).toHaveText(
+    'LT'
+  );
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await tool(page, 'Triggers').click();
+  await expect(
+    page
+      .locator('#stage .trigger-panel')
+      .getByRole('group', { name: 'Trigger' })
+      .getByRole('button')
+  ).toHaveText(['LT', 'RT', 'Both']);
+});
+
+test('a write the pad did not take is said once for the pad, by a status that is always there', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await fakeWebHid(page);
+  const hid = fakeHid(page);
+  await page.goto('/');
+  await dualSenseThroughWebHid(page);
+  const takesNoRoom = async (part: ReturnType<Page['locator']>) => {
+    const box = (await part.boundingBox())!;
+    expect(box.width).toBeLessThanOrEqual(1);
+    expect(box.height).toBeLessThanOrEqual(1);
+  };
+
+  // Vibrate's status, beside it, is there for screen readers before it has anything to say, and
+  // takes no room until it does.
+  const rumble = page.locator('#stage .pad-tools').getByRole('status').and(page.locator('.failed'));
+  await expect(rumble).toHaveCount(1);
+  await expect(rumble).toBeEmpty();
+  await takesNoRoom(rumble);
+
+  // So is the trigger test's, once for the pad rather than in each card.
+  await tool(page, 'Triggers').click();
+  const said = page.locator('#stage .row').getByRole('status');
+  await expect(said).toHaveCount(1);
+  await expect(said).toBeEmpty();
+  await takesNoRoom(said);
+
+  // A write the pad refuses is said there, once, whichever trigger it was for.
+  await hid.refuse(DUALSENSE);
+  await page
+    .getByRole('group', { name: 'R2', exact: true })
+    .getByLabel('Effect')
+    .selectOption('bow');
+  await expect(said).toHaveText('The pad did not take the effect.');
+  await expect(said).toBeVisible();
+  await expect(page.locator('#stage').getByText('The pad did not take the effect.')).toHaveCount(1);
+});
+
+test('the stage measures itself as its parts change size, not again at every write', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  // Counts the size observers the page makes.
+  await page.addInitScript(() => {
+    const counted = window as unknown as { observers: number };
+    counted.observers = 0;
+    window.ResizeObserver = class extends window.ResizeObserver {
+      constructor(callback: ResizeObserverCallback) {
+        super(callback);
+        counted.observers++;
+      }
+    };
+  });
+  await fakeWebHid(page);
+  const hid = fakeHid(page);
+  await page.goto('/');
+  await dualSenseThroughWebHid(page);
+  await tool(page, 'Triggers').click();
+  const l2 = page.getByRole('group', { name: 'L2', exact: true });
+  await l2.getByLabel('Effect').selectOption('feedback');
+  await expect.poll(async () => (await hid.sent(DUALSENSE)).length).toBe(1);
+  const observers = () =>
+    page.evaluate(() => (window as unknown as { observers: number }).observers);
+  const before = await observers();
+
+  // A slider writes as it moves, and the stage keeps the observer it has.
+  for (const [i, strength] of ['3', '5', '7', '8'].entries()) {
+    await l2.getByLabel('Strength').fill(strength);
+    await expect.poll(async () => (await hid.sent(DUALSENSE)).length).toBe(i + 2);
+  }
+  expect(await observers()).toBe(before);
+});
+
+/** The parts of the PlayStation stage that must never cover one another, by name. */
+const STAGE_PARTS = {
+  drawing: '#stage .live-pad',
+  'L2 meter': '[data-trigger-column="left_trigger"] [data-meter]',
+  'R2 meter': '[data-trigger-column="right_trigger"] [data-meter]',
+  'L2 test': '#stage [data-trigger-test="left"]',
+  'R2 test': '#stage [data-trigger-test="right"]',
+  'light panel': '#stage [data-light-panel]',
+  'left stick': '#stage [data-stick-circle="left"]',
+  'right stick': '#stage [data-stick-circle="right"]',
+  tiles: '#stage .tiles'
+};
+
+/** The parts of the stage, of STAGE_PARTS, whose boxes cross, and the controls in the trigger
+ * test and the light panel that something else is over at their centre. */
+async function covered(page: Page): Promise<{ crossing: string[]; under: string[] }> {
+  return page.evaluate((parts) => {
+    const boxes = Object.entries(parts).flatMap(([name, selector]) => {
+      const element = document.querySelector(selector);
+      return element ? [{ name, box: element.getBoundingClientRect() }] : [];
+    });
+    const crossing = boxes.flatMap((a, i) =>
+      boxes.slice(i + 1).flatMap((b) => {
+        const across = Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left);
+        const down = Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top);
+        return across > 0.5 && down > 0.5 ? [`${a.name} and ${b.name}`] : [];
+      })
+    );
+    const controls = document.querySelectorAll<HTMLElement>(
+      '#stage :is([data-trigger-test], [data-light-panel]) :is(select, input, button)'
+    );
+    const under = [...controls].flatMap((control) => {
+      // Where the stage scrolls, as its last resort, the control is scrolled to first.
+      control.scrollIntoView({ block: 'nearest' });
+      const box = control.getBoundingClientRect();
+      const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+      if (top && (top === control || control.contains(top))) return [];
+      const label = control.closest('label');
+      const name =
+        control.getAttribute('aria-label') ??
+        (label?.querySelector('span') ?? label ?? control).textContent?.trim();
+      return [`${name || control.tagName} under ${top?.className ?? 'nothing'}`];
+    });
+    return { crossing, under };
+  }, STAGE_PARTS);
+}
+
+for (const { width, height, scale } of [
+  { width: 1280, height: 720, scale: 1 },
+  { width: 1316, height: 842, scale: 1 },
+  { width: 1366, height: 768, scale: 1 },
+  { width: 1218, height: 700, scale: 1.5 }
+]) {
+  test.describe(`at ${width}x${height}, ${scale * 100}%`, () => {
+    test.use({ viewport: { width, height }, deviceScaleFactor: scale });
+
+    test('the trigger test and the light panel never cover each other or the rest of the stage', async ({
+      page
+    }) => {
+      await fakeWebHid(page);
+      await page.goto('/');
+      await dualSenseThroughWebHid(page);
+      const l2 = page.getByRole('group', { name: 'L2', exact: true });
+      const r2 = page.getByRole('group', { name: 'R2', exact: true });
+
+      // The light panel with the stick circles, then the trigger test in their place, at Off and
+      // then at two of its longest effects.
+      await tool(page, 'Light').click();
+      await expect(page.locator('#stage [data-stick-circle]')).toHaveCount(2);
+      expect(await covered(page)).toEqual({ crossing: [], under: [] });
+      await tool(page, 'Triggers').click();
+      await expect(l2.getByLabel('Effect')).toBeVisible();
+      expect(await covered(page)).toEqual({ crossing: [], under: [] });
+      await l2.getByLabel('Effect').selectOption('vibration');
+      await r2.getByLabel('Effect').selectOption('machine');
+      await expect(r2.getByLabel('Swaps every')).toBeVisible();
+      await expect.poll(() => covered(page)).toEqual({ crossing: [], under: [] });
+
+      // A click lands on each Effect dropdown, rather than on whatever is over it.
+      for (const trigger of [l2, r2]) {
+        await trigger.getByLabel('Effect').click();
+        await page.keyboard.press('Escape');
+      }
+    });
+  });
+}
 
 test('a Bluetooth DualSense in its reduced mode gets the warning before Light writes to it', async ({
   page

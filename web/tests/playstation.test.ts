@@ -3,8 +3,8 @@ import { expect, test, type Page } from '@playwright/test';
 // The DualSense and the DualShock 4 drawn as themselves, and the PlayStation stage they and every
 // pad presenting as one get (docs/plan.md, Controller drawings, The stage and Pad tools): no
 // Layout for a pad drawn as itself, Light and Triggers in its tools, which open the stage's light
-// panel and the trigger test in its trigger columns, and the columns beside the drawing, under it
-// where they do not fit, and under it on a phone.
+// panel and the trigger test in the stick circles' place, and the columns beside the drawing,
+// under it where they do not fit, and under it on a phone.
 
 interface FakePads {
   /** Plugs in a standard pad at `slot`, named `id` as `Gamepad.id` names it. */
@@ -109,15 +109,20 @@ test('a DualSense is drawn as itself, with no Layout, and Light and Triggers ope
   await light.click();
   await expect(panel).toHaveCount(0);
 
-  // Triggers opens the trigger test in both columns.
+  // Triggers opens the trigger test in the stick circles' place, which through the Gamepad API
+  // is one note across the row, rather than one for each trigger, saying what can set the effects.
   const triggers = tool(page, 'Triggers');
   await triggers.click();
   await expect(triggers).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#stage [data-stick-circle]')).toHaveCount(0);
+  const note = page.getByRole('group', { name: 'Triggers', exact: true });
+  await expect(note.locator('[data-panel-source]')).toHaveText(
+    "WebHID can set the triggers' effects."
+  );
+  await expect(note.getByRole('button', { name: 'Use WebHID' })).toBeVisible();
+  await expect(page.locator('#stage [data-panel-source]')).toHaveCount(1);
   for (const name of ['L2', 'R2']) {
-    const test = page.getByRole('group', { name, exact: true });
-    await expect(test.locator('[data-panel-source]')).toHaveText(
-      "WebHID can set the triggers' effects."
-    );
+    await expect(page.getByRole('group', { name, exact: true })).toHaveCount(0);
   }
   // The Controller tab no longer says why there is no light test: Light is in the tools.
   await page.getByRole('tab', { name: 'Controller', exact: true }).click();

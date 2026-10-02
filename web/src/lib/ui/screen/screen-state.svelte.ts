@@ -137,9 +137,9 @@ export class Screen {
   all = $state(false);
   /** Whether the chosen pad's other reading is drawn beside it (docs/plan.md, Comparison view). */
   compare = $state(false);
-  /** Whether the PlayStation stage shows its light panel, and the trigger test in its trigger
-   * columns, as Light and Triggers in the pad tools set them: for the visit, from one pad on that
-   * stage to the next. */
+  /** Whether the PlayStation stage shows its light panel, and the trigger test in the stick
+   * circles' place (on a phone, in one panel under the trigger columns), as Light and Triggers in
+   * the pad tools set them: for the visit, from one pad on that stage to the next. */
   lightOpen = $state(false);
   triggersOpen = $state(false);
   /** The controller the latest rumble did not take on, from Vibrate or the Bluetooth Sony

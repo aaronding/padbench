@@ -1190,37 +1190,41 @@ test('Light and Triggers set a DualSense the engine reads through the engine, an
     page.locator('#stage .pad-tools').getByRole('button', { name, exact: true });
   const req = expect.any(Number);
 
-  // The light bar, then the middle player light, each set alone.
+  // The light bar, then the middle player light, each set alone, then the inner pair with it.
   await tool('Light').click();
   const panel = page.locator('[data-light-panel]');
   await panel.getByLabel('Light bar colour').fill('#ff0040');
   await expect.poll(writes).toEqual([{ type: 'light', req, id: 1, light: [255, 0, 64] }]);
-  await panel.getByRole('button', { name: 'Player light 3' }).click();
+  await panel.getByRole('button', { name: 'Middle player light' }).click();
   await expect.poll(since(1)).toEqual([{ type: 'light', req, id: 1, players: 4 }]);
   await expect(page.locator('#stage .live-pad [data-player="2"]')).toHaveClass(/\bon\b/);
+  await panel.getByRole('button', { name: 'Inner player lights' }).click();
+  await expect.poll(since(2)).toEqual([{ type: 'light', req, id: 1, players: 14 }]);
+  await expect(page.locator('#stage .live-pad [data-player="1"]')).toHaveClass(/\bon\b/);
   // Closing the panel puts both out.
   await tool('Light').click();
   await expect
-    .poll(since(2))
+    .poll(since(3))
     .toEqual([{ type: 'light', req, id: 1, light: [0, 0, 0], players: 0 }]);
 
-  // An effect on L2, then the same on both, one command, then both off as the test closes.
+  // An effect on L2, then R2 the same as L2, one command, then both off as the test closes.
   await tool('Triggers').click();
-  const l2 = page.locator('[data-trigger-column="left_trigger"]');
+  const l2 = page.getByRole('group', { name: 'L2', exact: true });
+  const r2 = page.getByRole('group', { name: 'R2', exact: true });
   await l2.getByLabel('Effect').selectOption('feedback');
   const feedback = expect.stringMatching(/^21f803[0-9a-f]{16}$/);
   await expect
-    .poll(since(3))
-    .toEqual([{ type: 'trigger', req, id: 1, side: 'left', effect: feedback }]);
-  await l2.getByLabel('Same on both').check();
-  await expect
     .poll(since(4))
+    .toEqual([{ type: 'trigger', req, id: 1, side: 'left', effect: feedback }]);
+  await r2.getByLabel('Same as L2').check();
+  await expect
+    .poll(since(5))
     .toEqual([{ type: 'trigger', req, id: 1, side: 'both', effect: feedback }]);
-  const [left, both] = (await writes()).slice(3);
+  const [left, both] = (await writes()).slice(4);
   expect(both.effect).toBe(left.effect);
   await tool('Triggers').click();
   await expect
-    .poll(since(5))
+    .poll(since(6))
     .toEqual([{ type: 'trigger', req, id: 1, side: 'both', effect: '0500000000000000000000' }]);
 });
 

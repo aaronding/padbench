@@ -3,14 +3,14 @@
   the drawing: a tall meter of the trigger's travel in its ten zones, its label and percentage over
   it, the live fill, the dotted tick where it counts as released and the solid one where it counts
   as pressed, and the highest it reached; and the effect the trigger test set, drawn over the zones
-  as each zone's strength, striped where it buzzes. Under the drawing it lies along the stage
-  instead. The
-  meter is redrawn each frame outside Svelte's reactivity (meters.ts), its percentage at most ten
-  times a second, and hidden from screen readers, who get the Sticks tab. Under it, where `test`
-  is given, the trigger test, which screen readers reach as a group named for the trigger.
+  as each zone's strength, striped where it buzzes, which shows through the live fill. Under the
+  drawing it lies along the stage instead. The meter is redrawn each frame outside Svelte's
+  reactivity (meters.ts), its percentage at most ten times a second, and hidden from screen
+  readers, who get the Sticks tab. The trigger test is not here: it takes the stick circles' place
+  under the drawing (Stage.svelte), so the meter keeps the column's full height.
 -->
 <script lang="ts">
-  import { onMount, type Snippet } from 'svelte';
+  import { onMount } from 'svelte';
   import { TRIGGER_PRESS, TRIGGER_RELEASE } from '$lib/input/contract';
   import type { Controller } from '$lib/input/controllers.svelte';
   import { deviceLabel, type Labelling } from '$lib/model/labels';
@@ -25,8 +25,7 @@
     labelling,
     lying = false,
     narrow = false,
-    effect,
-    test
+    effect
   }: {
     controller: Controller;
     trigger: TriggerId;
@@ -37,7 +36,6 @@
     narrow?: boolean;
     /** The effect the trigger test set on this trigger, if any. */
     effect?: TriggerEffect;
-    test?: Snippet;
   } = $props();
 
   const percent = new Intl.NumberFormat(getLocale(), {
@@ -88,11 +86,6 @@
       </div>
     </div>
   {/if}
-  {#if test}
-    <div class="test" role="group" aria-label={label}>
-      {@render test()}
-    </div>
-  {/if}
 </div>
 
 <style>
@@ -100,8 +93,7 @@
     /* Left to right in every language, as the drawing and its triggers are. */
     .column {
       display: grid;
-      grid-template-rows: minmax(0, 1fr) auto;
-      gap: 10px;
+      grid-template-rows: minmax(0, 1fr);
       inline-size: 8.5rem;
       min-block-size: 0;
       direction: ltr;
@@ -112,7 +104,7 @@
     }
 
     .column.lying {
-      grid-template-rows: auto auto;
+      grid-template-rows: auto;
       inline-size: auto;
       min-block-size: auto;
     }
@@ -204,6 +196,12 @@
     .lying .fill {
       transform-origin: left;
       transform: scaleX(var(--value, 0));
+    }
+
+    /* Over an effect, the fill lets its bands show through, so the effect stays in view where the
+       finger is. */
+    .effect ~ .fill {
+      background: color-mix(in oklab, var(--accent), transparent 50%);
     }
 
     /* The effect the trigger test set, each zone's strength as a band from the track's start, under
@@ -322,24 +320,9 @@
       translate: -1px 0;
     }
 
-    /* The test keeps to the column's width, and the meter over it keeps a height to read. */
-    .test {
-      display: grid;
-      gap: 8px;
-      min-inline-size: 0;
-      font-size: 12px;
-    }
-
-    .column:has(.test) {
-      grid-template-rows: minmax(7rem, 1fr) auto;
-    }
-
-    .lying:has(.test) {
-      grid-template-rows: auto auto;
-    }
-
     @media (forced-colors: active) {
       .fill,
+      .effect ~ .fill,
       .high {
         background: Highlight;
       }
