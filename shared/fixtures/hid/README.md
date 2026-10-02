@@ -22,7 +22,8 @@ website's tests (`web/src/lib/input/hid/fixtures.test.ts`) and the engine's
    how it was connected (`usb` or `bluetooth`), or `unknown` for a pad whose descriptor and record
    do not say, which the person can say when they attach it. One folder can hold several
    captures; a second one made the same day is renamed with a suffix saying what it adds, such as
-   `-app` for one made in the app.
+   `-app` for one made in the app, and one of a pad presenting another's ids with one saying which
+   pad it is, such as `-tarantula-pro`, since the name it reports may not.
 
 ## What a file holds
 
