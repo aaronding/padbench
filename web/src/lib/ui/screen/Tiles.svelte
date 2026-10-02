@@ -1,8 +1,8 @@
 <!--
   The four tiles under the drawing (docs/plan.md, Tiles), each opening its tab in the details:
     - Chatter: how many bounces, and the latest, where the source reads often enough to see one;
-      through the Gamepad API no figure, but the way to the Advanced view where WebHID could read
-      the pad, or "Not measurable here";
+      through the Gamepad API no figure, but Use WebHID where WebHID could read the pad, or "Not
+      measurable here";
     - Seen: how many of the drawn controls have been pressed, and the next few not yet, opening the
       Controller tab at its buttons;
     - Polling rate, labelled by what it counts: every report, state changes a second, or "Not
@@ -10,8 +10,8 @@
     - Motion: a small 3D pad turned as the controller is, with pitch, roll and yaw beside it, or
       in a tile too narrow for both, the pad alone, the angles kept for screen readers; where the
       source reads the sensors, or why not.
-  Where WebHID could read the pad, Chatter, Polling rate and Motion link to the Advanced view
-  instead of saying why they cannot; where it could or does, Polling rate and Motion are tinted
+  Where WebHID could read the pad, Chatter, Polling rate and Motion link to it instead of saying
+  why they cannot; where it could or does, Polling rate and Motion are tinted
   with the accent, since they show what most testers cannot. The tile whose tab is open in the
   panel is marked, as a chosen tab is. Before any pad, each waits with a dash, or on the website's
   landing says what it will show.
@@ -26,7 +26,7 @@
   import { countsChatter } from '$lib/model/stats';
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale } from '$lib/paraglide/runtime';
-  import { advancedOffered, chooseAdvanced } from '../advanced';
+  import { webHidOffered, chooseWebHid } from '../pad-source';
   import { drawnControls } from '../drawn';
   import LabelledMessage from '../LabelledMessage.svelte';
   import { LABEL_MARK } from '../control-glyph';
@@ -92,8 +92,8 @@
     };
   });
 
-  const offered = $derived(advancedOffered(info, controllers));
-  /** What advanced mode measures, which most testers cannot: the polling rate and motion stand
+  const offered = $derived(webHidOffered(info, controllers));
+  /** What WebHID measures, which most testers cannot: the polling rate and motion stand
    * out where it reads this pad or could. */
   const featured = $derived(offered || info.source === 'webhid');
 
@@ -130,16 +130,16 @@
   </button>
 {/snippet}
 
-<!-- Where advanced mode would measure what the tile shows, the way to it, in place of saying it
+<!-- Where WebHID would measure what the tile shows, the way to it, in place of saying it
      cannot be measured here. -->
-{#snippet advanced()}
+{#snippet useWebHid()}
   <div class="offer">
     <button
       type="button"
       class="link"
-      onclick={() => chooseAdvanced({ webhid, screen, controllers }, info)}
+      onclick={() => chooseWebHid({ webhid, screen, controllers }, info)}
     >
-      <Icon name="hid" />{m.tile_use_advanced()}
+      <Icon name="hid" />{m.tile_use_webhid()}
     </button>
   </div>
 {/snippet}
@@ -150,7 +150,7 @@
       {#if !countsChatter(info.capabilities.buttonChanges)}
         <!-- No figure, not even 0: a zero from readings too far apart is no result. -->
         {#if offered}
-          {@render advanced()}
+          {@render useWebHid()}
         {:else}
           <div class="sub">{m.tile_unmeasurable()}</div>
         {/if}
@@ -195,7 +195,7 @@
     <section class="tile cut" class:selected={selected('timing')} class:featured data-tile="rate">
       {@render title('timing', m.tile_rate())}
       {#if info.capabilities.reportRate === 'none' && offered}
-        {@render advanced()}
+        {@render useWebHid()}
       {:else if info.capabilities.reportRate === 'none'}
         <div class="sub">{m.tile_unmeasurable()}</div>
       {:else if !controller.rate}
@@ -240,7 +240,7 @@
       {:else if motion.kind === 'none'}
         <div class="sub">{m.tile_motion_none()}</div>
       {:else if offered}
-        {@render advanced()}
+        {@render useWebHid()}
       {:else}
         <div class="sub">{m.tile_motion_unread()}</div>
       {/if}
@@ -291,7 +291,7 @@
       --cut-line: var(--border);
     }
 
-    /* What advanced mode measures, which most testers cannot: tinted with the accent, its value
+    /* What WebHID measures, which most testers cannot: tinted with the accent, its value
        in the accent's text colour. */
     .tile.featured {
       --cut-fill: color-mix(in oklab, var(--surface), var(--accent-soft) 70%);

@@ -1,10 +1,12 @@
 <!--
   The chosen controller's tools, a small bar at the end of the stage's heading (docs/plan.md, Pad
-  tools): Layout, which opens how it is drawn, its layout and, for a layout that does not print its
+  tools): on the website, the source it is read through, "Gamepad API | WebHID", on a pad that
+  has the choice (SourceSwitch.svelte), even one with no drawing, so a pad WebHID cannot decode
+  can go back; Layout, which opens how it is drawn, its layout and, for a layout that does not print its
   own letters, the label set (LayoutPicker.svelte); and Vibrate, only where it can run, with a
   rumble the pad did not take said in words beside it. Where Vibrate cannot run, the pad's Device
   tab says why. Both keep only their icons on a phone. The light test joins them once it exists.
-  Nothing shows for a device with no drawing.
+  Layout and Vibrate show only for a device with a drawing.
 -->
 <script lang="ts">
   import { getControllers } from '$lib/input/controllers.svelte';
@@ -14,9 +16,11 @@
   import { m } from '$lib/paraglide/messages.js';
   import Icon from '../Icon.svelte';
   import { openDialog } from '../dialogs/dialogs';
+  import { sourceChoice } from '../pad-source';
   import { rumble, rumbleSupport } from '../vibrate';
   import LayoutPicker from './LayoutPicker.svelte';
   import { getScreen } from './screen-state.svelte';
+  import SourceSwitch from './SourceSwitch.svelte';
 
   const controllers = getControllers();
   const rumblers = { gamepad: getGamepad(), webhid: getWebHid(), engine: getEngine() };
@@ -32,6 +36,10 @@
     if (info.buttons.length === 0 && info.axes.length === 0) return undefined;
     return { info, drawn: screen.drawn(info) };
   });
+  /** Whether the chosen controller has a source to choose. */
+  const choice = $derived(
+    chosen !== undefined && !screen.all && sourceChoice(chosen.info, controllers)
+  );
 
   /** Whether the chosen controller's source can rumble it, and whether that needs the Bluetooth
    * Sony warning first (see vibrate.ts). */
@@ -62,11 +70,16 @@
   }
 </script>
 
-{#if drawing}
-  {@const { info, drawn } = drawing}
+{#if chosen && (drawing || choice)}
   <div class="pad-tools">
-    <LayoutPicker {info} {drawn} />
-    {#if !info.keyboard}
+    {#if choice}
+      <SourceSwitch info={chosen.info} />
+    {/if}
+    {#if drawing}
+      {@const { info, drawn } = drawing}
+      <LayoutPicker {info} {drawn} />
+    {/if}
+    {#if drawing && !drawing.info.keyboard}
       {#if support !== 'none'}
         <button
           type="button"

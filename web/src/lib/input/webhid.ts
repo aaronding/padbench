@@ -1,9 +1,9 @@
-// The WebHID source, advanced mode: reads approved controllers report by report, beside the
+// The WebHID source: reads approved controllers report by report, beside the
 // Gamepad API source, in Chromium browsers only. The reading itself is HidReader's
 // (hid/reader.ts), in a dedicated worker where the browser gives workers WebHID, and on the page
 // where it does not. The page keeps what only it can do: the device picker, which needs a click,
 // and so whether any controller is approved, which a click must know before it opens the picker.
-// See docs/plan.md, WebHID: opt-in advanced mode.
+// See docs/plan.md, WebHID: opt-in, pad by pad.
 
 import { createContext } from 'svelte';
 import type { DeviceId, DeviceInfo, InputSink, InputSource } from './contract';
@@ -49,7 +49,7 @@ export class WebHidSource implements InputSource {
   /** How many controllers the browser lists as approved, as the page last asked. */
   #approved = 0;
 
-  /** Whether the user has approved any controller for advanced mode, as far as the page knows:
+  /** Whether the user has approved any controller for WebHID, as far as the page knows:
    * kept up to date as approvals change, since a click that may open the picker cannot wait to
    * ask. */
   get approved(): boolean {
@@ -170,7 +170,7 @@ export class WebHidSource implements InputSource {
   }
 
   /**
-   * Rumbles a pad advanced mode reads, both motors from 0 to 1, for `durationMs`, which the reader
+   * Rumbles a pad WebHID reads, both motors from 0 to 1, for `durationMs`, which the reader
    * ends itself. Resolves with whether the pad took it: false for a pad the reader cannot rumble,
    * or when no answer came in time. A pad whose `capabilities.rumble` is `after_switch` is
    * switched to its full report by it, so only after the user has read the warning and asked.

@@ -1,5 +1,5 @@
 <!--
-  The Bluetooth Sony warning (docs/plan.md, WebHID: opt-in advanced mode, and Dialogs): a Sony pad
+  The Bluetooth Sony warning (docs/plan.md, WebHID: opt-in, pad by pad, and Dialogs): a Sony pad
   over Bluetooth starts in a reduced mode, and writing to it, as Vibrate does, switches it to its
   full report until it is turned off, which a game running now sees too. So the page says so,
   naming the pad, before it writes, and writes only when asked to. Chrome on Windows rumbles a
@@ -42,7 +42,7 @@
   });
 
   /** What it says of the pad, kept while it closes, as the pad switches and it no longer applies:
-   * its name; whether the browser reads it too, as it does a pad in advanced mode, so that its
+   * its name; whether the browser reads it too, as it does a pad WebHID reads, so that its
    * reading may stop; and whether it is only maybe on Bluetooth, which a page cannot tell through
    * the Gamepad API. */
   let shown = $state({ name: '', browser: false, maybe: false });

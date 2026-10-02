@@ -2,8 +2,8 @@
 // control at a time, each labelled with what they were asked to hold. The labels come from that
 // person, never from a decoder, so the files test the decoders rather than repeat them. They go
 // into shared/fixtures/hid/ (see its README.md), where the decoders are checked against them
-// (fixtures.ts), and later the engine's HID reader too (docs/plan.md, WebHID: opt-in advanced
-// mode).
+// (fixtures.ts), and later the engine's HID reader too (docs/plan.md, WebHID: opt-in, pad by
+// pad).
 //
 // Nothing here is sent anywhere: the capture is a file saved on the device.
 

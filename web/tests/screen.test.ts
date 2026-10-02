@@ -207,7 +207,7 @@ test('"+N" holds the controllers that do not fit, and input chooses one', async 
   await expect(more).toHaveText('+1');
   await more.click();
   const menu = page.locator('.menu:visible');
-  // Adding a controller in advanced mode is the Advanced view's, so here there is no more.
+  // Adding a controller is "+"'s, after the tabs, so here there is no more.
   await expect(menu.getByRole('button')).toHaveText([/3\s+XInput 2/]);
 
   // Chosen from the menu, the third takes the second tab's place.
@@ -483,9 +483,9 @@ test('a phone shows the drawing or the details, by the tabs along the bottom', a
   expect(tools.width).toBeLessThan(48);
   await expect(page.getByRole('button', { name: 'Details panel' })).toBeHidden();
 
-  // Beside Standard | Advanced, a tab has room only for its place, and screen readers hear the
+  // With only "+" after them, the tabs have room for their brands, and screen readers hear the
   // whole name.
-  await expect(tabs(page).nth(0)).toHaveText('1');
+  await expect(tabs(page).nth(0)).toHaveText(/^1\s*Sony\s*$/);
   await expect(tabs(page).nth(0)).toHaveAccessibleName('1 Sony DualSense');
   await expect(tabs(page).nth(1)).toHaveAccessibleName(/^2 XInput/);
   await tabs(page).nth(1).click();
@@ -704,15 +704,15 @@ test('Vibrate is offered where it can run, and the Controller tab says why where
   const vibrate = toolbar.getByRole('button', { name: 'Vibrate' });
   const reason = page.locator('article.controller [data-no-vibrate]');
   await page.getByRole('tab', { name: 'Controller', exact: true }).click();
-  // The fakes have no actuator, as a browser without one, so neither pad has Vibrate. Advanced
-  // mode could rumble a DualSense, where the browser has WebHID.
-  const advanced = (await page.evaluate(() => 'hid' in navigator))
-    ? 'Through the browser, no rumble; advanced mode can'
+  // The fakes have no actuator, as a browser without one, so neither pad has Vibrate. WebHID
+  // could rumble a DualSense, where the browser has it.
+  const webhid = (await page.evaluate(() => 'hid' in navigator))
+    ? 'Through the browser, no rumble; WebHID can'
     : 'Through the browser, no rumble';
   await expect(toolbar.getByRole('button', { name: 'Layout', exact: true })).toBeVisible();
   await expect(vibrate).toHaveCount(0);
-  await expect(reason).toHaveText(advanced);
-  // Advanced mode cannot read an Xbox pad, so for one the browser cannot rumble, that is all.
+  await expect(reason).toHaveText(webhid);
+  // WebHID cannot read an Xbox pad, so for one the browser cannot rumble, that is all.
   await tabs(page).nth(1).click();
   await expect(reason).toHaveText('Through the browser, no rumble');
   // No pad has the light test yet, so Light is never in the tools, and the tab says why.
@@ -764,10 +764,10 @@ test('Vibrate is offered where it can run, and the Controller tab says why where
   await tabs(page).nth(0).click();
   await vibrate.click();
   await expect(vibrate).toHaveCount(0);
-  await expect(toolbar.locator('[role="status"]')).toHaveText(
+  await expect(toolbar.locator('.failed[role="status"]')).toHaveText(
     'The controller did not take the rumble. Try again, or reconnect it.'
   );
-  await expect(reason).toHaveText(advanced);
+  await expect(reason).toHaveText(webhid);
 });
 
 test("the details panel's button hides and shows it at every width", async ({ page }) => {
@@ -830,7 +830,7 @@ test('with no controller, the website says what padbench is over an empty pad', 
   const about = page.getByRole('region', { name: 'What each tab shows' });
   await expect(about.locator('dt')).toHaveText(['Controller', 'Timing', 'Sticks', 'Motion']);
   await expect(about.locator('.current dt')).toHaveText('Controller');
-  await expect(about).toContainText('advanced mode reads a pad report by report');
+  await expect(about).toContainText('WebHID reads a pad report by report');
   // It goes as a pad comes, named at the stage's head, and the tiles fill in.
   await connect(page, [DUALSENSE]);
   await expect(empty).toHaveCount(0);

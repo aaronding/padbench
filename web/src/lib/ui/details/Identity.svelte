@@ -15,7 +15,7 @@
   import { modelName } from '$lib/model/models';
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale } from '$lib/paraglide/runtime';
-  import { advancedOffered } from '../advanced';
+  import { webHidOffered } from '../pad-source';
   import { familyName } from '../names';
   import { getScreen } from '../screen/screen-state.svelte';
   import { noRumble, type NoRumble } from '../vibrate';
@@ -44,7 +44,7 @@
   const hex = (n: number) => n.toString(16).padStart(4, '0');
 
   const noRumbleText: Record<NoRumble, () => string> = {
-    advanced: m.device_vibrate_advanced,
+    webhid: m.device_vibrate_webhid,
     browser: m.device_vibrate_browser,
     later: m.device_vibrate_later
   };
@@ -75,8 +75,8 @@
   const light = $derived(
     info.source !== 'gamepad'
       ? m.device_light_later()
-      : advancedOffered(info, controllers)
-        ? m.device_light_advanced()
+      : webHidOffered(info, controllers)
+        ? m.device_light_webhid()
         : m.device_light_browser()
   );
 </script>

@@ -162,7 +162,7 @@ export function sameControls(a: ReportFormat, b: ReportFormat): boolean {
  * The format a report of `id` and `length` bytes is in. On a known `bus`, the longest of the
  * model's formats on it with that id that fits, since a report may carry more than a format
  * reads, padding included. With no bus, only a format of exactly that length: a padded report is
- * the one thing length alone cannot place (docs/plan.md, WebHID: opt-in advanced mode).
+ * the one thing length alone cannot place (docs/plan.md, WebHID: opt-in, pad by pad).
  */
 export function formatOf(
   model: PadModel,

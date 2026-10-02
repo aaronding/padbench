@@ -1,8 +1,8 @@
 <!--
   The top bar, which holds what is about the controllers alone (docs/plan.md, Top bar): the logo
-  and the name, a tab for each controller with "+N" and All, and keyboard mode's toggle or the
-  button that adds a controller in advanced mode; at its end, on the website, Standard | Advanced,
-  which picks the view, and once the app's download exists, on the website on Windows, Get the
+  and the name, a tab for each controller with "+N" and All, and keyboard mode's toggle; on the
+  website where the browser has WebHID, "+", which adds a controller the Gamepad API does not list
+  (AddController.svelte); once the app's download exists, on the website on Windows, Get the
   Windows app, which reads them better still; then the details panel's button, which All leaves
   out, since it hides the panel. The mode, the language, About and Feedback are in the bottom bar.
   In the app it is the window's title bar as well, since the window has no system one: a press on
@@ -13,11 +13,11 @@
   import { onMount } from 'svelte';
   import { m } from '$lib/paraglide/messages.js';
   import Brand from '../Brand.svelte';
+  import AddController from './AddController.svelte';
   import { openDialog } from '../dialogs/dialogs';
   import Icon from '../Icon.svelte';
   import ControllerTabs from './ControllerTabs.svelte';
   import { getScreen } from './screen-state.svelte';
-  import ViewSwitch from './ViewSwitch.svelte';
   import WindowControls from './WindowControls.svelte';
   import { inApp, pressOnTitleBar, windowControl } from './window';
 
@@ -55,11 +55,10 @@
 <header class="top" onmousedown={press}>
   <Brand />
   <span class="divider" aria-hidden="true"></span>
-  <!-- The tabs take the bar's free width, with what their view adds at their end; then which pads
-       show. -->
+  <!-- The tabs take the bar's free width, with keyboard mode's toggle at their end; then "+". -->
   <ControllerTabs />
   {#if !app}
-    <ViewSwitch />
+    <AddController />
   {/if}
   {#if windows}
     <button type="button" class="get-app" aria-haspopup="dialog" onclick={() => openDialog('app')}>

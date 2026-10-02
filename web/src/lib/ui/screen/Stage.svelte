@@ -4,17 +4,16 @@
   a pad with sticks, the trigger meters beside the triggers, the connection and battery below the
   pad, and the motion check's note on it; the four tiles under it; and notices over its foot, one at
   a time. All draws every controller at once instead, each under a heading of its own that chooses
-  it, and the stage has none. With no controller, it says what to do over an empty pad's outline: in
-  the Standard view, to connect one, and on the website what padbench is too (Landing.svelte), with
-  the tiles saying what they will show; and in the Advanced view, which pads advanced mode reads,
-  with the button that adds one. On a phone it is the Overview, which scrolls; with the details open
+  it, and the stage has none. With no controller, it says what to do over an empty pad's outline:
+  to connect one, and on the website what padbench is too (Landing.svelte), with the tiles saying
+  what they will show, and where WebHID reads, that "+" adds a controller the browser does not
+  list. On a phone it is the Overview, which scrolls; with the details open
   there, only the heading and the drawing stay.
 -->
 <script lang="ts">
   import type { SourceKind } from '$lib/input/contract';
   import { getControllers, type Controller } from '$lib/input/controllers.svelte';
   import { m } from '$lib/paraglide/messages.js';
-  import AdvancedOffer from '../AdvancedOffer.svelte';
   import { CONTROLLERS_HEADING } from '../headings';
   import LivePad from '../LivePad.svelte';
   import MotionNote from '../MotionNote.svelte';
@@ -36,7 +35,7 @@
   const controllers = getControllers();
   const screen = getScreen();
 
-  const devices = $derived(screen.shownOf(controllers.devices));
+  const devices = $derived(screen.shownOf(controllers));
   const chosen = $derived(devices.find((c) => c.info.id === screen.chosen));
   /** The chosen pad's other reading, drawn beside it while Compare is on. */
   const twin = $derived(
@@ -57,9 +56,10 @@
       statuses.some(([, s]) => s === 'starting' || s === 'live' || s === 'restarting')
   );
 
-  /** Whether the stage is the website's landing: no pad yet, in the Standard view, where a
-   * source is reading. */
-  const landing = $derived(!inApp() && screen.view === 'standard' && reading && !unavailable);
+  /** Whether the stage is the website's landing: no pad yet, where a source is reading. */
+  const landing = $derived(!inApp() && reading && !unavailable);
+  /** Whether "+" can add a controller the browser does not list, which the prompt says. */
+  const addable = $derived(!inApp() && controllers.sources.webhid === 'live');
 
   const decoded = (c: Controller) => c.info.buttons.length > 0 || c.info.axes.length > 0;
   const hasStick = (c: Controller, side: 'left' | 'right') =>
@@ -244,14 +244,15 @@
     <div class="empty" class:landing>
       <!-- What to do, over an empty pad, only its outline, where one will be drawn. -->
       <div class="prompt">
-        {#if screen.view === 'advanced'}
-          <AdvancedOffer />
-        {:else if unavailable}
+        {#if unavailable}
           <p class="message">{m.status_unavailable()}</p>
         {:else if landing}
           <Landing />
         {:else if reading}
           <p class="message">{m.connect_prompt()}</p>
+        {/if}
+        {#if addable && !unavailable}
+          <p class="add-hint" data-add-hint>{m.stage_add_webhid()}</p>
         {/if}
       </div>
       <div class="ghost-box">
@@ -483,6 +484,14 @@
       margin: 0;
       font-size: 16px;
       font-weight: 600;
+    }
+
+    /* That "+" adds a controller the browser does not list, under what to do. */
+    .add-hint {
+      margin: 0.5rem 0 0;
+      font-size: 13px;
+      color: var(--text-muted);
+      text-wrap: balance;
     }
 
     /* The website's landing is wider, so its heading keeps to two lines. */

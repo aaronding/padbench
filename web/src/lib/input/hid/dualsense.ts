@@ -4,7 +4,7 @@
 // reduced mode, sending a nine-byte report 0x01 with the buttons, sticks and triggers only, until
 // something switches it to its full report, 0x31: one leading byte, the same 63-byte body as
 // USB's, more bytes, and a CRC-32 in its last four. The switch lasts until the pad is powered off
-// (see docs/plan.md, WebHID: opt-in advanced mode). Windows may pad the reduced report to 0x31's
+// (see docs/plan.md, WebHID: opt-in, pad by pad). Windows may pad the reduced report to 0x31's
 // length, so which 0x01 a report is depends on the bus, which the descriptor gives.
 //
 // The full body: sticks at 0 to 3 (left x, left y, right x, right y), triggers at 4 and 5, a

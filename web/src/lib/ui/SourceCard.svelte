@@ -1,28 +1,28 @@
 <!--
-  Advanced mode, for one controller, and what any source measures beyond the controls. A pad whose
-  source counts a report rate shows it, with how the pad is connected, and one whose source passes
-  on raw reports gets the raw report view: WebHID in a browser, and the engine's HID reader in the
-  app. A pad read through WebHID also has a way to stop advanced mode, which forgets it, and goes
-  back to the Standard view once no pad is left in the Advanced one. A pad read through the
-  Gamepad API that padbench can decode through WebHID gets the way to the Advanced view, whose
-  picker, where it opens, lists that pad's model alone. The picker opens only from a click, so the
-  button asks for it before anything else.
+  What a controller's source measures beyond the controls (docs/plan.md, WebHID: opt-in, pad by
+  pad). A pad whose source counts a report rate shows it, with how the pad is connected, and one
+  whose source passes on raw reports gets the raw report view: WebHID in a browser, and the
+  engine's HID reader in the app. A pad read through WebHID also has Forget in WebHID, after which
+  it is read through the Gamepad API again where the browser lists it. A pad read through the
+  Gamepad API that padbench can decode through WebHID gets Use WebHID, whose picker, where it
+  opens, lists that pad's model alone. The picker opens only from a click, so the button asks for
+  it before anything else.
 
   A pad whose buttons the Gamepad API leaves out, such as a DualSense's Mute, says so in words,
-  and where advanced mode reads them instead: over every connection, some, or none, since a
+  and where WebHID reads them instead: over every connection, some, or none, since a
   report may not carry them. Nothing is drawn as dead, which would look like a broken pad.
 -->
 <script lang="ts">
   import type { Bus } from '$lib/input/contract';
   import { getControllers, type Controller } from '$lib/input/controllers.svelte';
   import { deviceLabel } from '$lib/model/labels';
-  import { advancedReadsOn, decodedBuses, unreported } from '$lib/model/unreported';
+  import { webHidReadsOn, decodedBuses, unreported } from '$lib/model/unreported';
   import { getWebHid } from '$lib/input/webhid';
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale } from '$lib/paraglide/runtime';
   import { tick } from 'svelte';
   import { CONTROLLERS_HEADING, focusHeading, headingId } from './headings';
-  import { advancedOffered, chooseAdvanced } from './advanced';
+  import { chooseWebHid, webHidOffered } from './pad-source';
   import RawReports from './RawReports.svelte';
   import { getScreen } from './screen/screen-state.svelte';
 
@@ -64,7 +64,7 @@
 
   /**
    * The pad's buttons the Gamepad API leaves out, by name, as a list in the page's language; and
-   * where advanced mode reads them instead: on every connection padbench decodes the pad on, on
+   * where WebHID reads them instead: on every connection padbench decodes the pad on, on
    * some of them, or on none.
    */
   const note = $derived.by(() => {
@@ -74,7 +74,7 @@
     const controls = new Intl.ListFormat(locale, { type: 'conjunction' }).format(
       ids.map((id) => deviceLabel({ id }, screen.drawn(info)))
     );
-    const readable = advancedReadsOn(info, ids);
+    const readable = webHidReadsOn(info, ids);
     const everywhere = decodedBuses(info).every((bus) => readable.includes(bus));
     const buses = new Intl.ListFormat(locale, { type: 'disjunction' }).format(
       readable.flatMap((bus) => busText[bus]?.() ?? [])
@@ -82,26 +82,19 @@
     return { controls, readable: readable.length > 0, everywhere, buses };
   });
 
-  const offered = $derived(advancedOffered(info, controllers));
+  const offered = $derived(webHidOffered(info, controllers));
 
-  // Stop takes itself away, with the controller it is for. Focus goes to a heading that stays,
-  // rather than to the page's start; Use advanced mode moves it so too (see chooseAdvanced).
+  // Forget takes itself away, with the controller it is for. Focus goes to a heading that stays,
+  // rather than to the page's start; Use WebHID moves it so too (see chooseWebHid).
 
-  function stopAdvancedMode(): void {
+  function forget(): void {
     // Read before anything changes: once another controller is chosen, this component is handed
-    // that one.
-    const { id, vendor, product } = info;
-    webhid.forget(id);
-    // With no other pad in the Advanced view, the Standard view comes back, with the same pad
-    // through the Gamepad API chosen, when only one of its model is there, so it can only be this
-    // one; otherwise the controllers' heading takes the focus.
-    const left = controllers.devices.some((c) => c.info.source === 'webhid' && c.info.id !== id);
-    const others = controllers.devices.filter(
-      (c) => c.info.source === 'gamepad' && c.info.vendor === vendor && c.info.product === product
-    );
-    if (!left) screen.setView('standard');
-    if (!left && others.length === 1) {
-      const same = others[0].info.id;
+    // that one. The same pad through the Gamepad API is chosen, where the browser lists it;
+    // otherwise the controllers' heading takes the focus.
+    const twin = controllers.linkOf(controller);
+    webhid.forget(info.id);
+    if (twin) {
+      const same = twin.info.id;
       screen.choose(same);
       tick().then(() => focusHeading(headingId(same)));
     } else {
@@ -112,7 +105,7 @@
 
 {#if measures}
   {@const bus = busText[info.bus]}
-  <div class="advanced">
+  <div class="source-card">
     <p class="measured">
       {#if bus}<span>{bus()}</span>{/if}
       {#if info.capabilities.reportRate !== 'none'}
@@ -123,8 +116,8 @@
       <p>{m.not_decoded()}</p>
     {/if}
     {#if info.source === 'webhid'}
-      <button type="button" aria-describedby={describedBy} onclick={stopAdvancedMode}>
-        {m.advanced_stop()}
+      <button type="button" aria-describedby={describedBy} onclick={forget}>
+        {m.webhid_stop()}
       </button>
     {/if}
     {#if info.hid}
@@ -134,12 +127,10 @@
 {/if}
 {#if info.source !== 'webhid'}
   {#if note}
-    <p class="advanced">
+    <p class="source-card">
       {m.unreported({ controls: note.controls })}
       {#if note.readable && controllers.sources.webhid === 'live'}
-        {note.everywhere
-          ? m.unreported_advanced()
-          : m.unreported_advanced_on({ buses: note.buses })}
+        {note.everywhere ? m.unreported_webhid() : m.unreported_webhid_on({ buses: note.buses })}
       {:else if note.readable}
         {note.everywhere
           ? m.unreported_elsewhere()
@@ -148,13 +139,13 @@
     </p>
   {/if}
   {#if offered}
-    <p class="advanced">
+    <p class="source-card">
       <button
         type="button"
         aria-describedby={describedBy}
-        onclick={() => chooseAdvanced({ webhid, screen, controllers }, info)}
+        onclick={() => chooseWebHid({ webhid, screen, controllers }, info)}
       >
-        {m.tile_use_advanced()}
+        {m.tile_use_webhid()}
       </button>
     </p>
   {/if}
@@ -162,7 +153,7 @@
 
 <style>
   @layer components {
-    .advanced {
+    .source-card {
       margin-block: 0.5rem 0.75rem;
     }
 

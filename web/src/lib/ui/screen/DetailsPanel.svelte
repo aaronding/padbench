@@ -31,7 +31,7 @@
     ['motion', m.tab_motion_about]
   ] as const;
   /** Whether, with no controller, the panel is part of the website's landing (Landing.svelte). */
-  const landing = $derived(!inApp() && screen.view === 'standard');
+  const landing = $derived(!inApp());
 
   /** The open tab, or Controller once Debug is hidden again. */
   const tab = $derived(tabs.includes(screen.tab) ? screen.tab : 'controller');
@@ -130,7 +130,7 @@
               </div>
             {/each}
           </dl>
-          <p class="advanced"><Icon name="hid" />{m.details_about_advanced()}</p>
+          <p class="webhid"><Icon name="hid" />{m.details_about_webhid()}</p>
         </section>
       {:else}
         <p class="none">{m.details_none()}</p>
@@ -308,7 +308,7 @@
       block-size: 16px;
     }
 
-    .advanced {
+    .webhid {
       display: flex;
       gap: 6px;
       margin: 4px 0 0;
@@ -318,7 +318,7 @@
       color: var(--text-muted);
     }
 
-    .advanced :global(.icon) {
+    .webhid :global(.icon) {
       margin-block-start: 2px;
       color: var(--accent-text);
     }

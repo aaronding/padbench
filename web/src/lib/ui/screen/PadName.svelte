@@ -1,7 +1,7 @@
 <!--
   The chosen controller's name, heading the stage (docs/plan.md, The stage): its model's once one
   is recognised, or failing one the name it reports; and under it what is known of it: what a
-  copied id presents it as, its connection and ids, marked when advanced mode reads it, and "Which
+  copied id presents it as, its connection and ids, marked when WebHID reads it, and "Which
   pad is this?" where that is not settled, which the Controller tab asks. The name opens its
   Controller tab at what the pad is, and so does a press anywhere on what is under it.
 -->
@@ -64,7 +64,7 @@
       {/if}
       {ids || (asks ? '' : m.pad_model_unknown())}
       {#if info.source === 'webhid'}
-        <span class="mark"><Icon name="hid" />{m.pad_advanced()}</span>
+        <span class="mark"><Icon name="hid" />{m.pad_webhid()}</span>
       {/if}
     </p>
   {/if}

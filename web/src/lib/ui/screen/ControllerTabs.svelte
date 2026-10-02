@@ -2,11 +2,11 @@
   A tab for each controller, only while there is more than one (docs/plan.md, Top bar), since a
   lone one is named at the stage's head: its place and its brand, the model's or its maker's, or
   for a pad with neither its own short name; where the tabs have no room for those, only its
-  place. Its full name is in its tooltip and for screen readers. A chip mark says advanced mode
-  reads it, and its lamp lights while any of its controls is held. Four tabs fit where the details
-  panel is docked and two below, then "+N" holds the rest, whose lamp lights when any of them is
-  pressed, then All, four squares, which draws every controller at once. Keyboard mode is a
-  Standard source's, so its toggle ends the row in the Standard view alone.
+  place. Its full name is in its tooltip and for screen readers. A chip mark says WebHID reads
+  it, and its lamp lights while any of its controls is held. Four tabs fit where the details panel
+  is docked and two below, then "+N" holds the rest, whose lamp lights when any of them is
+  pressed, then All, four squares, which draws every controller at once. Keyboard mode's toggle
+  ends the row. Each pad has a tab once, through the source chosen for it.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
@@ -37,7 +37,7 @@
     };
   });
 
-  const devices = $derived(screen.shownOf(controllers.devices));
+  const devices = $derived(screen.shownOf(controllers));
   const chosen = $derived(devices.find((c) => c.info.id === screen.chosen));
   /** The tabs shown: the first that fit, with the chosen one always among them. */
   const shown = $derived.by(() => {
@@ -45,8 +45,8 @@
     return chosen && !first.includes(chosen) ? [...first.slice(0, room - 1), chosen] : first;
   });
   const rest = $derived(devices.filter((c) => !shown.includes(c)));
-  /** Keyboard mode's toggle: with the debugging details, in the Standard view. */
-  const toggle = $derived(controllers.details && screen.view === 'standard');
+  /** Keyboard mode's toggle: with the debugging details. */
+  const toggle = $derived(controllers.details);
 
   /** Whether there are tabs: only with more than one controller. */
   const tabbed = $derived(devices.length > 1);
@@ -65,7 +65,7 @@
   };
   /** What a tab is called for screen readers, whatever it has room to show. */
   const spoken = (c: Controller) =>
-    [place(c), names.get(c)?.name, c.info.source === 'webhid' ? m.tab_advanced() : '']
+    [place(c), names.get(c)?.name, c.info.source === 'webhid' ? m.tab_webhid() : '']
       .filter(Boolean)
       .join(' ');
 
@@ -96,7 +96,7 @@
 {#snippet mark(c: Controller)}
   {#if c.info.source === 'webhid'}
     <span class="mark"
-      ><Icon name="hid" /><span class="visually-hidden">{m.tab_advanced()}</span></span
+      ><Icon name="hid" /><span class="visually-hidden">{m.tab_webhid()}</span></span
     >
   {/if}
 {/snippet}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DeviceInfo } from '$lib/input/contract';
-import { advancedReadsOn, decodedBuses, unreported } from './unreported';
+import { webHidReadsOn, decodedBuses, unreported } from './unreported';
 
 const standard = [{ id: 'south' as const }, { id: 'touchpad' as const }];
 
@@ -35,19 +35,19 @@ describe('unreported', () => {
   });
 });
 
-describe('advancedReadsOn', () => {
+describe('webHidReadsOn', () => {
   it('reads a DualSense’s Mute over USB, whose report carries it, not yet over Bluetooth', () => {
     // Bluetooth's reduced report has no Mute, and its full one needs a switch padbench does not
     // make yet.
     const dualSense = { vendor: 0x054c, product: 0x0ce6 };
-    expect(advancedReadsOn(dualSense, ['misc1'])).toEqual(['usb']);
+    expect(webHidReadsOn(dualSense, ['misc1'])).toEqual(['usb']);
     expect(decodedBuses(dualSense)).toEqual(['usb', 'bluetooth']);
-    expect(advancedReadsOn(dualSense, ['south'])).toEqual(['usb', 'bluetooth']);
+    expect(webHidReadsOn(dualSense, ['south'])).toEqual(['usb', 'bluetooth']);
   });
 
   it('reads nothing of a pad padbench has no decoder for, such as the DualSense Edge', () => {
-    expect(advancedReadsOn({ vendor: 0x054c, product: 0x0df2 }, ['misc1'])).toEqual([]);
+    expect(webHidReadsOn({ vendor: 0x054c, product: 0x0df2 }, ['misc1'])).toEqual([]);
     expect(decodedBuses({ vendor: 0x054c, product: 0x0df2 })).toEqual([]);
-    expect(advancedReadsOn({}, ['misc1'])).toEqual([]);
+    expect(webHidReadsOn({}, ['misc1'])).toEqual([]);
   });
 });

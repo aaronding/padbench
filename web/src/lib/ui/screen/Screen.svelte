@@ -9,15 +9,15 @@
   reflow rule asks.
 -->
 <script lang="ts">
-  import { onMount, untrack } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { asset } from '$app/paths';
   import { getNamedControls } from '$lib/input/control-map';
   import { getControllers } from '$lib/input/controllers.svelte';
   import { getEngine } from '$lib/input/engine';
   import { getKeyboard } from '$lib/input/keyboard';
-  import { hasWebHid } from '../advanced';
   import Announcer from '../Announcer.svelte';
   import Dialogs from '../dialogs/Dialogs.svelte';
+  import { focusHeading, headingId } from '../headings';
   import { KeyboardMode, setKeyboardMode } from '../keyboard-mode.svelte';
   import { PadNames, setPadNames } from '../pad-names.svelte';
   import DetailsPanel from './DetailsPanel.svelte';
@@ -38,15 +38,13 @@
 
   onMount(() => {
     screen.restore();
-    // Advanced mode needs WebHID, which this browser may not have and the app does not use.
-    if (!hasWebHid()) screen.view = 'standard';
     keyboardMode.restore();
     names.restore();
     void screen.load(asset('/models.json'));
   });
 
-  /** The controllers the view shows. */
-  const shown = $derived(screen.shownOf(controllers.devices));
+  /** The controllers shown: each pad once, through the source chosen for it. */
+  const shown = $derived(screen.shownOf(controllers));
 
   // The controls a pad's source could only number are named as recognising the pad finds them:
   // again as pads come and go, and whenever what names them changes, the models read, a pad
@@ -56,8 +54,20 @@
     named.resolveWith((info) => names.resolve(screen, info));
   });
 
-  // The choice follows the controllers as they come and go, and the view as it changes.
-  $effect(() => screen.sync(controllers.devices, shown));
+  // The choice follows the controllers as they come and go, and a pad from one source to the
+  // other.
+  $effect(() => screen.sync(controllers.devices, shown, (c) => controllers.linkOf(c)));
+
+  // Focus left on something a pad's switch to its other reading took away, such as the button that
+  // asked for it, goes to that reading's heading rather than to the page's start.
+  $effect(() => {
+    const id = screen.switched;
+    if (id === undefined) return;
+    void tick().then(() => {
+      if (document.activeElement === document.body) focusHeading(headingId(id));
+      screen.switched = undefined;
+    });
+  });
 
   // Input chooses its controller, unless the chosen one is in use (see Screen.input). Only input
   // runs this, so a controller used before the page read it is not chosen for it.

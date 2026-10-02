@@ -1,10 +1,10 @@
-// Controls a pad has that the browser's Gamepad API leaves out, and where advanced mode reads them
+// Controls a pad has that the browser's Gamepad API leaves out, and where WebHID reads them
 // instead. The pad's model says which controls it has beyond a standard pad's (its record's
 // extras, in web/models/), and the source declares the ones it reports: Chrome's mappings
 // (device/gamepad/gamepad_standard_mappings_*.cc) cut a DualSense's buttons after the touchpad's
-// click, so its Mute button never reaches a page, and advanced mode reads it from the pad's
+// click, so its Mute button never reaches a page, and WebHID reads it from the pad's
 // reports, where a report carries it. The page says so in words rather than drawing the control
-// as dead, which would read as a broken pad (see docs/plan.md, WebHID: opt-in advanced mode).
+// as dead, which would read as a broken pad (see docs/plan.md, WebHID: opt-in, pad by pad).
 
 import {
   NUMBERED_BUTTON,
@@ -27,11 +27,11 @@ export function unreported(
 }
 
 /**
- * The buses on which advanced mode reads every one of `controls`: those where a report the pad
+ * The buses on which WebHID reads every one of `controls`: those where a report the pad
  * sends unasked declares them all. A report the pad sends only after a switch padbench does not
  * make yet does not count. None when padbench has no decoder for the pad.
  */
-export function advancedReadsOn(
+export function webHidReadsOn(
   device: Pick<DeviceInfo, 'vendor' | 'product'>,
   controls: readonly StandardButtonId[]
 ): Bus[] {

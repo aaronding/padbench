@@ -17,7 +17,7 @@ export type RoutedDialog = (typeof ROUTED)[number];
 
 /** The dialogs opened by shallow routing. */
 export type ShallowDialog =
-  'feedback' | 'source' | 'motions' | 'app' | 'advanced' | 'settings' | 'switch';
+  'feedback' | 'source' | 'motions' | 'app' | 'webhid' | 'settings' | 'switch';
 
 export type DialogName = RoutedDialog | ShallowDialog;
 

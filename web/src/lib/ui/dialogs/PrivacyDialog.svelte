@@ -30,7 +30,7 @@
     m.privacy_kept_motions,
     ...(app
       ? [m.privacy_kept_tab_app]
-      : [m.privacy_kept_view, m.privacy_kept_advanced, m.privacy_kept_tab])
+      : [m.privacy_kept_sources, m.privacy_kept_webhid, m.privacy_kept_tab])
   ]);
 </script>
 
