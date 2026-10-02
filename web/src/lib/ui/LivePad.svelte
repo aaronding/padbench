@@ -85,23 +85,31 @@
     touch: Touch | undefined;
   }
 
-  /** A finger drawn on the touchpad: the contact it follows, and where it has just been. */
+  /** A finger drawn on the touchpad: the contact it follows, where it is on the surface and so on
+   * the drawing, and where it has just been. */
   interface Finger {
     el: SVGGElement;
     tip: SVGCircleElement;
     trail: SVGPolylineElement;
     id: number;
+    at: { across: number; down: number; x: number; y: number } | undefined;
     path: { x: number; y: number; at: number }[];
   }
 
-  /** The touchpad's box in the drawing, how far it narrows towards the bottom, the touch
-   * surface's range, and its fingers. */
+  /** The touchpad's box in the drawing, how far it narrows towards the bottom, how much lower its
+   * top edge's ends are than its middle, the radius of its top corners and its bottom ones,
+   * between which its sides run straight, its drawn shape, the touch surface's range, and its
+   * fingers. */
   interface Touch {
     x: number;
     y: number;
     width: number;
     height: number;
     narrow: number;
+    crown: number;
+    radius: number;
+    foot: number;
+    shape: SVGGeometryElement | undefined;
     rangeX: number;
     rangeY: number;
     fingers: Finger[];
@@ -120,6 +128,10 @@
       width: n('width'),
       height: n('height'),
       narrow: n('narrow'),
+      crown: n('crown') || 0,
+      radius: n('radius') || 0,
+      foot: n('foot') || 0,
+      shape: root.querySelector<SVGGeometryElement>('[data-control="touchpad"] .cap') ?? undefined,
       rangeX: Math.max(1, info.touch.width - 1),
       rangeY: Math.max(1, info.touch.height - 1),
       fingers: [...group.querySelectorAll<SVGGElement>('[data-finger]')].map((el) => ({
@@ -127,9 +139,36 @@
         tip: el.querySelector('circle')!,
         trail: el.querySelector('polyline')!,
         id: -1,
+        at: undefined,
         path: []
       }))
     };
+  }
+
+  /** Where a contact is drawn on the touchpad, from how far across and down the surface it is
+   * (0 to 1). Where its top edge follows the body's, the edge falls from its middle to its ends;
+   * the pad narrows towards the bottom, along its sides' straight run between its corners, and so
+   * does the surface drawn; and a contact the corners' curves or cuts leave outside is drawn on
+   * the pad, as near its place as it can be on the way to the pad's middle. */
+  function place(touch: Touch, across: number, down: number): [x: number, y: number] {
+    const bottom = touch.y + touch.height;
+    const top = touch.y + touch.crown * (2 * across - 1) ** 2;
+    const y = top + down * (bottom - top);
+    const [from, to] = [touch.y + touch.crown + touch.radius, bottom - touch.foot];
+    const inset = touch.narrow * Math.min(1, Math.max(0, (y - from) / (to - from)));
+    const x = touch.x + inset + across * (touch.width - 2 * inset);
+    const shape = touch.shape;
+    const on = (x: number, y: number) => shape!.isPointInFill(new DOMPoint(x, y));
+    if (!shape?.isPointInFill || on(x, y)) return [x, y];
+    // Halving the way in from the pad's middle, which is on it, to the contact, which is not.
+    const [cx, cy] = [touch.x + touch.width / 2, touch.y + touch.height / 2];
+    let [inner, outer] = [0, 1];
+    for (let step = 0; step < 12; step++) {
+      const half = (inner + outer) / 2;
+      if (on(cx + (x - cx) * half, cy + (y - cy) * half)) inner = half;
+      else outer = half;
+    }
+    return [cx + (x - cx) * inner, cy + (y - cy) * inner];
   }
 
   /** Moves the fingers to the contacts down now, `[id, x, y]` each, and trims their trails. */
@@ -152,10 +191,12 @@
       }
       const across = Math.min(1, Math.max(0, contacts![i * 3 + 1] / touch.rangeX));
       const down = Math.min(1, Math.max(0, contacts![i * 3 + 2] / touch.rangeY));
-      // The pad narrows towards the bottom, and so does the surface drawn.
-      const inset = touch.narrow * down;
-      const x = touch.x + inset + across * (touch.width - 2 * inset);
-      const y = touch.y + down * touch.height;
+      // Placed anew only once it moves on the surface.
+      if (finger.at?.across !== across || finger.at.down !== down) {
+        const [x, y] = place(touch, across, down);
+        finger.at = { across, down, x, y };
+      }
+      const { x, y } = finger.at;
       const last = finger.path.at(-1);
       if (!last || last.x !== x || last.y !== y) finger.path.push({ x, y, at: now });
       while (finger.path.length > 1 && now - finger.path[0].at > TRAIL_MS) finger.path.shift();

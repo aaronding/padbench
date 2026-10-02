@@ -118,6 +118,46 @@ describe('the controller drawings', () => {
     expect(ds4).not.toContain('data-player="');
   });
 
+  it('draw a DualSense with its seams and the bezel round its touchpad, and no black core', () => {
+    const dualsense = skinned('dualsense');
+    expect(dualsense).not.toContain('class="core"');
+    expect(dualsense.match(/class="seam"/g)).toHaveLength(2);
+    expect(dualsense.match(/class="bezel"/g)).toHaveLength(1);
+    const ds4 = skinned('dualshock-4');
+    expect(ds4).not.toMatch(/class="(core|seam|bezel)"/);
+    for (const svg of [dualsense, ds4]) {
+      // The touchpad is a button like any other, in the button's colour.
+      expect(svg).toMatch(/data-control="touchpad">\s*<path class="cap" d=/);
+    }
+  });
+
+  it('draw the shoulders and triggers of both behind the body, so only their tops show', () => {
+    for (const skin of SKINS) {
+      const svg = skinned(skin);
+      const body = svg.indexOf('class="body"');
+      expect(body).toBeGreaterThan(0);
+      for (const control of ['left_trigger', 'right_trigger', 'left_shoulder', 'right_shoulder']) {
+        expect(svg.indexOf(`data-control="${control}"`)).toBeLessThan(body);
+      }
+    }
+  });
+
+  it('fill the triggers of both from behind their shoulders, in the shoulders’ shape', () => {
+    for (const skin of SKINS) {
+      const svg = skinned(skin);
+      for (const side of ['left', 'right']) {
+        const shoulder = svg.match(
+          new RegExp(`data-control="${side}_shoulder">\\s*<path class="cap" d="([^"]+)"`)
+        )?.[1];
+        expect(shoulder).toBeDefined();
+        const trigger = svg.slice(svg.indexOf(`data-control="${side}_trigger"`));
+        const fill = trigger.slice(trigger.indexOf('class="rise"'));
+        expect(fill.slice(0, fill.indexOf('</g>'))).toContain(`d="${shoulder}"`);
+        expect(fill).toMatch(/^class="rise" style="--reach: \d+(\.\d+)?;"/);
+      }
+    }
+  });
+
   it('draw each light bar, with the touchpad and its fingers, and no PS logo or word', () => {
     for (const skin of SKINS) {
       const svg = skinned(skin);

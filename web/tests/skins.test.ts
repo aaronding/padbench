@@ -54,12 +54,17 @@ const TEXT: [string, string][] = [
   ['--pad-lit-label', '--pad-lit']
 ];
 
-/** Other UI, at 3:1: edges, the accent's marks and focus rings. */
+/** Other UI, at 3:1: edges, the accent's marks, focus rings, and the DualShock 4's coloured
+ * symbols on its buttons. */
 const UI: [string, string][] = [
   ['--border', '--surface'],
   ['--accent', '--surface'],
   ['--accent', '--bg'],
-  ['--focus', '--surface']
+  ['--focus', '--surface'],
+  ['--ps-triangle', '--pad-button'],
+  ['--ps-circle', '--pad-button'],
+  ['--ps-cross', '--pad-button'],
+  ['--ps-square', '--pad-button']
 ];
 
 for (const skin of ['default', 'contrast'] as const) {

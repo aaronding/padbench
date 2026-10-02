@@ -28,24 +28,17 @@
     /* The red Windows gives its own close button, which the app's title bar keeps, since that is
        where people look for it. */
     --windows-close: #c42b1c;
-    /* The DualSense's and the DualShock 4's own colours, which their drawings keep in light and
-       dark alike, as the pads do (see docs/plan.md, Controller drawings): the DualSense's white
-       shell and black core, the DualShock 4's black, the dark parts on both and the light ink on
-       them, a DualSense's player light lit and its glow, and the colours of the DualShock 4's
-       symbols. Only the edges follow the mode, to set each pad off the page. */
-    --dualsense-white: #f3f3f5;
-    --dualsense-black: #1f2025;
-    --dualshock-black: #1d1e22;
-    --sony-part: #2a2c32;
-    --sony-ink: #d8dade;
+    /* What the DualSense and the DualShock 4 show of themselves, the only colours of their own
+       their drawings keep, which otherwise take the --pad-* tokens as every drawing does (see
+       docs/plan.md, Controller drawings): a DualSense's player light lit and its glow, and the
+       colours of the DualShock 4's symbols, deeper in light mode so each keeps 3:1 on its button.
+       The light bar takes the colour padbench set. */
     --sony-led: #ffffff;
     --sony-led-glow: #5f9dff;
-    --ps-triangle: #3cc4ac;
-    --ps-circle: #f0605f;
-    --ps-cross: #7aa3ea;
-    --ps-square: #e47fc8;
-    --dualsense-edge: light-dark(#a3a7b1, #c5c8cf);
-    --dualshock-edge: light-dark(#3d4047, #5b5e67);
+    --ps-triangle: light-dark(#127a6a, #3cc4ac);
+    --ps-circle: light-dark(#c3302f, #f0605f);
+    --ps-cross: light-dark(#2f63c4, #7aa3ea);
+    --ps-square: light-dark(#a8378c, #e47fc8);
 
     --bg: light-dark(
       color-mix(in oklab, var(--light-ground), var(--light-ink) 3%),

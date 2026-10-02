@@ -918,7 +918,9 @@ test('a finger on a DualSense read by the engine moves on the drawn touchpad, tr
   const finger = page.locator('.stage [data-finger="0"]');
   await expect(finger).toHaveAttribute('visibility', 'hidden');
 
-  // The touchpad's box on the drawing, and where the tip is drawn in it.
+  // The touchpad's box on the drawing, how much lower its top edge's ends are than its middle,
+  // how much shorter its bottom edge is at each end, and how high its lower corners are; and
+  // where the tip is drawn in it.
   const at = () =>
     finger
       .locator('circle')
@@ -926,7 +928,9 @@ test('a finger on a DualSense read by the engine moves on the drawn touchpad, tr
   const box = await page
     .locator('.stage [data-fingers]')
     .evaluate((g) =>
-      ['x', 'y', 'width', 'height'].map((k) => Number((g as SVGGElement).dataset[k]))
+      ['x', 'y', 'width', 'height', 'crown', 'narrow', 'foot'].map((k) =>
+        Number((g as SVGGElement).dataset[k] ?? 0)
+      )
     );
   const touch = (x: number, y: number) =>
     page.evaluate(
@@ -940,12 +944,47 @@ test('a finger on a DualSense read by the engine moves on the drawn touchpad, tr
       [x, y]
     );
 
-  // Top left, then across to the right: the tip follows, and the trail runs through both.
+  // Whether the tip is on the drawn touchpad, and how far it is from a place on the drawing.
+  const onPad = () =>
+    finger.locator('circle').evaluate((tip) => {
+      const cap = document.querySelector<SVGGeometryElement>(
+        '.stage [data-control="touchpad"] .cap'
+      )!;
+      const point = new DOMPoint(Number(tip.getAttribute('cx')), Number(tip.getAttribute('cy')));
+      return cap.isPointInFill(point);
+    });
+  const from = async ([x, y]: readonly number[]) => {
+    const [cx, cy] = await at();
+    return Math.hypot(cx - x, cy - y);
+  };
+  const [left, right, bottom] = [box[0], box[0] + box[2], box[1] + box[3]];
+  const [narrow, foot] = [box[5], box[6]];
+
+  // Top left, at the end of the top edge, which follows the body's, then the middle of the top
+  // edge and across to the right: the tip follows, on the touchpad, inside its rounded corners,
+  // and the trail runs through each.
   await touch(0, 0);
   await expect(finger).toHaveAttribute('visibility', 'visible');
-  await expect.poll(at).toEqual([box[0], box[1]]);
+  await expect.poll(() => from([left, box[1] + box[4]])).toBeLessThan(4);
+  expect(await onPad()).toBe(true);
+  await touch(960, 0);
+  await expect.poll(async () => (await at())[1]).toBeCloseTo(box[1], 1);
   await touch(1919, 0);
-  await expect.poll(async () => (await at())[0]).toBeCloseTo(box[0] + box[2], 0);
+  await expect.poll(() => from([right, box[1] + box[4]])).toBeLessThan(4);
+  expect(await onPad()).toBe(true);
+
+  // Down the left side, where the pad narrows, and into both lower corners, which are rounder:
+  // still on the touchpad, near where the surface's edge and corners are.
+  for (const [x, y, near] of [
+    [0, 540, [left + narrow / 2, box[1] + (box[3] + box[4]) / 2]],
+    [0, 886, [left + narrow, bottom - foot]],
+    [0, 1079, [left + narrow, bottom]],
+    [1919, 1079, [right - narrow, bottom]]
+  ] as const) {
+    await touch(x, y);
+    await expect.poll(() => from(near), `${x}, ${y}`).toBeLessThan(10);
+    expect(await onPad(), `${x}, ${y}`).toBe(true);
+  }
 
   // Swiped back across, a frame at a time: the trail runs through where it just was.
   const points = await page.evaluate(async () => {

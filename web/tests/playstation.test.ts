@@ -184,6 +184,88 @@ test('the trigger columns lie under the drawing where they do not fit beside it,
   expect(overflow).toEqual([0, 0]);
 });
 
+/** In the page, the colours parts of the drawing are filled with, each beside the token it should
+ * be, and the darkest of `parts`' fills by its luminance, all as the browser paints them, in
+ * sRGB, read back through a canvas. */
+function colours(
+  page: Page,
+  pairs: [selector: string, token: string][],
+  parts: string
+): Promise<{ pairs: [number[], number[]][]; darkest: number }> {
+  return page.evaluate(
+    ([pairs, parts]) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 1;
+      const g = canvas.getContext('2d', { willReadFrequently: true })!;
+      const paint = (colour: string) => {
+        g.clearRect(0, 0, 1, 1);
+        g.fillStyle = colour;
+        g.fillRect(0, 0, 1, 1);
+        return [...g.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+      };
+      const luminance = (rgb: number[]) => {
+        const [r, g, b] = rgb.map((v) => {
+          const c = v / 255;
+          return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      const probe = document.createElement('span');
+      document.body.append(probe);
+      const filled = pairs.map(([selector, token]): [number[], number[]] => {
+        probe.style.color = `var(${token})`;
+        const part = document.querySelector(selector)!;
+        return [paint(getComputedStyle(part).fill), paint(getComputedStyle(probe).color)];
+      });
+      probe.remove();
+      const fills = [...document.querySelectorAll(parts)].map(
+        (part) => getComputedStyle(part).fill
+      );
+      return {
+        pairs: filled,
+        darkest: Math.min(
+          ...fills.filter((fill) => fill !== 'none').map((fill) => luminance(paint(fill)))
+        )
+      };
+    },
+    [pairs, parts] as const
+  );
+}
+
+test('the DualSense and the DualShock 4 follow the mode as every drawing does, with no black parts', async ({
+  page
+}) => {
+  await fakeGamepads(page);
+  const bodies: number[][] = [];
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    for (const [id, skin] of [
+      [DUALSENSE, 'dualsense'],
+      [DS4, 'dualshock-4']
+    ] as const) {
+      await connect(page, id);
+      await expect(drawing(page)).toHaveAttribute('data-skin', skin);
+      await expect(drawing(page).locator('.core')).toHaveCount(0);
+      // Its body and buttons are the --pad-* tokens', as on every drawing.
+      const { pairs, darkest } = await colours(
+        page,
+        [
+          ['#stage .pad-drawing .body', '--pad-body'],
+          ['#stage .pad-drawing [data-control="south"] .cap', '--pad-button'],
+          ['#stage .pad-drawing [data-control="touchpad"] .cap', '--pad-button']
+        ],
+        '#stage .pad-drawing :is(.body, .cap, .well, .socket, .bezel, .hole, .player, .dish)'
+      );
+      for (const [fill, token] of pairs) expect(fill).toEqual(token);
+      bodies.push(pairs[0][0]);
+      // In light mode nothing on it is black, nor near it: every part is lighter than mid grey.
+      if (colorScheme === 'light') expect(darkest).toBeGreaterThan(0.2);
+    }
+  }
+  // Light in light mode and dark in dark mode, so it follows the mode.
+  expect(bodies[0]).not.toEqual(bodies[2]);
+});
+
 test('every other pad keeps the shared stage, with Layout and no Light', async ({ page }) => {
   await fakeGamepads(page);
   await connect(page, XBOX);

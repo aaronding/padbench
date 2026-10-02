@@ -726,9 +726,11 @@ test('Light sets a DualSense’s light bar and player lights through WebHID, and
   expect(id).toBe(0x02);
   expect([setup[38], setup[41]]).toEqual([0x02, 0x02]);
   expect([light[1], ...light.slice(44, 47)]).toEqual([0x04, 255, 0, 64]);
-  // The drawing shows it, and so does the swatch.
-  const bar = page.locator('#stage .live-pad [data-light]').first();
+  // The drawing shows it, glowing while it is lit, and so does the swatch.
+  const drawing = page.locator('#stage .live-pad .pad-drawing');
+  const bar = drawing.locator('[data-light]').first();
   await expect(bar).toHaveCSS('stroke', 'rgb(255, 0, 64)');
+  await expect(drawing).toHaveAttribute('data-lit');
   await expect(panel.locator('[data-swatch]')).toHaveClass(/lit/);
 
   // The middle player light, lit at once.
@@ -737,6 +739,7 @@ test('Light sets a DualSense’s light bar and player lights through WebHID, and
   const players = (await hid.sent(DUALSENSE))[2][1];
   expect([players[1], players[43]]).toEqual([0x10, 0x24]);
   await expect(page.locator('#stage .live-pad [data-player="2"]')).toHaveClass(/\bon\b/);
+  expect((await litContrast(page)).unlit).toBeGreaterThanOrEqual(3);
 
   // Closing the panel puts both out, and the drawing with them.
   await tool(page, 'Light').click();
@@ -744,6 +747,115 @@ test('Light sets a DualSense’s light bar and player lights through WebHID, and
   const out = (await hid.sent(DUALSENSE))[3][1];
   expect([out[1], out[43], ...out.slice(44, 47)]).toEqual([0x14, 0, 0, 0, 0]);
   await expect(page.locator('#stage .live-pad [data-player="2"]')).not.toHaveClass(/\bon\b/);
+  await expect(drawing).not.toHaveAttribute('data-lit');
+});
+
+/** The contrast of the stage's lit player light, as the browser paints it, read back through a
+ * canvas: against an unlit one, where one is left, and against the bezel it sits on. Against the
+ * bezel, either its fill stands out, or the ring round it does and its fill stands out from the
+ * ring. */
+function litContrast(page: Page): Promise<{ unlit: number | undefined; bezel: number }> {
+  return page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 1;
+    const g = canvas.getContext('2d', { willReadFrequently: true })!;
+    const luminance = (colour: string) => {
+      g.clearRect(0, 0, 1, 1);
+      g.fillStyle = colour;
+      g.fillRect(0, 0, 1, 1);
+      const [r, gr, b] = [...g.getImageData(0, 0, 1, 1).data.slice(0, 3)].map((v) => {
+        const c = v / 255;
+        return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * gr + 0.0722 * b;
+    };
+    const ratio = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    const style = (selector: string) => {
+      const el = document.querySelector(selector);
+      return el ? getComputedStyle(el) : undefined;
+    };
+    const lit = style('#stage .live-pad .player.on')!;
+    const unlit = style('#stage .live-pad .player:not(.on)');
+    const [fill, bezel] = [luminance(lit.fill), luminance(style('#stage .live-pad .bezel')!.fill)];
+    const ring = lit.stroke === 'none' ? undefined : luminance(lit.stroke);
+    return {
+      unlit: unlit && ratio(fill, luminance(unlit.fill)),
+      bezel: Math.max(
+        ratio(fill, bezel),
+        ring === undefined ? 0 : Math.min(ratio(ring, bezel), ratio(fill, ring))
+      )
+    };
+  });
+}
+
+// Readable in every skin and mode (docs/plan.md, Mode and skins): a lit player light keeps 3:1
+// against the bezel round it, even with all five lit and none unlit to tell it by.
+for (const skin of ['default', 'contrast'] as const) {
+  for (const colorScheme of ['light', 'dark'] as const) {
+    test(`a lit player light stands out from the bezel and an unlit one, in the ${skin} skin in ${colorScheme} mode`, async ({
+      page
+    }) => {
+      await page.emulateMedia({ colorScheme });
+      if (skin === 'contrast') {
+        await page.addInitScript(() => localStorage.setItem('padbench.skin', 'contrast'));
+      }
+      await fakeWebHid(page);
+      await page.goto('/');
+      await dualSenseThroughWebHid(page);
+      await tool(page, 'Light').click();
+      const panel = page.locator('[data-light-panel]');
+      const drawn = (i: number) => page.locator(`#stage .live-pad [data-player="${i}"]`);
+
+      await panel.getByRole('button', { name: 'Player light 3' }).click();
+      await expect(drawn(2)).toHaveClass(/\bon\b/);
+      const middle = await litContrast(page);
+      expect(middle.unlit).toBeGreaterThanOrEqual(3);
+      expect(middle.bezel).toBeGreaterThanOrEqual(3);
+
+      for (const n of [1, 2, 4, 5]) {
+        await panel.getByRole('button', { name: `Player light ${n}` }).click();
+      }
+      for (let i = 0; i < 5; i++) await expect(drawn(i)).toHaveClass(/\bon\b/);
+      const all = await litContrast(page);
+      expect(all.unlit).toBeUndefined();
+      expect(all.bezel).toBeGreaterThanOrEqual(3);
+    });
+  }
+}
+
+test('in forced colours, a lit light bar and player light differ from unlit ones by shape too', async ({
+  page
+}) => {
+  await page.emulateMedia({ forcedColors: 'active' });
+  await fakeWebHid(page);
+  await page.goto('/');
+  await dualSenseThroughWebHid(page);
+  const drawing = page.locator('#stage .live-pad .pad-drawing');
+  const bar = drawing.locator('[data-light]').first();
+  const player = (i: number) => drawing.locator(`[data-player="${i}"]`);
+  const paint = (locator: typeof bar) =>
+    locator.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return { fill: style.fill, stroke: style.stroke, width: parseFloat(style.strokeWidth) };
+    });
+  await expect(drawing).not.toHaveAttribute('data-lit');
+  const unlitBar = await paint(bar);
+  const unlitPlayer = await paint(player(2));
+
+  await tool(page, 'Light').click();
+  const panel = page.locator('[data-light-panel]');
+  await panel.getByLabel('Light bar colour').fill('#ff0040');
+  await panel.getByRole('button', { name: 'Player light 3' }).click();
+  await expect(drawing).toHaveAttribute('data-lit');
+  await expect(player(2)).toHaveClass(/\bon\b/);
+  // The light bar: in the system's text colour either way, a thin line unlit and a full bar lit.
+  const litBar = await paint(bar);
+  expect(litBar.stroke).toBe(unlitBar.stroke);
+  expect(litBar.width).toBeGreaterThanOrEqual(3 * unlitBar.width);
+  // A player light: an outline unlit, filled lit.
+  const litPlayer = await paint(player(2));
+  expect(unlitPlayer.fill).not.toBe(unlitPlayer.stroke);
+  expect(litPlayer.fill).toBe(litPlayer.stroke);
 });
 
 test('the light test steps the light bar through its colours, and keeps whether the player saw it', async ({
