@@ -193,18 +193,42 @@ retrofitting translations means touching every string, so the plumbing goes in f
   is committed, so the host builds from its own files; `just verify` fails if the copy is out of
   date. The host picks them by the UI's last language or the system locale, because tray mode
   destroys the UI that would otherwise supply them.
-- **Checks before a second language:** a script that flags missing or extra keys, mismatched
-  variables and stale translations, and a dev-only pseudo-locale that shows untranslated and
-  overflowing text at a glance.
-- **Languages at launch:** English, Japanese, Simplified Chinese (`zh-Hans`), Traditional Chinese
-  (`zh-Hant`), Korean, Spanish, Portuguese (`pt-BR`, Brazilian), German and Indonesian. They
-  follow where gamepad testers are searched for: the large gaming markets in East Asia, Latin
+- **The groundwork comes before the first translation:** a script that flags missing or extra
+  keys, mismatched variables and stale translations; a dev-only pseudo-locale that shows
+  untranslated and overflowing text at a glance; the script in `<head>` that picks the language;
+  the `hreflang` alternates; and each language's own link preview (see Search engines and link
+  previews). It is built while the screen's words still change. The first translation waits until
+  they settle, after beta 1, since every change to an English string after that means
+  translating it again in every language.
+- **A language can ship without a native speaker to review it,** since there will not be one for
+  every language. What a reviewer would catch is caught in other ways:
+  - **A glossary first:** the language's words for buttons, sticks, triggers, the d-pad, drift,
+    chatter, the polling rate and the rest, taken from what is published in that language: the
+    manuals and support pages of Sony, Microsoft and Nintendo, and for fighting-game terms, how
+    players there write them (Japanese レバーレス for leverless). Each entry names its source, so
+    anyone can check it.
+  - **Translated with context:** each string with where it shows, its variables and the glossary,
+    since a short string such as "Rest" or "Seen" means little alone. A second pass translates the
+    result back into English and flags any change of meaning, and the checks above run on it.
+  - **Marked until reviewed:** a language no native speaker has read says "Machine-translated"
+    where the language is chosen, with a link that opens Feedback with "A translation" chosen, so
+    readers who speak it can correct it. A native speaker's review, once there is one, removes the
+    mark.
+  - **Indexed like any other language.** Google's spam policy is aimed at translating others'
+    content at scale to game the rankings, not at a tool translated for the people who use it. A
+    language that turns out rough says `noindex`, and leaves the sitemap, until it is fixed.
+- **Languages, one at a time:** first one the developer, or someone they know, can review, or
+  failing that Japanese; then the rest of Japanese, Simplified Chinese (`zh-Hans`), Traditional
+  Chinese (`zh-Hant`), Korean, Spanish, Portuguese (`pt-BR`, Brazilian), German and Indonesian.
+  They follow where gamepad testers are searched for: the large gaming markets in East Asia, Latin
   America and Southeast Asia, plus Germany. India is served by English. Simplified and Traditional
-  Chinese are separate languages and scripts, and a native speaker reviews each language's words
-  for buttons, sticks and triggers before it ships.
+  Chinese are separate languages and scripts, with their own words for some controls, so a review
+  of one does not cover the other.
 - **Later languages,** in this order: French, Russian, Turkish, Polish, Italian, Arabic and
   Vietnamese. Padbench's own country counts from Cloudflare, which need no tracking, decide the
-  order once there is traffic. Adding one is a translation file, not a code change.
+  order once there is traffic. They count requests, crawlers' and scanners' among them, which
+  outnumber people's until padbench is announced, so they mean something only after that. Adding a
+  language is a translation file and its glossary, not a code change.
 
 ### Tooling: each part's own tools, with just across them
 
