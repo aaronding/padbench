@@ -2,14 +2,18 @@
   Tests, in the pad tools (docs/plan.md, Pad tools): a button that opens the tests the chosen pad
   can take, each in a dialog of its own about that pad: Fighting-game motions
   (MotionTestDialog.svelte), for a pad with a d-pad or a left stick; Shooter
-  (ShooterTestDialog.svelte), for one with a right stick or a right trigger; and Racing
-  (RacingTestDialog.svelte), for one with a left stick or a trigger. On a narrow stage the button
-  keeps only its icon, its name in its tooltip and for screen readers.
+  (ShooterTestDialog.svelte), for one with a right stick or a right trigger; Racing
+  (RacingTestDialog.svelte), for one with a left stick or a trigger; Open world
+  (OpenWorldTestDialog.svelte), for one with a stick; and Rhythm (RhythmTestDialog.svelte), for any
+  with a button. On a narrow stage the button keeps only its icon, its name in its tooltip and for
+  screen readers.
 -->
 <script lang="ts">
   import type { DeviceInfo } from '$lib/input/contract';
   import { takesMotionTest } from '$lib/input/motion-test.svelte';
+  import { takesOpenWorldTest } from '$lib/input/openworld-test.svelte';
   import { takesRacingTest } from '$lib/input/racing-test.svelte';
+  import { takesRhythmTest } from '$lib/input/rhythm-test.svelte';
   import { takesShooterTest } from '$lib/input/shooter-test.svelte';
   import { m } from '$lib/paraglide/messages.js';
   import Icon from '../Icon.svelte';
@@ -18,7 +22,10 @@
 
   let { info }: { info: DeviceInfo } = $props();
 
-  function test(name: 'motion-test' | 'shooter-test' | 'racing-test', done: () => void): void {
+  type TestDialog =
+    'motion-test' | 'shooter-test' | 'racing-test' | 'openworld-test' | 'rhythm-test';
+
+  function test(name: TestDialog, done: () => void): void {
     done();
     openDialog(name, info.id);
   }
@@ -47,6 +54,20 @@
       <li>
         <button type="button" aria-haspopup="dialog" onclick={() => test('racing-test', done)}>
           {m.tests_racing()}
+        </button>
+      </li>
+    {/if}
+    {#if takesOpenWorldTest(info)}
+      <li>
+        <button type="button" aria-haspopup="dialog" onclick={() => test('openworld-test', done)}>
+          {m.tests_openworld()}
+        </button>
+      </li>
+    {/if}
+    {#if takesRhythmTest(info)}
+      <li>
+        <button type="button" aria-haspopup="dialog" onclick={() => test('rhythm-test', done)}>
+          {m.tests_rhythm()}
         </button>
       </li>
     {/if}

@@ -1624,13 +1624,14 @@ WebHID could read (see WebHID: opt-in, pad by pad); they keep their words at eve
 they name the sources the Sources dialog explains. Then Layout, a button with its icon, whose
 tooltip names how the pad is drawn ("Pad · PlayStation"), opens the choices: each layout, and
 under them, for a layout that does not print its own letters, its label sets as a row of segments.
-Then Tests, a button with its icon, which opens the tests the pad can take, each of which opens in
-a dialog of its own: Fighting-game motions (see The motion test), on a controller with a d-pad or
-a left stick, the keyboard read as a controller included; Shooter (see The shooter test), on one
-with a right stick or a right trigger; and Racing (see The racing test), on one with a left stick
-or a trigger. More join the list as they are built (see Later). Then Vibrate, only where it can
-run; where it cannot, the pad's Controller tab says why ("Through the browser, no rumble; WebHID
-can").
+Then Tests, a button with its icon, which opens the tests the pad can take, each of which opens in a
+dialog of its own: Fighting-game motions (see The motion test), on a controller with a d-pad or a
+left stick, the keyboard read as a controller included; Shooter (see The shooter test), on one with
+a right stick or a right trigger; Racing (see The racing test), on one with a left stick or a
+trigger; Open world (see The open-world test), on one with a stick; and Rhythm (see The rhythm
+test), on any with a button. More join the list as they are built (see Later). Then Vibrate, only
+where it can run; where it cannot, the pad's Controller tab says why ("Through the browser, no
+rumble; WebHID can").
 Light, the light test, joins it the same way once the test exists (see Light test), so until then it
 is in no pad's tools, and the Controller tab says so; on the PlayStation stage it is in the light
 panel instead (see The stage). Vibrate rumbles both motors at 80% for half a
@@ -1928,12 +1929,13 @@ stage).
   from, and in the app the update check); Privacy; Feedback (see Feedback); Get the Windows app,
   once its download exists (see Top bar); WebHID, where the browser has none (see WebHID); Input
   sources, the source's details, which a status bar chip opens; the motion test (see The motion
-  test); the shooter test (see The shooter test); the racing test (see The racing test); the light
-  test; the warning before a write switches a Bluetooth Sony pad to its full
-  report, which names the pad, says what changes, until when, and that a running game sees it too,
-  or, for a DualShock 4 the browser rumbles, that it changes only if the pad is on Bluetooth, which
-  the page cannot tell, goes on only when asked, and closes by itself when the pad it names is gone,
-  switched already or no longer chosen; and on a touch device, Settings (see Layout).
+  test); the shooter test (see The shooter test); the racing test (see The racing test); the
+  open-world test (see The open-world test); the rhythm test (see The rhythm test); the light test;
+  the warning before a write switches a Bluetooth Sony pad to its full report, which names the pad,
+  says what changes, until when, and that a running game sees it too, or, for a DualShock 4 the
+  browser rumbles, that it changes only if the pad is on Bluetooth, which the page cannot tell, goes
+  on only when asked, and closes by itself when the pad it names is gone, switched already or no
+  longer chosen; and on a touch device, Settings (see Layout).
 - **On a phone** a dialog fills the screen, and since the status bar is hidden, More, at the end
   of the tabs along the bottom, holds the mode, High contrast, the language, Feedback, About and
   Privacy; on a touch device, Settings in place of the first three.
@@ -2093,6 +2095,67 @@ watches only the pad it was opened for.
     slowly fills in what a quick pull skipped.
 - **The source,** named in the dialog: through the Gamepad API the page reads once a frame, so a
   quick pull leaves gaps that easing slowly fills; WebHID and the app read every report.
+
+### The open-world test
+
+Two small exercises for open-world games, each a measurement of the pad, never a score of the
+player, and as still as the shooter test. Like the other tests it is opt-in, and watches only the
+pad it was opened for.
+
+- **Where:** Tests, in the pad tools (see Pad tools), lists Open world for a pad with a stick. It
+  opens one dialog with two tabs, Walk and Camera, each beside the readings it gives; a tab whose
+  stick the pad lacks says so. The readings stay while the page is open, for the pad they were
+  taken on, and start over for another; none of them is kept on the device.
+- **Still, as the shooter test:** the map and the view are drawn once and never move; on the map
+  only a small walker moves, never faster than the crosshair, and the camera is a frame that
+  creeps across a panorama that never pans. No camera of padbench's own, zoom, shake, flashes or
+  sound.
+- **Walk:** the left stick walks a figure across a map seen from above, its push the speed, beside
+  the stick's position over three bands, walk from 20% to 40% of its travel, jog from 50% to 70%
+  and run past 90%. Each band in turn is to be held for a second and a half, filling as it is
+  held. Its readings:
+  - the **wander while held** in each band: each hold's standard deviation of how far the stick is
+    pushed, and the median of them, so a stick that cannot hold a walk steady shows it;
+  - **full speed each way**: of the eight directions, how many the stick reaches past 95% of its
+    travel in, from its reach as the Sticks tab traces it, so the two agree, and the direction it
+    reaches least far in, and how far;
+  - the holds, as context.
+- **Camera:** the right stick moves a frame across a panorama, its push the speed, slow enough that
+  a light push creeps, with a meter of its push across under it, the slow band, from 10% to 30%
+  each way, marked. Its readings:
+  - the **slow levels**: how many readings its axis across takes between 5% and 30% of its travel,
+    either way, so a stick that moves a slow pan in steps shows few;
+  - the **wobble while panning**: each steady hold in the slow band's standard deviation, a hold
+    of a second the same way, and the median of them;
+  - the pans across, as context.
+- **The source,** named in the dialog: through the Gamepad API the page reads once a frame, and
+  WebHID and the app read every report.
+
+### The rhythm test
+
+Tapping to a beat, as rhythm games ask, beside what the pad does with those taps. Rhythm games
+time each press, so what matters of a pad is how finely its presses are timed and whether a short
+tap arrives at all; the taps' spread around the beat is the player's timing and the pad's
+together, so it is never a score and never a latency figure. Like the other tests it is opt-in,
+and watches only the pad it was opened for.
+
+- **Where:** Tests lists Rhythm for any pad with a button; the keyboard read as a controller
+  included, whose test area the dialog holds in a browser (see Keyboard source).
+- **The beat, without motion that sickens:** a dial whose hand goes round once a bar of four beats,
+  at 90 a minute, with the four beats marked round it; tapping any face button, shoulder, trigger
+  or d-pad direction on a beat leaves a mark where the hand was, the latest sixteen kept. No note
+  highway scrolls, nothing flashes and there is no sound. Where the system asks for less motion,
+  the hand steps from beat to beat instead of sweeping.
+- **Its readings:**
+  - the **timing steps**: through WebHID and the app, which pass on every report, presses are
+    timed to the report interval, from the rate the source measures; through the Gamepad API,
+    which hands the page a reading once a frame, to the frame, and a tap shorter than that can
+    fall between two readings and be missed;
+  - the **shortest tap**: the shortest press of the buttons tapped, as the Controller tab measures
+    each, so a pad that cannot pass on a quick tap shows it;
+  - the **spread around the beat**: the median distance of the taps from the nearest beat, in
+    milliseconds, said to be the player's timing and the pad's together;
+  - the taps, as context.
 
 ### The guide
 
@@ -2976,6 +3039,8 @@ keeps up with every step, tested locally and not released.
 - [x] The motion test, from Tests in the pad tools (see The motion test).
 - [x] The shooter test, from Tests in the pad tools (see The shooter test), with Gyro aim.
 - [x] The racing test, from Tests in the pad tools (see The racing test).
+- [x] The open-world and rhythm tests, from Tests in the pad tools (see The open-world test and The
+      rhythm test).
 - [x] A steady axes readout (see Layout): the dots follow every sample, the numbers change at
       most ten times a second, and a stick within its drift and three times its typical wander
       reads as at rest, with the drift shown once as a number of its own (see The stage).
@@ -3187,11 +3252,9 @@ any other.
   JSON with its Capcom attribution, and a Capcom notice goes into the licence then. Frames are
   counted from the source's timestamps, `floor((t − t0) / 16 667 µs)`, not from animation frames,
   and profiles are keyed by the device key (see Model matching).
-- **More tests in Tests** (see Pad tools), each a measurement of the pad dressed as a small game,
-  never a score of the player and never a reaction time, and as still as the shooter test: for
-  open-world games, holding a steady walk on the stick and sweeping the camera slowly, which show
-  how much a partial tilt wanders while held, whether the stick reaches full speed in every
-  direction, and whether a slow pan moves in steps.
+- **More tests in Tests** (see Pad tools), as other kinds of game ask for them, each a measurement
+  of the pad dressed as a small game, never a score of the player and never a reaction time, and as
+  still as the shooter test.
 - Mac and Linux apps.
 - **Keyboard and mouse testing,** if padbench ever grows to it: a keyboard's and a mouse's own
   polling rate, key rollover, chatter and sensor, measured in their own ways. Not the keyboard

@@ -10,8 +10,10 @@
   import { closeDialog, openDialogOf } from './dialogs';
   import FeedbackDialog from './FeedbackDialog.svelte';
   import MotionTestDialog from './MotionTestDialog.svelte';
+  import OpenWorldTestDialog from './OpenWorldTestDialog.svelte';
   import PrivacyDialog from './PrivacyDialog.svelte';
   import RacingTestDialog from './RacingTestDialog.svelte';
+  import RhythmTestDialog from './RhythmTestDialog.svelte';
   import SettingsDialog from './SettingsDialog.svelte';
   import ShooterTestDialog from './ShooterTestDialog.svelte';
   import SourcesDialog from './SourcesDialog.svelte';
@@ -28,6 +30,8 @@
 <MotionTestDialog open={open === 'motion-test'} onclose={close} device={page.state.device} />
 <ShooterTestDialog open={open === 'shooter-test'} onclose={close} device={page.state.device} />
 <RacingTestDialog open={open === 'racing-test'} onclose={close} device={page.state.device} />
+<OpenWorldTestDialog open={open === 'openworld-test'} onclose={close} device={page.state.device} />
+<RhythmTestDialog open={open === 'rhythm-test'} onclose={close} device={page.state.device} />
 <AppDialog open={open === 'app'} onclose={close} />
 <WebHidDialog open={open === 'webhid'} onclose={close} />
 <SettingsDialog open={open === 'settings'} onclose={close} />

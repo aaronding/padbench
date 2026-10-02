@@ -22,6 +22,8 @@ export type ShallowDialog =
   | 'motion-test'
   | 'shooter-test'
   | 'racing-test'
+  | 'openworld-test'
+  | 'rhythm-test'
   | 'app'
   | 'webhid'
   | 'settings'

@@ -1768,6 +1768,87 @@ test('the racing test steers a car on a still road and reads both pedals', async
   await expect(dialog).toContainText('a quick pull leaves gaps in the travel');
 });
 
+test('the open-world test walks the left stick through its bands and pans the right slowly', async ({
+  page
+}) => {
+  await fakeGamepads(page);
+  await connectGamepad(page);
+  await expect(page.locator('.live-pad')).toBeVisible();
+  const tilt = (index: number, value: number) =>
+    page.evaluate(
+      async ([index, value]) => {
+        (window as unknown as Fakes).fakePad.tilt(index, value);
+        await new Promise((done) => requestAnimationFrame(done));
+        await new Promise((done) => requestAnimationFrame(done));
+      },
+      [index, value]
+    );
+
+  await page.getByRole('button', { name: 'Tests', exact: true }).click();
+  await page.getByRole('button', { name: 'Open world: walking and camera' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Open-world test' });
+  const reading = (name: string) => dialog.locator(`[data-reading="${name}"] .value`);
+  await expect(dialog.locator('[data-walker]')).toBeVisible();
+  await expect(dialog.locator('[data-band]')).toHaveAttribute('data-band', 'walk');
+
+  // A walk held up for a second and a half, then the jog asked for.
+  await tilt(1, -0.3);
+  await expect(dialog.locator('[data-band]')).toHaveAttribute('data-band', 'jog', {
+    timeout: 10_000
+  });
+  await expect(reading('walk-wander')).toContainText('Walk 0%');
+  await expect(reading('walk-held')).toHaveText('1');
+  // Out to the edge to the right, as the Sticks tab traces it.
+  await tilt(1, 0);
+  await tilt(0, 1);
+  await expect(reading('full-speed')).toHaveText('1 of 8 directions');
+  await tilt(0, 0);
+
+  // A light pan to the right, held for over a second.
+  await dialog.getByRole('button', { name: 'Camera' }).click();
+  await expect(dialog.locator('[data-frame]')).toBeVisible();
+  await tilt(2, 0.12);
+  await tilt(2, 0.2);
+  await expect(reading('wobble')).toContainText('the median of', { timeout: 10_000 });
+  await expect(reading('slow-levels')).toHaveText('2');
+});
+
+test('the rhythm test marks each tap on the dial and says how finely presses are timed', async ({
+  page
+}) => {
+  await fakeGamepads(page);
+  await connectGamepad(page);
+  await expect(page.locator('.live-pad')).toBeVisible();
+  await page.getByRole('button', { name: 'Tests', exact: true }).click();
+  await page.getByRole('button', { name: 'Rhythm: tapping to a beat' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Rhythm test' });
+  const reading = (name: string) => dialog.locator(`[data-reading="${name}"] .value`);
+  await expect(dialog.locator('[data-hand]')).toBeVisible();
+
+  // Three taps of Cross, each held a few frames, and Start, which is no tap.
+  await page.evaluate(async () => {
+    const pad = (window as unknown as Fakes).fakePad;
+    const frames = (n: number) =>
+      new Promise<void>((done) => {
+        const next = () => (n-- <= 0 ? done() : requestAnimationFrame(next));
+        next();
+      });
+    for (const index of [0, 0, 9, 0]) {
+      pad.press(index, true);
+      await frames(3);
+      pad.press(index, false);
+      await frames(6);
+    }
+  });
+  await expect(reading('taps')).toHaveText('3');
+  await expect(dialog.locator('[data-field] .mark')).toHaveCount(3);
+  await expect(reading('spread')).toContainText('ms');
+  await expect(reading('shortest-tap')).toContainText('ms');
+  // Through the Gamepad API, presses are timed to the frame.
+  await expect(reading('timing-steps')).toContainText('ms');
+  await expect(dialog).toContainText('presses are timed to the frame');
+});
+
 test("the Timing tab asks the engine for a pad's full stream, and shows the time between reports", async ({
   page
 }) => {

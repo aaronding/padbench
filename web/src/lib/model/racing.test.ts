@@ -1,13 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  BANDS,
-  BAND_HOLD_US,
-  HeldWander,
-  PedalsGame,
-  STRIP_HOLD_US,
-  SteeringGame,
-  TravelGaps
-} from './racing';
+import { BANDS, BAND_HOLD_US, PedalsGame, STRIP_HOLD_US, SteeringGame, TravelGaps } from './racing';
+import { HeldWander } from './held-wander';
 
 const FRAME_US = 1_000_000 / 60;
 

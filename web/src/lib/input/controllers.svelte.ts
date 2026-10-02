@@ -9,6 +9,7 @@ import { ReportIntervals } from '$lib/model/intervals';
 import { motionUnits } from '$lib/model/motion';
 import { MotionHistory } from '$lib/model/motion-history';
 import { ATTACKS, MotionInput } from '$lib/model/motions';
+import type { RhythmReadings } from '$lib/model/rhythm';
 import { SecretSequence } from '$lib/model/secret';
 import { DPAD_IDS, SocdCheck, type Direction, type Held } from '$lib/model/socd';
 import { PadStats } from '$lib/model/stats';
@@ -30,7 +31,9 @@ import type {
 } from './contract';
 import { normalizeAxis } from './contract';
 import { MotionTest } from './motion-test.svelte';
+import { OpenWorldTest, type OpenWorldReadings } from './openworld-test.svelte';
 import { RacingTest, type RacingReadings } from './racing-test.svelte';
+import { RhythmTest } from './rhythm-test.svelte';
 import { ShooterTest, type ShooterReadings } from './shooter-test.svelte';
 
 /** How long `Controller.samples` counts rows over, in microseconds. */
@@ -166,10 +169,12 @@ export class Controller {
   #leftX: number;
   #leftTrigger: number;
   #rightTrigger: number;
-  /** What the shooter and racing tests read from every row, while they watch this pad. Not
-   * reactive. */
+  /** What the shooter, racing and open-world tests read from every row, and the rhythm test from
+   * every press, while they watch this pad. Not reactive. */
   shooter: ShooterReadings | undefined;
   racing: RacingReadings | undefined;
+  openWorld: OpenWorldReadings | undefined;
+  rhythm: RhythmReadings | undefined;
   /** Where the d-pad's directions are among the buttons, or -1, and what they hold now, reused
    * for every press. */
   #dpad: Record<Direction, number>;
@@ -306,6 +311,7 @@ export class Controller {
     if (ATTACKS.has(control)) this.#marker = true;
     this.stats.press(control, t);
     this.motions.press(control, t);
+    this.rhythm?.press(control, t);
     this.version++;
   }
 
@@ -377,8 +383,8 @@ export class Controller {
     }
     if (right) this.stats.right.sample(values[right[0]], values[right[1]], row[0]);
     // Only while a test watches the pad, and with nothing allocated, as this runs for every row.
-    const { shooter, racing } = this;
-    if (!shooter && !racing) return;
+    const { shooter, racing, openWorld } = this;
+    if (!shooter && !racing && !openWorld) return;
     const rt = this.#rightTrigger;
     const lt = this.#leftTrigger;
     const lx = this.#leftX;
@@ -389,6 +395,12 @@ export class Controller {
       pull,
       lt >= 0 ? values[lt] : undefined,
       row[0]
+    );
+    openWorld?.sample(
+      left && values[left[0]],
+      left && values[left[1]],
+      right && values[right[0]],
+      right && values[right[1]]
     );
   }
 }
@@ -481,6 +493,10 @@ export class Controllers implements InputSink {
   readonly shooterTest = new ShooterTest();
   /** The racing test: the pad it watches, its readings and its exercises. */
   readonly racingTest = new RacingTest();
+  /** The open-world test: the pad it watches, its readings and its exercises. */
+  readonly openWorldTest = new OpenWorldTest();
+  /** The rhythm test: the pad it watches and its taps. */
+  readonly rhythmTest = new RhythmTest();
 
   // An index for the sources' calls, never read by a component: `devices` is what they watch.
   // eslint-disable-next-line svelte/prefer-svelte-reactivity
@@ -696,6 +712,13 @@ export class Controllers implements InputSink {
   input(batch: InputBatch): void {
     const controller = this.#byId.get(batch.device);
     if (!controller) return;
+    // The tests read every row, or every press, of the pad they watch.
+    const { shooterTest, racingTest, openWorldTest, rhythmTest } = this;
+    const id = controller.info.id;
+    controller.shooter = shooterTest.device === id ? shooterTest.readings : undefined;
+    controller.racing = racingTest.device === id ? racingTest.readings : undefined;
+    controller.openWorld = openWorldTest.device === id ? openWorldTest.readings : undefined;
+    controller.rhythm = rhythmTest.device === id ? rhythmTest.readings : undefined;
     const before = controller.lastInput;
     let pressedAt: Micros | undefined;
     const { buttons } = batch;
@@ -716,11 +739,6 @@ export class Controllers implements InputSink {
       }
     }
     controller.changeCount = batch.firstChange + batch.buttons.length;
-    // The shooter and racing tests read every row of the pad they watch.
-    const { shooterTest, racingTest } = this;
-    const id = controller.info.id;
-    controller.shooter = shooterTest.device === id ? shooterTest.readings : undefined;
-    controller.racing = racingTest.device === id ? racingTest.readings : undefined;
     controller.takeRows(batch.axes);
     // A press is input too, the latest of it or the rows'.
     if (pressedAt !== undefined && pressedAt > (controller.lastInput ?? -Infinity)) {
