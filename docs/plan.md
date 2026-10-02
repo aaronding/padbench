@@ -1410,9 +1410,14 @@ shows which lights a pad has, and offers an opt-in test that sets them while the
 - **The test:** a button per light, never automatic. The RGB light steps through red, green, blue
   and white, a second or so each; player lights count through their patterns. The user answers
   whether they saw it, and the answer shows with the other results.
-- **A colour of the player's own:** on the PlayStation stage (see The stage), the light panel also
-  sets the RGB light to a colour the player picks, and the player lights to a pattern, held until
-  the player turns it off or leaves, then put back as the test is.
+- **A colour of the player's own:** on the PlayStation stage (see The stage), the light panel,
+  which Light in the pad tools opens, also sets the RGB light to a colour the player picks, and
+  the player lights to a pattern, held until the player turns it off or leaves, then put back as
+  the test is.
+- **The drawing shows what padbench set:** a DualSense's or a DualShock 4's light bar is drawn in
+  the colour the test or the player last set, and its player lights in their pattern, and both
+  unlit while padbench has set nothing, since the pad never says what they show (see Controller
+  drawings).
 - **Pads that present as a DualShock 4 or a DualSense,** such as GameSir's Tarantula Pro in its
   PS4 mode, take the same output report, and whether their own lights follow it is up to their
   firmware. They are offered the test like the pad they present as, and the player's answer says
@@ -1461,8 +1466,8 @@ shows it.
 - **Where:** in WebHID and the app, for a DualSense, whose report padbench knows.
   The Gamepad API cannot: Chrome's `trigger-rumble` is the Xbox pads' impulse triggers, not these.
   Through it the PlayStation stage keeps a DualSense's trigger columns (see The stage), with the
-  meters live and the effects in their place saying WebHID can set them, with the button that
-  turns it on.
+  meters live and, while Triggers in the pad tools shows the test, the effects in their place
+  saying WebHID can set them, with the button that turns it on.
 - **Bluetooth Sony pads** get the same warning as rumble, since the write switches a DualSense in
   its reduced mode to its full report until it is turned off.
 
@@ -1622,25 +1627,38 @@ stage. First, on the website, the pad's source, "Gamepad API | WebHID" as segmen
 WebHID could read (see WebHID: opt-in, pad by pad); they keep their words at every width, since
 they name the sources the Sources dialog explains. Then Layout, a button with its icon, whose
 tooltip names how the pad is drawn ("Pad · PlayStation"), opens the choices: each layout, and
-under them, for a layout that does not print its own letters, its label sets as a row of segments. Then Vibrate, only where it can run; where it
-cannot, the pad's Controller tab says why ("Through the browser, no rumble; WebHID can").
-Light, the light test, joins it the same way once the test exists (see Light test), so until then it
-is in no pad's tools, and the Controller tab says so; on the PlayStation stage it is in the light
-panel instead (see The stage). Vibrate rumbles both motors at 80% for half a
-second: through the Gamepad API where the browser gives the pad an actuator that lists the dual
-rumble among its effects, taking a pad the browser refuses to rumble as one it cannot, and a rumble
-cut short, `preempted`, as played only where padbench's own next one cut it: Safari says the same
-when the pad's haptics fail to start and when another page plays on the pad. Through WebHID and
-the app it rumbles through their writes, for the pads padbench knows how to rumble. Where the
-browser cannot rumble a pad that WebHID can, as Chrome cannot a DualSense on Windows, the
-Controller tab says so. A Bluetooth Sony pad in its reduced mode gets the warning first (see
-Dialogs), since the write switches it, and so does a DualShock 4 in Chrome on Windows until it has
-rumbled once: Chrome rumbles one on Bluetooth by the report that switches it, and the page cannot
-tell Bluetooth from USB, so the warning says "if". A rumble the pad did not take, from Vibrate or
-after the warning, says so in words beside Vibrate, which screen readers are told, and asks again
-whether it can run: a pad the browser refused loses Vibrate, and the words stay to say why it went.
-On a phone Layout and Vibrate keep only their icons, with their names in their tooltips and for
-screen readers.
+under them, for a layout that does not print its own letters, its label sets as a row of
+segments. A pad drawn as itself, a DualSense or a DualShock 4 (see Controller drawings), has no
+Layout, since its drawing is the pad.
+
+Then Vibrate, only where it can run; where it cannot, the pad's Controller tab says why ("Through
+the browser, no rumble; WebHID can"). Vibrate rumbles both motors at 80% for half a second:
+through the Gamepad API where the browser gives the pad an actuator that lists the dual rumble
+among its effects, taking a pad the browser refuses to rumble as one it cannot, and a rumble cut
+short, `preempted`, as played only where padbench's own next one cut it: Safari says the same when
+the pad's haptics fail to start and when another page plays on the pad. Through WebHID and the app
+it rumbles through their writes, for the pads padbench knows how to rumble. Where the browser
+cannot rumble a pad that WebHID can, as Chrome cannot a DualSense on Windows, the Controller tab
+says so. A Bluetooth Sony pad in its reduced mode gets the warning first (see Dialogs), since the
+write switches it, and so does a DualShock 4 in Chrome on Windows until it has rumbled once: Chrome
+rumbles one on Bluetooth by the report that switches it, and the page cannot tell Bluetooth from
+USB, so the warning says "if". A rumble the pad did not take, from Vibrate or after the warning,
+says so in words beside Vibrate, which screen readers are told, and asks again whether it can run:
+a pad the browser refused loses Vibrate, and the words stay to say why it went.
+
+Then, on the PlayStation stage (see The stage), Light, and Triggers on a pad presenting as a
+DualSense, since a DualShock 4's triggers have no motors. Each is a toggle, pressed while its panel
+shows: Light opens and closes the stage's light panel, and Triggers the trigger test in its trigger
+columns. They open the stage's own panels rather than a popover over it: the panels sit beside what
+they act on, so the drawing, the meters and the effect stay in view while the player presses the
+pad, and nothing closes when a click lands elsewhere. They show wherever the stage does, whatever
+reads the pad, so the panels can say what would set them where nothing here can; and they stay open
+from one pad on that stage to the next, for the visit. A pad on any other stage gets Light once its
+light test exists (see Light test), and until then its Controller tab says why there is none.
+
+On a phone Layout, Vibrate, Light and Triggers keep only their icons, with their names in their
+tooltips and for screen readers, and Light and Triggers do so on any stage too narrow for their
+names beside the pad's.
 
 ### The stage
 
@@ -1712,34 +1730,39 @@ screen readers.
   ticks where the trigger counts as released and as pressed, and the highest it reached.
 - **A family of pads can have a stage of its own,** laid out around what those pads do that others
   do not, in place of the shared one. The PlayStation stage is the first: for a pad that presents
-  as a DualSense or a DualShock 4, whatever its maker, since it is what the pad's reports carry and
-  its output report takes that the stage is built on, so GameSir's Tarantula Pro in its PS4 mode
-  gets it too. The stage follows what the pad presents as; the drawing follows what it is (see
-  Controller drawings), so a recognised DualSense or DualShock 4 is drawn as itself, and the
-  Tarantula Pro as a pad with PlayStation labels. It keeps what every stage has, the heading and
-  its tools, the stick circles, connection and battery, the notices and the tiles under it, and
-  arranges the rest itself:
+  as a DualSense or a DualShock 4, by its ids, `054c:0ce6`, and `054c:05c4` or `054c:09cc`,
+  whatever its maker, or failing ids by the model it is recognised as, since it is what the pad's
+  reports carry and its output report takes that the stage is built on, so GameSir's Tarantula Pro
+  in its PS4 mode gets it too. The stage follows what the pad presents as; the drawing follows
+  what it is (see Controller drawings), so a DualSense or a DualShock 4 is drawn as itself, as is
+  the Tarantula Pro until its answer to "Which pad is this?" says what it is, when it gets its own
+  drawing and Layout back. It keeps what every stage has, the heading and its tools, the stick
+  circles, connection and battery, the notices and the tiles under it, and arranges the rest
+  itself, with Light and Triggers in its tools opening its panels (see Pad tools):
   - **On a wide stage,** the drawing in the middle, a trigger column on each side, L2 on the left
     and R2 on the right whatever the page's direction, as the drawing is, and the stick circles in
-    the row under the drawing, with the light panel between them. Each column takes the place of
-    that trigger's meter on the drawing: a tall meter of the trigger's travel in its ten zones, the
-    live fill and the highest it reached. A DualSense's adds the trigger test (see Trigger test):
-    the effect drawn over the zones as each zone's strength, and what the pad says of its effect;
-    under the meter, the effect, a dropdown, its settings as sliders that write as they move, and
-    "Same on both", which gives the other trigger the same effect. A DualShock 4's triggers have
-    no motors, so its columns keep the meter alone, narrower.
-  - **The light panel:** the light bar's colour, a swatch and a picker, the player lights where
-    the pad has them, and the light test (see Light test).
+    the row under the drawing, with the light panel between them while Light shows it, or under
+    them where the row has no room for it. Each column takes the place of that trigger's meter on
+    the drawing: a tall meter of the trigger's travel in its ten zones, with its label and
+    percentage over it, the live fill, the ticks where it counts as released and as pressed, and
+    the highest it reached. On a DualSense, Triggers adds the trigger test to both (see Trigger
+    test): the effect drawn over the zones as each zone's strength, and what the pad says of its
+    effect; under the meter, the effect, a dropdown, its settings as sliders that write as they
+    move, and "Same on both", which gives the other trigger the same effect. A DualShock 4's
+    triggers have no motors, so its columns keep the meter alone, narrower.
+  - **The light panel,** which Light opens: the light bar's colour, a swatch and a picker, the
+    player lights where the pad has them, and the light test (see Light test).
   - **Where the columns do not fit beside the drawing,** they stand side by side under it, over
-    the stick circles' row.
-  - **On a phone,** one trigger panel under the drawing, with L2 | R2 | Both as segments, and the
-    light panel under it.
+    the stick circles' row, their meters lying along it.
+  - **On a phone,** the columns lie side by side under the drawing, as where they do not fit
+    beside it, and Triggers opens one trigger panel under them, with L2 | R2 | Both as segments,
+    and Light the light panel under that, over the stick circles.
   - **What needs a write or a report the Gamepad API does not give** (the trigger effects, the
     light panel, and the battery and motion in the tiles) keeps its place while the Gamepad API
     reads the pad, saying that WebHID can, with the button that turns it on, so the stage keeps
     its shape when it does.
-  - **In All,** such a pad is drawn as any pad, with no columns or panel: the stage is for one
-    pad.
+  - **In All, and while Compare draws a pad's two readings,** such a pad keeps its drawing but has
+    no columns or panels: the stage is for one pad, read one way.
 - **Connection and battery,** together just below the pad's lower edge, like a phone's status bar
   (on a board, in its lower corner), wherever the source reports them: USB, Bluetooth or a dongle,
   and the pad's own battery level and whether it is charging. The Gamepad API reports neither, so
@@ -1920,7 +1943,8 @@ stage).
   from, and in the app the update check); Privacy; Feedback (see Feedback); Get the Windows app,
   once its download exists (see Top bar); WebHID, where the browser has none (see
   WebHID); Input sources, the source's details, which a status bar chip opens; Motions; the light
-  test; the warning before a write switches a Bluetooth Sony pad to its full report, which names the
+  test, for a pad off the PlayStation stage, whose light panel holds it instead (see The stage);
+  the warning before a write switches a Bluetooth Sony pad to its full report, which names the
   pad, says what changes, until when, and that a running game sees it too, or, for a DualShock 4 the
   browser rumbles, that it changes only if the pad is on Bluetooth, which the page cannot tell, goes
   on only when asked, and closes by itself when the pad it names is gone, switched already or no
@@ -2030,8 +2054,9 @@ Two independent settings:
   dark version. A new skin is one small CSS file and no component changes. There are two:
   Default, and High contrast (`skin-contrast.css`), with plain black and white grounds, edges in
   the text colour and muted text barely muted, turned on by a toggle beside the mode.
-- **Pad colour,** optional: the drawn controller's colours (white DualSense, black Xbox) through the
-  `--pad-*` tokens, to match the one in your hands.
+- **Pad colour,** optional: the drawn controller's colours (a black Xbox pad) through the
+  `--pad-*` tokens, to match the one in your hands. The DualSense and the DualShock 4 are drawn in
+  their own colours already (see Controller drawings).
 
 Details:
 
@@ -2049,7 +2074,9 @@ Details:
 - **The accent marks only what is on or chosen:** the chosen tab, pressed controls, primary
   buttons, focus, traces, and the tile whose tab is open. Card borders stay neutral. The accent is
   not a setting.
-- **No brand imitation:** no console logos or trademarked styling.
+- **No brand imitation:** no console logos or trademarked styling, but in the DualSense's and the
+  DualShock 4's own drawings, which keep their pads' shapes and colours and still carry no logos
+  (see Controller drawings).
 
 Starting set: **Default** and **High contrast**, which doubles as an accessibility feature.
 Default's dark mode is black and purple (`#baa4ff`). Its light mode is white and teal in two
@@ -2065,14 +2092,15 @@ The drawings are padbench's own, in one flat style with soft depth and angular s
 sharp corners of the rest of the UI, rather than the ones in sf6-input-check: straight edges, small
 cut corners on rectangles, and trapezoid triggers. Buttons, sticks and the lever's ball stay round,
 as the real parts are. They depend on nothing but the named controls, so they are built ahead of the
-rest of the tester (see Milestones).
+rest of the tester (see Milestones). Two pads are drawn as themselves instead, in their own shapes
+and colours: the DualSense and the DualShock 4 (below).
 
 | Drawing | For | Shows |
 |---|---|---|
 | **Pad, Xbox labels** | Xbox-style pads, and pads with no known model | Broad grips, offset sticks, a cross d-pad on a round disc, a large guide button at the top with back and start below it and a small `misc1` bar under them; and on every pad, four face buttons, shoulders and analog triggers |
 | **Pad, Nintendo labels** | Switch Pro-style pads | Slim grips, offset sticks, a cross d-pad, − and + at the top with capture below − and home below + |
-| **DualSense** | Sony's DualSense, once recognised | The DualSense's own features in padbench's style: the PlayStation pad's layout in a body of its own, the light bar along both sides of the touchpad, the speaker grille under it, mute as a slim bar between the sticks, and L2 and R2 drawn as the deeper triggers whose travel the trigger test sets |
-| **DualShock 4** | Sony's DualShock 4, once recognised | The PlayStation pad's layout in the DualShock 4's own body: the light bar along the top edge between the shoulders, the touchpad wider and flat, Share and Options as small buttons beside it, the speaker grille under it, and the shorter triggers |
+| **DualSense** | A pad recognised as a DualSense, or presenting as one by its ids, `054c:0ce6` | The real pad, in its white and black: its outline, the white shell and the black core between the grips, a d-pad of four separate buttons, smoked face buttons with grey symbols, the touchpad with a light bar curving along each side and the five player lights under its lower edge, Create and Options beside its top corners with their icons, the speaker grille under it, the sticks, a plain PS button with Mute as a slim bar under it, and L2 and R2 as the deeper triggers whose travel the trigger test sets |
+| **DualShock 4** | A pad recognised as a DualShock 4, or presenting as one by its ids, `054c:05c4` or `054c:09cc` | The real pad, in its black: its outline with the shorter grips, the d-pad and the face buttons each in a round well, the face buttons' coloured symbols, the wide flat touchpad, the light bar along the top edge between the shoulders, Share and Options as small buttons beside the touchpad, the speaker grille under it, the sticks, a plain PS button, and the shorter triggers |
 | **Pad, PlayStation labels** | PlayStation-style pads | Grips between the other two's, sticks side by side below, a d-pad of four separate buttons pointing inward, a touchpad narrowing towards the bottom with create and options standing beside it as slim bars leaning with its edges, their icons printed above them, guide between the sticks with mute as a slim bar at their lower edge |
 | **Fight pad** | Pads made for fighting games, such as HORI's Fighting Commander OCTA and Razer's Raion, in each label set | A large d-pad on an octagonal plate where a pad's left stick would be, one stick below it with no click, six face buttons in two rows with R1 and R2 among them, L1 and L2 on the right shoulder, the stick clicks on the left shoulder (L3 in front, R3 behind), the direction in numpad notation, and the family's small buttons and touchpad |
 | **Retro six-button pad** | Saturn and Mega Drive-style pads, such as 8BitDo's M30, and other pads with no sticks | A d-pad, six face buttons with X Y Z over A B C, L and R on top, back, start and guide, in a shorter outline with no grips; its own letters in any label set |
@@ -2108,14 +2136,26 @@ rest of the tester (see Milestones).
   pads that carry a family's labels in a body of their own. The three are one component fed from
   one table (`pads.ts`). Fight pads and the GameCube-style pad keep the middle grips whatever the
   label set.
-- **A model drawn for itself** is the exception, where a pad's own parts are what the tester
-  tests: the DualSense and the DualShock 4, whose PlayStation stage is built around their
-  triggers, light bars, touchpads and motion (see The stage). Each is drawn only for a pad
-  recognised as that model, never for a pad that only presents as one or carries its labels, as
-  the Tarantula Pro in its PS4 mode does, and the picker offers it only for such a pad. Each is
-  drawn the way every drawing is, from the features that make it that pad, in padbench's angular
-  style and neutral colours with no logos, and never traced from Sony's outline. The two are one
-  component fed from one table, as the label sets' pads are.
+- **The DualSense and the DualShock 4 are drawn as themselves,** as other pad testers draw them:
+  their own parts are what the tester tests, and the PlayStation stage is built around their
+  triggers, light bars, touchpads and motion (see The stage). Each has the real pad's outline,
+  parts and colours, the DualSense's white and black and the DualShock 4's black, the same in
+  light and dark, as the pads are, with the light bar drawn in the colour the light test set (see
+  Light test), and unlit while padbench has set none, since no pad says what its lights show.
+  They are the exception to the style above and to its rule against imitation below, for these
+  two pads only. They are still padbench's own SVG, never copied from another tester's artwork or
+  from Sony's, and they leave out Sony's logos and wordmarks: the PS button is drawn plain, and
+  Share and Options carry no words. A pressed control lights as on every drawing.
+
+  A pad is drawn as one when it is recognised as a DualSense or a DualShock 4, or presents as one
+  by its ids, `054c:0ce6`, and `054c:05c4` or `054c:09cc`, whoever made it, since a pad that
+  reports those ids sends those reports, and is most often the pad itself. The exception is a pad
+  padbench knows is another model: by its answer to "Which pad is this?", as a Tarantula Pro's in
+  its PS4 mode would be, by a name that settles it, as GP2040-CE's PS4 mode does, or by "None of
+  these", which says it is none of the models offered, the DualShock 4 among them. That pad gets
+  the drawing of what it is, and Layout back. A pad drawn as itself has no Layout (see Pad tools),
+  and a layout or label set chosen for its key waits, unused, until it is drawn otherwise. The two
+  are one component fed from one table, as the label sets' pads are.
 - **The player chooses the layout,** on the website and in the app alike: the picker is part of
   the shared UI, so both have it. Recognition only proposes a layout, from the model list, and
   from the device type where the engine reports it (see Model matching); the player can always
@@ -2149,11 +2189,12 @@ rest of the tester (see Milestones).
   shoulder. The stick clicks take the left shoulder, `left_stick` in front and `right_stick`
   behind. (Razer's Raion does this in its L3/R3 bumper mode; in its other mode it repeats R1 and
   R2 on the right shoulder, which the drawing shows on the face.)
-- **No brand imitation:** labels in one neutral colour, not coloured face buttons; the guide
-  button carries a house, or PlayStation's "PS" in padbench's angular letters, never a console
-  logo. The other function buttons carry icons in the same spirit: Create three rays fanning up,
-  Options three lines, Mute a microphone struck through. PlayStation's symbols and the small
-  function buttons' icons are drawn as shapes, so they look the same in every system font. So are they
+- **No brand imitation,** but in the DualSense's and the DualShock 4's own drawings (above):
+  labels in one neutral colour, not coloured face buttons; the guide button carries a house, or
+  PlayStation's "PS" in padbench's angular letters, never a console logo. The other function
+  buttons carry icons in the same spirit: Create three rays fanning up, Options three lines, Mute a
+  microphone struck through. PlayStation's symbols and the small function buttons' icons are drawn
+  as shapes, so they look the same in every system font. So are they
   wherever a label is shown as text, in the details and on the tiles: ✕ ○ □ △, the d-pad's
   arrows, Nintendo's − and +, and the function buttons' icons (Create, Options, Mute, PS) as the
   shape alone, with the text kept for screen readers. A control with no icon, such as the
@@ -2193,7 +2234,8 @@ rest of the tester (see Milestones).
   guide, the stick clicks, the lever's lamps) grow whole, icon and all. They are spaced so the
   grown buttons never touch.
 - **Colours only through the `--pad-*` tokens,** with every other shade mixed from them with
-  `color-mix()`. In forced-colors mode they become system colours.
+  `color-mix()`; the DualSense's and the DualShock 4's own colours are seed tokens of their own,
+  which no mode or skin changes. In forced-colors mode they all become system colours.
 - **Outside the accessibility tree** (`aria-hidden`), since the controls table beside it serves
   screen readers, and always left to right.
 - **The named controls and label sets** live in `web/src/lib/model/controls.ts`, which the port of
@@ -2724,10 +2766,12 @@ DualSense. See WebHID: opt-in, pad by pad.
       Tarantula Pro in its PS4 mode (`054c:09cc`, copied) over USB too: a guided capture of it in
       `shared/fixtures/hid/`, with its connection, battery and motion as its reports carry them.
 - [ ] The light test through WebHID (see Light test), and the light panel's own colour.
-- [ ] The DualSense's and the DualShock 4's drawings (see Controller drawings), reviewed in light
-      and dark, pressed and at rest, and at phone width, and the PlayStation stage (see The stage),
-      with its trigger columns and light panel at each of the stage's widths, for a DualSense, a
-      DualShock 4 and the Tarantula Pro in its PS4 mode.
+- [ ] The DualSense and the DualShock 4 drawn as themselves (see Controller drawings), reviewed
+      in light and dark, pressed and at rest, and at phone width, with no Layout in their pad
+      tools; and the PlayStation stage (see The stage), with its trigger columns and light panel
+      at each of the stage's widths, opened by Light and Triggers in the pad tools, for a
+      DualSense, a DualShock 4's ids and the Tarantula Pro in its PS4 mode, drawn as a DualShock 4
+      until it is answered for and as itself, with Layout, after.
 - [ ] The trigger test (see Trigger test): `triggerEffect()` for Sony's effects, checked against
       samples from TriggerEffectGenerator; written through WebHID, and through the engine's
       `trigger` command at protocol 0.8, both checked against the same `shared/fixtures/hid/`

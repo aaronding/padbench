@@ -164,11 +164,9 @@ test('a pad that reports no name and no ids is found by a search', async ({ page
   await search.fill('dualsense');
   await question(page).locator('button[data-model="sony-dualsense"]').click();
   await expect(device(page).locator('dd[data-model="sony-dualsense"]')).toBeVisible();
-  // The model's labels now draw it.
-  await expect(page.getByRole('button', { name: 'Layout', exact: true })).toHaveAttribute(
-    'title',
-    'Pad · PlayStation'
-  );
+  // Now known as a DualSense, it is drawn as one, which has no Layout to choose.
+  await expect(page.locator('#stage .pad-drawing')).toHaveAttribute('data-skin', 'dualsense');
+  await expect(page.getByRole('button', { name: 'Layout', exact: true })).toHaveCount(0);
 });
 
 test('a multi-mode board is named by its name, as presenting as the pad whose ids it borrows', async ({

@@ -82,7 +82,14 @@
     const read = screen.models !== undefined || screen.modelsFailed;
     const unnamed = read && info.hid !== undefined && !info.named && hasNumbered(info);
     if (unnamed && !screen.dismissed.includes('unnamed')) shown.push('unnamed');
-    const guessed = decoded && read && !screen.chose(info) && !screen.recognise(info).layoutFrom;
+    // A pad drawn as itself is no guess: a pad that only presents as one says so under its name,
+    // with "Which pad is this?".
+    const guessed =
+      decoded &&
+      read &&
+      !screen.chose(info) &&
+      !screen.recognise(info).layoutFrom &&
+      !screen.drawn(info).skin;
     if (guessed && !screen.dismissed.includes('layout')) shown.push('layout');
     return shown;
   });

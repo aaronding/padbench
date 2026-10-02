@@ -21,12 +21,14 @@
   import { isTrigger } from '$lib/model/triggers';
   import { PADDLES, type Layout } from './pad/layouts';
   import PadDrawing from './pad/PadDrawing.svelte';
+  import type { Skin } from './pad/sony';
 
   let {
     controller,
     layout = 'pad',
-    labels
-  }: { controller: Controller; layout?: Layout; labels: LabelSet } = $props();
+    labels,
+    skin
+  }: { controller: Controller; layout?: Layout; labels: LabelSet; skin?: Skin } = $props();
 
   let root: HTMLDivElement;
 
@@ -203,11 +205,12 @@
   /** The parts found, until the device's description or the drawing changes. */
   let parts: Parts | undefined;
 
-  // Another layout, label set or set of paddles is another drawing, whose parts are found anew;
-  // this runs once the new drawing is in place.
+  // Another layout, label set, skin or set of paddles is another drawing, whose parts are found
+  // anew; this runs once the new drawing is in place.
   $effect(() => {
     void layout;
     void labels;
+    void skin;
     void paddles;
     parts = undefined;
   });
@@ -299,7 +302,7 @@
 </script>
 
 <div class="live-pad" bind:this={root}>
-  <PadDrawing {layout} {labels} {paddles} />
+  <PadDrawing {layout} {labels} {paddles} {skin} />
 </div>
 
 <style>

@@ -604,7 +604,9 @@ test('Vibrate rumbles a DualSense through WebHID, which the browser cannot', asy
   // Controller tab says so.
   const vibrate = page.locator('#stage .pad-tools').getByRole('button', { name: 'Vibrate' });
   await openTab(page, 'Controller');
-  await expect(page.getByRole('button', { name: 'Layout', exact: true })).toBeVisible();
+  await expect(
+    page.locator('#stage .pad-tools').getByRole('button', { name: 'Light', exact: true })
+  ).toBeVisible();
   await expect(vibrate).toHaveCount(0);
   await expect(card(page).locator('[data-no-vibrate]')).toHaveText(
     'Through the browser, no rumble; WebHID can'
