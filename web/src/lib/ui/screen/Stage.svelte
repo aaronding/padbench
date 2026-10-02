@@ -6,8 +6,9 @@
   a time. A pad that presents as a DualSense or a DualShock 4 gets the PlayStation stage: a trigger
   column on each side of the drawing in place of the meters on it, or lying under it where they do
   not fit, as on a phone, and the stick circles in a row under the drawing with the light panel
-  between them, or under them where the row has no room, which Light in the pad tools opens, as
-  Triggers opens the trigger test in the columns, or on a phone in one panel under them. All draws
+  between them, or under them where the row has no room, which Light in the pad tools opens.
+  Triggers opens the trigger test in the circles' place, a card under each side, or on a phone in
+  one panel under the columns; where the stage is too short even so, it scrolls. All draws
   every controller at once instead, each under a heading of its own that chooses it, and the
   stage has none. With no controller, it says what to do over an empty pad's outline:
   to connect one, and on the website what padbench is too (Landing.svelte), with the tiles saying
@@ -19,17 +20,20 @@
   import { onMount } from 'svelte';
   import type { SourceKind } from '$lib/input/contract';
   import { getControllers, type Controller } from '$lib/input/controllers.svelte';
+  import { deviceLabel, type Labelling } from '$lib/model/labels';
+  import type { TriggerId } from '$lib/model/triggers';
   import { m } from '$lib/paraglide/messages.js';
   import { CONTROLLERS_HEADING } from '../headings';
   import LightPanel from '../LightPanel.svelte';
   import LivePad from '../LivePad.svelte';
   import MotionNote from '../MotionNote.svelte';
   import { nameOf } from '../names';
+  import PanelSource from '../PanelSource.svelte';
   import { isPad, viewBoxOf } from '../pad/layouts';
   import PadDrawing from '../pad/PadDrawing.svelte';
   import { SONY_PADS } from '../pad/sony';
   import PadStatus from '../PadStatus.svelte';
-  import { getPadWrites } from '../pad-writes.svelte';
+  import { getPadWrites, type Side } from '../pad-writes.svelte';
   import StickCircle from '../StickCircle.svelte';
   import TriggerColumn from '../TriggerColumn.svelte';
   import TriggerTest from '../TriggerTest.svelte';
@@ -67,6 +71,23 @@
     query.addEventListener('change', update);
     return () => query.removeEventListener('change', update);
   });
+
+  /** Whether the trigger test takes the stick circles' place under the drawing, as it does while
+   * Triggers shows it on a DualSense's stage wider than a phone's; and whether it is one note
+   * there, where nothing here can set the effects yet. */
+  const testing = $derived(playstation === 'dualsense' && screen.triggersOpen && !phone);
+  const noted = $derived(
+    testing && chosen !== undefined && writes.support(chosen.info, 'triggers') === 'none'
+  );
+
+  /** The triggers' labels, as their columns name them: by the pad's labels. */
+  function triggerLabels(c: Controller, labelling: Labelling): Record<Side, string> {
+    const label = (id: TriggerId) => {
+      const axis = c.info.axes.find((a) => a.id === id);
+      return axis ? deviceLabel(axis, labelling) : '';
+    };
+    return { left: label('left_trigger'), right: label('right_trigger') };
+  }
 
   // The sources that read pads, which the keyboard does not until keyboard mode is on.
   const statuses = $derived(
@@ -131,23 +152,30 @@
   let beside = $state(true);
 
   /** A trigger column's width beside the drawing, in rem: a DualShock 4's, with no trigger
-   * test, is narrower. Its height under the drawing, lying, without the test. */
+   * test, is narrower. Its height under the drawing, lying, and the least its meter needs
+   * standing beside it: the meter's 6rem track and its head over it, which the stage's grid
+   * keeps for the drawing's row too. */
   const COLUMN_REM = { dualsense: 8.5, 'dualshock-4': 6 } as const;
   const LYING_REM = 3.25;
+  const METER_REM = 7.75;
 
   $effect(() => {
     const aspectNow = chosen && !twin && !screen.all ? aspect(chosen) : undefined;
     const element = stage;
     const pad = playstation;
+    // What the row under the drawing holds sets its height: the circles, the trigger test or its
+    // note, and the light panel. As they come and go, the row and what is in it are observed
+    // again; a card that grows for another effect resizes its own cell and the row, which are
+    // observed already.
+    void [testing, noted, screen.lightOpen];
     if (!element || aspectNow === undefined) {
       below = false;
       beside = true;
       return;
     }
     const measure = () => {
-      const figure = element.querySelector('.stick-circle');
       const tiles = element.querySelector('.tiles');
-      if (!figure || !tiles || !matchMedia('(min-width: 45em)').matches) {
+      if (!tiles || !matchMedia('(min-width: 45em)').matches) {
         below = false;
         beside = true;
         return;
@@ -156,8 +184,8 @@
       const px = (value: string) => parseFloat(value) || 0;
       const rem = px(getComputedStyle(document.documentElement).fontSize);
       if (pad) {
-        // The circles' row, with the light panel in it, and the tiles under the drawing either
-        // way; the trigger test, where it shows, adds to a column lying under it.
+        // The row under the drawing, the circles with the light panel or the trigger test in
+        // their place, and the tiles, which are under the drawing either way.
         const height = (selector: string) =>
           element.querySelector(selector)?.getBoundingClientRect().height ?? 0;
         below = false;
@@ -171,13 +199,16 @@
           columnGap: px(style.columnGap),
           rowGap: px(style.rowGap),
           below: height('.row') + height('.tiles') + 2 * px(style.rowGap),
-          column: {
-            width: COLUMN_REM[pad] * rem,
-            under: LYING_REM * rem + height('.trigger-column .test')
-          },
+          column: { width: COLUMN_REM[pad] * rem, under: LYING_REM * rem, least: METER_REM * rem },
           aspect: aspectNow,
           widest: 62.5 * rem
         });
+        return;
+      }
+      const figure = element.querySelector('.stick-circle');
+      if (!figure) {
+        below = false;
+        beside = true;
         return;
       }
       // A circle's parts are the same size wherever it stands, so both arrangements are measured
@@ -209,10 +240,10 @@
       });
     };
     // The stage's size, the tiles' and the circles' cells, which a circle fills once the pad's
-    // sticks are known, and on the PlayStation stage, the circles' row and the trigger test.
+    // sticks are known, and on the PlayStation stage, the row under the drawing and what it holds.
     const observer = new ResizeObserver(measure);
     observer.observe(element);
-    for (const part of element.querySelectorAll('.head, .tiles, .circle, .row, .test')) {
+    for (const part of element.querySelectorAll('.head, .tiles, .circle, .row, .row > *')) {
       observer.observe(part);
     }
     return () => observer.disconnect();
@@ -236,6 +267,16 @@
   </div>
 {/snippet}
 
+<!-- A trigger's card in the trigger test, each pad's its own, so one closing puts back what it
+     set. -->
+{#snippet test(controller: Controller, side: Side, labels: Record<Side, string>)}
+  {#key controller.info.id}
+    <div class="test {side === 'left' ? 'l2t' : 'r2t'}">
+      <TriggerTest {controller} {side} {labels} />
+    </div>
+  {/key}
+{/snippet}
+
 <main
   class="stage"
   class:all={screen.all}
@@ -243,6 +284,7 @@
   class:ps={playstation !== undefined}
   class:under={playstation !== undefined && !beside}
   id="stage"
+  style:--meter="{METER_REM}rem"
   bind:this={stage}
   data-section={screen.section}
   aria-labelledby={CONTROLLERS_HEADING}
@@ -320,12 +362,6 @@
       {#if playstation}
         {#each ['left_trigger', 'right_trigger'] as const as trigger (trigger)}
           {@const side = trigger === 'left_trigger' ? 'left' : 'right'}
-          <!-- Each pad's test its own, so one closing puts back what it set. -->
-          {#snippet test()}
-            {#key chosen.info.id}
-              <TriggerTest controller={chosen} {side} />
-            {/key}
-          {/snippet}
           <div class="trigger-column {side === 'left' ? 'l2' : 'r2'}">
             <TriggerColumn
               controller={chosen}
@@ -334,7 +370,6 @@
               lying={!beside || phone}
               narrow={playstation === 'dualshock-4'}
               effect={writes.of(chosen.info.id)[side]}
-              test={playstation === 'dualsense' && screen.triggersOpen && !phone ? test : undefined}
             />
           </div>
         {/each}
@@ -345,12 +380,39 @@
       {#if phone && playstation === 'dualsense' && screen.triggersOpen}
         <div class="trigger-panel cut" role="group" aria-label={m.toolbar_triggers()}>
           {#key chosen.info.id}
-            <TriggerTest controller={chosen} side="left" choose />
+            <TriggerTest
+              controller={chosen}
+              side="left"
+              labels={triggerLabels(chosen, drawn)}
+              choose
+            />
           {/key}
         </div>
       {/if}
-      <div class="row" class:lit={screen.lightOpen}>
-        {@render circle(chosen, 'left')}
+      <!-- The stick circles, with the light panel between them, or while Triggers shows the
+           trigger test on a stage wider than a phone's, a card for each trigger in their place,
+           or one note across the row where nothing here can set the effects yet. Each comes in
+           the order it stands in, so Tab and screen readers go from L2 through the light panel
+           to R2. Where the panel goes under them, or over them on a phone, Tab follows the rows
+           as they stand instead, by the reading flow set here, which svelte-check does not know
+           as CSS yet. -->
+      <div
+        class="row"
+        class:lit={screen.lightOpen}
+        class:testing={testing && !noted}
+        class:noted
+        style:reading-flow="grid-rows"
+      >
+        {#if noted}
+          <section class="note cut" role="group" aria-labelledby="trigger-note" data-trigger-note>
+            <h3 id="trigger-note">{m.toolbar_triggers()}</h3>
+            <PanelSource info={chosen.info} sets="triggers" />
+          </section>
+        {:else if testing}
+          {@render test(chosen, 'left', triggerLabels(chosen, drawn))}
+        {:else}
+          {@render circle(chosen, 'left')}
+        {/if}
         {#if screen.lightOpen}
           <div class="light">
             {#key chosen.info.id}
@@ -358,7 +420,16 @@
             {/key}
           </div>
         {/if}
-        {@render circle(chosen, 'right')}
+        {#if testing && !noted}
+          {@render test(chosen, 'right', triggerLabels(chosen, drawn))}
+          <!-- A write the pad did not take, said once for the pad, under both cards: there for
+               screen readers from the start, so it is said as it changes. -->
+          <p class="said" role="status">
+            {writes.failedOn(chosen.info.id, 'triggers') ? m.effect_failed() : ''}
+          </p>
+        {:else if !testing}
+          {@render circle(chosen, 'right')}
+        {/if}
       </div>
     {:else}
       {@render circle(chosen, 'left')}
@@ -672,10 +743,12 @@
 
     /* The PlayStation stage: a trigger column on each side of the drawing, L2 on the left and R2
        on the right whatever the page's direction, as the drawing is, and under the drawing the
-       stick circles' row, with the light panel between them while it shows. */
+       stick circles' row, with the light panel between them while it shows, or the trigger test
+       in their place. The drawing's row keeps at least the height a meter needs, beside it or
+       not: where the stage has less, it scrolls (see the last resort below). */
     .stage.ps:not(.all) {
       grid-template-columns: auto minmax(0, 1fr) auto;
-      grid-template-rows: auto minmax(0, 1fr) auto auto;
+      grid-template-rows: auto minmax(var(--meter, 0), 1fr) auto auto;
       grid-template-areas:
         'head head head'
         'l2 draw r2'
@@ -691,11 +764,11 @@
         'tiles tiles tiles';
     }
 
-    /* Where the columns do not fit beside the drawing, they stand side by side under it, lying
-       along the stage, over the circles' row. */
+    /* Where the columns do not fit beside the drawing, or its row is too short for their meters,
+       they stand side by side under it, lying along the stage, over the row under it. */
     .stage.ps.under:not(.all) {
       grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-      grid-template-rows: auto minmax(0, 1fr) auto auto auto;
+      grid-template-rows: auto minmax(var(--meter, 0), 1fr) auto auto auto;
       grid-template-areas:
         'head head'
         'draw draw'
@@ -775,6 +848,115 @@
       min-inline-size: 0;
     }
 
+    /* While Triggers shows the trigger test, a card for each trigger in the circles' place, each
+       under its own side, L2 on the left whatever the page's direction, with the light panel
+       between them, all as tall as the tallest. */
+    .row.testing {
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      grid-template-areas: 'l2t light r2t';
+      align-items: stretch;
+    }
+
+    .row.testing:not(.lit) {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      grid-template-areas: 'l2t r2t';
+    }
+
+    :global([dir='rtl']) .row.testing {
+      grid-template-areas: 'r2t light l2t';
+    }
+
+    :global([dir='rtl']) .row.testing:not(.lit) {
+      grid-template-areas: 'r2t l2t';
+    }
+
+    /* Between the cards, the light panel is a little narrower than its own, so they keep two
+       columns of settings. */
+    .row.testing .light {
+      inline-size: 20rem;
+    }
+
+    /* Where they would keep only one, it goes under them instead. */
+    @container (width < 55rem) {
+      .row.testing.lit {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        grid-template-areas:
+          'l2t r2t'
+          'light light';
+      }
+
+      :global([dir='rtl']) .row.testing.lit {
+        grid-template-areas:
+          'r2t l2t'
+          'light light';
+      }
+
+      .row.testing .light {
+        inline-size: auto;
+      }
+    }
+
+    .test {
+      display: grid;
+      min-inline-size: 0;
+    }
+
+    .l2t {
+      grid-area: l2t;
+    }
+
+    .r2t {
+      grid-area: r2t;
+    }
+
+    /* A write the pad did not take, in a line of its own across the row, under the cards. */
+    .row .said {
+      grid-column: 1 / -1;
+      margin: 0;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* With nothing to say, it takes no room and adds no gap, but stays for screen readers, so
+       what it says next is heard. */
+    .row .said:empty {
+      position: absolute;
+      inset-block-start: 0;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    /* Where nothing here can set the effects yet, one note across the row says what can, over
+       the light panel. */
+    .row.noted {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .note {
+      --c: 9px;
+      --cut-fill: var(--surface);
+      --cut-line: var(--border-subtle);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 12px;
+      padding: 10px 12px;
+    }
+
+    .note h3 {
+      margin: 0;
+      font-size: 11px;
+      font-weight: 650;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
     /* The phone's trigger panel, under the drawing. */
     .trigger-panel {
       grid-area: trig;
@@ -794,6 +976,14 @@
 
       .frame {
         inline-size: min(100cqi, calc(100cqb * var(--aspect)), 62.5rem);
+      }
+
+      /* The last resort, on a window too short for what the PlayStation stage's panels show,
+         even with the trigger columns under the drawing: the stage scrolls inside itself, rather
+         than let its parts overlap or the drawing shrink past a meter's height. */
+      .stage.ps {
+        overflow-y: auto;
+        overscroll-behavior: contain;
       }
     }
 

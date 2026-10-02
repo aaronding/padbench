@@ -66,8 +66,9 @@ export class PadWrites {
   #same = $state<Record<DeviceId, boolean>>({});
   /** The write the Bluetooth Sony warning holds, until it is answered. */
   pending = $state<PendingWrite | undefined>();
-  /** The pad whose latest write it did not take, which its panel says. */
-  failed = $state<DeviceId | undefined>();
+  /** The latest write a pad did not take, and what it set, which that panel says: a refused
+   * trigger effect is no word on the lights, nor the other way round. */
+  failed = $state<{ device: DeviceId; kind: 'lights' | 'triggers' } | undefined>();
   /** The pad a switch to its full report is under way on, and how each pad's latest went. */
   switching = $state<DeviceId | undefined>();
   #switched = $state<Record<DeviceId, SwitchResult>>({});
@@ -208,6 +209,11 @@ export class PadWrites {
     this.#set = { ...this.#set, [device]: set };
   }
 
+  /** Whether a pad's latest write of `kind` is one it did not take. */
+  failedOn(device: DeviceId, kind: 'lights' | 'triggers'): boolean {
+    return this.failed?.device === device && this.failed.kind === kind;
+  }
+
   /** Writes now, through the pad's source, or, while a write of the same kind is under way, once it
    * ends: the latest asked for, the ones between dropped. `failed` follows the pad's answer where
    * `said`. */
@@ -222,7 +228,8 @@ export class PadWrites {
     void (writer ? write(writer) : Promise.resolve(false))
       .catch(() => false)
       .then((ok) => {
-        if (said) this.failed = ok ? undefined : device;
+        if (said && !ok) this.failed = { device, kind };
+        else if (said && this.failedOn(device, kind)) this.failed = undefined;
         const next = this.#busy.get(key);
         this.#busy.delete(key);
         if (next) this.#send(device, kind, next, said);

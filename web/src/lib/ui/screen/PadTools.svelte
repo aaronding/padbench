@@ -6,7 +6,8 @@
   own letters, the label set (LayoutPicker.svelte), but not for a DualSense or a DualShock 4 drawn
   as itself; Vibrate, only where it can run, with a rumble the pad did not take said in words
   beside it; and on the PlayStation stage, Light, and on a pad presenting as a DualSense,
-  Triggers, toggles that open the stage's light panel and the trigger test in its trigger columns.
+  Triggers, toggles that open the stage's light panel and the trigger test, which takes the stick
+  circles' place under the drawing, or on a phone opens in one panel under the trigger columns.
   Where Vibrate cannot run, the pad's Controller tab says why. All but the source keep only their
   icons on a phone, and show only for a device with a drawing.
 -->
@@ -198,8 +199,16 @@
       color: var(--warn);
     }
 
+    /* With nothing to say, it takes no room and adds no gap, but stays for screen readers, so
+       what it says next is heard. */
     .failed:empty {
-      display: none;
+      position: absolute;
+      inset-block-start: 0;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
     }
 
     .pad-tools :global(.tool .icon) {

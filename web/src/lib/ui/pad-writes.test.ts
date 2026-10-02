@@ -61,7 +61,29 @@ describe('PadWrites', () => {
     ]);
     asked[0].answer(false);
     await settle();
-    expect(writes.failed).toBe(info.id);
+    expect(writes.failedOn(info.id, 'lights')).toBe(true);
+    expect(writes.failedOn(info.id, 'triggers')).toBe(false);
+  });
+
+  it('says a refused write only in the panel of what it set', async () => {
+    const { source, asked } = fakeWebHid();
+    const writes = new PadWrites(source);
+    const info = pad();
+    writes.setLights(info, { light: [1, 2, 3] });
+    asked[0].answer(false);
+    await settle();
+    // A trigger effect the pad takes neither clears the lights' failure nor makes one of its own.
+    writes.setEffect(info, 'left', DEFAULT_EFFECTS.feedback);
+    asked[1].answer(true);
+    await settle();
+    expect(writes.failedOn(info.id, 'lights')).toBe(true);
+    expect(writes.failedOn(info.id, 'triggers')).toBe(false);
+    // One it refuses is said in the trigger test, and the lights' is then no longer.
+    writes.setEffect(info, 'left', DEFAULT_EFFECTS.weapon);
+    asked[2].answer(false);
+    await settle();
+    expect(writes.failedOn(info.id, 'triggers')).toBe(true);
+    expect(writes.failedOn(info.id, 'lights')).toBe(false);
   });
 
   it('writes the latest of what changes faster than the pad takes it, dropping those between', async () => {
