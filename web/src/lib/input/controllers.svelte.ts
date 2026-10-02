@@ -102,6 +102,9 @@ export class Controller {
    * pushed past INPUT_TRAVEL, counted as it goes past rather than while it stays, so neither a
    * drifting stick nor one resting past it counts. Undefined until its first. Not reactive. */
   lastInput: Micros | undefined;
+  /** The control last pressed, and when, by which a press seen through the pad's other source
+   * links its two readings (see Controllers.#linkByPress). Not reactive. */
+  lastPress: { control: string; t: Micros } | undefined;
   /** The latest report rate, once a second from a source that counts it. */
   rate: RateMeasurement | undefined = $state.raw();
   /** The highest rate the pad kept for two readings in a row since it connected, in Hz (see
@@ -413,10 +416,6 @@ const MOTION_ANNOUNCE_MS = 2000;
 /** Two sources' presses of one control this close together, in microseconds, are one press. */
 const SAME_PRESS_US = 250_000;
 
-/** Input through the Gamepad API and through WebHID this close together, in microseconds, links
- * the two readings as one pad, where their ids cannot (docs/plan.md, WebHID: opt-in, pad by pad). */
-export const SAME_INPUT_US = 50_000;
-
 /** The delays kept for the comparison. */
 const DELAYS_KEPT = 32;
 
@@ -507,9 +506,9 @@ export class Controllers implements InputSink {
   }
 
   /** The same pad through its other source (docs/plan.md, WebHID: opt-in, pad by pad): linked by
-   * vendor and product id while one connected pad in each source has them, so the link cannot be
-   * wrong, and otherwise by input seen through both at once (see #linkByInput), for as long as
-   * both stay connected. */
+   * vendor and product id while one connected pad in each source has them, and otherwise, or
+   * where a press shows the ids wrong, by a press seen through both (see #linkByPress), for as
+   * long as both stay connected. */
   linkOf(controller: Controller): Controller | undefined {
     const linked = this.links[controller.info.id];
     if (linked !== undefined) return this.#byId.get(linked);
@@ -518,7 +517,7 @@ export class Controllers implements InputSink {
     return controller.info.source === 'webhid' ? same.polled[0] : same.hid[0];
   }
 
-  /** Whether another pad shares `controller`'s ids, so its readings wait for input to link them:
+  /** Whether another pad shares `controller`'s ids, so its readings wait for a press to link them:
    * two of one model, such as two DualSenses. */
   matchesOthers(controller: Controller): boolean {
     const same = this.#sameIds(controller);
@@ -553,25 +552,38 @@ export class Controllers implements InputSink {
     return twin;
   }
 
-  /** Links a reading to the same pad's through its other source, where their ids cannot: input on
-   * it at `t`, and on exactly one unlinked reading through the other source with its ids within
-   * SAME_INPUT_US, and on no other reading through its own, so two pads used at once are never
-   * taken for one. Either reading's input can come second, so each one checks. */
-  #linkByInput(controller: Controller, t: Micros): void {
-    if (this.links[controller.info.id] !== undefined) return;
+  /** Links a reading to the same pad's through its other source by a press of `control` at `t`:
+   * the same control pressed through exactly one reading with its ids through the other source
+   * within SAME_PRESS_US, and through no other reading with them through its own, so two pads
+   * used at once are never taken for one. A control, rather than any input, so a stick resting at
+   * the edge of its travel on another pad cannot spoil it, and the window the comparison's, since
+   * the Gamepad API can see a press well after WebHID does. A press that clear outweighs ids, so
+   * it also mends a link the ids made between two pads, as when one pad was approved for WebHID
+   * while the Gamepad API listed only the other. Either reading's press can come second, so each
+   * one checks. */
+  #linkByPress(controller: Controller, control: string, t: Micros): void {
+    controller.lastPress = { control, t };
     const same = this.#sameIds(controller);
-    if (!same || (same.hid.length < 2 && same.polled.length < 2)) return;
-    const near = (c: Controller) =>
-      this.links[c.info.id] === undefined &&
-      c.lastInput !== undefined &&
-      Math.abs(c.lastInput - t) <= SAME_INPUT_US;
+    if (!same) return;
+    const pressed = (c: Controller) =>
+      c.lastPress?.control === control && Math.abs(c.lastPress.t - t) <= SAME_PRESS_US;
     const [own, other] =
       controller.info.source === 'webhid' ? [same.hid, same.polled] : [same.polled, same.hid];
-    if (own.some((c) => c !== controller && near(c))) return;
-    const found = other.filter(near);
-    if (found.length !== 1) return;
+    if (own.some((c) => c !== controller && pressed(c))) return;
+    const found = other.filter(pressed);
+    if (found.length !== 1 || this.linkOf(controller) === found[0]) return;
+    this.#unlink(controller.info.id);
+    this.#unlink(found[0].info.id);
     this.links[controller.info.id] = found[0].info.id;
     this.links[found[0].info.id] = controller.info.id;
+  }
+
+  /** Forgets the link a reading has, from both its ends. */
+  #unlink(id: DeviceId): void {
+    const linked = this.links[id];
+    if (linked === undefined) return;
+    delete this.links[id];
+    delete this.links[linked];
   }
 
   /** Pairs a press with the same press through the pad's other source, and keeps how much later
@@ -683,6 +695,7 @@ export class Controllers implements InputSink {
       if (buttons[i + 1]?.[0] !== t) controller.settle();
       if (value !== 1) continue;
       pressedAt = t;
+      this.#linkByPress(controller, id, t);
       this.#pair(controller, id, t);
       if (controller.secret.press(controller.info.buttons[index].id, t)) {
         this.#sequenceEntered(controller, t);
@@ -695,7 +708,6 @@ export class Controllers implements InputSink {
       controller.lastInput = pressedAt;
     }
     if (controller.lastInput !== before && controller.lastInput !== undefined) {
-      this.#linkByInput(controller, controller.lastInput);
       this.lastInput = { device: batch.device, t: controller.lastInput };
     }
     controller.takeExtras(batch);
@@ -746,11 +758,7 @@ export class Controllers implements InputSink {
     if (!controller) return;
     this.#byId.delete(device);
     this.devices = this.devices.filter((c) => c !== controller);
-    const linked = this.links[device];
-    if (linked !== undefined) {
-      delete this.links[device];
-      delete this.links[linked];
-    }
+    this.#unlink(device);
     this.#announce('disconnected', controller);
   }
 
