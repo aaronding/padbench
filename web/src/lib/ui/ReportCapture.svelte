@@ -249,12 +249,12 @@
   }
 
   /** Names the numbered controls of the pad captured, from its labels, in this browser; it says so
-   * where the pad's record does not name them already. */
+   * where nothing comes before the capture's map, such as the pad's record. */
   function nameControls(info: DeviceInfo): void {
     const map = controlsFrom(info, stepsRecorded(capture!.steps));
     if (!map) return;
     names.teach(info, map);
-    named = !screen.recognise(info).identity?.controls?.hid;
+    named = names.resolve(screen, info)?.from === 'capture';
   }
 
   function back(): void {

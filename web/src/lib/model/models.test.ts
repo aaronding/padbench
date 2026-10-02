@@ -420,6 +420,7 @@ describe('web/models and models.json', () => {
       expect(change.note?.trim(), `${key} says why`).toBeTruthy();
       expect(change.layout === null || oneOf(layouts)(change.layout), key).toBe(true);
       expect(change.family === null || oneOf(FAMILIES)(change.family), key).toBe(true);
+      expect(mapProblems(change.controls ?? {}), key).toEqual([]);
     }
     for (const hint of overrides.hints) expect(layouts).toContain(hint.layout);
   });
@@ -434,6 +435,7 @@ describe('web/models and models.json', () => {
       if (change.name !== undefined) expect(listed.name, key).toBe(change.name ?? undefined);
       if (change.layout !== undefined) expect(listed.layout, key).toBe(change.layout ?? undefined);
       if (change.family !== undefined) expect(listed.family, key).toBe(change.family ?? undefined);
+      expect(listed.controls, key).toEqual(change.controls);
     }
     for (const [slug, record] of Object.entries(models)) {
       for (const entry of record.ids ?? []) {

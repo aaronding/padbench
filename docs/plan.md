@@ -674,9 +674,9 @@ with its licence notice, and records each one's version:
   that corrects the lists (copied ids and their names, the layout of models SDL only calls a pad,
   such as fight pads and many arcade sticks, the makers usb.ids lacks or misnames and the vendor
   ids that name none, names that propose a layout, such as "leverless", names too common to say
-  which pad reports them, such as "Controller", and the makers' names browsers put before a pad's
-  own), and a record for each curated pad with its ids per mode and connection and its name
-  patterns (see Spec sheets).
+  which pad reports them, such as "Controller", the makers' names browsers put before a pad's own,
+  and the maps of ids every pad presenting them reports alike), and a record for each curated pad
+  with its ids per mode and connection, its name patterns and its modes' maps (see Spec sheets).
 
 A **family** is what a pad presents itself as: an Xbox 360 or Xbox One controller, a PS3, PS4 or
 PS5 controller, a Switch pad, a Pro Controller, a Switch 2 pad, a lone Joy-Con or a Steam
@@ -729,20 +729,24 @@ control it names, the button or axis behind it, with `~` after an axis that runs
 and the numbered buttons that repeat a named control, such as the four buttons some pads report
 beside their hat for the d-pad, which are left out. A trigger a map names from a button reads as
 a trigger fully pulled or let go, and a stick's axis as the stick; what a map leaves unnamed keeps
-its number. Maps come from three places, the first that has one for the pad naming it:
+its number. Maps come from four places, the first that has one for the pad naming it:
 
 1. **The pad's record,** for the mode recognition finds, under its numbering (`hid`, the generic
    decoder's, the same in WebHID and the engine), taken from a guided capture or the maker's
    source, and checked by every capture of the pad in `shared/fixtures/hid/`. A multi-mode
    board's modes that share ids take one each, told apart by name, as GP2040-CE's Generic HID
    and PS3 modes are.
-2. **The person's own guided capture,** which at its end works out the map from the steps it
+2. **The pad's ids,** in the override file, for ids whose report every pad presenting them
+   sends, as a PS4 reads a DualShock 4's from whatever presents its ids: one map names a
+   DualShock 4 and every pad copying it, though "Wireless Controller" says nothing of which it is.
+   The captures of any pad presenting the ids check it.
+3. **The person's own guided capture,** which at its end works out the map from the steps it
    recorded: which numbered button each button's step held, and which axis each stick's or
    trigger's step moved, and which way. It names the pad in that browser from then on, kept in
-   local storage by its device key with the name the pad reports, until its record has a map.
-   The saved capture holds everything the map is worked out from, so one attached to an issue
-   gives the pad's record its map.
-3. **SDL_GameControllerDB's Windows mapping** for the pad's ids, where every one there agrees and
+   local storage by its device key with the name the pad reports, until its record or its ids
+   have a map. The saved capture holds everything the map is worked out from, so one attached to
+   an issue gives the pad's record its map.
+4. **SDL_GameControllerDB's Windows mapping** for the pad's ids, where every one there agrees and
    the ids are not copied, converted from the DirectInput numbering SDL gives (buttons in order
    of their usages, axes counted among those the pad has) where that leaves no doubt: buttons
    where all of the pad's run from Button 1 with no gap, and axes where none took a number left
@@ -1205,9 +1209,10 @@ WebHID instead, report by report, and the screen shows it as a view of its own.
      included, since its pads' descriptors do not describe the reports they send.
   3. **The DualShock 4,** whose report GP2040-CE's PS4 mode also sends, presenting as a Razer
      Panthera, so the board tests its buttons, sticks and triggers. Until its decoder comes, the
-     generic decoder reads it, at Sony's ids or the board's: its buttons, hat, sticks and triggers,
-     which its descriptor declares, but not its touchpad, motion or battery, which sit in
-     vendor-defined bytes.
+     generic decoder reads it, at Sony's ids or the board's: its buttons, the touchpad's click,
+     hat, sticks and triggers, which its descriptor declares, but not its touchpad's fingers,
+     motion or battery, which sit in vendor-defined bytes. At `054c:09cc` the map those ids carry
+     names them (see Model matching).
   4. **The Switch Pro Controller,** the first that needs writes, a handshake, before it sends its
      full report. GP2040-CE's Switch Pro mode answers the same handshake. Until then advanced
      mode shows only the report rate and raw reports of either.
@@ -1298,9 +1303,11 @@ WebHID instead, report by report, and the screen shows it as a view of its own.
   record where recognition finds one. Vitest, and later the C# tests, decode every report and
   must give its labels, by the rules in `shared/fixtures/hid/README.md`, so the WebHID decoder and
   the engine's cannot drift apart. A generic pad's numbered controls are checked through the map
-  that names them (see Model matching), its record's or failing one SDL_GameControllerDB's, so
-  the captures check the maps too; a capture of a pad with neither waits, with only its folder
-  checked, until its record gets the map the capture gives.
+  that names them (see Model matching), its record's, its ids', or failing both
+  SDL_GameControllerDB's, so the captures check the maps too; a capture of a pad with none waits,
+  with only its folder checked, until its record gets the map the capture gives. A capture is made
+  with the pad as it comes: a setting that swaps its buttons, such as a Nintendo layout, makes it
+  report another pad's, which no map should be checked against.
 
 ### Light test
 
@@ -2524,10 +2531,11 @@ DualSense. See WebHID: opt-in advanced mode.
       calibrated from the DualSense's feature report 0x05, read with the switch over Bluetooth and
       on opening over USB.
 - [x] Generic HID pads through their report descriptors in WebHID: the generic decoder, its
-      controls named by maps from the pads' records, a person's own guided capture and
-      SDL_GameControllerDB, and the notice that offers the capture where none names them; the
-      descriptor's items in `hid` and in the captures, and generic captures checked through the
-      maps. GP2040-CE's Generic HID mode has a map, from its descriptor and firmware source.
+      controls named by maps from the pads' records, the ids every pad presenting them reports
+      alike, a person's own guided capture and SDL_GameControllerDB, and the notice that offers
+      the capture where none names them; the descriptor's items in `hid` and in the captures, and
+      generic captures checked through the maps. GP2040-CE's Generic HID mode has a map, from its
+      descriptor and firmware source, and the DualShock 4's ids one, from Sony's report.
 - [ ] Generic HID pads in the engine: each report's items rebuilt in order from
       `HidP_GetButtonCaps` and `HidP_GetValueCaps`, padding included, finding where each sits by
       setting it in a blank report with `HidP_SetUsages` and `HidP_SetUsageValue`, sent in `hid`

@@ -8,8 +8,9 @@
 //     list has none and the id is not copied, and its Windows mapping, where it has exactly one,
 //     which names a generic HID pad's controls where its record does not;
 //   - usb.ids, at a pinned version: the maker behind each vendor id;
-//   - padbench's own records in web/models/: the override file, which corrects the lists, and one
-//     record per curated pad, with its ids per mode and connection and its name patterns.
+//   - padbench's own records in web/models/: the override file, which corrects the lists and maps
+//     the controls of ids every pad presenting them reports alike, and one record per curated pad,
+//     with its ids per mode and connection, its name patterns and its modes' maps.
 // `just models` runs it when a pin or a record changes, and the file it writes is committed, so
 // the website builds from its own files and offline. Each download is checked against its
 // SHA-256, so a changed or refused download fails loudly rather than write a wrong file. Until the
@@ -307,6 +308,8 @@ export interface IdOverride {
   name?: string | null;
   layout?: Layout | null;
   family?: Family | null;
+  /** Which numbered control is which, for ids whose report every pad presenting them sends. */
+  controls?: Listed['controls'];
   /** Why, for whoever reads the file next; not written out. */
   note?: string;
 }
@@ -421,6 +424,7 @@ export function build(
       if (value === null) delete listed[field];
       else if (value !== undefined) (listed as Record<string, unknown>)[field] = value;
     }
+    if (change.controls) listed.controls = change.controls;
   }
   for (const id of copied) entry(id).copied = true;
 
@@ -457,7 +461,7 @@ export function build(
   const sorted: Record<string, Listed> = {};
   for (const id of [...ids.keys()].sort()) {
     if (ignored.has(id.slice(0, 4))) continue;
-    const { family, layout, kind, name, copied, sdl: mapping } = ids.get(id)!;
+    const { family, layout, kind, name, copied, sdl: mapping, controls } = ids.get(id)!;
     const listed: Listed = {};
     if (family) listed.family = family;
     if (layout) listed.layout = layout;
@@ -465,6 +469,7 @@ export function build(
     if (name) listed.name = name;
     if (copied) listed.copied = true;
     if (mapping) listed.sdl = mapping;
+    if (controls) listed.controls = controls;
     if (Object.keys(listed).length > 0) sorted[id] = listed;
   }
 

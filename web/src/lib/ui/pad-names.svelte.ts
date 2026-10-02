@@ -1,9 +1,10 @@
 // What names the controls a pad's source could only number, such as a generic HID pad's (see
 // input/control-map.ts and docs/plan.md, Model matching), in this order: the pad's record, for the
-// mode recognising it finds, which the captures in shared/fixtures/hid/ check; the person's own
-// guided capture of it, kept in this browser by the pad's device key and the name it reports, so it
-// names that pad here until its record does; and SDL_GameControllerDB's mapping for its ids, which
-// nothing here checks.
+// mode recognising it finds, and failing that its ids', for ids whose report every pad presenting
+// them sends, as a DualShock 4's, both of which the captures in shared/fixtures/hid/ check; the
+// person's own guided capture of it, kept in this browser by the pad's device key and the name it
+// reports, so it names that pad here until its record or its ids do; and SDL_GameControllerDB's
+// mapping for its ids, which nothing here checks.
 
 import { createContext } from 'svelte';
 import type { DeviceInfo } from '$lib/input/contract';
@@ -89,6 +90,8 @@ export class PadNames {
     const recognised = screen.recognise(info);
     const record = recognised.identity?.controls?.hid;
     if (record) return { map: record, from: 'record' };
+    const ids = recognised.listed?.controls?.hid;
+    if (ids) return { map: ids, from: 'ids' };
     const taught = this.taught(info);
     if (taught) return { map: taught, from: 'capture' };
     const sdl = recognised.listed?.sdl;

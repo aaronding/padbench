@@ -99,7 +99,32 @@
     },
     "054c:09cc": {
       "copied": true,
-      "note": "The second DualShock 4, which GP2040-CE's PS4 mode presents when set to emulate one."
+      "controls": {
+        "hid": {
+          "map": {
+            "west": "button0",
+            "south": "button1",
+            "east": "button2",
+            "north": "button3",
+            "left_shoulder": "button4",
+            "right_shoulder": "button5",
+            "back": "button8",
+            "start": "button9",
+            "left_stick": "button10",
+            "right_stick": "button11",
+            "guide": "button12",
+            "touchpad": "button13",
+            "leftx": "axis0",
+            "lefty": "axis1",
+            "rightx": "axis2",
+            "righty": "axis5",
+            "left_trigger": "axis3",
+            "right_trigger": "axis4"
+          },
+          "repeats": ["button6", "button7"]
+        }
+      },
+      "note": "The second DualShock 4, which GP2040-CE's PS4 mode and the GameSir Tarantula Pro's PS4 mode present. Every pad presenting it sends the DualShock 4's report, which a PS4 reads, so one map names them all: Sony's buttons in the order its descriptor gives, Square, Cross, Circle, Triangle, L1, R1, L2, R2, Share, Options, L3, R3, PS and the touchpad's click, as SDL_GameControllerDB's one Windows mapping for the ids reads them; the sticks on X, Y, Z and Rz, and the triggers on Rx and Ry, beside the L2 and R2 buttons, which only repeat them."
     },
     "10c4:82c0": {
       "copied": true,

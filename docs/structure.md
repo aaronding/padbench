@@ -126,12 +126,13 @@ records in `web/models/`; from milestone 11 it writes `specs.json` too. `version
 `static/version.json`, the website's version from `package.json`, which the build serves as it
 is.
 
-`web/models/` holds those records, edited by hand, with a README of their fields:
-`overrides.json`, which corrects the lists (copied ids, names, layouts, makers, names that propose
-a layout or say nothing, and the makers' names browsers put first), and one record per curated
-pad, named by its model id, with its ids per mode and connection, its name patterns and the maps
-that name a mode's numbered controls, and from milestone 11 its spec sheet. The website's unit
-tests check them, and that `models.json` is written from them, through a digest of them it keeps.
+`web/models/` holds those records, edited by hand, with a README of their fields: `overrides.json`,
+which corrects the lists (copied ids, names, layouts, makers, names that propose a layout or say
+nothing, and the makers' names browsers put first) and maps the controls of ids every pad presenting
+them reports alike, and one record per curated pad, named by its model id, with its ids per mode and
+connection, its name patterns and the maps that name a mode's numbered controls, and from milestone
+11 its spec sheet. The website's unit tests check them, and that `models.json` is written from them,
+through a digest of them it keeps.
 
 ## `worker/`: the Cloudflare Worker
 

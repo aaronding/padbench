@@ -27,6 +27,9 @@ Each entry in `ids` can set:
 - `layout`: the layout to propose, or `null` to drop SDL's, for pads SDL lists only as a console's
   pad, such as fight pads.
 - `family`: the family to take, or `null` to drop SDL's (see below).
+- `controls`: the maps that name the numbered controls of every pad presenting the ids (see Maps
+  of numbered controls), for ids whose report every such pad sends, as the pads presenting a
+  DualShock 4's `054c:09cc` send its report, which a PS4 reads.
 
 ## One record per curated pad
 
@@ -62,10 +65,13 @@ orders of browsers with no standard layout. Each map holds:
 - `repeats`: numbered buttons that only repeat a named control, such as the four some pads report
   beside their hat for the d-pad. They are left out, so a press shows once.
 
-What a map leaves out keeps its number. A map comes from a guided capture of the pad, which works
-it out at its end, or from the maker's firmware or documentation; the captures of the pad in
-`shared/fixtures/hid/` check it. Where a record has none, SDL_GameControllerDB's Windows mapping
-for the ids, where it agrees and the ids are not copied, is written into `models.json` as `sdl`.
+What a map leaves out keeps its number. A map comes from a guided capture of the pad, which works it
+out at its end, or from the maker's firmware or documentation; the captures of the pad in
+`shared/fixtures/hid/` check it. Where every pad presenting a pair of ids sends the same report, as
+pads presenting a DualShock 4's do, the override file gives the ids the map, which names the pad
+whichever it is, until a record recognition settles on has its own. Where neither has one,
+SDL_GameControllerDB's Windows mapping for the ids, where it agrees and the ids are not copied, is
+written into `models.json` as `sdl`.
 
 A name pattern should match the whole name, `^...$`, allowing for what browsers add: Chrome on
 Linux puts the USB maker's name first, as in `Sony Interactive Entertainment DualSense Wireless

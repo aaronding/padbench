@@ -10,7 +10,9 @@ website's tests (`web/src/lib/input/hid/fixtures.test.ts`) and the engine's
 ## Making one
 
 1. In Chrome or Edge, read the pad in advanced mode, or in the Windows app, where the engine
-   reads it; open **Raw reports**, and choose **Start a guided capture**.
+   reads it; open **Raw reports**, and choose **Start a guided capture**. Capture the pad as it
+   comes: a setting that swaps its buttons, such as a Nintendo layout, has it report another
+   pad's, so turn it off first.
 2. Leave the pad alone for a second while it records the pad at rest. Then do what each step
    asks and keep holding: it notices, records a second of it, and moves on once you let go. If it
    does not notice, choose **Record now** while you hold, which refuses a step whose reports did
@@ -51,8 +53,8 @@ the person held, whatever numbers a generic pad gives it.
 ## What a decoder must give
 
 For every report of every step, decoded with the format its id, its length and the bus choose
-(any bus, for a generic pad), and for a generic pad named by the map its record gives, or failing
-one, SDL_GameControllerDB's (see `web/models/README.md`):
+(any bus, for a generic pad), and for a generic pad named by the map its record gives, or its
+ids, or failing both, SDL_GameControllerDB's (see `web/models/README.md`):
 
 - The report is not damaged (a Bluetooth report's checksum matches).
 - Of the buttons the format declares, exactly the step's buttons read as held. A control the

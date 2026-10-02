@@ -142,6 +142,10 @@ export interface Listed {
    * copied: the fields padbench can use, in SDL's own syntax, such as `a:b1,lefty:a1`, which
    * input/control-map.ts turns into a map against the pad's own controls. */
   sdl?: string;
+  /** Which numbered control is which for every pad presenting the ids, from the override file:
+   * for ids whose report every pad that copies them copies too, as a DualShock 4's, so the map
+   * holds whichever pad it is (see `Identity.controls`). */
+  controls?: Partial<Record<Numbering, ControlMap>>;
 }
 
 /** Where models.json came from: each source at the version the generator pinned. */
