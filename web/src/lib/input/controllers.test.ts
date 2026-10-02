@@ -535,34 +535,63 @@ describe('Controllers, linking a pad’s two readings', () => {
     expect(controllers.heldBack(controllers.devices[3])).toBe(true);
   });
 
-  it('links two pads that share their ids by a press seen through both at once', () => {
+  it('links two pads that share their ids by a press of one control seen through both', () => {
     const controllers = new Controllers();
     for (const id of ['gamepad:0', 'gamepad:1', 'webhid:0', 'webhid:1']) {
       controllers.connected(reading(id), at(0, 0));
     }
     expect(linked(controllers, 'gamepad:1')).toBeUndefined();
     expect(controllers.matchesOthers(controllers.devices[1])).toBe(true);
-    // WebHID sees the press first; the Gamepad API a frame later.
+    // WebHID sees the press first; the Gamepad API, over Bluetooth, well after.
     press(controllers, 'webhid:1', 1_000_000);
-    press(controllers, 'gamepad:1', 1_016_000);
+    press(controllers, 'gamepad:1', 1_180_000);
     expect(linked(controllers, 'gamepad:1')).toBe('webhid:1');
     expect(linked(controllers, 'webhid:1')).toBe('gamepad:1');
-    // The other pad is then the only one of each left, but stays unlinked until it is used.
+    // The other pad is then the only one of each left, but stays unlinked until it is pressed.
     expect(controllers.links['gamepad:0']).toBeUndefined();
   });
 
-  it('never links two pads used at once, nor presses too far apart', () => {
+  it('never links two pads used at once, another control, nor presses too far apart', () => {
     const controllers = new Controllers();
+    const two = {
+      buttons: [
+        { id: 'south', raw: 'B0' },
+        { id: 'east', raw: 'B1' }
+      ]
+    } as const;
     for (const id of ['gamepad:0', 'gamepad:1', 'webhid:0', 'webhid:1']) {
-      controllers.connected(reading(id), at(0, 0));
+      controllers.connected(reading(id, two), at(0, 0));
     }
     press(controllers, 'webhid:0', 1_000_000);
     press(controllers, 'webhid:1', 1_010_000);
     press(controllers, 'gamepad:0', 1_020_000);
     expect(linked(controllers, 'gamepad:0')).toBeUndefined();
-    press(controllers, 'gamepad:1', 3_000_000);
-    press(controllers, 'webhid:1', 3_100_000);
+    controllers.input({
+      device: 'webhid:1',
+      firstChange: 1,
+      buttons: [[2_000_000, 1, 1]],
+      axes: []
+    });
+    press(controllers, 'gamepad:1', 2_000_000);
     expect(linked(controllers, 'gamepad:1')).toBeUndefined();
+    press(controllers, 'gamepad:1', 3_000_000);
+    press(controllers, 'webhid:1', 3_300_000);
+    expect(linked(controllers, 'gamepad:1')).toBeUndefined();
+  });
+
+  it('mends a link its ids made between two pads, once a press shows which is which', () => {
+    const controllers = new Controllers();
+    // One pad listed by the Gamepad API, the other approved for WebHID: their ids link them.
+    controllers.connected(reading('gamepad:0'), at(0, 0));
+    controllers.connected(reading('webhid:1'), at(0, 0));
+    expect(linked(controllers, 'gamepad:0')).toBe('webhid:1');
+    // The second pad joins the Gamepad API when it is pressed, and its next press shows its
+    // WebHID reading is the one the first was linked to.
+    controllers.connected(reading('gamepad:1'), at(0, 0));
+    press(controllers, 'webhid:1', 1_000_000);
+    press(controllers, 'gamepad:1', 1_008_000);
+    expect(linked(controllers, 'gamepad:1')).toBe('webhid:1');
+    expect(linked(controllers, 'gamepad:0')).toBeUndefined();
   });
 
   it('forgets a link when either reading goes', () => {

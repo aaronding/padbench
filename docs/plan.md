@@ -1209,10 +1209,15 @@ DualSense read through WebHID sit side by side.
   no segments. Not in the app, whose engine reads HID itself.
 - **A pad's two readings are linked** before WebHID can be chosen on it, so the screen knows the
   Gamepad API pad and the WebHID device are one pad. By vendor and product id at once, while one
-  connected pad in each source has them. When two pads share both ids, as two DualSenses do, by
-  input: the first press, or stick or trigger past a quarter of its travel, that arrives through
-  one Gamepad API pad and one WebHID device within 50 ms of each other, and through no other pad
-  sharing their ids, links those two for as long as both stay connected. Until it is linked, such a
+  connected pad in each source has them. When two pads share both ids, as two DualSenses do, by a
+  press: a control pressed through one Gamepad API pad and through one WebHID device within a
+  quarter of a second, as Compare pairs presses, and through no other pad sharing their ids,
+  links those two for as long as both stay connected. It takes the same control, not just any
+  input at once, so a stick resting at the edge of its travel on the other pad cannot spoil it,
+  and a quarter of a second, since the Gamepad API can see a press well after WebHID does. A
+  press that clear also mends a link the ids made between two pads, as when one was approved for
+  WebHID while the Gamepad API listed only the other, since Chrome lists a pad only once it is
+  pressed on the page. Until it is linked, such a
   pad shows through the Gamepad API, and choosing WebHID on it says "Two pads match. Press a button
   on this one." A WebHID device whose ids match a Gamepad API pad not yet linked is held back until
   it is, so the pad never shows twice; one whose ids match none, as a pad the browser does not list
@@ -2845,12 +2850,14 @@ keeps up with every step, tested locally and not released.
       which the pad's name and the Seen tile open at their parts; the details' tabs as icons over
       their names, the icons alone where the names have no room; and a narrow Motion tile that keeps
       the turning pad over the angles (see Details panel and Tiles).
-- [x] **The source chosen pad by pad,** in place of the Standard and Advanced views (see WebHID:
+- [ ] **The source chosen pad by pad,** in place of the Standard and Advanced views (see WebHID:
       opt-in, pad by pad): "Gamepad API | WebHID" in each pad's tools, remembered per device key;
-      a pad's two readings linked by ids, or by a press through both within 50 ms where two pads
-      share them, so each pad shows once; the picker from WebHID on a pad, for its model, and "+"
-      for a pad the Gamepad API does not list; "Use WebHID" in the tiles and tabs; Forget in WebHID
-      in the Controller tab; and Compare for any linked pad, two identical DualSenses included.
+      a pad's two readings linked by ids, or by a press of one control through both within a
+      quarter of a second where two pads share them, so each pad shows once; the picker from
+      WebHID on a pad, for its model, and "+" for a pad the Gamepad API does not list; "Use
+      WebHID" in the tiles and tabs; Forget in WebHID in the Controller tab; and Compare for any
+      linked pad, two identical DualSenses included. Checked with two DualSenses, one over USB and
+      one over Bluetooth, in Chrome on Windows.
 - [x] The website's first screen says what padbench is: before any pad, a heading, the three steps
       and that the page waits for one, over the empty pad, with the tiles and the details panel
       saying what they will show (see The stage).
