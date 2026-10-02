@@ -300,9 +300,10 @@ describe('controlsFrom', () => {
   });
 
   it('names a trigger by its axis where a button beside it repeats it', () => {
-    // A DualShock 4's report 1 over USB, in short: Rx is L2's axis, and Button 7 its click.
+    // A DualShock 4's report 1 over USB, in short, as GP2040-CE's PS4 mode sends it at the Razer
+    // Panthera's ids: Rx is L2's axis, and Button 7 its click.
     const ds4: HidDescription = {
-      productName: 'Wireless Controller',
+      productName: 'GP2040-CE (PS4)',
       collections: [
         {
           usagePage: 1,
@@ -326,7 +327,7 @@ describe('controlsFrom', () => {
         }
       ]
     };
-    const map = controlsFrom({ vendor: 0x054c, product: 0x05c4, hid: ds4 }, [
+    const map = controlsFrom({ vendor: 0x1532, product: 0x0401, hid: ds4 }, [
       { step: at('rest'), reports: [report(1, [0, 0])] },
       { step: at('left_trigger_max'), reports: [report(1, [0x40, 255])] }
     ]);

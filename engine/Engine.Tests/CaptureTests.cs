@@ -17,8 +17,8 @@ public sealed class CaptureTests
     private const double End = 0.8;
     private const double RestStick = 0.25;
     private const double RestTrigger = 0.1;
-    private const double StillGLow = 0.8;
-    private const double StillGHigh = 1.2;
+    private const double StillGLow = 0.7;
+    private const double StillGHigh = 1.3;
     private const double StillDps = 60;
 
     /// <summary>A raw 16-bit motion value's share of the sensor's full scale.</summary>

@@ -808,9 +808,11 @@ its number. Maps come from four places, the first that has one for the pad namin
    board's modes that share ids take one each, told apart by name, as GP2040-CE's Generic HID
    and PS3 modes are.
 2. **The pad's ids,** in the override file, for ids whose report every pad presenting them
-   sends, as a PS4 reads a DualShock 4's from whatever presents its ids: one map names a
-   DualShock 4 and every pad copying it, though "Wireless Controller" says nothing of which it is.
-   The captures of any pad presenting the ids check it.
+   sends, as a PS4 reads a DualShock 4's report from whatever presents a licensed pad's ids, such
+   as the Razer Panthera's, which GP2040-CE's PS4 mode presents under the DualShock 4's own
+   descriptor: one map names them all, whichever pad it is. The captures of any pad presenting the
+   ids check it, and so does a capture of the descriptor they copy, as the Tarantula Pro's of the
+   DualShock 4's does.
 3. **The person's own guided capture,** which at its end works out the map from the steps it
    recorded: which numbered button each button's step held, and which axis each stick's or
    trigger's step moved, and which way. It names the pad in that browser from then on, kept in
@@ -936,19 +938,21 @@ same TypeScript objects directly.
     a charging status change over minutes, so they are state rather than rows: the device line
     carries them, and a batch carries `p`, `{t, level, status}`, only when either changed since the
     batch before. The status is one of `discharging`, `charging`, `full`, `error` and `unknown`,
-    which the DualSense's status bits map to as Linux reads them.
+    which the DualSense's and the DualShock 4's status bits map to as Linux reads them.
   - **Capabilities:** `touch`, `motion` and `battery` each say `read` (the source reads it, and the
     device declares it), `after_switch` (the pad has it, but its current report does not carry it
     until the pad is switched to its full report, as a Bluetooth Sony pad in its reduced mode), or
     `none` (the source cannot read it for this pad, such as the Gamepad API for every pad). A pad
     switched to its full report is declared again with its extras, as any change of controls is.
-  - **Uncalibrated.** Calibrating motion takes the DualSense's feature report 0x05, and reading
-    that over Bluetooth may be what switches a pad out of its reduced mode (see WebHID: opt-in,
-    pad by pad). Nothing here may switch a pad, so motion goes out raw, and the calibration is
-    read with the opt-in switch in milestone 6, over USB at the same time, where reading it
-    switches nothing. The nominal full scales give approximate units until then: at rest the
-    accelerometer reads about 1 g (0.98 to 1.01 g across the USB capture), which is enough to
-    check the values on hardware.
+  - **Uncalibrated.** Calibrating motion takes a feature report, the DualSense's 0x05, or the
+    DualShock 4's 0x02 over USB and 0x05 over Bluetooth, and reading that over Bluetooth may be
+    what switches a pad out of its reduced mode (see WebHID: opt-in, pad by pad). Nothing here may
+    switch a pad, so motion goes out raw, and the calibration is read with the opt-in switch in
+    milestone 6, over USB at the same time, where reading it switches nothing. The nominal full
+    scales give approximate units until then: at rest a DualSense's accelerometer reads about 1 g
+    (0.98 to 1.01 g across its USB capture), which is enough to check the values on hardware. A
+    pad copying another's report reads by its own sensor's scale: the Tarantula Pro's, 1.13 to
+    1.19 g held still, by the DualShock 4's.
 - **Thinning:** the ring buffers store raw rows, and thinning applies only on output. Time is cut
   into 4 ms windows, and when a controller reports faster, each window keeps, per stick, the
   samples furthest from and closest to centre, and per trigger the highest and lowest, plus its
@@ -1300,31 +1304,45 @@ DualSense read through WebHID sit side by side.
      `10c4:82c0` and are told apart by their names, each mode with its own map, and most
      third-party pads. Nintendo's vendor id is left to its own decoders, the boards that borrow it
      included, since its pads' descriptors do not describe the reports they send.
-  3. **The DualShock 4,** whose report GP2040-CE's PS4 mode also sends, presenting as a Razer
-     Panthera, so the board tests its buttons, sticks and triggers. Until its decoder comes, the
-     generic decoder reads it, at Sony's ids or the board's: its buttons, the touchpad's click,
-     hat, sticks and triggers, which its descriptor declares, but not its touchpad's fingers,
-     motion or battery, which sit in vendor-defined bytes. At `054c:09cc` the map those ids carry
-     names them (see Model matching).
+  3. **The DualShock 4,** at Sony's two ids for it, `054c:05c4` and `054c:09cc`, which the pads
+     copying it present too, such as the Tarantula Pro in its PS4 mode, and GP2040-CE's PS4 mode
+     set to Sony's ids, whose sensors read zero. Over USB its report 0x01 carries the sticks,
+     buttons and triggers, then the motion sensors and their clock, the battery and the
+     touchpad's two contacts. Over Bluetooth it sends a reduced 0x01, those first nine bytes, as
+     the DualSense's reduced report does, until it is switched to its full report, 0x11: two
+     bytes before the same body, the touch reports after it, and a CRC-32, which the decoder
+     checks. Windows pads every Bluetooth report of it to the length of the longest its
+     descriptor declares, so the checksum is read where 0x11's own length puts it. Its battery
+     byte says whether a cable is in, and only then reads charging, full or a fault. Pads at ids
+     of their own that send its report, such as licensed PS4 pads and GP2040-CE's PS4 mode
+     presenting as a Razer Panthera, stay with the generic decoder, which reads what their
+     descriptors declare: their buttons, the touchpad's click, the hat, sticks and triggers.
+     Whether a touchpad, motion sensors and a battery stand behind the rest of their report, a
+     third-party pad says only in a feature report (0x03) SDL reads to find out. The map the
+     Razer Panthera's ids carry names them (see Model matching). No genuine DualShock 4 is on
+     hand yet, so its Bluetooth reports are checked against reports built from Linux's and SDL's
+     layouts alone, until one is captured.
   4. **The Switch Pro Controller,** the first that needs writes, a handshake, before it sends its
      full report. GP2040-CE's Switch Pro mode answers the same handshake. Until then WebHID
      shows only the report rate and raw reports of either.
 
   The DualSense Edge shares the DualSense's reports, with two function buttons and two back
   paddles in the high bits of its third button byte, and joins when someone can test one.
-- **Sony pads over Bluetooth** start in a reduced mode. WebHID reads that mode as it is,
-  changing nothing, and the pad's panel offers the switch to the full report (touchpad, motion,
-  battery), with the warning that it lasts until the pad is powered off and changes what a running
-  game sees. The switch reads the pad's calibration feature report (0x05), which motion needs
-  anyway and which published WebHID tools use to switch it, though neither Linux's driver nor
-  SDL shows that report alone doing so; the hardware check settles it, and the fallback is the
-  firmware report (0x20), which SDL documents as switching the pad. Never the pairing report
-  (0x09), which holds the pad's Bluetooth address. The switch reports whether the full report
-  followed, so the panel can say when it did not take. It is never automatic, even for a pad
-  switched on an earlier visit. So until that switch exists, nothing reads 0x05 at all, over
-  Bluetooth or USB, and motion goes out uncalibrated (see Engine messages). Chrome's Gamepad API
-  may stop following a DualSense once it sends 0x31, since Chrome has no parser for that report on
-  Windows; the hardware check finds out, and the comparison view says so if it does.
+- **Sony pads over Bluetooth** start in a reduced mode. WebHID reads that mode as it is, changing
+  nothing, and the pad's panel offers the switch to the full report (touchpad, motion, battery),
+  with the warning that it lasts until the pad is powered off and changes what a running game sees.
+  The switch reads the pad's calibration feature report (0x05), which motion needs anyway and which
+  published WebHID tools use to switch it, though neither Linux's driver nor SDL shows that report
+  alone doing so; the hardware check settles it, and the fallback is what SDL does: it reads a
+  DualSense's firmware report (0x20), which SDL documents as switching the pad, and writes a
+  DualShock 4's output report. Never the pairing report (a DualSense's 0x09, a DualShock 4's 0x12),
+  which holds the pad's Bluetooth address. The switch reports whether the full report followed, so
+  the panel can say when it did not take. It is never automatic, even for a pad switched on an
+  earlier visit. So until that switch exists, nothing reads a calibration report at all, over
+  Bluetooth or USB, and motion goes out uncalibrated (see Engine messages). Chrome's Gamepad API may
+  stop following a DualSense once it sends 0x31, or a DualShock 4 once it sends 0x11, since Chrome
+  has no parser for those reports on Windows; the hardware check finds out, and the comparison view
+  says so if it does.
 - **How it fits the contract.** A third source kind, `webhid`, with ids `webhid:<n>`, runs beside
   the Gamepad API source: the page runs several sources at once, each with its own status.
   - **Capabilities:** `buttonChanges: complete`, and a report rate of kind `reports`, counted from
@@ -1343,8 +1361,10 @@ DualSense read through WebHID sit side by side.
     the pad would stay, holding the PS button held to turn it off. A model that reports all the
     time, even at rest, as the DualSense does, is taken as disconnected after a second without a
     report, in WebHID and in the engine alike, which releases what it held; its device stays
-    open, and its next report declares it anew, under a new id. The Gamepad API cannot do the
-    same (see Known limits).
+    open, and its next report declares it anew, under a new id. The DualShock 4 is not, though
+    Sony's own reports all the time: pads presenting its ids may report only on a change, as
+    SDL's PS4 driver says 8BitDo's Zero 2 does, so a silent one stays. The Gamepad API cannot do
+    the same (see Known limits).
   - **Batches** go at once on a button change, otherwise when a batch spans 16 ms, checked on each
     report, with a timer for a pad that stops reporting. Every row is kept: nothing crosses a pipe,
     so nothing needs thinning.
@@ -2548,9 +2568,9 @@ tester never asks for it.
   also drops the pad without a reload is not yet checked. Its `Gamepad.timestamp` stops, but it also
   stops while a pad lies perfectly still, since Chrome moves it only when an input changes (checked
   with a DualSense on Windows; other testers show the same), so nothing in the API tells the two
-  apart. WebHID and the engine see every report and drop such a pad (see WebHID: opt-in, pad by
-  pad), so a pad read through WebHID goes; one read through the Gamepad API stays, held as it
-  was, until the browser lets it go.
+  apart. WebHID and the engine see every report and drop such a pad, where its model reports all
+  the time, as the DualSense does (see WebHID: opt-in, pad by pad), so it goes through WebHID; one
+  read through the Gamepad API stays, held as it was, until the browser lets it go.
 - **Lights can be set, never read.** No API reports what a controller's lights show, and RGB
   rings on third-party pads are out of reach entirely (see Light test).
 - **Old pads are named, not read.** Some pads need more than padbench's readers: the DualShock 3,
@@ -2751,7 +2771,8 @@ DualSense. See WebHID: opt-in, pad by pad.
       alike, a person's own guided capture and SDL_GameControllerDB, and the notice that offers
       the capture where none names them; the descriptor's items in `hid` and in the captures, and
       generic captures checked through the maps. GP2040-CE's Generic HID mode has a map, from its
-      descriptor and firmware source, and the DualShock 4's ids one, from Sony's report.
+      descriptor and firmware source, and the Razer Panthera's ids one, from the DualShock 4's
+      report and descriptor, which GP2040-CE's PS4 mode copies there.
 - [ ] Generic HID pads in the engine: each report's items rebuilt in order from
       `HidP_GetButtonCaps` and `HidP_GetValueCaps`, padding included, finding where each sits by
       setting it in a blank report with `HidP_SetUsages` and `HidP_SetUsageValue`, sent in `hid`
@@ -2765,6 +2786,8 @@ DualSense. See WebHID: opt-in, pad by pad.
       the GP2040-CE board in its PS4 and Switch Pro modes, and the DualShock 4 with the GameSir
       Tarantula Pro in its PS4 mode (`054c:09cc`, copied) over USB too: a guided capture of it in
       `shared/fixtures/hid/`, with its connection, battery and motion as its reports carry them.
+      The DualShock 4's Bluetooth reports, reduced and full, wait for a genuine pad: until one is
+      on hand, reports built from its layout check them.
 - [ ] The light test through WebHID (see Light test), and the light panel's own colour.
 - [ ] The DualSense and the DualShock 4 drawn as themselves (see Controller drawings), reviewed
       in light and dark, pressed and at rest, and at phone width, with no Layout in their pad

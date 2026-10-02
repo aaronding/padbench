@@ -87,8 +87,10 @@ const REDUCED: Layout = {
   ]
 };
 
-/** The length of the body USB and Bluetooth's full report share. */
+/** The length of the body USB and Bluetooth's full report share, and of the full Bluetooth
+ * report after its id. */
 const BODY = 63;
+const BLUETOOTH_LENGTH = 77;
 
 /** Where the full body's motion, touch and battery start. */
 const MOTION = 15;
@@ -164,13 +166,13 @@ const bluetoothReduced: ReportFormat = {
 
 const bluetooth: ReportFormat = {
   id: 0x31,
-  length: 77,
+  length: BLUETOOTH_LENGTH,
   bus: 'bluetooth',
   reduced: false,
   afterSwitch: true,
   ...declare(FULL, 1),
   read(data, buttons, axes) {
-    if (!sonyCrcMatches(0x31, data)) return false;
+    if (!sonyCrcMatches(0x31, data, BLUETOOTH_LENGTH)) return false;
     readLayout(FULL, data, 1, buttons, axes);
     return true;
   },
