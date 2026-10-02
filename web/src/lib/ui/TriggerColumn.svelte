@@ -2,7 +2,9 @@
   A trigger's column on the PlayStation stage (docs/plan.md, The stage), in place of its meter on
   the drawing: a tall meter of the trigger's travel in its ten zones, its label and percentage over
   it, the live fill, the dotted tick where it counts as released and the solid one where it counts
-  as pressed, and the highest it reached. Under the drawing it lies along the stage instead. The
+  as pressed, and the highest it reached; and the effect the trigger test set, drawn over the zones
+  as each zone's strength, striped where it buzzes. Under the drawing it lies along the stage
+  instead. The
   meter is redrawn each frame outside Svelte's reactivity (meters.ts), its percentage at most ten
   times a second, and hidden from screen readers, who get the Sticks tab. Under it, where `test`
   is given, the trigger test, which screen readers reach as a group named for the trigger.
@@ -12,6 +14,7 @@
   import { TRIGGER_PRESS, TRIGGER_RELEASE } from '$lib/input/contract';
   import type { Controller } from '$lib/input/controllers.svelte';
   import { deviceLabel, type Labelling } from '$lib/model/labels';
+  import { vibrates, zoneStrengths, type TriggerEffect } from '$lib/model/trigger-effects';
   import type { TriggerId } from '$lib/model/triggers';
   import { getLocale } from '$lib/paraglide/runtime';
   import { driveMeters } from './meters';
@@ -22,6 +25,7 @@
     labelling,
     lying = false,
     narrow = false,
+    effect,
     test
   }: {
     controller: Controller;
@@ -31,6 +35,8 @@
     lying?: boolean;
     /** A DualShock 4's, which has no trigger test, is narrower. */
     narrow?: boolean;
+    /** The effect the trigger test set on this trigger, if any. */
+    effect?: TriggerEffect;
     test?: Snippet;
   } = $props();
 
@@ -67,6 +73,13 @@
         <span class="value num">0%</span>
       </div>
       <div class="track">
+        {#if effect && effect.kind !== 'off'}
+          <span class="effect" class:buzz={vibrates(effect)} data-effect={effect.kind}>
+            {#each zoneStrengths(effect) as strength, zone (zone)}
+              <i style:--strength={strength}></i>
+            {/each}
+          </span>
+        {/if}
         <div class="fill"></div>
         <i class="zones"></i>
         <i class="mark release"></i>
@@ -193,6 +206,51 @@
       transform: scaleX(var(--value, 0));
     }
 
+    /* The effect the trigger test set, each zone's strength as a band from the track's start, under
+       the live fill, and striped where the effect buzzes rather than pushes back. */
+    .effect {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column-reverse;
+      pointer-events: none;
+    }
+
+    .lying .effect {
+      flex-direction: row;
+    }
+
+    .effect i {
+      flex: 1;
+      --band: color-mix(in oklab, var(--warn), transparent 45%);
+      background: linear-gradient(
+        to right,
+        var(--band) 0 calc(var(--strength) * 100%),
+        transparent 0
+      );
+    }
+
+    .lying .effect i {
+      background: linear-gradient(
+        to top,
+        var(--band) 0 calc(var(--strength) * 100%),
+        transparent 0
+      );
+    }
+
+    .effect.buzz i {
+      --band: repeating-linear-gradient(45deg, var(--warn) 0 2px, transparent 2px 5px);
+      background:
+        linear-gradient(to right, transparent calc(var(--strength) * 100%), var(--surface) 0),
+        var(--band);
+    }
+
+    .lying .effect.buzz i {
+      background:
+        linear-gradient(to top, transparent calc(var(--strength) * 100%), var(--surface) 0),
+        var(--band);
+    }
+
     /* The ten zones the trigger test's effects are set in, a tenth of the travel each. */
     .zones {
       position: absolute;
@@ -264,10 +322,20 @@
       translate: -1px 0;
     }
 
+    /* The test keeps to the column's width, and the meter over it keeps a height to read. */
     .test {
       display: grid;
       gap: 8px;
+      min-inline-size: 0;
       font-size: 12px;
+    }
+
+    .column:has(.test) {
+      grid-template-rows: minmax(7rem, 1fr) auto;
+    }
+
+    .lying:has(.test) {
+      grid-template-rows: auto auto;
     }
 
     @media (forced-colors: active) {

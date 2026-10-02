@@ -12,6 +12,7 @@
   import { getLocale } from '$lib/paraglide/runtime';
   import Icon from '../Icon.svelte';
   import { nameOf } from '../names';
+  import { getPadWrites } from '../pad-writes.svelte';
   import { getScreen } from '../screen/screen-state.svelte';
   import { inApp } from '../screen/window';
   import Dialog from './Dialog.svelte';
@@ -21,6 +22,7 @@
 
   const controllers = getControllers();
   const screen = getScreen();
+  const writes = getPadWrites();
   const CONTACT = 'contact@padbench.com';
 
   const CATEGORIES = [
@@ -43,7 +45,8 @@
       app: inApp(),
       agent: navigator.userAgent,
       name: chosen ? nameOf(chosen, controllers) : '',
-      known: chosen && screen.recognise(chosen.info)
+      known: chosen && screen.recognise(chosen.info),
+      lights: chosen && writes.answers(chosen.info.id)
     });
   });
 

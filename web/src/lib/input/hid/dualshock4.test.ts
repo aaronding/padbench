@@ -1,8 +1,10 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { BATTERY_STATUSES, motionValues, touchValues } from '../contract';
 import { INPUT_SEED, sonyCrc } from './crc32';
 import { decoderFor } from './decoders';
 import { DUALSHOCK_4_MODEL, DUALSHOCK_4_SECOND_MODEL } from './dualshock4';
+import { buildOutputs, type OutputFixture } from './fixtures';
 import { formatOf, type ReportFormat } from './formats';
 
 // Reports built from the DualShock 4's layout, beside the Tarantula Pro's USB capture in
@@ -250,8 +252,34 @@ describe('the DualShock 4’s two ids', () => {
     expect(DUALSHOCK_4_SECOND_MODEL.formats).toEqual(DUALSHOCK_4_MODEL.formats);
   });
 
-  it('keeps a pad that goes silent, and rumbles none through WebHID yet', () => {
+  it('keeps a pad that goes silent', () => {
     expect(DUALSHOCK_4_MODEL.continuous).toBe(false);
-    expect(DUALSHOCK_4_MODEL.rumble).toBeUndefined();
+  });
+});
+
+describe("the DualShock 4's output report", () => {
+  const output = DUALSHOCK_4_MODEL.output!;
+
+  it('builds every report in shared/fixtures/hid/dualshock4-output.json, byte for byte', () => {
+    const file = new URL(
+      '../../../../../shared/fixtures/hid/dualshock4-output.json',
+      import.meta.url
+    );
+    const { reports } = JSON.parse(readFileSync(file, 'utf8')) as { reports: OutputFixture[] };
+    expect(reports.length).toBeGreaterThan(0);
+    for (const { id, bytes } of buildOutputs(output, reports)) {
+      expect(id[0]).toBe(id[1]);
+      expect(bytes[0]).toBe(bytes[1]);
+    }
+  });
+
+  it('sets the motors and the light bar, but no player lights or trigger effects', () => {
+    expect(output.sets).toEqual({ light: true, players: false, triggers: false, setup: false });
+    expect(DUALSHOCK_4_SECOND_MODEL.output).toBe(output);
+  });
+
+  it('builds nothing shorter than the descriptor declares, nor over a bus it cannot', () => {
+    expect(output.report('usb', { light: [1, 2, 3] }, ['light'], true, 0, 30)).toBeUndefined();
+    expect(output.reportId('unknown')).toBeUndefined();
   });
 });
