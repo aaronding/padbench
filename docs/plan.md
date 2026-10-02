@@ -2754,6 +2754,9 @@ keeps up with every step, tested locally and not released.
       sitemap and `robots.txt`, and structured data on the home page (see Search engines and link
       previews).
 - [x] /privacy in full, and /about.
+- [x] Alpha 6, `web-v0.1.0-alpha.6`: the tester so far on padbench.com, with device recognition,
+      the measurements, the new screen and its landing, and what search engines and link previews
+      read, so it can be tried with real pads before beta 1.
 - [ ] **Done when** a checklist of Playwright tests covering everything sf6-input-check's tester
       does passes on every source, and beta 1 is deployed and tagged.
 

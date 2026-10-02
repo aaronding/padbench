@@ -16,20 +16,22 @@ Website: [padbench.com](https://padbench.com)
 
 ## Status
 
-Alpha 5 (milestones 5 to 7 of [docs/plan.md](docs/plan.md), which records the decisions made
+Alpha 6 (milestones 5 to 7, and most of 8, of [docs/plan.md](docs/plan.md), which records the decisions made
 before any code: the stack, the input sources and their contract, the desktop app's engine, and the
 milestones). The tester fills one screen: a tab for each controller, its drawing lit as it is
 pressed, with its sticks and triggers, labelled as Xbox, PlayStation or Switch pads label them;
 tiles that count the controls seen and any bounce; and a details panel for what it is and its
-buttons, its timing, sticks and motion. On a phone, tabs along the bottom take the panel's place. It
-names fighting-game motions as they are made, and turns a 3D pad as a DualSense is turned. On the
+buttons, its timing, sticks and motion. On a phone, tabs along the bottom take the panel's place.
+It recognises controllers by their ids and names, measures where each stick rests and so its drift,
+each button's shortest press and what a board does with opposite directions, and vibrates a pad
+where it can. It names fighting-game motions as they are made, and turns a 3D pad as a DualSense is turned. On the
 website it reads controllers through the browser's Gamepad API, and a keyboard as a controller, for
 leverless boards in keyboard mode. In Chrome and Edge, an advanced mode also reads a pad you approve
 through WebHID, report by report: its true report rate and its raw reports, with the DualSense
-decoded, touchpad, motion and battery included, and a pad read both ways shown once, its two
+decoded, touchpad, motion and battery included, other pads read through their report descriptors, and a pad read both ways shown once, its two
 readings compared in the Debug tab. In the Windows app, the same page is fed by the app's own
 engine, which reads XInput controllers natively, the DualSense report by report through HID, and the
-keyboard even while a game has focus. The tester itself will be ported from the gamepad test page of
+keyboard even while a game has focus. The tester is ported from the gamepad test page of
 sf6-input-check, an earlier fighting-game tool by the same author (private for now).
 
 ## Running it
