@@ -9,7 +9,7 @@
   import AppDialog from './AppDialog.svelte';
   import { closeDialog, openDialogOf } from './dialogs';
   import FeedbackDialog from './FeedbackDialog.svelte';
-  import MotionsDialog from './MotionsDialog.svelte';
+  import MotionTestDialog from './MotionTestDialog.svelte';
   import PrivacyDialog from './PrivacyDialog.svelte';
   import SettingsDialog from './SettingsDialog.svelte';
   import SourcesDialog from './SourcesDialog.svelte';
@@ -23,7 +23,7 @@
 <PrivacyDialog open={open === 'privacy'} onclose={close} />
 <FeedbackDialog open={open === 'feedback'} onclose={close} />
 <SourcesDialog open={open === 'source'} onclose={close} />
-<MotionsDialog open={open === 'motions'} onclose={close} />
+<MotionTestDialog open={open === 'motion-test'} onclose={close} device={page.state.device} />
 <AppDialog open={open === 'app'} onclose={close} />
 <WebHidDialog open={open === 'webhid'} onclose={close} />
 <SettingsDialog open={open === 'settings'} onclose={close} />

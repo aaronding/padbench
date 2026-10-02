@@ -1145,12 +1145,13 @@ In a browser:
   timed by its event's `timeStamp`, which is on the page's clock. Key repeats are ignored.
 - **Only inside a focused test area,** so it never fights keyboard navigation: a box in the
   keyboard's Controller tab, under what it is, which moves beside the SOCD check's steps while the
-  check runs, so the check is played where it is read; there is one at a time. A click or Tab
-  focuses it, and the check's Check focuses it beside the steps; where it has focus when the check
-  ends, focus goes to the check's button, by the results. Inside it, a mapped key is the
-  controller's, with `preventDefault`, and every other key does what it always does, so Tab leaves
-  unless it is mapped. **Escape is the exit key:** it takes focus off the area, whatever is mapped.
-  The area says whether it is reading, and how to leave.
+  check runs, and into the motion test's dialog while the test watches the keyboard, so each is
+  played where it is read; there is one at a time. A click or Tab focuses it, and the check's Check
+  focuses it beside the steps; where it has focus when the check ends, focus goes to the check's
+  button, by the results. Inside it, a mapped key is the controller's, with `preventDefault`, and
+  every other key does what it always does, so Tab leaves unless it is mapped. **Escape is the exit
+  key:** it takes focus off the area, whatever is mapped. The area says whether it is reading, and
+  how to leave.
 - **Leaving the area releases every held key** at that time, since their `keyup` will not come
   to it. A gap from that time comes first, so none of those releases times a press, and the time
   until focus comes back is a gap too (`lost: 'all'`): the keys may have moved unseen.
@@ -1368,8 +1369,8 @@ DualSense read through WebHID sit side by side.
   WebHID with a pad in it.
 - **One pad, two sources.** Once approved, a pad is read through both the Gamepad API and WebHID,
   whichever its segments show, so switching is instant and Compare, in the Debug tab, shows both
-  readings of a linked pad (see Comparison view). A motion the check finds (see Hidden things) is
-  counted once, through the WebHID reading where there is one.
+  readings of a linked pad (see Comparison view). The motion test reads only the one its dialog
+  was opened for (see The motion test).
 - **Shared decoders:** `shared/fixtures/hid/<vid-pid>-<bus>/` holds reports captured from real
   pads, each labelled with the control held while it was captured. The guided capture, at the end
   of the raw report view, records them for any pad WebHID reads, decoded or not: the pad at
@@ -1555,7 +1556,7 @@ widths, and with each source; this section is what it settled.
   view, their tabs, All, keyboard mode) is at the top; the mode, the language, About, Feedback and
   Privacy are at the bottom.
 - **Each setting sits where it applies:** the mode and the language in the bottom bar, with High
-  contrast beside the mode; the motion check's note in the Motions list; Open recording in the
+  contrast beside the mode; the way the player faces in the motion test; Open recording in the
   bottom bar once recordings exist. The one Settings dialog is for touch: on a device whose main
   pointer is a finger (`pointer: coarse`), a phone or a tablet, More holds Settings, which draws
   the mode, High contrast and the language at a finger's size, and every row of More is 48 pixels
@@ -1622,7 +1623,11 @@ stage. First, on the website, the pad's source, "Gamepad API | WebHID" as segmen
 WebHID could read (see WebHID: opt-in, pad by pad); they keep their words at every width, since
 they name the sources the Sources dialog explains. Then Layout, a button with its icon, whose
 tooltip names how the pad is drawn ("Pad · PlayStation"), opens the choices: each layout, and
-under them, for a layout that does not print its own letters, its label sets as a row of segments. Then Vibrate, only where it can run; where it
+under them, for a layout that does not print its own letters, its label sets as a row of segments.
+Then Tests, a button with its icon, which opens the tests the pad can take, each of which opens in
+a dialog of its own: for now Fighting-game motions (see The motion test), on a controller with a
+d-pad or a left stick, the keyboard read as a controller included; more join the list as they are
+built (see Later). Then Vibrate, only where it can run; where it
 cannot, the pad's Controller tab says why ("Through the browser, no rumble; WebHID can").
 Light, the light test, joins it the same way once the test exists (see Light test), so until then it
 is in no pad's tools, and the Controller tab says so; on the PlayStation stage it is in the light
@@ -1639,8 +1644,9 @@ rumbled once: Chrome rumbles one on Bluetooth by the report that switches it, an
 tell Bluetooth from USB, so the warning says "if". A rumble the pad did not take, from Vibrate or
 after the warning, says so in words beside Vibrate, which screen readers are told, and asks again
 whether it can run: a pad the browser refused loses Vibrate, and the words stay to say why it went.
-On a phone Layout and Vibrate keep only their icons, with their names in their tooltips and for
-screen readers.
+On a narrow stage, as on a phone or beside the docked details panel on a small screen, Layout,
+Tests and Vibrate keep only their icons, with their names in their tooltips and for screen readers,
+so the bar stays small beside the pad's name.
 
 ### The stage
 
@@ -1891,8 +1897,8 @@ stage).
 
 - **On the left,** "Private by default", underlined as a link, which opens Privacy, then chips
   that show only when they have something to say: the input source when it needs attention (the
-  app's engine starting, restarting or failed; the Gamepad API needs no label), the motions found,
-  and the debugging details, with a button that hides them.
+  app's engine starting, restarting or failed; the Gamepad API needs no label), and the debugging
+  details, with a button that hides them.
 - **On the right,** what is about padbench rather than the pads: the mode as three small icons
   (Auto, Light, Dark) and High contrast's toggle, the language as a dropdown of every language padbench is translated into,
   each named in itself, with no icon beside it, and About and Feedback, underlined as links. The
@@ -1918,16 +1924,68 @@ stage).
   the donation link once it is added, the third-party notices folded away, which name the
   open-source code the website and the app are built with and the lists `models.json` is written
   from, and in the app the update check); Privacy; Feedback (see Feedback); Get the Windows app,
-  once its download exists (see Top bar); WebHID, where the browser has none (see
-  WebHID); Input sources, the source's details, which a status bar chip opens; Motions; the light
-  test; the warning before a write switches a Bluetooth Sony pad to its full report, which names the
-  pad, says what changes, until when, and that a running game sees it too, or, for a DualShock 4 the
-  browser rumbles, that it changes only if the pad is on Bluetooth, which the page cannot tell, goes
-  on only when asked, and closes by itself when the pad it names is gone, switched already or no
-  longer chosen; and on a touch device, Settings (see Layout).
+  once its download exists (see Top bar); WebHID, where the browser has none (see WebHID); Input
+  sources, the source's details, which a status bar chip opens; the motion test (see The motion
+  test); the light test; the warning before a write switches a Bluetooth Sony pad to its full
+  report, which names the pad, says what changes, until when, and that a running game sees it too,
+  or, for a DualShock 4 the browser rumbles, that it changes only if the pad is on Bluetooth, which
+  the page cannot tell, goes on only when asked, and closes by itself when the pad it names is gone,
+  switched already or no longer chosen; and on a touch device, Settings (see Layout).
 - **On a phone** a dialog fills the screen, and since the status bar is hidden, More, at the end
   of the tabs along the bottom, holds the mode, High contrast, the language, Feedback, About and
   Privacy; on a touch device, Settings in place of the first three.
+
+### The motion test
+
+Any fighting-game motion the player performs, found and named, beside the input history fighting
+games draw, laid out as sf6-input-check's viewer was. The history shows what the pad sent, input by
+input, so a d-pad or a stick that drops a direction shows it. It is opt-in: nothing watches for
+motions until its dialog is open.
+
+- **Where:** Tests, in the pad tools (see Pad tools), lists the tests the pad can take, and
+  Fighting-game motions opens this one, for a controller with a d-pad or a left stick, the keyboard
+  read as a controller included, whose test area the dialog holds in a browser (see Keyboard
+  source). The dialog names the pad it was opened for, as the stage's heading does, and watches
+  only that pad.
+- **On the left, the commands:** a line saying to perform any command, such as 623P, 236K or 360P;
+  which of the pad's buttons punch and which kick, by its own labels; and the twelve motions, each
+  by its numpad notation, its arrows (turned for a player facing left) and a common name, never a
+  game's own name for a move: 236 quarter-circle forward, 214 quarter-circle back, 623 dragon
+  punch, 421 reverse dragon punch, 41236 and 63214 the half-circles, 236236 and 214214 the doubles,
+  360 the full circle, 22 down, down, and the charges [4]6 and [2]8. A motion performed is marked
+  Performed, with the latest command and its frames ("236K, 4 frames"), and the heading counts how
+  many of the twelve are. Screen readers hear each one performed from the dialog's own live region.
+- **On the right, the input history,** one row per input, newest at the top: how many frames it was
+  held, as games count them, at least 1 and never past 99, the newest counting up while it is
+  held; the direction as it was pushed, N for neutral; the punches and kicks held, each a P or a K
+  coloured by strength as the games colour them, light blue, medium yellow and heavy red, bright on
+  the input that pressed it and faint while it is only held; and the command it performed. It
+  keeps the latest 20.
+- **Punches and kicks** are read by position, as fighting games lay them out by default: the left
+  face buttons and the right shoulder punch, light to heavy, the lower face buttons and the right
+  trigger kick, and the left shoulder and trigger press a heavy or a medium punch and kick
+  together. An attack of both is a PK.
+- **What counts,** as fighting games count it: frames from the source's timestamps, at 60 a second.
+  Directions come from the d-pad, or while it is at rest from the left stick pushed past half its
+  travel, and those a report changes together are entered as one, so down and forward pressed at
+  once on a d-pad are a 3 with no 2 before it. A motion counts only when an attack follows its last
+  direction within 5 frames, pressed with it or after it, even once the pad is back at neutral, so
+  turning a stick to test it never fires one. Its directions come within a window of frames (11 for
+  a quarter-circle or a dragon punch, which takes the shortcuts games accept, 15 for a half-circle,
+  20 for the doubles, 21 for the full circle, and 22's down, neutral and down at most 8 apart), and
+  a charge is held for 40 frames. The longest motion the directions make is the one found, so a
+  236236 is not taken for its last 236, and an attack uses its motion up.
+- **What is kept:** the motions performed stay while the page is open, for the pad they were
+  performed on, and start over for another pad; none of them is kept on the device. The player
+  faces right, or left from the dialog's foot, which swaps left and right; facing left is
+  remembered in this browser, and Facing right forgets it.
+- **The source,** named in the dialog: through the Gamepad API a quick motion can fall between two
+  readings, so the test can miss one there, never invent one, and the dialog says so; WebHID and
+  the app read every report.
+- **On a phone** the dialog is one column, the history straight after what to do, so it stays in
+  view while the player plays, and the commands under it by notation, name and Performed.
+- **Its matcher** is the one the input check builds on (see Later), and once the input check
+  exists, the dialog links to it.
 
 ### The guide
 
@@ -1951,7 +2009,7 @@ polling, each tile's title to its section, the notices to the sources.
   opposite directions, the firmware settings behind each result (GP2040-CE's Off, Neutral, Last
   Win, First Win and Up Priority, and that its 4-way mode reads as last pressed wins and its
   d-pad-as-stick modes show the check nothing) and the rules tournaments set.
-- **Fighting-game notation:** numpad directions, the twelve motions the motion check knows, and
+- **Fighting-game notation:** numpad directions, the twelve motions the motion test finds, and
   frames at 60 a second.
 - **Privacy, in a line:** what padbench keeps, which Privacy says in full.
 
@@ -1965,22 +2023,6 @@ Its sentences come from `web/messages/` like every other, so it is translated wi
   the device key and the model it is recognised as, whether button changes are complete or
   sampled, and what the polling rate counts), the raw buttons and axes live, and Copy details;
   and for a pad both read, Compare (see Comparison view). The same sequence hides them.
-- **The motion check** runs unseen while someone tests their pad. It knows twelve fighting-game
-  motions, each by its notation and its common name: 236, 214, 623, 421, 41236, 63214, 236236,
-  214214, 360, 22, and the charges [4]6 and [2]8. A motion counts only when an attack button (a
-  face button, shoulder or trigger) follows it within 5 frames, so rotating a stick to test it
-  never fires one. Frames are counted from the source's timestamps, at 60 a second. Directions
-  come from the d-pad, or while it is at rest from the left stick pushed past half its travel;
-  each motion's directions must come within a window of frames (11 for a quarter-circle or a
-  dragon punch, which takes the shortcuts games accept, 15 for a half-circle, 20 for the doubles,
-  21 for the full circle), and a charge is held for 40 frames. Nothing shows until the first
-  find; then a short note on the drawing names it ("623 + ✕ · DP · 7 frames") for three seconds,
-  and "Motions n/12" stays in the status bar. It opens the list of motions: the found ones with
-  how often, the last and the best frame count, and the rest as question marks. The motions are
-  read for a player facing right, or left from that list, where a switch also turns the note
-  off. Through the Gamepad API a quick motion can fall between polls, so the check can miss one
-  there, never invent one. Its matcher is the one the input check builds on (see Later), and once
-  the input check exists, the list links to it.
 
 ### Logo and name
 
@@ -2441,10 +2483,9 @@ tester never asks for it.
   `securitypolicyviolation` fails the test, all while a pad plays through every part of the page:
   each tab of the details, the debugging details, the dialogs, the mode, and /about and /privacy
   loaded afresh. Until recordings exist, the pad is a Gamepad API one faked in the page, playing a
-  fixed sequence that shows the debugging details and makes a motion, then goes round every button,
-  stick and trigger. A second test, with "Report this controller" (milestone 11), sends a
-  controller report and checks that nothing goes before its confirmation, and that what goes after
-  it is exactly what it showed.
+  fixed sequence that shows the debugging details, then goes round every button, stick and trigger.
+  A second test, with "Report this controller" (milestone 11), sends a controller report and checks
+  that nothing goes before its confirmation, and that what goes after it is exactly what it showed.
 - **Cloudflare features that inject scripts or requests are off** on the padbench.com zone: Email
   Address Obfuscation, Speed Brain, Rocket Loader, bot JavaScript detections (including Bot Fight
   Mode), Web Analytics and Zaraz. Web Analytics auto-injection has been on by default for free
@@ -2454,19 +2495,18 @@ tester never asks for it.
   off-origin `<script src>`.
 - **Analytics are server-side only:** Cloudflare's analytics for traffic through its network, with
   no script on the page.
-- **The /privacy page** says only what applies where it is read: on the website, what the page
-  loads and what Cloudflare sees; in the app, that it loads nothing, the update check, and what
-  WebView2 is. The page is prerendered as the website's, and the app's shows once the page runs,
-  which in the app is before Privacy can open. Each lists every stored item, where it lives, how
-  long it is kept and how to erase it: in the browser's storage for padbench.com, or the app's web
-  view, until changed or erased; on the website, the controllers allowed through WebHID, in the
-  browser's own permissions; and scroll positions and dialogs in the tab's history, or in the app
-  while its window is open. Each item is erased by its own control where it has one (Auto, High
-  contrast off, hiding the debugging details, the motions' Clear, Forget in WebHID), and all of
-  it by clearing the site's data, or in the app by deleting the `com.padbench.desktop` folder in
-  `%LOCALAPPDATA%`, which the uninstaller leaves behind unless its "Delete the application data"
-  box is ticked. A unit test fails when the page keeps an item in storage that /privacy does not
-  list.
+- **The /privacy page** says only what applies where it is read: on the website, what the page loads
+  and what Cloudflare sees; in the app, that it loads nothing, the update check, and what WebView2
+  is. The page is prerendered as the website's, and the app's shows once the page runs, which in the
+  app is before Privacy can open. Each lists every stored item, where it lives, how long it is kept
+  and how to erase it: in the browser's storage for padbench.com, or the app's web view, until
+  changed or erased; on the website, the controllers allowed through WebHID, in the browser's own
+  permissions; and scroll positions and dialogs in the tab's history, or in the app while its window
+  is open. Each item is erased by its own control where it has one (Auto, High contrast off, hiding
+  the debugging details, Facing right in the motion test, Forget in WebHID), and all of it by
+  clearing the site's data, or in the app by deleting the `com.padbench.desktop` folder in
+  `%LOCALAPPDATA%`, which the uninstaller leaves behind unless its "Delete the application data" box
+  is ticked. A unit test fails when the page keeps an item in storage that /privacy does not list.
 - **"Report this controller"** is opt-in and shows exactly what it will send before it sends it
   (see Spec sheets). Collected data is published openly, never sold.
 
@@ -2826,7 +2866,7 @@ keeps up with every step, tested locally and not released.
 - [x] The rest of sf6-input-check's tester: the SOCD check and each button's shortest press (see
       Details panel). Its count of inputs seen is left out: it counted different things on each
       source, and the Controller tab's presses and the Seen tile already show the pad is read.
-- [x] The motion check (see Hidden things).
+- [x] The motion test, from Tests in the pad tools (see The motion test).
 - [x] A steady axes readout (see Layout): the dots follow every sample, the numbers change at
       most ten times a second, and a stick within its drift and three times its typical wander
       reads as at rest, with the drift shown once as a number of its own (see The stage).
@@ -3032,12 +3072,19 @@ any other.
   real submission; the Store build dropping the updater through a config overlay; GameInput's
   redistributable, which an MSIX cannot install; then the submission. Fallback: submit a signed
   EXE/MSI (own certificate, an offline WebView2 installer of about 127 MB, self-updating).
-- The SF6 input check at /input-check, after the tester's first release, built on the motion check's
-  matcher (see Hidden things), which is its quiet way in: the tester never asks anyone to try it.
+- The SF6 input check at /input-check, after the tester's first release, built on the motion test's
+  matcher (see The motion test), whose dialog links to it once it exists.
   sf6-input-check's LAN second-screen viewer is not part of v1. The command data ships as committed
   JSON with its Capcom attribution, and a Capcom notice goes into the licence then. Frames are
   counted from the source's timestamps, `floor((t − t0) / 16 667 µs)`, not from animation frames,
   and profiles are keyed by the device key (see Model matching).
+- **More tests in Tests** (see Pad tools), each a measurement of the pad dressed as a small game,
+  never a score of the player, and never a reaction time, since padbench shows no latency figure.
+  For shooters: aiming the right stick at small targets, which shows the smallest movement the
+  stick registers, its dead zone and how far it overshoots; and tapping a trigger, which shows
+  where it counts as pressed and released, and how fast it repeats. For open-world and racing
+  games: holding a steady walk on the stick and easing a trigger like a throttle, which show how
+  much the reading wanders while held, how even its curve is, and any drift.
 - Mac and Linux apps.
 - **Keyboard and mouse testing,** if padbench ever grows to it: a keyboard's and a mouse's own
   polling rate, key rollover, chatter and sensor, measured in their own ways. Not the keyboard

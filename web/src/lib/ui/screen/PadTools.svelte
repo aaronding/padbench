@@ -3,15 +3,17 @@
   tools): on the website, the source it is read through, "Gamepad API | WebHID", on a pad that
   has the choice (SourceSwitch.svelte), even one with no drawing, so a pad WebHID cannot decode
   can go back; Layout, which opens how it is drawn, its layout and, for a layout that does not print its
-  own letters, the label set (LayoutPicker.svelte); and Vibrate, only where it can run, with a
-  rumble the pad did not take said in words beside it. Where Vibrate cannot run, the pad's Device
-  tab says why. Both keep only their icons on a phone. The light test joins them once it exists.
-  Layout and Vibrate show only for a device with a drawing.
+  own letters, the label set (LayoutPicker.svelte); Tests, which opens the tests the pad can take
+  (TestsMenu.svelte), for a pad with a d-pad or a left stick; and Vibrate, only where it can run,
+  with a rumble the pad did not take said in words beside it. Where Vibrate cannot run, the pad's
+  Controller tab says why. Each keeps only its icon on a narrow stage. The light test joins them
+  once it exists. Layout, Tests and Vibrate show only for a device with a drawing.
 -->
 <script lang="ts">
   import { getControllers } from '$lib/input/controllers.svelte';
   import { getEngine } from '$lib/input/engine';
   import { getGamepad } from '$lib/input/gamepad';
+  import { takesMotionTest } from '$lib/input/motion-test.svelte';
   import { getWebHid } from '$lib/input/webhid';
   import { m } from '$lib/paraglide/messages.js';
   import Icon from '../Icon.svelte';
@@ -21,6 +23,7 @@
   import LayoutPicker from './LayoutPicker.svelte';
   import { getScreen } from './screen-state.svelte';
   import SourceSwitch from './SourceSwitch.svelte';
+  import TestsMenu from './TestsMenu.svelte';
 
   const controllers = getControllers();
   const rumblers = { gamepad: getGamepad(), webhid: getWebHid(), engine: getEngine() };
@@ -78,6 +81,9 @@
     {#if drawing}
       {@const { info, drawn } = drawing}
       <LayoutPicker {info} {drawn} />
+      {#if takesMotionTest(info)}
+        <TestsMenu {info} />
+      {/if}
     {/if}
     {#if drawing && !drawing.info.keyboard}
       {#if support !== 'none'}
@@ -112,7 +118,7 @@
       background: var(--surface);
     }
 
-    /* Layout's button, which its picker draws, and Vibrate. */
+    /* Layout's and Tests' buttons, which their menus draw, and Vibrate. */
     .pad-tools :global(.tool) {
       display: inline-flex;
       flex: none;
@@ -122,8 +128,10 @@
       padding-inline: 10px;
     }
 
-    /* On a phone, each keeps only its icon, its name in its tooltip and for screen readers. */
-    @media (max-width: 44.99em) {
+    /* On a narrow stage, as on a phone or beside the docked details panel on a small screen, each
+       keeps only its icon, its name in its tooltip and for screen readers, so the bar stays small
+       beside the pad's name. The stage is the container. */
+    @container (max-width: 55.99rem) {
       .pad-tools :global(.tool) {
         padding-inline: 8px;
       }

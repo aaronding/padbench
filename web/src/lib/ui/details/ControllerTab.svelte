@@ -12,7 +12,7 @@
 -->
 <script lang="ts">
   import { tick } from 'svelte';
-  import type { Controller } from '$lib/input/controllers.svelte';
+  import { getControllers, type Controller } from '$lib/input/controllers.svelte';
   import type { LabelSet } from '$lib/model/controls';
   import { m } from '$lib/paraglide/messages.js';
   import SourceCard from '../SourceCard.svelte';
@@ -31,6 +31,7 @@
   }: { controller: Controller; labels: LabelSet; name: string; heading: string } = $props();
 
   const screen = getScreen();
+  const controllers = getControllers();
   const info = $derived(controller.info);
 
   /** Whether the SOCD check's block shows, rather than a line of what is known. */
@@ -47,10 +48,11 @@
       socd.pairs.horizontal.together + socd.pairs.vertical.together > 0
     );
   });
-  /** While the check runs, the keyboard's test area is in its block, beside its steps. */
-  const checking = $derived.by(() => {
+  /** Whether the keyboard's test area is elsewhere: in the SOCD check's block, beside its steps,
+   * while the check runs, and in the motion test's dialog while the test watches the keyboard. */
+  const areaElsewhere = $derived.by(() => {
     void controller.version;
-    return controller.socd.step !== undefined;
+    return controller.socd.step !== undefined || controllers.motionTest.device === info.id;
   });
   const socd = $derived.by(() => {
     void controller.version;
@@ -78,7 +80,7 @@
 <Identity {controller} />
 
 {#if info.keyboard}
-  <KeyboardMode area={!checking} />
+  <KeyboardMode area={!areaElsewhere} />
 {/if}
 
 <section class="buttons" aria-labelledby="details-buttons-title" bind:this={buttons}>

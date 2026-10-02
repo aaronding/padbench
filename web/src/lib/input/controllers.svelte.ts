@@ -8,7 +8,7 @@ import { createContext } from 'svelte';
 import { ReportIntervals } from '$lib/model/intervals';
 import { motionUnits } from '$lib/model/motion';
 import { MotionHistory } from '$lib/model/motion-history';
-import { ATTACKS, MotionInput, type MotionFind } from '$lib/model/motions';
+import { ATTACKS, MotionInput } from '$lib/model/motions';
 import { SecretSequence } from '$lib/model/secret';
 import { DPAD_IDS, SocdCheck, type Direction, type Held } from '$lib/model/socd';
 import { PadStats } from '$lib/model/stats';
@@ -29,7 +29,7 @@ import type {
   SourceStatus
 } from './contract';
 import { normalizeAxis } from './contract';
-import { MotionLog } from './motion-log.svelte';
+import { MotionTest } from './motion-test.svelte';
 
 /** How long `Controller.samples` counts rows over, in microseconds. */
 const SAMPLES_WINDOW_US = 1_000_000;
@@ -145,7 +145,7 @@ export class Controller {
   /** The last few seconds of the motion sensors, in their units, for the Motion tab's traces.
    * Not reactive; the traces read it on their own frame. */
   readonly motionHistory = new MotionHistory();
-  /** Watches the directions and attacks for the motion check. Not reactive. */
+  /** Follows the directions and attacks for the motion test. Not reactive. */
   readonly motions = new MotionInput();
   /** The SOCD check, and the pairs of opposite directions the pad reported together. Not
    * reactive; `version` moves on when it changes what is shown. */
@@ -282,6 +282,7 @@ export class Controller {
    * makes the control's shortest press. */
   count(control: string, down: boolean, t: Micros): void {
     if (!down) {
+      this.motions.release(control, t);
       if (this.stats.release(control, t)) this.version++;
       return;
     }
@@ -361,7 +362,7 @@ export class Controller {
   }
 }
 
-/** The d-pad's buttons, by the direction each gives the motion check. */
+/** The d-pad's buttons, by the direction each gives the motion test. */
 const DPAD: Record<string, 'up' | 'down' | 'left' | 'right' | undefined> = {
   dpad_up: 'up',
   dpad_down: 'down',
@@ -403,15 +404,10 @@ export type Announcement =
       /** The keyboard, read as a controller, which has no name of its own. */
       keyboard: boolean;
     }
-  | { id: number; kind: 'details_shown' | 'details_hidden' }
-  | { id: number; kind: 'motion'; find: MotionFind; device: DeviceId };
+  | { id: number; kind: 'details_shown' | 'details_hidden' };
 
 /** Where the page remembers, in this browser only, that the debugging details are shown. */
 const DETAILS_KEY = 'padbench.details';
-
-/** A motion found is announced at most this often, in milliseconds, so playing does not drown a
- * screen reader. */
-const MOTION_ANNOUNCE_MS = 2000;
 
 /** Two sources' presses of one control this close together, in microseconds, are one press. */
 const SAME_PRESS_US = 250_000;
@@ -448,15 +444,13 @@ export class Controllers implements InputSink {
   /** The pads whose Gamepad API and WebHID readings input linked, each reading to the other's,
    * where their ids could not (see linkOf). */
   links: Record<DeviceId, DeviceId> = $state({});
-  /** What the motion check has found. */
-  readonly motions = new MotionLog();
+  /** The motion test: the pad it watches, the motions performed and its input history. */
+  readonly motionTest = new MotionTest();
 
   // An index for the sources' calls, never read by a component: `devices` is what they watch.
   // eslint-disable-next-line svelte/prefer-svelte-reactivity
   #byId = new Map<DeviceId, Controller>();
   #announced = 0;
-  /** When a motion was last announced, in page milliseconds. */
-  #motionAnnounced = -Infinity;
   /** Which controller last toggled the details, and when. */
   #toggled: { by: Controller; t: Micros } | undefined;
 
@@ -636,21 +630,6 @@ export class Controllers implements InputSink {
     }
   }
 
-  /** Keeps a motion the check found, and says so, now and then. */
-  #found(controller: Controller, find: MotionFind): void {
-    this.motions.record(controller.info.id, find);
-    const now = performance.now();
-    if (now - this.#motionAnnounced < MOTION_ANNOUNCE_MS) return;
-    this.#motionAnnounced = now;
-    this.announcements.push({
-      id: this.#announced++,
-      kind: 'motion',
-      find,
-      device: controller.info.id
-    });
-    if (this.announcements.length > ANNOUNCEMENTS_KEPT) this.announcements.shift();
-  }
-
   #announce(kind: 'connected' | 'disconnected', controller: Controller): void {
     const { name, reported } = controller.info;
     const xinput = reported?.xinput === true;
@@ -712,10 +691,14 @@ export class Controllers implements InputSink {
     }
     controller.takeExtras(batch);
     this.#time(controller, batch);
-    controller.motions.facingLeft = this.motions.facingLeft;
-    // A motion is found once, through a pad's WebHID reading where the Gamepad API reads it too.
-    const twin = controller.info.source === 'gamepad' ? this.twinOf(controller) : undefined;
-    for (const find of controller.motions.flush()) if (!twin) this.#found(controller, find);
+    // The motion test finds motions and keeps the history only on the pad it watches.
+    const test = this.motionTest;
+    const { motions } = controller;
+    const watched = test.device === controller.info.id;
+    motions.facingLeft = test.facingLeft;
+    motions.watching = watched;
+    for (const find of motions.flush()) test.record(find);
+    if (watched) test.follow(motions);
     for (const report of batch.reports ?? []) {
       controller.reports.set(report.id, report);
       controller.recorder?.(report);

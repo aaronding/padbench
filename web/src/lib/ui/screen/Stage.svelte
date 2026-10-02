@@ -1,9 +1,8 @@
 <!--
   The stage (docs/plan.md, The stage): headed by the chosen controller's name, with its pad tools at
   the heading's end; its drawing, as large as the stage allows, with a stick circle on each side for
-  a pad with sticks, the trigger meters beside the triggers, the connection and battery below the
-  pad, and the motion check's note on it; the four tiles under it; and notices over its foot, one at
-  a time. All draws every controller at once instead, each under a heading of its own that chooses
+  a pad with sticks, the trigger meters beside the triggers, and the connection and battery below
+  the pad; the four tiles under it; and notices over its foot, one at a time. All draws every controller at once instead, each under a heading of its own that chooses
   it, and the stage has none. With no controller, it says what to do over an empty pad's outline:
   to connect one, and on the website what padbench is too (Landing.svelte), with the tiles saying
   what they will show, and where WebHID reads, that "+" adds a controller the browser does not
@@ -16,7 +15,6 @@
   import { m } from '$lib/paraglide/messages.js';
   import { CONTROLLERS_HEADING } from '../headings';
   import LivePad from '../LivePad.svelte';
-  import MotionNote from '../MotionNote.svelte';
   import { nameOf } from '../names';
   import { isPad, viewBoxOf } from '../pad/layouts';
   import PadDrawing from '../pad/PadDrawing.svelte';
@@ -220,7 +218,6 @@
               <TriggerMeters controller={chosen} labels={drawn.labels} />
             {/if}
             <PadStatus controller={chosen} board={!isPad(drawn.layout)} />
-            <MotionNote controller={chosen} labels={drawn.labels} board={!isPad(drawn.layout)} />
           </div>
         {:else}
           <p class="message">{m.not_decoded()}</p>
@@ -314,8 +311,8 @@
       container-type: inline-size;
     }
 
-    /* The drawing with what is drawn on it, the trigger meters, the connection and battery and
-       the motion note, is not for selecting (see base.css). */
+    /* The drawing with what is drawn on it, the trigger meters and the connection and battery,
+       is not for selecting (see base.css). */
     .frame {
       position: relative;
       inline-size: min(100cqi, 62.5rem);

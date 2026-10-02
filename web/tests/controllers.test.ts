@@ -8,8 +8,9 @@ import { expect, test, type Page } from '@playwright/test';
 interface FakePad {
   /** Plugs in a pad at `slot`, 0 unless given. */
   connect(slot?: number): void;
-  /** Presses or releases a button of the pad in slot 0. */
-  press(index: number, down: boolean): void;
+  /** Presses or releases a button of the pad in slot 0, stamped `at`, in page milliseconds, or
+   * now. */
+  press(index: number, down: boolean, at?: number): void;
   /** Sets how far a button of the pad in slot 0 is pulled, from 0 to 1, as a trigger is. */
   pull(index: number, value: number): void;
   /** Moves an axis of the pad in slot 0, from -1 to 1, as a stick does; up is negative. */
@@ -130,10 +131,10 @@ async function fakeGamepads(
         // A new array each call, as every browser gives.
         value: () => [...slots]
       });
-      const set = (index: number, pressed: boolean, value: number) => {
+      const set = (index: number, pressed: boolean, value: number, at = performance.now()) => {
         const pad = slots[0]!;
         pad.buttons[index] = { pressed, touched: pressed, value };
-        pad.timestamp = performance.now();
+        pad.timestamp = at;
       };
       (window as unknown as Fakes).fakePad = {
         connect(slot = 0) {
@@ -144,8 +145,8 @@ async function fakeGamepads(
           Object.defineProperty(event, 'gamepad', { value: pad });
           window.dispatchEvent(event);
         },
-        press(index, down) {
-          set(index, down, down ? 1 : 0);
+        press(index, down, at) {
+          set(index, down, down ? 1 : 0, at);
         },
         // Chrome reports a trigger as pressed past its own threshold, which the page ignores.
         pull(index, value) {
@@ -1504,78 +1505,100 @@ test('the Motion tile tilts with a DualSense read by the engine, and says why it
   );
 });
 
-test('a motion followed by an attack is named on the drawing, counted and listed', async ({
-  page
-}) => {
+test('the motion test marks each command performed, beside the input history', async ({ page }) => {
   await fakeGamepads(page);
   await connectGamepad(page);
   await expect(page.locator('.live-pad')).toBeVisible();
-  // Nothing shows until the first find.
-  await expect(page.getByRole('button', { name: /Motions/ })).toHaveCount(0);
 
-  // 2, 3, 6 on the d-pad, a frame apart, then Square: a quarter-circle forward.
-  const play = () =>
-    page.evaluate(async () => {
+  /** Plays steps of presses and releases on the pad, each read on a frame of its own and stamped
+   * two frames at 60 a second after the last, however slowly the page draws behind the dialog. */
+  const play = (steps: [index: number, down: boolean][][]) =>
+    page.evaluate(async (steps) => {
       const pad = (window as unknown as Fakes).fakePad;
       const frame = () => new Promise((done) => requestAnimationFrame(done));
-      const steps: [number, boolean][][] = [
-        [[13, true]],
-        [[15, true]],
-        [[13, false]],
-        [
-          [15, false],
-          [2, true]
-        ],
-        [[2, false]]
-      ];
-      for (const step of steps) {
-        for (const [index, down] of step) pad.press(index, down);
+      const start = performance.now();
+      for (const [k, step] of steps.entries()) {
+        for (const [index, down] of step) pad.press(index, down, start + (k * 2000) / 60);
         await frame();
         await frame();
       }
-    });
-  await play();
-  const note = page.locator('.live-pad ~ [data-motion="236"]');
-  await expect(note).toContainText('236');
-  await expect(note).toContainText('+ □');
-  await expect(note).toContainText('Quarter-circle forward');
+    }, steps);
+  /** 2, 3, 6 on the d-pad, then the button at `attack`: a quarter-circle forward. */
+  const quarter = (attack: number): [number, boolean][][] => [
+    [[13, true]],
+    [[15, true]],
+    [[13, false]],
+    [
+      [15, false],
+      [attack, true]
+    ],
+    [[attack, false]]
+  ];
+  const SQUARE = 2;
+  const CROSS = 0;
 
-  const chip = page.getByRole('button', { name: 'Motions 1/12' });
-  await chip.click();
-  const motions = page.getByRole('dialog', { name: 'Motions · 1 of 12' });
-  await expect(motions.locator('[data-motion="236"]')).toContainText('1× · last');
-  await expect(motions.locator('[data-motion="623"]')).toContainText('Not found yet');
+  // Nothing watches for motions until the test is open.
+  await play(quarter(SQUARE));
+  await expect(page.getByRole('button', { name: /Motions/ })).toHaveCount(0);
+
+  const open = async () => {
+    await page.getByRole('button', { name: 'Tests', exact: true }).click();
+    await page.getByRole('button', { name: 'Fighting-game motions' }).click();
+  };
+  await open();
+  const dialog = page.getByRole('dialog', { name: 'Motion test' });
+  await expect(dialog).toContainText('0 of 12 performed');
+  await expect(dialog).toContainText('through the Gamepad API');
+  const row = (motion: string) => dialog.locator(`li[data-motion="${motion}"]`);
+  await expect(row('236')).toContainText('Not yet');
+  // The pad's punches and kicks, by its own labels.
+  await expect(dialog.locator('.legend')).toContainText('□');
+  await expect(dialog.locator('.legend')).toContainText('✕');
+
+  // Each input goes into the history as it comes, newest at the top.
+  const history = dialog.locator('ol.history li');
+  await play([[[13, true]]]);
+  await expect(history.first()).toHaveAttribute('data-direction', '2');
+  await play([[[13, false]]]);
+  await expect(history.first()).toHaveAttribute('data-direction', '5');
+
+  // A quarter-circle and Square is 236P; with Cross, 236K.
+  await play(quarter(SQUARE));
+  await expect(row('236')).toHaveAttribute('data-performed', 'true');
+  await expect(row('236')).toContainText('Performed');
+  await expect(row('236')).toContainText('236P');
+  await expect(dialog.locator('.history .found').first()).toHaveText('236P');
+  await expect(dialog.getByRole('status')).toContainText(
+    'Performed 2 3 6 P, Quarter-circle forward'
+  );
+  await expect(dialog).toContainText('1 of 12 performed');
+  await play(quarter(CROSS));
+  await expect(row('236')).toContainText('236K');
 
   // Facing left, the same inputs are a quarter-circle back.
-  await motions.getByRole('button', { name: 'Facing left' }).click();
-  await page.keyboard.press('Escape');
-  await expect(motions).toBeHidden();
-  await play();
-  await expect(page.locator('.live-pad ~ [data-motion="214"]')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Motions 2/12' })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Facing left' }).click();
+  await play(quarter(SQUARE));
+  await expect(row('214')).toContainText('214P');
+  await expect(dialog).toContainText('2 of 12 performed');
 
-  // The Motions list can turn the note off; the check keeps counting.
-  await page.getByRole('button', { name: 'Motions 2/12' }).click();
-  await page
-    .getByRole('dialog', { name: 'Motions · 2 of 12' })
-    .getByRole('checkbox', {
-      name: 'Name each motion on the drawing for three seconds as it is found'
-    })
-    .uncheck();
+  // Closed, the test watches nothing, and what was performed stays for the pad.
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog', { name: /Motions/ })).toBeHidden();
-  await expect(page.locator('.live-pad ~ [data-motion]')).toHaveCount(0);
-  await play();
-  await page.getByRole('button', { name: 'Motions 2/12' }).click();
-  await expect(
-    page.getByRole('dialog', { name: 'Motions · 2 of 12' }).locator('[data-motion="214"]')
-  ).toContainText('2×');
-  await page.keyboard.press('Escape');
-  await expect(page.locator('.live-pad ~ [data-motion]')).toHaveCount(0);
+  await expect(dialog).toBeHidden();
+  await play(quarter(SQUARE));
+  await open();
+  await expect(dialog).toContainText('2 of 12 performed');
 
-  // Remembered in this browser.
+  // Facing left is remembered in this browser; what was performed is not.
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Motions 2/12' })).toBeVisible();
+  await expect(status(page)).toHaveAttribute('data-gamepad', 'live');
+  await page.evaluate(() => (window as unknown as Fakes).fakePad.connect());
+  await expect(page.locator('.live-pad')).toBeVisible();
+  await open();
+  await expect(dialog.getByRole('button', { name: 'Facing left' })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
+  await expect(dialog).toContainText('0 of 12 performed');
 });
 
 test("the Timing tab asks the engine for a pad's full stream, and shows the time between reports", async ({

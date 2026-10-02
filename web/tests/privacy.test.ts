@@ -5,9 +5,9 @@ import { expect, test, type Page } from '@playwright/test';
 // policy violation happens, all while a pad plays through every part of the page.
 //
 // Until recordings exist, the pad is a Gamepad API one faked in the page, playing a fixed
-// sequence: A B X Y Y B A, which shows the debugging details, a quarter-circle forward and Square,
-// which the motion check finds, then every button in turn, both sticks going round and the
-// triggers pulled and let go, over and over.
+// sequence: A B X Y Y B A, which shows the debugging details, then every button in turn, both
+// sticks going round and the triggers pulled and let go, over and over, which the motion test
+// reads as tries while it is open.
 
 type Player = { connect(): void; play(): void };
 
@@ -36,15 +36,7 @@ async function fakePlayingPad(page: Page): Promise<void> {
       ...[0, 1, 2, 3, 3, 1, 0].flatMap((index): [number, number][][] => [
         [[index, 1]],
         [[index, 0]]
-      ]),
-      [[13, 1]],
-      [[15, 1]],
-      [[13, 0]],
-      [
-        [15, 0],
-        [2, 1]
-      ],
-      [[2, 0]]
+      ])
     ];
     let step = 0;
     let frame = 0;
@@ -138,11 +130,9 @@ test('nothing goes anywhere but the page itself, and nothing is posted or rememb
   await fakePlayingPad(page);
 
   await openPlaying(page);
-  // A B X Y Y B A showed the debugging details, and the motion check found the quarter-circle.
+  // A B X Y Y B A showed the debugging details.
   const debug = page.getByRole('tab', { name: 'Debug' });
   await expect(debug).toBeVisible();
-  const motions = page.getByRole('button', { name: /^Motions \d+\/12$/ });
-  await expect(motions).toBeVisible();
 
   // Every tab of the details, as the pad plays on.
   for (const name of ['Controller', 'Timing', 'Sticks', 'Motion', 'Debug']) {
@@ -153,9 +143,14 @@ test('nothing goes anywhere but the page itself, and nothing is posted or rememb
   await page.getByRole('button', { name: 'Copy details' }).click();
 
   // The dialogs, the mode and High contrast.
-  await motions.click();
-  await expect(page.getByRole('dialog', { name: /^Motions/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Tests', exact: true }).click();
+  await page.getByRole('button', { name: 'Fighting-game motions' }).click();
+  const motionTest = page.getByRole('dialog', { name: 'Motion test' });
+  await expect(motionTest).toBeVisible();
+  await motionTest.getByRole('button', { name: 'Facing left' }).click();
+  await motionTest.getByRole('button', { name: 'Facing right' }).click();
   await page.keyboard.press('Escape');
+  await expect(motionTest).toBeHidden();
   const bar = page.getByRole('contentinfo');
   for (const mode of ['Dark', 'Light', 'Auto'])
     await bar.getByRole('button', { name: mode }).click();
