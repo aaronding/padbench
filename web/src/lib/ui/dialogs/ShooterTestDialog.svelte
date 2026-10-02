@@ -1,7 +1,8 @@
 <!--
   The shooter test (docs/plan.md, The shooter test), which Tests in the pad tools opens for one
-  pad: three small games, Aim, Tracking and Rapid fire, chosen by a row of segments, each a flat
-  field that never moves beside the readings it gives of the pad's right stick or right trigger.
+  pad: four small games, Aim, Tracking, Rapid fire and Gyro aim, chosen by a row of segments, each
+  a flat field that never moves beside the readings it gives of the pad's right stick, right
+  trigger or gyroscope.
   It says what it reads and through which source, and through the Gamepad API that a swing past
   centre can fall between readings. It watches the pad only while open.
 -->
@@ -19,9 +20,10 @@
   import { m } from '$lib/paraglide/messages.js';
   import { nameOf } from '../names';
   import { getScreen } from '../screen/screen-state.svelte';
-  import AimTab from '../shooter/AimTab.svelte';
-  import RapidFireTab from '../shooter/RapidFireTab.svelte';
-  import TrackingTab from '../shooter/TrackingTab.svelte';
+  import AimTab from '../games/AimTab.svelte';
+  import GyroTab from '../games/GyroTab.svelte';
+  import RapidFireTab from '../games/RapidFireTab.svelte';
+  import TrackingTab from '../games/TrackingTab.svelte';
   import Dialog from './Dialog.svelte';
 
   let {
@@ -44,7 +46,8 @@
   const TAB_NAMES: Record<ShooterTab, () => string> = {
     aim: m.shooter_tab_aim,
     tracking: m.shooter_tab_tracking,
-    rapid: m.shooter_tab_rapid
+    rapid: m.shooter_tab_rapid,
+    gyro: m.shooter_tab_gyro
   };
 
   /** The pad the test was opened for, while it is connected. */
@@ -87,8 +90,10 @@
         <AimTab {test} stick={hasRightStick(pad.info)} />
       {:else if test.tab === 'tracking'}
         <TrackingTab {test} stick={hasRightStick(pad.info)} />
-      {:else}
+      {:else if test.tab === 'rapid'}
         <RapidFireTab {test} trigger={hasRightTrigger(pad.info)} />
+      {:else}
+        <GyroTab {test} info={pad.info} />
       {/if}
     {/key}
     {#if pad.info.source === 'gamepad'}

@@ -4,7 +4,7 @@
   has the choice (SourceSwitch.svelte), even one with no drawing, so a pad WebHID cannot decode
   can go back; Layout, which opens how it is drawn, its layout and, for a layout that does not print its
   own letters, the label set (LayoutPicker.svelte); Tests, which opens the tests the pad can take
-  (TestsMenu.svelte), for a pad with a d-pad, a left stick, a right stick or a right trigger; and
+  (TestsMenu.svelte), for a pad with a d-pad, a stick or a trigger; and
   Vibrate, only where it can run, with a rumble the pad did not take said in words beside it.
   Where Vibrate cannot run, the pad's Controller tab says why. Each keeps only its icon on a
   narrow stage. The light test joins them once it exists. Layout, Tests and Vibrate show only for
@@ -15,6 +15,7 @@
   import { getEngine } from '$lib/input/engine';
   import { getGamepad } from '$lib/input/gamepad';
   import { takesMotionTest } from '$lib/input/motion-test.svelte';
+  import { takesRacingTest } from '$lib/input/racing-test.svelte';
   import { takesShooterTest } from '$lib/input/shooter-test.svelte';
   import { getWebHid } from '$lib/input/webhid';
   import { m } from '$lib/paraglide/messages.js';
@@ -83,7 +84,7 @@
     {#if drawing}
       {@const { info, drawn } = drawing}
       <LayoutPicker {info} {drawn} />
-      {#if takesMotionTest(info) || takesShooterTest(info)}
+      {#if takesMotionTest(info) || takesShooterTest(info) || takesRacingTest(info)}
         <TestsMenu {info} />
       {/if}
     {/if}

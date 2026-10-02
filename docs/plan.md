@@ -1626,9 +1626,11 @@ tooltip names how the pad is drawn ("Pad · PlayStation"), opens the choices: ea
 under them, for a layout that does not print its own letters, its label sets as a row of segments.
 Then Tests, a button with its icon, which opens the tests the pad can take, each of which opens in
 a dialog of its own: Fighting-game motions (see The motion test), on a controller with a d-pad or
-a left stick, the keyboard read as a controller included; and Shooter (see The shooter test), on
-one with a right stick or a right trigger. More join the list as they are built (see Later). Then Vibrate, only where it can run; where it
-cannot, the pad's Controller tab says why ("Through the browser, no rumble; WebHID can").
+a left stick, the keyboard read as a controller included; Shooter (see The shooter test), on one
+with a right stick or a right trigger; and Racing (see The racing test), on one with a left stick
+or a trigger. More join the list as they are built (see Later). Then Vibrate, only where it can
+run; where it cannot, the pad's Controller tab says why ("Through the browser, no rumble; WebHID
+can").
 Light, the light test, joins it the same way once the test exists (see Light test), so until then it
 is in no pad's tools, and the Controller tab says so; on the PlayStation stage it is in the light
 panel instead (see The stage). Vibrate rumbles both motors at 80% for half a
@@ -1926,7 +1928,8 @@ stage).
   from, and in the app the update check); Privacy; Feedback (see Feedback); Get the Windows app,
   once its download exists (see Top bar); WebHID, where the browser has none (see WebHID); Input
   sources, the source's details, which a status bar chip opens; the motion test (see The motion
-  test); the shooter test (see The shooter test); the light test; the warning before a write switches a Bluetooth Sony pad to its full
+  test); the shooter test (see The shooter test); the racing test (see The racing test); the light
+  test; the warning before a write switches a Bluetooth Sony pad to its full
   report, which names the pad, says what changes, until when, and that a running game sees it too,
   or, for a DualShock 4 the browser rumbles, that it changes only if the pad is on Bluetooth, which
   the page cannot tell, goes on only when asked, and closes by itself when the pad it names is gone,
@@ -1989,13 +1992,14 @@ motions until its dialog is open.
 
 ### The shooter test
 
-Three small games for shooters, each a measurement of the pad dressed as a game: never a score of
+Four small games for shooters, each a measurement of the pad dressed as a game: never a score of
 the player, and never a reaction time, since padbench shows no latency figure. Like the motion
 test it is opt-in, and watches only the pad it was opened for.
 
 - **Where:** Tests, in the pad tools (see Pad tools), lists Shooter for a pad with a right stick or
-  a right trigger. It opens one dialog with three tabs, Aim, Tracking and Rapid fire, each a field
-  to play in beside the readings it gives. A tab whose stick or trigger the pad lacks says so. The
+  a right trigger. It opens one dialog with four tabs, Aim, Tracking, Rapid fire and Gyro aim, each
+  a field to play in beside the readings it gives. A tab whose stick, trigger or motion sensors
+  the pad lacks says so. The
   readings stay while the page is open, for the pad they were taken on, and start over for
   another; none of them is kept on the device.
 - **The view never moves, so no one is made motion sick:** a flat, fixed field inside the dialog,
@@ -2034,9 +2038,61 @@ test it is opt-in, and watches only the pad it was opened for.
   - **how far a pull goes** and **how far it comes back** between pulls, the medians of each
     pull's peak and of the low between pulls;
   - pulls a second over the latest two seconds, as context.
+- **Gyro aim:** Aim's targets, aimed by turning the pad instead, for a pad whose source reads its
+  motion sensors (see Engine messages): turning it left and right moves the crosshair across, and
+  tilting its nose up and down moves it up and down, the field's width for 40 degrees of turn,
+  never faster than the crosshair's cap. The gyroscope's drift at rest, as the tab measures it, is
+  taken off, as games calibrate it, so the crosshair does not creep. Its readings:
+  - the **drift at rest**: what the gyroscope reads, in °/s, for the turn and for the tilt, while
+    the pad lies still, a stretch of a second with every axis under 5 °/s; uncalibrated, as
+    padbench reads motion;
+  - the **noise at rest**, how much the reading wanders over that stretch: the largest of the
+    axes' standard deviations;
+  - the **smallest step**, in °/s, the smallest change between two readings of an axis;
+  - the targets hit, as context.
+
+  Through the Gamepad API, which passes on no motion, the tab says so, and that WebHID and the app
+  read it; a pad with no motion sensors says that instead.
 - **The source,** named in the dialog: through the Gamepad API the page reads once a frame, so a
   swing past centre can fall between readings and the snap-back is measured in whole frames, and
   the dialog says so; WebHID and the app read every report.
+
+### The racing test
+
+Two small exercises for racing games, each a measurement of the pad, never a score of the player
+or a reaction time, and as still as the shooter test. Like the other tests it is opt-in, and
+watches only the pad it was opened for.
+
+- **Where:** Tests, in the pad tools (see Pad tools), lists Racing for a pad with a left stick or a
+  trigger. It opens one dialog with two tabs, Steering and Pedals, each beside the readings it
+  gives; a tab whose stick or triggers the pad lacks says so. The readings stay while the page is
+  open, for the pad they were taken on, and start over for another; none of them is kept on the
+  device.
+- **Still, as the shooter test:** the road is drawn from above and never scrolls or turns; only the
+  car slides across it as the stick tilts, and the pedals are gauges. No camera, speed lines,
+  shake, flashes or sound.
+- **Steering:** the left stick's tilt across sets where the car is on the road, its full travel the
+  road's width, so a stick let go shows where it rests. Strips across the road come one at a time,
+  each 8% of the travel either side of a point, to hold the car in for two seconds, filling as it
+  is held. Its readings:
+  - **where it rests**, the left stick's drift as the Sticks tab measures it, from its releases, so
+    the two agree;
+  - the **reach** left and right, so a stick that reaches further one way shows it;
+  - the **wander while held**, how much the reading moves while the car is held in a strip: each
+    hold's standard deviation, and the median of them;
+  - the **smallest step** of its axis across.
+- **Pedals:** the right trigger is the throttle and the left the brake, each a gauge with a band to
+  hold it in for a second and a half, at 30%, 60% and 90% of its travel in turn, the throttle's
+  and then the brake's. For each pedal, its readings:
+  - the **range** it reads;
+  - its **levels**, as the shooter test counts them;
+  - the **wander while held** in a band, as the steering's;
+  - the **biggest gap**: once the pedal has been eased from below 5% of its travel to past 95%,
+    the widest stretch between the two it never reported, from every reading so far, so a trigger
+    that jumps, as one with a short throw or a hair-trigger setting does, shows it, and easing it
+    slowly fills in what a quick pull skipped.
+- **The source,** named in the dialog: through the Gamepad API the page reads once a frame, so a
+  quick pull leaves gaps that easing slowly fills; WebHID and the app read every report.
 
 ### The guide
 
@@ -2918,7 +2974,8 @@ keeps up with every step, tested locally and not released.
       Details panel). Its count of inputs seen is left out: it counted different things on each
       source, and the Controller tab's presses and the Seen tile already show the pad is read.
 - [x] The motion test, from Tests in the pad tools (see The motion test).
-- [x] The shooter test, from Tests in the pad tools (see The shooter test).
+- [x] The shooter test, from Tests in the pad tools (see The shooter test), with Gyro aim.
+- [x] The racing test, from Tests in the pad tools (see The racing test).
 - [x] A steady axes readout (see Layout): the dots follow every sample, the numbers change at
       most ten times a second, and a stick within its drift and three times its typical wander
       reads as at rest, with the drift shown once as a number of its own (see The stage).
@@ -3132,9 +3189,9 @@ any other.
   and profiles are keyed by the device key (see Model matching).
 - **More tests in Tests** (see Pad tools), each a measurement of the pad dressed as a small game,
   never a score of the player and never a reaction time, and as still as the shooter test: for
-  open-world and racing games, holding a steady walk on the stick and easing a trigger like a
-  throttle, which show how much the reading wanders while held, how even its curve is, and any
-  drift.
+  open-world games, holding a steady walk on the stick and sweeping the camera slowly, which show
+  how much a partial tilt wanders while held, whether the stick reaches full speed in every
+  direction, and whether a slow pan moves in steps.
 - Mac and Linux apps.
 - **Keyboard and mouse testing,** if padbench ever grows to it: a keyboard's and a mouse's own
   polling rate, key rollover, chatter and sensor, measured in their own ways. Not the keyboard

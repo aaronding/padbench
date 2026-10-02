@@ -6,6 +6,8 @@ import {
   DWELL_US,
   FIELD,
   FRAME_US,
+  GYRO_STILL_US,
+  GyroReadings,
   LAP_US,
   MARKS_KEPT,
   RapidFireGame,
@@ -13,6 +15,7 @@ import {
   TRACK_RADIUS,
   TrackingGame,
   TriggerReadings,
+  UNITS_PER_DEGREE,
   levels
 } from './shooter';
 
@@ -190,5 +193,61 @@ describe('the games', () => {
     game.follow(MARKS_KEPT + 10);
     expect(game.marks).toHaveLength(MARKS_KEPT);
     expect(game.marks.at(-1)?.id).toBe(MARKS_KEPT + 9);
+  });
+});
+
+describe('the gyroscope readings', () => {
+  /** Readings every 4 ms, as a DualSense over USB sends them, for `us`, from `from`. */
+  function rest(gyro: GyroReadings, rates: (i: number) => number[], us: number, from = 0): number {
+    let t = from;
+    for (let i = 0; t < from + us; i++) gyro.sample(rates(i), (t += 4000));
+    return t;
+  }
+
+  it('read the drift and the noise once the pad lies still for a second', () => {
+    const gyro = new GyroReadings();
+    // Wandering ±0.1 °/s about a drift of 0.6 °/s in the turn and -0.2 °/s in the tilt.
+    const t = rest(gyro, (i) => [-0.2 + (i % 2 ? 0.1 : -0.1), 0.6, 0], GYRO_STILL_US / 2);
+    expect(gyro.drift).toBeUndefined();
+    rest(gyro, (i) => [-0.2 + (i % 2 ? 0.1 : -0.1), 0.6, 0], GYRO_STILL_US, t);
+    expect(gyro.drift?.yaw).toBeCloseTo(0.6);
+    expect(gyro.drift?.pitch).toBeCloseTo(-0.2, 2);
+    expect(gyro.noise).toBeCloseTo(0.1, 1);
+    expect(gyro.step).toBeCloseTo(0.2);
+  });
+
+  it('start the still stretch again whenever the pad moves', () => {
+    const gyro = new GyroReadings();
+    const t = rest(gyro, () => [0, 0.5, 0], GYRO_STILL_US * 0.8);
+    gyro.sample([0, 30, 0], t + 4000);
+    rest(gyro, () => [0, 0.5, 0], GYRO_STILL_US * 0.8, t + 4000);
+    expect(gyro.drift).toBeUndefined();
+  });
+
+  it('add up how far the pad turned since asked, with the drift taken off', () => {
+    const gyro = new GyroReadings();
+    // Still at 1 °/s for a second, so that is the drift.
+    const t = rest(gyro, () => [0, 1, 0], GYRO_STILL_US + 8000);
+    gyro.take();
+    // Turning left at 21 °/s for half a second: 20 °/s past the drift, so 10 degrees.
+    rest(gyro, () => [0, 21, 0], 500_000, t);
+    const turned = gyro.take();
+    expect(turned.yaw).toBeCloseTo(10, 0);
+    expect(turned.pitch).toBeCloseTo(0);
+    expect(gyro.take().yaw).toBe(0);
+  });
+});
+
+describe('gyro aim', () => {
+  it('moves the crosshair left for a turn left and up for the nose lifted, capped as the stick is', () => {
+    const game = new AimGame(3);
+    const { x, y } = game.crosshair;
+    game.turn(2, 1, 100_000);
+    expect(game.crosshair.x).toBeCloseTo(x - 2 * UNITS_PER_DEGREE);
+    expect(game.crosshair.y).toBeCloseTo(y - 1 * UNITS_PER_DEGREE);
+    // A turn far past the cap in one frame moves only as far as the cap allows.
+    const capped = new AimGame(3);
+    capped.turn(-90, 0, FRAME_US);
+    expect(capped.crosshair.x - FIELD.width / 2).toBeCloseTo((FIELD.width / CROSS_US) * FRAME_US);
   });
 });

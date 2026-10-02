@@ -1,10 +1,11 @@
-// The shooter test's readings and games (docs/plan.md, The shooter test): what the right stick
-// and the right trigger report, read from every row while the test watches the pad, and the
-// three games played with them, Aim, Tracking and Rapid fire. The readings are of the pad, never a
+// The shooter test's readings and games (docs/plan.md, The shooter test): what the right stick,
+// the right trigger and the gyroscope report, read from every row while the test watches the pad,
+// and the games played with them, Aim, Tracking, Rapid fire and Gyro aim. The readings are of the pad, never a
 // score of the player. The games are plain state stepped once a frame, on a flat field that never
 // moves, so they can be drawn by any component and tested without one.
 
 import { TRIGGER_PRESS, TRIGGER_RELEASE, type Micros } from '$lib/input/contract';
+import { seeded } from './seeded';
 
 /** A frame at 60 a second, in microseconds. */
 export const FRAME_US = 1_000_000 / 60;
@@ -284,6 +285,90 @@ function keep(list: number[], value: number): void {
   if (list.length > PULLS_KEPT) list.shift();
 }
 
+/** The gyroscope lies still while every axis reads under this, in °/s, and its drift and noise
+ * are measured over a stretch of GYRO_STILL_US of that. */
+export const GYRO_STILL = 5;
+export const GYRO_STILL_US = 1_000_000;
+
+/** A gap between motion rows longer than this is input lost, not a turn to add up. */
+const LONGEST_ROW_US = 50_000;
+
+/** The gyroscope's drift at rest: what it reads for the turn and the tilt while the pad lies
+ * still, in °/s. */
+export interface GyroDrift {
+  yaw: number;
+  pitch: number;
+}
+
+/** What the gyroscope reports: its drift and noise at rest, its smallest step, and how far the pad
+ * turned since the game last asked, with the drift taken off. The axes are the DualSense's (see
+ * motion.ts): the turn is about y, up out of the pad's face, the tilt about x, across it, each
+ * positive anticlockwise as the right hand turns, so turning left and lifting the nose read
+ * positive. */
+export class GyroReadings {
+  step: number | undefined;
+  drift: GyroDrift | undefined;
+  noise: number | undefined;
+  /** Moves on whenever a reading changes. */
+  version = 0;
+  #last: readonly number[] | undefined;
+  #lastT: Micros | undefined;
+  /** The still stretch going on: since when, and the running means and squared deviations of each
+   * axis, by Welford's method. */
+  #still: { from: Micros; n: number; mean: number[]; m2: number[] } | undefined;
+  #yaw = 0;
+  #pitch = 0;
+
+  /** Takes a reading at `t`, in °/s about x, y and z. */
+  sample(gyro: readonly number[], t: Micros): void {
+    const last = this.#last;
+    if (last) {
+      for (let i = 0; i < 3; i++) {
+        const change = Math.abs(gyro[i] - last[i]);
+        if (change > SAME && (this.step === undefined || change < this.step - SAME)) {
+          this.step = change;
+          this.version++;
+        }
+      }
+    }
+    this.#last = [gyro[0], gyro[1], gyro[2]];
+    this.#rest(gyro, t);
+    const lastT = this.#lastT;
+    this.#lastT = t;
+    if (lastT === undefined || t <= lastT || t - lastT > LONGEST_ROW_US) return;
+    const seconds = (t - lastT) / 1_000_000;
+    this.#yaw += (gyro[1] - (this.drift?.yaw ?? 0)) * seconds;
+    this.#pitch += (gyro[0] - (this.drift?.pitch ?? 0)) * seconds;
+  }
+
+  /** How far the pad turned left and lifted its nose, in degrees, since this was last asked. */
+  take(): { yaw: number; pitch: number } {
+    const turned = { yaw: this.#yaw, pitch: this.#pitch };
+    this.#yaw = 0;
+    this.#pitch = 0;
+    return turned;
+  }
+
+  /** Follows a still stretch, and once it has lasted GYRO_STILL_US, takes its drift and noise. */
+  #rest(gyro: readonly number[], t: Micros): void {
+    if (gyro.some((rate, i) => i < 3 && Math.abs(rate) >= GYRO_STILL)) {
+      this.#still = undefined;
+      return;
+    }
+    const still = (this.#still ??= { from: t, n: 0, mean: [0, 0, 0], m2: [0, 0, 0] });
+    still.n++;
+    for (let i = 0; i < 3; i++) {
+      const delta = gyro[i] - still.mean[i];
+      still.mean[i] += delta / still.n;
+      still.m2[i] += delta * (gyro[i] - still.mean[i]);
+    }
+    if (t - still.from < GYRO_STILL_US || still.n < 2) return;
+    this.drift = { yaw: still.mean[1], pitch: still.mean[0] };
+    this.noise = Math.max(...still.m2.map((m2) => Math.sqrt(m2 / (still.n - 1))));
+    this.version++;
+  }
+}
+
 /** The field the games are played on, in its own units, with y down, as the stick's up is
  * negative. */
 export const FIELD = { width: 160, height: 100 } as const;
@@ -302,14 +387,24 @@ export class Crosshair {
 
   /** Moves by the push `sx`, `sy` over `dt` microseconds, kept inside the field. */
   move(sx: number, sy: number, dt: Micros): void {
-    const r = Math.sqrt(sx * sx + sy * sy);
-    // A square gate reaches past 1 in its corners; the speed is capped all the same.
-    const scale = r > 1 ? 1 / r : 1;
     const speed = (FIELD.width / CROSS_US) * dt;
-    this.x = Math.min(FIELD.width, Math.max(0, this.x + sx * scale * speed));
-    this.y = Math.min(FIELD.height, Math.max(0, this.y + sy * scale * speed));
+    this.shift(sx * speed, sy * speed, dt);
+  }
+
+  /** Moves by `dx`, `dy` field units over `dt` microseconds, never faster than the cap, kept
+   * inside the field. A square gate reaches past 1 in its corners; the speed is capped all the
+   * same. */
+  shift(dx: number, dy: number, dt: Micros): void {
+    const most = (FIELD.width / CROSS_US) * dt;
+    const d = Math.sqrt(dx * dx + dy * dy);
+    const scale = d > most ? most / d : 1;
+    this.x = Math.min(FIELD.width, Math.max(0, this.x + dx * scale));
+    this.y = Math.min(FIELD.height, Math.max(0, this.y + dy * scale));
   }
 }
+
+/** Gyro aim turns the pad 40 degrees for the field's width. */
+export const UNITS_PER_DEGREE = FIELD.width / 40;
 
 /** A target: where it is, its radius, and whether it is near, for a nudge, or far, for a flick. */
 export interface Target {
@@ -317,18 +412,6 @@ export interface Target {
   y: number;
   r: number;
   kind: 'near' | 'far';
-}
-
-/** A small, seeded random number generator, so a test sees the same targets every time. */
-function seeded(seed: number): () => number {
-  let state = seed >>> 0;
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let z = state;
-    z = Math.imul(z ^ (z >>> 15), z | 1);
-    z ^= z + Math.imul(z ^ (z >>> 7), z | 61);
-    return ((z ^ (z >>> 14)) >>> 0) / 4294967296;
-  };
 }
 
 /** Aim: targets one at a time, a small one a short way off, then a larger one across the field,
@@ -350,6 +433,19 @@ export class AimGame {
   /** Steps the game by `dt` microseconds with the stick at `sx`, `sy`; says whether it hit. */
   step(sx: number, sy: number, dt: Micros): boolean {
     this.crosshair.move(sx, sy, dt);
+    return this.#judge(dt);
+  }
+
+  /** Steps the game by `dt` microseconds with the pad turned `yaw` degrees left and its nose
+   * tilted `pitch` degrees up since the last step, as the gyroscope gives them; says whether it
+   * hit. */
+  turn(yaw: number, pitch: number, dt: Micros): boolean {
+    this.crosshair.shift(-yaw * UNITS_PER_DEGREE, -pitch * UNITS_PER_DEGREE, dt);
+    return this.#judge(dt);
+  }
+
+  /** Counts the time on the target, and hits it once that is long enough. */
+  #judge(dt: Micros): boolean {
     const { x, y } = this.crosshair;
     const target = this.target;
     const on = Math.hypot(x - target.x, y - target.y) <= target.r;

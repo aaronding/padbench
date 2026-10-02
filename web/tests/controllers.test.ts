@@ -1602,7 +1602,7 @@ test('the motion test marks each command performed, beside the input history', a
   await expect(dialog).toContainText('0 of 12 performed');
 });
 
-test('the shooter test reads the right stick and trigger in three still games', async ({
+test('the shooter test reads the right stick and trigger in still games, and says where gyro aim reads', async ({
   page
 }) => {
   await fakeGamepads(page);
@@ -1643,7 +1643,10 @@ test('the shooter test reads the right stick and trigger in three still games', 
   await expect(page.getByRole('button', { name: 'Fighting-game motions' })).toBeVisible();
   await page.getByRole('button', { name: 'Shooter: aim, tracking and rapid fire' }).click();
   const dialog = page.getByRole('dialog', { name: 'Shooter test' });
-  await expect(dialog.getByRole('button', { name: 'Aim' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(dialog.getByRole('button', { name: 'Aim', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
   await expect(dialog.locator('[data-field] [data-crosshair]')).toBeVisible();
   const reading = (name: string) => dialog.locator(`[data-reading="${name}"] .value`);
   await expect(reading('dead-zone')).toHaveText('Not yet');
@@ -1680,6 +1683,89 @@ test('the shooter test reads the right stick and trigger in three still games', 
   await expect(reading('peak')).toHaveText('95%, the median of 2');
   await expect(dialog.locator('[data-field] .mark')).toHaveCount(2);
   await expect(dialog).toContainText('a swing past centre can fall between readings');
+
+  // The Gamepad API passes on no motion, so Gyro aim says where it can be read.
+  await dialog.getByRole('button', { name: 'Gyro aim' }).click();
+  await expect(dialog).toContainText("The browser's Gamepad API doesn't pass on the gyroscope");
+});
+
+test('Gyro aim reads the drift, noise and step of a DualSense the engine reads', async ({
+  page
+}) => {
+  await fakeEngine(page, hidDevice());
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'DualSense Wireless Controller' })).toBeVisible();
+  await page.getByRole('button', { name: 'Tests', exact: true }).click();
+  await page.getByRole('button', { name: 'Shooter: aim, tracking and rapid fire' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Shooter test' });
+  await dialog.getByRole('button', { name: 'Gyro aim' }).click();
+  const reading = (name: string) => dialog.locator(`[data-reading="${name}"] .value`);
+  await expect(reading('gyro-drift')).toHaveText('Lay the controller still');
+
+  // Lying still for over a second: the turn reads 9 and 11 of 32,768 of ±2,000 °/s in turn, about
+  // 0.61 °/s, and the tilt -3, about -0.18 °/s.
+  await page.evaluate(async () => {
+    const engine = (window as unknown as Fakes).fakeEngine;
+    const start = performance.now();
+    for (let i = 0; performance.now() - start < 1300; i++) {
+      engine.extras([-1, 0, 0, -1, 0, 0], [-3, i % 2 ? 9 : 11, 0, 0, 8192, 0, i], 9, 'full');
+      await new Promise((done) => setTimeout(done, 8));
+    }
+  });
+  await expect(reading('gyro-drift')).toHaveText('Turn 0.61 °/s, tilt -0.18 °/s');
+  await expect(reading('gyro-noise')).toHaveText('0.06 °/s');
+  await expect(reading('gyro-step')).toHaveText('0.12 °/s');
+});
+
+test('the racing test steers a car on a still road and reads both pedals', async ({ page }) => {
+  await fakeGamepads(page);
+  await connectGamepad(page);
+  await expect(page.locator('.live-pad')).toBeVisible();
+
+  /** Sets the pad's left stick across, or pulls a trigger, each step read on a frame of its own. */
+  const play = (steps: ['tilt' | 'pull', index: number, value: number][]) =>
+    page.evaluate(async (steps) => {
+      const pad = (window as unknown as Fakes).fakePad;
+      const frame = () => new Promise((done) => requestAnimationFrame(done));
+      for (const [kind, index, value] of steps) {
+        if (kind === 'tilt') pad.tilt(index, value);
+        else pad.pull(index, value);
+        await frame();
+        await frame();
+      }
+    }, steps);
+
+  await page.getByRole('button', { name: 'Tests', exact: true }).click();
+  await page.getByRole('button', { name: 'Racing: steering and pedals' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Racing test' });
+  const reading = (name: string) => dialog.locator(`[data-reading="${name}"] .value`);
+  await expect(dialog.locator('[data-car]')).toBeVisible();
+
+  // Steer into the strip and hold it there for two seconds.
+  const strip = Number(await dialog.locator('[data-strip]').getAttribute('data-strip'));
+  await play([['tilt', 0, strip]]);
+  await expect(reading('held')).toHaveText('1', { timeout: 10_000 });
+  await expect(reading('wander')).toContainText('the median of 1');
+  await expect(reading('reach')).toContainText(strip < 0 ? 'left' : 'right');
+
+  // The throttle held at 30% for a second and a half, then eased quickly in and out.
+  await dialog.getByRole('button', { name: 'Pedals' }).click();
+  await expect(dialog.locator('[data-pedal="throttle"]')).toHaveClass(/active/);
+  await expect(reading('throttle-gap')).toHaveText('Ease it in and out slowly');
+  await play([['pull', 7, 0.3]]);
+  await expect(reading('throttle-wander')).toContainText('the median of 1', { timeout: 10_000 });
+  await play([
+    ['pull', 7, 0],
+    ['pull', 7, 0.2],
+    ['pull', 7, 0.4],
+    ['pull', 7, 0.6],
+    ['pull', 7, 0.8],
+    ['pull', 7, 1],
+    ['pull', 7, 0]
+  ]);
+  await expect(reading('throttle-range')).toHaveText('0% at rest to 100%');
+  await expect(reading('throttle-gap')).toHaveText('20%');
+  await expect(dialog).toContainText('a quick pull leaves gaps in the travel');
 });
 
 test("the Timing tab asks the engine for a pad's full stream, and shows the time between reports", async ({
