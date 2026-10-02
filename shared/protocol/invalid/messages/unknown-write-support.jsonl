@@ -1,0 +1,2 @@
+{"type":"hello","seq":1,"req":9,"session":"c0ffee13","protocol":"0.8","engine":"0.1.0","t":5000,"keyboard":false}
+{"type":"device","seq":2,"id":1,"t":4990,"name":"Light pad","vendor":4660,"product":22137,"bus":"usb","buttons":[{"id":"south","raw":"[7].5"}],"axes":[],"caps":{"buttonChanges":{"kind":"complete"},"reportRate":"reports","rumble":"write","light":"sometimes"},"state":{"held":[],"axes":[]},"n":0,"stream":"thinned"}

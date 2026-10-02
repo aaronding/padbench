@@ -108,6 +108,30 @@ public sealed class CommandTests
             "24 3 26214 13107 250000");
     }
 
+    /// <summary>The light and trigger samples read as the commands they are, each light's
+    /// extremes and each trigger's side among them.</summary>
+    [TestMethod]
+    public void ReadsLightsAndTriggers()
+    {
+        IEnumerable<EngineCommand> commands = Read(File.ReadAllBytes(Samples.PathOf("commands/lights.jsonl")))
+            .Select(line => Json.As<AcceptedCommand>(CommandParser.Parse(line)).Command);
+        Expect.Strings(
+            commands.Select(command => command switch
+            {
+                LightCommand light => $"light {light.Req} {light.Id} {(light.Light is null ? "-" : string.Join(',', light.Light))} {(light.Players is null ? "-" : $"{light.Players}")}",
+                TriggerCommand trigger => $"trigger {trigger.Req} {trigger.Id} {trigger.Side} {trigger.Effect}",
+                _ => $"{command}",
+            }),
+            "light 30 1 255,0,64 -",
+            "light 31 1 - 4",
+            "light 32 1 0,0,0 0",
+            "light 33 1 255,255,255 31",
+            "trigger 34 1 Right 21f8030048922400000000",
+            "trigger 35 1 Left 2504010700000000000000",
+            "trigger 36 1 Both 0500000000000000000000",
+            "trigger 37 1 Right 26ff03ffffff3f0000ff00");
+    }
+
     /// <summary>Beyond the invalid samples: a magnitude or a duration is a whole number written as
     /// plain digits, within its range, and never null.</summary>
     [TestMethod]

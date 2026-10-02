@@ -19,8 +19,9 @@ namespace Engine.Core.Hid;
 /// them come the motion sensors, the touchpad's two contacts and the battery (see
 /// <see cref="Extras"/>), which the reduced report does not carry.
 ///
-/// It is rumbled through its main output report (see <see cref="WriteRumble"/>), which over
-/// Bluetooth switches a pad in its reduced mode to its full report until it is powered off.
+/// It is written to through its main output report (see <see cref="WriteOutput"/>), which sets its
+/// motors, lights and adaptive triggers, and which over Bluetooth switches a pad in its reduced
+/// mode to its full report until it is powered off.
 /// </summary>
 public static class DualSense
 {
@@ -38,8 +39,8 @@ public static class DualSense
     /// </summary>
     public const ushort Vibration2From = 0x0224;
 
-    /// <summary>The main output report's common body: flags, the motors, audio, then the lights,
-    /// with a third flag byte at 38.</summary>
+    /// <summary>The main output report's common body: flags, the motors, the triggers' effects,
+    /// audio, then the lights, with a third flag byte at 38.</summary>
     private const int CommonBody = 47;
 
     /// <summary>The full body's controls, from its first byte.</summary>
@@ -112,12 +113,12 @@ public static class DualSense
         // moves.
         Continuous = true,
 
-        Rumble = new RumbleReport(),
+        Output = new OutputReport(),
     };
 
     /// <summary>The main output report's length, its id included: 48 bytes over USB, as SDL
     /// writes it and the USB descriptor declares it, and 78 over Bluetooth.</summary>
-    public static int? RumbleLength(Bus bus) => bus switch
+    public static int? OutputLength(Bus bus) => bus switch
     {
         Bus.Usb => 1 + CommonBody,
         Bus.Bluetooth => 78,
@@ -131,43 +132,90 @@ public static class DualSense
         firmware.Length < 46 || BinaryPrimitives.ReadUInt16LittleEndian(firmware[44..]) >= Vibration2From;
 
     /// <summary>
-    /// Writes the main output report that sets both motors, as Linux's hid-playstation writes it,
-    /// into <paramref name="report"/>, which is zeroed and at least <see cref="RumbleLength"/>
-    /// bytes long. Over USB it is report 0x02, the id then the common body. Over Bluetooth it is
-    /// report 0x31: the id, the sequence number in the high four bits of byte 1, 0x10 in byte 2,
-    /// the common body from byte 3, zeros, then a CRC-32 over bytes 0 to 73, stored in bytes 74
-    /// to 77. In the common body, byte 2 is the right motor, the high-frequency one, and byte 3
-    /// the left, the low-frequency one, each the high byte of its magnitude. The flags choose the
-    /// rumble: for the second, 0x02 in byte 0, which gives the haptics to the rumble rather than
-    /// to audio, and 0x04 in byte 38; for the first, 0x03 in byte 0. The flags stay set when both
-    /// motors are 0, which is how a rumble stops.
+    /// Writes the main output report that sets <paramref name="parts"/> from
+    /// <paramref name="state"/>, as Linux's hid-playstation writes it and
+    /// web/src/lib/input/hid/dualsense.ts writes it for WebHID, into <paramref name="report"/>,
+    /// which is zeroed and at least <see cref="OutputLength"/> bytes long. Over USB it is report
+    /// 0x02, the id then the common body. Over Bluetooth it is report 0x31: the id, the sequence
+    /// number in the high four bits of byte 1, 0x10 in byte 2, the common body from byte 3, zeros,
+    /// then a CRC-32 over bytes 0 to 73, stored in bytes 74 to 77. In the common body:
+    /// <list type="bullet">
+    /// <item>The motors: byte 2 the right one, the high-frequency one, and byte 3 the left, the
+    /// low-frequency one. The flags choose the rumble: for the second, 0x02 in byte 0, which gives
+    /// the haptics to the rumble rather than to audio, and 0x04 in byte 38; for the first, 0x03 in
+    /// byte 0. The flags stay set when both motors are 0, which is how a rumble stops.</item>
+    /// <item>The adaptive triggers' effects, eleven bytes each: the right trigger's at 10 (0x04 in
+    /// byte 0) and the left's at 21 (0x08).</item>
+    /// <item>The light bar's red, green and blue at 44 to 46 (0x04 in byte 1), and the five
+    /// player lights at 43 (0x10 in byte 1), a bit each from the left, with 0x20 to light them at
+    /// once rather than fade them in.</item>
+    /// <item>The light bar's hand-over, before the first light: 0x02 in byte 38 and in byte 41,
+    /// which fades out the colour the pad keeps after connecting over Bluetooth.</item>
+    /// </list>
     /// </summary>
-    public static void WriteRumble(Span<byte> report, Bus bus, bool vibration2, int sequence, ushort strong, ushort weak)
+    public static void WriteOutput(Span<byte> report, Bus bus, OutputState state, OutputParts parts, bool vibration2, int sequence)
     {
-        int body;
+        ArgumentNullException.ThrowIfNull(state);
+        int start;
         if (bus == Bus.Bluetooth)
         {
             report[0] = 0x31;
             report[1] = (byte)((sequence & 0x0f) << 4);
             report[2] = 0x10;
-            body = 3;
+            start = 3;
         }
         else if (bus == Bus.Usb)
         {
             report[0] = 0x02;
-            body = 1;
+            start = 1;
         }
         else
         {
-            throw new ArgumentOutOfRangeException(nameof(bus), bus, "The DualSense is rumbled over USB or Bluetooth.");
+            throw new ArgumentOutOfRangeException(nameof(bus), bus, "The DualSense is written to over USB or Bluetooth.");
         }
 
-        report[body] = vibration2 ? (byte)0x02 : (byte)0x03;
-        report[body + 2] = (byte)(weak >> 8);
-        report[body + 3] = (byte)(strong >> 8);
-        if (vibration2)
+        Span<byte> body = report.Slice(start, CommonBody);
+        if (parts.HasFlag(OutputParts.Motors) && state.Motors is { } motors)
         {
-            report[body + 38] = 0x04;
+            body[0] |= vibration2 ? (byte)0x02 : (byte)0x03;
+            body[2] = motors.Weak;
+            body[3] = motors.Strong;
+            if (vibration2)
+            {
+                body[38] |= 0x04;
+            }
+        }
+
+        if (parts.HasFlag(OutputParts.Right) && state.Right is { } right)
+        {
+            body[0] |= 0x04;
+            right.CopyTo(body[10..]);
+        }
+
+        if (parts.HasFlag(OutputParts.Left) && state.Left is { } left)
+        {
+            body[0] |= 0x08;
+            left.CopyTo(body[21..]);
+        }
+
+        if (parts.HasFlag(OutputParts.Light) && state.Light is { } light)
+        {
+            body[1] |= 0x04;
+            body[44] = light.Red;
+            body[45] = light.Green;
+            body[46] = light.Blue;
+        }
+
+        if (parts.HasFlag(OutputParts.Players) && state.Players is { } players)
+        {
+            body[1] |= 0x10;
+            body[43] = players == 0 ? (byte)0 : (byte)((players & 0x1f) | 0x20);
+        }
+
+        if (parts.HasFlag(OutputParts.Setup))
+        {
+            body[38] |= 0x02;
+            body[41] = 0x02;
         }
 
         if (bus == Bus.Bluetooth)
@@ -176,15 +224,18 @@ public static class DualSense
         }
     }
 
-    /// <summary>The DualSense's rumble, for the HID reader: see <see cref="WriteRumble"/>.</summary>
-    private sealed class RumbleReport : IRumbleReport
+    /// <summary>How the HID reader writes to a DualSense: see <see cref="WriteOutput"/>; the
+    /// firmware report says which rumble it takes.</summary>
+    private sealed class OutputReport : IOutputReport
     {
         public byte? Feature => FirmwareReport;
 
-        public int? Length(Bus bus) => RumbleLength(bus);
+        public OutputSets Sets { get; } = new(Light: true, Players: true, Triggers: true, Setup: true);
 
-        public void Write(Span<byte> report, Bus bus, ReadOnlySpan<byte> feature, int sequence, ushort strong, ushort weak) =>
-            WriteRumble(report, bus, TakesVibration2(feature), sequence, strong, weak);
+        public int? Length(Bus bus) => OutputLength(bus);
+
+        public void Write(Span<byte> report, Bus bus, OutputState state, OutputParts parts, ReadOnlySpan<byte> feature, int sequence) =>
+            WriteOutput(report, bus, state, parts, TakesVibration2(feature), sequence);
     }
 
     /// <summary>

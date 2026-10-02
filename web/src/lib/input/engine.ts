@@ -25,13 +25,16 @@ import {
   type InputSource,
   type KeyMap,
   type KeyboardCommand,
+  type LightCommand,
   type RumbleCommand,
   type Micros,
   type SourceStatus,
   type STREAMS,
-  type StreamCommand
+  type StreamCommand,
+  type TriggerCommand
 } from './contract';
-import { fromHex } from './hex';
+import { fromHex, toHex } from './hex';
+import type { OutputState } from './hid/formats';
 import { LineParser } from './lines';
 
 type Core = typeof import('@tauri-apps/api/core');
@@ -103,7 +106,7 @@ export class EngineSource implements InputSource {
   #declared: Set<DeviceId> | undefined;
   #snapshotTime: Micros = 0;
 
-  /** Keyboard and rumble commands waiting for their ack, by req. */
+  /** Keyboard, rumble, light and trigger commands waiting for their ack, by req. */
   readonly #waits = new Map<number, (ok: boolean) => void>();
 
   /** The clock offset of the current attach, and half the round trip it came from. */
@@ -170,21 +173,80 @@ export class EngineSource implements InputSource {
    * have or cannot rumble, when the host refused the command, or when no answer came in time.
    */
   rumble(device: DeviceId, strong: number, weak: number, durationUs: number): Promise<boolean> {
-    const prefix = `engine:${this.#session}:`;
-    if (!this.#devices.has(device) || !device.startsWith(prefix)) return Promise.resolve(false);
+    const id = this.#idOf(device);
+    if (id === undefined) return Promise.resolve(false);
     const magnitude = (value: number) => Math.round(Math.min(1, Math.max(0, value)) * 65535);
     return this.#send({
       type: 'rumble',
       req: this.#nextReq(),
-      id: Number(device.slice(prefix.length)),
+      id,
       strong: magnitude(strong),
       weak: magnitude(weak),
       durationUs: Math.round(Math.min(RUMBLE_MAX_US, Math.max(1, durationUs)))
     });
   }
 
+  /**
+   * Sets a device's light bar, red, green and blue from 0 to 255, its player lights, a bit each
+   * from the left, or both, each where given, until set again; the engine puts them out before it
+   * exits. Resolves as `rumble` does, and switches a pad as WebHID's `setLights` does.
+   */
+  setLights(device: DeviceId, lights: Pick<OutputState, 'light' | 'players'>): Promise<boolean> {
+    const id = this.#idOf(device);
+    if (id === undefined || (!lights.light && lights.players === undefined)) {
+      return Promise.resolve(false);
+    }
+    return this.#send({
+      type: 'light',
+      req: this.#nextReq(),
+      id,
+      ...(lights.light && { light: [...lights.light] }),
+      ...(lights.players !== undefined && { players: lights.players })
+    });
+  }
+
+  /**
+   * Sets the effect on a device's left trigger, its right, or both, each its eleven bytes
+   * (model/trigger-effects.ts), until set again; the engine sets them off before it exits. The same
+   * effect on both goes as one command; two different ones as one each, and it resolves with
+   * whether the engine took both. Resolves as `rumble` does otherwise.
+   */
+  async setTriggers(
+    device: DeviceId,
+    effects: Pick<OutputState, 'left' | 'right'>
+  ): Promise<boolean> {
+    const id = this.#idOf(device);
+    if (id === undefined) return false;
+    const hex = (bytes: Uint8Array) =>
+      toHex(new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength));
+    const [left, right] = [effects.left && hex(effects.left), effects.right && hex(effects.right)];
+    const sides: [TriggerCommand['side'], string][] =
+      left && left === right
+        ? [['both', left]]
+        : [
+            ...(left ? [['left', left] as [TriggerCommand['side'], string]] : []),
+            ...(right ? [['right', right] as [TriggerCommand['side'], string]] : [])
+          ];
+    if (sides.length === 0) return false;
+    const answers = await Promise.all(
+      sides.map(([side, effect]) =>
+        this.#send({ type: 'trigger', req: this.#nextReq(), id, side, effect })
+      )
+    );
+    return answers.every(Boolean);
+  }
+
+  /** The engine's own id for a device this source has, from its `engine:<session>:<id>`. */
+  #idOf(device: DeviceId): number | undefined {
+    const prefix = `engine:${this.#session}:`;
+    if (!this.#devices.has(device) || !device.startsWith(prefix)) return undefined;
+    return Number(device.slice(prefix.length));
+  }
+
   /** Sends a command answered by an ack, and resolves with whether it was ok. */
-  #send(command: KeyboardCommand | RumbleCommand): Promise<boolean> {
+  #send(
+    command: KeyboardCommand | RumbleCommand | LightCommand | TriggerCommand
+  ): Promise<boolean> {
     const core = this.#core;
     if (!core) return Promise.resolve(false);
     const { req } = command;

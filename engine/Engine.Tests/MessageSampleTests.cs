@@ -102,10 +102,14 @@ public sealed class MessageSampleTests
                 $"{extra} support");
         }
 
-        CollectionAssert.AreEquivalent(
-            WireNames<WriteSupport>(),
-            Values(line => Of(line, "device", "caps")?["rumble"]).ToList(),
-            "rumble support");
+        foreach (string write in new[] { "rumble", "light", "players", "triggers" })
+        {
+            CollectionAssert.AreEquivalent(
+                WireNames<WriteSupport>(),
+                Values(line => Of(line, "device", "caps")?[write]).ToList(),
+                $"{write} support");
+        }
+
         CollectionAssert.AreEquivalent(
             WireNames<BatteryStatus>(),
             Values(line => Of(line, "device", "state")?["battery"]?["status"] ?? Of(line, "batch", "p")?["status"]).ToList(),

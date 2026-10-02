@@ -1,0 +1,104 @@
+using Engine.Core.Hid;
+
+namespace Engine.Tests;
+
+/// <summary>What the HID writer writes to a pad, and when, as web/src/lib/input/hid/reader.test.ts
+/// tests WebHID's writes.</summary>
+[TestClass]
+public sealed class OutputWritesTests
+{
+    private static readonly byte[] Feedback = Convert.FromHexString("21f8030048922400000000");
+
+    [TestMethod]
+    public void TakesNothingUntilAWriteIsAsked()
+    {
+        var writes = new OutputWrites(DualSense.Model.Output!);
+        Assert.IsEmpty(writes.Take(out _));
+        writes.Want(OutputParts.Motors, state => state.Motors = (255, 51));
+        CollectionAssert.AreEqual(new[] { OutputParts.Motors }, writes.Take(out OutputState state).ToArray());
+        Assert.AreEqual(((byte)255, (byte)51), state.Motors);
+        Assert.IsEmpty(writes.Take(out _));
+    }
+
+    /// <summary>Asked faster than the pad takes them, the parts are written together, from what
+    /// was set last.</summary>
+    [TestMethod]
+    public void WritesWhatWasAskedForSinceTogetherFromWhatWasSetLast()
+    {
+        var writes = new OutputWrites(DualShock4.Model.Output!);
+        writes.Want(OutputParts.Light, state => state.Light = (1, 0, 0));
+        writes.Want(OutputParts.Motors, state => state.Motors = (100, 100));
+        writes.Want(OutputParts.Light, state => state.Light = (3, 0, 0));
+        CollectionAssert.AreEqual(new[] { OutputParts.Light | OutputParts.Motors }, writes.Take(out OutputState state).ToArray());
+        Assert.AreEqual(((byte)3, (byte)0, (byte)0), state.Light);
+        Assert.AreEqual(((byte)100, (byte)100), state.Motors);
+    }
+
+    /// <summary>A DualSense's light bar is handed over, in a report of its own, before its first
+    /// light, and only then; a DualShock 4's needs none.</summary>
+    [TestMethod]
+    public void HandsADualSensesLightBarOverOnceBeforeItsFirstLight()
+    {
+        var dualSense = new OutputWrites(DualSense.Model.Output!);
+        dualSense.Want(OutputParts.Right, state => state.Right = Feedback);
+        CollectionAssert.AreEqual(new[] { OutputParts.Right }, dualSense.Take(out _).ToArray());
+        dualSense.Want(OutputParts.Players, state => state.Players = 4);
+        CollectionAssert.AreEqual(new[] { OutputParts.Setup, OutputParts.Players }, dualSense.Take(out _).ToArray());
+        dualSense.Want(OutputParts.Light, state => state.Light = (0, 128, 255));
+        CollectionAssert.AreEqual(new[] { OutputParts.Light }, dualSense.Take(out _).ToArray());
+
+        var dualShock4 = new OutputWrites(DualShock4.Model.Output!);
+        dualShock4.Want(OutputParts.Light, state => state.Light = (255, 96, 0));
+        CollectionAssert.AreEqual(new[] { OutputParts.Light }, dualShock4.Take(out _).ToArray());
+    }
+
+    /// <summary>Only what the engine set is put back: the lights out, the triggers off.</summary>
+    [TestMethod]
+    public void PutsBackOnlyWhatWasSet()
+    {
+        var writes = new OutputWrites(DualSense.Model.Output!);
+        writes.PutBack();
+        Assert.IsEmpty(writes.Take(out _));
+
+        writes.Want(OutputParts.Light | OutputParts.Right, state =>
+        {
+            state.Light = (9, 9, 9);
+            state.Right = Feedback;
+        });
+        _ = writes.Take(out _);
+        writes.PutBack();
+        CollectionAssert.AreEqual(new[] { OutputParts.Light | OutputParts.Right }, writes.Take(out OutputState state).ToArray());
+        Assert.AreEqual(((byte)0, (byte)0, (byte)0), state.Light);
+        CollectionAssert.AreEqual(TriggerEffect.Off.ToArray(), state.Right);
+        Assert.IsNull(state.Players);
+        Assert.IsNull(state.Left);
+
+        // Out and off already: nothing more to put back, the light bar aside, which may have
+        // been set to black.
+        writes.Want(OutputParts.Players | OutputParts.Left, state =>
+        {
+            state.Players = 0;
+            state.Left = TriggerEffect.Off.ToArray();
+        });
+        _ = writes.Take(out _);
+        writes.PutBack();
+        CollectionAssert.AreEqual(new[] { OutputParts.Light }, writes.Take(out _).ToArray());
+    }
+
+    /// <summary>The reports a DualSense's writes give, written by its model, are the fixture's: the
+    /// hand-over, then the light bar.</summary>
+    [TestMethod]
+    public void WritesTheHandOverAndTheLightAsTheFixtureGivesThem()
+    {
+        var writes = new OutputWrites(DualSense.Model.Output!);
+        writes.Want(OutputParts.Light, state => state.Light = (255, 0, 64));
+        IReadOnlyList<OutputParts> reports = writes.Take(out OutputState taken);
+        string[] lights = [.. OutputFixtures.Read("dualsense-output.json")["lights"]!.AsArray().Take(2).Select(entry => entry!["report"]!.GetValue<string>())];
+        for (int i = 0; i < reports.Count; i++)
+        {
+            var report = new byte[48];
+            writes.Output.Write(report, Engine.Core.Bus.Usb, taken, reports[i], [], i);
+            Assert.AreEqual(lights[i], Convert.ToHexStringLower(report));
+        }
+    }
+}

@@ -1,0 +1,8 @@
+{"type":"light","req":30,"id":1,"light":[255,0,64]}
+{"type":"light","req":31,"id":1,"players":4}
+{"type":"light","req":32,"id":1,"light":[0,0,0],"players":0}
+{"type":"light","req":33,"id":1,"light":[255,255,255],"players":31}
+{"type":"trigger","req":34,"id":1,"side":"right","effect":"21f8030048922400000000"}
+{"type":"trigger","req":35,"id":1,"side":"left","effect":"2504010700000000000000"}
+{"type":"trigger","req":36,"id":1,"side":"both","effect":"0500000000000000000000"}
+{"effect":"26ff03ffffff3f0000ff00","side":"right","id":1,"req":37,"type":"trigger"}

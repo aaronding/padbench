@@ -16,6 +16,7 @@ import {
 } from './contract';
 import { Controllers } from './controllers.svelte';
 import { EngineSource } from './engine';
+import { TRIGGER_OFF } from './hid/formats';
 
 // The UI side of the app's pipeline, with the Tauri host replaced by @tauri-apps/api's mocks: the
 // fake host below captures the Channels the source hands to engine_attach and plays recorded
@@ -615,6 +616,74 @@ describe('EngineSource', () => {
     await settle();
     vi.advanceTimersByTime(1000);
     await expect(unanswered).resolves.toBe(false);
+  });
+
+  it("sets a device's lights and trigger effects, and says whether the engine took them", async () => {
+    const lines = recorded('session.jsonl');
+    await start(7);
+    await snapshot(lines.slice(0, 3));
+    const pad = 'engine:4f1c2a9e:1';
+    const sent = host.clocks.length;
+    /** Answers the latest command, or the one `back` before it. */
+    const ack = (ok = true, back = 1) => {
+      const { req } = host.clocks.at(-back)!;
+      const code = ok ? 'ok' : 'invalid_command';
+      host.replay(JSON.stringify({ type: 'ack', seq: 0, req, ok, code }));
+    };
+
+    // The light bar and the player lights, each only where given.
+    const lit = source!.setLights(pad, { light: [255, 0, 64], players: 4 });
+    await settle();
+    expect(host.clocks.at(-1)).toEqual({
+      type: 'light',
+      req: expect.any(Number),
+      id: 1,
+      light: [255, 0, 64],
+      players: 4
+    });
+    ack();
+    await expect(lit).resolves.toBe(true);
+    const out = source!.setLights(pad, { players: 0 });
+    await settle();
+    expect(host.clocks.at(-1)).toEqual({
+      type: 'light',
+      req: expect.any(Number),
+      id: 1,
+      players: 0
+    });
+    ack(false);
+    await expect(out).resolves.toBe(false);
+
+    // The same effect on both triggers is one command, its bytes in lowercase hexadecimal.
+    const feedback = Uint8Array.of(0x21, 0xf8, 0x03, 0x00, 0x48, 0x92, 0x24, 0, 0, 0, 0);
+    const both = source!.setTriggers(pad, { left: feedback, right: feedback.slice() });
+    await settle();
+    expect(host.clocks.at(-1)).toEqual({
+      type: 'trigger',
+      req: expect.any(Number),
+      id: 1,
+      side: 'both',
+      effect: '21f8030048922400000000'
+    });
+    ack();
+    await expect(both).resolves.toBe(true);
+
+    // Two different ones are a command each, and both must be taken.
+    const two = source!.setTriggers(pad, { left: feedback, right: TRIGGER_OFF });
+    await settle();
+    expect(host.clocks.slice(-2)).toMatchObject([
+      { type: 'trigger', id: 1, side: 'left', effect: '21f8030048922400000000' },
+      { type: 'trigger', id: 1, side: 'right', effect: '0500000000000000000000' }
+    ]);
+    ack(true, 2);
+    ack(false);
+    await expect(two).resolves.toBe(false);
+
+    // A device it does not have, or a write that sets nothing, is never asked for.
+    await expect(source!.setLights('engine:ffffffff:1', { light: [1, 2, 3] })).resolves.toBe(false);
+    await expect(source!.setLights(pad, {})).resolves.toBe(false);
+    await expect(source!.setTriggers(pad, {})).resolves.toBe(false);
+    expect(host.clocks).toHaveLength(sent + 5);
   });
 
   it('stops for an engine speaking an unknown major', async () => {

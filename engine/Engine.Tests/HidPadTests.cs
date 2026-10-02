@@ -295,7 +295,7 @@ public sealed class HidPadTests
         byte[] rest = Convert.FromHexString(capture["steps"]![0]!["reports"]![0]!["data"]!.GetValue<string>());
         HidPad usb = Open(capture);
         var silent = new HidPad(
-            DualSense.Model with { Rumble = null },
+            DualSense.Model with { Output = null },
             "Silent pad",
             new HidDescription { ProductName = "Silent pad", Collections = [new HidTopLevel { UsagePage = 1, Usage = 5, InputReports = [[1, 63]] }] });
         var unknown = new HidPad(

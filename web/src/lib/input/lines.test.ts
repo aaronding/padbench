@@ -12,6 +12,7 @@ import {
   REASON_CODES,
   REPORT_RATES,
   STREAMS,
+  WRITE_SUPPORT,
   type EngineMessage
 } from './contract';
 import { LineParser, type InvalidReason, type LineResult } from './lines';
@@ -116,6 +117,7 @@ const rejections: Record<string, [InvalidReason, RegExp?]> = {
   'unknown-device.jsonl': ['unknown_device'],
   'unknown-extra-support.jsonl': ['bad_field', /^caps\.motion /],
   'unknown-major.jsonl': ['unknown_major'],
+  'unknown-write-support.jsonl': ['bad_field', /^caps\.light /],
   'vendor-out-of-range.jsonl': ['bad_field', /^vendor /],
   'vendor-without-product.jsonl': ['bad_field', /^vendor and product/],
   'wrong-field-type.jsonl': ['bad_field', /^ok is not a boolean/]
@@ -172,6 +174,14 @@ describe('the samples in shared/protocol', () => {
       ['touch support', EXTRA_SUPPORT, (m) => (m.type === 'device' ? m.caps.touch : undefined)],
       ['motion support', EXTRA_SUPPORT, (m) => (m.type === 'device' ? m.caps.motion : undefined)],
       ['battery support', EXTRA_SUPPORT, (m) => (m.type === 'device' ? m.caps.battery : undefined)],
+      ['rumble support', WRITE_SUPPORT, (m) => (m.type === 'device' ? m.caps.rumble : undefined)],
+      ['light support', WRITE_SUPPORT, (m) => (m.type === 'device' ? m.caps.light : undefined)],
+      ['players support', WRITE_SUPPORT, (m) => (m.type === 'device' ? m.caps.players : undefined)],
+      [
+        'triggers support',
+        WRITE_SUPPORT,
+        (m) => (m.type === 'device' ? m.caps.triggers : undefined)
+      ],
       [
         'battery status',
         BATTERY_STATUSES,

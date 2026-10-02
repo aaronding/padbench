@@ -234,12 +234,13 @@ public sealed class HidPad
             : ExtraSupport.None;
     }
 
-    /// <summary>Whether the pad in <paramref name="format"/> can be rumbled: <c>write</c> when its
-    /// model has a rumble report on its bus, <c>after_switch</c> in a reduced report, since the
-    /// write switches the pad to its full one, and <c>none</c> otherwise.</summary>
-    private WriteSupport RumbleSupport(ReportFormat format)
+    /// <summary>Whether the engine can write a part of the pad's output report in
+    /// <paramref name="format"/>: <c>write</c> when its model's report sets it on its bus,
+    /// <c>after_switch</c> in a reduced report, since the write switches the pad to its full one,
+    /// and <c>none</c> otherwise.</summary>
+    private WriteSupport OutputSupport(ReportFormat format, Func<OutputSets, bool> part)
     {
-        if (_model.Rumble?.Length(Bus) is null)
+        if (_model.Output is not { } output || output.Length(Bus) is null || !part(output.Sets))
         {
             return WriteSupport.None;
         }
@@ -279,7 +280,10 @@ public sealed class HidPad
                     Touch = Support(format, e => e.Touch),
                     Motion = Support(format, e => e.Motion),
                     Battery = Support(format, e => e.Battery),
-                    Rumble = RumbleSupport(format),
+                    Rumble = OutputSupport(format, _ => true),
+                    Light = OutputSupport(format, sets => sets.Light),
+                    Players = OutputSupport(format, sets => sets.Players),
+                    Triggers = OutputSupport(format, sets => sets.Triggers),
                 },
                 Hid = _hid,
             },

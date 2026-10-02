@@ -170,7 +170,7 @@ export interface Capabilities {
   rumble?: WriteSupport;
   /** Whether the source can set the pad's light bar, its player lights and its adaptive triggers'
    * effects (see the Light test and the Trigger test in docs/plan.md). Absent means `none`, as
-   * from the engine, which sets none yet, and the Gamepad API, which has no lights. */
+   * from an engine older than protocol 0.8, and the Gamepad API, which has no lights. */
   light?: WriteSupport;
   players?: WriteSupport;
   triggers?: WriteSupport;
@@ -626,7 +626,7 @@ export interface InputSource {
 // engine ship together in the app, so this costs nothing there.
 
 /** The protocol this UI speaks, as `major.minor`. */
-export const PROTOCOL = '0.7';
+export const PROTOCOL = '0.8';
 export const PROTOCOL_PATTERN = /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/;
 
 /**
@@ -944,8 +944,46 @@ export interface RumbleCommand {
   durationUs: number;
 }
 
+/**
+ * Sets a device's light bar, `light` its red, green and blue, each an integer from 0 to 255, its
+ * player lights, `players` from 0 to 31 with a bit for each from the left, or both; at least one.
+ * They stay until set again, and the engine puts out every light it set before it exits. Acked
+ * `ok` once the report that sets them is handed to the pad's writer. A device the engine does not
+ * have is rejected with `invalid_command`, and so, after a `log` line saying why, is one whose
+ * `caps.light` or `caps.players`, for what the command sets, is not `write` or `after_switch`,
+ * or one the engine could not write to. A pad whose caps say `after_switch` is switched to its full
+ * report by the write, and declared again.
+ */
+export interface LightCommand {
+  type: 'light';
+  req: number;
+  /** The engine's own id for the device, as its `device` line gives it. */
+  id: number;
+  light?: [red: number, green: number, blue: number];
+  players?: number;
+}
+
+/** Which adaptive trigger a trigger command sets. */
+export const TRIGGER_SIDES = ['left', 'right', 'both'] as const;
+
+/**
+ * Sets the effect on a device's left trigger, its right, or both: `effect` is the eleven bytes the
+ * pad takes, which the UI builds (model/trigger-effects.ts), as 22 lowercase hexadecimal digits.
+ * It stays until set again, and the engine sets each trigger it set back to off before it exits.
+ * Acked, and refused for `caps.triggers`, as a light command is.
+ */
+export interface TriggerCommand {
+  type: 'trigger';
+  req: number;
+  /** The engine's own id for the device, as its `device` line gives it. */
+  id: number;
+  side: (typeof TRIGGER_SIDES)[number];
+  effect: string;
+}
+
 /** What a page may send, through ENGINE_SEND. */
-export type PageCommand = ClockCommand | StreamCommand | KeyboardCommand | RumbleCommand;
+export type PageCommand =
+  ClockCommand | StreamCommand | KeyboardCommand | RumbleCommand | LightCommand | TriggerCommand;
 
 /** What only the host writes. */
 export type HostCommand = AttachCommand | DetachCommand;

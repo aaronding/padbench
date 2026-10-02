@@ -37,7 +37,7 @@
   const named = getNamedControls();
   const names = new PadNames();
   setPadNames(names);
-  const writes = new PadWrites(getWebHid());
+  const writes = new PadWrites(getWebHid(), getEngine());
   setPadWrites(writes);
 
   onMount(() => {

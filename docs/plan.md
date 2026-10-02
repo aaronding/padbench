@@ -989,16 +989,17 @@ same TypeScript objects directly.
 - **`keyboard`** in answer to every `keyboard` command the engine carries out, attached or not,
   saying whether capture is on (see Keyboard source).
 - **Commands** on stdin: `attach`, `detach`, `clock`, `stream` (full or thinned), `rumble`, `light`
-  (see Light test), `replay` (by engine time, not by a remembered `seq`), `keyboard` and `enhanced`
-  (the opt-in Bluetooth Sony full mode). A command with a `req` number gets exactly one answer
-  carrying it: `ack {req, ok, code}`, with one list of reason codes shared by TypeScript and C#,
-  except that an accepted `attach` is answered by its snapshot and an accepted `clock` by a `clock`
-  line with the engine's time. A rejected command whose `req` cannot be read gets a `log` line with
-  the code instead. The page can send only the contract's page commands (`clock`, `stream`,
-  `keyboard` and `rumble` now; `light`, `replay` and `enhanced` later), through the host's
-  `engine_send`, which parses each into a closed enum and writes that, never the page's string. An
-  accepted `stream` sends the device's pending batch, then its `device` line with the new stream,
-  then the `ack`; an accepted `keyboard` is answered as Keyboard source says.
+  (see Light test), `trigger` (see Trigger test), `replay` (by engine time, not by a remembered
+  `seq`), `keyboard` and `enhanced` (the opt-in Bluetooth Sony full mode). A command with a `req`
+  number gets exactly one answer carrying it: `ack {req, ok, code}`, with one list of reason codes
+  shared by TypeScript and C#, except that an accepted `attach` is answered by its snapshot and an
+  accepted `clock` by a `clock` line with the engine's time. A rejected command whose `req` cannot
+  be read gets a `log` line with the code instead. The page can send only the contract's page
+  commands (`clock`, `stream`, `keyboard`, `rumble`, `light` and `trigger` now; `replay` and
+  `enhanced` later), through the host's `engine_send`, which parses each into a closed enum and
+  writes that, never the page's string. An accepted `stream` sends the device's pending batch, then
+  its `device` line with the new stream, then the `ack`; an accepted `keyboard` is answered as
+  Keyboard source says.
 - **`rumble`** sets a pad's two motors, `strong` and `weak` from 0 to 65535, for `durationUs`, at
   most five seconds, after which the engine stops them itself, as it does for every pad it rumbled
   when it exits. It is acked once the engine has set an XInput pad's motors, or handed a HID pad's
@@ -1007,18 +1008,27 @@ same TypeScript objects directly.
   `after_switch` for a Bluetooth Sony pad in its reduced mode, which the write switches (see Known
   limits to design around); or `none`, as when it is absent. The engine writes rumble itself
   rather than through SDL, which would open the pad a second time: `XInputSetState` for XInput
-  pads, and for a HID pad whose output report it knows, a DualSense for now, that report, through
-  a second handle opened for writing and a writer thread of its own, so the session never waits
-  on the pad. It reads the firmware's version from feature report 0x20 before its first write, to
-  choose the older or the newer rumble. An ack never says the pad has motors: an arcade stick in
-  XInput mode takes the write and nothing turns.
-- **`trigger`** sets the effect on one adaptive trigger, or both: `side` (`left`, `right` or
-  `both`) and the effect's eleven bytes as the pad takes them, which the UI builds (see Trigger
-  test), so the engine needs no table of effects and a new one needs no new engine. It is acked as
-  `rumble` is, once the report is handed to the pad's writer, through the same report and writer;
-  the engine sets each trigger it touched back to off when it exits. The device line's `triggers`
-  says whether the engine can, as `rumble` does: `write`, `after_switch` or `none`, `none` for
-  every pad but a DualSense for now.
+  pads, and for a HID pad whose output report it knows, a DualSense or a DualShock 4, that report,
+  through a second handle opened for writing and a writer thread of its own, so the session never
+  waits on the pad. It reads a DualSense's firmware version from feature report 0x20 before its
+  first write, to choose the older or the newer rumble. An ack never says the pad has motors: an
+  arcade stick in XInput mode takes the write and nothing turns.
+- **`light`** sets a pad's light bar, `light` as red, green and blue from 0 to 255, its player
+  lights, `players` from 0 to 31 with a bit for each from the left, or both, as the light panel
+  and the light test ask (see Light test). It writes the same output report as WebHID, with what
+  the engine set before kept as it was, through the report and the writer rumble uses, and it is
+  acked as `rumble` is, once the report is handed to the pad's writer. A DualSense's light bar is
+  handed over before the first, as through WebHID; the engine puts out each light it set when it
+  exits. The device line's `light` and `players` say whether the engine can, as `rumble` does:
+  `light` that it can for a DualSense and a DualShock 4, `players` for a DualSense alone, and both
+  `none` for every other pad for now.
+- **`trigger`** sets the effect on one adaptive trigger, or both: `side` (`left`, `right` or `both`)
+  and `effect`, the eleven bytes the pad takes, in lowercase hexadecimal as a raw report's bytes
+  are, which the UI builds (see Trigger test), so the engine needs no table of effects and a new one
+  needs no new engine. It is acked as `rumble` is, once the report is handed to the pad's writer,
+  through the same report and writer; the engine sets each trigger it touched back to off when it
+  exits. The device line's `triggers` says whether the engine can, as `rumble` does: `write`,
+  `after_switch` or `none`, `none` for every pad but a DualSense for now.
 - **Replay buffers:** every button change (plus stick-direction changes and trigger threshold
   crossings) for the whole session, up
   to a byte cap, so a tray session's SF6 check is not limited to its last minute; and 60 seconds
@@ -1030,15 +1040,15 @@ same TypeScript objects directly.
   drop thinned rows, never button changes, and send `gap`; until they come with tray mode, the
   thin slice's queue is unbounded, and the host reads stdout on a thread of its own. The engine
   caps command lines at 4,096 bytes on stdin and rejects unknown commands and fields.
-- **Versions:** within a major version, lines only gain new message types and new optional
-  fields, which an older UI skips. Anything else is a new major, including a new value in any
-  closed list, such as a reason code or a control id. The UI and the engine ship together in the
-  app, so that costs nothing there. The protocol is at 0.8: the device line gained `triggers`, and
-  the `trigger` command is one an older engine rejects as unknown. At 0.7 the items in `hid`'s
-  collections became a new optional field, which a UI that speaks 0.6 skips. At 0.6 the device
-  line gained `rumble`, and the `rumble` command, like `keyboard` at 0.5, is one an older engine
-  rejects as unknown. The keys a command may name are a closed list the engine reads, not one it
-  writes, so a key added later needs only an engine that knows it.
+- **Versions:** within a major version, lines only gain new message types and new optional fields,
+  which an older UI skips. Anything else is a new major, including a new value in any closed list,
+  such as a reason code or a control id. The UI and the engine ship together in the app, so that
+  costs nothing there. The protocol is at 0.8: the device line gained `light`, `players` and
+  `triggers`, and the `light` and `trigger` commands are ones an older engine rejects as unknown. At
+  0.7 the items in `hid`'s collections became a new optional field, which a UI that speaks 0.6
+  skips. At 0.6 the device line gained `rumble`, and the `rumble` command, like `keyboard` at 0.5,
+  is one an older engine rejects as unknown. The keys a command may name are a closed list the
+  engine reads, not one it writes, so a key added later needs only an engine that knows it.
 
 ### Multi-mode boards
 
@@ -1449,8 +1459,8 @@ sets them, and nothing reads them back. So padbench does not claim to read a lig
 shows which lights a pad has, and offers an opt-in test that sets them while the user looks.
 
 - **What a pad has:** the device panel says whether a pad has an RGB light (DualSense, DualShock 4)
-  and player lights (DualSense, Switch Pro), from SDL3's capability properties in the app, and from
-  the model in WebHID, whose capabilities say which it can set. For XInput pads it shows the player
+  and player lights (DualSense, Switch Pro), from the engine's device line in the app and the model
+  in WebHID, whose capabilities say which each can set. For XInput pads it shows the player
   number (1 to 4), which is the quarter an Xbox 360 pad's ring lights.
 - **The test:** a button per light, never automatic. The RGB light steps through red, green, blue
   and white, a second each; the player lights count up from one to five. Each then asks whether
@@ -1460,7 +1470,8 @@ shows which lights a pad has, and offers an opt-in test that sets them while the
   which Light in the pad tools opens, also sets the RGB light to a colour the player picks, as the
   picker moves, and each player light on or off, held until the player puts it out or leaves:
   closes the panel, chooses another pad, or hides or closes the page. Then it is put back as the
-  test is, and so it is when the pad goes or WebHID stops, as far as the pad still listens.
+  test is, and so it is when the pad goes, WebHID stops or the engine exits, as far as the pad
+  still listens.
 - **The drawing shows what padbench set:** a DualSense's or a DualShock 4's light bar is drawn in
   the colour the test or the player last set, and its player lights in their pattern, and both
   unlit while padbench has set nothing, since the pad never says what they show (see Controller
@@ -1469,13 +1480,12 @@ shows which lights a pad has, and offers an opt-in test that sets them while the
   PS4 mode, take the same output report, and whether their own lights follow it is up to their
   firmware. They are offered the test like the pad they present as, and the player's answer says
   whether the lights followed.
-- **Where:** in the app through the engine's `light` command, which calls SDL's LED functions; on
-  the website only in WebHID, which writes the pad's output report. Chrome's Gamepad
-  API has no lights.
-- **Put back afterwards:** SDL starts with the player and home lights off (see Read-only unless
-  asked). The test restores that state when it ends, and when the page or the engine goes away
-  mid-test, the engine's exit path turns the lights off. Through WebHID, which cannot know what a
-  pad showed before, putting back puts the light bar and the player lights out.
+- **Where:** in the app through the engine's `light` command, and on the website only in WebHID;
+  each writes the pad's output report, the same bytes (see Engine messages). Chrome's Gamepad API
+  has no lights.
+- **Put back afterwards:** neither WebHID nor the engine can know what a pad showed before, so
+  putting back puts the light bar and the player lights out; the engine also puts out each light
+  it set as it exits, should the page not have, as when the page goes away mid-test.
 - **What each pad's report takes:** a DualSense's light bar is handed over before the first light
   padbench sets, by a report of its own that fades out the colour the pad keeps after connecting
   over Bluetooth, as Linux does. A DualShock 4's report sets its motors and its light bar
@@ -1536,7 +1546,8 @@ shows it.
 | **Linux** | evdev for kernel-driven pads and keyboards, with kernel timestamps. hidraw for raw reports, which needs a udev rule | Later |
 | **iOS, Android** | No app. The website covers them through the Gamepad API | — |
 
-Rumble is the engine's own too (see Engine messages), not SDL's.
+Rumble, the lights and the trigger effects are the engine's own too (see Engine messages), not
+SDL's.
 
 SDL3 wraps most of these and is used for device discovery and the identity facts model matching
 needs. For HID pads the engine's own reader produces the stream, because it has the per-report
@@ -2827,7 +2838,10 @@ DualSense. See WebHID: opt-in, pad by pad.
       `shared/fixtures/hid/`, with its connection, battery and motion as its reports carry them.
       The DualShock 4's Bluetooth reports, reduced and full, wait for a genuine pad: until one is
       on hand, reports built from its layout check them.
-- [ ] The light test through WebHID (see Light test), and the light panel's own colour.
+- [ ] The light test (see Light test) and the light panel's own colour, written through WebHID,
+      and through the engine's `light` command at protocol 0.8, both checked against the same
+      `shared/fixtures/hid/` bytes; put out on every way out; seen on a DualSense and a DualShock 4
+      in Chrome and the app.
 - [ ] The DualSense and the DualShock 4 drawn as themselves (see Controller drawings), reviewed
       in light and dark, pressed and at rest, and at phone width, with no Layout in their pad
       tools; and the PlayStation stage (see The stage), with its trigger columns and light panel
@@ -3030,9 +3044,9 @@ fallback where there is one.
 - [ ] Old pads recognised but not read (see Known limits): the engine lists the connected USB
       devices by id (through SetupAPI on Windows) and reports these, and the page names each one
       and says it is not supported.
-- [ ] `light` (the light test, with the lights put back afterwards) and `enhanced`, with the
-      Bluetooth Sony warning; and the motion calibration, read with `enhanced` over Bluetooth
-      and on opening over USB, sent with `calibrated` (see Engine messages).
+- [ ] `enhanced`, with the Bluetooth Sony warning; and the motion calibration, read with
+      `enhanced` over Bluetooth and on opening over USB, sent with `calibrated` (see Engine
+      messages).
 - [ ] GameInput: does Windows' built-in copy work without `GameInputRedist.msi`, and does it give
       Xbox pads a true rate? If not, the Known limits wording stands.
 - [ ] Tray mode: `attach` on reopen, backfill through `replay`, the replay buffers and bounded

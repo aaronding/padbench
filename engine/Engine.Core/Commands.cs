@@ -12,6 +12,8 @@ namespace Engine.Core;
 [JsonDerivedType(typeof(StreamCommand), "stream")]
 [JsonDerivedType(typeof(KeyboardCommand), "keyboard")]
 [JsonDerivedType(typeof(RumbleCommand), "rumble")]
+[JsonDerivedType(typeof(LightCommand), "light")]
+[JsonDerivedType(typeof(TriggerCommand), "trigger")]
 public abstract record EngineCommand;
 
 /// <summary>Start sending to a new page: hello, a device line per device, then the ack.</summary>
@@ -68,4 +70,51 @@ public sealed record RumbleCommand : EngineCommand
     public required ushort Weak { get; init; }
 
     public required long DurationUs { get; init; }
+}
+
+/// <summary>
+/// Sets one device's light bar, its player lights, or both, until set again: <c>light</c> its
+/// red, green and blue, each from 0 to 255, and <c>players</c> from 0 to 31, a bit for each from
+/// the left. <see cref="CommandParser"/> accepts only a command that sets at least one, each
+/// within its range.
+/// </summary>
+public sealed record LightCommand : EngineCommand
+{
+    public required uint Req { get; init; }
+
+    public required long Id { get; init; }
+
+    public int[]? Light { get; init; }
+
+    public int? Players { get; init; }
+}
+
+/// <summary>
+/// Sets the effect on one device's left trigger, its right, or both, until set again: the
+/// eleven bytes the pad takes, which the UI builds, in lowercase hexadecimal.
+/// <see cref="CommandParser"/> accepts only eleven bytes written so.
+/// </summary>
+public sealed record TriggerCommand : EngineCommand
+{
+    public required uint Req { get; init; }
+
+    public required long Id { get; init; }
+
+    public required TriggerSide Side { get; init; }
+
+    public required string Effect { get; init; }
+}
+
+/// <summary>Which adaptive trigger a trigger command sets.</summary>
+[JsonConverter(typeof(WireEnumConverter<TriggerSide>))]
+public enum TriggerSide
+{
+    [JsonStringEnumMemberName("left")]
+    Left,
+
+    [JsonStringEnumMemberName("right")]
+    Right,
+
+    [JsonStringEnumMemberName("both")]
+    Both,
 }

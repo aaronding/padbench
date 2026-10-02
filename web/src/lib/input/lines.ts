@@ -391,7 +391,8 @@ export class LineParser {
         reject('bad_field', `${extra} is declared only when caps.${extra} is read`);
       }
     }
-    optional(caps, 'rumble', (v, name) => oneOf(v, WRITE_SUPPORT, `caps.${name}`));
+    for (const write of WRITES)
+      optional(caps, write, (v, name) => oneOf(v, WRITE_SUPPORT, `caps.${name}`));
 
     const state = object(value.state, 'state');
     const held = array(state.held, 'state.held');
@@ -576,6 +577,8 @@ export class LineParser {
 }
 
 const EXTRAS = ['touch', 'motion', 'battery'] as const;
+/** What a source may say it can write to a device. */
+const WRITES = ['rumble', 'light', 'players', 'triggers'] as const;
 
 /** A number of something a device declares, such as a touch surface's contacts: from 1. */
 const size = (value: unknown, name: string) => integer(value, name, 1);

@@ -15,7 +15,7 @@ public sealed class RumbleTests
     private readonly FakeRumble _rumble = new();
     private readonly EngineSession _session;
 
-    public RumbleTests() => _session = new EngineSession(_output, _clock, "5e55", "1.2.3", rumble: _rumble);
+    public RumbleTests() => _session = new EngineSession(_output, _clock, "5e55", "1.2.3", outputs: _rumble);
 
     private static DeviceDescription Pad(WriteSupport? rumble) => new()
     {
@@ -188,7 +188,7 @@ public sealed class RumbleTests
 
         _clock.Now = 5_000_000;
         _session.Tick();
-        _session.StopRumbling();
+        _session.PutBack();
         Expect.Strings(_rumble.Pad(id).Set.Select(Motors), "100 100", "0 0");
     }
 
@@ -238,14 +238,14 @@ public sealed class RumbleTests
         }
 
         Command($$"""{"type":"rumble","req":3,"id":{{stopped}},"strong":0,"weak":0,"durationUs":1}""");
-        _session.StopRumbling();
+        _session.PutBack();
         Expect.Strings(_rumble.Pad(first).Set.Select(Motors), "100 100", "0 0");
         Expect.Strings(_rumble.Pad(second).Set.Select(Motors), "100 100", "0 0");
         Expect.Strings(_rumble.Pad(stopped).Set.Select(Motors), "100 100", "0 0");
 
         _clock.Now = 10_000_000;
         _session.Tick();
-        _session.StopRumbling();
+        _session.PutBack();
         Assert.HasCount(2, _rumble.Pad(first).Set);
     }
 
@@ -264,7 +264,7 @@ public sealed class RumbleTests
         target.Failure = null;
         _clock.Now = 3_000;
         _session.Tick();
-        _session.StopRumbling();
+        _session.PutBack();
         Expect.Strings(target.Set.Select(Motors), "100 100");
         Assert.IsEmpty(_output.Take());
     }
@@ -279,7 +279,7 @@ public sealed class RumbleTests
 
     /// <summary>Finds a pad behind every id: the one the test gave it, or a new one on first
     /// asking.</summary>
-    private sealed class FakeRumble : IRumble
+    private sealed class FakeRumble : IPadOutputs
     {
         public Dictionary<long, FakeTarget> Found { get; } = [];
 
@@ -294,18 +294,18 @@ public sealed class RumbleTests
             return target;
         }
 
-        public IRumbleTarget? Find(long id) => Pad(id);
+        public IPadOutput? Find(long id) => Pad(id);
     }
 
     /// <summary>A pad's motors: every setting that took, in order, and a reason to refuse the next
     /// while <see cref="Failure"/> is set.</summary>
-    private sealed class FakeTarget : IRumbleTarget
+    private sealed class FakeTarget : IPadOutput
     {
         public string? Failure { get; set; }
 
         public List<(ushort Strong, ushort Weak)> Set { get; } = [];
 
-        public bool TrySet(ushort strong, ushort weak, [NotNullWhen(false)] out string? failure)
+        public bool TrySetMotors(ushort strong, ushort weak, [NotNullWhen(false)] out string? failure)
         {
             failure = Failure;
             if (failure is not null)

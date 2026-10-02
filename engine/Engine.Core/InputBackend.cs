@@ -127,7 +127,7 @@ public interface IBackendSink
 /// disposed in turn. The first paces the loop; the others read on threads of their own and wake it
 /// when input arrives. A device is rumbled through the backend that reads it.
 /// </summary>
-public sealed class CompositeBackend(params IInputBackend[] backends) : IInputBackend, IRumble
+public sealed class CompositeBackend(params IInputBackend[] backends) : IInputBackend, IPadOutputs
 {
     public void WaitForPoll(WaitHandle wake) => backends[0].WaitForPoll(wake);
 
@@ -147,11 +147,11 @@ public sealed class CompositeBackend(params IInputBackend[] backends) : IInputBa
         }
     }
 
-    public IRumbleTarget? Find(long id)
+    public IPadOutput? Find(long id)
     {
         foreach (IInputBackend backend in backends)
         {
-            if (backend is IRumble rumble && rumble.Find(id) is { } target)
+            if (backend is IPadOutputs rumble && rumble.Find(id) is { } target)
             {
                 return target;
             }

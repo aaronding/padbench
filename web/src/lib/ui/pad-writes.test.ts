@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DeviceInfo, WriteSupport } from '$lib/input/contract';
+import type { EngineSource } from '$lib/input/engine';
 import { TRIGGER_OFF } from '$lib/input/hid/formats';
 import type { SwitchResult } from '$lib/input/hid/reader';
 import type { WebHidSource } from '$lib/input/webhid';
@@ -20,6 +21,12 @@ function fakeWebHid() {
       new Promise((answer) => asked.push({ kind, device, what, answer }));
   const source = { setLights: write('lights'), setTriggers: write('triggers') };
   return { source: source as unknown as WebHidSource, asked };
+}
+
+/** The engine's source, which writes as WebHID's does. */
+function fakeEngine() {
+  const { source, asked } = fakeWebHid();
+  return { source: source as unknown as EngineSource, asked };
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -125,11 +132,39 @@ describe('PadWrites', () => {
     expect(asked).toEqual([]);
   });
 
-  it('sets nothing through a source that cannot: the Gamepad API, and the app for now', () => {
+  it('sets nothing through a source that cannot, the Gamepad API, or on a pad that cannot', () => {
     const writes = new PadWrites(fakeWebHid().source);
     expect(writes.support(pad('write', 'gamepad'), 'light')).toBe('none');
-    expect(writes.support(pad('write', 'engine'), 'triggers')).toBe('none');
     expect(writes.support(pad('none'), 'players')).toBe('none');
+    // Nor through the engine where there is none to write through, as in a browser.
+    expect(writes.support(pad('write', 'engine'), 'triggers')).toBe('none');
+  });
+
+  it("writes an engine pad's lights and triggers through the engine, as its capabilities say", async () => {
+    const webhid = fakeWebHid();
+    const engine = fakeEngine();
+    const writes = new PadWrites(webhid.source, engine.source);
+    const info = pad('write', 'engine');
+    expect(writes.support(info, 'light')).toBe('write');
+    expect(writes.support(pad('after_switch', 'engine'), 'triggers')).toBe('after_switch');
+    expect(writes.support(pad('none', 'engine'), 'players')).toBe('none');
+    writes.setLights(info, { players: 4 });
+    writes.setEffect(info, 'left', DEFAULT_EFFECTS.feedback);
+    const asked = () => engine.asked.map(({ kind, device, what }) => [kind, device, what]);
+    expect(asked()).toEqual([
+      ['lights', info.id, { players: 4 }],
+      ['triggers', info.id, { left: triggerEffect(DEFAULT_EFFECTS.feedback) }]
+    ]);
+    for (const write of engine.asked) write.answer(true);
+    await settle();
+    expect(writes.failed).toBeUndefined();
+    // And puts them back through it.
+    writes.putBackAll();
+    expect(asked().slice(2)).toEqual([
+      ['lights', info.id, { players: 0 }],
+      ['triggers', info.id, { left: TRIGGER_OFF }]
+    ]);
+    expect(webhid.asked).toEqual([]);
   });
 
   it('keeps how the player answered each light’s test', () => {
@@ -153,10 +188,12 @@ describe('PadWrites, the switch to the full report', () => {
   });
 
   it('offers it only for a pad WebHID reads in its reduced report', () => {
-    const writes = new PadWrites(fakeWebHid().source);
+    const writes = new PadWrites(fakeWebHid().source, fakeEngine().source);
     expect(writes.support(reduced(pad()), 'full')).toBe('after_switch');
     expect(writes.support(pad(), 'full')).toBe('none');
     expect(writes.support(reduced(pad('write', 'gamepad')), 'full')).toBe('none');
+    // The engine's switch comes later.
+    expect(writes.support(reduced(pad('write', 'engine')), 'full')).toBe('none');
   });
 
   it('holds it for the warning, then keeps how it went', async () => {
