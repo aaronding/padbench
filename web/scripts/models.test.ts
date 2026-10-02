@@ -228,7 +228,11 @@ describe('build', () => {
       '10c4:82c0': { copied: true, name: null },
       '0f0d:00ed': { layout: 'arcade' },
       '0f0d:011c': { layout: null, family: null },
-      '0f0d:0092': { copied: true }
+      '0f0d:0092': { copied: true },
+      '054c:09cc': {
+        copied: true,
+        controls: { hid: { map: { south: 'button1' }, repeats: ['button6'] } }
+      }
     },
     hints: [
       { pattern: 'leverless', layout: 'leverless' },
@@ -280,6 +284,11 @@ describe('build', () => {
 
   it('applies the override file, and marks copied the ids a record borrows', () => {
     expect(file.ids['0f0d:011c']).toBeUndefined();
+    // A map for every pad presenting the ids, copies included.
+    expect(file.ids['054c:09cc']).toEqual({
+      copied: true,
+      controls: { hid: { map: { south: 'button1' }, repeats: ['button6'] } }
+    });
     // A record borrows it, so SDL_GameControllerDB's name for it is not its own.
     expect(file.ids['0e6f:02a4']).toEqual({ copied: true });
     expect(file.hints).toEqual(overrides.hints);

@@ -259,9 +259,10 @@ export interface DeviceInfo {
   /** What a HID source reported of the device's report descriptor (see `HidDescription`). */
   hid?: HidDescription;
   /** Where the names of controls its source could only number came from, once the page named
-   * them (control-map.ts): its record, the person's own guided capture of it, or
-   * SDL_GameControllerDB. Never from a source itself. */
-  named?: 'record' | 'capture' | 'sdl';
+   * them (control-map.ts): its record, its ids, as for a DualShock 4's, which every pad presenting
+   * them copies, the person's own guided capture of it, or SDL_GameControllerDB. Never from a
+   * source itself. */
+  named?: 'record' | 'ids' | 'capture' | 'sdl';
   /** From a source that thins its axis rows, the engine: whether it sends them `thinned` or, as
    * the debugging details can ask, in `full`. Absent from a source that thins nothing. */
   stream?: (typeof STREAMS)[number];

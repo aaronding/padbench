@@ -28,7 +28,7 @@ function captures(): [string, CaptureFile][] {
 }
 
 /** The map that names a generic pad's controls, as the page finds it in models.json: its record's
- * for the mode its ids and name give, or failing one SDL_GameControllerDB's. */
+ * for the mode its ids and name give, its ids', or failing both SDL_GameControllerDB's. */
 function mapOf(file: CaptureFile): ControlMap | undefined {
   const models = new ModelList(
     JSON.parse(
@@ -43,7 +43,11 @@ function mapOf(file: CaptureFile): ControlMap | undefined {
   });
   const layout = genericLayout(collections);
   const sdl = recognised.listed?.sdl;
-  return recognised.identity?.controls?.hid ?? (sdl && layout ? fromSdl(sdl, layout) : undefined);
+  return (
+    recognised.identity?.controls?.hid ??
+    recognised.listed?.controls?.hid ??
+    (sdl && layout ? fromSdl(sdl, layout) : undefined)
+  );
 }
 
 it('every capture in shared/fixtures/hid decodes as it was held, in the folder for its pad', () => {
