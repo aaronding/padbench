@@ -31,7 +31,11 @@ test('an error nothing caught shows a notice that copies its details', async ({
 
   await notice.getByRole('button', { name: 'Copy details' }).click();
   await expect(notice.getByRole('button', { name: 'Copied' })).toBeVisible();
-  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  // The clipboard gives Windows' line endings back on Windows.
+  const copied = (await page.evaluate(() => navigator.clipboard.readText())).replaceAll(
+    '\r\n',
+    '\n'
+  );
   expect(copied).toMatch(/^PadBench \d+\.\d+\.\d+/);
   expect(copied).toContain('\nPage: /\n');
   expect(copied).toContain('\nTypeError: the pad went away\n');
