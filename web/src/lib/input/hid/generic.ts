@@ -1,5 +1,5 @@
 // Generic HID pads: a decoder made from a controller's own report descriptor, for any controller
-// padbench has no model decoder for (docs/plan.md, WebHID: opt-in advanced mode). It reads the
+// padbench has no model decoder for (docs/plan.md, WebHID: opt-in, pad by pad). It reads the
 // items of the device's controller collections, its gamepad, joystick or multi-axis controller,
 // as WebHID gives them, or the engine from Windows, or a capture keeps them (HidItem):
 //   - buttons: the Button page's, and the few pads put elsewhere, Generic Desktop's System Main

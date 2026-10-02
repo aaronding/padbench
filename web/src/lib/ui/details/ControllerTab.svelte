@@ -1,7 +1,7 @@
 <!--
   The Controller tab (docs/plan.md, Details panel), in order: what the pad is (Identity.svelte);
   for the keyboard, its test area and key mapping; its buttons (ButtonsTable.svelte); what it does
-  with opposite directions held together; and what advanced mode and its source measure. The
+  with opposite directions held together; and what its source measures (SourceCard.svelte). The
   pad's name on the stage opens it at what the pad is, and the Seen tile at its buttons.
 
   Opposite directions: a pad whose directions are buttons pressed apart, as a leverless board's
@@ -15,7 +15,7 @@
   import type { Controller } from '$lib/input/controllers.svelte';
   import type { LabelSet } from '$lib/model/controls';
   import { m } from '$lib/paraglide/messages.js';
-  import AdvancedMode from '../AdvancedMode.svelte';
+  import SourceCard from '../SourceCard.svelte';
   import KeyboardMode from '../KeyboardMode.svelte';
   import { getScreen } from '../screen/screen-state.svelte';
   import { outcomeText } from '../socd-text';
@@ -96,7 +96,7 @@
   </section>
 {/if}
 
-<AdvancedMode {controller} describedBy={heading} />
+<SourceCard {controller} describedBy={heading} />
 
 <style>
   @layer components {

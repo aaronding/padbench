@@ -16,8 +16,12 @@ const LISTED: Record<string, string> = {
   'padbench.keyboard': 'privacy_kept_keyboard',
   'padbench.details': 'privacy_kept_details',
   'padbench.motions': 'privacy_kept_motions',
-  'padbench.view': 'privacy_kept_view'
+  'padbench.sources': 'privacy_kept_sources'
 };
+
+/** Keys an older version kept, which the page now only removes, so /privacy has nothing to say of
+ * them. */
+const REMOVED = ['padbench.view'];
 
 describe('the items /privacy lists', () => {
   it('are every key the page keeps', () => {
@@ -32,6 +36,7 @@ describe('the items /privacy lists', () => {
         for (const [, key] of text.matchAll(/'(padbench\.[a-z]+)'/g)) keys.add(key);
       }
     }
+    for (const key of REMOVED) keys.delete(key);
     expect([...keys].sort()).toEqual(Object.keys(LISTED).sort());
 
     const dialog = readFileSync(new URL('PrivacyDialog.svelte', import.meta.url), 'utf8');

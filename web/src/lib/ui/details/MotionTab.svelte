@@ -4,7 +4,7 @@
   and the gyroscope's turning arrows, and five seconds of both as traces. Then its tilt (pitch
   and roll from gravity, which stay true, and yaw added up from the gyroscope, which drifts slowly
   until Recentre), and the gyroscope in degrees a second and the accelerometer in g. Elsewhere it
-  says why there is nothing, and links to the Advanced view where WebHID can read the pad.
+  says why there is nothing, and links to WebHID where it can read the pad.
 -->
 <script lang="ts">
   import type { Controller } from '$lib/input/controllers.svelte';
@@ -14,7 +14,7 @@
   import { hasNoMotion, motionUnits, tilt } from '$lib/model/motion';
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale } from '$lib/paraglide/runtime';
-  import { advancedOffered, chooseAdvanced } from '../advanced';
+  import { webHidOffered, chooseWebHid } from '../pad-source';
   import Pad3D from '../Pad3D.svelte';
   import { getScreen } from '../screen/screen-state.svelte';
   import MotionTraces from './MotionTraces.svelte';
@@ -97,10 +97,10 @@
 {:else}
   <p class="lead">{m.tile_motion_unread()}</p>
   <p class="note">{m.motion_unread_note()}</p>
-  {#if advancedOffered(info, controllers)}
+  {#if webHidOffered(info, controllers)}
     <p>
-      <button type="button" onclick={() => chooseAdvanced({ webhid, screen, controllers }, info)}
-        >{m.tile_use_advanced()}</button
+      <button type="button" onclick={() => chooseWebHid({ webhid, screen, controllers }, info)}
+        >{m.tile_use_webhid()}</button
       >
     </p>
   {/if}

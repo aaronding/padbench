@@ -1,7 +1,7 @@
 // The source contract: what every input source gives the UI, and the engine's wire protocol,
 // which feeds one of those sources. The UI reads what a source can measure from each device's
 // capabilities, never which source it is, except for what belongs to one source alone, such as
-// advanced mode's picker. See docs/plan.md, The source contract and Engine messages.
+// WebHID's picker. See docs/plan.md, The source contract and Engine messages.
 //
 // These types are the source of truth. The engine's C# records in engine/Engine.Core follow them,
 // the host's command enum in desktop/src follows the commands, and shared/protocol/ holds sample
@@ -214,8 +214,8 @@ export interface BatteryState {
   status: BatteryStatus;
 }
 
-/** The sources, in the order the page lists them: the Gamepad API, WebHID's advanced mode beside
- * it in Chromium browsers, the keyboard read as a controller in a browser, and the engine in the
+/** The sources, in the order the page lists them: the Gamepad API, WebHID beside it in Chromium
+ * browsers, the keyboard read as a controller in a browser, and the engine in the
  * app, which reads the keyboard itself there. */
 export const SOURCE_KINDS = ['gamepad', 'webhid', 'keyboard', 'engine'] as const;
 export type SourceKind = (typeof SOURCE_KINDS)[number];

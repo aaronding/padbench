@@ -19,7 +19,7 @@
   import { deviceLabel } from '$lib/model/labels';
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale } from '$lib/paraglide/runtime';
-  import { advancedOffered, chooseAdvanced } from '../advanced';
+  import { webHidOffered, chooseWebHid } from '../pad-source';
   import LabelledMessage from '../LabelledMessage.svelte';
   import { LABEL_MARK } from '../control-glyph';
   import { getScreen } from '../screen/screen-state.svelte';
@@ -113,10 +113,10 @@
   {#if kind === 'none'}
     <p class="lead">{m.tile_unmeasurable()}</p>
     <p class="note">{m.timing_unmeasurable()}</p>
-    {#if advancedOffered(info, controllers)}
+    {#if webHidOffered(info, controllers)}
       <p>
-        <button type="button" onclick={() => chooseAdvanced({ webhid, screen, controllers }, info)}
-          >{m.tile_use_advanced()}</button
+        <button type="button" onclick={() => chooseWebHid({ webhid, screen, controllers }, info)}
+          >{m.tile_use_webhid()}</button
         >
       </p>
     {/if}
@@ -190,10 +190,10 @@
   {#if !countsChatter(changes)}
     <p class="lead">{m.tile_unmeasurable()}</p>
     <p class="note">{m.timing_chatter_unmeasurable()}</p>
-    {#if advancedOffered(info, controllers)}
+    {#if webHidOffered(info, controllers)}
       <p>
-        <button type="button" onclick={() => chooseAdvanced({ webhid, screen, controllers }, info)}
-          >{m.tile_use_advanced()}</button
+        <button type="button" onclick={() => chooseWebHid({ webhid, screen, controllers }, info)}
+          >{m.tile_use_webhid()}</button
         >
       </p>
     {/if}

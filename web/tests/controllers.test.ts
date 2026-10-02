@@ -503,7 +503,7 @@ test('an XInput pad read through the engine shows its rate as state changes', as
   await expect(tile).toContainText('State changes, not reports');
   // XInput passes on no raw reports, and the engine's pads are not WebHID's to stop.
   await expect(card.getByText('Raw reports')).toHaveCount(0);
-  await expect(card.getByRole('button', { name: 'Stop advanced mode' })).toHaveCount(0);
+  await expect(card.getByRole('button', { name: 'Forget in WebHID' })).toHaveCount(0);
 });
 
 test("a DualSense read by the engine's HID reader shows its bus, rate and raw reports", async ({
@@ -531,7 +531,7 @@ test("a DualSense read by the engine's HID reader shows its bus, rate and raw re
   const table = card.locator('.raw-reports table');
   await expect(table.locator('caption')).toHaveText('Report 0x01: 63 bytes');
   await expect(table.locator('td').first()).toHaveText('ab');
-  await expect(card.getByRole('button', { name: 'Stop advanced mode' })).toHaveCount(0);
+  await expect(card.getByRole('button', { name: 'Forget in WebHID' })).toHaveCount(0);
 });
 
 test("the debugging details count an engine pad's samples and turn its thinning off", async ({
@@ -1265,7 +1265,7 @@ test('through the Gamepad API, chatter is not counted, and says where it can be'
   await connectGamepad(page);
   const chatter = page.locator('[data-tile="chatter"]');
   if (await page.evaluate(() => 'hid' in navigator)) {
-    await expect(chatter.getByRole('button', { name: 'Use advanced mode' })).toBeVisible();
+    await expect(chatter.getByRole('button', { name: 'Use WebHID' })).toBeVisible();
   } else {
     await expect(chatter).toContainText('Not measurable here');
   }
@@ -1286,7 +1286,7 @@ test('through the Gamepad API, chatter is not counted, and says where it can be'
     0
   );
 
-  // An Xbox pad, which advanced mode cannot read, is not measurable here in every browser.
+  // An Xbox pad, which WebHID cannot read, is not measurable here in every browser.
   const xbox = await context.newPage();
   await fakeGamepads(xbox, XBOX_360);
   await connectGamepad(xbox);
@@ -1482,14 +1482,14 @@ test('the Motion tile tilts with a DualSense read by the engine, and says why it
   await expect(traces.locator('[data-gyro-range]')).not.toHaveText('±90');
 
   // Through the Gamepad API, a pad's sensors go unread: where the browser has WebHID, the tiles
-  // offer advanced mode instead; elsewhere they say so. An Xbox pad has none.
+  // offer WebHID instead; elsewhere they say so. An Xbox pad has none.
   const browser = await context.newPage();
   await fakeGamepads(browser);
   await connectGamepad(browser);
   if (await browser.evaluate(() => 'hid' in navigator)) {
     for (const tile of ['motion', 'rate']) {
       await expect(
-        browser.locator(`[data-tile="${tile}"]`).getByRole('button', { name: 'Use advanced mode' })
+        browser.locator(`[data-tile="${tile}"]`).getByRole('button', { name: 'Use WebHID' })
       ).toBeVisible();
     }
   } else {

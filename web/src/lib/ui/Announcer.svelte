@@ -40,8 +40,8 @@
         const shown = title(name, xinput, number, number > 1, keyboard);
         if (source === 'webhid') {
           return announcement.kind === 'connected'
-            ? m.controller_connected_advanced({ name: shown })
-            : m.controller_disconnected_advanced({ name: shown });
+            ? m.controller_connected_webhid({ name: shown })
+            : m.controller_disconnected_webhid({ name: shown });
         }
         return announcement.kind === 'connected'
           ? m.controller_connected({ name: shown })

@@ -44,7 +44,7 @@
    * pad shown. */
   const hidden = $derived.by(() => {
     let latest: { from: Micros; to: Micros; cause: 'hidden' | 'unfocused' } | undefined;
-    const shown = screen.all ? screen.shownOf(controllers.devices) : chosen ? [chosen] : [];
+    const shown = screen.all ? screen.shownOf(controllers) : chosen ? [chosen] : [];
     for (const controller of shown) {
       const { hidden } = controller;
       if (hidden && (!latest || hidden.to > latest.to)) latest = hidden;

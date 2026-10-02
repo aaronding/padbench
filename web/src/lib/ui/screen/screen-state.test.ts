@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { DeviceInfo, DeviceState } from '$lib/input/contract';
-import { Controller } from '$lib/input/controllers.svelte';
+import { Controller, Controllers } from '$lib/input/controllers.svelte';
 import { ModelList, NONE } from '$lib/model/models';
-import { DRAWN_KEY, QUIET_US, Screen, VIEW_KEY, readChoices } from './screen-state.svelte';
+import {
+  DRAWN_KEY,
+  QUIET_US,
+  SOURCES_KEY,
+  Screen,
+  readChoices,
+  readSources
+} from './screen-state.svelte';
 
 function device(id: string, extra: Partial<DeviceInfo> = {}): Controller {
   const info: DeviceInfo = {
@@ -45,7 +52,8 @@ function memory(entries: Record<string, string> = {}) {
   return {
     map,
     getItem: (key: string) => map.get(key) ?? null,
-    setItem: (key: string, value: string) => void map.set(key, value)
+    setItem: (key: string, value: string) => void map.set(key, value),
+    removeItem: (key: string) => void map.delete(key)
   };
 }
 
@@ -88,7 +96,7 @@ describe('Screen, following input', () => {
     expect(screen.all).toBe(true);
   });
 
-  it('takes no input from a controller the view does not show', () => {
+  it('takes no input from a controller not shown', () => {
     const screen = new Screen();
     const a = device('a');
     const hid = device('webhid:0', { source: 'webhid' });
@@ -112,40 +120,73 @@ describe('Screen, following input', () => {
   });
 });
 
-describe('Screen, the view', () => {
-  it('shows WebHID’s pads in Advanced and every other source’s in Standard', () => {
+describe('Screen, each pad’s source', () => {
+  const state: DeviceState = { t: 0, held: [], axes: [], changeCount: 0 };
+  /** A DualSense through each source, and the keyboard. */
+  function readings(): Controllers {
+    const controllers = new Controllers();
+    const pad = { key: '054c:0ce6', vendor: 0x054c, product: 0x0ce6 };
+    for (const c of [
+      device('gamepad:0', pad),
+      device('webhid:0', { ...pad, source: 'webhid' }),
+      device('keyboard:1', { source: 'keyboard', keyboard: true, key: 'keyboard' })
+    ]) {
+      controllers.connected(c.info, state);
+    }
+    return controllers;
+  }
+  const ids = (shown: readonly Controller[]) => shown.map((c) => c.info.id);
+
+  it('shows a pad both read once, through WebHID until the Gamepad API is chosen', () => {
+    const controllers = readings();
     const screen = new Screen();
-    const pad = device('gamepad:0');
-    const keyboard = device('keyboard:1', { source: 'keyboard', keyboard: true, key: 'keyboard' });
-    const hid = device('webhid:0', { source: 'webhid' });
-    expect(screen.shownOf([pad, hid, keyboard])).toEqual([pad, keyboard]);
-    screen.setView('advanced', memory());
-    expect(screen.shownOf([pad, hid, keyboard])).toEqual([hid]);
+    expect(ids(screen.shownOf(controllers))).toEqual(['webhid:0', 'keyboard:1']);
+    screen.setSource({ key: '054c:0ce6' }, 'gamepad', memory());
+    expect(ids(screen.shownOf(controllers))).toEqual(['gamepad:0', 'keyboard:1']);
   });
 
-  it('is remembered in this browser', () => {
-    const storage = memory();
-    const screen = new Screen();
-    screen.setView('advanced', storage);
-    expect(storage.map.get(VIEW_KEY)).toBe('advanced');
+  it('shows a WebHID reading alone where the Gamepad API does not read the pad', () => {
+    const controllers = new Controllers();
+    controllers.connected(
+      device('webhid:0', { source: 'webhid', vendor: 1, product: 2 }).info,
+      state
+    );
+    expect(ids(new Screen().shownOf(controllers))).toEqual(['webhid:0']);
+  });
+
+  it('holds back a WebHID reading until its Gamepad API reading is linked to it', () => {
+    const controllers = readings();
+    const pad = { key: '054c:0ce6', vendor: 0x054c, product: 0x0ce6 };
+    controllers.connected(device('gamepad:1', pad).info, state);
+    controllers.connected(device('webhid:1', { ...pad, source: 'webhid' }).info, state);
+    expect(ids(new Screen().shownOf(controllers))).toEqual(['webhid:0', 'keyboard:1', 'gamepad:1']);
+  });
+
+  it('is remembered per device key in this browser, and forgets the old view', () => {
+    const storage = memory({ 'padbench.view': 'advanced' });
+    new Screen().setSource({ key: '054c:0ce6' }, 'gamepad', storage);
+    expect(JSON.parse(storage.map.get(SOURCES_KEY) ?? '')).toEqual({ '054c:0ce6': 'gamepad' });
     const again = new Screen();
     again.restore(storage);
-    expect(again.view).toBe('advanced');
-    expect(new Screen().view).toBe('standard');
+    expect(again.sourceOf({ key: '054c:0ce6' })).toBe('gamepad');
+    expect(again.sourceOf({ key: '057e:2009' })).toBe('webhid');
+    expect(storage.map.has('padbench.view')).toBe(false);
+    expect(readSources('{"a":"gamepad","b":"advanced","c":3}')).toEqual({ a: 'gamepad' });
   });
 
-  it('chooses within the view it switches to, and ends All there with fewer than two', () => {
+  it('chooses the pad through the source it switches to', () => {
+    const controllers = readings();
     const screen = new Screen();
-    const [a, b] = [device('gamepad:0'), device('gamepad:1')];
-    const hid = device('webhid:0', { source: 'webhid' });
-    const all = [a, b, hid];
-    screen.sync(all, screen.shownOf(all));
-    screen.choose('gamepad:1');
-    screen.showAll();
-    screen.setView('advanced', memory());
-    screen.sync(all, screen.shownOf(all));
+    const linkOf = (c: Controller) => controllers.linkOf(c);
+    // A keyboard just switched on is chosen first; the pad is chosen by hand.
+    screen.sync(controllers.devices, screen.shownOf(controllers), linkOf);
+    screen.choose('webhid:0');
+    screen.setSource({ key: '054c:0ce6' }, 'gamepad', memory());
+    screen.sync(controllers.devices, screen.shownOf(controllers), linkOf);
+    expect(screen.chosen).toBe('gamepad:0');
+    screen.setSource({ key: '054c:0ce6' }, 'webhid', memory());
+    screen.sync(controllers.devices, screen.shownOf(controllers), linkOf);
     expect(screen.chosen).toBe('webhid:0');
-    expect(screen.all).toBe(false);
   });
 });
 

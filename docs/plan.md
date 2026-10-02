@@ -2845,7 +2845,7 @@ keeps up with every step, tested locally and not released.
       which the pad's name and the Seen tile open at their parts; the details' tabs as icons over
       their names, the icons alone where the names have no room; and a narrow Motion tile that keeps
       the turning pad over the angles (see Details panel and Tiles).
-- [ ] **The source chosen pad by pad,** in place of the Standard and Advanced views (see WebHID:
+- [x] **The source chosen pad by pad,** in place of the Standard and Advanced views (see WebHID:
       opt-in, pad by pad): "Gamepad API | WebHID" in each pad's tools, remembered per device key;
       a pad's two readings linked by ids, or by a press through both within 50 ms where two pads
       share them, so each pad shows once; the picker from WebHID on a pad, for its model, and "+"

@@ -63,7 +63,7 @@ test("/privacy says what the website keeps and how to erase it, and nothing of t
   for (const text of [
     'the same file for every visitor',
     'Choosing Auto erases it.',
-    'The controllers you allowed in advanced mode',
+    'The controllers you allowed through WebHID',
     "Clearing this site's data in your browser erases all of it."
   ]) {
     expect(html).toContain(text);
@@ -91,7 +91,7 @@ test("in the app, Privacy says what the app keeps and how to erase it, and nothi
   await expect(privacy).toContainText('Delete the application data');
   await expect(privacy).toContainText("Microsoft's WebView2");
   await expect(privacy).not.toContainText('Cloudflare');
-  await expect(privacy).not.toContainText('advanced mode');
+  await expect(privacy).not.toContainText('WebHID');
 });
 
 test('Feedback opens on a shallow route: the address stays, and Back closes it', async ({

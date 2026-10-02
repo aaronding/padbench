@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
-// Advanced mode: WebHID beside the Gamepad API, its pads in the Advanced view and the rest in the
-// Standard one. One test uses Chromium's own WebHID, with no device, to check the worker loads
+// WebHID beside the Gamepad API, chosen pad by pad: each pad shows once, through the source chosen
+// for it, its two readings linked by their ids or by a press seen through both. One test uses Chromium's own WebHID, with no device, to check the worker loads
 // from the built site and reads there. The others fake WebHID in the page, with devices that send
 // reports when the test says, and take workers away, since a worker would see the browser's real
 // WebHID rather than the fake: the page then reads with the same code, as it does in a browser
@@ -293,11 +293,17 @@ function fakeHid(page: Page) {
   };
 }
 
-/** Standard or Advanced, in the top bar. */
-function view(page: Page, name: 'Standard' | 'Advanced') {
+/** A pad's source, in its pad tools: the Gamepad API or WebHID. */
+function source(page: Page, name: 'Gamepad API' | 'WebHID') {
   return page
-    .getByRole('group', { name: 'Controllers shown' })
+    .locator('#stage .pad-tools')
+    .getByRole('group', { name: 'Read through' })
     .getByRole('button', { name, exact: true });
+}
+
+/** "+", after the controller tabs, which adds a controller through WebHID. */
+function add(page: Page) {
+  return page.getByRole('banner').getByRole('button', { name: 'Add a controller through WebHID…' });
 }
 
 /** The filters for any controller: decoded models by their ids, and the controller usages. */
@@ -307,6 +313,9 @@ const ANY = [
   { usagePage: 1, usage: 5 },
   { usagePage: 1, usage: 8 }
 ];
+
+/** The filters for the DualSense's model alone. */
+const MODEL = [{ vendorId: 0x054c, productId: 0x0ce6 }];
 
 /** The status bar, which carries every source's status as a data attribute. */
 function status(page: Page) {
@@ -329,17 +338,17 @@ function reading(page: Page, via: 'Gamepad API' | 'WebHID') {
   return page.getByRole('heading', { name: `${DUALSENSE}, through ${source}`, exact: true });
 }
 
-/** A controller's tab, read through advanced mode or not, by the full name in its tooltip. Tabs
- * show only while more than one controller does. */
+/** A controller's tab, read through WebHID or not, by the full name in its tooltip. Tabs show
+ * only while more than one controller does. */
 function tab(page: Page, name: string, via: 'Gamepad API' | 'WebHID') {
   const tabs = page.getByRole('navigation', { name: 'Controllers' }).getByRole('button');
-  const advanced = 'read in advanced mode';
+  const webhid = 'read through WebHID';
   return (
-    via === 'WebHID' ? tabs.filter({ hasText: advanced }) : tabs.filter({ hasNotText: advanced })
+    via === 'WebHID' ? tabs.filter({ hasText: webhid }) : tabs.filter({ hasNotText: webhid })
   ).and(page.locator(`[title^="${name}"]`));
 }
 
-test('advanced mode is offered where the browser has WebHID, and reads in a worker', async ({
+test('WebHID is offered where the browser has it, and reads in a worker', async ({
   page,
   browserName
 }) => {
@@ -358,39 +367,41 @@ test('advanced mode is offered where the browser has WebHID, and reads in a work
   });
   await page.goto('/');
   await expect(status(page)).toHaveAttribute('data-webhid', 'live');
-  // Advanced opens the browser's picker here, so it promises no dialog.
-  await expect(view(page, 'Advanced')).toBeVisible();
-  await expect(view(page, 'Advanced')).not.toHaveAttribute('aria-haspopup');
-  await expect(view(page, 'Standard')).toHaveAttribute('aria-pressed', 'true');
+  // "+" opens the browser's picker here, so it promises no dialog.
+  await expect(add(page)).toBeVisible();
+  await expect(add(page)).not.toHaveAttribute('aria-haspopup');
   const heard = await page.evaluate(() => (window as unknown as { heard: string[] }).heard);
   expect(heard).toEqual(['status', 'status']);
 });
 
-test('where the browser has no WebHID, Advanced says what it measures and where it runs', async ({
+test('where the browser has no WebHID, WebHID on a pad says what it measures and where it runs', async ({
   page
 }) => {
+  await fakeWebHid(page);
   await page.addInitScript(() => {
     delete (Navigator.prototype as { hid?: unknown }).hid;
   });
   await page.goto('/');
   await expect(status(page)).toHaveAttribute('data-gamepad', 'live');
   await expect(status(page)).not.toHaveAttribute('data-webhid');
-  await expect(page.getByRole('button', { name: /advanced mode/ })).toHaveCount(0);
+  await expect(add(page)).toHaveCount(0);
+  await expect(page.locator('[data-add-hint]')).toHaveCount(0);
+  await page.evaluate(() => (window as unknown as Fakes).fakePad.connect());
 
-  const advanced = view(page, 'Advanced');
-  await expect(advanced).toHaveAttribute('aria-haspopup', 'dialog');
-  await advanced.click();
-  const dialog = page.getByRole('dialog', { name: 'Advanced mode' });
+  const webhid = source(page, 'WebHID');
+  await expect(webhid).toHaveAttribute('aria-haspopup', 'dialog');
+  await webhid.click();
+  const dialog = page.getByRole('dialog', { name: 'WebHID' });
   await expect(dialog).toContainText('The true polling rate, from every report');
   await expect(dialog).toContainText('Open PadBench in Chrome or Edge on a computer');
   await dialog.getByRole('button', { name: 'Close' }).click();
   await expect(dialog).toBeHidden();
-  // The view stays Standard.
-  await expect(view(page, 'Standard')).toHaveAttribute('aria-pressed', 'true');
-  await expect(advanced).toHaveAttribute('aria-pressed', 'false');
+  // The pad stays with the Gamepad API.
+  await expect(source(page, 'Gamepad API')).toHaveAttribute('aria-pressed', 'true');
+  await expect(webhid).toHaveAttribute('aria-pressed', 'false');
 });
 
-test('Advanced opens the picker until a pad is approved, then switches, and is remembered', async ({
+test('WebHID on a pad opens the picker for its model, then switches, and is remembered', async ({
   page
 }) => {
   await fakeWebHid(page);
@@ -398,63 +409,60 @@ test('Advanced opens the picker until a pad is approved, then switches, and is r
   await page.goto('/');
   await expect(status(page)).toHaveAttribute('data-webhid', 'live');
   await page.evaluate(() => (window as unknown as Fakes).fakePad.connect());
-  const standard = view(page, 'Standard');
-  const advanced = view(page, 'Advanced');
-  await expect(standard).toHaveAttribute('aria-pressed', 'true');
+  const gamepad = source(page, 'Gamepad API');
+  const webhid = source(page, 'WebHID');
+  await expect(gamepad).toHaveAttribute('aria-pressed', 'true');
   await expect(reading(page, 'Gamepad API')).toBeAttached();
 
-  // Nothing approved yet: Advanced opens the picker for any controller, and with it cancelled,
-  // the Standard view comes back.
+  // Not approved yet: WebHID opens the picker for this pad's model alone, and with it cancelled,
+  // the pad stays with the Gamepad API.
   await hid.cancelNext();
-  await advanced.click();
-  expect(await hid.filters()).toEqual([ANY]);
-  await expect(standard).toHaveAttribute('aria-pressed', 'true');
+  await webhid.click();
+  expect(await hid.filters()).toEqual([MODEL]);
+  await expect(gamepad).toHaveAttribute('aria-pressed', 'true');
   await expect(reading(page, 'Gamepad API')).toBeAttached();
 
-  // Approved: the Advanced view shows WebHID's pads alone. The pad with nothing padbench can read
-  // is declared as it opens, and the others on their first report.
-  await advanced.click();
-  expect(await hid.filters()).toHaveLength(2);
-  await expect(advanced).toHaveAttribute('aria-pressed', 'true');
-  await expect(card(page)).toContainText(VENDOR);
+  // Approved, it is read through WebHID once its first report declares it: one pad, so no tabs.
+  await webhid.click();
+  expect(await hid.filters()).toEqual([MODEL, MODEL]);
   await hid.report(DUALSENSE, 1, usbReport());
-  await expect(tab(page, DUALSENSE, 'WebHID')).toBeVisible();
-  await expect(tab(page, DUALSENSE, 'Gamepad API')).toHaveCount(0);
-  // Adding another lives in the Advanced view: "+" beside Standard | Advanced opens the picker at
-  // once, with its name in its tooltip.
-  const add = page
-    .getByRole('banner')
-    .getByRole('button', { name: 'Add a controller in advanced mode…' });
-  await expect(add).toHaveAttribute('title', 'Add a controller in advanced mode…');
-  const switcher = (await page.getByRole('group', { name: 'Controllers shown' }).boundingBox())!;
-  const plus = (await add.boundingBox())!;
-  expect(plus.x - (switcher.x + switcher.width)).toBeLessThan(12);
-  await add.click();
-  expect(await hid.filters()).toEqual([ANY, ANY, ANY]);
-
-  // Standard shows the Gamepad API's pad alone, with no tabs and no "+"; WebHID keeps reading, so
-  // Advanced switches back at once, with no picker.
-  await standard.click();
-  await expect(reading(page, 'Gamepad API')).toBeAttached();
+  await expect(reading(page, 'WebHID')).toBeAttached();
+  await expect(webhid).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('navigation', { name: 'Controllers' })).toHaveCount(0);
-  await expect(add).toHaveCount(0);
-  await advanced.click();
-  await expect(tab(page, DUALSENSE, 'WebHID')).toBeVisible();
-  expect(await hid.filters()).toHaveLength(3);
 
-  // Remembered on the next visit, which here finds nothing approved: the Advanced view says which
-  // pads advanced mode reads, and offers to add one.
-  await page.reload();
-  await expect(status(page)).toHaveAttribute('data-webhid', 'live');
-  await expect(advanced).toHaveAttribute('aria-pressed', 'true');
-  const empty = page.locator('[data-advanced-empty]');
-  await expect(empty).toContainText('Not Xbox pads, which WebHID cannot reach.');
-  await empty.getByRole('button', { name: 'Add a controller in advanced mode…' }).click();
-  expect(await hid.filters()).toEqual([ANY]);
-  await expect(card(page)).toContainText(VENDOR);
+  // Back to the Gamepad API, and to WebHID again: each just switches, with no picker, and the
+  // choice is kept for the pad's ids.
+  await gamepad.click();
+  await expect(reading(page, 'Gamepad API')).toBeAttached();
+  expect(await page.evaluate(() => localStorage.getItem('padbench.sources'))).toBe(
+    '{"054c:0ce6":"gamepad"}'
+  );
+  await webhid.click();
+  await expect(reading(page, 'WebHID')).toBeAttached();
+  expect(await hid.filters()).toHaveLength(2);
 });
 
-test('the Polling rate and Motion tiles link to the Advanced view, and stand out where it can read', async ({
+test('"+" adds a controller the Gamepad API does not list, as the empty stage says', async ({
+  page
+}) => {
+  await fakeWebHid(page);
+  const hid = fakeHid(page);
+  await page.goto('/');
+  await expect(status(page)).toHaveAttribute('data-webhid', 'live');
+  const hint = page.locator('[data-add-hint]');
+  await expect(hint).toHaveText(
+    "A controller the browser doesn't list can be added through WebHID, with +."
+  );
+  await expect(add(page)).toHaveAttribute('title', 'Add a controller through WebHID…');
+  await add(page).click();
+  expect(await hid.filters()).toEqual([ANY]);
+  // The pad with nothing padbench can read is declared as it opens, and shown on its own, since
+  // the Gamepad API reads no pad with its ids.
+  await expect(card(page)).toContainText(VENDOR);
+  await expect(hint).toHaveCount(0);
+});
+
+test('the Polling rate and Motion tiles link to WebHID, and stand out where it can read', async ({
   page
 }) => {
   await fakeWebHid(page);
@@ -463,27 +471,27 @@ test('the Polling rate and Motion tiles link to the Advanced view, and stand out
   await expect(status(page)).toHaveAttribute('data-gamepad', 'live');
   await page.evaluate(() => (window as unknown as Fakes).fakePad.connect());
 
-  // Through the Gamepad API, each links to the Advanced view rather than saying why it cannot,
-  // and so does Chatter, which a frame's readings cannot count. No notice on the stage says it.
+  // Through the Gamepad API, each links to WebHID rather than saying why it cannot, and so does
+  // Chatter, which a frame's readings cannot count. No notice on the stage says it.
   const rate = page.locator('[data-tile="rate"]');
   const motion = page.locator('[data-tile="motion"]');
   const chatter = page.locator('[data-tile="chatter"]');
   for (const tile of [rate, motion]) {
     await expect(tile).toHaveClass(/\bfeatured\b/);
-    await expect(tile.getByRole('button', { name: 'Use advanced mode' })).toBeVisible();
+    await expect(tile.getByRole('button', { name: 'Use WebHID' })).toBeVisible();
   }
-  await expect(chatter.getByRole('button', { name: 'Use advanced mode' })).toBeVisible();
+  await expect(chatter.getByRole('button', { name: 'Use WebHID' })).toBeVisible();
   await expect(rate).not.toContainText('Not measurable here');
   await expect(motion).not.toContainText('Not readable here');
   await expect(page.locator('[data-notice]')).toHaveCount(0);
   // Nothing approved yet, so the picker opens, for this pad's model alone.
-  await rate.getByRole('button', { name: 'Use advanced mode' }).click();
-  expect(await hid.filters()).toEqual([[{ vendorId: 0x054c, productId: 0x0ce6 }]]);
-  await expect(view(page, 'Advanced')).toHaveAttribute('aria-pressed', 'true');
+  await rate.getByRole('button', { name: 'Use WebHID' }).click();
+  expect(await hid.filters()).toEqual([MODEL]);
 
-  // Read in advanced mode, they measure, and still stand out; the others do not.
+  // Read through WebHID, they measure, and still stand out; the others do not.
   await hid.report(DUALSENSE, 1, usbReport());
   await expect(reading(page, 'WebHID')).toBeAttached();
+  await expect(source(page, 'WebHID')).toHaveAttribute('aria-pressed', 'true');
   await expect(rate).toContainText(/Hz/);
   await expect(rate).toHaveClass(/\bfeatured\b/);
   await expect(motion).toHaveClass(/\bfeatured\b/);
@@ -491,14 +499,14 @@ test('the Polling rate and Motion tiles link to the Advanced view, and stand out
   await expect(chatter).toContainText('None so far');
   await expect(chatter).not.toHaveClass(/\bfeatured\b/);
 
-  // Back in the Standard view the link stays, and now only switches.
-  await view(page, 'Standard').click();
-  await rate.getByRole('button', { name: 'Use advanced mode' }).click();
+  // Back with the Gamepad API the link stays, and now only switches.
+  await source(page, 'Gamepad API').click();
+  await rate.getByRole('button', { name: 'Use WebHID' }).click();
   await expect(reading(page, 'WebHID')).toBeAttached();
   expect(await hid.filters()).toHaveLength(1);
 });
 
-test('a DualSense read in advanced mode shows its presses, its rate and its reports', async ({
+test('a DualSense read through WebHID shows its presses, its rate and its reports', async ({
   page
 }) => {
   await fakeWebHid(page);
@@ -510,29 +518,28 @@ test('a DualSense read in advanced mode shows its presses, its rate and its repo
   // The Gamepad API leaves the DualSense's Mute out, and its Controller tab says where to read it.
   await openTab(page, 'Controller');
   await expect(card(page)).toContainText(
-    "The browser's Gamepad API cannot report Mute on this controller. Advanced mode can, over USB."
+    "The browser's Gamepad API cannot report Mute on this controller. WebHID can, over USB."
   );
 
-  // The pad the Gamepad API shows can be read in advanced mode: the Advanced view, whose picker
-  // lists that pad alone. The button goes with the Standard view, and a keyboard user is taken to
-  // the controllers' heading rather than to the page's start.
-  const offer = card(page).getByRole('button', { name: 'Use advanced mode' });
+  // The pad the Gamepad API shows can be read through WebHID, whose picker lists that pad alone.
+  // The button goes once WebHID reads it, and a keyboard user is taken to that reading's heading
+  // rather than to the page's start.
+  const offer = card(page).getByRole('button', { name: 'Use WebHID' });
   await offer.focus();
   await page.keyboard.press('Enter');
-  expect(await hid.filters()).toEqual([[{ vendorId: 0x054c, productId: 0x0ce6 }]]);
-  await expect(view(page, 'Advanced')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByRole('heading', { name: 'Controllers', exact: true })).toBeFocused();
+  expect(await hid.filters()).toEqual([MODEL]);
 
-  // It is declared on its first report, marked as read in advanced mode, and chosen, the only
-  // pad in the view.
-  const advanced = reading(page, 'WebHID');
+  // It is declared on its first report, marked as read through WebHID, and chosen in place of
+  // the Gamepad API's reading.
+  const webhid = reading(page, 'WebHID');
   const polled = reading(page, 'Gamepad API');
-  await expect(advanced).toHaveCount(0);
+  await expect(webhid).toHaveCount(0);
   await hid.report(DUALSENSE, 1, usbReport());
-  await expect(advanced).toBeVisible();
+  await expect(webhid).toBeVisible();
+  await expect(webhid).toBeFocused();
   await expect(polled).toHaveCount(0);
-  await expect(page.locator('#stage [data-pad-name] .about')).toContainText('Advanced mode');
-  await expect(page.getByText(`${DUALSENSE} connected in advanced mode.`)).toBeAttached();
+  await expect(page.locator('#stage [data-pad-name] .about')).toContainText('WebHID');
+  await expect(page.getByText(`${DUALSENSE} connected through WebHID.`)).toBeAttached();
   await expect(card(page)).toContainText('USB');
 
   // ✕ and Mute, which the Gamepad API does not report.
@@ -569,42 +576,42 @@ test('a DualSense read in advanced mode shows its presses, its rate and its repo
   await expect(table.locator('tr').first().locator('th')).toHaveText('0');
   await expect(table.locator('tr')).toHaveCount(4);
 
-  // Stopping forgets the approval. With no other pad in advanced mode, the Standard view comes
-  // back, with the same pad's other reading chosen, and a keyboard user is taken to its heading.
-  await card(page).getByRole('button', { name: 'Stop advanced mode' }).focus();
+  // Forgetting it drops the approval, and the same pad's Gamepad API reading is chosen again,
+  // with a keyboard user taken to its heading.
+  await card(page).getByRole('button', { name: 'Forget in WebHID' }).focus();
   await page.keyboard.press('Enter');
-  await expect(advanced).toHaveCount(0);
-  await expect(view(page, 'Standard')).toHaveAttribute('aria-pressed', 'true');
+  await expect(webhid).toHaveCount(0);
+  await expect(source(page, 'Gamepad API')).toHaveAttribute('aria-pressed', 'true');
   await expect(polled).toBeVisible();
   await expect(polled).toBeFocused();
   expect(await hid.forgotten(DUALSENSE)).toBe(true);
-  await expect(page.getByText(`${DUALSENSE} left advanced mode.`)).toBeAttached();
-  await expect(card(page).getByRole('button', { name: 'Use advanced mode' })).toBeVisible();
+  await expect(page.getByText(`${DUALSENSE} disconnected from WebHID.`)).toBeAttached();
+  await expect(card(page).getByRole('button', { name: 'Use WebHID' })).toBeVisible();
 
-  // Nothing approved any more, so Advanced asks again.
-  await view(page, 'Advanced').click();
+  // Nothing approved any more, so WebHID asks again.
+  await source(page, 'WebHID').click();
   expect(await hid.filters()).toHaveLength(2);
 });
 
-test('Vibrate rumbles a DualSense in advanced mode, which the browser cannot', async ({ page }) => {
+test('Vibrate rumbles a DualSense through WebHID, which the browser cannot', async ({ page }) => {
   await fakeWebHid(page);
   const hid = fakeHid(page);
   await page.goto('/');
   await expect(status(page)).toHaveAttribute('data-gamepad', 'live');
   await page.evaluate(() => (window as unknown as Fakes).fakePad.connect());
 
-  // Chrome gives a DualSense no actuator, and advanced mode could rumble it: no Vibrate, and its
+  // Chrome gives a DualSense no actuator, and WebHID could rumble it: no Vibrate, and its
   // Controller tab says so.
   const vibrate = page.locator('#stage .pad-tools').getByRole('button', { name: 'Vibrate' });
   await openTab(page, 'Controller');
   await expect(page.getByRole('button', { name: 'Layout', exact: true })).toBeVisible();
   await expect(vibrate).toHaveCount(0);
   await expect(card(page).locator('[data-no-vibrate]')).toHaveText(
-    'Through the browser, no rumble; advanced mode can'
+    'Through the browser, no rumble; WebHID can'
   );
 
-  // Read in advanced mode, it rumbles through its output report, and stops half a second after.
-  await card(page).getByRole('button', { name: 'Use advanced mode' }).click();
+  // Read through WebHID, it rumbles through its output report, and stops half a second after.
+  await card(page).getByRole('button', { name: 'Use WebHID' }).click();
   await hid.report(DUALSENSE, 1, usbReport());
   await expect(reading(page, 'WebHID')).toBeVisible();
   await expect(card(page).locator('[data-no-vibrate]')).toHaveCount(0);
@@ -618,7 +625,7 @@ test('Vibrate rumbles a DualSense in advanced mode, which the browser cannot', a
   await expect(vibrate).not.toHaveAttribute('aria-describedby');
 });
 
-test('each pad of a model keeps its way to the Advanced view, and Stop there goes back', async ({
+test('two pads of one model are linked by a press through both, and Forget goes back', async ({
   page
 }) => {
   await fakeWebHid(page);
@@ -627,36 +634,41 @@ test('each pad of a model keeps its way to the Advanced view, and Stop there goe
   await expect(status(page)).toHaveAttribute('data-gamepad', 'live');
   await page.evaluate(() => (window as unknown as Fakes).fakePad.connect(0));
   await page.evaluate(() => (window as unknown as Fakes).fakePad.connect(1));
-  await openTab(page, 'Controller');
-  const offer = card(page).getByRole('button', { name: 'Use advanced mode' });
   const pads = tab(page, DUALSENSE, 'Gamepad API');
   await expect(pads).toHaveCount(2);
-  await expect(offer).toBeVisible();
   await pads.nth(1).click();
-  await expect(offer).toBeVisible();
 
-  // One of them read: the Advanced view shows it alone, with no tabs.
-  await offer.click();
+  // WebHID on the second: the picker approves the model, but nothing says which of the two pads
+  // it is, so this one asks for a press, and its WebHID reading waits unseen.
+  await source(page, 'WebHID').click();
+  const ask = page
+    .locator('#stage .pad-tools')
+    .getByText('Two pads match. Press a button on this one.');
+  await expect(ask).toBeVisible();
   await hid.report(DUALSENSE, 1, usbReport());
-  await expect(reading(page, 'WebHID')).toBeVisible();
-  await expect(pads).toHaveCount(0);
+  await expect(pads).toHaveCount(2);
   await expect(tab(page, DUALSENSE, 'WebHID')).toHaveCount(0);
 
-  // Back in Standard, both keep the way there, which now only switches.
-  await view(page, 'Standard').click();
-  await expect(pads).toHaveCount(2);
-  await pads.nth(0).click();
-  await offer.click();
+  // ✕ through both at once links them: the second pad is read through WebHID, the first as it
+  // was.
+  await page.evaluate(
+    ([name, bytes]) => {
+      const fakes = window as unknown as Fakes;
+      fakes.fakeHid.report(name, 1, bytes);
+      fakes.fakePad.press(1, 0, true);
+    },
+    [DUALSENSE, usbReport({ 7: 0x28 })] as const
+  );
   await expect(reading(page, 'WebHID')).toBeVisible();
-  expect(await hid.filters()).toHaveLength(1);
+  await expect(ask).toHaveCount(0);
+  await expect(pads).toHaveCount(1);
+  await expect(tab(page, DUALSENSE, 'WebHID')).toHaveCount(1);
 
-  // Stopping it cannot tell which reading is the same pad, so the Standard view comes back with
-  // focus on the controllers' heading.
-  await card(page).getByRole('button', { name: 'Stop advanced mode' }).focus();
+  // Forgetting it goes back to the same pad's Gamepad API reading, which the link knows.
+  await card(page).getByRole('button', { name: 'Forget in WebHID' }).focus();
   await page.keyboard.press('Enter');
-  await expect(view(page, 'Standard')).toHaveAttribute('aria-pressed', 'true');
   await expect(pads).toHaveCount(2);
-  await expect(page.getByRole('heading', { name: 'Controllers', exact: true })).toBeFocused();
+  await expect(page.getByRole('heading', { name: /through the Gamepad API$/ })).toBeFocused();
 });
 
 test('a controller with nothing padbench can read shows its rate and raw reports only', async ({
@@ -666,7 +678,7 @@ test('a controller with nothing padbench can read shows its rate and raw reports
   const hid = fakeHid(page);
   await page.goto('/');
   await expect(status(page)).toHaveAttribute('data-webhid', 'live');
-  await view(page, 'Advanced').click();
+  await add(page).click();
 
   // The picker for any controller: decoded models by their ids, and the controller usages.
   expect(await hid.filters()).toEqual([ANY]);
@@ -707,12 +719,12 @@ test('a controller with nothing padbench can read shows its rate and raw reports
   await expect(pad.locator('.raw-reports table[data-report="3"] td').first()).toHaveText('f5');
 });
 
-/** Adds every fake controller in advanced mode, once the models are read, and chooses `name`'s,
+/** Adds every fake controller through WebHID, once the models are read, and chooses `name`'s,
  * once its first report, of report id `id`, declares it. */
 async function addGeneric(page: Page, name: string, first: number[], id = 0): Promise<void> {
   await expect(page.locator('.screen[data-models="read"]')).toBeAttached();
   await expect(status(page)).toHaveAttribute('data-webhid', 'live');
-  await view(page, 'Advanced').click();
+  await add(page).click();
   await fakeHid(page).report(name, id, first);
   await tab(page, name, 'WebHID').click();
 }
@@ -878,7 +890,7 @@ test('the guided capture records what each step asks, and saves it as a file', a
   const hid = fakeHid(page);
   await page.goto('/');
   await expect(status(page)).toHaveAttribute('data-webhid', 'live');
-  await view(page, 'Advanced').click();
+  await add(page).click();
   await hid.report(DUALSENSE, 1, usbReport());
   // The pad with nothing to read connected first, as it opened, so the DualSense waits in its
   // tab.
@@ -975,11 +987,10 @@ test('a DualSense read in the worker shows its presses and its report rate', asy
   // The worker gets a fake WebHID with one approved DualSense that sends a report every 4 ms,
   // then runs the real worker's code: the page is not faked at all. The debugging details show
   // what the worker passes on of its touchpad, motion and battery, and the reports it writes
-  // come back to the page on a broadcast channel. The Advanced view, remembered from an earlier
-  // visit, shows it.
+  // come back to the page on a broadcast channel. The Gamepad API reads no pad, so WebHID's
+  // reading shows on its own.
   await page.addInitScript(() => {
     localStorage.setItem('padbench.details', '1');
-    localStorage.setItem('padbench.view', 'advanced');
   });
   const fake = `
       class FakeDevice extends EventTarget {
@@ -1056,20 +1067,18 @@ test('a DualSense read in the worker shows its presses and its report rate', asy
     };
   });
   await page.goto('/');
-  const advanced = card(page);
-  await expect(advanced.getByRole('heading', { name: DUALSENSE })).toBeVisible();
-  await expect(advanced.locator('tr[data-control="south"]')).toHaveAttribute(
-    'data-pressed',
-    'true',
-    { timeout: 2000 }
-  );
+  const pad = card(page);
+  await expect(pad.getByRole('heading', { name: DUALSENSE })).toBeVisible();
+  await expect(pad.locator('tr[data-control="south"]')).toHaveAttribute('data-pressed', 'true', {
+    timeout: 2000
+  });
   await openTab(page, 'Controller');
-  await expect(advanced).toContainText(/Report rate: \d+ Hz/, { timeout: 3000 });
+  await expect(pad).toContainText(/Report rate: \d+ Hz/, { timeout: 3000 });
   await openTab(page, 'Debug');
-  await expect(advanced.locator('[data-touch]')).toHaveText('No finger');
-  await expect(advanced.locator('[data-battery]')).toHaveText('Level 8 of 10, discharging');
-  await expect(advanced.locator('[data-motion]')).toContainText('accelerometer 0.00, 1.00, 0.00 g');
-  await expect(advanced.locator('[data-motion-samples]')).toHaveText(/^\d+ a second$/, {
+  await expect(pad.locator('[data-touch]')).toHaveText('No finger');
+  await expect(pad.locator('[data-battery]')).toHaveText('Level 8 of 10, discharging');
+  await expect(pad.locator('[data-motion]')).toContainText('accelerometer 0.00, 1.00, 0.00 g');
+  await expect(pad.locator('[data-motion-samples]')).toHaveText(/^\d+ a second$/, {
     timeout: 3000
   });
 
@@ -1105,7 +1114,7 @@ test("the Debug tab says what the source measures, and Compare draws a pad's two
   await expect(card(page).locator('[data-compare]')).toHaveCount(0);
 
   await openTab(page, 'Controller');
-  await card(page).getByRole('button', { name: 'Use advanced mode' }).click();
+  await card(page).getByRole('button', { name: 'Use WebHID' }).click();
   await hid.report(DUALSENSE, 1, usbReport());
   await expect(reading(page, 'WebHID')).toBeVisible();
 
@@ -1136,7 +1145,7 @@ test("the Debug tab says what the source measures, and Compare draws a pad's two
   ).toBe(0);
 });
 
-test('a pad read in advanced mode shows the time between its reports in the Timing tab', async ({
+test('a pad read through WebHID shows the time between its reports in the Timing tab', async ({
   page
 }) => {
   await fakeWebHid(page);
@@ -1145,7 +1154,7 @@ test('a pad read in advanced mode shows the time between its reports in the Timi
   await expect(status(page)).toHaveAttribute('data-gamepad', 'live');
   await page.evaluate(() => (window as unknown as Fakes).fakePad.connect());
   await openTab(page, 'Controller');
-  await card(page).getByRole('button', { name: 'Use advanced mode' }).click();
+  await card(page).getByRole('button', { name: 'Use WebHID' }).click();
   // The fake DualSense sends its latest report again every 4 ms while it is open.
   await hid.report(DUALSENSE, 1, usbReport());
   await expect(reading(page, 'WebHID')).toBeVisible();

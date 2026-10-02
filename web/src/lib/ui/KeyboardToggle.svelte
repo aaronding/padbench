@@ -1,6 +1,6 @@
 <!--
-  Keyboard mode's toggle, which ends the row of controller tabs in the Standard view, where
-  keyboard mode is available: in a browser, and in the app while its engine runs. On, the keyboard
+  Keyboard mode's toggle, which ends the row of controller tabs where keyboard mode is
+  available: in a browser, and in the app while its engine runs. On, the keyboard
   is a controller like any other, with a tab of its own beside any other's, which is chosen as it
   comes (see screen-state.svelte.ts).
 -->

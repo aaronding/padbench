@@ -1,7 +1,7 @@
 <!--
-  Advanced mode, where the browser has no WebHID, as Safari, Firefox and Chrome on Android have
-  none (docs/plan.md, WebHID: opt-in advanced mode): what it measures, and that it runs in Chrome
-  or Edge on a computer. Choosing Advanced in the top bar opens it.
+  WebHID, where the browser has none, as Safari, Firefox and Chrome on Android have none
+  (docs/plan.md, WebHID: opt-in, pad by pad): what it measures, and that it runs in Chrome or Edge
+  on a computer. Choosing WebHID on a pad opens it.
 -->
 <script lang="ts">
   import { m } from '$lib/paraglide/messages.js';
@@ -10,23 +10,23 @@
   let { open, onclose }: { open: boolean; onclose: () => void } = $props();
 
   const features = [
-    m.advanced_feature_rate,
-    m.advanced_feature_presses,
-    m.advanced_feature_extras,
-    m.advanced_feature_unreported,
-    m.advanced_feature_reports
+    m.webhid_feature_rate,
+    m.webhid_feature_presses,
+    m.webhid_feature_extras,
+    m.webhid_feature_unreported,
+    m.webhid_feature_reports
   ];
 </script>
 
-<Dialog {open} {onclose} name="advanced" title={m.advanced_title()}>
-  <p>{m.advanced_lead()}</p>
+<Dialog {open} {onclose} name="webhid" title={m.webhid_title()}>
+  <p>{m.webhid_lead()}</p>
   <ul>
     {#each features as feature, i (i)}
       <li>{feature()}</li>
     {/each}
   </ul>
-  <p><strong>{m.advanced_where()}</strong></p>
-  <p class="note">{m.advanced_xbox()}</p>
+  <p><strong>{m.webhid_where()}</strong></p>
+  <p class="note">{m.webhid_xbox()}</p>
 </Dialog>
 
 <style>

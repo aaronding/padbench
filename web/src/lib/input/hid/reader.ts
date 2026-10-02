@@ -1,8 +1,8 @@
 // The WebHID reader: opens every approved controller, turns its input reports into the contract's
 // devices, button changes, axis rows and report rates, and feeds them to a sink. It runs in a
 // dedicated worker where the browser gives workers WebHID, and on the page where it does not; it
-// is the same code in both, and knows nothing about which. See docs/plan.md, WebHID: opt-in
-// advanced mode.
+// is the same code in both, and knows nothing about which. See docs/plan.md, WebHID: opt-in, pad
+// by pad.
 //
 // A decoded pad is declared on its first report, whose format sets its controls and bus: its
 // model decoder's, or the one its own report descriptor makes (generic.ts). A device neither

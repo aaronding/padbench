@@ -7,7 +7,7 @@ import { DUALSENSE_MODEL } from './dualsense';
 import { formatOf, type ReportFormat } from './formats';
 
 // Reports built from the DualSense's layout, until reports captured from a real pad join them
-// in shared/fixtures/hid/ (see docs/plan.md, WebHID: opt-in advanced mode).
+// in shared/fixtures/hid/ (see docs/plan.md, WebHID: opt-in, pad by pad).
 
 /** The body USB's report and Bluetooth's full one share, at rest: sticks centred, the hat
  * centred (8), nothing held. */
