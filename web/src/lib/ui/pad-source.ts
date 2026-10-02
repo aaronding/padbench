@@ -66,8 +66,10 @@ export function pickInWebHid(
  * where WebHID reads a pad with its ids that another pad shares, it asks for a press on this one,
  * which links them; otherwise the picker opens, for its model alone where the Gamepad API gives
  * its ids, and for any controller where it does not, and the pad switches once the picker approves
- * it and its readings link, asking for a press where another pad shares its ids. Focus that was on
- * something the switch took away goes to the chosen pad's heading, or the controllers'.
+ * it and its readings link, asking for a press where another pad shares its ids. Asked for a press
+ * already, it opens the picker again: the picker cannot tell two pads of a model apart, and may
+ * have approved the other. Focus that was on something the switch took away goes to the chosen
+ * pad's heading, or the controllers'.
  */
 export function chooseWebHid(ways: SourceWays, pad: DeviceInfo): void {
   const { screen, controllers } = ways;
@@ -76,11 +78,11 @@ export function chooseWebHid(ways: SourceWays, pad: DeviceInfo): void {
   const from = document.activeElement;
   const twin = controllers.linkOf(controller);
   if (twin) {
-    screen.setSource(pad, 'webhid');
+    screen.setSource(pad, 'webhid', controllers);
     screen.choose(twin.info.id);
-  } else if (controllers.awaitsPress(controller)) {
-    screen.setSource(pad, 'webhid');
-    screen.linking = pad.id;
+  } else if (controllers.awaitsPress(controller) && screen.linking !== pad.id) {
+    screen.setSource(pad, 'webhid', controllers);
+    screen.askForPress(pad.id);
   } else {
     const { vendor, product } = pad;
     const filters =
@@ -89,18 +91,19 @@ export function chooseWebHid(ways: SourceWays, pad: DeviceInfo): void {
         : controllerFilters();
     void pickInWebHid(ways, filters).then((count) => {
       if (count === 0) return;
-      screen.setSource(pad, 'webhid');
-      if (controllers.matchesOthers(controller)) screen.linking = pad.id;
+      screen.setSource(pad, 'webhid', controllers);
+      if (controllers.matchesOthers(controller)) screen.askForPress(pad.id);
     });
   }
   keepFocus(screen, from);
 }
 
-/** Reads a pad through the Gamepad API, from a click, choosing that reading. */
+/** Reads a pad through the Gamepad API, from a click, choosing that reading; on a pad asked for a
+ * press, it ends the request, in place of the WebHID asked for (see Screen.setSource). */
 export function chooseGamepad({ screen, controllers }: SourceWays, pad: DeviceInfo): void {
   const controller = controllers.devices.find((c) => c.info.id === pad.id);
   const from = document.activeElement;
-  screen.setSource(pad, 'gamepad');
+  screen.setSource(pad, 'gamepad', controllers);
   const twin = controller && controllers.linkOf(controller);
   if (twin) screen.choose(twin.info.id);
   keepFocus(screen, from);

@@ -1414,6 +1414,16 @@ test('two pads of one model are linked by a press through both, and Forget goes 
   await expect(status(page)).toHaveAttribute('data-gamepad', 'live');
   await page.evaluate(() => (window as unknown as Fakes).fakePad.connect(0));
   await page.evaluate(() => (window as unknown as Fakes).fakePad.connect(1));
+  // Chrome lists pads once a button on one is pressed, and a pad that has not changed since it
+  // was listed waits unseen beside one of its model that has: each is used here, as a player does.
+  const use = (down: boolean) =>
+    page.evaluate((down) => {
+      const { fakePad } = window as unknown as Fakes;
+      for (const slot of [0, 1]) fakePad.press(slot, 3, down);
+    }, down);
+  await use(true);
+  await page.waitForTimeout(100);
+  await use(false);
   const pads = tab(page, DUALSENSE, 'Gamepad API');
   await expect(pads).toHaveCount(2);
   await pads.nth(1).click();

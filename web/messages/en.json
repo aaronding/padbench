@@ -282,6 +282,7 @@
   "pad_source_webhid": "WebHID",
   "pad_source_webhid_title": "The controller read report by report, through WebHID, once you allow it",
   "pad_source_press": "Two pads match. Press a button on this one.",
+  "pad_source_press_alone": "Press a button on this pad to switch to WebHID.",
   "stage_add_webhid": "A controller the browser doesn't list can be added through WebHID, with +.",
   "unreported": "The browser's Gamepad API cannot report {controls} on this controller.",
   "unreported_webhid": "WebHID can.",

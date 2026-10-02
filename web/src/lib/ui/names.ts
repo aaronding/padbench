@@ -1,8 +1,9 @@
 // How a controller is named on the screen: its name as its source reports it; a pad with none is
 // at least called XInput when the browser says it read it that way, and the keyboard, which has
-// none, is called the keyboard. A number follows when another connected pad shares the name. Its
-// tab calls it by its model once one is recognised, or by its brand where there is less room. The
-// families a pad can present as are named here too.
+// none, is called the keyboard. A number follows when another pad shown shares the name, counting
+// the pads of the name shown before it (see Controllers.numberOf). Its tab calls it by its model
+// once one is recognised, or by its brand where there is less room. The families a pad can present
+// as are named here too.
 
 import type { DeviceInfo } from '$lib/input/contract';
 import type { Controller, Controllers } from '$lib/input/controllers.svelte';
@@ -27,6 +28,8 @@ export const familyName: Record<Family, () => string> = {
   sinput: m.family_sinput
 };
 
+/** A name as the screen gives it, with `number` after it where `numbered`: the controller's, or
+ * the one an announcement kept from when it was made. */
 export function title(
   name: string | undefined,
   xinput: boolean,
@@ -39,13 +42,13 @@ export function title(
   return numbered ? m.controller_numbered({ name: shown, number: String(number) }) : shown;
 }
 
-/** A controller's name, with its number when another connected one shares the name. */
+/** A controller's name, with its number when another one shown shares the name. */
 export function nameOf(controller: Controller, controllers: Controllers): string {
   const { info } = controller;
   return title(
     info.name,
     info.reported?.xinput === true,
-    controller.number,
+    controllers.numberOf(controller),
     controllers.numbered(controller),
     info.keyboard
   );

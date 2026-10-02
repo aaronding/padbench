@@ -1231,26 +1231,66 @@ DualSense read through WebHID sit side by side.
 
 - **Each pad has its source,** "Gamepad API | WebHID", segments first among its pad tools (see Pad
   tools). Each pad shows once, through the source chosen for it, never once per source. The choice
-  is remembered per device key in this browser; a pad starts in the Gamepad API, and in WebHID once
-  it is approved. Xbox pads, which WebHID cannot reach, and the keyboard have no choice to make, so
-  no segments. Not in the app, whose engine reads HID itself.
+  is remembered per device key in this browser, as the source a pad of that model starts in; with
+  none remembered, a pad starts in the Gamepad API, and in WebHID once it is approved. While two
+  pads of one model are connected, each keeps the source chosen for it, for the visit, so choosing
+  the Gamepad API on one DualSense leaves the other in WebHID. Xbox pads, which WebHID cannot
+  reach, and the keyboard have no choice to make, so no segments. Not in the app, whose engine
+  reads HID itself.
 - **A pad's two readings are linked** before WebHID can be chosen on it, so the screen knows the
-  Gamepad API pad and the WebHID device are one pad. By vendor and product id at once, while one
-  connected pad in each source has them. When two pads share both ids, as two DualSenses do, by a
-  press: a control pressed through one Gamepad API pad and through one WebHID device within a
-  quarter of a second, as Compare pairs presses, and through no other pad sharing their ids,
-  links those two for as long as both stay connected. It takes the same control, not just any
-  input at once, so a stick resting at the edge of its travel on the other pad cannot spoil it,
-  and a quarter of a second, since the Gamepad API can see a press well after WebHID does. A
-  press that clear also mends a link the ids made between two pads, as when one was approved for
-  WebHID while the Gamepad API listed only the other, since Chrome lists a pad only once it is
-  pressed on the page. Until it is linked, such a
-  pad shows through the Gamepad API, and choosing WebHID on it says "Two pads match. Press a button
-  on this one." A WebHID device whose ids match a Gamepad API pad not yet linked is held back until
-  it is, so the pad never shows twice; one whose ids match none, as a pad the browser does not list
-  as a gamepad, or one approved through "+" that the Gamepad API never reports, shows as a pad of
-  its own, through WebHID alone. While WebHID is chosen, the pad's Gamepad API reading goes on
-  unseen, for Compare (see Comparison view).
+  Gamepad API pad and the WebHID device are one pad:
+  - **By ids:** vendor and product id at once, while the two are the only connected readings with
+    them, one in each source.
+  - **By a press:** a control pressed through exactly one Gamepad API pad and exactly one WebHID
+    device with those ids, and through no other reading with them, links those two. The two presses
+    are one where the Gamepad API's comes up to a quarter of a second after WebHID's, since the
+    Gamepad API can see a press well after WebHID does, or up to 8 ms before it, as each stamps the
+    press at its own moment; a Gamepad API press and a WebHID press well after it are two pads'.
+    Another reading with the ids pressing the control through the same source, within a quarter of a
+    second either way, links neither. It takes the same control, not just any input at once, so a
+    stick resting at the edge of its travel on the other pad cannot spoil it. The link is decided
+    once that quarter second and a poll have passed, so a press through two pads at once links
+    neither, whichever the browser reads first. What the listing held links nothing: a Gamepad API
+    pad whose only press of the control in the window is the one its listing delivered, and that has
+    not changed since, leaves the press linking neither, since it may be the PS button the Bluetooth
+    device Windows keeps was listed holding; the press that listed a pad links it once the pad has
+    let it go. A press records its link even where the ids already link the two, and the link lasts
+    while both readings stay connected: no later press moves it, whatever other pads of the model
+    come. A wrong one is undone by "Forget in WebHID", which drops the WebHID reading and so its
+    link.
+  - **What Chrome lists:** no pad until a button on one is pressed on the page, and then every
+    connected pad at once, the Bluetooth device Windows keeps for a pad among them (see Known
+    limits). So a WebHID device approved on an earlier visit, which WebHID opens as the page loads,
+    meets every pad with its ids at once, and waits for a press to say which is its own. Listed in
+    one poll, the pads share the press that listed them as their latest input, and the one whose
+    listing held a button other than PS is chosen over one listed holding PS alone, as the
+    Bluetooth device Windows keeps is.
+  - **The press asked for:** until it is linked, a pad that shares its ids with another shows
+    through the Gamepad API, and choosing WebHID on it says "Two pads match. Press a button on this
+    one."; where the only other reading with its ids is one held back (below), it says "Press a
+    button on this pad to switch to WebHID." instead. Choosing WebHID on it again opens the picker
+    for its model, since the picker cannot tell two pads of a model apart and may have approved the
+    other, whose own press then links it. The request ends once the pad is linked, or once nothing
+    is left to link: no WebHID reading with its ids waits unlinked, after one came, or none has
+    come two seconds after asking, as when the picker approved a pad already linked, or the
+    Bluetooth device Windows keeps, which never reports. Choosing the Gamepad API on the pad ends
+    it too, and the pad stays in the Gamepad API.
+  - **Held back, so a pad never shows twice:** a WebHID device whose ids match a Gamepad API pad not
+    yet linked waits unseen until it is; one whose ids match none, as a pad the browser does not
+    list as a gamepad, or one approved through "+" that the Gamepad API never reports, shows as a
+    pad of its own, through WebHID alone. A Gamepad API pad that has not changed since the browser
+    listed it waits unseen while another reading with its ids, through either source and not waiting
+    itself, has changed: the Bluetooth device Windows keeps for a pad on its cable never changes,
+    and an untouched second pad of the model shows once it is used. What the listing holds, such as
+    the PS button a pad was turned off with, is no change, and a reading with no ids never waits
+    this way. A reading held back has no tab and takes no number: a pad's number counts only the
+    readings of its name shown before it, so the pad beside one held back is named as if alone, and
+    an untouched pad that shows once it is used moves up the number of one listed after it. A
+    reading held back is not under "+N" or in All, and the motion check finds nothing through it.
+    Screen readers still hear each reading come and go, by its source and by the name the screen
+    gives it at that moment, since nothing says which will wait as the browser lists them.
+  - **While WebHID is chosen,** the pad's Gamepad API reading goes on unseen, for Compare (see
+    Comparison view).
 - **The user must approve it.** `navigator.hid.requestDevice()` works only on the page itself,
   from a click or key press (a gamepad button does not count), and opens the browser's own device
   picker. **Where `navigator.hid` exists,** choosing WebHID on a pad not yet approved opens the
@@ -2671,7 +2711,10 @@ tester never asks for it.
   with a DualSense on Windows; other testers show the same), so nothing in the API tells the two
   apart. WebHID and the engine see every report and drop such a pad, where its model reports all
   the time, as the DualSense does (see WebHID: opt-in, pad by pad), so it goes through WebHID; one
-  read through the Gamepad API stays, held as it was, until the browser lets it go.
+  read through the Gamepad API stays, held as it was, until the browser lets it go. Chrome also
+  lists that Bluetooth device beside the same pad plugged in by cable, as a second pad with its
+  ids that never changes, which padbench holds back once the pad is used (see WebHID: opt-in, pad
+  by pad).
 - **Lights can be set, never read.** No API reports what a controller's lights show, and RGB
   rings on third-party pads are out of reach entirely (see Light test).
 - **Old pads are named, not read.** Some pads need more than padbench's readers: the DualShock 3,
@@ -3023,13 +3066,15 @@ keeps up with every step, tested locally and not released.
       their names, the icons alone where the names have no room; and a narrow Motion tile that keeps
       the turning pad over the angles (see Details panel and Tiles).
 - [ ] **The source chosen pad by pad,** in place of the Standard and Advanced views (see WebHID:
-      opt-in, pad by pad): "Gamepad API | WebHID" in each pad's tools, remembered per device key;
-      a pad's two readings linked by ids, or by a press of one control through both within a
-      quarter of a second where two pads share them, so each pad shows once; the picker from
-      WebHID on a pad, for its model, and "+" for a pad the Gamepad API does not list; "Use
-      WebHID" in the tiles and tabs; Forget in WebHID in the Controller tab; and Compare for any
-      linked pad, two identical DualSenses included. Checked with two DualSenses, one over USB and
-      one over Bluetooth, in Chrome on Windows.
+      opt-in, pad by pad): "Gamepad API | WebHID" in each pad's tools, kept per pad for the visit
+      and remembered per device key; a pad's two readings linked by ids, or by a press of one
+      control through both within a quarter of a second, decided once it has passed, where two
+      pads share them, and a listed pad that never changes held back beside one in use, so each pad
+      shows once; the picker from WebHID on a pad, for its model, again where a press was asked
+      for, and "+" for a pad the Gamepad API does not list; "Use WebHID" in the tiles and tabs;
+      Forget in WebHID in the Controller tab; and Compare for any linked pad, two identical
+      DualSenses included. Checked with two DualSenses, one over USB and one over Bluetooth, in
+      Chrome on Windows.
 - [x] The website's first screen says what padbench is: before any pad, a heading, the three steps
       and that the page waits for one, over the empty pad, with the tiles and the details panel
       saying what they will show (see The stage).

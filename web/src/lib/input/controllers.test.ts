@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { STILL_US } from '$lib/model/rest';
 import type { DeviceInfo, DeviceState } from './contract';
 import { Controllers, HIDDEN_NOTICE_US } from './controllers.svelte';
@@ -498,8 +498,16 @@ describe('Controllers, a page hidden while the browser stopped reporting', () =>
 });
 
 // A pad read through both the Gamepad API and WebHID shows once, through the source chosen for it,
-// so its two readings must be known as one pad (docs/plan.md, WebHID: opt-in, pad by pad).
+// so its two readings must be known as one pad (docs/plan.md, WebHID: opt-in, pad by pad). A press
+// links them once its window has passed, which these tests let pass on fake timers.
 describe('Controllers, linking a pad’s two readings', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   const reading = (id: string, extra: Partial<DeviceInfo> = {}): DeviceInfo => ({
     ...info,
     id,
@@ -511,10 +519,12 @@ describe('Controllers, linking a pad’s two readings', () => {
   });
   const press = (controllers: Controllers, device: string, t: number) =>
     controllers.input({ device, firstChange: 0, buttons: [[t, 0, 1]], axes: [] });
-  const linked = (controllers: Controllers, id: string) => {
-    const controller = controllers.devices.find((c) => c.info.id === id)!;
-    return controllers.linkOf(controller)?.info.id;
-  };
+  const byId = (controllers: Controllers, id: string) =>
+    controllers.devices.find((c) => c.info.id === id)!;
+  const linked = (controllers: Controllers, id: string) =>
+    controllers.linkOf(byId(controllers, id))?.info.id;
+  /** Lets every press's window pass, so whatever it links is decided. */
+  const decide = () => vi.runAllTimers();
 
   it('links them by their ids while one pad has them', () => {
     const controllers = new Controllers();
@@ -524,15 +534,28 @@ describe('Controllers, linking a pad’s two readings', () => {
     expect(linked(controllers, 'webhid:0')).toBe('gamepad:0');
   });
 
-  it('keeps that link when another pad with the same ids comes', () => {
+  it('keeps a link a press made when another pad of the model comes, and not one its ids made', () => {
     const controllers = new Controllers();
     controllers.connected(reading('gamepad:0'), at(0, 0));
     controllers.connected(reading('webhid:0'), at(0, 0));
+    // The ids alone: another pad with them ends the link, and the WebHID reading waits unseen.
     controllers.connected(reading('gamepad:1'), at(0, 0));
-    controllers.connected(reading('webhid:1'), at(0, 0));
+    expect(linked(controllers, 'webhid:0')).toBeUndefined();
+    expect(controllers.heldBack(byId(controllers, 'webhid:0'))).toBe(true);
+    controllers.disconnected('gamepad:1', 0);
+    expect(linked(controllers, 'webhid:0')).toBe('gamepad:0');
+
+    // A press through both records the link, though the ids made it already, and it lasts
+    // whatever other pads of the model come.
+    press(controllers, 'webhid:0', 1_000_000);
+    press(controllers, 'gamepad:0', 1_016_000);
+    decide();
+    expect(controllers.links).toEqual({ 'gamepad:0': 'webhid:0', 'webhid:0': 'gamepad:0' });
+    controllers.connected(reading('gamepad:2'), at(2_000_000, 0));
+    controllers.connected(reading('webhid:1'), at(2_000_000, 0));
     expect(linked(controllers, 'gamepad:0')).toBe('webhid:0');
-    expect(linked(controllers, 'gamepad:1')).toBeUndefined();
-    expect(controllers.heldBack(controllers.devices[3])).toBe(true);
+    expect(linked(controllers, 'gamepad:2')).toBeUndefined();
+    expect(controllers.heldBack(byId(controllers, 'webhid:1'))).toBe(true);
   });
 
   it('links two pads that share their ids by a press of one control seen through both', () => {
@@ -545,10 +568,50 @@ describe('Controllers, linking a pad’s two readings', () => {
     // WebHID sees the press first; the Gamepad API, over Bluetooth, well after.
     press(controllers, 'webhid:1', 1_000_000);
     press(controllers, 'gamepad:1', 1_180_000);
+    // Decided once the window, and a poll after it, have passed.
+    vi.advanceTimersByTime(299);
+    expect(linked(controllers, 'gamepad:1')).toBeUndefined();
+    vi.advanceTimersByTime(1);
     expect(linked(controllers, 'gamepad:1')).toBe('webhid:1');
     expect(linked(controllers, 'webhid:1')).toBe('gamepad:1');
     // The other pad is then the only one of each left, but stays unlinked until it is pressed.
+    decide();
     expect(controllers.links['gamepad:0']).toBeUndefined();
+  });
+
+  it('links a press the Gamepad API saw up to a quarter of a second after WebHID, and no later', () => {
+    for (const [behind, link] of [
+      [240_000, 'webhid:0'],
+      [260_000, undefined]
+    ] as const) {
+      const controllers = new Controllers();
+      for (const id of ['gamepad:0', 'gamepad:1', 'webhid:0']) {
+        controllers.connected(reading(id), at(0, 0));
+      }
+      press(controllers, 'webhid:0', 1_000_000);
+      // The Gamepad API's press reaches the page that much later too.
+      vi.advanceTimersByTime(behind / 1000);
+      press(controllers, 'gamepad:0', 1_000_000 + behind);
+      decide();
+      expect(linked(controllers, 'gamepad:0'), `${behind / 1000} ms`).toBe(link);
+    }
+  });
+
+  it('links neither of two pads pressed at once, whichever the browser reads first', () => {
+    for (const order of [
+      ['gamepad:0', 'gamepad:1'],
+      ['gamepad:1', 'gamepad:0']
+    ]) {
+      const controllers = new Controllers();
+      for (const id of ['gamepad:0', 'gamepad:1', 'webhid:0']) {
+        controllers.connected(reading(id), at(0, 0));
+      }
+      // ✕ on both pads together: WebHID reads one of them, and the next poll both.
+      press(controllers, 'webhid:0', 1_000_000);
+      for (const id of order) press(controllers, id, 1_016_000);
+      decide();
+      expect(controllers.links, order.join(' then ')).toEqual({});
+    }
   });
 
   it('never links two pads used at once, another control, nor presses too far apart', () => {
@@ -565,6 +628,7 @@ describe('Controllers, linking a pad’s two readings', () => {
     press(controllers, 'webhid:0', 1_000_000);
     press(controllers, 'webhid:1', 1_010_000);
     press(controllers, 'gamepad:0', 1_020_000);
+    decide();
     expect(linked(controllers, 'gamepad:0')).toBeUndefined();
     controllers.input({
       device: 'webhid:1',
@@ -573,24 +637,112 @@ describe('Controllers, linking a pad’s two readings', () => {
       axes: []
     });
     press(controllers, 'gamepad:1', 2_000_000);
+    decide();
     expect(linked(controllers, 'gamepad:1')).toBeUndefined();
     press(controllers, 'gamepad:1', 3_000_000);
     press(controllers, 'webhid:1', 3_300_000);
+    decide();
     expect(linked(controllers, 'gamepad:1')).toBeUndefined();
   });
 
-  it('mends a link its ids made between two pads, once a press shows which is which', () => {
+  it('keeps a press link while both its readings stay connected, whatever presses come', () => {
     const controllers = new Controllers();
-    // One pad listed by the Gamepad API, the other approved for WebHID: their ids link them.
-    controllers.connected(reading('gamepad:0'), at(0, 0));
-    controllers.connected(reading('webhid:1'), at(0, 0));
-    expect(linked(controllers, 'gamepad:0')).toBe('webhid:1');
-    // The second pad joins the Gamepad API when it is pressed, and its next press shows its
-    // WebHID reading is the one the first was linked to.
-    controllers.connected(reading('gamepad:1'), at(0, 0));
-    press(controllers, 'webhid:1', 1_000_000);
-    press(controllers, 'gamepad:1', 1_008_000);
-    expect(linked(controllers, 'gamepad:1')).toBe('webhid:1');
+    for (const id of ['gamepad:0', 'gamepad:1', 'webhid:0']) {
+      controllers.connected(reading(id), at(0, 0));
+    }
+    // Pad A pressed through both its readings, and pad B used.
+    press(controllers, 'webhid:0', 1_000_000);
+    press(controllers, 'gamepad:0', 1_016_000);
+    press(controllers, 'gamepad:1', 3_000_000);
+    decide();
+    expect(controllers.links).toEqual({ 'gamepad:0': 'webhid:0', 'webhid:0': 'gamepad:0' });
+    // A press WebHID saw on A and A's Gamepad API missed, as a tap shorter than a frame, and one
+    // on B a tenth of a second later: the link stays where the first press put it.
+    press(controllers, 'webhid:0', 5_000_000);
+    press(controllers, 'gamepad:1', 5_100_000);
+    decide();
+    expect(controllers.links).toEqual({ 'gamepad:0': 'webhid:0', 'webhid:0': 'gamepad:0' });
+    expect(linked(controllers, 'gamepad:1')).toBeUndefined();
+  });
+
+  /** Presses each `[device, after]` once `after` microseconds have passed from `from`, as the
+   * presses reach the page, a millisecond at a time, and returns every link it saw on the way. */
+  function pressInTurn(controllers: Controllers, from: number, presses: [string, number][]) {
+    const seen = new Set<string>();
+    let next = 0;
+    for (let ms = 0; ms <= 1_000; ms++) {
+      while (next < presses.length && presses[next][1] <= ms * 1000) {
+        press(controllers, presses[next][0], from + presses[next][1]);
+        next++;
+      }
+      vi.advanceTimersByTime(1);
+      seen.add(JSON.stringify(controllers.links));
+    }
+    return [...seen].map((links) => JSON.parse(links) as Record<string, string>);
+  }
+
+  it('never pairs a Gamepad API press with a WebHID press well after it', () => {
+    // Pad B, read through the Gamepad API alone, then pad A, through WebHID and, a little or well
+    // later, through the Gamepad API, just past B's window.
+    for (const [webhid, gamepad] of [
+      [246_000, 254_000],
+      [184_000, 364_000]
+    ]) {
+      const controllers = new Controllers();
+      for (const id of ['gamepad:0', 'gamepad:1', 'webhid:0']) {
+        controllers.connected(reading(id), at(0, 0));
+      }
+      const seen = pressInTurn(controllers, 10_000_000, [
+        ['gamepad:1', 0],
+        ['webhid:0', webhid],
+        ['gamepad:0', gamepad]
+      ]);
+      const label = `A's WebHID ${webhid / 1000} ms after B`;
+      expect(
+        seen.some((links) => links['gamepad:1'] !== undefined),
+        label
+      ).toBe(false);
+      expect(controllers.links, label).toEqual({
+        'gamepad:0': 'webhid:0',
+        'webhid:0': 'gamepad:0'
+      });
+    }
+  });
+
+  it('links a press the Gamepad API stamped a few milliseconds before WebHID', () => {
+    for (const [ahead, link] of [
+      [8_000, 'webhid:0'],
+      [20_000, undefined]
+    ] as const) {
+      const controllers = new Controllers();
+      for (const id of ['gamepad:0', 'gamepad:1', 'webhid:0']) {
+        controllers.connected(reading(id), at(0, 0));
+      }
+      press(controllers, 'gamepad:0', 1_000_000 - ahead);
+      press(controllers, 'webhid:0', 1_000_000);
+      decide();
+      expect(linked(controllers, 'gamepad:0'), `${ahead / 1000} ms`).toBe(link);
+    }
+  });
+
+  it('links nothing by ids when the browser lists two pads at once, until a press shows which', () => {
+    const controllers = new Controllers();
+    // Pad A, approved for WebHID on an earlier visit, is read as the page loads.
+    controllers.connected(reading('webhid:0'), at(0, 0));
+    // A press on pad B lists every pad at once, in slot order: B in slot 0, with the press that
+    // listed it, then A.
+    controllers.connected(reading('gamepad:0'), at(999_999, 0));
+    press(controllers, 'gamepad:0', 1_000_000);
+    controllers.connected(reading('gamepad:1'), at(999_999, 0));
+    decide();
+    expect(controllers.links).toEqual({});
+    expect(linked(controllers, 'webhid:0')).toBeUndefined();
+    expect(controllers.heldBack(byId(controllers, 'webhid:0'))).toBe(true);
+    // A press on A, through both its readings, links them.
+    press(controllers, 'webhid:0', 2_000_000);
+    press(controllers, 'gamepad:1', 2_016_000);
+    decide();
+    expect(linked(controllers, 'gamepad:1')).toBe('webhid:0');
     expect(linked(controllers, 'gamepad:0')).toBeUndefined();
   });
 
@@ -601,6 +753,7 @@ describe('Controllers, linking a pad’s two readings', () => {
     }
     press(controllers, 'gamepad:0', 1_000_000);
     press(controllers, 'webhid:0', 1_004_000);
+    decide();
     expect(linked(controllers, 'gamepad:0')).toBe('webhid:0');
     controllers.disconnected('webhid:0', 2_000_000);
     expect(controllers.links).toEqual({});
@@ -611,6 +764,239 @@ describe('Controllers, linking a pad’s two readings', () => {
     controllers.connected(reading('webhid:0'), at(0, 0));
     expect(controllers.heldBack(controllers.devices[0])).toBe(false);
     expect(linked(controllers, 'webhid:0')).toBeUndefined();
+  });
+});
+
+// Chrome lists every pad at once, the Bluetooth device Windows keeps for a pad among them: one
+// with the pad's ids that never changes (docs/plan.md, Known limits).
+describe('Controllers, a Gamepad API reading that never changed', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const [SOUTH, WEST, GUIDE, DOWN, RIGHT] = [0, 1, 2, 3, 4];
+  const pad: Partial<DeviceInfo> = {
+    key: '054c:0ce6',
+    vendor: 0x054c,
+    product: 0x0ce6,
+    buttons: (['south', 'west', 'guide', 'dpad_down', 'dpad_right'] as const).map((id) => ({
+      id,
+      raw: id
+    }))
+  };
+  const reading = (id: string, extra: Partial<DeviceInfo> = pad): DeviceInfo => ({
+    ...info,
+    id,
+    source: id.startsWith('webhid') ? 'webhid' : 'gamepad',
+    ...extra
+  });
+  const change = (
+    controllers: Controllers,
+    device: string,
+    t: number,
+    index: number,
+    down = true
+  ) => controllers.input({ device, firstChange: 0, buttons: [[t, index, down ? 1 : 0]], axes: [] });
+  /** Lists a reading as the Gamepad API source does: at rest a microsecond before what the
+   * listing held, which comes as its first changes. */
+  function list(controllers: Controllers, id: string, t: number, held: number[] = []) {
+    controllers.connected(reading(id), at(t - 1, 0));
+    if (held.length > 0) {
+      controllers.input({
+        device: id,
+        firstChange: 0,
+        buttons: held.map((index) => [t, index, 1] as [number, number, 1]),
+        axes: []
+      });
+    }
+    return controllers.devices.find((c) => c.info.id === id)!;
+  }
+
+  it('holds it back while another reading with its ids has changed, whatever its listing held', () => {
+    const controllers = new Controllers();
+    // The Bluetooth device, listed holding PS, as the pad was turned off; the pad on its cable,
+    // listed holding ✕, the press that listed both.
+    const kept = list(controllers, 'gamepad:0', 1_000_000, [GUIDE]);
+    const cabled = list(controllers, 'gamepad:1', 1_000_000, [SOUTH]);
+    expect([kept.changed, cabled.changed]).toEqual([false, false]);
+    expect(controllers.heldBack(kept)).toBe(false);
+    expect(controllers.heldBack(cabled)).toBe(false);
+
+    // ✕ let go: the pad has changed, and the reading that never does waits unseen.
+    change(controllers, 'gamepad:1', 1_150_000, SOUTH, false);
+    expect(controllers.heldBack(kept)).toBe(true);
+    expect(controllers.heldBack(cabled)).toBe(false);
+
+    // Read through WebHID too, linked by a press, the pad shows once, and the other still waits.
+    controllers.connected(reading('webhid:0'), at(2_000_000, 0));
+    change(controllers, 'webhid:0', 3_000_000, SOUTH);
+    change(controllers, 'gamepad:1', 3_016_000, SOUTH);
+    vi.runAllTimers();
+    expect(controllers.linkOf(cabled)?.info.id).toBe('webhid:0');
+    expect(controllers.heldBack(kept)).toBe(true);
+  });
+
+  it('numbers a pad and asks for its press as if the reading it waits beside were not there', () => {
+    const controllers = new Controllers();
+    const kept = list(controllers, 'gamepad:0', 1_000_000, [GUIDE]);
+    const cabled = list(controllers, 'gamepad:1', 1_000_000, [SOUTH]);
+    // Both shown while neither has changed: numbered, and two pads to tell apart by a press.
+    expect([controllers.numberOf(cabled), controllers.numbered(cabled)]).toEqual([2, true]);
+    expect(controllers.matchesOthersInUse(cabled)).toBe(true);
+    // ✕ let go: the Bluetooth device waits unseen, so the pad on its cable is the only one.
+    change(controllers, 'gamepad:1', 1_150_000, SOUTH, false);
+    expect([controllers.numberOf(cabled), controllers.numbered(cabled)]).toEqual([1, false]);
+    expect(controllers.matchesOthersInUse(cabled)).toBe(false);
+    // Its readings still link only by a press: the other reading shares its ids.
+    expect(controllers.matchesOthers(cabled)).toBe(true);
+    expect(controllers.numberOf(kept)).toBe(1);
+  });
+
+  it('shows an untouched second pad of the model once it is used', () => {
+    const controllers = new Controllers();
+    const used = list(controllers, 'gamepad:0', 1_000_000, [SOUTH]);
+    const untouched = list(controllers, 'gamepad:1', 1_000_000);
+    // Through WebHID, a reading that has not changed holds nothing back.
+    controllers.connected(reading('webhid:0'), at(500_000, 0));
+    expect(controllers.heldBack(untouched)).toBe(false);
+    change(controllers, 'gamepad:0', 1_100_000, SOUTH, false);
+    expect(controllers.heldBack(untouched)).toBe(true);
+    expect(controllers.heldBack(used)).toBe(false);
+    // An axis row is a change as much as a button.
+    controllers.input({
+      device: 'gamepad:1',
+      firstChange: 0,
+      buttons: [],
+      axes: [[1_200_000, 90]]
+    });
+    expect(controllers.heldBack(untouched)).toBe(false);
+  });
+
+  it('never leaves a pad WebHID reads unseen through both sources as the browser lists it', () => {
+    const controllers = new Controllers();
+    // The pad, approved for WebHID on an earlier visit, read as the page loads.
+    controllers.connected(reading('webhid:0'), at(0, 0));
+    // ✕ on it: WebHID sees it at once, and the Gamepad API lists the Bluetooth device and the
+    // pad, holding ✕, in slot order.
+    change(controllers, 'webhid:0', 1_000_000, SOUTH);
+    const kept = list(controllers, 'gamepad:0', 1_016_000, [GUIDE]);
+    const cabled = list(controllers, 'gamepad:1', 1_016_000, [SOUTH]);
+    // Unlinked, the WebHID reading waits, and so holds back neither Gamepad API reading.
+    expect(controllers.heldBack(controllers.devices[0])).toBe(true);
+    expect(controllers.heldBack(cabled)).toBe(false);
+    expect(controllers.heldBack(kept)).toBe(false);
+    // The press, let go before its link is decided, links the pad's readings: it shows once, and
+    // the Bluetooth device not at all.
+    change(controllers, 'webhid:0', 1_130_000, SOUTH, false);
+    change(controllers, 'gamepad:1', 1_150_000, SOUTH, false);
+    vi.runAllTimers();
+    expect(controllers.linkOf(cabled)?.info.id).toBe('webhid:0');
+    expect(controllers.heldBack(controllers.devices[0])).toBe(false);
+    expect(controllers.heldBack(kept)).toBe(true);
+  });
+
+  it('links nothing by what the listing held on a reading that has not changed since', () => {
+    const controllers = new Controllers();
+    controllers.connected(reading('webhid:0'), at(0, 0));
+    // PS tapped to wake the page, and let go before the browser lists the pads: WebHID sees it,
+    // and the Gamepad API lists the Bluetooth device still holding PS, and the pad at rest.
+    change(controllers, 'webhid:0', 1_000_000, GUIDE);
+    change(controllers, 'webhid:0', 1_030_000, GUIDE, false);
+    const kept = list(controllers, 'gamepad:0', 1_050_000, [GUIDE]);
+    const cabled = list(controllers, 'gamepad:1', 1_050_000);
+    vi.runAllTimers();
+    expect(controllers.links).toEqual({});
+    // Once the pad moves, it shows alone, its WebHID reading waiting for a press to link it.
+    controllers.input({
+      device: 'gamepad:1',
+      firstChange: 0,
+      buttons: [],
+      axes: [[1_200_000, 90]]
+    });
+    expect(controllers.heldBack(kept)).toBe(true);
+    expect(controllers.heldBack(cabled)).toBe(false);
+    expect(controllers.heldBack(controllers.devices[0])).toBe(true);
+
+    // A pad listed holding the press, and still holding it once the press's link is decided, is
+    // as unchanged as the device Windows keeps, so that press links nothing either.
+    const again = new Controllers();
+    again.connected(reading('webhid:0'), at(0, 0));
+    change(again, 'webhid:0', 1_000_000, SOUTH);
+    list(again, 'gamepad:0', 1_016_000, [GUIDE]);
+    list(again, 'gamepad:1', 1_016_000, [SOUTH]);
+    vi.runAllTimers();
+    expect(again.links).toEqual({});
+  });
+
+  it('numbers a pad by the readings of its name shown before it', () => {
+    const controllers = new Controllers();
+    list(controllers, 'gamepad:0', 1_000_000, [SOUTH]);
+    const second = list(controllers, 'gamepad:1', 1_000_000);
+    const third = list(controllers, 'gamepad:2', 1_000_000);
+    change(controllers, 'gamepad:0', 1_100_000, SOUTH, false);
+    // The second, untouched, waits unseen, so the third, used, shows as "2".
+    change(controllers, 'gamepad:2', 1_200_000, SOUTH);
+    expect(controllers.heldBack(second)).toBe(true);
+    expect(controllers.numberOf(third)).toBe(2);
+    // Once the second is used, it shows as "2", and the third as "3".
+    change(controllers, 'gamepad:1', 1_300_000, SOUTH);
+    expect([controllers.numberOf(second), controllers.numberOf(third)]).toEqual([2, 3]);
+  });
+
+  it('announces each reading by the name the screen gives it as it comes and goes', () => {
+    const controllers = new Controllers();
+    list(controllers, 'gamepad:0', 1_000_000, [GUIDE]);
+    list(controllers, 'gamepad:1', 1_000_000, [SOUTH]);
+    // ✕ let go: the pad shows alone, named without a number, as it is when its cable is pulled.
+    change(controllers, 'gamepad:1', 1_150_000, SOUTH, false);
+    controllers.disconnected('gamepad:1', 2_000_000);
+    const told = controllers.announcements.flatMap((a) =>
+      a.kind === 'connected' || a.kind === 'disconnected' ? [[a.kind, a.number, a.numbered]] : []
+    );
+    expect(told).toEqual([
+      ['connected', 1, false],
+      ['connected', 2, true],
+      ['disconnected', 1, false]
+    ]);
+  });
+
+  it('never holds back a reading with no ids', () => {
+    const controllers = new Controllers();
+    const nameless = { ...pad, key: 'unknown', vendor: undefined, product: undefined };
+    controllers.connected(reading('gamepad:0', nameless), at(0, 0));
+    controllers.connected(reading('gamepad:1', nameless), at(0, 0));
+    change(controllers, 'gamepad:0', 1_000_000, SOUTH);
+    expect(controllers.heldBack(controllers.devices[1])).toBe(false);
+  });
+
+  it('finds a motion through the pad shown, never through a reading held back', () => {
+    const controllers = new Controllers();
+    for (const id of ['gamepad:0', 'gamepad:1', 'webhid:0']) {
+      controllers.connected(reading(id), at(0, 0));
+    }
+    // 236 and □, a frame or two apart.
+    const motion = (device: string, from: number) =>
+      controllers.input({
+        device,
+        firstChange: 0,
+        buttons: [
+          [from, DOWN, 1],
+          [from + 33_000, RIGHT, 1],
+          [from + 66_000, DOWN, 0],
+          [from + 100_000, WEST, 1]
+        ],
+        axes: []
+      });
+    // The WebHID reading waits for a press to link it, its pad shown through the Gamepad API.
+    expect(controllers.heldBack(controllers.devices[2])).toBe(true);
+    motion('webhid:0', 1_000_000);
+    expect(controllers.motions.found['236']).toBeUndefined();
+    motion('gamepad:0', 1_016_000);
+    expect(controllers.motions.found['236']?.count).toBe(1);
+    expect(controllers.announcements.filter((a) => a.kind === 'motion')).toHaveLength(1);
   });
 });
 

@@ -1,9 +1,10 @@
 // What the screen shows, apart from what the controllers report (docs/plan.md, The screen): the
 // source each pad is read through, the Gamepad API or WebHID, remembered per device key in this
-// browser, so each pad shows once; the chosen controller, which follows input, or all of them at once; the details panel,
-// where it opens over the stage; the phone's section; the controller models, by which each device
-// is recognised; and each device's layout and label set, as recognising it proposes them or as
-// the player chose them, and the player's answer to "Which pad is this?", remembered per device
+// browser as the source a pad of that model starts in, and kept pad by pad for the visit, so each
+// pad shows once; the chosen controller, which follows input, or all of them at once; the details
+// panel, where it opens over the stage; the phone's section; the controller models, by which each
+// device is recognised; and each device's layout and label set, as recognising it proposes them or
+// as the player chose them, and the player's answer to "Which pad is this?", remembered per device
 // key and the name the pad reports, or for a pad that reports neither ids nor a name, only while
 // it is connected.
 
@@ -46,7 +47,7 @@ export type Notice = (typeof NOTICES)[number];
  * opt-in, pad by pad). */
 export type PadSource = 'gamepad' | 'webhid';
 
-/** Where the source chosen for each pad is kept, by device key, in this browser. */
+/** Where the source last chosen for a pad of each model is kept, by device key, in this browser. */
 export const SOURCES_KEY = 'padbench.sources';
 
 /** Where an older version kept its Standard or Advanced view, which the source chosen per pad
@@ -120,12 +121,19 @@ export function readChoices(text: string | null): Choices {
  * in microseconds, so a pad in use keeps the screen. */
 export const QUIET_US = 2_000_000;
 
+/** How long a press asked for waits for a WebHID reading to link, in milliseconds, before it ends
+ * with none come: a pad WebHID opens reports at once, and a DualSense all the time, so one that
+ * has sent nothing by then is not coming, as the Bluetooth device Windows keeps never does. */
+const PRESS_WAIT_MS = 2000;
+
 export class Screen {
-  /** The source chosen for each pad, by device key; a pad with none chosen is read through WebHID
-   * once it is approved, and the Gamepad API until then. */
+  /** The source last chosen for a pad of each model, by device key, which a pad of that model
+   * starts in; with none chosen, it is read through WebHID once it is approved, and the Gamepad
+   * API until then. */
   sources: Record<string, PadSource> = $state({});
   /** The pad whose WebHID was asked for while another pad shares its ids, which says to press a
-   * button on it, until input links its two readings. */
+   * button on it, until input links its two readings, nothing is left to link (see sync), or the
+   * Gamepad API is chosen on it (see setSource). Set through askForPress. */
   linking: DeviceId | undefined = $state();
   /** The reading the chosen pad was last switched to, from its other source, so focus left on
    * something the switch took away can follow it; cleared once it has. */
@@ -173,6 +181,16 @@ export class Screen {
   /** The devices seen last time, to tell a new one from one that was there. Not reactive: only
    * sync() reads it. */
   #known: readonly DeviceId[] = [];
+  /** The source chosen for each pad this visit, by its readings' ids, both of a linked pad's, so
+   * two pads of one model each keep their own whatever the key remembers. */
+  #chosen: Record<DeviceId, PadSource> = $state({});
+  /** Whether the pad asked for a press has had a WebHID reading to link to since it was asked,
+   * which the picker's approval may still be bringing. Not reactive: only sync() reads it. */
+  #linkable = false;
+  /** Whether PRESS_WAIT_MS has passed since the press was asked for, set by a timer, so sync
+   * looks again then. */
+  #waited = $state(false);
+  #waiting: ReturnType<typeof setTimeout> | undefined;
 
   /** Reads the choices kept in this browser. Called after the page mounts, since pages are
    * prerendered in Node, which has no storage. */
@@ -310,18 +328,43 @@ export class Screen {
     }
   }
 
-  /** The source a pad is read through: the one chosen for it, or WebHID once it is approved. */
-  sourceOf(info: Pick<DeviceInfo, 'key'>): PadSource {
-    return this.sources[info.key] ?? 'webhid';
+  /** The source a pad is read through, by either of its readings: the one chosen for it this
+   * visit, through that reading or its linked `twin`; failing that, the one its model's key
+   * remembers; and failing that, WebHID once it is approved. */
+  sourceOf(info: Pick<DeviceInfo, 'id' | 'key'>, twin?: DeviceId): PadSource {
+    return (
+      this.#chosen[info.id] ??
+      (twin === undefined ? undefined : this.#chosen[twin]) ??
+      this.sources[info.key] ??
+      'webhid'
+    );
   }
 
-  /** Reads a pad through a source from now on, in this browser. */
+  /** Reads a pad through a source from now on: both its readings, found among `readings`, for the
+   * visit; and in this browser, any pad of its model, as the source it starts in. Every other
+   * linked pad of the model keeps the source it has, for the visit, so choosing on one DualSense
+   * leaves another as it was. The Gamepad API, chosen on a pad asked for a press, ends the
+   * request, in place of the WebHID it was asked for. */
   setSource(
-    info: Pick<DeviceInfo, 'key'>,
+    pad: Pick<DeviceInfo, 'id' | 'key'>,
     source: PadSource,
+    readings?: Readings,
     storage: Pick<Storage, 'setItem'> = localStorage
   ): void {
-    this.sources[info.key] = source;
+    const devices = readings?.devices ?? [];
+    const self = devices.find((c) => c.info.id === pad.id);
+    const twin = self && readings?.linkOf(self);
+    for (const c of devices) {
+      if (c === self || c === twin || c.info.key !== pad.key) continue;
+      const other = readings?.linkOf(c);
+      if (other) this.#chosen[c.info.id] ??= this.sourceOf(c.info, other.info.id);
+    }
+    this.#chosen[pad.id] = source;
+    if (twin) this.#chosen[twin.info.id] = source;
+    if (source === 'gamepad' && (this.linking === pad.id || this.linking === twin?.info.id)) {
+      this.linking = undefined;
+    }
+    this.sources[pad.key] = source;
     try {
       storage.setItem(SOURCES_KEY, JSON.stringify(this.sources));
     } catch {
@@ -330,16 +373,27 @@ export class Screen {
   }
 
   /** The controllers shown, of those connected: each pad once, through the source chosen for it
-   * where both read it and their readings are linked; a WebHID reading that waits for its link
-   * not at all; and every other source's, the keyboard's and the engine's, as they come. */
+   * where both read it and their readings are linked; a reading held back (see
+   * Controllers.heldBack) not at all; and every other source's, the keyboard's and the engine's,
+   * as they come. */
   shownOf(controllers: Readings): Controller[] {
     return controllers.devices.filter((c) => {
       const { source } = c.info;
       if (source !== 'gamepad' && source !== 'webhid') return true;
       if (controllers.heldBack(c)) return false;
-      if (!controllers.linkOf(c)) return true;
-      return this.sourceOf(c.info) === source;
+      const twin = controllers.linkOf(c);
+      return !twin || this.sourceOf(c.info, twin.info.id) === source;
     });
+  }
+
+  /** Asks for a press on a pad, to link its two readings, as its WebHID does where another pad
+   * shares its ids (see `linking`), and has sync look again once PRESS_WAIT_MS has passed. */
+  askForPress(id: DeviceId): void {
+    this.linking = id;
+    this.#linkable = false;
+    this.#waited = false;
+    clearTimeout(this.#waiting);
+    this.#waiting = setTimeout(() => (this.#waited = true), PRESS_WAIT_MS);
   }
 
   /** Shows one controller. */
@@ -375,11 +429,16 @@ export class Screen {
    * where its test area is; when the chosen pad is shown through its other source, that reading
    * is chosen; when the chosen controller goes, the shown one with the latest input is chosen,
    * failing any the first, or none; and All ends with fewer than two. Any other new controller
-   * waits in its tab, until its input chooses it (see `input`). */
+   * waits in its tab, until its input chooses it (see `input`). A press asked for ends once the
+   * pad is linked or gone, or once nothing is left to link it to: no WebHID reading with its ids
+   * waits unlinked, after one did, or PRESS_WAIT_MS after asking with none come, as when the
+   * picker approved a pad already linked (see Controllers.awaitsPress). Choosing the Gamepad API
+   * on the pad ends it too (see setSource). */
   sync(
     devices: readonly Controller[],
     shown: readonly Controller[] = devices,
-    linkOf: (c: Controller) => Controller | undefined = () => undefined
+    linkOf: (c: Controller) => Controller | undefined = () => undefined,
+    awaitsPress: (c: Controller) => boolean = () => false
   ): void {
     const added = devices.filter((c) => !this.#known.includes(c.info.id));
     this.#known = devices.map((c) => c.info.id);
@@ -398,20 +457,37 @@ export class Screen {
       }
     }
     if (this.linking !== undefined) {
+      const waited = this.#waited;
       const linking = devices.find((c) => c.info.id === this.linking);
-      if (!linking || linkOf(linking)) this.linking = undefined;
+      // The WebHID reading the picker approved comes with its first report, after the request.
+      const waits = linking !== undefined && awaitsPress(linking);
+      if (waits) this.#linkable = true;
+      const nothing = this.#linkable ? !waits : waited;
+      if (!linking || linkOf(linking) || nothing) this.linking = undefined;
     }
     if (shown.length < 2) this.all = false;
   }
 }
 
-/** The controller with the latest input, or with none, the first. */
+/** The controller with the latest input, or with none, the first. Of two whose latest input is
+ * the press that listed them both in one poll, one whose listing held a button other than the
+ * home button, as the pad's does, comes before one whose listing held the home button alone, as
+ * that of the Bluetooth device Windows keeps for a pad on its cable does. */
 function latestInput(devices: readonly Controller[]): Controller | undefined {
   let latest = devices[0];
   for (const c of devices) {
-    if (c.lastInput !== undefined && c.lastInput > (latest.lastInput ?? -Infinity)) latest = c;
+    if (c.lastInput === undefined) continue;
+    const before = latest.lastInput ?? -Infinity;
+    if (c.lastInput > before || (c.lastInput === before && homeAlone(latest) && !homeAlone(c))) {
+      latest = c;
+    }
   }
   return latest;
+}
+
+/** Whether a reading's listing held the home button and no other. */
+function homeAlone(c: Controller): boolean {
+  return c.listedHolding.length > 0 && c.listedHolding.every((id) => id === 'guide');
 }
 
 /** The screen makes one Screen, which its parts read from here. */

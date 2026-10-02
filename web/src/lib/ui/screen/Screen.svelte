@@ -69,8 +69,15 @@
   });
 
   // The choice follows the controllers as they come and go, and a pad from one source to the
-  // other.
-  $effect(() => screen.sync(controllers.devices, shown, (c) => controllers.linkOf(c)));
+  // other; a press asked for ends once nothing is left for it to link.
+  $effect(() =>
+    screen.sync(
+      controllers.devices,
+      shown,
+      (c) => controllers.linkOf(c),
+      (c) => controllers.awaitsPress(c)
+    )
+  );
 
   // Focus left on something a pad's switch to its other reading took away, such as the button that
   // asked for it, goes to that reading's heading rather than to the page's start.
