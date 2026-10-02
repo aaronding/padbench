@@ -8,16 +8,17 @@
 import { createContext } from 'svelte';
 import type { DeviceId, DeviceInfo, InputSink, InputSource } from './contract';
 import { isController } from './hid/decoders';
+import type { OutputState } from './hid/formats';
 import { HidReader } from './hid/reader';
-import { deliver, type PageMessage, type WorkerMessage } from './hid/relay';
+import { carryOut, deliver, type PageMessage, type Write, type WorkerMessage } from './hid/relay';
 import { webHid, type HID, type HIDDevice, type HIDDeviceFilter } from './hid/webhid-types';
 
 /** What tells one model from another, when a device's own object cannot be compared. */
 type Model = Pick<DeviceInfo, 'vendor' | 'product' | 'name'>;
 
-/** How long a rumble waits for the worker's answer, in milliseconds: the reader first reads the
- * pad's firmware report, once. */
-const RUMBLE_ANSWER_MS = 2000;
+/** How long a write waits for the worker's answer, in milliseconds: before its first rumble the
+ * reader reads the pad's firmware report, once. */
+const WRITE_ANSWER_MS = 2000;
 
 export class WebHidSource implements InputSource {
   readonly kind = 'webhid';
@@ -43,8 +44,8 @@ export class WebHidSource implements InputSource {
   /** Set while a worker the page started in place of another has not said it is live, so the
    * source, live all along to the page, does not show as starting again. */
   #replacing = false;
-  /** Rumbles waiting for the worker's answer, by the number each was sent with. */
-  readonly #rumbles = new Map<number, (ok: boolean) => void>();
+  /** Writes waiting for the worker's answer, by the number each was sent with. */
+  readonly #writes = new Map<number, (ok: boolean) => void>();
   #nextReq = 0;
   /** How many controllers the browser lists as approved, as the page last asked. */
   #approved = 0;
@@ -93,7 +94,7 @@ export class WebHidSource implements InputSource {
     this.#forgotten = [];
     worker.onmessage = ({ data }: MessageEvent<WorkerMessage>) => {
       if (data.kind === 'no_webhid') return this.#fallBack();
-      if (data.kind === 'rumbled') return this.#rumbles.get(data.req)?.(data.ok);
+      if (data.kind === 'wrote') return this.#writes.get(data.req)?.(data.ok);
       if (data.kind === 'forgotten') return void this.#countApproved();
       if (data.kind === 'status' && this.#replacing) {
         if (data.status === 'starting') return;
@@ -176,23 +177,44 @@ export class WebHidSource implements InputSource {
    * switched to its full report by it, so only after the user has read the warning and asked.
    */
   rumble(device: DeviceId, strong: number, weak: number, durationMs: number): Promise<boolean> {
-    if (!this.#worker) {
-      return this.#reader?.rumble(device, strong, weak, durationMs) ?? Promise.resolve(false);
-    }
+    return this.#write({ kind: 'rumble', device, strong, weak, durationMs });
+  }
+
+  /**
+   * Sets a pad's light bar, red, green and blue from 0 to 255, and its player lights, a bit each
+   * from the left, each where given and the pad has it, until set again; the reader puts them out
+   * when it lets the pad go. Resolves as `rumble` does, and switches a pad as it does.
+   */
+  setLights(device: DeviceId, lights: Pick<OutputState, 'light' | 'players'>): Promise<boolean> {
+    return this.#write({ kind: 'lights', device, ...lights });
+  }
+
+  /**
+   * Sets the effect on a pad's left trigger, its right, or both, each its eleven bytes
+   * (model/trigger-effects.ts), until set again; the reader sets them off when it lets the pad go.
+   * Resolves as `rumble` does, and switches a pad as it does.
+   */
+  setTriggers(device: DeviceId, effects: Pick<OutputState, 'left' | 'right'>): Promise<boolean> {
+    return this.#write({ kind: 'triggers', device, ...effects });
+  }
+
+  /** Asks the reader for a write, in the worker or on the page, and resolves with its answer. */
+  #write(write: Write): Promise<boolean> {
+    if (!this.#worker) return this.#reader ? carryOut(this.#reader, write) : Promise.resolve(false);
     const req = this.#nextReq++;
     return new Promise((resolve) => {
       const done = (ok: boolean) => {
         clearTimeout(timer);
-        this.#rumbles.delete(req);
+        this.#writes.delete(req);
         resolve(ok);
       };
-      const timer = setTimeout(() => done(false), RUMBLE_ANSWER_MS);
-      this.#rumbles.set(req, done);
-      this.#post({ kind: 'rumble', req, device, strong, weak, durationMs });
+      const timer = setTimeout(() => done(false), WRITE_ANSWER_MS);
+      this.#writes.set(req, done);
+      this.#post({ ...write, req });
     });
   }
 
-  #command(message: Exclude<PageMessage, { kind: 'start' | 'rumble' | 'forget' }>): void {
+  #command(message: Exclude<PageMessage, { kind: 'start' | 'forget' | Write['kind'] }>): void {
     if (this.#worker) return this.#post(message);
     switch (message.kind) {
       case 'rescan':

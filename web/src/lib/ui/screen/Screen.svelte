@@ -15,11 +15,13 @@
   import { getControllers } from '$lib/input/controllers.svelte';
   import { getEngine } from '$lib/input/engine';
   import { getKeyboard } from '$lib/input/keyboard';
+  import { getWebHid } from '$lib/input/webhid';
   import Announcer from '../Announcer.svelte';
   import Dialogs from '../dialogs/Dialogs.svelte';
   import { focusHeading, headingId } from '../headings';
   import { KeyboardMode, setKeyboardMode } from '../keyboard-mode.svelte';
   import { PadNames, setPadNames } from '../pad-names.svelte';
+  import { PadWrites, setPadWrites } from '../pad-writes.svelte';
   import DetailsPanel from './DetailsPanel.svelte';
   import PhoneTabs from './PhoneTabs.svelte';
   import { Screen, setScreen } from './screen-state.svelte';
@@ -35,12 +37,24 @@
   const named = getNamedControls();
   const names = new PadNames();
   setPadNames(names);
+  const writes = new PadWrites(getWebHid());
+  setPadWrites(writes);
 
   onMount(() => {
     screen.restore();
     keyboardMode.restore();
     names.restore();
     void screen.load(asset('/models.json'));
+    // The lights and trigger effects the stage's panels set are put back as the page is hidden,
+    // and as it is closed, as far as a closing page can still write.
+    const putBack = () => writes.putBackAll();
+    const hidden = () => document.visibilityState === 'hidden' && putBack();
+    document.addEventListener('visibilitychange', hidden);
+    window.addEventListener('pagehide', putBack);
+    return () => {
+      document.removeEventListener('visibilitychange', hidden);
+      window.removeEventListener('pagehide', putBack);
+    };
   });
 
   /** The controllers shown: each pad once, through the source chosen for it. */

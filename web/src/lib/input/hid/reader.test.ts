@@ -561,7 +561,10 @@ describe('HidReader', () => {
       touch: 'none',
       motion: 'none',
       battery: 'none',
-      rumble: 'none'
+      rumble: 'none',
+      light: 'none',
+      players: 'none',
+      triggers: 'none'
     });
     // What WebHID gave of the descriptor, its items with it, for the details and the capture.
     expect(info.hid?.collections[0].inputReports).toEqual([[0, 9]]);
@@ -953,6 +956,101 @@ describe('HidReader, rumbling', () => {
     expect(other.opened).toBe(false);
     await wait(1000);
     expect(pad.sent).toHaveLength(2);
+  });
+});
+
+describe('HidReader, lights and triggers', () => {
+  const feedback = Uint8Array.of(0x21, 0xf8, 0x03, 0x00, 0x48, 0x92, 0x24, 0, 0, 0, 0);
+  const ds4Usb = () =>
+    new FakeDevice(0x054c, 0x09cc, 'Wireless Controller', withOutputs([[0x01, 63]], [[0x05, 31]]));
+
+  it('declares what it can set: every part of a DualSense, and a DualShock 4’s light bar', async () => {
+    const dualsense = dualSenseUsb();
+    const ds4 = ds4Usb();
+    await started(dualsense, ds4);
+    dualsense.report(0x01, body(), 1000);
+    ds4.report(0x01, new Uint8Array(63).fill(128, 0, 4), 1000);
+    const caps = of('connected').map((call) => (call[1] as DeviceInfo).capabilities);
+    expect(
+      caps.map(({ rumble, light, players, triggers }) => [rumble, light, players, triggers])
+    ).toEqual([
+      ['write', 'write', 'write', 'write'],
+      ['write', 'write', 'none', 'none']
+    ]);
+  });
+
+  it('hands a DualSense’s light bar over once, then sets the colour and the player lights', async () => {
+    const pad = dualSenseUsb();
+    const reader = await started(pad);
+    pad.report(0x01, body(), 1000);
+    expect(await reader.setLights('webhid:0', { light: [255, 0, 64] })).toBe(true);
+    expect(await reader.setLights('webhid:0', { players: 0b00100 })).toBe(true);
+    const [setup, light, players] = pad.sent.map(([, bytes]) => bytes);
+    expect([setup[38], setup[41], setup[1]]).toEqual([0x02, 0x02, 0]);
+    expect([light[1], ...light.subarray(44, 47)]).toEqual([0x04, 255, 0, 64]);
+    expect([players[1], players[43]]).toEqual([0x10, 0x24]);
+    // No rumble set, so no write touches the motors.
+    expect(pad.sent.every(([, bytes]) => bytes[0] === 0)).toBe(true);
+  });
+
+  it('sets a trigger effect on either trigger, leaving the other as it is', async () => {
+    const pad = dualSenseUsb();
+    const reader = await started(pad);
+    pad.report(0x01, body(), 1000);
+    expect(await reader.setTriggers('webhid:0', { right: feedback })).toBe(true);
+    const [[id, bytes]] = pad.sent;
+    expect(id).toBe(0x02);
+    expect(bytes[0]).toBe(0x04);
+    expect([...bytes.subarray(10, 21)]).toEqual([...feedback]);
+    expect([...bytes.subarray(21, 32)]).toEqual(new Array(11).fill(0));
+    // An effect of the wrong length sets nothing.
+    expect(await reader.setTriggers('webhid:0', { left: new Uint8Array(3) })).toBe(false);
+    expect(pad.sent).toHaveLength(1);
+  });
+
+  it('puts the lights out and the triggers off when it lets the pad go', async () => {
+    const pad = dualSenseUsb();
+    const reader = await started(pad);
+    pad.report(0x01, body(), 1000);
+    await reader.setLights('webhid:0', { light: [10, 20, 30], players: 0b11111 });
+    await reader.setTriggers('webhid:0', { left: feedback, right: feedback });
+    pad.sent.length = 0;
+    await reader.stop();
+    const [[, back]] = pad.sent;
+    expect(pad.sent).toHaveLength(1);
+    // Both triggers off, and the light bar and player lights out.
+    expect([back[0], back[1]]).toEqual([0x0c, 0x14]);
+    expect([back[10], back[21]]).toEqual([0x05, 0x05]);
+    expect([back[43], ...back.subarray(44, 47)]).toEqual([0, 0, 0, 0]);
+    expect(pad.opened).toBe(false);
+  });
+
+  it('sends a DualShock 4 its motors and its light bar together once both are set', async () => {
+    const pad = ds4Usb();
+    const reader = await started(pad);
+    pad.report(0x01, new Uint8Array(63).fill(128, 0, 4), 1000);
+    await reader.setLights('webhid:0', { light: [255, 96, 0], players: 0b1 });
+    await reader.rumble('webhid:0', 1, 0.2, 500);
+    const [light, rumble] = pad.sent;
+    expect(light[0]).toBe(0x05);
+    // The light alone first, no rumble yet; no player lights, which it has none of.
+    expect([...light[1].subarray(0, 8)]).toEqual([0x02, 0, 0, 0, 0, 255, 96, 0]);
+    expect([...rumble[1].subarray(0, 8)]).toEqual([0x03, 0, 0, 51, 255, 255, 96, 0]);
+    expect(await reader.setTriggers('webhid:0', { right: feedback })).toBe(false);
+  });
+
+  it('switches a Bluetooth pad in its reduced mode with any write, so the page warns first', async () => {
+    const pad = dualSenseBluetooth();
+    const reader = await started(pad);
+    pad.report(0x01, new Uint8Array([128, 128, 128, 128, 0x08, 0, 0, 0, 0]), 1000);
+    const [[, info]] = of('connected') as [string, DeviceInfo][];
+    expect([info.capabilities.light, info.capabilities.triggers]).toEqual([
+      'after_switch',
+      'after_switch'
+    ]);
+    expect(await reader.setTriggers('webhid:0', { left: feedback })).toBe(true);
+    const [[id, bytes]] = pad.sent;
+    expect([id, bytes.length, bytes[2]]).toEqual([0x31, 77, 0x08]);
   });
 });
 

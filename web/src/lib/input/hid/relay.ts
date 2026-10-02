@@ -13,9 +13,10 @@ import type {
   RateMeasurement,
   SourceStatus
 } from '../contract';
+import type { HidReader } from './reader';
 
 /** From the worker to the page: a sink call, that its workers have no WebHID, whether the pad
- * took a rumble the page asked for by `req`, or that a device the page asked it to forget is
+ * took a write the page asked for by `req`, or that a device the page asked it to forget is
  * forgotten. */
 export type WorkerMessage =
   | { kind: 'connected' | 'changed'; device: DeviceInfo; state: DeviceState }
@@ -25,11 +26,11 @@ export type WorkerMessage =
   | { kind: 'disconnected'; device: DeviceId; t: Micros }
   | { kind: 'status'; status: SourceStatus }
   | { kind: 'no_webhid' }
-  | { kind: 'rumbled'; req: number; ok: boolean }
+  | { kind: 'wrote'; req: number; ok: boolean }
   | { kind: 'forgotten'; device: DeviceId };
 
 /** From the page to the worker. `start` carries the page's time origin, for converting times,
- * and the first device id the worker may use; `rumble` a number the answer carries back. */
+ * and the first device id the worker may use; each write a number the answer carries back. */
 export type PageMessage =
   | { kind: 'start'; timeOrigin: number; firstId: number }
   | { kind: 'rescan' | 'stop' }
@@ -41,7 +42,31 @@ export type PageMessage =
       strong: number;
       weak: number;
       durationMs: number;
-    };
+    }
+  | {
+      kind: 'lights';
+      req: number;
+      device: DeviceId;
+      light?: readonly [number, number, number];
+      players?: number;
+    }
+  | { kind: 'triggers'; req: number; device: DeviceId; left?: Uint8Array; right?: Uint8Array };
+
+/** A write the page asks the reader for, before it is given the number its answer carries back. */
+export type Write = Unnumbered<Extract<PageMessage, { kind: 'rumble' | 'lights' | 'triggers' }>>;
+type Unnumbered<T> = T extends unknown ? Omit<T, 'req'> : never;
+
+/** Carries out a write, in the worker or on the page, and resolves with whether the pad took it. */
+export function carryOut(reader: HidReader, write: Write): Promise<boolean> {
+  switch (write.kind) {
+    case 'rumble':
+      return reader.rumble(write.device, write.strong, write.weak, write.durationMs);
+    case 'lights':
+      return reader.setLights(write.device, write);
+    case 'triggers':
+      return reader.setTriggers(write.device, write);
+  }
+}
 
 /** A sink that posts every call as a message, transferring raw reports' buffers. */
 export function postingSink(
@@ -81,7 +106,7 @@ export function deliver(message: WorkerMessage, sink: InputSink): void {
     case 'status':
       return sink.status('webhid', message.status);
     case 'no_webhid':
-    case 'rumbled':
+    case 'wrote':
     case 'forgotten':
       return;
   }

@@ -3,7 +3,7 @@
 // then reads on its own thread instead.
 
 import { HidReader } from './reader';
-import { postingSink, type PageMessage, type WorkerMessage } from './relay';
+import { carryOut, postingSink, type PageMessage, type WorkerMessage } from './relay';
 import type { HID } from './webhid-types';
 
 // A dedicated worker's global scope, as far as this file needs it; TypeScript's DOM library
@@ -43,15 +43,17 @@ scope.onmessage = ({ data: message }) => {
     }
     case 'enhance':
       return void reader?.enhance(message.device);
-    case 'rumble': {
-      const { req, device, strong, weak, durationMs } = message;
-      const answer = (ok: boolean) => scope.postMessage({ kind: 'rumbled', req, ok }, []);
+    case 'rumble':
+    case 'lights':
+    case 'triggers': {
+      const answer = (ok: boolean) =>
+        scope.postMessage({ kind: 'wrote', req: message.req, ok }, []);
       if (!reader) return answer(false);
-      return void reader.rumble(device, strong, weak, durationMs).then(answer, () => answer(false));
+      return void carryOut(reader, message).then(answer, () => answer(false));
     }
     case 'stop': {
-      // The page has let go of this worker: it ends itself once its pads are closed, after the
-      // stop of any rumble going on.
+      // The page has let go of this worker: it ends itself once its pads are closed, after it has
+      // put back what padbench set on them.
       const stopping = reader?.stop();
       reader = undefined;
       return void Promise.resolve(stopping).then(() => scope.close());

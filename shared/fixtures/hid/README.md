@@ -84,11 +84,23 @@ matching in the plan); only the folder they are in is checked until then.
 
 ## Output reports
 
-`dualsense-output.json`, beside the folders, holds reports that rumble a DualSense, which the
-engine's (`engine/Engine.Tests/DualSenseTests.cs`) and WebHID's must build byte for byte. They are
-written from Linux's hid-playstation and SDL's PS5 driver rather than captured, and the Bluetooth
-ones' CRC-32 was checked with Python's `zlib.crc32`. Each gives its `bus`; whether the pad takes
-the second rumble (`vibration2`, from firmware update version 0x0224); its `sequence`, how many
-reports went to the pad before it; the `strong` and `weak` magnitudes, from 0 to 65535; and the
-whole `report` in hexadecimal, its id first, at its own length: 48 bytes over USB and 78 over
-Bluetooth, before any padding Windows asks for.
+`dualsense-output.json` and `dualshock4-output.json`, beside the folders, hold reports that write
+to a DualSense and a DualShock 4, which the engine's (`engine/Engine.Tests/DualSenseTests.cs`) and
+WebHID's must build byte for byte. They are written from Linux's hid-playstation and SDL's drivers
+rather than captured, the light, trigger and DualShock 4 ones by a script independent of either,
+and the Bluetooth ones' CRC-32 was checked with Python's `zlib.crc32`. Each gives its `bus`; its
+`sequence`, how many reports went to the pad before it; what padbench has set on the pad: the
+`strong` and `weak` magnitudes, from 0 to 65535, the `light` bar's red, green and blue, the
+`players` lights as a bit each from the left, and the `left` and `right` triggers' effects in
+hexadecimal; the `parts` the write is for, the motors where it gives none, or `setup`, which hands
+a DualSense's light bar over before its first light; and the whole `report` in hexadecimal, its id
+first, at its own length: 48 bytes over USB and 78 over Bluetooth for a DualSense, 32 and 78 for a
+DualShock 4, before any padding Windows asks for. The DualSense's rumble reports, in `reports`, say
+too whether the pad takes the second rumble (`vibration2`, from firmware update version 0x0224);
+its light reports are in `lights`, and its trigger reports in `triggers`.
+
+`trigger-effects.json` holds samples of Sony's trigger effects as Nielk1's TriggerEffectGenerator,
+at its revision 6, built them when run in .NET: each `effect` and its settings, as
+`web/src/lib/model/trigger-effects.ts` names them, and the eleven `bytes` the generator wrote, or
+`null` where it refused the settings. Slope feedback's samples include ones whose zones fall on a
+half, which the generator rounds to the even neighbour in single-precision floats.

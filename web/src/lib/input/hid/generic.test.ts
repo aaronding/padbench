@@ -76,7 +76,7 @@ describe('genericModel', () => {
     expect(format).toMatchObject({ id: 0, length: 9, bus: 'unknown', reduced: false });
     expect(model.busOf(new Map([[0, 9]]))).toBe('unknown');
     expect(model.continuous).toBe(false);
-    expect(model.rumble).toBeUndefined();
+    expect(model.output).toBeUndefined();
     expect(format.buttons.map(({ id }) => id)).toEqual([
       ...Array.from({ length: 32 }, (_, i) => `button${i}`),
       'dpad_up',

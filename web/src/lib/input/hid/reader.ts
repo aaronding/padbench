@@ -37,7 +37,16 @@ import {
   touchValues
 } from '../contract';
 import { decoderOf, isController } from './decoders';
-import { formatOf, sameControls, type PadModel, type ReportFormat } from './formats';
+import {
+  TRIGGER_EFFECT_LENGTH,
+  TRIGGER_OFF,
+  formatOf,
+  sameControls,
+  type OutputPart,
+  type OutputState,
+  type PadModel,
+  type ReportFormat
+} from './formats';
 import type {
   HID,
   HIDCollectionInfo,
@@ -154,13 +163,16 @@ interface Pad {
   since: Micros;
   /** The time of its latest report, to notice a pad that reports continuously going silent. */
   lastReport: Micros;
-  /** Its rumble: whether its firmware takes the newer way, once asked; the output reports
-   * written, which a Bluetooth report counts; each write after the one before; whether its
-   * motors may be running, from when a rumble is queued until a stop is; and the timer that
+  /** What it has been written: whether its firmware takes the newer way of rumbling, once
+   * asked; the output reports written, which a Bluetooth report counts; each write after the one
+   * before; what padbench has set on it, and whether its light bar has been handed over; whether
+   * its motors may be running, from when a rumble is queued until a stop is; and the timer that
    * stops them. */
   newerRumble: boolean | undefined;
   written: number;
   writing: Promise<unknown>;
+  output: OutputState;
+  lightReady: boolean;
   rumbling: boolean;
   rumbleStop: ReturnType<typeof setTimeout> | undefined;
 }
@@ -290,15 +302,16 @@ export class HidReader {
   /**
    * Rumbles a pad, both motors from 0 to 1, for `durationMs`, and stops it after; a later rumble
    * replaces the one going on, and 0 and 0 stop it at once. Resolves with whether the pad took the
-   * first report. On a Bluetooth DualSense in its reduced mode the report also switches it to its
-   * full one until it is turned off, so the page asks only after the warning.
+   * first report. On a Bluetooth Sony pad in its reduced mode the report also switches it to its
+   * full one until it is turned off, so the page asks only after the warning, as it does before
+   * every write below.
    */
   async rumble(id: DeviceId, strong: number, weak: number, durationMs: number): Promise<boolean> {
     const pad = this.#byId(id);
-    if (!pad || this.#rumbles(pad, pad.format) === 'none') return false;
-    const firmware = pad.model?.rumble?.firmware;
+    if (!pad || this.#writes(pad, pad.format, 'motors') === 'none') return false;
+    const firmware = pad.model?.output?.firmware;
     if (pad.newerRumble === undefined) {
-      // Asked once, before the first write, over USB where reading it changes nothing, and over
+      // Asked once, before the first rumble, over USB where reading it changes nothing, and over
       // Bluetooth where the write that follows switches the pad anyway.
       const report =
         firmware && (await pad.device.receiveFeatureReport(firmware.id).catch(() => {}));
@@ -309,7 +322,8 @@ export class HidReader {
     clearTimeout(pad.rumbleStop);
     pad.rumbleStop = undefined;
     const level = (value: number) => Math.round(Math.min(1, Math.max(0, value)) * 255);
-    const write = this.#write(pad, level(strong), level(weak));
+    pad.output.motors = [level(strong), level(weak)];
+    const write = this.#write(pad, ['motors']);
     // The stop is due from when the rumble is queued, whether or not it takes, so a rumble going
     // on still stops when one replacing it fails, and a pad removed while the write is under way
     // is stopped after it.
@@ -320,25 +334,74 @@ export class HidReader {
     return write;
   }
 
-  /** Whether the reader can rumble a pad, as its capabilities say. */
-  #rumbles(pad: Pad, format: ReportFormat | undefined): WriteSupport {
-    const rumble = pad.model?.rumble;
+  /**
+   * Sets a pad's light bar, red, green and blue from 0 to 255, and its player lights, a bit each
+   * from the left, each where given and the pad has it, and resolves with whether the pad took
+   * them. They stay as set until set again, and the reader puts them out when it lets the pad go.
+   */
+  setLights(id: DeviceId, lights: Pick<OutputState, 'light' | 'players'>): Promise<boolean> {
+    const pad = this.#byId(id);
+    if (!pad) return Promise.resolve(false);
+    const parts: OutputPart[] = [];
+    if (lights.light && this.#writes(pad, pad.format, 'light') !== 'none') parts.push('light');
+    if (lights.players !== undefined && this.#writes(pad, pad.format, 'players') !== 'none') {
+      parts.push('players');
+    }
+    if (parts.length === 0) return Promise.resolve(false);
+    if (pad.model?.output?.sets.setup && !pad.lightReady) {
+      pad.lightReady = true;
+      void this.#write(pad, ['setup']);
+    }
+    if (parts.includes('light')) pad.output.light = lights.light;
+    if (parts.includes('players')) pad.output.players = lights.players;
+    return this.#write(pad, parts);
+  }
+
+  /**
+   * Sets the effect on a pad's left trigger, its right, or both, each as its eleven bytes
+   * (model/trigger-effects.ts), and resolves with whether the pad took them. They stay until set
+   * again, and the reader sets them off when it lets the pad go.
+   */
+  setTriggers(id: DeviceId, effects: Pick<OutputState, 'left' | 'right'>): Promise<boolean> {
+    const pad = this.#byId(id);
+    if (!pad || this.#writes(pad, pad.format, 'triggers') === 'none') {
+      return Promise.resolve(false);
+    }
+    const parts: OutputPart[] = [];
+    for (const side of ['left', 'right'] as const) {
+      const effect = effects[side];
+      if (effect?.length !== TRIGGER_EFFECT_LENGTH) continue;
+      pad.output[side] = effect;
+      parts.push(side);
+    }
+    return parts.length > 0 ? this.#write(pad, parts) : Promise.resolve(false);
+  }
+
+  /** Whether the reader can write a part of a pad's output report, as its capabilities say. */
+  #writes(
+    pad: Pad,
+    format: ReportFormat | undefined,
+    part: 'motors' | 'light' | 'players' | 'triggers'
+  ): WriteSupport {
+    const output = pad.model?.output;
     const bus = format?.bus ?? pad.bus;
-    const id = rumble && bus ? rumble.reportId(bus) : undefined;
+    const id = output && bus ? output.reportId(bus) : undefined;
     if (id === undefined || !declaredReports(pad.device.collections, true).has(id)) return 'none';
+    if (part !== 'motors' && !output!.sets[part]) return 'none';
     return format?.reduced ? 'after_switch' : 'write';
   }
 
-  /** Writes the output report that sets a pad's motors, after any write before it. */
-  #write(pad: Pad, strong: number, weak: number): Promise<boolean> {
-    const rumble = pad.model?.rumble;
+  /** Writes the output report that sets `parts` of what padbench has set on a pad, after any
+   * write before it. */
+  #write(pad: Pad, parts: readonly OutputPart[]): Promise<boolean> {
+    const output = pad.model?.output;
     const bus = pad.format?.bus ?? pad.bus;
-    const id = rumble && bus ? rumble.reportId(bus) : undefined;
+    const id = output && bus ? output.reportId(bus) : undefined;
     const length =
       id === undefined ? undefined : declaredReports(pad.device.collections, true).get(id);
     const data =
-      rumble && bus && id !== undefined && length !== undefined
-        ? rumble.report(bus, strong, weak, pad.newerRumble ?? true, pad.written, length)
+      output && bus && id !== undefined && length !== undefined
+        ? output.report(bus, pad.output, parts, pad.newerRumble ?? true, pad.written, length)
         : undefined;
     if (!data) return Promise.resolve(false);
     pad.written++;
@@ -358,7 +421,30 @@ export class HidReader {
     clearTimeout(pad.rumbleStop);
     pad.rumbleStop = undefined;
     pad.rumbling = false;
-    void this.#write(pad, 0, 0);
+    pad.output.motors = [0, 0];
+    void this.#write(pad, ['motors']);
+  }
+
+  /** Stops a pad's motors, sets its triggers off and puts its lights out, where padbench set
+   * them, as the reader lets it go. */
+  #putBack(pad: Pad): void {
+    this.#stopRumble(pad);
+    const parts: OutputPart[] = [];
+    const { output } = pad;
+    if (output.light) {
+      output.light = [0, 0, 0];
+      parts.push('light');
+    }
+    if (output.players) {
+      output.players = 0;
+      parts.push('players');
+    }
+    for (const side of ['left', 'right'] as const) {
+      if (!output[side] || output[side][0] === TRIGGER_OFF[0]) continue;
+      output[side] = TRIGGER_OFF;
+      parts.push(side);
+    }
+    if (parts.length > 0) void this.#write(pad, parts);
   }
 
   /**
@@ -371,8 +457,8 @@ export class HidReader {
     await pad.device.receiveFeatureReport(SONY_CALIBRATION).catch(() => {});
   }
 
-  /** Stops reading, and resolves once every pad is closed, after any write, the stop of a rumble
-   * among them. */
+  /** Stops reading, and resolves once every pad is closed, after any write, those that put back
+   * what padbench set among them. */
   stop(): Promise<void> {
     if (this.#stopped) return Promise.resolve();
     this.#stopped = true;
@@ -433,6 +519,8 @@ export class HidReader {
       newerRumble: undefined,
       written: 0,
       writing: Promise.resolve(),
+      output: {},
+      lightReady: false,
       rumbling: false,
       rumbleStop: undefined
     };
@@ -469,7 +557,13 @@ export class HidReader {
       bus: format?.bus ?? pad.bus ?? 'unknown',
       buttons: format?.buttons ?? [],
       axes: format?.axes ?? [],
-      capabilities: { ...capabilities(pad.model, format), rumble: this.#rumbles(pad, format) },
+      capabilities: {
+        ...capabilities(pad.model, format),
+        rumble: this.#writes(pad, format, 'motors'),
+        light: this.#writes(pad, format, 'light'),
+        players: this.#writes(pad, format, 'players'),
+        triggers: this.#writes(pad, format, 'triggers')
+      },
       hid: pad.hid
     };
     if (name) info.name = name;
@@ -639,7 +733,11 @@ export class HidReader {
    * under a new id, as one plugged in again is.
    */
   #silenced(pad: Pad, t: Micros): void {
-    this.#stopRumble(pad);
+    // Put back in case it still listens, as the page forgets what it set; a pad turned off has
+    // let it all go already.
+    this.#putBack(pad);
+    pad.output = {};
+    pad.lightReady = false;
     this.#flush(pad);
     this.#sink.disconnected(pad.id, t);
     pad.id = `webhid:${this.#counter++}`;
@@ -652,7 +750,7 @@ export class HidReader {
 
   /** Sends what the pad has pending, then disconnects it. */
   #remove(pad: Pad, t: Micros): void {
-    this.#stopRumble(pad);
+    this.#putBack(pad);
     this.#pads.delete(pad.device);
     pad.device.removeEventListener('inputreport', this.#onReport);
     if (!pad.connected) return;

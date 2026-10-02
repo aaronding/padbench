@@ -24,7 +24,7 @@
 
 import { BATTERY_STATUSES, type BatteryStatus } from '../contract';
 import type { Bus } from '../contract';
-import type { PadModel, ReportFormat, Layout, RumbleFormat } from './formats';
+import type { OutputFormat, PadModel, ReportFormat, Layout } from './formats';
 import { declare, readLayout } from './formats';
 import { signOutput, sonyCrcMatches } from './crc32';
 
@@ -179,38 +179,71 @@ const bluetooth: ReportFormat = {
   ...extras(1)
 };
 
-// Rumbling, from Linux's hid-playstation driver. The motors are set by the main output report,
-// 0x02 over USB and 0x31 over Bluetooth, around one 47-byte body: its first byte is valid_flag0,
-// then motor_right, the high-frequency motor, at 2, and motor_left, the low-frequency one, at 3,
-// and valid_flag2 at 38. Firmware from update version 0x0224 takes the newer, "compatible
-// vibration 2", which Sony's own software uses (flag0 0x02 and flag2 0x04); older firmware takes
-// the first (flag0 0x03). The version is in the firmware feature report 0x20, little-endian at
-// byte 44 counting the report id; SDL's line of 0x0224 also covers Linux's of 0x0215. Over
-// Bluetooth the body follows a sequence number in the high four bits of the first byte and the tag
-// 0x10, and the report ends in a CRC-32 over the seed 0xA2 and the rest. Writing it to a
+// Writing, from Linux's hid-playstation driver and SDL's PS5 driver. The main output report, 0x02
+// over USB and 0x31 over Bluetooth, carries one 47-byte body, whose flags say which of its parts
+// a report sets, so each is written only when it changes and the pad keeps the rest:
+//
+// - The motors: motor_right, the high-frequency motor, at 2, and motor_left, the low-frequency
+//   one, at 3. Firmware from update version 0x0224 takes the newer, "compatible vibration 2",
+//   which Sony's own software uses (valid_flag0 0x02, at 0, and valid_flag2 0x04, at 38); older
+//   firmware takes the first (flag0 0x03). The version is in the firmware feature report 0x20,
+//   little-endian at byte 44 counting the report id; SDL's line of 0x0224 also covers Linux's of
+//   0x0215.
+// - The adaptive triggers' effects, eleven bytes each: the right trigger's at 10 (flag0 0x04)
+//   and the left's at 21 (flag0 0x08).
+// - The light bar's red, green and blue at 44 to 46 (valid_flag1 0x04, at 1), and the five player
+//   lights at 43 (flag1 0x10), a bit each from the left, with 0x20 to light them at once rather
+//   than fade them in. Over Bluetooth the pad plays a show on its light bar as it connects and
+//   keeps a colour of its own after, so before the first light, a report of its own hands the light
+//   bar over by fading it out (flag2 0x02 and 0x02 at 41), as Linux does, over USB too.
+//
+// Over Bluetooth the body follows a sequence number in the high four bits of the first byte and
+// the tag 0x10, and the report ends in a CRC-32 over the seed 0xA2 and the rest. Writing it to a
 // Bluetooth DualSense in its reduced mode switches it to its full report until it is turned off.
-const RUMBLE_BODY = 47;
+const OUTPUT_BODY = 47;
 const FIRMWARE_REPORT = 0x20;
 const NEWER_RUMBLE_FROM = 0x0224;
 
-const DUALSENSE_RUMBLE: RumbleFormat = {
+const DUALSENSE_OUTPUT: OutputFormat = {
   reportId: (bus: Bus) => (bus === 'usb' ? 0x02 : bus === 'bluetooth' ? 0x31 : undefined),
-  report(bus, strong, weak, newer, seq, length) {
+  report(bus, state, parts, newer, seq, length) {
     const bluetooth = bus === 'bluetooth';
     const start = bluetooth ? 2 : 0;
-    if (length < start + RUMBLE_BODY + (bluetooth ? 4 : 0)) return undefined;
+    if (length < start + OUTPUT_BODY + (bluetooth ? 4 : 0)) return undefined;
     const data = new Uint8Array(length);
     if (bluetooth) {
       data[0] = (seq & 0x0f) << 4;
       data[1] = 0x10;
     }
-    data[start] = newer ? 0x02 : 0x03;
-    data[start + 2] = weak;
-    data[start + 3] = strong;
-    if (newer) data[start + 38] = 0x04;
+    const body = data.subarray(start, start + OUTPUT_BODY);
+    for (const part of parts) {
+      if (part === 'motors' && state.motors) {
+        const [strong, weak] = state.motors;
+        body[0] |= newer ? 0x02 : 0x03;
+        body[2] = weak;
+        body[3] = strong;
+        if (newer) body[38] |= 0x04;
+      } else if (part === 'right' && state.right) {
+        body[0] |= 0x04;
+        body.set(state.right, 10);
+      } else if (part === 'left' && state.left) {
+        body[0] |= 0x08;
+        body.set(state.left, 21);
+      } else if (part === 'light' && state.light) {
+        body[1] |= 0x04;
+        body.set(state.light, 44);
+      } else if (part === 'players' && state.players !== undefined) {
+        body[1] |= 0x10;
+        body[43] = state.players === 0 ? 0 : (state.players & 0x1f) | 0x20;
+      } else if (part === 'setup') {
+        body[38] |= 0x02;
+        body[41] = 0x02;
+      }
+    }
     if (bluetooth) signOutput(0x31, data);
     return data;
   },
+  sets: { light: true, players: true, triggers: true, setup: true },
   firmware: {
     id: FIRMWARE_REPORT,
     newer(report) {
@@ -232,5 +265,5 @@ export const DUALSENSE_MODEL: PadModel = {
   busOf: (declared) => (declared.has(0x31) ? 'bluetooth' : declared.size > 0 ? 'usb' : undefined),
   // It reports every 4 ms over USB and more often over Bluetooth, whether or not anything moves.
   continuous: true,
-  rumble: DUALSENSE_RUMBLE
+  output: DUALSENSE_OUTPUT
 };

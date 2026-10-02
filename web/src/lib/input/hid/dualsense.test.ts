@@ -4,7 +4,8 @@ import { BATTERY_STATUSES, motionValues, touchValues } from '../contract';
 import { fromHex } from '../hex';
 import { INPUT_SEED, sonyCrc } from './crc32';
 import { DUALSENSE_MODEL } from './dualsense';
-import { formatOf, type ReportFormat } from './formats';
+import { buildOutputs, type OutputFixture } from './fixtures';
+import { formatOf, type OutputState, type ReportFormat } from './formats';
 
 // Reports built from the DualSense's layout, until reports captured from a real pad join them
 // in shared/fixtures/hid/ (see docs/plan.md, WebHID: opt-in, pad by pad).
@@ -288,38 +289,41 @@ describe('which DualSense format a report is in', () => {
   });
 });
 
-describe("the DualSense's rumble", () => {
-  it('builds every report in shared/fixtures/hid/dualsense-output.json, byte for byte', () => {
-    const file = new URL(
-      '../../../../../shared/fixtures/hid/dualsense-output.json',
-      import.meta.url
-    );
-    const { reports } = JSON.parse(readFileSync(file, 'utf8')) as {
-      reports: {
-        bus: 'usb' | 'bluetooth';
-        vibration2: boolean;
-        sequence: number;
-        strong: number;
-        weak: number;
-        report: string;
-      }[];
-    };
-    expect(reports.length).toBeGreaterThan(0);
-    const rumble = DUALSENSE_MODEL.rumble!;
-    for (const { bus, vibration2, sequence, strong, weak, report } of reports) {
-      const view = fromHex(report);
-      const expected = new Uint8Array(view.buffer, view.byteOffset, view.byteLength);
-      // The magnitudes are the engine's 16-bit ones; the pad takes their high bytes.
-      const data = rumble.report(
-        bus,
-        strong >> 8,
-        weak >> 8,
-        vibration2,
-        sequence,
-        expected.length - 1
-      );
-      expect(rumble.reportId(bus)).toBe(expected[0]);
-      expect(data).toEqual(expected.subarray(1));
+describe("the DualSense's output report", () => {
+  const file = new URL('../../../../../shared/fixtures/hid/dualsense-output.json', import.meta.url);
+  const fixture = JSON.parse(readFileSync(file, 'utf8')) as Record<
+    'reports' | 'lights' | 'triggers',
+    OutputFixture[]
+  >;
+  const output = DUALSENSE_MODEL.output!;
+
+  it('builds every rumble report in shared/fixtures/hid/dualsense-output.json, byte for byte', () => {
+    expect(fixture.reports.length).toBeGreaterThan(0);
+    for (const { id, bytes } of buildOutputs(output, fixture.reports)) {
+      expect(id[0]).toBe(id[1]);
+      expect(bytes[0]).toBe(bytes[1]);
     }
+  });
+
+  it('builds its light reports, the hand-over first, and its trigger reports, byte for byte', () => {
+    expect(fixture.lights.length).toBeGreaterThan(0);
+    expect(fixture.triggers.length).toBeGreaterThan(0);
+    for (const { id, bytes } of buildOutputs(output, [...fixture.lights, ...fixture.triggers])) {
+      expect(id[0]).toBe(id[1]);
+      expect(bytes[0]).toBe(bytes[1]);
+    }
+  });
+
+  it('sets the parts a write is for and leaves the rest to the pad', () => {
+    // A light while a trigger effect and a rumble are set: the light alone is flagged.
+    const state: OutputState = {
+      motors: [200, 100],
+      light: [1, 2, 3],
+      right: new Uint8Array(11).fill(0x21)
+    };
+    const data = output.report('usb', state, ['light'], true, 0, 47)!;
+    expect([data[0], data[1], data[38]]).toEqual([0, 0x04, 0]);
+    expect([data[2], data[3], data[10]]).toEqual([0, 0, 0]);
+    expect(output.sets).toEqual({ light: true, players: true, triggers: true, setup: true });
   });
 });

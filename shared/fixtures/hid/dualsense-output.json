@@ -36,5 +36,92 @@
       "weak": 0,
       "report": "31601002000000000000000000000000000000000000000000000000000000000000000000000000000400000000000000000000000000000000000000000000000000000000000000005fc42644"
     }
+  ],
+  "lights": [
+    {
+      "about": "Over USB, before the first light: the light bar handed over, faded out.",
+      "bus": "usb",
+      "sequence": 0,
+      "parts": ["setup"],
+      "report": "020000000000000000000000000000000000000000000000000000000000000000000000000000020000020000000000"
+    },
+    {
+      "about": "Over USB, the light bar pink.",
+      "bus": "usb",
+      "sequence": 1,
+      "light": [255, 0, 64],
+      "parts": ["light"],
+      "report": "020004000000000000000000000000000000000000000000000000000000000000000000000000000000000000ff0040"
+    },
+    {
+      "about": "Over USB, the middle player light alone, lit at once.",
+      "bus": "usb",
+      "sequence": 2,
+      "players": 4,
+      "parts": ["players"],
+      "report": "020010000000000000000000000000000000000000000000000000000000000000000000000000000000000024000000"
+    },
+    {
+      "about": "Over USB, the light bar white and every player light.",
+      "bus": "usb",
+      "sequence": 3,
+      "light": [255, 255, 255],
+      "players": 31,
+      "parts": ["light", "players"],
+      "report": "02001400000000000000000000000000000000000000000000000000000000000000000000000000000000003fffffff"
+    },
+    {
+      "about": "Over Bluetooth, the pad's fourth report: the light bar azure.",
+      "bus": "bluetooth",
+      "sequence": 3,
+      "light": [0, 128, 255],
+      "parts": ["light"],
+      "report": "31301000040000000000000000000000000000000000000000000000000000000000000000000000000000000000000080ff000000000000000000000000000000000000000000000000439f1957"
+    },
+    {
+      "about": "Over Bluetooth, the pad's sixteenth report: both put out, as when padbench lets it go.",
+      "bus": "bluetooth",
+      "sequence": 15,
+      "light": [0, 0, 0],
+      "players": 0,
+      "parts": ["light", "players"],
+      "report": "31f0100014000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000fb130af3"
+    }
+  ],
+  "triggers": [
+    {
+      "about": "Over USB, Feedback on the right trigger from 30%, at strength 5.",
+      "bus": "usb",
+      "sequence": 0,
+      "right": "21f8030048922400000000",
+      "parts": ["right"],
+      "report": "020400000000000000000021f80300489224000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "about": "Over USB, Weapon on the left trigger from 20% to 80%, at strength 8.",
+      "bus": "usb",
+      "sequence": 1,
+      "left": "2504010700000000000000",
+      "parts": ["left"],
+      "report": "020800000000000000000000000000000000000000002504010700000000000000000000000000000000000000000000"
+    },
+    {
+      "about": "Over USB, Vibration on the right trigger and Off on the left, at once.",
+      "bus": "usb",
+      "sequence": 2,
+      "left": "0500000000000000000000",
+      "right": "26ff03ffffff3f0000ff00",
+      "parts": ["left", "right"],
+      "report": "020c00000000000000000026ff03ffffff3f0000ff000500000000000000000000000000000000000000000000000000"
+    },
+    {
+      "about": "Over Bluetooth, the pad's eighth report: both triggers off, as when padbench lets it go.",
+      "bus": "bluetooth",
+      "sequence": 7,
+      "left": "0500000000000000000000",
+      "right": "0500000000000000000000",
+      "parts": ["left", "right"],
+      "report": "3170100c00000000000000000005000000000000000000000500000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000f85c439d"
+    }
   ]
 }

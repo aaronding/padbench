@@ -14,6 +14,7 @@
   import { testDetails } from '../dialogs/test-details';
   import ExtrasReadout from '../ExtrasReadout.svelte';
   import { nameOf } from '../names';
+  import { getPadWrites } from '../pad-writes.svelte';
   import { getScreen } from '../screen/screen-state.svelte';
   import { inApp } from '../screen/window';
   import CompareReadings from './CompareReadings.svelte';
@@ -24,6 +25,7 @@
   const engine = getEngine();
   const controllers = getControllers();
   const screen = getScreen();
+  const writes = getPadWrites();
   const info = $derived(controller.info);
   const twin = $derived(controllers.twinOf(controller));
 
@@ -49,7 +51,8 @@
         app: inApp(),
         agent: navigator.userAgent,
         name: nameOf(controller, controllers),
-        known: screen.recognise(info)
+        known: screen.recognise(info),
+        lights: writes.answers(info.id)
       }),
       ...measures
     ].join('\n');

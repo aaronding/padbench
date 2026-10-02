@@ -30,9 +30,9 @@
 // and keeps its contacts there, lifted.
 
 import { BATTERY_STATUSES, type BatteryStatus } from '../contract';
-import { sonyCrcMatches } from './crc32';
+import { signOutput, sonyCrcMatches } from './crc32';
 import { SONY } from './dualsense';
-import type { Layout, PadModel, ReportFormat } from './formats';
+import type { Layout, OutputFormat, PadModel, ReportFormat } from './formats';
 import { declare, readLayout } from './formats';
 
 export const DUALSHOCK_4 = 0x05c4;
@@ -157,6 +157,46 @@ const bluetooth: ReportFormat = {
   ...extras(BLUETOOTH_BODY)
 };
 
+// Writing, from Linux's hid-playstation driver and SDL's PS4 driver. The output report, 0x05 over
+// USB, 31 bytes after the id, and 0x11 over Bluetooth, 77, sets the motors and the light bar from
+// its body: valid_flag0 at 0 (0x01 the motors, 0x02 the light bar), motor_right, the
+// high-frequency motor, at 3, motor_left, the low-frequency one, at 4, and the light bar's red,
+// green and blue at 5 to 7. Some pads presenting a DualShock 4's ids cancel one of the two when
+// the other is set alone, Linux says, so once padbench has set both, every report sets both.
+// Over Bluetooth the body follows two bytes, the first 0xC0, saying the report carries controls
+// and a checksum, with the pad's report interval in its low six bits, kept at the 4 ms SDL and
+// Linux set; the report ends in a CRC-32 over the seed 0xA2 and the rest, and writing it to a pad
+// in its reduced mode switches it to its full report until it is turned off.
+const OUTPUT_USB = 31;
+const OUTPUT_BLUETOOTH = 77;
+const REPORT_INTERVAL_MS = 4;
+
+const DUALSHOCK_4_OUTPUT: OutputFormat = {
+  reportId: (bus) => (bus === 'usb' ? 0x05 : bus === 'bluetooth' ? 0x11 : undefined),
+  report(bus, state, parts, _newer, _seq, length) {
+    const bluetooth = bus === 'bluetooth';
+    const size = bluetooth ? OUTPUT_BLUETOOTH : OUTPUT_USB;
+    if (length < size) return undefined;
+    const data = new Uint8Array(length);
+    if (bluetooth) data[0] = 0xc0 | REPORT_INTERVAL_MS;
+    const body = data.subarray(bluetooth ? 2 : 0);
+    const either = parts.includes('motors') || parts.includes('light');
+    if (either && state.motors) {
+      const [strong, weak] = state.motors;
+      body[0] |= 0x01;
+      body[3] = weak;
+      body[4] = strong;
+    }
+    if (either && state.light) {
+      body[0] |= 0x02;
+      body.set(state.light, 5);
+    }
+    if (bluetooth) signOutput(0x11, data.subarray(0, size));
+    return data;
+  },
+  sets: { light: true, players: false, triggers: false, setup: false }
+};
+
 /** Both of Sony's, which differ only in their product id. */
 function model(product: number): PadModel {
   return {
@@ -167,7 +207,8 @@ function model(product: number): PadModel {
     busOf: (declared) => (declared.has(0x11) ? 'bluetooth' : declared.size > 0 ? 'usb' : undefined),
     // A pad presenting its ids may report only when something changes, as SDL's PS4 driver says
     // 8BitDo's Zero 2 does, so one that goes silent is kept rather than taken as gone.
-    continuous: false
+    continuous: false,
+    output: DUALSHOCK_4_OUTPUT
   };
 }
 

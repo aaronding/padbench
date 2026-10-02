@@ -43,7 +43,7 @@ export function webHidRumbles(info: DeviceInfo, controllers: Controllers): boole
   if (!webHidOffered(info, controllers) || vendor === undefined || product === undefined) {
     return false;
   }
-  return decoderFor(vendor, product)?.rumble !== undefined;
+  return decoderFor(vendor, product)?.output !== undefined;
 }
 
 /** Why Vibrate is not offered for a pad, which its Controller tab says: the browser cannot rumble

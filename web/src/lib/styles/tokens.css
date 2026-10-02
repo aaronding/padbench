@@ -31,13 +31,15 @@
     /* The DualSense's and the DualShock 4's own colours, which their drawings keep in light and
        dark alike, as the pads do (see docs/plan.md, Controller drawings): the DualSense's white
        shell and black core, the DualShock 4's black, the dark parts on both and the light ink on
-       them, and the colours of the DualShock 4's symbols. Only the edges follow the mode, to set
-       each pad off the page. */
+       them, a DualSense's player light lit and its glow, and the colours of the DualShock 4's
+       symbols. Only the edges follow the mode, to set each pad off the page. */
     --dualsense-white: #f3f3f5;
     --dualsense-black: #1f2025;
     --dualshock-black: #1d1e22;
     --sony-part: #2a2c32;
     --sony-ink: #d8dade;
+    --sony-led: #ffffff;
+    --sony-led-glow: #5f9dff;
     --ps-triangle: #3cc4ac;
     --ps-circle: #f0605f;
     --ps-cross: #7aa3ea;

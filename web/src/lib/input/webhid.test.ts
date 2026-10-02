@@ -275,7 +275,7 @@ describe('WebHidSource', () => {
     expect(calls.at(-1)).toEqual(['disconnected', 'webhid:0']);
   });
 
-  it('asks the worker to rumble, and takes each answer by its request, or none in time as refused', async () => {
+  it('asks the worker to write, and takes each answer by its request, or none in time as refused', async () => {
     vi.useFakeTimers();
     try {
       const source = new WebHidSource();
@@ -313,9 +313,9 @@ describe('WebHidSource', () => {
       ]);
       expect(new Set(asked.map((m) => m.req)).size).toBe(3);
       // Answered out of order, and once more for a request already answered.
-      worker.answer({ kind: 'rumbled', req: asked[1].req, ok: false });
-      worker.answer({ kind: 'rumbled', req: asked[0].req, ok: true });
-      worker.answer({ kind: 'rumbled', req: asked[0].req, ok: false });
+      worker.answer({ kind: 'wrote', req: asked[1].req, ok: false });
+      worker.answer({ kind: 'wrote', req: asked[0].req, ok: true });
+      worker.answer({ kind: 'wrote', req: asked[0].req, ok: false });
       expect(await first).toBe(true);
       expect(await second).toBe(false);
       await vi.advanceTimersByTimeAsync(1999);

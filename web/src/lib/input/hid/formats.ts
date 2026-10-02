@@ -1,8 +1,9 @@
 // Report formats: how a controller's input reports carry its controls, for the pads padbench
-// decodes through WebHID, and the output report that rumbles it, where padbench can. The engine
-// decodes the same pads in engine/Engine.Core/Hid/, checked against the same captures and
-// declaring the same controls. A pad can send more than one format, such as a Bluetooth Sony pad's
-// reduced report and, once switched, its full one; each format declares the controls it carries.
+// decodes through WebHID, and the output report that rumbles it and sets its lights and adaptive
+// triggers, where padbench can. The engine decodes the same pads in engine/Engine.Core/Hid/,
+// checked against the same captures and declaring the same controls. A pad can send more than one
+// format, such as a Bluetooth Sony pad's reduced report and, once switched, its full one; each
+// format declares the controls it carries.
 //
 // Raw names point into the report as WebHID gives it, after the report id: `[4]` is byte 4, a
 // one-byte axis; `[7].5` is bit 5 of byte 7; `[7].0-3` is the low four bits of byte 7, a hat
@@ -105,27 +106,56 @@ export function fieldName(at: number, size: number): string {
 }
 
 /**
- * How padbench rumbles a model through WebHID: the output report that sets its motors, on each bus
- * it can, and how to tell which way of rumbling the pad's firmware takes. The engine builds the
- * same reports, and both are checked against shared/fixtures/hid/dualsense-output.json.
+ * What padbench has set on a pad through its output report, as it now stands: each part once it
+ * has set it, and absent until then, when the pad keeps its own.
  */
-export interface RumbleFormat {
-  /** The output report's id on `bus`, or undefined where padbench cannot rumble it there. */
+export interface OutputState {
+  /** The low-frequency motor and the high-frequency one, from 0 to 255. */
+  motors?: readonly [strong: number, weak: number];
+  /** The light bar's red, green and blue, from 0 to 255. */
+  light?: readonly [red: number, green: number, blue: number];
+  /** The player lights lit, a bit each from the left: a DualSense's five. */
+  players?: number;
+  /** Each adaptive trigger's effect, its eleven bytes (model/trigger-effects.ts). */
+  left?: Uint8Array;
+  right?: Uint8Array;
+}
+
+/** A trigger effect's length, and Off's bytes, which hand a trigger back as the pad starts:
+ * model/trigger-effects.ts builds the rest. */
+export const TRIGGER_EFFECT_LENGTH = 11;
+export const TRIGGER_OFF: Uint8Array = Uint8Array.of(0x05, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+
+/** A part of the output report one write sets: one of `OutputState`'s, or `setup`, which hands a
+ * DualSense's light bar from its own startup show to the computer. */
+export type OutputPart = keyof OutputState | 'setup';
+
+/**
+ * How padbench writes to a model through WebHID: the output report that sets its motors and, as
+ * `sets` says, its lights and adaptive triggers, on each bus it can, and how to tell which way of
+ * rumbling the pad's firmware takes. The engine builds the same reports, and both are checked
+ * against shared/fixtures/hid/dualsense-output.json and dualshock4-output.json.
+ */
+export interface OutputFormat {
+  /** The output report's id on `bus`, or undefined where padbench cannot write to it there. */
   reportId(bus: Bus): number | undefined;
   /**
-   * The report's bytes after its id, `length` long as the descriptor declares them, setting the
-   * low-frequency motor to `strong` and the high-frequency one to `weak`, each from 0 to 255;
-   * `newer` for firmware that takes the newer way of rumbling, and `seq` counting the reports
-   * written to the pad, which a Bluetooth report carries. Undefined where `length` is too short.
+   * The report's bytes after its id, `length` long as the descriptor declares them, that set
+   * `parts` from `state`, and any other part the model wants set beside them; `newer` for
+   * firmware that takes the newer way of rumbling, and `seq` counting the reports written to the
+   * pad, which a Bluetooth report carries. Undefined where `length` is too short.
    */
   report(
     bus: Bus,
-    strong: number,
-    weak: number,
+    state: OutputState,
+    parts: readonly OutputPart[],
     newer: boolean,
     seq: number,
     length: number
   ): Uint8Array<ArrayBuffer> | undefined;
+  /** What it sets beyond the motors; `setup` where the light bar must be handed over, in a report
+   * of its own, before the first light is written. */
+  readonly sets: { light: boolean; players: boolean; triggers: boolean; setup: boolean };
   /** The feature report that says whether the firmware is newer, and how to read it. */
   readonly firmware?: { id: number; newer(report: DataView): boolean | undefined };
 }
@@ -147,8 +177,8 @@ export interface PadModel {
    * then simply stops reporting, with no disconnect.
    */
   readonly continuous: boolean;
-  /** How to rumble it, where padbench can. */
-  readonly rumble?: RumbleFormat;
+  /** How to write to it, to rumble it and set its lights and triggers, where padbench can. */
+  readonly output?: OutputFormat;
 }
 
 /** Whether two formats declare the very same controls, as a generic pad's report ids do, each

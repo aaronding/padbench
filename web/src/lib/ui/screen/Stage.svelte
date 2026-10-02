@@ -29,9 +29,10 @@
   import PadDrawing from '../pad/PadDrawing.svelte';
   import { SONY_PADS } from '../pad/sony';
   import PadStatus from '../PadStatus.svelte';
-  import PanelSource from '../PanelSource.svelte';
+  import { getPadWrites } from '../pad-writes.svelte';
   import StickCircle from '../StickCircle.svelte';
   import TriggerColumn from '../TriggerColumn.svelte';
+  import TriggerTest from '../TriggerTest.svelte';
   import TriggerMeters from '../TriggerMeters.svelte';
   import { circlesBelow } from './circles';
   import Notices from './Notices.svelte';
@@ -45,6 +46,7 @@
 
   const controllers = getControllers();
   const screen = getScreen();
+  const writes = getPadWrites();
 
   const devices = $derived(screen.shownOf(controllers));
   const chosen = $derived(devices.find((c) => c.info.id === screen.chosen));
@@ -298,6 +300,7 @@
               layout={drawn.layout}
               labels={drawn.labels}
               skin={drawn.skin}
+              lights={writes.of(chosen.info.id)}
             />
             <!-- On the PlayStation stage the trigger columns take their place. -->
             {#if isPad(drawn.layout) && !playstation}
@@ -316,36 +319,43 @@
       </div>
       {#if playstation}
         {#each ['left_trigger', 'right_trigger'] as const as trigger (trigger)}
-          <div class="trigger-column {trigger === 'left_trigger' ? 'l2' : 'r2'}">
+          {@const side = trigger === 'left_trigger' ? 'left' : 'right'}
+          <!-- Each pad's test its own, so one closing puts back what it set. -->
+          {#snippet test()}
+            {#key chosen.info.id}
+              <TriggerTest controller={chosen} {side} />
+            {/key}
+          {/snippet}
+          <div class="trigger-column {side === 'left' ? 'l2' : 'r2'}">
             <TriggerColumn
               controller={chosen}
               {trigger}
               labelling={drawn}
               lying={!beside || phone}
               narrow={playstation === 'dualshock-4'}
-              test={playstation === 'dualsense' && screen.triggersOpen && !phone
-                ? triggerTest
-                : undefined}
+              effect={writes.of(chosen.info.id)[side]}
+              test={playstation === 'dualsense' && screen.triggersOpen && !phone ? test : undefined}
             />
           </div>
         {/each}
       {/if}
     {/if}
-    {#snippet triggerTest()}
-      <PanelSource info={chosen.info} sets="triggers" />
-    {/snippet}
     {#if playstation}
       <!-- On a phone, the trigger test in one panel under the drawing. -->
       {#if phone && playstation === 'dualsense' && screen.triggersOpen}
         <div class="trigger-panel cut" role="group" aria-label={m.toolbar_triggers()}>
-          <PanelSource info={chosen.info} sets="triggers" />
+          {#key chosen.info.id}
+            <TriggerTest controller={chosen} side="left" choose />
+          {/key}
         </div>
       {/if}
       <div class="row" class:lit={screen.lightOpen}>
         {@render circle(chosen, 'left')}
         {#if screen.lightOpen}
           <div class="light">
-            <LightPanel controller={chosen} pad={playstation} />
+            {#key chosen.info.id}
+              <LightPanel controller={chosen} pad={playstation} />
+            {/key}
           </div>
         {/if}
         {@render circle(chosen, 'right')}
