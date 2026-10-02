@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DeviceInfo, DeviceState, InputBatch, InputSink } from '../contract';
-import { INPUT_SEED, sonyCrc } from './crc32';
+import { FEATURE_SEED, INPUT_SEED, OUTPUT_SEED, sonyCrc } from './crc32';
 import { HidReader, declaredReports } from './reader';
 import type {
   HID,
@@ -22,6 +22,11 @@ class FakeDevice extends EventTarget {
   sent: [number, Uint8Array][] = [];
   refuseWrites = false;
   updateVersion: number | 'empty' | undefined = 0x0224;
+  /** What other feature reports give, by id: their bytes, or 'never' for a read that never ends;
+   * an id not here gives 41 zeros. And what reading one does to the pad, as switching it. */
+  features = new Map<number, DataView | 'never'>();
+  onFeatureRead: ((id: number) => void) | undefined;
+  onSend: ((id: number) => void) | undefined;
   constructor(
     readonly vendorId: number,
     readonly productId: number,
@@ -42,6 +47,10 @@ class FakeDevice extends EventTarget {
   }
   async receiveFeatureReport(id: number) {
     this.featureReads.push(id);
+    this.onFeatureRead?.(id);
+    const given = this.features.get(id);
+    if (given === 'never') return new Promise<DataView>(() => {});
+    if (given) return given;
     if (id !== 0x20) return new DataView(new ArrayBuffer(41));
     if (this.updateVersion === undefined) throw new DOMException('Failed', 'NotAllowedError');
     if (this.updateVersion === 'empty') return new DataView(new ArrayBuffer(0));
@@ -57,6 +66,7 @@ class FakeDevice extends EventTarget {
       throw new DOMException('The device must be opened first.', 'InvalidStateError');
     if (this.refuseWrites) throw new DOMException('Failed to write the report.', 'NotAllowedError');
     this.sent.push([id, new Uint8Array(data as ArrayBuffer)]);
+    this.onSend?.(id);
   }
   /** Sends an input report, which the page's WebHID handled at `timeMs`. */
   report(id: number, bytes: Uint8Array, timeMs: number) {
@@ -470,10 +480,15 @@ describe('HidReader', () => {
     });
     expect(first).not.toHaveProperty('touch');
 
-    await reader.enhance('webhid:0');
+    // The calibration's read switches it.
+    pad.onFeatureRead = (id) => {
+      if (id === 0x05) pad.report(0x31, fullBluetooth(body((b) => (b[9] = 0x04))), 1010);
+    };
+    expect(await reader.enhance('webhid:0')).toEqual({
+      full: true,
+      after: { kind: 'feature', id: 0x05 }
+    });
     expect(pad.featureReads).toEqual([0x05]);
-
-    pad.report(0x31, fullBluetooth(body((b) => (b[9] = 0x04))), 1010);
     const [[, full, state]] = of('changed') as [string, DeviceInfo, DeviceState][];
     expect(full.id).toBe('webhid:0');
     expect(full.capabilities).toMatchObject({ touch: 'read', motion: 'read', battery: 'read' });
@@ -484,7 +499,7 @@ describe('HidReader', () => {
     expect(state.held).toEqual([mute]);
 
     // A full pad is never asked to switch again.
-    await reader.enhance('webhid:0');
+    expect(await reader.enhance('webhid:0')).toEqual({ full: true });
     expect(pad.featureReads).toEqual([0x05]);
   });
 
@@ -802,8 +817,9 @@ describe('HidReader, rumbling', () => {
     expect(info.capabilities.rumble).toBe('write');
 
     expect(await reader.rumble('webhid:0', 0.8, 0.8, 500)).toBe(true);
-    // Its firmware is asked once, which says it takes the newer rumble.
-    expect(pad.featureReads).toEqual([0x20]);
+    // Its firmware is asked once, after its calibration as it opened, and says it takes the newer
+    // rumble.
+    expect(pad.featureReads).toEqual([0x05, 0x20]);
     expect(pad.sent.map(([id, bytes]) => [id, hex(bytes)])).toEqual([
       [0x02, usbReport(0x02, 204, 204, 0x04)]
     ]);
@@ -813,7 +829,7 @@ describe('HidReader, rumbling', () => {
     expect(hex(pad.sent[1][1])).toBe(usbReport(0x02, 0, 0, 0x04));
     await wait(1000);
     expect(pad.sent).toHaveLength(2);
-    expect(pad.featureReads).toEqual([0x20]);
+    expect(pad.featureReads).toEqual([0x05, 0x20]);
   });
 
   it('takes the older rumble on older firmware, and the newer where the firmware cannot say', async () => {
@@ -841,7 +857,7 @@ describe('HidReader, rumbling', () => {
     await wait(300);
     await reader.rumble('webhid:0', 0.4, 0.4, 500);
     // Its firmware was asked only before the first.
-    expect(pad.featureReads).toEqual([0x20]);
+    expect(pad.featureReads).toEqual([0x05, 0x20]);
     await wait(300);
     expect(pad.sent).toHaveLength(2);
     await wait(200);
@@ -1051,6 +1067,217 @@ describe('HidReader, lights and triggers', () => {
     expect(await reader.setTriggers('webhid:0', { left: feedback })).toBe(true);
     const [[id, bytes]] = pad.sent;
     expect([id, bytes.length, bytes[2]]).toEqual([0x31, 77, 0x08]);
+  });
+});
+
+describe('HidReader, switching and calibration', () => {
+  /** The words a genuine DualShock 4's calibration report holds, which GP2040-CE's PS4 mode
+   * answers with too: the gyroscope's biases, its limits axis by axis, the speed they stand for,
+   * the accelerometer's limits, and a last word. */
+  const WORDS = [
+    -2, 14, 4, 8916, -8918, 8891, -8866, 8833, -8828, 540, 540, 8069, -8016, 8390, -8011, 8369,
+    -8317, 12
+  ];
+  /** What they make of the gyroscope's x and the accelerometer's x, by the DualSense's and the
+   * DualShock 4's nominal full scales (2000 °/s and 4 g): each axis's span between its limits.
+   * Calibrated values are rounded to whole units. */
+  const gyroX = (raw: number) => ((raw * 1080) / (8918 + 8916)) * (32768 / 2000);
+  const accelX = (raw: number) => (raw - 27) * (2 / (8069 + 8016)) * (32768 / 4);
+
+  /** A calibration report as Chrome gives it, its id first, ending over Bluetooth in its
+   * checksum. */
+  function calibrationReport(id: number, words: number[], bluetooth: boolean): DataView {
+    const view = new DataView(new ArrayBuffer(41));
+    view.setUint8(0, id);
+    words.forEach((word, i) => view.setInt16(1 + 2 * i, word, true));
+    if (bluetooth)
+      view.setUint32(37, sonyCrc(FEATURE_SEED, id, new DataView(view.buffer, 1), 36), true);
+    return view;
+  }
+
+  /** A DualSense's full body with the gyroscope's x and the accelerometer's x at these. */
+  const moving = (gyro: number, accel: number) =>
+    body((b) => {
+      const view = new DataView(b.buffer);
+      view.setInt16(15, gyro, true);
+      view.setInt16(21, accel, true);
+    });
+
+  const reducedReport = () => Uint8Array.of(128, 128, 128, 128, 0x08, 0, 0, 0, 0);
+
+  /** Waits `ms`, the pad sending its reduced report every 100 ms, as a DualSense does all the
+   * time: one silent for a second is taken as gone. */
+  async function reporting(pad: FakeDevice, ms: number) {
+    for (let waited = 0; waited < ms; waited += 100) {
+      pad.report(0x01, reducedReport(), clock);
+      await wait(100);
+    }
+  }
+
+  it('reads a USB DualSense’s calibration as it opens, and declares its motion calibrated', async () => {
+    const pad = dualSenseUsb();
+    pad.features.set(0x05, calibrationReport(0x05, WORDS, false));
+    await started(pad);
+    expect(pad.featureReads).toEqual([0x05]);
+    pad.report(0x01, moving(1000, 8069), 1000);
+    const [[, info, state]] = of('connected') as [string, DeviceInfo, DeviceState][];
+    expect(info.motion).toMatchObject({ calibrated: true, gyroRange: 2000, accelRange: 4 });
+    expect(state.motion![0]).toBe(Math.round(gyroX(1000)));
+    // Its plus limit is about 1 g, a quarter of the full scale.
+    expect(state.motion![3]).toBe(Math.round(accelX(8069)));
+    expect(state.motion![3] / 8192).toBeCloseTo(1, 3);
+
+    pad.report(0x01, moving(-500, 0), 1004);
+    await wait(16);
+    const [row] = batches().flatMap((batch) => batch.motion ?? []);
+    expect(row[0]).toBe(1004_000);
+    expect(row[1]).toBe(Math.round(gyroX(-500)));
+    expect(row[4]).toBe(Math.round(accelX(0)));
+  });
+
+  it('opens a USB pad whose calibration does not come within a second, uncalibrated', async () => {
+    const pad = dualSenseUsb();
+    pad.features.set(0x05, 'never');
+    await started(pad);
+    pad.report(0x01, body(), 1000);
+    expect(of('connected')).toHaveLength(0);
+    await wait(1000);
+    pad.report(0x01, body(), 2000);
+    const [[, info]] = of('connected') as [string, DeviceInfo][];
+    expect(info.motion).not.toHaveProperty('calibrated');
+  });
+
+  it('switches a Bluetooth DualSense by its firmware report when the calibration did not', async () => {
+    const pad = dualSenseBluetooth();
+    const reader = await started(pad);
+    pad.report(0x01, reducedReport(), 1000);
+    const switching = reader.enhance('webhid:0');
+    // The calibration's read, then a second with no full report.
+    await reporting(pad, 1000);
+    expect(pad.featureReads).toEqual([0x05, 0x20]);
+    pad.report(0x31, fullBluetooth(body()), clock);
+    expect(await switching).toEqual({ full: true, after: { kind: 'feature', id: 0x20 } });
+    expect(pad.sent).toEqual([]);
+    // The firmware's report also said which rumble it takes, so a rumble asks nothing more.
+    await reader.rumble('webhid:0', 1, 1, 100);
+    expect(pad.featureReads).toEqual([0x05, 0x20]);
+  });
+
+  it('writes an output report that sets nothing last, and says so when nothing switched the pad', async () => {
+    const pad = dualSenseBluetooth();
+    const reader = await started(pad);
+    pad.report(0x01, reducedReport(), 1000);
+    const switching = reader.enhance('webhid:0');
+    await reporting(pad, 2000);
+    expect(pad.featureReads).toEqual([0x05, 0x20]);
+    expect(pad.sent).toHaveLength(1);
+    const [id, bytes] = pad.sent[0];
+    expect(id).toBe(0x31);
+    // Its sequence number and tag, a body with no flag set, and its checksum.
+    expect([...bytes.slice(0, 2)]).toEqual([0x00, 0x10]);
+    expect(bytes.slice(2, 73).every((byte) => byte === 0)).toBe(true);
+    const view = new DataView(bytes.buffer);
+    expect(view.getUint32(73, true)).toBe(sonyCrc(OUTPUT_SEED, 0x31, view, 73));
+    let result: unknown;
+    void switching.then((r) => (result = r));
+    await reporting(pad, 900);
+    expect(result).toBeUndefined();
+    await reporting(pad, 100);
+    expect(result).toEqual({ full: false });
+    expect(of('changed')).toHaveLength(0);
+    expect(of('disconnected')).toHaveLength(0);
+  });
+
+  it('switches a Bluetooth DualShock 4 by its USB calibration report, or last by its output report', async () => {
+    const ds4 = () =>
+      new FakeDevice(
+        0x054c,
+        0x05c4,
+        'Wireless Controller',
+        withOutputs(
+          [
+            [0x01, 9],
+            [0x11, 77]
+          ],
+          [[0x11, 77]]
+        )
+      );
+    const full = () => {
+      const bytes = new Uint8Array(77);
+      bytes[0] = 0xc0;
+      bytes.set(reducedReport(), 2);
+      const view = new DataView(bytes.buffer);
+      view.setUint32(73, sonyCrc(INPUT_SEED, 0x11, view, 73), true);
+      return bytes;
+    };
+    const byRead = ds4();
+    const byWrite = ds4();
+    const reader = await started(byRead, byWrite);
+    byRead.report(0x01, reducedReport(), 1000);
+    byWrite.report(0x01, reducedReport(), 1000);
+    byRead.onFeatureRead = (id) => {
+      if (id === 0x02) byRead.report(0x11, full(), 2000);
+    };
+    byWrite.onSend = (id) => {
+      if (id === 0x11) byWrite.report(0x11, full(), 3000);
+    };
+    const [read, written] = [reader.enhance('webhid:0'), reader.enhance('webhid:1')];
+    await wait(2000);
+    expect(await read).toEqual({ full: true, after: { kind: 'feature', id: 0x02 } });
+    expect(await written).toEqual({ full: true, after: { kind: 'output', id: 0x11 } });
+    expect(byRead.featureReads).toEqual([0x05, 0x02]);
+    expect(byWrite.featureReads).toEqual([0x05, 0x02]);
+    // An output report that sets nothing: its interval and flags, an empty body, its checksum.
+    const [[, bytes]] = byWrite.sent;
+    expect(bytes[0]).toBe(0xc4);
+    expect(bytes.slice(1, 73).every((byte) => byte === 0)).toBe(true);
+  });
+
+  it('reads the calibration of a pad something else switched, and declares it again calibrated', async () => {
+    const pad = dualSenseBluetooth();
+    pad.features.set(0x05, calibrationReport(0x05, WORDS, true));
+    await started(pad);
+    // Switched before padbench opened it: its calibration is read once its full report comes.
+    pad.report(0x31, fullBluetooth(moving(1000, 8069)), 1000);
+    const [[, first]] = of('connected') as [string, DeviceInfo][];
+    expect(first.motion).not.toHaveProperty('calibrated');
+    await settle();
+    expect(pad.featureReads).toEqual([0x05]);
+    pad.report(0x31, fullBluetooth(moving(1000, 8069)), 1004);
+    const [[, again, state]] = of('changed') as [string, DeviceInfo, DeviceState][];
+    expect(again.id).toBe('webhid:0');
+    expect(again.motion).toMatchObject({ calibrated: true });
+    expect(state.motion![0]).toBe(Math.round(gyroX(1000)));
+    expect(state.motion![3]).toBe(Math.round(accelX(8069)));
+    // Only once.
+    pad.report(0x31, fullBluetooth(moving(1000, 8069)), 1008);
+    await settle();
+    expect(of('changed')).toHaveLength(1);
+    expect(pad.featureReads).toEqual([0x05]);
+  });
+
+  it('keeps a calibration whose checksum fails over Bluetooth out', async () => {
+    const pad = dualSenseBluetooth();
+    const report = calibrationReport(0x05, WORDS, true);
+    report.setUint8(10, report.getUint8(10) ^ 1);
+    pad.features.set(0x05, report);
+    await started(pad);
+    pad.report(0x31, fullBluetooth(body()), 1000);
+    await settle();
+    pad.report(0x31, fullBluetooth(body()), 1004);
+    expect(pad.featureReads).toEqual([0x05]);
+    expect(of('changed')).toHaveLength(0);
+  });
+
+  it('gives up a switch when the pad goes, or one it has nothing to switch', async () => {
+    const pad = dualSenseBluetooth();
+    const reader = await started(pad);
+    expect(await reader.enhance('webhid:0')).toEqual({ full: false });
+    pad.report(0x01, reducedReport(), 1000);
+    const switching = reader.enhance('webhid:0');
+    hid.unplug(pad);
+    expect(await switching).toEqual({ full: false });
+    expect(pad.sent).toEqual([]);
   });
 });
 

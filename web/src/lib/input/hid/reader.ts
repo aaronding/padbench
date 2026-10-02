@@ -10,6 +10,10 @@
 // show. Only controllers are opened: what the pickers could have listed, though Chrome's approval
 // may cover a device's other interfaces too. Every report is counted and passed on as it came;
 // nothing is thinned, touch and motion rows included.
+//
+// A Sony pad's motion is calibrated by its own calibration report (calibration.ts): read as the
+// pad opens over USB, where reading it switches nothing, and over Bluetooth only with the switch
+// to the full report the player asks for (`enhance`), or once something else has switched the pad.
 
 import {
   BATTERY_STATUSES,
@@ -36,6 +40,7 @@ import {
   motionValues,
   touchValues
 } from '../contract';
+import { calibrate, readCalibration, type Calibration } from './calibration';
 import { decoderOf, isController } from './decoders';
 import {
   TRIGGER_EFFECT_LENGTH,
@@ -109,8 +114,18 @@ const SHORTEST_RATE_US = (RATE_MS * 1000) / 2;
  * with the rates, so it goes within two seconds of its last report. */
 const SILENT_US = 1_000_000;
 
-/** The feature report whose read switches a Bluetooth DualSense to its full report. */
-const SONY_CALIBRATION = 0x05;
+/** How long a feature report may take to come before the reader goes on without it, and how long
+ * each step of a switch to the full report waits for that report, in milliseconds. */
+const FEATURE_WAIT_MS = 1000;
+const SWITCH_WAIT_MS = 1000;
+
+/** How a switch to a pad's full report went: whether the pad sends it now, and, where padbench
+ * saw it come, what it came after: a feature report read, or the output report that sets nothing,
+ * each by its id. */
+export interface SwitchResult {
+  full: boolean;
+  after?: { kind: 'feature' | 'output'; id: number };
+}
 
 export interface ReaderOptions {
   /** Added to this thread's clock to give page time, in milliseconds: the worker's time origin
@@ -175,6 +190,14 @@ interface Pad {
   lightReady: boolean;
   rumbling: boolean;
   rumbleStop: ReturnType<typeof setTimeout> | undefined;
+  /** Its motion sensors' calibration, once read and found sound; whether it has been asked for,
+   * so it is read once; and whether its next report declares it again, with its motion now
+   * calibrated. */
+  calibration: Calibration | undefined;
+  calibrationAsked: boolean;
+  redeclare: boolean;
+  /** What waits for it to send its full report: a switch under way. */
+  waiting: Set<(full: boolean) => void>;
 }
 
 /** Each input report a descriptor declares, by id (0 for a device that numbers none), with its
@@ -448,13 +471,104 @@ export class HidReader {
   }
 
   /**
-   * Switches a Bluetooth DualSense to its full report, which lasts until it is powered off, by
-   * reading its calibration. Only ever when the user asked, after the warning.
+   * Switches a Bluetooth Sony pad in its reduced mode to its full report, which lasts until it is
+   * powered off; only ever when the user asked, after the warning. It reads the pad's calibration,
+   * which motion needs anyway and which WebHID tools switch a DualSense with, and gives the full
+   * report a second to come. Should it not, it goes on as SDL does, a second for each: the feature
+   * reports SDL notes switch the pad, then an output report that sets nothing. Never the pairing
+   * report, which holds the pad's Bluetooth address. Resolves with whether the full report came,
+   * and after which step.
    */
-  async enhance(id: DeviceId): Promise<void> {
+  async enhance(id: DeviceId): Promise<SwitchResult> {
     const pad = this.#byId(id);
-    if (!pad?.format?.reduced) return;
-    await pad.device.receiveFeatureReport(SONY_CALIBRATION).catch(() => {});
+    const model = pad?.model;
+    if (!pad || !model || !pad.format) return { full: false };
+    if (!pad.format.reduced) return { full: true };
+    const bus = pad.format.bus;
+    const steps: { after: NonNullable<SwitchResult['after']>; run: () => Promise<unknown> }[] = [];
+    const calibration = model.calibration?.(bus);
+    if (calibration) {
+      steps.push({
+        after: { kind: 'feature', id: calibration.id },
+        run: () => this.#calibrate(pad)
+      });
+    }
+    for (const report of model.switchReads ?? []) {
+      steps.push({
+        after: { kind: 'feature', id: report },
+        run: () => this.#switchRead(pad, report)
+      });
+    }
+    const output = model.output?.reportId(bus);
+    if (output !== undefined) {
+      steps.push({ after: { kind: 'output', id: output }, run: () => this.#write(pad, []) });
+    }
+    for (const { after, run } of steps) {
+      await run();
+      if (await this.#fullWithin(pad, SWITCH_WAIT_MS)) return { full: true, after };
+      if (this.#pads.get(pad.device) !== pad || !pad.connected) break;
+    }
+    return { full: false };
+  }
+
+  /** Reads a feature report as a step of the switch. The firmware's, the DualSense's, also says
+   * which way of rumbling it takes, which the first rumble would otherwise ask. */
+  async #switchRead(pad: Pad, id: number): Promise<void> {
+    const report = await this.#readFeature(pad, id);
+    const firmware = pad.model?.output?.firmware;
+    if (report && firmware?.id === id && pad.newerRumble === undefined) {
+      pad.newerRumble = firmware.newer(report) ?? true;
+    }
+  }
+
+  /** Resolves with whether a pad sends its full report within `ms`, or already does. */
+  #fullWithin(pad: Pad, ms: number): Promise<boolean> {
+    if (pad.format && !pad.format.reduced) return Promise.resolve(true);
+    if (this.#pads.get(pad.device) !== pad || !pad.connected) return Promise.resolve(false);
+    return new Promise((resolve) => {
+      const done = (full: boolean) => {
+        clearTimeout(timer);
+        pad.waiting.delete(done);
+        resolve(full);
+      };
+      const timer = setTimeout(() => done(false), ms);
+      pad.waiting.add(done);
+    });
+  }
+
+  /** Reads a feature report, or gives undefined where the pad refuses it or takes longer than
+   * FEATURE_WAIT_MS. */
+  #readFeature(pad: Pad, id: number): Promise<DataView | undefined> {
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => resolve(undefined), FEATURE_WAIT_MS);
+      pad.device.receiveFeatureReport(id).then(
+        (report) => {
+          clearTimeout(timer);
+          resolve(report);
+        },
+        () => {
+          clearTimeout(timer);
+          resolve(undefined);
+        }
+      );
+    });
+  }
+
+  /**
+   * Reads a pad's calibration on the bus it is on, where its model keeps one, and keeps it if it
+   * is sound. Over Bluetooth that may switch the pad, so only with the switch, or once the pad is
+   * switched already. A pad declared with motion is declared again on its next report.
+   */
+  async #calibrate(pad: Pad): Promise<void> {
+    pad.calibrationAsked = true;
+    const bus = pad.format?.bus ?? pad.bus;
+    const where = bus && pad.model?.calibration?.(bus);
+    const motion = pad.model?.formats.find((f) => f.bus === bus && f.motion)?.motion;
+    if (!where || !motion) return;
+    const report = await this.#readFeature(pad, where.id);
+    if (!report || pad.calibration) return;
+    pad.calibration = readCalibration(report, where.id, where.order, motion, bus === 'bluetooth');
+    if (pad.calibration && pad.connected && pad.format?.motion) pad.redeclare = true;
   }
 
   /** Stops reading, and resolves once every pad is closed, after any write, those that put back
@@ -522,7 +636,11 @@ export class HidReader {
       output: {},
       lightReady: false,
       rumbling: false,
-      rumbleStop: undefined
+      rumbleStop: undefined,
+      calibration: undefined,
+      calibrationAsked: false,
+      redeclare: false,
+      waiting: new Set()
     };
     // Taken before the open, so a second call for the same device, from a connect event and a
     // rescan at once, finds it.
@@ -534,6 +652,8 @@ export class HidReader {
       if (this.#pads.get(device) === pad) this.#pads.delete(device);
       return;
     }
+    // Over USB its calibration is read before its first report, so it is declared calibrated.
+    if (pad.bus === 'usb' && this.#pads.get(device) === pad) await this.#calibrate(pad);
     if (this.#pads.get(device) !== pad) {
       // Stopped while it opened; a device that was forgotten or unplugged is closed already.
       if (this.#stopped) device.close().catch(() => {});
@@ -568,9 +688,12 @@ export class HidReader {
     };
     if (name) info.name = name;
     if (format?.touch) info.touch = format.touch;
-    if (format?.motion) info.motion = format.motion;
+    if (format?.motion) {
+      info.motion = pad.calibration ? { ...format.motion, calibrated: true } : format.motion;
+    }
     if (format?.battery) info.battery = format.battery;
     pad.format = format;
+    pad.redeclare = false;
     pad.held = pad.buttons.slice();
     pad.values = pad.axes.slice();
     const { touch, motion, battery } = pad.reading;
@@ -594,6 +717,11 @@ export class HidReader {
       pad.since = t;
       this.#sink.connected(info, state);
     }
+    if (format && !format.reduced) {
+      for (const done of [...pad.waiting]) done(true);
+      // Switched already, by whatever switched it, so reading its calibration switches nothing.
+      if (format.motion && !pad.calibrationAsked) void this.#calibrate(pad);
+    }
   }
 
   #onReport = (event: Event): void => {
@@ -606,12 +734,14 @@ export class HidReader {
     if (t <= pad.stateT) t = pad.stateT + 1;
     let format = pad.format;
     let declared = false;
-    if (pad.model && !(format?.id === reportId && format.length <= data.byteLength)) {
+    const same = format?.id === reportId && format.length <= data.byteLength;
+    if (pad.model && (!same || pad.redeclare)) {
       // Another report than the pad's format: a first one, a switch to a full report, another
       // report of the controls the pad was declared with, as a generic pad's report ids are, or a
-      // report no decoder reads, or whose checksum fails, which is passed on only raw.
+      // report no decoder reads, or whose checksum fails, which is passed on only raw. Or the
+      // pad's own, to declare it again now its motion is calibrated.
       const other = formatOf(pad.model, reportId, data.byteLength, pad.bus);
-      if (format && other && sameControls(format, other)) {
+      if (!same && format && other && sameControls(format, other)) {
         format = pad.format = other;
       } else {
         format = undefined;
@@ -620,7 +750,7 @@ export class HidReader {
         const axes = Int32Array.from(other?.axes ?? [], (axis) => axis.center);
         if (other?.read(data, buttons, axes)) {
           const reading = extrasFor(other);
-          other.readExtras?.(data, reading.touch, reading.motion, reading.battery);
+          this.#extrasInto(pad, other, data, reading);
           this.#flush(pad);
           pad.buttons = buttons;
           pad.axes = axes;
@@ -668,11 +798,18 @@ export class HidReader {
     else pad.timer ??= setTimeout(() => this.#flush(pad), BATCH_WAIT_MS);
   };
 
+  /** Reads a report's touch, motion and battery into `reading`, its motion calibrated where the
+   * pad's calibration was read. */
+  #extrasInto(pad: Pad, format: ReportFormat, data: DataView, reading: Extras): void {
+    format.readExtras?.(data, reading.touch, reading.motion, reading.battery);
+    if (pad.calibration && format.motion) calibrate(reading.motion, pad.calibration);
+  }
+
   /** Reads a report's touch, motion and battery, and adds a row for each of touch and motion
    * that changed, and the battery's reading when it did. */
   #readExtras(pad: Pad, format: ReportFormat, data: DataView, t: Micros, batch: Pending): void {
     const { reading, extras } = pad;
-    format.readExtras!(data, reading.touch, reading.motion, reading.battery);
+    this.#extrasInto(pad, format, data, reading);
     if (differs(reading.touch, extras.touch)) {
       extras.touch.set(reading.touch);
       batch.touch.push([t, ...extras.touch]);
@@ -738,6 +875,7 @@ export class HidReader {
     this.#putBack(pad);
     pad.output = {};
     pad.lightReady = false;
+    for (const done of [...pad.waiting]) done(false);
     this.#flush(pad);
     this.#sink.disconnected(pad.id, t);
     pad.id = `webhid:${this.#counter++}`;
@@ -752,6 +890,7 @@ export class HidReader {
   #remove(pad: Pad, t: Micros): void {
     this.#putBack(pad);
     this.#pads.delete(pad.device);
+    for (const done of [...pad.waiting]) done(false);
     pad.device.removeEventListener('inputreport', this.#onReport);
     if (!pad.connected) return;
     this.#flush(pad);

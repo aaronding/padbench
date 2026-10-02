@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { crc32 } from 'node:zlib';
 import { expect, test, type Page } from '@playwright/test';
 
 // WebHID beside the Gamepad API, chosen pad by pad: each pad shows once, through the source chosen
@@ -20,6 +21,11 @@ interface FakeHid {
   forgotten(name: string): boolean;
   /** Has the fake DualSense declare Bluetooth's reports, before it is opened. */
   bluetooth(): void;
+  /** The feature reports read from the fake device of that product name, by id. */
+  featureReads(name: string): number[];
+  /** Has the fake device of that product name start sending a report once a feature report is
+   * read, as a Bluetooth pad switching to its full report does. */
+  switchOn(name: string, feature: number, id: number, bytes: number[]): void;
 }
 
 type Fakes = {
@@ -73,6 +79,19 @@ function usbReport(set: Record<number, number> = {}): number[] {
   return bytes;
 }
 
+/** A Bluetooth DualSense's reduced report, at rest. */
+const REDUCED = [128, 128, 128, 128, 0x08, 0, 0, 0, 0];
+
+/** A Bluetooth DualSense's full report 0x31: a byte, the USB report's body with no finger on the
+ * touchpad and `set` on top, and the CRC-32 its decoder checks, over 0xA1, the id and the rest. */
+function fullReport(set: Record<number, number> = {}): number[] {
+  const bytes = new Array<number>(77).fill(0);
+  bytes.splice(1, 63, ...usbReport({ 32: 0x80, 36: 0x80, ...set }));
+  const crc = crc32(Uint8Array.from([0xa1, 0x31, ...bytes.slice(0, 73)]));
+  bytes.splice(73, 4, crc & 0xff, (crc >>> 8) & 0xff, (crc >>> 16) & 0xff, crc >>> 24);
+  return bytes;
+}
+
 /** Fakes WebHID with devices the pickers can offer: a DualSense over USB; generic pads read through
  * their descriptors, a GP2040-CE board in its Generic HID mode, which its record names, Mayflash's
  * Magic NS, which SDL_GameControllerDB names, and a pad nothing names; and a pad whose descriptor
@@ -89,6 +108,8 @@ async function fakeWebHid(page: Page): Promise<void> {
       opened = false;
       forgotten = false;
       sent: [number, number[]][] = [];
+      featureReads: number[] = [];
+      onFeature: ((id: number) => void) | undefined;
       /** The latest report sent, which a DualSense sends again every 4 ms while it is open, as a
        * real one reports all the time, even at rest. */
       latest: [id: number, bytes: number[]] | undefined;
@@ -112,7 +133,9 @@ async function fakeWebHid(page: Page): Promise<void> {
         this.opened = false;
         approved.splice(approved.indexOf(this), 1);
       }
-      async receiveFeatureReport() {
+      async receiveFeatureReport(id: number) {
+        this.featureReads.push(id);
+        this.onFeature?.(id);
         return new DataView(new ArrayBuffer(41));
       }
       async sendReport(id: number, data: Uint8Array) {
@@ -254,6 +277,12 @@ async function fakeWebHid(page: Page): Promise<void> {
       },
       forgotten: (name) => byName(name).forgotten,
       sent: (name) => byName(name).sent,
+      featureReads: (name) => byName(name).featureReads,
+      switchOn(name, feature, id, bytes) {
+        byName(name).onFeature = (read) => {
+          if (read === feature) (window as unknown as Fakes).fakeHid.report(name, id, bytes);
+        };
+      },
       bluetooth() {
         const device = byName('DualSense Wireless Controller');
         Object.defineProperty(device, 'collections', {
@@ -314,6 +343,14 @@ function fakeHid(page: Page) {
     sent: (name: string) =>
       page.evaluate((name) => (window as unknown as Fakes).fakeHid.sent(name), name),
     bluetooth: () => page.evaluate(() => (window as unknown as Fakes).fakeHid.bluetooth()),
+    featureReads: (name: string) =>
+      page.evaluate((name) => (window as unknown as Fakes).fakeHid.featureReads(name), name),
+    switchOn: (name: string, feature: number, id: number, bytes: number[]) =>
+      page.evaluate(
+        ([name, feature, id, bytes]) =>
+          (window as unknown as Fakes).fakeHid.switchOn(name, feature, id, bytes),
+        [name, feature, id, bytes] as const
+      ),
     cancelNext: () =>
       page.evaluate(() => {
         (window as unknown as Fakes).fakeHid.cancel = true;
@@ -793,7 +830,7 @@ test('a Bluetooth DualSense in its reduced mode gets the warning before Light wr
   const hid = fakeHid(page);
   await page.goto('/');
   await hid.bluetooth();
-  await dualSenseThroughWebHid(page, [128, 128, 128, 128, 0x08, 0, 0, 0, 0]);
+  await dualSenseThroughWebHid(page, REDUCED);
   await tool(page, 'Light').click();
   await page.locator('[data-light-panel]').getByLabel('Light bar colour').fill('#00ff00');
   const dialog = page.getByRole('dialog');
@@ -804,6 +841,72 @@ test('a Bluetooth DualSense in its reduced mode gets the warning before Light wr
   const [[id, setup], [, light]] = await hid.sent(DUALSENSE);
   expect([id, setup.length, light.length]).toEqual([0x31, 77, 77]);
   expect(light.slice(46, 49)).toEqual([0, 255, 0]);
+});
+
+test('a Bluetooth DualSense switches to its full report from its Controller tab, after the warning', async ({
+  page
+}) => {
+  await page.addInitScript(() => localStorage.setItem('padbench.details', '1'));
+  await fakeWebHid(page);
+  const hid = fakeHid(page);
+  await page.goto('/');
+  await hid.bluetooth();
+  await dualSenseThroughWebHid(page, REDUCED);
+  await openTab(page, 'Controller');
+  const offer = card(page).locator('[data-switch]');
+  await expect(offer).toContainText('its touchpad, motion and battery come only with its full one');
+  // Reading its calibration switches it, as it may a real one.
+  await hid.switchOn(DUALSENSE, 0x05, 0x31, fullReport());
+  await offer.getByRole('button', { name: 'Switch to its full report' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText(
+    'Switching it to its full report adds its touchpad, motion and battery'
+  );
+  expect(await hid.featureReads(DUALSENSE)).toEqual([]);
+  await dialog.getByRole('button', { name: 'Switch', exact: true }).click();
+  await expect(offer).toHaveCount(0);
+  expect(await hid.featureReads(DUALSENSE)).toEqual([0x05]);
+  expect(await hid.sent(DUALSENSE)).toEqual([]);
+
+  // Compare says whether the Gamepad API still follows it, from the switch on.
+  await openTab(page, 'Debug');
+  const following = card(page).locator('[data-compare] [data-following]');
+  await expect(following).toContainText('Press a few buttons to see whether');
+  await hid.report(DUALSENSE, 0x31, fullReport({ 7: 0x28 }));
+  await page.evaluate(() => (window as unknown as Fakes).fakePad.press(0, 0, true));
+  await expect(following).toContainText(
+    '1 through WebHID, 1 of them through the Gamepad API too, which still follows it.'
+  );
+
+  // And the test details say what switched it, for the hardware check.
+  await page.getByRole('contentinfo').getByRole('button', { name: 'Feedback' }).click();
+  const feedback = page.getByRole('dialog', { name: 'Send feedback' });
+  await feedback.getByText('What the test details are').click();
+  await expect(feedback.locator('[data-test-details]')).toContainText(
+    'Switch to the full report: after reading feature report 0x05'
+  );
+});
+
+test('the Controller tab says so when a Bluetooth DualSense did not switch', async ({ page }) => {
+  await fakeWebHid(page);
+  const hid = fakeHid(page);
+  await page.goto('/');
+  await hid.bluetooth();
+  await dualSenseThroughWebHid(page, REDUCED);
+  await openTab(page, 'Controller');
+  const offer = card(page).locator('[data-switch]');
+  await offer.getByRole('button', { name: 'Switch to its full report' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Switch', exact: true }).click();
+  await expect(offer.getByRole('status')).toHaveText('Switching to its full report…');
+  // Its calibration, then its firmware, then an output report that sets nothing, a second each.
+  await expect(offer.getByRole('status')).toHaveText('It did not switch to its full report.', {
+    timeout: 6000
+  });
+  expect(await hid.featureReads(DUALSENSE)).toEqual([0x05, 0x20]);
+  const sent = await hid.sent(DUALSENSE);
+  expect(sent).toHaveLength(1);
+  const [id, bytes] = sent[0];
+  expect([id, bytes.length, bytes[1], ...bytes.slice(2, 5)]).toEqual([0x31, 77, 0x10, 0, 0, 0]);
 });
 
 test('two pads of one model are linked by a press through both, and Forget goes back', async ({

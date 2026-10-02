@@ -251,15 +251,41 @@ describe('WebHidSource', () => {
     expect(source.approved).toBe(false);
   });
 
-  it('passes forget and the switch to the full report on to the worker', () => {
+  it('passes forget on to the worker', () => {
     const source = new WebHidSource();
     source.start(sink);
     source.forget('webhid:0');
-    source.enhance('webhid:0');
-    expect(FakeWorker.last!.posted.slice(1)).toEqual([
-      { kind: 'forget', device: 'webhid:0' },
-      { kind: 'enhance', device: 'webhid:0' }
-    ]);
+    expect(FakeWorker.last!.posted.slice(1)).toEqual([{ kind: 'forget', device: 'webhid:0' }]);
+  });
+
+  it('asks the worker to switch a pad to its full report, and takes its answer, or none in time as not switched', async () => {
+    vi.useFakeTimers();
+    try {
+      const source = new WebHidSource();
+      source.start(sink);
+      const worker = FakeWorker.last!;
+      const first = source.enhance('webhid:0');
+      const second = source.enhance('webhid:1');
+      const asked = worker.posted.slice(1) as Extract<PageMessage, { kind: 'enhance' }>[];
+      expect(asked).toEqual([
+        { kind: 'enhance', req: expect.any(Number), device: 'webhid:0' },
+        { kind: 'enhance', req: expect.any(Number), device: 'webhid:1' }
+      ]);
+      const after = { kind: 'feature', id: 0x05 } as const;
+      worker.answer({ kind: 'switched', req: asked[0].req, result: { full: true, after } });
+      expect(await first).toEqual({ full: true, after });
+      // Each step of the switch may take two seconds.
+      await vi.advanceTimersByTimeAsync(7999);
+      let late: unknown;
+      void second.then((result) => (late = result));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(late).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(await second).toEqual({ full: false });
+      expect(calls).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('lets the worker stop its pads and end itself when stopped, and disconnects every device it had', () => {

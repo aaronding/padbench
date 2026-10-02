@@ -158,6 +158,10 @@ export class Controller {
   /** On a WebHID reading linked to the Gamepad API's, how much later the Gamepad API saw each of
    * the latest presses both saw, in microseconds (see Comparison view). */
   delays: readonly number[] = $state.raw([]);
+  /** On a WebHID reading of a pad switched to its full report while it was read, whether the
+   * Gamepad API keeps following it: when it switched, and of the presses WebHID saw since, how
+   * many the Gamepad API saw too, and how many it did not within SAME_PRESS_US. */
+  following: { since: Micros; followed: number; missed: number } | undefined = $state.raw();
   version = $state(0);
   #sticks: Sticks;
   /** Where the d-pad's directions are among the buttons, or -1, and what they hold now, reused
@@ -416,6 +420,13 @@ const MOTION_ANNOUNCE_MS = 2000;
 /** Two sources' presses of one control this close together, in microseconds, are one press. */
 const SAME_PRESS_US = 250_000;
 
+/** Whether a reading is of a pad in a reduced report, which a switch to its full one would give
+ * more: a Bluetooth Sony pad's, read through WebHID. */
+function reduced(info: DeviceInfo): boolean {
+  const { touch, motion, battery } = info.capabilities;
+  return [touch, motion, battery].includes('after_switch');
+}
+
 /** The delays kept for the comparison. */
 const DELAYS_KEPT = 32;
 
@@ -593,12 +604,31 @@ export class Controllers implements InputSink {
     const other = twin?.pressedAt[control];
     if (!twin || other === undefined || Math.abs(t - other) > SAME_PRESS_US) {
       controller.pressedAt[control] = t;
+      if (twin && controller.following && t > controller.following.since) {
+        this.#awaitFollowing(controller, control, t);
+      }
       return;
     }
     delete twin.pressedAt[control];
     const [hid, hidT, polledT] =
       controller.info.source === 'webhid' ? [controller, t, other] : [twin, other, t];
     hid.delays = [...hid.delays.slice(1 - DELAYS_KEPT), polledT - hidT];
+    const following = hid.following;
+    if (following && hidT > following.since) {
+      hid.following = { ...following, followed: following.followed + 1 };
+    }
+  }
+
+  /** Counts a press WebHID saw on a switched pad as missed by the Gamepad API, should it not see
+   * it within SAME_PRESS_US. */
+  #awaitFollowing(hid: Controller, control: string, t: Micros): void {
+    setTimeout(() => {
+      const following = hid.following;
+      // Paired since, and so taken from what waits; or a later press of it took its place.
+      if (!following || hid.pressedAt[control] !== t) return;
+      delete hid.pressedAt[control];
+      hid.following = { ...following, missed: following.missed + 1 };
+    }, SAME_PRESS_US / 1000);
   }
 
   /** Shows the details again if this browser had them shown. Called after the page mounts, since
@@ -667,7 +697,13 @@ export class Controllers implements InputSink {
   }
 
   changed(device: DeviceInfo, state: DeviceState): void {
-    this.#byId.get(device.id)?.reset(device, state);
+    const controller = this.#byId.get(device.id);
+    if (!controller) return;
+    // Switched to its full report while WebHID read it: whether the Gamepad API still follows it
+    // is counted from now (see Comparison view).
+    const switched = device.source === 'webhid' && reduced(controller.info) && !reduced(device);
+    controller.reset(device, state);
+    if (switched) controller.following = { since: state.t, followed: 0, missed: 0 };
   }
 
   /** Toggles the details for a sequence one controller completed at `t`, unless it is the same

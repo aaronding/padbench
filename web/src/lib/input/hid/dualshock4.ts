@@ -22,7 +22,9 @@
 //
 // The full body goes on with the motion sensors: their clock at 9, a little-endian unsigned
 // 16-bit count of 16/3 µs; the gyroscope's x, y and z at 12, 14 and 16, and the accelerometer's
-// at 18, 20 and 22, each a little-endian signed 16-bit value, uncalibrated. The battery is byte
+// at 18, 20 and 22, each a little-endian signed 16-bit value as the sensor gives it, which the
+// pad's calibration corrects (calibration.ts): its feature report 0x02 over USB, and 0x05 over
+// Bluetooth, which gives the gyroscope's limits in another order. The battery is byte
 // 29: its level from 0 to 10 in the low four bits, and bit 4 set while a cable is in, when 11
 // says it is full and 14 and 15 are the faults it reports. The touch reports follow the body:
 // their count at 32, then nine bytes each, a counter and two contacts laid out as the DualSense's
@@ -30,6 +32,7 @@
 // and keeps its contacts there, lifted.
 
 import { BATTERY_STATUSES, type BatteryStatus } from '../contract';
+import type { CalibrationReport } from './calibration';
 import { signOutput, sonyCrcMatches } from './crc32';
 import { SONY } from './dualsense';
 import type { Layout, OutputFormat, PadModel, ReportFormat } from './formats';
@@ -197,6 +200,11 @@ const DUALSHOCK_4_OUTPUT: OutputFormat = {
   sets: { light: true, players: false, triggers: false, setup: false }
 };
 
+/** Its calibration over USB, its gyroscope's limits axis by axis, and over Bluetooth, every plus
+ * limit before the minus ones. */
+const USB_CALIBRATION: CalibrationReport = { id: 0x02, order: 'by-axis' };
+const BLUETOOTH_CALIBRATION: CalibrationReport = { id: 0x05, order: 'by-sign' };
+
 /** Both of Sony's, which differ only in their product id. */
 function model(product: number): PadModel {
   return {
@@ -208,7 +216,12 @@ function model(product: number): PadModel {
     // A pad presenting its ids may report only when something changes, as SDL's PS4 driver says
     // 8BitDo's Zero 2 does, so one that goes silent is kept rather than taken as gone.
     continuous: false,
-    output: DUALSHOCK_4_OUTPUT
+    output: DUALSHOCK_4_OUTPUT,
+    calibration: (bus) =>
+      bus === 'usb' ? USB_CALIBRATION : bus === 'bluetooth' ? BLUETOOTH_CALIBRATION : undefined,
+    // SDL notes that reading the USB calibration report switches a Bluetooth DualShock 4 to its
+    // full report.
+    switchReads: [USB_CALIBRATION.id]
   };
 }
 
