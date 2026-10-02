@@ -1,0 +1,141 @@
+import { describe, expect, it } from 'vitest';
+import type { DeviceInfo, WriteSupport } from '$lib/input/contract';
+import { TRIGGER_OFF } from '$lib/input/hid/formats';
+import type { WebHidSource } from '$lib/input/webhid';
+import { DEFAULT_EFFECTS, triggerEffect } from '$lib/model/trigger-effects';
+import { PadWrites } from './pad-writes.svelte';
+
+/** A WebHID source that records each write, and answers each when the test says. */
+function fakeWebHid() {
+  const asked: {
+    kind: 'lights' | 'triggers';
+    device: string;
+    what: unknown;
+    answer: (ok: boolean) => void;
+  }[] = [];
+  const write =
+    (kind: 'lights' | 'triggers') =>
+    (device: string, what: unknown): Promise<boolean> =>
+      new Promise((answer) => asked.push({ kind, device, what, answer }));
+  const source = { setLights: write('lights'), setTriggers: write('triggers') };
+  return { source: source as unknown as WebHidSource, asked };
+}
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+function pad(support: WriteSupport = 'write', source: DeviceInfo['source'] = 'webhid'): DeviceInfo {
+  return {
+    id: `${source}:0`,
+    source,
+    key: '054c:0ce6',
+    bus: 'usb',
+    buttons: [],
+    axes: [],
+    capabilities: {
+      buttonChanges: { kind: 'complete' },
+      reportRate: 'reports',
+      light: support,
+      players: support,
+      triggers: support
+    }
+  };
+}
+
+describe('PadWrites', () => {
+  it('sets a light at once, and keeps what it set for the drawing and the panel', async () => {
+    const { source, asked } = fakeWebHid();
+    const writes = new PadWrites(source);
+    const info = pad();
+    writes.setLights(info, { light: [255, 0, 64] });
+    expect(writes.of(info.id)).toEqual({ light: [255, 0, 64] });
+    expect(asked.map(({ kind, what }) => [kind, what])).toEqual([
+      ['lights', { light: [255, 0, 64] }]
+    ]);
+    asked[0].answer(false);
+    await settle();
+    expect(writes.failed).toBe(info.id);
+  });
+
+  it('writes the latest of what changes faster than the pad takes it, dropping those between', async () => {
+    const { source, asked } = fakeWebHid();
+    const writes = new PadWrites(source);
+    const info = pad();
+    writes.setLights(info, { light: [1, 0, 0] });
+    writes.setLights(info, { light: [2, 0, 0] });
+    writes.setLights(info, { light: [3, 0, 0] });
+    expect(asked).toHaveLength(1);
+    asked[0].answer(true);
+    await settle();
+    expect(asked.map(({ what }) => what)).toEqual([{ light: [1, 0, 0] }, { light: [3, 0, 0] }]);
+    expect(writes.of(info.id).light).toEqual([3, 0, 0]);
+  });
+
+  it('puts back only what it set: the lights out, and the triggers off', async () => {
+    const { source, asked } = fakeWebHid();
+    const writes = new PadWrites(source);
+    const info = pad();
+    writes.setLights(info, { light: [9, 9, 9] });
+    writes.setEffect(info, 'right', DEFAULT_EFFECTS.feedback);
+    for (const write of asked) write.answer(true);
+    await settle();
+    asked.length = 0;
+    writes.putBackLights(info.id);
+    writes.putBackTriggers(info.id);
+    expect(asked.map(({ kind, what }) => [kind, what])).toEqual([
+      ['lights', { light: [0, 0, 0] }],
+      ['triggers', { right: TRIGGER_OFF }]
+    ]);
+    expect(writes.of(info.id)).toEqual({});
+    // Nothing set, nothing put back.
+    writes.putBackLights(info.id);
+    writes.putBackAll();
+    expect(asked).toHaveLength(2);
+  });
+
+  it('gives both triggers the effect while the test sets the same on both', () => {
+    const { source, asked } = fakeWebHid();
+    const writes = new PadWrites(source);
+    const info = pad();
+    writes.setSame(info.id, true);
+    writes.setEffect(info, 'left', DEFAULT_EFFECTS.weapon);
+    const bytes = triggerEffect(DEFAULT_EFFECTS.weapon);
+    expect(asked[0].what).toEqual({ left: bytes, right: bytes });
+    expect(writes.of(info.id)).toEqual({
+      left: DEFAULT_EFFECTS.weapon,
+      right: DEFAULT_EFFECTS.weapon
+    });
+  });
+
+  it('holds a write that would switch a Bluetooth pad for the warning, and writes the rest', () => {
+    const { source, asked } = fakeWebHid();
+    const writes = new PadWrites(source);
+    const reduced = pad('after_switch');
+    let written = 0;
+    expect(writes.ask(reduced, 'light', () => written++)).toBe(true);
+    expect([written, writes.pending?.device, writes.pending?.what]).toEqual([
+      0,
+      reduced.id,
+      'light'
+    ]);
+    writes.pending?.run();
+    expect(written).toBe(1);
+    expect(writes.ask(pad(), 'light', () => written++)).toBe(false);
+    expect(written).toBe(2);
+    expect(asked).toEqual([]);
+  });
+
+  it('sets nothing through a source that cannot: the Gamepad API, and the app for now', () => {
+    const writes = new PadWrites(fakeWebHid().source);
+    expect(writes.support(pad('write', 'gamepad'), 'light')).toBe('none');
+    expect(writes.support(pad('write', 'engine'), 'triggers')).toBe('none');
+    expect(writes.support(pad('none'), 'players')).toBe('none');
+  });
+
+  it('keeps how the player answered each light’s test', () => {
+    const writes = new PadWrites(fakeWebHid().source);
+    writes.answer('webhid:0', 'light', true);
+    writes.answer('webhid:0', 'players', false);
+    expect(writes.answers('webhid:0')).toEqual({ light: true, players: false });
+    expect(writes.answers('webhid:1')).toEqual({});
+  });
+});

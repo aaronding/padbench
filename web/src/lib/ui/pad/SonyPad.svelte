@@ -10,8 +10,9 @@
   // A DualSense or a DualShock 4, drawn as itself from its entry in SONY_PADS: the real pad's
   // outline, parts and colours, whose colours the drawing's styles give by its skin. Its controls
   // carry data-control as every drawing's do, and its triggers fill with --value. The light bar
-  // and the player lights are drawn unlit, until the light test sets them.
-  let { skin }: { skin: Skin } = $props();
+  // and the player lights are drawn as padbench set them, and unlit until it does: the light
+  // bar's colour comes from PadDrawing, and each player light set is lit (`on`).
+  let { skin, players = 0 }: { skin: Skin; players?: number } = $props();
 
   const pad = $derived(SONY_PADS[skin]);
   const clip = $props.id();
@@ -131,7 +132,7 @@
   </g>
 {/each}
 
-<!-- Unlit until the light test sets it: no pad says what its lights show. -->
+<!-- As padbench set it, or unlit: no pad says what its lights show. -->
 {#each light as d (d)}
   <path class="light" data-light {d} />
 {/each}
@@ -163,6 +164,7 @@
   {#each [0, 1, 2, 3, 4] as i (i)}
     <rect
       class="player"
+      class:on={((players >> i) & 1) === 1}
       data-player={i}
       x={300 + (i - 2) * p.spacing - p.width / 2}
       y={p.y - p.height / 2}

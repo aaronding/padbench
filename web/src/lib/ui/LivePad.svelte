@@ -27,8 +27,16 @@
     controller,
     layout = 'pad',
     labels,
-    skin
-  }: { controller: Controller; layout?: Layout; labels: LabelSet; skin?: Skin } = $props();
+    skin,
+    lights
+  }: {
+    controller: Controller;
+    layout?: Layout;
+    labels: LabelSet;
+    skin?: Skin;
+    /** The light bar and player lights padbench set, which a pad drawn as itself shows. */
+    lights?: { light?: readonly [number, number, number]; players?: number };
+  } = $props();
 
   let root: HTMLDivElement;
 
@@ -302,7 +310,7 @@
 </script>
 
 <div class="live-pad" bind:this={root}>
-  <PadDrawing {layout} {labels} {paddles} {skin} />
+  <PadDrawing {layout} {labels} {paddles} {skin} {lights} />
 </div>
 
 <style>

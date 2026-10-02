@@ -168,6 +168,12 @@ export interface Capabilities {
    * protocol 0.6. The Gamepad API's pads say `none`: whether the browser can rumble one is asked
    * of its actuator, which can come after the pad does. */
   rumble?: WriteSupport;
+  /** Whether the source can set the pad's light bar, its player lights and its adaptive triggers'
+   * effects (see the Light test and the Trigger test in docs/plan.md). Absent means `none`, as
+   * from the engine, which sets none yet, and the Gamepad API, which has no lights. */
+  light?: WriteSupport;
+  players?: WriteSupport;
+  triggers?: WriteSupport;
 }
 
 /**

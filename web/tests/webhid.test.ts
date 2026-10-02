@@ -18,6 +18,8 @@ interface FakeHid {
   /** Sends an input report from the fake device of that product name. */
   report(name: string, id: number, bytes: number[]): void;
   forgotten(name: string): boolean;
+  /** Has the fake DualSense declare Bluetooth's reports, before it is opened. */
+  bluetooth(): void;
 }
 
 type Fakes = {
@@ -251,7 +253,20 @@ async function fakeWebHid(page: Page): Promise<void> {
         }, 4);
       },
       forgotten: (name) => byName(name).forgotten,
-      sent: (name) => byName(name).sent
+      sent: (name) => byName(name).sent,
+      bluetooth() {
+        const device = byName('DualSense Wireless Controller');
+        Object.defineProperty(device, 'collections', {
+          value: [
+            {
+              usagePage: 1,
+              usage: 5,
+              inputReports: [report(1, 9), report(0x31, 77)],
+              outputReports: [report(0x31, 77)]
+            }
+          ]
+        });
+      }
     };
 
     // The Gamepad API's view of the same DualSense, as Chrome names it.
@@ -298,6 +313,7 @@ function fakeHid(page: Page) {
       page.evaluate((name) => (window as unknown as Fakes).fakeHid.forgotten(name), name),
     sent: (name: string) =>
       page.evaluate((name) => (window as unknown as Fakes).fakeHid.sent(name), name),
+    bluetooth: () => page.evaluate(() => (window as unknown as Fakes).fakeHid.bluetooth()),
     cancelNext: () =>
       page.evaluate(() => {
         (window as unknown as Fakes).fakeHid.cancel = true;
@@ -639,6 +655,155 @@ test('Vibrate rumbles a DualSense through WebHID, which the browser cannot', asy
   expect(start.slice(0, 4)).toEqual([0x02, 0, 204, 204]);
   expect(stop.slice(0, 4)).toEqual([0x02, 0, 0, 0]);
   await expect(vibrate).not.toHaveAttribute('aria-describedby');
+});
+
+/** Reads the DualSense through WebHID, as its pad tools' WebHID does, from its first report. */
+async function dualSenseThroughWebHid(page: Page, first = usbReport()): Promise<void> {
+  const hid = fakeHid(page);
+  await expect(status(page)).toHaveAttribute('data-gamepad', 'live');
+  await page.evaluate(() => (window as unknown as Fakes).fakePad.connect());
+  await source(page, 'WebHID').click();
+  await hid.report(DUALSENSE, 1, first);
+  await expect(reading(page, 'WebHID')).toBeVisible();
+}
+
+/** The pad tools' Light or Triggers. */
+function tool(page: Page, name: 'Light' | 'Triggers') {
+  return page.locator('#stage .pad-tools').getByRole('button', { name, exact: true });
+}
+
+test('Light sets a DualSense’s light bar and player lights through WebHID, and puts them out as it closes', async ({
+  page
+}) => {
+  await fakeWebHid(page);
+  const hid = fakeHid(page);
+  await page.goto('/');
+  await dualSenseThroughWebHid(page);
+  await tool(page, 'Light').click();
+  const panel = page.locator('[data-light-panel]');
+
+  // A colour: the light bar is handed over first, by fading it out, then set.
+  await panel.getByLabel('Light bar colour').fill('#ff0040');
+  await expect.poll(async () => (await hid.sent(DUALSENSE)).length).toBe(2);
+  const [[id, setup], [, light]] = await hid.sent(DUALSENSE);
+  expect(id).toBe(0x02);
+  expect([setup[38], setup[41]]).toEqual([0x02, 0x02]);
+  expect([light[1], ...light.slice(44, 47)]).toEqual([0x04, 255, 0, 64]);
+  // The drawing shows it, and so does the swatch.
+  const bar = page.locator('#stage .live-pad [data-light]').first();
+  await expect(bar).toHaveCSS('stroke', 'rgb(255, 0, 64)');
+  await expect(panel.locator('[data-swatch]')).toHaveClass(/lit/);
+
+  // The middle player light, lit at once.
+  await panel.getByRole('button', { name: 'Player light 3' }).click();
+  await expect.poll(async () => (await hid.sent(DUALSENSE)).length).toBe(3);
+  const players = (await hid.sent(DUALSENSE))[2][1];
+  expect([players[1], players[43]]).toEqual([0x10, 0x24]);
+  await expect(page.locator('#stage .live-pad [data-player="2"]')).toHaveClass(/\bon\b/);
+
+  // Closing the panel puts both out, and the drawing with them.
+  await tool(page, 'Light').click();
+  await expect.poll(async () => (await hid.sent(DUALSENSE)).length).toBe(4);
+  const out = (await hid.sent(DUALSENSE))[3][1];
+  expect([out[1], out[43], ...out.slice(44, 47)]).toEqual([0x14, 0, 0, 0, 0]);
+  await expect(page.locator('#stage .live-pad [data-player="2"]')).not.toHaveClass(/\bon\b/);
+});
+
+test('the light test steps the light bar through its colours, and keeps whether the player saw it', async ({
+  page
+}) => {
+  await fakeWebHid(page);
+  const hid = fakeHid(page);
+  await page.goto('/');
+  await dualSenseThroughWebHid(page);
+  await tool(page, 'Light').click();
+  const panel = page.locator('[data-light-panel]');
+  await panel.getByRole('button', { name: 'Test the light bar' }).click();
+  await expect(panel.locator('[data-light-test]')).toHaveText(
+    'Watch the light bar: red, green, blue, then white.'
+  );
+  // The hand-over, red, green, blue and white, then out again, as the player had it.
+  await expect(panel.locator('[data-light-test]')).toHaveText(
+    'Did the light bar show red, green, blue and white?',
+    { timeout: 6000 }
+  );
+  const colours = (await hid.sent(DUALSENSE)).slice(1).map(([, bytes]) => bytes.slice(44, 47));
+  expect(colours).toEqual([
+    [255, 0, 0],
+    [0, 255, 0],
+    [0, 0, 255],
+    [255, 255, 255],
+    [0, 0, 0]
+  ]);
+  await panel.getByRole('button', { name: 'Yes' }).click();
+  await expect(panel.locator('[data-answer="light"]')).toHaveText('Seen');
+  // And it goes with the other results in the test details.
+  await page.getByRole('contentinfo').getByRole('button', { name: 'Feedback' }).click();
+  const feedback = page.getByRole('dialog', { name: 'Send feedback' });
+  await feedback.getByText('What the test details are').click();
+  await expect(feedback.locator('[data-test-details]')).toContainText('Light bar test: Seen');
+});
+
+test('Triggers set a DualSense’s effects through WebHID, drawn over the zones, and set them off as it closes', async ({
+  page
+}) => {
+  await fakeWebHid(page);
+  const hid = fakeHid(page);
+  await page.goto('/');
+  await dualSenseThroughWebHid(page);
+  await tool(page, 'Triggers').click();
+  const l2 = page.locator('[data-trigger-column="left_trigger"]');
+  const r2 = page.locator('[data-trigger-column="right_trigger"]');
+
+  // Nothing is written until an effect is picked: Feedback on L2, from 30% at strength 6.
+  expect(await hid.sent(DUALSENSE)).toEqual([]);
+  await l2.getByLabel('Effect').selectOption('feedback');
+  await expect.poll(async () => (await hid.sent(DUALSENSE)).length).toBe(1);
+  let [, bytes] = (await hid.sent(DUALSENSE))[0];
+  expect([bytes[0], bytes[21], bytes[22], bytes[23]]).toEqual([0x08, 0x21, 0xf8, 0x03]);
+  await expect(l2.locator('[data-effect="feedback"]')).toBeAttached();
+  await expect(r2.locator('[data-effect]')).toHaveCount(0);
+
+  // A slider writes as it moves: strength 8 from 30%, three bits a zone.
+  await l2.getByLabel('Strength').fill('8');
+  await expect.poll(async () => (await hid.sent(DUALSENSE)).length).toBe(2);
+  [, bytes] = (await hid.sent(DUALSENSE))[1];
+  expect(bytes.slice(24, 28)).toEqual([0x00, 0xfe, 0xff, 0x3f]);
+
+  // Same on both gives R2 the same effect.
+  await l2.getByLabel('Same on both').check();
+  await expect.poll(async () => (await hid.sent(DUALSENSE)).length).toBe(3);
+  [, bytes] = (await hid.sent(DUALSENSE))[2];
+  expect(bytes[0]).toBe(0x0c);
+  expect(bytes.slice(10, 21)).toEqual(bytes.slice(21, 32));
+  await expect(r2.locator('[data-effect="feedback"]')).toBeAttached();
+
+  // Closing the test sets both off.
+  await tool(page, 'Triggers').click();
+  await expect.poll(async () => (await hid.sent(DUALSENSE)).length).toBe(4);
+  [, bytes] = (await hid.sent(DUALSENSE))[3];
+  expect([bytes[0], bytes[10], bytes[21]]).toEqual([0x0c, 0x05, 0x05]);
+  await expect(page.locator('[data-effect]')).toHaveCount(0);
+});
+
+test('a Bluetooth DualSense in its reduced mode gets the warning before Light writes to it', async ({
+  page
+}) => {
+  await fakeWebHid(page);
+  const hid = fakeHid(page);
+  await page.goto('/');
+  await hid.bluetooth();
+  await dualSenseThroughWebHid(page, [128, 128, 128, 128, 0x08, 0, 0, 0, 0]);
+  await tool(page, 'Light').click();
+  await page.locator('[data-light-panel]').getByLabel('Light bar colour').fill('#00ff00');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('Setting its light switches it to its full report');
+  expect(await hid.sent(DUALSENSE)).toEqual([]);
+  await dialog.getByRole('button', { name: 'Switch and set the light' }).click();
+  await expect.poll(async () => (await hid.sent(DUALSENSE)).length).toBe(2);
+  const [[id, setup], [, light]] = await hid.sent(DUALSENSE);
+  expect([id, setup.length, light.length]).toEqual([0x31, 77, 77]);
+  expect(light.slice(46, 49)).toEqual([0, 255, 0]);
 });
 
 test('two pads of one model are linked by a press through both, and Forget goes back', async ({
@@ -1152,7 +1317,7 @@ test('a DualSense read in the worker shows its presses and its report rate', asy
   const heard = await page.evaluate(() => (window as unknown as { heard: string[] }).heard);
   expect(heard).not.toContain('no_webhid');
   expect(heard).toContain('rate');
-  expect(heard).toContain('rumbled');
+  expect(heard).toContain('wrote');
 });
 
 test("the Debug tab says what the source measures, and Compare draws a pad's two readings", async ({

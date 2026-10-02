@@ -1348,7 +1348,10 @@ DualSense read through WebHID sit side by side.
   - **Capabilities:** `buttonChanges: complete`, and a report rate of kind `reports`, counted from
     every input report and sent once a second. Touch, motion and battery are `read` where the
     pad's format carries them, `after_switch` in a Bluetooth Sony pad's reduced report, and `none`
-    for a pad with no decoder of its own. The Gamepad API source says `none` for all three.
+    for a pad with no decoder of its own. The Gamepad API source says `none` for all three. What
+    it can write, the rumble, the light bar, the player lights and the trigger effects, is `write`
+    where the model's output report sets it, `after_switch` in a Bluetooth Sony pad's reduced
+    report, which the write switches, and `none` otherwise.
   - **Times:** a report's page time is its event's `timeStamp`, which is when the browser created
     the event on the thread that reads it, not when the pad sent the report; WebHID gives nothing
     earlier. Chrome rounds it to 100 µs, or to 5 µs once the page is cross-origin isolated. The
@@ -1425,15 +1428,17 @@ shows which lights a pad has, and offers an opt-in test that sets them while the
 
 - **What a pad has:** the device panel says whether a pad has an RGB light (DualSense, DualShock 4)
   and player lights (DualSense, Switch Pro), from SDL3's capability properties in the app, and from
-  the model in WebHID. For XInput pads it shows the player number (1 to 4), which is
-  the quarter an Xbox 360 pad's ring lights.
+  the model in WebHID, whose capabilities say which it can set. For XInput pads it shows the player
+  number (1 to 4), which is the quarter an Xbox 360 pad's ring lights.
 - **The test:** a button per light, never automatic. The RGB light steps through red, green, blue
-  and white, a second or so each; player lights count through their patterns. The user answers
-  whether they saw it, and the answer shows with the other results.
+  and white, a second each; the player lights count up from one to five. Each then asks whether
+  the player saw it, Yes or No, and the answer shows in the panel and with the other results in
+  the test details.
 - **A colour of the player's own:** on the PlayStation stage (see The stage), the light panel,
-  which Light in the pad tools opens, also sets the RGB light to a colour the player picks, and
-  the player lights to a pattern, held until the player turns it off or leaves, then put back as
-  the test is.
+  which Light in the pad tools opens, also sets the RGB light to a colour the player picks, as the
+  picker moves, and each player light on or off, held until the player puts it out or leaves:
+  closes the panel, chooses another pad, or hides or closes the page. Then it is put back as the
+  test is, and so it is when the pad goes or WebHID stops, as far as the pad still listens.
 - **The drawing shows what padbench set:** a DualSense's or a DualShock 4's light bar is drawn in
   the colour the test or the player last set, and its player lights in their pattern, and both
   unlit while padbench has set nothing, since the pad never says what they show (see Controller
@@ -1447,7 +1452,13 @@ shows which lights a pad has, and offers an opt-in test that sets them while the
   API has no lights.
 - **Put back afterwards:** SDL starts with the player and home lights off (see Read-only unless
   asked). The test restores that state when it ends, and when the page or the engine goes away
-  mid-test, the engine's exit path turns the lights off.
+  mid-test, the engine's exit path turns the lights off. Through WebHID, which cannot know what a
+  pad showed before, putting back puts the light bar and the player lights out.
+- **What each pad's report takes:** a DualSense's light bar is handed over before the first light
+  padbench sets, by a report of its own that fades out the colour the pad keeps after connecting
+  over Bluetooth, as Linux does. A DualShock 4's report sets its motors and its light bar
+  together once padbench has set both, since some pads presenting its ids cancel one set alone
+  (Linux).
 - **Bluetooth Sony pads** get the same warning as rumble, since writing to one switches it to its
   full mode until it is powered off.
 - **Not offered:** Xbox pads, whose guide light Windows runs, and RGB rings on third-party pads in
@@ -1468,19 +1479,22 @@ shows it.
   vibration, a strength for each of the ten zones of the travel; and Bow, Galloping and Machine.
   Positions are in tenths of the travel, as the pad takes them, and shown as percentages;
   strengths from 1 to 8. The older raw modes, which Sony's own games do not use, are left out.
-- **One builder for the bytes:** `triggerEffect()` in the website builds each effect's eleven
-  bytes, which WebHID writes and the app hands the engine (see Engine messages), checked
-  against samples in `shared/fixtures/` taken from TriggerEffectGenerator's output. The effects go
-  in the main output report that rumble uses, 0x02 over USB and 0x31 over Bluetooth: valid_flag0's
-  0x04 for R2 and 0x08 for L2, and each trigger's eleven bytes at 10 (R2) and 21 (L2) of the
-  47-byte body, from Linux's hid-playstation driver. Nothing else in the report is flagged, so an
-  effect leaves the motors and the lights as they are.
+- **One builder for the bytes:** `triggerEffect()` in the website builds each effect's eleven bytes,
+  which WebHID writes and the app hands the engine (see Engine messages), checked against samples
+  that TriggerEffectGenerator, at its revision 6, printed when run in .NET, in
+  `shared/fixtures/hid/trigger-effects.json`. Its Slope feedback works in single-precision floats
+  and rounds a half to the even neighbour, as .NET does, and the builder does the same. The effects
+  go in the main output report that rumble uses, 0x02 over USB and 0x31 over Bluetooth:
+  valid_flag0's 0x04 for R2 and 0x08 for L2, and each trigger's eleven bytes at 10 (R2) and 21 (L2)
+  of the 47-byte body, from Linux's hid-playstation driver. Nothing else in the report is flagged,
+  so an effect leaves the motors and the lights as they are.
 - **What the pad says back:** the DualSense's input report carries, for each trigger, the effect
   it is running and its state, such as where the motor stopped the finger. Where those sit and
   what their values mean is confirmed from guided captures with each effect set, and only what a
   capture confirms is shown.
-- **Never automatic:** nothing is written until the player picks an effect. Picking Off, choosing
-  another pad, the pad going, WebHID stopping and the page being hidden or closed
+- **Never automatic:** nothing is written until the player picks an effect. Picking Off, closing
+  the test with Triggers, choosing another pad, the pad going, WebHID stopping and the page being
+  hidden or closed
   (`pagehide`, as far as a closing page can still write) each set both triggers back to off, and
   in the app the engine does the same as it exits (see Known limits to design around).
 - **Where:** in WebHID and the app, for a DualSense, whose report padbench knows.
@@ -1657,7 +1671,8 @@ through the Gamepad API where the browser gives the pad an actuator that lists t
 among its effects, taking a pad the browser refuses to rumble as one it cannot, and a rumble cut
 short, `preempted`, as played only where padbench's own next one cut it: Safari says the same when
 the pad's haptics fail to start and when another page plays on the pad. Through WebHID and the app
-it rumbles through their writes, for the pads padbench knows how to rumble. Where the browser
+it rumbles through their writes, for the pads padbench knows how to rumble: a DualSense, and
+through WebHID a DualShock 4 too. Where the browser
 cannot rumble a pad that WebHID can, as Chrome cannot a DualSense on Windows, the Controller tab
 says so. A Bluetooth Sony pad in its reduced mode gets the warning first (see Dialogs), since the
 write switches it, and so does a DualShock 4 in Chrome on Windows until it has rumbled once: Chrome

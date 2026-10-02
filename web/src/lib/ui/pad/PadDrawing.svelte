@@ -28,22 +28,42 @@
   // to right: a controller's left stick is on the left in every language.
   //
   // `paddles` lists the back buttons or paddles the device has, which a pad or a fight pad draws.
-  // `skin` draws a DualSense or a DualShock 4 as itself, in its own colours, whatever the layout.
+  // `skin` draws a DualSense or a DualShock 4 as itself, in its own colours, whatever the layout,
+  // with its light bar and player lights as `lights` says padbench set them.
   let {
     layout,
     labels,
     paddles = [],
-    skin
-  }: { layout: Layout; labels: LabelSet; paddles?: readonly Paddle[]; skin?: Skin } = $props();
+    skin,
+    lights
+  }: {
+    layout: Layout;
+    labels: LabelSet;
+    paddles?: readonly Paddle[];
+    skin?: Skin;
+    lights?: { light?: readonly [number, number, number]; players?: number };
+  } = $props();
+
+  /** The light bar's colour, where padbench set one that lights it. */
+  const lightBar = $derived(
+    lights?.light?.some((c) => c > 0) ? `rgb(${lights.light.join(' ')})` : undefined
+  );
 
   const viewBox = $derived(viewBoxOf(layout, skin).join(' '));
 </script>
 
 <!-- The frame is a size container, so the drawing adapts to its own width, not the window's. -->
 <div class="pad-frame">
-  <svg class="pad-drawing" {viewBox} aria-hidden="true" data-layout={layout} data-skin={skin}>
+  <svg
+    class="pad-drawing"
+    {viewBox}
+    aria-hidden="true"
+    data-layout={layout}
+    data-skin={skin}
+    style:--light-on={lightBar}
+  >
     {#if skin}
-      <SonyPad {skin} />
+      <SonyPad {skin} players={lights?.players} />
     {:else if layout === 'pad'}
       <Pad pad={PADS[labels]} {labels} {paddles} />
     {:else if layout === 'fight-pad'}
@@ -162,16 +182,22 @@
       fill: var(--deep);
     }
 
-    /* The light bar and the player lights, unlit until the light test sets them. */
+    /* The light bar and the player lights, as padbench set them, and unlit until it does. */
     .pad-drawing :global(.light) {
       fill: none;
-      stroke: var(--light-off);
+      stroke: var(--light-on, var(--light-off));
       stroke-width: 5;
       stroke-linecap: round;
     }
 
     .pad-drawing :global(.player) {
       fill: var(--light-off);
+    }
+
+    /* Lit, white with the blue glow the pad's own show through its shell. */
+    .pad-drawing :global(.player.on) {
+      fill: var(--sony-led);
+      filter: drop-shadow(0 0 1.5px var(--sony-led-glow));
     }
 
     .pad-drawing :global(.hole) {

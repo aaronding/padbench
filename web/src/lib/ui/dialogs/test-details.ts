@@ -1,6 +1,7 @@
 // The test details, as plain text someone can paste into an email or a report (docs/plan.md,
 // Feedback): the versions, the browser or the app, the source, the controller's reported id,
-// mapping and key, the model it was recognised as and what it presents as, and what was measured.
+// mapping and key, the model it was recognised as and what it presents as, what was measured, and
+// how the player answered the light test.
 // Built only when shown, never sent by PadBench itself.
 
 import { version } from '../../../../package.json';
@@ -13,6 +14,7 @@ import { m } from '$lib/paraglide/messages.js';
 import { drawnControls } from '../drawn';
 import type { Layout } from '../pad/layouts';
 import type { Skin } from '../pad/sony';
+import type { LightAnswers } from '../pad-writes.svelte';
 
 export { version };
 
@@ -30,12 +32,15 @@ export function testDetails(
     app,
     agent,
     name,
-    known
+    known,
+    lights
   }: {
     app: boolean;
     agent: string;
     name: string;
     known?: Pick<Recognition, 'model' | 'presentsAs'>;
+    /** How the player answered the light test, where they did. */
+    lights?: LightAnswers;
   }
 ): string {
   const lines = [
@@ -74,5 +79,11 @@ export function testDetails(
         : m.details_text_chatter_unmeasurable()
     })
   );
+  const result = (saw: boolean) => (saw ? m.light_seen() : m.light_unseen());
+  if (lights?.light !== undefined)
+    lines.push(m.details_text_light({ result: result(lights.light) }));
+  if (lights?.players !== undefined) {
+    lines.push(m.details_text_players({ result: result(lights.players) }));
+  }
   return lines.join('\n');
 }

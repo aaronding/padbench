@@ -31,10 +31,17 @@ import {
   touchValues
 } from '../contract';
 import { nameControls, nameState, type ControlMap } from '../control-map';
-import { fromHex } from '../hex';
+import { fromHex, toHex } from '../hex';
 import { CAPTURE_VERSIONS, type CaptureFile } from './capture';
 import { decoderFor, decoderOf } from './decoders';
-import { formatOf, type PadModel, type ReportFormat } from './formats';
+import {
+  formatOf,
+  type OutputFormat,
+  type OutputPart,
+  type OutputState,
+  type PadModel,
+  type ReportFormat
+} from './formats';
 
 export const END = 0.8;
 export const REST_STICK = 0.25;
@@ -201,4 +208,58 @@ function checkExtras(
     if (status === 'unknown') problems.push('a battery status it cannot read.');
   }
   return problems;
+}
+
+// Output reports: shared/fixtures/hid/dualsense-output.json and dualshock4-output.json give what
+// padbench has set, the parts a write sets and the whole report each must build, which the
+// engine's tests build too (shared/fixtures/hid/README.md).
+
+/** An output report in a fixture: what padbench has set, the parts the write sets, and the
+ * whole report, its id first. */
+export interface OutputFixture {
+  bus: 'usb' | 'bluetooth';
+  sequence: number;
+  vibration2?: boolean;
+  strong?: number;
+  weak?: number;
+  light?: [number, number, number];
+  players?: number;
+  left?: string;
+  right?: string;
+  parts?: OutputPart[];
+  report: string;
+}
+
+/** The state an output fixture gives, the motors from the engine's 16-bit magnitudes, whose high
+ * bytes the pad takes. */
+function stateOf(entry: OutputFixture): OutputState {
+  const bytes = (hex: string) => new Uint8Array(fromHex(hex).buffer);
+  return {
+    ...(entry.strong !== undefined && { motors: [entry.strong >> 8, entry.weak! >> 8] as const }),
+    ...(entry.light && { light: entry.light }),
+    ...(entry.players !== undefined && { players: entry.players }),
+    ...(entry.left && { left: bytes(entry.left) }),
+    ...(entry.right && { right: bytes(entry.right) })
+  };
+}
+
+/** Builds every report of an output fixture, and gives each report's id and bytes beside the ones
+ * the fixture gives. */
+export function buildOutputs(output: OutputFormat, entries: OutputFixture[]) {
+  return entries.map((entry) => {
+    const view = fromHex(entry.report);
+    const expected = new Uint8Array(view.buffer, view.byteOffset, view.byteLength);
+    const data = output.report(
+      entry.bus,
+      stateOf(entry),
+      entry.parts ?? ['motors'],
+      entry.vibration2 ?? true,
+      entry.sequence,
+      expected.length - 1
+    );
+    return {
+      id: [output.reportId(entry.bus), expected[0]],
+      bytes: [data && toHex(new DataView(data.buffer)), toHex(new DataView(expected.buffer, 1))]
+    };
+  });
 }

@@ -1,0 +1,51 @@
+{
+  "reports": [
+    {
+      "about": "Over USB, a rumble with no light set: the motors alone.",
+      "bus": "usb",
+      "sequence": 0,
+      "strong": 65535,
+      "weak": 13107,
+      "parts": ["motors"],
+      "report": "0501000033ff0000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "about": "Over USB, the light bar orange with no rumble yet: the light bar alone.",
+      "bus": "usb",
+      "sequence": 1,
+      "light": [255, 96, 0],
+      "parts": ["light"],
+      "report": "050200000000ff60000000000000000000000000000000000000000000000000"
+    },
+    {
+      "about": "Over USB, a rumble once a light is set: the motors and the light bar together, as some copies need.",
+      "bus": "usb",
+      "sequence": 2,
+      "strong": 26214,
+      "weak": 52428,
+      "light": [255, 96, 0],
+      "parts": ["motors"],
+      "report": "05030000cc66ff60000000000000000000000000000000000000000000000000"
+    },
+    {
+      "about": "Over Bluetooth, a light once a rumble has run and stopped: both again, with the 4 ms report interval.",
+      "bus": "bluetooth",
+      "sequence": 3,
+      "strong": 0,
+      "weak": 0,
+      "light": [0, 255, 0],
+      "parts": ["light"],
+      "report": "11c400030000000000ff00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000481a6655"
+    },
+    {
+      "about": "Over Bluetooth, put back as padbench lets it go: the motors stopped and the light bar out.",
+      "bus": "bluetooth",
+      "sequence": 4,
+      "strong": 0,
+      "weak": 0,
+      "light": [0, 0, 0],
+      "parts": ["motors", "light"],
+      "report": "11c4000300000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000a632fce6"
+    }
+  ]
+}
