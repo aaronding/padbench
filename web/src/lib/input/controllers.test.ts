@@ -1020,7 +1020,7 @@ describe('Controllers, a Gamepad API reading that never changed', () => {
     expect(controllers.heldBack(controllers.devices[1])).toBe(false);
   });
 
-  it('finds a motion through the pad shown, never through a reading held back', () => {
+  it('finds a motion only on the pad the motion test watches, never through another reading', () => {
     const controllers = new Controllers();
     for (const id of ['gamepad:0', 'gamepad:1', 'webhid:0']) {
       controllers.connected(reading(id), at(0, 0));
@@ -1038,13 +1038,14 @@ describe('Controllers, a Gamepad API reading that never changed', () => {
         ],
         axes: []
       });
-    // The WebHID reading waits for a press to link it, its pad shown through the Gamepad API.
+    // The WebHID reading waits for a press to link it, its pad shown through the Gamepad API, the
+    // one the motion test was opened for.
     expect(controllers.heldBack(controllers.devices[2])).toBe(true);
+    controllers.motionTest.start('gamepad:0');
     motion('webhid:0', 1_000_000);
-    expect(controllers.motions.found['236']).toBeUndefined();
+    expect(controllers.motionTest.found['236']).toBeUndefined();
     motion('gamepad:0', 1_016_000);
-    expect(controllers.motions.found['236']?.count).toBe(1);
-    expect(controllers.announcements.filter((a) => a.kind === 'motion')).toHaveLength(1);
+    expect(controllers.motionTest.found['236']?.count).toBe(1);
   });
 });
 

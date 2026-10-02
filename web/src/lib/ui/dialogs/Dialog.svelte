@@ -21,6 +21,7 @@
     address,
     name,
     wide = false,
+    wider = false,
     children,
     foot
   }: {
@@ -32,6 +33,8 @@
     /** Which dialog this is, for the page's tests. */
     name: string;
     wide?: boolean;
+    /** Wider still, for two columns side by side, as the motion test's. */
+    wider?: boolean;
     children: Snippet;
     /** Its buttons, given its way out, which plays before `onclose` is asked. */
     foot?: Snippet<[() => void]>;
@@ -88,6 +91,7 @@
 <dialog
   class="dialog"
   class:wide
+  class:wider
   class:closing
   aria-labelledby={id}
   data-dialog={name}
@@ -141,6 +145,10 @@
 
     .dialog.wide {
       inline-size: min(40rem, calc(100vw - 32px));
+    }
+
+    .dialog.wider {
+      inline-size: min(56rem, calc(100vw - 32px));
     }
 
     .dialog::backdrop {
@@ -258,7 +266,8 @@
     /* On a phone the dialog is the screen, with no corners cut. */
     @media (max-width: 44.99em) {
       .dialog,
-      .dialog.wide {
+      .dialog.wide,
+      .dialog.wider {
         inline-size: 100vw;
         max-inline-size: 100vw;
         block-size: 100dvh;

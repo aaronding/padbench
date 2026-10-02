@@ -43,7 +43,7 @@
 
   onMount(() => {
     controllers.restoreDetails();
-    controllers.motions.restore();
+    controllers.motionTest.restore();
     const sources: InputSource[] = [];
     // Inside the app the engine reads the pads and the keyboard; everywhere else the browser
     // does, through the Gamepad API, in Chromium browsers through WebHID too, for pads the user

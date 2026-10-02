@@ -4,21 +4,23 @@
   has the choice (SourceSwitch.svelte), even one with no drawing, so a pad WebHID cannot decode
   can go back; Layout, which opens how it is drawn, its layout and, for a layout that does not print its
   own letters, the label set (LayoutPicker.svelte), but not for a DualSense or a DualShock 4 drawn
-  as itself; Vibrate, only where it can run, with a rumble the pad did not take said in words
-  beside it; and on the PlayStation stage, Light, and on a pad presenting as a DualSense,
+  as itself; Tests, which opens the tests the pad can take (TestsMenu.svelte), for a pad with a
+  d-pad or a left stick; Vibrate, only where it can run, with a rumble the pad did not take said in
+  words beside it; and on the PlayStation stage, Light, and on a pad presenting as a DualSense,
   Triggers, toggles that open the stage's light panel and the trigger test, which takes the stick
   circles' place under the drawing, or on a phone opens in one panel under the trigger columns.
   Through the Gamepad API, which sets neither, they are never pressed: each chooses WebHID on the
   pad, as its segment does, and opens its panel once it has, or where the browser has no WebHID,
   opens the dialog that says where it runs. Where Vibrate cannot run, the pad's Controller tab
-  says why. All but the source keep only their icons on a phone, and show only for a device with a
-  drawing.
+  says why. All but the source keep only their icons on a narrow stage, and show only for a device
+  with a drawing.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
   import { getControllers } from '$lib/input/controllers.svelte';
   import { getEngine } from '$lib/input/engine';
   import { getGamepad } from '$lib/input/gamepad';
+  import { takesMotionTest } from '$lib/input/motion-test.svelte';
   import { getWebHid } from '$lib/input/webhid';
   import { m } from '$lib/paraglide/messages.js';
   import Icon from '../Icon.svelte';
@@ -29,6 +31,7 @@
   import { panelsShow, playstationStage } from './playstation';
   import { getScreen } from './screen-state.svelte';
   import SourceSwitch from './SourceSwitch.svelte';
+  import TestsMenu from './TestsMenu.svelte';
 
   const controllers = getControllers();
   const rumblers = { gamepad: getGamepad(), webhid: getWebHid(), engine: getEngine() };
@@ -117,6 +120,9 @@
       {@const { info, drawn } = drawing}
       <LayoutPicker {info} {drawn} />
     {/if}
+    {#if drawing && takesMotionTest(drawing.info)}
+      <TestsMenu info={drawing.info} />
+    {/if}
     {#if drawing && !drawing.info.keyboard}
       {#if support !== 'none'}
         <button
@@ -180,7 +186,7 @@
       background: var(--surface);
     }
 
-    /* Layout's button, which its picker draws, and Vibrate. */
+    /* Layout's and Tests' buttons, which their menus draw, and Vibrate. */
     .pad-tools :global(.tool) {
       display: inline-flex;
       flex: none;
@@ -190,26 +196,10 @@
       padding-inline: 10px;
     }
 
-    /* On a stage too narrow for their names beside the pad's, Light and Triggers keep only their
-       icons, as every tool does on a phone, their names in their tooltips and for screen
-       readers. */
-    @container (width < 52rem) {
-      .pad-tools :global(.tool[data-tool] .label) {
-        position: absolute;
-        inline-size: 1px;
-        block-size: 1px;
-        overflow: hidden;
-        clip-path: inset(50%);
-        white-space: nowrap;
-      }
-
-      .pad-tools :global(.tool[data-tool]) {
-        padding-inline: 8px;
-      }
-    }
-
-    /* On a phone, each keeps only its icon, its name in its tooltip and for screen readers. */
-    @media (max-width: 44.99em) {
+    /* On a narrow stage, as on a phone or beside the docked details panel on a small screen, each
+       keeps only its icon, its name in its tooltip and for screen readers, so the bar stays small
+       beside the pad's name. The stage is the container. */
+    @container (max-width: 55.99rem) {
       .pad-tools :global(.tool) {
         padding-inline: 8px;
       }
