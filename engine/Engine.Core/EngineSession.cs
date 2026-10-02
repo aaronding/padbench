@@ -16,7 +16,9 @@ namespace Engine.Core;
 /// A rumble runs until its duration has passed, whatever the page does: the session keeps the
 /// stop by the physical pad, not its id, turns the motors off on the first tick that finds it due,
 /// and turns off every pad still rumbling when the engine stops, so a reload or a crash never
-/// leaves a pad rumbling.
+/// leaves a pad rumbling. Lights and trigger effects stay as the page set them until it sets them
+/// again, and as the engine stops it puts out the lights and sets off the triggers it set, by
+/// physical pad too.
 /// </summary>
 public sealed class EngineSession(
     IMessageOutput output,
@@ -24,13 +26,18 @@ public sealed class EngineSession(
     string session,
     string engineVersion,
     IKeyboardCapture? keyboard = null,
-    IRumble? rumble = null) : IBackendSink
+    IPadOutputs? outputs = null) : IBackendSink
 {
     /// <summary>About 60 batches a second per device, when nothing sends one sooner.</summary>
     public const long BatchIntervalUs = 16_667;
 
     /// <summary>A rate line once a second per device.</summary>
     public const long RateIntervalUs = 1_000_000;
+
+    /// <summary>What a write could not do, for the log line that says why.</summary>
+    private const string Rumbles = "Rumble could not start";
+    private const string Lights = "The lights could not be set";
+    private const string Triggers = "The trigger effect could not be set";
 
     // In id order, which is the order they appeared: ids only ever grow.
     private readonly List<Device> _devices = [];
@@ -44,6 +51,9 @@ public sealed class EngineSession(
     private int _keyboardGeneration;
 
     private readonly RumbleSchedule _rumbles = new();
+
+    /// <summary>The pads whose lights or triggers the engine set, to put back as it stops.</summary>
+    private readonly HashSet<IPadOutput> _written = new(ReferenceEqualityComparer.Instance);
 
     public bool Attached => _attached;
 
@@ -88,6 +98,12 @@ public sealed class EngineSession(
                 break;
             case AcceptedCommand { Command: RumbleCommand motors }:
                 SetRumble(motors);
+                break;
+            case AcceptedCommand { Command: LightCommand lights }:
+                SetLights(lights);
+                break;
+            case AcceptedCommand { Command: TriggerCommand trigger }:
+                SetTrigger(trigger);
                 break;
             case RejectedCommand { Req: uint req } rejected:
                 output.Send(new AckMessage { Req = req, Ok = false, Code = rejected.Code });
@@ -306,9 +322,19 @@ public sealed class EngineSession(
         output.Send(line);
     }
 
-    /// <summary>Turns off every pad still rumbling. The loop calls it as the engine stops, while
-    /// the backends can still reach the pads.</summary>
-    public void StopRumbling() => _rumbles.StopAll();
+    /// <summary>Turns off every pad still rumbling, and puts out the lights and sets off the
+    /// triggers the engine set. The loop calls it as the engine stops, while the backends can still
+    /// reach the pads.</summary>
+    public void PutBack()
+    {
+        _rumbles.StopAll();
+        foreach (IPadOutput target in _written)
+        {
+            target.PutBack();
+        }
+
+        _written.Clear();
+    }
 
     private void Attach(uint req, long readAt)
     {
@@ -428,16 +454,15 @@ public sealed class EngineSession(
             return;
         }
 
-        if (device.Description.Caps.Rumble is not (WriteSupport.Write or WriteSupport.AfterSwitch)
-            || rumble?.Find(device.Id) is not { } target)
+        if (!Writes(device.Description.Caps.Rumble) || outputs?.Find(device.Id) is not { } target)
         {
-            RefuseRumble(command.Req, "the engine cannot rumble this device");
+            Refuse(command.Req, Rumbles, "the engine cannot rumble this device");
             return;
         }
 
-        if (!target.TrySet(command.Strong, command.Weak, out string? failure))
+        if (!target.TrySetMotors(command.Strong, command.Weak, out string? failure))
         {
-            RefuseRumble(command.Req, failure);
+            Refuse(command.Req, Rumbles, failure);
             return;
         }
 
@@ -453,10 +478,83 @@ public sealed class EngineSession(
         output.Send(new AckMessage { Req = command.Req, Ok = true, Code = ReasonCode.Ok });
     }
 
-    /// <summary>Says why a rumble could not start, then acks it as invalid.</summary>
-    private void RefuseRumble(uint req, string why)
+    /// <summary>
+    /// Sets a device's light bar, its player lights or both, and acks once the report that sets
+    /// them is handed to the pad's writer; they stay until set again, and the engine puts them out
+    /// as it stops. A device the engine does not have is acked as invalid, as a stream command's
+    /// is; one whose caps do not say the engine can set what the command sets, or whose lights
+    /// could not be set, is acked as invalid after a log line saying why.
+    /// </summary>
+    private void SetLights(LightCommand command)
     {
-        Log(LogLevel.Warn, $"Rumble could not start: {why}.");
+        Device? device = _devices.Find(device => device.Id == command.Id);
+        if (device is null)
+        {
+            output.Send(new AckMessage { Req = command.Req, Ok = false, Code = ReasonCode.InvalidCommand });
+            return;
+        }
+
+        Capabilities caps = device.Description.Caps;
+        bool can = (command.Light is null || Writes(caps.Light)) && (command.Players is null || Writes(caps.Players));
+        if (!can || outputs?.Find(device.Id) is not { } target)
+        {
+            Refuse(command.Req, Lights, "the engine cannot set this device's lights");
+            return;
+        }
+
+        (byte, byte, byte)? light = command.Light is [int red, int green, int blue] ? ((byte)red, (byte)green, (byte)blue) : null;
+        byte? players = command.Players is int lit ? (byte)lit : null;
+        if (!target.TrySetLights(light, players, out string? failure))
+        {
+            Refuse(command.Req, Lights, failure);
+            return;
+        }
+
+        _written.Add(target);
+        output.Send(new AckMessage { Req = command.Req, Ok = true, Code = ReasonCode.Ok });
+    }
+
+    /// <summary>
+    /// Sets the effect on a device's left trigger, its right, or both, and acks once the report
+    /// that sets it is handed to the pad's writer; it stays until set again, and the engine sets
+    /// the triggers off as it stops. Refused as <see cref="SetLights"/> refuses.
+    /// </summary>
+    private void SetTrigger(TriggerCommand command)
+    {
+        Device? device = _devices.Find(device => device.Id == command.Id);
+        if (device is null)
+        {
+            output.Send(new AckMessage { Req = command.Req, Ok = false, Code = ReasonCode.InvalidCommand });
+            return;
+        }
+
+        if (!Writes(device.Description.Caps.Triggers) || outputs?.Find(device.Id) is not { } target)
+        {
+            Refuse(command.Req, Triggers, "the engine cannot set this device's triggers");
+            return;
+        }
+
+        byte[] effect = Convert.FromHexString(command.Effect);
+        byte[]? left = command.Side is TriggerSide.Left or TriggerSide.Both ? effect : null;
+        byte[]? right = command.Side is TriggerSide.Right or TriggerSide.Both ? effect : null;
+        if (!target.TrySetTriggers(left, right, out string? failure))
+        {
+            Refuse(command.Req, Triggers, failure);
+            return;
+        }
+
+        _written.Add(target);
+        output.Send(new AckMessage { Req = command.Req, Ok = true, Code = ReasonCode.Ok });
+    }
+
+    /// <summary>Whether a device's caps say the engine can write that part of it: at once, or by
+    /// switching it.</summary>
+    private static bool Writes(WriteSupport? support) => support is WriteSupport.Write or WriteSupport.AfterSwitch;
+
+    /// <summary>Says why a write could not be made, then acks it as invalid.</summary>
+    private void Refuse(uint req, string what, string why)
+    {
+        Log(LogLevel.Warn, $"{what}: {why}.");
         output.Send(new AckMessage { Req = req, Ok = false, Code = ReasonCode.InvalidCommand });
     }
 

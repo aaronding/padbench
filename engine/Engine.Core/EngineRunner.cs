@@ -22,15 +22,15 @@ public static class EngineRunner
 
     /// <summary>Runs until <paramref name="input"/> ends. The backend and the keyboard capture are
     /// the engine's from then on: the loop disposes them as it stops, once it has turned off every
-    /// pad still rumbling through <paramref name="rumble"/>, which is usually the backend
-    /// itself.</summary>
+    /// pad still rumbling through <paramref name="outputs"/>, which is usually the backend itself,
+    /// and put out the lights and set off the triggers it set.</summary>
     public static void Run(
         Stream input,
         Stream output,
         IInputBackend? backend,
         IEngineClock clock,
         IKeyboardCapture? keyboard = null,
-        IRumble? rumble = null)
+        IPadOutputs? outputs = null)
     {
         ArgumentNullException.ThrowIfNull(input);
         ArgumentNullException.ThrowIfNull(output);
@@ -43,7 +43,7 @@ public static class EngineRunner
             EngineProtocol.NewSessionId(),
             EngineProtocol.EngineVersion,
             keyboard,
-            rumble);
+            outputs);
         using var loop = new SessionLoop(session, backend, keyboard);
 
         var reader = new CommandLineReader(input, clock);
@@ -153,7 +153,7 @@ public static class EngineRunner
             finally
             {
                 // Before the backends go, while they can still reach the pads.
-                _session.StopRumbling();
+                _session.PutBack();
                 _backend?.Dispose();
                 _keyboard?.Dispose();
             }

@@ -129,7 +129,7 @@ public sealed class EngineRunnerTests
         var output = new MemoryStream();
         var events = new List<string>();
         using var backend = new RumblingBackend(events);
-        EngineRunner.Run(new MemoryStream(input), output, backend, new StopwatchClock(), rumble: backend);
+        EngineRunner.Run(new MemoryStream(input), output, backend, new StopwatchClock(), outputs: backend);
 
         Expect.Strings(events, "set 100 200", "set 0 0", "disposed");
         string[] lines = Encoding.UTF8.GetString(output.ToArray()).Split('\n')[..^1];
@@ -190,7 +190,7 @@ public sealed class EngineRunnerTests
 
     /// <summary>One pad that can rumble, and what happens to it and to the backend, in
     /// order.</summary>
-    private sealed class RumblingBackend(List<string> events) : IInputBackend, IRumble, IRumbleTarget
+    private sealed class RumblingBackend(List<string> events) : IInputBackend, IPadOutputs, IPadOutput
     {
         private long _id;
 
@@ -218,9 +218,9 @@ public sealed class EngineRunnerTests
         {
         }
 
-        public IRumbleTarget? Find(long id) => id == _id ? this : null;
+        public IPadOutput? Find(long id) => id == _id ? this : null;
 
-        public bool TrySet(ushort strong, ushort weak, [NotNullWhen(false)] out string? failure)
+        public bool TrySetMotors(ushort strong, ushort weak, [NotNullWhen(false)] out string? failure)
         {
             events.Add($"set {strong} {weak}");
             failure = null;

@@ -45,33 +45,10 @@ public interface IReportExtras
 }
 
 /// <summary>
-/// The output report that sets a model's two motors, and the feature report a pad is asked for
-/// once, before its first, which may decide how the report is written.
-/// </summary>
-public interface IRumbleReport
-{
-    /// <summary>The feature report to read once, before a pad's first rumble report, or null for
-    /// none.</summary>
-    byte? Feature { get; }
-
-    /// <summary>The report's length in bytes on <paramref name="bus"/>, its id included, or null
-    /// when the engine cannot rumble the model there.</summary>
-    int? Length(Bus bus);
-
-    /// <summary>
-    /// Writes the report into <paramref name="report"/>, which is zeroed and at least
-    /// <see cref="Length"/> bytes long, leaving any bytes past that length zero.
-    /// <paramref name="feature"/> is the feature report as the pad gave it, its id first, or empty
-    /// when it gave none; <paramref name="sequence"/> counts the reports written to the pad before
-    /// this one; <paramref name="strong"/> and <paramref name="weak"/> are the low-frequency and
-    /// high-frequency motors, from 0 to 65535.
-    /// </summary>
-    void Write(Span<byte> report, Bus bus, ReadOnlySpan<byte> feature, int sequence, ushort strong, ushort weak);
-}
-
-/// <summary>
 /// One input report format, and how to read the controls it carries: its layout's, from the byte
-/// at <see cref="Offset"/>, after checking Sony's checksum where the format has one.
+/// at <see cref="Offset"/>, after checking Sony's checksum where the format has one, at the
+/// format's own length, since Windows pads a Bluetooth DualShock 4's every report to the length of
+/// the longest its descriptor declares.
 /// </summary>
 public sealed class ReportFormat
 {
@@ -147,6 +124,11 @@ public sealed class ReportFormat
     /// any.</summary>
     public IReportExtras? Extras { get; init; }
 
+    /// <summary>A byte, after the id, with bits that must be set for a report to carry the
+    /// controls, as a Bluetooth DualShock 4's full report flags them; a report without them is
+    /// read as damaged.</summary>
+    public (int Byte, byte Mask)? Flag { get; init; }
+
     /// <summary>The buttons, in the layout's order: its bits, then the hat's four
     /// directions.</summary>
     public IReadOnlyList<ButtonInfo> Buttons { get; }
@@ -161,7 +143,12 @@ public sealed class ReportFormat
     /// </summary>
     public bool Read(ReadOnlySpan<byte> data, Span<bool> buttons, Span<long> axes)
     {
-        if (data.Length < Length || (sonyChecksum && !SonyCrc.Matches(Id, data)))
+        if (data.Length < Length || (sonyChecksum && !SonyCrc.Matches(Id, data[..Length])))
+        {
+            return false;
+        }
+
+        if (Flag is { } flag && (data[flag.Byte] & flag.Mask) != flag.Mask)
         {
             return false;
         }
@@ -215,8 +202,9 @@ public sealed record PadModel
     /// </summary>
     public bool Continuous { get; init; }
 
-    /// <summary>How its pads are rumbled, or null when the engine cannot rumble them.</summary>
-    public IRumbleReport? Rumble { get; init; }
+    /// <summary>How the engine writes to its pads, to rumble them and set their lights and
+    /// triggers, or null when it cannot.</summary>
+    public IOutputReport? Output { get; init; }
 
     /// <summary>
     /// The format a report of <paramref name="id"/> and <paramref name="length"/> bytes is in. On

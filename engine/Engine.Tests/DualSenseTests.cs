@@ -298,36 +298,52 @@ public sealed class DualSenseTests
         Assert.IsNull(Decoders.For(0x054c, 0x0000));
     }
 
-    /// <summary>The rumble reports in shared/fixtures/hid/dualsense-output.json, byte for byte,
-    /// which WebHID's are held to as well. Their Bluetooth CRCs were checked with zlib when they
-    /// were written, so this checks <see cref="SonyCrc"/>'s output seed too.</summary>
+    /// <summary>The reports in shared/fixtures/hid/dualsense-output.json, byte for byte, which
+    /// WebHID's are held to as well: the rumbles, the lights and the trigger effects. Their
+    /// Bluetooth CRCs were checked with zlib when they were written, so this checks
+    /// <see cref="SonyCrc"/>'s output seed too.</summary>
     [TestMethod]
-    public void WritesTheRumbleReportsTheFixtureGives()
+    public void WritesTheReportsTheFixtureGives()
     {
-        JsonArray reports = RumbleFixture();
-        Assert.HasCount(4, reports);
-        foreach (JsonNode? entry in reports)
+        JsonObject fixture = OutputFixtures.Read("dualsense-output.json");
+        Assert.HasCount(4, fixture["reports"]!.AsArray());
+        Assert.HasCount(6, fixture["lights"]!.AsArray());
+        Assert.HasCount(4, fixture["triggers"]!.AsArray());
+        foreach (string list in (string[])["reports", "lights", "triggers"])
         {
-            Bus bus = Enum.Parse<Bus>(entry!["bus"]!.GetValue<string>(), ignoreCase: true);
-            var report = new byte[DualSense.RumbleLength(bus)!.Value];
-            DualSense.WriteRumble(
-                report,
-                bus,
-                entry["vibration2"]!.GetValue<bool>(),
-                entry["sequence"]!.GetValue<int>(),
-                entry["strong"]!.GetValue<ushort>(),
-                entry["weak"]!.GetValue<ushort>());
-            Assert.AreEqual(entry["report"]!.GetValue<string>(), Convert.ToHexStringLower(report), entry["about"]!.GetValue<string>());
+            foreach (JsonNode? entry in fixture[list]!.AsArray())
+            {
+                Bus bus = OutputFixtures.BusOf(entry!);
+                var report = new byte[DualSense.OutputLength(bus)!.Value];
+                DualSense.WriteOutput(
+                    report,
+                    bus,
+                    OutputFixtures.StateOf(entry!),
+                    OutputFixtures.PartsOf(entry!),
+                    entry!["vibration2"]?.GetValue<bool>() ?? true,
+                    entry["sequence"]!.GetValue<int>());
+                Assert.AreEqual(entry["report"]!.GetValue<string>(), Convert.ToHexStringLower(report), entry["about"]!.GetValue<string>());
+            }
         }
     }
 
     [TestMethod]
-    public void ARumbleReportIs48BytesOverUsbAnd78OverBluetooth()
+    public void AnOutputReportIs48BytesOverUsbAnd78OverBluetooth()
     {
-        Assert.AreEqual(48, DualSense.RumbleLength(Bus.Usb));
-        Assert.AreEqual(78, DualSense.RumbleLength(Bus.Bluetooth));
-        Assert.IsNull(DualSense.RumbleLength(Bus.Unknown));
-        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => DualSense.WriteRumble(new byte[78], Bus.Unknown, true, 0, 1, 1));
+        Assert.AreEqual(48, DualSense.OutputLength(Bus.Usb));
+        Assert.AreEqual(78, DualSense.OutputLength(Bus.Bluetooth));
+        Assert.IsNull(DualSense.OutputLength(Bus.Unknown));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(
+            () => DualSense.WriteOutput(new byte[78], Bus.Unknown, new OutputState(), OutputParts.Motors, true, 0));
+    }
+
+    /// <summary>A part the state has not set is not flagged, so the pad keeps its own.</summary>
+    [TestMethod]
+    public void FlagsNothingTheStateHasNotSet()
+    {
+        var report = new byte[48];
+        DualSense.WriteOutput(report, Bus.Usb, new OutputState { Light = (1, 2, 3) }, OutputParts.Motors | OutputParts.Left | OutputParts.Players, true, 0);
+        Assert.AreEqual(-1, report.AsSpan(1).IndexOfAnyExcept((byte)0));
     }
 
     /// <summary>The second rumble from update version 0x0224, read little-endian from bytes 44 and
@@ -351,25 +367,23 @@ public sealed class DualSenseTests
     [TestMethod]
     public void TheModelWritesTheRumbleItsFirmwareTakes()
     {
-        IRumbleReport rumble = DualSense.Model.Rumble!;
-        Assert.AreEqual<byte?>(DualSense.FirmwareReport, rumble.Feature);
-        JsonArray reports = RumbleFixture();
+        IOutputReport output = DualSense.Model.Output!;
+        Assert.AreEqual<byte?>(DualSense.FirmwareReport, output.Feature);
+        Assert.AreEqual(new OutputSets(Light: true, Players: true, Triggers: true, Setup: true), output.Sets);
+        JsonArray reports = OutputFixtures.Read("dualsense-output.json")["reports"]!.AsArray();
 
         var usb = new byte[48];
-        rumble.Write(usb, Bus.Usb, Firmware(0x0223), 0, 26214, 52428);
+        output.Write(usb, Bus.Usb, new OutputState { Motors = (0x66, 0xcc) }, OutputParts.Motors, Firmware(0x0223), 0);
         Assert.AreEqual(reports[1]!["report"]!.GetValue<string>(), Convert.ToHexStringLower(usb));
         Array.Clear(usb);
-        rumble.Write(usb, Bus.Usb, [], 0, 65535, 13107);
+        output.Write(usb, Bus.Usb, new OutputState { Motors = (0xff, 0x33) }, OutputParts.Motors, [], 0);
         Assert.AreEqual(reports[0]!["report"]!.GetValue<string>(), Convert.ToHexStringLower(usb));
 
         var padded = new byte[547];
-        rumble.Write(padded, Bus.Bluetooth, Firmware(0x0224), 16 + 5, 52428, 32768);
+        output.Write(padded, Bus.Bluetooth, new OutputState { Motors = (0xcc, 0x80) }, OutputParts.Motors, Firmware(0x0224), 16 + 5);
         Assert.AreEqual(reports[2]!["report"]!.GetValue<string>(), Convert.ToHexStringLower(padded.AsSpan(0, 78)));
         Assert.AreEqual(-1, padded.AsSpan(78).IndexOfAnyExcept((byte)0));
     }
-
-    private static JsonArray RumbleFixture() =>
-        JsonNode.Parse(File.ReadAllText(Path.Combine(Samples.Root, "..", "fixtures", "hid", "dualsense-output.json")))!["reports"]!.AsArray();
 
     /// <summary>The firmware feature report, 0x20, of a pad with this update version.</summary>
     private static byte[] Firmware(ushort update)

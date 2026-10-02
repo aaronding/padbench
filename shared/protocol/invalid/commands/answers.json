@@ -176,5 +176,80 @@
     "answer": "ack",
     "req": 1,
     "code": "invalid_command"
+  },
+  "light-sets-nothing.jsonl": {
+    "answer": "ack",
+    "req": 1,
+    "code": "invalid_command"
+  },
+  "light-out-of-range.jsonl": {
+    "answer": "ack",
+    "req": 1,
+    "code": "invalid_command"
+  },
+  "light-negative.jsonl": {
+    "answer": "ack",
+    "req": 1,
+    "code": "invalid_command"
+  },
+  "light-two-values.jsonl": {
+    "answer": "ack",
+    "req": 1,
+    "code": "invalid_command"
+  },
+  "light-fraction.jsonl": {
+    "answer": "ack",
+    "req": 1,
+    "code": "invalid_command"
+  },
+  "light-players-too-big.jsonl": {
+    "answer": "ack",
+    "req": 1,
+    "code": "invalid_command"
+  },
+  "light-players-negative.jsonl": {
+    "answer": "ack",
+    "req": 1,
+    "code": "invalid_command"
+  },
+  "light-without-id.jsonl": {
+    "answer": "ack",
+    "req": 1,
+    "code": "invalid_command"
+  },
+  "trigger-effect-short.jsonl": {
+    "answer": "ack",
+    "req": 1,
+    "code": "invalid_command"
+  },
+  "trigger-effect-long.jsonl": {
+    "answer": "ack",
+    "req": 1,
+    "code": "invalid_command"
+  },
+  "trigger-effect-uppercase.jsonl": {
+    "answer": "ack",
+    "req": 1,
+    "code": "invalid_command"
+  },
+  "trigger-effect-not-hex.jsonl": {
+    "answer": "ack",
+    "req": 1,
+    "code": "invalid_command"
+  },
+  "trigger-effect-as-bytes.jsonl": {
+    "answer": "ack",
+    "req": 1,
+    "code": "invalid_command"
+  },
+  "trigger-unknown-side.jsonl": {
+    "answer": "ack",
+    "req": 1,
+    "code": "invalid_command"
+  },
+  "trigger-without-side.jsonl": {
+    "answer": "ack",
+    "req": 1,
+    "code": "invalid_command"
   }
 }

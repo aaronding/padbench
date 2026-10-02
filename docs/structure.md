@@ -217,18 +217,22 @@ engine/
   Engine.Core/              the platform-free core: the protocol's messages and commands and
                             their JSON, the stdin reader and command parser, the session that
                             answers the page and batches input, and the one writer thread; in
-                            Hid/, the report decoders, as WebHID's, one per controller model,
-                            each with the report that rumbles it where the engine can, such as
-                            the DualSense's, and HidPad, which turns a pad's raw reports into
-                            its input, touch, motion and battery included; the rumble command's
-                            limits, how the session reaches a pad's motors and when it stops
-                            them (Rumble.cs); the thinning of axis, touch and motion rows on
-                            output; the keyboard's keys, controls and declaration, and the
-                            capture it is read through (Keyboard.cs), with Raw Input's scan
-                            codes for its keys (ScanCodes.cs); later the ring buffers
+                            Hid/, the report decoders, as WebHID's, one per controller model
+                            (DualSense.cs, DualShock4.cs), each with the output report that sets
+                            its motors, lights and trigger effects; what an output report is
+                            given and which parts it sets (Output.cs), and the writes waiting
+                            for a pad, with what puts its lights and triggers back
+                            (OutputWrites.cs); and HidPad, which turns a pad's raw reports into
+                            its input, touch, motion and battery included; how the session
+                            reaches a pad's motors, lights and triggers, the rumble command's
+                            limits and when rumble stops (PadOutput.cs); the thinning of axis,
+                            touch and motion rows on output; the keyboard's keys, controls and
+                            declaration, and the capture it is read through (Keyboard.cs), with
+                            Raw Input's scan codes for its keys (ScanCodes.cs); later the ring
+                            buffers
   Engine.Windows/           the Windows backends: XInput, HID for the pads Engine.Core
-                            decodes, each also rumbling its pads, and Raw Input for the keyboard
-                            while capture is on
+                            decodes, each also writing to its pads (XInput rumble alone), and
+                            Raw Input for the keyboard while capture is on
   Engine.Cli/               the program itself, padengine.exe: a thin front end over the core
   Engine.Tests/             MSTest tests, which also read shared/protocol/ and the captures in
                             shared/fixtures/hid/

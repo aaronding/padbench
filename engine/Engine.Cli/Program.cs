@@ -13,7 +13,7 @@ using Stream stdout = Console.OpenStandardOutput();
 var clock = new StopwatchClock();
 
 // On Windows, XInput for Xbox and XInput-mode pads, paced at a millisecond, and HID for the pads
-// the engine decodes, read as they report; each rumbles the pads it reads. Elsewhere the engine
+// the engine decodes, read as they report; each writes to the pads it reads. Elsewhere the engine
 // still speaks the protocol, with no devices, so the host and the page can be tested on any OS.
 CompositeBackend? backend = OperatingSystem.IsWindows()
     ? new CompositeBackend(new XInputBackend(clock), new HidBackend(clock))
@@ -23,5 +23,5 @@ CompositeBackend? backend = OperatingSystem.IsWindows()
 // the engine has no capture, and refuses to turn it on.
 IKeyboardCapture? keyboard = OperatingSystem.IsWindows() ? new RawInputCapture(clock) : null;
 
-EngineRunner.Run(stdin, stdout, backend, clock, keyboard, rumble: backend);
+EngineRunner.Run(stdin, stdout, backend, clock, keyboard, outputs: backend);
 return 0;

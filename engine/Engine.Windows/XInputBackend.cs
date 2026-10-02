@@ -19,7 +19,7 @@ namespace Engine.Windows;
 /// on the session's thread: XInput's left motor is the strong, low-frequency one, and its right
 /// the weak, high-frequency one.
 /// </summary>
-public sealed class XInputBackend : IInputBackend, IRumble
+public sealed class XInputBackend : IInputBackend, IPadOutputs
 {
     private const int SlotCount = 4;
     private const long EmptySlotRecheckUs = 2_000_000;
@@ -153,7 +153,7 @@ public sealed class XInputBackend : IInputBackend, IRumble
     }
 
     /// <summary>The slot the pad with this id is in.</summary>
-    public IRumbleTarget? Find(long id) => Array.Find(_slots, slot => slot.Id == id);
+    public IPadOutput? Find(long id) => Array.Find(_slots, slot => slot.Id == id);
 
     public void Dispose()
     {
@@ -292,7 +292,7 @@ public sealed class XInputBackend : IInputBackend, IRumble
             : (null, null);
     }
 
-    private sealed class Slot(XInputBackend backend, uint index) : IRumbleTarget
+    private sealed class Slot(XInputBackend backend, uint index) : IPadOutput
     {
         /// <summary>The connected pad's id, or 0 when the slot is empty: ids start at 1.</summary>
         public long Id;
@@ -300,7 +300,7 @@ public sealed class XInputBackend : IInputBackend, IRumble
         public ushort Buttons;
         public long RecheckAt;
 
-        public bool TrySet(ushort strong, ushort weak, [NotNullWhen(false)] out string? failure)
+        public bool TrySetMotors(ushort strong, ushort weak, [NotNullWhen(false)] out string? failure)
         {
             var vibration = new XInputNative.Vibration { LeftMotorSpeed = strong, RightMotorSpeed = weak };
             uint result = backend._library == Library.XInput14

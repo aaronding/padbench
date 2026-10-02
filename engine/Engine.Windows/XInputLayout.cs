@@ -90,8 +90,12 @@ public static class XInputLayout
                 Motion = ExtraSupport.None,
                 Battery = ExtraSupport.None,
 
-                // Every pad XInput reads takes XInputSetState, which sets its two motors.
+                // Every pad XInput reads takes XInputSetState, which sets its two motors, and
+                // nothing more: an Xbox pad's guide light is Windows'.
                 Rumble = WriteSupport.Write,
+                Light = WriteSupport.None,
+                Players = WriteSupport.None,
+                Triggers = WriteSupport.None,
             },
         };
 

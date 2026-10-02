@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Buffers.Text;
 using System.Collections.Frozen;
 using System.Text;
@@ -27,9 +28,10 @@ public sealed record RejectedCommand(uint? Req, ReasonCode Code, string Message)
 /// carry the page's own req; otherwise the rejection goes to the log.
 ///
 /// The codes: <c>unknown_command</c> when <c>type</c> is a string that names no command,
-/// <c>line_too_long</c> over the limit, and <c>invalid_command</c> for everything else, a keyboard
-/// command whose keys are not a map and a rumble command whose duration is out of range among it.
-/// No message ever quotes the line.
+/// <c>line_too_long</c> over the limit, and <c>invalid_command</c> for everything else, among it a
+/// keyboard command whose keys are not a map, a rumble command whose duration is out of range, a
+/// light command that sets nothing or sets a value out of range, and a trigger command whose effect
+/// is not eleven bytes in lowercase hexadecimal. No message ever quotes the line.
 ///
 /// Member names are compared by the parser's own reading, not System.Text.Json's. JSON allows an
 /// escaped lone surrogate, such as <c>"\ud800"</c>, anywhere a string goes, and .NET refuses to
@@ -47,6 +49,9 @@ public static class CommandParser
     private const int MaxDepth = EngineProtocol.MaxCommandBytes / 2;
 
     private static readonly JsonReaderOptions ReaderOptions = new() { MaxDepth = MaxDepth };
+
+    /// <summary>The digits of lowercase hexadecimal, which a trigger effect is written in.</summary>
+    private static readonly SearchValues<char> LowerHex = SearchValues.Create("0123456789abcdef");
 
     /// <summary>The commands' <c>type</c> names, from the records' own declarations.</summary>
     private static readonly FrozenSet<string> Types = ProtocolJson.Default.EngineCommand
@@ -156,8 +161,42 @@ public static class CommandParser
                 $"Skipped a rumble command whose durationUs was not from 1 to {Rumble.MaxDurationUs}.");
         }
 
+        if (command is LightCommand light && LightProblem(light) is { } problem)
+        {
+            return new RejectedCommand(req, ReasonCode.InvalidCommand, $"Skipped a light command {problem}.");
+        }
+
+        if (command is TriggerCommand trigger && !IsEffect(trigger.Effect))
+        {
+            return new RejectedCommand(
+                req,
+                ReasonCode.InvalidCommand,
+                "Skipped a trigger command whose effect was not eleven bytes in lowercase hexadecimal.");
+        }
+
         return new AcceptedCommand(command);
     }
+
+    /// <summary>What is wrong with a light command, as the end of a sentence, or null.</summary>
+    private static string? LightProblem(LightCommand command)
+    {
+        if (command.Light is null && command.Players is null)
+        {
+            return "that set neither the light bar nor the player lights";
+        }
+
+        if (command.Light is { } light && (light.Length != 3 || light.Any(value => value is < 0 or > 255)))
+        {
+            return "whose light was not a red, a green and a blue from 0 to 255";
+        }
+
+        return command.Players is < 0 or > 31 ? "whose players were not from 0 to 31" : null;
+    }
+
+    /// <summary>Whether a trigger effect is eleven bytes in lowercase hexadecimal, as the pad
+    /// takes them.</summary>
+    private static bool IsEffect(string effect) =>
+        effect.Length == 2 * Hid.TriggerEffect.Length && effect.AsSpan().IndexOfAnyExcept(LowerHex) < 0;
 
     /// <summary>
     /// What the answer turns on, from one pass over the line: whether it is one JSON value, and an

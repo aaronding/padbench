@@ -91,9 +91,10 @@ public enum ExtraSupport
 }
 
 /// <summary>
-/// Whether the engine can rumble a pad: <c>write</c>, it can; <c>after_switch</c>, it can, but
-/// the write switches the pad to its full report until it is powered off, as a Bluetooth Sony pad
-/// in its reduced mode, so the page warns before it asks; <c>none</c>, it cannot rumble this pad.
+/// Whether the engine can write to a pad, to rumble it or set its lights or triggers:
+/// <c>write</c>, it can; <c>after_switch</c>, it can, but the write switches the pad to its full
+/// report until it is powered off, as a Bluetooth Sony pad in its reduced mode, so the page warns
+/// before it asks; <c>none</c>, it cannot.
 /// </summary>
 [JsonConverter(typeof(WireEnumConverter<WriteSupport>))]
 public enum WriteSupport
@@ -209,6 +210,15 @@ public sealed record Capabilities
     /// <summary>Whether the engine can rumble the pad. The engine says it for every device;
     /// absent reads as <c>none</c>, as from an engine older than protocol 0.6.</summary>
     public WriteSupport? Rumble { get; init; }
+
+    /// <summary>Whether the engine can set the pad's light bar, its player lights and its
+    /// adaptive triggers' effects. The engine says them for every device; absent reads as
+    /// <c>none</c>, as from an engine older than protocol 0.8.</summary>
+    public WriteSupport? Light { get; init; }
+
+    public WriteSupport? Players { get; init; }
+
+    public WriteSupport? Triggers { get; init; }
 }
 
 /// <summary>A touch surface: up to <c>contacts</c> fingers at once, each at a raw x from 0 to

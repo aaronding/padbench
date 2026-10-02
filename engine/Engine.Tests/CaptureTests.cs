@@ -71,7 +71,9 @@ public sealed class CaptureTests
     private static List<string> Check(JsonObject capture)
     {
         var problems = new List<string>();
-        if (capture["padbench_capture"]!.GetValue<int>() != 1)
+        // Version 2 adds the descriptor's items to its collections, which the checker does not
+        // need.
+        if (capture["padbench_capture"]!.GetValue<int>() is not (1 or 2))
         {
             problems.Add($"A capture of version {capture["padbench_capture"]}, which this checker does not know.");
             return problems;

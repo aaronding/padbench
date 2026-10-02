@@ -41,6 +41,8 @@ interface FakeEngine {
   /** The rumbles the page asked for, in order, each acked ok unless `refuseRumbles`. */
   rumbles: Record<string, unknown>[];
   refuseRumbles: boolean;
+  /** The lights and trigger effects the page set, in order, each acked ok. */
+  writes: Record<string, unknown>[];
 }
 
 type Fakes = { fakePad: FakePad; fakeEngine: FakeEngine };
@@ -194,6 +196,7 @@ async function fakeEngine(page: Page, declaration = xinputDevice()): Promise<voi
     let stream = 'thinned';
     const asked: string[] = [];
     const rumbles: Record<string, unknown>[] = [];
+    const writes: Record<string, unknown>[] = [];
 
     (window as unknown as { __TAURI_INTERNALS__: unknown }).__TAURI_INTERNALS__ = {
       transformCallback(callback: Callback) {
@@ -234,6 +237,11 @@ async function fakeEngine(page: Page, declaration = xinputDevice()): Promise<voi
             setTimeout(() => send({ type: 'ack', req: command.req, ok, code }));
             return null;
           }
+          if (command.type === 'light' || command.type === 'trigger') {
+            writes.push(command);
+            setTimeout(() => send({ type: 'ack', req: command.req, ok: true, code: 'ok' }));
+            return null;
+          }
           if (command.type === 'stream') {
             // As the engine answers: the device line with its new stream, then the ack.
             asked.push(command.stream!);
@@ -254,6 +262,7 @@ async function fakeEngine(page: Page, declaration = xinputDevice()): Promise<voi
       asked,
       rumbles,
       refuseRumbles: false,
+      writes,
       press(down) {
         send({ type: 'batch', id: 1, n: changes++, b: [[engineNow(), 0, down ? 1 : 0]], a: [] });
       },
@@ -1123,6 +1132,57 @@ test('Vibrate rumbles a pad the engine can, and warns before switching a Bluetoo
   await expect(warning).toBeHidden();
   await expect.poll(async () => (await rumbles(sony)).length).toBe(1);
   await expect(failed(sony)).toHaveText(NOT_TAKEN);
+});
+
+test('Light and Triggers set a DualSense the engine reads through the engine, and put back what they set', async ({
+  page
+}) => {
+  const declared = hidDevice();
+  const caps = { ...(declared.caps as Record<string, unknown>) };
+  await fakeEngine(page, {
+    ...declared,
+    caps: { ...caps, light: 'write', players: 'write', triggers: 'write' }
+  });
+  await page.goto('/');
+  await expect(status(page)).toHaveAttribute('data-engine', 'live');
+  const writes = () => page.evaluate(() => (window as unknown as Fakes).fakeEngine.writes);
+  const since = (from: number) => async () => (await writes()).slice(from);
+  const tool = (name: string) =>
+    page.locator('#stage .pad-tools').getByRole('button', { name, exact: true });
+  const req = expect.any(Number);
+
+  // The light bar, then the middle player light, each set alone.
+  await tool('Light').click();
+  const panel = page.locator('[data-light-panel]');
+  await panel.getByLabel('Light bar colour').fill('#ff0040');
+  await expect.poll(writes).toEqual([{ type: 'light', req, id: 1, light: [255, 0, 64] }]);
+  await panel.getByRole('button', { name: 'Player light 3' }).click();
+  await expect.poll(since(1)).toEqual([{ type: 'light', req, id: 1, players: 4 }]);
+  await expect(page.locator('#stage .live-pad [data-player="2"]')).toHaveClass(/\bon\b/);
+  // Closing the panel puts both out.
+  await tool('Light').click();
+  await expect
+    .poll(since(2))
+    .toEqual([{ type: 'light', req, id: 1, light: [0, 0, 0], players: 0 }]);
+
+  // An effect on L2, then the same on both, one command, then both off as the test closes.
+  await tool('Triggers').click();
+  const l2 = page.locator('[data-trigger-column="left_trigger"]');
+  await l2.getByLabel('Effect').selectOption('feedback');
+  const feedback = expect.stringMatching(/^21f803[0-9a-f]{16}$/);
+  await expect
+    .poll(since(3))
+    .toEqual([{ type: 'trigger', req, id: 1, side: 'left', effect: feedback }]);
+  await l2.getByLabel('Same on both').check();
+  await expect
+    .poll(since(4))
+    .toEqual([{ type: 'trigger', req, id: 1, side: 'both', effect: feedback }]);
+  const [left, both] = (await writes()).slice(3);
+  expect(both.effect).toBe(left.effect);
+  await tool('Triggers').click();
+  await expect
+    .poll(since(5))
+    .toEqual([{ type: 'trigger', req, id: 1, side: 'both', effect: '0500000000000000000000' }]);
 });
 
 test('a stick within its drift and wander of centre reads as at rest, on the stage, the drawing and the Sticks tab', async ({

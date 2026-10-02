@@ -39,6 +39,86 @@ pub enum PageCommand {
         #[serde(rename = "durationUs")]
         duration_us: DurationUs,
     },
+    /// A device's light bar, red, green and blue, its player lights, a bit each from the left,
+    /// or both; at least one, which `parse_page_command` checks.
+    Light {
+        req: u32,
+        id: u64,
+        #[serde(
+            default,
+            deserialize_with = "present",
+            skip_serializing_if = "Option::is_none"
+        )]
+        light: Option<[u8; 3]>,
+        #[serde(
+            default,
+            deserialize_with = "present",
+            skip_serializing_if = "Option::is_none"
+        )]
+        players: Option<Players>,
+    },
+    /// The effect on a device's left trigger, its right, or both.
+    Trigger {
+        req: u32,
+        id: u64,
+        side: TriggerSide,
+        effect: TriggerEffect,
+    },
+}
+
+/// Reads an optional member that is there, refusing `null`: the protocol leaves an absent member
+/// out, so a `null` is a mistake, as the engine takes it.
+fn present<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
+    deserializer: D,
+) -> Result<Option<T>, D::Error> {
+    T::deserialize(deserializer).map(Some)
+}
+
+/// The player lights a light command sets, a bit each from the left. Read only from 0 to 31, as
+/// the engine accepts, for the five a DualSense has.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct Players(u8);
+
+impl<'de> Deserialize<'de> for Players {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let players = u8::deserialize(deserializer)?;
+        if players <= 31 {
+            Ok(Players(players))
+        } else {
+            Err(de::Error::custom("not player lights: from 0 to 31"))
+        }
+    }
+}
+
+/// Which adaptive trigger a trigger command sets.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TriggerSide {
+    Left,
+    Right,
+    Both,
+}
+
+/// A trigger effect's eleven bytes, as the pad takes them, in lowercase hexadecimal. Read only
+/// so, as the engine accepts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct TriggerEffect(String);
+
+impl<'de> Deserialize<'de> for TriggerEffect {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let effect = String::deserialize(deserializer)?;
+        if effect.len() == 22
+            && effect
+                .bytes()
+                .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+        {
+            Ok(TriggerEffect(effect))
+        } else {
+            Err(de::Error::custom(
+                "not a trigger effect: eleven bytes in lowercase hexadecimal",
+            ))
+        }
+    }
 }
 
 /// The longest rumble the engine accepts, in microseconds.
@@ -283,12 +363,22 @@ pub enum HostError {
 }
 
 /// Reads a page's command. Only an object can be one: serde would otherwise take a sequence such
-/// as `["clock", 1]` for an internally tagged enum, a form the protocol does not have.
+/// as `["clock", 1]` for an internally tagged enum, a form the protocol does not have. A light
+/// command that sets neither the light bar nor the player lights is refused here, as the engine
+/// refuses it.
 pub fn parse_page_command(value: Value) -> Result<PageCommand, HostError> {
     if !value.is_object() {
         return Err(HostError::InvalidCommand);
     }
-    PageCommand::deserialize(value).map_err(|_| HostError::InvalidCommand)
+    match PageCommand::deserialize(value) {
+        Ok(PageCommand::Light {
+            light: None,
+            players: None,
+            ..
+        })
+        | Err(_) => Err(HostError::InvalidCommand),
+        Ok(command) => Ok(command),
+    }
 }
 
 /// `engine_attach`'s arguments, read by the host rather than by Tauri. Tauri refuses a missing or
@@ -376,7 +466,7 @@ mod tests {
 
     #[test]
     fn reads_page_commands_and_writes_host_commands_as_the_samples_do() {
-        let mut seen = [0; 6];
+        let mut seen = [0; 8];
         let mut controls = std::collections::BTreeSet::new();
         let mut keys_seen = std::collections::BTreeSet::new();
         for (name, lines) in samples("commands") {
@@ -426,6 +516,21 @@ mod tests {
                         let written: Value = serde_json::from_str(&command_line(&command)).unwrap();
                         assert_eq!(written, value, "{name}: {line}");
                     }
+                    Some(kind @ ("light" | "trigger")) => {
+                        seen[if kind == "light" { 6 } else { 7 }] += 1;
+                        let command = parse_line(&line)
+                            .unwrap_or_else(|e| panic!("{name}: refused {line}: {e:?}"));
+                        assert!(
+                            matches!(
+                                (kind, &command),
+                                ("light", PageCommand::Light { .. })
+                                    | ("trigger", PageCommand::Trigger { .. })
+                            ),
+                            "{name}: {line}"
+                        );
+                        let written: Value = serde_json::from_str(&command_line(&command)).unwrap();
+                        assert_eq!(written, value, "{name}: {line}");
+                    }
                     Some(kind @ ("attach" | "detach")) => {
                         assert_eq!(
                             parse_line(&line),
@@ -448,7 +553,7 @@ mod tests {
         }
         assert!(
             seen.iter().all(|&n| n > 0),
-            "clock, attach, detach, stream, keyboard, rumble: {seen:?}"
+            "clock, attach, detach, stream, keyboard, rumble, light, trigger: {seen:?}"
         );
         // The keyboard commands name exactly the contract's controls and keys, so a key added on
         // one side only fails.
