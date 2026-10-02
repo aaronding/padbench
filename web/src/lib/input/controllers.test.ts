@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { STILL_US } from '$lib/model/rest';
 import type { DeviceInfo, DeviceState } from './contract';
 import { Controllers, HIDDEN_NOTICE_US } from './controllers.svelte';
@@ -611,5 +611,69 @@ describe('Controllers, linking a pad’s two readings', () => {
     controllers.connected(reading('webhid:0'), at(0, 0));
     expect(controllers.heldBack(controllers.devices[0])).toBe(false);
     expect(linked(controllers, 'webhid:0')).toBeUndefined();
+  });
+});
+
+describe('Controllers, whether the Gamepad API follows a switched pad', () => {
+  const reduced = {
+    touch: 'after_switch',
+    motion: 'after_switch',
+    battery: 'after_switch'
+  } as const;
+  const full = { touch: 'read', motion: 'read', battery: 'read' } as const;
+  const reading = (id: string, extras: Partial<DeviceInfo['capabilities']> = {}): DeviceInfo => ({
+    ...info,
+    id,
+    source: id.startsWith('webhid') ? 'webhid' : 'gamepad',
+    key: '054c:0ce6',
+    vendor: 0x054c,
+    product: 0x0ce6,
+    capabilities: { ...info.capabilities, ...extras }
+  });
+  const press = (controllers: Controllers, device: string, t: number) =>
+    controllers.input({ device, firstChange: 0, buttons: [[t, 0, 1]], axes: [] });
+
+  /** A Bluetooth DualSense read through both, its WebHID reading in its reduced report. */
+  function pad() {
+    const controllers = new Controllers();
+    controllers.connected(reading('gamepad:0'), at(0, 0));
+    controllers.connected(reading('webhid:0', reduced), at(0, 0));
+    return { controllers, hid: controllers.devices[1] };
+  }
+
+  it('counts, from the switch, the presses the Gamepad API saw too and those it did not', () => {
+    vi.useFakeTimers();
+    try {
+      const { controllers, hid } = pad();
+      // Before the switch, nothing is counted.
+      press(controllers, 'webhid:0', 500_000);
+      press(controllers, 'gamepad:0', 505_000);
+      expect(hid.following).toBeUndefined();
+      controllers.changed(reading('webhid:0', full), at(1_000_000, 0));
+      expect(hid.following).toEqual({ since: 1_000_000, followed: 0, missed: 0 });
+      // Seen through both, the Gamepad API's after WebHID's, or before it.
+      press(controllers, 'webhid:0', 2_000_000);
+      press(controllers, 'gamepad:0', 2_010_000);
+      press(controllers, 'gamepad:0', 3_000_000);
+      press(controllers, 'webhid:0', 3_004_000);
+      expect(hid.following).toEqual({ since: 1_000_000, followed: 2, missed: 0 });
+      // Seen through WebHID alone: missed once a quarter of a second has gone.
+      press(controllers, 'webhid:0', 4_000_000);
+      vi.advanceTimersByTime(249);
+      expect(hid.following?.missed).toBe(0);
+      vi.advanceTimersByTime(1);
+      expect(hid.following).toEqual({ since: 1_000_000, followed: 2, missed: 1 });
+      expect(hid.delays).toEqual([5_000, 10_000, -4_000]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('counts nothing for a pad that came in its full report, or another change of its controls', () => {
+    const controllers = new Controllers();
+    controllers.connected(reading('gamepad:0'), at(0, 0));
+    controllers.connected(reading('webhid:0', full), at(0, 0));
+    controllers.changed(reading('webhid:0', full), at(1_000_000, 0));
+    expect(controllers.devices[1].following).toBeUndefined();
   });
 });

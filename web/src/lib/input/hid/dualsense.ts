@@ -14,9 +14,10 @@
 // padbench's own pressed thresholds.
 //
 // After the buttons, the full body carries the motion sensors: the gyroscope's x, y and z at 15,
-// 17 and 19, and the accelerometer's at 21, 23 and 25, each a little-endian signed 16-bit value,
-// uncalibrated; then the sensors' clock at 27, a little-endian unsigned 32-bit count of thirds of
-// a microsecond. The touchpad's two contacts are four bytes each from 32: the first byte's top
+// 17 and 19, and the accelerometer's at 21, 23 and 25, each a little-endian signed 16-bit value as
+// the sensor gives it, which the pad's calibration, its feature report 0x05 on both buses,
+// corrects (calibration.ts); then the sensors' clock at 27, a little-endian unsigned 32-bit count
+// of thirds of a microsecond. The touchpad's two contacts are four bytes each from 32: the first byte's top
 // bit is set while no finger is on the contact, and its low seven bits number the finger; x is
 // the next byte and the low four bits of the one after, y that byte's high four bits and the
 // fourth byte. The battery is byte 52: its level from 0 to 10 in the low four bits, and in the
@@ -24,6 +25,7 @@
 
 import { BATTERY_STATUSES, type BatteryStatus } from '../contract';
 import type { Bus } from '../contract';
+import type { CalibrationReport } from './calibration';
 import type { OutputFormat, PadModel, ReportFormat, Layout } from './formats';
 import { declare, readLayout } from './formats';
 import { signOutput, sonyCrcMatches } from './crc32';
@@ -257,6 +259,9 @@ const DUALSENSE_OUTPUT: OutputFormat = {
   }
 };
 
+/** Its calibration, the same report on both buses, its gyroscope's limits axis by axis. */
+const CALIBRATION: CalibrationReport = { id: 0x05, order: 'by-axis' };
+
 export const DUALSENSE_MODEL: PadModel = {
   vendor: SONY,
   product: DUALSENSE,
@@ -265,5 +270,8 @@ export const DUALSENSE_MODEL: PadModel = {
   busOf: (declared) => (declared.has(0x31) ? 'bluetooth' : declared.size > 0 ? 'usb' : undefined),
   // It reports every 4 ms over USB and more often over Bluetooth, whether or not anything moves.
   continuous: true,
-  output: DUALSENSE_OUTPUT
+  output: DUALSENSE_OUTPUT,
+  calibration: (bus) => (bus === 'usb' || bus === 'bluetooth' ? CALIBRATION : undefined),
+  // SDL notes that reading the firmware report switches a Bluetooth DualSense to its full report.
+  switchReads: [FIRMWARE_REPORT]
 };

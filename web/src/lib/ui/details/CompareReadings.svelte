@@ -2,8 +2,9 @@
   Compare, in the Debug tab of a pad read through both the Gamepad API and WebHID (docs/plan.md,
   Comparison view): the button that draws the Gamepad API's reading beside the WebHID reading on
   the stage, and what the two show apart: the controls only one reports, the sticks' resolution,
-  the polling rate WebHID counts and the Gamepad API cannot, and how much later the Gamepad API
-  saw each press both saw.
+  the polling rate WebHID counts and the Gamepad API cannot, how much later the Gamepad API saw
+  each press both saw, and, once WebHID switches a Bluetooth Sony pad to its full report, whether
+  the Gamepad API keeps following it, which Chrome may not for a report it cannot parse.
 -->
 <script lang="ts">
   import type { Controller } from '$lib/input/controllers.svelte';
@@ -20,6 +21,7 @@
 
   const screen = getScreen();
   const ms = new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 1 });
+  const whole = new Intl.NumberFormat(getLocale());
 
   const hid = $derived(controller.info.source === 'webhid' ? controller : twin);
   const polled = $derived(controller.info.source === 'webhid' ? twin : controller);
@@ -105,6 +107,21 @@
         {m.compare_delay_none()}
       {/if}
     </li>
+    {#if hid.following}
+      {@const { followed, missed } = hid.following}
+      <li data-following>
+        {#if followed + missed === 0}
+          {m.compare_following_waiting()}
+        {:else if followed > 0}
+          {m.compare_following({
+            seen: whole.format(followed + missed),
+            followed: whole.format(followed)
+          })}
+        {:else}
+          {m.compare_following_lost({ seen: whole.format(missed) })}
+        {/if}
+      </li>
+    {/if}
   </ul>
 </section>
 

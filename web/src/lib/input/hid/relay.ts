@@ -13,11 +13,11 @@ import type {
   RateMeasurement,
   SourceStatus
 } from '../contract';
-import type { HidReader } from './reader';
+import type { HidReader, SwitchResult } from './reader';
 
 /** From the worker to the page: a sink call, that its workers have no WebHID, whether the pad
- * took a write the page asked for by `req`, or that a device the page asked it to forget is
- * forgotten. */
+ * took a write the page asked for by `req`, how a switch to its full report went, or that a device
+ * the page asked it to forget is forgotten. */
 export type WorkerMessage =
   | { kind: 'connected' | 'changed'; device: DeviceInfo; state: DeviceState }
   | { kind: 'input'; batch: InputBatch }
@@ -27,14 +27,17 @@ export type WorkerMessage =
   | { kind: 'status'; status: SourceStatus }
   | { kind: 'no_webhid' }
   | { kind: 'wrote'; req: number; ok: boolean }
+  | { kind: 'switched'; req: number; result: SwitchResult }
   | { kind: 'forgotten'; device: DeviceId };
 
 /** From the page to the worker. `start` carries the page's time origin, for converting times,
- * and the first device id the worker may use; each write a number the answer carries back. */
+ * and the first device id the worker may use; each write, and each switch to a full report, a
+ * number the answer carries back. */
 export type PageMessage =
   | { kind: 'start'; timeOrigin: number; firstId: number }
   | { kind: 'rescan' | 'stop' }
-  | { kind: 'forget' | 'enhance'; device: DeviceId }
+  | { kind: 'forget'; device: DeviceId }
+  | { kind: 'enhance'; req: number; device: DeviceId }
   | {
       kind: 'rumble';
       req: number;
@@ -107,6 +110,7 @@ export function deliver(message: WorkerMessage, sink: InputSink): void {
       return sink.status('webhid', message.status);
     case 'no_webhid':
     case 'wrote':
+    case 'switched':
     case 'forgotten':
       return;
   }

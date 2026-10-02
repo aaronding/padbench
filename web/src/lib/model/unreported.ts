@@ -28,8 +28,8 @@ export function unreported(
 
 /**
  * The buses on which WebHID reads every one of `controls`: those where a report the pad
- * sends unasked declares them all. A report the pad sends only after a switch padbench does not
- * make yet does not count. None when padbench has no decoder for the pad.
+ * sends unasked declares them all. A report the pad sends only once switched to it, which padbench
+ * does only when the player asks, does not count. None when padbench has no decoder for the pad.
  */
 export function webHidReadsOn(
   device: Pick<DeviceInfo, 'vendor' | 'product'>,

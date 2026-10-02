@@ -3,10 +3,11 @@
   pad). A pad whose source counts a report rate shows it, with how the pad is connected, and one
   whose source passes on raw reports gets the raw report view: WebHID in a browser, and the
   engine's HID reader in the app. A pad read through WebHID also has Forget in WebHID, after which
-  it is read through the Gamepad API again where the browser lists it. A pad read through the
-  Gamepad API that padbench can decode through WebHID gets Use WebHID, whose picker, where it
-  opens, lists that pad's model alone. The picker opens only from a click, so the button asks for
-  it before anything else.
+  it is read through the Gamepad API again where the browser lists it, and a Bluetooth Sony pad it
+  reads in its reduced report has "Switch to its full report", after the Bluetooth Sony warning,
+  which says so when the pad did not switch. A pad read through the Gamepad API that padbench can
+  decode through WebHID gets Use WebHID, whose picker, where it opens, lists that pad's model
+  alone. The picker opens only from a click, so the button asks for it before anything else.
 
   A pad whose buttons the Gamepad API leaves out, such as a DualSense's Mute, says so in words,
   and where WebHID reads them instead: over every connection, some, or none, since a
@@ -22,7 +23,9 @@
   import { getLocale } from '$lib/paraglide/runtime';
   import { tick } from 'svelte';
   import { CONTROLLERS_HEADING, focusHeading, headingId } from './headings';
+  import { openDialog } from './dialogs/dialogs';
   import { chooseWebHid, webHidOffered } from './pad-source';
+  import { getPadWrites } from './pad-writes.svelte';
   import RawReports from './RawReports.svelte';
   import { getScreen } from './screen/screen-state.svelte';
 
@@ -31,6 +34,8 @@
   const controllers = getControllers();
   const webhid = getWebHid();
   const screen = getScreen();
+  const writes = getPadWrites();
+  const id = $props.id();
 
   const busText: Record<Bus, (() => string) | undefined> = {
     usb: m.bus_usb,
@@ -84,6 +89,21 @@
 
   const offered = $derived(webHidOffered(info, controllers));
 
+  /** Whether WebHID reads the pad in a reduced report it can switch out of, and how a switch
+   * under way or the latest one went, which the card says. */
+  const switchable = $derived(writes.support(info, 'full') === 'after_switch');
+  const switchText = $derived.by(() => {
+    if (writes.switching === info.id) return m.switch_switching();
+    return writes.switched(info.id)?.full === false ? m.switch_not_taken() : '';
+  });
+
+  /** Switching changes what a running game sees, so the warning asks first, and switches. */
+  function switchToFull(): void {
+    if (writes.switching === info.id) return;
+    writes.askSwitch(info);
+    openDialog('switch', info.id);
+  }
+
   // Forget takes itself away, with the controller it is for. Focus goes to a heading that stays,
   // rather than to the page's start; Use WebHID moves it so too (see chooseWebHid).
 
@@ -119,6 +139,20 @@
       <button type="button" aria-describedby={describedBy} onclick={forget}>
         {m.webhid_stop()}
       </button>
+    {/if}
+    {#if switchable}
+      <div class="switch" data-switch>
+        <p id="{id}-offer">{m.switch_offer()}</p>
+        <button
+          type="button"
+          aria-describedby="{describedBy} {id}-offer {id}-switch"
+          onclick={switchToFull}
+        >
+          {m.switch_to_full()}
+        </button>
+        <!-- Said aloud as it changes, and shown. -->
+        <span id="{id}-switch" role="status">{switchText}</span>
+      </div>
     {/if}
     {#if info.hid}
       <RawReports {controller} />
@@ -162,6 +196,19 @@
       flex-wrap: wrap;
       gap: 0.25rem 1rem;
       margin-block: 0 0.5rem;
+    }
+
+    .switch {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem 1rem;
+      margin-block: 0.75rem;
+    }
+
+    .switch p {
+      flex-basis: 100%;
+      margin: 0;
     }
   }
 </style>

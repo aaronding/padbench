@@ -9,7 +9,7 @@ import { createContext } from 'svelte';
 import type { DeviceId, DeviceInfo, InputSink, InputSource } from './contract';
 import { isController } from './hid/decoders';
 import type { OutputState } from './hid/formats';
-import { HidReader } from './hid/reader';
+import { HidReader, type SwitchResult } from './hid/reader';
 import { carryOut, deliver, type PageMessage, type Write, type WorkerMessage } from './hid/relay';
 import { webHid, type HID, type HIDDevice, type HIDDeviceFilter } from './hid/webhid-types';
 
@@ -19,6 +19,9 @@ type Model = Pick<DeviceInfo, 'vendor' | 'product' | 'name'>;
 /** How long a write waits for the worker's answer, in milliseconds: before its first rumble the
  * reader reads the pad's firmware report, once. */
 const WRITE_ANSWER_MS = 2000;
+/** How long a switch to a full report waits for it: each of its three steps may wait a second for
+ * a feature report and another for the full report. */
+const SWITCH_ANSWER_MS = 8000;
 
 export class WebHidSource implements InputSource {
   readonly kind = 'webhid';
@@ -44,8 +47,9 @@ export class WebHidSource implements InputSource {
   /** Set while a worker the page started in place of another has not said it is live, so the
    * source, live all along to the page, does not show as starting again. */
   #replacing = false;
-  /** Writes waiting for the worker's answer, by the number each was sent with. */
+  /** Writes and switches waiting for the worker's answer, by the number each was sent with. */
   readonly #writes = new Map<number, (ok: boolean) => void>();
+  readonly #switches = new Map<number, (result: SwitchResult) => void>();
   #nextReq = 0;
   /** How many controllers the browser lists as approved, as the page last asked. */
   #approved = 0;
@@ -95,6 +99,7 @@ export class WebHidSource implements InputSource {
     worker.onmessage = ({ data }: MessageEvent<WorkerMessage>) => {
       if (data.kind === 'no_webhid') return this.#fallBack();
       if (data.kind === 'wrote') return this.#writes.get(data.req)?.(data.ok);
+      if (data.kind === 'switched') return this.#switches.get(data.req)?.(data.result);
       if (data.kind === 'forgotten') return void this.#countApproved();
       if (data.kind === 'status' && this.#replacing) {
         if (data.status === 'starting') return;
@@ -164,10 +169,27 @@ export class WebHidSource implements InputSource {
     );
   }
 
-  /** Switches a Bluetooth DualSense to its full report, until it is powered off. Only after the
-   * user has read the warning and asked. */
-  enhance(device: DeviceId): void {
-    this.#command({ kind: 'enhance', device });
+  /**
+   * Switches a Bluetooth Sony pad in its reduced mode to its full report, until it is powered
+   * off; only after the user has read the warning and asked. Resolves with whether the full report
+   * came, and after which step (see HidReader.enhance), or that it did not when no answer came in
+   * time.
+   */
+  enhance(device: DeviceId): Promise<SwitchResult> {
+    if (!this.#worker) {
+      return this.#reader ? this.#reader.enhance(device) : Promise.resolve({ full: false });
+    }
+    const req = this.#nextReq++;
+    return new Promise((resolve) => {
+      const done = (result: SwitchResult) => {
+        clearTimeout(timer);
+        this.#switches.delete(req);
+        resolve(result);
+      };
+      const timer = setTimeout(() => done({ full: false }), SWITCH_ANSWER_MS);
+      this.#switches.set(req, done);
+      this.#post({ kind: 'enhance', req, device });
+    });
   }
 
   /**
@@ -214,13 +236,13 @@ export class WebHidSource implements InputSource {
     });
   }
 
-  #command(message: Exclude<PageMessage, { kind: 'start' | 'forget' | Write['kind'] }>): void {
+  #command(
+    message: Exclude<PageMessage, { kind: 'start' | 'forget' | 'enhance' | Write['kind'] }>
+  ): void {
     if (this.#worker) return this.#post(message);
     switch (message.kind) {
       case 'rescan':
         return this.#reader?.rescan();
-      case 'enhance':
-        return void this.#reader?.enhance(message.device);
       case 'stop':
         return void this.#reader?.stop();
     }

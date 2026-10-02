@@ -2,13 +2,14 @@
   The Bluetooth Sony warning (docs/plan.md, WebHID: opt-in, pad by pad, and Dialogs): a Sony pad
   over Bluetooth starts in a reduced mode, and writing to it, as Vibrate does, and as setting its
   lights or a trigger effect does, switches it to its full report until it is turned off, which a
-  game running now sees too. So the page says so, naming the pad, before it writes, and writes
-  only when asked to: a rumble, or the light or effect the stage's panel holds for it
-  (pad-writes.svelte.ts). Chrome on Windows rumbles a DualShock 4 the same way, and the page
-  cannot tell whether it is on Bluetooth, so there it says "if". It closes by itself when the pad
-  it names is gone, switched already, or no longer the chosen one, as it can be when Forward
-  brings it back; and whether the write took is said where it was asked for, beside Vibrate or in
-  the panel.
+  game running now sees too, as does the switch the pad's Controller tab offers. So the page says
+  so, naming the pad, before it writes or switches, and does only when asked to: a rumble, the
+  light or effect the stage's panel holds for it, or the switch (pad-writes.svelte.ts). Chrome on
+  Windows rumbles a DualShock 4 the same way, and the page cannot tell whether it is on Bluetooth,
+  so there it says "if". It closes by itself when the pad it names is gone, switched already, or
+  no longer the chosen one, as it can be when Forward brings it back; and whether the write or the
+  switch took is said where it was asked for, beside Vibrate, in the panel or in the Controller
+  tab.
 -->
 <script lang="ts">
   import type { DeviceId } from '$lib/input/contract';
@@ -57,7 +58,7 @@
     name: '',
     browser: false,
     maybe: false,
-    what: 'vibrate' as 'vibrate' | 'light' | 'triggers'
+    what: 'vibrate' as 'vibrate' | 'light' | 'triggers' | 'full'
   });
   $effect(() => {
     if (!pad) return;
@@ -66,7 +67,7 @@
       name: nameOf(pad, controllers),
       browser: source === 'webhid',
       maybe: source === 'gamepad',
-      what: held ? (held.what === 'triggers' ? 'triggers' : 'light') : 'vibrate'
+      what: !held ? 'vibrate' : held.what === 'players' ? 'light' : held.what
     };
   });
 
@@ -92,7 +93,7 @@
     screen.rumbles++;
   }
 
-  /** Carries out the light or effect a panel held for the warning. */
+  /** Carries out the light, the effect or the switch held for the warning. */
   function go(close: () => void): void {
     if (!pad || !held) return;
     answered = true;
@@ -110,9 +111,15 @@
   const lead = {
     vibrate: m.switch_lead,
     light: m.switch_lead_light,
-    triggers: m.switch_lead_triggers
+    triggers: m.switch_lead_triggers,
+    full: m.switch_lead_full
   };
-  const action = { vibrate: m.switch_vibrate, light: m.switch_light, triggers: m.switch_triggers };
+  const action = {
+    vibrate: m.switch_vibrate,
+    light: m.switch_light,
+    triggers: m.switch_triggers,
+    full: m.switch_full
+  };
 </script>
 
 <Dialog {open} {onclose} name="switch" title={m.switch_title({ name: shown.name })}>

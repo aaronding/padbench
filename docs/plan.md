@@ -926,14 +926,15 @@ same TypeScript objects directly.
     row in `c` is `[time, id, x, y]` for each contact in turn: `id` is the pad's own number for
     the finger, which changes when a new finger lands, and −1 while no finger is on it, when its
     `x` and `y` hold whatever the pad last sent. A row goes only when something in it changed.
-  - **Motion:** `motion` declares the gyroscope and the accelerometer, signed 16-bit values: their
-    nominal full scale, the degrees a second and the g a raw 32768 stands for (2000 and 4 on the
-    DualSense, so about 16.4 units per degree a second and 8192 per g), and the sensors' own
-    clock, its ticks a second and the bits it counts in before it wraps (3 MHz in 32 bits), when
-    the pad reports one. A motion row in `m` is `[time, gyro x, y, z, accelerometer x, y, z]`, in the
-    pad's own axes as Linux and SDL read them, then the sensors' clock. The clock is kept because
-    it gives the sensors' own rate and spacing, which report times cannot, and since it moves with
-    every report, so does the row.
+  - **Motion:** `motion` declares the gyroscope and the accelerometer, signed 16-bit values as the
+    pad sends them: their nominal full scale, the degrees a second and the g a raw 32768 stands for
+    (2000 and 4 on the DualSense, so about 16.4 units per degree a second and 8192 per g); the
+    sensors' own clock, its ticks a second and the bits it counts in before it wraps (3 MHz in 32
+    bits), when the pad reports one; and `calibrated: true` once the source applies the pad's own
+    calibration, rounded to whole values in those units (see Calibration). A motion row in `m` is
+    `[time, gyro x, y, z, accelerometer x, y, z]`, in the pad's own axes as Linux and SDL read them,
+    then the sensors' clock. The clock is kept because it gives the sensors' own rate and spacing,
+    which report times cannot, and since it moves with every report, so does the row.
   - **Battery:** `battery` declares a level from 0 to its most (10 on the DualSense). A level and
     a charging status change over minutes, so they are state rather than rows: the device line
     carries them, and a batch carries `p`, `{t, level, status}`, only when either changed since the
@@ -944,15 +945,24 @@ same TypeScript objects directly.
     until the pad is switched to its full report, as a Bluetooth Sony pad in its reduced mode), or
     `none` (the source cannot read it for this pad, such as the Gamepad API for every pad). A pad
     switched to its full report is declared again with its extras, as any change of controls is.
-  - **Uncalibrated.** Calibrating motion takes a feature report, the DualSense's 0x05, or the
-    DualShock 4's 0x02 over USB and 0x05 over Bluetooth, and reading that over Bluetooth may be
-    what switches a pad out of its reduced mode (see WebHID: opt-in, pad by pad). Nothing here may
-    switch a pad, so motion goes out raw, and the calibration is read with the opt-in switch in
-    milestone 6, over USB at the same time, where reading it switches nothing. The nominal full
-    scales give approximate units until then: at rest a DualSense's accelerometer reads about 1 g
-    (0.98 to 1.01 g across its USB capture), which is enough to check the values on hardware. A
-    pad copying another's report reads by its own sensor's scale: the Tarantula Pro's, 1.13 to
-    1.19 g held still, by the DualShock 4's.
+  - **Calibration.** A pad's motion is calibrated by its own calibration, a feature report: the
+    DualSense's 0x05, or the DualShock 4's 0x02 over USB and 0x05 over Bluetooth, read as Linux
+    reads them, their checksum checked over Bluetooth. Reading it over Bluetooth may be what
+    switches a pad out of its reduced mode (see WebHID: opt-in, pad by pad), so there it is read
+    only with the switch the player asks for, or once something else has switched the pad; over USB
+    it is read as the pad opens, where it switches nothing, waiting a second at most. It is applied
+    as Linux applies it: each gyroscope axis scaled by the speed its limits stand for over the span
+    between them, its bias left in, so its drift at rest still shows; each accelerometer axis less
+    the middle of its limits, and scaled by 2 g over their span. The values stay in the nominal
+    units, a raw 32768 still the full scale, rounded to whole ones as Linux rounds its own, so they
+    stay JSON integers and everything that reads motion reads either alike. A calibration with no
+    span on an axis, a bias beyond 1024 or a scale more than half from nominal is taken as wrong, as
+    SDL takes it, and the motion goes out raw. The engine sends it raw until it reads calibrations,
+    with its `enhanced` command (milestone 9). Raw, the nominal full scales give approximate units:
+    at rest a DualSense's accelerometer reads about 1 g (0.98 to 1.01 g across its USB capture),
+    which is enough to check the values on hardware. A pad copying another's report reads raw by its
+    own sensor's scale, the Tarantula Pro's 1.13 to 1.19 g held still by the DualShock 4's; whether
+    its calibration report corrects that, the hardware check finds out.
 - **Thinning:** the ring buffers store raw rows, and thinning applies only on output. Time is cut
   into 4 ms windows, and when a controller reports faster, each window keeps, per stick, the
   samples furthest from and closest to centre, and per trigger the highest and lowest, plus its
@@ -1091,7 +1101,10 @@ hides, rounds or delays. It comes almost free once every source speaks the same 
   pad's 0 to 255 against the Gamepad API's fractions), the report rate one side counts and the
   other cannot, and the delay: for each press both sources saw, how much later the Gamepad API
   saw it, as the median of the latest 32 presses both saw. Both give page times, so the
-  difference needs no clock offset.
+  difference needs no clock offset. And once a Bluetooth Sony pad is switched to its full report
+  while WebHID reads it, whether the Gamepad API keeps following it: of the presses WebHID saw
+  since, how many the Gamepad API saw too within the quarter of a second it pairs presses in, and
+  where it saw none, that it stopped following, as it may for a report Chrome cannot parse.
 - **In the app** the same view compares the engine with the web view's Gamepad API (milestone 9).
 
 ### Keyboard source
@@ -1256,21 +1269,23 @@ DualSense read through WebHID sit side by side.
   Gamepad API where the browser lists it.
 - **What it adds:** every report, so button changes are complete and the report rate is a true
   count; the controls the Gamepad API leaves out, such as the DualSense's Mute; touchpad, motion
-  and battery where the pad has them; a raw report view; and writes: rumble, through the output
-  report that sets a pad's motors, for the pads whose report padbench knows, a DualSense for now,
-  the same bytes the engine writes (both are checked against `shared/fixtures/hid/`); a
-  DualSense's trigger effects through the same report (see Trigger test); and later the light test
-  (see Light test). It reads the firmware's version once, before its first write,
-  to choose the older or the newer rumble, and stops a rumble it started when its time is up, when
-  the pad goes, and when WebHID stops.
-- **What the Gamepad API leaves out is said, not drawn.** Chrome's mappings drop some controls a
-  pad has, such as the DualSense's Mute, so the pad's Controller tab says in a note that the browser
-  cannot report them, and where WebHID can: over the connections whose reports carry them
-  without a switch padbench does not yet make, so over USB for a DualSense's Mute, and nowhere for a
-  pad with no decoder of its own. Nothing is greyed or drawn as dead, which would read as a broken
-  pad. The controls a model has beyond a standard pad's are its record's extras (see Model
-  matching), and those the browser does not declare for it are the ones it leaves out, unless it
-  numbers buttons past the standard ones, which could be them (`web/src/lib/model/unreported.ts`).
+  and battery where the pad has them, the motion calibrated by the pad's own report (see Engine
+  messages); a raw report view; and writes, through the output report of each pad whose report
+  padbench knows, the same bytes the engine writes (both are checked against
+  `shared/fixtures/hid/`): rumble and the light bar on a DualSense and a DualShock 4 (see Light
+  test), and a DualSense's player lights and trigger effects (see Trigger test). It reads a
+  DualSense's firmware version once, before its first rumble unless the switch to its full report
+  read it already, to choose the older or the newer rumble, and stops a rumble it started when its
+  time is up, when the pad goes, and when WebHID stops.
+- **What the Gamepad API leaves out is said, not drawn.** Chrome's mappings drop some controls a pad
+  has, such as the DualSense's Mute, so the pad's Controller tab says in a note that the browser
+  cannot report them, and where WebHID can: over the connections whose reports carry them before any
+  switch to a full report, which padbench makes only when asked, so over USB for a DualSense's Mute,
+  and nowhere for a pad with no decoder of its own. Nothing is greyed or drawn as dead, which would
+  read as a broken pad. The controls a model has beyond a standard pad's are its record's extras
+  (see Model matching), and those the browser does not declare for it are the ones it leaves out,
+  unless it numbers buttons past the standard ones, which could be them
+  (`web/src/lib/model/unreported.ts`).
 - **Every approved controller is opened,** decoded or not: what the pickers could have listed,
   since Chrome's approval can also cover a device's other interfaces, such as a keyboard's. A
   controller whose reports carry no control padbench can read, as one whose descriptor declares
@@ -1329,20 +1344,24 @@ DualSense read through WebHID sit side by side.
   The DualSense Edge shares the DualSense's reports, with two function buttons and two back
   paddles in the high bits of its third button byte, and joins when someone can test one.
 - **Sony pads over Bluetooth** start in a reduced mode. WebHID reads that mode as it is, changing
-  nothing, and the pad's panel offers the switch to the full report (touchpad, motion, battery),
-  with the warning that it lasts until the pad is powered off and changes what a running game sees.
-  The switch reads the pad's calibration feature report (0x05), which motion needs anyway and which
-  published WebHID tools use to switch it, though neither Linux's driver nor SDL shows that report
-  alone doing so; the hardware check settles it, and the fallback is what SDL does: it reads a
-  DualSense's firmware report (0x20), which SDL documents as switching the pad, and writes a
-  DualShock 4's output report. Never the pairing report (a DualSense's 0x09, a DualShock 4's 0x12),
-  which holds the pad's Bluetooth address. The switch reports whether the full report followed, so
-  the panel can say when it did not take. It is never automatic, even for a pad switched on an
-  earlier visit. So until that switch exists, nothing reads a calibration report at all, over
-  Bluetooth or USB, and motion goes out uncalibrated (see Engine messages). Chrome's Gamepad API may
-  stop following a DualSense once it sends 0x31, or a DualShock 4 once it sends 0x11, since Chrome
-  has no parser for those reports on Windows; the hardware check finds out, and the comparison view
-  says so if it does.
+  nothing, and the pad's Controller tab offers "Switch to its full report" (touchpad, motion,
+  battery), after the warning that it lasts until the pad is powered off and changes what a
+  running game sees (see Dialogs). The switch reads the pad's calibration feature report, 0x05 on
+  both pads over Bluetooth, which motion needs anyway and which published WebHID tools switch a
+  DualSense with, though neither Linux's driver nor SDL shows that report alone doing so; then it
+  waits a second for the full report. Should none come, it goes on as SDL does, a second for
+  each: it reads a DualSense's firmware report (0x20) or a DualShock 4's USB calibration report
+  (0x02), each of which SDL notes switches the pad over Bluetooth, and last writes an output
+  report that sets nothing, which is how SDL switches either. Never the pairing report (a
+  DualSense's 0x09, a DualShock 4's 0x12), which holds the pad's Bluetooth address. The switch
+  answers whether the full report came, and after which report, so the Controller tab can say
+  when it did not take, and the test details which report did it, for the hardware check. It is
+  never automatic, even for a pad switched on an earlier visit, and a write that would switch a
+  pad gets the same warning (see Pad tools). A pad already in its full report, whatever switched
+  it, has its calibration read as that report comes, which then switches nothing. Chrome's
+  Gamepad API may stop following a DualSense once it sends 0x31, or a DualShock 4 once it sends
+  0x11, since Chrome has no parser for those reports on Windows; the hardware check finds out,
+  and the comparison view says whether it keeps following (see Comparison view).
 - **How it fits the contract.** A third source kind, `webhid`, with ids `webhid:<n>`, runs beside
   the Gamepad API source: the page runs several sources at once, each with its own status.
   - **Capabilities:** `buttonChanges: complete`, and a report rate of kind `reports`, counted from
@@ -1357,8 +1376,11 @@ DualSense read through WebHID sit side by side.
     earlier. Chrome rounds it to 100 µs, or to 5 µs once the page is cross-origin isolated. The
     count behind the rate is exact either way, since Chrome queues every report and drops none.
   - **Declared on its first report,** whose format sets the pad's controls and bus. A Bluetooth
-    Sony pad's switch to its full report is a `changed` with the new controls. A generic pad's
-    bus is `unknown`, since a descriptor that declares no model's reports says nothing of it.
+    Sony pad's switch to its full report is a `changed` with the new controls, and a calibration
+    read once the pad is declared makes its next report a `changed` too, its motion calibrated.
+    Over USB the calibration is read before the first report, so the pad is declared calibrated.
+    A generic pad's bus is `unknown`, since a descriptor that declares no model's reports says
+    nothing of it.
   - **Gone when it goes silent.** A Bluetooth DualSense turned off sends nothing more, but
     Windows keeps its device, so Chrome sends no `disconnect` and the engine's read never fails:
     the pad would stay, holding the PS button held to turn it off. A model that reports all the
@@ -1917,8 +1939,9 @@ leave it, the icons alone, each named in its tooltip and for screen readers:
     press both.
   - **WebHID:** what WebHID and the pad's source measure: the report rate, the raw reports and
     the guided capture; the controls the Gamepad API leaves out, and where WebHID reads them; for
-    a pad read through WebHID, Forget in WebHID; and for one the Gamepad API reads that WebHID
-    could, "Use WebHID" (see WebHID).
+    a pad read through WebHID, Forget in WebHID, and for a Bluetooth Sony pad WebHID reads in
+    its reduced mode, "Switch to its full report", which says so when the pad did not switch; and
+    for one the Gamepad API reads that WebHID could, "Use WebHID" (see WebHID).
 - **Timing:** the polling rate, with the average interval, and from the latest 2,000 intervals
   between reports the median, jitter (p99 − median), the longest gap and a histogram; why padbench
   shows no latency figure; and every chatter bounce, or through the Gamepad API why chatter is not
@@ -1976,14 +1999,14 @@ stage).
   the donation link once it is added, the third-party notices folded away, which name the
   open-source code the website and the app are built with and the lists `models.json` is written
   from, and in the app the update check); Privacy; Feedback (see Feedback); Get the Windows app,
-  once its download exists (see Top bar); WebHID, where the browser has none (see
-  WebHID); Input sources, the source's details, which a status bar chip opens; Motions; the light
-  test, for a pad off the PlayStation stage, whose light panel holds it instead (see The stage);
-  the warning before a write switches a Bluetooth Sony pad to its full report, which names the
-  pad, says what changes, until when, and that a running game sees it too, or, for a DualShock 4 the
-  browser rumbles, that it changes only if the pad is on Bluetooth, which the page cannot tell, goes
-  on only when asked, and closes by itself when the pad it names is gone, switched already or no
-  longer chosen; and on a touch device, Settings (see Layout).
+  once its download exists (see Top bar); WebHID, where the browser has none (see WebHID); Input
+  sources, the source's details, which a status bar chip opens; Motions; the light test, for a pad
+  off the PlayStation stage, whose light panel holds it instead (see The stage); the warning before
+  padbench switches a Bluetooth Sony pad to its full report, by the Controller tab's switch or by a
+  write, which names the pad, says what changes, until when, and that a running game sees it too,
+  or, for a DualShock 4 the browser rumbles, that it changes only if the pad is on Bluetooth, which
+  the page cannot tell, goes on only when asked, and closes by itself when the pad it names is gone,
+  switched already or no longer chosen; and on a touch device, Settings (see Layout).
 - **On a phone** a dialog fills the screen, and since the status bar is hidden, More, at the end
   of the tabs along the bottom, holds the mode, High contrast, the language, Feedback, About and
   Privacy; on a touch device, Settings in place of the first three.
@@ -2570,9 +2593,9 @@ tester never asks for it.
 - **Sony pads over Bluetooth** start in a reduced mode. Switching them to the full mode (touchpad,
   gyro, battery) lasts until they are powered off and changes what a running game sees, so it must
   be opt-in with a warning. SDL3 does this by default to every pad it opens, so the engine sets
-  `SDL_HINT_JOYSTICK_ENHANCED_REPORTS` to `auto` before `SDL_Init`. The `enhanced` command opts
-  one pad in, and rumble, trigger effects and the light test on a Bluetooth Sony pad get the same
-  warning.
+  `SDL_HINT_JOYSTICK_ENHANCED_REPORTS` to `auto` before `SDL_Init`. "Switch to its full report"
+  opts one pad in through WebHID, and the `enhanced` command through the engine; rumble, trigger
+  effects and the light test on a Bluetooth Sony pad get the same warning.
 - **A DualSense keeps its trigger effects** until something sets them again or it is turned off,
   whatever wrote them, so an effect left behind makes the next game's triggers feel wrong.
 - **A Bluetooth pad turned off stays in Chromium's Gamepad API,** in Chrome and Edge, holding
@@ -2779,8 +2802,9 @@ DualSense. See WebHID: opt-in, pad by pad.
 - [x] The comparison view, with the two sources linked by vendor and product id.
 - [ ] Touchpad, motion and battery where The screen shows them: the Motion tile and tab with the 3D
       pad, and the connection and battery on the drawing and in the Controller tab; motion
-      calibrated from the DualSense's feature report 0x05, read with the switch over Bluetooth and
-      on opening over USB.
+      calibrated from the pad's own calibration report, the DualSense's 0x05 and the DualShock
+      4's 0x02 over USB and 0x05 over Bluetooth, read with the switch over Bluetooth and on
+      opening over USB.
 - [x] Generic HID pads through their report descriptors in WebHID: the generic decoder, its
       controls named by maps from the pads' records, the ids every pad presenting them reports
       alike, a person's own guided capture and SDL_GameControllerDB, and the notice that offers
@@ -3007,7 +3031,8 @@ fallback where there is one.
       devices by id (through SetupAPI on Windows) and reports these, and the page names each one
       and says it is not supported.
 - [ ] `light` (the light test, with the lights put back afterwards) and `enhanced`, with the
-      Bluetooth Sony warning.
+      Bluetooth Sony warning; and the motion calibration, read with `enhanced` over Bluetooth
+      and on opening over USB, sent with `calibrated` (see Engine messages).
 - [ ] GameInput: does Windows' built-in copy work without `GameInputRedist.msi`, and does it give
       Xbox pads a true rate? If not, the Known limits wording stands.
 - [ ] Tray mode: `attach` on reopen, backfill through `replay`, the replay buffers and bounded

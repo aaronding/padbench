@@ -189,17 +189,19 @@ export interface TouchInfo {
 }
 
 /**
- * A pad's motion sensors: a gyroscope and an accelerometer, three axes each, sent raw and
- * uncalibrated as signed 16-bit values. `gyroRange` and `accelRange` are the sensors' nominal
- * full scale: a raw 32768 is that many degrees a second, or that many g. They give approximate
- * units until a calibration is read. `clock`, when the pad reports one, is the sensors' own
- * clock, which each motion row carries last: its ticks a second, and the bits it counts in before
- * it wraps to 0.
+ * A pad's motion sensors: a gyroscope and an accelerometer, three axes each, sent as the pad's
+ * signed 16-bit values. `gyroRange` and `accelRange` are the sensors' nominal full scale: a raw
+ * 32768 is that many degrees a second, or that many g. Raw, they give approximate units.
+ * `calibrated` says the source applied the pad's own calibration (docs/plan.md, Engine messages):
+ * the values keep the same units, 32768 still the full scale, rounded to whole ones. `clock`,
+ * when the pad reports one, is the sensors' own clock, which each motion row carries last: its
+ * ticks a second, and the bits it counts in before it wraps to 0.
  */
 export interface MotionInfo {
   raw: string;
   gyroRange: number;
   accelRange: number;
+  calibrated?: true;
   clock?: { hz: number; bits: number };
 }
 
@@ -498,8 +500,8 @@ export type AxisRow = number[];
  */
 export type TouchRow = number[];
 
-/** One motion reading, raw: `[time, gyro x, y, z, accelerometer x, y, z]`, then the sensors'
- * clock when the device declares one. */
+/** One motion reading: `[time, gyro x, y, z, accelerometer x, y, z]`, raw or as `calibrated`
+ * says, then the sensors' clock when the device declares one. */
 export type MotionRow = number[];
 
 /** A battery's reading at `t`, in a batch only when it changed since the batch before. */

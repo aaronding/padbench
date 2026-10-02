@@ -2,7 +2,7 @@
 // their times. It answers `no_webhid` when this browser's workers have no WebHID, and the page
 // then reads on its own thread instead.
 
-import { HidReader } from './reader';
+import { HidReader, type SwitchResult } from './reader';
 import { carryOut, postingSink, type PageMessage, type WorkerMessage } from './relay';
 import type { HID } from './webhid-types';
 
@@ -41,8 +41,12 @@ scope.onmessage = ({ data: message }) => {
       const said = () => scope.postMessage({ kind: 'forgotten', device }, []);
       return void reader?.forget(device).then(said, said);
     }
-    case 'enhance':
-      return void reader?.enhance(message.device);
+    case 'enhance': {
+      const answer = (result: SwitchResult) =>
+        scope.postMessage({ kind: 'switched', req: message.req, result }, []);
+      if (!reader) return answer({ full: false });
+      return void reader.enhance(message.device).then(answer, () => answer({ full: false }));
+    }
     case 'rumble':
     case 'lights':
     case 'triggers': {
