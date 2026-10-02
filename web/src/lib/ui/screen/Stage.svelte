@@ -1,16 +1,16 @@
 <!--
   The stage (docs/plan.md, The stage): headed by the chosen controller's name, with its pad tools at
   the heading's end; its drawing, as large as the stage allows, with a stick circle on each side for
-  a pad with sticks, the trigger meters beside the triggers, the connection and battery below the
-  pad, and the motion check's note on it; the three tiles under it; and notices over its foot, one at
-  a time. A pad that presents as a DualSense or a DualShock 4 gets the PlayStation stage: a trigger
-  column on each side of the drawing in place of the meters on it, or lying under it where they do
-  not fit, as on a phone, and the stick circles in a row under the drawing with the light panel
-  between them, or under them where the row has no room, which Light in the pad tools opens.
-  Triggers opens the trigger test in the circles' place, a card under each side, or on a phone in
-  one panel under the columns; where the stage is too short even so, it scrolls. All draws
-  every controller at once instead, each under a heading of its own that chooses it, and the
-  stage has none. With no controller, it says what to do over an empty pad's outline:
+  a pad with sticks, the trigger meters beside the triggers, and the connection and battery below
+  the pad; the three tiles under it; and notices over its foot, one at a time. A pad that presents
+  as a DualSense or a DualShock 4 gets the PlayStation stage: a trigger column on each side of the
+  drawing in place of the meters on it, or lying under it where they do not fit, as on a phone, and
+  the stick circles in a row under the drawing with the light panel between them, or under them
+  where the row has no room, which Light in the pad tools opens. Triggers opens the trigger test in
+  the circles' place, a card under each side, or on a phone in one panel under the columns; where
+  the stage is too short even so, it scrolls. All draws every controller at once instead, each
+  under a heading of its own that chooses it, and the stage has none. With no controller, it says
+  what to do over an empty pad's outline:
   to connect one, and on the website what padbench is too (Landing.svelte), with the tiles saying
   what they will show, and where WebHID reads, that "+" adds a controller the browser does not
   list. On a phone it is the Overview, which scrolls; with the details open
@@ -26,7 +26,6 @@
   import { CONTROLLERS_HEADING } from '../headings';
   import LightPanel from '../LightPanel.svelte';
   import LivePad from '../LivePad.svelte';
-  import MotionNote from '../MotionNote.svelte';
   import { nameOf } from '../names';
   import PanelSource from '../PanelSource.svelte';
   import { isPad, viewBoxOf } from '../pad/layouts';
@@ -360,7 +359,6 @@
               board={!isPad(drawn.layout)}
               at={drawn.skin && SONY_PADS[drawn.skin].status}
             />
-            <MotionNote controller={chosen} labels={drawn.labels} board={!isPad(drawn.layout)} />
           </div>
         {:else}
           <p class="message">{m.not_decoded()}</p>
@@ -519,8 +517,8 @@
       container-type: inline-size;
     }
 
-    /* The drawing with what is drawn on it, the trigger meters, the connection and battery and
-       the motion note, is not for selecting (see base.css). */
+    /* The drawing with what is drawn on it, the trigger meters and the connection and battery,
+       is not for selecting (see base.css). */
     .frame {
       position: relative;
       inline-size: min(100cqi, 62.5rem);
