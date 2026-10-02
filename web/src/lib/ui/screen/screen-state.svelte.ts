@@ -14,14 +14,16 @@ import { LABEL_SETS, type LabelSet } from '$lib/model/controls';
 import { labelSetOf, type Labelling } from '$lib/model/labels';
 import { ModelList, NONE, type ModelsFile, type Recognition } from '$lib/model/models';
 import { LAYOUTS, type Layout } from '$lib/ui/pad/layouts';
+import { skinOf, type Skin } from '$lib/ui/pad/sony';
 
 /** Where the chosen layouts and label sets are kept, in this browser or web view. */
 export const DRAWN_KEY = 'padbench.layouts';
 
 /** How a device is drawn: its layout, and the labels on it, with the family whose words it
- * prints. */
+ * prints; or, for a DualSense or a DualShock 4, as itself, its skin (see ui/pad/sony.ts). */
 export interface Drawn extends Labelling {
   layout: Layout;
+  skin?: Skin;
 }
 
 /** The phone layout's sections, one at a time above its tabs: the drawing, or the details. */
@@ -135,6 +137,11 @@ export class Screen {
   all = $state(false);
   /** Whether the chosen pad's other reading is drawn beside it (docs/plan.md, Comparison view). */
   compare = $state(false);
+  /** Whether the PlayStation stage shows its light panel, and the trigger test in its trigger
+   * columns, as Light and Triggers in the pad tools set them: for the visit, from one pad on that
+   * stage to the next. */
+  lightOpen = $state(false);
+  triggersOpen = $state(false);
   /** The controller the latest rumble did not take on, from Vibrate or the Bluetooth Sony
    * warning, whose pad tools say so. */
   vibrateFailed: DeviceId | undefined = $state();
@@ -270,11 +277,14 @@ export class Screen {
     this.section = 'details';
   }
 
-  /** How a device is drawn: the player's choice; failing that, what recognising it proposes; and
-   * failing that, a pad with its vendor's labels. */
+  /** How a device is drawn: as itself, a DualSense or a DualShock 4, which no choice changes;
+   * otherwise the player's choice; failing that, what recognising it proposes; and failing that,
+   * a pad with its vendor's labels. */
   drawn(info: Recognised): Drawn {
-    const choice = this.#choices[info.key];
     const known = this.recognise(info);
+    const skin = skinOf(info, known, this.answer(info));
+    if (skin) return { layout: 'pad', labels: 'playstation', printed: known.printed, skin };
+    const choice = this.#choices[info.key];
     return {
       layout: choice?.layout ?? known.layout ?? 'pad',
       labels: choice?.labels ?? known.labels ?? labelSetOf(info),

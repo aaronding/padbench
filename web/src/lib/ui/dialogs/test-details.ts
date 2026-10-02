@@ -12,6 +12,7 @@ import type { Recognition } from '$lib/model/models';
 import { m } from '$lib/paraglide/messages.js';
 import { drawnControls } from '../drawn';
 import type { Layout } from '../pad/layouts';
+import type { Skin } from '../pad/sony';
 
 export { version };
 
@@ -24,7 +25,7 @@ const sourceName: Record<SourceKind, () => string> = {
 
 export function testDetails(
   controller: Controller | undefined,
-  drawn: { layout: Layout; labels: LabelSet } | undefined,
+  drawn: { layout: Layout; labels: LabelSet; skin?: Skin } | undefined,
   {
     app,
     agent,
@@ -62,7 +63,7 @@ export function testDetails(
         ? `${Math.round(rate.hz)} Hz (${rate.kind})`
         : m.details_text_rate_counting();
   lines.push(m.details_text_rate({ rate: measured }));
-  const all = drawnControls(info, drawn.layout, drawn.labels);
+  const all = drawnControls(info, drawn.layout, drawn.labels, drawn.skin);
   const seen = all.filter(({ control }) => stats.presses.has(control.id)).length;
   lines.push(
     m.details_text_seen({

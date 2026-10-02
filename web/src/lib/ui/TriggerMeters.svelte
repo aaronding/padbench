@@ -8,12 +8,12 @@
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { TRIGGER_PRESS, TRIGGER_RELEASE, normalizeAxis } from '$lib/input/contract';
+  import { TRIGGER_PRESS, TRIGGER_RELEASE } from '$lib/input/contract';
   import type { Controller } from '$lib/input/controllers.svelte';
   import type { LabelSet } from '$lib/model/controls';
-  import { NumberPace } from '$lib/model/axes';
   import { deviceLabel } from '$lib/model/labels';
   import { getLocale } from '$lib/paraglide/runtime';
+  import { driveMeters } from './meters';
   import { getScreen } from './screen/screen-state.svelte';
 
   let { controller, labels }: { controller: Controller; labels: LabelSet } = $props();
@@ -37,36 +37,7 @@
 
   let root: HTMLDivElement;
 
-  onMount(() => {
-    /** What each meter last drew, so a trigger at rest costs a comparison a frame. */
-    const last: Record<string, string> = {};
-    const pace = new NumberPace();
-    let frame = requestAnimationFrame(function draw(time) {
-      frame = requestAnimationFrame(draw);
-      const { info, axes, triggers, stats } = controller;
-      // The fills follow every frame, and the percentages change at most ten times a second.
-      const numbers = pace.due(time);
-      for (const el of root.querySelectorAll<HTMLElement>('[data-meter]')) {
-        const index = Number(el.dataset.index);
-        const axis = info.axes[index];
-        if (!axis) continue;
-        const value = Math.min(1, Math.max(0, normalizeAxis(axis, axes[index])));
-        if (numbers) {
-          const text = el.querySelector('.value')!;
-          const shown = percent.format(value);
-          if (text.textContent !== shown) text.textContent = shown;
-        }
-        const high = Math.min(1, Math.max(0, stats.high[index] ?? 0));
-        const key = `${value.toFixed(3)} ${high.toFixed(3)} ${triggers[index]}`;
-        if (last[el.dataset.meter!] === key) continue;
-        last[el.dataset.meter!] = key;
-        el.style.setProperty('--value', String(value));
-        el.style.setProperty('--high', String(high));
-        el.classList.toggle('on', triggers[index] === true);
-      }
-    });
-    return () => cancelAnimationFrame(frame);
-  });
+  onMount(() => driveMeters(root, () => controller, percent));
 </script>
 
 <div class="meters" bind:this={root} aria-hidden="true">

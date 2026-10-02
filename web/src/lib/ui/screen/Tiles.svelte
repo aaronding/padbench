@@ -81,7 +81,7 @@
 
   const seen = $derived.by(() => {
     void controller.version;
-    const all = drawnControls(info, drawn.layout, drawn.labels);
+    const all = drawnControls(info, drawn.layout, drawn.labels, drawn.skin);
     const yet = all.filter(({ control }) => !controller.stats.presses.has(control.id));
     return {
       seen: all.length - yet.length,

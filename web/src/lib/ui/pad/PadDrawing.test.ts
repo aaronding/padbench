@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { LABEL_SETS } from '$lib/model/controls';
 import { LAYOUTS, PADDLES, shownControls } from './layouts';
 import PadDrawing from './PadDrawing.svelte';
+import { SKINS, type Skin } from './sony';
 
 function draw(
   ...[layout, labels, paddles]: [
@@ -16,6 +17,10 @@ function draw(
 
 const drawnControls = (svg: string) =>
   [...svg.matchAll(/data-control="([a-z0-9_]+)"/g)].map((match) => match[1]);
+
+/** A DualSense or a DualShock 4 drawn as itself. */
+const skinned = (skin: Skin) =>
+  render(PadDrawing, { props: { layout: 'pad', labels: 'playstation', skin } }).body;
 
 describe('the controller drawings', () => {
   for (const layout of LAYOUTS) {
@@ -91,6 +96,39 @@ describe('the controller drawings', () => {
       ['left_trigger', 450]
     ] as const) {
       expect(pad).toMatch(new RegExp(`data-control="${control}" transform="translate\\(${x} `));
+    }
+  });
+
+  for (const skin of SKINS) {
+    it(`draw each control of the ${skin} drawn as itself exactly once`, () => {
+      expect(drawnControls(skinned(skin)).toSorted()).toEqual(
+        [...shownControls('pad', 'playstation', [], skin)].sort()
+      );
+    });
+  }
+
+  it('draw a DualSense with Mute and its player lights, and a DualShock 4 with neither', () => {
+    const dualsense = skinned('dualsense');
+    expect(dualsense).toContain('data-skin="dualsense"');
+    expect(dualsense).toContain('data-control="misc1"');
+    expect(dualsense.match(/data-player="/g)).toHaveLength(5);
+    const ds4 = skinned('dualshock-4');
+    expect(ds4).toContain('data-skin="dualshock-4"');
+    expect(ds4).not.toContain('data-control="misc1"');
+    expect(ds4).not.toContain('data-player="');
+  });
+
+  it('draw each light bar, with the touchpad and its fingers, and no PS logo or word', () => {
+    for (const skin of SKINS) {
+      const svg = skinned(skin);
+      expect(svg).toContain('data-light');
+      expect(svg).toContain('data-fingers');
+      expect(svg).toContain('aria-hidden="true"');
+      // The PS button is plain: no label and no glyph, and nothing names Sony.
+      expect(svg).not.toMatch(/>PS</);
+      expect(svg).not.toMatch(/SHARE|OPTIONS|Sony|PlayStation/i);
+      const guide = svg.slice(svg.indexOf('data-control="guide"'));
+      expect(guide.slice(0, guide.indexOf('</g>'))).not.toMatch(/glyph|label/);
     }
   });
 

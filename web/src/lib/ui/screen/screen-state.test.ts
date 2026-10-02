@@ -240,8 +240,39 @@ describe('Screen, choosing a controller', () => {
   });
 });
 
+/** A list with the DualShock 4, whose second ids the Tarantula Pro's PS4 mode copies. */
+function ds4Models(): ModelList {
+  return new ModelList({
+    format: 1,
+    sources: {},
+    makers: {},
+    ids: { '054c:09cc': { family: 'ps4', copied: true } },
+    hints: [],
+    generic: ['Wireless Controller'],
+    prefixes: [],
+    models: {
+      'sony-dualshock-4': {
+        brand: 'Sony',
+        name: 'DualShock 4',
+        layout: 'pad',
+        labels: 'playstation',
+        family: 'ps4',
+        ids: [{ id: '054c:09cc' }]
+      },
+      'gamesir-tarantula-pro': {
+        brand: 'GameSir',
+        name: 'Tarantula Pro',
+        layout: 'pad',
+        ids: [{ id: '054c:09cc', mode: 'ps4', copied: true }]
+      }
+    },
+    records: ''
+  });
+}
+
 describe('Screen, how a device is drawn', () => {
-  const sony = { key: '054c:09cc', vendor: 0x054c, product: 0x09cc };
+  // A DualShock 3, which is drawn as a pad with its vendor's labels, not as itself.
+  const sony = { key: '054c:0268', vendor: 0x054c, product: 0x0268 };
 
   it('draws a pad with its vendor’s labels until the player chooses', () => {
     const screen = new Screen();
@@ -300,6 +331,49 @@ describe('Screen, how a device is drawn', () => {
     expect(screen.models).toBeUndefined();
     expect(screen.modelsFailed).toBe(true);
     expect(screen.drawn(sony)).toEqual({ layout: 'pad', labels: 'playstation' });
+  });
+
+  it('draws a DualSense or a DualShock 4 as itself, whatever was chosen, until it is known as another pad', () => {
+    const dualsense = { key: '054c:0ce6', vendor: 0x054c, product: 0x0ce6 };
+    const ds4 = {
+      key: '054c:09cc',
+      vendor: 0x054c,
+      product: 0x09cc,
+      name: 'Wireless Controller'
+    };
+    const storage = memory();
+    const screen = new Screen();
+    // By their ids alone, before the models are read.
+    expect(screen.drawn(dualsense)).toEqual({
+      layout: 'pad',
+      labels: 'playstation',
+      skin: 'dualsense'
+    });
+    expect(screen.drawn(ds4)).toEqual({
+      layout: 'pad',
+      labels: 'playstation',
+      skin: 'dualshock-4'
+    });
+
+    // A layout chosen for its key waits, unused, while it is drawn as itself.
+    screen.setDrawn(ds4, { layout: 'arcade', labels: 'xbox' }, storage);
+    screen.models = ds4Models();
+    expect(screen.drawn(ds4)).toEqual({
+      layout: 'pad',
+      labels: 'playstation',
+      printed: 'ps4',
+      skin: 'dualshock-4'
+    });
+
+    // Answered as the Tarantula Pro: drawn as what it is, with the layout chosen for it.
+    screen.setAnswer(ds4, 'gamesir-tarantula-pro', storage);
+    expect(screen.drawn(ds4)).toEqual({ layout: 'arcade', labels: 'xbox', printed: 'ps4' });
+    // Answered "None of these", it is none of the pads its ids offered, the DualShock 4 included.
+    screen.setAnswer(ds4, NONE, storage);
+    expect(screen.drawn(ds4).skin).toBeUndefined();
+    // And asked again, it presents as a DualShock 4 once more.
+    screen.setAnswer(ds4, undefined, storage);
+    expect(screen.drawn(ds4).skin).toBe('dualshock-4');
   });
 
   it('remembers which pad a device is, per device key, apart from how it is drawn', () => {

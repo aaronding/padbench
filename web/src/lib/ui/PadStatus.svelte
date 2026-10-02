@@ -12,7 +12,14 @@
   import { getLocale } from '$lib/paraglide/runtime';
   import { getScreen } from './screen/screen-state.svelte';
 
-  let { controller, board = false }: { controller: Controller; board?: boolean } = $props();
+  // `at` places it on a drawing whose bottom edge between the grips sits elsewhere than a pad's,
+  // as a share of the drawing's height down from its top, as the DualSense's and the DualShock
+  // 4's own drawings do.
+  let {
+    controller,
+    board = false,
+    at
+  }: { controller: Controller; board?: boolean; at?: number } = $props();
 
   const busText: Record<Bus, (() => string) | undefined> = {
     usb: m.bus_usb,
@@ -44,7 +51,11 @@
 </script>
 
 {#if busText[bus] || battery}
-  <div class="pad-status" class:board>
+  <div
+    class="pad-status"
+    class:board
+    style:inset-block-start={at === undefined ? undefined : `${at * 100}%`}
+  >
     {#if busText[bus]}
       <span class="connection" data-connection={bus}>
         <svg viewBox="0 0 16 16" aria-hidden="true">

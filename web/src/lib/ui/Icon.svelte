@@ -22,6 +22,8 @@
     contrast: 'M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 1 0 0-13zM8 1.5v13M8 4h4M8 7h5.5M8 10h5M8 13h3',
     copy: 'M5.5 5.5h8v8h-8zM10.5 5.5v-3h-8v8h3',
     vibrate: 'M5 2.5h6v11H5zM2.5 5v6M13.5 5v6M1 6.5v3M15 6.5v3',
+    light: 'M2 10.5h12v3H2zM8 2v5M3.5 3.5l2 3M12.5 3.5l-2 3',
+    trigger: 'M5.5 1.5h4l3 5v8h-3v-5l-4-5zM1.5 8.5h3M1.5 11.5h3',
     bulb: 'M8 1.5 12.5 6 10 9.5v2H6v-2L3.5 6zM6.5 14.5h3',
     download: 'M8 1.5v8.5M4.5 6.5 8 10l3.5-3.5M2 11.5v3h12v-3',
     plus: 'M8 2.5v11M2.5 8h11',
