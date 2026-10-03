@@ -1775,6 +1775,67 @@ test('the motion test marks each command performed, beside the input history', a
   await expect(dialog).toContainText('0 of 12 performed');
 });
 
+test("the shoot 'em up test flies the plane with the d-pad or either stick, whichever moved last", async ({
+  page
+}) => {
+  await fakeGamepads(page);
+  await connectGamepad(page);
+  await expect(page.locator('.live-pad')).toBeVisible();
+  const act = (kind: 'press' | 'tilt', index: number, value: number, frames = 2) =>
+    page.evaluate(
+      async ([kind, index, value, frames]) => {
+        const pad = (window as unknown as Fakes).fakePad;
+        if (kind === 'press') pad.press(index as number, value === 1);
+        else pad.tilt(index as number, value as number);
+        for (let i = 0; i < (frames as number); i++) {
+          await new Promise((done) => requestAnimationFrame(done));
+        }
+      },
+      [kind, index, value, frames] as const
+    );
+
+  await page.getByRole('button', { name: 'Tests', exact: true }).click();
+  await page.getByRole('button', { name: "Shoot 'em up: dodging bullets" }).click();
+  const dialog = page.getByRole('dialog', { name: "Shoot 'em up test" });
+  const reading = (name: string) => dialog.locator(`[data-reading="${name}"] .value`);
+  const plane = dialog.locator('[data-plane]');
+  const planeAt = async () => {
+    const [x, y] = ((await plane.getAttribute('transform')) ?? '').match(/[\d.]+/g)!.map(Number);
+    return { x, y };
+  };
+  await expect(plane).toBeVisible();
+  await expect(dialog).toContainText('Move to begin');
+  await expect(reading('steering')).toHaveText('Not yet');
+  await expect(reading('diagonals')).toHaveText('0 of 4');
+
+  // Up and left on the d-pad together: a diagonal, and the plane flies up and to the left.
+  const start = await planeAt();
+  await act('press', 12, 1, 0);
+  await act('press', 14, 1, 10);
+  await act('press', 12, 0, 0);
+  await act('press', 14, 0);
+  await expect(reading('steering')).toHaveText('D-pad');
+  await expect(reading('diagonals')).toHaveText('1 of 4');
+  await expect(dialog.locator('[data-reading="diagonals"] .about')).toContainText('↗ ↙ ↘');
+  await expect(dialog).not.toContainText('Move to begin');
+  const moved = await planeAt();
+  expect(moved.x).toBeLessThan(start.x);
+  expect(moved.y).toBeLessThan(start.y);
+
+  // The left stick pushed takes over, and then the right.
+  await act('tilt', 0, 1);
+  await expect(reading('steering')).toHaveText('Left stick');
+  await act('tilt', 0, 0);
+  await act('tilt', 2, 1);
+  await expect(reading('steering')).toHaveText('Right stick');
+  await act('tilt', 2, 0);
+  await expect(reading('angles')).toHaveText('Left 1 of 72 · right 1 of 72');
+  await expect(reading('dead-zone')).toContainText('Left');
+  await expect(dialog).toContainText(
+    'a quick roll across a diagonal can fall between two readings'
+  );
+});
+
 test("the Timing tab asks the engine for a pad's full stream, and shows the time between reports", async ({
   page
 }) => {

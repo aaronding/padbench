@@ -2,8 +2,8 @@
   The keyboard's test area in a browser (docs/plan.md, Keyboard source): keys are read in it, only
   there and only while it has focus, so the page's own keyboard navigation keeps working (Escape
   leaves it). In the keyboard's Controller tab, under what it is, or while the SOCD check runs,
-  beside its steps instead, and while the motion test watches the keyboard, in its dialog, so each
-  is played where it is read: one area at a time.
+  beside its steps instead, and while the motion or shoot 'em up test watches the keyboard, in its
+  dialog, so each is played where it is read: one area at a time.
 -->
 <script lang="ts">
   import { getKeyboard } from '$lib/input/keyboard';
