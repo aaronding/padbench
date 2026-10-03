@@ -1,9 +1,10 @@
 // The 3D pad's shape and how it is seen (docs/plan.md, Tiles and Details panel): a pad's outline
-// given thickness, turned by the controller's pitch, roll and yaw, and seen from where the player
-// sits, looking down at it on a table. The outline and the controls' places follow the label
+// given thickness, turned as the controller is (model/orientation.ts), and seen from where the
+// player sits, looking down at it on a table. The outline and the controls' places follow the label
 // set's drawing: an Xbox, PlayStation or Nintendo pad.
 
 import type { LabelSet } from '$lib/model/controls';
+import type { Vector } from '$lib/model/orientation';
 
 /** A point on the pad: x to the right, y away from the player, z up out of its face. */
 export type Point3 = [x: number, y: number, z: number];
@@ -96,27 +97,17 @@ export function outlineOf(set: LabelSet): [number, number][] {
   return [...right, ...left].map(([x, y]) => onPad(x, y));
 }
 
-/** How far the pad is shown tilted, in degrees, either way: past this the view flips. */
-const MOST = 80;
 /** The view: the pad on a table, seen from above at this angle, in degrees. */
 const VIEW = 56;
 
-/** Turns points by the pad's pitch, roll and yaw, in degrees, as tilt() and the gyroscope give
- * them (model/motion.ts): a positive pitch lifts the far edge and a positive roll the right
- * side, as when gravity is read along them. Then into the view, where z is towards the viewer. */
-export function turner(pitch: number, roll: number, yaw: number): (p: Point3) => Point3 {
+/** Turns points as the pad is turned, `rotate` taking a vector from the pad's own axes to the
+ * world's (model/orientation.ts), whatever way up that leaves it. Then into the view, where z is
+ * towards the viewer. */
+export function turner(rotate: (v: Vector) => Vector): (p: Point3) => Point3 {
   const rad = Math.PI / 180;
-  const clamp = (v: number) => Math.max(-MOST, Math.min(MOST, v));
-  const [cp, sp] = [Math.cos(clamp(pitch) * rad), Math.sin(clamp(pitch) * rad)];
-  const [cr, sr] = [Math.cos(clamp(roll) * rad), Math.sin(clamp(roll) * rad)];
-  const [cy, sy] = [Math.cos(yaw * rad), Math.sin(yaw * rad)];
   const [cv, sv] = [Math.cos(VIEW * rad), Math.sin(VIEW * rad)];
-  return ([x, y, z]) => {
-    let a = x * cy - y * sy;
-    let b = x * sy + y * cy;
-    let c = z;
-    [a, c] = [a * cr - c * sr, a * sr + c * cr];
-    [b, c] = [b * cp - c * sp, b * sp + c * cp];
+  return (p) => {
+    const [a, b, c] = fromSensor(rotate(toSensor(p)));
     return [a, b * cv + c * sv, -b * sv + c * cv];
   };
 }
@@ -131,6 +122,11 @@ export function faceUp(turn: (p: Point3) => Point3): boolean {
  * player, z up out of the face). */
 export function fromSensor([x, y, z]: readonly number[]): Point3 {
   return [x, -z, y];
+}
+
+/** A point in the drawing's model as a vector in the pad's own axes, as fromSensor turned back. */
+function toSensor([x, y, z]: Point3): Vector {
+  return [x, z, -y];
 }
 
 /** How long the accelerometer's arrow is for each g, in the pad's half-widths. */

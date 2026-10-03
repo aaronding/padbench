@@ -3,9 +3,9 @@
 // each made, from a press to a release both seen; chatter, a control released and pressed again
 // within 10 ms, faster than a finger can, where the source reads often enough to see one; how far
 // each stick reached in each direction, and where it rests once let go, and so its drift
-// (rest.ts); the lowest and highest each axis reached; and the pad's turn about its vertical axis,
-// from its gyroscope. Plain data, fed every press and every row, outside reactivity: the
-// controller says when something the tiles show has changed.
+// (rest.ts); and the lowest and highest each axis reached. How the pad is turned in space is
+// orientation.ts's. Plain data, fed every press and every row, outside reactivity: the controller
+// says when something the tiles show has changed.
 
 import type { Capabilities, Micros } from '$lib/input/contract';
 import { RestTrace, type RestMeasure } from './rest';
@@ -122,14 +122,11 @@ export class PadStats {
   /** The lowest and highest each axis reached, normalised, by the axis's index. */
   low: number[] = [];
   high: number[] = [];
-  /** The pad's turn about its vertical axis, in degrees, added up from the gyroscope. */
-  yaw = 0;
 
   /** When each control was last released, and when each held now was pressed, where that press
    * was seen. */
   readonly #released = new Map<string, Micros>();
   readonly #pressedAt = new Map<string, Micros>();
-  #motionAt: Micros | undefined;
 
   /** Takes a press, and returns the bounce it makes, if any. */
   press(control: string, t: Micros): Bounce | undefined {
@@ -171,20 +168,6 @@ export class PadStats {
       if (!(v >= (this.low[i] ?? Infinity))) this.low[i] = v;
       if (!(v <= (this.high[i] ?? -Infinity))) this.high[i] = v;
     }
-  }
-
-  /** Takes a gyroscope reading about the vertical axis, in degrees a second, at `t`. A gap of
-   * more than a second is not added across, since the pad may have turned unseen. */
-  turn(degreesPerSecond: number, t: Micros): void {
-    const last = this.#motionAt;
-    this.#motionAt = t;
-    if (last === undefined || t <= last || t - last > 1_000_000) return;
-    this.yaw += (degreesPerSecond * (t - last)) / 1_000_000;
-  }
-
-  /** Sets the turn back to 0, facing where the pad faces now. */
-  recentre(): void {
-    this.yaw = 0;
   }
 
   /** Forgets the presses, their shortest and chatter, for "Reset counts". */

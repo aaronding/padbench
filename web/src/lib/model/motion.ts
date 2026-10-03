@@ -1,22 +1,11 @@
-// A pad's tilt from its accelerometer (docs/plan.md, Tiles): at rest it measures gravity alone,
-// so which way gravity points in the pad's own axes says how the pad is tilted. The axes are the
-// DualSense's: x across the pad to the right, y up out of its face while it lies flat, z towards
-// the player. Pitch is the nose lifting away from the player, roll the right grip dipping. Yaw,
-// the turn about gravity, cannot be told from gravity; the gyroscope adds it up (stats.ts).
+// A pad's motion sensors in their units (docs/plan.md, Engine messages and Details panel), in
+// the DualSense's axes: x across the pad to the right, y up out of its face while it lies flat, z
+// towards the player. How the pad is turned is orientation.ts's.
 
 import type { DeviceInfo } from '$lib/input/contract';
 
 /** A raw 16-bit motion value's share of the sensor's full scale. */
 export const FULL_SCALE = 32768;
-
-/** Pitch and roll, in degrees, from an accelerometer reading in g. */
-export function tilt(ax: number, ay: number, az: number): { pitch: number; roll: number } {
-  const degrees = 180 / Math.PI;
-  return {
-    pitch: Math.atan2(-az, Math.hypot(ax, ay)) * degrees,
-    roll: Math.atan2(ax, Math.hypot(ay, az)) * degrees
-  };
-}
 
 /** A motion row's values in their units: the gyroscope in degrees a second, the accelerometer in
  * g, from the sensors' nominal full scale. */

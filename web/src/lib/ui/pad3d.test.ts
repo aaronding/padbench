@@ -19,16 +19,21 @@ describe('the 3D pad', () => {
   });
 
   it('shows a flat pad face up, and its far edge above its near one', () => {
-    const turn = turner(0, 0, 0);
+    const turn = turner((v) => v);
     expect(faceUp(turn)).toBe(true);
     expect(turn([0, 1, 0])[1]).toBeGreaterThan(turn([0, -1, 0])[1]);
   });
 
-  it('lifts the right side with a positive roll, as gravity read along it does, and turns with yaw', () => {
-    const rolled = turner(0, 30, 0);
+  it('turns the drawing as the pad turns about its own axes, whatever way up', () => {
+    // Its right grip rolled up 30°, about the axis towards the player: the right side rises.
+    const [c, s] = [Math.cos(Math.PI / 6), Math.sin(Math.PI / 6)];
+    const rolled = turner(([x, y, z]) => [x * c - y * s, x * s + y * c, z]);
     expect(rolled([1, 0, 0])[2]).toBeGreaterThan(0);
-    const turned = turner(0, 0, 180);
+    // Turned half round about gravity: its right side is on the left.
+    const turned = turner(([x, y, z]) => [-x, y, -z]);
     expect(turned([1, 0, 0])[0]).toBeCloseTo(-1);
+    // Upside down, rolled half round: its face is away from the viewer.
+    expect(faceUp(turner(([x, y, z]) => [-x, -y, z]))).toBe(false);
   });
 
   it('points the accelerometer arrow down at rest, and stretches it as the pad is pushed', () => {

@@ -32,6 +32,10 @@ interface FakeEngine {
   still(count: number, stepUs: number): void;
   /** Sends a touch row's and a motion row's values, now, and a battery reading. */
   extras(touch: number[], motion: number[], level: number, status: string): void;
+  /** Sends `seconds` of a pad lying as a motion row's values say, a row every 4 ms with the
+   * sensors' clock moving on at 3 MHz, as a DualSense reports over USB, in one batch: from now,
+   * so the rows sent after it come later still. */
+  lie(motion: number[], seconds: number): void;
   /** Sends the left stick round its edge once, a row every 2 ms, in one batch. */
   circle(): void;
   /** Presses A, lets it go, and presses it again 3 ms later: a bounce. Then lets it go. */
@@ -192,6 +196,9 @@ async function fakeEngine(page: Page, declaration = xinputDevice()): Promise<voi
      * engine's do. */
     let lastRow = 0;
     const rowTime = () => (lastRow = Math.max(engineNow(), lastRow + 1));
+    /** The same for the touch, motion and battery rows. */
+    let lastExtra = 0;
+    const extraTime = () => (lastExtra = Math.max(engineNow(), lastExtra + 1));
     // Every attach resets the pad to thinned, as the engine does.
     let stream = 'thinned';
     const asked: string[] = [];
@@ -314,7 +321,7 @@ async function fakeEngine(page: Page, declaration = xinputDevice()): Promise<voi
         changes += b.length;
       },
       extras(touch, motion, level, status) {
-        const t = engineNow();
+        const t = extraTime();
         const p = { t, level, status };
         send({
           type: 'batch',
@@ -326,6 +333,16 @@ async function fakeEngine(page: Page, declaration = xinputDevice()): Promise<voi
           m: [[t, ...motion]],
           p
         });
+      },
+      lie(motion, seconds) {
+        const start = extraTime();
+        const m = Array.from({ length: Math.round((seconds * 1_000_000) / 4000) }, (_, i) => [
+          start + i * 4000,
+          ...motion.slice(0, 6),
+          (motion[6] + i * 12_000) % 2 ** 32
+        ]);
+        lastExtra = m[m.length - 1][0];
+        send({ type: 'batch', id: 1, n: changes, b: [], a: [], m });
       }
     };
   }, declaration);
@@ -1554,7 +1571,8 @@ test('the Motion tile tilts with a DualSense read by the engine, and says why it
   await page.goto('/');
   const tile = page.locator('[data-tile="motion"]');
   await expect(tile).toContainText('Pitch');
-  // Lying flat: gravity straight down its y.
+  // Laid flat, gravity straight down its y, from where the capture held it: gravity pulls the
+  // tilt back true within a second or two of lying still. Its gyroscope drifts a little.
   await page.evaluate(() =>
     (window as unknown as Fakes).fakeEngine.extras(
       [-1, 0, 0, -1, 0, 0],
@@ -1562,6 +1580,9 @@ test('the Motion tile tilts with a DualSense read by the engine, and says why it
       9,
       'full'
     )
+  );
+  await page.evaluate(() =>
+    (window as unknown as Fakes).fakeEngine.lie([8, -16, 4, 0, 8192, 0, 12_001], 3)
   );
   await expect(tile).toContainText(/Pitch\s*0\.0°\s*Roll\s*0\.0°/);
   const inked = (selector: string) =>
@@ -1585,9 +1606,13 @@ test('the Motion tile tilts with a DualSense read by the engine, and says why it
   }
   await expect(angles).toContainText(/Pitch\s*0\.0°/);
 
-  // A larger 3D pad in the Motion tab, drawn too.
+  // A larger 3D pad in the Motion tab, drawn too, and the gyroscope's drift, measured while the
+  // pad lay still: 8, -16 and 4 raw units.
   await tile.getByRole('button', { name: 'Motion' }).click();
   await expect.poll(() => inked('#details-tab [data-pad3d]')).toBeGreaterThan(2000);
+  await expect(page.locator('[data-gyro-drift]')).toHaveText(
+    'At rest it reads X 0.49, Y -0.98, Z 0.24 °/s: its drift, which the turning pad leaves out.'
+  );
 
   // What the sensors read: the traces draw, and the gyroscope's range grows as the pad turns fast.
   const traces = page.locator('[data-motion-traces]');

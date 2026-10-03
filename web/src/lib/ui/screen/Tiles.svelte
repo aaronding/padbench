@@ -20,7 +20,7 @@
   import { getControllers } from '$lib/input/controllers.svelte';
   import { getWebHid } from '$lib/input/webhid';
   import { deviceLabel } from '$lib/model/labels';
-  import { hasNoMotion, motionUnits, tilt } from '$lib/model/motion';
+  import { hasNoMotion } from '$lib/model/motion';
   import { countsChatter } from '$lib/model/stats';
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale } from '$lib/paraglide/runtime';
@@ -77,11 +77,9 @@
   const featured = $derived(offered || info.source === 'webhid');
 
   const motion = $derived.by(() => {
-    const values = controller.motion;
-    if (info.motion && values) {
-      const { accel } = motionUnits(values, info.motion.gyroRange, info.motion.accelRange);
-      const { pitch, roll } = tilt(...accel);
-      return { kind: 'read' as const, pitch, roll, yaw: controller.stats.yaw };
+    // Read again as each motion row moves the pad on.
+    if (info.motion && controller.motion) {
+      return { kind: 'read' as const, ...controller.orientation.angles() };
     }
     return { kind: hasNoMotion(info) ? ('none' as const) : ('unread' as const) };
   });

@@ -129,17 +129,6 @@ describe('PadStats, axes and motion', () => {
     expect(stats.low).toEqual([-0.8, 0.2]);
     expect(stats.high).toEqual([0, 0.5]);
   });
-
-  it('adds up the turn from the gyroscope, and not across a long gap', () => {
-    const stats = new PadStats();
-    stats.turn(90, 0);
-    stats.turn(90, 500_000);
-    expect(stats.yaw).toBeCloseTo(45);
-    stats.turn(90, 5_000_000);
-    expect(stats.yaw).toBeCloseTo(45);
-    stats.recentre();
-    expect(stats.yaw).toBe(0);
-  });
 });
 
 describe('countsChatter', () => {
