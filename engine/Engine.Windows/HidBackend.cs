@@ -26,6 +26,12 @@ namespace Engine.Windows;
 /// A pad is written to through its reader, to rumble it and set its lights and triggers: the
 /// reader stays the same while the pad is declared again under new ids, and opens a second handle
 /// to the pad, for writing, on its first write (see <see cref="Writer"/>).
+///
+/// A model that sends its full report only once a host has shaken hands with it, as the Switch Pro
+/// Controller does, is shaken hands with as it opens (see <see cref="SwitchProHandshake"/>): every
+/// report goes to the handshake until it ends, on the session's thread, which hands the pad's writer
+/// each report the handshake asks for; the pad is declared on its first report after, its sticks
+/// by the calibration the handshake read. See docs/plan.md, Nintendo's handshake.
 /// </summary>
 public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
 {
@@ -55,7 +61,10 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
     {
         ArgumentNullException.ThrowIfNull(sink);
         _wake = wake;
-        sink.Log(LogLevel.Info, "Reading HID pads the engine decodes: the DualSense and the DualShock 4.", standing: true);
+        sink.Log(
+            LogLevel.Info,
+            "Reading HID pads the engine decodes: the DualSense, the DualShock 4 and the Switch Pro Controller.",
+            standing: true);
     }
 
     public void Poll(IBackendSink sink)
@@ -75,8 +84,24 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
             bool isGone = reader.Gone;
             while (reader.Reports.TryDequeue(out Report report))
             {
+                // While its handshake runs, every report is its; after, a report may ask it to write
+                // again.
+                if (reader.Handshake is { Done: false } handshake)
+                {
+                    reader.Heard = true;
+                    handshake.Take(report.T, report.Id, report.Data);
+                    Shake(sink, reader);
+                    continue;
+                }
+
                 reader.Pad.Take(sink, report.T, report.Id, report.Data);
+                if (reader.Handshake?.Watch(report.T, report.Id, report.Data) is { } again)
+                {
+                    reader.Send(again);
+                }
             }
+
+            Shake(sink, reader);
 
             if (isGone)
             {
@@ -94,6 +119,16 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
         {
             _readers.Remove(path);
             sink.Log(LogLevel.Info, "A HID pad was unplugged or turned off.");
+        }
+    }
+
+    /// <summary>Takes a pad's handshake as far as it goes now, and logs one the pad answered
+    /// nothing of as it ends.</summary>
+    private void Shake(IBackendSink sink, Reader reader)
+    {
+        if (reader.Shake(clock.Now) && !reader.Heard)
+        {
+            sink.Log(LogLevel.Info, $"{reader.Name ?? "A HID pad"} answered nothing of its handshake, so it shows once it reports.");
         }
     }
 
@@ -219,6 +254,7 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
                     },
                 ],
             };
+            var pad = new HidPad(model, name, description);
             return new Reader(
                 path,
                 device,
@@ -226,8 +262,9 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
                 caps.OutputReportByteLength,
                 caps.FeatureReportByteLength,
                 name,
-                new HidPad(model, name, description),
-                model.Output);
+                pad,
+                model.Output,
+                model.Handshake?.Invoke(pad.Bus, caps.OutputReportByteLength - 1));
         }
         finally
         {
@@ -338,8 +375,9 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
     /// <summary>One report as read: when, its id, and the bytes after the id.</summary>
     private readonly record struct Report(long T, byte Id, byte[] Data);
 
-    /// <summary>One open pad, the thread that reads it, and from its first write the writer that
-    /// writes to it. All but the reading runs on the session's thread.</summary>
+    /// <summary>One open pad, the thread that reads it, its handshake where its model has one, and
+    /// from its first write the writer that writes to it. All but the reading runs on the
+    /// session's thread.</summary>
     private sealed class Reader(
         string path,
         SafeFileHandle device,
@@ -348,11 +386,13 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
         int featureLength,
         string? name,
         HidPad pad,
-        IOutputReport? output) : IPadOutput, IDisposable
+        IOutputReport? output,
+        IHandshake? handshake) : IPadOutput, IDisposable
     {
         private volatile bool _stopping;
         private volatile bool _gone;
         private Writer? _writer;
+        private bool _shaken;
 
         public HidPad Pad { get; } = pad;
 
@@ -366,6 +406,71 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
         public int OutputLength { get; } = outputLength;
 
         public ConcurrentQueue<Report> Reports { get; } = new();
+
+        /// <summary>The pad's handshake, where its model has one.</summary>
+        public IHandshake? Handshake { get; } = handshake;
+
+        /// <summary>Whether the pad sent anything while its handshake ran.</summary>
+        public bool Heard { get; set; }
+
+        /// <summary>
+        /// Takes the pad's handshake as far as it goes at <paramref name="t"/>: hands the writer
+        /// each report it asks for, and once it is done, declares the pad's sticks by the
+        /// calibration it read. Returns true the one time it ends.
+        /// </summary>
+        public bool Shake(long t)
+        {
+            if (Handshake is null || _shaken)
+            {
+                return false;
+            }
+
+            while (!Handshake.Done)
+            {
+                HandshakeStep step = Handshake.Advance(t);
+                if (step.Write is { } write)
+                {
+                    Send(write);
+                }
+                else if (step.Wake is not null)
+                {
+                    return false;
+                }
+                else
+                {
+                    break;
+                }
+            }
+
+            _shaken = true;
+            if (Handshake.Sticks is { } sticks)
+            {
+                Pad.Calibrate(sticks);
+            }
+
+            return true;
+        }
+
+        /// <summary>Hands the writer a report a handshake asks for, at the length Windows gives the
+        /// pad's output reports, opening the writer on the first.</summary>
+        public void Send(HandshakeWrite write)
+        {
+            if (_stopping)
+            {
+                return;
+            }
+
+            _writer ??= Writer.Open(path, Output, Pad.Bus, OutputLength, featureLength);
+            if (_writer is null)
+            {
+                return;
+            }
+
+            byte[] report = new byte[OutputLength];
+            report[0] = write.Id;
+            write.Data.AsSpan(0, Math.Min(write.Data.Length, OutputLength - 1)).CopyTo(report.AsSpan(1));
+            _writer.Send(report);
+        }
 
         /// <summary>The read failed: the pad was unplugged or turned off. Set after its last
         /// report is queued.</summary>
@@ -522,11 +627,11 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
 
     /// <summary>
     /// Writes to one pad through a second handle to it, opened for writing only and shared, as the
-    /// reader's is. A thread of its own reads the model's feature report once, then writes what the
-    /// pad's <see cref="OutputWrites"/> gives it each time it is asked, so the session never waits
-    /// on a write, and a pad slower than the writes sent to it skips to what was set last. Every
-    /// report is written at the length Windows gives the pad's output reports, as it asks, padded
-    /// with zeros.
+    /// reader's is. A thread of its own reads the model's feature report once, then writes each
+    /// report a handshake handed it, in order, and what the pad's <see cref="OutputWrites"/> gives
+    /// it each time it is asked, so the session never waits on a write, and a pad slower than the
+    /// writes sent to it skips to what was set last. Every report is written at the length Windows
+    /// gives the pad's output reports, as it asks, padded with zeros.
     /// </summary>
     private sealed class Writer : IDisposable
     {
@@ -535,7 +640,8 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
         private const int FlushTimeoutMs = 500;
 
         private readonly SafeFileHandle _device;
-        private readonly OutputWrites _writes;
+        private readonly OutputWrites? _writes;
+        private readonly ConcurrentQueue<byte[]> _handed = new();
         private readonly Bus _bus;
         private readonly int _outputLength;
         private readonly int _featureLength;
@@ -544,10 +650,10 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
         private readonly Thread _thread;
         private bool _stopping;
 
-        private Writer(SafeFileHandle device, IOutputReport output, Bus bus, int outputLength, int featureLength)
+        private Writer(SafeFileHandle device, IOutputReport? output, Bus bus, int outputLength, int featureLength)
         {
             _device = device;
-            _writes = new OutputWrites(output);
+            _writes = output is null ? null : new OutputWrites(output);
             _bus = bus;
             _outputLength = outputLength;
             _featureLength = featureLength;
@@ -558,7 +664,7 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
         /// <summary>Opens the pad at <paramref name="path"/> for writing and starts the thread, or
         /// returns null when the pad will not open, as when another program holds it
         /// exclusively.</summary>
-        public static Writer? Open(string path, IOutputReport output, Bus bus, int outputLength, int featureLength)
+        public static Writer? Open(string path, IOutputReport? output, Bus bus, int outputLength, int featureLength)
         {
             SafeFileHandle device = HidNative.CreateFile(
                 path,
@@ -581,7 +687,7 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
         /// <paramref name="parts"/> (see <see cref="OutputWrites.Want"/>).</summary>
         public void Want(OutputParts parts, Action<OutputState> change)
         {
-            _writes.Want(parts, change);
+            _writes?.Want(parts, change);
             _asked.Set();
         }
 
@@ -589,7 +695,15 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
         /// off (see <see cref="OutputWrites.PutBack"/>).</summary>
         public void PutBack()
         {
-            _writes.PutBack();
+            _writes?.PutBack();
+            _asked.Set();
+        }
+
+        /// <summary>Writes a whole report, its id first, at the length Windows gives the pad's
+        /// output reports, after any handed before it.</summary>
+        public void Send(byte[] report)
+        {
+            _handed.Enqueue(report);
             _asked.Set();
         }
 
@@ -626,13 +740,21 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
                             stopping = _stopping;
                         }
 
-                        IReadOnlyList<OutputParts> reports = _writes.Take(out OutputState state);
-                        foreach (OutputParts parts in reports)
+                        bool handed = false;
+                        while (_handed.TryDequeue(out byte[]? whole))
                         {
-                            Send(report, pointer, state, parts, feature, sequence++);
+                            Write(whole);
+                            handed = true;
                         }
 
-                        if (reports.Count > 0)
+                        OutputState? state = null;
+                        IReadOnlyList<OutputParts> reports = _writes is null ? [] : _writes.Take(out state);
+                        foreach (OutputParts parts in reports)
+                        {
+                            Send(report, pointer, state!, parts, feature, sequence++);
+                        }
+
+                        if (handed || reports.Count > 0)
                         {
                             continue;
                         }
@@ -658,15 +780,26 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
         private unsafe void Send(byte[] report, byte* pointer, OutputState state, OutputParts parts, byte[] feature, int sequence)
         {
             Array.Clear(report);
-            _writes.Output.Write(report, _bus, state, parts, feature, sequence);
+            _writes!.Output.Write(report, _bus, state, parts, feature, sequence);
             _ = HidNative.WriteFile(_device, pointer, report.Length, out _, 0);
+        }
+
+        /// <summary>Writes a report handed whole. A write that fails is not tried again, as
+        /// <see cref="Send(byte[], byte*, OutputState, OutputParts, byte[], int)"/>'s is
+        /// not.</summary>
+        private unsafe void Write(byte[] whole)
+        {
+            fixed (byte* pointer = whole)
+            {
+                _ = HidNative.WriteFile(_device, pointer, whole.Length, out _, 0);
+            }
         }
 
         /// <summary>The model's feature report as the pad gives it, its id first, or empty when
         /// the model has none or the read fails.</summary>
         private unsafe byte[] ReadFeature()
         {
-            if (_writes.Output.Feature is not byte id || _featureLength < 1)
+            if (_writes?.Output.Feature is not byte id || _featureLength < 1)
             {
                 return [];
             }

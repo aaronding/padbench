@@ -68,8 +68,9 @@ public sealed class ReportFormat
         [true, false, false, true],
     ];
 
-    private readonly Layout layout;
+    private readonly Layout? layout;
     private readonly bool sonyChecksum;
+    private readonly ReadControls? read;
 
     public ReportFormat(byte id, int length, Bus bus, Layout layout, int offset, bool sonyChecksum = false)
     {
@@ -99,6 +100,19 @@ public sealed class ReportFormat
                 Inverted = false,
             }),
         ];
+    }
+
+    /// <summary>A format whose controls are not a layout's, as a Switch Pro Controller's 12-bit
+    /// sticks are not: its declared buttons and axes, and how to read them from a report at least
+    /// <paramref name="length"/> bytes long.</summary>
+    public ReportFormat(byte id, int length, Bus bus, IReadOnlyList<ButtonInfo> buttons, IReadOnlyList<AxisInfo> axes, ReadControls read)
+    {
+        Id = id;
+        Length = length;
+        Bus = bus;
+        Buttons = buttons;
+        Axes = axes;
+        this.read = read;
     }
 
     /// <summary>The input report this format reads: its id, and its length in bytes after the
@@ -153,6 +167,11 @@ public sealed class ReportFormat
             return false;
         }
 
+        if (read is not null || layout is null)
+        {
+            return read?.Invoke(data, buttons, axes) ?? false;
+        }
+
         IReadOnlyList<(string Id, int Byte, int Bit)> bits = layout.Bits;
         for (int i = 0; i < bits.Count; i++)
         {
@@ -176,6 +195,53 @@ public sealed class ReportFormat
 
         return true;
     }
+}
+
+/// <summary>Reads a format's declared buttons and axes from a report the format's length
+/// allows, as <see cref="ReportFormat.Read"/> does; false for a damaged one.</summary>
+public delegate bool ReadControls(ReadOnlySpan<byte> data, Span<bool> buttons, Span<long> axes);
+
+/// <summary>A stick axis's calibration: its raw value at rest, and at its two ends.</summary>
+public readonly record struct AxisRange(long Min, long Center, long Max);
+
+/// <summary>A motion calibration's scales, by which each of a motion row's six values is
+/// multiplied, its biases left in.</summary>
+public sealed record MotionCalibration(IReadOnlyList<double> Scale);
+
+/// <summary>An output report a handshake writes: its id, and its bytes after the id.</summary>
+public sealed record HandshakeWrite(byte Id, byte[] Data);
+
+/// <summary>What a handshake does at a time: write a report, after which it is asked again at
+/// once, or wait until <see cref="Wake"/> and be asked again, unless a report comes first; neither
+/// once it is done.</summary>
+public readonly record struct HandshakeStep(HandshakeWrite? Write, long? Wake);
+
+/// <summary>
+/// A handshake with a pad, as a step machine its reader drives, as web/src/lib/input/hid/formats.ts
+/// has it for WebHID, so both take the same steps (see <see cref="SwitchProHandshake"/>). The
+/// reader gives it every input report while it runs, and asks it what to do.
+/// </summary>
+public interface IHandshake
+{
+    bool Done { get; }
+
+    /// <summary>Once done: each stick axis's range, as the pad's own calibration gives it or
+    /// failing that as a stick without one is taken.</summary>
+    IReadOnlyList<AxisRange>? Sticks { get; }
+
+    /// <summary>Once done: the motion sensors' calibration, where it is sound.</summary>
+    MotionCalibration? Motion { get; }
+
+    /// <summary>Takes an input report the pad sent at <paramref name="t"/>, in
+    /// microseconds.</summary>
+    void Take(long t, byte id, ReadOnlySpan<byte> data);
+
+    /// <summary>What to do at <paramref name="t"/>: the step it takes then.</summary>
+    HandshakeStep Advance(long t);
+
+    /// <summary>Once done, a report the pad sent at <paramref name="t"/> that asks for a write, as
+    /// motion turned off again does, and the report to write.</summary>
+    HandshakeWrite? Watch(long t, byte id, ReadOnlySpan<byte> data);
 }
 
 /// <summary>A controller model the engine decodes, by its USB ids, with every format it
@@ -205,6 +271,16 @@ public sealed record PadModel
     /// <summary>How the engine writes to its pads, to rumble them and set their lights and
     /// triggers, or null when it cannot.</summary>
     public IOutputReport? Output { get; init; }
+
+    /// <summary>For a model that sends its full report only once a host has shaken hands with it,
+    /// as the Switch Pro Controller does: the handshake for a pad on a bus, whose output reports
+    /// are a length in bytes after their id, which the HID reader runs as it opens the
+    /// pad.</summary>
+    public Func<Bus, int, IHandshake>? Handshake { get; init; }
+
+    /// <summary>The model with its sticks declared by a pad's own calibration, which its handshake
+    /// read: each stick axis's range, in the order the model declares them.</summary>
+    public Func<IReadOnlyList<AxisRange>, PadModel>? Calibrate { get; init; }
 
     /// <summary>
     /// The format a report of <paramref name="id"/> and <paramref name="length"/> bytes is in. On
