@@ -141,17 +141,29 @@ public sealed class DualSenseTests
     }
 
     [TestMethod]
-    public void UsbReadsTheBatteryStatusAsLinuxsDriverDoes()
+    public void UsbReadsTheBatteryStatusAndLevelAsLinuxsDriverDoes()
     {
-        static string Status(int bits)
+        static string Battery(int bits)
         {
             byte[] bytes = Body();
             bytes[52] = (byte)((bits << 4) | 5);
-            return Extras(DualSense.Usb, bytes)["battery"]!["status"]!.GetValue<string>();
+            JsonNode battery = Extras(DualSense.Usb, bytes)["battery"]!;
+            return $"{battery["status"]!.GetValue<string>()} {battery["level"]!.GetValue<long>()}";
         }
 
+        // Full is the most whatever the level bits say, and a fault, or a status Linux does not
+        // know, has no level.
         int[] bits = [0x0, 0x1, 0x2, 0xa, 0xb, 0xf, 0x3, 0xe];
-        Expect.Strings([.. bits.Select(Status)], "discharging", "charging", "full", "error", "error", "error", "unknown", "unknown");
+        Expect.Strings(
+            [.. bits.Select(Battery)],
+            "discharging 5",
+            "charging 5",
+            "full 10",
+            "error 0",
+            "error 0",
+            "error 0",
+            "unknown 0",
+            "unknown 0");
     }
 
     [TestMethod]
@@ -160,9 +172,9 @@ public sealed class DualSenseTests
         byte[] bytes = Body();
         new byte[] { 0x02, 0x10, 0x20, 0x03 }.CopyTo(bytes, 32); // finger 2 at 16, 50
         BinaryPrimitives.WriteInt16LittleEndian(bytes.AsSpan(23), 8192);
-        bytes[52] = 0x28;
+        bytes[52] = 0x08;
         Assert.AreEqual(
-            """{"touch":[2,16,50,0,0,0],"motion":[0,0,0,0,8192,0,0],"battery":{"level":8,"status":"full"}}""",
+            """{"touch":[2,16,50,0,0,0],"motion":[0,0,0,0,8192,0,0],"battery":{"level":8,"status":"discharging"}}""",
             Extras(DualSense.Bluetooth, BluetoothReport(bytes)).ToJsonString());
         IReportExtras extras = DualSense.Bluetooth.Extras!;
         Expect.Strings([extras.Touch!.Raw, extras.Motion!.Raw, extras.Battery!.Raw], "[33]-[40]", "[16]-[31]", "[53]");

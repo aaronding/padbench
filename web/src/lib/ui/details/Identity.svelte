@@ -15,6 +15,7 @@
   import { modelName } from '$lib/model/models';
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale } from '$lib/paraglide/runtime';
+  import { hasLevel, levelText } from '../battery';
   import { webHidOffered } from '../pad-source';
   import { familyName } from '../names';
   import { presentsAs } from '../pad/sony';
@@ -62,7 +63,9 @@
     const max = info.battery?.max;
     const state = controller.battery;
     if (!max || !state) return m.device_battery_unread();
-    const level = percent.format(Math.min(1, state.level / max));
+    if (state.status === 'error') return m.device_battery_fault();
+    if (!hasLevel(state)) return m.device_battery_unknown();
+    const level = levelText(state, max, percent);
     return state.status === 'charging' ? m.pad_battery_charging({ level }) : level;
   });
   /** Why Vibrate is not in the pad tools, asked again after each rumble, as they ask. */

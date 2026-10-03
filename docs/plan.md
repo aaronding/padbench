@@ -939,7 +939,9 @@ same TypeScript objects directly.
     a charging status change over minutes, so they are state rather than rows: the device line
     carries them, and a batch carries `p`, `{t, level, status}`, only when either changed since the
     batch before. The status is one of `discharging`, `charging`, `full`, `error` and `unknown`,
-    which the DualSense's and the DualShock 4's status bits map to as Linux reads them.
+    which the DualSense's and the DualShock 4's status bits map to as Linux reads them, the level
+    with it: a full battery is at its most, whatever its level bits say, as a DualSense's can say 9,
+    and a fault, or a status Linux does not know, is at 0.
   - **Capabilities:** `touch`, `motion` and `battery` each say `read` (the source reads it, and the
     device declares it), `after_switch` (the pad has it, but its current report does not carry it
     until the pad is switched to its full report, as a Bluetooth Sony pad in its reduced mode), or
@@ -1914,9 +1916,12 @@ names beside the pad's.
     no columns or panels: the stage is for one pad, read one way.
 - **Connection and battery,** together just below the pad's lower edge, like a phone's status bar
   (on a board, in its lower corner), wherever the source reports them: USB, Bluetooth or a dongle,
-  and the pad's own battery level and whether it is charging. The Gamepad API reports neither, so
-  through it nothing shows, unless a model record tells the connection from ids that differ by it,
-  as an Xbox pad's do over Bluetooth.
+  and the pad's own battery level and whether it is charging. A level is shown as the share of its
+  most it reaches, except the lowest, which is under the first step rather than empty: "<10%" for
+  a DualSense's 0, which means 0 to 9%. A battery reporting a fault, or a status padbench cannot
+  read, has no level to show, and the Controller tab says which. The Gamepad API reports neither,
+  so through it nothing shows, unless a model record tells the connection from ids that differ by
+  it, as an Xbox pad's do over Bluetooth.
 - **Notices,** at the foot of the stage, one at a time, the most important first: in the app,
   "Keyboard capture is on" (see Keyboard source), which stays as long as capture does, with the
   button that turns it off; how long the browser passed on no input from a pad shown while its tab
