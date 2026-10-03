@@ -1323,7 +1323,10 @@ DualSense read through WebHID sit side by side.
   messages); a raw report view; and writes, through the output report of each pad whose report
   padbench knows, the same bytes the engine writes (both are checked against
   `shared/fixtures/hid/`): rumble and the light bar on a DualSense and a DualShock 4 (see Light
-  test), and a DualSense's player lights and trigger effects (see Trigger test). It reads a
+  test), and a DualSense's player lights and trigger effects (see Trigger test). Windows gives
+  every output report of a Bluetooth Sony pad the length of the longest its descriptor declares,
+  so each is written at that length with its CRC-32 where the report's own length puts it and
+  zeros after, which is where the pad checks it and how the engine and SDL write it. It reads a
   DualSense's firmware version once, before its first rumble unless the switch to its full report
   read it already, to choose the older or the newer rumble, and stops a rumble it started when its
   time is up, when the pad goes, and when WebHID stops.

@@ -203,9 +203,13 @@ const bluetooth: ReportFormat = {
 //   and 0x02 at 41), as Linux does, over USB too.
 //
 // Over Bluetooth the body follows a sequence number in the high four bits of the first byte and
-// the tag 0x10, and the report ends in a CRC-32 over the seed 0xA2 and the rest. Writing it to a
-// Bluetooth DualSense in its reduced mode switches it to its full report until it is turned off.
+// the tag 0x10, and the report, 77 bytes after its id, ends in a CRC-32 over the seed 0xA2 and the
+// rest. Windows gives every output report the length of the longest the descriptor declares,
+// 0x39's, and the pad checks the checksum where 0x31's own length puts it, so it goes there, with
+// zeros after, as SDL writes it through hidapi. Writing it to a Bluetooth DualSense in its reduced
+// mode switches it to its full report until it is turned off.
 const OUTPUT_BODY = 47;
+const OUTPUT_BLUETOOTH = 77;
 const FIRMWARE_REPORT = 0x20;
 const NEWER_RUMBLE_FROM = 0x0224;
 
@@ -214,7 +218,8 @@ const DUALSENSE_OUTPUT: OutputFormat = {
   report(bus, state, parts, newer, seq, length) {
     const bluetooth = bus === 'bluetooth';
     const start = bluetooth ? 2 : 0;
-    if (length < start + OUTPUT_BODY + (bluetooth ? 4 : 0)) return undefined;
+    const size = bluetooth ? OUTPUT_BLUETOOTH : OUTPUT_BODY;
+    if (length < size) return undefined;
     const data = new Uint8Array(length);
     if (bluetooth) {
       data[0] = (seq & 0x0f) << 4;
@@ -245,7 +250,7 @@ const DUALSENSE_OUTPUT: OutputFormat = {
         body[41] = 0x02;
       }
     }
-    if (bluetooth) signOutput(0x31, data);
+    if (bluetooth) signOutput(0x31, data.subarray(0, size));
     return data;
   },
   sets: { light: true, players: true, triggers: true, setup: true },

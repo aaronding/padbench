@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { BATTERY_STATUSES, motionValues, touchValues } from '../contract';
 import { fromHex } from '../hex';
-import { INPUT_SEED, sonyCrc } from './crc32';
+import { INPUT_SEED, OUTPUT_SEED, sonyCrc } from './crc32';
 import { DUALSENSE_MODEL } from './dualsense';
 import { buildOutputs, type OutputFixture } from './fixtures';
 import { formatOf, type OutputState, type ReportFormat } from './formats';
@@ -325,5 +325,20 @@ describe("the DualSense's output report", () => {
     expect([data[0], data[1], data[38]]).toEqual([0, 0x04, 0]);
     expect([data[2], data[3], data[10]]).toEqual([0, 0, 0]);
     expect(output.sets).toEqual({ light: true, players: true, triggers: true, setup: true });
+  });
+
+  it('signs a Bluetooth report where its own 77 bytes end, at any length Windows gives', () => {
+    const state: OutputState = { light: [0, 255, 0] };
+    const own = output.report('bluetooth', state, ['light'], true, 3, 77)!;
+    const view = new DataView(own.buffer);
+    expect(view.getUint32(73, true)).toBe(sonyCrc(OUTPUT_SEED, 0x31, view, 73));
+    // 0x39's length, which Windows gives every output report of a Bluetooth DualSense: the same
+    // report, then zeros.
+    const padded = output.report('bluetooth', state, ['light'], true, 3, 546)!;
+    expect(padded).toHaveLength(546);
+    expect([...padded.subarray(0, 77)]).toEqual([...own]);
+    expect(padded.subarray(77).every((byte) => byte === 0)).toBe(true);
+    // Too short for the report and its checksum, nothing is written.
+    expect(output.report('bluetooth', state, ['light'], true, 3, 76)).toBeUndefined();
   });
 });

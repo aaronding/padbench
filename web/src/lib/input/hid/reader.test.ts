@@ -1068,6 +1068,40 @@ describe('HidReader, lights and triggers', () => {
     const [[id, bytes]] = pad.sent;
     expect([id, bytes.length, bytes[2]]).toEqual([0x31, 77, 0x08]);
   });
+
+  it('signs a Bluetooth DualSense’s writes where 0x31 ends, at the longer length Windows gives', async () => {
+    // As Windows gives a Bluetooth DualSense: each input report at 0x31's length, and each output
+    // report at 0x39's.
+    const pad = new FakeDevice(
+      0x054c,
+      0x0ce6,
+      'DualSense Wireless Controller',
+      withOutputs(
+        [
+          [0x01, 77],
+          [0x31, 77]
+        ],
+        [0x31, 0x32, 0x33, 0x34, 0x35, 0x36, 0x37, 0x38, 0x39].map((id) => [id, 546])
+      )
+    );
+    const reader = await started(pad);
+    const reduced = new Uint8Array(77);
+    reduced.set([128, 128, 128, 128, 0x08]);
+    pad.report(0x01, reduced, 1000);
+    pad.report(0x31, fullBluetooth(body()), 1004);
+    const [[, info]] = of('changed') as [string, DeviceInfo][];
+    expect(info.capabilities.light).toBe('write');
+    expect(await reader.setLights('webhid:0', { light: [0, 255, 0] })).toBe(true);
+    // The light bar's hand-over, then the light: each as long as Windows says, and signed where
+    // the pad checks it, with zeros after.
+    expect(pad.sent).toHaveLength(2);
+    for (const [id, bytes] of pad.sent) {
+      expect([id, bytes.length]).toEqual([0x31, 546]);
+      const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+      expect(view.getUint32(73, true)).toBe(sonyCrc(OUTPUT_SEED, 0x31, view, 73));
+      expect(bytes.subarray(77).every((byte) => byte === 0)).toBe(true);
+    }
+  });
 });
 
 describe('HidReader, switching and calibration', () => {
