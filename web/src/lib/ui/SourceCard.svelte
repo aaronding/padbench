@@ -5,7 +5,8 @@
   engine's HID reader in the app. A pad read through WebHID also has Forget in WebHID, after which
   it is read through the Gamepad API again where the browser lists it, and a Bluetooth Sony pad it
   reads in its reduced report has "Switch to its full report", after the Bluetooth Sony warning,
-  which says so when the pad did not switch. A pad read through the Gamepad API that padbench can
+  which says so when the pad did not switch. A pad played from a recording has neither, since
+  nothing is read from it or sent to it. A pad read through the Gamepad API that padbench can
   decode through WebHID gets Use WebHID, whose picker, where it opens, lists that pad's model
   alone. The picker opens only from a click, so the button asks for it before anything else.
 
@@ -135,7 +136,7 @@
     {#if info.source === 'webhid' && info.buttons.length === 0 && info.axes.length === 0}
       <p>{m.not_decoded()}</p>
     {/if}
-    {#if info.source === 'webhid'}
+    {#if info.source === 'webhid' && !info.recording}
       <button type="button" aria-describedby={describedBy} onclick={forget}>
         {m.webhid_stop()}
       </button>

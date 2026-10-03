@@ -35,10 +35,10 @@ export function hasWebHid(): boolean {
 }
 
 /** Whether a pad has a source to choose: one the Gamepad API reads that WebHID could too, which
- * an Xbox pad is not, or one WebHID reads that the Gamepad API reads as well. The keyboard and the
- * app's engine have none. */
+ * an Xbox pad is not, or one WebHID reads that the Gamepad API reads as well. The keyboard, the
+ * app's engine and a pad played from a recording have none. */
 export function sourceChoice(info: DeviceInfo, controllers: Controllers): boolean {
-  if (inApp()) return false;
+  if (inApp() || info.recording !== undefined) return false;
   if (info.source === 'webhid') {
     const controller = controllers.devices.find((c) => c.info.id === info.id);
     return controller !== undefined && controllers.linkOf(controller) !== undefined;
@@ -71,7 +71,8 @@ export function decodersOf(info: DeviceInfo, screen: Pick<Screen, 'recognise'>):
 
 /**
  * Whether a pad read through the Gamepad API could be measured through WebHID: one padbench can
- * decode, where WebHID runs. Its links choose WebHID on it, whether or not it is approved yet.
+ * decode, where WebHID runs, and not one played from a recording. Its links choose WebHID on it,
+ * whether or not it is approved yet.
  */
 export function webHidOffered(
   info: DeviceInfo,
@@ -79,6 +80,7 @@ export function webHidOffered(
   screen: Pick<Screen, 'recognise'>
 ): boolean {
   if (controllers.sources.webhid !== 'live' || info.source !== 'gamepad') return false;
+  if (info.recording !== undefined) return false;
   return decodersOf(info, screen).length > 0;
 }
 

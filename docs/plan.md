@@ -1279,8 +1279,10 @@ a report.
   the notice then keeps the recording, to save or discard. One pad at a time, and never a pad
   played back from a recording. The file is saved on the device, as a guided capture is, named
   `padbench-<source>-<date>-<time>.jsonl`. Each line is written as its call comes, in plain
-  TypeScript with no DOM access, so it can move to a worker if a measurement shows the main thread
-  needs it (see Performance).
+  TypeScript with no DOM access, so it could move to a worker (see Performance), and none is
+  needed: with the budget test's pad, at 1,000 reports a second, recorded while each tab was
+  judged, padbench's own work stayed as it was without, 2.7 to 3.0 ms a frame at best, with no
+  long task, and the recording grew by about 50 KB a second.
 - **Playing one back:** "Open recording", in the bottom bar and in a phone's More (see Status
   bar), opens the system's file picker, and the recorded source reads the chosen file in the page.
   Lines before the header's `t` play at once, so the pad starts as it was when the recording
@@ -3259,7 +3261,7 @@ contract and Engine messages.
       Input in the engine, with its safeguards; tested with the GP2040-CE board in its keyboard
       mode, whose 18 buttons all reach the tester in Chrome's test area and in the app, once
       mapped to the keys the board sends.
-- [ ] The recording format (see Recordings): the engine's lines after a header line (format
+- [x] The recording format (see Recordings): the engine's lines after a header line (format
       version, protocol, source kind), each device line carrying the pad's capabilities; one
       serializer, between the sources and what names their controls, for the browser sources and
       the engine alike, started by Record in the Debug tab; and the recorded source that plays a

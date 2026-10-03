@@ -427,7 +427,7 @@ const DPAD: Record<string, 'up' | 'down' | 'left' | 'right' | undefined> = {
 
 /** Two devices a source reports under one name, which only a number tells apart. */
 function sameName(a: DeviceInfo, b: DeviceInfo): boolean {
-  return a.source === b.source && a.name === b.name;
+  return a.source === b.source && a.name === b.name && a.recording === b.recording;
 }
 
 function heldButtons(info: DeviceInfo, state: DeviceState): boolean[] {
@@ -588,11 +588,15 @@ export class Controllers implements InputSink {
    * Gamepad API or WebHID, itself included: those with its vendor and product id. Where the Gamepad
    * API gives a pad no ids, as Chrome on a Mac gives none for the PlayStation pads it reads through
    * Apple's Game Controller framework, the name it reports stands in for them: WebHID's devices of
-   * that name, and the Gamepad API's other pads of that name with no ids. */
+   * that name, and the Gamepad API's other pads of that name with no ids. A pad played from a
+   * recording is never one of them, nor has any: it is never linked to a pad read now. */
   #sameIds(controller: Controller): { polled: Controller[]; hid: Controller[] } | undefined {
     const { info } = controller;
-    if (info.source !== 'gamepad' && info.source !== 'webhid') return undefined;
-    const ofSource = (kind: SourceKind) => this.devices.filter((c) => c.info.source === kind);
+    if ((info.source !== 'gamepad' && info.source !== 'webhid') || info.recording !== undefined) {
+      return undefined;
+    }
+    const ofSource = (kind: SourceKind) =>
+      this.devices.filter((c) => c.info.source === kind && c.info.recording === undefined);
     if (info.source === 'gamepad' && !hasIds(info)) {
       const name = nameKey(info);
       if (name === undefined) return undefined;

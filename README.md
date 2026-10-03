@@ -29,9 +29,10 @@ website it reads controllers through the browser's Gamepad API, and a keyboard a
 leverless boards in keyboard mode. In Chrome and Edge, each pad can also be read through WebHID once
 you approve it, report by report: its true report rate and its raw reports, with the DualSense
 decoded, touchpad, motion and battery included, other pads read through their report descriptors, and a pad read both ways shown once, its two
-readings compared in the Debug tab. In the Windows app, the same page is fed by the app's own
-engine, which reads XInput controllers natively, the DualSense report by report through HID, and the
-keyboard even while a game has focus. The tester is ported from the gamepad test page of
+readings compared in the Debug tab, where any pad can also be recorded to a file, to play back later
+with Open recording, as the tests do to run without a controller. In the Windows app, the same page
+is fed by the app's own engine, which reads XInput controllers natively, the DualSense report by
+report through HID, and the keyboard even while a game has focus. The tester is ported from the gamepad test page of
 sf6-input-check, an earlier fighting-game tool by the same author (private for now).
 
 ## Running it

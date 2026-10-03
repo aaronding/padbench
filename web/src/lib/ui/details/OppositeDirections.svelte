@@ -33,8 +33,11 @@
     { pair: 'vertical', name: m.socd_vertical }
   ];
 
-  /** Whether the keyboard is read in this block's test area: in a browser, not in the app. */
-  const keys = $derived(controller.info.source === 'keyboard');
+  /** Whether the keyboard is read in this block's test area: in a browser, not in the app, and
+   * not where it plays from a recording, from which nothing is read. */
+  const keys = $derived(
+    controller.info.source === 'keyboard' && controller.info.recording === undefined
+  );
   let area: KeyboardArea | undefined = $state();
   let heading: HTMLElement | undefined = $state();
   let button: HTMLButtonElement | undefined = $state();

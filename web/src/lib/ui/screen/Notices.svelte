@@ -3,12 +3,17 @@
   important first:
     - in the app, "Keyboard capture is on", for as long as capture is, with the button that turns
       it off; nothing can hide it. Where the engine refused to start capture, a line says so;
+    - a recording being made, with the controller and how long it has run, and Stop and save; or
+      one that stopped by itself, because its controller went or it reached its limit, with Save
+      and Discard. Nothing can hide it;
+    - the recording open, whether it plays, has ended or stopped at a damaged line, with Close
+      recording; or a file refused as no recording PadBench can play, until its X dismisses it;
     - how long the browser passed on nothing from a pad shown while the page was hidden, or, in
       WebKit, its window not in front, so what was pressed then is not counted, until its X
       dismisses it;
     - a pad whose controls padbench reads but can only number, as a generic HID pad's are until
       its record, a capture or SDL_GameControllerDB names them, with the button that goes to the
-      guided capture, which names them;
+      guided capture, which names them, unless it plays from a recording, which has none;
     - a layout that may be drawn wrong: a pad nobody chose a drawing for, which padbench cannot
       place from its model, its ids, its name or its family, with the button that goes to the
       layout picker.
@@ -21,16 +26,73 @@
   import { getControllers } from '$lib/input/controllers.svelte';
   import type { Micros } from '$lib/input/contract';
   import { hasNumbered } from '$lib/input/control-map';
+  import { getRecorded } from '$lib/input/recorded.svelte';
+  import { getRecorder } from '$lib/input/recorder.svelte';
   import type { LabelSet } from '$lib/model/controls';
+  import { modelName } from '$lib/model/models';
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale } from '$lib/paraglide/runtime';
   import Icon from '../Icon.svelte';
   import { getKeyboardMode } from '../keyboard-mode.svelte';
+  import { nameOf } from '../names';
+  import { clock, saveRecording } from '../recording';
   import { getScreen, type Notice } from './screen-state.svelte';
 
   const controllers = getControllers();
   const screen = getScreen();
   const mode = getKeyboardMode();
+  const recorder = getRecorder();
+  const recorded = getRecorded();
+
+  /** The recording being made, and the controller it records, by the name the stage gives it. */
+  const recording = $derived(recorder.recording);
+  const recordedPad = $derived.by(() => {
+    const controller = controllers.devices.find((c) => c.info.id === recording?.device);
+    if (!controller) return '';
+    const model = screen.recognise(controller.info).model;
+    return model ? modelName(model) : nameOf(controller, controllers);
+  });
+  /** Page time in milliseconds, moved on each second while a recording is made, for how long it
+   * has run. */
+  let now = $state(0);
+  $effect(() => {
+    if (!recording || recording.stopped !== undefined) return;
+    now = performance.now();
+    const timer = setInterval(() => (now = performance.now()), 1000);
+    return () => clearInterval(timer);
+  });
+  const recordedFor = $derived(
+    recording
+      ? clock(((recording.stopped ?? Math.max(now, recording.started)) - recording.started) * 1000)
+      : ''
+  );
+
+  /** Stops the recording being made, and saves it from the click, as a download must be. */
+  function stopAndSave(): void {
+    recorder.stop();
+    saveRecording(recorder);
+  }
+
+  /** What the notice says of the recording open, or the file refused. */
+  const playback = $derived.by(() => {
+    const open = recorded.playback;
+    if (!open) return '';
+    const file = open.name;
+    switch (open.state) {
+      case 'playing':
+        return m.playback_playing({ file });
+      case 'ended':
+        return m.playback_ended({ file });
+      case 'damaged':
+        return m.playback_damaged({ file, time: clock(open.atUs) });
+      case 'refused':
+        return {
+          not_recording: m.playback_not_recording,
+          newer_format: m.playback_newer_format,
+          other_protocol: m.playback_other_protocol
+        }[open.refusal]({ file });
+    }
+  });
 
   const labelSetName: Record<LabelSet, () => string> = {
     xbox: m.labels_xbox,
@@ -67,12 +129,14 @@
     );
   }
 
-  type Shown = 'capture' | 'failed' | 'hidden' | Notice;
+  type Shown = 'capture' | 'failed' | 'recording' | 'playback' | 'hidden' | Notice;
 
   const queue = $derived.by(() => {
     const shown: Shown[] = [];
     if (mode.inApp && mode.on) shown.push('capture');
     else if (mode.failed && !mode.on) shown.push('failed');
+    if (recording) shown.push('recording');
+    if (recorded.playback) shown.push('playback');
     if (hidden) shown.push('hidden');
     if (!chosen || screen.all) return shown;
     const { info } = chosen;
@@ -80,7 +144,8 @@
     // Only once the models are read, or failed to be, so a pad they place never shows it as the
     // page loads.
     const read = screen.models !== undefined || screen.modelsFailed;
-    const unnamed = read && info.hid !== undefined && !info.named && hasNumbered(info);
+    const unnamed =
+      read && info.hid !== undefined && !info.recording && !info.named && hasNumbered(info);
     if (unnamed && !screen.dismissed.includes('unnamed')) shown.push('unnamed');
     // A pad drawn as itself is no guess: a pad that only presents as one says so under its name,
     // with "Which pad is this?".
@@ -128,7 +193,10 @@
 {#if first}
   <div
     class="notice cut"
-    class:warn={first === 'capture' || first === 'failed' || first === 'hidden'}
+    class:warn={first === 'capture' ||
+      first === 'failed' ||
+      first === 'recording' ||
+      first === 'hidden'}
     role="status"
     data-notice={first}
   >
@@ -139,6 +207,42 @@
       </span>
     {:else if first === 'failed'}
       <p class="message">{m.keyboard_capture_failed()}</p>
+    {:else if first === 'recording' && recording}
+      {#if recording.stopped === undefined}
+        <p class="message">{m.recording_on({ name: recordedPad, time: recordedFor })}</p>
+        <span class="actions">
+          <button type="button" onclick={stopAndSave}>{m.recording_stop()}</button>
+        </span>
+      {:else}
+        <p class="message">
+          {(recording.ended === 'full' ? m.recording_full : m.recording_gone)({
+            time: recordedFor
+          })}
+        </p>
+        <span class="actions">
+          <button type="button" onclick={() => saveRecording(recorder)}>
+            {m.recording_save()}
+          </button>
+          <button type="button" onclick={() => recorder.discard()}>{m.recording_discard()}</button>
+        </span>
+      {/if}
+    {:else if first === 'playback' && recorded.playback}
+      <p class="message">{playback}</p>
+      {#if recorded.playback.state === 'refused'}
+        <button
+          type="button"
+          class="icon-button not-now"
+          aria-label={m.notice_dismiss()}
+          title={m.notice_dismiss()}
+          onclick={() => recorded.close()}
+        >
+          <Icon name="close" />
+        </button>
+      {:else}
+        <span class="actions">
+          <button type="button" onclick={() => recorded.close()}>{m.playback_close()}</button>
+        </span>
+      {/if}
     {:else if first === 'hidden' && hidden}
       <p class="message">
         {(hidden.cause === 'hidden' ? m.notice_hidden : m.notice_unfocused)({

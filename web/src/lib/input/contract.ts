@@ -277,6 +277,10 @@ export interface DeviceInfo {
   /** The keyboard read as a controller (see Keyboard below), from the browser's keyboard source
    * or the engine's. It has no name, ids or raw control names, and its key is `keyboard`. */
   keyboard?: true;
+  /** Played back by the recorded source from this recording, named by its file, rather than read
+   * now: `source` is the one it was recorded through. It takes no writes, is never linked to a pad
+   * read now, and has nothing of its source's own to set, such as the keyboard's map. */
+  recording?: string;
 }
 
 /**
@@ -601,10 +605,11 @@ export interface InputSink {
 /**
  * Every way of reading controllers implements this. Sources start in the root layout, after the
  * page mounts, never at a module's top level: pages are prerendered in Node. `stop` disconnects
- * every device the source still has; a stopped source is not started again.
+ * every device the source still has; a stopped source is not started again. The recorded source
+ * reads no controller, but plays back what one of the others read, as that source.
  */
 export interface InputSource {
-  readonly kind: SourceKind;
+  readonly kind: SourceKind | 'recorded';
   start(sink: InputSink): void;
   stop(): void;
 }

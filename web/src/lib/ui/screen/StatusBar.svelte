@@ -5,11 +5,14 @@
   instead. The debugging details, once shown, say so, with a button that hides them. Every
   source's status is also on the bar as a data attribute, which the page's tests read.
   It begins with "Private by default", which opens Privacy, and ends with what is about PadBench
-  rather than the controllers: the mode, High contrast, the language, About and Feedback.
+  rather than the controllers: the mode, High contrast, the language, Open recording, which opens
+  the system's file picker for a recording to play back (docs/plan.md, Recordings), About and
+  Feedback.
 -->
 <script lang="ts">
   import type { SourceKind, SourceStatus } from '$lib/input/contract';
   import { getControllers } from '$lib/input/controllers.svelte';
+  import { getRecorded } from '$lib/input/recorded.svelte';
   import { m } from '$lib/paraglide/messages.js';
   import type { Pathname } from '$app/types';
   import { resolve } from '$app/paths';
@@ -18,9 +21,12 @@
   import Icon from '../Icon.svelte';
   import LanguagePicker from '../LanguagePicker.svelte';
   import ModePicker from '../ModePicker.svelte';
+  import { playChosen, RECORDING_TYPES } from '../recording';
   import SkinToggle from '../SkinToggle.svelte';
 
   const controllers = getControllers();
+  const recorded = getRecorded();
+  let file: HTMLInputElement;
 
   const sourceText: Record<SourceKind, () => string> = {
     gamepad: m.source_gamepad,
@@ -102,6 +108,14 @@
   <ModePicker compact />
   <SkinToggle />
   <LanguagePicker />
+  <button type="button" class="plain" onclick={() => file.click()}>{m.open_recording()}</button>
+  <input
+    type="file"
+    accept={RECORDING_TYPES}
+    hidden
+    bind:this={file}
+    onchange={() => playChosen(file, recorded)}
+  />
   <a
     class="plain"
     href={resolve(localizeHref('/about') as Pathname)}

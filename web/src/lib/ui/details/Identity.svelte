@@ -2,8 +2,10 @@
   What the pad is, at the top of the Controller tab (docs/plan.md, Details panel), as recognising
   it and its source say: its model, or failing one its maker, where its ids are its own, and its
   family; what a copied id presents it as, and in which mode; its name, connection, ids, battery,
-  and which source reads it; where Vibrate cannot run, so the pad tools leave it out, why, and why
-  there is no light test yet; and "Which pad is this?" where that is not settled. Its spec sheet
+  and which source reads it, or which it was recorded through and from which recording; where
+  Vibrate cannot run, so the pad tools leave it out, why, and why there is no light test yet,
+  unless it plays from a recording, which takes nothing; and "Which pad is this?" where that is
+  not settled. Its spec sheet
   joins it with spec sheets.
 -->
 <script lang="ts">
@@ -37,6 +39,12 @@
     webhid: m.via_webhid,
     keyboard: m.via_keyboard,
     engine: m.via_engine
+  };
+  const sourceName: Record<SourceKind, () => string> = {
+    gamepad: m.source_name_gamepad,
+    webhid: m.source_name_webhid,
+    keyboard: m.source_name_keyboard,
+    engine: m.source_name_engine
   };
 
   const percent = new Intl.NumberFormat(getLocale(), {
@@ -126,8 +134,13 @@
     <dt>{m.details_battery()}</dt>
     <dd>{battery}</dd>
     <dt>{m.device_source()}</dt>
-    <dd>{viaText[info.source]()}</dd>
-    {#if !info.keyboard}
+    <dd data-source={info.source}>
+      {info.recording === undefined
+        ? viaText[info.source]()
+        : m.via_recording({ source: sourceName[info.source](), file: info.recording })}
+    </dd>
+    <!-- Nothing can be sent to a recording, which is no reason of the pad's. -->
+    {#if !info.keyboard && info.recording === undefined}
       {#if vibrate}
         <dt>{m.vibrate()}</dt>
         <dd data-no-vibrate>{vibrate}</dd>

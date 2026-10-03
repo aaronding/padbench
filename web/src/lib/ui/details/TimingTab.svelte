@@ -69,8 +69,13 @@
   $effect(() => {
     const id = deviceId;
     const asked = untrack(() => {
-      const { source, stream, capabilities } = controller.info;
-      if (source !== 'engine' || stream !== 'thinned' || capabilities.reportRate !== 'reports') {
+      const { source, stream, capabilities, recording } = controller.info;
+      if (
+        source !== 'engine' ||
+        recording !== undefined ||
+        stream !== 'thinned' ||
+        capabilities.reportRate !== 'reports'
+      ) {
         return false;
       }
       engine.stream(id, 'full');
