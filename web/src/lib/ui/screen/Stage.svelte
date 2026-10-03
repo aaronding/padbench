@@ -344,6 +344,7 @@
               layout={drawn.layout}
               labels={drawn.labels}
               skin={drawn.skin}
+              motors={motorsOf(reading)}
             />
           </figure>
         {/each}
