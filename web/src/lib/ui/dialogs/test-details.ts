@@ -1,7 +1,8 @@
 // The test details, as plain text someone can paste into an email or a report (docs/plan.md,
-// Feedback): the versions, the browser or the app, the source, the controller's reported id,
-// mapping and key, the model it was recognised as and what it presents as, what was measured, how
-// the player answered the light test, and how a switch to the pad's full report went.
+// Feedback): the versions, the browser or the app, the source, and the recording a pad plays from,
+// where it does, the controller's reported id, mapping and key, the model it was recognised as and
+// what it presents as, what was measured, how the player answered the light test, and how a switch
+// to the pad's full report went.
 // Built only when shown, never sent by PadBench itself.
 
 import { version } from '../../../../package.json';
@@ -53,10 +54,11 @@ export function testDetails(
   ];
   if (!controller || !drawn) return [...lines, m.details_text_none()].join('\n');
   const { info, rate, stats } = controller;
-  lines.push(
-    m.details_text_source({ source: sourceName[info.source]() }),
-    m.details_text_controller({ name })
-  );
+  lines.push(m.details_text_source({ source: sourceName[info.source]() }));
+  if (info.recording !== undefined) {
+    lines.push(m.details_text_recording({ file: info.recording }));
+  }
+  lines.push(m.details_text_controller({ name }));
   if (info.reported) {
     lines.push(
       m.details_text_reported({ id: info.reported.id, mapping: info.reported.mapping || '—' })

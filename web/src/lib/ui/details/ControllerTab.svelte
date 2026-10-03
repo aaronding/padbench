@@ -1,6 +1,6 @@
 <!--
   The Controller tab (docs/plan.md, Details panel), in order: what the pad is (Identity.svelte);
-  for the keyboard, its test area and key mapping; its buttons (ButtonsGrid.svelte); what it does
+  for the keyboard, its test area and key mapping, unless it plays from a recording; its buttons (ButtonsGrid.svelte); what it does
   with opposite directions held together; and what its source measures (SourceCard.svelte). The
   pad's name on the stage opens it at what the pad is, and the Buttons tile at its buttons.
 
@@ -84,7 +84,7 @@
 
 <Identity {controller} />
 
-{#if info.keyboard}
+{#if info.keyboard && !info.recording}
   <KeyboardMode area={!areaElsewhere} />
 {/if}
 

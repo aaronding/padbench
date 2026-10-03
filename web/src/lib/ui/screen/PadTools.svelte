@@ -12,8 +12,8 @@
   circles' place under the drawing, or on a phone opens in one panel under the trigger columns.
   Through the Gamepad API, which sets neither, they are never pressed: each chooses WebHID on the
   pad, as its segment does, and opens its panel once it has, or where the browser has no WebHID,
-  opens the dialog that says where it runs. Where Vibrate cannot run, the pad's Controller tab
-  says why. All but the source keep only their icons on a narrow stage, and show only for a device
+  opens the dialog that says where it runs. A pad played from a recording takes no writes, so it
+  has neither, nor Vibrate. Where Vibrate cannot run, the pad's Controller tab says why. All but the source keep only their icons on a narrow stage, and show only for a device
   with a drawing.
 -->
 <script lang="ts">
@@ -149,7 +149,7 @@
         >{playing ? MOTOR_NAMES[playing]() : failed ? m.vibrate_failed() : ''}</span
       >
     {/if}
-    {#if playstation}
+    {#if playstation && !chosen.info.recording}
       <button
         type="button"
         class="tool"

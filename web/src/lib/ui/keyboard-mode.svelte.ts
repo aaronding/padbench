@@ -38,9 +38,10 @@ export class KeyboardMode {
     return sources.keyboard === 'live' || sources.engine === 'live';
   }
 
-  /** On while the keyboard's device is there, which in the app is while the engine captures. */
+  /** On while the keyboard's device is there, which in the app is while the engine captures; a
+   * keyboard played from a recording is no keyboard read now. */
   get on(): boolean {
-    return this.#controllers.devices.some((c) => c.info.keyboard);
+    return this.#controllers.devices.some((c) => c.info.keyboard && !c.info.recording);
   }
 
   /** Reads the stored map. Called after the page mounts, since pages are prerendered in Node,

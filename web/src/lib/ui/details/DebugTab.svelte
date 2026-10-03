@@ -1,20 +1,24 @@
 <!--
   The Debug tab (docs/plan.md, Hidden things), once A B X Y Y B A has shown it: what the source
   reported, verbatim, and what it measures, with Copy details, so a tester can paste it into a
-  report; the pad's touchpad, motion and battery as read; the raw buttons and axes live; for an
-  engine pad, what thinning keeps, with the box that turns it off; and for a pad read through both
-  the Gamepad API and WebHID, Compare.
+  report; Record, which records the pad as its source reads it, to a file on this device
+  (docs/plan.md, Recordings), unless it plays from a recording already; the pad's touchpad, motion
+  and battery as read; the raw buttons and axes live; for an engine pad, what thinning keeps, with
+  the box that turns it off, unless it plays from a recording, whose stream is as it was recorded;
+  and for a pad read through both the Gamepad API and WebHID, Compare.
 -->
 <script lang="ts">
   import type { Controller } from '$lib/input/controllers.svelte';
   import { getControllers } from '$lib/input/controllers.svelte';
   import { getEngine } from '$lib/input/engine';
+  import { getRecorder } from '$lib/input/recorder.svelte';
   import type { LabelSet } from '$lib/model/controls';
   import { m } from '$lib/paraglide/messages.js';
   import { testDetails } from '../dialogs/test-details';
   import ExtrasReadout from '../ExtrasReadout.svelte';
   import { nameOf } from '../names';
   import { getPadWrites } from '../pad-writes.svelte';
+  import { saveRecording } from '../recording';
   import { getScreen } from '../screen/screen-state.svelte';
   import { inApp } from '../screen/window';
   import CompareReadings from './CompareReadings.svelte';
@@ -26,7 +30,19 @@
   const controllers = getControllers();
   const screen = getScreen();
   const writes = getPadWrites();
+  const recorder = getRecorder();
+  const id = $props.id();
   const info = $derived(controller.info);
+  /** Whether this pad is being recorded now. */
+  const recording = $derived(
+    recorder.recording?.device === info.id && recorder.recording.stopped === undefined
+  );
+
+  /** Stops this pad's recording, and saves it from the click, as a download must be. */
+  function stopAndSave(): void {
+    recorder.stop();
+    saveRecording(recorder);
+  }
   const twin = $derived(controllers.twinOf(controller));
 
   const measures = $derived.by(() => {
@@ -110,7 +126,7 @@
     {/if}
     <ExtrasReadout {controller} />
   </dl>
-  {#if info.stream}
+  {#if info.stream && !info.recording}
     <label class="stream">
       <input type="checkbox" checked={info.stream === 'full'} onchange={askStream} />
       {m.details_full_stream()}
@@ -125,6 +141,28 @@
   <div>
     <button type="button" onclick={copy}>{copied ? m.debug_copied() : m.debug_copy()}</button>
   </div>
+  {#if !info.recording}
+    <div class="record" data-record>
+      {#if recording}
+        <p id="{id}-record" role="status">{m.debug_recording()}</p>
+        <button type="button" aria-describedby="{id}-record" onclick={stopAndSave}>
+          {m.recording_stop()}
+        </button>
+      {:else}
+        <p id="{id}-record">
+          {recorder.recording ? m.debug_recording_other() : m.debug_record_about()}
+        </p>
+        <button
+          type="button"
+          aria-describedby="{id}-record"
+          disabled={!recorder.canRecord(info.id)}
+          onclick={() => recorder.start(info.id)}
+        >
+          {m.debug_record()}
+        </button>
+      {/if}
+    </div>
+  {/if}
 </section>
 
 <section>
@@ -180,6 +218,17 @@
       display: flex;
       gap: 0.4rem;
       align-items: center;
+    }
+
+    .record {
+      display: grid;
+      justify-items: start;
+      gap: 6px;
+    }
+
+    .record p {
+      margin: 0;
+      color: var(--text-muted);
     }
   }
 </style>

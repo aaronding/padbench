@@ -158,7 +158,8 @@
       </table>
     {/each}
   {/if}
-  {#if reported}
+  <!-- Nobody holds a pad played from a recording to follow the capture's steps. -->
+  {#if reported && !controller.info.recording}
     <ReportCapture {controller} />
   {/if}
 </details>

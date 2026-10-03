@@ -3,7 +3,8 @@
   lone one is named at the stage's head: its place and its brand, the model's or its maker's, or
   for a pad with neither its own short name; where the tabs have no room for those, only its
   place. Its full name is in its tooltip and for screen readers. A chip mark says WebHID reads
-  it, and its lamp lights while any of its controls is held. Four tabs fit where the details panel
+  it, another that it plays from a recording, and its lamp lights while any of its controls is
+  held. Four tabs fit where the details panel
   is docked and two below, then "+N" holds the rest, whose lamp lights when any of them is
   pressed, then All, four squares, which draws every controller at once. Keyboard mode's toggle
   ends the row. Each pad has a tab once, through the source chosen for it.
@@ -65,7 +66,12 @@
   };
   /** What a tab is called for screen readers, whatever it has room to show. */
   const spoken = (c: Controller) =>
-    [place(c), names.get(c)?.name, c.info.source === 'webhid' ? m.tab_webhid() : '']
+    [
+      place(c),
+      names.get(c)?.name,
+      c.info.source === 'webhid' ? m.tab_webhid() : '',
+      c.info.recording !== undefined ? m.tab_recording() : ''
+    ]
       .filter(Boolean)
       .join(' ');
 
@@ -97,6 +103,11 @@
   {#if c.info.source === 'webhid'}
     <span class="mark"
       ><Icon name="hid" /><span class="visually-hidden">{m.tab_webhid()}</span></span
+    >
+  {/if}
+  {#if c.info.recording !== undefined}
+    <span class="mark" data-recording
+      ><Icon name="recording" /><span class="visually-hidden">{m.tab_recording()}</span></span
     >
   {/if}
 {/snippet}

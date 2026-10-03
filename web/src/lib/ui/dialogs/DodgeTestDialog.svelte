@@ -10,7 +10,7 @@
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
-  import type { DeviceId, SourceKind } from '$lib/input/contract';
+  import type { DeviceId, DeviceInfo, SourceKind } from '$lib/input/contract';
   import { getControllers } from '$lib/input/controllers.svelte';
   import { hasDpad, hasLeftStick, hasRightStick } from '$lib/input/dodge-test.svelte';
   import { NumberPace, percentFormat } from '$lib/model/axes';
@@ -46,6 +46,11 @@
     keyboard: m.source_name_keyboard,
     engine: m.source_name_engine
   };
+
+  /** Whether the keyboard is read in the dialog's test area: in a browser, and not where it plays
+   * from a recording, from which nothing is read. */
+  const readsKeys = (info: DeviceInfo) =>
+    info.source === 'keyboard' && info.recording === undefined;
 
   const STEERING_NAMES: Record<Steering, () => string> = {
     dpad: m.dodge_steering_dpad,
@@ -144,11 +149,11 @@
   <p class="lead">{m.dodge_lead()}</p>
   {#if pad}
     <p class="note" data-reading={pad.info.source}>
-      {pad.info.source === 'keyboard'
+      {readsKeys(pad.info)
         ? m.motion_test_reading_keyboard()
         : m.dodge_reading({ name: padName, source: SOURCE_NAMES[pad.info.source]() })}
     </p>
-    {#if pad.info.source === 'keyboard'}
+    {#if readsKeys(pad.info)}
       <KeyboardArea />
     {/if}
     <GameLayout how={m.dodge_how()}>

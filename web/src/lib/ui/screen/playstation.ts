@@ -23,9 +23,10 @@ export function playstationStage(
 
 /** Whether the PlayStation stage's light panel and trigger test can show for a pad, as Light and
  * Triggers open them: not while the Gamepad API reads it, which sets neither, where Light and
- * Triggers choose WebHID on the pad instead (docs/plan.md, Pad tools). */
-export function panelsShow(info: Pick<DeviceInfo, 'source'>): boolean {
-  return info.source !== 'gamepad';
+ * Triggers choose WebHID on the pad instead (docs/plan.md, Pad tools), nor where it plays from a
+ * recording, which takes no writes. */
+export function panelsShow(info: Pick<DeviceInfo, 'source' | 'recording'>): boolean {
+  return info.source !== 'gamepad' && info.recording === undefined;
 }
 
 /** What the PlayStation stage's arrangement is worked out from, as the stick circles' is (see

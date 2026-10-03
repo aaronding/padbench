@@ -447,7 +447,7 @@ export class Screen {
   ): void {
     const added = devices.filter((c) => !this.#known.includes(c.info.id));
     this.#known = devices.map((c) => c.info.id);
-    const keyboard = added.find((c) => c.info.keyboard && shown.includes(c));
+    const keyboard = added.find((c) => c.info.keyboard && !c.info.recording && shown.includes(c));
     if (keyboard) {
       this.choose(keyboard.info.id);
       this.open('controller', 'identity');

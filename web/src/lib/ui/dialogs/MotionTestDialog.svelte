@@ -12,7 +12,7 @@
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
-  import type { DeviceId, SourceKind } from '$lib/input/contract';
+  import type { DeviceId, DeviceInfo, SourceKind } from '$lib/input/contract';
   import { getControllers } from '$lib/input/controllers.svelte';
   import { modelName } from '$lib/model/models';
   import { FRAME_US, MOTIONS, ROLES, type HistoryEntry, type Role } from '$lib/model/motions';
@@ -40,6 +40,11 @@
     keyboard: m.source_name_keyboard,
     engine: m.source_name_engine
   };
+
+  /** Whether the keyboard is read in the dialog's test area: in a browser, and not where it plays
+   * from a recording, from which nothing is read. */
+  const readsKeys = (info: DeviceInfo) =>
+    info.source === 'keyboard' && info.recording === undefined;
 
   /** The roles in the order the history draws them. */
   const ROLE_ORDER: Role[] = ['LP', 'MP', 'HP', 'LK', 'MK', 'HK'];
@@ -142,12 +147,12 @@
         </dl>
         <p class="note">{m.motion_test_buttons_note()}</p>
         <p class="note" data-reading={pad.info.source}>
-          {pad.info.source === 'keyboard'
+          {readsKeys(pad.info)
             ? m.motion_test_reading_keyboard()
             : m.motion_test_reading({ name: padName, source: SOURCE_NAMES[pad.info.source]() })}
           {test.facingLeft ? m.motion_test_facing_left_lead() : m.motion_test_facing_right_lead()}
         </p>
-        {#if pad.info.source === 'keyboard'}
+        {#if readsKeys(pad.info)}
           <KeyboardArea />
         {/if}
       {:else}

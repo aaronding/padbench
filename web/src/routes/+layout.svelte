@@ -9,6 +9,8 @@
   import { EngineSource, setEngine } from '$lib/input/engine';
   import { GamepadSource, setGamepad } from '$lib/input/gamepad';
   import { KeyboardSource, setKeyboard } from '$lib/input/keyboard';
+  import { RecordedSource, setRecorded } from '$lib/input/recorded.svelte';
+  import { Recorder, setRecorder } from '$lib/input/recorder.svelte';
   import { WebHidSource, setWebHid } from '$lib/input/webhid';
   import { locales, localizeHref } from '$lib/paraglide/runtime';
   import { m } from '$lib/paraglide/messages.js';
@@ -27,6 +29,13 @@
   // number, once the screen can recognise the pads.
   const named = new NamedControls(controllers);
   setNamedControls(named);
+  // Before that, the recorder, which keeps every pad's latest state and records one when asked.
+  const recorder = new Recorder(named);
+  setRecorder(recorder);
+  // And so Open recording can reach it: the recorded source, which plays a recording back, past
+  // the recorder, since a recording is never recorded again.
+  const recorded = new RecordedSource();
+  setRecorded(recorded);
   // Made here so the pages' picker buttons can reach it; started only where WebHID exists.
   const webhid = new WebHidSource();
   setWebHid(webhid);
@@ -53,8 +62,12 @@
     if (!('__TAURI_INTERNALS__' in window) && 'hid' in navigator) sources.push(webhid);
     if (sources.length === 0) controllers.status('gamepad', 'unavailable');
     if (!('__TAURI_INTERNALS__' in window)) sources.push(keyboard);
-    for (const source of sources) source.start(named);
-    return () => sources.forEach((source) => source.stop());
+    for (const source of sources) source.start(recorder);
+    recorded.start(named);
+    return () => {
+      sources.forEach((source) => source.stop());
+      recorded.stop();
+    };
   });
 </script>
 

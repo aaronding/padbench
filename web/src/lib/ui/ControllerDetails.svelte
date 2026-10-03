@@ -1,6 +1,7 @@
 <!--
   The chosen controller's details, in the details panel (docs/plan.md, Details panel): its name,
-  which source it came through when several run, and the open tab: Controller, Timing, Sticks,
+  which source it came through when several run, or which it was recorded through and from which
+  recording, and the open tab: Controller, Timing, Sticks,
   Motion, or once A B X Y Y B A has shown it, Debug. The same details show a pad read
   through the Gamepad API or WebHID in a browser and through the engine in the app, with its
   controls in the same order and in the label set it is drawn with.
@@ -61,7 +62,11 @@
 <article class="controller">
   <!-- Headings take focus from script only, when the control a keyboard user was on goes away. -->
   <h2 id={heading} tabindex="-1" aria-label={several ? label : undefined}>{name}</h2>
-  {#if several}
+  {#if info.recording !== undefined}
+    <p class="via">
+      {m.via_recording({ source: sourceName[info.source](), file: info.recording })}
+    </p>
+  {:else if several}
     <p class="via">{viaText[info.source]()}</p>
   {/if}
   {#if tab === 'controller'}
