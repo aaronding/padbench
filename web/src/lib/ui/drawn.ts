@@ -1,5 +1,5 @@
 // Which of a device's controls its drawing shows, in the order the screen lists controls: the
-// ones the Seen tile counts. A control the drawing lacks, such as a numbered button, is listed
+// ones the Buttons tile counts. A control the drawing lacks, such as a numbered button, is listed
 // among the Controller tab's buttons all the same.
 
 import type { DeviceInfo } from '$lib/input/contract';

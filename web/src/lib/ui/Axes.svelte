@@ -7,6 +7,8 @@
   source reads it, with the source's raw value after it, which is not: the app's engine gives
   XInput's integers and the browser the Gamepad API's fractions, each with its own sign for up. A
   stick within its drift and three times its typical wander of centre reads as at rest instead.
+  Where a stick's or a trigger's axis sits in the pad's report shows beside it only with the
+  debugging details; an axis with no other name is known by it, so always shows it.
   Values change up to every frame, so they never pass through Svelte: the markup is built from the
   device's description alone, and a frame loop writes into it, moving the dots and fills every
   frame and changing the numbers at most ten times a second, so they read rather than flicker.
@@ -14,7 +16,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { TRIGGER_PRESS, TRIGGER_RELEASE, normalizeAxis } from '$lib/input/contract';
-  import type { Controller } from '$lib/input/controllers.svelte';
+  import { getControllers, type Controller } from '$lib/input/controllers.svelte';
   import {
     NumberPace,
     axisGroups,
@@ -35,6 +37,7 @@
     $props();
 
   const screen = getScreen();
+  const controllers = getControllers();
   /** The family whose words the pad prints, for the triggers' names. */
   const printed = $derived(screen.recognise(controller.info).printed);
 
@@ -207,12 +210,18 @@
         </div>
         <dl class="values">
           <div data-axis={x.id}>
-            <dt>{m.stick_x()} <span class="raw">{x.raw}</span></dt>
+            <dt>
+              {m.stick_x()}{#if controllers.details}
+                <span class="raw">{x.raw}</span>{/if}
+            </dt>
             <dd class="value" bind:this={values[stick.x]}></dd>
             <dd class="range" bind:this={ranges[stick.x]}></dd>
           </div>
           <div data-axis={y.id}>
-            <dt>{m.stick_y()} <span class="raw">{y.raw}</span></dt>
+            <dt>
+              {m.stick_y()}{#if controllers.details}
+                <span class="raw">{y.raw}</span>{/if}
+            </dt>
             <dd class="value" bind:this={values[stick.y]}></dd>
             <dd class="range" bind:this={ranges[stick.y]}></dd>
           </div>
@@ -227,7 +236,7 @@
           <figure class="trigger" data-axis={trigger.id}>
             <figcaption>
               <span class="label">{deviceLabel(trigger, { labels, printed })}</span>
-              <span class="raw">{trigger.raw}</span>
+              {#if controllers.details}<span class="raw">{trigger.raw}</span>{/if}
             </figcaption>
             <div
               class="bar"

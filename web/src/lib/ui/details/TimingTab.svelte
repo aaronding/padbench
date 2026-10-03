@@ -8,7 +8,7 @@
   full stream of a pad whose reports it counts, and gives it back after.
 -->
 <script lang="ts">
-  import { onMount, untrack } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import type { Controller } from '$lib/input/controllers.svelte';
   import { getControllers } from '$lib/input/controllers.svelte';
   import { getEngine } from '$lib/input/engine';
@@ -49,6 +49,17 @@
       clearInterval(clock);
       clearInterval(reader);
     };
+  });
+
+  let chatter: HTMLElement | undefined = $state();
+
+  // The chatter line under the Controller tab's buttons opens the tab at its list of bounces.
+  $effect(() => {
+    if (screen.part !== 'chatter') return;
+    void tick().then(() => {
+      chatter?.scrollIntoView({ block: 'start' });
+      screen.part = undefined;
+    });
   });
 
   // An engine pad sends every report's row only in its full stream, which this tab asks for
@@ -185,8 +196,8 @@
   <p class="note">{m.timing_latency_note()}</p>
 </section>
 
-<section id="chatter">
-  <h3>{m.tile_chatter()}</h3>
+<section id="chatter" bind:this={chatter}>
+  <h3>{m.timing_chatter()}</h3>
   {#if !countsChatter(changes)}
     <p class="lead">{m.tile_unmeasurable()}</p>
     <p class="note">{m.timing_chatter_unmeasurable()}</p>

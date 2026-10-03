@@ -57,7 +57,7 @@ describe('the controller drawings', () => {
     }
   });
 
-  it('stay out of the accessibility tree, which gets the controls table instead', () => {
+  it('stay out of the accessibility tree, which gets the grid of controls instead', () => {
     for (const layout of LAYOUTS) expect(draw(layout, 'xbox')).toContain('aria-hidden="true"');
   });
 
