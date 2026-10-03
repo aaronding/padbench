@@ -961,8 +961,10 @@ same TypeScript objects directly.
     units, a raw 32768 still the full scale, rounded to whole ones as Linux rounds its own, so they
     stay JSON integers and everything that reads motion reads either alike. A calibration with no
     span on an axis, a bias beyond 1024 or a scale more than half from nominal is taken as wrong, as
-    SDL takes it, and the motion goes out raw. The engine sends it raw until it reads calibrations,
-    with its `enhanced` command (milestone 9). Raw, the nominal full scales give approximate units:
+    SDL takes it, and the motion goes out raw. A Switch Pro Controller keeps its calibration in its
+    memory, which its handshake reads, and WebHID applies it as SDL does (see Nintendo's
+    handshake). The engine sends motion raw until it reads calibrations, with its `enhanced`
+    command (milestone 9), when it applies the one a Switch Pro Controller's handshake read too. Raw, the nominal full scales give approximate units:
     at rest a DualSense's accelerometer reads about 1 g (0.98 to 1.01 g across its USB capture),
     which is enough to check the values on hardware. A pad copying another's report reads raw by its
     own sensor's scale, the Tarantula Pro's 1.13 to 1.19 g held still by the DualShock 4's; whether
@@ -1504,9 +1506,28 @@ DualSense read through WebHID sit side by side.
      Razer Panthera's ids carry names them (see Model matching). No genuine DualShock 4 is on
      hand yet, so its Bluetooth reports are checked against reports built from Linux's and SDL's
      layouts alone, until one is captured.
-  4. **The Switch Pro Controller,** the first that needs writes, a handshake, before it sends its
-     full report. GP2040-CE's Switch Pro mode answers the same handshake. Until then WebHID
-     shows only the report rate and raw reports of either.
+  4. **The Switch Pro Controller,** at Nintendo's `057e:2009`, which copies present too, such as
+     GameSir's G7 Pro 8K in its Switch mode and the GP2040-CE board in its Switch Pro mode, both
+     over USB. It is the first that needs writes, a handshake, before it sends its full report,
+     0x30 (see Nintendo's handshake). Its descriptor declares 0x3F, the simple report, only over
+     Bluetooth, which gives the bus. Each report starts with a timer, the battery and the
+     connection, three button bytes and the two sticks: Y X B A and R ZR in the first; −, +, the
+     stick clicks, Home and Capture in the second; the d-pad and L ZL in the third. ZL and ZR are
+     buttons, declared as triggers of one bit, fully pulled or let go. Each stick is two 12-bit
+     values, up growing, declared with the pad's own calibration (see Nintendo's handshake). The
+     full report goes on with three motion samples five milliseconds apart, each the
+     accelerometer's x, y and z, then the gyroscope's, signed 16-bit. The latest, the third as
+     Linux and dekuNukem's notes order them (SDL takes the first), is the report's motion row,
+     turned into the DualSense's axes as SDL turns it, at full scales of 8 g and 2294 degrees a
+     second, which a raw 32768 stands for at the sensor's 0.244 mg and 70 millidegrees a second a
+     unit. The battery's high nibble gives its level from 0 to 4 and whether it is charging, and
+     its low bit whether a cable powers the pad, read as Linux reads them: full at 4 on a cable
+     once it stops charging. Its replies, 0x21, carry the same controls, but come only while
+     something writes to the pad, so they are passed on raw. Over Bluetooth, until a handshake
+     switches it, it sends the simple report: two button bytes, a hat and four 16-bit sticks,
+     centred at 0x8000 and growing downward, with no extras.
+  5. **The Switch 2 Pro Controller,** once one is on hand, whose HID reports flow only once a
+     second interface, which WebUSB reaches, sets it up (see The Switch 2 Pro Controller).
 
   The DualSense Edge shares the DualSense's reports, with two function buttons and two back
   paddles in the high bits of its third button byte, and joins when someone can test one.
@@ -1534,10 +1555,12 @@ DualSense read through WebHID sit side by side.
   - **Capabilities:** `buttonChanges: complete`, and a report rate of kind `reports`, counted from
     every input report and sent once a second. Touch, motion and battery are `read` where the
     pad's format carries them, `after_switch` in a Bluetooth Sony pad's reduced report, and `none`
-    for a pad with no decoder of its own. The Gamepad API source says `none` for all three. What
-    it can write, the rumble, the light bar, the player lights and the trigger effects, is `write`
-    where the model's output report sets it, `after_switch` in a Bluetooth Sony pad's reduced
-    report, which the write switches, and `none` otherwise.
+    for a pad with no decoder of its own, and in a Switch Pro Controller's simple report, which its
+    handshake failed to switch, so nothing is left to offer. The Gamepad API source says `none`
+    for all three. What it can write, the rumble, the light bar, the player lights and the trigger
+    effects, is `write` where the model's output report sets it, `after_switch` in a Bluetooth
+    Sony pad's reduced report, which the write switches, and `none` otherwise, as for a Switch Pro
+    Controller until Nintendo's stage writes to it (see The stage).
   - **Times:** a report's page time is its event's `timeStamp`, which is when the browser created
     the event on the thread that reads it, not when the pad sent the report; WebHID gives nothing
     earlier. Chrome rounds it to 100 µs, or to 5 µs once the page is cross-origin isolated. The
@@ -1546,8 +1569,9 @@ DualSense read through WebHID sit side by side.
     Sony pad's switch to its full report is a `changed` with the new controls, and a calibration
     read once the pad is declared makes its next report a `changed` too, its motion calibrated.
     Over USB the calibration is read before the first report, so the pad is declared calibrated.
-    A generic pad's bus is `unknown`, since a descriptor that declares no model's reports says
-    nothing of it.
+    A Switch Pro Controller is declared on its first report after its handshake ends, its sticks
+    and motion calibrated by what the handshake read. A generic pad's bus is `unknown`, since a
+    descriptor that declares no model's reports says nothing of it.
   - **Gone when it goes silent.** A Bluetooth DualSense turned off sends nothing more, but
     Windows keeps its device, so Chrome sends no `disconnect` and the engine's read never fails:
     the pad would stay, holding the PS button held to turn it off. A model that reports all the
@@ -1555,8 +1579,9 @@ DualSense read through WebHID sit side by side.
     report, in WebHID and in the engine alike, which releases what it held; its device stays
     open, and its next report declares it anew, under a new id. The DualShock 4 is not, though
     Sony's own reports all the time: pads presenting its ids may report only on a change, as
-    SDL's PS4 driver says 8BitDo's Zero 2 does, so a silent one stays. The Gamepad API cannot do
-    the same (see Known limits).
+    SDL's PS4 driver says 8BitDo's Zero 2 does, so a silent one stays. Nor is the Switch Pro
+    Controller, whose copies may send their full report only on a change, as GP2040-CE does. The
+    Gamepad API cannot do the same (see Known limits).
   - **Batches** go at once on a button change, otherwise when a batch spans 16 ms, checked on each
     report, with a timer for a pad that stops reporting. Every row is kept: nothing crosses a pipe,
     so nothing needs thinning.
@@ -1608,6 +1633,164 @@ DualSense read through WebHID sit side by side.
   with only its folder checked, until its record gets the map the capture gives. A capture is made
   with the pad as it comes: a setting that swaps its buttons, such as a Nintendo layout, makes it
   report another pad's, which no map should be checked against.
+
+### Nintendo's handshake
+
+A Switch Pro Controller sends its full report only once a host has shaken hands with it, as a
+Switch, SDL, Steam and Chrome's Gamepad API do. Over USB it sends nothing at all until then, and
+over Bluetooth only its simple report. So WebHID and the engine shake hands with it as they open
+it, with the same requests in the same order, both checked against
+`shared/fixtures/hid/switch-pro-handshake.json`: in each of its cases a pad is played as the
+sources describe a genuine one or as the copies behave, and padbench must write it the reports the
+case gives, byte for byte. Unlike a Sony pad's switch, it asks no warning first: over USB nothing
+reads the pad without it, and Chrome runs a handshake of its own on any Switch Pro Controller its
+Gamepad API reads (below), which leaves the pad in the same full report. So the engine, which sends
+nothing else to a pad nobody asked it to write to, sends this. From Linux's hid-nintendo, SDL's
+Switch driver, Chromium's `nintendo_controller.cc` and dekuNukem's
+Nintendo_Switch_Reverse_Engineering notes:
+
+- **What it writes.** Over USB, first the commands of report 0x80, each answered in report 0x81
+  with its own number: the handshake (0x02), 3 Mbit/s (0x03), the handshake again, which the speed
+  change allows, and no timeout (0x04), which keeps the pad from going back to Bluetooth and is
+  not answered. Linux and SDL send them in this order. Then, on both buses, subcommands in output
+  report 0x01: a count of the reports from 0 to 15, the rumble's eight bytes at rest, the
+  subcommand and its arguments, each answered in input report 0x21. First four reads of the pad's
+  memory (0x10), which change nothing: the sticks' factory calibration at 0x603D (18 bytes) and the
+  user's own at 0x8010 (22), then the motion sensors' factory calibration at 0x6020 (24) and the
+  user's own at 0x8026 (26). Then motion on (0x40 0x01), and the full report (0x03 0x30). Nothing
+  else: no rumble, player lights or Home light, which Nintendo's stage sets (see The stage), and so
+  not vibration on (0x48), which only rumble needs. Each report is written at the length the
+  descriptor declares for it, 63 bytes after the id over USB and 48 over Bluetooth, zeros after.
+- **What it reads.** A stick's calibration is three pairs of 12-bit values: the left stick's reach
+  above its centre, its centre and its reach below, and the right's centre, reach below and reach
+  above. The user's own is used where its first two bytes, B2 A1, say it is there, otherwise the
+  factory's, each stick on its own, as Linux and SDL choose. One whose centre reads 0xFFF, blank
+  memory, as SDL takes it, or whose ends do not fall either side of the centre within 12 bits, as
+  Linux takes it, is not used, and the stick is declared as SDL treats one without: its centre at
+  2048 and 1433 either way. The sticks are declared with what it gives: each axis's centre, and its
+  ends at its reach either side. The motion calibration is each sensor's origin and coefficient,
+  axis by axis in the sensors' own axes, the user's used where B2 A1 says, otherwise the factory's,
+  as Linux chooses. It is applied as SDL applies it: the accelerometer scaled by 4 g over each
+  axis's coefficient less its origin, and the gyroscope by 936 degrees a second over the same, its
+  origin left in, as a Sony pad's bias is, so its drift at rest still shows; in the nominal units,
+  and taken as wrong as a Sony pad's calibration is (see Engine messages). Its colours, at 0x6050,
+  are Nintendo's stage's to read.
+- **Which reply is whose.** A reply answers a request only by what both a genuine pad and a copy
+  keep: report 0x81 with the command's number, for a USB command; report 0x21 naming the
+  request's subcommand, for a setting, whether its ACK byte takes it or refuses it; and for a read,
+  its ACK byte's top bit set and the address asked for. Never the length, which copies change:
+  GameSir's T3s answers a read of 18 bytes at 0x603D saying 25 (SDL issue 16434), which SDL,
+  comparing all five bytes, refuses, and the pad does not open. The data is read from the reply's
+  own place, for as many bytes as were asked.
+- **How long it waits.** Before it writes anything, it watches the pad's reports for a tenth of a
+  second. A reply it did not ask for means another program is shaking hands with the pad, as
+  Chrome's Gamepad API does once a page reads gamepads, so it waits until three tenths of a second
+  pass with none, at most three seconds from opening. A pad already sending its full report by
+  then, whoever switched it, gets no USB command and no 0x03, which another handshake has sent:
+  only the reads and motion on. Each request waits a tenth of a second for its reply, as SDL's do,
+  and is written up to three times; 0x80 0x04 is not answered, so nothing waits for it. A read not
+  answered leaves its defaults, and a setting not taken shows in what the pad sends. Once two
+  requests in a row go unanswered, the pad is not listening, and the handshake ends there. A pad
+  that answers it takes a few tenths of a second.
+- **What shows meanwhile.** The WebHID reading is declared on the pad's first report after the
+  handshake ends, in whatever the pad sends then: its full report where this handshake or another
+  took, and over Bluetooth its simple report where none did. Until then the pad shows through the
+  Gamepad API where the browser lists it, as while a Sony pad's calibration is read over USB, and a
+  pad added through "+" alone waits unseen. One that sent nothing through the whole handshake, as
+  a USB pad that answered none of it, is declared with no controls as it ends, as a controller
+  padbench cannot decode is, and its first report later declares it anew; one that answered but
+  reports only on a change, as GP2040-CE, is declared on its first change. The engine, which opens
+  only the pads it decodes, declares the pad on its first report after its handshake, and logs
+  one that sent nothing through it.
+- **Motion kept on.** Chrome's handshake turns the pad's motion off (0x40 0x00), since its Gamepad
+  API reads none, and runs again whenever one of its steps times out. So once the full report's
+  motion has run, three samples reading zero on every axis turn it on again (0x40 0x01), at most
+  every three seconds, as SDL does. A pad whose motion never ran, as GP2040-CE's, which fills it
+  with zeros, is left alone.
+- **Shared with Chrome.** Chrome's Gamepad API, from the moment a page first reads gamepads, opens
+  every Switch Pro Controller connected then or plugged in after, holds it open, shared, until the
+  browser exits, and shakes hands with it: over USB, 0x80's 0x01, 0x02, 0x03, 0x02 and 0x04 with
+  subcommand 0x33; then the first player light (0x30 0x01), motion off, the sensors' ranges (0x41),
+  reads at 0x6020 (24 bytes), 0x6080 (6), 0x603D (18) and 0x6086 (18), vibration on, and the full
+  report. Each step waits up to three seconds and is tried three times, after which the whole
+  handshake starts again, for good. It takes a reply by its subcommand, and a read by its address
+  and length. So padbench reads at Chrome's addresses with Chrome's lengths, and a reply either
+  takes holds what both asked for; Chrome refuses the replies to padbench's other reads; padbench
+  matches by address, so Chrome's replies never fill its calibration; and it sets nothing Chrome's
+  reading depends on, since the full report it sets is Chrome's own, and the motion it turns on
+  Chrome does not read. Its subcommands carry the rumble at rest, which stops a rumble Chrome plays
+  at that moment, as the handshake can only once per pad and motion kept on only every three
+  seconds. Chrome writes rumble alone after its handshake, in report 0x10, which no reply answers.
+  In the app, WebView2's Gamepad API does the same wherever the page reads gamepads. The hardware
+  check sees whether Compare keeps both readings going through padbench's handshake, and whether
+  Chrome's own ends on a copy or starts again every three seconds, as on one that never answers
+  0x33 or 0x41.
+- **Copies** answer in their own ways. GP2040-CE answers 0x80 0x04 with a short 0x30, serves only
+  its own memory, reading 0xFF elsewhere, fills its motion with zeros, and sends its full report
+  only on a change; 8BitDo's pads leave 0x80 0x03 unanswered, as SDL notes. What the copies at hand
+  do is the hardware check's to find (see milestone 6).
+
+### The Switch 2 Pro Controller
+
+Planned, to build once one is on hand. On a PC it works over USB only: over Bluetooth it uses
+Bluetooth LE, which Windows does not read as a pad, and SDL leaves Bluetooth out. From SDL's
+`SDL_hidapi_switch2.c` (added in SDL's pull request 13327), ndeadly's switch2_controller_research,
+Chromium's WebHID and WebUSB code, and projects that drive the pad from Windows and from Chrome:
+
+- **What it is over USB,** at `057e:2069`: USB 2.0 with no BOS descriptor, and so no Microsoft OS
+  2.0 descriptors; interface 0, HID, with interrupt endpoints 0x81 and 0x01; interface 1, a vendor
+  class (0xFF), with bulk endpoints 0x02 and 0x82; and audio interfaces after them.
+- **It sends nothing until it is set up,** through interface 1's bulk endpoints, in commands of
+  their own, not HID reports, each answered on 0x82. SDL first reads its memory: each stick's
+  factory calibration (the left's at 0x130A8, the right's at 0x130E8), the user's own (0x1FC040 and
+  0x1FC080, behind B2 A1), and the motion sensors' biases (0x13040, 0x13100). Then it sets the
+  features it wants (buttons, sticks, motion and rumble), the charging grip's buttons, input report
+  0x05, and last a command that starts the reports, given a host's Bluetooth address, which can be
+  any (ff ff ff ff ff ff, so nothing pairs).
+- **Its reports** come about every 4 ms. Report 0x09, which it sends where nothing chose another,
+  its descriptor describes: 21 buttons and 12-bit sticks, with its motion in a packed form nobody
+  has decoded. Report 0x05, which SDL chooses, is 63 vendor-defined bytes: a counter, four button
+  bytes with GL, GR and the C button among them, the 12-bit sticks, the battery in millivolts and
+  its charging, and motion with a microsecond clock. ZL and ZR are buttons, as on the Switch Pro
+  Controller.
+- **Rumble** goes in HID output report 0x02 on interface 0, an HD rumble frame for each actuator,
+  which SDL writes again every 12 ms while it plays and holds under 29000 of 65535, since full
+  strength can harm the actuators.
+- **What the browser can reach.** WebHID alone opens interface 0, but the pad sends nothing until
+  it is set up, and the setup is no HID report. Chrome's Gamepad API has no code for the pad, and
+  lists it only once something else has set it up, as a pad with no standard mapping in report
+  0x09. WebUSB can claim interface 1: Chrome protects HID, audio and a few other classes from it,
+  not a vendor class, and neither Chrome's WebUSB nor its WebHID blocklist names the pad. On
+  Windows, Chrome claims an interface of a composite device only through WinUSB, and Windows most
+  likely binds WinUSB to interface 1 by itself, by the pad's Microsoft OS 1.0 descriptors: three
+  unrelated projects find it under one interface GUID, which a driver installed by hand would make
+  different on each machine, and one shows WinUSB on interface 1 beside Windows' HID driver on
+  interface 0; one project still has users install WinUSB with Zadig. On the Mac, others have
+  claimed it from Chrome and set the pad up; on Linux, WebUSB needs a udev rule, and a kernel
+  driver claiming interface 1 would stop it. With both, WebUSB sets the pad up and WebHID reads
+  interface 0 and writes its rumble: on Windows they open separate devices, which should let both
+  hold the pad at once, though nobody has shown it. So in Chrome the pad needs two approvals, each
+  from a click of its own: WebUSB's picker, then WebHID's.
+- **What the app can reach.** Through `hid.dll` alone, nothing, unless something set the pad up
+  since it was plugged in. Through `winusb.dll` on interface 1 as well, everything SDL does: the
+  setup and the memory reads over bulk, its reports through `hid.dll`, and rumble through report
+  0x02, with no libusb. The engine finds interface 1's device path as Chrome does, from the
+  interface GUID Windows keeps for it, and says so where no WinUSB is bound. WinUSB lets one
+  program hold an interface at a time, so Steam, Chrome's WebUSB or the app holding it keeps out
+  the others.
+- **Report 0x05** is the one padbench sets the pad to: 0x09's motion is undecoded, and 0x05 carries
+  motion and the battery. It changes what other programs reading interface 0 see, as SDL and Steam
+  do, until the pad is unplugged.
+- **To check first,** with the pad: whether Windows binds WinUSB to interface 1 on a clean PC, its
+  interface GUID, and the Microsoft OS descriptors behind it; whether any report comes before the
+  setup, with Steam closed; whether the memory reads are answered before the command that starts
+  the reports, and the fewest commands that start them; the report rate of 0x05 and 0x09; whether
+  the setup outlasts a reload of the page and a restart of the app, and goes when the pad is
+  unplugged; whether WebUSB and WebHID hold the pad at once in Chrome on Windows and on a Mac, and
+  whether Steam running keeps either out; and what Chrome's Gamepad API shows of the pad set up in
+  each report.
+- **Its stage** is Nintendo's (see The stage), whose drawing has its GL and GR already (see
+  Controller drawings), and its record names it by its ids.
 
 ### Light test
 
@@ -1804,8 +1987,9 @@ versioned by release date. It ships SDL builds for Windows, macOS, Linux, Androi
   worth a custom build pipeline now; it can be done later without touching our code. Unused parts
   are never started, so they cost essentially no memory.
 - **Read-only unless asked:** SDL's hints are set before `SDL_Init`: enhanced reports `auto`, player
-  and home LEDs off. Nothing writes to a pad unless the user asked for that write. Milestone 9
-  confirms with a USB capture that the engine sends nothing to an idle pad.
+  and home LEDs off. Nothing writes to a pad unless the user asked for that write, but for the
+  handshake a Switch Pro Controller needs before it reports at all (see Nintendo's handshake).
+  Milestone 9 confirms with a USB capture that the engine sends nothing else to an idle pad.
 - **A GPU test,** if padbench ever has one, would not use SDL: the browser's WebGL or WebGPU runs
   the same test on the website and inside WebView2.
 
@@ -1957,7 +2141,10 @@ browser refuses to rumble as one it cannot, and a rumble cut short, `preempted`,
 where padbench's own next one cut it: Safari says the same when the pad's haptics fail to start and
 when another page plays on the pad. Through WebHID and the app it plays through their writes, for
 the pads padbench knows how to rumble: a DualSense and a DualShock 4, by their output reports, and
-in the app every XInput pad too. Where the browser cannot rumble a pad that WebHID can, as Chrome
+in the app every XInput pad too. A Switch Pro Controller is not among them until Nintendo's stage
+writes its HD rumble (see The stage), so through WebHID and the app its Controller tab says
+padbench cannot rumble it yet; through Chrome's Gamepad API it plays, its right motor alone faint
+(see Vibration test). Where the browser cannot rumble a pad that WebHID can, as Chrome
 cannot a DualSense on Windows, the Controller tab says so. A Bluetooth Sony pad in its reduced mode
 gets the warning first (see Dialogs), since the first write switches it, and so does a DualShock 4
 in Chrome on Windows until it has rumbled once: Chrome rumbles one on Bluetooth by the report that
@@ -2110,14 +2297,15 @@ for screen readers, so the bar stays small beside the pad's name.
   panel for lights padbench can set, and a test of what the triggers or the motors can do, in the
   stick circles' place. So the next stages reuse the PlayStation stage's parts, and add a panel only
   for what is theirs alone:
-  - **Nintendo's,** for the Switch Pro Controller once its handshake is read (see WebHID: opt-in,
-    pad by pad), and the Switch 2 Pro Controller once padbench reads it: a test of HD rumble, whose
-    two motors each play a frequency at a strength, each on its own as Vibrate plays the main
-    motors (see Vibration test), as a sweep the player feels rise and answers for, through WebHID
-    and the engine, in the stick circles' place; the light panel, with the four player lights and
-    the ring round Home; the pad drawn in the colours it stores for its body, buttons and grips;
-    and motion, as on the PlayStation stage. The Switch 2 Pro Controller's GL and GR are drawn
-    already (see Controller drawings).
+  - **Nintendo's,** for the Switch Pro Controller, which milestone 6 reads through its handshake
+    (see Nintendo's handshake), and the Switch 2 Pro Controller once padbench reads it (see The
+    Switch 2 Pro Controller): a test of HD rumble, whose two motors each play a frequency at a
+    strength, each on its own as Vibrate plays the main motors (see Vibration test), as a sweep
+    the player feels rise and answers for, through WebHID and the engine, in the stick circles'
+    place; the light panel, with the four player lights and the ring round Home; the pad drawn in
+    the colours it stores for its body, buttons and grips, which a Switch Pro Controller keeps in
+    its memory at 0x6050, its grips' since its firmware 5.0; and motion, as on the PlayStation
+    stage. The Switch 2 Pro Controller's GL and GR are drawn already (see Controller drawings).
   - **Xbox's,** for the Xbox Wireless Controller and the Elite Series 2: a test of the impulse
     triggers, a motor in each, played one at a time as Vibrate plays the main motors (see Vibration
     test), in the stick circles' place as the trigger test is. In the browser it plays through the
@@ -3310,12 +3498,30 @@ DualSense. See WebHID: opt-in, pad by pad.
       HID mode over Bluetooth (`3537:1051`): a guided capture of each in `shared/fixtures/hid/`,
       where the generic decoder passes it through its record's map, the Tarantula Pro's taken from
       its capture.
-- [ ] The DualShock 4 and the Switch Pro Controller, in WebHID and the engine, tested first with
-      the GP2040-CE board in its PS4 and Switch Pro modes, and the DualShock 4 with the GameSir
-      Tarantula Pro in its PS4 mode (`054c:09cc`, copied) over USB too: a guided capture of it in
-      `shared/fixtures/hid/`, with its connection, battery and motion as its reports carry them.
-      The DualShock 4's Bluetooth reports, reduced and full, wait for a genuine pad: until one is
-      on hand, reports built from its layout check them.
+- [ ] The DualShock 4 in WebHID and the engine, tested first with the GP2040-CE board in its PS4
+      mode, and with the GameSir Tarantula Pro in its PS4 mode (`054c:09cc`, copied) over USB
+      too: a guided capture of it in `shared/fixtures/hid/`, with its connection, battery and
+      motion as its reports carry them. The DualShock 4's Bluetooth reports, reduced and full,
+      wait for a genuine pad: until one is on hand, reports built from its layout check them.
+- [ ] The Switch Pro Controller in WebHID (see Nintendo's handshake): its decoder, checked against
+      reports built from the sources in `shared/fixtures/hid/switch-pro-input.json`, and its
+      handshake, checked against `switch-pro-handshake.json`: a genuine pad over USB and over
+      Bluetooth, a pad already in its full report, another program's handshake under way, a copy
+      that changes a read's length, and a pad that answers nothing.
+- [ ] The Switch Pro Controller in the engine: the same decoder and handshake in `Engine.Core`,
+      checked against the same fixtures, and the HID backend writing the handshake through the
+      pad's writer as it opens the pad.
+- [ ] **With the G7 Pro 8K in its Switch mode and the GP2040-CE board in its Switch Pro mode,**
+      both `057e:2009` over USB, in Chrome through WebHID and in the app: each shaken hands with,
+      its controls, battery and motion as its reports carry them, and its sticks declared with
+      the calibration it answered; a guided capture of each in
+      `shared/fixtures/hid/057e-2009-usb/`, and a recording of each, whose device lines keep that
+      calibration; Compare keeping the Gamepad API's reading beside WebHID's through the
+      handshake, whether Chrome's own handshake ends or starts again every three seconds, and
+      the motion kept on. These are ticked on the copies: a genuine pad's stored calibration,
+      motion scale and colours, its own answers to the handshake and its Bluetooth reports wait
+      for one, checked meanwhile against reports built from the sources, as the DualShock 4's
+      Bluetooth reports are.
 - [ ] The light test (see Light test) and the light panel's own colour, written through WebHID,
       and through the engine's `light` command at protocol 0.8, both checked against the same
       `shared/fixtures/hid/` bytes; put out on every way out; the player lights shown through a
@@ -3335,9 +3541,10 @@ DualSense. See WebHID: opt-in, pad by pad.
       both triggers; guided captures with each effect set, which confirm where the input report
       says what the effect is doing, before the columns show it; and the triggers off after
       choosing another pad, unplugging it, closing the tab and quitting the app.
-- [ ] **Done when** a DualSense, a DualShock 4 and a Switch Pro Controller each show every control,
-      their true report rate and their extras through WebHID in Chrome and through the engine, and
-      the comparison view shows each beside its Gamepad API reading; a DualSense on the
+- [ ] **Done when** a DualSense, a DualShock 4 and a Switch Pro Controller, the copies above
+      standing in for a genuine Switch Pro Controller until one is on hand, each show every
+      control, their true report rate and their extras through WebHID in Chrome and through the
+      engine, and the comparison view shows each beside its Gamepad API reading; a DualSense on the
       PlayStation stage takes each of Sony's trigger effects through both, and is left with none;
       and the Tarantula Pro in its PS4 mode shows its connection, battery and motion there, and
       takes a light colour or says it did not.
@@ -3517,11 +3724,12 @@ fallback where there is one.
 - [ ] **Update and uninstall while the engine is running,** with an NSIS pre-install hook that ends
       `padengine.exe`.
 - [ ] **A test hardware table:** device, vid:pid per mode, and what each verifies: GameSir's G7
-      Pro 8K (`3537:10b7` in XInput mode over USB, up to 8 kHz in its 8K setting, and `3537:10b8`
-      in its HID mode), GameSir's Tarantula Pro (`3537:1050` in XInput mode over USB, 1 kHz), the
-      DualSense, the GP2040-CE board. Synthetic data covers what no device can.
+      Pro 8K (`3537:10b7` in XInput mode over USB, up to 8 kHz in its 8K setting, `3537:10b8`
+      in its HID mode, and `057e:2009`, copied, in its Switch mode over USB), GameSir's Tarantula
+      Pro (`3537:1050` in XInput mode over USB, 1 kHz), the DualSense, the GP2040-CE board.
+      Synthetic data covers what no device can.
 - [ ] SDL3 for discovery and identity facts, read-only, with its hints set. A USB capture shows
-      the engine sends nothing to an idle pad.
+      the engine sends nothing to an idle pad, beyond a Switch Pro Controller's handshake.
 - [ ] Rumble on the hardware, each motor alone and both: `XInputSetState` from the windowless
       engine, and whether Windows zeroes it when focus changes; the DualSense's output report over
       USB and Bluetooth, and the DualShock 4's when one is to hand, at the length Windows asks for,
@@ -3662,6 +3870,10 @@ any other.
   playing each motor on its own at its own frequency and strength; and Xbox's impulse triggers,
   one at a time, through the Gamepad API and through the engine by Windows.Gaming.Input or
   GameInput, saying over Bluetooth why they cannot run (see Vibration test).
+- **The Switch 2 Pro Controller,** once one is on hand (see The Switch 2 Pro Controller): first
+  the checks that section lists, then its setup through WebUSB and through `winusb.dll` in the
+  engine, its report 0x05 decoded by WebHID and the engine against captures of it, its stick
+  calibration from its memory, and Nintendo's stage for it.
 - **The G7 Pro 8K's rumble in its HID mode,** through WebHID and the engine, once its output
   report is known (see Vibration test).
 - Mac and Linux apps.
@@ -3703,10 +3915,3 @@ any other.
 - **The admin page's reach** (milestone 12): pull requests only, or also a small set of live
   overrides, such as a name, served by the Worker between releases, which the website would read
   and the app would not.
-- **Checking Nintendo's pads without a genuine one:** the Switch Pro Controller's reads and writes
-  can be built against copies, the GP2040-CE board in its Switch Pro mode and GameSir's G7 Pro 8K in
-  its Switch mode, if that mode presents as one, which its record does not list yet. A copy shows
-  only what that copy does, not the genuine pad's stored calibration, motion scale and colours or
-  its answers to the handshake. Still to decide: whether milestone 6's Switch Pro parts are ticked
-  on copies, their genuine parts waiting as the DualShock 4's Bluetooth reports do, or wait for a
-  genuine pad.
