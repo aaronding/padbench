@@ -8,6 +8,7 @@
   import WebHidDialog from './WebHidDialog.svelte';
   import AppDialog from './AppDialog.svelte';
   import { closeDialog, openDialogOf } from './dialogs';
+  import DodgeTestDialog from './DodgeTestDialog.svelte';
   import FeedbackDialog from './FeedbackDialog.svelte';
   import MotionTestDialog from './MotionTestDialog.svelte';
   import OpenWorldTestDialog from './OpenWorldTestDialog.svelte';
@@ -32,6 +33,7 @@
 <RacingTestDialog open={open === 'racing-test'} onclose={close} device={page.state.device} />
 <OpenWorldTestDialog open={open === 'openworld-test'} onclose={close} device={page.state.device} />
 <RhythmTestDialog open={open === 'rhythm-test'} onclose={close} device={page.state.device} />
+<DodgeTestDialog open={open === 'dodge-test'} onclose={close} device={page.state.device} />
 <AppDialog open={open === 'app'} onclose={close} />
 <WebHidDialog open={open === 'webhid'} onclose={close} />
 <SettingsDialog open={open === 'settings'} onclose={close} />

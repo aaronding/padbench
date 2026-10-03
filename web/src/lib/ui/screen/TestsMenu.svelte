@@ -4,12 +4,13 @@
   (MotionTestDialog.svelte), for a pad with a d-pad or a left stick; Shooter
   (ShooterTestDialog.svelte), for one with a right stick or a right trigger; Racing
   (RacingTestDialog.svelte), for one with a left stick or a trigger; Open world
-  (OpenWorldTestDialog.svelte), for one with a stick; and Rhythm (RhythmTestDialog.svelte), for any
-  with a button. On a narrow stage the button keeps only its icon, its name in its tooltip and for
-  screen readers.
+  (OpenWorldTestDialog.svelte), for one with a stick; Rhythm (RhythmTestDialog.svelte), for any with
+  a button; and Shoot 'em up (DodgeTestDialog.svelte), for one with a d-pad or a stick. On a narrow
+  stage the button keeps only its icon, its name in its tooltip and for screen readers.
 -->
 <script lang="ts">
   import type { DeviceInfo } from '$lib/input/contract';
+  import { takesDodgeTest } from '$lib/input/dodge-test.svelte';
   import { takesMotionTest } from '$lib/input/motion-test.svelte';
   import { takesOpenWorldTest } from '$lib/input/openworld-test.svelte';
   import { takesRacingTest } from '$lib/input/racing-test.svelte';
@@ -23,7 +24,12 @@
   let { info }: { info: DeviceInfo } = $props();
 
   type TestDialog =
-    'motion-test' | 'shooter-test' | 'racing-test' | 'openworld-test' | 'rhythm-test';
+    | 'motion-test'
+    | 'shooter-test'
+    | 'racing-test'
+    | 'openworld-test'
+    | 'rhythm-test'
+    | 'dodge-test';
 
   function test(name: TestDialog, done: () => void): void {
     done();
@@ -68,6 +74,13 @@
       <li>
         <button type="button" aria-haspopup="dialog" onclick={() => test('rhythm-test', done)}>
           {m.tests_rhythm()}
+        </button>
+      </li>
+    {/if}
+    {#if takesDodgeTest(info)}
+      <li>
+        <button type="button" aria-haspopup="dialog" onclick={() => test('dodge-test', done)}>
+          {m.tests_dodge()}
         </button>
       </li>
     {/if}

@@ -1628,8 +1628,9 @@ Then Tests, a button with its icon, which opens the tests the pad can take, each
 dialog of its own: Fighting-game motions (see The motion test), on a controller with a d-pad or a
 left stick, the keyboard read as a controller included; Shooter (see The shooter test), on one with
 a right stick or a right trigger; Racing (see The racing test), on one with a left stick or a
-trigger; Open world (see The open-world test), on one with a stick; and Rhythm (see The rhythm
-test), on any with a button. More join the list as they are built (see Later). Then Vibrate, only
+trigger; Open world (see The open-world test), on one with a stick; Rhythm (see The rhythm test),
+on any with a button; and Shoot 'em up (see The shoot 'em up test), on one with a d-pad or a
+stick. More join the list as they are built (see Later). Then Vibrate, only
 where it can run; where it cannot, the pad's Controller tab says why ("Through the browser, no
 rumble; WebHID can").
 Light, the light test, joins it the same way once the test exists (see Light test), so until then it
@@ -1930,7 +1931,8 @@ stage).
   once its download exists (see Top bar); WebHID, where the browser has none (see WebHID); Input
   sources, the source's details, which a status bar chip opens; the motion test (see The motion
   test); the shooter test (see The shooter test); the racing test (see The racing test); the
-  open-world test (see The open-world test); the rhythm test (see The rhythm test); the light test;
+  open-world test (see The open-world test); the rhythm test (see The rhythm test); the shoot 'em
+  up test (see The shoot 'em up test); the light test;
   the warning before a write switches a Bluetooth Sony pad to its full report, which names the pad,
   says what changes, until when, and that a running game sees it too, or, for a DualShock 4 the
   browser rumbles, that it changes only if the pad is on Bluetooth, which the page cannot tell, goes
@@ -2156,6 +2158,47 @@ and watches only the pad it was opened for.
   - the **spread around the beat**: the median distance of the taps from the nearest beat, in
     milliseconds, said to be the player's timing and the pad's together;
   - the taps, as context.
+
+### The shoot 'em up test
+
+A plane to fly between bullets, as arcade shoot 'em ups ask, beside what the d-pad and the sticks
+do as they fly it. It is a measurement of the pad dressed as a game: there is no score, no time
+survived and no reaction time, and it is as still as the shooter test. Like the other tests it is
+opt-in, and watches only the pad it was opened for.
+
+- **Where:** Tests lists Shoot 'em up for a pad with a d-pad or a stick, the keyboard read as a
+  controller included, whose test area the dialog holds in a browser (see Keyboard source). The
+  readings stay while the page is open, for the pad they were taken on, and start over for another;
+  none of them is kept on the device.
+- **Still, as the shooter test:** the field never scrolls, as the arcade games' does; the plane,
+  the enemy planes and their bullets are the only things that move, and none of them is ever as
+  fast as the plane at full speed. No explosions, flashes, shake or sound, and never more than 24
+  bullets at once. Where the system asks for less motion, the enemy planes and their bullets come
+  at two thirds of their pace, and less often.
+- **The game:** the player's plane starts at the foot of the field, larger than the enemy planes,
+  with a dot in its middle that is all a bullet must miss. Once it first moves, small enemy planes
+  come in from the top one at a time, at most three at once, each hovering while it fires, then
+  flying on down and out: single shots aimed at the plane, fans spread downwards, or rings every
+  way. Touching a bullet or an enemy plane starts it over at once: the field clears, the plane goes
+  back to its start, a still ring marks where it was hit until the next enemy comes, and the
+  enemies begin again a moment later.
+- **The controls, all three at once:** the d-pad and both sticks fly the plane, and whichever moved
+  last steers it, so there is nothing to choose: a d-pad press steers, and so does a stick pushed
+  past a quarter of its travel, as padbench counts input. The d-pad flies at full speed in its four
+  directions, and diagonally with two of them held together, at the same speed; a stick flies in
+  any direction, its push the speed, with no dead zone of padbench's own, so the stick's own shows.
+  The plane crosses the field's width in two seconds at full speed.
+- **Its readings:**
+  - **steering**, which of the three steers now, as context;
+  - the **d-pad's diagonals**, of four: those it gave as two directions held together, and the
+    ones not yet given, so a d-pad that cannot roll onto a diagonal, or drops to one direction on
+    the way, shows it;
+  - the **angles reached** by each stick, of 72 five-degree sectors, pushed past 10% of its travel,
+    as the shooter test's Tracking counts them, since a stick that cannot fly every way shows there;
+  - the **dead zone** of each stick, the smallest push it reports past centre, as the shooter
+    test's Aim measures it, under which the plane does not move at all.
+- **The source,** named in the dialog: through the Gamepad API the page reads once a frame, so a
+  quick roll across a diagonal can fall between two readings; WebHID and the app read every report.
 
 ### The guide
 
@@ -3041,6 +3084,7 @@ keeps up with every step, tested locally and not released.
 - [x] The racing test, from Tests in the pad tools (see The racing test).
 - [x] The open-world and rhythm tests, from Tests in the pad tools (see The open-world test and The
       rhythm test).
+- [x] The shoot 'em up test, from Tests in the pad tools (see The shoot 'em up test).
 - [x] A steady axes readout (see Layout): the dots follow every sample, the numbers change at
       most ten times a second, and a stick within its drift and three times its typical wander
       reads as at rest, with the drift shown once as a number of its own (see The stage).

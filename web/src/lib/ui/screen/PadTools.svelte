@@ -12,6 +12,7 @@
 -->
 <script lang="ts">
   import { getControllers } from '$lib/input/controllers.svelte';
+  import { takesDodgeTest } from '$lib/input/dodge-test.svelte';
   import { getEngine } from '$lib/input/engine';
   import { getGamepad } from '$lib/input/gamepad';
   import { takesMotionTest } from '$lib/input/motion-test.svelte';
@@ -36,7 +37,8 @@
     takesShooterTest,
     takesRacingTest,
     takesOpenWorldTest,
-    takesRhythmTest
+    takesRhythmTest,
+    takesDodgeTest
   ];
 
   const controllers = getControllers();
