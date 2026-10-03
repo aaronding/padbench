@@ -9,9 +9,9 @@ import type { DeviceInfo } from '$lib/input/contract';
 import type { Controllers } from '$lib/input/controllers.svelte';
 import type { EngineSource } from '$lib/input/engine';
 import type { GamepadSource } from '$lib/input/gamepad';
-import { decoderFor } from '$lib/input/hid/decoders';
 import type { WebHidSource } from '$lib/input/webhid';
-import { webHidOffered } from './pad-source';
+import { decodersOf, webHidOffered } from './pad-source';
+import type { Screen } from './screen/screen-state.svelte';
 
 /** Both motors at 0.8 for half a second, as the Gamepad API's rumble is. */
 const STRENGTH = 0.8;
@@ -38,12 +38,13 @@ export function rumbleSupport(
 
 /** Whether WebHID could rumble a pad the Gamepad API reads and cannot, as Chrome cannot a
  * DualSense on Windows. */
-export function webHidRumbles(info: DeviceInfo, controllers: Controllers): boolean {
-  const { vendor, product } = info;
-  if (!webHidOffered(info, controllers) || vendor === undefined || product === undefined) {
-    return false;
-  }
-  return decoderFor(vendor, product)?.output !== undefined;
+export function webHidRumbles(
+  info: DeviceInfo,
+  controllers: Controllers,
+  screen: Pick<Screen, 'recognise'>
+): boolean {
+  if (!webHidOffered(info, controllers, screen)) return false;
+  return decodersOf(info, screen).some((model) => model.output !== undefined);
 }
 
 /** Why Vibrate is not offered for a pad, which its Controller tab says: the browser cannot rumble
@@ -54,11 +55,12 @@ export type NoRumble = 'webhid' | 'browser' | 'later';
 export function noRumble(
   info: DeviceInfo,
   rumblers: Rumblers,
-  controllers: Controllers
+  controllers: Controllers,
+  screen: Pick<Screen, 'recognise'>
 ): NoRumble | undefined {
   if (rumbleSupport(info, rumblers) !== 'none') return undefined;
   if (info.source !== 'gamepad') return 'later';
-  return webHidRumbles(info, controllers) ? 'webhid' : 'browser';
+  return webHidRumbles(info, controllers, screen) ? 'webhid' : 'browser';
 }
 
 /** Rumbles a pad, and resolves with whether its source did. */

@@ -1300,25 +1300,32 @@ DualSense read through WebHID sit side by side.
     gives it at that moment, since nothing says which will wait as the browser lists them.
   - **While WebHID is chosen,** the pad's Gamepad API reading goes on unseen, for Compare (see
     Comparison view).
-- **The user must approve it.** `navigator.hid.requestDevice()` works only on the page itself,
-  from a click or key press (a gamepad button does not count), and opens the browser's own device
-  picker. **Where `navigator.hid` exists,** choosing WebHID on a pad not yet approved opens the
-  picker from that click, for that pad's model alone, by the vendor and product id the Gamepad API
-  gives; for a pad whose ids it does not give, for any controller. Cancelling it leaves the pad in
-  the Gamepad API. **"+"** at the end of the controller tabs (see Top bar) opens the picker for any
+- **The user must approve it.** `navigator.hid.requestDevice()` works only on the page itself, from
+  a click or key press (a gamepad button does not count), and opens the browser's own device picker.
+  **Where `navigator.hid` exists,** choosing WebHID on a pad not yet approved opens the picker from
+  that click, for that pad's model alone, by the vendor and product id the Gamepad API gives; for a
+  pad whose ids it does not give, by the model its name settles: the ids it presents as its own, not
+  those it copies in another mode, that padbench decodes, where WebHID names the pad as the Gamepad
+  API does, so its two readings link by that name (see above), as for a DualSense Chrome on a Mac
+  lists by its name alone; failing that, for any controller. Cancelling it leaves the pad in the
+  Gamepad API. **"+"** at the end of the controller tabs (see Top bar) opens the picker for any
   controller, for a pad the Gamepad API does not list: every model with a decoder of its own by
   vendor and product id, and anything whose top-level collection is a gamepad, joystick or
   multi-axis controller. Models are listed by product rather than by whole vendor, because Sony,
   Nintendo and Razer also make headsets, keyboards and mice. **Where it does not,** as in Safari,
-  Firefox and Chrome on Android, WebHID on a pad opens a dialog instead: what WebHID measures, and
-  to use Chrome or Edge on a computer; and there is no "+". That is decided by the feature, never
-  by the browser's name.
-- **Links to it:** a pad read through the Gamepad API, with a decoder of its own, links to WebHID
-  where it would measure what the Gamepad API cannot: "Use WebHID" on the Polling rate and Motion
-  tiles, and in the Timing, Motion and Controller tabs (see The screen), which chooses WebHID
-  on that pad, as its segment does. A pad only the generic decoder would read gets no link: from
-  the Gamepad API nothing says whether WebHID can reach it, and where it can, the generic reading
-  adds the true report rate and every button change, but no control; its segment reaches it.
+  Firefox and Chrome on Android, WebHID on a pad, and Light and Triggers on a pad the Gamepad API
+  reads (see Pad tools), open a dialog instead: what WebHID measures and sets, and to use Chrome or
+  Edge on a computer; and there is no "+". That is decided by the feature, never by the browser's
+  name.
+- **Links to it:** a pad read through the Gamepad API, with a decoder of its own, by its ids or,
+  where the Gamepad API gives none, by the model its name settles, as for the picker, links to
+  WebHID where it would measure what the Gamepad API cannot: "Use WebHID" on the Polling rate and
+  Motion tiles, and in the Timing, Motion and Controller tabs (see The screen), which chooses WebHID
+  on that pad, as its segment does. A pad only the generic decoder would read gets no link: from the
+  Gamepad API nothing says whether WebHID can reach it, and where it can, the generic reading adds
+  the true report rate and every button change, but no control; its segment reaches it. On the
+  PlayStation stage, Light and Triggers choose WebHID on the pad whatever would read it, since the
+  Gamepad API sets nothing their panels set (see Pad tools).
 - **Remembered afterwards.** On every visit the WebHID source opens the pads
   `navigator.hid.getDevices()` returns, with no picker, and follows `connect` and `disconnect` for
   them. The page keeps count of the approved controllers, asking again as approvals change, so a
@@ -1544,7 +1551,8 @@ shows which lights a pad has, and offers an opt-in test that sets them while the
   whether the lights followed.
 - **Where:** in the app through the engine's `light` command, and on the website only in WebHID;
   each writes the pad's output report, the same bytes (see Engine messages). Chrome's Gamepad API
-  has no lights.
+  has no lights, so on a pad it reads, Light chooses WebHID, and the panel opens once WebHID reads
+  the pad (see Pad tools).
 - **Put back afterwards:** neither WebHID nor the engine can know what a pad showed before, so
   putting back puts the light bar and the player lights out; the engine also puts out each light
   it set as it exits, should the page not have, as when the page goes away mid-test.
@@ -1603,9 +1611,10 @@ shows it.
   PlayStation stage (see The stage): while Triggers in the pad tools shows the test, a card for
   each trigger under the drawing, in the stick circles' place, and on a phone one panel for both.
   The Gamepad API cannot: Chrome's `trigger-rumble` is the Xbox pads' impulse triggers, not these.
-  Through it the stage keeps a DualSense's trigger columns, with the meters live, and the test is
-  one note across the row in place of the two cards, saying WebHID can set the effects, with the
-  button that turns it on.
+  Through it the stage keeps a DualSense's trigger columns, with the meters live, and Triggers
+  chooses WebHID, the test opening once WebHID reads the pad (see Pad tools). Where the source
+  reading the pad cannot set them yet, the test is one note across the row in place of the two
+  cards, saying so.
 - **Bluetooth Sony pads** get the same warning as rumble, since the write switches a DualSense in
   its reduced mode to its full report until it is turned off.
 
@@ -1796,9 +1805,15 @@ the stick circles' place under the drawing, or on a phone opens in one panel und
 columns. They open the stage's own panels rather than a popover over it: the panels sit beside what
 they act on, so the drawing, the meters and the effect stay in view while the player presses the
 pad, and nothing closes when a click lands elsewhere. They show wherever the stage does, whatever
-reads the pad, so the panels can say what would set them where nothing here can; and they stay open
-from one pad on that stage to the next, for the visit. A pad on any other stage gets Light once its
-light test exists (see Light test), and until then its Controller tab says why there is none.
+reads the pad, and stay open from one pad on that stage to the next, for the visit. The Gamepad API
+sets neither the lights nor the effects, so on a pad it reads they are never pressed and open
+nothing there: each chooses WebHID on the pad, as its segment does, and its panel opens once WebHID
+reads it. Where WebHID reads the pad already, that is at once; otherwise the picker opens, or a
+press is asked for (see WebHID: opt-in, pad by pad), and a cancelled picker leaves both as they
+were. Where the browser has no WebHID, each opens the dialog that says where it runs. Choosing the
+Gamepad API on a pad hides its panels, which show again once WebHID reads it. A pad on any other
+stage gets Light once its light test exists (see Light test), and until then its Controller tab says
+why there is none.
 
 On a phone Layout, Vibrate, Light and Triggers keep only their icons, with their names in their
 tooltips and for screen readers, and Light and Triggers do so on any stage too narrow for their
@@ -1914,11 +1929,12 @@ names beside the pad's.
     beside it, and Triggers opens one trigger panel under them, with the two triggers, named by
     the pad's labels as the cards are, and Both as segments, and Light the light panel under
     that, over the stick circles.
-  - **What needs a write or a report the Gamepad API does not give** (the trigger effects, the
-    light panel, and the battery and motion in the tiles) keeps its place while the Gamepad API
-    reads the pad, saying that WebHID can, with the button that turns it on, so the stage keeps
-    its shape when it does; the trigger test says so once, across the row, rather than in each
-    trigger's card.
+  - **What needs a report the Gamepad API does not give** (the battery and motion in the tiles)
+    keeps its place while the Gamepad API reads the pad, saying that WebHID can, with the button
+    that turns it on, so the stage keeps its shape when it does. What needs a write, the light
+    panel and the trigger test, does not show then, since Light and Triggers choose WebHID instead
+    (see Pad tools). Where the source reading the pad cannot set what a panel sets yet, the panel
+    says so, the trigger test once, across the row, rather than in each trigger's card.
   - **In All, and while Compare draws a pad's two readings,** such a pad keeps its drawing but has
     no columns or panels: the stage is for one pad, read one way.
 - **Connection and battery,** together just below the pad's lower edge, like a phone's status bar

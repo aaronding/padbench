@@ -7,8 +7,8 @@
   through its colours or counts it up, then asks whether the player saw it, and keeps the answer
   for the test details. Nothing is set until the player asks, a Bluetooth pad in its reduced mode
   only after the warning, and the panel puts back what it set as it closes, which it also does as
-  another pad is chosen (pad-writes.svelte.ts). Where nothing here can set them yet, it says what
-  can.
+  another pad is chosen (pad-writes.svelte.ts). Where the source reading the pad cannot set them
+  yet, it says so.
 -->
 <script lang="ts">
   import { onDestroy } from 'svelte';
@@ -237,7 +237,7 @@
     {/if}
   {:else}
     <div class="source">
-      <PanelSource info={controller.info} sets="light" />
+      <PanelSource sets="light" />
     </div>
   {/if}
 </section>

@@ -87,7 +87,7 @@
     return { controls, readable: readable.length > 0, everywhere, buses };
   });
 
-  const offered = $derived(webHidOffered(info, controllers));
+  const offered = $derived(webHidOffered(info, controllers, screen));
 
   /** Whether WebHID reads the pad in a reduced report it can switch out of, and how a switch
    * under way or the latest one went, which the card says. */

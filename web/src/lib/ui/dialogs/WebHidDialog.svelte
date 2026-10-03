@@ -1,7 +1,8 @@
 <!--
   WebHID, where the browser has none, as Safari, Firefox and Chrome on Android have none
-  (docs/plan.md, WebHID: opt-in, pad by pad): what it measures, and that it runs in Chrome or Edge
-  on a computer. Choosing WebHID on a pad opens it.
+  (docs/plan.md, WebHID: opt-in, pad by pad): what it measures and sets, and that it runs in Chrome
+  or Edge on a computer. Choosing WebHID on a pad opens it, as do Light and Triggers on a pad the
+  Gamepad API reads.
 -->
 <script lang="ts">
   import { m } from '$lib/paraglide/messages.js';
@@ -14,7 +15,8 @@
     m.webhid_feature_presses,
     m.webhid_feature_extras,
     m.webhid_feature_unreported,
-    m.webhid_feature_reports
+    m.webhid_feature_reports,
+    m.webhid_feature_writes
   ];
 </script>
 

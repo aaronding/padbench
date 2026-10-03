@@ -411,6 +411,34 @@ test('a DualSense the Gamepad API lists with no ids, as Chrome on a Mac does, li
   await expect(source(page, 'WebHID')).toHaveAttribute('aria-pressed', 'true');
 });
 
+test('a DualSense the Gamepad API lists with no ids is offered WebHID by its model, which Light opens the picker for', async ({
+  page
+}) => {
+  await open(page, { id: MAC_ID, pads: [{ name: 'A', slots: [0] }] });
+  await tap(page, ['A']);
+  await expect(through(page, 'Gamepad API')).toBeVisible();
+  // Its name settles its model, so it links to WebHID as a pad with ids does.
+  await expect(
+    page.locator('#stage .tiles').getByRole('button', { name: 'Use WebHID' })
+  ).not.toHaveCount(0);
+
+  // Light opens the picker for that model alone, and the light panel once WebHID reads the pad.
+  const light = page
+    .locator('#stage .pad-tools')
+    .getByRole('button', { name: 'Light', exact: true });
+  await expect(light).toHaveAttribute('aria-pressed', 'false');
+  await page.evaluate(() => {
+    (window as unknown as { fakes: Fakes }).fakes.pickNext = 'A';
+  });
+  await light.click();
+  await expect(through(page, 'WebHID')).toBeVisible();
+  const pickers = await page.evaluate(() => (window as unknown as { fakes: Fakes }).fakes.pickers);
+  expect(pickers).toEqual([MODEL]);
+  await expect(light).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-light-panel]').getByLabel('Light bar colour')).toBeVisible();
+  await expect(tabs(page)).toHaveCount(0);
+});
+
 test('a DualSense approved on an earlier visit, listed with another of its model at the first press, never shows twice', async ({
   page
 }) => {
@@ -494,6 +522,72 @@ test('when the picker approves the other DualSense, WebHID again opens the picke
   const onA = await lit(page, 'A');
   expect(onA).toHaveLength(1);
   expect(onA[0]).toMatch(WEBHID);
+});
+
+test('Light on one of two DualSenses asks for a press where WebHID reads one unlinked, and opens on the press', async ({
+  page
+}) => {
+  // A was approved on an earlier visit; B sits in the lower slot.
+  await open(page, {
+    pads: [
+      { name: 'A', slots: [1], approved: true },
+      { name: 'B', slots: [0] }
+    ]
+  });
+  await tap(page, ['B']);
+  // A shows through the Gamepad API once used, with WebHID reading it unlinked.
+  expect(await lit(page, 'A')).toHaveLength(1);
+  await chooseTab(page, 'A');
+  await expect(through(page, 'Gamepad API')).toBeVisible();
+
+  // Light asks for a press on A, rather than opening the picker, and opens nothing yet.
+  const light = page
+    .locator('#stage .pad-tools')
+    .getByRole('button', { name: 'Light', exact: true });
+  await light.click();
+  await expect(ask(page)).toBeVisible();
+  await expect(light).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('[data-light-panel]')).toHaveCount(0);
+  expect(await page.evaluate(() => (window as unknown as { fakes: Fakes }).fakes.pickers)).toEqual(
+    []
+  );
+
+  // ✕ on A links it: A is read through WebHID, with the light panel open.
+  await tap(page, ['A']);
+  await expect(through(page, 'WebHID')).toBeVisible();
+  await expect(light).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-light-panel]')).toBeVisible();
+});
+
+test('Triggers on one of two DualSenses opens the picker, asks for a press on the pad it approved, and opens on the press', async ({
+  page
+}) => {
+  await open(page, {
+    pads: [
+      { name: 'A', slots: [0] },
+      { name: 'B', slots: [1] }
+    ]
+  });
+  await tap(page, ['A']);
+  await tap(page, ['B'], TRIANGLE);
+  await chooseTab(page, 'B');
+
+  // The picker approves B, which shares its ids with A, so a press is asked for.
+  const triggers = page
+    .locator('#stage .pad-tools')
+    .getByRole('button', { name: 'Triggers', exact: true });
+  await page.evaluate(() => ((window as unknown as { fakes: Fakes }).fakes.pickNext = 'B'));
+  await triggers.click();
+  await expect(ask(page)).toBeVisible();
+  await declared(page, 1);
+  await expect(triggers).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByRole('group', { name: 'L2', exact: true })).toHaveCount(0);
+
+  // ✕ on B links it: B is read through WebHID, with the trigger test open.
+  await tap(page, ['B']);
+  await expect(through(page, 'WebHID')).toBeVisible();
+  await expect(triggers).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('group', { name: 'L2', exact: true })).toBeVisible();
 });
 
 test('a press asked for ends when the picker brings nothing to link, or the Gamepad API is chosen', async ({

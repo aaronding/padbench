@@ -43,7 +43,7 @@
   import PadName from './PadName.svelte';
   import PadTools from './PadTools.svelte';
   import Landing from './Landing.svelte';
-  import { columnsBeside, playstationStage } from './playstation';
+  import { columnsBeside, panelsShow, playstationStage } from './playstation';
   import { getScreen } from './screen-state.svelte';
   import Tiles from './Tiles.svelte';
   import { inApp } from './window';
@@ -72,10 +72,17 @@
     return () => query.removeEventListener('change', update);
   });
 
-  /** Whether the trigger test takes the stick circles' place under the drawing, as it does while
-   * Triggers shows it on a DualSense's stage wider than a phone's; and whether it is one note
-   * there, where nothing here can set the effects yet. */
-  const testing = $derived(playstation === 'dualsense' && screen.triggersOpen && !phone);
+  /** Whether the light panel and the trigger test can show for the chosen pad: not while the
+   * Gamepad API reads it, where Light and Triggers choose WebHID on it instead. */
+  const panels = $derived(chosen !== undefined && panelsShow(chosen.info));
+  /** Whether the light panel shows, as Light sets it. */
+  const lit = $derived(panels && screen.lightOpen);
+  /** Whether Triggers shows the trigger test on a DualSense's stage. */
+  const triggerTest = $derived(playstation === 'dualsense' && panels && screen.triggersOpen);
+  /** Whether the trigger test takes the stick circles' place under the drawing, as it does on a
+   * stage wider than a phone's; and whether it is one note there, where the source reading the
+   * pad cannot set the effects yet. */
+  const testing = $derived(triggerTest && !phone);
   const noted = $derived(
     testing && chosen !== undefined && writes.support(chosen.info, 'triggers') === 'none'
   );
@@ -167,7 +174,7 @@
     // note, and the light panel. As they come and go, the row and what is in it are observed
     // again; a card that grows for another effect resizes its own cell and the row, which are
     // observed already.
-    void [testing, noted, screen.lightOpen];
+    void [testing, noted, lit];
     if (!element || aspectNow === undefined) {
       below = false;
       beside = true;
@@ -377,7 +384,7 @@
     {/if}
     {#if playstation}
       <!-- On a phone, the trigger test in one panel under the drawing. -->
-      {#if phone && playstation === 'dualsense' && screen.triggersOpen}
+      {#if phone && triggerTest}
         <div class="trigger-panel cut" role="group" aria-label={m.toolbar_triggers()}>
           {#key chosen.info.id}
             <TriggerTest
@@ -391,14 +398,14 @@
       {/if}
       <!-- The stick circles, with the light panel between them, or while Triggers shows the
            trigger test on a stage wider than a phone's, a card for each trigger in their place,
-           or one note across the row where nothing here can set the effects yet. Each comes in
+           or one note across the row where the source cannot set the effects yet. Each comes in
            the order it stands in, so Tab and screen readers go from L2 through the light panel
            to R2. Where the panel goes under them, or over them on a phone, Tab follows the rows
            as they stand instead, by the reading flow set here, which svelte-check does not know
            as CSS yet. -->
       <div
         class="row"
-        class:lit={screen.lightOpen}
+        class:lit
         class:testing={testing && !noted}
         class:noted
         style:reading-flow="grid-rows"
@@ -406,14 +413,14 @@
         {#if noted}
           <section class="note cut" role="group" aria-labelledby="trigger-note" data-trigger-note>
             <h3 id="trigger-note">{m.toolbar_triggers()}</h3>
-            <PanelSource info={chosen.info} sets="triggers" />
+            <PanelSource sets="triggers" />
           </section>
         {:else if testing}
           {@render test(chosen, 'left', triggerLabels(chosen, drawn))}
         {:else}
           {@render circle(chosen, 'left')}
         {/if}
-        {#if screen.lightOpen}
+        {#if lit}
           <div class="light">
             {#key chosen.info.id}
               <LightPanel controller={chosen} pad={playstation} />
@@ -929,8 +936,8 @@
       white-space: nowrap;
     }
 
-    /* Where nothing here can set the effects yet, one note across the row says what can, over
-       the light panel. */
+    /* Where the source reading the pad cannot set the effects yet, one note across the row says
+       so, over the light panel. */
     .row.noted {
       display: flex;
       flex-direction: column;

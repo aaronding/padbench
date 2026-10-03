@@ -9,8 +9,8 @@
   follows L2, whose settings write both. Nothing is written until the player picks an effect, a
   Bluetooth pad in its reduced mode only after the warning; the test sets its trigger back to off
   as it closes, which it also does as another pad is chosen (pad-writes.svelte.ts). The phone's
-  panel says what can set the effects where nothing here can yet, and that the pad did not take a
-  write; for the cards, the stage says each once for both.
+  panel says so where the source reading the pad cannot set the effects yet, and that the pad did
+  not take a write; for the cards, the stage says each once for both.
 -->
 <script lang="ts">
   import { onDestroy } from 'svelte';
@@ -215,7 +215,7 @@
 
 {#if choose}
   {#if support === 'none'}
-    <PanelSource {info} sets="triggers" />
+    <PanelSource sets="triggers" />
   {:else}
     <div class="trigger-test" data-trigger-test={side}>
       <div class="segments" role="group" aria-label={m.effect_trigger()}>
@@ -257,7 +257,7 @@
       {/if}
     </div>
     {#if support === 'none'}
-      <PanelSource {info} sets="triggers" />
+      <PanelSource sets="triggers" />
     {:else if following}
       <p class="follows">{m.effect_follows({ trigger: labels.left })}</p>
     {:else}

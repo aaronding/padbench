@@ -124,7 +124,7 @@
   {#if kind === 'none'}
     <p class="lead">{m.tile_unmeasurable()}</p>
     <p class="note">{m.timing_unmeasurable()}</p>
-    {#if webHidOffered(info, controllers)}
+    {#if webHidOffered(info, controllers, screen)}
       <p>
         <button type="button" onclick={() => chooseWebHid({ webhid, screen, controllers }, info)}
           >{m.tile_use_webhid()}</button
@@ -201,7 +201,7 @@
   {#if !countsChatter(changes)}
     <p class="lead">{m.tile_unmeasurable()}</p>
     <p class="note">{m.timing_chatter_unmeasurable()}</p>
-    {#if webHidOffered(info, controllers)}
+    {#if webHidOffered(info, controllers, screen)}
       <p>
         <button type="button" onclick={() => chooseWebHid({ webhid, screen, controllers }, info)}
           >{m.tile_use_webhid()}</button

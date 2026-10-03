@@ -71,7 +71,7 @@
     };
   });
 
-  const offered = $derived(webHidOffered(info, controllers));
+  const offered = $derived(webHidOffered(info, controllers, screen));
   /** What WebHID measures, which most testers cannot: the polling rate and motion stand
    * out where it reads this pad or could. */
   const featured = $derived(offered || info.source === 'webhid');

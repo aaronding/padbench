@@ -2,9 +2,9 @@ import { expect, test, type Page } from '@playwright/test';
 
 // The DualSense and the DualShock 4 drawn as themselves, and the PlayStation stage they and every
 // pad presenting as one get (docs/plan.md, Controller drawings, The stage and Pad tools): no
-// Layout for a pad drawn as itself, Light and Triggers in its tools, which open the stage's light
-// panel and the trigger test in the stick circles' place, and the columns beside the drawing,
-// under it where they do not fit, and under it on a phone.
+// Layout for a pad drawn as itself, Light and Triggers in its tools, never pressed through the
+// Gamepad API, which sets neither, and the columns beside the drawing, under it where they do not
+// fit, and under it on a phone. What Light and Triggers open is in webhid.test.ts.
 
 interface FakePads {
   /** Plugs in a standard pad at `slot`, named `id` as `Gamepad.id` names it. */
@@ -68,7 +68,7 @@ const drawing = (page: Page) => page.locator('#stage .pad-drawing');
 const column = (page: Page, trigger: string) =>
   page.locator(`#stage [data-trigger-column="${trigger}"]`);
 
-test('a DualSense is drawn as itself, with no Layout, and Light and Triggers open its panels', async ({
+test('a DualSense is drawn as itself, with no Layout, and Light and Triggers in its tools', async ({
   page
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -93,37 +93,16 @@ test('a DualSense is drawn as itself, with no Layout, and Light and Triggers ope
   await expect(l2.locator('.value')).toHaveText('50%');
   await expect(drawing(page).locator('[data-control="left_trigger"]')).toHaveCSS('--value', '0.5');
 
-  // Light opens the light panel between the stick circles, and closes it again.
-  const light = tool(page, 'Light');
-  await expect(light).toHaveAttribute('aria-pressed', 'false');
-  await expect(page.locator('[data-light-panel]')).toHaveCount(0);
-  await light.click();
-  await expect(light).toHaveAttribute('aria-pressed', 'true');
-  const panel = page.locator('[data-light-panel]');
-  await expect(panel.getByRole('heading', { name: 'Light' })).toBeVisible();
-  await expect(panel).toContainText('Player lights');
-  await expect(panel.locator('[data-panel-source]')).toHaveText(
-    "WebHID can set this pad's lights."
-  );
-  await expect(panel.getByRole('button', { name: 'Use WebHID' })).toBeVisible();
-  await light.click();
-  await expect(panel).toHaveCount(0);
-
-  // Triggers opens the trigger test in the stick circles' place, which through the Gamepad API
-  // is one note across the row, rather than one for each trigger, saying what can set the effects.
-  const triggers = tool(page, 'Triggers');
-  await triggers.click();
-  await expect(triggers).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('#stage [data-stick-circle]')).toHaveCount(0);
-  const note = page.getByRole('group', { name: 'Triggers', exact: true });
-  await expect(note.locator('[data-panel-source]')).toHaveText(
-    "WebHID can set the triggers' effects."
-  );
-  await expect(note.getByRole('button', { name: 'Use WebHID' })).toBeVisible();
-  await expect(page.locator('#stage [data-panel-source]')).toHaveCount(1);
-  for (const name of ['L2', 'R2']) {
-    await expect(page.getByRole('group', { name, exact: true })).toHaveCount(0);
+  // Through the Gamepad API, which sets neither, Light and Triggers are not pressed, and no panel
+  // shows: the stick circles keep their row.
+  for (const name of ['Light', 'Triggers']) {
+    await expect(tool(page, name)).toHaveAttribute('aria-pressed', 'false');
   }
+  await expect(page.locator('[data-light-panel]')).toHaveCount(0);
+  await expect(page.locator('#stage [data-trigger-test], #stage [data-trigger-note]')).toHaveCount(
+    0
+  );
+  await expect(page.locator('#stage [data-stick-circle]')).toHaveCount(2);
   // The Controller tab no longer says why there is no light test: Light is in the tools.
   await page.getByRole('tab', { name: 'Controller', exact: true }).click();
   await expect(page.locator('article.controller [data-no-light]')).toHaveCount(0);
@@ -172,15 +151,10 @@ test('the trigger columns lie under the drawing where they do not fit beside it,
   expect(await below()).toBe(true);
   await expect(column(page, 'left_trigger')).toHaveClass(/lying/);
 
-  // On a phone too, with the trigger test in one panel under them, and the light panel under it.
+  // On a phone too (and with its panels open, in webhid.test.ts).
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(column(page, 'left_trigger')).toHaveClass(/lying/);
   expect(await below()).toBe(true);
-  await tool(page, 'Triggers').click();
-  await tool(page, 'Light').click();
-  const trigger = (await page.locator('#stage .trigger-panel').boundingBox())!;
-  const light = (await page.locator('[data-light-panel]').boundingBox())!;
-  expect(light.y).toBeGreaterThan(trigger.y);
   // The screen keeps no page scroll at that width, as it does for every pad.
   const overflow = await page.evaluate(() => {
     const root = document.documentElement;

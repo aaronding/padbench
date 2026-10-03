@@ -106,7 +106,7 @@
 {:else}
   <p class="lead">{m.tile_motion_unread()}</p>
   <p class="note">{m.motion_unread_note()}</p>
-  {#if webHidOffered(info, controllers)}
+  {#if webHidOffered(info, controllers, screen)}
     <p>
       <button type="button" onclick={() => chooseWebHid({ webhid, screen, controllers }, info)}
         >{m.tile_use_webhid()}</button

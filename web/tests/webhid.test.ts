@@ -474,6 +474,22 @@ test('where the browser has no WebHID, WebHID on a pad says what it measures and
   // The pad stays with the Gamepad API.
   await expect(source(page, 'Gamepad API')).toHaveAttribute('aria-pressed', 'true');
   await expect(webhid).toHaveAttribute('aria-pressed', 'false');
+
+  // Light and Triggers open the same dialog, which says WebHID sets what their panels set, and
+  // stay unpressed, with no panel.
+  for (const name of ['Light', 'Triggers'] as const) {
+    await expect(tool(page, name)).toHaveAttribute('aria-haspopup', 'dialog');
+    await tool(page, name).click();
+    await expect(dialog).toContainText(
+      "Setting a DualSense's or a DualShock 4's lights, and a DualSense's trigger effects"
+    );
+    await dialog.getByRole('button', { name: 'Close' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(tool(page, name)).toHaveAttribute('aria-pressed', 'false');
+  }
+  await expect(
+    page.locator('[data-light-panel], #stage [data-trigger-test], #stage [data-trigger-note]')
+  ).toHaveCount(0);
 });
 
 test('WebHID on a pad opens the picker for its model, then switches, and is remembered', async ({
@@ -515,6 +531,93 @@ test('WebHID on a pad opens the picker for its model, then switches, and is reme
   await webhid.click();
   await expect(reading(page, 'WebHID')).toBeAttached();
   expect(await hid.filters()).toHaveLength(2);
+});
+
+test('Light and Triggers on a pad the Gamepad API reads choose WebHID on it, then open their panels', async ({
+  page
+}) => {
+  await fakeWebHid(page);
+  const hid = fakeHid(page);
+  await page.goto('/');
+  await expect(status(page)).toHaveAttribute('data-webhid', 'live');
+  await page.evaluate(() => (window as unknown as Fakes).fakePad.connect());
+  const gamepad = source(page, 'Gamepad API');
+  const light = tool(page, 'Light');
+  const triggers = tool(page, 'Triggers');
+  const panel = page.locator('[data-light-panel]');
+  const l2 = page.getByRole('group', { name: 'L2', exact: true });
+
+  // Through the Gamepad API, neither is pressed, and neither opens anything there.
+  await expect(reading(page, 'Gamepad API')).toBeAttached();
+  await expect(light).toHaveAttribute('aria-pressed', 'false');
+  await expect(light).not.toHaveAttribute('aria-haspopup');
+  await expect(triggers).toHaveAttribute('aria-pressed', 'false');
+
+  // Not approved yet: Light opens the picker for the pad's model alone, and with it cancelled,
+  // everything stays as it was, so WebHID chosen afterwards opens no panel.
+  await hid.cancelNext();
+  await light.click();
+  expect(await hid.filters()).toEqual([MODEL]);
+  await expect(gamepad).toHaveAttribute('aria-pressed', 'true');
+  await expect(light).toHaveAttribute('aria-pressed', 'false');
+  await expect(panel).toHaveCount(0);
+  await source(page, 'WebHID').click();
+  await hid.report(DUALSENSE, 1, usbReport());
+  await expect(reading(page, 'WebHID')).toBeAttached();
+  await expect(light).toHaveAttribute('aria-pressed', 'false');
+  await expect(panel).toHaveCount(0);
+  await gamepad.click();
+  await expect(reading(page, 'Gamepad API')).toBeAttached();
+
+  // WebHID reads the pad already: Light switches to that reading, with no picker, and the light
+  // panel opens on it.
+  await light.click();
+  await expect(reading(page, 'WebHID')).toBeAttached();
+  expect(await hid.filters()).toEqual([MODEL, MODEL]);
+  await expect(light).toHaveAttribute('aria-pressed', 'true');
+  await expect(panel.getByLabel('Light bar colour')).toBeVisible();
+  await expect(page.locator('#stage [data-panel-source]')).toHaveCount(0);
+
+  // Back to the Gamepad API: the panel goes, and neither is pressed.
+  await gamepad.click();
+  await expect(reading(page, 'Gamepad API')).toBeAttached();
+  await expect(panel).toHaveCount(0);
+  await expect(light).toHaveAttribute('aria-pressed', 'false');
+  await expect(triggers).toHaveAttribute('aria-pressed', 'false');
+
+  // Triggers switches the same way, and the trigger test opens, the light panel back beside it,
+  // since it stayed open for the visit.
+  await triggers.click();
+  await expect(reading(page, 'WebHID')).toBeAttached();
+  await expect(triggers).toHaveAttribute('aria-pressed', 'true');
+  await expect(l2.getByLabel('Effect')).toBeVisible();
+  await expect(light).toHaveAttribute('aria-pressed', 'true');
+  await expect(panel).toBeVisible();
+
+  // Back to the Gamepad API with both open: both panels go, the stick circles come back, and
+  // neither is pressed.
+  await gamepad.click();
+  await expect(reading(page, 'Gamepad API')).toBeAttached();
+  await expect(triggers).toHaveAttribute('aria-pressed', 'false');
+  await expect(light).toHaveAttribute('aria-pressed', 'false');
+  await expect(
+    page.locator('[data-light-panel], #stage [data-trigger-test], #stage [data-trigger-note]')
+  ).toHaveCount(0);
+  await expect(page.locator('#stage [data-stick-circle]')).toHaveCount(2);
+
+  // Light, through the Gamepad API, opens its panel even where it was open already, rather than
+  // closing it.
+  await light.click();
+  await expect(reading(page, 'WebHID')).toBeAttached();
+  await expect(light).toHaveAttribute('aria-pressed', 'true');
+  await expect(panel).toBeVisible();
+  expect(await hid.filters()).toHaveLength(2);
+
+  // Through WebHID, each is a toggle again.
+  await triggers.click();
+  await expect(triggers).toHaveAttribute('aria-pressed', 'false');
+  await expect(l2).toHaveCount(0);
+  await expect(reading(page, 'WebHID')).toBeAttached();
 });
 
 test('"+" adds a controller the Gamepad API does not list, as the empty stage says', async ({
@@ -1161,6 +1264,25 @@ test('on a phone, the trigger panel’s segments name the triggers by the pad’
       .getByRole('group', { name: 'Trigger' })
       .getByRole('button')
   ).toHaveText(['LT', 'RT', 'Both']);
+});
+
+test('on a phone, the light panel lies under the trigger panel, and the page does not scroll', async ({
+  page
+}) => {
+  await fakeWebHid(page);
+  await page.goto('/');
+  await dualSenseThroughWebHid(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await tool(page, 'Triggers').click();
+  await tool(page, 'Light').click();
+  const trigger = (await page.locator('#stage .trigger-panel').boundingBox())!;
+  const light = (await page.locator('[data-light-panel]').boundingBox())!;
+  expect(light.y).toBeGreaterThan(trigger.y);
+  const overflow = await page.evaluate(() => {
+    const root = document.documentElement;
+    return [root.scrollWidth - root.clientWidth, root.scrollHeight - root.clientHeight];
+  });
+  expect(overflow).toEqual([0, 0]);
 });
 
 test('a write the pad did not take is said once for the pad, by a status that is always there', async ({
