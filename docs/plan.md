@@ -1010,11 +1010,12 @@ same TypeScript objects directly.
   `after_switch` for a Bluetooth Sony pad in its reduced mode, which the write switches (see Known
   limits to design around); or `none`, as when it is absent. The engine writes rumble itself
   rather than through SDL, which would open the pad a second time: `XInputSetState` for XInput
-  pads, and for a HID pad whose output report it knows, a DualSense or a DualShock 4, that report,
-  through a second handle opened for writing and a writer thread of its own, so the session never
-  waits on the pad. It reads a DualSense's firmware version from feature report 0x20 before its
-  first write, to choose the older or the newer rumble. An ack never says the pad has motors: an
-  arcade stick in XInput mode takes the write and nothing turns.
+  pads, the left motor from `strong` and the right from `weak`, and for a HID pad whose output
+  report it knows, a DualSense or a DualShock 4, that report, through a second handle opened for
+  writing and a writer thread of its own, so the session never waits on the pad. It reads a
+  DualSense's firmware version from feature report 0x20 before its first write, to choose the
+  older or the newer rumble. An ack never says the pad has motors: an arcade stick in XInput mode
+  takes the write and nothing turns.
 - **`light`** sets a pad's light bar, `light` as red, green and blue from 0 to 255, its player
   lights, `players` from 0 to 31 with a bit for each from the left, or both, as the light panel
   and the light test ask (see Light test). It writes the same output report as WebHID, with what
@@ -1545,7 +1546,9 @@ shows which lights a pad has, and offers an opt-in test that sets them while the
 - **The drawing shows what padbench set:** a DualSense's or a DualShock 4's light bar is drawn in
   the colour the test or the player last set, with a glow, and a DualSense's player lights in
   their pattern on the bezel under its touchpad, and both unlit while padbench has set nothing,
-  since the pad never says what they show (see Controller drawings).
+  since the pad never says what they show (see Controller drawings). The player lights are too
+  small there to read at a glance, so while their test counts, a lens over the touchpad shows
+  them four times larger, as the player compares them with the pad's.
 - **Pads that present as a DualShock 4 or a DualSense,** such as GameSir's Tarantula Pro in its
   PS4 mode, take the same output report, and whether their own lights follow it is up to their
   firmware. They are offered the test like the pad they present as, and the player's answer says
@@ -1618,6 +1621,63 @@ shows it.
   cards, saying so.
 - **Bluetooth Sony pads** get the same warning as rumble, since the write switches a DualSense in
   its reduced mode to its full report until it is turned off.
+
+### Vibration test
+
+A pad says nothing of its motors: no report tells whether one turned. So Vibrate plays each motor
+on its own while the player holds the pad, since with both running at once a dead motor hides
+behind the other, and the player feels which one did.
+
+- **One press** of Vibrate (see Pad tools) plays the left motor alone, then the right alone, then
+  both, each at 80% for half a second, with a quarter of a second's pause between. The words
+  beside Vibrate say which is playing, "Left motor", "Right motor" or "Both motors", and go once
+  it ends; meanwhile the drawing shows the motors in its grips, the one playing shaking (see
+  Controller drawings).
+- **It ends** after both, or at once when a step fails, the pad goes, its source changes or
+  another pad is chosen: no step after that starts, and the one playing runs out its half second,
+  since every source stops a rumble when its time is up. In the app, a Bluetooth Sony pad in its
+  reduced mode is switched by the first step and declared again under a new id (see Engine
+  messages), so there the test ends after the left motor, and the next press plays it whole.
+- **Left is strong, right is weak.** Every way padbench rumbles a pad sets the two motors apart,
+  `strong` and `weak`, and on every pad it rumbles the strong drives the left motor and the weak
+  the right; so a step is one rumble with the other side at 0, and the test asks nothing new of
+  the sources or the engine's protocol. The Gamepad API's `dual-rumble` takes them as
+  `strongMagnitude` and `weakMagnitude`, and resolves as the effect ends. WebHID's and the
+  engine's `rumble` take `strong` and `weak`, resolve once the pad takes the write, and stop the
+  motors themselves when its time is up, so the page waits out each step's half second from then.
+  A later rumble would replace the one going on, with one stop at its end, but no step starts
+  before the one before it has stopped and paused. The engine sets an XInput pad's left motor
+  from `strong` and its right from `weak`.
+- **What the player should feel,** which the guide says too (see The guide). The words name the
+  motor padbench asked for, never one the pad reports, so padbench never says a motor is dead: a
+  pad with one motor or one actuator buzzes at every step, and an XInput arcade stick takes the
+  write while nothing turns, and nothing tells either from a dead motor.
+  - **A DualShock 4 or an Xbox pad:** a heavy, low rumble in the left grip, then a light, high one
+    in the right, then both. Chrome on Windows rumbles XInput pads, Xbox pads and the G7 Pro 8K in
+    its XInput mode among them, through Windows.Gaming.Input, strong on the left motor and weak on
+    the right, and a DualShock 4 by its own report.
+  - **A DualSense:** no spinning motors, but a voice coil in each grip, which its firmware drives
+    as the two motors, the left from the strong and the right from the weak, so each grip buzzes
+    alone, in its older rumble and its newer alike. Chrome on Windows cannot rumble one, so there
+    Vibrate goes through WebHID or the app.
+  - **In Chrome on a Mac,** which reads PlayStation and Xbox pads through Apple's GameController
+    framework and rumbles them through Core Haptics: the strong on the left handle and the weak on
+    the right where the framework reports both, so a DualSense should buzz each side alone through
+    the Gamepad API there, which the hardware check confirms; and the two added together on one
+    actuator where it reports neither, so every step feels alike.
+  - **A Switch Pro Controller,** in Chrome: the strong drives its left motor at 141 Hz, at up to
+    0.9 of its strength, and the weak its right at 182 Hz, at up to 0.1, so the right alone is
+    faint. A pair of Joy-Cons takes the strong on the left one and the weak on the right.
+- **Motors it cannot reach yet,** which the same test plays one at a time once it can:
+  - **The Xbox pads' impulse triggers,** a motor in each, in the Xbox stage's test of them (see The
+    stage): in the browser through the Gamepad API's `trigger-rumble`, and in the app through the
+    engine, whose `rumble` gains the triggers and whose device line says whether it can.
+  - **A Switch pad's motors at their own frequencies,** in the Nintendo stage's test of HD rumble,
+    through WebHID and the engine, which set each motor's frequency and strength.
+  - **The G7 Pro 8K in its HID mode,** once its output report is known. Chrome rumbles a HID pad
+    only where it has code for that pad, the DualShock 4, Xbox and Switch pads and three more, and
+    on Linux any pad whose driver offers force feedback, so the browser has no rumble for it, and
+    padbench no output report yet.
 
 ### Engine backends by platform
 
@@ -1790,20 +1850,22 @@ keyboard read as a controller included for both; more join the list as they are 
 Unlike Layout, it shows on a pad drawn as itself too.
 
 Then Vibrate, only where it can run; where it cannot, the pad's Controller tab says why ("Through
-the browser, no rumble; WebHID can"). Vibrate rumbles both motors at 80% for half a second:
-through the Gamepad API where the browser gives the pad an actuator that lists the dual rumble
-among its effects, taking a pad the browser refuses to rumble as one it cannot, and a rumble cut
-short, `preempted`, as played only where padbench's own next one cut it: Safari says the same when
-the pad's haptics fail to start and when another page plays on the pad. Through WebHID and the app
-it rumbles through their writes, for the pads padbench knows how to rumble: a DualSense, and
-through WebHID a DualShock 4 too. Where the browser
-cannot rumble a pad that WebHID can, as Chrome cannot a DualSense on Windows, the Controller tab
-says so. A Bluetooth Sony pad in its reduced mode gets the warning first (see Dialogs), since the
-write switches it, and so does a DualShock 4 in Chrome on Windows until it has rumbled once: Chrome
-rumbles one on Bluetooth by the report that switches it, and the page cannot tell Bluetooth from
-USB, so the warning says "if". A rumble the pad did not take, from Vibrate or after the warning,
-says so in words beside Vibrate, which screen readers are told, and asks again whether it can run:
-a pad the browser refused loses Vibrate, and the words stay to say why it went.
+the browser, no rumble; WebHID can"). One press plays the vibration test, each motor on its own and
+then both (see Vibration test), with the motor playing named in words beside Vibrate, which screen
+readers are told; a press while it plays does nothing. Through the Gamepad API it plays where the
+browser gives the pad an actuator that lists the dual rumble among its effects, taking a pad the
+browser refuses to rumble as one it cannot, and a rumble cut short, `preempted`, as played only
+where padbench's own next one cut it: Safari says the same when the pad's haptics fail to start and
+when another page plays on the pad. Through WebHID and the app it plays through their writes, for
+the pads padbench knows how to rumble: a DualSense and a DualShock 4, by their output reports, and
+in the app every XInput pad too. Where the browser cannot rumble a pad that WebHID can, as Chrome
+cannot a DualSense on Windows, the Controller tab says so. A Bluetooth Sony pad in its reduced mode
+gets the warning first (see Dialogs), since the first write switches it, and so does a DualShock 4
+in Chrome on Windows until it has rumbled once: Chrome rumbles one on Bluetooth by the report that
+switches it, and the page cannot tell Bluetooth from USB, so the warning says "if". A step the pad
+did not take, from Vibrate or after the warning, ends the test and says so in words beside Vibrate,
+in place of the motor's, and Vibrate asks again whether it can run: a pad the browser refused loses
+Vibrate, and the words stay to say why it went.
 
 Then, on the PlayStation stage (see The stage), Light, and Triggers on a pad presenting as a
 DualSense, since a DualShock 4's triggers have no motors. Each is a toggle, pressed while its panel
@@ -1951,17 +2013,30 @@ for screen readers, so the bar stays small beside the pad's name.
   for what is theirs alone:
   - **Nintendo's,** for the Switch Pro Controller once its handshake is read (see WebHID: opt-in,
     pad by pad), and the Switch 2 Pro Controller once padbench reads it: a test of HD rumble, whose
-    two motors each play a frequency at a strength, as a sweep the player feels rise and answers
-    for, in the stick circles' place; the light panel, with the four player lights and the ring
-    round Home; the pad drawn in the colours it stores for its body, buttons and grips; and motion,
-    as on the PlayStation stage. The Switch 2 Pro Controller's GL and GR are drawn already (see
-    Controller drawings).
+    two motors each play a frequency at a strength, each on its own as Vibrate plays the main
+    motors (see Vibration test), as a sweep the player feels rise and answers for, through WebHID
+    and the engine, in the stick circles' place; the light panel, with the four player lights and
+    the ring round Home; the pad drawn in the colours it stores for its body, buttons and grips;
+    and motion, as on the PlayStation stage. The Switch 2 Pro Controller's GL and GR are drawn
+    already (see Controller drawings).
   - **Xbox's,** for the Xbox Wireless Controller and the Elite Series 2: a test of the impulse
-    triggers, a motor in each, in the stick circles' place as the trigger test is, through Chrome's
-    `trigger-rumble` in the Gamepad API on Windows, and through the engine by Windows.Gaming.Input
-    or GameInput, since XInput sets only the two main motors. It has nothing to light, since Windows
-    runs the guide light (see Light test), and WebHID cannot open the pads. What the Elite's trigger
-    locks, which shorten its triggers' travel, do to their readings is for a test with one to find.
+    triggers, a motor in each, played one at a time as Vibrate plays the main motors (see Vibration
+    test), in the stick circles' place as the trigger test is. In the browser it plays through the
+    Gamepad API's `trigger-rumble` (`leftTrigger`, `rightTrigger`), which Chrome on Windows offers
+    only to Microsoft's own pads, by their ids, and Chrome on a Mac wherever Apple's framework
+    reports trigger actuators, which is unchecked for Xbox pads; in the app through the engine, by
+    Windows.Gaming.Input or GameInput, since XInput sets only the two main motors, the engine's
+    `rumble` gaining the triggers and its device line saying whether it can. On Windows the
+    triggers work only over USB or the Xbox Wireless Adapter: over Bluetooth Chrome still offers
+    `trigger-rumble`, since its list holds the Bluetooth ids, but Windows does not drive them. The
+    page can tell before the test: Chrome on Windows names a wired pad "Xbox 360 Controller
+    (XInput STANDARD GAMEPAD)", with no ids, and a Bluetooth one by its ids, `045e:0b13` for the
+    Xbox Wireless Controller and `045e:0b05` or `045e:0b22` for the Elite Series 2; in the app,
+    the pad's ids tell. So over Bluetooth the test says why it cannot run instead of running. What
+    Chrome names a pad on the adapter is for the hardware check to find. It has nothing to light,
+    since Windows runs the guide light (see Light test), and WebHID cannot open the pads. What the
+    Elite's trigger locks, which shorten its triggers' travel, do to their readings is for a test
+    with one to find.
   - **No stage of their own:** the DualSense Edge, which takes the PlayStation stage once someone
     can test one; arcade sticks and leverless boards, which have nothing to set, and whose own
     checks, the SOCD check and the motion test, padbench has already; third-party pads, which take
@@ -2312,6 +2387,8 @@ polling, each tile's title to its section, the notices to the sources.
   d-pad-as-stick modes show the check nothing) and the rules tournaments set.
 - **Fighting-game notation:** numpad directions, the twelve motions the motion test finds, and
   frames at 60 a second.
+- **Motors:** what each pad's two should feel like in the vibration test, alone and together (see
+  Vibration test), and why padbench cannot tell a dead motor from a pad without one.
 - **Privacy, in a line:** what padbench keeps, which Privacy says in full.
 
 Its sentences come from `web/messages/` like every other, so it is translated with the screen.
@@ -2476,7 +2553,10 @@ the DualSense and the DualShock 4 (below).
   exception to the style above and to its rule against imitation below. They are still padbench's
   own SVG, never copied from another tester's artwork or from Sony's, and they leave out Sony's
   logos and wordmarks: the PS button is drawn plain, and Share and Options carry no words. A pressed
-  control lights as on every drawing.
+  control lights as on every drawing. While the light test counts a DualSense's player lights, a
+  lens over the touchpad's lower half shows the five at four times their size, lit as padbench
+  set them, in a bezel of their own whose point marks the row under the touchpad, and it goes
+  when the count ends (see Light test).
 
   A pad is drawn as one when it is recognised as a DualSense or a DualShock 4, or presents as one
   by its ids, `054c:0ce6`, and `054c:05c4` or `054c:09cc`, whoever made it, since a pad that
@@ -2542,6 +2622,16 @@ the DualSense and the DualShock 4 (below).
   the last 150 ms, so a swipe reads as a swipe. It shows wherever
   the source reads touch: WebHID and the app, not the Gamepad API. A click of the touchpad
   lights it as any button.
+- **The motors, while Vibrate tests them** (see Vibration test). A drawing with grips, every pad
+  and fight pad, the GameCube-style pad, and the DualSense and the DualShock 4, shows a motor in
+  each grip, where the pads hold theirs, from the press until the test ends: a small motor seen
+  from its side, its can and the weight its shaft spins off centre, or on a DualSense a voice coil,
+  a round magnet in its ring, since that is what it has. The one playing is lit and shakes, the
+  left, the heavier, in wider and slower strokes than the right; with both playing, both do, and
+  between steps both rest. Where the system asks for less motion, the one playing is lit and keeps
+  still. As with the lights, they show what padbench asked for, never what the pad did. The retro
+  pad, the arcade stick and the leverless boards have no grips and show none; the words beside
+  Vibrate say which is playing on every pad.
 - **Moved is not clicked.** A stick or lever off centre takes the class `moved`: a stick past a
   tenth of its travel, or past its drift and three times its typical wander where that is
   further, since within them it reads as at rest (see The stage). It lights a stick's gate ring
@@ -3109,8 +3199,9 @@ DualSense. See WebHID: opt-in, pad by pad.
       on hand, reports built from its layout check them.
 - [ ] The light test (see Light test) and the light panel's own colour, written through WebHID,
       and through the engine's `light` command at protocol 0.8, both checked against the same
-      `shared/fixtures/hid/` bytes; put out on every way out; seen on a DualSense and a DualShock 4
-      in Chrome and the app.
+      `shared/fixtures/hid/` bytes; put out on every way out; the player lights shown through a
+      lens on the drawing while their test counts; seen on a DualSense and a DualShock 4 in Chrome
+      and the app.
 - [ ] The DualSense and the DualShock 4 drawn as themselves (see Controller drawings), reviewed
       in light and dark, pressed and at rest, and at phone width, with no Layout in their pad
       tools; and the PlayStation stage (see The stage), with its trigger columns and light panel
@@ -3209,6 +3300,13 @@ keeps up with every step, tested locally and not released.
       their order is, as Chrome on Android does.
 - [x] Vibration: the Gamepad API's `vibrationActuator`, WebHID's writes, and the engine's
       `rumble`, with the Bluetooth Sony warning (see Pad tools).
+- [ ] **Each motor on its own** (see Vibration test): one press of Vibrate plays the left motor,
+      then the right, then both, through the Gamepad API, WebHID and the engine alike, each named
+      beside Vibrate and shaking in the drawing's grip, with each motor alone checked byte for byte
+      in `shared/fixtures/hid/` for the DualSense and the DualShock 4. Checked on hardware through
+      the browser and the app: a DualSense over USB and Bluetooth, in Chrome on Windows through
+      WebHID and on a Mac through the Gamepad API, where each side should buzz alone, and in the
+      app; and the G7 Pro 8K in its XInput mode, in Chrome on Windows and in the app.
 - [x] Chatter detection, drift and gates, as components, in the tiles and tabs The screen lays
       out: each stick's rest and drift measured from its releases (see The stage), and each
       axis's lowest and highest marked in the Sticks tab.
@@ -3305,11 +3403,12 @@ fallback where there is one.
       DualSense, the GP2040-CE board. Synthetic data covers what no device can.
 - [ ] SDL3 for discovery and identity facts, read-only, with its hints set. A USB capture shows
       the engine sends nothing to an idle pad.
-- [ ] Rumble on the hardware: `XInputSetState` from the windowless engine, and whether Windows
-      zeroes it when focus changes; a DualSense's output report over USB and Bluetooth, at the
-      length Windows asks for, with the firmware read on the write handle, the switch and the new
-      id that follows it, and the older and the newer rumble; the stops at the deadline and on
-      exit; and an XInput arcade stick with no motors, which takes the write.
+- [ ] Rumble on the hardware, each motor alone and both: `XInputSetState` from the windowless
+      engine, and whether Windows zeroes it when focus changes; the DualSense's output report over
+      USB and Bluetooth, and the DualShock 4's when one is to hand, at the length Windows asks for,
+      with the DualSense's firmware read on the write handle, the switch and the new id that
+      follows it, and its older and newer rumble; the stops at the deadline and on exit; and an
+      XInput arcade stick with no motors, which takes the write.
 - [ ] The device type (XInput's subtype, as SDL3's joystick type) sent with each `device`, so
       the app draws an XInput-mode arcade stick or fight pad as one, and gives a wheel or flight
       stick no drawing; the browsers give none (see Model matching).
@@ -3440,8 +3539,12 @@ any other.
   games: holding a steady walk on the stick and easing a trigger like a throttle, which show how
   much the reading wanders while held, how even its curve is, and any drift.
 - **More stages of their own** (see The stage): Nintendo's, with the writes its HD rumble and lights
-  need, through WebHID and the engine, once milestone 6 reads the Switch Pro Controller; and Xbox's
-  impulse triggers, through the Gamepad API and the engine.
+  need, through WebHID and the engine, once milestone 6 reads the Switch Pro Controller, its test
+  playing each motor on its own at its own frequency and strength; and Xbox's impulse triggers,
+  one at a time, through the Gamepad API and through the engine by Windows.Gaming.Input or
+  GameInput, saying over Bluetooth why they cannot run (see Vibration test).
+- **The G7 Pro 8K's rumble in its HID mode,** through WebHID and the engine, once its output
+  report is known (see Vibration test).
 - Mac and Linux apps.
 - **Keyboard and mouse testing,** if padbench ever grows to it: a keyboard's and a mouse's own
   polling rate, key rollover, chatter and sensor, measured in their own ways. Not the keyboard
