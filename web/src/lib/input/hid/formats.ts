@@ -22,7 +22,7 @@ import type {
   MotionInfo,
   TouchInfo
 } from '../contract';
-import type { CalibrationReport } from './calibration';
+import type { Calibration, CalibrationReport } from './calibration';
 
 /** One input report format, and how to read the controls it carries. */
 export interface ReportFormat {
@@ -192,6 +192,48 @@ export interface PadModel {
    * to the full one reads after the calibration, should the full report not have followed it,
    * before it writes an output report that sets nothing (reader.ts, `enhance`). */
   readonly switchReads?: readonly number[];
+  /** For a model that sends its full report only once a host has shaken hands with it, as the
+   * Switch Pro Controller does: the handshake for a pad on `bus`, whose descriptor declares
+   * `outputs`, each output report's length after its id, which the reader runs as it opens the
+   * pad (reader.ts). */
+  handshake?(bus: Bus, outputs: ReadonlyMap<number, number>): Handshake;
+  /** The model with its sticks declared by a pad's own calibration, which its handshake read:
+   * each stick axis's range, in the order the model declares them. */
+  calibrate?(sticks: readonly AxisRange[]): PadModel;
+}
+
+/** A stick axis's calibration: its raw value at rest, and at its two ends. */
+export interface AxisRange {
+  readonly min: number;
+  readonly center: number;
+  readonly max: number;
+}
+
+/** An output report to write: its id, and its bytes after the id. */
+export interface OutputWrite {
+  readonly id: number;
+  readonly data: Uint8Array<ArrayBuffer>;
+}
+
+/**
+ * A handshake with a pad, as a step machine its reader drives, so WebHID and the engine take the
+ * same steps (switchpro-handshake.ts). The reader gives it every input report while it runs, and
+ * asks it what to do: write a report, then ask again, or wait until a time and ask again.
+ */
+export interface Handshake {
+  /** Takes an input report the pad sent at `t`, in microseconds of page time. */
+  take(t: number, id: number, data: DataView): void;
+  /** What to do at `t`: a report to write now, after which the reader asks again at once, or
+   * the time to ask again by, unless a report comes first. Nothing once it is done. */
+  advance(t: number): { write?: OutputWrite; wake?: number };
+  readonly done: boolean;
+  /** Once done: each stick axis's range, as the pad's own calibration gives it or failing that
+   * as a stick without one is taken, and its motion sensors' calibration, where it is sound. */
+  readonly sticks?: readonly AxisRange[];
+  readonly motion?: Calibration;
+  /** Once done, a report the pad sent at `t` that asks for a write, as motion turned off again
+   * does, and the report to write. */
+  watch(t: number, id: number, data: DataView): OutputWrite | undefined;
 }
 
 /** Whether two formats declare the very same controls, as a generic pad's report ids do, each
