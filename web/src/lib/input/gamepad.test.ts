@@ -716,6 +716,8 @@ describe('parseGamepadId', () => {
       { name: 'DualSense Wireless Controller', vendor: 0x054c, product: 0x0ce6 }
     ],
     ['Some Pad (STANDARD GAMEPAD)', { name: 'Some Pad' }],
+    // Chrome on a Mac's, for a pad it reads through Apple's Game Controller framework.
+    ['DualSense Wireless Controller (STANDARD GAMEPAD)', { name: 'DualSense Wireless Controller' }],
     ['Pro Controller', { name: 'Pro Controller' }],
     // Firefox's words and ids for none.
     ['054c-0ce6-Unknown Device', { vendor: 0x054c, product: 0x0ce6 }],

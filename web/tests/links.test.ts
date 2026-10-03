@@ -19,6 +19,8 @@ interface PadConfig {
 
 interface Config {
   pads: PadConfig[];
+  /** The Gamepad API's id for every pad, where it is not Chrome's on Windows, with the ids. */
+  id?: string;
   /** Slots holding the Bluetooth device Windows keeps for a pad: listed holding the PS button it
    * was turned off with, and never changing. */
   kept?: number[];
@@ -36,6 +38,10 @@ interface Fakes {
   pull(pad: string, value: number): void;
 }
 
+/** A DualSense as Chrome on a Mac lists it, reading it through Apple's Game Controller framework:
+ * by its name, with no ids. */
+const MAC_ID = 'DualSense Wireless Controller (STANDARD GAMEPAD)';
+
 const CROSS = 0;
 const TRIANGLE = 3;
 
@@ -44,7 +50,8 @@ const MODEL = [{ vendorId: 0x054c, productId: 0x0ce6 }];
 
 async function fake(page: Page, config: Config): Promise<void> {
   await page.addInitScript((config: Config) => {
-    const ID = 'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)';
+    const ID =
+      config.id ?? 'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)';
     /** How much later the Gamepad API sees a change than WebHID, in milliseconds. */
     const LAG = 20;
     const PS = 16;
@@ -389,6 +396,19 @@ test('the same, with the pad approved on an earlier visit, never leaves the stag
   await expect(tabs(page)).toHaveCount(0);
   expect(await lit(page, 'A')).toEqual(['stage']);
   await expect(page.locator('#stage [data-pad-name]')).toHaveCount(1);
+});
+
+test('a DualSense the Gamepad API lists with no ids, as Chrome on a Mac does, links by its name and shows once', async ({
+  page
+}) => {
+  await open(page, { id: MAC_ID, pads: [{ name: 'A', slots: [0], approved: true }] });
+  await expect(through(page, 'WebHID')).toBeVisible();
+  // ✕ lists it through the Gamepad API too, with its name and no ids: the name links the two.
+  await tap(page, ['A']);
+  await expect(through(page, 'WebHID')).toBeVisible();
+  await expect(tabs(page)).toHaveCount(0);
+  expect(await lit(page, 'A')).toEqual(['stage']);
+  await expect(source(page, 'WebHID')).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('a DualSense approved on an earlier visit, listed with another of its model at the first press, never shows twice', async ({
