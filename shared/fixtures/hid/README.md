@@ -5,14 +5,14 @@ control the person holding the pad was asked to hold. The labels come from that 
 from a decoder, so the decoders are tested against the pad rather than against themselves. The
 website's tests (`web/src/lib/input/hid/fixtures.test.ts`) and the engine's
 (`engine/Engine.Tests/CaptureTests.cs`) read them in place, by the same rules. See
-[docs/plan.md](../../../docs/plan.md), WebHID: opt-in advanced mode.
+[docs/plan.md](../../../docs/plan.md), WebHID: opt-in, pad by pad.
 
 ## Making one
 
-1. In Chrome or Edge, read the pad in advanced mode, or in the Windows app, where the engine
-   reads it; open **Raw reports**, and choose **Start a guided capture**. Capture the pad as it
-   comes: a setting that swaps its buttons, such as a Nintendo layout, has it report another
-   pad's, so turn it off first.
+1. In Chrome or Edge, read the pad through WebHID, chosen in its pad tools, or in the Windows
+   app, where the engine reads it; open **Raw reports** in its Controller tab, and choose **Start
+   a guided capture**. Capture the pad as it comes: a setting that swaps its buttons, such as a
+   Nintendo layout, has it report another pad's, so turn it off first.
 2. Leave the pad alone for a second while it records the pad at rest. Then do what each step
    asks and keep holding: it notices, records a second of it, and moves on once you let go. If it
    does not notice, choose **Record now** while you hold, which refuses a step whose reports did
