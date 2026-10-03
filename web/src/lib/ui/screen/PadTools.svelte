@@ -5,8 +5,9 @@
   can go back; Layout, which opens how it is drawn, its layout and, for a layout that does not print its
   own letters, the label set (LayoutPicker.svelte), but not for a DualSense or a DualShock 4 drawn
   as itself; Tests, which opens the tests the pad can take (TestsMenu.svelte), for a pad with a
-  d-pad or a stick; Vibrate, only where it can run, with a rumble the pad did not take said in
-  words beside it; and on the PlayStation stage, Light, and on a pad presenting as a DualSense,
+  d-pad or a stick; Vibrate, only where it can run, which plays the vibration test, each motor on
+  its own and then both, with the motor playing, or a step the pad did not take, said in words
+  beside it; and on the PlayStation stage, Light, and on a pad presenting as a DualSense,
   Triggers, toggles that open the stage's light panel and the trigger test, which takes the stick
   circles' place under the drawing, or on a phone opens in one panel under the trigger columns.
   Through the Gamepad API, which sets neither, they are never pressed: each chooses WebHID on the
@@ -27,7 +28,7 @@
   import Icon from '../Icon.svelte';
   import { openDialog } from '../dialogs/dialogs';
   import { chooseWebHid, hasWebHid, sourceChoice } from '../pad-source';
-  import { rumble, rumbleSupport } from '../vibrate';
+  import { rumbleSupport, vibrationTest, type Motor } from '../vibrate';
   import LayoutPicker from './LayoutPicker.svelte';
   import { panelsShow, playstationStage } from './playstation';
   import { getScreen } from './screen-state.svelte';
@@ -94,21 +95,26 @@
    * Bluetooth Sony warning, which the bar says beside Vibrate. A pad the browser refused to rumble
    * loses Vibrate with it, so this says why it went. */
   const failed = $derived(chosen !== undefined && screen.vibrateFailed === chosen.info.id);
+  /** The motor the vibration test is at on the chosen controller, which the bar says beside
+   * Vibrate while it plays. */
+  const playing = $derived(
+    chosen !== undefined && screen.vibrating?.device === chosen.info.id
+      ? screen.vibrating.motor
+      : undefined
+  );
+  const MOTOR_NAMES: Record<Motor, () => string> = {
+    left: m.vibrate_left,
+    right: m.vibrate_right,
+    both: m.vibrate_both
+  };
 
-  let vibrating = $state(false);
-  async function vibrate(): Promise<void> {
-    if (support === 'none' || !chosen || vibrating) return;
+  /** Plays the vibration test, which a press while it plays leaves as it is. */
+  function vibrate(): void {
+    if (support === 'none' || !chosen || playing) return;
     const { info } = chosen;
     // Writing to a Bluetooth Sony pad in its reduced mode switches it: the warning asks first.
     if (support === 'after_switch') return openDialog('switch', info.id);
-    vibrating = true;
-    try {
-      const ok = await rumble(info, rumblers).catch(() => false);
-      screen.vibrateFailed = ok ? undefined : info.id;
-      screen.rumbles++;
-    } finally {
-      vibrating = false;
-    }
+    void vibrationTest(info, rumblers, screen, controllers);
   }
 </script>
 
@@ -129,7 +135,7 @@
         <button
           type="button"
           class="tool"
-          aria-describedby={failed ? `${id}-failed` : undefined}
+          aria-describedby={failed && !playing ? `${id}-said` : undefined}
           title={m.vibrate()}
           data-vibrate={support}
           onclick={vibrate}
@@ -138,8 +144,10 @@
         </button>
       {/if}
       <!-- Said aloud as it changes, and shown, since a tooltip shows on neither a tap nor a
-           key press. -->
-      <span class="failed" id="{id}-failed" role="status">{failed ? m.vibrate_failed() : ''}</span>
+           key press: the motor playing, or a rumble the pad did not take. -->
+      <span class="said" class:failed={failed && !playing} id="{id}-said" role="status"
+        >{playing ? MOTOR_NAMES[playing]() : failed ? m.vibrate_failed() : ''}</span
+      >
     {/if}
     {#if playstation}
       <button
@@ -215,18 +223,22 @@
       }
     }
 
-    /* The latest rumble did not take: said in words beside Vibrate, until the next one does. */
-    .failed {
+    /* The motor the vibration test plays, or a rumble that did not take, said in words beside
+       Vibrate, until the test ends or the next rumble takes. */
+    .said {
       flex: 0 1 auto;
       min-inline-size: 0;
       max-inline-size: 16rem;
       font-size: 12px;
+    }
+
+    .failed {
       color: var(--warn);
     }
 
     /* With nothing to say, it takes no room and adds no gap, but stays for screen readers, so
        what it says next is heard. */
-    .failed:empty {
+    .said:empty {
       position: absolute;
       inset-block-start: 0;
       inline-size: 1px;

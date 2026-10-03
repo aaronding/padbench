@@ -268,8 +268,14 @@ function readAxis(
   return value ?? 0;
 }
 
-/** Vibrate's rumble through the Gamepad API: both motors, half a second. */
-const RUMBLE = { duration: 500, startDelay: 0, strongMagnitude: 0.8, weakMagnitude: 0.8 };
+/** A dual rumble, as `playEffect` takes it: how long, in milliseconds, after how long, and the
+ * strong motor's and the weak one's magnitudes, each from 0 to 1. */
+export interface DualRumble {
+  duration: number;
+  startDelay: number;
+  strongMagnitude: number;
+  weakMagnitude: number;
+}
 
 /** A pad's actuator as browsers give it, beyond TypeScript's types: the effects it can play, which
  * Chrome lists from version 126 as the spec does; Safari's check for one; and the type older
@@ -279,7 +285,7 @@ export interface Actuator {
   readonly effects?: readonly string[];
   readonly type?: string;
   canPlayEffectType?(type: string): boolean;
-  playEffect?(type: 'dual-rumble', params: typeof RUMBLE): Promise<string>;
+  playEffect?(type: 'dual-rumble', params: DualRumble): Promise<string>;
 }
 
 /** Whether an actuator can play the dual rumble: by the effects it lists, where it lists them; by
@@ -515,18 +521,25 @@ export class GamepadSource implements InputSource {
     );
   }
 
-  /** Rumbles a pad, if the browser can. Resolves to whether it did. A pad the browser refuses,
+  /** Rumbles a pad, if the browser can: the strong motor and the weak one each from 0 to 1, for
+   * `durationMs`. Resolves as the effect ends, to whether it played. A pad the browser refuses,
    * with `not-supported` or `invalid-parameter` or by rejecting, counts as one it cannot rumble
    * from then on. A rumble cut short, `preempted`, played if a newer one of padbench's own cut
    * it, and did not otherwise: Safari says so when the pad's haptics fail to start, and when
    * another page plays on the pad, so the pad may still rumble later. */
-  async vibrate(id: DeviceId): Promise<boolean> {
+  async vibrate(id: DeviceId, strong: number, weak: number, durationMs: number): Promise<boolean> {
     const actuator = this.#actuatorOf(id, true);
     if (!this.canVibrate(id) || !canRumble(actuator)) return false;
     const turn = (this.#rumbles.get(id) ?? 0) + 1;
     this.#rumbles.set(id, turn);
+    const magnitude = (value: number) => Math.min(1, Math.max(0, value));
     try {
-      const result = await actuator.playEffect('dual-rumble', RUMBLE);
+      const result = await actuator.playEffect('dual-rumble', {
+        duration: durationMs,
+        startDelay: 0,
+        strongMagnitude: magnitude(strong),
+        weakMagnitude: magnitude(weak)
+      });
       if (result === 'complete' || (result === 'preempted' && this.#rumbles.get(id) !== turn)) {
         this.#rumbled.add(id);
         return true;

@@ -45,6 +45,7 @@
   import { columnsBeside, panelsShow, playstationStage } from './playstation';
   import { getScreen } from './screen-state.svelte';
   import Tiles from './Tiles.svelte';
+  import type { Motor } from '../vibrate';
   import { inApp } from './window';
 
   const controllers = getControllers();
@@ -85,6 +86,14 @@
   const noted = $derived(
     testing && chosen !== undefined && writes.support(chosen.info, 'triggers') === 'none'
   );
+
+  /** The motors the vibration test is playing on a pad, or `still` between its steps, which its
+   * drawing shows in its grips while the test plays (see vibrate.ts). */
+  function motorsOf(c: Controller): Motor | 'still' | undefined {
+    const playing = screen.vibrating;
+    if (playing?.device !== c.info.id) return undefined;
+    return playing.on ? playing.motor : 'still';
+  }
 
   /** The triggers' labels, as their columns name them: by the pad's labels. */
   function triggerLabels(c: Controller, labelling: Labelling): Record<Side, string> {
@@ -349,6 +358,8 @@
               labels={drawn.labels}
               skin={drawn.skin}
               lights={writes.of(chosen.info.id)}
+              lens={writes.counting === chosen.info.id}
+              motors={motorsOf(chosen)}
             />
             <!-- On the PlayStation stage the trigger columns take their place. -->
             {#if isPad(drawn.layout) && !playstation}

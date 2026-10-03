@@ -35,6 +35,60 @@
       "strong": 0,
       "weak": 0,
       "report": "31601002000000000000000000000000000000000000000000000000000000000000000000000000000400000000000000000000000000000000000000000000000000000000000000005fc42644"
+    },
+    {
+      "about": "Over USB, the vibration test's left motor alone: the strong at 0.8, the weak at 0.",
+      "bus": "usb",
+      "vibration2": true,
+      "sequence": 0,
+      "strong": 52428,
+      "weak": 0,
+      "report": "02020000cc00000000000000000000000000000000000000000000000000000000000000000000040000000000000000"
+    },
+    {
+      "about": "Over USB, its right motor alone: the weak at 0.8, the strong at 0.",
+      "bus": "usb",
+      "vibration2": true,
+      "sequence": 1,
+      "strong": 0,
+      "weak": 52428,
+      "report": "020200cc0000000000000000000000000000000000000000000000000000000000000000000000040000000000000000"
+    },
+    {
+      "about": "Over USB, the left motor alone on a pad whose firmware takes only the first rumble.",
+      "bus": "usb",
+      "vibration2": false,
+      "sequence": 0,
+      "strong": 52428,
+      "weak": 0,
+      "report": "02030000cc00000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "about": "Over USB, the right motor alone on a pad whose firmware takes only the first rumble.",
+      "bus": "usb",
+      "vibration2": false,
+      "sequence": 1,
+      "strong": 0,
+      "weak": 52428,
+      "report": "020300cc0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "about": "Over Bluetooth, the left motor alone, the pad's second report.",
+      "bus": "bluetooth",
+      "vibration2": true,
+      "sequence": 1,
+      "strong": 52428,
+      "weak": 0,
+      "report": "311010020000cc00000000000000000000000000000000000000000000000000000000000000000000040000000000000000000000000000000000000000000000000000000000000000202d985e"
+    },
+    {
+      "about": "Over Bluetooth, the right motor alone, its third.",
+      "bus": "bluetooth",
+      "vibration2": true,
+      "sequence": 2,
+      "strong": 0,
+      "weak": 52428,
+      "report": "3120100200cc00000000000000000000000000000000000000000000000000000000000000000000000400000000000000000000000000000000000000000000000000000000000000005438a455"
     }
   ],
   "lights": [

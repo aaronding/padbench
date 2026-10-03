@@ -254,7 +254,7 @@ public sealed class DualShock4Tests
     public void WritesTheReportsTheFixtureGives()
     {
         JsonArray reports = OutputFixtures.Read("dualshock4-output.json")["reports"]!.AsArray();
-        Assert.HasCount(5, reports);
+        Assert.HasCount(9, reports);
         foreach (JsonNode? entry in reports)
         {
             Bus bus = OutputFixtures.BusOf(entry!);

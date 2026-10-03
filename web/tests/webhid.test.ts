@@ -795,18 +795,37 @@ test('Vibrate rumbles a DualSense through WebHID, which the browser cannot', asy
     'Through the browser, no rumble; WebHID can'
   );
 
-  // Read through WebHID, it rumbles through its output report, and stops half a second after.
+  // Read through WebHID, it rumbles through its output report: the left motor alone, then the
+  // right, then both, each named beside Vibrate and shown in the drawing's grip while it plays,
+  // and each stopped half a second after. A press while it plays does nothing.
   await card(page).getByRole('button', { name: 'Use WebHID' }).click();
   await hid.report(DUALSENSE, 1, usbReport());
   await expect(reading(page, 'WebHID')).toBeVisible();
   await expect(card(page).locator('[data-no-vibrate]')).toHaveCount(0);
+  const said = page.locator('#stage .pad-tools .said');
+  const drawing = page.locator('#stage .pad-drawing');
+  await expect(drawing.locator('[data-motor="left"]')).toBeHidden();
   await vibrate.click();
-  await expect.poll(async () => (await hid.sent(DUALSENSE)).length).toBe(2);
-  const [[id, start], [, stop]] = await hid.sent(DUALSENSE);
-  expect(id).toBe(0x02);
-  expect(start).toHaveLength(47);
-  expect(start.slice(0, 4)).toEqual([0x02, 0, 204, 204]);
-  expect(stop.slice(0, 4)).toEqual([0x02, 0, 0, 0]);
+  await expect(said).toHaveText('Left motor');
+  await expect(drawing).toHaveAttribute('data-motors', 'left');
+  await expect(drawing.locator('[data-motor="left"]')).toBeVisible();
+  await expect(said).toHaveText('Right motor');
+  await vibrate.click();
+  await expect(said).toHaveText('Both motors');
+  await expect(said).toBeEmpty();
+  await expect(drawing).not.toHaveAttribute('data-motors');
+  await expect(drawing.locator('[data-motor="left"]')).toBeHidden();
+  const sent = await hid.sent(DUALSENSE);
+  expect(sent.map(([id, bytes]) => [id, bytes.length])).toEqual(Array(6).fill([0x02, 47]));
+  // The left motor is the strong one, at 3, and the right the weak, at 2.
+  expect(sent.map(([, bytes]) => bytes.slice(0, 4))).toEqual([
+    [0x02, 0, 0, 204],
+    [0x02, 0, 0, 0],
+    [0x02, 0, 204, 0],
+    [0x02, 0, 0, 0],
+    [0x02, 0, 204, 204],
+    [0x02, 0, 0, 0]
+  ]);
   await expect(vibrate).not.toHaveAttribute('aria-describedby');
 });
 
@@ -1045,6 +1064,41 @@ test('the light test steps the light bar through its colours, and keeps whether 
   const feedback = page.getByRole('dialog', { name: 'Send feedback' });
   await feedback.getByText('What the test details are').click();
   await expect(feedback.locator('[data-test-details]')).toContainText('Light bar test: Seen');
+});
+
+test('the light test counts the player lights through a lens on the drawing, four times their size', async ({
+  page
+}) => {
+  await fakeWebHid(page);
+  await page.goto('/');
+  await dualSenseThroughWebHid(page);
+  const drawing = page.locator('#stage .live-pad .pad-drawing');
+  const lens = drawing.locator('[data-lens]');
+  const magnified = (i: number) => drawing.locator(`[data-lens-player="${i}"]`);
+  await tool(page, 'Light').click();
+  const panel = page.locator('[data-light-panel]');
+  await expect(lens).toHaveCount(0);
+  await panel.getByRole('button', { name: 'Test the player lights' }).click();
+  await expect(panel.locator('[data-light-test]')).toHaveText(
+    'Watch the player lights count from one to five.'
+  );
+  // Player one, the middle light, lit in the lens as in the row under the touchpad.
+  await expect(lens).toBeVisible();
+  await expect(magnified(2)).toHaveClass(/\bon\b/);
+  await expect(magnified(1)).not.toHaveClass(/\bon\b/);
+  await expect(drawing.locator('[data-player="2"]')).toHaveClass(/\bon\b/);
+  // An unlit light's box, which no outline widens.
+  const small = (await drawing.locator('[data-player="0"]').boundingBox())!;
+  const large = (await magnified(0).boundingBox())!;
+  expect(large.width / small.width).toBeCloseTo(4, 1);
+  expect(large.height / small.height).toBeCloseTo(4, 1);
+  // Up to all five, then it goes as the test asks whether the player saw them.
+  await expect(magnified(0)).toHaveClass(/\bon\b/, { timeout: 6000 });
+  await expect(panel.locator('[data-light-test]')).toHaveText(
+    'Did the player lights count up from one to five?',
+    { timeout: 6000 }
+  );
+  await expect(lens).toHaveCount(0);
 });
 
 test('Triggers set a DualSense’s effects through WebHID, drawn over the zones, and set them off as it closes', async ({
@@ -1301,7 +1355,7 @@ test('a write the pad did not take is said once for the pad, by a status that is
 
   // Vibrate's status, beside it, is there for screen readers before it has anything to say, and
   // takes no room until it does.
-  const rumble = page.locator('#stage .pad-tools').getByRole('status').and(page.locator('.failed'));
+  const rumble = page.locator('#stage .pad-tools').getByRole('status').and(page.locator('.said'));
   await expect(rumble).toHaveCount(1);
   await expect(rumble).toBeEmpty();
   await takesNoRoom(rumble);
@@ -2054,15 +2108,20 @@ test('a DualSense read in the worker shows its presses and its report rate', asy
     timeout: 3000
   });
 
-  // Vibrate asks the worker, which writes the output report and the stop half a second later.
+  // Vibrate asks the worker, which writes each step's output report, the left motor alone, the
+  // right, then both, and each one's stop half a second later.
   await page.locator('#stage .pad-tools').getByRole('button', { name: 'Vibrate' }).click();
   await expect
     .poll(() => page.evaluate(() => (window as unknown as { written: number[][] }).written))
     .toEqual([
+      [2, 0, 204],
+      [2, 0, 0],
+      [2, 204, 0],
+      [2, 0, 0],
       [2, 204, 204],
       [2, 0, 0]
     ]);
-  await expect(page.locator('#stage .pad-tools .failed')).toBeEmpty();
+  await expect(page.locator('#stage .pad-tools .said')).toBeEmpty();
   const heard = await page.evaluate(() => (window as unknown as { heard: string[] }).heard);
   expect(heard).not.toContain('no_webhid');
   expect(heard).toContain('rate');

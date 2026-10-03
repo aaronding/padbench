@@ -641,17 +641,40 @@ describe('GamepadSource', () => {
     frame();
     // Cut short by another page, or by haptics that failed to start, as Safari says: not played,
     // but the pad can still be asked again.
-    const alone = source.vibrate('gamepad:0');
+    const alone = source.vibrate('gamepad:0', 0.8, 0.8, 500);
     results.shift()!('preempted');
     expect(await alone).toBe(false);
     expect(source.canVibrate('gamepad:0')).toBe(true);
     // Cut short by padbench's own next rumble: played.
-    const first = source.vibrate('gamepad:0');
-    const second = source.vibrate('gamepad:0');
+    const first = source.vibrate('gamepad:0', 0.8, 0.8, 500);
+    const second = source.vibrate('gamepad:0', 0.8, 0.8, 500);
     results.shift()!('preempted');
     results.shift()!('complete');
     expect(await first).toBe(true);
     expect(await second).toBe(true);
+    source.stop();
+  });
+
+  it('rumbles each motor as asked, the strong and the weak each from 0 to 1', async () => {
+    const source = new GamepadSource();
+    source.start(sink);
+    const played: unknown[][] = [];
+    const actuator = {
+      effects: ['dual-rumble'],
+      playEffect: async (...effect: unknown[]) => {
+        played.push(effect);
+        return 'complete';
+      }
+    };
+    slots[0] = Object.assign(pad(0), { vibrationActuator: actuator });
+    gamepadEvent('gamepadconnected', slots[0]);
+    frame();
+    expect(await source.vibrate('gamepad:0', 0.8, 0, 500)).toBe(true);
+    expect(await source.vibrate('gamepad:0', 0, 1.5, 250)).toBe(true);
+    expect(played).toEqual([
+      ['dual-rumble', { duration: 500, startDelay: 0, strongMagnitude: 0.8, weakMagnitude: 0 }],
+      ['dual-rumble', { duration: 250, startDelay: 0, strongMagnitude: 0, weakMagnitude: 1 }]
+    ]);
     source.stop();
   });
 
@@ -671,7 +694,7 @@ describe('GamepadSource', () => {
     gamepadEvent('gamepadconnected', slots[0]);
     frame();
     expect(source.mayHaveToSwitch('gamepad:0')).toBe(maybe);
-    await source.vibrate('gamepad:0');
+    await source.vibrate('gamepad:0', 0.8, 0.8, 500);
     expect(source.mayHaveToSwitch('gamepad:0')).toBe(false);
     source.stop();
   });

@@ -21,7 +21,7 @@
   import { nameOf } from '../names';
   import { getPadWrites } from '../pad-writes.svelte';
   import { getScreen } from '../screen/screen-state.svelte';
-  import { rumble, rumbleSupport } from '../vibrate';
+  import { rumbleSupport, vibrationTest } from '../vibrate';
   import Dialog from './Dialog.svelte';
 
   let {
@@ -83,14 +83,13 @@
     if (open && !answered && !pad) onclose();
   });
 
-  async function vibrate(close: () => void): Promise<void> {
+  /** Plays the vibration test, as Vibrate does, its first step switching the pad. */
+  function vibrate(close: () => void): void {
     if (!pad) return;
     answered = true;
     const { info } = pad;
     close();
-    const ok = await rumble(info, rumblers).catch(() => false);
-    screen.vibrateFailed = ok ? undefined : info.id;
-    screen.rumbles++;
+    void vibrationTest(info, rumblers, screen, controllers);
   }
 
   /** Carries out the light, the effect or the switch held for the warning. */

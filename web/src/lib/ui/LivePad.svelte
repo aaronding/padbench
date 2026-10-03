@@ -22,13 +22,16 @@
   import { PADDLES, type Layout } from './pad/layouts';
   import PadDrawing from './pad/PadDrawing.svelte';
   import type { Skin } from './pad/sony';
+  import type { Motor } from './vibrate';
 
   let {
     controller,
     layout = 'pad',
     labels,
     skin,
-    lights
+    lights,
+    lens = false,
+    motors
   }: {
     controller: Controller;
     layout?: Layout;
@@ -36,6 +39,11 @@
     skin?: Skin;
     /** The light bar and player lights padbench set, which a pad drawn as itself shows. */
     lights?: { light?: readonly [number, number, number]; players?: number };
+    /** Whether the light test is counting the player lights, which it then shows magnified. */
+    lens?: boolean;
+    /** The motors the vibration test is playing, or `still` between its steps, which the drawing
+     * shows in its grips while it plays. */
+    motors?: Motor | 'still';
   } = $props();
 
   let root: HTMLDivElement;
@@ -351,7 +359,7 @@
 </script>
 
 <div class="live-pad" bind:this={root}>
-  <PadDrawing {layout} {labels} {paddles} {skin} {lights} />
+  <PadDrawing {layout} {labels} {paddles} {skin} {lights} {lens} {motors} />
 </div>
 
 <style>

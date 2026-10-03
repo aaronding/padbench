@@ -61,6 +61,10 @@ export interface SonyPad {
   /** The DualSense's five player lights, in a row on the bezel's lip: their centre, the space
    * between them, and each one's size. */
   players?: { y: number; spacing: number; width: number; height: number };
+  /** The right motor's centre, in the right grip, which the drawing shows while Vibrate tests
+   * them, the left mirroring it; and whether it is a voice coil, as a DualSense's are, rather than
+   * a spinning motor. */
+  motor: { x: number; y: number; coil: boolean };
   /** The speaker grille: rows of holes, centred, from `y` down, with how many in each. */
   speaker: { y: number; rows: readonly number[]; across: number; down: number; r: number };
   /** The d-pad's centre and size; on a DualShock 4 it sits in a round well of `well`'s radius. */
@@ -190,6 +194,7 @@ export const SONY_PADS: Record<Skin, SonyPad> = {
       ]
     },
     players: { y: 172.5, spacing: 8, width: 4, height: 2.5 },
+    motor: { x: 530, y: 338, coil: true },
     speaker: { y: 190.5, rows: [5, 4], across: 10.5, down: 6.5, r: 2 },
     dpad: { x: 126, y: 150.5, scale: 0.82 },
     face: { x: 474, y: 150.5, spread: 41, r: 18 },
@@ -265,6 +270,7 @@ export const SONY_PADS: Record<Skin, SonyPad> = {
         [394.5, 53]
       ]
     },
+    motor: { x: 497, y: 335, coil: false },
     speaker: { y: 198.5, rows: [6, 6, 6], across: 5.6, down: 5.25, r: 1.4 },
     dpad: { x: 116.5, y: 149, scale: 0.85, well: 47 },
     face: { x: 484, y: 149, spread: 36.75, r: 18, well: 55 },

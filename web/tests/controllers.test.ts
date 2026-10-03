@@ -1135,34 +1135,46 @@ test('Vibrate rumbles a pad the engine can, and warns before switching a Bluetoo
     }, refused);
   const NOT_TAKEN = 'The controller did not take the rumble. Try again, or reconnect it.';
 
-  // An XInput pad the engine rumbles: both motors at 0.8 for half a second.
+  // An XInput pad the engine rumbles: the left motor alone, the strong one, then the right, the
+  // weak one, then both, each at 0.8 for half a second, named beside Vibrate as it plays.
   await fakeEngine(page, rumbling(xinputDevice(), 'write'));
   await waitForEngine(page);
+  const motors = (strong: number, weak: number) => ({
+    type: 'rumble',
+    req: expect.any(Number),
+    id: 1,
+    strong,
+    weak,
+    durationUs: 500000
+  });
+  // The drawing shows a motor in each grip while the test plays, the one playing lit.
+  const drawing = page.locator('#stage .pad-drawing');
   await vibrate(page).click();
-  await expect
-    .poll(() => rumbles(page))
-    .toEqual([
-      {
-        type: 'rumble',
-        req: expect.any(Number),
-        id: 1,
-        strong: 52428,
-        weak: 52428,
-        durationUs: 500000
-      }
-    ]);
+  await expect(failed(page)).toHaveText('Left motor');
+  await expect(drawing).toHaveAttribute('data-motors', 'left');
+  await expect(drawing.locator('[data-motor]')).toHaveCount(2);
+  await expect(drawing.locator('[data-motor="right"]')).toBeVisible();
+  await expect(failed(page)).toHaveText('Right motor');
+  await expect(drawing).toHaveAttribute('data-motors', 'right');
+  await expect(failed(page)).toHaveText('Both motors');
   await expect(failed(page)).toBeEmpty();
+  await expect(drawing).not.toHaveAttribute('data-motors');
+  await expect(drawing.locator('[data-motor="right"]')).toBeHidden();
+  expect(await rumbles(page)).toEqual([motors(52428, 0), motors(0, 52428), motors(52428, 52428)]);
 
-  // One the pad does not take is said beside Vibrate, until one does.
+  // A step the pad does not take ends the test, and is said beside Vibrate, until one takes.
   await refuse(page, true);
   await vibrate(page).click();
   await expect(failed(page)).toHaveText(NOT_TAKEN);
   await expect(failed(page)).toBeVisible();
   await expect(vibrate(page)).toHaveAccessibleDescription(NOT_TAKEN);
+  expect(await rumbles(page)).toHaveLength(4);
   await refuse(page, false);
   await vibrate(page).click();
-  await expect(failed(page)).toBeEmpty();
+  await expect(failed(page)).toHaveText('Left motor');
   await expect(vibrate(page)).not.toHaveAttribute('aria-describedby');
+  await expect(failed(page)).toBeEmpty();
+  expect(await rumbles(page)).toHaveLength(7);
 
   // One whose engine cannot rumble it has no Vibrate, and its Controller tab says why.
   const plain = await context.newPage();
@@ -1189,13 +1201,14 @@ test('Vibrate rumbles a pad the engine can, and warns before switching a Bluetoo
   await warning.getByRole('button', { name: 'Cancel' }).click();
   await expect(warning).toBeHidden();
   expect(await rumbles(sony)).toEqual([]);
-  // One it does not take after the warning is said beside Vibrate too.
+  // One it does not take after the warning is said beside Vibrate too, and ends the test there.
   await refuse(sony, true);
   await vibrate(sony).click();
   await warning.getByRole('button', { name: 'Switch and vibrate' }).click();
   await expect(warning).toBeHidden();
   await expect.poll(async () => (await rumbles(sony)).length).toBe(1);
   await expect(failed(sony)).toHaveText(NOT_TAKEN);
+  expect((await rumbles(sony))[0]).toMatchObject({ strong: 52428, weak: 0 });
 });
 
 test('Light and Triggers on a DualSense the engine cannot set yet say so, the triggers once across the row', async ({

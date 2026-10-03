@@ -10,6 +10,7 @@
   import RetroPad from './RetroPad.svelte';
   import SonyPad from './SonyPad.svelte';
   import type { Skin } from './sony';
+  import type { Motor } from '../vibrate';
 
   // The controller drawing. It is built once; live input only changes it through the DOM, never by
   // rebuilding it:
@@ -30,19 +31,25 @@
   // `paddles` lists the back buttons or paddles the device has, which a pad or a fight pad draws.
   // `skin` draws a DualSense or a DualShock 4 as itself, in the colours every drawing has, whatever
   // the layout, with its light bar and player lights as `lights` says padbench set them; the light
-  // bar glows while it is lit (data-lit).
+  // bar glows while it is lit (data-lit), and `lens` shows the player lights magnified while the
+  // light test counts them. `motors` shows a drawing's motors in its grips while Vibrate tests
+  // them (data-motors): the one playing, both, or `still` between steps (Motors.svelte).
   let {
     layout,
     labels,
     paddles = [],
     skin,
-    lights
+    lights,
+    lens = false,
+    motors
   }: {
     layout: Layout;
     labels: LabelSet;
     paddles?: readonly Paddle[];
     skin?: Skin;
     lights?: { light?: readonly [number, number, number]; players?: number };
+    lens?: boolean;
+    motors?: Motor | 'still';
   } = $props();
 
   /** The light bar's colour, where padbench set one that lights it. */
@@ -62,10 +69,11 @@
     data-layout={layout}
     data-skin={skin}
     data-lit={lightBar ? '' : undefined}
+    data-motors={motors}
     style:--light-on={lightBar}
   >
     {#if skin}
-      <SonyPad {skin} players={lights?.players} />
+      <SonyPad {skin} players={lights?.players} {lens} />
     {:else if layout === 'pad'}
       <Pad pad={PADS[labels]} {labels} {paddles} />
     {:else if layout === 'fight-pad'}
@@ -185,6 +193,19 @@
       stroke-width: 1.5;
       paint-order: stroke;
       filter: drop-shadow(0 0 1.5px var(--sony-led-glow));
+    }
+
+    /* The lens the light test shows the player lights through, in a bezel of its own, its lights
+       outlined and glowing in proportion. */
+    .pad-drawing :global(.lens .frame) {
+      fill: var(--bezel);
+      stroke: var(--edge);
+      stroke-width: 2;
+    }
+
+    .pad-drawing :global(.lens .player.on) {
+      stroke-width: 3;
+      filter: drop-shadow(0 0 4px var(--sony-led-glow));
     }
 
     .pad-drawing :global(.hole) {
@@ -449,6 +470,14 @@
 
       .pad-drawing :global(.player.on) {
         fill: CanvasText;
+        filter: none;
+      }
+
+      .pad-drawing :global(.lens .frame) {
+        stroke: CanvasText;
+      }
+
+      .pad-drawing :global(.lens .player.on) {
         filter: none;
       }
 

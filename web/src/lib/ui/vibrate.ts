@@ -1,11 +1,16 @@
-// Vibrate, the pad tools' rumble (docs/plan.md, Pad tools): asked of whichever source reads the
-// pad, which says beforehand whether it can, and offered only where it can, with the reason in the
-// pad's Controller tab where it cannot. Through the Gamepad API the browser's actuator is asked;
-// WebHID and the app write the pad's own output report, and a Bluetooth Sony pad in its
-// reduced mode is switched to its full report by it, so the page warns first, as it does for a
-// DualShock 4 that Chrome on Windows would switch the same way, if it is on Bluetooth.
+// Vibrate, the pad tools' rumble (docs/plan.md, Pad tools and Vibration test): asked of whichever
+// source reads the pad, which says beforehand whether it can, and offered only where it can, with
+// the reason in the pad's Controller tab where it cannot. Through the Gamepad API the browser's
+// actuator is asked; WebHID and the app write the pad's own output report, and a Bluetooth Sony
+// pad in its reduced mode is switched to its full report by it, so the page warns first, as it
+// does for a DualShock 4 that Chrome on Windows would switch the same way, if it is on Bluetooth.
+//
+// One press plays the vibration test: the left motor alone, then the right alone, then both, so a
+// dead motor cannot hide behind the other. Every source sets the two motors apart, the strong on
+// the left and the weak on the right on every pad padbench rumbles, so each step is one rumble
+// with the other side at 0.
 
-import type { DeviceInfo } from '$lib/input/contract';
+import type { DeviceId, DeviceInfo } from '$lib/input/contract';
 import type { Controllers } from '$lib/input/controllers.svelte';
 import type { EngineSource } from '$lib/input/engine';
 import type { GamepadSource } from '$lib/input/gamepad';
@@ -13,9 +18,23 @@ import type { WebHidSource } from '$lib/input/webhid';
 import { decodersOf, webHidOffered } from './pad-source';
 import type { Screen } from './screen/screen-state.svelte';
 
-/** Both motors at 0.8 for half a second, as the Gamepad API's rumble is. */
+/** The vibration test's steps, in order: each motor alone, then both. */
+export const MOTORS = ['left', 'right', 'both'] as const;
+export type Motor = (typeof MOTORS)[number];
+
+/** Each step at 0.8 for half a second, with a quarter of a second between steps. */
 const STRENGTH = 0.8;
 const DURATION_MS = 500;
+const PAUSE_MS = 250;
+
+/** The vibration test playing: on which pad, the step it is at, and whether that step's motors
+ * are on, rather than resting before the next; `turn` tells one test from the next. */
+export interface Vibrating {
+  device: DeviceId;
+  turn: number;
+  motor: Motor;
+  on: boolean;
+}
 
 export interface Rumblers {
   gamepad: GamepadSource;
@@ -63,16 +82,74 @@ export function noRumble(
   return webHidRumbles(info, controllers, screen) ? 'webhid' : 'browser';
 }
 
-/** Rumbles a pad, and resolves with whether its source did. */
-export function rumble(info: DeviceInfo, rumblers: Rumblers): Promise<boolean> {
+/** A step's two motors, from 0 to 1: the strong is the left motor, the weak the right. */
+export function magnitudes(motor: Motor): [strong: number, weak: number] {
+  return [motor === 'right' ? 0 : STRENGTH, motor === 'left' ? 0 : STRENGTH];
+}
+
+/** Rumbles a pad for one step, and resolves with whether its source did: through the Gamepad API
+ * as the effect ends, and through WebHID and the engine once the pad takes the write, whose
+ * source stops the motors itself when the step's time is up. */
+export function rumble(info: DeviceInfo, rumblers: Rumblers, motor: Motor): Promise<boolean> {
+  const [strong, weak] = magnitudes(motor);
   switch (info.source) {
     case 'gamepad':
-      return rumblers.gamepad.vibrate(info.id);
+      return rumblers.gamepad.vibrate(info.id, strong, weak, DURATION_MS);
     case 'webhid':
-      return rumblers.webhid.rumble(info.id, STRENGTH, STRENGTH, DURATION_MS);
+      return rumblers.webhid.rumble(info.id, strong, weak, DURATION_MS);
     case 'engine':
-      return rumblers.engine.rumble(info.id, STRENGTH, STRENGTH, DURATION_MS * 1000);
+      return rumblers.engine.rumble(info.id, strong, weak, DURATION_MS * 1000);
     default:
       return Promise.resolve(false);
+  }
+}
+
+/** Tells one test from the next, so one that was replaced stops where it is. */
+let turns = 0;
+
+const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Plays the vibration test on a pad (docs/plan.md, Vibration test): each motor alone, then both,
+ * with the step playing in `screen.vibrating`, which the words beside Vibrate and the drawing's
+ * motors show. Each step's rumble asks again whether the pad can rumble, and one the pad did not
+ * take is kept in `screen.vibrateFailed`, which says so. It ends after both, or as soon as a step
+ * fails, the pad goes, another of its readings or another pad is chosen, or another test starts:
+ * no step after that starts, and the one playing runs out its time, as its source stops it. A
+ * second press on the pad while it plays does nothing.
+ */
+export async function vibrationTest(
+  info: DeviceInfo,
+  rumblers: Rumblers,
+  screen: Pick<Screen, 'chosen' | 'vibrating' | 'vibrateFailed' | 'rumbles'>,
+  controllers: Pick<Controllers, 'devices'>
+): Promise<void> {
+  if (screen.vibrating?.device === info.id) return;
+  const turn = ++turns;
+  const going = () =>
+    screen.vibrating?.turn === turn &&
+    screen.chosen === info.id &&
+    controllers.devices.some((c) => c.info.id === info.id);
+  try {
+    for (const [i, motor] of MOTORS.entries()) {
+      if (i > 0) {
+        await pause(PAUSE_MS);
+        if (!going()) return;
+      }
+      screen.vibrating = { device: info.id, turn, motor, on: true };
+      const ok = await rumble(info, rumblers, motor).catch(() => false);
+      // Another test took over, and says what it plays.
+      if (screen.vibrating?.turn !== turn) return;
+      screen.vibrateFailed = ok ? undefined : info.id;
+      screen.rumbles++;
+      if (!ok) return;
+      // WebHID's and the engine's writes resolve as the pad takes them, and run their time from
+      // then; the Gamepad API's effect resolves as it ends.
+      if (info.source !== 'gamepad') await pause(DURATION_MS);
+      if (!going()) return;
+      screen.vibrating = { device: info.id, turn, motor, on: false };
+    }
+  } finally {
+    if (screen.vibrating?.turn === turn) screen.vibrating = undefined;
   }
 }

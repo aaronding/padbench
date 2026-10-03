@@ -603,10 +603,29 @@ describe('EngineSource', () => {
     host.replay(JSON.stringify({ type: 'ack', seq: 0, req: command.req, ok: true, code: 'ok' }));
     await expect(done).resolves.toBe(true);
 
+    // Each motor alone, as the vibration test plays them: the other at 0.
+    for (const [strong, weak, motors] of [
+      [0.8, 0, [52428, 0]],
+      [0, 0.8, [0, 52428]]
+    ] as const) {
+      const alone = source!.rumble('engine:4f1c2a9e:1', strong, weak, 500_000);
+      await settle();
+      const { req, ...rest } = host.clocks.at(-1)!;
+      expect(rest).toEqual({
+        type: 'rumble',
+        id: 1,
+        strong: motors[0],
+        weak: motors[1],
+        durationUs: 500_000
+      });
+      host.replay(JSON.stringify({ type: 'ack', seq: 0, req, ok: true, code: 'ok' }));
+      await expect(alone).resolves.toBe(true);
+    }
+
     // A device it does not have is never asked for; one it refuses, or does not answer for, is
     // not rumbled.
     await expect(source!.rumble('engine:ffffffff:1', 1, 1, 500_000)).resolves.toBe(false);
-    expect(host.clocks).toHaveLength(sent + 1);
+    expect(host.clocks).toHaveLength(sent + 3);
     const refused = source!.rumble('engine:4f1c2a9e:1', 1, 1, 500_000);
     await settle();
     const req = host.clocks.at(-1)!.req;

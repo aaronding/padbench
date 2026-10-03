@@ -46,6 +46,42 @@
       "light": [0, 0, 0],
       "parts": ["motors", "light"],
       "report": "11c4000300000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000a632fce6"
+    },
+    {
+      "about": "Over USB, the vibration test's left motor alone: the strong at 0.8, the weak at 0.",
+      "bus": "usb",
+      "sequence": 0,
+      "strong": 52428,
+      "weak": 0,
+      "parts": ["motors"],
+      "report": "0501000000cc0000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "about": "Over USB, its right motor alone: the weak at 0.8, the strong at 0.",
+      "bus": "usb",
+      "sequence": 1,
+      "strong": 0,
+      "weak": 52428,
+      "parts": ["motors"],
+      "report": "05010000cc000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "about": "Over Bluetooth, the left motor alone, with no light set.",
+      "bus": "bluetooth",
+      "sequence": 0,
+      "strong": 52428,
+      "weak": 0,
+      "parts": ["motors"],
+      "report": "11c40001000000cc0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000008ad91120"
+    },
+    {
+      "about": "Over Bluetooth, the right motor alone, with no light set.",
+      "bus": "bluetooth",
+      "sequence": 1,
+      "strong": 0,
+      "weak": 52428,
+      "parts": ["motors"],
+      "report": "11c400010000cc0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000056a9873c"
     }
   ]
 }

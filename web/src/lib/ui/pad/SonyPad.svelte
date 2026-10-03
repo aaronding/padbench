@@ -2,6 +2,7 @@
   import { labelOf } from '$lib/model/controls';
   import Dpad from './Dpad.svelte';
   import Glyph from './Glyph.svelte';
+  import Motors from './Motors.svelte';
   import Round from './Round.svelte';
   import { smooth } from './shapes';
   import { mirror, SONY_PADS, triggerFill, whole, type Skin, type Touchpad } from './sony';
@@ -14,8 +15,15 @@
   // trigger stands behind its shoulder too, its fill rises from behind the shoulder, in the
   // shoulder's shape, so all of the trigger that shows fills from the first pull. The light bar
   // and the player lights are drawn as padbench set them, and unlit until it does: the light
-  // bar's colour comes from PadDrawing, and each player light set is lit (`on`).
-  let { skin, players = 0 }: { skin: Skin; players?: number } = $props();
+  // bar's colour comes from PadDrawing, and each player light set is lit (`on`). While the light
+  // test counts the player lights, `lens` shows them four times larger over the touchpad, its
+  // point marking their row, since they are too small to read at a glance. Its motors show in its
+  // grips while Vibrate tests them (Motors.svelte).
+  let {
+    skin,
+    players = 0,
+    lens = false
+  }: { skin: Skin; players?: number; lens?: boolean } = $props();
 
   const pad = $derived(SONY_PADS[skin]);
   const clip = $props.id();
@@ -95,6 +103,33 @@
     ['south', 0, 1]
   ] as const;
 
+  /** How much larger the lens shows the player lights. */
+  const ZOOM = 4;
+
+  /** The lens over the touchpad's lower half: a box cut at its corners, with a point under its
+   * middle that marks the row of lights, and the five lights in it at ZOOM times their size. */
+  const magnified = $derived.by(() => {
+    const p = pad.players;
+    if (!p) return undefined;
+    const [spacing, width, height] = [p.spacing * ZOOM, p.width * ZOOM, p.height * ZOOM];
+    const [half, high, cut] = [2 * spacing + width / 2 + 12, height / 2 + 10, 6];
+    const [left, right, middle] = [300 - half, 300 + half, p.y - 44];
+    const [top, bottom, tip] = [middle - high, middle + high, p.y - p.height / 2 - 4];
+    return {
+      d:
+        `M ${left + cut} ${top} H ${right - cut} L ${right} ${top + cut} V ${bottom - cut} ` +
+        `L ${right - cut} ${bottom} H 310 L 300 ${tip} L 290 ${bottom} H ${left + cut} ` +
+        `L ${left} ${bottom - cut} V ${top + cut} Z`,
+      lights: [0, 1, 2, 3, 4].map((i) => ({
+        i,
+        x: 300 + (i - 2) * spacing - width / 2,
+        y: middle - height / 2
+      })),
+      width,
+      height
+    };
+  });
+
   /** Create or Share on the left, Options on the right, leaning with the touchpad's edges, and on
    * a DualSense their icons printed above them. */
   const small = $derived([
@@ -141,6 +176,8 @@
 {#each seams as d (d)}
   <path class="seam" {d} />
 {/each}
+
+<Motors x={pad.motor.x} y={pad.motor.y} coil={pad.motor.coil} />
 
 {#if pad.bezel}
   <path class="bezel" d={shape(pad.bezel)} />
@@ -192,6 +229,26 @@
       rx={p.height / 2}
     />
   {/each}
+{/if}
+
+<!-- Over the touchpad, while the light test counts the player lights. -->
+{#if lens && magnified}
+  <g class="lens" data-lens>
+    <path class="shadow" d={magnified.d} transform="translate(0 4)" />
+    <path class="frame" d={magnified.d} />
+    {#each magnified.lights as light (light.i)}
+      <rect
+        class="player"
+        class:on={((players >> light.i) & 1) === 1}
+        data-lens-player={light.i}
+        x={light.x}
+        y={light.y}
+        width={magnified.width}
+        height={magnified.height}
+        rx={magnified.height / 2}
+      />
+    {/each}
+  </g>
 {/if}
 
 {#each holes as hole (`${hole.x} ${hole.y}`)}
