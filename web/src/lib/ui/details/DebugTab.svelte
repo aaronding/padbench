@@ -33,9 +33,21 @@
   const recorder = getRecorder();
   const id = $props.id();
   const info = $derived(controller.info);
-  /** Whether this pad is being recorded now. */
+  /** Whether this pad is being recorded now, and whether its recording stopped by itself and
+   * waits to be saved or discarded in the stage's notice. */
   const recording = $derived(
     recorder.recording?.device === info.id && recorder.recording.stopped === undefined
+  );
+  const waiting = $derived(recorder.recording?.device === info.id && !recording);
+  /** What the line over Record says: what it does, or why it cannot now. */
+  const recordText = $derived(
+    recording
+      ? m.debug_recording()
+      : waiting
+        ? m.debug_recording_stopped()
+        : recorder.recording
+          ? m.debug_recording_other()
+          : m.debug_record_about()
   );
 
   /** Stops this pad's recording, and saves it from the click, as a download must be. */
@@ -142,25 +154,18 @@
     <button type="button" onclick={copy}>{copied ? m.debug_copied() : m.debug_copy()}</button>
   </div>
   {#if !info.recording}
+    <!-- One button, Record or Stop and save, so focus stays on it as it turns from one to the
+         other. -->
     <div class="record" data-record>
-      {#if recording}
-        <p id="{id}-record" role="status">{m.debug_recording()}</p>
-        <button type="button" aria-describedby="{id}-record" onclick={stopAndSave}>
-          {m.recording_stop()}
-        </button>
-      {:else}
-        <p id="{id}-record">
-          {recorder.recording ? m.debug_recording_other() : m.debug_record_about()}
-        </p>
-        <button
-          type="button"
-          aria-describedby="{id}-record"
-          disabled={!recorder.canRecord(info.id)}
-          onclick={() => recorder.start(info.id)}
-        >
-          {m.debug_record()}
-        </button>
-      {/if}
+      <p id="{id}-record" role="status">{recordText}</p>
+      <button
+        type="button"
+        aria-describedby="{id}-record"
+        disabled={!recording && !recorder.canRecord(info.id)}
+        onclick={() => (recording ? stopAndSave() : recorder.start(info.id))}
+      >
+        {recording ? m.recording_stop() : m.debug_record()}
+      </button>
     </div>
   {/if}
 </section>

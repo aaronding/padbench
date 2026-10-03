@@ -9,10 +9,11 @@ import { expect, test, type Page } from '@playwright/test';
 // what padbench does once running, so the page warms up first, and each tab is judged by the
 // best of three windows that each open it, since a busy machine only ever adds time.
 //
-// Until recordings exist, a fake engine sends the stream, through the same line parser a
-// recording will feed: a DualSense read at 1,000 reports a second, its sticks going round, its
-// triggers pulled and let go, its gyroscope turning, a finger on its touchpad and a button that
-// changes every 100 ms, in batches every 4 ms. Like the engine, it thins each batch to its first
+// A fake engine sends the stream, through the same line parser recordings pass, rather than a
+// recording, since it streams for as long as the test measures and answers the Timing tab's
+// request for every row (docs/plan.md, Recordings): a DualSense read at 1,000 reports a second,
+// its sticks going round, its triggers pulled and let go, its gyroscope turning, a finger on its
+// touchpad and a button that changes every 100 ms, in batches every 4 ms. Like the engine, it thins each batch to its first
 // and last axis rows and its last motion and touch rows until a tab asks for every row, as the
 // Timing tab does. The time it takes to make its lines, which a real engine spends in its own
 // process, is left out.
