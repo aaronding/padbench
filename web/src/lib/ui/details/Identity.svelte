@@ -71,18 +71,18 @@
   /** Why Vibrate is not in the pad tools, asked again after each rumble, as they ask. */
   const vibrate = $derived.by(() => {
     void screen.rumbles;
-    const why = noRumble(info, rumblers, controllers);
+    const why = noRumble(info, rumblers, controllers, screen);
     return why && noRumbleText[why]();
   });
   /** Why there is no light test: it comes with the writes that set a pad's lights, which the
    * Gamepad API has none of. A pad on the PlayStation stage has Light in its pad tools instead,
-   * whose panel says what can set its lights. */
+   * which chooses WebHID on a pad the Gamepad API reads (PadTools.svelte). */
   const light = $derived(
     presentsAs(info, known)
       ? undefined
       : info.source !== 'gamepad'
         ? m.device_light_later()
-        : webHidOffered(info, controllers)
+        : webHidOffered(info, controllers, screen)
           ? m.device_light_webhid()
           : m.device_light_browser()
   );

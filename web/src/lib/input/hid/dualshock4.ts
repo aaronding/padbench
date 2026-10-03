@@ -210,6 +210,7 @@ function model(product: number): PadModel {
   return {
     vendor: SONY,
     product,
+    productName: 'Wireless Controller',
     formats: [usb, bluetoothReduced, bluetooth],
     // Only the Bluetooth descriptor declares the full report 0x11; over USB, 0x01 is the full one.
     busOf: (declared) => (declared.has(0x11) ? 'bluetooth' : declared.size > 0 ? 'usb' : undefined),

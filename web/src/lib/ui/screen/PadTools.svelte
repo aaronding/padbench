@@ -8,10 +8,14 @@
   beside it; and on the PlayStation stage, Light, and on a pad presenting as a DualSense,
   Triggers, toggles that open the stage's light panel and the trigger test, which takes the stick
   circles' place under the drawing, or on a phone opens in one panel under the trigger columns.
-  Where Vibrate cannot run, the pad's Controller tab says why. All but the source keep only their
-  icons on a phone, and show only for a device with a drawing.
+  Through the Gamepad API, which sets neither, they are never pressed: each chooses WebHID on the
+  pad, as its segment does, and opens its panel once it has, or where the browser has no WebHID,
+  opens the dialog that says where it runs. Where Vibrate cannot run, the pad's Controller tab
+  says why. All but the source keep only their icons on a phone, and show only for a device with a
+  drawing.
 -->
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { getControllers } from '$lib/input/controllers.svelte';
   import { getEngine } from '$lib/input/engine';
   import { getGamepad } from '$lib/input/gamepad';
@@ -19,10 +23,10 @@
   import { m } from '$lib/paraglide/messages.js';
   import Icon from '../Icon.svelte';
   import { openDialog } from '../dialogs/dialogs';
-  import { sourceChoice } from '../pad-source';
+  import { chooseWebHid, hasWebHid, sourceChoice } from '../pad-source';
   import { rumble, rumbleSupport } from '../vibrate';
   import LayoutPicker from './LayoutPicker.svelte';
-  import { playstationStage } from './playstation';
+  import { panelsShow, playstationStage } from './playstation';
   import { getScreen } from './screen-state.svelte';
   import SourceSwitch from './SourceSwitch.svelte';
 
@@ -46,6 +50,34 @@
   );
   /** The PlayStation stage the chosen pad gets, whose panels Light and Triggers open. */
   const playstation = $derived(drawing && playstationStage(chosen, screen, controllers));
+  /** Whether those panels can show for the chosen pad: not through the Gamepad API, where Light
+   * and Triggers choose WebHID on it instead. */
+  const panels = $derived(chosen !== undefined && panelsShow(chosen.info));
+
+  /** Whether the browser has WebHID, known once the page runs. */
+  let hid = $state(true);
+  onMount(() => {
+    hid = hasWebHid();
+  });
+
+  /** Light or Triggers: opens or closes its panel; or through the Gamepad API, chooses WebHID on
+   * the pad from the click, as its segment does, and opens the panel once it has, which a
+   * cancelled picker leaves as it was; where the browser has no WebHID, the dialog that says where
+   * it runs opens instead. */
+  function toggle(panel: 'lightOpen' | 'triggersOpen'): void {
+    if (!chosen) return;
+    if (panels) {
+      screen[panel] = !screen[panel];
+    } else if (!hid) {
+      openDialog('webhid');
+    } else {
+      void chooseWebHid({ webhid: rumblers.webhid, screen, controllers }, chosen.info).then(
+        (chose) => {
+          if (chose) screen[panel] = true;
+        }
+      );
+    }
+  }
 
   /** Whether the chosen controller's source can rumble it, and whether that needs the Bluetooth
    * Sony warning first (see vibrate.ts). */
@@ -106,10 +138,11 @@
       <button
         type="button"
         class="tool"
-        aria-pressed={screen.lightOpen}
+        aria-pressed={panels && screen.lightOpen}
+        aria-haspopup={panels || hid ? undefined : 'dialog'}
         title={m.toolbar_light()}
         data-tool="light"
-        onclick={() => (screen.lightOpen = !screen.lightOpen)}
+        onclick={() => toggle('lightOpen')}
       >
         <Icon name="light" /><span class="label bold-width" data-text={m.toolbar_light()}
           >{m.toolbar_light()}</span
@@ -119,10 +152,11 @@
         <button
           type="button"
           class="tool"
-          aria-pressed={screen.triggersOpen}
+          aria-pressed={panels && screen.triggersOpen}
+          aria-haspopup={panels || hid ? undefined : 'dialog'}
           title={m.toolbar_triggers()}
           data-tool="triggers"
-          onclick={() => (screen.triggersOpen = !screen.triggersOpen)}
+          onclick={() => toggle('triggersOpen')}
         >
           <Icon name="trigger" /><span class="label bold-width" data-text={m.toolbar_triggers()}
             >{m.toolbar_triggers()}</span

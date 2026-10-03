@@ -1,0 +1,120 @@
+import { describe, expect, it } from 'vitest';
+import type { DeviceInfo } from '$lib/input/contract';
+import type { Controllers } from '$lib/input/controllers.svelte';
+import { ModelList } from '$lib/model/models';
+import { decodersOf, webHidOffered } from './pad-source';
+
+/** Sony's pads as their records list them: a DualShock 4 by its two ids and its USB adaptor's,
+ * and a DualSense Edge, which padbench has no decoder of its own for. */
+const list = new ModelList({
+  format: 1,
+  sources: {},
+  makers: {},
+  ids: {},
+  hints: [],
+  generic: ['Wireless Controller'],
+  prefixes: [],
+  models: {
+    'sony-dualsense': {
+      brand: 'Sony',
+      name: 'DualSense',
+      ids: [{ id: '054c:0ce6' }],
+      names: ['^DualSense Wireless Controller$']
+    },
+    'sony-dualsense-edge': {
+      brand: 'Sony',
+      name: 'DualSense Edge',
+      ids: [{ id: '054c:0df2' }],
+      names: ['^DualSense Edge Wireless Controller$']
+    },
+    'sony-dualshock-4': {
+      brand: 'Sony',
+      name: 'DualShock 4',
+      ids: [{ id: '054c:05c4' }, { id: '054c:09cc' }, { id: '054c:0ba0' }],
+      names: ['^Wireless Controller$', '^DUALSHOCK 4 Wireless Controller$']
+    }
+  },
+  records: ''
+});
+const screen = {
+  recognise: (info: Pick<DeviceInfo, 'vendor' | 'product' | 'name'>) => list.recognise(info)
+};
+
+function pad(extra: Partial<DeviceInfo>): DeviceInfo {
+  return {
+    id: 'gamepad:0',
+    source: 'gamepad',
+    key: 'key',
+    bus: 'unknown',
+    buttons: [],
+    axes: [],
+    capabilities: { buttonChanges: { kind: 'sampled', intervalUs: 16_000 }, reportRate: 'none' },
+    ...extra
+  };
+}
+
+const ids = (info: DeviceInfo) =>
+  decodersOf(info, screen).map(({ vendor, product }) => [vendor, product]);
+
+describe('the decoders WebHID would read a pad the Gamepad API reads with', () => {
+  it('are its ids’ own, where the Gamepad API gives them, whatever its name says', () => {
+    expect(
+      ids(pad({ vendor: 0x054c, product: 0x0ce6, name: 'DualSense Wireless Controller' }))
+    ).toEqual([[0x054c, 0x0ce6]]);
+    // A DualSense Edge's ids have none, though its name is a DualSense's.
+    expect(
+      ids(pad({ vendor: 0x054c, product: 0x0df2, name: 'DualSense Wireless Controller' }))
+    ).toEqual([]);
+  });
+
+  it('are its model’s, where it has no ids and its name settles the model, as on a Mac', () => {
+    expect(ids(pad({ name: 'DualSense Wireless Controller' }))).toEqual([[0x054c, 0x0ce6]]);
+    expect(ids(pad({ name: ' dualsense wireless controller ' }))).toEqual([[0x054c, 0x0ce6]]);
+    expect(ids(pad({ name: 'DualSense Edge Wireless Controller' }))).toEqual([]);
+  });
+
+  it('are none where WebHID would name the pad otherwise, so its two readings could not link', () => {
+    // Apple's name for a DualShock 4 settles its model, but WebHID reads it as "Wireless
+    // Controller".
+    expect(ids(pad({ name: 'DUALSHOCK 4 Wireless Controller' }))).toEqual([]);
+  });
+
+  it('are none for ids a model copies in another mode, rather than its own', () => {
+    const board = new ModelList({
+      format: 1,
+      sources: {},
+      makers: {},
+      ids: {},
+      hints: [],
+      generic: [],
+      prefixes: [],
+      models: {
+        board: {
+          brand: 'Maker',
+          name: 'Board',
+          ids: [{ id: 'cafe:0001' }, { id: '054c:09cc', mode: 'ps4', copied: true }],
+          names: ['^Wireless Controller$']
+        }
+      },
+      records: ''
+    });
+    const named = pad({ name: 'Wireless Controller' });
+    expect(board.recognise(named).model?.id).toBe('board');
+    expect(decodersOf(named, { recognise: (info) => board.recognise(info) })).toEqual([]);
+    // A common name settles nothing, and neither does an unknown one.
+    expect(ids(pad({ name: 'Wireless Controller' }))).toEqual([]);
+    expect(ids(pad({ name: 'Some Pad' }))).toEqual([]);
+  });
+});
+
+describe('WebHID offered on a pad', () => {
+  const controllers = (webhid: string) => ({ sources: { webhid } }) as unknown as Controllers;
+  const mac = pad({ name: 'DualSense Wireless Controller' });
+
+  it('is offered for a pad the Gamepad API lists with no ids, by its model, where WebHID runs', () => {
+    expect(webHidOffered(mac, controllers('live'), screen)).toBe(true);
+    expect(webHidOffered(mac, controllers('unavailable'), screen)).toBe(false);
+    expect(webHidOffered({ ...mac, source: 'webhid' }, controllers('live'), screen)).toBe(false);
+    expect(webHidOffered(pad({ name: 'Some Pad' }), controllers('live'), screen)).toBe(false);
+  });
+});

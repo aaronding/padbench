@@ -276,6 +276,7 @@ const CALIBRATION: CalibrationReport = { id: 0x05, order: 'by-axis' };
 export const DUALSENSE_MODEL: PadModel = {
   vendor: SONY,
   product: DUALSENSE,
+  productName: 'DualSense Wireless Controller',
   formats: [usb, bluetoothReduced, bluetooth],
   // Only the Bluetooth descriptor declares the full report 0x31; over USB, 0x01 is the full one.
   busOf: (declared) => (declared.has(0x31) ? 'bluetooth' : declared.size > 0 ? 'usb' : undefined),

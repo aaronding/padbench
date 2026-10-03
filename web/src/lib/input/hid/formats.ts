@@ -165,6 +165,11 @@ export interface OutputFormat {
 export interface PadModel {
   readonly vendor: number;
   readonly product: number;
+  /** For a model padbench has a decoder of its own for, the name it reports through HID, its
+   * product string, which WebHID names its reading by: a pad the Gamepad API lists by name alone
+   * links to that reading only where the two names agree (docs/plan.md, WebHID: opt-in, pad by
+   * pad). */
+  readonly productName?: string;
   readonly formats: readonly ReportFormat[];
   /**
    * How the pad is connected, from the input reports its descriptor declares (id to length in

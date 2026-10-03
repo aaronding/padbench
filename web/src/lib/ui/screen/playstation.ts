@@ -2,8 +2,9 @@
 // DualShock 4, the stage lays itself out round what those pads do, with a trigger column on each
 // side of the drawing, and under it the stick circles with the light panel between them, or the
 // trigger test in the circles' place, which Light and Triggers in the pad tools open. Here: which
-// pad gets it, and whether its columns fit beside the drawing.
+// pad gets it, whether its panels can show, and whether its columns fit beside the drawing.
 
+import type { DeviceInfo } from '$lib/input/contract';
 import type { Controller, Controllers } from '$lib/input/controllers.svelte';
 import { presentsAs, type Skin } from '../pad/sony';
 import type { Screen } from './screen-state.svelte';
@@ -18,6 +19,13 @@ export function playstationStage(
   if (!chosen || screen.all || chosen.info.keyboard) return undefined;
   if (screen.compare && controllers.details && controllers.twinOf(chosen)) return undefined;
   return presentsAs(chosen.info, screen.recognise(chosen.info));
+}
+
+/** Whether the PlayStation stage's light panel and trigger test can show for a pad, as Light and
+ * Triggers open them: not while the Gamepad API reads it, which sets neither, where Light and
+ * Triggers choose WebHID on the pad instead (docs/plan.md, Pad tools). */
+export function panelsShow(info: Pick<DeviceInfo, 'source'>): boolean {
+  return info.source !== 'gamepad';
 }
 
 /** What the PlayStation stage's arrangement is worked out from, as the stick circles' is (see

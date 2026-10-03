@@ -1,13 +1,17 @@
 // Each pad's source, chosen on the pad (docs/plan.md, WebHID: opt-in, pad by pad): its "Gamepad
 // API | WebHID" segments in the pad tools; the links to WebHID where a pad the Gamepad API reads
-// could be measured there, on the Polling rate and Motion tiles and in the details; and
-// "+", which adds a controller the Gamepad API does not list. The browser's picker opens only
-// from a click, so each opens it before anything else the click does.
+// could be measured there, on the Polling rate and Motion tiles and in the details; Light and
+// Triggers on the PlayStation stage, which choose WebHID on a pad the Gamepad API reads, since it
+// sets neither (docs/plan.md, Pad tools); and "+", which adds a controller the Gamepad API does
+// not list. The browser's picker opens only from a click, so each opens it before anything else
+// the click does.
 
 import { tick } from 'svelte';
-import type { DeviceInfo } from '$lib/input/contract';
+import { deviceKey, type DeviceInfo } from '$lib/input/contract';
 import type { Controllers } from '$lib/input/controllers.svelte';
-import { controllerFilters, decoderFor } from '$lib/input/hid/decoders';
+import { controllerFilters, DECODED, decoderFor } from '$lib/input/hid/decoders';
+import type { PadModel } from '$lib/input/hid/formats';
+import type { HIDDeviceFilter } from '$lib/input/hid/webhid-types';
 import type { WebHidSource } from '$lib/input/webhid';
 import { CONTROLLERS_HEADING, focusHeading, headingId } from './headings';
 import type { Screen } from './screen/screen-state.svelte';
@@ -43,13 +47,39 @@ export function sourceChoice(info: DeviceInfo, controllers: Controllers): boolea
 }
 
 /**
+ * The decoders of its own WebHID would read a pad with: its ids' one, where the Gamepad API gives
+ * them; failing ids, those of the model its name settles, for the model's own ids, not those it
+ * copies in another mode, and only where WebHID would name the pad as the Gamepad API does, so
+ * the two readings link, as for a DualSense Chrome on a Mac lists by its name alone. None for a
+ * pad only the generic decoder would read.
+ */
+export function decodersOf(info: DeviceInfo, screen: Pick<Screen, 'recognise'>): PadModel[] {
+  const { vendor, product } = info;
+  if (vendor !== undefined && product !== undefined) {
+    const own = decoderFor(vendor, product);
+    return own ? [own] : [];
+  }
+  const name = info.name?.trim().toLowerCase();
+  if (!name) return [];
+  const ids = screen.recognise(info).model?.ids ?? [];
+  return DECODED.filter(
+    (d) =>
+      d.productName?.toLowerCase() === name &&
+      ids.some(({ id, copied }) => !copied && id === deviceKey(d.vendor, d.product))
+  );
+}
+
+/**
  * Whether a pad read through the Gamepad API could be measured through WebHID: one padbench can
  * decode, where WebHID runs. Its links choose WebHID on it, whether or not it is approved yet.
  */
-export function webHidOffered(info: DeviceInfo, controllers: Controllers): boolean {
-  const { source, vendor, product } = info;
-  if (controllers.sources.webhid !== 'live' || source !== 'gamepad') return false;
-  return vendor !== undefined && product !== undefined && decoderFor(vendor, product) !== undefined;
+export function webHidOffered(
+  info: DeviceInfo,
+  controllers: Controllers,
+  screen: Pick<Screen, 'recognise'>
+): boolean {
+  if (controllers.sources.webhid !== 'live' || info.source !== 'gamepad') return false;
+  return decodersOf(info, screen).length > 0;
 }
 
 /** Opens the browser's picker, listing what `filters` allow, and resolves with how many
@@ -62,40 +92,53 @@ export function pickInWebHid(
 }
 
 /**
- * Reads a pad through WebHID, from a click. Where its readings are linked, it just switches;
- * where WebHID reads a pad with its ids that another pad shares, it asks for a press on this one,
- * which links them; otherwise the picker opens, for its model alone where the Gamepad API gives
- * its ids, and for any controller where it does not, and the pad switches once the picker approves
- * it and its readings link, asking for a press where another pad shares its ids. Asked for a press
- * already, it opens the picker again: the picker cannot tell two pads of a model apart, and may
- * have approved the other. Focus that was on something the switch took away goes to the chosen
- * pad's heading, or the controllers'.
+ * Reads a pad through WebHID, from a click, and resolves with whether it chose WebHID on the pad:
+ * not where the picker was cancelled. Where its readings are linked, it just switches; where
+ * WebHID reads a pad with its ids that another pad shares, it asks for a press on this one, which
+ * links them; otherwise the picker opens, for its model alone where the Gamepad API gives its ids
+ * or its name settles its model (see decodersOf), and for any controller where neither does, and
+ * the pad switches once the picker approves it and its readings link, asking for a press where
+ * another pad shares its ids. Asked for a press already, it opens the picker again: the picker
+ * cannot tell two pads of a model apart, and may have approved the other. Focus that was on
+ * something the switch took away goes to the chosen pad's heading, or the controllers'.
  */
-export function chooseWebHid(ways: SourceWays, pad: DeviceInfo): void {
+export function chooseWebHid(ways: SourceWays, pad: DeviceInfo): Promise<boolean> {
   const { screen, controllers } = ways;
   const controller = controllers.devices.find((c) => c.info.id === pad.id);
-  if (!controller) return;
+  if (!controller) return Promise.resolve(false);
   const from = document.activeElement;
   const twin = controllers.linkOf(controller);
+  let chosen: Promise<boolean>;
   if (twin) {
     screen.setSource(pad, 'webhid', controllers);
     screen.choose(twin.info.id);
+    chosen = Promise.resolve(true);
   } else if (controllers.awaitsPress(controller) && screen.linking !== pad.id) {
     screen.setSource(pad, 'webhid', controllers);
     screen.askForPress(pad.id);
+    chosen = Promise.resolve(true);
   } else {
-    const { vendor, product } = pad;
-    const filters =
-      vendor !== undefined && product !== undefined
-        ? [{ vendorId: vendor, productId: product }]
-        : controllerFilters();
-    void pickInWebHid(ways, filters).then((count) => {
-      if (count === 0) return;
+    chosen = pickInWebHid(ways, filtersOf(pad, screen)).then((count) => {
+      if (count === 0) return false;
       screen.setSource(pad, 'webhid', controllers);
       if (controllers.matchesOthers(controller)) screen.askForPress(pad.id);
+      return true;
     });
   }
   keepFocus(screen, from);
+  return chosen;
+}
+
+/** The picker's filters for a pad: its ids, its model's that padbench decodes, or failing both,
+ * any controller. */
+function filtersOf(pad: DeviceInfo, screen: Pick<Screen, 'recognise'>): HIDDeviceFilter[] {
+  const { vendor, product } = pad;
+  if (vendor !== undefined && product !== undefined) {
+    return [{ vendorId: vendor, productId: product }];
+  }
+  const models = decodersOf(pad, screen);
+  if (models.length === 0) return controllerFilters();
+  return models.map((model) => ({ vendorId: model.vendor, productId: model.product }));
 }
 
 /** Reads a pad through the Gamepad API, from a click, choosing that reading; on a pad asked for a
