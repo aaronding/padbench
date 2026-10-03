@@ -2066,6 +2066,17 @@ leave it, the icons alone, each named in its tooltip and for screen readers:
   range growing and shrinking in steps with what it shows (±90 to ±2,000 °/s, ±2 to ±16 g);
   then the tilt with Recentre, the values now, and the gyro's drift at rest. The Motion tile
   keeps the small 3D pad alone.
+
+  Both 3D pads are turned the same way. The gyroscope's turns are added up in all three axes at
+  once, each row's over the time the sensors' own clock gives, or the rows' times for a pad with
+  no clock, so a turn made while the pad is tilted is followed, and a pad put back where it was is
+  drawn where it was. While the pad lies still, the gyroscope's drift is measured, and taken out of
+  what is added up from then on. Gravity pulls the tilt back true whenever the accelerometer reads
+  close to what it reads at rest, gently while the pad moves and within a second while it lies
+  still, so a push or a shake never tips it. Yaw, the turn about gravity, has nothing to hold it,
+  so it can still wander slowly; Recentre turns it back to zero, facing where the pad faces now,
+  and leaves the tilt to gravity. Pitch is the nose's rise, roll the right grip's rise and yaw the
+  turn about gravity, read off the pad as it is turned.
 - **Debug,** only after A B X Y Y B A (see Hidden things).
 
 With no controller, on the website, the panel says what each tab will show, one

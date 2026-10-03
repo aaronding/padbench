@@ -1,7 +1,7 @@
 <!--
   The 3D pad (docs/plan.md, Tiles and Details panel): the controller's shape given thickness,
-  turned as the controller is, by the pitch and roll gravity gives and the yaw the gyroscope adds
-  up, and seen from where the player sits. Its sticks, d-pad, face buttons and touchpad light as
+  turned as the controller is, by the turn its sensors add up (model/orientation.ts), and seen from
+  where the player sits. Its sticks, d-pad, face buttons and touchpad light as
   they are pressed, as the drawing's do. Small in the Motion tile, larger in the Motion tab. It is
   a canvas, redrawn each frame outside Svelte's reactivity, and hidden from screen readers, who
   get the angles beside it.
@@ -10,7 +10,7 @@
   import { onMount } from 'svelte';
   import type { Controller } from '$lib/input/controllers.svelte';
   import type { LabelSet } from '$lib/model/controls';
-  import { motionUnits, tilt } from '$lib/model/motion';
+  import { motionUnits } from '$lib/model/motion';
   import { onColoursChange, resolveColours } from './colours';
   import {
     FACES,
@@ -68,8 +68,7 @@
       g.clearRect(0, 0, w, h);
 
       const { gyro, accel } = motionUnits(motion, info.motion.gyroRange, info.motion.accelRange);
-      const { pitch, roll } = tilt(...accel);
-      const turn = turner(pitch, roll, controller.stats.yaw);
+      const turn = turner((v) => controller.orientation.rotate(v));
       const held = (id: string) => {
         const index = info.buttons.findIndex((button) => button.id === id);
         return index >= 0 && pressed[index] === true;

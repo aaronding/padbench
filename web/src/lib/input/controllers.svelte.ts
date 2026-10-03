@@ -8,6 +8,7 @@ import { createContext } from 'svelte';
 import { ReportIntervals } from '$lib/model/intervals';
 import { motionUnits } from '$lib/model/motion';
 import { MotionHistory } from '$lib/model/motion-history';
+import { Orientation, type SensorClock } from '$lib/model/orientation';
 import { ATTACKS, MotionInput, type MotionFind } from '$lib/model/motions';
 import { SecretSequence } from '$lib/model/secret';
 import { DPAD_IDS, SocdCheck, type Direction, type Held } from '$lib/model/socd';
@@ -23,6 +24,7 @@ import type {
   InputGap,
   InputSink,
   Micros,
+  MotionInfo,
   RateMeasurement,
   RawReport,
   SourceKind,
@@ -62,6 +64,12 @@ class RowCount {
     this.#from = undefined;
     this.#counted = 0;
   }
+}
+
+/** The sensors' own clock in a motion row's values, after the six sensors, where the pad
+ * reports one. */
+function clockOf(motion: MotionInfo, values: readonly number[]): SensorClock | undefined {
+  return motion.clock && values.length > 6 ? { ticks: values[6], ...motion.clock } : undefined;
 }
 
 /** Where a device's sticks are among its axes: each stick's x and y, by index. */
@@ -145,9 +153,13 @@ export class Controller {
   /** Watches this pad's presses for the sequence that shows the details. Not reactive. */
   readonly secret = new SecretSequence();
   /** What padbench measures of the pad as it is used: presses, chatter, the sticks' reach and
-   * drift, the axes' ranges and the pad's turn. Not reactive; `version` moves on when a press or a
-   * bounce changes what the tiles show. */
+   * drift, and the axes' ranges. Not reactive; `version` moves on when a press or a bounce
+   * changes what the tiles show. */
   readonly stats = new PadStats();
+  /** How the pad is turned in space, from its motion sensors, for the 3D pads and the angles
+   * beside them. Not reactive: the 3D pads read it on their own frame, and the angles as the
+   * motion moves on. */
+  readonly orientation = new Orientation();
   /** The time between reports, from a source that passes on every report's time: WebHID, and
    * the engine while it sends the full stream. Not reactive; the Timing tab reads it. */
   readonly intervals = new ReportIntervals();
@@ -212,6 +224,11 @@ export class Controller {
     this.touch = state.touch;
     this.motion = state.motion;
     this.battery = state.battery;
+    const ranges = this.info.motion;
+    if (ranges && state.motion) {
+      const { gyro, accel } = motionUnits(state.motion, ranges.gyroRange, ranges.accelRange);
+      this.orientation.update(gyro, accel, state.t, clockOf(ranges, state.motion));
+    }
   }
 
   /** Takes a new description and an authoritative state, replacing what was built up. A trigger
@@ -271,9 +288,9 @@ export class Controller {
         const perSecond = this.#motionRows.count(row[0]);
         if (perSecond !== undefined) this.motionSamples = perSecond;
         if (!ranges) continue;
-        const { gyro, accel } = motionUnits(row.slice(1), ranges.gyroRange, ranges.accelRange);
-        // The gyroscope's y turns about the axis gravity is on while the pad lies flat.
-        this.stats.turn(gyro[1], row[0]);
+        const values = row.slice(1);
+        const { gyro, accel } = motionUnits(values, ranges.gyroRange, ranges.accelRange);
+        this.orientation.update(gyro, accel, row[0], clockOf(ranges, values));
         this.motionHistory.add(row[0], gyro, accel);
       }
       this.motion = motion[motion.length - 1].slice(1);

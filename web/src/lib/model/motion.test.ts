@@ -1,21 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hasNoMotion, motionUnits, tilt } from './motion';
-
-describe('tilt', () => {
-  it('reads a pad lying flat as level', () => {
-    const { pitch, roll } = tilt(0, 1, 0);
-    expect(pitch).toBeCloseTo(0);
-    expect(roll).toBeCloseTo(0);
-  });
-
-  it('reads a pad standing on its grips, nose up, as pitched a quarter turn', () => {
-    expect(tilt(0, 0, -1).pitch).toBeCloseTo(90);
-  });
-
-  it('reads a pad on its right side as rolled a quarter turn', () => {
-    expect(tilt(1, 0, 0).roll).toBeCloseTo(90);
-  });
-});
+import { hasNoMotion, motionUnits } from './motion';
 
 describe('motionUnits', () => {
   it('scales raw values by the sensors’ full scale', () => {

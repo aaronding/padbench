@@ -1,17 +1,17 @@
 <!--
   The Motion tab (docs/plan.md, Details panel), where the source reads the pad's sensors. First,
-  what the sensors read: the larger 3D pad, turned as the pad is, with the accelerometer's arrow
-  and the gyroscope's turning arrows, and five seconds of both as traces. Then its tilt (pitch
-  and roll from gravity, which stay true, and yaw added up from the gyroscope, which drifts slowly
-  until Recentre), and the gyroscope in degrees a second and the accelerometer in g. Elsewhere it
-  says why there is nothing, and links to WebHID where it can read the pad.
+  what the sensors read: the larger 3D pad, turned as the pad is (model/orientation.ts), with the
+  accelerometer's arrow and the gyroscope's turning arrows, and five seconds of both as traces.
+  Then its pitch, roll and yaw, with Recentre, which turns yaw back to zero; the gyroscope in
+  degrees a second, with its drift at rest once the pad has lain still; and the accelerometer in g.
+  Elsewhere it says why there is nothing, and links to WebHID where it can read the pad.
 -->
 <script lang="ts">
   import type { Controller } from '$lib/input/controllers.svelte';
   import { getControllers } from '$lib/input/controllers.svelte';
   import { getWebHid } from '$lib/input/webhid';
   import type { LabelSet } from '$lib/model/controls';
-  import { hasNoMotion, motionUnits, tilt } from '$lib/model/motion';
+  import { hasNoMotion, motionUnits } from '$lib/model/motion';
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale } from '$lib/paraglide/runtime';
   import { webHidOffered, chooseWebHid } from '../pad-source';
@@ -41,12 +41,13 @@
     const values = controller.motion;
     if (!info.motion || !values) return undefined;
     const { gyro, accel } = motionUnits(values, info.motion.gyroRange, info.motion.accelRange);
-    return { gyro, accel, ...tilt(...accel), yaw: controller.stats.yaw };
+    const { orientation } = controller;
+    return { gyro, accel, ...orientation.angles(), drift: orientation.drift };
   });
   const none = $derived(hasNoMotion(info));
 
   function recentre(): void {
-    controller.stats.recentre();
+    controller.orientation.recentre();
   }
 </script>
 
@@ -78,6 +79,14 @@
         <dd>{one.format(reading.gyro[i])}</dd>
       {/each}
     </dl>
+    <p class="note" data-gyro-drift>
+      {#if reading.drift}
+        {@const [x, y, z] = reading.drift.map((v) => two.format(v))}
+        {m.motion_drift({ x, y, z })}
+      {:else}
+        {m.motion_drift_unmeasured()}
+      {/if}
+    </p>
   </section>
   <section>
     <h3>{m.motion_accel()}</h3>
