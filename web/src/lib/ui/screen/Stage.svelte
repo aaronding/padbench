@@ -2,7 +2,7 @@
   The stage (docs/plan.md, The stage): headed by the chosen controller's name, with its pad tools at
   the heading's end; its drawing, as large as the stage allows, with a stick circle on each side for
   a pad with sticks, the trigger meters beside the triggers, the connection and battery below the
-  pad, and the motion check's note on it; the four tiles under it; and notices over its foot, one at
+  pad, and the motion check's note on it; the three tiles under it; and notices over its foot, one at
   a time. A pad that presents as a DualSense or a DualShock 4 gets the PlayStation stage: a trigger
   column on each side of the drawing in place of the meters on it, or lying under it where they do
   not fit, as on a phone, and the stick circles in a row under the drawing with the light panel

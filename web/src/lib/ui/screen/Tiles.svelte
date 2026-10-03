@@ -1,23 +1,21 @@
 <!--
-  The four tiles under the drawing (docs/plan.md, Tiles), each opening its tab in the details:
-    - Chatter: how many bounces, and the latest, where the source reads often enough to see one;
-      through the Gamepad API no figure, but Use WebHID where WebHID could read the pad, or "Not
-      measurable here";
-    - Seen: how many of the drawn controls have been pressed, and the next few not yet, opening the
+  The three tiles under the drawing (docs/plan.md, Tiles), each opening its tab in the details:
+    - Buttons: how many of the drawn controls have been pressed, then the next few not yet, and
+      then chatter: none, the controls that chattered, or through the Gamepad API, which reads too
+      seldom to see a bounce, that it is not measurable here, with no figure. It opens the
       Controller tab at its buttons;
     - Polling rate, labelled by what it counts: every report, state changes a second, or "Not
       measurable here" through the Gamepad API;
-    - Motion: a small 3D pad turned as the controller is, with pitch, roll and yaw beside it, or
-      in a tile too narrow for both, the pad alone, the angles kept for screen readers; where the
-      source reads the sensors, or why not.
-  Where WebHID could read the pad, Chatter, Polling rate and Motion link to it instead of saying
-  why they cannot; where it could or does, Polling rate and Motion are tinted
+    - Motion: a small 3D pad turned as the controller is, alone, since the Motion tab has the
+      figures, its pitch, roll and yaw kept for screen readers; where the source reads the sensors,
+      or why not.
+  Where WebHID could read the pad, Polling rate and Motion link to it instead of saying why they
+  cannot; where it could or does, they are tinted
   with the accent, since they show what most testers cannot. The tile whose tab is open in the
   panel is marked, as a chosen tab is. Before any pad, each waits with a dash, or on the website's
   landing says what it will show.
 -->
 <script lang="ts">
-  import { onMount } from 'svelte';
   import type { Controller } from '$lib/input/controllers.svelte';
   import { getControllers } from '$lib/input/controllers.svelte';
   import { getWebHid } from '$lib/input/webhid';
@@ -32,7 +30,6 @@
   import { LABEL_MARK } from '../control-glyph';
   import Icon from '../Icon.svelte';
   import Pad3D from '../Pad3D.svelte';
-  import { controlLabel } from '../names';
   import { getScreen, type Part, type Tab } from './screen-state.svelte';
 
   /** The chosen controller; with none, the tiles wait, each with a dash, or where `about` is set,
@@ -52,43 +49,25 @@
     signDisplay: 'negative'
   });
 
-  /** Now, in page microseconds, a second at a time, for how long ago the latest bounce was. */
-  let now = $state(0);
-  onMount(() => {
-    now = performance.now() * 1000;
-    const timer = setInterval(() => (now = performance.now() * 1000), 1000);
-    return () => clearInterval(timer);
-  });
-
   const info = $derived(controller.info);
   const drawn = $derived(screen.drawn(info));
-  /** A control's label, by its id, as the drawing labels it. */
-  const label = (id: string) => controlLabel(info, id, drawn);
+  /** Whether the source reads often enough to see a bounce. */
+  const counted = $derived(countsChatter(info.capabilities.buttonChanges));
 
-  const chatter = $derived.by(() => {
+  const buttons = $derived.by(() => {
     void controller.version;
-    const { bounceCount, chatter: latest } = controller.stats;
-    const last = latest[0];
-    return {
-      count: bounceCount,
-      last: last && {
-        control: { id: last.control, text: label(last.control) },
-        ms: whole.format(Math.max(1, last.gapUs / 1000)),
-        ago: whole.format(Math.max(0, (now - last.t) / 1_000_000))
-      }
-    };
-  });
-
-  const seen = $derived.by(() => {
-    void controller.version;
+    const { presses, bounces } = controller.stats;
     const all = drawnControls(info, drawn.layout, drawn.labels, drawn.skin);
-    const yet = all.filter(({ control }) => !controller.stats.presses.has(control.id));
+    const named = ({ control }: (typeof all)[number]) => ({
+      id: control.id,
+      text: deviceLabel(control, drawn)
+    });
+    const yet = all.filter(({ control }) => !presses.has(control.id));
     return {
       seen: all.length - yet.length,
       total: all.length,
-      next: yet
-        .slice(0, 3)
-        .map(({ control }) => ({ id: control.id, text: deviceLabel(control, drawn) }))
+      next: yet.slice(0, 3).map(named),
+      chattered: all.filter(({ control }) => (bounces.get(control.id) ?? 0) > 0).map(named)
     };
   });
 
@@ -111,8 +90,7 @@
 
   /** The tiles before any pad: each one's title, and what it will show. */
   const WAITING = [
-    [m.tile_chatter, m.tile_chatter_about],
-    [m.tile_seen, m.tile_seen_about],
+    [m.tile_buttons, m.tile_buttons_about],
     [m.tile_rate, m.tile_rate_about],
     [m.tile_motion, m.tile_motion_about]
   ] as const;
@@ -145,50 +123,46 @@
 {/snippet}
 
 {#if given}<div class="tiles">
-    <section class="tile cut" data-tile="chatter">
-      {@render title('timing', m.tile_chatter())}
-      {#if !countsChatter(info.capabilities.buttonChanges)}
-        <!-- No figure, not even 0: a zero from readings too far apart is no result. -->
-        {#if offered}
-          {@render useWebHid()}
-        {:else}
-          <div class="sub">{m.tile_unmeasurable()}</div>
-        {/if}
-      {:else}
-        <div class="big num">{whole.format(chatter.count)}</div>
-        <div class="sub">
-          {#if chatter.last}
+    <section class="tile cut" class:selected={selected('controller')} data-tile="buttons">
+      {@render title('controller', m.tile_buttons(), 'buttons')}
+      <div class="big num">
+        {m.tile_seen_value({
+          seen: whole.format(buttons.seen),
+          total: whole.format(buttons.total)
+        })}
+      </div>
+      <!-- The next controls not yet seen, gone once every one is, and then chatter, on a line of
+           its own: no figure where the source cannot count it, not even 0, since a zero from
+           readings too far apart is no result. -->
+      <div class="sub">
+        <span class="line" data-next>
+          {#if buttons.next.length > 0}
             <LabelledMessage
-              message={m.tile_chatter_last({
-                control: LABEL_MARK,
-                ms: chatter.last.ms,
-                seconds: chatter.last.ago
+              message={m.tile_seen_next({
+                controls: buttons.next.map(() => LABEL_MARK).join(' · ')
               })}
-              controls={[chatter.last.control]}
+              controls={buttons.next}
               labels={drawn.labels}
+              together
+            />
+          {/if}
+        </span>
+        <span class="line" class:bad={buttons.chattered.length > 0} data-chatter>
+          {#if !counted}
+            {m.tile_buttons_chatter_unmeasurable()}
+          {:else if buttons.chattered.length > 0}
+            <LabelledMessage
+              message={m.tile_buttons_chatter({
+                controls: buttons.chattered.map(() => LABEL_MARK).join(' · ')
+              })}
+              controls={buttons.chattered}
+              labels={drawn.labels}
+              together
             />
           {:else}
-            {m.tile_chatter_none()}
+            {m.tile_buttons_no_chatter()}
           {/if}
-        </div>
-      {/if}
-    </section>
-
-    <section class="tile cut" class:selected={selected('controller')} data-tile="seen">
-      {@render title('controller', m.tile_seen(), 'buttons')}
-      <div class="big num">
-        {m.tile_seen_value({ seen: whole.format(seen.seen), total: whole.format(seen.total) })}
-      </div>
-      <!-- Once every control is seen, the count says it all. -->
-      <div class="sub">
-        {#if seen.next.length > 0}
-          <LabelledMessage
-            message={m.tile_seen_next({ controls: seen.next.map(() => LABEL_MARK).join(' · ') })}
-            controls={seen.next}
-            labels={drawn.labels}
-            together
-          />
-        {/if}
+        </span>
       </div>
     </section>
 
@@ -228,7 +202,8 @@
       {#if motion.kind === 'read'}
         <div class="turned">
           <Pad3D {controller} labels={drawn.labels} />
-          <dl class="angles num">
+          <!-- What the drawing shows, for screen readers alone, which it says nothing to. -->
+          <dl class="angles visually-hidden">
             <dt>{m.motion_pitch()}</dt>
             <dd>{m.degrees({ value: degrees.format(motion.pitch) })}</dd>
             <dt>{m.motion_roll()}</dt>
@@ -264,10 +239,11 @@
 
 <style>
   @layer components {
+    /* Buttons, whose lines name controls, is the widest; Motion holds only its pad. */
     .tiles {
       grid-area: tiles;
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.35fr);
+      grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
       gap: 8px;
     }
 
@@ -394,6 +370,12 @@
       color: var(--text-muted);
     }
 
+    /* Chatter found: in the bad colour, as the Controller tab rings the controls. */
+    .bad {
+      font-weight: 700;
+      color: var(--bad);
+    }
+
     /* Above the tile's own press, which opens its tab. */
     .offer {
       position: relative;
@@ -431,62 +413,17 @@
       block-size: 14px;
     }
 
-    /* The pad takes what the angles leave, up to its own size. Where the tile is too narrow for
-       both, the pad stays, since it shows the motion at a glance, and the angles are kept for
-       screen readers alone, so they never run past the tile's edge. */
+    /* The pad alone, as wide as the tile lets it be, up to its own size. */
     .turned {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      align-items: center;
-      gap: 8px;
       min-inline-size: 0;
     }
 
     .turned :global(.pad3d) {
+      display: block;
       inline-size: 100%;
       max-inline-size: 100px;
       block-size: auto;
       aspect-ratio: 100 / 56;
-    }
-
-    @container tile (max-width: 11rem) {
-      .turned {
-        grid-template-columns: minmax(0, 1fr);
-      }
-
-      .angles {
-        position: absolute;
-        inset-block-start: 0;
-        inline-size: 1px;
-        block-size: 1px;
-        overflow: hidden;
-        clip-path: inset(50%);
-      }
-    }
-
-    .angles {
-      display: grid;
-      grid-template-columns: auto auto;
-      gap: 1px 8px;
-      margin: 0;
-      font-size: 12px;
-      white-space: nowrap;
-    }
-
-    .angles dt {
-      color: var(--text-muted);
-    }
-
-    .angles dd {
-      margin: 0;
-      font-weight: 700;
-      text-align: end;
-    }
-
-    @media (max-width: 74.99em) {
-      .tiles {
-        grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.3fr);
-      }
     }
 
     @media (max-width: 44.99em) {
@@ -496,6 +433,11 @@
 
       .tile {
         min-block-size: 60px;
+      }
+
+      /* Buttons first, across the row, over the two that WebHID and the app add. */
+      .tile:first-child {
+        grid-column: 1 / -1;
       }
 
       /* A phone shows the tiles only while no tab is, so none is marked as open. */

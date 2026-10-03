@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 // Forced colours, as Windows' contrast themes set them (docs/plan.md, Accessibility): the page
 // drops its own colours for the system's, so nothing may be told by colour alone. A pressed
-// control is marked in the system's Highlight, in the drawing and the Buttons table, where it
+// control is marked in the system's Highlight, in the drawing and the Buttons grid, where it
 // also says "pressed" in words; the chosen mode is highlighted; and the cards, whose outlines are
 // drawn backgrounds the system drops, get real borders.
 
@@ -61,11 +61,11 @@ test('in forced colours, pressed and chosen things are highlighted, and cards ke
   const highlight = await system(page, 'Highlight');
 
   await page.evaluate(() => (window as unknown as { press(down: boolean): void }).press(true));
-  // The Buttons table: the row in Highlight, and "pressed" in words.
-  const row = page.locator('tr[data-control="south"]');
-  await expect(row).toHaveAttribute('data-pressed', 'true');
-  await expect(row.locator('td').first()).toHaveCSS('background-color', highlight);
-  await expect(row).toContainText(/pressed/i);
+  // The Buttons grid: the card in Highlight, and "pressed" in words.
+  const card = page.locator('ul.buttons li[data-control="south"]');
+  await expect(card).toHaveAttribute('data-pressed', 'true');
+  await expect(card).toHaveCSS('background-color', highlight);
+  await expect(card).toContainText(/pressed/i);
   // The drawing: the pressed button filled in Highlight.
   const cap = page.locator('.stage .live-pad [data-control="south"].pressed .cap').first();
   await expect(cap).toHaveCSS('fill', highlight);
@@ -75,8 +75,9 @@ test('in forced colours, pressed and chosen things are highlighted, and cards ke
   await expect(auto).toHaveAttribute('aria-pressed', 'true');
   await expect(auto).toHaveCSS('background-color', highlight);
 
-  // A tile keeps an edge, its drawn outline dropped with the backgrounds.
-  const tile = page.locator('[data-tile="chatter"]');
+  // A tile keeps an edge, its drawn outline dropped with the backgrounds: one not selected, as
+  // the selected one's edge is thicker.
+  const tile = page.locator('[data-tile="rate"]');
   await expect(tile).toHaveCSS('border-top-width', '1px');
   await expect(tile).toHaveCSS('border-top-style', 'solid');
 });

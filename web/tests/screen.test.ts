@@ -261,7 +261,7 @@ test('the layout and labels chosen for a pad draw it so, and are kept for it', a
   await connect(page, [EDGE]);
   const drawing = page.locator('.stage .pad-drawing');
   await expect(drawing).toHaveAttribute('data-layout', 'pad');
-  await expect(page.locator('tr[data-control="south"] .label')).toHaveText('✕');
+  await expect(page.locator('ul.buttons li[data-control="south"] .name')).toHaveText('✕');
 
   // Layout names the choice in its tooltip, and opens the layouts, with the label sets under
   // them. An arcade stick: the d-pad moves the lever, whose ball reads the direction in numpad
@@ -281,7 +281,7 @@ test('the layout and labels chosen for a pad draw it so, and are kept for it', a
   // Xbox's labels, in the drawing and the list alike.
   await pickLayout(page, 'Arcade stick', 'Xbox');
   await expect(layout(page)).toHaveAttribute('title', 'Arcade stick · Xbox');
-  await expect(page.locator('tr[data-control="south"] .label')).toHaveText('A');
+  await expect(page.locator('ul.buttons li[data-control="south"] .name')).toHaveText('A');
 
   // A layout that prints its own letters has no label set to choose, and keeps the one chosen.
   await pickLayout(page, 'Retro six-button pad');
@@ -295,7 +295,7 @@ test('the layout and labels chosen for a pad draw it so, and are kept for it', a
   await page.reload();
   await connect(page, [EDGE]);
   await expect(drawing).toHaveAttribute('data-layout', 'arcade');
-  await expect(page.locator('tr[data-control="south"] .label')).toHaveText('A');
+  await expect(page.locator('ul.buttons li[data-control="south"] .name')).toHaveText('A');
 });
 
 for (const [name, width, height] of [
@@ -384,7 +384,9 @@ test('the drawing and the controls are not selected with the text around them', 
   expect(await selectable(page.locator('.stage [data-meter]').first())).toBe(false);
   expect(await selectable(page.locator('footer.status'))).toBe(false);
   // What is read stays selectable, to be copied.
-  expect(await selectable(page.locator('tr[data-control="south"] td').first())).toBe(true);
+  expect(await selectable(page.locator('ul.buttons li[data-control="south"] .name').first())).toBe(
+    true
+  );
 });
 
 test("from 45em the details panel is docked beside the stage, headed by the pad's name and tools", async ({
@@ -412,13 +414,13 @@ test("from 45em the details panel is docked beside the stage, headed by the pad'
   expect(tools.x).toBeGreaterThan(name.x + name.width);
   expect(Math.abs(tools.x + tools.width - (stage.x + stage.width))).toBeLessThan(24);
   expect(tools.width).toBeLessThan(stage.width * 0.6);
-  // The Seen tile opens the Controller tab at the pad's buttons, and the name at what it is, at
+  // The Buttons tile opens the Controller tab at the pad's buttons, and the name at what it is, at
   // the tab's top.
   const controller = page.getByRole('tab', { name: 'Controller' });
   const body = panel.locator('#details-tab');
   const scrolled = () => body.evaluate((element) => element.scrollTop);
   await page.getByRole('tab', { name: 'Timing' }).click();
-  await page.locator('[data-tile="seen"] .title').click();
+  await page.locator('[data-tile="buttons"] .title').click();
   await expect(controller).toHaveAttribute('aria-selected', 'true');
   await expect.poll(scrolled).toBeGreaterThan(0);
   const buttons = (await panel.getByRole('heading', { name: 'Buttons' }).boundingBox())!;
@@ -672,9 +674,9 @@ test('a pad whose ids padbench knows is drawn as they say, with their labels', a
   await connect(page, ['Wireless Controller (STANDARD GAMEPAD Vendor: 0f0d Product: 0084)']);
   await expect(page.locator('.stage .pad-drawing')).toHaveAttribute('data-layout', 'fight-pad');
   await expect(layout(page)).toHaveAttribute('title', 'Fight pad · PlayStation');
-  await expect(page.locator('tr[data-control="south"] .label')).toHaveText('✕');
+  await expect(page.locator('ul.buttons li[data-control="south"] .name')).toHaveText('✕');
   // A PS4 pad prints Share where the DualSense prints Create.
-  await expect(page.locator('tr[data-control="back"] .label')).toHaveText('Share');
+  await expect(page.locator('ul.buttons li[data-control="back"] .name')).toHaveText('Share');
   await expect(page.locator('[data-notice="layout"]')).toHaveCount(0);
 
   // HORI's pad for the Switch: its family is a Switch pad's, so it is drawn as a pad with
@@ -687,7 +689,7 @@ test('a pad whose ids padbench knows is drawn as they say, with their labels', a
   );
   await tabs(page).nth(1).click();
   await expect(layout(page)).toHaveAttribute('title', 'Pad · Nintendo');
-  await expect(page.locator('tr[data-control="south"] .label')).toHaveText('B');
+  await expect(page.locator('ul.buttons li[data-control="south"] .name')).toHaveText('B');
 });
 
 test('a pad is drawn as a guess, and says so, when the models cannot be read', async ({ page }) => {
@@ -829,8 +831,8 @@ test('with no controller, the website says what padbench is over an empty pad', 
   const prompt = (await page.locator('#stage .prompt').boundingBox())!;
   expect(prompt.y).toBeLessThan((await empty.boundingBox())!.y);
   const waiting = page.locator('[data-tiles-waiting] .tile');
-  await expect(waiting).toHaveCount(4);
-  await expect(waiting.first()).toContainText('A button that registers twice from one press.');
+  await expect(waiting).toHaveCount(3);
+  await expect(waiting.first()).toContainText('any that registered twice from one press');
   await expect(waiting.first()).not.toContainText('—');
   await expect(heading(page)).toHaveCount(0);
   // The panel says what each tab will show, the open one marked.
@@ -845,7 +847,7 @@ test('with no controller, the website says what padbench is over an empty pad', 
   await expect(about).toHaveCount(0);
   await expect(page.locator('[data-tiles-waiting]')).toHaveCount(0);
   await expect(heading(page)).toBeVisible();
-  await expect(page.locator('#stage [data-tile]')).toHaveCount(4);
+  await expect(page.locator('#stage [data-tile]')).toHaveCount(3);
   // One pad: no All.
   await expect(page.getByRole('button', { name: /^All/ })).toHaveCount(0);
 });

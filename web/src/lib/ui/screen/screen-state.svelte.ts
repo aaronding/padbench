@@ -34,9 +34,9 @@ export type Section = 'overview' | 'details';
 export const TABS = ['controller', 'timing', 'sticks', 'motion', 'debug'] as const;
 export type Tab = (typeof TABS)[number];
 
-/** The parts of the Controller tab a press elsewhere opens it at: what the pad is, and its
- * buttons. */
-export type Part = 'identity' | 'buttons';
+/** The parts of a tab a press elsewhere opens it at: the Controller tab's what the pad is and its
+ * buttons, and the Timing tab's chatter. */
+export type Part = 'identity' | 'buttons' | 'chatter';
 
 /** The notices a player can hide with "Not now", kept hidden in this browser. */
 export const NOTICES_KEY = 'padbench.notices';

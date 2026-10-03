@@ -546,16 +546,19 @@ test('the Polling rate and Motion tiles link to WebHID, and stand out where it c
   await expect(status(page)).toHaveAttribute('data-gamepad', 'live');
   await page.evaluate(() => (window as unknown as Fakes).fakePad.connect());
 
-  // Through the Gamepad API, each links to WebHID rather than saying why it cannot, and so does
-  // Chatter, which a frame's readings cannot count. No notice on the stage says it.
+  // Through the Gamepad API, each links to WebHID rather than saying why it cannot, while the
+  // Buttons tile says chatter, which a frame's readings cannot count, is not measurable here. No
+  // notice on the stage says it.
   const rate = page.locator('[data-tile="rate"]');
   const motion = page.locator('[data-tile="motion"]');
-  const chatter = page.locator('[data-tile="chatter"]');
+  const buttons = page.locator('[data-tile="buttons"]');
+  const chatter = buttons.locator('[data-chatter]');
   for (const tile of [rate, motion]) {
     await expect(tile).toHaveClass(/\bfeatured\b/);
     await expect(tile.getByRole('button', { name: 'Use WebHID' })).toBeVisible();
   }
-  await expect(chatter.getByRole('button', { name: 'Use WebHID' })).toBeVisible();
+  await expect(chatter).toHaveText('Chatter not measurable here');
+  await expect(buttons.getByRole('button', { name: 'Use WebHID' })).toHaveCount(0);
   await expect(rate).not.toContainText('Not measurable here');
   await expect(motion).not.toContainText('Not readable here');
   await expect(page.locator('[data-notice]')).toHaveCount(0);
@@ -571,8 +574,8 @@ test('the Polling rate and Motion tiles link to WebHID, and stand out where it c
   await expect(rate).toHaveClass(/\bfeatured\b/);
   await expect(motion).toHaveClass(/\bfeatured\b/);
   // Chatter counts there, from every report.
-  await expect(chatter).toContainText('None so far');
-  await expect(chatter).not.toHaveClass(/\bfeatured\b/);
+  await expect(chatter).toHaveText('No chatter');
+  await expect(buttons).not.toHaveClass(/\bfeatured\b/);
 
   // Back with the Gamepad API the link stays, and now only switches.
   await source(page, 'Gamepad API').click();
@@ -620,19 +623,21 @@ test('a DualSense read through WebHID shows its presses, its rate and its report
   // ✕ and Mute, which the Gamepad API does not report.
   await openTab(page, 'Controller');
   await hid.report(DUALSENSE, 1, usbReport({ 7: 0x28, 9: 0x04 }));
-  await expect(card(page).locator('tr[data-control="south"]')).toHaveAttribute(
+  await expect(card(page).locator('ul.buttons li[data-control="south"]')).toHaveAttribute(
     'data-pressed',
     'true'
   );
-  await expect(card(page).locator('tr[data-control="misc1"]')).toHaveAttribute(
+  await expect(card(page).locator('ul.buttons li[data-control="misc1"]')).toHaveAttribute(
     'data-pressed',
     'true'
   );
   // Mute has its own name, and so does the touchpad's click, which has nothing printed on it.
-  await expect(card(page).locator('tr[data-control="misc1"] .label')).toHaveText('Mute');
-  await expect(card(page).locator('tr[data-control="touchpad"] .label')).toHaveText('Touchpad');
+  await expect(card(page).locator('ul.buttons li[data-control="misc1"] .name')).toHaveText('Mute');
+  await expect(card(page).locator('ul.buttons li[data-control="touchpad"] .name')).toHaveText(
+    'Touchpad'
+  );
   await hid.report(DUALSENSE, 1, usbReport());
-  await expect(card(page).locator('tr[data-control="south"]')).toHaveAttribute(
+  await expect(card(page).locator('ul.buttons li[data-control="south"]')).toHaveAttribute(
     'data-pressed',
     'false'
   );
@@ -1477,7 +1482,7 @@ test('a controller with nothing padbench can read shows its rate and raw reports
   const pad = card(page).filter({ hasText: VENDOR });
   await openTab(page, 'Controller');
   await expect(pad).toContainText("PadBench finds no control it can read in this controller's");
-  await expect(pad.locator('tr[data-control]')).toHaveCount(0);
+  await expect(pad.locator('ul.buttons li[data-control]')).toHaveCount(0);
   await expect(pad.locator('.live-pad')).toHaveCount(0);
 
   await hid.report(VENDOR, 0, [1, 2, 3, 4, 5, 6, 7, 8]);
@@ -1532,7 +1537,7 @@ test('a generic pad is read through its descriptor, and named and drawn as its r
   // Its record says Button 2 is GP2040-CE's B1, the bottom face button.
   await openTab(page, 'Controller');
   await hid.report(BOARD, 0, board([1]));
-  await expect(card(page).locator('tr[data-control="south"]')).toHaveAttribute(
+  await expect(card(page).locator('ul.buttons li[data-control="south"]')).toHaveAttribute(
     'data-pressed',
     'true'
   );
@@ -1541,14 +1546,16 @@ test('a generic pad is read through its descriptor, and named and drawn as its r
   // Button 17, which repeats it, is left out; the left stick, X, pushed right.
   await hid.report(BOARD, 0, board([6, 16], 0, [255, 128, 128, 128]));
   await expect(drawn('[data-control="left_trigger"]')).toHaveClass(/pressed/);
-  await expect(card(page).locator('tr[data-control="dpad_up"]')).toHaveAttribute(
+  await expect(card(page).locator('ul.buttons li[data-control="dpad_up"]')).toHaveAttribute(
     'data-pressed',
     'true'
   );
-  await expect(card(page).locator('tr[data-control="button16"]')).toHaveCount(0);
+  await expect(card(page).locator('ul.buttons li[data-control="button16"]')).toHaveCount(0);
   await expect(drawn('[data-stick="left"]')).toHaveClass(/moved/);
   // A button its record leaves numbered keeps its number, as Chrome numbers it.
-  await expect(card(page).locator('tr[data-control="button14"] .label')).toHaveText('B14');
+  await expect(card(page).locator('ul.buttons li[data-control="button14"] .name')).toHaveText(
+    'B14'
+  );
   await expect(page.locator('[data-notice="unnamed"]')).toHaveCount(0);
 
   // Its guided capture keeps the descriptor's items, and the connection its record gives, which
@@ -1590,7 +1597,7 @@ test('a generic pad its record does not name is named by SDL_GameControllerDB', 
   await addThroughPlus(page, MAYFLASH, generic(2));
   await openTab(page, 'Controller');
   await hid.report(MAYFLASH, 0, generic(2, [2], 8, [128, 128, 128, 0]));
-  await expect(card(page).locator('tr[data-control="south"]')).toHaveAttribute(
+  await expect(card(page).locator('ul.buttons li[data-control="south"]')).toHaveAttribute(
     'data-pressed',
     'true'
   );
@@ -1613,7 +1620,7 @@ test('a DualShock 4 is read by its own decoder, with its touchpad, motion and ba
   await expect(card(page)).toContainText('USB');
   await hid.report(DS4, 1, ds4([1, 13]));
   for (const control of ['south', 'touchpad']) {
-    await expect(card(page).locator(`tr[data-control="${control}"]`)).toHaveAttribute(
+    await expect(card(page).locator(`ul.buttons li[data-control="${control}"]`)).toHaveAttribute(
       'data-pressed',
       'true'
     );
@@ -1624,7 +1631,7 @@ test('a DualShock 4 is read by its own decoder, with its touchpad, motion and ba
   await expect(page.locator('.stage .live-pad [data-control="left_trigger"]')).toHaveClass(
     /pressed/
   );
-  await expect(card(page).locator('tr[data-control^="button"]')).toHaveCount(0);
+  await expect(card(page).locator('ul.buttons li[data-control^="button"]')).toHaveCount(0);
   await expect(page.locator('[data-notice="unnamed"]')).toHaveCount(0);
 
   // Its touchpad, motion sensors and battery, in the debugging details: finger 5 down at 960,
@@ -1652,7 +1659,7 @@ test("a pad presenting the Razer Panthera's ids is named by them, whichever pad 
   // Cross, Button 2, is the bottom face button, and the touchpad's click is Button 14.
   await hid.report(PANTHERA, 1, ds4([1, 13]));
   for (const control of ['south', 'touchpad']) {
-    await expect(card(page).locator(`tr[data-control="${control}"]`)).toHaveAttribute(
+    await expect(card(page).locator(`ul.buttons li[data-control="${control}"]`)).toHaveAttribute(
       'data-pressed',
       'true'
     );
@@ -1662,7 +1669,7 @@ test("a pad presenting the Razer Panthera's ids is named by them, whichever pad 
   await expect(page.locator('.stage .live-pad [data-control="left_trigger"]')).toHaveClass(
     /pressed/
   );
-  await expect(card(page).locator('tr[data-control="button6"]')).toHaveCount(0);
+  await expect(card(page).locator('ul.buttons li[data-control="button6"]')).toHaveCount(0);
   await expect(page.locator('[data-notice="unnamed"]')).toHaveCount(0);
 });
 
@@ -1677,11 +1684,11 @@ test('a generic pad nothing names keeps its numbers, until its guided capture na
   // Its buttons are numbered as Chrome numbers them, and a notice says why.
   await openTab(page, 'Controller');
   await hid.report(GENERIC, 0, generic(1, [2], 8, [128, 128]));
-  await expect(card(page).locator('tr[data-control="button2"]')).toHaveAttribute(
+  await expect(card(page).locator('ul.buttons li[data-control="button2"]')).toHaveAttribute(
     'data-pressed',
     'true'
   );
-  await expect(card(page).locator('tr[data-control="button2"] .label')).toHaveText('B2');
+  await expect(card(page).locator('ul.buttons li[data-control="button2"] .name')).toHaveText('B2');
   await hid.report(GENERIC, 0, generic(1, [], 8, [128, 128]));
   const notice = page.locator('[data-notice="unnamed"]');
   await expect(notice).toContainText('does not know which of its buttons is which');
@@ -1709,11 +1716,11 @@ test('a generic pad nothing names keeps its numbers, until its guided capture na
   // Named in this browser: Button 3 is its bottom face button, and the notice has gone.
   await openTab(page, 'Controller');
   await hid.report(GENERIC, 0, generic(1, [2], 8, [128, 128]));
-  await expect(card(page).locator('tr[data-control="south"]')).toHaveAttribute(
+  await expect(card(page).locator('ul.buttons li[data-control="south"]')).toHaveAttribute(
     'data-pressed',
     'true'
   );
-  await expect(card(page).locator('tr[data-control="button2"]')).toHaveCount(0);
+  await expect(card(page).locator('ul.buttons li[data-control="button2"]')).toHaveCount(0);
   await expect(notice).toHaveCount(0);
 });
 
@@ -1901,9 +1908,13 @@ test('a DualSense read in the worker shows its presses and its report rate', asy
   await page.goto('/');
   const pad = card(page);
   await expect(pad.getByRole('heading', { name: DUALSENSE })).toBeVisible();
-  await expect(pad.locator('tr[data-control="south"]')).toHaveAttribute('data-pressed', 'true', {
-    timeout: 2000
-  });
+  await expect(pad.locator('ul.buttons li[data-control="south"]')).toHaveAttribute(
+    'data-pressed',
+    'true',
+    {
+      timeout: 2000
+    }
+  );
   await openTab(page, 'Controller');
   await expect(pad).toContainText(/Report rate: \d+ Hz/, { timeout: 3000 });
   await openTab(page, 'Debug');

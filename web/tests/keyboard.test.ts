@@ -205,7 +205,7 @@ test('a key for a trigger is timed like a button, and one never seen let go of i
   await page.getByRole('button', { name: 'Use a keyboard as a controller' }).click();
   const area = page.getByRole('application', { name: 'Keyboard test area' });
   const shortest = (control: string) =>
-    page.locator(`table.buttons tr[data-control="${control}"] [data-shortest]`);
+    page.locator(`ul.buttons li[data-control="${control}"] [data-shortest]`);
 
   // Held over a second, it reads in seconds; the keyboard's triggers are keys, so no note says a
   // trigger has none.
@@ -221,7 +221,9 @@ test('a key for a trigger is timed like a button, and one never seen let go of i
   await page.keyboard.down('ArrowUp');
   await page.keyboard.press('Escape');
   await page.keyboard.up('ArrowUp');
-  await expect(page.locator('table.buttons tr[data-control="dpad_up"] td').first()).toHaveText('1');
+  await expect(page.locator('ul.buttons li[data-control="dpad_up"] [data-presses]')).toHaveText(
+    '1'
+  );
   await expect(shortest('dpad_up')).toHaveText('—');
 });
 

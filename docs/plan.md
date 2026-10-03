@@ -208,7 +208,7 @@ retrofitting translations means touching every string, so the plumbing goes in f
     players there write them (Japanese レバーレス for leverless). Each entry names its source, so
     anyone can check it.
   - **Translated with context:** each string with where it shows, its variables and the glossary,
-    since a short string such as "Rest" or "Seen" means little alone. A second pass translates the
+    since a short string such as "Rest" or "Off" means little alone. A second pass translates the
     result back into English and flags any change of meaning, and the checks above run on it.
   - **Marked until reviewed:** a language no native speaker has read says "Machine-translated"
     where the language is chosen, with a link that opens Feedback with "A translation" chosen, so
@@ -1305,8 +1305,8 @@ DualSense read through WebHID sit side by side.
   to use Chrome or Edge on a computer; and there is no "+". That is decided by the feature, never
   by the browser's name.
 - **Links to it:** a pad read through the Gamepad API, with a decoder of its own, links to WebHID
-  where it would measure what the Gamepad API cannot: "Use WebHID" on the Chatter, Polling rate and
-  Motion tiles, and in the Timing, Motion and Controller tabs (see The screen), which chooses WebHID
+  where it would measure what the Gamepad API cannot: "Use WebHID" on the Polling rate and Motion
+  tiles, and in the Timing, Motion and Controller tabs (see The screen), which chooses WebHID
   on that pad, as its segment does. A pad only the generic decoder would read gets no link: from
   the Gamepad API nothing says whether WebHID can reach it, and where it can, the generic reading
   adds the true report rate and every button change, but no control; its segment reaches it.
@@ -1703,8 +1703,8 @@ widths, and with each source; this section is what it settled.
   paints the pad's labels or the controls; the tables, the tiles' values and the readouts stay
   selectable, to be copied.
 - **Choosing never moves the rest.** A label that turns bold when chosen (a tab, a segment, a menu
-  item) is laid out at its bold width from the start, and the Buttons table has fixed columns, so
-  a pressed row never shifts the others.
+  item) is laid out at its bold width from the start, and the cards of the Buttons grid keep their
+  size, so a pressed control never shifts the others.
 
 ### Top bar
 
@@ -1850,8 +1850,8 @@ names beside the pad's.
   DS4Windows 8%). A browser or the pad itself may apply a dead zone of its own and hide drift, so
   a low figure is what reaches padbench, not a promise. Nothing is graded good, and besides
   chatter, where it is counted, no other figure is graded: not the reach, the gate's roundness,
-  the polling rate or Seen, since testers disagree on every line and a squarish gate is often
-  meant. Until its first release, a stick untouched since it
+  the polling rate or the Buttons tile's count, since testers disagree on every line and a
+  squarish gate is often meant. Until its first release, a stick untouched since it
   connected, or since Reset traces, which measures both again, stands in for one; and a stick
   that has only read centre has neither, since one that is not reading reads centre too: a dead
   axis, or one a browser declares and never fills. Readings are summed in 10 ms buckets, so a
@@ -1939,19 +1939,19 @@ names beside the pad's.
 
 ### Tiles
 
-Four tiles under the drawing, each opening its tab in the details panel:
+Three tiles under the drawing, each opening its tab in the details panel:
 
-- **Chatter:** how many bounces, and the latest ("○ released for 3 ms · 12 s ago"). A bounce is a
-  control released and pressed again within 10 ms. It is counted where the source reads every
-  change, or reads more often than every 4 ms, as the engine reads an XInput pad, every millisecond.
-  Through the Gamepad API, read once a frame and never more often than its browser polls, every 4 ms
-  at best, a bounce falls between readings, every time at 60 Hz and often at any refresh rate, so a
-  count there is no result: as on Polling rate, no figure at all, but a "Use WebHID" link,
-  which chooses WebHID on the pad (see WebHID), where WebHID can read it, or "Not
-  measurable here".
-- **Seen:** how many of the drawn controls have been pressed, and the next few not yet seen, on
-  one line: as many whole as fit. Once every one is seen, only the count ("17 of 17"). It opens
-  the Controller tab at the buttons.
+- **Buttons:** how many of the drawn controls have been pressed ("3 of 19"), with two lines under
+  the count. The first names the next few not yet seen, as many whole as fit, and is empty once
+  every one is seen. The second is chatter: "No chatter", or once a control chattered, the controls
+  that did, in the bad colour ("Chatter: ✕ ○"). A bounce is a control released and pressed again
+  within 10 ms. It is counted where the source reads every change, or reads more often than every 4
+  ms, as the engine reads an XInput pad, every millisecond. Through the Gamepad API, read once a
+  frame and never more often than its browser polls, every 4 ms at best, a bounce falls between
+  readings, every time at 60 Hz and often at any refresh rate, so a count there is no result: the
+  line says "Chatter not measurable here", with no figure, not even 0, and Polling rate and Motion
+  beside it offer WebHID where it can read the pad. The tile opens the Controller tab at the
+  buttons, where each control that chattered is marked (see Details panel).
 - **Polling rate,** in Hz, the latest and the highest since the pad connected, labelled by what it
   counts: every report, through WebHID or the engine; state changes, "not reports", for an
   Xbox pad in the app, since XInput counts only changes. The highest is a rate the pad kept for two
@@ -1960,16 +1960,16 @@ Four tiles under the drawing, each opening its tab in the details panel:
   read the pad, a "Use WebHID" link in place of any figure; where it cannot, as in Firefox
   and Safari or for an Xbox pad, "Not measurable here", with no figure at all, not even a dash or a
   ~250 Hz guess, and the Windows app as the way to measure it.
-- **Motion:** where the source reads the sensors, a small 3D pad turned as the controller is, with
-  pitch, roll and yaw beside it; in a tile too narrow for both, the pad alone, since it shows the
-  motion at a glance, the angles kept for screen readers. Where it does not, the same "Use
-  WebHID" link if WebHID can read the pad, or "Not readable here"; "This pad has no motion sensors"
-  for a pad without them.
+- **Motion:** where the source reads the sensors, a small 3D pad turned as the controller is, and
+  nothing else, since it shows the motion at a glance and the Motion tab has the figures. Its
+  pitch, roll and yaw stay in the tile for screen readers alone, since the drawing says nothing
+  to them. Where the source does not read the sensors, the same "Use WebHID" link if WebHID can
+  read the pad, or "Not readable here"; "This pad has no motion sensors" for a pad without them.
 
-Polling rate and Motion sit last, side by side, since both are what WebHID and the app
-add. Where WebHID reads the pad or could, both are tinted with the accent and the rate is in the
-accent's colour, since they show what most testers cannot. Chatter, which they add too, keeps the
-plain look, as it is counted from every change the other sources read.
+Polling rate and Motion sit last, side by side, since both are what WebHID and the app add. Where
+WebHID reads the pad or could, both are tinted with the accent and the rate is in the accent's
+colour, since they show what most testers cannot. Buttons keeps the plain look, though its chatter
+is theirs too, as chatter is counted from every change the other sources read.
 
 ### Details panel
 
@@ -1978,7 +1978,7 @@ panel's width in more languages; where the row has no room for them, as a langua
 leave it, the icons alone, each named in its tooltip and for screen readers:
 
 - **Controller:** the pad itself, one part under another, in this order. The pad's name on the stage
-  opens it at the top, and the Seen tile at the buttons.
+  opens it at the top, and the Buttons tile at the buttons.
   - **What it is:** its model, or failing one its maker, where its ids are its own, and its family;
     what it presents as, and in which mode; connection, ids, lights, battery, and which source reads
     it; "Which pad is this?" or "Not this pad?" (see Model matching); its spec sheet, with Load
@@ -1986,20 +1986,27 @@ leave it, the icons alone, each named in its tooltip and for screen readers:
     category ticked; and why Vibrate is not in the pad tools, where it cannot run, and why there is
     no light test yet (see Pad tools). For the keyboard, its test area and key mapping follow (see
     Keyboard source).
-  - **Buttons:** every control with its presses ("Not seen" until the first); its chatter, a column
-    left out through the Gamepad API rather than filled with zeros that mean nothing; and each
-    button's shortest press, from a press to its release, both seen, so never one held when the pad
-    connected or across lost input (lost axis rows lose only the triggers'). The shortest press
-    carries no verdict, since a turbo pulse, a direction cut short by SOCD cleaning or a short hop
-    make short presses on purpose, and a short press is not counted as chatter either: every bounce
-    already holds a release under 10 ms, so it would be counted twice. Through the Gamepad API, read
-    once a frame, a press that starts and ends between two readings is missed, and the rest are
-    timed by the browser's own clock, which Chrome on Windows sets at its latest reading rather than
-    at the press. An analog trigger has none, since its press is only how fast it is pulled; one
-    that is a button, as the keyboard's and those of the fight pad, arcade and leverless layouts
-    are, is timed like the rest. From a second up it is in seconds, and no figure wraps, so a row
-    turning bold never grows. It is also the screen reader's view of the drawing (see
-    Accessibility).
+  - **Buttons:** every control as a small card in a grid as wide as the panel, as many to a row as
+    fit, in the screen's order: its label, its presses ("—" until the first, which a screen reader
+    hears as "Not seen"), and under them its shortest press, so the grid takes a third to a half of
+    the height a table of the same controls would. The shortest press runs from a press to its
+    release, both seen, so never one held when the pad connected or across lost input (lost axis
+    rows lose only the triggers'). It carries no verdict, since a turbo pulse, a direction cut short
+    by SOCD cleaning or a short hop make short presses on purpose, and a short press is not counted
+    as chatter either: every bounce already holds a release under 10 ms, so it would be counted
+    twice. Through the Gamepad API, read once a frame, a press that starts and ends between two
+    readings is missed, and the rest are timed by the browser's own clock, which Chrome on Windows
+    sets at its latest reading rather than at the press. An analog trigger has none, since its press
+    is only how fast it is pulled; one that is a button, as the keyboard's and those of the fight
+    pad, arcade and leverless layouts are, is timed like the rest. From a second up it is in
+    seconds, and no figure wraps, so a card never grows with a press. Chatter is rare, so it has no
+    column: a control that chattered has its card ringed in the bad colour, with its bounces in
+    words ("2 bounces"), and a line under the grid names the controls that chattered and opens the
+    Timing tab at its list of bounces; through the Gamepad API, which cannot count it, nothing is
+    said of chatter here. Where a control sits in the pad's report ("[7].5", "B6") shows only with
+    the debugging details (see Hidden things). A held control's card is filled, bold and ringed, and
+    says "Pressed" in place of its shortest press. It is also the screen reader's view of the
+    drawing (see Accessibility).
   - **Opposite directions (SOCD),** for a leverless layout, the keyboard, and any pad once it
     reported a pair together or the check was started for it: what the pad does with left and right,
     and with up and down, held together: both reported, neutral, last or first pressed wins, or one
@@ -2050,7 +2057,7 @@ leave it, the icons alone, each named in its tooltip and for screen readers:
   accelerometer's in a plot each, every axis in the colour of its turning arrow, each plot's
   range growing and shrinking in steps with what it shows (±90 to ±2,000 °/s, ±2 to ±16 g);
   then the tilt with Recentre, the values now, and the gyro's drift at rest. The Motion tile
-  keeps the small 3D pad with pitch, roll and yaw.
+  keeps the small 3D pad alone.
 - **Debug,** only after A B X Y Y B A (see Hidden things).
 
 With no controller, on the website, the panel says what each tab will show, one
@@ -2135,7 +2142,10 @@ Its sentences come from `web/messages/` like every other, so it is translated wi
   status bar. The tab shows what the source reported (the id, the mapping, the buttons and axes,
   the device key and the model it is recognised as, whether button changes are complete or
   sampled, and what the polling rate counts), the raw buttons and axes live, and Copy details;
-  and for a pad both read, Compare (see Comparison view). The same sequence hides them.
+  for a pad both read, Compare (see Comparison view); and beside each control's name in the
+  Controller tab's buttons and the Sticks tab's axes, where it sits in the pad's report ("[7].5",
+  "B6", "sThumbLX"), which is noise to anyone but the one debugging a decoder. The same sequence
+  hides them.
 - **The motion check** runs unseen while someone tests their pad. It knows twelve fighting-game
   motions, each by its notation and its common name: 236, 214, 623, 421, 41236, 63214, 236236,
   214214, 360, 22, and the charges [4]6 and [2]8. A motion counts only when an attack button (a
@@ -2397,20 +2407,21 @@ the DualSense and the DualShock 4 (below).
   all become system colours, and a light shows it is lit by its shape as well: the light bar is a
   thin line until it is lit and a full bar once it is, and a player light an outline until it is
   lit and filled once it is.
-- **Outside the accessibility tree** (`aria-hidden`), since the controls table beside it serves
-  screen readers, and always left to right.
+- **Outside the accessibility tree** (`aria-hidden`), since the Controller tab's grid of controls
+  serves screen readers, and always left to right.
 - **The named controls and label sets** live in `web/src/lib/model/controls.ts`, which the port of
   sf6-input-check's model code builds on. A test checks that every drawing carries each of its
   controls exactly once.
 
 ### Accessibility
 
-The target is WCAG 2.2 AA. The Controller tab's table of controls, with their presses, chatter and
-shortest presses, serves screen readers in place of the drawing, the pressed state has a cue that is
-not colour (a filled, bold row that says "pressed" in words), and forced-colors mode (Windows'
-contrast themes) is checked by a Playwright test: a pressed control is in the system's Highlight in
-the drawing and the table, the chosen mode is highlighted, and the cut cards, whose outlines are
-backgrounds the system drops, get real borders.
+The target is WCAG 2.2 AA. The Controller tab's grid of controls, a list that gives each one's
+name, presses, shortest press and any bounces in words, serves screen readers in place of the
+drawing, the pressed state has a cue that is not colour (a filled, bold, ringed card that says
+"Pressed" in words), and forced-colors mode (Windows' contrast themes) is checked by a Playwright
+test: a pressed control is in the system's Highlight in the drawing and the grid, the chosen mode
+is highlighted, and the cut cards, whose outlines are backgrounds the system drops, get real
+borders.
 
 ## Performance
 
@@ -3040,7 +3051,7 @@ keeps up with every step, tested locally and not released.
       axis's lowest and highest marked in the Sticks tab.
 - [x] The rest of sf6-input-check's tester: the SOCD check and each button's shortest press (see
       Details panel). Its count of inputs seen is left out: it counted different things on each
-      source, and the Controller tab's presses and the Seen tile already show the pad is read.
+      source, and the Controller tab's presses and the Buttons tile already show the pad is read.
 - [x] The motion check (see Hidden things).
 - [x] A steady axes readout (see Layout): the dots follow every sample, the numbers change at
       most ten times a second, and a stick within its drift and three times its typical wander
@@ -3052,7 +3063,7 @@ keeps up with every step, tested locally and not released.
       pads a browser gives no standard layout.
 - [x] A notice when the browser stops reporting a pad because the tab is hidden (see The stage).
 - [x] The stage headed by the chosen pad's name, with its connection, ids and "Which pad is
-      this?" under it and its tools at the end, over four tiles; tabs only for several
+      this?" under it and its tools at the end, over three tiles; tabs only for several
       controllers, by number and brand; All without the details; and Vibrate only where it can
       run, with the reason, and the light test's, in the Controller tab (see The screen).
 - [x] Standard and Advanced views, picked by one control in the top bar and remembered: each shows
@@ -3062,9 +3073,9 @@ keeps up with every step, tested locally and not released.
       of its travel, unless the chosen pad was used in the last two seconds, and never goes into
       All (see Top bar and WebHID).
 - [x] One Controller tab for what the pad is, its buttons, opposite directions and advanced mode,
-      which the pad's name and the Seen tile open at their parts; the details' tabs as icons over
-      their names, the icons alone where the names have no room; and a narrow Motion tile that keeps
-      the turning pad over the angles (see Details panel and Tiles).
+      which the pad's name and the Buttons tile open at their parts; the details' tabs as icons over
+      their names, the icons alone where the names have no room; and a Motion tile that shows the
+      turning pad alone (see Details panel and Tiles).
 - [ ] **The source chosen pad by pad,** in place of the Standard and Advanced views (see WebHID:
       opt-in, pad by pad): "Gamepad API | WebHID" in each pad's tools, kept per pad for the visit
       and remembered per device key; a pad's two readings linked by ids, or by a press of one

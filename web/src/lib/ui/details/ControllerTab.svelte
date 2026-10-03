@@ -1,8 +1,8 @@
 <!--
   The Controller tab (docs/plan.md, Details panel), in order: what the pad is (Identity.svelte);
-  for the keyboard, its test area and key mapping; its buttons (ButtonsTable.svelte); what it does
+  for the keyboard, its test area and key mapping; its buttons (ButtonsGrid.svelte); what it does
   with opposite directions held together; and what its source measures (SourceCard.svelte). The
-  pad's name on the stage opens it at what the pad is, and the Seen tile at its buttons.
+  pad's name on the stage opens it at what the pad is, and the Buttons tile at its buttons.
 
   Opposite directions: a pad whose directions are buttons pressed apart, as a leverless board's
   and a keyboard's are, gets the SOCD check's block, and so does any other once it reported a pair
@@ -19,7 +19,7 @@
   import KeyboardMode from '../KeyboardMode.svelte';
   import { getScreen } from '../screen/screen-state.svelte';
   import { outcomeText } from '../socd-text';
-  import ButtonsTable from './ButtonsTable.svelte';
+  import ButtonsGrid from './ButtonsGrid.svelte';
   import Identity from './Identity.svelte';
   import OppositeDirections from './OppositeDirections.svelte';
 
@@ -66,7 +66,7 @@
   // pad is, at the tab's top, or its buttons.
   $effect(() => {
     const part = screen.part;
-    if (!part) return;
+    if (part !== 'identity' && part !== 'buttons') return;
     void tick().then(() => {
       if (part === 'buttons') buttons?.scrollIntoView({ block: 'start' });
       else document.getElementById('details-tab')?.scrollTo({ top: 0 });
@@ -83,7 +83,7 @@
 
 <section class="buttons" aria-labelledby="details-buttons-title" bind:this={buttons}>
   <h3 id="details-buttons-title">{m.details_buttons()}</h3>
-  <ButtonsTable {controller} {labels} {name} />
+  <ButtonsGrid {controller} {labels} {name} />
 </section>
 
 {#if opposite}

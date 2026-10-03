@@ -24,8 +24,8 @@
   //   - on a pad with a touchpad, each element with data-finger inside the one with data-fingers is
   //     a finger: shown while it is down, with its tip moved to where it is and its trail through
   //     where it just was.
-  // It is hidden from screen readers, who get the controls table beside it, and always runs left
-  // to right: a controller's left stick is on the left in every language.
+  // It is hidden from screen readers, who get the Controller tab's grid of controls, and always
+  // runs left to right: a controller's left stick is on the left in every language.
   //
   // `paddles` lists the back buttons or paddles the device has, which a pad or a fight pad draws.
   // `skin` draws a DualSense or a DualShock 4 as itself, in the colours every drawing has, whatever
