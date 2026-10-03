@@ -1944,6 +1944,31 @@ for screen readers, so the bar stays small beside the pad's name.
     says so, the trigger test once, across the row, rather than in each trigger's card.
   - **In All, and while Compare draws a pad's two readings,** such a pad keeps its drawing but has
     no columns or panels: the stage is for one pad, read one way.
+- **Stages share their parts.** Each part of a family's stage is a panel there because the pad has
+  what it tests: the trigger columns for triggers worth following through their travel, the light
+  panel for lights padbench can set, and a test of what the triggers or the motors can do, in the
+  stick circles' place. So the next stages reuse the PlayStation stage's parts, and add a panel only
+  for what is theirs alone:
+  - **Nintendo's,** for the Switch Pro Controller once its handshake is read (see WebHID: opt-in,
+    pad by pad), and the Switch 2 Pro Controller once padbench reads it: a test of HD rumble, whose
+    two motors each play a frequency at a strength, as a sweep the player feels rise and answers
+    for, in the stick circles' place; the light panel, with the four player lights and the ring
+    round Home; the pad drawn in the colours it stores for its body, buttons and grips; and motion,
+    as on the PlayStation stage. The Switch 2 Pro Controller's GL and GR are drawn already (see
+    Controller drawings).
+  - **Xbox's,** for the Xbox Wireless Controller and the Elite Series 2: a test of the impulse
+    triggers, a motor in each, in the stick circles' place as the trigger test is, through Chrome's
+    `trigger-rumble` in the Gamepad API on Windows, and through the engine by Windows.Gaming.Input
+    or GameInput, since XInput sets only the two main motors. It has nothing to light, since Windows
+    runs the guide light (see Light test), and WebHID cannot open the pads. What the Elite's trigger
+    locks, which shorten its triggers' travel, do to their readings is for a test with one to find.
+  - **No stage of their own:** the DualSense Edge, which takes the PlayStation stage once someone
+    can test one; arcade sticks and leverless boards, which have nothing to set, and whose own
+    checks, the SOCD check and the motion test, padbench has already; third-party pads, which take
+    the stage of the family they present as, as the Tarantula Pro takes the PlayStation stage, while
+    what they claim beyond it, such as an 8 kHz rate or Hall effect sticks, is what the tester
+    measures of any pad; and Valve's Steam Controller and the Steam Deck's own controls, with their
+    trackpads and haptics, which no record names yet.
 - **Connection and battery,** together just below the pad's lower edge, like a phone's status bar
   (on a board, in its lower corner), wherever the source reports them: USB, Bluetooth or a dongle,
   and the pad's own battery level and whether it is charging. A level is shown as the share of its
@@ -3414,6 +3439,9 @@ any other.
   where it counts as pressed and released, and how fast it repeats. For open-world and racing
   games: holding a steady walk on the stick and easing a trigger like a throttle, which show how
   much the reading wanders while held, how even its curve is, and any drift.
+- **More stages of their own** (see The stage): Nintendo's, with the writes its HD rumble and lights
+  need, through WebHID and the engine, once milestone 6 reads the Switch Pro Controller; and Xbox's
+  impulse triggers, through the Gamepad API and the engine.
 - Mac and Linux apps.
 - **Keyboard and mouse testing,** if padbench ever grows to it: a keyboard's and a mouse's own
   polling rate, key rollover, chatter and sensor, measured in their own ways. Not the keyboard
@@ -3453,3 +3481,10 @@ any other.
 - **The admin page's reach** (milestone 12): pull requests only, or also a small set of live
   overrides, such as a name, served by the Worker between releases, which the website would read
   and the app would not.
+- **Checking Nintendo's pads without a genuine one:** the Switch Pro Controller's reads and writes
+  can be built against copies, the GP2040-CE board in its Switch Pro mode and GameSir's G7 Pro 8K in
+  its Switch mode, if that mode presents as one, which its record does not list yet. A copy shows
+  only what that copy does, not the genuine pad's stored calibration, motion scale and colours or
+  its answers to the handshake. Still to decide: whether milestone 6's Switch Pro parts are ticked
+  on copies, their genuine parts waiting as the DualShock 4's Bluetooth reports do, or wait for a
+  genuine pad.
