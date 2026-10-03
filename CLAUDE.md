@@ -53,7 +53,8 @@ Run `just verify`, or `just verify-web` on the Mac, before every commit, and fix
   - `git config user.name "Aaron Ding"`
   - `git config user.email 1701125+aaronding@users.noreply.github.com`
   - `git config commit.gpgsign false`
-- Push feature branches whenever useful; push `main` only when asked. The repository stays private
+- Push feature branches whenever useful, and open a pull request into `main` once a branch is
+  ready; never push `main` itself. The repository stays private
   until the first release.
 - Secrets never go in the repository.
 
