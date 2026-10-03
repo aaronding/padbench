@@ -8,6 +8,7 @@
   import WebHidDialog from './WebHidDialog.svelte';
   import AppDialog from './AppDialog.svelte';
   import { closeDialog, openDialogOf } from './dialogs';
+  import DodgeTestDialog from './DodgeTestDialog.svelte';
   import FeedbackDialog from './FeedbackDialog.svelte';
   import MotionTestDialog from './MotionTestDialog.svelte';
   import PrivacyDialog from './PrivacyDialog.svelte';
@@ -24,6 +25,7 @@
 <FeedbackDialog open={open === 'feedback'} onclose={close} />
 <SourcesDialog open={open === 'source'} onclose={close} />
 <MotionTestDialog open={open === 'motion-test'} onclose={close} device={page.state.device} />
+<DodgeTestDialog open={open === 'dodge-test'} onclose={close} device={page.state.device} />
 <AppDialog open={open === 'app'} onclose={close} />
 <WebHidDialog open={open === 'webhid'} onclose={close} />
 <SettingsDialog open={open === 'settings'} onclose={close} />

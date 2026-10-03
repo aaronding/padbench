@@ -5,7 +5,7 @@
   can go back; Layout, which opens how it is drawn, its layout and, for a layout that does not print its
   own letters, the label set (LayoutPicker.svelte), but not for a DualSense or a DualShock 4 drawn
   as itself; Tests, which opens the tests the pad can take (TestsMenu.svelte), for a pad with a
-  d-pad or a left stick; Vibrate, only where it can run, with a rumble the pad did not take said in
+  d-pad or a stick; Vibrate, only where it can run, with a rumble the pad did not take said in
   words beside it; and on the PlayStation stage, Light, and on a pad presenting as a DualSense,
   Triggers, toggles that open the stage's light panel and the trigger test, which takes the stick
   circles' place under the drawing, or on a phone opens in one panel under the trigger columns.
@@ -18,6 +18,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { getControllers } from '$lib/input/controllers.svelte';
+  import { takesDodgeTest } from '$lib/input/dodge-test.svelte';
   import { getEngine } from '$lib/input/engine';
   import { getGamepad } from '$lib/input/gamepad';
   import { takesMotionTest } from '$lib/input/motion-test.svelte';
@@ -120,7 +121,7 @@
       {@const { info, drawn } = drawing}
       <LayoutPicker {info} {drawn} />
     {/if}
-    {#if drawing && takesMotionTest(drawing.info)}
+    {#if drawing && (takesMotionTest(drawing.info) || takesDodgeTest(drawing.info))}
       <TestsMenu info={drawing.info} />
     {/if}
     {#if drawing && !drawing.info.keyboard}

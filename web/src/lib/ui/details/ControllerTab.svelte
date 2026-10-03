@@ -49,10 +49,15 @@
     );
   });
   /** Whether the keyboard's test area is elsewhere: in the SOCD check's block, beside its steps,
-   * while the check runs, and in the motion test's dialog while the test watches the keyboard. */
+   * while the check runs, and in the motion or shoot 'em up test's dialog while it watches the
+   * keyboard. */
   const areaElsewhere = $derived.by(() => {
     void controller.version;
-    return controller.socd.step !== undefined || controllers.motionTest.device === info.id;
+    return (
+      controller.socd.step !== undefined ||
+      controllers.motionTest.device === info.id ||
+      controllers.dodgeTest.device === info.id
+    );
   });
   const socd = $derived.by(() => {
     void controller.version;

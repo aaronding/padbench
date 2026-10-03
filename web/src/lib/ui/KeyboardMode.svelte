@@ -1,7 +1,7 @@
 <!--
   Keyboard mode's part of the keyboard's details: in a browser, the test area the keyboard is read
   in (KeyboardArea.svelte), except while the SOCD check runs, which has it beside its steps, or the
-  motion test watches the keyboard, which has it in its dialog; and
+  motion or shoot 'em up test watches the keyboard, which has it in its dialog; and
   the key mapping, everywhere. The toggle ends the controller tabs
   (KeyboardToggle.svelte), and in the app the notice that the engine captures keys is on the
   stage (screen/Notices.svelte). See docs/plan.md, Keyboard source.

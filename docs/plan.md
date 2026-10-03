@@ -1784,9 +1784,10 @@ segments. A pad drawn as itself, a DualSense or a DualShock 4 (see Controller dr
 Layout, since its drawing is the pad.
 
 Then Tests, a button with its icon, which opens the tests the pad can take, each of which opens in
-a dialog of its own: for now Fighting-game motions (see The motion test), on a controller with a
-d-pad or a left stick, the keyboard read as a controller included; more join the list as they are
-built (see Later). Unlike Layout, it shows on a pad drawn as itself too.
+a dialog of its own: Fighting-game motions (see The motion test), on a controller with a d-pad or
+a left stick, and Shoot 'em up (see The shoot 'em up test), on one with a d-pad or a stick, the
+keyboard read as a controller included for both; more join the list as they are built (see Later).
+Unlike Layout, it shows on a pad drawn as itself too.
 
 Then Vibrate, only where it can run; where it cannot, the pad's Controller tab says why ("Through
 the browser, no rumble; WebHID can"). Vibrate rumbles both motors at 80% for half a second:
@@ -2145,7 +2146,7 @@ stage).
   from, and in the app the update check); Privacy; Feedback (see Feedback); Get the Windows app,
   once its download exists (see Top bar); WebHID, where the browser has none (see WebHID); Input
   sources, the source's details, which a status bar chip opens; the motion test (see The motion
-  test); the light test, for a pad
+  test); the shoot 'em up test (see The shoot 'em up test); the light test, for a pad
   off the PlayStation stage, whose light panel holds it instead (see The stage); the warning before
   padbench switches a Bluetooth Sony pad to its full report, by the Controller tab's switch or by a
   write, which names the pad, says what changes, until when, and that a running game sees it too,
@@ -2207,6 +2208,60 @@ motions until its dialog is open.
   view while the player plays, and the commands under it by notation, name and Performed.
 - **Its matcher** is the one the input check builds on (see Later), and once the input check
   exists, the dialog links to it.
+
+### The shoot 'em up test
+
+A plane to fly between bullets, as arcade shoot 'em ups ask, beside what the d-pad and the sticks
+do as they fly it. It is a measurement of the pad dressed as a game: there is no score, no time
+survived and no reaction time. Like the motion test it is opt-in, and watches only the pad it was
+opened for.
+
+- **Where:** Tests lists Shoot 'em up for a pad with a d-pad or a stick, the keyboard read as a
+  controller included, whose test area the dialog holds in a browser (see Keyboard source). The
+  readings stay while the page is open, for the pad they were taken on, and start over for another;
+  none of them is kept on the device.
+- **The view never moves, so no one is made motion sick:** a flat, fixed field inside the dialog,
+  never the whole screen, with a faint grid that stays still. It never scrolls, as the arcade games'
+  does; the plane, the enemy planes and their bullets are the only things that move, small against
+  the field, and none of them is ever as fast as the plane at full speed, which crosses the field's
+  width in two seconds, even at the hardest, whose fastest bullet goes 75 field units a second to
+  the plane's 80. No camera, zoom, explosions, flashes, shake or sound, and never more than 32
+  bullets at once at first, nor 60 at the hardest. Where the system asks for less motion, the enemy
+  planes and their bullets come at two thirds of their pace, less often, and never more than 24 at
+  once.
+- **The game:** the player's plane starts at the foot of the field, larger than the enemy planes,
+  with a dot in its middle that is all a bullet must miss. A second after it first moves, small
+  enemy planes come in from the top, one every 1.6 seconds and at most four at once at first, each
+  hovering while it fires, then flying on down and out: shots aimed at the plane, fans spread
+  downwards, or rings every way. Touching a bullet or an enemy plane starts it over at once: the
+  field clears, the plane goes back to its start, a still ring marks where it was hit until the
+  next enemy comes, and the enemies begin again a moment later.
+- **Busy from the start and harder quickly,** as an arcade game's later stages are, so a run is
+  short and keeps asking the plane, and the pad with it, to be flown quicker and finer: a stage
+  every 10 seconds unhit, up to the eighth, each bringing the enemies sooner, down to one every 0.6
+  seconds, one more at once every other stage, up to seven, firing more often, up to twice as
+  often, their bullets a tenth faster each, up to 70% faster, and their volleys fuller, fans of up
+  to eleven, rings of up to twenty-six, aimed shots in threes from the third stage and in fives
+  from the sixth. From the fourth, divers come too, small planes that fire nothing but, after a
+  moment's hover, fly straight at where the plane was. A hit starts it over from the first stage,
+  and nothing says which stage it is at, since that would be a score.
+- **The controls, all three at once:** the d-pad and both sticks fly the plane, and whichever moved
+  last steers it, so there is nothing to choose: a d-pad press steers, and so does a stick pushed
+  past a quarter of its travel, as padbench counts input. The d-pad flies at full speed in its four
+  directions, and diagonally with two of them held together, at the same speed; a stick flies in
+  any direction, its push the speed, with no dead zone of padbench's own, so the stick's own shows.
+- **Its readings:**
+  - **steering**, which of the three steers now, as context;
+  - the **d-pad's diagonals**, of four: those it gave as two directions held together, and the
+    ones not yet given, so a d-pad that cannot roll onto a diagonal, or drops to one direction on
+    the way, shows it;
+  - the **angles reached** by each stick, of 72 five-degree sectors, pushed past 10% of its travel,
+    since a stick that cannot fly every way shows there;
+  - the **dead zone** of each stick, the smallest push it reports past centre, under which the
+    plane does not move at all; one within two of the stick's smallest steps between readings is
+    none, since the stick then reports as fine a push as it reads at all.
+- **The source,** named in the dialog: through the Gamepad API the page reads once a frame, so a
+  quick roll across a diagonal can fall between two readings; WebHID and the app read every report.
 
 ### The guide
 
@@ -3136,6 +3191,7 @@ keeps up with every step, tested locally and not released.
       Details panel). Its count of inputs seen is left out: it counted different things on each
       source, and the Controller tab's presses and the Buttons tile already show the pad is read.
 - [x] The motion test, from Tests in the pad tools (see The motion test).
+- [x] The shoot 'em up test, from Tests in the pad tools (see The shoot 'em up test).
 - [x] A steady axes readout (see Layout): the dots follow every sample, the numbers change at
       most ten times a second, and a stick within its drift and three times its typical wander
       reads as at rest, with the drift shown once as a number of its own (see The stage).
@@ -3351,7 +3407,8 @@ any other.
   counted from the source's timestamps, `floor((t − t0) / 16 667 µs)`, not from animation frames,
   and profiles are keyed by the device key (see Model matching).
 - **More tests in Tests** (see Pad tools), each a measurement of the pad dressed as a small game,
-  never a score of the player, and never a reaction time, since padbench shows no latency figure.
+  never a score of the player, and never a reaction time, since padbench shows no latency figure,
+  and as still as the shoot 'em up test.
   For shooters: aiming the right stick at small targets, which shows the smallest movement the
   stick registers, its dead zone and how far it overshoots; and tapping a trigger, which shows
   where it counts as pressed and released, and how fast it repeats. For open-world and racing

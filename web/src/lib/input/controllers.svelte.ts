@@ -5,6 +5,7 @@
 // stay in plain arrays outside reactivity; whatever draws them reads them on its own frame.
 
 import { createContext } from 'svelte';
+import type { DodgeReadings } from '$lib/model/dodge';
 import { ReportIntervals } from '$lib/model/intervals';
 import { motionUnits } from '$lib/model/motion';
 import { MotionHistory } from '$lib/model/motion-history';
@@ -31,6 +32,7 @@ import type {
   SourceStatus
 } from './contract';
 import { normalizeAxis } from './contract';
+import { DodgeTest } from './dodge-test.svelte';
 import { MotionTest } from './motion-test.svelte';
 
 /** How long `Controller.samples` counts rows over, in microseconds. */
@@ -195,6 +197,9 @@ export class Controller {
    * many the Gamepad API saw too, and how many it did not within SAME_PRESS_US. */
   following: { since: Micros; followed: number; missed: number } | undefined = $state.raw();
   version = $state(0);
+  /** What the shoot 'em up test reads from every row and every d-pad press, while it watches this
+   * pad. Not reactive. */
+  dodge: DodgeReadings | undefined;
   #sticks: Sticks;
   /** Where the d-pad's directions are among the buttons, or -1, and what they hold now, reused
    * for every press. */
@@ -402,6 +407,13 @@ export class Controller {
       this.motions.stick(values[left[0]], values[left[1]], row[0]);
     }
     if (right) this.stats.right.sample(values[right[0]], values[right[1]], row[0]);
+    // Only while the test watches the pad, and with nothing allocated, as this runs for every row.
+    this.dodge?.sample(
+      left && values[left[0]],
+      left && values[left[1]],
+      right && values[right[0]],
+      right && values[right[1]]
+    );
   }
 }
 
@@ -517,6 +529,8 @@ export class Controllers implements InputSink {
   links: Record<DeviceId, DeviceId> = $state({});
   /** The motion test: the pad it watches, the motions performed and its input history. */
   readonly motionTest = new MotionTest();
+  /** The shoot 'em up test: the pad it watches, its readings and its game. */
+  readonly dodgeTest = new DodgeTest();
 
   // An index for the sources' calls, never read by a component: `devices` is what they watch.
   // eslint-disable-next-line svelte/prefer-svelte-reactivity
@@ -850,6 +864,9 @@ export class Controllers implements InputSink {
   input(batch: InputBatch): void {
     const controller = this.#byId.get(batch.device);
     if (!controller) return;
+    // The shoot 'em up test reads every row and d-pad press of the pad it watches.
+    const { dodgeTest } = this;
+    controller.dodge = dodgeTest.device === controller.info.id ? dodgeTest.readings : undefined;
     const before = controller.lastInput;
     let pressedAt: Micros | undefined;
     const { buttons } = batch;
@@ -857,7 +874,10 @@ export class Controllers implements InputSink {
       const id = controller.info.buttons[index].id;
       controller.pressed[index] = value === 1;
       const direction = DPAD[id];
-      if (direction) controller.motions.dpad(direction, value === 1, t);
+      if (direction) {
+        controller.motions.dpad(direction, value === 1, t);
+        controller.dodge?.dpad(direction, value === 1);
+      }
       controller.count(id, value === 1, t);
       // A report's changes share its time, and the SOCD check reads them all together.
       if (buttons[i + 1]?.[0] !== t) controller.settle();
