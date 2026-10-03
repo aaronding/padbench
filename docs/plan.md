@@ -1241,6 +1241,12 @@ DualSense read through WebHID sit side by side.
   reads HID itself.
 - **A pad's two readings are linked** before WebHID can be chosen on it, so the screen knows the
   Gamepad API pad and the WebHID device are one pad:
+  - **What could be one pad:** a Gamepad API pad and a WebHID device with the same vendor and
+    product id. Where the Gamepad API gives a pad no ids, as Chrome on a Mac gives none for the
+    PlayStation pads it reads through Apple's Game Controller framework, the name it reports stands
+    in for them: it could be any WebHID device of that name, and any other Gamepad API pad of that
+    name with no ids is another pad of its model. Below, a reading's ids mean whichever of these it
+    has.
   - **By ids:** vendor and product id at once, while the two are the only connected readings with
     them, one in each source.
   - **By a press:** a control pressed through exactly one Gamepad API pad and exactly one WebHID
@@ -1284,11 +1290,12 @@ DualSense read through WebHID sit side by side.
     listed it waits unseen while another reading with its ids, through either source and not waiting
     itself, has changed: the Bluetooth device Windows keeps for a pad on its cable never changes,
     and an untouched second pad of the model shows once it is used. What the listing holds, such as
-    the PS button a pad was turned off with, is no change, and a reading with no ids never waits
-    this way. A reading held back has no tab and takes no number: a pad's number counts only the
-    readings of its name shown before it, so the pad beside one held back is named as if alone, and
-    an untouched pad that shows once it is used moves up the number of one listed after it. A
-    reading held back is not under "+N" or in All, and the motion check finds nothing through it.
+    the PS button a pad was turned off with, is no change, and a reading with neither ids nor a
+    name never waits this way. A reading held back has no tab and takes no number: a pad's number
+    counts only the readings of its name shown before it, so the pad beside one held back is named
+    as if alone, and an untouched pad that shows once it is used moves up the number of one listed
+    after it. A reading held back is not under "+N" or in All, and the motion check finds nothing
+    through it.
     Screen readers still hear each reading come and go, by its source and by the name the screen
     gives it at that moment, since nothing says which will wait as the browser lists them.
   - **While WebHID is chosen,** the pad's Gamepad API reading goes on unseen, for Compare (see

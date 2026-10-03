@@ -66,6 +66,17 @@ class RowCount {
   }
 }
 
+/** Whether a reading carries a vendor and a product id. */
+function hasIds(info: DeviceInfo): boolean {
+  return info.vendor !== undefined && info.product !== undefined;
+}
+
+/** The name a reading reports, as it is compared across sources, or undefined where it has none. */
+function nameKey(info: DeviceInfo): string | undefined {
+  const name = info.name?.trim().toLowerCase();
+  return name ? name : undefined;
+}
+
 /** The sensors' own clock in a motion row's values, after the six sensors, where the pad
  * reports one. */
 function clockOf(motion: MotionInfo, values: readonly number[]): SensorClock | undefined {
@@ -566,25 +577,48 @@ export class Controllers implements InputSink {
   }
 
   /** The connected readings that could be the same pad as `controller` through either source, the
-   * Gamepad API or WebHID: those with its vendor and product id, itself included. */
+   * Gamepad API or WebHID, itself included: those with its vendor and product id. Where the Gamepad
+   * API gives a pad no ids, as Chrome on a Mac gives none for the PlayStation pads it reads through
+   * Apple's Game Controller framework, the name it reports stands in for them: WebHID's devices of
+   * that name, and the Gamepad API's other pads of that name with no ids. */
   #sameIds(controller: Controller): { polled: Controller[]; hid: Controller[] } | undefined {
-    const { vendor, product, source } = controller.info;
-    if (vendor === undefined || product === undefined) return undefined;
-    if (source !== 'gamepad' && source !== 'webhid') return undefined;
-    const readings = (kind: SourceKind) =>
-      this.devices.filter(
-        (c) => c.info.source === kind && c.info.vendor === vendor && c.info.product === product
-      );
-    return { polled: readings('gamepad'), hid: readings('webhid') };
+    const { info } = controller;
+    if (info.source !== 'gamepad' && info.source !== 'webhid') return undefined;
+    const ofSource = (kind: SourceKind) => this.devices.filter((c) => c.info.source === kind);
+    if (info.source === 'gamepad' && !hasIds(info)) {
+      const name = nameKey(info);
+      if (name === undefined) return undefined;
+      return {
+        polled: ofSource('gamepad').filter((c) => !hasIds(c.info) && nameKey(c.info) === name),
+        hid: ofSource('webhid').filter((c) => nameKey(c.info) === name)
+      };
+    }
+    if (!hasIds(info)) return undefined;
+    const ids = (other: DeviceInfo) =>
+      other.vendor === info.vendor && other.product === info.product;
+    return {
+      polled: ofSource('gamepad').filter((c) =>
+        hasIds(c.info) ? ids(c.info) : info.source === 'webhid' && nameKey(c.info) === nameKey(info)
+      ),
+      hid: ofSource('webhid').filter((c) => ids(c.info))
+    };
   }
 
   /** The same pad through its other source (docs/plan.md, WebHID: opt-in, pad by pad): linked by
    * a press seen through both (see #decideLink), for as long as both stay connected; failing
-   * such a press, by vendor and product id, while the two are the only connected readings with
-   * them, one in each source. */
+   * such a press, by vendor and product id, or the name standing in for them (see #sameIds), while
+   * the two are the only connected readings with them, one in each source. */
   linkOf(controller: Controller): Controller | undefined {
     const linked = this.links[controller.info.id];
     if (linked !== undefined) return this.#byId.get(linked);
+    // Both ways: where a name stands in for ids, two readings can each see different others.
+    const other = this.#onlyOther(controller);
+    return other && this.#onlyOther(other) === controller ? other : undefined;
+  }
+
+  /** The reading through the other source that could be the same pad as `controller`, while it
+   * is the only one there and `controller` the only one through its own. */
+  #onlyOther(controller: Controller): Controller | undefined {
     const same = this.#sameIds(controller);
     if (!same || same.hid.length !== 1 || same.polled.length !== 1) return undefined;
     return controller.info.source === 'webhid' ? same.polled[0] : same.hid[0];
@@ -621,13 +655,13 @@ export class Controllers implements InputSink {
   }
 
   /** Whether a reading waits unseen, so a pad never shows twice. Never a linked one, nor one with
-   * no ids. A WebHID reading waits for its Gamepad API reading: one whose ids a pad the Gamepad
-   * API reads has, not yet linked. A Gamepad API reading waits while it has not changed since the
-   * browser listed it and another reading with its ids, through either source, has: the
-   * Bluetooth device Windows keeps for a pad now on its cable never changes, and an untouched
-   * second pad of the model shows once it is used. A reading that waits itself holds none back:
-   * a pad WebHID reads, whose press has just listed it beside another pad with its ids, would
-   * otherwise go unseen through both sources until its Gamepad API reading changed. */
+   * neither ids nor a name. A WebHID reading waits for its Gamepad API reading: one whose ids a
+   * pad the Gamepad API reads has, not yet linked. A Gamepad API reading waits while it has not
+   * changed since the browser listed it and another reading with its ids, through either source,
+   * has: the Bluetooth device Windows keeps for a pad now on its cable never changes, and an
+   * untouched second pad of the model shows once it is used. A reading that waits itself holds
+   * none back: a pad WebHID reads, whose press has just listed it beside another pad with its ids,
+   * would otherwise go unseen through both sources until its Gamepad API reading changed. */
   heldBack(controller: Controller): boolean {
     if (this.linkOf(controller)) return false;
     const same = this.#sameIds(controller);
@@ -650,9 +684,9 @@ export class Controllers implements InputSink {
     return twin;
   }
 
-  /** Keeps a press of `control` at `t` through a reading with ids, and decides whether it links
-   * the reading once every press that could pair with it has reached the page (see
-   * #decideLink). */
+  /** Keeps a press of `control` at `t` through a reading with ids, or a name standing in for them
+   * (see #sameIds), and decides whether it links the reading once every press that could pair with
+   * it has reached the page (see #decideLink). */
   #linkByPress(controller: Controller, control: string, t: Micros): void {
     if (!this.#sameIds(controller)) return;
     const times = (controller.pressTimes[control] ??= []);

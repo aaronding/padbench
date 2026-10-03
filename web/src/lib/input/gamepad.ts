@@ -121,7 +121,8 @@ const CHROME_ID_LENGTH = 127;
  * STANDARD GAMEPAD)`, the id every one got when Chrome read them through XInput, with the pad's
  * type in place of `GAMEPAD`. Firefox writes `xinput`. None of these says which pad it is, so the
  * pad gets no name, only the note that it is XInput; nor does `Unknown Gamepad` or `Unknown`,
- * Chrome's name for a pad that gives none.
+ * Chrome's name for a pad that gives none. Chrome on a Mac writes `Name (STANDARD GAMEPAD)` too,
+ * with no ids, for the PlayStation pads it reads through Apple's Game Controller framework.
  */
 export function parseGamepadId(id: string, { webkit = false } = {}): GamepadIdentity {
   const identity: GamepadIdentity = {};

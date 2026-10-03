@@ -534,6 +534,54 @@ describe('Controllers, linking a pad’s two readings', () => {
     expect(linked(controllers, 'webhid:0')).toBe('gamepad:0');
   });
 
+  /** As Chrome on a Mac lists a Bluetooth DualSense: its name, and no ids. */
+  const NAME = 'DualSense Wireless Controller';
+  const noIds: Partial<DeviceInfo> = {
+    key: 'unknown',
+    vendor: undefined,
+    product: undefined,
+    name: NAME
+  };
+
+  it('links a Gamepad API pad with no ids to the WebHID device of the name it reports', () => {
+    const controllers = new Controllers();
+    controllers.connected(reading('gamepad:0', noIds), at(0, 0));
+    controllers.connected(reading('webhid:0', { name: NAME }), at(0, 0));
+    expect(linked(controllers, 'gamepad:0')).toBe('webhid:0');
+    expect(linked(controllers, 'webhid:0')).toBe('gamepad:0');
+    // Another name links nothing: that device is a pad of its own, never held back.
+    const other = { vendor: 0x054c, product: 0x05c4, name: 'Wireless Controller' };
+    controllers.connected(reading('webhid:1', other), at(0, 0));
+    expect(linked(controllers, 'webhid:1')).toBeUndefined();
+    expect(controllers.heldBack(byId(controllers, 'webhid:1'))).toBe(false);
+  });
+
+  it('links two pads of one name with no ids by a press, as two pads of one model', () => {
+    const controllers = new Controllers();
+    controllers.connected(reading('gamepad:0', noIds), at(0, 0));
+    controllers.connected(reading('gamepad:1', noIds), at(0, 0));
+    controllers.connected(reading('webhid:0', { name: NAME }), at(0, 0));
+    expect(linked(controllers, 'webhid:0')).toBeUndefined();
+    expect(controllers.heldBack(byId(controllers, 'webhid:0'))).toBe(true);
+    press(controllers, 'webhid:0', 1_000_000);
+    press(controllers, 'gamepad:1', 1_016_000);
+    decide();
+    expect(linked(controllers, 'webhid:0')).toBe('gamepad:1');
+    expect(linked(controllers, 'gamepad:0')).toBeUndefined();
+  });
+
+  it('links by ids only both ways, where a name stands in for one pad’s and ids for another’s', () => {
+    // A Gamepad API pad with ids, another of its name with none, and one WebHID device with the
+    // name and the ids: from the pad with ids it is the only match, but either pad could be its.
+    const controllers = new Controllers();
+    controllers.connected(reading('gamepad:0', { name: NAME }), at(0, 0));
+    controllers.connected(reading('gamepad:1', noIds), at(0, 0));
+    controllers.connected(reading('webhid:0', { name: NAME }), at(0, 0));
+    expect(linked(controllers, 'gamepad:0')).toBeUndefined();
+    expect(linked(controllers, 'gamepad:1')).toBeUndefined();
+    expect(linked(controllers, 'webhid:0')).toBeUndefined();
+  });
+
   it('keeps a link a press made when another pad of the model comes, and not one its ids made', () => {
     const controllers = new Controllers();
     controllers.connected(reading('gamepad:0'), at(0, 0));
