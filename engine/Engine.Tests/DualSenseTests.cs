@@ -318,7 +318,7 @@ public sealed class DualSenseTests
     public void WritesTheReportsTheFixtureGives()
     {
         JsonObject fixture = OutputFixtures.Read("dualsense-output.json");
-        Assert.HasCount(4, fixture["reports"]!.AsArray());
+        Assert.HasCount(10, fixture["reports"]!.AsArray());
         Assert.HasCount(6, fixture["lights"]!.AsArray());
         Assert.HasCount(4, fixture["triggers"]!.AsArray());
         foreach (string list in (string[])["reports", "lights", "triggers"])

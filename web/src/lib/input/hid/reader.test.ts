@@ -832,6 +832,23 @@ describe('HidReader, rumbling', () => {
     expect(pad.featureReads).toEqual([0x05, 0x20]);
   });
 
+  it('rumbles each motor alone, the strong on the left and the weak on the right', async () => {
+    const pad = dualSenseUsb();
+    const reader = await started(pad);
+    pad.report(0x01, body(), 1000);
+    // The vibration test's steps: the left motor, its stop, then the right, and its stop.
+    expect(await reader.rumble('webhid:0', 0.8, 0, 500)).toBe(true);
+    await wait(500);
+    expect(await reader.rumble('webhid:0', 0, 0.8, 500)).toBe(true);
+    await wait(500);
+    expect(pad.sent.map(([id, bytes]) => [id, hex(bytes)])).toEqual([
+      [0x02, usbReport(0x02, 0, 204, 0x04)],
+      [0x02, usbReport(0x02, 0, 0, 0x04)],
+      [0x02, usbReport(0x02, 204, 0, 0x04)],
+      [0x02, usbReport(0x02, 0, 0, 0x04)]
+    ]);
+  });
+
   it('takes the older rumble on older firmware, and the newer where the firmware cannot say', async () => {
     const old = dualSenseUsb();
     old.updateVersion = 0x0223;

@@ -4,11 +4,11 @@
   what padbench set and a picker that sets it as it moves, with Off; on a DualSense its player
   lights in the three groups it lights together, the middle, the inner pair and the outer pair,
   each lit or not (model/player-lights.ts); and the light test, a button per light that steps it
-  through its colours or counts it up, then asks whether the player saw it, and keeps the answer
-  for the test details. Nothing is set until the player asks, a Bluetooth pad in its reduced mode
-  only after the warning, and the panel puts back what it set as it closes, which it also does as
-  another pad is chosen (pad-writes.svelte.ts). Where the source reading the pad cannot set them
-  yet, it says so.
+  through its colours or counts it up, the drawing showing the player lights magnified as they
+  count, then asks whether the player saw it, and keeps the answer for the test details. Nothing
+  is set until the player asks, a Bluetooth pad in its reduced mode only after the warning, and
+  the panel puts back what it set as it closes, which it also does as another pad is chosen
+  (pad-writes.svelte.ts). Where the source reading the pad cannot set them yet, it says so.
 -->
 <script lang="ts">
   import { onDestroy } from 'svelte';
@@ -77,6 +77,14 @@
   /** Counts tests started, so one cut short stops where it is. */
   let run = 0;
 
+  /** Sets the test running, and while it counts the player lights, has the drawing show them
+   * magnified. */
+  function running(which: 'light' | 'players' | undefined): void {
+    testing = which;
+    if (which === 'players') writes.counting = info.id;
+    else if (writes.counting === info.id) writes.counting = undefined;
+  }
+
   function test(which: 'light' | 'players'): void {
     ask(which, () => void steps(which));
   }
@@ -84,7 +92,7 @@
   async function steps(which: 'light' | 'players'): Promise<void> {
     const mine = ++run;
     const before = writes.of(info.id);
-    testing = which;
+    running(which);
     asking = undefined;
     const each =
       which === 'light'
@@ -101,7 +109,7 @@
       info,
       which === 'light' ? { light: before.light ?? [0, 0, 0] } : { players: before.players ?? 0 }
     );
-    testing = undefined;
+    running(undefined);
     asking = which;
   }
 
@@ -115,7 +123,7 @@
     const hidden = () => {
       if (document.visibilityState !== 'hidden') return;
       run++;
-      testing = undefined;
+      running(undefined);
     };
     document.addEventListener('visibilitychange', hidden);
     return () => document.removeEventListener('visibilitychange', hidden);
@@ -125,6 +133,7 @@
   // stage keys the panel by pad, so it puts back the pad it was open for.
   onDestroy(() => {
     run++;
+    running(undefined);
     writes.putBackLights(info.id);
   });
 </script>

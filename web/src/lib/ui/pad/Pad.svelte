@@ -1,9 +1,10 @@
 <script lang="ts">
   import { labelOf, type LabelSet } from '$lib/model/controls';
   import { SHARED_LABELS } from '$lib/model/labels';
-  import { GRIPS, padBody } from './body';
+  import { GRIP_MOTOR, GRIPS, padBody } from './body';
   import Dpad from './Dpad.svelte';
   import { ATTACK_ROWS, FUNCTION_GLYPHS, type Paddle } from './layouts';
+  import Motors from './Motors.svelte';
   import type { Pad } from './pads';
   import Readout from './Readout.svelte';
   import Round from './Round.svelte';
@@ -124,6 +125,7 @@
 
 <path class="shadow" d={body} transform="translate(0 7)" />
 <path class="body" d={body} />
+<Motors x={GRIP_MOTOR[0]} y={GRIP_MOTOR[1]} />
 <Shoulder
   control={shoulders.left[0]}
   x={146}

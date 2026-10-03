@@ -97,7 +97,9 @@ a DualSense's light bar over before its first light; and the whole `report` in h
 first, at its own length: 48 bytes over USB and 78 over Bluetooth for a DualSense, 32 and 78 for a
 DualShock 4, before any padding Windows asks for. The DualSense's rumble reports, in `reports`, say
 too whether the pad takes the second rumble (`vibration2`, from firmware update version 0x0224);
-its light reports are in `lights`, and its trigger reports in `triggers`.
+its light reports are in `lights`, and its trigger reports in `triggers`. Both pads' rumble reports
+include each motor alone, as the vibration test plays them: the strong, the left motor, with the
+weak at 0, and the other way round.
 
 `trigger-effects.json` holds samples of Sony's trigger effects as Nielk1's TriggerEffectGenerator,
 at its revision 6, built them when run in .NET: each `effect` and its settings, as

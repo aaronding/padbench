@@ -50,6 +50,10 @@ export const GRIPS: Record<Grips, Half> = {
   ]
 };
 
+// Where the right motor sits, high in the right grip where every grip is wide, as pads hold
+// theirs, which the drawing shows while Vibrate tests them; the left mirrors it.
+export const GRIP_MOTOR = [526, 318] as const;
+
 export function padBody(grips: Grips): string {
   return mirrored([...PAD_TOP, ...GRIPS[grips], [300, 314]]);
 }

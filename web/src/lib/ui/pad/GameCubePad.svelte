@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { padBody } from './body';
+  import { GRIP_MOTOR, padBody } from './body';
   import Dpad from './Dpad.svelte';
+  import Motors from './Motors.svelte';
   import Round from './Round.svelte';
   import { sector } from './shapes';
   import Shoulder from './Shoulder.svelte';
@@ -36,6 +37,7 @@
 
 <path class="shadow" d={BODY} transform="translate(0 7)" />
 <path class="body" d={BODY} />
+<Motors x={GRIP_MOTOR[0]} y={GRIP_MOTOR[1]} />
 <Shoulder control="left_shoulder" x={150} y={60} width={96} tilt={-4} label="ZL" />
 <Shoulder control="right_shoulder" x={450} y={60} width={96} tilt={4} label="Z" />
 

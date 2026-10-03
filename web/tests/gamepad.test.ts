@@ -226,10 +226,13 @@ test.describe('in Chrome on Windows', () => {
     expect(await played()).toBe(0);
     await warning.getByRole('button', { name: 'Switch and vibrate' }).click();
     await expect(warning).toBeHidden();
-    await expect.poll(played).toBe(1);
+    // The vibration test's three steps: the left motor, the right, then both.
+    const said = page.locator('#stage .pad-tools .said');
+    await expect.poll(played).toBe(3);
+    await expect(said).toBeEmpty();
     // Rumbled once, it is switched if it was on Bluetooth: Vibrate rumbles it straight away.
     await vibrate.click();
-    await expect.poll(played).toBe(2);
+    await expect.poll(played).toBe(6);
     await expect(warning).toBeHidden();
   });
 });

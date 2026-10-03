@@ -16,6 +16,7 @@ import { labelSetOf, type Labelling } from '$lib/model/labels';
 import { ModelList, NONE, type ModelsFile, type Recognition } from '$lib/model/models';
 import { LAYOUTS, type Layout } from '$lib/ui/pad/layouts';
 import { skinOf, type Skin } from '$lib/ui/pad/sony';
+import type { Vibrating } from '$lib/ui/vibrate';
 
 /** Where the chosen layouts and label sets are kept, in this browser or web view. */
 export const DRAWN_KEY = 'padbench.layouts';
@@ -157,6 +158,9 @@ export class Screen {
   /** Rumbles done, from Vibrate or the warning, so whether a pad can rumble, and whether it must
    * be warned about first, is asked again after each. */
   rumbles = $state(0);
+  /** The vibration test playing, and its step, which the words beside Vibrate and the drawing's
+   * motors show (see vibrate.ts). */
+  vibrating: Vibrating | undefined = $state.raw();
   /** Whether the details panel is open, at the widths where it opens over the stage. */
   panelOpen = $state(true);
   /** The phone layout's section. */

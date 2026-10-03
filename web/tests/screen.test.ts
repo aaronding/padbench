@@ -733,12 +733,14 @@ test('Vibrate is offered where it can run, and the Controller tab says why where
 
   // The Xbox pad gets an actuator that lists the rumble among its effects, as Chrome gives one.
   await page.evaluate(() => {
+    const rumbled: unknown[] = [];
+    (window as unknown as { rumbled: unknown[] }).rumbled = rumbled;
     const pad = navigator.getGamepads()[1] as unknown as Record<string, unknown>;
     pad.vibrationActuator = {
       type: 'dual-rumble',
       effects: ['dual-rumble'],
-      playEffect(type: string, params: { duration: number }) {
-        (window as unknown as { rumbled: unknown }).rumbled = [type, params.duration];
+      playEffect(type: string, params: unknown) {
+        rumbled.push([type, params]);
         return Promise.resolve('complete');
       }
     };
@@ -746,10 +748,16 @@ test('Vibrate is offered where it can run, and the Controller tab says why where
   await tabs(page).nth(1).click();
   await expect(reason).toHaveCount(0);
   await vibrate.click();
-  expect(await page.evaluate(() => (window as unknown as { rumbled: unknown }).rumbled)).toEqual([
+  // The vibration test: the left motor alone, the strong one, then the right, the weak one, then
+  // both, each for half a second.
+  const effect = (strongMagnitude: number, weakMagnitude: number) => [
     'dual-rumble',
-    500
-  ]);
+    { duration: 500, startDelay: 0, strongMagnitude, weakMagnitude }
+  ];
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { rumbled: unknown[] }).rumbled))
+    .toEqual([effect(0.8, 0), effect(0, 0.8), effect(0.8, 0.8)]);
+  await expect(toolbar.locator('.said')).toBeEmpty();
 
   // An actuator that lists no rumble cannot vibrate the pad, and nor can one that refuses to: a
   // refusal takes Vibrate away, says the rumble did not take, and the tab says why.

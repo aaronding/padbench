@@ -66,6 +66,9 @@ export class PadWrites {
   #same = $state<Record<DeviceId, boolean>>({});
   /** The write the Bluetooth Sony warning holds, until it is answered. */
   pending = $state<PendingWrite | undefined>();
+  /** The pad whose player lights the light test is counting, which its drawing shows magnified
+   * meanwhile. */
+  counting = $state<DeviceId | undefined>();
   /** The latest write a pad did not take, and what it set, which that panel says: a refused
    * trigger effect is no word on the lights, nor the other way round. */
   failed = $state<{ device: DeviceId; kind: 'lights' | 'triggers' } | undefined>();
