@@ -1303,14 +1303,15 @@ a report.
   never linked to a pad read now, which it shows beside as a pad of its own; and it has no source
   to choose, no Forget in WebHID, no guided capture, no stream to change and, for the keyboard, no
   test area or mapping, since nothing is read from it.
-- **In the tests:** recordings of real pads go in `shared/fixtures/recordings/`, read in place:
-  Vitest plays each one through the recorded source, and Playwright opens each through "Open
-  recording" and checks what the screen shows of it. Playwright also records a faked pad from each
-  source through "Record", and plays the saved file back through "Open recording", checking the
-  screen shows it as it showed the pad, so a change to a source or to the serializer that breaks
-  its recordings fails at once. No test reaches the recorded source another way. The engine's
-  tests read no recordings: the page writes them all, the engine's included, and the engine never
-  reads one.
+- **In the tests:** recordings of real pads go in `shared/fixtures/recordings/`, beside the
+  captures, since they hold what each part that reads pads saw, the engine's included, so no one
+  part owns them; they are read in place: Vitest plays each one through the recorded source, and
+  Playwright opens each through "Open recording" and checks what the screen shows of it.
+  Playwright also records a faked pad from each source through "Record", and plays the saved file
+  back through "Open recording", checking the screen shows it as it showed the pad, so a change to
+  a source or to the serializer that breaks its recordings fails at once. No test reaches the
+  recorded source another way. The engine's tests read no recordings: the page writes them all,
+  the engine's included, and the engine never reads one.
 - **Which tests move to recordings:** the end-to-end tests fake their sources in the page. Those
   that test a source itself keep their fakes: the fake engines in `controllers.test.ts` and
   `keyboard.test.ts` answer the engine's commands (attach, clock, `stream`, rumble, the lights,

@@ -174,8 +174,11 @@ export class RecordedSource implements InputSource {
       if (line === '' && index === this.#lines.length - 1) break;
       const result = this.#parser.parse(line);
       if (result.kind === 'skipped' && result.missed === 0) continue;
-      if (result.kind !== 'message' || result.missed > 0 || result.lost > 0) return this.#damaged();
+      if (result.kind !== 'message' || result.missed > 0) return this.#damaged();
       const { message } = result;
+      // Only lost lines put a batch ahead of the changes seen. A device line may be: the engine's
+      // snapshot after it attached again, which a gap that lost everything comes before.
+      if (result.lost > 0 && message.type === 'batch') return this.#damaged();
       if (['log', 'ack', 'clock', 'keyboard'].includes(message.type)) continue;
       if (message.type === 'hello') return this.#damaged();
       if (

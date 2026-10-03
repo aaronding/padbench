@@ -23,6 +23,7 @@
 -->
 <script lang="ts">
   import { tick } from 'svelte';
+  import { CONTROLLERS_HEADING, focusHeading } from '../headings';
   import { getControllers } from '$lib/input/controllers.svelte';
   import type { Micros } from '$lib/input/contract';
   import { hasNumbered } from '$lib/input/control-map';
@@ -71,6 +72,17 @@
   function stopAndSave(): void {
     recorder.stop();
     saveRecording(recorder);
+  }
+
+  /** Runs a notice's action that takes the notice away with the button pressed, and moves focus
+   * that went with it to the controllers' heading, rather than the page's start. */
+  function thenRefocus(action: () => void): () => void {
+    return () => {
+      action();
+      void tick().then(() => {
+        if (document.activeElement === document.body) focusHeading(CONTROLLERS_HEADING);
+      });
+    };
   }
 
   /** What the notice says of the recording open, or the file refused. */
@@ -209,9 +221,14 @@
       <p class="message">{m.keyboard_capture_failed()}</p>
     {:else if first === 'recording' && recording}
       {#if recording.stopped === undefined}
-        <p class="message">{m.recording_on({ name: recordedPad, time: recordedFor })}</p>
+        <!-- The time moves on each second, which the notice's live region would read out each
+             time: screen readers hear the same words without it. -->
+        <p class="message">
+          <span aria-hidden="true">{m.recording_on({ name: recordedPad, time: recordedFor })}</span>
+          <span class="visually-hidden">{m.recording_on_spoken({ name: recordedPad })}</span>
+        </p>
         <span class="actions">
-          <button type="button" onclick={stopAndSave}>{m.recording_stop()}</button>
+          <button type="button" onclick={thenRefocus(stopAndSave)}>{m.recording_stop()}</button>
         </span>
       {:else}
         <p class="message">
@@ -220,10 +237,12 @@
           })}
         </p>
         <span class="actions">
-          <button type="button" onclick={() => saveRecording(recorder)}>
+          <button type="button" onclick={thenRefocus(() => saveRecording(recorder))}>
             {m.recording_save()}
           </button>
-          <button type="button" onclick={() => recorder.discard()}>{m.recording_discard()}</button>
+          <button type="button" onclick={thenRefocus(() => recorder.discard())}>
+            {m.recording_discard()}
+          </button>
         </span>
       {/if}
     {:else if first === 'playback' && recorded.playback}
@@ -234,13 +253,15 @@
           class="icon-button not-now"
           aria-label={m.notice_dismiss()}
           title={m.notice_dismiss()}
-          onclick={() => recorded.close()}
+          onclick={thenRefocus(() => recorded.close())}
         >
           <Icon name="close" />
         </button>
       {:else}
         <span class="actions">
-          <button type="button" onclick={() => recorded.close()}>{m.playback_close()}</button>
+          <button type="button" onclick={thenRefocus(() => recorded.close())}>
+            {m.playback_close()}
+          </button>
         </span>
       {/if}
     {:else if first === 'hidden' && hidden}

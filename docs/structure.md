@@ -62,7 +62,7 @@ because they must test against the same bytes.
 | The logo and the name | `shared/brand/`: `logo.svg`, `logo-16.svg` for 16 pixels, and `name.svg` | `just icons` writes the app's icons into `desktop/icons/`, the website's favicons into `web/static/`, and the top bar's copies of the logo and the name into `web/src/lib/ui/brand/` |
 | Sample engine messages and commands | `shared/protocol/` | The TypeScript, C# and host tests all read them in place |
 | Captured HID reports | `shared/fixtures/hid/` | The TypeScript and C# tests both read them in place |
-| Recordings of pads, through each source | `shared/fixtures/recordings/` | The website's Vitest and Playwright tests read them in place; the engine never reads a recording, since the page writes them all, the engine's included |
+| Recordings of pads, through each source, the engine's included, so no one part owns them | `shared/fixtures/recordings/`, beside the captures | The website's Vitest and Playwright tests read them in place; the engine's do not, since the page writes and plays every recording, the engine's included |
 | The tray menu's labels | `web/messages/`, translated with every other string (later) | `just gen` copies the tray's strings into `desktop/` |
 | Controller models, by name | `web/static/models.json`, committed; `just models` regenerates it from SDL's lists, SDL_GameControllerDB, usb.ids and the records in `web/models/`, when a pin or a record changes | Nothing is copied: only the UI reads it, and the app's UI is `web/build`. The engine reports a pad's ids and USB name, and the UI names it |
 

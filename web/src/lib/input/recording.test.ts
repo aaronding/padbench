@@ -540,6 +540,31 @@ describe('a recording of each source', () => {
     for (const key of ['ShiftLeft', 'ArrowUp', 'KeyV']) expect(text).not.toContain(key);
   });
 
+  it('plays an engine pad back across an attach again, its snapshot ahead of what came', () => {
+    // A lost line made the engine source attach again: what it held went, a gap says so, and the
+    // new snapshot counts the changes the page never had.
+    const script: Script = (sink) => {
+      sink.connected(engineDevice, { t: 990_000, held: [], axes: [128], changeCount: 4 });
+      sink.input({
+        device: 'engine:abc:7',
+        firstChange: 4,
+        buttons: [[1_001_000, 0, 1]],
+        axes: []
+      });
+      sink.gap({ device: 'engine:abc:7', from: 1_001_000, to: 1_050_000, lost: 'all' });
+      sink.changed(engineDevice, { t: 1_050_000, held: [0], axes: [128], changeCount: 7 });
+      sink.input({
+        device: 'engine:abc:7',
+        firstChange: 7,
+        buttons: [[1_060_000, 0, 0]],
+        axes: []
+      });
+    };
+    const { live, played, text } = roundTrip(script, 'engine:abc:7');
+    expect(asLive(played, ['engine:abc:7'])).toEqual(noWrites(live));
+    expect(text.split('\n').filter(Boolean).at(-2)).toContain('"n":7');
+  });
+
   it('plays an engine pad back with its stream, and the source still recording it', () => {
     const { live, played, text } = roundTrip(engineScript, 'engine:abc:7');
     parseAll(text);
@@ -755,8 +780,46 @@ describe('a batch split by its reports', () => {
   });
 
   it('leaves a batch with one report of each id whole', () => {
-    const batch: InputBatch = { device: 'x', firstChange: 0, buttons: [], axes: [] };
+    const batch: InputBatch = {
+      device: 'x',
+      firstChange: 2,
+      buttons: [[10, 0, 1]],
+      axes: [
+        [10, 1],
+        [20, 2]
+      ],
+      reports: [
+        { t: 10, id: 1, data: bytes('') },
+        { t: 20, id: 2, data: bytes('') }
+      ]
+    };
     expect(splitByReport(batch)).toEqual([batch]);
+    const none: InputBatch = { device: 'x', firstChange: 0, buttons: [], axes: [] };
+    expect(splitByReport(none)).toEqual([none]);
+  });
+
+  it("gives each part its own touch and motion rows, as a full report's carry them", () => {
+    const report = (t: number) => ({ t, id: 0x31, data: bytes('') });
+    const batch: InputBatch = {
+      device: 'webhid:0',
+      firstChange: 0,
+      buttons: [],
+      axes: [],
+      reports: [report(4), report(8), report(12)],
+      touch: [
+        [4, 1, 10, 10],
+        [12, -1, 10, 10]
+      ],
+      motion: [
+        [4, 1, 2, 3, 4, 5, 6],
+        [8, 1, 2, 3, 4, 5, 7],
+        [12, 1, 2, 3, 4, 5, 8]
+      ]
+    };
+    const parts = splitByReport(batch);
+    expect(parts.map((part) => part.reports!.map((r) => r.t))).toEqual([[4], [8], [12]]);
+    expect(parts.map((part) => part.touch?.map((row) => row[0]))).toEqual([[4], undefined, [12]]);
+    expect(parts.map((part) => part.motion?.map((row) => row[0]))).toEqual([[4], [8], [12]]);
   });
 });
 

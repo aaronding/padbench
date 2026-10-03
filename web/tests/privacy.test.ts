@@ -4,10 +4,11 @@ import { expect, test, type Page } from '@playwright/test';
 // page's own origin, none is a POST or carries a body, no cookie is set or sent, and no security
 // policy violation happens, all while a pad plays through every part of the page.
 //
-// Until recordings exist, the pad is a Gamepad API one faked in the page, playing a fixed
-// sequence: A B X Y Y B A, which shows the debugging details, then every button in turn, both
-// sticks going round and the triggers pulled and let go, over and over, which the motion test
-// reads as tries while it is open.
+// Until a recording of a real pad playing it is in shared/fixtures/recordings/ (docs/plan.md,
+// Recordings), the pad is a Gamepad API one faked in the page, playing a fixed sequence:
+// A B X Y Y B A, which shows the debugging details, then every button in turn, both sticks going
+// round and the triggers pulled and let go, over and over, which the motion test reads as tries
+// while it is open.
 
 type Player = { connect(): void; play(): void };
 
