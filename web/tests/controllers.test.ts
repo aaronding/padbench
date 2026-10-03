@@ -387,6 +387,56 @@ async function connectGamepad(page: Page): Promise<void> {
 }
 
 /** Opens a tab of the chosen controller's details. */
+/** What the vibration test shows at a moment: the words beside Vibrate, the drawing's data-motors,
+ * and how many of its motors are drawn. */
+type VibrationShown = [said: string, motors: string | null, drawn: number];
+
+/**
+ * Records what the vibration test shows each time it changes, from now on: the words beside
+ * Vibrate, and the drawing's motors, as one moment. Read after the test, it checks the test's whole
+ * course, each step and each rest between, without racing its timers.
+ */
+async function watchVibration(page: Page): Promise<() => Promise<VibrationShown[]>> {
+  await page.evaluate(() => {
+    const seen: [string, string | null, number][] = [];
+    const look = () => {
+      const said = document.querySelector('#stage .pad-tools .said')?.textContent ?? '';
+      const drawing = document.querySelector('#stage .pad-drawing');
+      const motors = drawing?.getAttribute('data-motors') ?? null;
+      const drawn = [...(drawing?.querySelectorAll('[data-motor]') ?? [])].filter(
+        (motor) => getComputedStyle(motor).display !== 'none'
+      ).length;
+      const last = seen.at(-1);
+      if (!last || last[0] !== said || last[1] !== motors || last[2] !== drawn) {
+        seen.push([said, motors, drawn]);
+      }
+    };
+    look();
+    new MutationObserver(look).observe(document.querySelector('#stage')!, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: ['data-motors']
+    });
+    (window as unknown as { vibration: typeof seen }).vibration = seen;
+  });
+  return () =>
+    page.evaluate(() => (window as unknown as { vibration: VibrationShown[] }).vibration);
+}
+
+/** The vibration test's whole course, as watchVibration records it: each step named and its
+ * motors drawn and playing, then resting, and both gone once it ends. */
+const VIBRATION_TEST: VibrationShown[] = [
+  ['', null, 0],
+  ['Left motor', 'left', 2],
+  ['Left motor', 'still', 2],
+  ['Right motor', 'right', 2],
+  ['Right motor', 'still', 2],
+  ['Both motors', 'both', 2],
+  ['', null, 0]
+];
+
 async function openTab(page: Page, name: string): Promise<void> {
   await page.getByRole('tab', { name, exact: true }).click();
 }
@@ -1148,18 +1198,9 @@ test('Vibrate rumbles a pad the engine can, and warns before switching a Bluetoo
     durationUs: 500000
   });
   // The drawing shows a motor in each grip while the test plays, the one playing lit.
-  const drawing = page.locator('#stage .pad-drawing');
+  const shown = await watchVibration(page);
   await vibrate(page).click();
-  await expect(failed(page)).toHaveText('Left motor');
-  await expect(drawing).toHaveAttribute('data-motors', 'left');
-  await expect(drawing.locator('[data-motor]')).toHaveCount(2);
-  await expect(drawing.locator('[data-motor="right"]')).toBeVisible();
-  await expect(failed(page)).toHaveText('Right motor');
-  await expect(drawing).toHaveAttribute('data-motors', 'right');
-  await expect(failed(page)).toHaveText('Both motors');
-  await expect(failed(page)).toBeEmpty();
-  await expect(drawing).not.toHaveAttribute('data-motors');
-  await expect(drawing.locator('[data-motor="right"]')).toBeHidden();
+  await expect.poll(shown).toEqual(VIBRATION_TEST);
   expect(await rumbles(page)).toEqual([motors(52428, 0), motors(0, 52428), motors(52428, 52428)]);
 
   // A step the pad does not take ends the test, and is said beside Vibrate, until one takes.
@@ -1171,10 +1212,9 @@ test('Vibrate rumbles a pad the engine can, and warns before switching a Bluetoo
   expect(await rumbles(page)).toHaveLength(4);
   await refuse(page, false);
   await vibrate(page).click();
-  await expect(failed(page)).toHaveText('Left motor');
-  await expect(vibrate(page)).not.toHaveAttribute('aria-describedby');
+  await expect.poll(async () => (await rumbles(page)).length).toBe(7);
   await expect(failed(page)).toBeEmpty();
-  expect(await rumbles(page)).toHaveLength(7);
+  await expect(vibrate(page)).not.toHaveAttribute('aria-describedby');
 
   // One whose engine cannot rumble it has no Vibrate, and its Controller tab says why.
   const plain = await context.newPage();

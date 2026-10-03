@@ -88,8 +88,9 @@ export function magnitudes(motor: Motor): [strong: number, weak: number] {
 }
 
 /** Rumbles a pad for one step, and resolves with whether its source did: through the Gamepad API
- * as the effect ends, and through WebHID and the engine once the pad takes the write, whose
- * source stops the motors itself when the step's time is up. */
+ * as the effect ends; through WebHID once the pad takes the write, and through the engine once it
+ * has set the motors or handed the report to the pad's writer, each of which stops the motors
+ * itself when the step's time is up. */
 export function rumble(info: DeviceInfo, rumblers: Rumblers, motor: Motor): Promise<boolean> {
   const [strong, weak] = magnitudes(motor);
   switch (info.source) {
@@ -143,7 +144,7 @@ export async function vibrationTest(
       screen.vibrateFailed = ok ? undefined : info.id;
       screen.rumbles++;
       if (!ok) return;
-      // WebHID's and the engine's writes resolve as the pad takes them, and run their time from
+      // WebHID's and the engine's rumbles resolve as they get under way, and run their time from
       // then; the Gamepad API's effect resolves as it ends.
       if (info.source !== 'gamepad') await pause(DURATION_MS);
       if (!going()) return;

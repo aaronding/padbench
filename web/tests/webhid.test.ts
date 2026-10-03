@@ -802,19 +802,10 @@ test('Vibrate rumbles a DualSense through WebHID, which the browser cannot', asy
   await hid.report(DUALSENSE, 1, usbReport());
   await expect(reading(page, 'WebHID')).toBeVisible();
   await expect(card(page).locator('[data-no-vibrate]')).toHaveCount(0);
-  const said = page.locator('#stage .pad-tools .said');
-  const drawing = page.locator('#stage .pad-drawing');
-  await expect(drawing.locator('[data-motor="left"]')).toBeHidden();
+  const shown = await watchVibration(page);
   await vibrate.click();
-  await expect(said).toHaveText('Left motor');
-  await expect(drawing).toHaveAttribute('data-motors', 'left');
-  await expect(drawing.locator('[data-motor="left"]')).toBeVisible();
-  await expect(said).toHaveText('Right motor');
   await vibrate.click();
-  await expect(said).toHaveText('Both motors');
-  await expect(said).toBeEmpty();
-  await expect(drawing).not.toHaveAttribute('data-motors');
-  await expect(drawing.locator('[data-motor="left"]')).toBeHidden();
+  await expect.poll(shown).toEqual(VIBRATION_TEST);
   const sent = await hid.sent(DUALSENSE);
   expect(sent.map(([id, bytes]) => [id, bytes.length])).toEqual(Array(6).fill([0x02, 47]));
   // The left motor is the strong one, at 3, and the right the weak, at 2.
@@ -828,6 +819,56 @@ test('Vibrate rumbles a DualSense through WebHID, which the browser cannot', asy
   ]);
   await expect(vibrate).not.toHaveAttribute('aria-describedby');
 });
+
+/** What the vibration test shows at a moment: the words beside Vibrate, the drawing's data-motors,
+ * and how many of its motors are drawn. */
+type VibrationShown = [said: string, motors: string | null, drawn: number];
+
+/**
+ * Records what the vibration test shows each time it changes, from now on: the words beside
+ * Vibrate, and the drawing's motors, as one moment. Read after the test, it checks the test's whole
+ * course, each step and each rest between, without racing its timers.
+ */
+async function watchVibration(page: Page): Promise<() => Promise<VibrationShown[]>> {
+  await page.evaluate(() => {
+    const seen: [string, string | null, number][] = [];
+    const look = () => {
+      const said = document.querySelector('#stage .pad-tools .said')?.textContent ?? '';
+      const drawing = document.querySelector('#stage .pad-drawing');
+      const motors = drawing?.getAttribute('data-motors') ?? null;
+      const drawn = [...(drawing?.querySelectorAll('[data-motor]') ?? [])].filter(
+        (motor) => getComputedStyle(motor).display !== 'none'
+      ).length;
+      const last = seen.at(-1);
+      if (!last || last[0] !== said || last[1] !== motors || last[2] !== drawn) {
+        seen.push([said, motors, drawn]);
+      }
+    };
+    look();
+    new MutationObserver(look).observe(document.querySelector('#stage')!, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: ['data-motors']
+    });
+    (window as unknown as { vibration: typeof seen }).vibration = seen;
+  });
+  return () =>
+    page.evaluate(() => (window as unknown as { vibration: VibrationShown[] }).vibration);
+}
+
+/** The vibration test's whole course, as watchVibration records it: each step named and its
+ * motors drawn and playing, then resting, and both gone once it ends. */
+const VIBRATION_TEST: VibrationShown[] = [
+  ['', null, 0],
+  ['Left motor', 'left', 2],
+  ['Left motor', 'still', 2],
+  ['Right motor', 'right', 2],
+  ['Right motor', 'still', 2],
+  ['Both motors', 'both', 2],
+  ['', null, 0]
+];
 
 /** Reads the DualSense through WebHID, as its pad tools' WebHID does, from its first report. */
 async function dualSenseThroughWebHid(page: Page, first = usbReport()): Promise<void> {
@@ -2160,6 +2201,14 @@ test("the Debug tab says what the source measures, and Compare draws a pad's two
   await expect(readings.nth(0)).toHaveAttribute('data-source', 'webhid');
   await expect(readings.nth(1)).toHaveAttribute('data-source', 'gamepad');
   await expect(readings.nth(1)).toContainText('rate not measurable');
+
+  // Vibrate rumbles the reading chosen, WebHID's, whose drawing shows its motors as the test
+  // plays; the Gamepad API's, which it does not rumble, shows none.
+  await page.locator('#stage .pad-tools').getByRole('button', { name: 'Vibrate' }).click();
+  const drawings = readings.locator('.pad-drawing');
+  await expect(drawings.nth(0)).toHaveAttribute('data-motors', /^(left|right|both|still)$/);
+  await expect(drawings.nth(1)).not.toHaveAttribute('data-motors');
+  await expect(drawings.nth(0)).not.toHaveAttribute('data-motors');
 
   // ✕ through WebHID, then through the Gamepad API: how much later the Gamepad API saw it.
   await hid.report(DUALSENSE, 1, usbReport({ 7: 0x28 }));
