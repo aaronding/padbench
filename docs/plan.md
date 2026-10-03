@@ -270,8 +270,9 @@ The project can be developed and built from Windows, macOS or Linux.
   for `version.json`. No helper imports another part's code.
 - **Vitest** for unit tests of the logic: drift maths, layout detection, message parsing. It runs on
   Vite, so it shares SvelteKit's configuration.
-- **Playwright** for whole pages in Chromium, WebKit and Firefox, driven by the recorded input
-  source so no controller is needed.
+- **Playwright** for whole pages in Chromium, WebKit and Firefox, driven by sources faked in the
+  page and by recordings opened through "Open recording" (see Recordings), so no controller is
+  needed.
 - **Each part formats itself with its own tool,** and nothing is global: Prettier for `web/`
   (with its Svelte plugin) and for `worker/`, each with its settings in its own `package.json`;
   rustfmt for `desktop/`; `dotnet format` for `engine/`, following `.editorconfig`. **ESLint**,
@@ -516,8 +517,8 @@ padbench/
                         and sitemap.xml, built from them
       lib/
         input/          sources behind one contract (contract.ts): Gamepad API, WebHID (its
-                        report decoders and worker in hid/), keyboard, engine (Tauri), recorded
-                        (tests)
+                        report decoders and worker in hid/), keyboard, engine (Tauri), and
+                        recorded, which plays recordings, with the recorder that makes them
         model/          named controls and label sets (controls.ts), layouts, controller
                         models (models.ts) and their spec sheets, diagnostics
         ui/             Svelte components; the controller drawings in ui/pad/
@@ -544,7 +545,8 @@ padbench/
     protocol/           sample engine messages both the TypeScript and C# tests must parse;
                         invalid/messages/ and invalid/commands/ hold lines each side must reject
     fixtures/           hid/<vid-pid>-<bus>/, reports captured from real pads, with a README
-                        of the files' form and what a decoder must give; later recordings
+                        of the files' form and what a decoder must give; recordings/, pads
+                        recorded through each source
   docs/                 plan.md; setup.md, how to set up a Windows or Mac machine; and
                         structure.md, what each folder holds
 ```
@@ -568,7 +570,7 @@ The UI receives input only through **sources**, and every source implements the 
 | **WebHID** | Chromium desktop only: Chrome and Edge on Windows, macOS, Linux and ChromeOS | Opt-in, chosen pad by pad, below |
 | **Keyboard** | Every browser and the app | For leverless boards and hitboxes set to keyboard mode, and keyboard players. In a browser, only inside the keyboard's focused test area |
 | **Engine** | Desktop app only | Reads while a game has focus: true report rates for HID pads, state-change counts for XInput |
-| **Recorded** | Tests, and "Open recording" | Replays captured input, so tests need no controller |
+| **Recorded** | "Open recording", and the tests | Plays back a recording of a pad, made through any of the others, so tests need no controller (see Recordings) |
 
 Every source also reports **what it can measure**, and the UI labels each number from that. For
 example, the report rate is a true report count (HID reads, WebHID, hidraw), state changes only
@@ -1224,7 +1226,98 @@ Privacy: the engine is capturing keys system-wide, which is exactly what a keylo
   never key codes, and Raw Input stays registered only while capture is on;
 - key codes and typed text never appear anywhere else: not in `log` messages, the engine's stderr
   or the rolling log file, which never quote a command's keys; a recording of a keyboard session
-  holds control ids only, like any other source's.
+  holds control ids only, like any other source's (see Recordings), since the keyboard's device
+  declares no keys and its input names its controls by index.
+
+### Recordings
+
+A recording is what one source delivered about one pad, saved as a file, and played back later
+through the recorded source as though the pad were read again. With recordings the tests run each
+source's input through the screen with no controller, and a tester can attach how a pad behaved to
+a report.
+
+- **The format: a header line, then the engine's lines.** A recording is a UTF-8 JSON-lines file,
+  `.jsonl`, whose first line is its header, such as
+  `{"type":"recording","format":1,"protocol":"0.8","source":"webhid","t":1250}`: the recording
+  format's version, a whole number; the protocol its lines follow, the contract's version when it
+  was made; the source kind the pad was read through (`gamepad`, `webhid`, `keyboard` or
+  `engine`); and `t`, when the recording began. Every line after it is a line of the engine's
+  protocol (see Engine messages), `seq` counting from 1: a `device` line for each declaration,
+  which carries the pad's capabilities as the wire does, so the header does not repeat them, then
+  `batch`, `rate`, `gap` and `removed`. Times are whole microseconds from the recording's own
+  zero. Nothing else goes in: `hello`, `ack`, `clock`, `log` and `keyboard` lines are about the
+  engine's connection, not the pad.
+- **What only a recording carries:** four optional fields the engine never sends, which the
+  recorded source reads and the line parser passes over, as it does any field it does not know. A
+  `device` line may carry `reported`, what the Gamepad API reported of the pad (its `id`,
+  `mapping`, how many buttons and axes, and whether it was read as an XInput pad), which names it
+  there, and `scale`: lines carry whole numbers, and the Gamepad API gives axes as fractions, so a
+  recording of it declares each axis's range and centre, and gives its values, times 2^24,
+  rounded, which keeps them to 2^-24, far finer than any pad's own steps, and the recorded source
+  divides them back. A `gap` line may carry `lost: "all"`, where button changes may be lost too,
+  and `cause`, `hidden` or `unfocused`, as the browser sources give them. They belong to the
+  recording format, not the engine's protocol, so neither the engine nor the host knows them.
+- **One serializer, for every source.** The recorder sits between the sources and what names
+  their controls (see Model matching), and writes what the source of the pad being recorded
+  delivers, in the contract's types, as lines: the browser sources' calls as the engine would
+  have sent them, and the engine's as they reached the page, in page time, the clock offset taken
+  out already. So each source's recording reads alike, and holds the controls as the source
+  numbered them, which the page names again as it plays them. Every rule the line parser checks
+  holds: a pad declared again with other controls, extras or details, as WebHID declares a
+  Bluetooth Sony pad switched to its full report, is `removed` and declared under a new id, as the
+  engine does; a WebHID batch, which carries every report, is split so that each batch line
+  carries at most one report of each id, so a recording keeps every report's time, for the Timing
+  tab; a rate is rounded to whole hertz; and a browser source's device says `full` for its
+  stream, since it thins nothing.
+- **Recording a pad:** "Record" in the pad's Debug tab (see Hidden things) records that pad
+  through the source that reads it: first its declaration and its state as of the latest input
+  the page has had from it, then whatever its source delivers, until "Stop and save" in the
+  stage's notice, which stays while it records, with how long it has run. The recorder keeps every
+  pad's latest state as its input passes, so a recording can start at any moment. A pad that goes,
+  or comes back under another id (the keyboard given a new map, an engine pad plugged in again),
+  ends the recording there, and so does reaching 32 MB of lines, a few minutes of the fastest pad;
+  the notice then keeps the recording, to save or discard. One pad at a time, and never a pad
+  played back from a recording. The file is saved on the device, as a guided capture is, named
+  `padbench-<source>-<date>-<time>.jsonl`. Each line is written as its call comes, in plain
+  TypeScript with no DOM access, so it can move to a worker if a measurement shows the main thread
+  needs it (see Performance).
+- **Playing one back:** "Open recording", in the bottom bar and in a phone's More (see Status
+  bar), opens the system's file picker, and the recorded source reads the chosen file in the page.
+  Lines before the header's `t` play at once, so the pad starts as it was when the recording
+  began, and the rest at the pace they were recorded, every time moved onto the page's clock, so
+  each panel measures the pad as it did when it was read. Each line passes the same line parser
+  the engine's do, after a `hello` the recorded source makes up from the header, then the
+  recording's own checks, as it comes due, so a long recording costs no more than its pad did. A
+  file that is not a recording, or one written in a newer format, or in a protocol major this
+  padbench does not know, is refused, and a damaged line ends the playback there; the stage's
+  notice says which, and when. A pad played back is, as far as the screen goes, a pad of the
+  source it was recorded through, and shows every panel that source's pad would, marked as from a
+  recording on its tab, at the stage's head and in its Controller tab. While a recording is open,
+  whichever pad is chosen, a notice on the stage says which, and whether it plays or has ended,
+  with "Close recording", which takes its pads away; until then they stay as they ended, to be
+  looked at. Opening another closes the one before.
+- **What a recording cannot do:** it takes no writes, so its pads say `none` for every write in
+  their capabilities, and have no Vibrate, Light, Triggers or switch to the full report; it is
+  never linked to a pad read now, which it shows beside as a pad of its own; and it has no source
+  to choose, no Forget in WebHID, no guided capture, no stream to change and, for the keyboard, no
+  test area or mapping, since nothing is read from it.
+- **In the tests:** recordings of real pads go in `shared/fixtures/recordings/`, read in place:
+  Vitest plays each one through the recorded source, and Playwright opens each through "Open
+  recording" and checks what the screen shows of it. Playwright also records a faked pad from each
+  source through "Record", and plays the saved file back through "Open recording", checking the
+  screen shows it as it showed the pad, so a change to a source or to the serializer that breaks
+  its recordings fails at once. No test reaches the recorded source another way. The engine's
+  tests read no recordings: the page writes them all, the engine's included, and the engine never
+  reads one.
+- **Which tests move to recordings:** the end-to-end tests fake their sources in the page. Those
+  that test a source itself keep their fakes: the fake engines in `controllers.test.ts` and
+  `keyboard.test.ts` answer the engine's commands (attach, clock, `stream`, rumble, the lights,
+  trigger effects and keyboard capture), which a recording cannot; the budget test needs an engine
+  that streams for as long as it measures, and answers the Timing tab's `stream`; and the Gamepad
+  API's, WebHID's and the keyboard's tests test how their sources read. The privacy test needs only
+  a pad played through every part of the page, so it moves to a recording once one of a real pad
+  through the Gamepad API, playing the sequence its fake plays now, is in
+  `shared/fixtures/recordings/`; "Open recording" is then among what it checks sends nothing.
 
 ### WebHID: opt-in, pad by pad
 
@@ -1768,14 +1861,14 @@ widths, and with each source; this section is what it settled.
   phone layout: one column, with the stage (its heading, the drawing, the stick circles and the
   tiles) as an Overview, and tabs along the bottom for the Overview, each of the details panel's
   tabs, and More, whose menu holds what the hidden status bar would: the mode, High contrast, the
-  language, Feedback, About and Privacy; in All, only the Overview and More. The top bar keeps the
+  language, Open recording, Feedback, About and Privacy; in All, only the Overview and More. The top bar keeps the
   logo and the controller tabs.
 - **The top bar is the controllers', the bottom bar padbench's.** Everything about the pads (the
   view, their tabs, All, keyboard mode) is at the top; the mode, the language, About, Feedback and
   Privacy are at the bottom.
 - **Each setting sits where it applies:** the mode and the language in the bottom bar, with High
   contrast beside the mode; the way the player faces in the motion test; Open recording in the
-  bottom bar once recordings exist. The one Settings dialog is for touch: on a device whose main
+  bottom bar. The one Settings dialog is for touch: on a device whose main
   pointer is a finger (`pointer: coarse`), a phone or a tablet, More holds Settings, which draws
   the mode, High contrast and the language at a finger's size, and every row of More is 48 pixels
   high. A narrow window on a computer keeps them as small controls in More itself.
@@ -1801,7 +1894,8 @@ widths, and with each source; this section is what it settled.
   at its end, "Wireless Controller" and the like, unless too little would be left. Where the tabs
   have no room for those, each shows only its number. Whatever a tab shows, its tooltip has the name
   the pad reports and screen readers hear its full name, "1 Sony DualSense". A chip mark says
-  WebHID reads it, and its lamp lights while any of its controls is held. Up to four tabs
+  WebHID reads it, another that it plays from a recording (see Recordings), and its lamp lights
+  while any of its controls is held. Up to four tabs
   from 75em and two below, then "+N" for the rest, whose menu lists them and whose lamp lights when
   any of them is pressed, then All, which draws every controller at once: four squares, named with
   the count ("All 2") for screen readers and in its tooltip. The website shows up to four
@@ -1905,7 +1999,7 @@ for screen readers, so the bar stays small beside the pad's name.
   with "+" (see Top bar).
 - **The chosen pad's name heads the stage:** its model's once recognising it names one (see Model
   matching), or the name it reports, and under it its connection and ids, marked when WebHID
-  reads it, what a copied id presents it as, and "Which pad is this?" where the model is not
+  reads it or when it plays from a recording, what a copied id presents it as, and "Which pad is this?" where the model is not
   settled. The name opens the pad's Controller tab, at what the pad is. Its tools (see Pad tools)
   are at the heading's end at every width: they are small, and the name gives way to them, its line
   under it wrapping. In All, each drawing has a heading of its own, its number and its name, which
@@ -2056,7 +2150,11 @@ for screen readers, so the bar stays small beside the pad's name.
   it, as an Xbox pad's do over Bluetooth.
 - **Notices,** at the foot of the stage, one at a time, the most important first: in the app,
   "Keyboard capture is on" (see Keyboard source), which stays as long as capture does, with the
-  button that turns it off; how long the browser passed on no input from a pad shown while its tab
+  button that turns it off; a recording being made (see Recordings), which stays as long as it
+  records, with the pad it records, how long it has run and "Stop and save", and once it stopped by
+  itself, why, with "Save" and "Discard"; the recording open, whether it plays, has ended or
+  stopped at a damaged line, with "Close recording", and a file refused as no recording this
+  padbench can play, until its X dismisses it; how long the browser passed on no input from a pad shown while its tab
   was hidden, minimised or covered for a second or more, or in WebKit its window was not in front,
   so nothing pressed then is counted, with the advice to keep the tab in view, until its X dismisses
   it; a pad whose buttons are only numbered, since no map names them (see Model matching), with
@@ -2121,11 +2219,13 @@ leave it, the icons alone, each named in its tooltip and for screen readers:
   opens it at the top, and the Buttons tile at the buttons.
   - **What it is:** its model, or failing one its maker, where its ids are its own, and its family;
     what it presents as, and in which mode; connection, ids, lights, battery, and which source reads
-    it; "Which pad is this?" or "Not this pad?" (see Model matching); its spec sheet, with Load
+    it, or for a pad played back, which source it was recorded through and from which recording;
+    "Which pad is this?" or "Not this pad?" (see Model matching); its spec sheet, with Load
     specs (see Spec sheets), or "No specs yet · Tell us", which opens Feedback with its controller
     category ticked; and why Vibrate is not in the pad tools, where it cannot run, and why there is
-    no light test yet (see Pad tools). For the keyboard, its test area and key mapping follow (see
-    Keyboard source).
+    no light test yet (see Pad tools), which a pad played back does not say, since nothing can be
+    sent to a recording. For the keyboard, its test area and key mapping follow (see Keyboard
+    source), unless it plays from a recording.
   - **Buttons:** every control as a small card in a grid as wide as the panel, as many to a row as
     fit, in the screen's order: its label, its presses ("—" until the first, which a screen reader
     hears as "Not seen"), and under them its shortest press, so the grid takes a third to a half of
@@ -2223,8 +2323,9 @@ stage).
   details, with a button that hides them.
 - **On the right,** what is about padbench rather than the pads: the mode as three small icons
   (Auto, Light, Dark) and High contrast's toggle, the language as a dropdown of every language padbench is translated into,
-  each named in itself, with no icon beside it, and About and Feedback, underlined as links. The
-  version is in About.
+  each named in itself, with no icon beside it, and Open recording, About and Feedback, underlined
+  as links. Open recording opens the system's file picker, for a recording to play back (see
+  Recordings). The version is in About.
 
 ### Dialogs
 
@@ -2256,8 +2357,8 @@ stage).
   the page cannot tell, goes on only when asked, and closes by itself when the pad it names is gone,
   switched already or no longer chosen; and on a touch device, Settings (see Layout).
 - **On a phone** a dialog fills the screen, and since the status bar is hidden, More, at the end
-  of the tabs along the bottom, holds the mode, High contrast, the language, Feedback, About and
-  Privacy; on a touch device, Settings in place of the first three.
+  of the tabs along the bottom, holds the mode, High contrast, the language, Open recording,
+  Feedback, About and Privacy; on a touch device, Settings in place of the first three.
 
 ### The motion test
 
@@ -2401,8 +2502,9 @@ Its sentences come from `web/messages/` like every other, so it is translated wi
   controller within four seconds, shows the debugging details: the Debug tab, and a chip in the
   status bar. The tab shows what the source reported (the id, the mapping, the buttons and axes,
   the device key and the model it is recognised as, whether button changes are complete or
-  sampled, and what the polling rate counts), the raw buttons and axes live, and Copy details;
-  for a pad both read, Compare (see Comparison view); and beside each control's name in the
+  sampled, and what the polling rate counts), the raw buttons and axes live, Copy details, and
+  Record, which records the pad to a file (see Recordings); for a pad both read, Compare (see
+  Comparison view); and beside each control's name in the
   Controller tab's buttons and the Sticks tab's axes, where it sits in the pad's report ("[7].5",
   "B6", "sThumbLX"), which is noise to anyone but the one debugging a decoder. The same sequence
   hides them.
@@ -2720,10 +2822,11 @@ runs next to games.
   padbench does once running: the page warms up first, and each tab is judged by the best of three
   windows that each open it, since a busy machine only ever adds time. Painting is logged beside it
   but not judged: how long it holds the main thread depends on whether the browser has a GPU to draw
-  canvases on, which a test machine may lack. Until recordings exist, a fake engine sends the stream
-  through the same line parser a recording will feed: a DualSense at 1,000 reports a second, its
-  sticks, triggers, gyroscope and touchpad moving and a button that changes every 100 ms, thinned as
-  the engine thins it until a tab asks for every row. The memory targets under Desktop are process
+  canvases on, which a test machine may lack. A fake engine sends the stream, through the same line
+  parser recordings pass: a DualSense at 1,000 reports a second, its sticks, triggers, gyroscope and
+  touchpad moving and a button that changes every 100 ms, thinned as the engine thins it until a
+  tab asks for every row. It stays a fake rather than a recording, since it streams for as long as
+  the test measures and answers the Timing tab's request for every row (see Recordings). The memory targets under Desktop are process
   numbers, measured in the go/no-go checks and again before each release.
 
 ## Spec sheets
@@ -2902,7 +3005,9 @@ tester never asks for it.
   user asks: feedback and a controller report, each shown in full before it goes, loading specs, and
   the app's update check. Loading specs says nothing about the pad, since every visitor fetches the
   same file (see Spec sheets); nor does `models.json`, which the page fetches from padbench.com as
-  it loads, the same file whatever pads connect (see Model matching). Developer tools show no
+  it loads, the same file whatever pads connect (see Model matching). A recording, like a guided
+  capture, is a file saved on the device only when asked, and opening one reads it in the page:
+  neither sends anything (see Recordings). Developer tools show no
   requests to anyone but padbench.com. That covers padbench's own code; the WebView2 runtime the
   app runs in is Microsoft's, updates itself through Edge Update, and the installer fetches it from
   Microsoft when it is missing. /privacy says so.
@@ -2911,8 +3016,10 @@ tester never asks for it.
   origin, none is a POST or carries a body, no cookie is set or sent, and any
   `securitypolicyviolation` fails the test, all while a pad plays through every part of the page:
   each tab of the details, the debugging details, the dialogs, the mode, and /about and /privacy
-  loaded afresh. Until recordings exist, the pad is a Gamepad API one faked in the page, playing a
-  fixed sequence that shows the debugging details, then goes round every button, stick and trigger.
+  loaded afresh. The pad is a Gamepad API one faked in the page, playing a fixed sequence that shows
+  the debugging details, then goes round every button, stick and trigger, until a recording of a
+  real pad playing it is in `shared/fixtures/recordings/`; the test then opens that through "Open
+  recording", which it checks too (see Recordings).
   A second test, with "Report this controller" (milestone 11), sends a controller report and checks
   that nothing goes before its confirmation, and that what goes after it is exactly what it showed.
 - **Cloudflare features that inject scripts or requests are off** on the padbench.com zone: Email
@@ -3152,10 +3259,17 @@ contract and Engine messages.
       Input in the engine, with its safeguards; tested with the GP2040-CE board in its keyboard
       mode, whose 18 buttons all reach the tester in Chrome's test area and in the app, once
       mapped to the keys the board sends.
-- [ ] The recording format: the wire format plus a header line (format version, source kind,
-      capabilities), with a serializer for browser sources, and the recorded source that plays a
-      recording back, so tests run without a controller. Playwright opens recordings through a
-      user-visible "Open recording", with no test-only back door.
+- [ ] The recording format (see Recordings): the engine's lines after a header line (format
+      version, protocol, source kind), each device line carrying the pad's capabilities; one
+      serializer, between the sources and what names their controls, for the browser sources and
+      the engine alike, started by Record in the Debug tab; and the recorded source that plays a
+      recording back, so tests run without a controller. Playwright records a faked pad from each
+      source and opens the saved file through a user-visible "Open recording", with no test-only
+      back door.
+- [ ] **With the DualSense and a keyboard,** recordings in `shared/fixtures/recordings/`, which
+      Vitest and Playwright play back: the DualSense over USB through the Gamepad API, playing the
+      privacy test's sequence, which that test then plays in place of its fake pad, through
+      WebHID, and through the engine; and a keyboard in Chrome's test area and in the app.
 - [ ] **Done when** a DualSense's presses, report rate and raw reports reach the same components
       from WebHID and from the engine, and both pass the same captures; a keyboard's reach them
       from the browser and from the engine; and a recording from each source plays back through
