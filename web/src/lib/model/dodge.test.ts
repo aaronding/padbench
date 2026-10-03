@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { INPUT_TRAVEL } from '$lib/input/controllers.svelte';
 import {
   BULLET_R,
+  CALM_BULLETS,
   CALM_PACE,
   CALM_SPAWN_US,
   DodgeGame,
@@ -127,9 +128,9 @@ describe('game', () => {
     expect(game.started).toBe(false);
     game.step(0.5, 0, FRAME_US);
     expect(game.started).toBe(true);
-    fly(game, FIRST_US - 2 * FRAME_US);
+    fly(game, FIRST_US - 3 * FRAME_US);
     expect(game.enemies).toEqual([]);
-    fly(game, 2 * FRAME_US);
+    fly(game, 3 * FRAME_US);
     expect(game.enemies).toHaveLength(1);
   });
 
@@ -156,13 +157,19 @@ describe('game', () => {
     const bullets = new Array<number>(STAGES).fill(0);
     let fastest = 0;
     const kinds = new Set<string>();
+    const seen = new Map<number, { x: number; y: number }>();
     for (let t = 0; t < (STAGES + 1) * STAGE_US; t += FRAME_US) {
       fly(game, FRAME_US);
       const { level } = game;
       enemies[level] = Math.max(enemies[level], game.enemies.length);
       bullets[level] = Math.max(bullets[level], game.bullets.length);
       for (const b of game.bullets) fastest = Math.max(fastest, Math.hypot(b.vx, b.vy));
-      for (const e of game.enemies) kinds.add(e.kind);
+      for (const e of game.enemies) {
+        kinds.add(e.kind);
+        const last = seen.get(e.id);
+        if (last) fastest = Math.max(fastest, Math.hypot(e.x - last.x, e.y - last.y) * 60);
+        seen.set(e.id, { x: e.x, y: e.y });
+      }
     }
     expect(game.resets).toBe(0);
     expect(enemies[0]).toBe(MOST_ENEMIES);
@@ -175,9 +182,9 @@ describe('game', () => {
     // The last stage is busier than the first, yet nothing in it is as fast as the plane.
     expect(enemies[STAGES - 1]).toBeGreaterThan(MOST_ENEMIES);
     expect(bullets[STAGES - 1]).toBeGreaterThan(MOST_BULLETS);
-    expect(fastest).toBeGreaterThan(0);
+    expect(fastest).toBeGreaterThan(PLANE_SPEED / 2);
     expect(fastest).toBeLessThan(PLANE_SPEED);
-    expect([...kinds].sort()).toEqual(['aimed', 'fan', 'ring']);
+    expect([...kinds].sort()).toEqual(['aimed', 'diver', 'fan', 'ring']);
   });
 
   /** Steps `game` until an aimed enemy of its stage fires its first volley at the plane, which
@@ -193,7 +200,7 @@ describe('game', () => {
     return game.bullets;
   }
 
-  it('aims a single shot at the plane, and three from the fourth stage', () => {
+  it('aims a single shot at the plane, three from the third stage and five from the sixth', () => {
     const game = new DodgeGame();
     game.step(0.0001, 0, FRAME_US);
     const [shot] = aimedVolley(game);
@@ -202,17 +209,43 @@ describe('game', () => {
       Math.atan2(game.plane.y - b.y, game.plane.x - b.x);
     expect(Math.atan2(shot.vy, shot.vx)).toBeCloseTo(toward(shot), 1);
 
-    fly(game, 3 * STAGE_US);
-    expect(game.level).toBe(3);
-    const volley = aimedVolley(game);
-    expect(volley).toHaveLength(3);
-    const [left, middle, right] = volley.map((b) => Math.atan2(b.vy, b.vx));
-    expect(middle).toBeCloseTo(toward(volley[1]), 1);
-    expect(middle - left).toBeCloseTo(right - middle);
-    expect(middle - left).toBeGreaterThan(0);
+    for (const [level, shots] of [
+      [2, 3],
+      [5, 5]
+    ]) {
+      fly(game, (level - game.level) * STAGE_US);
+      expect(game.level).toBe(level);
+      const volley = aimedVolley(game);
+      expect(volley).toHaveLength(shots);
+      const angles = volley.map((b) => Math.atan2(b.vy, b.vx));
+      const middle = (shots - 1) / 2;
+      expect(angles[middle]).toBeCloseTo(toward(volley[middle]), 1);
+      expect(angles[1] - angles[0]).toBeGreaterThan(0);
+      expect(angles[shots - 1] - angles[middle]).toBeCloseTo(angles[middle] - angles[0]);
+    }
   });
 
-  it('grows harder a stage each 20 seconds unhit, and goes back to the first when hit', () => {
+  it('sends divers from the fourth stage, which fire nothing and fly at the plane', () => {
+    expect(stage(2).divers).toBe(false);
+    expect(stage(3).divers).toBe(true);
+    const game = new DodgeGame();
+    game.step(0.0001, 0, FRAME_US);
+    fly(game, 3 * STAGE_US);
+    game.bullets = [];
+    let diver: DodgeGame['enemies'][number] | undefined;
+    for (let t = 0; t < 60_000_000 && diver?.phase !== 'out'; t += FRAME_US) {
+      diver = game.enemies.find((e) => e.kind === 'diver');
+      game.enemies = diver ? [diver] : [];
+      game.step(0, 0, FRAME_US);
+    }
+    expect(diver?.phase).toBe('out');
+    expect(game.bullets).toEqual([]);
+    const { x, y, vx, vy } = diver!;
+    expect(Math.atan2(vy, vx)).toBeCloseTo(Math.atan2(game.plane.y - y, game.plane.x - x), 1);
+    expect(Math.hypot(vx, vy)).toBeLessThan(PLANE_SPEED);
+  });
+
+  it('grows harder a stage each 10 seconds unhit, and goes back to the first when hit', () => {
     const game = new DodgeGame();
     game.step(0.0001, 0, FRAME_US);
     expect(game.level).toBe(0);
@@ -235,12 +268,15 @@ describe('game', () => {
       expect(harder.enemies).toBeGreaterThanOrEqual(easier.enemies);
       expect(harder.bullets).toBeGreaterThan(easier.bullets);
       expect(harder.fan).toBeGreaterThanOrEqual(easier.fan);
-      // Where the system asks for less motion, the bullets stay as few as at first.
-      expect(stage(level, true).bullets).toBe(MOST_BULLETS);
+      expect(harder.fire).toBeGreaterThan(easier.fire);
+      expect(harder.aimed).toBeGreaterThanOrEqual(easier.aimed);
+      // Where the system asks for less motion, the bullets stay few, and come slower and less often.
+      expect(stage(level, true).bullets).toBe(CALM_BULLETS);
       expect(stage(level, true).pace).toBeLessThan(harder.pace);
+      expect(stage(level, true).spawn).toBeGreaterThan(harder.spawn);
     }
-    // The fastest bullet, an aimed one at 36 a second at first, at the last stage's pace.
-    expect(36 * stage(STAGES - 1).pace).toBeLessThan(PLANE_SPEED);
+    // The fastest bullet, an aimed one at 44 a second at first, at the last stage's pace.
+    expect(44 * stage(STAGES - 1).pace).toBeLessThan(PLANE_SPEED);
     expect(stage(STAGES + 3)).toEqual(stage(STAGES - 1));
   });
 

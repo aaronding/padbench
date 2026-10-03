@@ -85,7 +85,13 @@
     return {
       x: plane.x,
       y: plane.y,
-      enemies: enemies.map(({ id, x, y }) => ({ id, x, y })),
+      // An enemy drawn nose down turns to face where it flies, as a diver does.
+      enemies: enemies.map(({ id, x, y, vx, vy }) => ({
+        id,
+        x,
+        y,
+        turn: vx === 0 ? 0 : (Math.atan2(vy, vx) * 180) / Math.PI - 90
+      })),
       bullets: bullets.map(({ id, x, y }) => ({ id, x, y })),
       hit: hit && { x: hit.x, y: hit.y },
       started
@@ -154,7 +160,11 @@
             <circle class="hit" cx={drawn.hit.x} cy={drawn.hit.y} r="6" data-hit />
           {/if}
           {#each drawn.enemies as enemy (enemy.id)}
-            <path class="enemy" d={ENEMY} transform="translate({enemy.x} {enemy.y})" />
+            <path
+              class="enemy"
+              d={ENEMY}
+              transform="translate({enemy.x} {enemy.y}) rotate({enemy.turn})"
+            />
           {/each}
           {#each drawn.bullets as bullet (bullet.id)}
             <circle class="bullet" cx={bullet.x} cy={bullet.y} r={BULLET_R} />

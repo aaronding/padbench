@@ -2172,23 +2172,26 @@ opt-in, and watches only the pad it was opened for.
   none of them is kept on the device.
 - **Still, as the shooter test:** the field never scrolls, as the arcade games' does; the plane,
   the enemy planes and their bullets are the only things that move, and none of them is ever as
-  fast as the plane at full speed, even at the hardest. No explosions, flashes, shake or sound, and
-  never more than 24 bullets at once at first, nor 44 at the hardest. Where the system asks for less
-  motion, the enemy planes and their bullets come at two thirds of their pace, less often, and never
-  more than 24 at once.
+  fast as the plane at full speed, even at the hardest, whose fastest bullet goes 75 field units a
+  second to the plane's 80. No explosions, flashes, shake or sound, and never more than 32 bullets
+  at once at first, nor 60 at the hardest. Where the system asks for less motion, the enemy planes
+  and their bullets come at two thirds of their pace, less often, and never more than 24 at once.
 - **The game:** the player's plane starts at the foot of the field, larger than the enemy planes,
-  with a dot in its middle that is all a bullet must miss. Once it first moves, small enemy planes
-  come in from the top one at a time, at most three at once, each hovering while it fires, then
-  flying on down and out: single shots aimed at the plane, fans spread downwards, or rings every
-  way. Touching a bullet or an enemy plane starts it over at once: the field clears, the plane goes
-  back to its start, a still ring marks where it was hit until the next enemy comes, and the
-  enemies begin again a moment later.
-- **Harder the longer it goes unhit,** as an arcade game's later stages are, so the plane has to be
-  flown quicker and finer, and the pad with it: a stage every 20 seconds, up to the sixth, each
-  bringing the enemies sooner, up to twice as often, more of them at once from the third, up to
-  five, their bullets a tenth faster each, up to half as fast again, and their volleys fuller, fans
-  of up to nine, rings of up to twenty, and aimed shots in threes from the fourth. A hit starts it
-  over from the first, and nothing says which stage it is at, since that would be a score.
+  with a dot in its middle that is all a bullet must miss. A second after it first moves, small
+  enemy planes come in from the top, one every 1.6 seconds and at most four at once at first, each
+  hovering while it fires, then flying on down and out: shots aimed at the plane, fans spread
+  downwards, or rings every way. Touching a bullet or an enemy plane starts it over at once: the
+  field clears, the plane goes back to its start, a still ring marks where it was hit until the
+  next enemy comes, and the enemies begin again a moment later.
+- **Busy from the start and harder quickly,** as an arcade game's later stages are, so a run is
+  short and keeps asking the plane, and the pad with it, to be flown quicker and finer: a stage
+  every 10 seconds unhit, up to the eighth, each bringing the enemies sooner, down to one every 0.6
+  seconds, one more at once every other stage, up to seven, firing more often, up to twice as
+  often, their bullets a tenth faster each, up to 70% faster, and their volleys fuller, fans of up
+  to eleven, rings of up to twenty-six, aimed shots in threes from the third stage and in fives
+  from the sixth. From the fourth, divers come too, small planes that fire nothing but, after a
+  moment's hover, fly straight at where the plane was. A hit starts it over from the first stage,
+  and nothing says which stage it is at, since that would be a score.
 - **The controls, all three at once:** the d-pad and both sticks fly the plane, and whichever moved
   last steers it, so there is nothing to choose: a d-pad press steers, and so does a stick pushed
   past a quarter of its travel, as padbench counts input. The d-pad flies at full speed in its four

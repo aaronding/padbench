@@ -114,22 +114,25 @@ export const BULLET_R = 1.4;
 export const ENEMY_HIT = 3;
 
 /** At the first stage, never more bullets than this at once, nor more enemy planes; where the
- * system asks for less motion, never more bullets at any stage. */
-export const MOST_BULLETS = 24;
-export const MOST_ENEMIES = 3;
+ * system asks for less motion, never more than CALM_BULLETS at any stage. */
+export const MOST_BULLETS = 32;
+export const MOST_ENEMIES = 4;
+export const CALM_BULLETS = 24;
 
 /** The first enemy comes this long after the plane first moves, or after it was hit; then, at the
  * first stage, one each SPAWN_US, or each CALM_SPAWN_US where the system asks for less motion. */
-export const FIRST_US = 1_500_000;
-export const SPAWN_US = 2_400_000;
-export const CALM_SPAWN_US = 3_600_000;
+export const FIRST_US = 1_000_000;
+export const SPAWN_US = 1_600_000;
+export const CALM_SPAWN_US = 2_400_000;
+/** At the last stage, an enemy each LAST_SPAWN_US, and as much less often where calm. */
+const LAST_SPAWN_US = 600_000;
 /** Where the system asks for less motion, enemies and their bullets come at this pace. */
 export const CALM_PACE = 2 / 3;
 
 /** The game moves on a stage each STAGE_US the plane goes unhit, up to the last of STAGES, and
  * back to the first when it is hit. */
-export const STAGE_US = 20_000_000;
-export const STAGES = 6;
+export const STAGE_US = 10_000_000;
+export const STAGES = 8;
 
 /** How hard a stage is. */
 export interface Stage {
@@ -140,41 +143,53 @@ export interface Stage {
   bullets: number;
   /** How fast enemies and their bullets come, against the first stage's, calm where asked. */
   pace: number;
+  /** How often enemies fire, against the first stage's. */
+  fire: number;
   /** The bullets in a fan, a ring and an aimed volley. */
   fan: number;
   ring: number;
   aimed: number;
+  /** Whether divers come, which fire nothing but fly at the plane. */
+  divers: boolean;
 }
 
-/** Stage `level`, from 0: each one brings enemies sooner, more of them at once from the third,
- * their bullets a tenth faster, up to half as fast again at the last, which is still slower than
- * the plane, and their volleys fuller, aimed shots in threes from the fourth. */
+/** Stage `level`, from 0: each one brings enemies sooner, more of them at once every other stage,
+ * firing more often, their bullets a tenth faster, up to 70% faster at the last, which is still
+ * slower than the plane, and their volleys fuller, aimed shots in threes from the third and fives
+ * from the sixth; divers come from the fourth. */
 export function stage(level: number, calm = false): Stage {
   const k = Math.min(STAGES - 1, Math.max(0, level));
+  const spawn = SPAWN_US - ((SPAWN_US - LAST_SPAWN_US) * k) / (STAGES - 1);
   return {
-    spawn: (calm ? CALM_SPAWN_US : SPAWN_US) * (1 - 0.1 * k),
+    spawn: calm ? (spawn * CALM_SPAWN_US) / SPAWN_US : spawn,
     enemies: MOST_ENEMIES + Math.floor(k / 2),
-    bullets: calm ? MOST_BULLETS : MOST_BULLETS + 4 * k,
+    bullets: calm ? CALM_BULLETS : MOST_BULLETS + 4 * k,
     pace: (calm ? CALM_PACE : 1) * (1 + 0.1 * k),
+    fire: 1 + 0.15 * k,
     fan: 5 + 2 * Math.floor(k / 2),
-    ring: 10 + 2 * k,
-    aimed: k >= 3 ? 3 : 1
+    ring: 12 + 2 * k,
+    aimed: k >= 5 ? 5 : k >= 2 ? 3 : 1,
+    divers: k >= 3
   };
 }
 
-/** Speeds, in field units a second: an enemy coming in and leaving, and each kind's bullets. All
- * are slower than the plane, which crosses the field's width in PLANE_CROSS_US. */
-const ENTER_SPEED = 20;
-const LEAVE_SPEED = 24;
+/** Speeds, in field units a second: an enemy coming in, leaving and diving. With each kind's
+ * bullets, all are slower than the plane at the last stage's pace, the fastest, an aimed shot, at
+ * 44 × 1.7 = 75 to the plane's 80. */
+const ENTER_SPEED = 24;
+const LEAVE_SPEED = 26;
+const DIVE_SPEED = 40;
 
-export type EnemyKind = 'aimed' | 'fan' | 'ring';
+export type EnemyKind = 'aimed' | 'fan' | 'ring' | 'diver';
 
-/** What each kind of enemy does while it hovers: how long it stays, when it fires, how fast its
- * bullets go, and how many it fires each time. */
-const KINDS: Record<EnemyKind, { hover: Micros; fires: readonly Micros[]; speed: number }> = {
-  aimed: { hover: 3_600_000, fires: [600_000, 1_800_000, 3_000_000], speed: 36 },
-  fan: { hover: 3_000_000, fires: [800_000, 2_200_000], speed: 30 },
-  ring: { hover: 2_600_000, fires: [800_000, 1_800_000], speed: 26 }
+/** What each kind of enemy does while it hovers: how long it stays, when it first fires and how
+ * often after, at the first stage, and how fast its bullets go. A diver fires nothing, and dives
+ * at the plane once its hover is up. */
+const KINDS: Record<EnemyKind, { hover: Micros; first: Micros; every: Micros; speed: number }> = {
+  aimed: { hover: 3_600_000, first: 500_000, every: 1_000_000, speed: 44 },
+  fan: { hover: 3_000_000, first: 600_000, every: 1_200_000, speed: 34 },
+  ring: { hover: 2_600_000, first: 600_000, every: 1_000_000, speed: 30 },
+  diver: { hover: 700_000, first: Infinity, every: 1, speed: 0 }
 };
 
 /** How far a fan spreads, either side of straight down, and the gap between the shots of an
@@ -196,8 +211,11 @@ export interface Enemy {
   phase: 'in' | 'hover' | 'out';
   /** How long it has hovered. */
   hovered: Micros;
-  /** The shots it has fired. */
+  /** The volleys it has fired. */
   fired: number;
+  /** How it leaves, in field units a second: down and out, or a diver at the plane. */
+  vx: number;
+  vy: number;
   /** The stage it came at, which sets its pace and its volleys. */
   stage: Stage;
 }
@@ -277,7 +295,9 @@ export class DodgeGame {
     }
 
     for (const enemy of this.enemies) this.#fly(enemy, dt, seconds);
-    this.enemies = this.enemies.filter((enemy) => enemy.y < FIELD.height + 8);
+    this.enemies = this.enemies.filter(
+      (e) => e.y < FIELD.height + 8 && e.y > -10 && e.x > -8 && e.x < FIELD.width + 8
+    );
     for (const bullet of this.bullets) {
       bullet.x += bullet.vx * seconds;
       bullet.y += bullet.vy * seconds;
@@ -294,10 +314,12 @@ export class DodgeGame {
     );
   }
 
-  /** An enemy of a kind chosen at random comes in from the top, somewhere along it. */
+  /** An enemy of a kind chosen at random, divers among them once the stage brings them, comes in
+   * from the top, somewhere along it. */
   #spawn(stage: Stage): void {
-    const pick = this.#random();
-    const kind: EnemyKind = pick < 0.4 ? 'aimed' : pick < 0.75 ? 'fan' : 'ring';
+    const pick = this.#random() * (stage.divers ? 1 : 0.75);
+    const kind: EnemyKind =
+      pick < 0.3 ? 'aimed' : pick < 0.55 ? 'fan' : pick < 0.75 ? 'ring' : 'diver';
     this.enemies.push({
       id: this.#ids++,
       kind,
@@ -307,29 +329,46 @@ export class DodgeGame {
       phase: 'in',
       hovered: 0,
       fired: 0,
+      vx: 0,
+      vy: 0,
       stage
     });
     this.hit = undefined;
   }
 
-  /** Moves an enemy on by `dt`: in to its line, hovering while it fires, then down and out. */
+  /** Moves an enemy on by `dt`: in to its line, hovering while it fires, then down and out, or,
+   * for a diver, straight at where the plane was as its hover ended. */
   #fly(enemy: Enemy, dt: Micros, seconds: number): void {
+    const { pace, fire } = enemy.stage;
     if (enemy.phase === 'in') {
-      enemy.y = Math.min(enemy.line, enemy.y + ENTER_SPEED * enemy.stage.pace * seconds);
+      enemy.y = Math.min(enemy.line, enemy.y + ENTER_SPEED * pace * seconds);
       if (enemy.y >= enemy.line) enemy.phase = 'hover';
       return;
     }
     if (enemy.phase === 'out') {
-      enemy.y += LEAVE_SPEED * enemy.stage.pace * seconds;
+      enemy.x += enemy.vx * seconds;
+      enemy.y += enemy.vy * seconds;
       return;
     }
     const kind = KINDS[enemy.kind];
     enemy.hovered += dt;
-    while (enemy.fired < kind.fires.length && enemy.hovered >= kind.fires[enemy.fired]) {
+    for (
+      let shot = kind.first + (enemy.fired * kind.every) / fire;
+      shot <= enemy.hovered && shot < kind.hover;
+      shot += kind.every / fire
+    ) {
       enemy.fired++;
-      this.#fire(enemy, kind.speed * enemy.stage.pace);
+      this.#fire(enemy, kind.speed * pace);
     }
-    if (enemy.hovered >= kind.hover) enemy.phase = 'out';
+    if (enemy.hovered < kind.hover) return;
+    enemy.phase = 'out';
+    if (enemy.kind !== 'diver') {
+      enemy.vy = LEAVE_SPEED * pace;
+      return;
+    }
+    const at = Math.atan2(this.plane.y - enemy.y, this.plane.x - enemy.x);
+    enemy.vx = DIVE_SPEED * pace * Math.cos(at);
+    enemy.vy = DIVE_SPEED * pace * Math.sin(at);
   }
 
   /** An enemy's volley, as full as its stage makes it: shots aimed at the plane, the middle one
