@@ -2,7 +2,8 @@
 // between bullets by the d-pad or either stick, whichever moved last, and what they report as they
 // fly it. There is no score: the readings are of the pad. The game is plain state stepped once a
 // frame, on a field that never scrolls, so it can be drawn by any component and tested without
-// one; only the plane, the enemy planes and their bullets move, all slower than the plane.
+// one; only the plane, the enemy planes and their bullets move, all slower than the plane. It grows
+// harder, stage by stage, the longer the plane goes unhit.
 
 import type { Micros } from '$lib/input/contract';
 import { seeded } from './seeded';
@@ -112,17 +113,54 @@ export const BULLET_R = 1.4;
 /** How close to an enemy plane's middle the plane's dot can come. */
 export const ENEMY_HIT = 3;
 
-/** Never more bullets than this at once, nor more enemy planes. */
+/** At the first stage, never more bullets than this at once, nor more enemy planes; where the
+ * system asks for less motion, never more bullets at any stage. */
 export const MOST_BULLETS = 24;
 export const MOST_ENEMIES = 3;
 
-/** The first enemy comes this long after the plane first moves, or after it was hit; then one
- * each SPAWN_US, or each CALM_SPAWN_US where the system asks for less motion. */
+/** The first enemy comes this long after the plane first moves, or after it was hit; then, at the
+ * first stage, one each SPAWN_US, or each CALM_SPAWN_US where the system asks for less motion. */
 export const FIRST_US = 1_500_000;
 export const SPAWN_US = 2_400_000;
 export const CALM_SPAWN_US = 3_600_000;
 /** Where the system asks for less motion, enemies and their bullets come at this pace. */
 export const CALM_PACE = 2 / 3;
+
+/** The game moves on a stage each STAGE_US the plane goes unhit, up to the last of STAGES, and
+ * back to the first when it is hit. */
+export const STAGE_US = 20_000_000;
+export const STAGES = 6;
+
+/** How hard a stage is. */
+export interface Stage {
+  /** The time between one enemy and the next. */
+  spawn: Micros;
+  /** The most enemy planes, and bullets, at once. */
+  enemies: number;
+  bullets: number;
+  /** How fast enemies and their bullets come, against the first stage's, calm where asked. */
+  pace: number;
+  /** The bullets in a fan, a ring and an aimed volley. */
+  fan: number;
+  ring: number;
+  aimed: number;
+}
+
+/** Stage `level`, from 0: each one brings enemies sooner, more of them at once from the third,
+ * their bullets a tenth faster, up to half as fast again at the last, which is still slower than
+ * the plane, and their volleys fuller, aimed shots in threes from the fourth. */
+export function stage(level: number, calm = false): Stage {
+  const k = Math.min(STAGES - 1, Math.max(0, level));
+  return {
+    spawn: (calm ? CALM_SPAWN_US : SPAWN_US) * (1 - 0.1 * k),
+    enemies: MOST_ENEMIES + Math.floor(k / 2),
+    bullets: calm ? MOST_BULLETS : MOST_BULLETS + 4 * k,
+    pace: (calm ? CALM_PACE : 1) * (1 + 0.1 * k),
+    fan: 5 + 2 * Math.floor(k / 2),
+    ring: 10 + 2 * k,
+    aimed: k >= 3 ? 3 : 1
+  };
+}
 
 /** Speeds, in field units a second: an enemy coming in and leaving, and each kind's bullets. All
  * are slower than the plane, which crosses the field's width in PLANE_CROSS_US. */
@@ -139,10 +177,10 @@ const KINDS: Record<EnemyKind, { hover: Micros; fires: readonly Micros[]; speed:
   ring: { hover: 2_600_000, fires: [800_000, 1_800_000], speed: 26 }
 };
 
-/** A fan's bullets, spread either side of straight down, and a ring's, all the way round. */
-const FAN_BULLETS = 5;
+/** How far a fan spreads, either side of straight down, and the gap between the shots of an
+ * aimed volley. */
 const FAN_SPREAD = Math.PI / 3;
-const RING_BULLETS = 10;
+const AIMED_GAP = Math.PI / 15;
 
 /** One step of the game is never longer than this, so nothing passes through the plane between
  * two looks. */
@@ -160,8 +198,8 @@ export interface Enemy {
   hovered: Micros;
   /** The shots it has fired. */
   fired: number;
-  /** Its pace and its bullets', 1 or CALM_PACE. */
-  pace: number;
+  /** The stage it came at, which sets its pace and its volleys. */
+  stage: Stage;
 }
 
 export interface Bullet {
@@ -184,6 +222,8 @@ export class DodgeGame {
   /** How many times it started over. */
   resets = 0;
   #started = false;
+  /** How long the plane has gone unhit since it first moved. */
+  #unhit = 0;
   #next = FIRST_US;
   #ids = 0;
   #random: () => number;
@@ -195,6 +235,11 @@ export class DodgeGame {
   /** Whether the plane has moved yet, which starts the game. */
   get started(): boolean {
     return this.#started;
+  }
+
+  /** The stage the game is at, from 0. */
+  get level(): number {
+    return Math.min(STAGES - 1, Math.floor(this.#unhit / STAGE_US));
   }
 
   /** Steps the game by `dt` microseconds with the push at `sx`, `sy`, calm where the system asks
@@ -223,10 +268,12 @@ export class DodgeGame {
     plane.x = Math.min(FIELD.width - PLANE_MARGIN, Math.max(PLANE_MARGIN, plane.x + sx * speed));
     plane.y = Math.min(FIELD.height - PLANE_MARGIN, Math.max(PLANE_MARGIN, plane.y + sy * speed));
 
+    this.#unhit += dt;
     this.#next -= dt;
     if (this.#next <= 0) {
-      this.#next += calm ? CALM_SPAWN_US : SPAWN_US;
-      if (this.enemies.length < MOST_ENEMIES) this.#spawn(calm ? CALM_PACE : 1);
+      const now = stage(this.level, calm);
+      this.#next += now.spawn;
+      if (this.enemies.length < now.enemies) this.#spawn(now);
     }
 
     for (const enemy of this.enemies) this.#fly(enemy, dt, seconds);
@@ -248,7 +295,7 @@ export class DodgeGame {
   }
 
   /** An enemy of a kind chosen at random comes in from the top, somewhere along it. */
-  #spawn(pace: number): void {
+  #spawn(stage: Stage): void {
     const pick = this.#random();
     const kind: EnemyKind = pick < 0.4 ? 'aimed' : pick < 0.75 ? 'fan' : 'ring';
     this.enemies.push({
@@ -260,7 +307,7 @@ export class DodgeGame {
       phase: 'in',
       hovered: 0,
       fired: 0,
-      pace
+      stage
     });
     this.hit = undefined;
   }
@@ -268,39 +315,40 @@ export class DodgeGame {
   /** Moves an enemy on by `dt`: in to its line, hovering while it fires, then down and out. */
   #fly(enemy: Enemy, dt: Micros, seconds: number): void {
     if (enemy.phase === 'in') {
-      enemy.y = Math.min(enemy.line, enemy.y + ENTER_SPEED * enemy.pace * seconds);
+      enemy.y = Math.min(enemy.line, enemy.y + ENTER_SPEED * enemy.stage.pace * seconds);
       if (enemy.y >= enemy.line) enemy.phase = 'hover';
       return;
     }
     if (enemy.phase === 'out') {
-      enemy.y += LEAVE_SPEED * enemy.pace * seconds;
+      enemy.y += LEAVE_SPEED * enemy.stage.pace * seconds;
       return;
     }
     const kind = KINDS[enemy.kind];
     enemy.hovered += dt;
     while (enemy.fired < kind.fires.length && enemy.hovered >= kind.fires[enemy.fired]) {
       enemy.fired++;
-      this.#fire(enemy, kind.speed * enemy.pace);
+      this.#fire(enemy, kind.speed * enemy.stage.pace);
     }
     if (enemy.hovered >= kind.hover) enemy.phase = 'out';
   }
 
-  /** An enemy's volley: one shot aimed at the plane, a fan downwards, or a ring every way, each
-   * ring turned half a gap from the last. */
+  /** An enemy's volley, as full as its stage makes it: shots aimed at the plane, the middle one
+   * straight at it, a fan downwards, or a ring every way, each ring turned half a gap from the
+   * last. */
   #fire(enemy: Enemy, speed: number): void {
+    const { aimed, fan, ring, bullets } = enemy.stage;
     const angles: number[] = [];
     if (enemy.kind === 'aimed') {
-      angles.push(Math.atan2(this.plane.y - enemy.y, this.plane.x - enemy.x));
+      const at = Math.atan2(this.plane.y - enemy.y, this.plane.x - enemy.x);
+      for (let i = 0; i < aimed; i++) angles.push(at + AIMED_GAP * (i - (aimed - 1) / 2));
     } else if (enemy.kind === 'fan') {
-      for (let i = 0; i < FAN_BULLETS; i++) {
-        angles.push(Math.PI / 2 + FAN_SPREAD * (i / (FAN_BULLETS - 1) - 0.5));
-      }
+      for (let i = 0; i < fan; i++) angles.push(Math.PI / 2 + FAN_SPREAD * (i / (fan - 1) - 0.5));
     } else {
-      const turn = (enemy.fired % 2) * (Math.PI / RING_BULLETS);
-      for (let i = 0; i < RING_BULLETS; i++) angles.push(turn + (2 * Math.PI * i) / RING_BULLETS);
+      const turn = (enemy.fired % 2) * (Math.PI / ring);
+      for (let i = 0; i < ring; i++) angles.push(turn + (2 * Math.PI * i) / ring);
     }
     for (const angle of angles) {
-      if (this.bullets.length >= MOST_BULLETS) return;
+      if (this.bullets.length >= bullets) return;
       this.bullets.push({
         id: this.#ids++,
         x: enemy.x,
@@ -311,14 +359,15 @@ export class DodgeGame {
     }
   }
 
-  /** Starts over: the field clears, the plane goes back to its start, and the enemies begin again
-   * after FIRST_US. */
+  /** Starts over at the first stage: the field clears, the plane goes back to its start, and the
+   * enemies begin again after FIRST_US. */
   #reset(): void {
     this.hit = { x: this.plane.x, y: this.plane.y };
     this.plane.x = PLANE_START.x;
     this.plane.y = PLANE_START.y;
     this.enemies = [];
     this.bullets = [];
+    this.#unhit = 0;
     this.#next = FIRST_US;
     this.resets++;
   }

@@ -2172,9 +2172,10 @@ opt-in, and watches only the pad it was opened for.
   none of them is kept on the device.
 - **Still, as the shooter test:** the field never scrolls, as the arcade games' does; the plane,
   the enemy planes and their bullets are the only things that move, and none of them is ever as
-  fast as the plane at full speed. No explosions, flashes, shake or sound, and never more than 24
-  bullets at once. Where the system asks for less motion, the enemy planes and their bullets come
-  at two thirds of their pace, and less often.
+  fast as the plane at full speed, even at the hardest. No explosions, flashes, shake or sound, and
+  never more than 24 bullets at once at first, nor 44 at the hardest. Where the system asks for less
+  motion, the enemy planes and their bullets come at two thirds of their pace, less often, and never
+  more than 24 at once.
 - **The game:** the player's plane starts at the foot of the field, larger than the enemy planes,
   with a dot in its middle that is all a bullet must miss. Once it first moves, small enemy planes
   come in from the top one at a time, at most three at once, each hovering while it fires, then
@@ -2182,6 +2183,12 @@ opt-in, and watches only the pad it was opened for.
   way. Touching a bullet or an enemy plane starts it over at once: the field clears, the plane goes
   back to its start, a still ring marks where it was hit until the next enemy comes, and the
   enemies begin again a moment later.
+- **Harder the longer it goes unhit,** as an arcade game's later stages are, so the plane has to be
+  flown quicker and finer, and the pad with it: a stage every 20 seconds, up to the sixth, each
+  bringing the enemies sooner, up to twice as often, more of them at once from the third, up to
+  five, their bullets a tenth faster each, up to half as fast again, and their volleys fuller, fans
+  of up to nine, rings of up to twenty, and aimed shots in threes from the fourth. A hit starts it
+  over from the first, and nothing says which stage it is at, since that would be a score.
 - **The controls, all three at once:** the d-pad and both sticks fly the plane, and whichever moved
   last steers it, so there is nothing to choose: a d-pad press steers, and so does a stick pushed
   past a quarter of its travel, as padbench counts input. The d-pad flies at full speed in its four

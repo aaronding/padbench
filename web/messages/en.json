@@ -625,7 +625,7 @@
   "dodge_title": "Shoot 'em up test",
   "dodge_lead": "Fly the plane between the bullets, and see what the d-pad and the sticks do as they fly it. Nothing here is a score. The field never scrolls: only the planes and their bullets move.",
   "dodge_reading": "Reading {name} through {source}.",
-  "dodge_how": "Fly with the d-pad or either stick, whichever you like: the one you moved last steers. Keep the dot in the plane's middle clear of the bullets and the enemy planes; touching one starts over. Roll the d-pad onto each diagonal, and fly the sticks all the way round.",
+  "dodge_how": "Fly with the d-pad or either stick, whichever you like: the one you moved last steers. Keep the dot in the plane's middle clear of the bullets and the enemy planes. The longer you do, the harder it gets; touching one starts over. Roll the d-pad onto each diagonal, and fly the sticks all the way round.",
   "dodge_begin": "Move to begin",
   "dodge_steering": "Steering",
   "dodge_steering_dpad": "D-pad",

@@ -1,11 +1,12 @@
 <!--
   The shoot 'em up test (docs/plan.md, The shoot 'em up test), which Tests in the pad tools opens
   for one pad: a plane to fly between enemy planes' bullets on a field that never scrolls, with the
-  d-pad or either stick, whichever moved last, starting over when it touches one. Beside it, what
-  the d-pad and the sticks report: which steers, the d-pad's diagonals, and each stick's angles and
-  dead zone. No score, and nothing flashes; where the system asks for less motion, the enemies come
-  slower and less often. On the keyboard read as a controller in a browser, the test area is here,
-  since keys are read only inside it. It watches the pad only while open.
+  d-pad or either stick, whichever moved last, harder the longer it goes unhit and starting over
+  when it touches one. Beside it, what the d-pad and the sticks report: which steers, the d-pad's
+  diagonals, and each stick's angles and dead zone. No score, and nothing flashes; where the system
+  asks for less motion, the enemies come slower and less often. On the keyboard read as a
+  controller in a browser, the test area is here, since keys are read only inside it. It watches
+  the pad only while open.
 -->
 <script lang="ts">
   import { untrack } from 'svelte';

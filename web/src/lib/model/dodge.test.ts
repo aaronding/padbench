@@ -14,7 +14,10 @@ import {
   PLANE_MARGIN,
   PLANE_START,
   SPAWN_US,
-  STEER_PAST
+  STAGES,
+  STAGE_US,
+  STEER_PAST,
+  stage
 } from './dodge';
 import { FIELD } from './shooter';
 
@@ -146,39 +149,99 @@ describe('game', () => {
     expect(game.plane.x).toBe(PLANE_MARGIN);
   });
 
-  it('keeps to three enemies and 24 bullets, all slower than the plane', () => {
+  it("keeps to each stage's enemies and bullets, all slower than the plane", () => {
     const game = new DodgeGame(7);
     game.step(0.0001, 0, FRAME_US);
-    let enemies = 0;
-    let bullets = 0;
+    const enemies = new Array<number>(STAGES).fill(0);
+    const bullets = new Array<number>(STAGES).fill(0);
     let fastest = 0;
     const kinds = new Set<string>();
-    for (let t = 0; t < 60_000_000; t += FRAME_US) {
+    for (let t = 0; t < (STAGES + 1) * STAGE_US; t += FRAME_US) {
       fly(game, FRAME_US);
-      enemies = Math.max(enemies, game.enemies.length);
-      bullets = Math.max(bullets, game.bullets.length);
+      const { level } = game;
+      enemies[level] = Math.max(enemies[level], game.enemies.length);
+      bullets[level] = Math.max(bullets[level], game.bullets.length);
       for (const b of game.bullets) fastest = Math.max(fastest, Math.hypot(b.vx, b.vy));
       for (const e of game.enemies) kinds.add(e.kind);
     }
     expect(game.resets).toBe(0);
-    expect(enemies).toBe(MOST_ENEMIES);
-    expect(bullets).toBeLessThanOrEqual(MOST_BULLETS);
-    expect(bullets).toBeGreaterThan(5);
+    expect(enemies[0]).toBe(MOST_ENEMIES);
+    expect(bullets[0]).toBeLessThanOrEqual(MOST_BULLETS);
+    expect(bullets[0]).toBeGreaterThan(5);
+    for (let level = 0; level < STAGES; level++) {
+      expect(enemies[level]).toBeLessThanOrEqual(stage(level).enemies);
+      expect(bullets[level]).toBeLessThanOrEqual(stage(level).bullets);
+    }
+    // The last stage is busier than the first, yet nothing in it is as fast as the plane.
+    expect(enemies[STAGES - 1]).toBeGreaterThan(MOST_ENEMIES);
+    expect(bullets[STAGES - 1]).toBeGreaterThan(MOST_BULLETS);
     expect(fastest).toBeGreaterThan(0);
-    expect(fastest).toBeLessThan(PLANE_SPEED / 2);
+    expect(fastest).toBeLessThan(PLANE_SPEED);
     expect([...kinds].sort()).toEqual(['aimed', 'fan', 'ring']);
   });
 
-  it('aims a single shot at the plane', () => {
-    const game = new DodgeGame();
-    game.step(0.0001, 0, FRAME_US);
+  /** Steps `game` until an aimed enemy of its stage fires its first volley at the plane, which
+   * stays still; every other enemy is taken away first. */
+  function aimedVolley(game: DodgeGame): DodgeGame['bullets'] {
+    game.bullets = [];
+    const wanted = stage(game.level).aimed;
     for (let t = 0; t < 60_000_000 && game.bullets.length === 0; t += FRAME_US) {
-      game.enemies = game.enemies.filter((e) => e.kind === 'aimed');
+      const aimed = game.enemies.find((e) => e.kind === 'aimed' && e.stage.aimed === wanted);
+      game.enemies = aimed ? [aimed] : [];
       game.step(0, 0, FRAME_US);
     }
-    const [shot] = game.bullets;
-    const toward = Math.atan2(game.plane.y - shot.y, game.plane.x - shot.x);
-    expect(Math.atan2(shot.vy, shot.vx)).toBeCloseTo(toward, 1);
+    return game.bullets;
+  }
+
+  it('aims a single shot at the plane, and three from the fourth stage', () => {
+    const game = new DodgeGame();
+    game.step(0.0001, 0, FRAME_US);
+    const [shot] = aimedVolley(game);
+    expect(game.bullets).toHaveLength(1);
+    const toward = (b: { x: number; y: number }) =>
+      Math.atan2(game.plane.y - b.y, game.plane.x - b.x);
+    expect(Math.atan2(shot.vy, shot.vx)).toBeCloseTo(toward(shot), 1);
+
+    fly(game, 3 * STAGE_US);
+    expect(game.level).toBe(3);
+    const volley = aimedVolley(game);
+    expect(volley).toHaveLength(3);
+    const [left, middle, right] = volley.map((b) => Math.atan2(b.vy, b.vx));
+    expect(middle).toBeCloseTo(toward(volley[1]), 1);
+    expect(middle - left).toBeCloseTo(right - middle);
+    expect(middle - left).toBeGreaterThan(0);
+  });
+
+  it('grows harder a stage each 20 seconds unhit, and goes back to the first when hit', () => {
+    const game = new DodgeGame();
+    game.step(0.0001, 0, FRAME_US);
+    expect(game.level).toBe(0);
+    fly(game, STAGE_US);
+    expect(game.level).toBe(1);
+    fly(game, 10 * STAGE_US);
+    expect(game.level).toBe(STAGES - 1);
+    game.bullets.push({ id: 999, x: game.plane.x, y: game.plane.y, vx: 0, vy: 0 });
+    expect(game.step(0, 0, FRAME_US)).toBe(true);
+    expect(game.level).toBe(0);
+  });
+
+  it('brings enemies sooner, faster and fuller at each stage, never as fast as the plane', () => {
+    for (let level = 1; level < STAGES; level++) {
+      const easier = stage(level - 1);
+      const harder = stage(level);
+      expect(harder.spawn).toBeLessThan(easier.spawn);
+      expect(harder.pace).toBeGreaterThan(easier.pace);
+      expect(harder.ring).toBeGreaterThan(easier.ring);
+      expect(harder.enemies).toBeGreaterThanOrEqual(easier.enemies);
+      expect(harder.bullets).toBeGreaterThan(easier.bullets);
+      expect(harder.fan).toBeGreaterThanOrEqual(easier.fan);
+      // Where the system asks for less motion, the bullets stay as few as at first.
+      expect(stage(level, true).bullets).toBe(MOST_BULLETS);
+      expect(stage(level, true).pace).toBeLessThan(harder.pace);
+    }
+    // The fastest bullet, an aimed one at 36 a second at first, at the last stage's pace.
+    expect(36 * stage(STAGES - 1).pace).toBeLessThan(PLANE_SPEED);
+    expect(stage(STAGES + 3)).toEqual(stage(STAGES - 1));
   });
 
   it('starts over when the plane touches a bullet: the field clears and the plane goes back', () => {
@@ -234,8 +297,8 @@ describe('game', () => {
     brisk.step(0.0001, 0, FRAME_US);
     fly(calm, FIRST_US + FRAME_US, 0, 0, true);
     fly(brisk, FIRST_US + FRAME_US);
-    expect(calm.enemies[0].pace).toBe(CALM_PACE);
-    expect(brisk.enemies[0].pace).toBe(1);
+    expect(calm.enemies[0].stage.pace).toBe(CALM_PACE);
+    expect(brisk.enemies[0].stage.pace).toBe(1);
     expect(calm.enemies[0].y).toBeLessThan(brisk.enemies[0].y);
     fly(calm, SPAWN_US, 0, 0, true);
     fly(brisk, SPAWN_US);
