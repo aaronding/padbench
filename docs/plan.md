@@ -3052,7 +3052,7 @@ DualSense. See WebHID: opt-in, pad by pad.
 - [ ] **With the DualSense:** which feature report switches a Bluetooth DualSense to its full
       report, and whether the Gamepad API keeps following it after; and whether WebHID
       and the engine keep reading while a game has focus.
-- [ ] The Bluetooth Sony warning before WebHID switches a pad out of its reduced mode,
+- [x] The Bluetooth Sony warning before WebHID switches a pad out of its reduced mode,
       and the panel saying so when the switch did not take.
 - [x] The comparison view, with the two sources linked by vendor and product id.
 - [ ] Touchpad, motion and battery where The screen shows them: the Motion tile and tab with the 3D
@@ -3215,7 +3215,7 @@ keeps up with every step, tested locally and not released.
       which the pad's name and the Buttons tile open at their parts; the details' tabs as icons over
       their names, the icons alone where the names have no room; and a Motion tile that shows the
       turning pad alone (see Details panel and Tiles).
-- [ ] **The source chosen pad by pad,** in place of the Standard and Advanced views (see WebHID:
+- [x] **The source chosen pad by pad,** in place of the Standard and Advanced views (see WebHID:
       opt-in, pad by pad): "Gamepad API | WebHID" in each pad's tools, kept per pad for the visit
       and remembered per device key; a pad's two readings linked by ids, or by a press of one
       control through both within a quarter of a second, decided once it has passed, where two
