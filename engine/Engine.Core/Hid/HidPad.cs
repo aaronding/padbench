@@ -23,7 +23,7 @@ public sealed class HidPad
     /// gone, in microseconds.</summary>
     public const long SilentUs = 1_000_000;
 
-    private readonly PadModel _model;
+    private PadModel _model;
     private readonly Bus? _bus;
     private readonly string? _name;
     private readonly HidDescription _hid;
@@ -69,6 +69,20 @@ public sealed class HidPad
 
     /// <summary>How the pad is connected, from its descriptor.</summary>
     public Bus Bus => _bus ?? Bus.Unknown;
+
+    /// <summary>
+    /// Declares the pad's sticks from now on by its own calibration, each stick axis's range, which
+    /// its handshake read, where its model declares them so (see <see cref="PadModel.Calibrate"/>).
+    /// A pad already declared keeps what it was declared with until it is declared again.
+    /// </summary>
+    public void Calibrate(IReadOnlyList<AxisRange> sticks)
+    {
+        ArgumentNullException.ThrowIfNull(sticks);
+        if (_model.Calibrate is { } calibrate)
+        {
+            _model = calibrate(sticks);
+        }
+    }
 
     /// <summary>One report, read at <paramref name="t"/>: its id, and the bytes after the
     /// id.</summary>

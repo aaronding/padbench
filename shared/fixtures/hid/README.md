@@ -113,8 +113,8 @@ No genuine Switch Pro Controller has been captured, so two files beside the fold
 decoder and its handshake meanwhile, built from Linux's hid-nintendo, SDL's Switch driver,
 Chromium's `nintendo_controller.cc` and dekuNukem's Nintendo_Switch_Reverse_Engineering notes, the
 calibrations in them made up in the layouts those give. The website's tests
-(`web/src/lib/input/hid/switchpro.test.ts` and `switchpro-handshake.test.ts`) read both in
-place.
+(`web/src/lib/input/hid/switchpro.test.ts` and `switchpro-handshake.test.ts`) and the engine's
+(`engine/Engine.Tests/SwitchProTests.cs` and `SwitchProHandshakeTests.cs`) read both in place.
 
 `switch-pro-input.json` holds input reports, each its `bus`, its report `id` and its `data` in
 hexadecimal from the first byte after the id, as a capture's are, with what a decoder must read of
