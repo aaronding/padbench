@@ -246,8 +246,10 @@ public static class DualSense
     /// a microsecond. The touchpad's two contacts are four bytes each from 32: the first byte's top
     /// bit is set while no finger is on the contact, and its low seven bits number the finger; x is
     /// the next byte and the low four bits of the one after, y that byte's high four bits and the
-    /// fourth byte. The battery is byte 52: its level from 0 to 10 in the low four bits, and in the
-    /// high four whether it is charging, as Linux's hid-playstation reads it.
+    /// fourth byte. The battery is byte 52, read as Linux's hid-playstation reads it: by its high
+    /// four bits, discharging or charging at the level in its low four, from 0 to 10; full, at 10
+    /// whatever the low bits say, as the USB capture's 0x29 shows they can; and a fault, or a status
+    /// Linux does not know, at no level.
     /// </summary>
     private sealed class Extras(int offset) : IReportExtras
     {
@@ -290,7 +292,6 @@ public static class DualSense
             }
 
             byte battery = data[offset + BatteryAt];
-            level = Math.Min(battery & 0x0f, 10);
             status = (battery >> 4) switch
             {
                 0x0 => BatteryStatus.Discharging,
@@ -298,6 +299,12 @@ public static class DualSense
                 0x2 => BatteryStatus.Full,
                 0xa or 0xb or 0xf => BatteryStatus.Error,
                 _ => BatteryStatus.Unknown,
+            };
+            level = status switch
+            {
+                BatteryStatus.Discharging or BatteryStatus.Charging => Math.Min(battery & 0x0f, 10),
+                BatteryStatus.Full => 10,
+                _ => 0,
             };
         }
     }

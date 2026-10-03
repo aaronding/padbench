@@ -10,6 +10,7 @@
   import type { Controller } from '$lib/input/controllers.svelte';
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale } from '$lib/paraglide/runtime';
+  import { hasLevel, levelShare, levelText } from './battery';
   import { getScreen } from './screen/screen-state.svelte';
 
   // `at` places it on a drawing whose bottom edge between the grips sits elsewhere than a pad's,
@@ -38,13 +39,15 @@
     const { info } = controller;
     return info.bus === 'unknown' ? (screen.recognise(info).bus ?? 'unknown') : info.bus;
   });
-  /** The battery's level from 0 to 1, and whether it charges, where the source reads it. */
+  /** The battery's level from 0 to 1 and in words, and whether it charges, where the source
+   * reads a level (battery.ts). */
   const battery = $derived.by(() => {
     const max = controller.info.battery?.max;
     const state = controller.battery;
-    if (!max || !state) return undefined;
+    if (!max || !state || !hasLevel(state)) return undefined;
     return {
-      level: Math.min(1, Math.max(0, state.level / max)),
+      level: levelShare(state, max),
+      text: levelText(state, max, percent),
       charging: state.status === 'charging'
     };
   });
@@ -79,9 +82,7 @@
             <path class="bolt" d="M10.5 1.5 7 6.5h3l-1 4 4-5.5h-3z" />
           {/if}
         </svg>
-        {battery.charging
-          ? m.pad_battery_charging({ level: percent.format(battery.level) })
-          : percent.format(battery.level)}
+        {battery.charging ? m.pad_battery_charging({ level: battery.text }) : battery.text}
       </span>
     {/if}
   </div>

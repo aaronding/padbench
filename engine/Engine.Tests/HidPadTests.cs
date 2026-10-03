@@ -175,10 +175,11 @@ public sealed class HidPadTests
         Assert.AreEqual(4, device.Motion!.AccelRange);
         Assert.AreEqual(10, device.Battery!.Max);
 
-        // At rest: no finger down, the pad lying still, the battery full at 9 of 10.
+        // At rest: no finger down, the pad lying still, the battery full, which is 10 of 10
+        // whatever its level bits say, and they say 9.
         Assert.AreEqual("-1,296,485,-1,0,0", string.Join(",", device.State.Touch!));
         Assert.AreEqual("-4,-43,-37,793,7103,-3795,4206767005", string.Join(",", device.State.Motion!));
-        Assert.AreEqual(new BatteryState { Level = 9, Status = BatteryStatus.Full }, device.State.Battery);
+        Assert.AreEqual(new BatteryState { Level = 10, Status = BatteryStatus.Full }, device.State.Battery);
 
         // The touchpad pressed, with a finger on it that then moves by one: a touch row for each,
         // and a motion row for each new report, since the sensors' clock moves with every one; a

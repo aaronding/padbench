@@ -119,21 +119,24 @@ describe('the DualSense over USB', () => {
     });
   });
 
-  it("reads the battery's status as Linux's driver does", () => {
-    const status = (bits: number) => {
+  it("reads the battery's status and level as Linux's driver does", () => {
+    const battery = (bits: number) => {
       const bytes = body();
       bytes[52] = (bits << 4) | 5;
-      return extras(usb, view(bytes)).battery.status;
+      const { status, level } = extras(usb, view(bytes)).battery;
+      return `${status} ${level}`;
     };
-    expect([0x0, 0x1, 0x2, 0xa, 0xb, 0xf, 0x3, 0xe].map(status)).toEqual([
-      'discharging',
-      'charging',
-      'full',
-      'error',
-      'error',
-      'error',
-      'unknown',
-      'unknown'
+    // Full is the most whatever the level bits say, and a fault, or a status Linux does not
+    // know, has no level.
+    expect([0x0, 0x1, 0x2, 0xa, 0xb, 0xf, 0x3, 0xe].map(battery)).toEqual([
+      'discharging 5',
+      'charging 5',
+      'full 10',
+      'error 0',
+      'error 0',
+      'error 0',
+      'unknown 0',
+      'unknown 0'
     ]);
   });
 
@@ -212,11 +215,11 @@ describe('the DualSense over Bluetooth', () => {
     const bytes = body();
     bytes.set([0x02, 0x10, 0x20, 0x03], 32); // finger 2 at 16, 50
     new DataView(bytes.buffer).setInt16(23, 8192, true);
-    bytes[52] = 0x28;
+    bytes[52] = 0x08;
     expect(extras(bluetooth, bluetoothReport(bytes))).toEqual({
       touch: [2, 16, 50, 0, 0, 0],
       motion: [0, 0, 0, 0, 8192, 0, 0],
-      battery: { level: 8, status: 'full' }
+      battery: { level: 8, status: 'discharging' }
     });
     expect([bluetooth.touch?.raw, bluetooth.motion?.raw, bluetooth.battery?.raw]).toEqual([
       '[33]-[40]',

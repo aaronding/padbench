@@ -1356,8 +1356,10 @@ test('a Bluetooth DualSense switches to its full report from its Controller tab,
   await openTab(page, 'Controller');
   const offer = card(page).locator('[data-switch]');
   await expect(offer).toContainText('its touchpad, motion and battery come only with its full one');
-  // Reading its calibration switches it, as it may a real one.
-  await hid.switchOn(DUALSENSE, 0x05, 0x31, fullReport());
+  // Reading its calibration switches it, as it may a real one. Its battery is at 7 of 10,
+  // discharging.
+  await expect(page.locator('.stage .pad-status')).not.toContainText('%');
+  await hid.switchOn(DUALSENSE, 0x05, 0x31, fullReport({ 52: 0x07 }));
   await offer.getByRole('button', { name: 'Switch to its full report' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText(
@@ -1368,12 +1370,17 @@ test('a Bluetooth DualSense switches to its full report from its Controller tab,
   await expect(offer).toHaveCount(0);
   expect(await hid.featureReads(DUALSENSE)).toEqual([0x05]);
   expect(await hid.sent(DUALSENSE)).toEqual([]);
+  // The battery the full report carries, on the stage, and its lowest step as under the first,
+  // never empty.
+  await expect(page.locator('.stage .pad-status')).toHaveText(/Bluetooth\s*70%/);
+  await hid.report(DUALSENSE, 0x31, fullReport({ 52: 0x00 }));
+  await expect(page.locator('.stage .pad-status')).toHaveText(/Bluetooth\s*<10%/);
 
   // Compare says whether the Gamepad API still follows it, from the switch on.
   await openTab(page, 'Debug');
   const following = card(page).locator('[data-compare] [data-following]');
   await expect(following).toContainText('Press a few buttons to see whether');
-  await hid.report(DUALSENSE, 0x31, fullReport({ 7: 0x28 }));
+  await hid.report(DUALSENSE, 0x31, fullReport({ 7: 0x28, 52: 0x07 }));
   await page.evaluate(() => (window as unknown as Fakes).fakePad.press(0, 0, true));
   await expect(following).toContainText(
     '1 through WebHID, 1 of them through the Gamepad API too, which still follows it.'

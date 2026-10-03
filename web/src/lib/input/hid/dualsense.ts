@@ -21,7 +21,9 @@
 // bit is set while no finger is on the contact, and its low seven bits number the finger; x is
 // the next byte and the low four bits of the one after, y that byte's high four bits and the
 // fourth byte. The battery is byte 52: its level from 0 to 10 in the low four bits, and in the
-// high four whether it is charging. The reduced Bluetooth report carries none of them.
+// high four its status, which says whether that level counts, as Linux reads it: a full battery is
+// at 10 whatever the low bits say, as the USB capture's 0x29 shows they can, and a fault at none.
+// The reduced Bluetooth report carries none of them.
 
 import { BATTERY_STATUSES, type BatteryStatus } from '../contract';
 import type { Bus } from '../contract';
@@ -99,14 +101,15 @@ const MOTION = 15;
 const TOUCH = 32;
 const BATTERY = 52;
 
-/** The battery's high four bits, as Linux's hid-playstation reads them: 0x0 discharging, 0x1
- * charging, 0x2 full, and 0xa, 0xb and 0xf the faults it reports. */
-function batteryStatus(bits: number): BatteryStatus {
-  if (bits === 0x0) return 'discharging';
-  if (bits === 0x1) return 'charging';
-  if (bits === 0x2) return 'full';
-  if (bits === 0xa || bits === 0xb || bits === 0xf) return 'error';
-  return 'unknown';
+/** The battery's byte, as Linux's hid-playstation reads it: by its high four bits, 0x0
+ * discharging and 0x1 charging at the level in its low four, from 0 to 10; 0x2 full, at 10; and
+ * 0xa, 0xb and 0xf the faults it reports, and anything else, at no level. */
+function battery(byte: number): [level: number, status: BatteryStatus] {
+  const bits = byte >> 4;
+  if (bits === 0x0) return [Math.min(byte & 0x0f, 10), 'discharging'];
+  if (bits === 0x1) return [Math.min(byte & 0x0f, 10), 'charging'];
+  if (bits === 0x2) return [10, 'full'];
+  return [0, bits === 0xa || bits === 0xb || bits === 0xf ? 'error' : 'unknown'];
 }
 
 /** The touchpad, motion sensors and battery of a full body whose first byte is at `offset`. */
@@ -121,7 +124,7 @@ function extras(offset: number): Pick<ReportFormat, 'touch' | 'motion' | 'batter
       clock: { hz: 3_000_000, bits: 32 }
     },
     battery: { raw: `[${at(BATTERY)}]`, max: 10 },
-    readExtras(data, touch, motion, battery) {
+    readExtras(data, touch, motion, levels) {
       for (let i = 0; i < 6; i++) motion[i] = data.getInt16(at(MOTION + 2 * i), true);
       motion[6] = data.getUint32(at(MOTION + 12), true);
       for (let contact = 0; contact < 2; contact++) {
@@ -132,9 +135,9 @@ function extras(offset: number): Pick<ReportFormat, 'touch' | 'motion' | 'batter
         touch[3 * contact + 1] = data.getUint8(byte + 1) | ((middle & 0x0f) << 8);
         touch[3 * contact + 2] = (middle >> 4) | (data.getUint8(byte + 3) << 4);
       }
-      const status = data.getUint8(at(BATTERY));
-      battery[0] = Math.min(status & 0x0f, 10);
-      battery[1] = BATTERY_STATUSES.indexOf(batteryStatus(status >> 4));
+      const [level, status] = battery(data.getUint8(at(BATTERY)));
+      levels[0] = level;
+      levels[1] = BATTERY_STATUSES.indexOf(status);
     }
   };
 }

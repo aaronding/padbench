@@ -521,8 +521,9 @@ test("a DualSense read by the engine's HID reader shows its bus, rate and raw re
 }) => {
   await fakeEngine(page, hidDevice());
   await page.goto('/');
-  // Its connection and battery below the drawing, and full at 9 of 10.
-  await expect(page.locator('.stage .pad-status')).toHaveText(/USB\s*90%/);
+  // Its connection and battery below the drawing: full, which is 100% whatever its level bits
+  // say, as the capture's 0x29 says 9.
+  await expect(page.locator('.stage .pad-status')).toHaveText(/USB\s*100%/);
   await openTab(page, 'Controller');
   const card = page
     .locator('article.controller')
@@ -601,12 +602,12 @@ test("the debugging details show an engine DualSense's touchpad, motion and batt
   await openTab(page, 'Debug');
   const card = page.locator('article.controller');
   // The state the sample gives, from the USB capture's pad at rest: no finger down, lying still
-  // near 1 g, and the battery full at 9 of 10.
+  // near 1 g, and the battery full, at 10 of 10 whatever its level bits say.
   await expect(card.locator('[data-touch]')).toHaveText('No finger');
   await expect(card.locator('[data-motion]')).toHaveText(
     'Gyroscope -0.2, -2.6, -2.3 °/s; accelerometer 0.10, 0.87, -0.46 g'
   );
-  await expect(card.locator('[data-battery]')).toHaveText('Level 9 of 10, full');
+  await expect(card.locator('[data-battery]')).toHaveText('Level 10 of 10, full');
   await expect(card.locator('[data-motion-samples]')).toHaveText('Counting…');
 
   // A finger lands, the pad turns, and it starts charging.
