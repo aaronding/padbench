@@ -1,0 +1,76 @@
+{
+  "reports": [
+    {
+      "about": "Over USB at rest, charging on its cable: the third motion sample is the row, in the DualSense's axes.",
+      "bus": "usb",
+      "id": 48,
+      "data": "3c91000000c15783dcc7790ceeff2100fc0f0400f6ff0200edff2200fb0f0500f5ff0300ecff2300fa0f0500f4ff0300000000000000000000000000000000",
+      "held": [],
+      "axes": [1985, 2101, 2012, 1948, 0, 0],
+      "motion": [12, 3, -5, -35, 4090, 20],
+      "battery": {
+        "level": 4,
+        "status": "charging"
+      }
+    },
+    {
+      "about": "Over USB, every button held, ZL and ZR pulled, the sticks at their ends, the battery half full.",
+      "bus": "usb",
+      "id": 48,
+      "data": "4040ffffffd4fd23fe61db0ceeff2100fc0f0400f6ff0200edff2200fb0f0500f5ff0300ecff2300fa0f0500f4ff0300000000000000000000000000000000",
+      "held": [
+        "west",
+        "north",
+        "south",
+        "east",
+        "right_shoulder",
+        "back",
+        "start",
+        "right_stick",
+        "left_stick",
+        "guide",
+        "misc1",
+        "dpad_down",
+        "dpad_up",
+        "dpad_right",
+        "dpad_left",
+        "left_shoulder"
+      ],
+      "axes": [3540, 575, 510, 3510, 1, 1],
+      "motion": [12, 3, -5, -35, 4090, 20],
+      "battery": {
+        "level": 2,
+        "status": "discharging"
+      }
+    },
+    {
+      "about": "Over Bluetooth, padded by Windows to the 361 bytes of the longest report its descriptor declares: A and ZR held, full on its cable.",
+      "bus": "bluetooth",
+      "id": 48,
+      "data": "4181880000c15783dcc7790ceeff2100fc0f0400f6ff0200edff2200fb0f0500f5ff0300ecff2300fa0f0500f4ff030000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "held": ["east"],
+      "axes": [1985, 2101, 2012, 1948, 0, 1],
+      "motion": [12, 3, -5, -35, 4090, 20],
+      "battery": {
+        "level": 4,
+        "status": "full"
+      }
+    },
+    {
+      "about": "Over Bluetooth, the simple report at rest: the hat centred and the sticks at 0x8000.",
+      "bus": "bluetooth",
+      "id": 63,
+      "data": "0000080080008000800080",
+      "held": [],
+      "axes": [32768, 32768, 32768, 32768, 0, 0]
+    },
+    {
+      "about": "Over Bluetooth, the simple report with B, L, ZL, Home and Capture held, the hat down and right, the left stick left and down.",
+      "bus": "bluetooth",
+      "id": 63,
+      "data": "5130030000ffff00800080",
+      "held": ["south", "left_shoulder", "guide", "misc1", "dpad_right", "dpad_down"],
+      "axes": [0, 65535, 32768, 32768, 1, 0]
+    }
+  ]
+}

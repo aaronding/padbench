@@ -14,6 +14,12 @@
 // A Sony pad's motion is calibrated by its own calibration report (calibration.ts): read as the
 // pad opens over USB, where reading it switches nothing, and over Bluetooth only with the switch
 // to the full report the player asks for (`enhance`), or once something else has switched the pad.
+//
+// A model that sends its full report only once a host has shaken hands with it, as the Switch Pro
+// Controller does, is shaken hands with as it opens (switchpro-handshake.ts): every report goes to
+// the handshake until it ends, the pad is declared on its first report after, with the stick and
+// motion calibration the handshake read, and one that sent nothing through it is declared with no
+// controls. See docs/plan.md, Nintendo's handshake.
 
 import {
   BATTERY_STATUSES,
@@ -47,8 +53,10 @@ import {
   TRIGGER_OFF,
   formatOf,
   sameControls,
+  type Handshake,
   type OutputPart,
   type OutputState,
+  type OutputWrite,
   type PadModel,
   type ReportFormat
 } from './formats';
@@ -198,6 +206,11 @@ interface Pad {
   redeclare: boolean;
   /** What waits for it to send its full report: a switch under way. */
   waiting: Set<(full: boolean) => void>;
+  /** Its handshake, where its model has one; the timer that takes it on; and whether the pad sent
+   * anything while it ran. */
+  handshake: Handshake | undefined;
+  shaking: ReturnType<typeof setTimeout> | undefined;
+  heard: boolean;
 }
 
 /** Each input report a descriptor declares, by id (0 for a device that numbers none), with its
@@ -428,14 +441,45 @@ export class HidReader {
         : undefined;
     if (!data) return Promise.resolve(false);
     pad.written++;
+    return this.#send(pad, { id: id!, data });
+  }
+
+  /** Writes an output report to a pad, after any write before it, and resolves with whether the
+   * pad took it. */
+  #send(pad: Pad, { id, data }: OutputWrite): Promise<boolean> {
     const write = pad.writing
-      .then(() => pad.device.sendReport(id!, data))
+      .then(() => pad.device.sendReport(id, data))
       .then(
         () => true,
         () => false
       );
     pad.writing = write;
     return write;
+  }
+
+  /**
+   * Takes a pad's handshake as far as it goes now: writes each report it asks for, and asks again
+   * when it says. Once it is done, the pad's sticks are declared with the calibration it read, its
+   * motion calibrated, and a pad that sent nothing through it is declared with no controls.
+   */
+  #shake(pad: Pad): void {
+    const handshake = pad.handshake;
+    if (!handshake || handshake.done || this.#pads.get(pad.device) !== pad) return;
+    clearTimeout(pad.shaking);
+    pad.shaking = undefined;
+    const t = this.#now();
+    while (!handshake.done) {
+      const { write, wake } = handshake.advance(t);
+      if (write) void this.#send(pad, write);
+      else if (wake !== undefined) {
+        pad.shaking = setTimeout(() => this.#shake(pad), (wake - t) / 1000);
+        return;
+      } else break;
+    }
+    if (handshake.sticks && pad.model?.calibrate) pad.model = pad.model.calibrate(handshake.sticks);
+    pad.calibration = handshake.motion;
+    pad.calibrationAsked = true;
+    if (!pad.heard) this.#declare(pad, undefined, t);
   }
 
   /** Stops a pad's motors, if a rumble is going on. */
@@ -640,7 +684,10 @@ export class HidReader {
       calibration: undefined,
       calibrationAsked: false,
       redeclare: false,
-      waiting: new Set()
+      waiting: new Set(),
+      handshake: undefined,
+      shaking: undefined,
+      heard: false
     };
     // Taken before the open, so a second call for the same device, from a connect event and a
     // rescan at once, finds it.
@@ -660,7 +707,13 @@ export class HidReader {
       return;
     }
     device.addEventListener('inputreport', this.#onReport);
-    if (!model) this.#declare(pad, undefined, this.#now());
+    if (model?.handshake) {
+      pad.handshake = model.handshake(
+        pad.bus ?? 'unknown',
+        declaredReports(device.collections, true)
+      );
+      this.#shake(pad);
+    } else if (!model) this.#declare(pad, undefined, this.#now());
   }
 
   /** Declares a pad to the sink in `format`, or with no controls, as its state at `t`: what was
@@ -732,6 +785,16 @@ export class HidReader {
     // can share the time of the state the one before it declared; input after a state is later.
     let t = Math.round((event.timeStamp + this.#offsetMs) * 1000);
     if (t <= pad.stateT) t = pad.stateT + 1;
+    // While its handshake runs, every report is its; after, a report may ask it to write again.
+    const handshake = pad.handshake;
+    if (handshake && !handshake.done) {
+      pad.heard = true;
+      handshake.take(t, reportId, data);
+      this.#shake(pad);
+      return;
+    }
+    const again = handshake?.watch(t, reportId, data);
+    if (again) void this.#send(pad, again);
     let format = pad.format;
     let declared = false;
     const same = format?.id === reportId && format.length <= data.byteLength;
@@ -888,6 +951,7 @@ export class HidReader {
 
   /** Sends what the pad has pending, then disconnects it. */
   #remove(pad: Pad, t: Micros): void {
+    clearTimeout(pad.shaking);
     this.#putBack(pad);
     this.#pads.delete(pad.device);
     for (const done of [...pad.waiting]) done(false);

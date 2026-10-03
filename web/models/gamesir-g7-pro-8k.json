@@ -7,6 +7,7 @@
     { "id": "3537:10b7", "mode": "xinput", "bus": "usb" },
     { "id": "3537:10b8", "mode": "hid", "bus": "usb" },
     { "id": "3537:10b8", "mode": "hid", "bus": "dongle" },
-    { "id": "3537:10b8", "mode": "hid", "bus": "bluetooth" }
+    { "id": "3537:10b8", "mode": "hid", "bus": "bluetooth" },
+    { "id": "057e:2009", "mode": "switch-pro", "bus": "usb", "copied": true }
   ]
 }

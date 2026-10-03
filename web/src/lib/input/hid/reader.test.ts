@@ -648,7 +648,8 @@ describe('HidReader', () => {
   });
 
   it("leaves Nintendo's pads, whose descriptors do not say what they send, to their own decoder", async () => {
-    const pro = new FakeDevice(0x057e, 0x2009, 'Pro Controller', [
+    // A Joy-Con, which has none yet: opened, with no controls.
+    const joyCon = new FakeDevice(0x057e, 0x2006, 'Joy-Con (L)', [
       {
         usagePage: 0x01,
         usage: 0x04,
@@ -660,10 +661,175 @@ describe('HidReader', () => {
         ]
       }
     ]);
-    await started(pro);
+    await started(joyCon);
     expect(of('connected')).toEqual([
       ['connected', expect.objectContaining({ buttons: [], axes: [] }), expect.anything()]
     ]);
+  });
+
+  describe('a Switch Pro Controller', () => {
+    /** Over USB, its descriptor declaring its USB reports, as GP2040-CE's copy of it does. */
+    const proUsb = () =>
+      new FakeDevice(
+        0x057e,
+        0x2009,
+        'Pro Controller',
+        withOutputs(
+          [
+            [0x21, 63],
+            [0x30, 63],
+            [0x81, 63]
+          ],
+          [
+            [0x01, 63],
+            [0x10, 63],
+            [0x80, 63]
+          ]
+        )
+      );
+    /** The controls a report starts with: nothing held, the sticks at 2048, charging. */
+    const HEAD = [0x00, 0x91, 0, 0, 0, 0x00, 0x08, 0x80, 0x00, 0x08, 0x80, 0x0c];
+    /** A motion sample of the pad lying still: the accelerometer at 1 g on the sensors' z. */
+    const STILL = [0, 0, 0, 0, 0x00, 0x10, 5, 0, 0, 0, 0, 0];
+    const fullReport = (sample = STILL) => {
+      const bytes = new Uint8Array(63);
+      bytes.set([...HEAD, ...sample, ...sample, ...sample]);
+      return bytes;
+    };
+    /** Its factory calibration, as shared/fixtures/hid/switch-pro-handshake.json gives it. */
+    const MEMORY = new Map<number, string>([
+      [0x603d, '18265dbc9783bea55fdae779dc855cf08561'],
+      [0x6020, 'e2ff32000a000040004000400c00f8ff05003b343b343b34']
+    ]);
+
+    /** Has the pad answer its handshake at once, as a genuine one does, from MEMORY. */
+    function answers(pad: FakeDevice): void {
+      const memory = new Map<number, number>();
+      for (const [address, hex] of MEMORY) {
+        hex.match(/../g)!.forEach((byte, i) => memory.set(address + i, parseInt(byte, 16)));
+      }
+      pad.onSend = (id) => {
+        const [, data] = pad.sent[pad.sent.length - 1];
+        const reply = (replyId: number, bytes: number[]) => {
+          const out = new Uint8Array(63);
+          out.set(bytes);
+          pad.report(replyId, out, clock);
+        };
+        if (id === 0x80) {
+          if (data[0] !== 0x04) reply(0x81, [data[0]]);
+          return;
+        }
+        const subcommand = data[9];
+        if (subcommand !== 0x10) return reply(0x21, [...HEAD, 0x80, subcommand]);
+        const address = data[10] | (data[11] << 8);
+        const length = data[14];
+        const bytes = Array.from({ length }, (_, i) => memory.get(address + i) ?? 0xff);
+        reply(0x21, [...HEAD, 0x90, 0x10, ...data.subarray(10, 15), ...bytes]);
+      };
+    }
+
+    /** Opens the pad, and lets its handshake run to its end. */
+    async function shaken(pad: FakeDevice): Promise<HidReader> {
+      const reader = await started(pad);
+      await wait(100);
+      for (let i = 0; i < 20; i++) await settle();
+      return reader;
+    }
+
+    it('shakes hands with it as it opens, and declares it on its first full report after', async () => {
+      const pad = proUsb();
+      answers(pad);
+      await shaken(pad);
+      // The USB commands, then the four reads, motion on and the full report.
+      expect(
+        pad.sent.map(([id, data]) => (id === 0x80 ? `80 ${data[0]}` : `01 ${data[9]}`))
+      ).toEqual([
+        '80 2',
+        '80 3',
+        '80 2',
+        '80 4',
+        '01 16',
+        '01 16',
+        '01 16',
+        '01 16',
+        '01 64',
+        '01 3'
+      ]);
+      expect(pad.sent.every(([, data]) => data.length === 63)).toBe(true);
+      // Its replies counted nothing, and declared nothing.
+      expect(of('connected')).toEqual([]);
+
+      pad.report(0x30, fullReport(), clock);
+      const [[, info, state]] = of('connected') as [string, Record<string, unknown>, DeviceState][];
+      expect(info).toMatchObject({
+        source: 'webhid',
+        key: '057e:2009',
+        name: 'Pro Controller',
+        bus: 'usb',
+        capabilities: { motion: 'read', battery: 'read', touch: 'none', rumble: 'none' },
+        motion: { raw: '[12]-[47]', gyroRange: 2294, accelRange: 8, calibrated: true },
+        battery: { raw: '[1]', max: 4 }
+      });
+      // Its sticks declared by its factory calibration.
+      const axes = info.axes as { id: string; min: number; center: number; max: number }[];
+      expect(axes.slice(0, 4).map(({ id, min, center, max }) => [id, min, center, max])).toEqual([
+        ['leftx', 510, 1980, 3540],
+        ['lefty', 575, 2105, 3595],
+        ['rightx', 510, 2010, 3530],
+        ['righty', 470, 1950, 3510]
+      ]);
+      expect(state.battery).toEqual({ level: 4, status: 'charging' });
+      // 1 g on the sensors' z is 1 g up out of its face, the DualSense's y, calibrated.
+      expect(state.motion?.[4]).toBe(Math.round(4096 * (16384 / (16384 - 10))));
+    });
+
+    it('turns its motion on again when something turns it off', async () => {
+      const pad = proUsb();
+      answers(pad);
+      await shaken(pad);
+      pad.report(0x30, fullReport(), clock);
+      const before = pad.sent.length;
+      pad.report(0x30, fullReport(new Array<number>(12).fill(0)), clock + 8);
+      await settle();
+      expect(pad.sent.length).toBe(before + 1);
+      expect(pad.sent[before][1].subarray(9, 11)).toEqual(new Uint8Array([0x40, 0x01]));
+    });
+
+    it('declares one that answered nothing with no controls, once its handshake ends', async () => {
+      const pad = proUsb();
+      await shaken(pad);
+      expect(of('connected')).toEqual([]);
+      // Each USB command written three times, a tenth of a second apart, and two unanswered end it.
+      for (let i = 0; i < 6; i++) await wait(100);
+      expect(pad.sent.map(([id, data]) => [id, data[0]])).toEqual([
+        [0x80, 2],
+        [0x80, 2],
+        [0x80, 2],
+        [0x80, 3],
+        [0x80, 3],
+        [0x80, 3]
+      ]);
+      expect(of('connected')).toEqual([
+        ['connected', expect.objectContaining({ buttons: [], axes: [] }), expect.anything()]
+      ]);
+      // Its first report later declares it anew, with its controls.
+      pad.report(0x30, fullReport(), clock);
+      expect(of('changed')).toEqual([
+        ['changed', expect.objectContaining({ bus: 'usb' }), expect.anything()]
+      ]);
+    });
+
+    it('stops shaking hands with one unplugged meanwhile', async () => {
+      const pad = proUsb();
+      hid.devices.push(pad);
+      const reader = new HidReader(hid as unknown as HID, sink);
+      reader.start();
+      await settle();
+      hid.unplug(pad);
+      await wait(1000);
+      expect(pad.sent).toEqual([]);
+      expect(of('connected')).toEqual([]);
+    });
   });
 
   it('follows devices plugged in and unplugged, sending what was pending first', async () => {

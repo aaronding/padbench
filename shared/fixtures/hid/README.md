@@ -106,3 +106,31 @@ at its revision 6, built them when run in .NET: each `effect` and its settings, 
 `web/src/lib/model/trigger-effects.ts` names them, and the eleven `bytes` the generator wrote, or
 `null` where it refused the settings. Slope feedback's samples include ones whose zones fall on a
 half, which the generator rounds to the even neighbour in single-precision floats.
+
+## The Switch Pro Controller
+
+No genuine Switch Pro Controller has been captured, so two files beside the folders check its
+decoder and its handshake meanwhile, built from Linux's hid-nintendo, SDL's Switch driver,
+Chromium's `nintendo_controller.cc` and dekuNukem's Nintendo_Switch_Reverse_Engineering notes, the
+calibrations in them made up in the layouts those give. The website's tests
+(`web/src/lib/input/hid/switchpro.test.ts` and `switchpro-handshake.test.ts`) read both in
+place.
+
+`switch-pro-input.json` holds input reports, each its `bus`, its report `id` and its `data` in
+hexadecimal from the first byte after the id, as a capture's are, with what a decoder must read of
+it: the buttons `held`, every declared axis's raw value in `axes`, and for the full report its
+`motion` row, in the DualSense's axes, and its `battery`, its level and status. A report padded as
+Windows pads a Bluetooth one, to 361 bytes, is among them.
+
+`switch-pro-handshake.json` holds `cases`, each a pad played to the handshake as it opens. Its
+`pad` gives its `bus`, the `length` of its reports after their id, which its output reports take
+too, the USB commands (`usb`) and the `subcommands` it answers and those it `refuses`, its `memory`
+by address in hexadecimal, read as 0xFF where none is given, when it sends its `full` report (from
+a time in microseconds, once the report mode is set, `mode`, or `never`), the length its replies to
+reads say where it says another (`readLength`), and the reports another program's handshake has it
+send (`others`), each at its time. A played pad answers a write 8 ms after it, and sends its full
+report every 8 ms; each reply starts with nothing held and both sticks at 2048. The handshake
+starts at 0, and must make its first write at `firstWriteUs`, write the `writes`, each its id and
+bytes in hexadecimal with the zeros after its last byte left out, and read each stick axis's
+`sticks` (its minimum, centre and maximum, leftx, lefty, rightx, righty) and the `motion`
+calibration's scales, in the row's order, or `null` where it takes none.

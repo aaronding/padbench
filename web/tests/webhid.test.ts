@@ -46,6 +46,7 @@ const GENERIC = 'Generic Pad';
 const VENDOR = 'Vendor Pad';
 const DS4 = 'Wireless Controller';
 const PANTHERA = 'GP2040-CE (PS4)';
+const PRO = 'Pro Controller';
 
 /** A report of a generic pad's descriptor below: the buttons held, by their bit, then the hat,
  * centred at 8, in a byte of its own, then its axes, each a byte. */
@@ -71,6 +72,15 @@ function ds4(held: number[] = [], hat = 8, triggers = [0, 0], finger = [0x80, 0,
   bytes.splice(34, 4, ...finger);
   bytes[38] = 0x80;
   return bytes;
+}
+
+/** A Switch Pro Controller's full report 0x30 over USB: the timer, the battery charging on its
+ * cable, its three button bytes, `buttons`, both sticks at 2048, the rumble's byte, and three
+ * motion samples of the pad lying flat, 1 g on the sensors' z, up out of its face. */
+function pro(buttons = [0, 0, 0]): number[] {
+  const sample = [0, 0, 0, 0, 0x00, 0x10, 0, 0, 0, 0, 0, 0];
+  const bytes = [0, 0x91, ...buttons, 0x00, 0x08, 0x80, 0x00, 0x08, 0x80, 0x0c];
+  return [...bytes, ...sample, ...sample, ...sample, ...new Array<number>(15).fill(0)];
 }
 
 /** A DualSense's USB report: sticks centred, the hat centred, and `set` applied on top. */
@@ -145,6 +155,34 @@ async function fakeWebHid(page: Page): Promise<void> {
       async sendReport(id: number, data: Uint8Array) {
         if (this.refusing) throw new DOMException('Failed to write the report.', 'NotAllowedError');
         this.sent.push([id, Array.from(data)]);
+        if (this.productName === 'Pro Controller') this.answer(id, data);
+      }
+      /** Answers a Pro Controller's handshake as a genuine one does, a moment after each write:
+       * each USB command but no timeout in report 0x81, and each subcommand in report 0x21, a read
+       * of its memory with blank bytes. */
+      answer(id: number, data: Uint8Array) {
+        const head = [0, 0x91, 0, 0, 0, 0x00, 0x08, 0x80, 0x00, 0x08, 0x80, 0x0c];
+        let reply: [number, number[]] | undefined;
+        if (id === 0x80 && data[0] !== 0x04) reply = [0x81, [data[0]]];
+        else if (id === 0x01 && data[9] === 0x10) {
+          const read = [...data.subarray(10, 15), ...new Array<number>(data[14]).fill(0xff)];
+          reply = [0x21, [...head, 0x90, 0x10, ...read]];
+        } else if (id === 0x01) reply = [0x21, [...head, 0x80, data[9]]];
+        if (!reply) return;
+        const [replyId, bytes] = reply;
+        setTimeout(() => {
+          const event = new Event('inputreport');
+          const padded = Uint8Array.from([
+            ...bytes,
+            ...new Array<number>(63 - bytes.length).fill(0)
+          ]);
+          Object.defineProperties(event, {
+            device: { value: this },
+            reportId: { value: replyId },
+            data: { value: new DataView(padded.buffer) }
+          });
+          this.dispatchEvent(event);
+        }, 2);
       }
     }
     const report = (id: number, bytes: number) => ({
@@ -221,6 +259,15 @@ async function fakeWebHid(page: Page): Promise<void> {
       new FakeDevice(0x1234, 0x0001, 'Generic Pad', descriptor(buttons(8), ...hat, axes([x, y]))),
       new FakeDevice(0x054c, 0x09cc, 'Wireless Controller', ds4),
       new FakeDevice(0x1532, 0x0401, 'GP2040-CE (PS4)', ds4),
+      // A Pro Controller over USB, whose descriptor GP2040-CE's Switch Pro mode copies.
+      new FakeDevice(0x057e, 0x2009, 'Pro Controller', [
+        {
+          usagePage: 1,
+          usage: 4,
+          inputReports: [report(0x21, 63), report(0x30, 63), report(0x81, 63)],
+          outputReports: [report(0x01, 63), report(0x10, 63), report(0x80, 63)]
+        }
+      ]),
       new FakeDevice(0x1234, 0x5678, 'Vendor Pad', [
         {
           usagePage: 1,
@@ -384,6 +431,7 @@ const ANY = [
   { vendorId: 0x054c, productId: 0x0ce6 },
   { vendorId: 0x054c, productId: 0x05c4 },
   { vendorId: 0x054c, productId: 0x09cc },
+  { vendorId: 0x057e, productId: 0x2009 },
   { usagePage: 1, usage: 4 },
   { usagePage: 1, usage: 5 },
   { usagePage: 1, usage: 8 }
@@ -1867,6 +1915,56 @@ test('a DualShock 4 is read by its own decoder, with its touchpad, motion and ba
   await expect(pad.locator('[data-motion]')).toContainText('accelerometer 0.00, 1.00, 0.00 g');
   await hid.report(DS4, 1, ds4([], 8, [0, 0], [0x05, 0xc0, 0xc3, 0x21]));
   await expect(pad.locator('[data-touch]')).toHaveText('Finger 5 at 960, 540');
+});
+
+test('a Switch Pro Controller is shaken hands with, then read with its motion and battery', async ({
+  page
+}) => {
+  await page.addInitScript(() => localStorage.setItem('padbench.details', '1'));
+  await fakeWebHid(page);
+  const hid = fakeHid(page);
+  await page.goto('/');
+  await expect(page.locator('.screen[data-models="read"]')).toBeAttached();
+  await expect(status(page)).toHaveAttribute('data-webhid', 'live');
+  await add(page).click();
+  // Its handshake, before anything shows: the USB commands, then the reads of its memory, motion
+  // on and the full report, each answered.
+  await expect
+    .poll(async () =>
+      (await hid.sent(PRO)).map(([id, data]) => [id, id === 0x80 ? data[0] : data[9]])
+    )
+    .toEqual([
+      [0x80, 2],
+      [0x80, 3],
+      [0x80, 2],
+      [0x80, 4],
+      [0x01, 0x10],
+      [0x01, 0x10],
+      [0x01, 0x10],
+      [0x01, 0x10],
+      [0x01, 0x40],
+      [0x01, 0x03]
+    ]);
+  await hid.report(PRO, 0x30, pro());
+  await tab(page, PRO, 'WebHID').click();
+  await openTab(page, 'Controller');
+  await expect(card(page)).toContainText('USB');
+  // B, its bottom face button, and ZR, a trigger fully pulled.
+  await hid.report(PRO, 0x30, pro([0x04 | 0x80, 0, 0]));
+  await expect(card(page).locator('ul.buttons li[data-control="south"]')).toHaveAttribute(
+    'data-pressed',
+    'true'
+  );
+  await expect(page.locator('.stage .live-pad [data-control="right_trigger"]')).toHaveClass(
+    /pressed/
+  );
+  // Its rumble waits for Nintendo's stage: padbench cannot rumble it yet through WebHID.
+  await expect(card(page)).toContainText('PadBench cannot rumble this controller yet');
+
+  await openTab(page, 'Debug');
+  const pad = card(page);
+  await expect(pad.locator('[data-battery]')).toHaveText('Level 4 of 4, charging');
+  await expect(pad.locator('[data-motion]')).toContainText('accelerometer 0.00, 1.00, 0.00 g');
 });
 
 test("a pad presenting the Razer Panthera's ids is named by them, whichever pad it is", async ({
