@@ -1643,9 +1643,11 @@ behind the other, and the player feels which one did.
   the right; so a step is one rumble with the other side at 0, and the test asks nothing new of
   the sources or the engine's protocol. The Gamepad API's `dual-rumble` takes them as
   `strongMagnitude` and `weakMagnitude`, and resolves as the effect ends. WebHID's and the
-  engine's `rumble` take `strong` and `weak`, resolve once the pad takes the write, and stop the
-  motors themselves when its time is up, so the page waits out each step's half second from then.
-  A later rumble would replace the one going on, with one stop at its end, but no step starts
+  engine's `rumble` take `strong` and `weak` and resolve as soon as the rumble is under way:
+  WebHID's once the pad takes the write, and the engine's once it has set an XInput pad's motors
+  or handed a HID pad's report to its writer (see Engine messages). Both stop the motors
+  themselves when the time is up, so the page waits out each step's half second from then. A
+  later rumble would replace the one going on, with one stop at its end, but no step starts
   before the one before it has stopped and paused. The engine sets an XInput pad's left motor
   from `strong` and its right from `weak`.
 - **What the player should feel,** which the guide says too (see The guide). The words name the
