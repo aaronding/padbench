@@ -1,7 +1,7 @@
 <!--
   The chosen controller's details, in the details panel (docs/plan.md, Details panel): its name,
-  which source it came through when several run, or which it was recorded through and from which
-  recording, and the open tab: Controller, Timing, Sticks,
+  for screen readers alone, since the stage heads it already, and with several sources, which one
+  this reading came through, as the pad's tools show it; and the open tab: Controller, Timing, Sticks,
   Motion, or once A B X Y Y B A has shown it, Debug. The same details show a pad read
   through the Gamepad API or WebHID in a browser and through the engine in the app, with its
   controls in the same order and in the label set it is drawn with.
@@ -24,13 +24,6 @@
     $props();
 
   const controllers = getControllers();
-
-  const viaText: Record<SourceKind, () => string> = {
-    gamepad: m.via_gamepad,
-    webhid: m.via_webhid,
-    keyboard: m.via_keyboard,
-    engine: m.via_engine
-  };
 
   /** A source's name, to tell one pad's readings apart when two sources read it. */
   const sourceName: Record<SourceKind, () => string> = {
@@ -61,14 +54,9 @@
 
 <article class="controller">
   <!-- Headings take focus from script only, when the control a keyboard user was on goes away. -->
-  <h2 id={heading} tabindex="-1" aria-label={several ? label : undefined}>{name}</h2>
-  {#if info.recording !== undefined}
-    <p class="via">
-      {m.via_recording({ source: sourceName[info.source](), file: info.recording })}
-    </p>
-  {:else if several}
-    <p class="via">{viaText[info.source]()}</p>
-  {/if}
+  <h2 id={heading} class="visually-hidden" tabindex="-1" aria-label={several ? label : undefined}>
+    {name}
+  </h2>
   {#if tab === 'controller'}
     <ControllerTab {controller} {labels} name={label} {heading} />
   {:else if tab === 'timing'}
@@ -87,17 +75,6 @@
     .controller {
       display: grid;
       gap: 14px;
-    }
-
-    h2 {
-      margin: 0;
-      font-size: 16px;
-    }
-
-    .via {
-      margin-block: -10px 0;
-      font-size: 12px;
-      color: var(--text-muted);
     }
   }
 </style>

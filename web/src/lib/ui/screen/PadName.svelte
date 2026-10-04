@@ -1,8 +1,8 @@
 <!--
   The chosen controller's name, heading the stage (docs/plan.md, The stage): its model's once one
   is recognised, or failing one the name it reports; and under it what is known of it: what a
-  copied id presents it as, its connection and ids, marked when WebHID reads it or when it plays
-  from a recording, and "Which pad is this?" where that is not settled, which the Controller tab asks. The name opens its
+  copied id presents it as, its connection and ids, marked when it plays from a recording (which
+  source reads a live pad, its tools say), and "Which pad is this?" where that is not settled, which the Controller tab asks. The name opens its
   Controller tab at what the pad is, and so does a press anywhere on what is under it.
 -->
 <script lang="ts">
@@ -65,9 +65,6 @@
           <strong class="ask" data-ask="which-pad">{m.which_pad()}</strong>
         {/if}
         {ids || (asks ? '' : m.pad_model_unknown())}
-      {/if}
-      {#if info.source === 'webhid'}
-        <span class="mark"><Icon name="hid" />{m.pad_webhid()}</span>
       {/if}
       {#if info.recording !== undefined}
         <span class="mark" data-recording title={info.recording}
