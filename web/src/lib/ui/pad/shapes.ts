@@ -53,6 +53,35 @@ export function smooth(points: readonly Point[], closed = true): string {
   return closed ? `${d} Z` : d;
 }
 
+/** How far under its lowest point a trigger's curve may bulge, which its fill's block starts
+ * below. */
+const BULGE = 8;
+
+/**
+ * The right trigger's fill on a pad drawn as itself whose analog triggers stand behind its
+ * shoulders, a Sony pad's or an Xbox pad's; the left mirrors it. A trigger stands behind its
+ * shoulder, so its fill rises from behind the shoulder, in the shoulder's shape, and all of the
+ * trigger that shows fills from the first pull: the shoulder, and a block across the trigger that
+ * starts under its curve and above the shoulder's bottom edge, so the two leave no gap, rise
+ * together by the pull's share of `reach`, from the shoulder's top at the trigger's label
+ * (`base`) to the trigger's top.
+ */
+export function triggerFill({ trigger }: { trigger: { outline: Half; base: number } }): {
+  x: number;
+  y: number;
+  width: number;
+  reach: number;
+} {
+  const xs = trigger.outline.map(([x]) => x);
+  const ys = trigger.outline.map(([, y]) => y);
+  return {
+    x: Math.min(...xs),
+    y: Math.max(...ys) + BULGE,
+    width: Math.max(...xs) - Math.min(...xs),
+    reach: trigger.base - Math.min(...ys)
+  };
+}
+
 // A band of a ring, from angle `from` to `to` in degrees (0 pointing right, turning clockwise),
 // between two radii round the origin: the shape of a button curving round a larger one.
 export function sector(inner: number, outer: number, from: number, to: number): string {

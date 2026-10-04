@@ -303,9 +303,10 @@ export class Screen {
     this.section = 'details';
   }
 
-  /** How a device is drawn: as itself, a DualSense, a DualShock 4 or a Switch Pro Controller, in
-   * the labels its drawing prints, which no choice changes; otherwise the player's choice; failing
-   * that, what recognising it proposes; and failing that, a pad with its vendor's labels. */
+  /** How a device is drawn: as itself, a DualSense, a DualShock 4, a Switch Pro Controller or an
+   * Xbox One, Series X|S or Elite Series 2 controller, in the labels its drawing prints, which no
+   * choice changes; otherwise the player's choice; failing that, what recognising it proposes;
+   * and failing that, a pad with its vendor's labels. */
   drawn(info: Recognised): Drawn {
     const known = this.recognise(info);
     const skin = skinOf(info, known, this.answer(info));

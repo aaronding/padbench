@@ -2272,8 +2272,8 @@ WebHID could read (see WebHID: opt-in, pad by pad); they keep their words at eve
 they name the sources the Sources dialog explains. Then Layout, a button with its icon, whose
 tooltip names how the pad is drawn ("Pad · PlayStation"), opens the choices: each layout, and
 under them, for a layout that does not print its own letters, its label sets as a row of
-segments. A pad drawn as itself, a DualSense, a DualShock 4 or a Switch Pro Controller (see
-Controller drawings), has no Layout, since its drawing is the pad.
+segments. A pad drawn as itself, a DualSense, a DualShock 4, a Switch Pro Controller or one of the
+three Xbox pads (see Controller drawings), has no Layout, since its drawing is the pad.
 
 Then Tests, a button with its icon, which opens the tests the pad can take, each of which opens in
 a dialog of its own: Fighting-game motions (see The motion test), on a controller with a d-pad or
@@ -2974,8 +2974,10 @@ The drawings are padbench's own, in one flat style with soft depth and angular s
 sharp corners of the rest of the UI, rather than the ones in sf6-input-check: straight edges, small
 cut corners on rectangles, and trapezoid triggers. Buttons, sticks and the lever's ball stay round,
 as the real parts are. They depend on nothing but the named controls, so they are built ahead of the
-rest of the tester (see Milestones). Three pads are drawn as themselves instead, in their own
-shapes: the DualSense, the DualShock 4 and the Switch Pro Controller (below).
+rest of the tester (see Milestones). Six pads are drawn as themselves instead, in their own
+shapes: the DualSense, the DualShock 4, the Switch Pro Controller, and three of Microsoft's, the
+Xbox One controller, the Xbox Wireless Controller of the Series X|S and the Elite Series 2
+(below).
 
 | Drawing | For | Shows |
 |---|---|---|
@@ -2984,6 +2986,9 @@ shapes: the DualSense, the DualShock 4 and the Switch Pro Controller (below).
 | **DualSense** | A pad recognised as a DualSense, or presenting as one by its ids, `054c:0ce6` | The real pad's shape, measured from it: the long grips, flaring out to their widest near their tips, with the wide, nearly flat edge between them; the seams where its shell's parts meet, from beside the light bar down to each grip's tip; L1 and R1 as humps above the top edge, with L2 and R2 behind them as the deeper triggers whose travel the trigger test sets; the large touchpad, narrowing towards the bottom, its top along the body's top edge, in a bezel that holds the light bar along each side and round the lower corners, and the five player lights on its lip; a d-pad of four separate buttons, the face buttons, Create and Options beside the touchpad's top corners with their icons, the speaker grille as a row of five holes over a row of four, the sticks, and a plain PS button between them with Mute as a slim bar under it |
 | **DualShock 4** | A pad recognised as a DualShock 4, or presenting as one by its ids, `054c:05c4` or `054c:09cc` | The real pad's shape, traced from a front photograph of it: the shell rising under L1 and R1, which stand only a little above it, with the shorter triggers behind them; the shorter grips, and the bottom edge bulging under each stick; the d-pad and the face buttons each in a round well, the face buttons' coloured symbols, the wide flat touchpad with the light bar's strip across its top, where the second model shows it, Share and Options upright beside the touchpad, the speaker grille under it, its holes in rows of five, four and three, the sticks, and a plain PS button level with them |
 | **Switch Pro Controller** | A pad recognised as a Switch Pro Controller, or presenting as one by its ids, `057e:2009` | The real pad's shape, traced from a front photograph of it: the wide body with the near-flat top edge, the grips flaring out as they reach down, and the nearly flat edge between them, turning sharply into each grip; L and R as humps above the top edge, with ZL and ZR behind them, which only click and so have no fill; the left stick high on the left and the d-pad, a plain cross, below it and inward; the face buttons high on the right and the right stick below them and inward; − and + near the top, Capture, a square, under −, and Home under + in its ring; the four player lights in a row on the bottom edge between the grips; in outlines, as the DualSense |
+| **Xbox One controller** | A pad recognised as an Xbox One controller, the first model or the One S, or presenting as one by its ids, `045e:02d1`, `045e:02dd` or `045e:02ea` over USB, or `045e:02fd` or `045e:0b20` over Bluetooth | The real pad's shape, traced from a front photograph of the One S: large LB and RB standing above the top edge and wrapping over its corners, with LT and RT behind them; the grips flaring out low down; the face's top edge dipping under the large guide button; the left stick high on the left and the d-pad, a cross in a round well, below it and inward; the face buttons high on the right, their letters in their colours, and the right stick below them and inward; View and Menu between; in outlines, as the DualSense |
+| **Xbox Wireless Controller** | A pad recognised as the Series X\|S's Xbox Wireless Controller, or presenting as one by its ids, `045e:0b12` or `045e:0b13` | The real pad's shape, traced from a front photograph of it: the One's layout under smaller bumpers, the face running flat up to the top edge with the guide button on it, Share under the guide button, and the d-pad a cross on a round plate; its letters in their colours; in outlines, as the DualSense |
+| **Xbox Elite Series 2** | A pad recognised as one, or presenting as one by its ids, `045e:0b00`, `045e:0b05` or `045e:0b22` | The real pad's shape, traced from a front photograph of it: an outline and bumpers close to the One's, the edges of its rubber grips down each grip's outer side and across its handle, the face dipping under the guide button, the d-pad a dish on its plate with sixteen marks round it, the three profile lights beside it, the profile button under the guide button, plain letters, and its four paddles, P1 to P4, as tabs below the grips; in outlines, as the DualSense |
 | **Pad, PlayStation labels** | PlayStation-style pads | Grips between the other two's, sticks side by side below, a d-pad of four separate buttons pointing inward, a touchpad narrowing towards the bottom with create and options standing beside it as slim bars leaning with its edges, their icons printed above them, guide between the sticks with mute as a slim bar at their lower edge |
 | **Fight pad** | Pads made for fighting games, such as HORI's Fighting Commander OCTA and Razer's Raion, in each label set | A large d-pad on an octagonal plate where a pad's left stick would be, one stick below it with no click, six face buttons in two rows with R1 and R2 among them, L1 and L2 on the right shoulder, the stick clicks on the left shoulder (L3 in front, R3 behind), the direction in numpad notation, and the family's small buttons and touchpad |
 | **Retro six-button pad** | Saturn and Mega Drive-style pads, such as 8BitDo's M30, and other pads with no sticks | A d-pad, six face buttons with X Y Z over A B C, L and R on top, back, start and guide, in a shorter outline with no grips; its own letters in any label set |
@@ -3019,44 +3024,56 @@ shapes: the DualSense, the DualShock 4 and the Switch Pro Controller (below).
   pads that carry a family's labels in a body of their own. The three are one component fed from
   one table (`pads.ts`). Fight pads and the GameCube-style pad keep the middle grips whatever the
   label set.
-- **The DualSense, the DualShock 4 and the Switch Pro Controller are drawn as themselves,** as other
-  pad testers draw them: their own parts are what the tester tests, and the PlayStation and Nintendo
-  stages are built around their triggers, lights, touchpads, motors and motion (see The stage). Each
-  has the real pad's outline and parts. The DualSense's proportions are measured from the pad, and
-  its outline runs through landmarks placed by hand; the Switch Pro Controller's and the DualShock
-  4's are traced from front photographs of the pads, each checked by laying the drawing over its
-  photograph, and their outlines match the published sizes: the Switch Pro Controller's 152 by 106
-  mm, L and R included, and the DualShock 4's 162 by 98 mm, its body's, which L1 and R1 stand about
-  3 mm above. Their shoulders and triggers sit behind the body, so only what stands above its top
-  edge shows, as on the pads. A trigger stands behind its shoulder too, so its fill rises from
-  behind the shoulder, in the shoulder's shape, from the shoulder's top to the trigger's: all of the
-  trigger that shows fills from the first pull. They are drawn in the colours every drawing has, the
-  same `--pad-*` tokens, so each follows the mode and the skin as the other drawings do, with no
-  black parts. Only what the pads show of themselves has colours of its own: the light bar, drawn in
-  the colour the light test set (see Light test) with a glow; a lit player light, white with its
-  glow, ringed in the edge colour so it keeps 3:1 against the bezel in every skin and mode; and the
-  DualShock 4's coloured symbols. The lights are drawn unlit, in shades mixed from the shell's,
-  while padbench has set none, since no Sony pad says what its lights show, and as padbench left
-  them once it has (see Light test). In their shapes, these three drawings are the exception to the
-  style above and to its rule against imitation below. They are still padbench's own SVG, never
-  copied from another tester's artwork or from Sony's or Nintendo's, and they leave out their
-  makers' logos and wordmarks: the PS button is drawn plain, Share and Options carry no words, and
-  Home carries the house every drawing's guide button carries. A pressed control lights as on every
-  drawing. While the light test counts a DualSense's player lights, a lens over the touchpad's lower
-  half shows the five at four times their size, lit as padbench set them, in a bezel of their own
-  whose point marks the row under the touchpad, and it goes when the count ends (see Light test).
+- **The DualSense, the DualShock 4, the Switch Pro Controller and the three Xbox pads are drawn as
+  themselves,** as other pad testers draw them: their own parts are what the tester tests, and the
+  PlayStation and Nintendo stages are built around their triggers, lights, touchpads, motors and
+  motion, as Xbox's will be around its impulse triggers (see The stage). Each has the real pad's
+  outline and parts. The DualSense's proportions are measured from the pad, and its outline runs
+  through landmarks placed by hand; the others are traced from front photographs of the pads, each
+  checked by laying the drawing over its photograph, and their outlines match the published sizes:
+  the Switch Pro Controller's 152 by 106 mm, L and R included, the DualShock 4's 162 by 98 mm, its
+  body's, which L1 and R1 stand about 3 mm above, and the Xbox pads' 153 mm wide, the Series' body
+  its published 102 mm deep, which the bumpers stand about 3 mm above. The Elite's width is taken
+  as the others', which its face buttons' spacing in its photograph, the same as theirs, bears out.
+  Their shoulders and triggers sit behind the body, so only what stands above its top edge shows,
+  as on the pads. A trigger stands behind its shoulder too, so its fill rises from behind the
+  shoulder, in the shoulder's shape, from the shoulder's top to the trigger's: all of the trigger
+  that shows fills from the first pull. A photograph from the front hides an Xbox pad's triggers
+  behind its bumpers, so they are drawn standing above them as the Sony pads' are. They are drawn
+  in the colours every drawing has, the same `--pad-*` tokens, so each follows the mode and the
+  skin as the other drawings do, with no black parts. Only what the pads show of themselves has
+  colours of its own: the light bar, drawn in the colour the light test set (see Light test) with
+  a glow; a lit player light, white with its glow, ringed in the edge colour so it keeps 3:1
+  against the bezel in every skin and mode; the DualShock 4's coloured symbols; and the Xbox One's
+  and the Series' coloured letters, where the Elite's are plain. The lights are drawn unlit, in
+  shades mixed from the shell's, while padbench has set none, since no Sony pad says what its
+  lights show, and as padbench left them once it has (see Light test). In their shapes, these
+  drawings are the exception to the style above and to its rule against imitation below. They are
+  still padbench's own SVG, never copied from another tester's artwork or from Sony's, Nintendo's
+  or Microsoft's, and they leave out their makers' logos and wordmarks: the PS button is drawn
+  plain, Share and Options carry no words, and Home and an Xbox pad's guide button carry the house
+  every drawing's guide button carries. A pressed control lights as on every drawing. While the
+  light test counts a DualSense's player lights, a lens over the touchpad's lower half shows the
+  five at four times their size, lit as padbench set them, in a bezel of their own whose point
+  marks the row under the touchpad, and it goes when the count ends (see Light test).
 
-  A pad is drawn as one when it is recognised as a DualSense, a DualShock 4 or a Switch Pro
-  Controller, or presents as one by its ids, `054c:0ce6`, `054c:05c4` or `054c:09cc`, and
-  `057e:2009`, whoever made it, since a pad that reports those ids sends those reports, and is most
+  A pad is drawn as one when it is recognised as one of them, or presents as one by its ids,
+  `054c:0ce6`, `054c:05c4` or `054c:09cc`, `057e:2009`, and Microsoft's for the Xbox pads (see the
+  table), whoever made it, since a pad that reports those ids sends those reports, and is most
   often the pad itself. The exception is a pad padbench knows is another model: by its answer to
   "Which pad is this?", as a Tarantula Pro's in its PS4 mode would be, by a name that settles it, as
   GP2040-CE's PS4 mode does, or by "None of these", which says it is none of the models offered, the
-  DualShock 4 among them. That pad gets the drawing of what it is, and Layout back. A pad drawn as
+  DualShock 4 among them. That pad gets the drawing of what it is, and Layout back. The One S's
+  first Bluetooth id, `045e:02e0`, is not among the ids: genuine pads have moved off it with their
+  firmware, and 8BitDo's pads present it. Chrome on Windows gives a wired Xbox pad no ids, naming
+  it "Xbox 360 Controller (XInput STANDARD GAMEPAD)", so there it is drawn as a pad with Xbox
+  labels; over Bluetooth, in other browsers and in the app, its ids tell. A pad drawn as
   itself has no Layout (see Pad tools), and a layout or label set chosen for its key waits, unused,
   until it is drawn otherwise. The two Sony pads are one component fed from one table, as the label
-  sets' pads are, and the Switch Pro Controller a component of its own, fed from a table of its own,
-  which the Switch 2 Pro Controller joins once padbench reads it.
+  sets' pads are, the Switch Pro Controller a component of its own, fed from a table of its own,
+  which the Switch 2 Pro Controller joins once padbench reads it, and the three Xbox pads one
+  component fed from a third. The Sony and Xbox pads share the part that draws their shoulders and
+  analog triggers behind the body.
 - **The Switch Pro Controller's lights.** It is drawn in outlines, as the DualSense is, though it
   stores its body's, buttons' and grips' colours, which the Controller tab shows instead (see
   Details panel). Its player lights are drawn as the pad reports them, lit in their own green with
@@ -3066,6 +3083,13 @@ shapes: the DualSense, the DualShock 4 and the Switch Pro Controller (below).
   has set it, as unknown, a dashed ring, since the pad cannot report it. In forced colours the four
   differ by shape: unknown dashed, unlit a thin line, dim a heavier one, bright filled. ZL and ZR
   only click, so they stand behind L and R with no fill, and light as a button does.
+- **The Xbox pads' own parts.** They are drawn in outlines, as the DualSense is, with the face's
+  top edge as a line where the One's and the Elite's dip under the guide button, and the Elite's
+  rubber grips' edges as lines too. Only the Series has Share. The Elite's profile button is drawn,
+  but no source reports it, so it never lights; and its three profile lights are drawn unlit, in
+  the shade of the Switch Pro Controller's unlit player lights, since padbench cannot read the
+  profile. Its d-pad is drawn as the faceted dish in its photograph, a cross on a round plate, with
+  the marks printed round it.
 - **The player chooses the layout,** on the website and in the app alike: the picker is part of
   the shared UI, so both have it. Recognition only proposes a layout, from the model list, and
   from the device type where the engine reports it (see Model matching); the player can always
@@ -3074,7 +3098,9 @@ shapes: the DualSense, the DualShock 4 and the Switch Pro Controller (below).
 - **Back buttons and paddles** show on a pad or a fight pad only when the device has them: the
   Elite's paddles, the DualSense Edge's back buttons, the Switch 2 Pro Controller's GL and GR.
   They are tabs below the grips along their inner edge, the upper above the lower, labelled P1 to
-  P4 as the Elite prints them, as the list of controls labels them too.
+  P4 as the Elite prints them, as the list of controls labels them too. The Elite drawn as itself
+  always shows its four so, behind its body, as they are on the pad's back; where its source does
+  not report them, they never light.
 - **Some layouts print their own letters.** A retro six-button pad and a GameCube-style pad show
   what is printed on them whatever the label set: A B C X Y Z L R, and A B X Y Z L R. They map as
   the pads do. The retro pad maps as 8BitDo's M30 does on Windows: X Y Z over A B C are a fight
@@ -3099,8 +3125,7 @@ shapes: the DualSense, the DualShock 4 and the Switch Pro Controller (below).
   shoulder. The stick clicks take the left shoulder, `left_stick` in front and `right_stick`
   behind. (Razer's Raion does this in its L3/R3 bumper mode; in its other mode it repeats R1 and
   R2 on the right shoulder, which the drawing shows on the face.)
-- **No brand imitation,** but in the DualSense's, the DualShock 4's and the Switch Pro
-  Controller's own drawings (above):
+- **No brand imitation,** but in the drawings of the pads drawn as themselves (above):
   labels in one neutral colour, not coloured face buttons; the guide button carries a house, or
   PlayStation's "PS" in padbench's angular letters, never a console logo. The other function
   buttons carry icons in the same spirit: Create three rays fanning up, Options three lines, Mute a
@@ -3123,16 +3148,15 @@ shapes: the DualSense, the DualShock 4 and the Switch Pro Controller (below).
   the source reads touch: WebHID and the app, not the Gamepad API. A click of the touchpad
   lights it as any button.
 - **The motors, while Vibrate tests them** (see Vibration test). A drawing with grips, every pad
-  and fight pad, the GameCube-style pad, the DualSense, the DualShock 4 and the Switch Pro
-  Controller, shows a motor in each grip, where the pads hold theirs, from the press until the test
-  ends: a small motor seen from its side, its can and the weight its shaft spins off centre, or on a
-  DualSense and a Switch Pro Controller a round magnet in its ring, as their voice coil and linear
-  actuators are. The one playing is lit and shakes, the
-  left, the heavier, in wider and slower strokes than the right; with both playing, both do, and
-  between steps both rest. Where the system asks for less motion, the one playing is lit and keeps
-  still. As with the lights, they show what padbench asked for, never what the pad did. The retro
-  pad, the arcade stick and the leverless boards have no grips and show none; the words beside
-  Vibrate say which is playing on every pad.
+  and fight pad, the GameCube-style pad and every pad drawn as itself, shows a motor in each grip,
+  where the pads hold theirs, from the press until the test ends: a small motor seen from its
+  side, its can and the weight its shaft spins off centre, or on a DualSense and a Switch Pro
+  Controller a round magnet in its ring, as their voice coil and linear actuators are. The one
+  playing is lit and shakes, the left, the heavier, in wider and slower strokes than the right;
+  with both playing, both do, and between steps both rest. Where the system asks for less motion,
+  the one playing is lit and keeps still. As with the lights, they show what padbench asked for,
+  never what the pad did. The retro pad, the arcade stick and the leverless boards have no grips
+  and show none; the words beside Vibrate say which is playing on every pad.
 - **Moved is not clicked.** A stick or lever off centre takes the class `moved`: a stick past a
   tenth of its travel, or past its drift and three times its typical wander where that is
   further, since within them it reads as at rest (see The stage). It lights a stick's gate ring
@@ -3157,13 +3181,13 @@ shapes: the DualSense, the DualShock 4 and the Switch Pro Controller (below).
   guide, the stick clicks, the lever's lamps) grow whole, icon and all. They are spaced so the
   grown buttons never touch.
 - **Colours only through the `--pad-*` tokens,** with every other shade mixed from them with
-  `color-mix()`, the DualSense's, the DualShock 4's and the Switch Pro Controller's included. Their
-  only seed colours are a lit player light and its glow, Sony's white and Nintendo's green, a Switch
-  Pro Controller's lit Home ring and its glow, blue, and the DualShock 4's symbols, deeper in light
-  mode so that each keeps 3:1 on its button; the light bar takes the colour padbench set. In
-  forced-colors mode they all become system colours, and a light shows it is lit by its shape as
-  well: the light bar is a thin line until it is lit and a full bar once it is, and a player light
-  an outline until it is lit and filled once it is.
+  `color-mix()`, the pads drawn as themselves included. Their only seed colours are a lit player
+  light and its glow, Sony's white and Nintendo's green, a Switch Pro Controller's lit Home ring and
+  its glow, blue, and the DualShock 4's symbols and the Xbox One's and the Series' letters, deeper
+  in light mode so that each keeps 3:1 on its button; the light bar takes the colour padbench set.
+  In forced-colors mode they all become system colours, and a light shows it is lit by its shape
+  as well: the light bar is a thin line until it is lit and a full bar once it is, and a player
+  light an outline until it is lit and filled once it is.
 - **Outside the accessibility tree** (`aria-hidden`), since the Controller tab's grid of controls
   serves screen readers, and always left to right.
 - **The named controls and label sets** live in `web/src/lib/model/controls.ts`, which the port of
@@ -3849,6 +3873,11 @@ DualSense. See WebHID: opt-in, pad by pad.
       drawings) on the website and in the app alike, remembered per device.
       Reviewed in light and dark, pressed and at rest, and at phone width, where the stick labels
       and the small buttons grow.
+- [ ] The Xbox One controller, the Series X|S's Xbox Wireless Controller and the Elite Series 2
+      drawn as themselves (see Controller drawings), in outlines traced from front photographs and
+      laid over them, for each one's ids and its model, with no Layout in their pad tools, and the
+      Elite with its paddles; reviewed in light and dark, in High contrast and forced colours,
+      pressed and at rest, and at phone width.
 - [x] The screen designed (see The screen): a clickable prototype, reviewed in light and dark, at
       desktop, tablet and phone widths and with each source; and the logo and the name drawn, in
       `shared/brand/`: `logo.svg`, `logo-16.svg` and `name.svg`.

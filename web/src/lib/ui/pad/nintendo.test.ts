@@ -1,54 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { NONE, type Model } from '$lib/model/models';
+import { along, bottomAt, extent, inside, PER_MM, topAt, type Point } from './geometry';
 import { NINTENDO_PADS, ringOf } from './nintendo';
-import { mirror, smooth, whole } from './shapes';
+import { mirror, whole } from './shapes';
 import { DRAWINGS, skinOf } from './skins';
-import { SONY_PADS } from './sony';
-
-type Point = readonly [number, number];
-
-/** Points along a closed curve through these points, as shapes.ts draws it, read back from its
- * path: each of its cubic Béziers in fifty steps. */
-function along(points: readonly Point[]): Point[] {
-  const numbers = smooth(points)
-    .match(/-?[\d.]+/g)!
-    .map(Number);
-  let [x0, y0] = numbers;
-  const out: Point[] = [];
-  for (let i = 2; i + 6 <= numbers.length; i += 6) {
-    const [x1, y1, x2, y2, x3, y3] = numbers.slice(i, i + 6);
-    for (let step = 0; step < 50; step++) {
-      const [t, u] = [step / 50, 1 - step / 50];
-      const [a, b, c, d] = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t];
-      out.push([a * x0 + b * x1 + c * x2 + d * x3, a * y0 + b * y1 + c * y2 + d * y3]);
-    }
-    [x0, y0] = [x3, y3];
-  }
-  return out;
-}
-
-/** Whether a point lies inside a closed curve, by the even-odd rule. */
-function inside([x, y]: Point, curve: readonly Point[]): boolean {
-  let within = false;
-  for (let i = 0, j = curve.length - 1; i < curve.length; j = i++) {
-    const [[xi, yi], [xj, yj]] = [curve[i], curve[j]];
-    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) within = !within;
-  }
-  return within;
-}
-
-/** Where a closed curve crosses `x`, top to bottom. */
-function crossings(curve: readonly Point[], x: number): number[] {
-  const ys = curve.flatMap(([ax, ay], i) => {
-    const [bx, by] = curve[(i + 1) % curve.length];
-    return (ax - x) * (bx - x) <= 0 && ax !== bx ? [ay + ((x - ax) * (by - ay)) / (bx - ax)] : [];
-  });
-  expect(ys.length).toBeGreaterThan(0);
-  return ys.sort((a, b) => a - b);
-}
-
-const topAt = (curve: readonly Point[], x: number) => crossings(curve, x)[0];
-const bottomAt = (curve: readonly Point[], x: number) => crossings(curve, x).at(-1)!;
 
 const pad = NINTENDO_PADS['switch-pro'];
 const body = along(whole(pad.outline));
@@ -108,16 +63,11 @@ function parts(grow = 1) {
 
 describe('the Switch Pro Controller drawn as itself', () => {
   it('is drawn at its published size, about 152 × 106 mm, at the DualSense’s scale', () => {
-    const extent = (curve: readonly Point[]) => {
-      const [xs, ys] = [curve.map(([x]) => x), curve.map(([, y]) => y)];
-      return [Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)];
-    };
-    // The DualSense's drawing is measured from the pad, 160 mm wide. The published height is
-    // seen from the front, so it takes in L and R where they stand above the top edge.
-    const perMm = extent(along(whole(SONY_PADS.dualsense.outline)))[0] / 160;
+    // At the DualSense's scale (PER_MM). The published height is seen from the front, so it
+    // takes in L and R where they stand above the top edge.
     const shoulders = along(pad.shoulder.outline);
     const front = [...body, ...shoulders, ...shoulders.map(mirror)];
-    const [width, height] = extent(front).map((units) => units / perMm);
+    const [width, height] = extent(front).map((units) => units / PER_MM);
     expect(Math.abs(width - 152)).toBeLessThan(2);
     expect(Math.abs(height - 106)).toBeLessThan(2);
   });

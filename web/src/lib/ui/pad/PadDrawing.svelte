@@ -11,6 +11,8 @@
   import RetroPad from './RetroPad.svelte';
   import type { Skin } from './skins';
   import SonyPad from './SonyPad.svelte';
+  import { isXbox } from './xbox';
+  import XboxPad from './XboxPad.svelte';
   import type { Motor } from '../vibrate';
 
   // The controller drawing. It is built once; live input only changes it through the DOM, never by
@@ -30,14 +32,15 @@
   // runs left to right: a controller's left stick is on the left in every language.
   //
   // `paddles` lists the back buttons or paddles the device has, which a pad or a fight pad draws.
-  // `skin` draws a DualSense, a DualShock 4 or a Switch Pro Controller as itself, in the colours
-  // every drawing has, whatever the layout, with its lights as `lights` says. A Sony pad's light
-  // bar and player lights are drawn as padbench set them; the light bar glows while it is lit
-  // (data-lit), and `lens` shows the player lights magnified while the light test counts them. A
-  // Switch Pro Controller's player lights are drawn as the pad reports them, lit and flashing,
-  // and its Home ring as padbench last set it, or as unknown until then. `motors` shows a
-  // drawing's motors in its grips while Vibrate tests them (data-motors): the one playing, both,
-  // or `still` between steps (Motors.svelte).
+  // `skin` draws a DualSense, a DualShock 4, a Switch Pro Controller or an Xbox One, Series X|S
+  // or Elite Series 2 controller as itself, in the colours every drawing has, whatever the layout,
+  // with its lights as `lights` says. A Sony pad's light bar and player lights are drawn as
+  // padbench set them; the light bar glows while it is lit (data-lit), and `lens` shows the
+  // player lights magnified while the light test counts them. A Switch Pro Controller's player
+  // lights are drawn as the pad reports them, lit and flashing, and its Home ring as padbench
+  // last set it, or as unknown until then. `motors` shows a drawing's motors in its grips while
+  // Vibrate tests them (data-motors): the one playing, both, or `still` between steps
+  // (Motors.svelte).
   let {
     layout,
     labels,
@@ -91,6 +94,8 @@
         flashing={lights?.flashing}
         home={lights?.home}
       />
+    {:else if skin && isXbox(skin)}
+      <XboxPad {skin} />
     {:else if skin}
       <SonyPad {skin} players={lights?.players} {lens} />
     {:else if layout === 'pad'}
@@ -165,8 +170,15 @@
       --ring-glow: var(--switch-home-glow);
     }
 
-    /* The DualShock 4's face buttons carry their symbols in their colours, each deep enough in
-       light mode to read on its button. */
+    /* An Elite's profile lights, unlit, in the deep shade of the shell a Switch Pro Controller's
+       unlit player lights take. */
+    .pad-drawing[data-skin='xbox-elite-2'] {
+      --player-off: color-mix(in oklab, var(--body), var(--edge) 55%);
+    }
+
+    /* The DualShock 4's face buttons carry their symbols in their colours, and the Xbox One's and
+       the Series' their letters in theirs, each deep enough in light mode to read on its
+       button. */
     .pad-drawing[data-skin='dualshock-4'] :global([data-control='north']) {
       --label: var(--ps-triangle);
     }
@@ -183,13 +195,34 @@
       --label: var(--ps-square);
     }
 
+    .pad-drawing:is([data-skin='xbox-one'], [data-skin='xbox-series'])
+      :global([data-control='south']) {
+      --label: var(--xbox-a);
+    }
+
+    .pad-drawing:is([data-skin='xbox-one'], [data-skin='xbox-series'])
+      :global([data-control='east']) {
+      --label: var(--xbox-b);
+    }
+
+    .pad-drawing:is([data-skin='xbox-one'], [data-skin='xbox-series'])
+      :global([data-control='west']) {
+      --label: var(--xbox-x);
+    }
+
+    .pad-drawing:is([data-skin='xbox-one'], [data-skin='xbox-series'])
+      :global([data-control='north']) {
+      --label: var(--xbox-y);
+    }
+
     .pad-drawing :global(.body) {
       fill: var(--body);
       stroke: var(--edge);
       stroke-width: 2;
     }
 
-    /* Where a shell's parts meet: the DualSense's, and a Switch Pro Controller's grips and face. */
+    /* Where a shell's parts meet: the DualSense's, a Switch Pro Controller's grips and face, an
+       Xbox pad's face under its guide button, and an Elite's rubber grips. */
     .pad-drawing :global(.seam) {
       fill: none;
       stroke: var(--edge);
@@ -218,7 +251,7 @@
       filter: drop-shadow(0 0 2.5px var(--light-on));
     }
 
-    .pad-drawing :global(.player) {
+    .pad-drawing :global(:is(.player, .profile)) {
       fill: var(--player-off);
     }
 
@@ -302,6 +335,14 @@
 
     .pad-drawing :global(.hole) {
       fill: color-mix(in oklab, var(--body), var(--edge) 55%);
+    }
+
+    /* The marks printed round an Elite's d-pad. */
+    .pad-drawing :global(.tick) {
+      fill: none;
+      stroke: var(--label);
+      stroke-width: 1.5;
+      opacity: 0.7;
     }
 
     .pad-drawing :global(.shadow) {
@@ -546,6 +587,10 @@
         --ring-off: Canvas;
       }
 
+      .pad-drawing[data-skin='xbox-elite-2'] {
+        --player-off: Canvas;
+      }
+
       .pad-drawing[data-skin] :global([data-control]) {
         --label: CanvasText;
       }
@@ -555,7 +600,7 @@
          it is lit, and then filled, with a dashed ring round it while it flashes. The ring round
          Home is a dashed outline while unknown, a thin solid one unlit, a heavier one dim, and
          filled bright. */
-      .pad-drawing :global(:is(.light, .player, .ring)) {
+      .pad-drawing :global(:is(.light, .player, .ring, .profile)) {
         stroke: CanvasText;
       }
 

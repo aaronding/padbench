@@ -6,6 +6,7 @@ import { LAYOUTS, PADDLES, shownControls } from './layouts';
 import PadDrawing from './PadDrawing.svelte';
 import { DRAWINGS, SKINS, type Skin } from './skins';
 import type { SonySkin } from './sony';
+import { XBOX_SKINS } from './xbox';
 
 function draw(
   ...[layout, labels, paddles]: [
@@ -155,8 +156,8 @@ describe('the controller drawings', () => {
     }
   });
 
-  it('fill the triggers of both Sony pads from behind their shoulders, in the shoulders’ shape', () => {
-    for (const skin of SONY) {
+  it('fill the triggers of the Sony and Xbox pads from behind their shoulders, in the shoulders’ shape', () => {
+    for (const skin of [...SONY, ...XBOX_SKINS]) {
       const svg = skinned(skin);
       for (const side of ['left', 'right']) {
         const shoulder = svg.match(
@@ -257,6 +258,58 @@ describe('the controller drawings', () => {
     const svg = skinned('switch-pro');
     expect(svg.match(/data-motor="(left|right)"/g)).toHaveLength(2);
     expect(svg.match(/<circle class="weight[^"]*" r="7"/g)).toHaveLength(2);
+  });
+
+  it('draw the Xbox pads with no touchpad or lights, and no word of Microsoft’s', () => {
+    for (const skin of XBOX_SKINS) {
+      const svg = skinned(skin);
+      expect(svg).toContain(`data-skin="${skin}"`);
+      expect(svg).not.toMatch(/data-control="touchpad"|data-fingers|data-light\b|data-player=/);
+      // Its skin's name aside, nothing in it names Microsoft or Xbox.
+      expect(svg.replace(`data-skin="${skin}"`, '')).not.toMatch(/xbox|microsoft/i);
+      // View and Menu carry their icons, and the guide button the house every drawing's carries.
+      for (const control of ['back', 'start', 'guide']) {
+        expect(part(svg, control)).toContain('class="glyph"');
+      }
+      expect(part(svg, 'guide')).toContain('d="M -7 -0.5 L 0 -7 L 7 -0.5');
+      // Spinning motors in the grips, as an Xbox pad's are.
+      expect(svg.match(/data-motor="(left|right)"/g)).toHaveLength(2);
+      expect(svg).not.toMatch(/<circle class="weight/);
+    }
+  });
+
+  it('draw Share on the Series alone, and the paddles, P1 to P4, on the Elite alone', () => {
+    const [one, series, elite] = XBOX_SKINS.map((skin) => skinned(skin));
+    expect(series).toContain('data-control="misc1"');
+    expect(part(series, 'misc1')).toContain('class="glyph"');
+    for (const svg of [one, elite]) expect(svg).not.toContain('data-control="misc1"');
+    for (const label of ['P1', 'P2', 'P3', 'P4']) {
+      expect(elite).toContain(`>${label}<`);
+      for (const svg of [one, series]) expect(svg).not.toContain(`>${label}<`);
+    }
+    // Drawn behind the body, as the paddles are on the pad's back.
+    expect(elite.indexOf('data-control="right_paddle1"')).toBeLessThan(
+      elite.indexOf('class="body"')
+    );
+  });
+
+  it('draw the face’s dip under the guide button on the One and the Elite, and the Elite’s grips', () => {
+    const [one, series, elite] = XBOX_SKINS.map((skin) => skinned(skin));
+    expect(one.match(/class="seam"/g)).toHaveLength(1);
+    expect(series).not.toContain('class="seam"');
+    expect(elite.match(/class="seam"/g)).toHaveLength(3);
+  });
+
+  it('draw the Elite’s profile button and lights as parts that never light, and its d-pad’s marks', () => {
+    const elite = skinned('xbox-elite-2');
+    expect(elite.match(/class="profile"/g)).toHaveLength(3);
+    expect(elite).toContain('class="tick"');
+    // Both are drawn on the body, inside no group, so in no control, and neither lights.
+    for (const mark of ['class="profile"', 'class="tick"']) {
+      const before = elite.slice(elite.indexOf('<svg'), elite.indexOf(mark));
+      const depth = (before.match(/<g[\s>]/g) ?? []).length - (before.match(/<\/g>/g) ?? []).length;
+      expect(depth, mark).toBe(0);
+    }
   });
 
   it('show what is printed on the controller', () => {
