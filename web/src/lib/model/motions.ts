@@ -11,6 +11,11 @@
 // happened in a batch and replays it in time order when the batch ends.
 
 import type { Micros } from '$lib/input/contract';
+import { ATTACKS, ROLES, type Motion } from './fighting';
+
+// The motions and the attacks, which the input layer needs before this file loads with the test's
+// dialog, live in fighting.ts.
+export { ATTACKS, MOTIONS, ROLES, type Motion, type Role } from './fighting';
 
 /** A frame at 60 a second, in microseconds. */
 export const FRAME_US = 1_000_000 / 60;
@@ -26,44 +31,6 @@ export const HISTORY_KEPT = 20;
 
 /** How far a stick must be pushed before it reads as a direction. */
 const STICK_DIRECTION = 0.5;
-
-/** The motions, by their notation, in the order the test lists them. */
-export const MOTIONS = [
-  '236',
-  '214',
-  '623',
-  '421',
-  '41236',
-  '63214',
-  '236236',
-  '214214',
-  '360',
-  '22',
-  '[4]6',
-  '[2]8'
-] as const;
-export type Motion = (typeof MOTIONS)[number];
-
-/** An attack's strength and kind, in fighting-game notation. */
-export type Role = 'LP' | 'MP' | 'HP' | 'LK' | 'MK' | 'HK';
-
-/** The attack each control is, by position, in the six-button layout fighting games share by
- * default (Street Fighter 6's classic one): the left face buttons and the right shoulder punch,
- * light to heavy, and the lower face buttons and the right trigger kick. The left shoulder and
- * trigger are two at once, as the game's macros are. The order is the history's. */
-export const ROLES: Record<string, readonly Role[]> = {
-  west: ['LP'],
-  north: ['MP'],
-  right_shoulder: ['HP'],
-  south: ['LK'],
-  east: ['MK'],
-  right_trigger: ['HK'],
-  left_shoulder: ['HP', 'HK'],
-  left_trigger: ['MP', 'MK']
-};
-
-/** The controls that count as an attack. */
-export const ATTACKS = new Set(Object.keys(ROLES));
 
 /** What an attack was: a punch, a kick, or both at once. */
 export type AttackKind = 'P' | 'K' | 'PK';
@@ -177,8 +144,8 @@ export function attackKind(controls: readonly string[]): AttackKind {
   return punch && kick ? 'PK' : kick ? 'K' : 'P';
 }
 
-/** One pad's matcher. It follows the pad's directions always, which costs little, but finds
- * motions and keeps the history only while the test watches the pad. */
+/** One pad's matcher. It follows the pad's directions from when the test's code is in, which
+ * costs little, but finds motions and keeps the history only while the test watches the pad. */
 export class MotionInput {
   /** Read for a player facing left: left and right swap. */
   facingLeft = false;

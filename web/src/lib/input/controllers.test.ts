@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { STILL_US } from '$lib/model/rest';
+import { MotionInput } from '$lib/model/motions';
 import type { DeviceInfo, DeviceState } from './contract';
 import { Controllers, HIDDEN_NOTICE_US } from './controllers.svelte';
 
@@ -1041,6 +1042,7 @@ describe('Controllers, a Gamepad API reading that never changed', () => {
     // The WebHID reading waits for a press to link it, its pad shown through the Gamepad API, the
     // one the motion test was opened for.
     expect(controllers.heldBack(controllers.devices[2])).toBe(true);
+    controllers.motionTest.use(MotionInput);
     controllers.motionTest.start('gamepad:0');
     motion('webhid:0', 1_000_000);
     expect(controllers.motionTest.found['236']).toBeUndefined();

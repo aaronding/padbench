@@ -14,7 +14,15 @@
   import { getControllers } from '$lib/input/controllers.svelte';
   import { hasDpad, hasLeftStick, hasRightStick } from '$lib/input/dodge-test.svelte';
   import { NumberPace, percentFormat } from '$lib/model/axes';
-  import { ANGLE_SECTORS, BULLET_R, DIAGONALS, PLANE_HIT, type Steering } from '$lib/model/dodge';
+  import {
+    ANGLE_SECTORS,
+    BULLET_R,
+    DIAGONALS,
+    DodgeGame,
+    DodgeReadings,
+    PLANE_HIT,
+    type Steering
+  } from '$lib/model/dodge';
   import { FIELD } from '$lib/model/field';
   import { modelName } from '$lib/model/models';
   import { m } from '$lib/paraglide/messages.js';
@@ -38,6 +46,7 @@
   const controllers = getControllers();
   const screen = getScreen();
   const test = controllers.dodgeTest;
+  test.use(DodgeReadings, DodgeGame);
   const percent = percentFormat(getLocale());
 
   const SOURCE_NAMES: Record<SourceKind, () => string> = {
@@ -84,7 +93,7 @@
   });
 
   function view() {
-    const { plane, enemies, bullets, hit, started } = test.game;
+    const { plane, enemies, bullets, hit, started } = test.game!;
     return {
       x: plane.x,
       y: plane.y,
@@ -102,7 +111,7 @@
   }
 
   function readings() {
-    const r = test.readings;
+    const r = test.readings!;
     return {
       steering: r.steering,
       diagonals: DIAGONALS.filter((d) => r.diagonals.has(d)),
@@ -119,8 +128,8 @@
     const pace = new NumberPace();
     const calm = reducedMotion();
     return eachFrame((dt, ms) => {
-      const { x, y } = test.readings.push();
-      test.game.step(x, y, dt, calm);
+      const { x, y } = test.readings!.push();
+      test.game!.step(x, y, dt, calm);
       drawn = view();
       if (pace.due(ms)) shown = readings();
     });

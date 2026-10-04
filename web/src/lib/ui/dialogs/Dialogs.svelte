@@ -3,22 +3,46 @@
   dialogs.ts), so Back closes it and /about and /privacy open with theirs. About and Privacy are
   the page's own, since /about and /privacy are prerendered with them open; the others come with
   the tester's later parts (later.svelte.ts), once the page has painted, and one opened before
-  they are in opens as they arrive.
+  they are in opens as they arrive. Each game is a chunk of its own, loaded as its dialog first
+  opens, which opens once it is in, and kept from then on, so it closes as it opened.
 -->
 <script lang="ts">
+  import type { Component } from 'svelte';
   import { page } from '$app/state';
+  import type { DeviceId } from '$lib/input/contract';
   import { laterParts, loadLater } from '../later.svelte';
+  import { OnDemand, never } from '../on-demand.svelte';
   import AboutDialog from './AboutDialog.svelte';
-  import { ROUTED, closeDialog, openDialogOf } from './dialogs';
+  import { ROUTED, closeDialog, openDialogOf, type ShallowDialog } from './dialogs';
   import PrivacyDialog from './PrivacyDialog.svelte';
 
   const open = $derived(openDialogOf(page));
   const close = () => closeDialog(page);
   const parts = $derived(laterParts());
 
-  // Should the load after the first paint have failed, a dialog opened tries it again.
+  type GameProps = { open: boolean; onclose: () => void; device: DeviceId | undefined };
+
+  /** The games, each a chunk of its own with its dialog and its engine, however large, loaded as
+   * its dialog first opens. A new game joins here. */
+  const GAMES: Partial<Record<ShallowDialog, OnDemand<{ default: Component<GameProps> }>>> = {
+    'motion-test': new OnDemand(() =>
+      import.meta.env.SSR ? never() : import('./MotionTestDialog.svelte')
+    ),
+    'dodge-test': new OnDemand(() =>
+      import.meta.env.SSR ? never() : import('./DodgeTestDialog.svelte')
+    )
+  };
+  const games = Object.entries(GAMES) as [
+    ShallowDialog,
+    NonNullable<(typeof GAMES)[ShallowDialog]>
+  ][];
+
+  // A game loads as its dialog opens. Should the load after the first paint have failed, any
+  // other dialog opened tries it again.
   $effect(() => {
-    if (open !== undefined && !(ROUTED as readonly string[]).includes(open)) void loadLater();
+    if (open === undefined || (ROUTED as readonly string[]).includes(open)) return;
+    const game = GAMES[open as ShallowDialog];
+    void (game ? game.load() : loadLater());
   });
 </script>
 
@@ -27,14 +51,14 @@
 {#if parts}
   <parts.FeedbackDialog open={open === 'feedback'} onclose={close} />
   <parts.SourcesDialog open={open === 'source'} onclose={close} />
-  <parts.MotionTestDialog
-    open={open === 'motion-test'}
-    onclose={close}
-    device={page.state.device}
-  />
-  <parts.DodgeTestDialog open={open === 'dodge-test'} onclose={close} device={page.state.device} />
   <parts.AppDialog open={open === 'app'} onclose={close} />
   <parts.WebHidDialog open={open === 'webhid'} onclose={close} />
   <parts.SettingsDialog open={open === 'settings'} onclose={close} />
   <parts.SwitchDialog open={open === 'switch'} onclose={close} device={page.state.device} />
 {/if}
+{#each games as [name, game] (name)}
+  {#if game.value}
+    {@const Game = game.value.default}
+    <Game open={open === name} onclose={close} device={page.state.device} />
+  {/if}
+{/each}
