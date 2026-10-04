@@ -503,6 +503,12 @@ function reading(page: Page, via: 'Gamepad API' | 'WebHID') {
   return page.getByRole('heading', { name: `${DUALSENSE}, through ${source}`, exact: true });
 }
 
+/** The chosen pad's name at the stage's head, which takes a keyboard user's focus when the control
+ * they were on goes away. */
+function padName(page: Page) {
+  return page.locator('#stage [data-pad-name] .name');
+}
+
 /** A controller's tab, read through WebHID or not, by the full name in its tooltip. Tabs show
  * only while more than one controller does. */
 function tab(page: Page, name: string, via: 'Gamepad API' | 'WebHID') {
@@ -806,11 +812,11 @@ test('a DualSense read through WebHID shows its presses, its rate and its report
   const polled = reading(page, 'Gamepad API');
   await expect(webhid).toHaveCount(0);
   await hid.report(DUALSENSE, 1, usbReport());
-  await expect(webhid).toBeVisible();
-  await expect(webhid).toBeFocused();
+  await expect(webhid).toBeAttached();
+  await expect(padName(page)).toBeFocused();
   await expect(polled).toHaveCount(0);
   await expect(source(page, 'WebHID')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('#stage [data-pad-name] .about')).not.toContainText('WebHID');
+  await expect(page.locator('#stage [data-pad-name]')).not.toContainText('WebHID');
   await expect(card(page).locator('[data-source]')).toHaveCount(0);
   await expect(page.getByText(`${DUALSENSE} connected through WebHID.`)).toBeAttached();
   await expect(card(page)).toContainText('USB');
@@ -852,13 +858,13 @@ test('a DualSense read through WebHID shows its presses, its rate and its report
   await expect(table.locator('tr')).toHaveCount(4);
 
   // Forgetting it drops the approval, and the same pad's Gamepad API reading is chosen again,
-  // with a keyboard user taken to its heading.
+  // with a keyboard user taken to its name.
   await card(page).getByRole('button', { name: 'Forget in WebHID' }).focus();
   await page.keyboard.press('Enter');
   await expect(webhid).toHaveCount(0);
   await expect(source(page, 'Gamepad API')).toHaveAttribute('aria-pressed', 'true');
-  await expect(polled).toBeVisible();
-  await expect(polled).toBeFocused();
+  await expect(polled).toBeAttached();
+  await expect(padName(page)).toBeFocused();
   expect(await hid.forgotten(DUALSENSE)).toBe(true);
   await expect(page.getByText(`${DUALSENSE} disconnected from WebHID.`)).toBeAttached();
   await expect(card(page).getByRole('button', { name: 'Use WebHID' })).toBeVisible();
@@ -1888,7 +1894,8 @@ test('two pads of one model are linked by a press through both, and Forget goes 
   await card(page).getByRole('button', { name: 'Forget in WebHID' }).focus();
   await page.keyboard.press('Enter');
   await expect(pads).toHaveCount(2);
-  await expect(page.getByRole('heading', { name: /through the Gamepad API$/ })).toBeFocused();
+  await expect(page.getByRole('heading', { name: /through the Gamepad API$/ })).toBeAttached();
+  await expect(padName(page)).toBeFocused();
 });
 
 test('a controller with nothing padbench can read shows its rate and raw reports only', async ({

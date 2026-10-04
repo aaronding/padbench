@@ -68,7 +68,6 @@ test('a pad its ids settle is named by its model, with no question', async ({ pa
     'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)'
   );
   await expect(heading(page).locator('.name')).toHaveText('Sony DualSense');
-  await expect(heading(page).locator('[data-ask]')).toHaveCount(0);
   await openDevice(page);
   await expect(device(page).locator('dd[data-model="sony-dualsense"]')).toHaveText(
     'Sony DualSense'
@@ -81,12 +80,12 @@ test('a copied id says what the pad presents as, and asks which pad it is', asyn
   await fakeGamepads(page);
   // What every XInput pad presents over USB in Chrome on Linux, and GP2040-CE's XInput mode too.
   await connect(page, 'Controller (STANDARD GAMEPAD Vendor: 045e Product: 028e)');
-  await expect(heading(page).locator('[data-ask="which-pad"]')).toHaveText('Which pad is this?');
-  await expect(heading(page).locator('.about')).toContainText(
+  // The stage's heading warns what it presents as, and leaves the question to the Controller tab,
+  // which its name opens.
+  await expect(heading(page).locator('.about')).toHaveText(
     'Presents as Microsoft Xbox 360 Controller'
   );
-
-  // The name opens the Controller tab, which asks.
+  await expect(heading(page)).not.toContainText('Which pad is this?');
   await heading(page).getByRole('button', { name: 'Controller' }).click();
   await expect(device(page).locator('dd[data-presents-as]')).toHaveText(
     'Microsoft Xbox 360 Controller'
@@ -109,7 +108,6 @@ test('a copied id says what the pad presents as, and asks which pad it is', asyn
     'Microsoft Xbox 360 Controller'
   );
   await expect(device(page)).toContainText('Xbox 360 (XInput)');
-  await expect(heading(page).locator('[data-ask]')).toHaveCount(0);
   await expect(heading(page).locator('.name')).toHaveText('Open Stick Community GP2040-CE');
 
   await connect(page, 'Controller (STANDARD GAMEPAD Vendor: 045e Product: 028e)');
@@ -136,7 +134,6 @@ test('"None of these" asks no more, until asked again', async ({ page }) => {
   await openDevice(page);
   await question(page).getByRole('button', { name: 'None of these' }).click();
   await expect(question(page)).toHaveCount(0);
-  await expect(heading(page).locator('[data-ask]')).toHaveCount(0);
   await expect(device(page).locator('dd[data-presents-as]')).toBeVisible();
   await device(page).getByRole('button', { name: 'Which pad is this?' }).click();
   await expect(question(page)).toBeVisible();

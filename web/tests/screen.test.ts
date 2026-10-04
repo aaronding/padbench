@@ -406,10 +406,10 @@ test("from 45em the details panel is docked beside the stage, headed by the pad'
   const stage = (await page.locator('#stage').boundingBox())!;
   expect(box.y).toBe(stage.y);
   expect(stage.x + stage.width).toBeLessThanOrEqual(box.x + 1);
-  // The pad's name heads the stage, with its connection and ids under it, and its tools at the
-  // heading's end, in a small bar no wider than what it holds.
+  // The pad's name heads the stage, with nothing under it that the drawing or What it is says
+  // already, and its tools at the heading's end, in a small bar no wider than what it holds.
   await expect(heading(page).locator('.name')).toHaveText('Sony DualSense');
-  await expect(heading(page).locator('.about')).toHaveText('054c:0ce6');
+  await expect(heading(page).locator('.about')).toHaveCount(0);
   const bar = page.locator('#stage .pad-tools');
   await expect(bar.getByRole('button', { name: 'Light', exact: true })).toBeVisible();
   const name = (await heading(page).boundingBox())!;
