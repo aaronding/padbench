@@ -2947,7 +2947,7 @@ shapes: the DualSense, the DualShock 4 and the Switch Pro Controller (below).
 | **Pad, Xbox labels** | Xbox-style pads, and pads with no known model | Broad grips, offset sticks, a cross d-pad on a round disc, a large guide button at the top with back and start below it and a small `misc1` bar under them; and on every pad, four face buttons, shoulders and analog triggers |
 | **Pad, Nintendo labels** | Switch Pro-style pads | Slim grips, offset sticks, a cross d-pad, − and + at the top with capture below − and home below + |
 | **DualSense** | A pad recognised as a DualSense, or presenting as one by its ids, `054c:0ce6` | The real pad's shape, measured from it: the long grips, flaring out to their widest near their tips, with the wide, nearly flat edge between them; the seams where its shell's parts meet, from beside the light bar down to each grip's tip; L1 and R1 as humps above the top edge, with L2 and R2 behind them as the deeper triggers whose travel the trigger test sets; the large touchpad, narrowing towards the bottom, its top along the body's top edge, in a bezel that holds the light bar along each side and round the lower corners, and the five player lights on its lip; a d-pad of four separate buttons, the face buttons, Create and Options beside the touchpad's top corners with their icons, the speaker grille as a row of five holes over a row of four, the sticks, and a plain PS button between them with Mute as a slim bar under it |
-| **DualShock 4** | A pad recognised as a DualShock 4, or presenting as one by its ids, `054c:05c4` or `054c:09cc` | The real pad's shape: its outline with the shorter grips, L1 and R1 as humps above the top edge with the shorter triggers behind them, the d-pad and the face buttons each in a round well, the face buttons' coloured symbols, the wide flat touchpad, the light bar along the top edge between the shoulders, Share and Options as small buttons beside the touchpad, the speaker grille under it, the sticks, and a plain PS button |
+| **DualShock 4** | A pad recognised as a DualShock 4, or presenting as one by its ids, `054c:05c4` or `054c:09cc` | The real pad's shape, traced from a front photograph of it: the shell rising under L1 and R1, which stand only a little above it, with the shorter triggers behind them; the shorter grips, and the bottom edge bulging under each stick; the d-pad and the face buttons each in a round well, the face buttons' coloured symbols, the wide flat touchpad with the light bar's strip across its top, where the second model shows it, Share and Options upright beside the touchpad, the speaker grille under it, its holes in rows of five, four and three, the sticks, and a plain PS button level with them |
 | **Switch Pro Controller** | A pad recognised as a Switch Pro Controller, or presenting as one by its ids, `057e:2009` | The real pad's shape, traced from a front photograph of it: the wide body with the near-flat top edge, the grips flaring out as they reach down, and the nearly flat edge between them, turning sharply into each grip; L and R as humps above the top edge, with ZL and ZR behind them, which only click and so have no fill; the left stick high on the left and the d-pad, a plain cross, below it and inward; the face buttons high on the right and the right stick below them and inward; − and + near the top, Capture, a square, under −, and Home under + in its ring; the four player lights in a row on the bottom edge between the grips; in outlines, as the DualSense |
 | **Pad, PlayStation labels** | PlayStation-style pads | Grips between the other two's, sticks side by side below, a d-pad of four separate buttons pointing inward, a touchpad narrowing towards the bottom with create and options standing beside it as slim bars leaning with its edges, their icons printed above them, guide between the sticks with mute as a slim bar at their lower edge |
 | **Fight pad** | Pads made for fighting games, such as HORI's Fighting Commander OCTA and Razer's Raion, in each label set | A large d-pad on an octagonal plate where a pad's left stick would be, one stick below it with no click, six face buttons in two rows with R1 and R2 among them, L1 and L2 on the right shoulder, the stick clicks on the left shoulder (L3 in front, R3 behind), the direction in numpad notation, and the family's small buttons and touchpad |
@@ -2988,26 +2988,28 @@ shapes: the DualSense, the DualShock 4 and the Switch Pro Controller (below).
   pad testers draw them: their own parts are what the tester tests, and the PlayStation and Nintendo
   stages are built around their triggers, lights, touchpads, motors and motion (see The stage). Each
   has the real pad's outline and parts. The DualSense's proportions are measured from the pad, and
-  its outline runs through landmarks placed by hand; the Switch Pro Controller's are traced from a
-  front photograph of the pad, whose outline matches its published 152 by 106 mm; and the DualShock
-  4's are drawn by eye until they are measured the same way. Their shoulders and triggers sit behind
-  the body, so only what stands above its top edge shows, as on the pads. A trigger stands behind
-  its shoulder too, so its fill rises from behind the shoulder, in the shoulder's shape, from the
-  shoulder's top to the trigger's: all of the trigger that shows fills from the first pull. They are
-  drawn in the colours every drawing has, the same `--pad-*` tokens, so each follows the mode and
-  the skin as the other drawings do, with no black parts. Only what the pads show of themselves has
-  colours of its own: the light bar, drawn in the colour the light test set (see Light test) with a
-  glow; a lit player light, white with its glow, ringed in the edge colour so it keeps 3:1 against
-  the bezel in every skin and mode; and the DualShock 4's coloured symbols. The lights are drawn
-  unlit, in shades mixed from the shell's, while padbench has set none, since no Sony pad says what
-  its lights show. In their shapes, these three drawings are the exception to the style above and to
-  its rule against imitation below. They are still padbench's own SVG, never copied from another
-  tester's artwork or from Sony's or Nintendo's, and they leave out their makers' logos and
-  wordmarks: the PS button is drawn plain, Share and Options carry no words, and Home carries the
-  house every drawing's guide button carries. A pressed control lights as on every drawing. While
-  the light test counts a DualSense's player lights, a lens over the touchpad's lower half shows the
-  five at four times their size, lit as padbench set them, in a bezel of their own whose point marks
-  the row under the touchpad, and it goes when the count ends (see Light test).
+  its outline runs through landmarks placed by hand; the Switch Pro Controller's and the DualShock
+  4's are traced from front photographs of the pads, each checked by laying the drawing over its
+  photograph, and their outlines match the published sizes: the Switch Pro Controller's 152 by 106
+  mm, L and R included, and the DualShock 4's 162 by 98 mm, its body's, which L1 and R1 stand about
+  3 mm above. Their shoulders and triggers sit behind the body, so only what stands above its top
+  edge shows, as on the pads. A trigger stands behind its shoulder too, so its fill rises from
+  behind the shoulder, in the shoulder's shape, from the shoulder's top to the trigger's: all of the
+  trigger that shows fills from the first pull. They are drawn in the colours every drawing has, the
+  same `--pad-*` tokens, so each follows the mode and the skin as the other drawings do, with no
+  black parts. Only what the pads show of themselves has colours of its own: the light bar, drawn in
+  the colour the light test set (see Light test) with a glow; a lit player light, white with its
+  glow, ringed in the edge colour so it keeps 3:1 against the bezel in every skin and mode; and the
+  DualShock 4's coloured symbols. The lights are drawn unlit, in shades mixed from the shell's,
+  while padbench has set none, since no Sony pad says what its lights show. In their shapes, these
+  three drawings are the exception to the style above and to its rule against imitation below. They
+  are still padbench's own SVG, never copied from another tester's artwork or from Sony's or
+  Nintendo's, and they leave out their makers' logos and wordmarks: the PS button is drawn plain,
+  Share and Options carry no words, and Home carries the house every drawing's guide button carries.
+  A pressed control lights as on every drawing. While the light test counts a DualSense's player
+  lights, a lens over the touchpad's lower half shows the five at four times their size, lit as
+  padbench set them, in a bezel of their own whose point marks the row under the touchpad, and it
+  goes when the count ends (see Light test).
 
   A pad is drawn as one when it is recognised as a DualSense, a DualShock 4 or a Switch Pro
   Controller, or presents as one by its ids, `054c:0ce6`, `054c:05c4` or `054c:09cc`, and
@@ -3760,10 +3762,11 @@ DualSense. See WebHID: opt-in, pad by pad.
       lens on the drawing while their test counts; seen on a DualSense and a DualShock 4 in Chrome
       and the app. A Switch Pro Controller's player lights counted and its Home ring lit, dimmed
       and put out, at protocol 0.9, put back as the pad reported them.
-- [ ] The DualSense and the DualShock 4 drawn as themselves (see Controller drawings), reviewed
-      in light and dark, pressed and at rest, and at phone width, with no Layout in their pad
-      tools; and the PlayStation stage (see The stage), with its trigger columns and light panel
-      at each of the stage's widths, opened by Light and Triggers in the pad tools, for a
+- [ ] The DualSense and the DualShock 4 drawn as themselves (see Controller drawings), the DualShock
+      4 in outlines traced from a front photograph and laid over it, reviewed in light and dark, in
+      High contrast and forced colours, pressed and at rest, and at phone width, with no Layout in
+      their pad tools; and the PlayStation stage (see The stage), with its trigger columns and light
+      panel at each of the stage's widths, opened by Light and Triggers in the pad tools, for a
       DualSense, a DualShock 4's ids and the Tarantula Pro in its PS4 mode, drawn as a DualShock 4
       until it is answered for and as itself, with Layout, after.
 - [ ] The trigger test (see Trigger test): `triggerEffect()` for Sony's effects, checked against
