@@ -2445,8 +2445,8 @@ screen readers, so the bar stays small beside the pad's name.
   WebHID, the prompt also says that a pad the browser does not list can be added through it,
   with "+" (see Top bar).
 - **The chosen pad's name heads the stage:** its model's once recognising it names one (see Model
-  matching), or the name it reports, and under it its connection and ids, marked when WebHID
-  reads it or when it plays from a recording, what a copied id presents it as, and "Which pad is this?" where the model is not
+  matching), or the name it reports, and under it its connection and ids, marked when it plays
+  from a recording, what a copied id presents it as, and "Which pad is this?" where the model is not
   settled. The name opens the pad's Controller tab, at what the pad is. Its tools (see Pad tools)
   are at the heading's end at every width: they are small, and the name gives way to them, its line
   under it wrapping. In All, each drawing has a heading of its own, its number and its name, which
@@ -2757,6 +2757,12 @@ is theirs too, as chatter is counted from every change the other sources read.
 
 ### Details panel
 
+Which source reads a pad is said in one place, the toggle in its tools where there is a choice (see
+Pad tools), and nowhere where there is none, never again under its name, at the panel's head or in
+What it is. The panel shows no name either, since the
+stage's heading names the pad: its own heading, the pad's name, with the source where several read
+pads, is for screen readers alone.
+
 Its tabs, in order, each an icon over its name in small type, as on a phone, so the names fit the
 panel's width in more languages; where the row has no room for them, as a language's long words can
 leave it, the icons alone, each named in its tooltip and for screen readers:
@@ -2765,8 +2771,8 @@ leave it, the icons alone, each named in its tooltip and for screen readers:
   opens it at the top, and the Buttons tile at the buttons.
   - **What it is:** its model, or failing one its maker, where its ids are its own, and its family;
     what it presents as, and in which mode; connection, ids, lights, battery, the colours a Switch
-    Pro Controller stores, in hexadecimal, which a copy may not, and which source reads it, or for a
-    pad played back, which source it was recorded through and from which recording; "Which pad is
+    Pro Controller stores, in hexadecimal, which a copy may not, and for a pad played back, which
+    source it was recorded through and from which recording; "Which pad is
     this?" or "Not this pad?" (see Model matching); its spec sheet, with Load specs (see Spec
     sheets), or "No specs yet · Tell us", which opens Feedback with its controller category ticked;
     and why Vibrate is not in the pad tools, where it cannot run, and why there is no light test yet

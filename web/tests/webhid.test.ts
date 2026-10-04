@@ -800,8 +800,8 @@ test('a DualSense read through WebHID shows its presses, its rate and its report
   await page.keyboard.press('Enter');
   expect(await hid.filters()).toEqual([MODEL]);
 
-  // It is declared on its first report, marked as read through WebHID, and chosen in place of
-  // the Gamepad API's reading.
+  // It is declared on its first report, read through WebHID as its tools' toggle alone says, and
+  // chosen in place of the Gamepad API's reading.
   const webhid = reading(page, 'WebHID');
   const polled = reading(page, 'Gamepad API');
   await expect(webhid).toHaveCount(0);
@@ -809,7 +809,9 @@ test('a DualSense read through WebHID shows its presses, its rate and its report
   await expect(webhid).toBeVisible();
   await expect(webhid).toBeFocused();
   await expect(polled).toHaveCount(0);
-  await expect(page.locator('#stage [data-pad-name] .about')).toContainText('WebHID');
+  await expect(source(page, 'WebHID')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#stage [data-pad-name] .about')).not.toContainText('WebHID');
+  await expect(card(page).locator('[data-source]')).toHaveCount(0);
   await expect(page.getByText(`${DUALSENSE} connected through WebHID.`)).toBeAttached();
   await expect(card(page)).toContainText('USB');
 

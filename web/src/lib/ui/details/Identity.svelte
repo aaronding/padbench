@@ -3,7 +3,8 @@
   and its source say: its model, or failing one its maker, where its ids are its own, and its
   family; what a copied id presents it as, and in which mode; its name, connection, ids, battery,
   what its player lights show, where the pad says, the colours it stores, where it stores them, and
-  which source reads it, or which it was recorded through and from which recording; where Vibrate
+  for a recording, which source it was recorded through and from which file, since the pad's tools
+  say which source reads a live pad; where Vibrate
   cannot run, so the pad tools leave it out, why, and why there is no light test yet, unless it
   plays from a recording, which takes nothing; and "Which pad is this?" where that is not settled.
   Its spec sheet joins it with spec sheets.
@@ -41,12 +42,6 @@
     unknown: m.device_connection_unknown
   };
 
-  const viaText: Record<SourceKind, () => string> = {
-    gamepad: m.via_gamepad,
-    webhid: m.via_webhid,
-    keyboard: m.via_keyboard,
-    engine: m.via_engine
-  };
   const sourceName: Record<SourceKind, () => string> = {
     gamepad: m.source_name_gamepad,
     webhid: m.source_name_webhid,
@@ -168,12 +163,12 @@
       <dt>{m.device_colours()}</dt>
       <dd class="num" data-colours>{colours}</dd>
     {/if}
-    <dt>{m.device_source()}</dt>
-    <dd data-source={info.source}>
-      {info.recording === undefined
-        ? viaText[info.source]()
-        : m.via_recording({ source: sourceName[info.source](), file: info.recording })}
-    </dd>
+    {#if info.recording !== undefined}
+      <dt>{m.device_source()}</dt>
+      <dd data-source={info.source}>
+        {m.via_recording({ source: sourceName[info.source](), file: info.recording })}
+      </dd>
+    {/if}
     <!-- Nothing can be sent to a recording, which is no reason of the pad's. -->
     {#if !info.keyboard && info.recording === undefined}
       {#if vibrate}
