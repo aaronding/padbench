@@ -2748,7 +2748,10 @@ motions until its dialog is open.
 - **On a phone** the dialog is one column, the history straight after what to do, so it stays in
   view while the player plays, and the commands under it by notation, name and Performed.
 - **Its matcher** is the one the input check builds on (see Later), and once the input check
-  exists, the dialog links to it.
+  exists, the dialog links to it. It loads with the dialog, the first time it opens (see
+  Performance); from then on every pad's matcher follows its directions, starting from those it
+  holds then, so a direction held as the dialog opens counts, and an attack held then counts from
+  its next press.
 
 ### The shoot 'em up test
 
@@ -2906,7 +2909,10 @@ Details:
   controller follows automatically through its classes.
 - **No flash of the wrong theme:** a small script in `<head>` applies the saved choice before the
   first paint. It is a small same-origin file, together with the language and host scripts, so the
-  security policy needs no hash for it.
+  security policy needs no hash for it. These scripts close the head, after the security policy's
+  `<meta>`: Chromium looks no further ahead for the page's files until it has applied that tag,
+  so a script before it would hold back every stylesheet and script by a round trip.
+  `tests/head.test.ts` checks the order on every page.
 - **Saved** in local storage, in the app too, because a `<head>` script cannot read a file before
   the first paint. The app draws its own title bar, so the mode needs nothing from the host.
 - **Readable in every skin:** text needs 4.5:1 against what it sits on and other UI 3:1, in each
@@ -3169,6 +3175,38 @@ runs next to games.
   copied each frame under the rest and the stick now; a motion trace draws each pixel column's
   lowest and highest reading, so a pad reporting a thousand times a second costs no more to draw
   than one reporting sixty.
+- **The first paint waits only on the landing.** The scripts and styles the home page names,
+  which its first paint can wait on, are what the website shows before any pad: the top bar, the
+  landing over the empty pad's outline, and with it every controller drawing, which one wrapper
+  draws, the tiles waiting, the notices, the details panel's list of what its tabs show, the
+  status bar, About and Privacy, and the sources, which start in the root layout so no
+  measurement misses its start.
+  The tester's later parts, what only a pad shows (its live drawing, the stick circles, the
+  trigger meters and columns, the trigger test, the light panels, PlayStation's and Nintendo's,
+  the motor test, the pad's name and tools, the 3D pad and the details tabs) and every other dialog but the games, are a chunk of their own with
+  their styles, named by `ui/later-parts.ts`, which `ui/later.svelte.ts` loads:
+  - **once the page has painted,** on the frame after it mounts, or at once in a hidden tab, which
+    draws no frames. So a pad that comes finds them in, and the request is the same for every
+    visitor whatever pads connect: it says nothing about a pad (see Privacy), as loading them when
+    a pad came would;
+  - **only in the browser:** the import is left out of the server's build, since SvelteKit links
+    the styles of whatever the server's build can import into every prerendered page, ahead of
+    its first paint;
+  - **and waited for where needed:** a pad that comes before they are in finds the stage saying it
+    is getting ready, over the empty pad's outline, and a dialog opened then opens as they arrive.
+    Nothing is lost meanwhile, since the sources read and measure from the start. A load that
+    failed goes to the error notice (see Feedback), and the next pad shown or dialog opened tries
+    it again. In the app the chunk is a file inside it, so it is there at once.
+- **Each game loads as it opens.** The games, the motion test and the shoot 'em up test now, and
+  more to come, some of them large or drawn in 3D, are each a chunk of their own: the dialog with
+  its engine, the motion test's matcher (`model/motions.ts`) and the shoot 'em up's game
+  (`model/dodge.ts`), loaded as its dialog first opens and kept from then on. The dialog opens once
+  its chunk is in. The page's own files keep only what a game needs before it opens: which pads
+  can take it, and the motions and attacks (`model/fighting.ts`) the SOCD check and the test's
+  count read. The input layer imports the engines' types alone, and each dialog hands its engine's
+  classes over as it opens (see The motion test). A new game joins the table in
+  `ui/dialogs/Dialogs.svelte`, its import written as the later parts' is, through
+  `ui/on-demand.svelte.ts`, so it stays out of the server's build too.
 - **Budgets:** no long task over 50 ms while testing, and padbench's own work on the main thread,
   its script, style and layout, under 4 ms a frame at 60 fps. A Playwright test in `just verify`
   checks both while a fast pad streams in, as each details tab that draws as it goes is opened and
@@ -3183,6 +3221,11 @@ runs next to games.
   tab asks for every row. It stays a fake rather than a recording, since it streams for as long as
   the test measures and answers the Timing tab's request for every row (see Recordings). The memory targets under Desktop are process
   numbers, measured in the go/no-go checks and again before each release.
+- **Load budget:** what the home page's first paint can wait on, its HTML and the styles and
+  scripts it names, comes to at most 160 KB gzipped, none of it the later parts'. Gzip stands in
+  for the compression Cloudflare chooses, so the number is the same on every machine.
+  `tests/loading.test.ts` checks it against the build, and that the later parts load once the
+  page has painted, before any pad, and that a pad that comes first waits for them.
 
 ## Spec sheets
 
@@ -3360,7 +3403,10 @@ tester never asks for it.
   user asks: feedback and a controller report, each shown in full before it goes, loading specs, and
   the app's update check. Loading specs says nothing about the pad, since every visitor fetches the
   same file (see Spec sheets); nor does `models.json`, which the page fetches from padbench.com as
-  it loads, the same file whatever pads connect (see Model matching). A recording, like a guided
+  it loads, the same file whatever pads connect (see Model matching); nor do the tester's later
+  parts, which it loads once it has painted, whatever pads connect (see Performance), nor a
+  game's files, the same for every visitor, which it loads as the game first opens. A
+  recording, like a guided
   capture, is a file saved on the device only when asked, and opening one reads it in the page:
   neither sends anything (see Recordings). Developer tools show no
   requests to anyone but padbench.com. That covers padbench's own code; the WebView2 runtime the
@@ -3867,6 +3913,9 @@ keeps up with every step, tested locally and not released.
       saying what they will show (see The stage).
 - [x] The budget test (see Performance): no long task over 50 ms, and padbench's own main-thread
       work under 4 ms a frame, while a fast pad streams in with each tab that draws open.
+- [x] The first paint waiting only on the landing (see Performance and Mode and skins): the head's
+      scripts after the security policy, and the tester's later parts loaded once the page has
+      painted, within the load budget.
 - [ ] **With pads in hand,** what the tests check only against fakes: in Chrome on Windows, a
       DualSense rumbled through WebHID over USB and Bluetooth, and a DualShock 4, when one is to
       hand, rumbled through the Gamepad API over Bluetooth after the warning, and still read by
