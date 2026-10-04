@@ -1343,10 +1343,10 @@ a report.
   with "Close recording", which takes its pads away; until then they stay as they ended, to be
   looked at. Opening another closes the one before.
 - **What a recording cannot do:** it takes no writes, so its pads say `none` for every write in
-  their capabilities, and have no Vibrate, Light, Triggers, Motors or switch to the full report; it
-  is never linked to a pad read now, which it shows beside as a pad of its own; and it has no source
-  to choose, no Forget in WebHID, no guided capture, no stream to change and, for the keyboard, no
-  test area or mapping, since nothing is read from it.
+  their capabilities, and have no Vibrate, Light, Triggers or switch to the full report; it is never
+  linked to a pad read now, which it shows beside as a pad of its own; and it has no source to
+  choose, no Forget in WebHID, no guided capture, no stream to change and, for the keyboard, no test
+  area or mapping, since nothing is read from it.
 - **In the tests:** recordings of real pads go in `shared/fixtures/recordings/`, beside the
   captures, since they hold what each part that reads pads saw, the engine's included, so no one
   part owns them; they are read in place: Vitest plays each one through the recorded source, and
@@ -1692,23 +1692,23 @@ which leaves the pad in the same full report. So the engine, which sends nothing
 nobody asked it to write to, sends this. From Linux's hid-nintendo, SDL's Switch driver, Chromium's
 `nintendo_controller.cc` and dekuNukem's Nintendo_Switch_Reverse_Engineering notes:
 
-- **What it writes.** Over USB, first the commands of report 0x80, each answered in report 0x81
-  with its own number: the handshake (0x02), 3 Mbit/s (0x03), the handshake again, which the speed
-  change allows, and no timeout (0x04), which keeps the pad from going back to Bluetooth and is
-  not answered. Linux and SDL send them in this order. Then, on both buses, subcommands in output
-  report 0x01: a count of the reports from 0 to 15, the rumble's eight bytes at rest, the
-  subcommand and its arguments, each answered in input report 0x21. First four reads of the pad's
-  memory (0x10), which change nothing: the sticks' factory calibration at 0x603D (18 bytes) and the
-  user's own at 0x8010 (22), then the motion sensors' factory calibration at 0x6020 (24) and the
-  user's own at 0x8026 (26). Then motion on (0x40 0x01), and the full report (0x03 0x30). Then
-  what only Nintendo's stage needs, after the full report, so that a copy ignoring two of them in
-  a row, which ends the handshake, still sends it: vibration on (0x48 0x01), without which, a
-  source says of Joy-Cons over Bluetooth, the pad ignores rumble, and which Chrome, SDL and Linux
-  all send; two more reads, its colours at 0x6050 (12) and whether it stores them, at 0x601B (1);
-  and last a read of its player lights (0x31), which changes nothing either. No rumble, player
-  lights or Home light until the player asks for them (see The stage). Each report is written at
-  the length the descriptor declares for it, 63 bytes after the id over USB and 48 over Bluetooth,
-  zeros after.
+- **What it writes.** Over USB, first the commands of report 0x80, each answered in report 0x81 with
+  its own number: the handshake (0x02), 3 Mbit/s (0x03), the handshake again, which the speed change
+  allows, and no timeout (0x04), which keeps the pad from going back to Bluetooth and is not
+  answered. Linux and SDL send them in this order. Then, on both buses, subcommands in output report
+  0x01: a count of the reports from 0 to 15, the rumble's eight bytes at rest, the subcommand and
+  its arguments, each answered in input report 0x21. First four reads of the pad's memory (0x10),
+  which change nothing: the sticks' factory calibration at 0x603D (18 bytes) and the user's own at
+  0x8010 (22), then the motion sensors' factory calibration at 0x6020 (24) and the user's own at
+  0x8026 (26). Then motion on (0x40 0x01), and the full report (0x03 0x30). Then what only
+  Nintendo's stage and the Controller tab need, after the full report, so that a copy ignoring two
+  of them in a row, which ends the handshake, still sends it: vibration on (0x48 0x01), without
+  which, a source says of Joy-Cons over Bluetooth, the pad ignores rumble, and which Chrome, SDL and
+  Linux all send; two more reads, its colours at 0x6050 (12) and whether it stores them, at 0x601B
+  (1); and last a read of its player lights (0x31), which changes nothing either. No rumble, player
+  lights or Home light until the player asks for them (see The stage). Each report is written at the
+  length the descriptor declares for it, 63 bytes after the id over USB and 48 over Bluetooth, zeros
+  after.
 - **What it reads.** A stick's calibration is three pairs of 12-bit values: the left stick's reach
   above its centre, its centre and its reach below, and the right's centre, reach below and reach
   above. The user's own is used where its first two bytes, B2 A1, say it is there, otherwise the
@@ -1722,13 +1722,13 @@ nobody asked it to write to, sends this. From Linux's hid-nintendo, SDL's Switch
   axis's coefficient less its origin, and the gyroscope by 936 degrees a second over the same, its
   origin left in, as a Sony pad's bias is, so its drift at rest still shows; in the nominal units,
   and taken as wrong as a Sony pad's calibration is (see Engine messages). Its colours are its
-  body's, its buttons', and its left and right grips', 24 bits each, which Nintendo's stage draws
-  it in (see Controller drawings): its body's and buttons' where 0x601B reads 1 or 2, its grips'
-  too where it reads 2, as GP2040-CE stores; dekuNukem's notes give 1, and that 2 adds the grips,
-  which firmware 5.0 brought, is for the hardware check to confirm on a genuine pad. Its player
-  lights are the reply's first byte, as dekuNukem's notes give it: the lit ones in its low four
-  bits, from player 1, and the flashing ones in its high four. A pad that does not answer has them
-  unread.
+  body's, its buttons', and its left and right grips', 24 bits each, which the Controller tab shows
+  (see Details panel), since a genuine pad stores them and a copy may not: its body's and buttons'
+  where 0x601B reads 1 or 2, its grips' too where it reads 2, as GP2040-CE stores; dekuNukem's notes
+  give 1, and that 2 adds the grips, which firmware 5.0 brought, is for the hardware check to
+  confirm on a genuine pad. Its player lights are the reply's first byte, as dekuNukem's notes give
+  it: the lit ones in its low four bits, from player 1, and the flashing ones in its high four. A
+  pad that does not answer has them unread.
 - **Which reply is whose.** A reply answers a request only by what both a genuine pad and a copy
   keep: report 0x81 with the command's number, for a USB command; report 0x21 naming the
   request's subcommand, for a setting, whether its ACK byte takes it or refuses it; for a read of
@@ -1768,12 +1768,13 @@ nobody asked it to write to, sends this. From Linux's hid-nintendo, SDL's Switch
     left actuator and four for the right (below). It is written again every 50 ms while it lasts,
     as SDL writes it, whose notes say the motors need it to keep running, and the rest bytes are
     written twice to stop it, 50 ms apart.
-  - **The player lights** (0x30), in report 0x01, lit in the low four bits and flashing in the
-    high four, followed by a read of them (0x31), so what the light panel and the drawing show is
-    what the pad reports, not what padbench asked for. A reply that names 0x30, another program
-    setting them, as Chrome's handshake does, has them read again too. **The Home ring** (0x38)
-    takes SDL's four bytes, one cycle held at a brightness from 0 to 15; it has no read, so it
-    shows as padbench set it.
+  - **The player lights** (0x30), in report 0x01, lit in the low four bits and flashing in the high
+    four, followed by a read of them (0x31), so what the light panel and the drawing show is what
+    the pad reports, not what padbench asked for. A reply that names 0x30, another program setting
+    them, as Chrome's handshake does, has them read again too. **The Home ring** (0x38) takes SDL's
+    four bytes, one cycle held at a brightness from 0 to 15. It has no read, so it shows as padbench
+    last left it, put back included, and as unknown before padbench has set it, since another
+    program may have: Chrome's handshake never touches it, and SDL lights it by default.
   - **Spaced:** no write goes sooner than 30 ms after the one before, as SDL spaces its rumble
     and Linux every report, 25 ms apart or more; one asked for meanwhile waits, a newer one of its
     kind in its place.
@@ -1890,10 +1891,11 @@ sets them while the user looks.
   shows the player number (1 to 4), which is the quarter an Xbox 360 pad's ring lights.
 - **What a Switch Pro Controller reports:** its four player lights, which are lit and which flash,
   read as its handshake ends and after every write to them (see Nintendo's handshake). The
-  Controller tab says them in words, "1 lit", and the drawing shows them so, a flashing one
-  blinking where the system allows motion. Over USB the pad shows a flashing light as lit, as
-  dekuNukem's notes say; the read still says it flashes. Where the pad does not answer the read, the
-  tab says it does not report them. Its Home ring has no read, and shows as padbench set it.
+  Controller tab says them in words, "1 lit", and the drawing shows them so, a flashing one blinking
+  where the system allows motion. Over USB the pad shows a flashing light as lit, as dekuNukem's
+  notes say; the read still says it flashes. Where the pad does not answer the read, the tab says it
+  does not report them. Its Home ring has no read, and shows as padbench last left it, and as
+  unknown before.
 - **The test:** a button per light, never automatic. The RGB light steps through red, green, blue
   and white, a second each; a DualSense's player lights count up from one to five as a PS5
   numbers its players, from the middle out: the middle light, the inner pair, the outer pair with
@@ -1911,9 +1913,10 @@ sets them while the user looks.
   is when the pad goes, WebHID stops or the engine exits, as far as the pad still listens.
 - **A Switch Pro Controller's own, on Nintendo's stage:** the light panel there sets each of its
   four player lights on or off, a button for each drawn among the four, and its Home ring Off, Dim
-  or Bright (a brightness of 0, 8 or 15 of 15), each held as the light bar is, and put back as the
-  test puts back: its player lights as the pad reported them before padbench first set them, and
-  its Home ring out, since nothing says how it was.
+  or Bright (a brightness of 0, 8 or 15 of 15), none of them pressed until padbench has set it, each
+  held as the light bar is, and put back as the test puts back: its player lights as the pad
+  reported them before padbench first set them, and its Home ring out, since nothing says how it
+  was.
 - **A DualSense's player lights in mirrored pairs:** its output report has a bit for each of the
   five lights, from the left, and the first DualSense boards light each on its own. From the
   fourth hardware generation, which the pad's feature report 0x20 gives, a bit lights its mirror
@@ -1923,13 +1926,13 @@ sets them while the user looks.
   patterns, among them a PS5's player numbers, which every DualSense shows as written, so the
   drawing matches the pad without reading its generation.
 - **The drawing shows what padbench set:** a DualSense's or a DualShock 4's light bar is drawn in
-  the colour the test or the player last set, with a glow, and a DualSense's player lights in
-  their pattern on the bezel under its touchpad, and both unlit while padbench has set nothing,
-  since the pad never says what they show (see Controller drawings). A DualSense's player lights
-  are too small there to read at a glance, so while their test counts, a lens over the touchpad
-  shows them four times larger, as the player compares them with the pad's. A Switch Pro
-  Controller's player lights are drawn as the pad reports them, and its Home ring as padbench set
-  it.
+  the colour the test or the player last set, with a glow, and a DualSense's player lights in their
+  pattern on the bezel under its touchpad, and both unlit while padbench has set nothing, since the
+  pad never says what they show (see Controller drawings). A DualSense's player lights are too small
+  there to read at a glance, so while their test counts, a lens over the touchpad shows them four
+  times larger, as the player compares them with the pad's. A Switch Pro Controller's player lights
+  are drawn as the pad reports them, and its Home ring as padbench last left it, or as unknown
+  before.
 - **Pads that present as a DualShock 4, a DualSense or a Switch Pro Controller,** such as GameSir's
   Tarantula Pro in its PS4 mode and its G7 Pro 8K in its Switch mode, take the same writes, and
   whether their own lights follow them is up to their firmware. They are offered the test like the
@@ -2057,9 +2060,11 @@ behind the other, and the player feels which one did.
     handshake). In Chrome, the strong drives the left at 141 Hz, at up to 0.9 of its strength, and
     the weak the right at 182 Hz, at up to 0.1, so the right alone is faint there. A pair of
     Joy-Cons takes the strong on the left one and the weak on the right.
-- **A Switch pad's actuators at their own frequencies,** beyond the two Vibrate plays, play in
-  Nintendo's stage's motor test (see The stage), through WebHID and the engine, which set each
-  actuator's frequency and strength.
+- **A Switch pad's actuators at their own frequencies,** beyond the two the vibration test plays,
+  play in Nintendo's stage's motor test (see The stage), which Vibrate opens there in place of the
+  vibration test, through WebHID and the engine, which set each actuator's frequency and strength.
+  Where neither can, as in a browser with no WebHID, Vibrate plays the vibration test there still,
+  through the Gamepad API.
 - **Motors it cannot reach yet,** which the same test plays one at a time once it can:
   - **The Xbox pads' impulse triggers,** a motor in each, in the Xbox stage's test of them (see The
     stage): in the browser through the Gamepad API's `trigger-rumble`, and in the app through the
@@ -2261,26 +2266,28 @@ in place of the motor's, and Vibrate asks again whether it can run: a pad the br
 Vibrate, and the words stay to say why it went.
 
 Then, on the PlayStation stage (see The stage), Light, and Triggers on a pad presenting as a
-DualSense, since a DualShock 4's triggers have no motors; and on Nintendo's stage, Light, and
-Motors, which opens the motor test. Each is a toggle, pressed while its panel shows: Light opens and
-closes the stage's light panel, Triggers the trigger test and Motors the motor test, each of which
-takes the stick circles' place under the drawing, or on a phone opens in one panel under the drawing
-and its trigger columns. They open the stage's own panels rather than a popover over it: the panels
-sit beside what they act on, so the drawing, the meters and the effect stay in view while the player
-presses the pad, and nothing closes when a click lands elsewhere. They show wherever their stage
-does, whatever reads the pad, and stay open from one pad on that stage to the next, for the visit.
-The Gamepad API sets neither the lights, the effects nor the tones, so on a pad it reads they are
-never pressed and open nothing there: each chooses WebHID on the pad, as its segment does, and its
-panel opens once WebHID reads it. Where WebHID reads the pad already, that is at once; otherwise the
-picker opens, or a press is asked for (see WebHID: opt-in, pad by pad), and a cancelled picker
-leaves both as they were. Where the browser has no WebHID, each opens the dialog that says where it
-runs. Choosing the Gamepad API on a pad hides its panels, which show again once WebHID reads it. A
+DualSense, since a DualShock 4's triggers have no motors; and on Nintendo's stage, Light, with
+Vibrate opening the motor test there in place of the vibration test, which plays each actuator as
+that test would and at any frequency besides. Each is a toggle, pressed while its panel shows: Light
+opens and closes the stage's light panel, Triggers the trigger test and Nintendo's Vibrate the motor
+test, each of which takes the stick circles' place under the drawing, or on a phone opens in one
+panel under the drawing and its trigger columns. They open the stage's own panels rather than a
+popover over it: the panels sit beside what they act on, so the drawing, the meters and the effect
+stay in view while the player presses the pad, and nothing closes when a click lands elsewhere. They
+show wherever their stage does, whatever reads the pad, and stay open from one pad on that stage to
+the next, for the visit. The Gamepad API sets neither the lights, the effects nor the tones, so on a
+pad it reads they are never pressed and open nothing there: each chooses WebHID on the pad, as its
+segment does, and its panel opens once WebHID reads it. Where WebHID reads the pad already, that is
+at once; otherwise the picker opens, or a press is asked for (see WebHID: opt-in, pad by pad), and a
+cancelled picker leaves both as they were. Where the browser has no WebHID, Light and Triggers open
+the dialog that says where it runs, and Nintendo's Vibrate plays the vibration test as on any other
+stage. Choosing the Gamepad API on a pad hides its panels, which show again once WebHID reads it. A
 pad on any other stage gets Light once its light test exists (see Light test), and until then its
 Controller tab says why there is none.
 
 On a narrow stage, as on a phone or beside the docked details panel on a small screen, Layout,
-Tests, Vibrate, Light, Triggers and Motors keep only their icons, with their names in their tooltips
-and for screen readers, so the bar stays small beside the pad's name.
+Tests, Vibrate, Light and Triggers keep only their icons, with their names in their tooltips and for
+screen readers, so the bar stays small beside the pad's name.
 
 ### The stage
 
@@ -2410,34 +2417,35 @@ and for screen readers, so the bar stays small beside the pad's name.
   Switch 2 Pro Controller). As on the PlayStation stage, the stage follows what the pad presents as
   and the drawing what it is, so a copy answered for keeps the stage and gets its own drawing and
   Layout back. It keeps what every stage has, and arranges the rest as the PlayStation stage does,
-  with no trigger columns, since ZL and ZR only click, and with Light and Motors in its tools
+  with no trigger columns, since ZL and ZR only click, and with Light and Vibrate in its tools
   opening its panels (see Pad tools):
-  - **On a wide stage,** the drawing, as large as the stage allows, and the stick circles in the row
-    under it, with the light panel between them while Light shows it, or under them where the row
-    has no room for it.
-  - **The motor test,** which Motors opens, takes the stick circles' place: a card under each side
-    for that side's actuator, cut as the stage's cards are, headed Left or Right. Each has its
-    frequency, from 41 to 1253 Hz along the steps the pad takes, and its strength, as sliders that
-    play as they move while its Play is pressed, the tone held until Play is pressed again; and
-    Sweep, which plays its actuator alone from its lowest frequency to its highest in four
-    seconds, at the strength set, the frequency shown as it climbs, then asks whether the player
-    felt it rise, Yes or No, the answer kept for the test details. The other actuator rests while
-    one plays, so each is felt alone. Nothing plays until the player asks, and closing the test,
-    choosing another pad, or hiding or closing the page stops both.
+  - **On a wide stage,** the drawing, as large as the stage allows, though never too short to keep
+    the connection and battery between its grips, and the stick circles in the row under it, with
+    the light panel between them while Light shows it, or under them where the row has no room for
+    it. On a window too short for the drawing and both panels, the stage scrolls.
+  - **The motor test,** which Vibrate opens there, in place of the vibration test, takes the stick
+    circles' place: a card under each side for that side's actuator, cut as the stage's cards are,
+    headed Left or Right. Each has its frequency, from 41 to 1253 Hz along the steps the pad takes,
+    and its strength, as sliders that play as they move while its Play is pressed, the tone held
+    until Play is pressed again; and Sweep, which plays its actuator alone from its lowest frequency
+    to its highest in four seconds, at the strength set, the frequency shown as it climbs, then asks
+    whether the player felt it rise, Yes or No, the answer kept for the test details. The other
+    actuator rests while one plays, so each is felt alone. Nothing plays until the player asks, and
+    closing the test, choosing another pad, or hiding or closing the page stops both.
   - **The light panel,** which Light opens: the four player lights, each a button that lights or
     puts out its light, drawn as the row of four; what the pad reports of them, in words; the Home
-    ring, Off, Dim or Bright; and the light test (see Light test).
-  - **The pad drawn in the colours it stores,** its body, buttons and grips, in the default skin
-    (see Controller drawings), and motion as on the PlayStation stage, in the tiles and the Motion
-    tab.
-  - **On a phone,** Motors opens one motor panel under the drawing, with Left, Right and Both as
+    ring, Off, Dim or Bright, none pressed until padbench has set it, beside a line saying the pad
+    cannot report it; and the light test (see Light test).
+  - **The pad drawn as itself,** in outlines as the DualSense is (see Controller drawings), and
+    motion as on the PlayStation stage, in the tiles and the Motion tab.
+  - **On a phone,** Vibrate opens one motor panel under the drawing, with Left, Right and Both as
     segments, Both playing the two at once, and Light the light panel under that, over the stick
     circles.
   - **What needs a write,** the light panel and the motor test, does not show while the Gamepad API
-    reads the pad, since Light and Motors choose WebHID instead (see Pad tools). Where the source
-    reading the pad cannot set what a panel sets, the panel says so, the motor test once, across
-    the row. In All, and while Compare draws a pad's two readings, such a pad keeps its drawing but
-    has no panels.
+    reads the pad, since Light and Vibrate choose WebHID instead (see Pad tools). Where the source
+    reading the pad cannot set what a panel sets, the panel says so, the motor test once, across the
+    row. In All, and while Compare draws a pad's two readings, such a pad keeps its drawing but has
+    no panels.
 - **Stages share their parts.** Each part of a family's stage is a panel there because the pad has
   what it tests: the trigger columns for triggers worth following through their travel, the light
   panel for lights padbench can set, and a test of what the triggers or the motors can do, in the
@@ -2546,14 +2554,15 @@ leave it, the icons alone, each named in its tooltip and for screen readers:
 - **Controller:** the pad itself, one part under another, in this order. The pad's name on the stage
   opens it at the top, and the Buttons tile at the buttons.
   - **What it is:** its model, or failing one its maker, where its ids are its own, and its family;
-    what it presents as, and in which mode; connection, ids, lights, battery, and which source reads
-    it, or for a pad played back, which source it was recorded through and from which recording;
-    "Which pad is this?" or "Not this pad?" (see Model matching); its spec sheet, with Load
-    specs (see Spec sheets), or "No specs yet · Tell us", which opens Feedback with its controller
-    category ticked; and why Vibrate is not in the pad tools, where it cannot run, and why there is
-    no light test yet (see Pad tools), which a pad played back does not say, since nothing can be
-    sent to a recording. For the keyboard, its test area and key mapping follow (see Keyboard
-    source), unless it plays from a recording.
+    what it presents as, and in which mode; connection, ids, lights, battery, the colours a Switch
+    Pro Controller stores, in hexadecimal, which a copy may not, and which source reads it, or for a
+    pad played back, which source it was recorded through and from which recording; "Which pad is
+    this?" or "Not this pad?" (see Model matching); its spec sheet, with Load specs (see Spec
+    sheets), or "No specs yet · Tell us", which opens Feedback with its controller category ticked;
+    and why Vibrate is not in the pad tools, where it cannot run, and why there is no light test yet
+    (see Pad tools), which a pad played back does not say, since nothing can be sent to a recording.
+    For the keyboard, its test area and key mapping follow (see Keyboard source), unless it plays
+    from a recording.
   - **Buttons:** every control as a small card in a grid as wide as the panel, as many to a row as
     fit, in the screen's order: its label, its presses ("—" until the first, which a screen reader
     hears as "Not seen"), and under them its shortest press, so the grid takes a third to a half of
@@ -2933,7 +2942,7 @@ shapes: the DualSense, the DualShock 4 and the Switch Pro Controller (below).
 | **Pad, Nintendo labels** | Switch Pro-style pads | Slim grips, offset sticks, a cross d-pad, − and + at the top with capture below − and home below + |
 | **DualSense** | A pad recognised as a DualSense, or presenting as one by its ids, `054c:0ce6` | The real pad's shape, measured from it: the long grips, flaring out to their widest near their tips, with the wide, nearly flat edge between them; the seams where its shell's parts meet, from beside the light bar down to each grip's tip; L1 and R1 as humps above the top edge, with L2 and R2 behind them as the deeper triggers whose travel the trigger test sets; the large touchpad, narrowing towards the bottom, its top along the body's top edge, in a bezel that holds the light bar along each side and round the lower corners, and the five player lights on its lip; a d-pad of four separate buttons, the face buttons, Create and Options beside the touchpad's top corners with their icons, the speaker grille as a row of five holes over a row of four, the sticks, and a plain PS button between them with Mute as a slim bar under it |
 | **DualShock 4** | A pad recognised as a DualShock 4, or presenting as one by its ids, `054c:05c4` or `054c:09cc` | The real pad's shape: its outline with the shorter grips, L1 and R1 as humps above the top edge with the shorter triggers behind them, the d-pad and the face buttons each in a round well, the face buttons' coloured symbols, the wide flat touchpad, the light bar along the top edge between the shoulders, Share and Options as small buttons beside the touchpad, the speaker grille under it, the sticks, and a plain PS button |
-| **Switch Pro Controller** | A pad recognised as a Switch Pro Controller, or presenting as one by its ids, `057e:2009` | The real pad's shape, drawn by eye until it is measured: the wide body with the near-flat top edge, the long grips flaring out as they reach down, and the broad curve between them; L and R as humps above the top edge, with ZL and ZR behind them, which only click and so have no fill; the left stick high on the left and the d-pad, a plain cross, below it and inward; the face buttons high on the right and the right stick below them and inward; − and + near the top, Capture, a square, under −, and Home under + in its ring; the four player lights in a row on the bottom edge between the grips; in the colours the pad stores, in the default skin |
+| **Switch Pro Controller** | A pad recognised as a Switch Pro Controller, or presenting as one by its ids, `057e:2009` | The real pad's shape, traced from a front photograph of it: the wide body with the near-flat top edge, the grips flaring out as they reach down, and the nearly flat edge between them, turning sharply into each grip; L and R as humps above the top edge, with ZL and ZR behind them, which only click and so have no fill; the left stick high on the left and the d-pad, a plain cross, below it and inward; the face buttons high on the right and the right stick below them and inward; − and + near the top, Capture, a square, under −, and Home under + in its ring; the four player lights in a row on the bottom edge between the grips; in outlines, as the DualSense |
 | **Pad, PlayStation labels** | PlayStation-style pads | Grips between the other two's, sticks side by side below, a d-pad of four separate buttons pointing inward, a touchpad narrowing towards the bottom with create and options standing beside it as slim bars leaning with its edges, their icons printed above them, guide between the sticks with mute as a slim bar at their lower edge |
 | **Fight pad** | Pads made for fighting games, such as HORI's Fighting Commander OCTA and Razer's Raion, in each label set | A large d-pad on an octagonal plate where a pad's left stick would be, one stick below it with no click, six face buttons in two rows with R1 and R2 among them, L1 and L2 on the right shoulder, the stick clicks on the left shoulder (L3 in front, R3 behind), the direction in numpad notation, and the family's small buttons and touchpad |
 | **Retro six-button pad** | Saturn and Mega Drive-style pads, such as 8BitDo's M30, and other pads with no sticks | A d-pad, six face buttons with X Y Z over A B C, L and R on top, back, start and guide, in a shorter outline with no grips; its own letters in any label set |
@@ -2969,25 +2978,25 @@ shapes: the DualSense, the DualShock 4 and the Switch Pro Controller (below).
   pads that carry a family's labels in a body of their own. The three are one component fed from
   one table (`pads.ts`). Fight pads and the GameCube-style pad keep the middle grips whatever the
   label set.
-- **The DualSense, the DualShock 4 and the Switch Pro Controller are drawn as themselves,** as
-  other pad testers draw them: their own parts are what the tester tests, and the PlayStation and
-  Nintendo stages are built around their triggers, lights, touchpads, motors and motion (see The
-  stage). Each has the real pad's outline and parts. The DualSense's proportions are measured from
-  the pad, and its outline runs through landmarks placed by hand; the DualShock 4's and the Switch
-  Pro Controller's are drawn by eye until they are measured the same way.
-  Their shoulders and triggers sit behind the body, so only what stands above its top edge shows, as
-  on the pads. A trigger stands behind its shoulder too, so its fill rises from behind the shoulder,
-  in the shoulder's shape, from the shoulder's top to the trigger's: all of the trigger that shows
-  fills from the first pull. They are drawn in the colours every drawing has, the same `--pad-*`
-  tokens, so each follows the mode and the skin as the other drawings do, with no black parts, save
-  a Switch Pro Controller in the colours it stores (below). Only what the pads show of themselves
-  has colours of its own: the light bar, drawn in the colour the light test set (see Light test)
-  with a glow; a lit player light, white with its glow, ringed in the edge colour so it keeps 3:1
-  against the bezel in every skin and mode; and the DualShock 4's coloured symbols. The lights are
-  drawn unlit, in shades mixed from the shell's, while padbench has set none, since no Sony pad says
-  what its lights show. In their shapes, these three drawings are the exception to the style above
-  and to its rule against imitation below. They are still padbench's own SVG, never copied from
-  another tester's artwork or from Sony's or Nintendo's, and they leave out their makers' logos and
+- **The DualSense, the DualShock 4 and the Switch Pro Controller are drawn as themselves,** as other
+  pad testers draw them: their own parts are what the tester tests, and the PlayStation and Nintendo
+  stages are built around their triggers, lights, touchpads, motors and motion (see The stage). Each
+  has the real pad's outline and parts. The DualSense's proportions are measured from the pad, and
+  its outline runs through landmarks placed by hand; the Switch Pro Controller's are traced from a
+  front photograph of the pad, whose outline matches its published 152 by 106 mm; and the DualShock
+  4's are drawn by eye until they are measured the same way. Their shoulders and triggers sit behind
+  the body, so only what stands above its top edge shows, as on the pads. A trigger stands behind
+  its shoulder too, so its fill rises from behind the shoulder, in the shoulder's shape, from the
+  shoulder's top to the trigger's: all of the trigger that shows fills from the first pull. They are
+  drawn in the colours every drawing has, the same `--pad-*` tokens, so each follows the mode and
+  the skin as the other drawings do, with no black parts. Only what the pads show of themselves has
+  colours of its own: the light bar, drawn in the colour the light test set (see Light test) with a
+  glow; a lit player light, white with its glow, ringed in the edge colour so it keeps 3:1 against
+  the bezel in every skin and mode; and the DualShock 4's coloured symbols. The lights are drawn
+  unlit, in shades mixed from the shell's, while padbench has set none, since no Sony pad says what
+  its lights show. In their shapes, these three drawings are the exception to the style above and to
+  its rule against imitation below. They are still padbench's own SVG, never copied from another
+  tester's artwork or from Sony's or Nintendo's, and they leave out their makers' logos and
   wordmarks: the PS button is drawn plain, Share and Options carry no words, and Home carries the
   house every drawing's guide button carries. A pressed control lights as on every drawing. While
   the light test counts a DualSense's player lights, a lens over the touchpad's lower half shows the
@@ -3005,16 +3014,15 @@ shapes: the DualSense, the DualShock 4 and the Switch Pro Controller (below).
   until it is drawn otherwise. The two Sony pads are one component fed from one table, as the label
   sets' pads are, and the Switch Pro Controller a component of its own, fed from a table of its own,
   which the Switch 2 Pro Controller joins once padbench reads it.
-- **The Switch Pro Controller in its own colours.** It is the one pad that says how it looks: its
-  body's, its buttons' and its grips' colours, from its memory (see Nintendo's handshake). So in the
-  default skin it is drawn in them, its buttons' labels in black or white, whichever keeps the
-  greater contrast on the colour, and its outline in the edge colour, so a dark pad stands out on a
-  dark page; a pad that stores none, or is read through the Gamepad API, keeps the `--pad-*` tokens,
-  and so does every pad in the High contrast skin and in forced colours. Its player lights are drawn
-  as the pad reports them, lit in their own green with its glow, and a flashing one blinking twice
-  a second where the system allows motion, half lit where it does not; unread, they are drawn
-  unlit. Its Home ring is drawn as padbench set it: unlit, dimly or brightly lit. ZL and ZR only
-  click, so they stand behind L and R with no fill, and light as a button does.
+- **The Switch Pro Controller's lights.** It is drawn in outlines, as the DualSense is, though it
+  stores its body's, buttons' and grips' colours, which the Controller tab shows instead (see
+  Details panel). Its player lights are drawn as the pad reports them, lit in their own green with
+  its glow, and a flashing one blinking twice a second where the system allows motion, half lit
+  where it does not; unread, they are drawn unlit. Its Home ring lights blue, as the pad's does,
+  with its glow: drawn as padbench last left it, unlit, dimly or brightly lit, and before padbench
+  has set it, as unknown, a dashed ring, since the pad cannot report it. In forced colours the four
+  differ by shape: unknown dashed, unlit a thin line, dim a heavier one, bright filled. ZL and ZR
+  only click, so they stand behind L and R with no fill, and light as a button does.
 - **The player chooses the layout,** on the website and in the app alike: the picker is part of
   the shared UI, so both have it. Recognition only proposes a layout, from the model list, and
   from the device type where the engine reports it (see Model matching); the player can always
@@ -3107,13 +3115,12 @@ shapes: the DualSense, the DualShock 4 and the Switch Pro Controller (below).
   grown buttons never touch.
 - **Colours only through the `--pad-*` tokens,** with every other shade mixed from them with
   `color-mix()`, the DualSense's, the DualShock 4's and the Switch Pro Controller's included. Their
-  only seed colours are a lit player light and its glow, Sony's white and Nintendo's green, and the
-  DualShock 4's symbols, deeper in light mode so that each keeps 3:1 on its button; the light bar
-  takes the colour padbench set, and a Switch Pro Controller the colours it stores, in the default
-  skin. In forced-colors mode they
-  all become system colours, and a light shows it is lit by its shape as well: the light bar is a
-  thin line until it is lit and a full bar once it is, and a player light an outline until it is
-  lit and filled once it is.
+  only seed colours are a lit player light and its glow, Sony's white and Nintendo's green, a Switch
+  Pro Controller's lit Home ring and its glow, blue, and the DualShock 4's symbols, deeper in light
+  mode so that each keeps 3:1 on its button; the light bar takes the colour padbench set. In
+  forced-colors mode they all become system colours, and a light shows it is lit by its shape as
+  well: the light bar is a thin line until it is lit and a full bar once it is, and a player light
+  an outline until it is lit and filled once it is.
 - **Outside the accessibility tree** (`aria-hidden`), since the Controller tab's grid of controls
   serves screen readers, and always left to right.
 - **The named controls and label sets** live in `web/src/lib/model/controls.ts`, which the port of
@@ -3676,29 +3683,31 @@ DualSense. See WebHID: opt-in, pad by pad.
       says, all checked against `shared/fixtures/hid/switch-pro-output.json`; and protocol 0.9,
       the device line's `colours`, `playerLights`, `home` and `tones`, the batch's `l`, the
       `light` command's `home` and the `tone` command, through the host and into recordings.
-- [ ] The Switch Pro Controller drawn as itself (see Controller drawings), in the colours it
-      stores, its player lights as it reports them and its Home ring as padbench set it, with no
-      Layout in its pad tools; triggers that only click shown as buttons, with no meter, no bar in
-      the Sticks tab, and their presses timed; and Nintendo's stage (see The stage), with its
-      light panel and motor test at each of the stage's widths, opened by Light and Motors in the
-      pad tools, for a genuine pad, `057e:2009`'s ids and a copy answered for, drawn as itself
-      with Layout after; reviewed in light and dark, in High contrast, pressed and at rest.
+- [ ] The Switch Pro Controller drawn as itself (see Controller drawings), in outlines traced from a
+      front photograph, its player lights as it reports them and its Home ring, blue, as padbench
+      last left it, or unknown before, with no Layout in its pad tools, and the colours it stores in
+      its Controller tab; triggers that only click shown as buttons, with no meter, no bar in the
+      Sticks tab, and their presses timed; and Nintendo's stage (see The stage), with its light
+      panel and motor test at each of the stage's widths, opened by Light and Vibrate in the pad
+      tools, for a genuine pad, `057e:2009`'s ids and a copy answered for, drawn as itself with
+      Layout after; reviewed in light and dark, in High contrast, pressed and at rest.
 - [ ] **With a genuine Switch Pro Controller,** over USB and over Bluetooth, **and the G7 Pro 8K in
       its Switch mode and the GP2040-CE board in its Switch Pro mode,** both `057e:2009` over USB,
       in Chrome through WebHID and in the app: each shaken hands with, its controls, battery and
-      motion as its reports carry them, and its sticks declared with the calibration it answered;
-      a guided capture of each in `shared/fixtures/hid/057e-2009-usb/`, and the genuine pad's over
+      motion as its reports carry them, and its sticks declared with the calibration it answered; a
+      guided capture of each in `shared/fixtures/hid/057e-2009-usb/`, and the genuine pad's over
       Bluetooth in `057e-2009-bluetooth/`, and a recording of each, whose device lines keep that
-      calibration; Compare keeping the Gamepad API's reading beside WebHID's through the
-      handshake, whether Chrome's own handshake ends or starts again every three seconds, and
-      the motion kept on. On each, Vibrate felt in the left grip, then the right, then both; the
-      motor test's tones felt on each side and its Sweep felt to rise; the player lights set from
-      the light panel and the light test, the pad showing them and its read agreeing, flashing
-      after Chrome's handshake included; the Home ring dim, bright and out; what 0x601B and the
-      colours read, the drawing in the pad's own, and whether 2 there brings the grips'; and how
-      long one rumble report buzzes with no refresh after it. A genuine pad's Bluetooth simple
-      report, before any handshake, waits for the copies that cannot send one, checked meanwhile
-      against reports built from the sources.
+      calibration; Compare keeping the Gamepad API's reading beside WebHID's through the handshake,
+      whether Chrome's own handshake ends or starts again every three seconds, and the motion kept
+      on. On each, the motor test, which Vibrate opens there, felt in the left grip, then the right,
+      then both, at the frequency and strength set, and its Sweep felt to rise; the player lights
+      set from the light panel and the light test, the pad showing them and its read agreeing,
+      flashing after Chrome's handshake included; the Home ring dim, bright and out, blue on the
+      drawing as on the pad; what 0x601B and the colours read, as the Controller tab shows them, and
+      whether 2 there brings the grips'; the drawing laid over a photograph of the pad; and how long
+      one rumble report buzzes with no refresh after it. A genuine pad's Bluetooth simple report,
+      before any handshake, waits for the copies that cannot send one, checked meanwhile against
+      reports built from the sources.
 - [ ] The light test (see Light test) and the light panel's own colour, written through WebHID,
       and through the engine's `light` command at protocol 0.8, both checked against the same
       `shared/fixtures/hid/` bytes; put out on every way out; the player lights shown through a

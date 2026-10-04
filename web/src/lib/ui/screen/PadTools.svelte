@@ -3,20 +3,21 @@
   tools): on the website, the source it is read through, "Gamepad API | WebHID", on a pad that has
   the choice (SourceSwitch.svelte), even one with no drawing, so a pad WebHID cannot decode can go
   back; Layout, which opens how it is drawn, its layout and, for a layout that does not print its
-  own letters, the label set (LayoutPicker.svelte), but not for a pad drawn as itself, a
-  DualSense, a DualShock 4 or a Switch Pro Controller; Tests, which opens the tests the pad can
-  take (TestsMenu.svelte), for a pad with a d-pad or a stick; Vibrate, only where it can run,
-  which plays the vibration test, each motor on its own and then both, with the motor playing, or
-  a step the pad did not take, said in words beside it; and on the PlayStation stage, Light, and
-  on a pad presenting as a DualSense, Triggers, toggles that open the stage's light panel and the
-  trigger test, which takes the stick circles' place under the drawing, or on a phone opens in one
-  panel under the trigger columns; and on Nintendo's stage, Light, and Motors, which opens the
-  motor test as Triggers does its. Through the Gamepad API, which sets none of them, they are
-  never pressed: each chooses WebHID on the pad, as its segment does, and opens its panel once it
-  has, or where the browser has no WebHID, opens the dialog that says where it runs. A pad played
-  from a recording takes no writes, so it has none of them, nor Vibrate. Where Vibrate cannot run,
-  the pad's Controller tab says why. All but the source keep only their icons on a narrow stage,
-  and show only for a device with a drawing.
+  own letters, the label set (LayoutPicker.svelte), but not for a pad drawn as itself, a DualSense,
+  a DualShock 4 or a Switch Pro Controller; Tests, which opens the tests the pad can take
+  (TestsMenu.svelte), for a pad with a d-pad or a stick; Vibrate, only where it can run, which plays
+  the vibration test, each motor on its own and then both, with the motor playing, or a step the pad
+  did not take, said in words beside it; and on the PlayStation stage, Light, and on a pad
+  presenting as a DualSense, Triggers, toggles that open the stage's light panel and the trigger
+  test, which takes the stick circles' place under the drawing, or on a phone opens in one panel
+  under the trigger columns. On Nintendo's stage, Light, and Vibrate, which there opens the motor
+  test as Triggers does its, in place of the vibration test, unless no panel can show and WebHID
+  cannot be chosen, where it plays the vibration test still. Through the Gamepad API, which sets
+  none of them, the toggles are never pressed: each chooses WebHID on the pad, as its segment does,
+  and opens its panel once it has, or where the browser has no WebHID, opens the dialog that says
+  where it runs. A pad played from a recording takes no writes, so it has none of them, nor Vibrate.
+  Where Vibrate cannot run, the pad's Controller tab says why. All but the source keep only their
+  icons on a narrow stage, and show only for a device with a drawing.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
@@ -57,7 +58,7 @@
     chosen !== undefined && !screen.all && sourceChoice(chosen.info, controllers)
   );
   /** The PlayStation stage the chosen pad gets, whose panels Light and Triggers open, or
-   * Nintendo's, whose panels Light and Motors open. */
+   * Nintendo's, whose panels Light and Vibrate open. */
   const playstation = $derived(drawing && playstationStage(chosen, screen, controllers));
   const nintendo = $derived(drawing && nintendoStage(chosen, screen, controllers));
   /** Whether those panels can show for the chosen pad: not through the Gamepad API, where Light
@@ -70,10 +71,18 @@
     hid = hasWebHid();
   });
 
-  /** Light or Triggers: opens or closes its panel; or through the Gamepad API, chooses WebHID on
-   * the pad from the click, as its segment does, and opens the panel once it has, which a
-   * cancelled picker leaves as it was; where the browser has no WebHID, the dialog that says where
-   * it runs opens instead. */
+  /** Whether Vibrate opens the motor test, on Nintendo's stage, rather than playing the vibration
+   * test: wherever its panels can show, or WebHID can be chosen for them. Where neither can, as in
+   * a browser with no WebHID, Vibrate plays the vibration test through the Gamepad API, where that
+   * can rumble the pad. */
+  const motorTest = $derived(
+    !!nintendo && chosen !== undefined && !chosen.info.recording && (panels || hid)
+  );
+
+  /** Light, Triggers, or Vibrate on Nintendo's stage: opens or closes its panel; or through the
+   * Gamepad API, chooses WebHID on the pad from the click, as its segment does, and opens the
+   * panel once it has, which a cancelled picker leaves as it was; where the browser has no
+   * WebHID, the dialog that says where it runs opens instead. */
   function toggle(panel: 'lightOpen' | 'triggersOpen' | 'motorsOpen'): void {
     if (!chosen) return;
     if (panels) {
@@ -136,7 +145,23 @@
       <TestsMenu info={drawing.info} />
     {/if}
     {#if drawing && !drawing.info.keyboard}
-      {#if support !== 'none'}
+      {#if motorTest}
+        <!-- On Nintendo's stage, Vibrate opens the motor test, which plays each actuator as the
+             vibration test would, and at any frequency. -->
+        <button
+          type="button"
+          class="tool"
+          aria-pressed={panels && screen.motorsOpen}
+          aria-haspopup={panels || hid ? undefined : 'dialog'}
+          title={m.vibrate()}
+          data-tool="vibrate"
+          onclick={() => toggle('motorsOpen')}
+        >
+          <Icon name="vibrate" /><span class="label bold-width" data-text={m.vibrate()}
+            >{m.vibrate()}</span
+          >
+        </button>
+      {:else if support !== 'none'}
         <button
           type="button"
           class="tool"
@@ -180,21 +205,6 @@
         >
           <Icon name="trigger" /><span class="label bold-width" data-text={m.toolbar_triggers()}
             >{m.toolbar_triggers()}</span
-          >
-        </button>
-      {/if}
-      {#if nintendo}
-        <button
-          type="button"
-          class="tool"
-          aria-pressed={panels && screen.motorsOpen}
-          aria-haspopup={panels || hid ? undefined : 'dialog'}
-          title={m.toolbar_motors()}
-          data-tool="motors"
-          onclick={() => toggle('motorsOpen')}
-        >
-          <Icon name="motors" /><span class="label bold-width" data-text={m.toolbar_motors()}
-            >{m.toolbar_motors()}</span
           >
         </button>
       {/if}

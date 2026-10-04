@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { NONE, type Model } from '$lib/model/models';
-import { labelOn, NINTENDO_PADS, paintOf, ringOf } from './nintendo';
-import { smooth, whole } from './shapes';
+import { NINTENDO_PADS, ringOf } from './nintendo';
+import { mirror, smooth, whole } from './shapes';
 import { DRAWINGS, skinOf } from './skins';
 import { SONY_PADS } from './sony';
 
@@ -63,12 +63,19 @@ const WELL = 46;
 const CROSS = 52;
 const GROWN = 1.4;
 
+/** The face buttons, each the way it sits from their centre: across, or up and down. */
 const FACE: Point[] = [
   [0, -1],
   [-1, 0],
   [1, 0],
   [0, 1]
 ];
+
+/** The drawing's least height on Nintendo's stage, which keeps it 17rem tall, in pixels; and the
+ * line of the connection and battery there, taken as 150 pixels wide, and as tall as its icons
+ * at 12 pixels (PadStatus.svelte). */
+const LEAST = 17 * 16;
+const STATUS = { width: 150, height: 16 };
 
 /** Each round part and the circle it fills: the buttons with their sockets, the sticks' wells, the
  * d-pad's reach, Capture's corners and Home's ring; the small buttons grown, as on a phone. */
@@ -91,7 +98,7 @@ function parts(grow = 1) {
       ...pad.sticks.map((at, i) => ({ name: `stick ${i}`, at, r: WELL })),
       ...FACE.map(([dx, dy], i) => ({
         name: `face ${i}`,
-        at: [face.x + dx * face.spread, face.y + dy * face.spread] as Point,
+        at: [face.x + dx * face.across, face.y + dy * face.down] as Point,
         r: face.r + 3
       })),
       { name: 'd-pad', at: [dpad.x, dpad.y] as Point, r: CROSS * dpad.scale }
@@ -105,9 +112,12 @@ describe('the Switch Pro Controller drawn as itself', () => {
       const [xs, ys] = [curve.map(([x]) => x), curve.map(([, y]) => y)];
       return [Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)];
     };
-    // The DualSense's drawing is measured from the pad, 160 mm wide.
+    // The DualSense's drawing is measured from the pad, 160 mm wide. The published height is
+    // seen from the front, so it takes in L and R where they stand above the top edge.
     const perMm = extent(along(whole(SONY_PADS.dualsense.outline)))[0] / 160;
-    const [width, height] = extent(body).map((units) => units / perMm);
+    const shoulders = along(pad.shoulder.outline);
+    const front = [...body, ...shoulders, ...shoulders.map(mirror)];
+    const [width, height] = extent(front).map((units) => units / perMm);
     expect(Math.abs(width - 152)).toBeLessThan(2);
     expect(Math.abs(height - 106)).toBeLessThan(2);
   });
@@ -164,6 +174,15 @@ describe('the Switch Pro Controller drawn as itself', () => {
     const below = top + pad.status * height - bottomAt(body, 300);
     expect(below).toBeGreaterThan(pad.players.height);
     expect(below).toBeLessThan(20);
+    // Between the grips and clear of the outline, centred and from its top down, with the drawing
+    // at its least, LEAST pixels tall, where a pixel is the most units.
+    const perPx = height / LEAST;
+    const [half, tall] = [(STATUS.width / 2) * perPx, STATUS.height * perPx];
+    const [y0, y1] = [top + pad.status * height, top + pad.status * height + tall];
+    expect(inside([300, (y0 + y1) / 2], body)).toBe(false);
+    for (const [x, y] of body) {
+      expect(Math.abs(x - 300) < half && y > y0 && y < y1, `${x} ${y}`).toBe(false);
+    }
     // And the whole outline in its box, with its shadow under it.
     for (const [x, py] of body) {
       expect(x).toBeGreaterThan(pad.viewBox[0]);
@@ -189,50 +208,19 @@ describe('the Switch Pro Controller drawn as itself', () => {
     expect(inside(outer, body)).toBe(false);
     expect(inside(inner, body)).toBe(false);
     for (const point of pad.grip.slice(1, -1)) expect(inside(point, body)).toBe(true);
-    // What lies under it is drawn down from its inner end, which stays between the grips.
-    for (let y = inner[1]; y <= pad.viewBox[3]; y += 2) {
-      expect(inside([inner[0], y], body), `${y}`).toBe(false);
-    }
+    // Its inner end is between the grips, under the edge between them.
+    expect(inner[1]).toBeGreaterThan(bottomAt(body, 300));
   });
 
-  it('lights its Home ring as padbench set it: unlit, dim from 1 to 8, bright from 9', () => {
+  it('lights its Home ring as padbench last set it, dim from 1 to 8 and bright from 9, and shows it unknown until then', () => {
     expect([undefined, 0, 1, 8, 9, 15].map(ringOf)).toEqual([
-      'off',
+      'unknown',
       'off',
       'dim',
       'dim',
       'bright',
       'bright'
     ]);
-  });
-
-  it('paints the colours a pad stores, with labels in black or white as they read better', () => {
-    expect(labelOn([230, 230, 230])).toBe('black');
-    expect(labelOn([30, 30, 30])).toBe('white');
-    // A pure red reads better in black, a deep blue in white.
-    expect(labelOn([255, 0, 0])).toBe('black');
-    expect(labelOn([0, 0, 200])).toBe('white');
-    expect(paintOf({ body: [50, 50, 50], buttons: [230, 230, 230] })).toEqual({
-      body: 'rgb(50 50 50)',
-      buttons: 'rgb(230 230 230)',
-      label: 'var(--black)',
-      ink: 'var(--white)',
-      grips: undefined
-    });
-    expect(
-      paintOf({
-        body: [240, 240, 240],
-        buttons: [40, 40, 40],
-        grips: [
-          [30, 220, 0],
-          [255, 60, 140]
-        ]
-      })
-    ).toMatchObject({
-      label: 'var(--white)',
-      ink: 'var(--black)',
-      grips: ['rgb(30 220 0)', 'rgb(255 60 140)']
-    });
   });
 
   it('is drawn with Nintendo’s labels', () => {

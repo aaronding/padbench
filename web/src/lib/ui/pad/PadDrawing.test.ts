@@ -1,7 +1,6 @@
 import type { ComponentProps } from 'svelte';
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
-import type { PadColours } from '$lib/input/contract';
 import { LABEL_SETS } from '$lib/model/controls';
 import { LAYOUTS, PADDLES, shownControls } from './layouts';
 import PadDrawing from './PadDrawing.svelte';
@@ -21,11 +20,8 @@ function draw(
 const drawnControls = (svg: string) =>
   [...svg.matchAll(/data-control="([a-z0-9_]+)"/g)].map((match) => match[1]);
 
-/** A pad drawn as itself, in the labels its drawing prints, with the lights and colours given. */
-const skinned = (
-  skin: Skin,
-  shown: Pick<ComponentProps<typeof PadDrawing>, 'lights' | 'colours'> = {}
-) =>
+/** A pad drawn as itself, in the labels its drawing prints, with the lights given. */
+const skinned = (skin: Skin, shown: Pick<ComponentProps<typeof PadDrawing>, 'lights'> = {}) =>
   render(PadDrawing, { props: { layout: 'pad', labels: DRAWINGS[skin].labels, skin, ...shown } })
     .body;
 
@@ -237,11 +233,11 @@ describe('the controller drawings', () => {
     ]);
   });
 
-  it('light a Switch Pro Controller’s Home ring as padbench set it, unlit where it set none', () => {
+  it('light a Switch Pro Controller’s Home ring as padbench last set it, unknown until it has', () => {
     const ring = (home?: number) =>
       skinned('switch-pro', { lights: { home } }).match(/data-ring="([a-z]+)"/)?.[1];
     expect([undefined, 0, 4, 8, 9, 15].map(ring)).toEqual([
-      'off',
+      'unknown',
       'off',
       'dim',
       'dim',
@@ -250,33 +246,11 @@ describe('the controller drawings', () => {
     ]);
   });
 
-  it('paint a Switch Pro Controller in the colours it stores, and no other pad', () => {
-    const colours: PadColours = {
-      body: [50, 50, 50],
-      buttons: [230, 230, 230],
-      grips: [
-        [30, 220, 0],
-        [255, 60, 140]
-      ]
-    };
-    const svg = skinned('switch-pro', { colours });
-    expect(svg).toContain('data-colours=""');
-    for (const paint of [
-      '--stored-body: rgb(50 50 50);',
-      '--stored-buttons: rgb(230 230 230);',
-      '--stored-label: var(--black);',
-      '--stored-ink: var(--white);',
-      '--stored-grip-left: rgb(30 220 0);',
-      '--stored-grip-right: rgb(255 60 140);'
-    ]) {
-      expect(svg).toContain(paint);
-    }
-    // Each grip is a part of its own, to take its colour.
-    expect(svg).toMatch(/class="grip" data-grip="left"/);
-    expect(svg).toMatch(/class="grip" data-grip="right"/);
-    // Without them it keeps the tokens, and a Sony pad never takes them.
-    expect(skinned('switch-pro')).not.toMatch(/data-colours|--stored/);
-    expect(skinned('dualsense', { colours })).not.toMatch(/data-colours|--stored/);
+  it('draw a Switch Pro Controller in outlines, as the DualSense, its grips seams with no fill', () => {
+    const svg = skinned('switch-pro');
+    expect(svg.match(/class="seam"/g)).toHaveLength(2);
+    // No colours of its own on the drawing, and no part painted apart from the body.
+    expect(svg).not.toMatch(/class="(grip|edge)"|data-grip|data-colours|style="[^"]*--stored/);
   });
 
   it('draw a Switch Pro Controller’s motors in its grips as round magnets, as its actuators are', () => {

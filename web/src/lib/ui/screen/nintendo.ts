@@ -1,7 +1,7 @@
 // Nintendo's stage (docs/plan.md, The stage): for a pad that presents as a Switch Pro Controller,
 // the stage lays itself out round what that pad does: the drawing, and under it the stick circles
 // with the light panel between them, or the motor test in the circles' place, which Light and
-// Motors in the pad tools open. Its panels show as the PlayStation stage's do (playstation.ts,
+// Vibrate in the pad tools open. Its panels show as the PlayStation stage's do (playstation.ts,
 // `panelsShow`). Here: which pad gets it.
 
 import { deviceKey, type DeviceInfo } from '$lib/input/contract';

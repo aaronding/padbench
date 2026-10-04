@@ -208,7 +208,7 @@
 
 {#if choose}
   <section class="motor-test card cut" aria-labelledby="{id}-heading" data-motor-test-panel>
-    <h3 id="{id}-heading">{m.toolbar_motors()}</h3>
+    <h3 id="{id}-heading">{m.vibrate()}</h3>
     {#if support === 'none'}
       <PanelSource sets="tones" />
     {:else}

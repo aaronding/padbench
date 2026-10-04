@@ -1,14 +1,15 @@
 <!--
   The light panel on Nintendo's stage (docs/plan.md, The stage, and Light test), which Light in the
   pad tools opens. Where the pad's source can set them: its four player lights, each a button that
-  lights or puts out its light, drawn as the row of four, with what the pad says they show in
-  words, which the buttons follow; its Home ring, Off, Dim or Bright; and the light test, a button
-  per light that counts the player lights up from one to four, as a Switch numbers its players, or
-  lights the Home ring brightly, then dimly, then puts it out, then asks whether the player saw it,
-  and keeps the answer for the test details. Nothing is set until the player asks, and the panel
-  puts back what it set as it closes, which it also does as another pad is chosen: the player
-  lights as the pad said they were, the Home ring out (pad-writes.svelte.ts). Where the source
-  reading the pad cannot set them yet, it says so.
+  lights or puts out its light, drawn as the row of four, with what the pad says they show in words,
+  which the buttons follow; its Home ring, Off, Dim or Bright, none of them pressed until padbench
+  has set it, since the pad cannot report it; and the light test, a button per light that counts the
+  player lights up from one to four, as a Switch numbers its players, or lights the Home ring
+  brightly, then dimly, then puts it out, then asks whether the player saw it, and keeps the answer
+  for the test details. Nothing is set until the player asks, and the panel puts back what it set as
+  it closes, which it also does as another pad is chosen: the player lights as the pad said they
+  were, the Home ring out (pad-writes.svelte.ts). Where the source reading the pad cannot set them
+  yet, it says so.
 -->
 <script lang="ts">
   import { onDestroy } from 'svelte';
@@ -67,7 +68,11 @@
 
   async function test(which: 'players' | 'home'): Promise<void> {
     const mine = ++run;
-    const before = { players: lit, flashing: reported?.flashing ?? 0, home: set.home ?? 0 };
+    const before = {
+      players: lit,
+      flashing: reported?.flashing ?? 0,
+      home: writes.home(info.id) ?? 0
+    };
     testing = which;
     asking = undefined;
     const steps =
@@ -153,7 +158,7 @@
           {#each LEVELS as { level, text } (level)}
             <button
               type="button"
-              aria-pressed={(set.home ?? 0) === level}
+              aria-pressed={writes.home(info.id) === level}
               disabled={testing !== undefined}
               data-home={level}
               onclick={() => setLights({ home: level })}>{text()}</button
@@ -161,6 +166,7 @@
           {/each}
         </span>
       {/if}
+      <span class="reported" data-home-reported>{m.light_home_unreported()}</span>
     </dd>
   </dl>
   {#if players !== 'none' || home !== 'none'}
