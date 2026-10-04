@@ -79,6 +79,9 @@ export class PadWrites {
   #set = $state<Record<DeviceId, PadSet>>({});
   #answers = $state<Record<DeviceId, LightAnswers>>({});
   #sweeps = $state<Record<DeviceId, SweepAnswers>>({});
+  /** The Home ring's brightness padbench last wrote to each pad, put back or not, which the
+   * drawing and the light panel show, since the pad cannot report it. */
+  #home = $state<Record<DeviceId, number>>({});
   /** What each pad said its player lights showed as padbench first set them, which putting them
    * back restores: none for a pad that does not say, whose lights go out. No state, since nothing
    * shows it. */
@@ -119,6 +122,12 @@ export class PadWrites {
   /** What padbench last set on a pad. */
   of(device: DeviceId): PadSet {
     return this.#set[device] ?? {};
+  }
+
+  /** How bright padbench last left a pad's Home ring, from 0 to 15, putting it back included; none
+   * before padbench has written it, when nothing here knows how it is lit. */
+  home(device: DeviceId): number | undefined {
+    return this.#home[device];
   }
 
   answers(device: DeviceId): LightAnswers {
@@ -187,6 +196,7 @@ export class PadWrites {
       this.#before.set(info.id, reported);
     }
     this.#record(info.id, lights);
+    if (lights.home !== undefined) this.#home = { ...this.#home, [info.id]: lights.home };
     this.#send(info.id, 'lights', (writer) => writer.setLights(info.id, lights), true);
   }
 
@@ -234,6 +244,7 @@ export class PadWrites {
     const before = this.#before.get(device);
     this.#before.delete(device);
     this.#forget(device, ['light', 'players', 'flashing', 'home']);
+    if (home !== undefined) this.#home = { ...this.#home, [device]: 0 };
     this.#send(device, 'lights', (writer) =>
       writer.setLights(device, {
         ...(light && { light: [0, 0, 0] as const }),

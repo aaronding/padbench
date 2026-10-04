@@ -31,13 +31,15 @@
     /* What the pads drawn as themselves show of themselves, the only colours of their own their
        drawings keep, which otherwise take the --pad-* tokens as every drawing does (see
        docs/plan.md, Controller drawings): a lit player light and its glow, a DualSense's white
-       and a Switch Pro Controller's green, which its Home ring lights in too, and the colours of
-       the DualShock 4's symbols, deeper in light mode so each keeps 3:1 on its button. The light
-       bar takes the colour padbench set, and a Switch Pro Controller the colours it stores. */
+       and a Switch Pro Controller's green; a Switch Pro Controller's lit Home ring and its glow,
+       blue, as the pad's LED is; and the colours of the DualShock 4's symbols, deeper in light
+       mode so each keeps 3:1 on its button. The light bar takes the colour padbench set. */
     --sony-led: #ffffff;
     --sony-led-glow: #5f9dff;
     --switch-led: #6dff5c;
     --switch-led-glow: #1ed40e;
+    --switch-home: #45a8ff;
+    --switch-home-glow: #1166ff;
     --ps-triangle: light-dark(#127a6a, #3cc4ac);
     --ps-circle: light-dark(#c3302f, #f0605f);
     --ps-cross: light-dark(#2f63c4, #7aa3ea);

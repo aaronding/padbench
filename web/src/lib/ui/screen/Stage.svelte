@@ -1,23 +1,23 @@
 <!--
-  The stage (docs/plan.md, The stage): headed by the chosen controller's name, with its pad tools
-  at the heading's end; its drawing, as large as the stage allows, with a stick circle on each
-  side for a pad with sticks, the trigger meters beside the triggers, and the connection and
-  battery below the pad; the three tiles under it; and notices over its foot, one at a time. A pad
-  that presents as a DualSense or a DualShock 4 gets the PlayStation stage: a trigger column on
-  each side of the drawing in place of the meters on it, or lying under it where they do not fit,
-  as on a phone, and the stick circles in a row under the drawing with the light panel between
-  them, or under them where the row has no room, which Light in the pad tools opens. Triggers
-  opens the trigger test in the circles' place, a card under each side, or on a phone in one panel
-  under the columns; where the stage is too short even so, it scrolls. A pad that presents as a
-  Switch Pro Controller gets Nintendo's stage: no trigger columns, since ZL and ZR only click, and
-  the circles' row under the drawing with Nintendo's light panel between them, which Light opens,
-  or the motor test in their place, a card under each side, or on a phone one panel under the
-  drawing, which Motors opens. All draws every controller at once instead, each under a heading of
-  its own that chooses it, and the stage has none. With no controller, it says what to do over an
-  empty pad's outline: to connect one, and on the website what padbench is too (Landing.svelte),
-  with the tiles saying what they will show, and where WebHID reads, that "+" adds a controller
-  the browser does not list. On a phone it is the Overview, which scrolls; with the details open
-  there, only the heading and the drawing stay.
+  The stage (docs/plan.md, The stage): headed by the chosen controller's name, with its pad tools at
+  the heading's end; its drawing, as large as the stage allows, with a stick circle on each side for
+  a pad with sticks, the trigger meters beside the triggers, and the connection and battery below
+  the pad; the three tiles under it; and notices over its foot, one at a time. A pad that presents
+  as a DualSense or a DualShock 4 gets the PlayStation stage: a trigger column on each side of the
+  drawing in place of the meters on it, or lying under it where they do not fit, as on a phone, and
+  the stick circles in a row under the drawing with the light panel between them, or under them
+  where the row has no room, which Light in the pad tools opens. Triggers opens the trigger test in
+  the circles' place, a card under each side, or on a phone in one panel under the columns; where
+  the stage is too short even so, it scrolls. A pad that presents as a Switch Pro Controller gets
+  Nintendo's stage: no trigger columns, since ZL and ZR only click, and the circles' row under the
+  drawing with Nintendo's light panel between them, which Light opens, or the motor test in their
+  place, a card under each side, or on a phone one panel under the drawing, which Vibrate opens
+  there. All draws every controller at once instead, each under a heading of its own that chooses
+  it, and the stage has none. With no controller, it says what to do over an empty pad's outline: to
+  connect one, and on the website what padbench is too (Landing.svelte), with the tiles saying what
+  they will show, and where WebHID reads, that "+" adds a controller the browser does not list. On a
+  phone it is the Overview, which scrolls; with the details open there, only the heading and the
+  drawing stay.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
@@ -94,7 +94,7 @@
   const noted = $derived(
     testing && chosen !== undefined && writes.support(chosen.info, 'triggers') === 'none'
   );
-  /** Whether Motors shows the motor test on Nintendo's stage; whether it takes the stick circles'
+  /** Whether Vibrate shows the motor test on Nintendo's stage; whether it takes the stick circles'
    * place, as on a stage wider than a phone's; and whether it is one note there, where the source
    * reading the pad cannot play tones yet. */
   const motorTest = $derived(nintendo !== undefined && panels && screen.motorsOpen);
@@ -112,12 +112,14 @@
     return writes.playing?.device === c.info.id ? writes.playing.side : undefined;
   }
 
-  /** The lights a pad's drawing shows: what padbench set, and the player lights as the pad says
-   * they are, where its source reads them, unlit until it has. */
+  /** The lights a pad's drawing shows: what padbench set; the player lights as the pad says they
+   * are, where its source reads them, unlit until it has; and the Home ring as padbench last left
+   * it, which no pad reports. */
   function lightsOf(c: Controller) {
     const set = writes.of(c.info.id);
     if (!c.info.playerLights) return set;
-    return { ...set, players: c.playerLights?.lit, flashing: c.playerLights?.flashing };
+    const { lit: players, flashing } = c.playerLights ?? {};
+    return { ...set, players, flashing, home: writes.home(c.info.id) };
   }
 
   /** The triggers' labels, as their columns name them: by the pad's labels. */
@@ -365,7 +367,6 @@
               labels={drawn.labels}
               skin={drawn.skin}
               lights={lightsOf(controller)}
-              colours={controller.info.colours}
             />
           {/if}
         </figure>
@@ -392,7 +393,6 @@
               labels={drawn.labels}
               skin={drawn.skin}
               lights={lightsOf(reading)}
-              colours={reading.info.colours}
               motors={motorsOf(reading)}
             />
           </figure>
@@ -408,7 +408,6 @@
               labels={drawn.labels}
               skin={drawn.skin}
               lights={lightsOf(chosen)}
-              colours={chosen.info.colours}
               lens={writes.counting === chosen.info.id}
               motors={motorsOf(chosen)}
             />
@@ -508,7 +507,7 @@
           {/key}
         </div>
       {/if}
-      <!-- The stick circles, with Nintendo's light panel between them, or while Motors shows the
+      <!-- The stick circles, with Nintendo's light panel between them, or while Vibrate shows the
            motor test on a stage wider than a phone's, a card for each actuator in their place, or
            one note across the row where the source cannot play tones yet, as on the PlayStation
            stage. -->
@@ -521,7 +520,7 @@
       >
         {#if motorNoted}
           <section class="note cut" role="group" aria-labelledby="motor-note" data-motor-note>
-            <h3 id="motor-note">{m.toolbar_motors()}</h3>
+            <h3 id="motor-note">{m.vibrate()}</h3>
             <PanelSource sets="tones" />
           </section>
         {:else if motoring}

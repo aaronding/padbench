@@ -14,7 +14,7 @@
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { normalizeAxis, type DeviceInfo, type PadColours } from '$lib/input/contract';
+  import { normalizeAxis, type DeviceInfo } from '$lib/input/contract';
   import type { Controller } from '$lib/input/controllers.svelte';
   import type { LabelSet } from '$lib/model/controls';
   import { numpad } from '$lib/model/notation';
@@ -30,7 +30,6 @@
     labels,
     skin,
     lights,
-    colours,
     lens = false,
     motors
   }: {
@@ -40,16 +39,14 @@
     skin?: Skin;
     /** The lights a pad drawn as itself shows: the light bar and player lights padbench set on a
      * Sony pad; a Switch Pro Controller's player lights as it reports them, lit and flashing, and
-     * its Home ring's brightness, from 0 to 15, as padbench set it. */
+     * its Home ring's brightness, from 0 to 15, as padbench last set it, which is unknown until
+     * then. */
     lights?: {
       light?: readonly [number, number, number];
       players?: number;
       flashing?: number;
       home?: number;
     };
-    /** The colours a Switch Pro Controller stores of itself, which its drawing takes in the
-     * default skin. */
-    colours?: PadColours;
     /** Whether the light test is counting the player lights, which it then shows magnified. */
     lens?: boolean;
     /** The motors the vibration test is playing, or `still` between its steps, which the drawing
@@ -370,7 +367,7 @@
 </script>
 
 <div class="live-pad" bind:this={root}>
-  <PadDrawing {layout} {labels} {paddles} {skin} {lights} {colours} {lens} {motors} />
+  <PadDrawing {layout} {labels} {paddles} {skin} {lights} {lens} {motors} />
 </div>
 
 <style>

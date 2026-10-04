@@ -1977,19 +1977,18 @@ test('a Switch Pro Controller is shaken hands with, then read with its motion an
   await expect(page.locator('.stage .live-pad [data-control="right_trigger"]')).toHaveClass(
     /pressed/
   );
-  // What its player lights show, as it said.
+  // What its player lights show, as it said, and the colours it stores, grips' included.
   await expect(card(page).locator('[data-player-lights]')).toHaveText('1 lit');
-  // Vibrate plays its left actuator through HD rumble, on both bands at 160 and 320 Hz, 0.8 of
-  // the most, the right at rest.
-  const before = (await hid.sent(PRO)).length;
-  await page.locator('.pad-tools [data-vibrate]').click();
-  await expect
-    .poll(async () =>
-      (await hid.sent(PRO))
-        .slice(before)
-        .some(([id, data]) => id === 0x10 && data.slice(1, 9).join() === '0,181,64,109,0,1,64,64')
-    )
-    .toBe(true);
+  await expect(card(page).locator('[data-colours]')).toHaveText(
+    'Body #323232, buttons #e6e6e6, grips #1e1e1e and #282828'
+  );
+  // On Nintendo's stage, Vibrate opens the motor test, whose writes the tests below check, in
+  // place of the vibration test.
+  await expect(page.locator('.pad-tools [data-vibrate]')).toHaveCount(0);
+  await expect(page.locator('.pad-tools [data-tool="vibrate"]')).toHaveAttribute(
+    'aria-pressed',
+    'false'
+  );
 
   await openTab(page, 'Debug');
   const pad = card(page);
@@ -2041,6 +2040,11 @@ test("Nintendo's stage sets a Switch Pro Controller's player lights and Home rin
   await tools.getByRole('button', { name: 'Light', exact: true }).click();
   const panel = page.locator('[data-light-panel="switch-pro"]');
   await expect(panel.locator('[data-reported]')).toHaveText('The pad says: 1 lit');
+  // The pad cannot say how its Home ring is lit, so none of its settings is pressed, and the
+  // drawing shows the ring as unknown, until padbench has set it.
+  await expect(panel.locator('[data-home-reported]')).toHaveText('The pad cannot report it');
+  await expect(panel.locator('[data-home][aria-pressed="true"]')).toHaveCount(0);
+  await expect(drawing.locator('[data-ring]')).toHaveAttribute('data-ring', 'unknown');
 
   // The third player light, beside the first as the pad says it is, then read back.
   const before = (await hid.sent(PRO)).length;
@@ -2061,6 +2065,7 @@ test("Nintendo's stage sets a Switch Pro Controller's player lights and Home rin
     'aria-pressed',
     'true'
   );
+  await expect(drawing.locator('[data-ring]')).toHaveAttribute('data-ring', 'dim');
 
   // Closing the panel puts the player lights back as the pad said they were, and the Home ring
   // out.
@@ -2070,6 +2075,8 @@ test("Nintendo's stage sets a Switch Pro Controller's player lights and Home rin
     .poll(() => subcommands(hid, close))
     .toEqual(['30 01 00 00 00', '38 01 00 00 00', '31 00 00 00 00']);
   await expect(drawing.locator('[data-player="2"]')).not.toHaveClass(/\bon\b/);
+  // padbench put the Home ring out, so it knows it is out.
+  await expect(drawing.locator('[data-ring]')).toHaveAttribute('data-ring', 'off');
 });
 
 test("Nintendo's motor test plays a tone on one actuator, the other resting, and stops it", async ({
@@ -2080,7 +2087,7 @@ test("Nintendo's motor test plays a tone on one actuator, the other resting, and
   const hid = await proThroughWebHid(page);
   await page
     .locator('#stage .pad-tools')
-    .getByRole('button', { name: 'Motors', exact: true })
+    .getByRole('button', { name: 'Vibrate', exact: true })
     .click();
   // A card for each actuator in the stick circles' place.
   const left = page.locator('[data-motor-card="left"]');
@@ -2113,7 +2120,7 @@ test("on a phone, Nintendo's motor test is one panel, whose Both plays the two a
   const hid = await proThroughWebHid(page);
   await page
     .locator('#stage .pad-tools')
-    .getByRole('button', { name: 'Motors', exact: true })
+    .getByRole('button', { name: 'Vibrate', exact: true })
     .click();
   // One panel under the drawing, the stick circles kept under it.
   const panel = page.locator('[data-motor-test-panel]');

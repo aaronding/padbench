@@ -9,14 +9,13 @@
   import Stick from './Stick.svelte';
 
   // A Switch Pro Controller, drawn as itself from its entry in NINTENDO_PADS: the real pad's
-  // outline and parts, in the colours every drawing has, or in the default skin in the colours
-  // the pad stores, which PadDrawing paints its body, buttons and grips in. Its controls carry
-  // data-control as every drawing's do. Its triggers and shoulders are drawn first, behind the
-  // body, so only what stands above its top edge shows, as on the pad; ZL and ZR only click, so
-  // they have no fill, and light as a button does. Its player lights are drawn as the pad reports
-  // them, each lit (`on`) or flashing, and unlit until it has said; its Home ring as padbench set
-  // it, unlit, dim or bright, since nothing reads it back. Its motors show in its grips while
-  // Vibrate tests them (Motors.svelte).
+  // outline and parts, drawn as the DualSense is, in the colours every drawing has. Its controls
+  // carry data-control as every drawing's do. Its triggers and shoulders are drawn first, behind
+  // the body, so only what stands above its top edge shows, as on the pad; ZL and ZR only click,
+  // so they have no fill, and light as a button does. Its player lights are drawn as the pad
+  // reports them, each lit (`on`) or flashing, and unlit until it has said; its Home ring as
+  // padbench last set it, unlit, dim or bright, and unknown until then, since the pad cannot
+  // report it. Its motors show in its grips while Vibrate tests them (Motors.svelte).
   let {
     skin,
     players = 0,
@@ -32,15 +31,10 @@
   const body = $derived(smooth(whole(pad.outline)));
 
   /** The two of each part, right as the table gives it and left mirrored, with their controls,
-   * and each grip: its seam, and all that lies under it, which the body clips: from the seam's
-   * inner end down to the box's foot, out to the box's side, and up to the seam's outer end. */
+   * and each grip's seam, which runs beyond the outline and is clipped by the body. */
   const sides = $derived(
     (['left', 'right'] as const).map((side) => {
       const flip = (points: Half) => (side === 'left' ? points.map(mirror) : points);
-      const grip = flip(pad.grip);
-      const seam = smooth(grip, false);
-      const [[, outer], [inner]] = [grip[0], grip.at(-1)!];
-      const [edge, foot] = [side === 'left' ? 0 : 600, pad.viewBox[1] + pad.viewBox[3]];
       return {
         side,
         trigger: {
@@ -53,7 +47,7 @@
           d: smooth(flip(pad.shoulder.outline)),
           label: flip([pad.shoulder.label])[0]
         },
-        grip: { seam, under: `${seam} L ${inner} ${foot} L ${edge} ${foot} L ${edge} ${outer} Z` }
+        seam: smooth(flip(pad.grip), false)
       };
     })
   );
@@ -67,6 +61,8 @@
       .map((r) => `M ${r} 0 A ${r} ${r} 0 1 1 ${-r} 0 A ${r} ${r} 0 1 1 ${r} 0 Z`)
       .join(' ');
 
+  /** Each face button, and which way it sits from their centre: across, by `across`, or up and
+   * down, by `down`. */
   const FACE = [
     ['north', 0, -1],
     ['west', -1, 0],
@@ -97,16 +93,14 @@
 <path class="shadow" d={body} transform="translate(0 7)" />
 <path class="body" d={body} />
 
-<!-- The grips, in the colours the pad stores for them, and the seams where they meet the face,
-     inside the outline, which is drawn again over their edges. -->
+<!-- The seams where the grips meet the face, with no fill of their own, as a DualSense's grips
+     have none, clipped to the outline. -->
 <clipPath id="{clip}-body"><path d={body} /></clipPath>
 <g clip-path="url(#{clip}-body)">
-  {#each sides as { side, grip } (side)}
-    <path class="grip" data-grip={side} d={grip.under} />
-    <path class="seam" d={grip.seam} />
+  {#each sides as { side, seam } (side)}
+    <path class="seam" d={seam} />
   {/each}
 </g>
-<path class="edge" d={body} />
 
 <Motors x={pad.motor.x} y={pad.motor.y} coil />
 
@@ -152,7 +146,8 @@
   </g>
 </g>
 
-<!-- Home in its ring, which grows with it at small sizes, and lights as padbench set it. -->
+<!-- Home in its ring, which grows with it at small sizes, and lights as padbench last set it, or
+     shows it unknown. -->
 <g
   class="control round small"
   data-control="guide"
@@ -175,8 +170,8 @@
 {#each FACE as [control, dx, dy] (control)}
   <Round
     {control}
-    x={pad.face.x + dx * pad.face.spread}
-    y={pad.face.y + dy * pad.face.spread}
+    x={pad.face.x + dx * pad.face.across}
+    y={pad.face.y + dy * pad.face.down}
     r={pad.face.r}
     label={label(control)}
   />

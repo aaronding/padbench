@@ -248,16 +248,22 @@ describe('PadWrites, the switch to the full report', () => {
     const { source, asked } = fakeWebHid();
     const writes = new PadWrites(source);
     const info = pad();
+    // The pad cannot report its Home ring: nothing here knows how it is lit before padbench sets
+    // it.
+    expect(writes.home(info.id)).toBeUndefined();
     // What the pad said as padbench first set them, and not after.
     writes.setLights(info, { players: 0b0011 }, { lit: 0b0001, flashing: 0b1000 });
     asked[0].answer(true);
     await settle();
     writes.setLights(info, { players: 0b0111, home: 8 }, { lit: 0b0011, flashing: 0 });
+    expect(writes.home(info.id)).toBe(8);
     asked[1].answer(true);
     await settle();
     writes.putBackLights(info.id);
     expect(asked.at(-1)?.what).toEqual({ players: 0b0001, flashing: 0b1000, home: 0 });
     expect(writes.of(info.id)).toEqual({});
+    // Put back, the Home ring is known to be out.
+    expect(writes.home(info.id)).toBe(0);
     asked.at(-1)!.answer(true);
     await settle();
     // A pad that does not say has them put out, as a Sony pad's are.

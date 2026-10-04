@@ -152,7 +152,7 @@ export class Screen {
    * where the Gamepad API does not read the pad (see playstation.ts, panelsShow). */
   lightOpen = $state(false);
   triggersOpen = $state(false);
-  /** Whether Nintendo's stage shows its motor test, as Motors in the pad tools sets it, as
+  /** Whether Nintendo's stage shows its motor test, as Vibrate in the pad tools sets it there, as
    * Triggers sets the trigger test's (see nintendo.ts). */
   motorsOpen = $state(false);
   /** The controller the latest rumble did not take on, from Vibrate or the Bluetooth Sony

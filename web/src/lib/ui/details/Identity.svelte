@@ -1,16 +1,15 @@
 <!--
-  What the pad is, at the top of the Controller tab (docs/plan.md, Details panel), as recognising
-  it and its source say: its model, or failing one its maker, where its ids are its own, and its
+  What the pad is, at the top of the Controller tab (docs/plan.md, Details panel), as recognising it
+  and its source say: its model, or failing one its maker, where its ids are its own, and its
   family; what a copied id presents it as, and in which mode; its name, connection, ids, battery,
-  what its player lights show, where the pad says, and which source reads it, or which it was
-  recorded through and from which recording; where
-  Vibrate cannot run, so the pad tools leave it out, why, and why there is no light test yet,
-  unless it plays from a recording, which takes nothing; and "Which pad is this?" where that is
-  not settled. Its spec sheet
-  joins it with spec sheets.
+  what its player lights show, where the pad says, the colours it stores, where it stores them, and
+  which source reads it, or which it was recorded through and from which recording; where Vibrate
+  cannot run, so the pad tools leave it out, why, and why there is no light test yet, unless it
+  plays from a recording, which takes nothing; and "Which pad is this?" where that is not settled.
+  Its spec sheet joins it with spec sheets.
 -->
 <script lang="ts">
-  import type { Bus, SourceKind } from '$lib/input/contract';
+  import type { Bus, Rgb, SourceKind } from '$lib/input/contract';
   import { getControllers, type Controller } from '$lib/input/controllers.svelte';
   import { getEngine } from '$lib/input/engine';
   import { getGamepad } from '$lib/input/gamepad';
@@ -89,6 +88,18 @@
   const lights = $derived(
     info.playerLights && lightsText(controller.playerLights, info.playerLights.count, getLocale())
   );
+  /** The colours the pad stores of itself, as a Switch Pro Controller does, in hexadecimal: its
+   * body's and buttons', and its grips' where it stores them too. A genuine pad stores them, which
+   * a copy may not. */
+  const colours = $derived.by(() => {
+    const stored = info.colours;
+    if (!stored) return undefined;
+    const hex = (rgb: Rgb) => `#${rgb.map((c) => c.toString(16).padStart(2, '0')).join('')}`;
+    const [body, buttons] = [hex(stored.body), hex(stored.buttons)];
+    return stored.grips
+      ? m.colours_four({ body, buttons, left: hex(stored.grips[0]), right: hex(stored.grips[1]) })
+      : m.colours_two({ body, buttons });
+  });
   /** Why there is no light test: it comes with the writes that set a pad's lights, which the
    * Gamepad API has none of. A pad on the PlayStation or Nintendo stage has Light in its pad tools
    * instead, which chooses WebHID on a pad the Gamepad API reads (PadTools.svelte). */
@@ -143,6 +154,10 @@
     {#if lights}
       <dt>{m.device_player_lights()}</dt>
       <dd data-player-lights>{lights}</dd>
+    {/if}
+    {#if colours}
+      <dt>{m.device_colours()}</dt>
+      <dd class="num" data-colours>{colours}</dd>
     {/if}
     <dt>{m.device_source()}</dt>
     <dd data-source={info.source}>

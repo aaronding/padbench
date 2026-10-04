@@ -2,8 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 
 // The Switch Pro Controller drawn as itself, and Nintendo's stage it and every pad presenting as
 // one get (docs/plan.md, Controller drawings, The stage and Pad tools), through the Gamepad API:
-// no Layout, ZL and ZR as buttons with no meter, Light and Motors in its tools, never pressed
-// there, which sets neither. What Light and Motors open is in webhid.test.ts.
+// no Layout, ZL and ZR as buttons with no meter, Light and Vibrate in its tools, never pressed
+// there, which sets neither. What Light and Vibrate open is in webhid.test.ts.
 
 interface FakePads {
   /** Plugs in a standard pad at `slot`, named `id` as `Gamepad.id` names it. */
@@ -60,7 +60,7 @@ const tools = (page: Page) => page.locator('#stage .pad-tools');
 const tool = (page: Page, name: string) => tools(page).getByRole('button', { name, exact: true });
 const drawing = (page: Page) => page.locator('#stage .pad-drawing');
 
-test('a Switch Pro Controller is drawn as itself, with no Layout, and Light and Motors in its tools', async ({
+test('a Switch Pro Controller is drawn as itself, with no Layout, and Light and Vibrate in its tools', async ({
   page
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -72,9 +72,9 @@ test('a Switch Pro Controller is drawn as itself, with no Layout, and Light and 
   await expect(page.locator('#stage [data-meter]')).toHaveCount(0);
   await page.evaluate(() => (window as unknown as Fakes).fakePads.pull(6, 1));
   await expect(drawing(page).locator('[data-control="left_trigger"]')).toHaveClass(/pressed/);
-  // Through the Gamepad API, which sets neither, Light and Motors are not pressed, and no panel
+  // Through the Gamepad API, which sets neither, Light and Vibrate are not pressed, and no panel
   // shows: the stick circles keep their row.
-  for (const name of ['Light', 'Motors']) {
+  for (const name of ['Light', 'Vibrate']) {
     await expect(tool(page, name)).toHaveAttribute('aria-pressed', 'false');
   }
   await expect(page.locator('[data-light-panel], [data-motor-card]')).toHaveCount(0);
@@ -103,7 +103,7 @@ test("a pad presenting as a Switch Pro Controller keeps Nintendo's stage when an
   await page.locator('[data-question="which-pad"] button[data-model="gamesir-g7-pro-8k"]').click();
   await expect(drawing(page)).not.toHaveAttribute('data-skin');
   await expect(tool(page, 'Layout')).toBeVisible();
-  await expect(tool(page, 'Motors')).toBeVisible();
+  await expect(tool(page, 'Vibrate')).toBeVisible();
 });
 
 test('a Switch Pro Controller fits a phone, with its tools as icons', async ({ page }) => {
@@ -115,5 +115,5 @@ test('a Switch Pro Controller fits a phone, with its tools as icons', async ({ p
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth
   );
   expect(overflow).toBeLessThanOrEqual(0);
-  await expect(tool(page, 'Motors')).toBeVisible();
+  await expect(tool(page, 'Vibrate')).toBeVisible();
 });
