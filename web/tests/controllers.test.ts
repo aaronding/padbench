@@ -1277,7 +1277,7 @@ test('Light and Triggers on a DualSense the engine cannot set yet say so, the tr
   }
 });
 
-test('Light and Triggers set a DualSense the engine reads through the engine, and put back what they set', async ({
+test('Light and Triggers set a DualSense the engine reads through the engine, and put back what they can', async ({
   page
 }) => {
   const declared = hidDevice();
@@ -1305,11 +1305,12 @@ test('Light and Triggers set a DualSense the engine reads through the engine, an
   await panel.getByRole('button', { name: 'Inner player lights' }).click();
   await expect.poll(since(2)).toEqual([{ type: 'light', req, id: 1, players: 14 }]);
   await expect(page.locator('#stage .live-pad [data-player="1"]')).toHaveClass(/\bon\b/);
-  // Closing the panel puts both out.
+  // Closing the panel sends nothing: the pad keeps what was set, which it never said how it was
+  // before.
   await tool('Light').click();
-  await expect
-    .poll(since(3))
-    .toEqual([{ type: 'light', req, id: 1, light: [0, 0, 0], players: 0 }]);
+  await expect(page.locator('[data-light-panel]')).toHaveCount(0);
+  await page.waitForTimeout(200);
+  expect(await writes()).toHaveLength(3);
 
   // An effect on L2, then R2 the same as L2, one command, then both off as the test closes.
   await tool('Triggers').click();
@@ -1318,17 +1319,17 @@ test('Light and Triggers set a DualSense the engine reads through the engine, an
   await l2.getByLabel('Effect').selectOption('feedback');
   const feedback = expect.stringMatching(/^21f803[0-9a-f]{16}$/);
   await expect
-    .poll(since(4))
+    .poll(since(3))
     .toEqual([{ type: 'trigger', req, id: 1, side: 'left', effect: feedback }]);
   await r2.getByLabel('Same as L2').check();
   await expect
-    .poll(since(5))
+    .poll(since(4))
     .toEqual([{ type: 'trigger', req, id: 1, side: 'both', effect: feedback }]);
-  const [left, both] = (await writes()).slice(4);
+  const [left, both] = (await writes()).slice(3);
   expect(both.effect).toBe(left.effect);
   await tool('Triggers').click();
   await expect
-    .poll(since(6))
+    .poll(since(5))
     .toEqual([{ type: 'trigger', req, id: 1, side: 'both', effect: '0500000000000000000000' }]);
 });
 

@@ -507,12 +507,12 @@ public sealed class EngineSession(
     /// <summary>
     /// Sets a device's light bar, its player lights, with those that flash, its Home ring, or
     /// several, and acks once the report that sets them is handed to the pad's writer, or, on a
-    /// pad with a link, once its link has them; they stay until set again, and the engine puts them
-    /// back as it stops. A device the engine does not have is acked as invalid, as a stream
-    /// command's is; one whose caps do not say the engine can set what the command sets, one that
-    /// declares fewer player lights than the command names, one that declares none and is asked to
-    /// flash them, or one whose lights could not be set, is acked as invalid after a log line
-    /// saying why.
+    /// pad with a link, once its link has them; they stay until set again, and as the engine stops
+    /// it puts back only player lights the pad said how they were. A device the engine does not
+    /// have is acked as invalid, as a stream command's is; one whose caps do not say the engine can
+    /// set what the command sets, one that declares fewer player lights than the command names, one
+    /// that declares none and is asked to flash them, or one whose lights could not be set, is
+    /// acked as invalid after a log line saying why.
     /// </summary>
     private void SetLights(LightCommand command)
     {

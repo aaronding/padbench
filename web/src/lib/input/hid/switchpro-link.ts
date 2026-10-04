@@ -276,11 +276,13 @@ export class SwitchProLink implements PadLink {
   #asked: { actuators: boolean; players?: number; home?: number } = { actuators: false };
   #readPlayers = false;
   #motionOn = false;
-  /** The player lights and the Home ring as last asked, and the player lights as the pad said they
-   * were before they were first set. */
+  /** The player lights as last asked, and as the pad said they were before they were first set. */
   #playersSet: number | undefined;
-  #homeSet: number | undefined;
   #before: PlayerLightsState | undefined;
+  /** The player lights padbench last wrote, which every read after the handshake carries: a
+   * genuine pad reads none, but a GP2040-CE board in its Switch Pro mode takes a read's byte as its
+   * lights and answers with it, so it keeps what padbench set. */
+  #written = 0;
 
   done = false;
   sticks: readonly AxisRange[] | undefined;
@@ -343,22 +345,18 @@ export class SwitchProLink implements PadLink {
   }
 
   setHome(brightness: number): void {
-    const level = Math.min(15, Math.max(0, Math.round(brightness)));
-    this.#homeSet = level;
-    this.#asked.home = level;
+    this.#asked.home = Math.min(15, Math.max(0, Math.round(brightness)));
   }
 
   putBack(): void {
     if (this.#playing) this.rumble(0, 0);
-    if (this.#playersSet !== undefined) {
-      const before = this.#before ?? { lit: 0, flashing: 0 };
+    const before = this.#before;
+    if (this.#playersSet !== undefined && before) {
       if (this.#playersSet !== (before.lit | (before.flashing << 4))) {
         this.setPlayerLights(before.lit, before.flashing);
       }
-      this.#playersSet = undefined;
     }
-    if (this.#homeSet) this.setHome(0);
-    this.#homeSet = undefined;
+    this.#playersSet = undefined;
   }
 
   /** The handshake's next step at `t`, or nothing once it has ended. */
@@ -426,6 +424,7 @@ export class SwitchProLink implements PadLink {
       const lights = asked.players;
       asked.players = undefined;
       this.#readPlayers = true;
+      this.#written = lights;
       return this.#subcommand(t, SET_PLAYERS, [lights], 'players');
     }
     if (asked.home !== undefined) {
@@ -436,7 +435,7 @@ export class SwitchProLink implements PadLink {
     }
     if (this.#readPlayers) {
       this.#readPlayers = false;
-      return this.#subcommand(t, PLAYERS, []);
+      return this.#subcommand(t, PLAYERS, [this.#written]);
     }
     if (this.#motionOn) {
       this.#motionOn = false;

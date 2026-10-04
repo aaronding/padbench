@@ -351,7 +351,7 @@
       }
     },
     {
-      "about": "The player lights set and read back, the Home ring dimmed, then both put back: the player lights as the pad said they were before, and the Home ring out.",
+      "about": "The player lights set and read back and the Home ring dimmed, then put back: the player lights as the pad said they were before, and the Home ring kept as set, since nothing says how it was.",
       "asks": [
         {
           "t": 1000000,
@@ -381,7 +381,7 @@
         ],
         [
           1060000,
-          "010c000140400001404031"
+          "010c00014040000140403103"
         ],
         [
           1200000,
@@ -389,11 +389,7 @@
         ],
         [
           1230000,
-          "010e00014040000140403801"
-        ],
-        [
-          1260000,
-          "010f000140400001404031"
+          "010e000140400001404031"
         ]
       ],
       "playerLights": {
@@ -438,7 +434,7 @@
         ],
         [
           1060000,
-          "010c00c94072008bc06231"
+          "010c00c94072008bc0623181"
         ],
         [
           1110000,

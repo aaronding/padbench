@@ -104,11 +104,12 @@
       await new Promise((resolve) => setTimeout(resolve, STEP_MS));
     }
     if (run !== mine) return;
-    // Back as the player had it, or out.
-    writes.setLights(
-      info,
-      which === 'light' ? { light: before.light ?? [0, 0, 0] } : { players: before.players ?? 0 }
-    );
+    // Back as the player had it; where they had set nothing, as the test's last step left it, since
+    // the pad never said what it showed before.
+    if (which === 'light' && before.light) writes.setLights(info, { light: before.light });
+    if (which === 'players' && before.players !== undefined) {
+      writes.setLights(info, { players: before.players });
+    }
     running(undefined);
     asking = which;
   }

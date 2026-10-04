@@ -444,7 +444,7 @@ export class HidReader {
    * Sets a pad's light bar, red, green and blue from 0 to 255, its player lights, a bit each from
    * the left, with those that flash on a pad that flashes them, and its Home ring, a brightness
    * from 0 to 15, each where given and the pad has it, and resolves with whether the pad took
-   * them. They stay as set until set again, and the reader puts them back when it lets the pad go.
+   * them. They stay as set until set again, the reader letting the pad go included.
    */
   setLights(id: DeviceId, lights: Lights): Promise<boolean> {
     const pad = this.#byId(id);
@@ -642,8 +642,9 @@ export class HidReader {
     void this.#write(pad, ['motors']);
   }
 
-  /** Stops a pad's motors, sets its triggers off and puts its lights out, where padbench set
-   * them, as the reader lets it go; a pad with a link has its link put back what it set. */
+  /** Stops a pad's motors and sets its triggers off, where padbench set them, as the reader lets
+   * it go; a pad with a link has its link put back what it set. Lights stay as padbench left them,
+   * since no Sony pad says what they showed before (docs/plan.md, Light test). */
   #putBack(pad: Pad): void {
     if (pad.link) {
       clearTimeout(pad.rumbleStop);
@@ -655,14 +656,6 @@ export class HidReader {
     this.#stopRumble(pad);
     const parts: OutputPart[] = [];
     const { output } = pad;
-    if (output.light) {
-      output.light = [0, 0, 0];
-      parts.push('light');
-    }
-    if (output.players) {
-      output.players = 0;
-      parts.push('players');
-    }
     for (const side of ['left', 'right'] as const) {
       if (!output[side] || output[side][0] === TRIGGER_OFF[0]) continue;
       output[side] = TRIGGER_OFF;

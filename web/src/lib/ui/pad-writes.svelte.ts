@@ -7,13 +7,16 @@
 // its subcommands; the Gamepad API cannot. With them, the switch of a Bluetooth Sony pad to its
 // full report, which the pad's Controller tab offers through WebHID, and how it went.
 //
-// Everything set is put back as the player leaves it: a panel puts back what it set as it closes,
-// which it also does as another pad is chosen, and the page puts back every pad's as it is hidden
-// or closed, as far as a closing page can still write. The WebHID reader puts back the rest as it
-// lets a pad go. A setting that changes faster than the pad takes it, as a colour picker's or a
-// slider's does, is written as the write before it ends, the latest only. Player lights a pad
-// reports, as a Switch Pro Controller's, go back to what it said they were before they were first
-// set; every other light goes out.
+// What was set is put back as the player leaves it, where padbench knows how it was: a panel puts
+// back what it set as it closes, which it also does as another pad is chosen, and the page puts
+// back every pad's as it is hidden or closed, as far as a closing page can still write. The WebHID
+// reader puts back the rest as it lets a pad go. A setting that changes faster than the pad takes
+// it, as a colour picker's or a slider's does, is written as the write before it ends, the latest
+// only. Trigger effects go off. Player lights a pad reports, as a Switch Pro Controller's, go back
+// to what it said they were before they were first set. Every other light stays as padbench left
+// it, and is still shown so, since no pad says what it showed before: putting it out would leave
+// the pad dark where it was lit. Coming back to the page or the pad sets nothing again until the
+// player does.
 
 import { createContext } from 'svelte';
 import type { DeviceId, DeviceInfo, PlayerLightsState, WriteSupport } from '$lib/input/contract';
@@ -79,12 +82,12 @@ export class PadWrites {
   #set = $state<Record<DeviceId, PadSet>>({});
   #answers = $state<Record<DeviceId, LightAnswers>>({});
   #sweeps = $state<Record<DeviceId, SweepAnswers>>({});
-  /** The Home ring's brightness padbench last wrote to each pad, put back or not, which the
-   * drawing and the light panel show, since the pad cannot report it. */
+  /** The Home ring's brightness padbench last wrote to each pad, which the drawing and the light
+   * panel show, since the pad cannot report it. */
   #home = $state<Record<DeviceId, number>>({});
   /** What each pad said its player lights showed as padbench first set them, which putting them
-   * back restores: none for a pad that does not say, whose lights go out. No state, since nothing
-   * shows it. */
+   * back restores: none for a pad that does not say, whose lights stay as padbench left them. No
+   * state, since nothing shows it. */
   // eslint-disable-next-line svelte/prefer-svelte-reactivity
   readonly #before = new Map<DeviceId, PlayerLightsState | undefined>();
   /** The tone a pad plays, which its drawing shows in its grips. */
@@ -236,21 +239,18 @@ export class PadWrites {
     this.#send(info.id, 'triggers', (writer) => writer.setTriggers(info.id, effects), true);
   }
 
-  /** Puts out the light bar and the Home ring padbench set on a pad, and puts its player lights
-   * back as the pad said they were, or out. */
+  /** Puts a pad's player lights back as the pad said they were before padbench first set them,
+   * where it says; every other light padbench set stays, and so does what padbench keeps of it. */
   putBackLights(device: DeviceId): void {
-    const { light, players, home } = this.of(device);
-    if (!light && players === undefined && home === undefined) return;
+    const { players } = this.of(device);
     const before = this.#before.get(device);
+    if (players === undefined || !before) return;
     this.#before.delete(device);
-    this.#forget(device, ['light', 'players', 'flashing', 'home']);
-    if (home !== undefined) this.#home = { ...this.#home, [device]: 0 };
+    this.#forget(device, ['players', 'flashing']);
     this.#send(device, 'lights', (writer) =>
       writer.setLights(device, {
-        ...(light && { light: [0, 0, 0] as const }),
-        ...(players !== undefined && { players: before?.lit ?? 0 }),
-        ...(players !== undefined && before?.flashing && { flashing: before.flashing }),
-        ...(home !== undefined && { home: 0 })
+        players: before.lit,
+        ...(before.flashing && { flashing: before.flashing })
       })
     );
   }
@@ -265,8 +265,8 @@ export class PadWrites {
     this.#send(device, 'triggers', (writer) => writer.setTriggers(device, off));
   }
 
-  /** Puts back everything padbench set on every pad, as the page is hidden or closed, and stops
-   * the tone playing. */
+  /** Puts back what padbench can on every pad, as the page is hidden or closed, and stops the tone
+   * playing. */
   putBackAll(): void {
     for (const device of Object.keys(this.#set)) {
       this.putBackLights(device);

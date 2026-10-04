@@ -625,10 +625,10 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
                 out failure);
         }
 
-        /// <summary>Puts out the lights and sets off the triggers the engine set, through the
-        /// writer, which writes it before it closes; a pad with a link has its link put back what
-        /// it set, whose writes go out as the link is driven, or as the engine exits. A pad gone,
-        /// its writer closed with it, has nothing left to put back.</summary>
+        /// <summary>Sets off the triggers the engine set, through the writer, which writes it before
+        /// it closes, and leaves the lights as the engine set them; a pad with a link has its link
+        /// put back what it set, whose writes go out as the link is driven, or as the engine exits.
+        /// A pad gone, its writer closed with it, has nothing left to put back.</summary>
         public void PutBack()
         {
             if (_stopping)
@@ -717,7 +717,7 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
             device.Dispose();
 
             // The writer first writes the last report it was handed, such as a rumble's stop, or
-            // the lights put out.
+            // the triggers set off.
             _writer?.Dispose();
         }
 
@@ -819,8 +819,8 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
             _asked.Set();
         }
 
-        /// <summary>Asks for the lights the engine set to go out and the triggers it set to go
-        /// off (see <see cref="OutputWrites.PutBack"/>).</summary>
+        /// <summary>Asks for the triggers the engine set to go off (see
+        /// <see cref="OutputWrites.PutBack"/>).</summary>
         public void PutBack()
         {
             _writes?.PutBack();

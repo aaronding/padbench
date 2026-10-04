@@ -194,8 +194,8 @@ export class EngineSource implements InputSource {
   /**
    * Sets a device's light bar, red, green and blue from 0 to 255, its player lights, a bit each
    * from the left, with those that flash on a pad that flashes them, and its Home ring, a
-   * brightness from 0 to 15, each where given, until set again; the engine puts them back before
-   * it exits. Resolves as `rumble` does, and switches a pad as WebHID's `setLights` does.
+   * brightness from 0 to 15, each where given, until set again, the engine exiting included.
+   * Resolves as `rumble` does, and switches a pad as WebHID's `setLights` does.
    */
   setLights(device: DeviceId, lights: Lights): Promise<boolean> {
     const id = this.#idOf(device);

@@ -133,7 +133,7 @@
       "report": "31301000040000000000000000000000000000000000000000000000000000000000000000000000000000000000000080ff000000000000000000000000000000000000000000000000439f1957"
     },
     {
-      "about": "Over Bluetooth, the pad's sixteenth report: both put out, as when padbench lets it go.",
+      "about": "Over Bluetooth, the pad's sixteenth report: the light bar and every player light put out.",
       "bus": "bluetooth",
       "sequence": 15,
       "light": [0, 0, 0],

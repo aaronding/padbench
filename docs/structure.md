@@ -226,7 +226,7 @@ engine/
                             and the paced writes after it (SwitchProLink.cs), and the HD rumble its
                             actuators take (SwitchProRumble.cs); what an output report is given and
                             which parts it sets (Output.cs), and the writes waiting for a pad, with
-                            what puts its lights and triggers back (OutputWrites.cs); and HidPad,
+                            what turns its trigger effects off (OutputWrites.cs); and HidPad,
                             which turns a pad's raw reports into its input, touch, motion, battery
                             and player lights included, and hands a Switch Pro Controller's to its
                             link; how the session reaches a pad's motors, lights and triggers, the

@@ -52,37 +52,32 @@ public sealed class OutputWritesTests
         CollectionAssert.AreEqual(new[] { OutputParts.Light }, dualShock4.Take(out _).ToArray());
     }
 
-    /// <summary>Only what the engine set is put back: the lights out, the triggers off.</summary>
+    /// <summary>Only what the engine set is put back, the triggers off; the lights stay as set,
+    /// since no Sony pad says what they showed before.</summary>
     [TestMethod]
-    public void PutsBackOnlyWhatWasSet()
+    public void PutsBackOnlyTheTriggersItSet()
     {
         var writes = new OutputWrites(DualSense.Model.Output!);
         writes.PutBack();
         Assert.IsEmpty(writes.Take(out _));
 
-        writes.Want(OutputParts.Light | OutputParts.Right, state =>
+        writes.Want(OutputParts.Light | OutputParts.Players | OutputParts.Right, state =>
         {
             state.Light = (9, 9, 9);
+            state.Players = 4;
             state.Right = Feedback;
         });
         _ = writes.Take(out _);
         writes.PutBack();
-        CollectionAssert.AreEqual(new[] { OutputParts.Light | OutputParts.Right }, writes.Take(out OutputState state).ToArray());
-        Assert.AreEqual(((byte)0, (byte)0, (byte)0), state.Light);
+        CollectionAssert.AreEqual(new[] { OutputParts.Right }, writes.Take(out OutputState state).ToArray());
+        Assert.AreEqual(((byte)9, (byte)9, (byte)9), state.Light);
+        Assert.AreEqual((byte)4, state.Players);
         CollectionAssert.AreEqual(TriggerEffect.Off.ToArray(), state.Right);
-        Assert.IsNull(state.Players);
         Assert.IsNull(state.Left);
 
-        // Out and off already: nothing more to put back, the light bar aside, which may have
-        // been set to black.
-        writes.Want(OutputParts.Players | OutputParts.Left, state =>
-        {
-            state.Players = 0;
-            state.Left = TriggerEffect.Off.ToArray();
-        });
-        _ = writes.Take(out _);
+        // Off already: nothing more to put back.
         writes.PutBack();
-        CollectionAssert.AreEqual(new[] { OutputParts.Light }, writes.Take(out _).ToArray());
+        Assert.IsEmpty(writes.Take(out _));
     }
 
     /// <summary>The reports a DualSense's writes give, written by its model, are the fixture's: the
