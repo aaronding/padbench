@@ -54,6 +54,9 @@ async function connect(page: Page, id: string): Promise<void> {
   await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
   await expect(page.locator('.screen')).toHaveAttribute('data-models', 'read');
   await page.evaluate((id) => (window as unknown as Fakes).fakePads.connect(0, id), id);
+  // A pad is drawn once the tester's later parts are in, which the page loads once it has painted
+  // (docs/plan.md, Performance); until then the stage keeps the empty pad's outline.
+  await expect(page.locator('#stage [data-empty-pad]')).toHaveCount(0);
 }
 
 const tools = (page: Page) => page.locator('#stage .pad-tools');

@@ -29,7 +29,7 @@
   import LabelledMessage from '../LabelledMessage.svelte';
   import { LABEL_MARK } from '../control-glyph';
   import Icon from '../Icon.svelte';
-  import Pad3D from '../Pad3D.svelte';
+  import { laterParts } from '../later.svelte';
   import { getScreen, type Part, type Tab } from './screen-state.svelte';
 
   /** The chosen controller; with none, the tiles wait, each with a dash, or where `about` is set,
@@ -41,6 +41,8 @@
   const controllers = getControllers();
   const screen = getScreen();
   const webhid = getWebHid();
+  /** The 3D pad comes with what only a pad shows, which a controller here has already loaded. */
+  const parts = $derived(laterParts());
 
   const whole = new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 0 });
   const degrees = new Intl.NumberFormat(getLocale(), {
@@ -199,7 +201,9 @@
       {@render title('motion', m.tile_motion())}
       {#if motion.kind === 'read'}
         <div class="turned">
-          <Pad3D {controller} labels={drawn.labels} />
+          {#if parts}
+            <parts.Pad3D {controller} labels={drawn.labels} />
+          {/if}
           <!-- What the drawing shows, for screen readers alone, which it says nothing to. -->
           <dl class="angles visually-hidden">
             <dt>{m.motion_pitch()}</dt>
