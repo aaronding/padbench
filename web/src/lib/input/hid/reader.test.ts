@@ -921,17 +921,11 @@ describe('HidReader', () => {
       const stopped = reader.stop();
       await waitInSteps(200);
       await stopped;
-      // The rumble's rest, the player lights back as the pad said they were before, the Home ring
-      // out, and the read that follows the player lights.
-      expect(sentSince(pad, before)).toEqual([
-        `10 ${pad.sent[before][1][0]}`,
-        '01 30',
-        '01 38',
-        '01 31'
-      ]);
+      // The rumble's rest, the player lights back as the pad said they were before, and the read
+      // that follows them; the Home ring, which no pad reports, stays lit.
+      expect(sentSince(pad, before)).toEqual([`10 ${pad.sent[before][1][0]}`, '01 30', '01 31']);
       expect(toHex(new DataView(pad.sent[before][1].buffer, 1, 8))).toBe('0001404000014040');
       expect(pad.sent[before + 1][1][10]).toBe(0x02);
-      expect([...pad.sent[before + 2][1].subarray(10, 14)]).toEqual([0x01, 0x00, 0x00, 0x00]);
       expect(pad.opened).toBe(false);
     });
 
@@ -1347,7 +1341,7 @@ describe('HidReader, lights and triggers', () => {
     expect(pad.sent).toHaveLength(1);
   });
 
-  it('puts the lights out and the triggers off when it lets the pad go', async () => {
+  it('sets the triggers off when it lets the pad go, and leaves the lights as set', async () => {
     const pad = dualSenseUsb();
     const reader = await started(pad);
     pad.report(0x01, body(), 1000);
@@ -1357,11 +1351,20 @@ describe('HidReader, lights and triggers', () => {
     await reader.stop();
     const [[, back]] = pad.sent;
     expect(pad.sent).toHaveLength(1);
-    // Both triggers off, and the light bar and player lights out.
-    expect([back[0], back[1]]).toEqual([0x0c, 0x14]);
+    // Both triggers off, and nothing of the lights, which no Sony pad says how it showed before.
+    expect([back[0], back[1]]).toEqual([0x0c, 0]);
     expect([back[10], back[21]]).toEqual([0x05, 0x05]);
-    expect([back[43], ...back.subarray(44, 47)]).toEqual([0, 0, 0, 0]);
     expect(pad.opened).toBe(false);
+  });
+
+  it('writes nothing as it lets a pad go whose lights alone it set', async () => {
+    const pad = dualSenseBluetooth();
+    const reader = await started(pad);
+    pad.report(0x01, new Uint8Array([128, 128, 128, 128, 0x08, 0, 0, 0, 0]), 1000);
+    await reader.setLights('webhid:0', { light: [10, 20, 30], players: 0b00100 });
+    pad.sent.length = 0;
+    await reader.stop();
+    expect(pad.sent).toEqual([]);
   });
 
   it('sends a DualShock 4 its motors and its light bar together once both are set', async () => {

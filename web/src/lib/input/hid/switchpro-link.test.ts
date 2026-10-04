@@ -327,6 +327,18 @@ describe('what the link writes after the handshake', () => {
     expect(played.link.playerLights).toEqual(play.playerLights);
   });
 
+  it('carries the lights it wrote in the read after, which a GP2040-CE board answers with', () => {
+    const link = shaken();
+    link.setPlayerLights(3, 0);
+    expect(writesAt(link, 1_000_000)).toEqual(['010a00014040000140403003']);
+    expect(writesAt(link, 1_030_000)).toEqual(['010b00014040000140403103']);
+    // Such a board takes a read's byte as its lights and answers with it.
+    const reply = new Uint8Array(63);
+    reply.set([0xb0, 0x31, 0x03], 12);
+    link.take(1_040_000, 0x21, new DataView(reply.buffer));
+    expect(link.playerLights).toEqual({ lit: 3, flashing: 0 });
+  });
+
   it('turns motion on again once a pad that ran it turns it off, at most every three seconds', () => {
     const link = shaken();
     link.take(1_000_000, 0x30, fullReport(STILL));
@@ -366,7 +378,8 @@ describe('what the link writes after the handshake', () => {
     link.setPlayerLights(3, 0);
     expect(writesAt(link, 1_030_000)).toEqual(['010b00014040000140403003']);
     expect(writesAt(link, 1_060_000)).toEqual(['010c000140400001404038018080']);
-    expect(writesAt(link, 1_090_000)).toEqual(['010d0001404000014040' + '31']);
+    // The read carries the lights just written, which a GP2040-CE board answers with.
+    expect(writesAt(link, 1_090_000)).toEqual(['010d0001404000014040' + '3103']);
     expect(link.advance(1_200_000)).toEqual({});
   });
 });

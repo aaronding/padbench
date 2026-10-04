@@ -1003,15 +1003,16 @@ export interface RumbleCommand {
 
 /**
  * Sets a device's light bar, `light` its red, green and blue, each an integer from 0 to 255; its
- * player lights, `players` with a bit for each from the left, from 0 to 31, and to 15 on a pad
- * with four, with `flashing` the same way for those that flash, on a Switch Pro Controller; its
- * Home ring, `home`, a brightness from 0 to 15; or several, at least one. `flashing` goes only with
- * `players`, and shares no bit with it. They stay until set again, and the engine puts back every
- * light it set before it exits. Acked `ok` once the report that sets them is handed to the pad's
- * writer. A device the engine does not have is rejected with `invalid_command`, and so, after a
- * `log` line saying why, is one whose `caps.light`, `caps.players` or `caps.home`, for what the
- * command sets, is not `write` or `after_switch`, or one the engine could not write to. A pad whose
- * caps say `after_switch` is switched to its full report by the write, and declared again.
+ * player lights, `players` with a bit for each from the left, from 0 to 31, and to 15 on a pad with
+ * four, with `flashing` the same way for those that flash, on a Switch Pro Controller; its Home
+ * ring, `home`, a brightness from 0 to 15; or several, at least one. `flashing` goes only with
+ * `players`, and shares no bit with it. They stay until set again, the engine exiting included,
+ * which puts back only player lights the pad reported before the engine first set them. Acked `ok`
+ * once the report that sets them is handed to the pad's writer. A device the engine does not have
+ * is rejected with `invalid_command`, and so, after a `log` line saying why, is one whose
+ * `caps.light`, `caps.players` or `caps.home`, for what the command sets, is not `write` or
+ * `after_switch`, or one the engine could not write to. A pad whose caps say `after_switch` is
+ * switched to its full report by the write, and declared again.
  */
 export interface LightCommand {
   type: 'light';

@@ -268,8 +268,9 @@ export interface PadLink {
   setPlayerLights(lit: number, flashing: number): void;
   /** Asks for the Home ring at a brightness from 0, out, to 15. */
   setHome(brightness: number): void;
-  /** Asks to put back what was asked: the actuators at rest, the player lights as the pad said
-   * they were before they were first set, and the Home ring out. */
+  /** Asks to put back what was asked, where the pad said how it was: the actuators at rest, and
+   * the player lights as the pad said they were before they were first set. The Home ring, which
+   * no pad reports, stays as it was set, and so do player lights the pad never said. */
   putBack(): void;
 }
 

@@ -31,24 +31,13 @@ public sealed class OutputWrites(IOutputReport output)
         }
     }
 
-    /// <summary>Asks for the lights set on the pad to go out and the trigger effects set on it to
-    /// go off, each only where the engine set it.</summary>
+    /// <summary>Asks for the trigger effects set on the pad to go off, each only where the engine
+    /// set it. The lights stay as the engine set them, since no Sony pad says what they showed
+    /// before.</summary>
     public void PutBack()
     {
         lock (_gate)
         {
-            if (_state.Light is not null)
-            {
-                _state.Light = (0, 0, 0);
-                _wanted |= OutputParts.Light;
-            }
-
-            if (_state.Players is not (null or 0))
-            {
-                _state.Players = 0;
-                _wanted |= OutputParts.Players;
-            }
-
             if (_state.Left is { } left && left[0] != TriggerEffect.Off[0])
             {
                 _state.Left = TriggerEffect.Off.ToArray();

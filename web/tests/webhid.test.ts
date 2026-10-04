@@ -252,7 +252,8 @@ async function fakeWebHid(page: Page): Promise<void> {
               field(8, 54, { usages: [0xff00_0021], logicalMaximum: 255 })
             ].map((item) => ({ ...item, reportId: 1 }))
           }
-        ]
+        ],
+        outputReports: [report(0x05, 31)]
       }
     ];
     const available = [
@@ -947,7 +948,7 @@ function tool(page: Page, name: 'Light' | 'Triggers') {
   return page.locator('#stage .pad-tools').getByRole('button', { name, exact: true });
 }
 
-test('Light sets a DualSense’s light bar and player lights through WebHID, and puts them out as it closes', async ({
+test('Light sets a DualSense’s light bar and player lights through WebHID, and keeps them as it closes', async ({
   page
 }) => {
   await fakeWebHid(page);
@@ -1018,13 +1019,86 @@ test('Light sets a DualSense’s light bar and player lights through WebHID, and
   await lit(0b10001);
   await expect(middle).toHaveAttribute('aria-pressed', 'false');
 
-  // Closing the panel puts both out, and the drawing with them.
+  // Closing the panel leaves both as set, since the pad never said what they showed before, and
+  // the drawing goes on showing them.
   await tool(page, 'Light').click();
-  await expect.poll(async () => (await hid.sent(DUALSENSE)).length).toBe(6);
-  const out = (await hid.sent(DUALSENSE))[5][1];
-  expect([out[1], out[43], ...out.slice(44, 47)]).toEqual([0x14, 0, 0, 0, 0]);
-  await lit(0);
-  await expect(drawing).not.toHaveAttribute('data-lit');
+  await expect(panel).toHaveCount(0);
+  await page.waitForTimeout(200);
+  expect(await hid.sent(DUALSENSE)).toHaveLength(5);
+  await lit(0b10001);
+  await expect(bar).toHaveCSS('stroke', 'rgb(255, 0, 64)');
+});
+
+test('a Bluetooth DualSense keeps its lights as the panel closes and the page hides, and shows them still', async ({
+  page
+}) => {
+  await fakeWebHid(page);
+  const hid = fakeHid(page);
+  await page.goto('/');
+  await hid.bluetooth();
+  await dualSenseThroughWebHid(page, REDUCED);
+  await tool(page, 'Light').click();
+  const panel = page.locator('[data-light-panel]');
+  const drawing = page.locator('#stage .live-pad .pad-drawing');
+  const sent = async () => (await hid.sent(DUALSENSE)).map(([, bytes]) => bytes);
+  await panel.getByLabel('Light bar colour').fill('#ff0040');
+  await page.getByRole('dialog').getByRole('button', { name: 'Switch and set the light' }).click();
+  await expect.poll(async () => (await sent()).length).toBe(2);
+  // Switched, the pad sends its full report from then on.
+  await hid.report(DUALSENSE, 0x31, fullReport());
+  await panel.getByRole('button', { name: 'Middle player light' }).click();
+  await expect.poll(async () => (await sent()).length).toBe(3);
+
+  // Closed, nothing is written: the pad keeps what was set, and the drawing shows it.
+  await tool(page, 'Light').click();
+  await page.waitForTimeout(200);
+  expect(await sent()).toHaveLength(3);
+  await expect(drawing).toHaveAttribute('data-lit');
+  await expect(drawing.locator('[data-player="2"]')).toHaveClass(/\bon\b/);
+
+  // Opened again, it shows what was set, as the pad does.
+  await tool(page, 'Light').click();
+  await expect(panel.locator('[data-swatch]')).toHaveClass(/lit/);
+  await expect(panel.getByRole('button', { name: 'Middle player light' })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
+
+  // Hidden and shown again, the page writes nothing either.
+  const visibility = (state: 'hidden' | 'visible') =>
+    page.evaluate((state) => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, state);
+  await visibility('hidden');
+  await visibility('visible');
+  await page.waitForTimeout(200);
+  expect(await sent()).toHaveLength(3);
+  await expect(drawing).toHaveAttribute('data-lit');
+});
+
+test('Light sets a DualShock 4’s light bar, and keeps it as it closes', async ({ page }) => {
+  await fakeWebHid(page);
+  const hid = fakeHid(page);
+  await page.goto('/');
+  await addThroughPlus(page, DS4, ds4(), 1);
+  await expect(page.locator('.stage .live-pad [data-skin="dualshock-4"]')).toBeVisible();
+  await tool(page, 'Light').click();
+  const panel = page.locator('[data-light-panel]');
+  const drawing = page.locator('#stage .live-pad .pad-drawing');
+
+  // Its report sets the light bar alone, with no hand-over first.
+  await panel.getByLabel('Light bar colour').fill('#ff6000');
+  await expect.poll(async () => (await hid.sent(DS4)).length).toBe(1);
+  const [[id, light]] = await hid.sent(DS4);
+  expect([id, ...light.slice(0, 8)]).toEqual([0x05, 0x02, 0, 0, 0, 0, 255, 96, 0]);
+  await expect(drawing.locator('[data-light]').first()).toHaveCSS('stroke', 'rgb(255, 96, 0)');
+
+  // Closed, it stays as set, and so does the drawing's.
+  await tool(page, 'Light').click();
+  await page.waitForTimeout(200);
+  expect(await hid.sent(DS4)).toHaveLength(1);
+  await expect(drawing.locator('[data-light]').first()).toHaveCSS('stroke', 'rgb(255, 96, 0)');
 });
 
 /** The contrast of the stage's lit player light, as the browser paints it, read back through a
@@ -1147,7 +1221,8 @@ test('the light test steps the light bar through its colours, and keeps whether 
   await expect(panel.locator('[data-light-test]')).toHaveText(
     'Watch the light bar: red, green, blue, then white.'
   );
-  // The hand-over, red, green, blue and white, then out again, as the player had it.
+  // The hand-over, then red, green, blue and white, where it stays: the player had set no colour,
+  // and the pad never said what it showed before.
   await expect(panel.locator('[data-light-test]')).toHaveText(
     'Did the light bar show red, green, blue and white?',
     { timeout: 6000 }
@@ -1157,8 +1232,7 @@ test('the light test steps the light bar through its colours, and keeps whether 
     [255, 0, 0],
     [0, 255, 0],
     [0, 0, 255],
-    [255, 255, 255],
-    [0, 0, 0]
+    [255, 255, 255]
   ]);
   await panel.getByRole('button', { name: 'Yes' }).click();
   await expect(panel.locator('[data-answer="light"]')).toHaveText('Seen');
@@ -2025,7 +2099,7 @@ async function subcommands(hid: ReturnType<typeof fakeHid>, from: number): Promi
     );
 }
 
-test("Nintendo's stage sets a Switch Pro Controller's player lights and Home ring, shows what it says, and puts them back", async ({
+test("Nintendo's stage sets a Switch Pro Controller's player lights and Home ring, shows what it says, and puts back what it reported", async ({
   page
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -2049,7 +2123,7 @@ test("Nintendo's stage sets a Switch Pro Controller's player lights and Home rin
   // The third player light, beside the first as the pad says it is, then read back.
   const before = (await hid.sent(PRO)).length;
   await panel.getByRole('button', { name: 'Player 3', exact: true }).click();
-  await expect.poll(() => subcommands(hid, before)).toEqual(['30 05 00 00 00', '31 00 00 00 00']);
+  await expect.poll(() => subcommands(hid, before)).toEqual(['30 05 00 00 00', '31 05 00 00 00']);
   await expect(panel.locator('[data-reported]')).toHaveText('The pad says: 1 and 3 lit');
   await expect(drawing.locator('[data-player="2"]')).toHaveClass(/\bon\b/);
   await expect(panel.getByRole('button', { name: 'Player 3', exact: true })).toHaveAttribute(
@@ -2067,16 +2141,13 @@ test("Nintendo's stage sets a Switch Pro Controller's player lights and Home rin
   );
   await expect(drawing.locator('[data-ring]')).toHaveAttribute('data-ring', 'dim');
 
-  // Closing the panel puts the player lights back as the pad said they were, and the Home ring
-  // out.
+  // Closing the panel puts the player lights back as the pad said they were, and reads them,
+  // the read carrying what was just written; the Home ring, which no pad reports, stays dim.
   const close = (await hid.sent(PRO)).length;
   await tools.getByRole('button', { name: 'Light', exact: true }).click();
-  await expect
-    .poll(() => subcommands(hid, close))
-    .toEqual(['30 01 00 00 00', '38 01 00 00 00', '31 00 00 00 00']);
+  await expect.poll(() => subcommands(hid, close)).toEqual(['30 01 00 00 00', '31 01 00 00 00']);
   await expect(drawing.locator('[data-player="2"]')).not.toHaveClass(/\bon\b/);
-  // padbench put the Home ring out, so it knows it is out.
-  await expect(drawing.locator('[data-ring]')).toHaveAttribute('data-ring', 'off');
+  await expect(drawing.locator('[data-ring]')).toHaveAttribute('data-ring', 'dim');
 });
 
 test("Nintendo's motor test plays a tone on one actuator, the other resting, and stops it", async ({

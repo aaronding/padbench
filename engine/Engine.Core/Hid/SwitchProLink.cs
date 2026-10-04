@@ -152,11 +152,14 @@ public sealed class SwitchProLink : IPadLink
     private bool _readPlayers;
     private bool _motionOn;
 
-    // The player lights and the Home ring as last asked, and the player lights as the pad said they
-    // were before they were first set.
+    // The player lights as last asked, and as the pad said they were before they were first set.
     private int? _playersSet;
-    private int? _homeSet;
     private PlayerLightsState? _before;
+
+    // The player lights the engine last wrote, which every read after the handshake carries: a
+    // genuine pad reads none, but a GP2040-CE board in its Switch Pro mode takes a read's byte as
+    // its lights and answers with it, so it keeps what the engine set.
+    private byte _written;
 
     /// <summary>For a pad on <paramref name="bus"/>, whose descriptor declares
     /// <paramref name="outputs"/>, each output report's length after its id; one it leaves out is
@@ -252,12 +255,7 @@ public sealed class SwitchProLink : IPadLink
         _askedPlayers = (byte)value;
     }
 
-    public void SetHome(int brightness)
-    {
-        int level = Math.Clamp(brightness, 0, 15);
-        _homeSet = level;
-        _askedHome = (byte)level;
-    }
+    public void SetHome(int brightness) => _askedHome = (byte)Math.Clamp(brightness, 0, 15);
 
     public void PutBack()
     {
@@ -266,23 +264,12 @@ public sealed class SwitchProLink : IPadLink
             Rumble(0, 0);
         }
 
-        if (_playersSet is int set)
+        if (_playersSet is int set && _before is { } before && set != (before.Lit | (before.Flashing << 4)))
         {
-            PlayerLightsState before = _before ?? new PlayerLightsState { Lit = 0, Flashing = 0 };
-            if (set != (before.Lit | (before.Flashing << 4)))
-            {
-                SetPlayerLights(before.Lit, before.Flashing);
-            }
-
-            _playersSet = null;
+            SetPlayerLights(before.Lit, before.Flashing);
         }
 
-        if (_homeSet is not (null or 0))
-        {
-            SetHome(0);
-        }
-
-        _homeSet = null;
+        _playersSet = null;
     }
 
     /// <summary>
@@ -533,6 +520,7 @@ public sealed class SwitchProLink : IPadLink
         {
             _askedPlayers = null;
             _readPlayers = true;
+            _written = lights;
             return Subcommand(t, SetPlayers, [lights], LinkPart.Players);
         }
 
@@ -547,7 +535,7 @@ public sealed class SwitchProLink : IPadLink
         if (_readPlayers)
         {
             _readPlayers = false;
-            return Subcommand(t, Players, []);
+            return Subcommand(t, Players, [_written]);
         }
 
         if (_motionOn)

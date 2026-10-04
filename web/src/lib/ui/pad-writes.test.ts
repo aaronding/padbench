@@ -102,26 +102,27 @@ describe('PadWrites', () => {
     expect(writes.of(info.id).light).toEqual([3, 0, 0]);
   });
 
-  it('puts back only what it set: the lights out, and the triggers off', async () => {
+  it('sets the triggers off as the player leaves, and keeps the lights it cannot read', async () => {
     const { source, asked } = fakeWebHid();
     const writes = new PadWrites(source);
     const info = pad();
-    writes.setLights(info, { light: [9, 9, 9] });
+    writes.setLights(info, { light: [9, 9, 9], players: 4 });
     writes.setEffect(info, 'right', DEFAULT_EFFECTS.feedback);
     for (const write of asked) write.answer(true);
     await settle();
     asked.length = 0;
     writes.putBackLights(info.id);
     writes.putBackTriggers(info.id);
+    // The pad never said what its light bar and player lights showed, so they stay as set, and
+    // the drawing goes on showing them.
     expect(asked.map(({ kind, what }) => [kind, what])).toEqual([
-      ['lights', { light: [0, 0, 0] }],
       ['triggers', { right: TRIGGER_OFF }]
     ]);
-    expect(writes.of(info.id)).toEqual({});
-    // Nothing set, nothing put back.
+    expect(writes.of(info.id)).toEqual({ light: [9, 9, 9], players: 4 });
+    // Nothing more to put back.
     writes.putBackLights(info.id);
     writes.putBackAll();
-    expect(asked).toHaveLength(2);
+    expect(asked).toHaveLength(1);
   });
 
   it('gives both triggers the effect while the test sets the same on both', () => {
@@ -182,12 +183,9 @@ describe('PadWrites', () => {
     for (const write of engine.asked) write.answer(true);
     await settle();
     expect(writes.failed).toBeUndefined();
-    // And puts them back through it.
+    // And puts back through it what it puts back: the triggers off, the player lights kept.
     writes.putBackAll();
-    expect(asked().slice(2)).toEqual([
-      ['lights', info.id, { players: 0 }],
-      ['triggers', info.id, { left: TRIGGER_OFF }]
-    ]);
+    expect(asked().slice(2)).toEqual([['triggers', info.id, { left: TRIGGER_OFF }]]);
     expect(webhid.asked).toEqual([]);
   });
 
@@ -244,7 +242,7 @@ describe('PadWrites, the switch to the full report', () => {
     expect(writes.switched(info.id)).toEqual({ full: false });
   });
 
-  it("puts a Switch Pro Controller's player lights back as it said they were, and its Home ring out", async () => {
+  it("puts a Switch Pro Controller's player lights back as it said they were, and keeps its Home ring", async () => {
     const { source, asked } = fakeWebHid();
     const writes = new PadWrites(source);
     const info = pad();
@@ -260,18 +258,21 @@ describe('PadWrites, the switch to the full report', () => {
     asked[1].answer(true);
     await settle();
     writes.putBackLights(info.id);
-    expect(asked.at(-1)?.what).toEqual({ players: 0b0001, flashing: 0b1000, home: 0 });
-    expect(writes.of(info.id)).toEqual({});
-    // Put back, the Home ring is known to be out.
-    expect(writes.home(info.id)).toBe(0);
+    expect(asked.at(-1)?.what).toEqual({ players: 0b0001, flashing: 0b1000 });
+    // The Home ring, which the pad cannot report, stays as padbench left it.
+    expect(writes.of(info.id)).toEqual({ home: 8 });
+    expect(writes.home(info.id)).toBe(8);
     asked.at(-1)!.answer(true);
     await settle();
-    // A pad that does not say has them put out, as a Sony pad's are.
-    writes.setLights(info, { players: 0b0100 });
+    // A pad that does not say keeps them, as a Sony pad does.
+    const copy = { ...pad(), id: 'webhid:1' };
+    writes.setLights(copy, { players: 0b0100 });
     asked.at(-1)!.answer(true);
     await settle();
-    writes.putBackLights(info.id);
-    expect(asked.at(-1)?.what).toEqual({ players: 0 });
+    const before = asked.length;
+    writes.putBackLights(copy.id);
+    expect(asked).toHaveLength(before);
+    expect(writes.of(copy.id)).toEqual({ players: 0b0100 });
   });
 
   it('plays tones through the source that reads the pad, held for a second, and stops them', async () => {

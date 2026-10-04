@@ -205,8 +205,8 @@ export class WebHidSource implements InputSource {
   /**
    * Sets a pad's light bar, red, green and blue from 0 to 255, its player lights, a bit each from
    * the left, with those that flash on a pad that flashes them, and its Home ring, a brightness
-   * from 0 to 15, each where given and the pad has it, until set again; the reader puts them back
-   * when it lets the pad go. Resolves as `rumble` does, and switches a pad as it does.
+   * from 0 to 15, each where given and the pad has it, until set again, the reader letting the pad
+   * go included. Resolves as `rumble` does, and switches a pad as it does.
    */
   setLights(device: DeviceId, lights: Lights): Promise<boolean> {
     return this.#write({ kind: 'lights', device, ...lights });

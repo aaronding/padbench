@@ -182,7 +182,8 @@ public sealed class SwitchProLinkTests
         link.SetPlayerLights(3, 0);
         Expect.Strings(WritesAt(link, 1_030_000), "010b00014040000140403003");
         Expect.Strings(WritesAt(link, 1_060_000), "010c000140400001404038018080");
-        Expect.Strings(WritesAt(link, 1_090_000), "010d000140400001404031");
+        // The read carries the lights just written, which a GP2040-CE board answers with.
+        Expect.Strings(WritesAt(link, 1_090_000), "010d00014040000140403103");
         Assert.AreEqual(default(LinkStep), link.Advance(1_200_000));
     }
 
