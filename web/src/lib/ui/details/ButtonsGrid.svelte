@@ -3,8 +3,8 @@
   screen's order and the label set it is drawn with, as a small card in a grid as wide as the panel:
   how often it was pressed ("—" until it is, "Not seen" to a screen reader), and under that its
   shortest press, with no verdict, since turbo and fast play make short presses on purpose. An
-  analog trigger has none, since its press is how fast it is pulled; one that is a button, as the
-  keyboard's and a fight stick's are, is timed like the rest. Chatter is rare, so it has no column:
+  analog trigger has none, since its press is how fast it is pulled; one that only clicks, as the
+  keyboard's, a Switch pad's and a fight stick's do, is timed like the rest. Chatter is rare, so it has no column:
   where the source reads often enough to see a bounce, a control that chattered is ringed in the
   bad colour with its bounces in words, and a line under the grid names those controls and opens
   the Timing tab at its list; through the Gamepad API nothing is said of it. Where each control
@@ -18,6 +18,7 @@
   import type { LabelSet } from '$lib/model/controls';
   import { deviceLabel, shownControls } from '$lib/model/labels';
   import { countsChatter } from '$lib/model/stats';
+  import { triggerClicks } from '$lib/model/triggers';
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale } from '$lib/paraglide/runtime';
   import ControlLabel from '../ControlLabel.svelte';
@@ -59,14 +60,13 @@
       : us >= 1_000_000
         ? m.buttons_shortest_seconds({ s: seconds.format(us / 1_000_000) })
         : m.buttons_shortest_value({ ms: (chatters ? tenths : whole).format(us / 1000) });
-  /** Whether the triggers are buttons, timed like the rest: the keyboard's keys, and the layouts
-   * whose triggers are buttons. */
-  const digital = $derived(
-    info.keyboard === true ||
-      ['fight-pad', 'arcade', 'leverless', 'leverless-keys'].includes(screen.drawn(info).layout)
-  );
+  /** Whether a trigger, by its axis's index, only clicks, and so is timed like the buttons. */
+  const clicks = $derived.by(() => {
+    const context = { layout: screen.drawn(info).layout, family: screen.recognise(info).family };
+    return (index: number) => triggerClicks(info, index, context);
+  });
   /** Whether the pad has a trigger that is pulled, which the note says has no shortest press. */
-  const analog = $derived(!digital && rows.some(({ kind }) => kind !== 'button'));
+  const analog = $derived(rows.some(({ kind, index }) => kind !== 'button' && !clicks(index)));
   /** The controls that chattered, by their labels, for the line under the grid. */
   const chattered = $derived(
     chatters
@@ -92,7 +92,7 @@
       {@const pressed = kind === 'button' ? controller.pressed[index] : controller.triggers[index]}
       {@const presses = counts.presses.get(control.id) ?? 0}
       {@const bounces = chatters ? (counts.bounces.get(control.id) ?? 0) : 0}
-      {@const timed = kind === 'button' || digital}
+      {@const timed = kind === 'button' || clicks(index)}
       <li data-control={control.id} data-pressed={pressed} class:chattered={bounces > 0}>
         <span class="name" title={text}><ControlLabel id={control.id} {text} {labels} /></span>
         <span class="presses num">

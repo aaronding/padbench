@@ -16,11 +16,11 @@
   import { PLAYER_GROUPS, PLAYER_STEPS, type PlayerGroup } from '$lib/model/player-lights';
   import { m } from '$lib/paraglide/messages.js';
   import { openDialog } from './dialogs/dialogs';
-  import type { Skin } from './pad/sony';
+  import type { SonySkin } from './pad/sony';
   import PanelSource from './PanelSource.svelte';
   import { getPadWrites, type Rgb } from './pad-writes.svelte';
 
-  let { controller, pad }: { controller: Controller; pad: Skin } = $props();
+  let { controller, pad }: { controller: Controller; pad: SonySkin } = $props();
 
   const writes = getPadWrites();
   const id = $props.id();

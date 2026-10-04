@@ -1,15 +1,18 @@
 <script lang="ts">
+  import type { PadColours } from '$lib/input/contract';
   import type { LabelSet } from '$lib/model/controls';
   import ArcadeStick from './ArcadeStick.svelte';
   import GameCubePad from './GameCubePad.svelte';
   import { viewBoxOf, type Layout, type Paddle } from './layouts';
   import Leverless from './Leverless.svelte';
   import LeverlessKeys from './LeverlessKeys.svelte';
+  import { paintOf } from './nintendo';
+  import NintendoPad from './NintendoPad.svelte';
   import Pad from './Pad.svelte';
   import { FIGHT_PADS, PADS } from './pads';
   import RetroPad from './RetroPad.svelte';
+  import type { Skin } from './skins';
   import SonyPad from './SonyPad.svelte';
-  import type { Skin } from './sony';
   import type { Motor } from '../vibrate';
 
   // The controller drawing. It is built once; live input only changes it through the DOM, never by
@@ -29,17 +32,21 @@
   // runs left to right: a controller's left stick is on the left in every language.
   //
   // `paddles` lists the back buttons or paddles the device has, which a pad or a fight pad draws.
-  // `skin` draws a DualSense or a DualShock 4 as itself, in the colours every drawing has, whatever
-  // the layout, with its light bar and player lights as `lights` says padbench set them; the light
-  // bar glows while it is lit (data-lit), and `lens` shows the player lights magnified while the
-  // light test counts them. `motors` shows a drawing's motors in its grips while Vibrate tests
-  // them (data-motors): the one playing, both, or `still` between steps (Motors.svelte).
+  // `skin` draws a DualSense, a DualShock 4 or a Switch Pro Controller as itself, in the colours
+  // every drawing has, whatever the layout, with its lights as `lights` says. A Sony pad's light
+  // bar and player lights are drawn as padbench set them; the light bar glows while it is lit
+  // (data-lit), and `lens` shows the player lights magnified while the light test counts them. A
+  // Switch Pro Controller's player lights are drawn as the pad reports them, lit and flashing,
+  // and its Home ring as padbench set it; in the default skin it takes `colours`, the colours it
+  // stores of itself (data-colours). `motors` shows a drawing's motors in its grips while Vibrate
+  // tests them (data-motors): the one playing, both, or `still` between steps (Motors.svelte).
   let {
     layout,
     labels,
     paddles = [],
     skin,
     lights,
+    colours,
     lens = false,
     motors
   }: {
@@ -47,7 +54,16 @@
     labels: LabelSet;
     paddles?: readonly Paddle[];
     skin?: Skin;
-    lights?: { light?: readonly [number, number, number]; players?: number };
+    /** The light bar's colour; the player lights lit, and on a Switch Pro Controller those
+     * flashing, a bit each from player 1's; and a Switch Pro Controller's Home ring, its
+     * brightness from 0 to 15, where padbench set one. */
+    lights?: {
+      light?: readonly [number, number, number];
+      players?: number;
+      flashing?: number;
+      home?: number;
+    };
+    colours?: PadColours;
     lens?: boolean;
     motors?: Motor | 'still';
   } = $props();
@@ -56,6 +72,10 @@
   const lightBar = $derived(
     lights?.light?.some((c) => c > 0) ? `rgb(${lights.light.join(' ')})` : undefined
   );
+
+  /** The colours a Switch Pro Controller stores, where it stores them, as its drawing paints them
+   * in the default skin. */
+  const stored = $derived(skin === 'switch-pro' && colours ? paintOf(colours) : undefined);
 
   const viewBox = $derived(viewBoxOf(layout, skin).join(' '));
 </script>
@@ -69,10 +89,24 @@
     data-layout={layout}
     data-skin={skin}
     data-lit={lightBar ? '' : undefined}
+    data-colours={stored ? '' : undefined}
     data-motors={motors}
     style:--light-on={lightBar}
+    style:--stored-body={stored?.body}
+    style:--stored-buttons={stored?.buttons}
+    style:--stored-label={stored?.label}
+    style:--stored-ink={stored?.ink}
+    style:--stored-grip-left={stored?.grips?.[0]}
+    style:--stored-grip-right={stored?.grips?.[1]}
   >
-    {#if skin}
+    {#if skin === 'switch-pro'}
+      <NintendoPad
+        {skin}
+        players={lights?.players}
+        flashing={lights?.flashing}
+        home={lights?.home}
+      />
+    {:else if skin}
       <SonyPad {skin} players={lights?.players} {lens} />
     {:else if layout === 'pad'}
       <Pad pad={PADS[labels]} {labels} {paddles} />
@@ -121,14 +155,51 @@
       stroke-linecap: round;
     }
 
-    /* A DualSense or a DualShock 4 drawn as itself takes the same tokens as every drawing, so it
-       follows the mode and the skin as they do, and only adds the shades of what the others
-       lack: the bezel round a DualSense's touchpad, and the lights unlit, the strips a frosted
-       shade of the bezel they lie in and the player lights a deeper one on its lip. */
+    /* A pad drawn as itself takes the same tokens as every drawing, so it follows the mode and
+       the skin as they do, and only adds the shades of what the others lack: the bezel round a
+       DualSense's touchpad, and the lights unlit, the strips a frosted shade of the bezel they lie
+       in and the player lights a deeper one on its lip. A Sony pad's lit player light is white,
+       with its blue glow. */
     .pad-drawing[data-skin] {
       --bezel: color-mix(in oklab, var(--body), var(--label) 24%);
       --light-off: color-mix(in oklab, var(--bezel), var(--body) 45%);
       --player-off: color-mix(in oklab, var(--bezel), var(--label) 30%);
+      --led: var(--sony-led);
+      --led-glow: var(--sony-led-glow);
+    }
+
+    /* A Switch Pro Controller's own shades: its grips a shade of the body, where the pad stores
+       no colour of its own for them, and its lights unlit, the player lights in a deep shade of
+       the shell and the ring round Home in a lighter one. Lit, they are green, with its glow. */
+    .pad-drawing[data-skin='switch-pro'] {
+      --grip: color-mix(in oklab, var(--body), var(--edge) 9%);
+      --player-off: color-mix(in oklab, var(--body), var(--edge) 55%);
+      --ring-off: color-mix(in oklab, var(--body), var(--edge) 30%);
+      --led: var(--switch-led);
+      --led-glow: var(--switch-led-glow);
+    }
+
+    /* In the default skin, a Switch Pro Controller in the colours it stores of itself: its body,
+       its buttons, their labels in black or white, whichever reads better on them (nintendo.ts),
+       and its grips where it stores those too. The outline keeps the edge colour, so a dark pad
+       still stands out on a dark page. What must stand out from the body itself is edged in black
+       or white instead, whichever reads better on it, since the edge colour may not on a body of
+       the pad's own colour: a pressed control's heavier outline, and a lit light, which so keeps
+       3:1 against the body. The High contrast skin and forced colours keep the tokens. */
+    @media (forced-colors: none) {
+      :global(:root:not([data-skin='contrast'])) .pad-drawing[data-colours] {
+        --body: var(--stored-body);
+        --button: var(--stored-buttons);
+        --label: var(--stored-label);
+        --grip-left: var(--stored-grip-left, var(--grip));
+        --grip-right: var(--stored-grip-right, var(--grip));
+      }
+
+      :global(:root:not([data-skin='contrast']))
+        .pad-drawing[data-colours]
+        :global(:is(.pressed .cap, .player:is(.on, .flashing), .ring:not([data-ring='off']))) {
+        stroke: var(--stored-ink);
+      }
     }
 
     /* The DualShock 4's face buttons carry their symbols in their colours, each deep enough in
@@ -155,11 +226,26 @@
       stroke-width: 2;
     }
 
-    /* Where the DualSense's shell's parts meet. */
+    /* Where a shell's parts meet: the DualSense's, and a Switch Pro Controller's grips and face,
+       whose outline is drawn again over the grips' edges. */
     .pad-drawing :global(.seam) {
       fill: none;
       stroke: var(--edge);
       stroke-width: 1.25;
+    }
+
+    .pad-drawing :global(.grip) {
+      fill: var(--grip-right, var(--grip));
+    }
+
+    .pad-drawing :global(.grip[data-grip='left']) {
+      fill: var(--grip-left, var(--grip));
+    }
+
+    .pad-drawing :global(.edge) {
+      fill: none;
+      stroke: var(--edge);
+      stroke-width: 2;
     }
 
     .pad-drawing :global(.bezel) {
@@ -168,10 +254,11 @@
       stroke-width: 1.5;
     }
 
-    /* The light bar and the player lights, as padbench set them, and unlit until it does. Lit,
-       each glows in its colour, as the pad's own shine through its shell: the light bar in the
-       colour padbench set, and a player light white with its blue glow, ringed in the edge colour
-       under its fill, so it stands out at 3:1 from the bezel even where that is a light grey. */
+    /* The light bar and the player lights, as padbench set them or a Switch Pro Controller
+       reports them, and unlit until then. Lit, each glows in its colour, as the pad's own shine
+       through its shell: the light bar in the colour padbench set, and a player light in its own,
+       ringed in the edge colour under its fill, so it stands out at 3:1 from the bezel or the body
+       round it even where that is a light grey. */
     .pad-drawing :global(.light) {
       fill: none;
       stroke: var(--light-on, var(--light-off));
@@ -188,11 +275,58 @@
     }
 
     .pad-drawing :global(.player.on) {
-      fill: var(--sony-led);
+      fill: var(--led);
       stroke: var(--edge);
       stroke-width: 1.5;
       paint-order: stroke;
-      filter: drop-shadow(0 0 1.5px var(--sony-led-glow));
+      filter: drop-shadow(0 0 1.5px var(--led-glow));
+    }
+
+    /* A Switch Pro Controller's flashing light blinks twice a second, where the system allows
+       motion, and is half lit where it does not. */
+    .pad-drawing :global(.player.flashing) {
+      fill: color-mix(in oklab, var(--led), var(--player-off));
+      stroke: var(--edge);
+      stroke-width: 1.5;
+      paint-order: stroke;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .pad-drawing :global(.player.flashing) {
+        animation: flash 500ms step-end infinite;
+      }
+    }
+
+    @keyframes flash {
+      0% {
+        fill: var(--led);
+        filter: drop-shadow(0 0 1.5px var(--led-glow));
+      }
+
+      50%,
+      100% {
+        fill: var(--player-off);
+        stroke: none;
+      }
+    }
+
+    /* The ring round a Switch Pro Controller's Home, as padbench set it: unlit, dim or bright,
+       edged so it shows on a light body too. */
+    .pad-drawing :global(.ring) {
+      fill: var(--ring-off);
+      stroke: var(--edge);
+      stroke-width: 1;
+    }
+
+    .pad-drawing :global(.ring[data-ring='dim']) {
+      fill: color-mix(in oklab, var(--led) 60%, var(--ring-off));
+      filter: drop-shadow(0 0 1px var(--led-glow));
+    }
+
+    .pad-drawing :global(.ring[data-ring='bright']) {
+      fill: var(--led);
+      stroke-width: 1.5;
+      filter: drop-shadow(0 0 3px var(--led-glow));
     }
 
     /* The lens the light test shows the player lights through, in a bezel of its own, its lights
@@ -205,7 +339,7 @@
 
     .pad-drawing :global(.lens .player.on) {
       stroke-width: 3;
-      filter: drop-shadow(0 0 4px var(--sony-led-glow));
+      filter: drop-shadow(0 0 4px var(--led-glow));
     }
 
     .pad-drawing :global(.hole) {
@@ -449,15 +583,43 @@
         --player-off: Canvas;
       }
 
+      .pad-drawing[data-skin='switch-pro'] {
+        --grip: Canvas;
+        --player-off: Canvas;
+        --ring-off: Canvas;
+      }
+
       .pad-drawing[data-skin] :global([data-control]) {
         --label: CanvasText;
       }
 
       /* The lights in the system's colours too, with no glow, lit and unlit told apart by shape
          as well: the light bar a thin line until it is lit, and a player light an outline until
-         it is lit, and then filled. */
-      .pad-drawing :global(:is(.light, .player)) {
+         it is lit, and then filled, with a dashed ring round it while it flashes. The ring round
+         Home is an outline unlit, a heavier dashed one dim, and filled bright. */
+      .pad-drawing :global(:is(.light, .player, .ring)) {
         stroke: CanvasText;
+      }
+
+      .pad-drawing :global(.player.flashing) {
+        fill: CanvasText;
+        outline: 1px dashed CanvasText;
+        outline-offset: 1.5px;
+        animation: none;
+      }
+
+      .pad-drawing :global(.ring:is([data-ring='dim'], [data-ring='bright'])) {
+        filter: none;
+      }
+
+      .pad-drawing :global(.ring[data-ring='dim']) {
+        fill: Canvas;
+        stroke-width: 2.5;
+        stroke-dasharray: 2 2;
+      }
+
+      .pad-drawing :global(.ring[data-ring='bright']) {
+        fill: CanvasText;
       }
 
       .pad-drawing:not([data-lit]) :global(.light) {

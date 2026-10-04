@@ -54,6 +54,16 @@
    * its name; whether the browser reads it too, as it does a pad WebHID reads, so that its
    * reading may stop; and whether it is only maybe on Bluetooth, which a page cannot tell through
    * the Gamepad API. */
+  /** What the warning says a held write sets: the lights, whichever, as the light, and a tone
+   * as a rumble. */
+  const WARNED = {
+    light: 'light',
+    players: 'light',
+    home: 'light',
+    triggers: 'triggers',
+    tones: 'vibrate',
+    full: 'full'
+  } as const;
   let shown = $state({
     name: '',
     browser: false,
@@ -67,7 +77,7 @@
       name: nameOf(pad, controllers),
       browser: source === 'webhid',
       maybe: source === 'gamepad',
-      what: !held ? 'vibrate' : held.what === 'players' ? 'light' : held.what
+      what: !held ? 'vibrate' : WARNED[held.what]
     };
   });
 

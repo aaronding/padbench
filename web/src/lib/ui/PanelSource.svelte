@@ -1,15 +1,15 @@
 <!--
-  What a panel of the PlayStation stage says where the source reading the pad cannot set what it
-  sets yet (docs/plan.md, The stage): that it comes later. The panel keeps its place, so the stage
-  keeps its shape when it can. The Gamepad API never gets here: on a pad it reads, Light and
-  Triggers choose WebHID instead (PadTools.svelte).
+  What a panel of the PlayStation or Nintendo stage says where the source reading the pad cannot
+  set what it sets yet (docs/plan.md, The stage): that it comes later. The panel keeps its place,
+  so the stage keeps its shape when it can. The Gamepad API never gets here: on a pad it reads,
+  Light, Triggers and Motors choose WebHID instead (PadTools.svelte).
 -->
 <script lang="ts">
   import { m } from '$lib/paraglide/messages.js';
 
-  let { sets }: { sets: 'light' | 'triggers' } = $props();
+  let { sets }: { sets: 'light' | 'triggers' | 'tones' } = $props();
 
-  const TEXT = { light: m.light_later, triggers: m.triggers_later } as const;
+  const TEXT = { light: m.light_later, triggers: m.triggers_later, tones: m.tones_later } as const;
 </script>
 
 <p class="source-note" data-panel-source="later">{TEXT[sets]()}</p>

@@ -3,14 +3,20 @@
 // trigger stays as it was, so whether it is pressed depends on every value before, and every
 // sample goes through here, not only the latest: a short pull that one sample of a batch caught
 // is still a press.
+//
+// A trigger that only clicks, fully pulled or let go, as a Switch pad's ZL and ZR, is a button
+// wherever the screen shows travel (`triggerClicks`; docs/plan.md, The source contract).
 
 import {
   TRIGGER_PRESS,
   TRIGGER_RELEASE,
   normalizeAxis,
   type AxisInfo,
+  type DeviceInfo,
   type StandardAxisId
 } from '$lib/input/contract';
+import type { Layout } from '$lib/ui/pad/layouts';
+import type { Family } from './models';
 
 /** The axes that are triggers. */
 export const TRIGGERS = [
@@ -23,6 +29,32 @@ const TRIGGER_IDS: readonly string[] = TRIGGERS;
 
 export function isTrigger(axis: AxisInfo): axis is AxisInfo & { id: TriggerId } {
   return TRIGGER_IDS.includes(axis.id);
+}
+
+/** The families whose pads' triggers only click, through the Gamepad API, which says nothing of
+ * it: the Switch 2's GameCube controller has analog L and R, so its family is not here. */
+const CLICKING: readonly Family[] = ['switch', 'switch-pro', 'joy-con'];
+/** The layouts that draw triggers as buttons. */
+const BUTTON_LAYOUTS: readonly Layout[] = ['fight-pad', 'arcade', 'leverless', 'leverless-keys'];
+const NINTENDO = 0x057e;
+
+/**
+ * Whether a device's axis at `index` is a trigger that only clicks, fully pulled or let go, which
+ * the screen takes as a button: no meter, percentage or ticks, and its presses timed. A layout
+ * that draws triggers as buttons takes them as clicks; otherwise a source that reads one as such
+ * declares it over one step, and the Gamepad API, which declares every trigger from 0 to 1, has
+ * it from recognition: a Switch pad's, or failing any family, one with Nintendo's vendor id.
+ */
+export function triggerClicks(
+  info: Pick<DeviceInfo, 'source' | 'axes' | 'vendor'>,
+  index: number,
+  { layout, family }: { layout?: Layout; family?: Family } = {}
+): boolean {
+  const axis = info.axes[index];
+  if (!axis || !isTrigger(axis)) return false;
+  if (layout && BUTTON_LAYOUTS.includes(layout)) return true;
+  if (info.source !== 'gamepad') return axis.max - axis.min <= 1;
+  return family ? CLICKING.includes(family) : info.vendor === NINTENDO;
 }
 
 /** Whether a trigger is pressed at `travel`, from 0 at rest to 1 fully pulled, given whether it

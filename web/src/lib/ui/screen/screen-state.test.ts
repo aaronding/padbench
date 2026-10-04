@@ -467,6 +467,37 @@ function ds4Models(): ModelList {
   });
 }
 
+/** A list with the Switch Pro Controller, whose ids GameSir's G7 Pro 8K copies in its Switch
+ * mode. */
+function proModels(): ModelList {
+  return new ModelList({
+    format: 1,
+    sources: {},
+    makers: {},
+    ids: { '057e:2009': { family: 'switch-pro', copied: true } },
+    hints: [],
+    generic: [],
+    prefixes: [],
+    models: {
+      'nintendo-switch-pro-controller': {
+        brand: 'Nintendo',
+        name: 'Nintendo Switch Pro Controller',
+        layout: 'pad',
+        labels: 'nintendo',
+        family: 'switch-pro',
+        ids: [{ id: '057e:2009' }]
+      },
+      'gamesir-g7-pro-8k': {
+        brand: 'GameSir',
+        name: 'G7 Pro 8K',
+        layout: 'pad',
+        ids: [{ id: '057e:2009', mode: 'switch-pro', copied: true }]
+      }
+    },
+    records: ''
+  });
+}
+
 describe('Screen, how a device is drawn', () => {
   // A DualShock 3, which is drawn as a pad with its vendor's labels, not as itself.
   const sony = { key: '054c:0268', vendor: 0x054c, product: 0x0268 };
@@ -571,6 +602,30 @@ describe('Screen, how a device is drawn', () => {
     // And asked again, it presents as a DualShock 4 once more.
     screen.setAnswer(ds4, undefined, storage);
     expect(screen.drawn(ds4).skin).toBe('dualshock-4');
+  });
+
+  it('draws a Switch Pro Controller as itself, in Nintendo’s labels, until it is known as another pad', () => {
+    const pro = { key: '057e:2009', vendor: 0x057e, product: 0x2009, name: 'Pro Controller' };
+    const storage = memory();
+    const screen = new Screen();
+    // By its ids alone, before the models are read, whatever was chosen for its key.
+    screen.setDrawn(pro, { layout: 'arcade', labels: 'xbox' }, storage);
+    expect(screen.drawn(pro)).toEqual({ layout: 'pad', labels: 'nintendo', skin: 'switch-pro' });
+    screen.models = proModels();
+    expect(screen.drawn(pro)).toEqual({
+      layout: 'pad',
+      labels: 'nintendo',
+      printed: 'switch-pro',
+      skin: 'switch-pro'
+    });
+
+    // Answered as a copy, it is drawn as what it is, with the layout chosen for it.
+    screen.setAnswer(pro, 'gamesir-g7-pro-8k', storage);
+    expect(screen.drawn(pro)).toEqual({ layout: 'arcade', labels: 'xbox', printed: 'switch-pro' });
+    screen.setAnswer(pro, NONE, storage);
+    expect(screen.drawn(pro).skin).toBeUndefined();
+    screen.setAnswer(pro, undefined, storage);
+    expect(screen.drawn(pro).skin).toBe('switch-pro');
   });
 
   it('remembers which pad a device is, per device key, apart from how it is drawn', () => {

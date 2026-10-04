@@ -1,19 +1,15 @@
 // The DualSense and the DualShock 4, drawn as themselves (docs/plan.md, Controller drawings): each
 // pad's real outline and parts, in padbench's own SVG and the colours every drawing has, with no
 // logo or wordmark of Sony's, so the PS button is plain. One component, SonyPad.svelte, draws both
-// from this table, as Pad.svelte draws the label sets' pads from pads.ts. Which pads are drawn so,
-// and which present as one for the PlayStation stage, is decided here too.
+// from this table, as Pad.svelte draws the label sets' pads from pads.ts. Which pads present as
+// one for the PlayStation stage is decided here too; which are drawn as themselves, skins.ts says.
 
 import { deviceKey, type DeviceInfo } from '$lib/input/contract';
-import { NONE, type Recognition } from '$lib/model/models';
+import type { Recognition } from '$lib/model/models';
+import type { Half, Point } from './shapes';
 
-/** The pads drawn as themselves. */
-export const SKINS = ['dualsense', 'dualshock-4'] as const;
-export type Skin = (typeof SKINS)[number];
-
-type Point = readonly [x: number, y: number];
-/** A right half, or a right part: points along it, which the left mirrors about x = 300. */
-type Half = readonly Point[];
+/** The Sony pads drawn as themselves, which the PlayStation stage is for. */
+export type SonySkin = 'dualsense' | 'dualshock-4';
 
 /** A small button: a pill, standing, leaning `tilt` degrees clockwise. */
 type Pill = { x: number; y: number; width: number; height: number; tilt: number };
@@ -87,7 +83,7 @@ export interface SonyPad {
   status: number;
 }
 
-export const SONY_PADS: Record<Skin, SonyPad> = {
+export const SONY_PADS: Record<SonySkin, SonyPad> = {
   // Its proportions measured from the pad, its outline through landmarks placed by hand: the long
   // grips, flaring out to their widest low down, the wide, nearly flat edge between them, and the
   // seams where the shell's parts meet. The light bar runs along both sides of the touchpad and
@@ -285,17 +281,6 @@ export const SONY_PADS: Record<Skin, SonyPad> = {
   }
 };
 
-/** The left counterpart of a point on the right. */
-export function mirror([x, y]: Point): Point {
-  return [600 - x, y];
-}
-
-/** A whole outline from its right half, the left mirrored after it, from the bottom centre back
- * up to the top. */
-export function whole(right: Half): Point[] {
-  return [...right, ...right.slice(1, -1).map(mirror).reverse()];
-}
-
 /** How far under its lowest point a trigger's curve may bulge, which its fill's block starts
  * below. */
 const BULGE = 8;
@@ -323,48 +308,32 @@ export function triggerFill({ trigger }: SonyPad): {
   };
 }
 
-/** The skin each model padbench draws as itself is drawn in, by its id in web/models/. */
-const BY_MODEL: Readonly<Record<string, Skin>> = {
+/** Each Sony pad drawn as itself, by the id of the model in web/models/. */
+export const SONY_MODELS: Readonly<Record<string, SonySkin>> = {
   'sony-dualsense': 'dualsense',
   'sony-dualshock-4': 'dualshock-4'
 };
 
 /** The ids that present as each: Sony's own, the DualShock 4's first and second. */
-const BY_IDS: Readonly<Record<string, Skin>> = {
+export const SONY_IDS: Readonly<Record<string, SonySkin>> = {
   '054c:0ce6': 'dualsense',
   '054c:05c4': 'dualshock-4',
   '054c:09cc': 'dualshock-4'
 };
 
-type Ids = Pick<DeviceInfo, 'vendor' | 'product'>;
-
-function byIds({ vendor, product }: Ids): Skin | undefined {
-  return vendor === undefined || product === undefined
-    ? undefined
-    : BY_IDS[deviceKey(vendor, product)];
-}
-
 /**
  * The pad a device presents as, for the PlayStation stage (docs/plan.md, The stage): by its ids,
  * whoever made it, since a pad with those ids sends their reports and takes their output report;
- * or, for a pad that reports no ids, as in Safari, the model it is recognised as.
+ * or, for a pad that reports no ids, as in Safari, the model it is recognised as. Only Sony's
+ * pads: a Switch Pro Controller is drawn as itself too, but gets Nintendo's stage.
  */
-export function presentsAs(device: Ids, known: Pick<Recognition, 'model'>): Skin | undefined {
-  return byIds(device) ?? (known.model ? BY_MODEL[known.model.id] : undefined);
-}
-
-/**
- * The pad a device is drawn as, if it is drawn as itself: the model it is recognised as, when that
- * is a DualSense or a DualShock 4; failing a model, what its ids present it as. A pad padbench
- * knows is another model, by the answer to "Which pad is this?" or by a name that settles it, is
- * drawn as what it is, and so is one answered "None of these", which says it is none of the models
- * its ids offered, the pad they belong to among them.
- */
-export function skinOf(
-  device: Ids,
-  known: Pick<Recognition, 'model'>,
-  answer: string | undefined
-): Skin | undefined {
-  if (known.model) return BY_MODEL[known.model.id];
-  return answer === NONE ? undefined : byIds(device);
+export function presentsAs(
+  { vendor, product }: Pick<DeviceInfo, 'vendor' | 'product'>,
+  known: Pick<Recognition, 'model'>
+): SonySkin | undefined {
+  const byIds =
+    vendor === undefined || product === undefined
+      ? undefined
+      : SONY_IDS[deviceKey(vendor, product)];
+  return byIds ?? (known.model ? SONY_MODELS[known.model.id] : undefined);
 }

@@ -17,7 +17,22 @@ export function cutRect(
   );
 }
 
-type Point = readonly [x: number, y: number];
+export type Point = readonly [x: number, y: number];
+
+// A right half, or a right part: points along it, which the left mirrors about x = 300, the middle
+// of every drawing's box. The pads drawn as themselves list their outlines and parts so.
+export type Half = readonly Point[];
+
+// The left counterpart of a point on the right.
+export function mirror([x, y]: Point): Point {
+  return [600 - x, y];
+}
+
+// A whole outline from its right half, the left mirrored after it, from the bottom centre back up
+// to the top.
+export function whole(right: Half): Point[] {
+  return [...right, ...right.slice(1, -1).map(mirror).reverse()];
+}
 
 // A curve through points, with no corners: each point is joined to the next by a cubic Bézier
 // whose handles follow the line between its neighbours (a Catmull-Rom spline). Closed, the last

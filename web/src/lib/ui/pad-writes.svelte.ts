@@ -1,35 +1,40 @@
-// What the PlayStation stage's panels set on a pad through its source (docs/plan.md, Light test
-// and Trigger test): its light bar and player lights, and its adaptive triggers' effects, with
+// What the PlayStation and Nintendo stages' panels set on a pad through its source (docs/plan.md,
+// Light test, Trigger test and The stage): its light bar and player lights, a Switch Pro
+// Controller's Home ring, its adaptive triggers' effects and a Switch Pro Controller's tones, with
 // what each pad was last set to, which the drawing and the panels show, and how the player
-// answered the light test, which the test details carry. Through WebHID in a browser and the
-// engine in the app, each of which writes the pad's output report; the Gamepad API cannot. With
-// them, the switch of a Bluetooth Sony pad to its full report, which the pad's Controller tab
-// offers through WebHID, and how it went.
+// answered the light test and the motor test's sweeps, which the test details carry. Through
+// WebHID in a browser and the engine in the app, each of which writes the pad's output report or
+// its subcommands; the Gamepad API cannot. With them, the switch of a Bluetooth Sony pad to its
+// full report, which the pad's Controller tab offers through WebHID, and how it went.
 //
 // Everything set is put back as the player leaves it: a panel puts back what it set as it closes,
 // which it also does as another pad is chosen, and the page puts back every pad's as it is hidden
 // or closed, as far as a closing page can still write. The WebHID reader puts back the rest as it
 // lets a pad go. A setting that changes faster than the pad takes it, as a colour picker's or a
-// slider's does, is written as the write before it ends, the latest only.
+// slider's does, is written as the write before it ends, the latest only. Player lights a pad
+// reports, as a Switch Pro Controller's, go back to what it said they were before they were first
+// set; every other light goes out.
 
 import { createContext } from 'svelte';
-import type { DeviceId, DeviceInfo, WriteSupport } from '$lib/input/contract';
-import { TRIGGER_OFF } from '$lib/input/hid/formats';
+import type { DeviceId, DeviceInfo, PlayerLightsState, WriteSupport } from '$lib/input/contract';
+import { TRIGGER_OFF, type ToneSide } from '$lib/input/hid/formats';
 import type { EngineSource } from '$lib/input/engine';
 import type { OutputState } from '$lib/input/hid/formats';
-import type { SwitchResult } from '$lib/input/hid/reader';
+import type { Lights, SwitchResult } from '$lib/input/hid/reader';
 import type { WebHidSource } from '$lib/input/webhid';
 import { triggerEffect, type TriggerEffect } from '$lib/model/trigger-effects';
 
 export type Rgb = readonly [red: number, green: number, blue: number];
 export type Side = 'left' | 'right';
 /** What the panels set, as the source's capabilities name it. */
-export type Settable = 'light' | 'players' | 'triggers';
+export type Settable = 'light' | 'players' | 'triggers' | 'home' | 'tones';
 
 /** What padbench last set on a pad: each where it set it. */
 export interface PadSet {
   light?: Rgb;
   players?: number;
+  flashing?: number;
+  home?: number;
   left?: TriggerEffect;
   right?: TriggerEffect;
 }
@@ -38,16 +43,27 @@ export interface PadSet {
 export interface LightAnswers {
   light?: boolean;
   players?: boolean;
+  home?: boolean;
 }
 
-/** What sets a pad's lights and trigger effects: WebHID, or the engine. */
+/** How the player answered each sweep of the motor test: whether they felt it rise. */
+export type SweepAnswers = Partial<Record<ToneSide, boolean>>;
+
+/** How long a tone is asked to play for, after which its source stops it unless asked again, so a
+ * tone outlives no page that went away: the motor test asks again while it plays. */
+export const TONE_HOLD_MS = 1000;
+
+/** What sets a pad's lights, trigger effects and tones: WebHID, or the engine. */
 interface Writer {
-  setLights(device: DeviceId, lights: Pick<OutputState, 'light' | 'players'>): Promise<boolean>;
+  setLights(device: DeviceId, lights: Lights): Promise<boolean>;
   setTriggers(device: DeviceId, effects: Pick<OutputState, 'left' | 'right'>): Promise<boolean>;
 }
 
 /** One write, through whichever source writes to the pad. */
 type Write = (writer: Writer) => Promise<boolean>;
+
+/** What a write sets, which `failed` names: a later one of the same kind waits for it. */
+type Kind = 'lights' | 'triggers' | 'tones';
 
 /** A write that waits for the Bluetooth Sony warning, which the dialog carries out when asked, or
  * the switch to the full report itself, `full`. */
@@ -62,6 +78,14 @@ export class PadWrites {
   readonly #engine: EngineSource | undefined;
   #set = $state<Record<DeviceId, PadSet>>({});
   #answers = $state<Record<DeviceId, LightAnswers>>({});
+  #sweeps = $state<Record<DeviceId, SweepAnswers>>({});
+  /** What each pad said its player lights showed as padbench first set them, which putting them
+   * back restores: none for a pad that does not say, whose lights go out. No state, since nothing
+   * shows it. */
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity
+  readonly #before = new Map<DeviceId, PlayerLightsState | undefined>();
+  /** The tone a pad plays, which its drawing shows in its grips. */
+  playing = $state<{ device: DeviceId; side: ToneSide } | undefined>();
   /** Whether the trigger test gives both triggers the same effect, by pad. */
   #same = $state<Record<DeviceId, boolean>>({});
   /** The write the Bluetooth Sony warning holds, until it is answered. */
@@ -71,7 +95,7 @@ export class PadWrites {
   counting = $state<DeviceId | undefined>();
   /** The latest write a pad did not take, and what it set, which that panel says: a refused
    * trigger effect is no word on the lights, nor the other way round. */
-  failed = $state<{ device: DeviceId; kind: 'lights' | 'triggers' } | undefined>();
+  failed = $state<{ device: DeviceId; kind: Kind } | undefined>();
   /** The pad a switch to its full report is under way on, and how each pad's latest went. */
   switching = $state<DeviceId | undefined>();
   #switched = $state<Record<DeviceId, SwitchResult>>({});
@@ -103,6 +127,14 @@ export class PadWrites {
 
   answer(device: DeviceId, light: keyof LightAnswers, saw: boolean): void {
     this.#answers = { ...this.#answers, [device]: { ...this.answers(device), [light]: saw } };
+  }
+
+  sweeps(device: DeviceId): SweepAnswers {
+    return this.#sweeps[device] ?? {};
+  }
+
+  felt(device: DeviceId, side: ToneSide, rose: boolean): void {
+    this.#sweeps = { ...this.#sweeps, [device]: { ...this.sweeps(device), [side]: rose } };
   }
 
   same(device: DeviceId): boolean {
@@ -143,11 +175,45 @@ export class PadWrites {
     this.#switched = { ...this.#switched, [device]: result };
   }
 
-  /** Sets a pad's light bar or player lights, each where given; what it was set to shows at once,
-   * and `failed` says whether the pad took it. */
-  setLights(info: DeviceInfo, lights: Pick<PadSet, 'light' | 'players'>): void {
+  /** Sets a pad's light bar, player lights or Home ring, each where given; what it was set to shows
+   * at once, and `failed` says whether the pad took it. `reported` is what a pad that says what its
+   * player lights show last said, which putting them back restores, as of the first set. */
+  setLights(
+    info: DeviceInfo,
+    lights: Pick<PadSet, 'light' | 'players' | 'flashing' | 'home'>,
+    reported?: PlayerLightsState
+  ): void {
+    if (lights.players !== undefined && !this.#before.has(info.id)) {
+      this.#before.set(info.id, reported);
+    }
     this.#record(info.id, lights);
     this.#send(info.id, 'lights', (writer) => writer.setLights(info.id, lights), true);
+  }
+
+  /**
+   * Plays a tone on a pad's actuators, `side` at `hz` and `amplitude` thousandths of the most, the
+   * other at rest, for TONE_HOLD_MS unless asked again; an amplitude of 0 stops it. `failed` says
+   * whether the pad took it.
+   */
+  tone(info: DeviceInfo, side: ToneSide, hz: number, amplitude: number): void {
+    const device = info.id;
+    this.playing = amplitude > 0 ? { device, side } : undefined;
+    this.#send(device, 'tones', () => this.#tone(device, side, hz, amplitude), true);
+  }
+
+  /** Stops a pad's tone, if one plays. */
+  stopTone(device: DeviceId): void {
+    if (this.playing?.device !== device) return;
+    this.playing = undefined;
+    this.#send(device, 'tones', () => this.#tone(device, 'both', 160, 0));
+  }
+
+  #tone(device: DeviceId, side: ToneSide, hz: number, amplitude: number): Promise<boolean> {
+    if (device.startsWith('webhid:')) {
+      return this.#webhid.tone(device, side, hz, amplitude, TONE_HOLD_MS);
+    }
+    const engine = device.startsWith('engine:') ? this.#engine : undefined;
+    return engine?.tone(device, side, hz, amplitude, TONE_HOLD_MS * 1000) ?? Promise.resolve(false);
   }
 
   /** Sets an effect on one trigger, or on both while the test gives both the same. */
@@ -160,15 +226,20 @@ export class PadWrites {
     this.#send(info.id, 'triggers', (writer) => writer.setTriggers(info.id, effects), true);
   }
 
-  /** Puts out the light bar and the player lights padbench set on a pad. */
+  /** Puts out the light bar and the Home ring padbench set on a pad, and puts its player lights
+   * back as the pad said they were, or out. */
   putBackLights(device: DeviceId): void {
-    const { light, players } = this.of(device);
-    if (!light && players === undefined) return;
-    this.#forget(device, ['light', 'players']);
+    const { light, players, home } = this.of(device);
+    if (!light && players === undefined && home === undefined) return;
+    const before = this.#before.get(device);
+    this.#before.delete(device);
+    this.#forget(device, ['light', 'players', 'flashing', 'home']);
     this.#send(device, 'lights', (writer) =>
       writer.setLights(device, {
         ...(light && { light: [0, 0, 0] as const }),
-        ...(players !== undefined && { players: 0 })
+        ...(players !== undefined && { players: before?.lit ?? 0 }),
+        ...(players !== undefined && before?.flashing && { flashing: before.flashing }),
+        ...(home !== undefined && { home: 0 })
       })
     );
   }
@@ -183,12 +254,14 @@ export class PadWrites {
     this.#send(device, 'triggers', (writer) => writer.setTriggers(device, off));
   }
 
-  /** Puts back everything padbench set on every pad, as the page is hidden or closed. */
+  /** Puts back everything padbench set on every pad, as the page is hidden or closed, and stops
+   * the tone playing. */
   putBackAll(): void {
     for (const device of Object.keys(this.#set)) {
       this.putBackLights(device);
       this.putBackTriggers(device);
     }
+    if (this.playing) this.stopTone(this.playing.device);
   }
 
   /** Carries out a write, or, where it switches a Bluetooth Sony pad, holds it for the warning,
@@ -213,14 +286,14 @@ export class PadWrites {
   }
 
   /** Whether a pad's latest write of `kind` is one it did not take. */
-  failedOn(device: DeviceId, kind: 'lights' | 'triggers'): boolean {
+  failedOn(device: DeviceId, kind: Kind): boolean {
     return this.failed?.device === device && this.failed.kind === kind;
   }
 
   /** Writes now, through the pad's source, or, while a write of the same kind is under way, once it
    * ends: the latest asked for, the ones between dropped. `failed` follows the pad's answer where
    * `said`. */
-  #send(device: DeviceId, kind: 'lights' | 'triggers', write: Write, said = false): void {
+  #send(device: DeviceId, kind: Kind, write: Write, said = false): void {
     const key = `${device} ${kind}`;
     if (this.#busy.has(key)) {
       this.#busy.set(key, write);

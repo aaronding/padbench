@@ -10,7 +10,7 @@ import { PadWrites } from './pad-writes.svelte';
 /** A WebHID source that records each write, and answers each when the test says. */
 function fakeWebHid() {
   const asked: {
-    kind: 'lights' | 'triggers';
+    kind: 'lights' | 'triggers' | 'tone';
     device: string;
     what: unknown;
     answer: (ok: boolean) => void;
@@ -19,7 +19,9 @@ function fakeWebHid() {
     (kind: 'lights' | 'triggers') =>
     (device: string, what: unknown): Promise<boolean> =>
       new Promise((answer) => asked.push({ kind, device, what, answer }));
-  const source = { setLights: write('lights'), setTriggers: write('triggers') };
+  const tone = (device: string, ...what: unknown[]): Promise<boolean> =>
+    new Promise((answer) => asked.push({ kind: 'tone', device, what, answer }));
+  const source = { setLights: write('lights'), setTriggers: write('triggers'), tone };
   return { source: source as unknown as WebHidSource, asked };
 }
 
@@ -240,5 +242,55 @@ describe('PadWrites, the switch to the full report', () => {
     await settle();
     expect(writes.switching).toBeUndefined();
     expect(writes.switched(info.id)).toEqual({ full: false });
+  });
+
+  it("puts a Switch Pro Controller's player lights back as it said they were, and its Home ring out", async () => {
+    const { source, asked } = fakeWebHid();
+    const writes = new PadWrites(source);
+    const info = pad();
+    // What the pad said as padbench first set them, and not after.
+    writes.setLights(info, { players: 0b0011 }, { lit: 0b0001, flashing: 0b1000 });
+    asked[0].answer(true);
+    await settle();
+    writes.setLights(info, { players: 0b0111, home: 8 }, { lit: 0b0011, flashing: 0 });
+    asked[1].answer(true);
+    await settle();
+    writes.putBackLights(info.id);
+    expect(asked.at(-1)?.what).toEqual({ players: 0b0001, flashing: 0b1000, home: 0 });
+    expect(writes.of(info.id)).toEqual({});
+    asked.at(-1)!.answer(true);
+    await settle();
+    // A pad that does not say has them put out, as a Sony pad's are.
+    writes.setLights(info, { players: 0b0100 });
+    asked.at(-1)!.answer(true);
+    await settle();
+    writes.putBackLights(info.id);
+    expect(asked.at(-1)?.what).toEqual({ players: 0 });
+  });
+
+  it('plays tones through the source that reads the pad, held for a second, and stops them', async () => {
+    const webhid = fakeWebHid();
+    const engine = fakeEngine();
+    const writes = new PadWrites(webhid.source, engine.source);
+    writes.tone(pad(), 'left', 160, 500);
+    expect(writes.playing).toEqual({ device: 'webhid:0', side: 'left' });
+    expect(webhid.asked.map(({ kind, what }) => [kind, what])).toEqual([
+      ['tone', ['left', 160, 500, 1000]]
+    ]);
+    // A newer tone while one is being written goes once it ends, the latest only.
+    writes.tone(pad(), 'left', 200, 500);
+    writes.tone(pad(), 'right', 320, 700);
+    webhid.asked[0].answer(true);
+    await settle();
+    expect(webhid.asked.at(-1)?.what).toEqual(['right', 320, 700, 1000]);
+    webhid.asked.at(-1)!.answer(false);
+    await settle();
+    expect(writes.failedOn('webhid:0', 'tones')).toBe(true);
+    writes.stopTone('webhid:0');
+    expect(writes.playing).toBeUndefined();
+    expect(webhid.asked.at(-1)?.what).toEqual(['both', 160, 0, 1000]);
+    // The engine takes its duration in microseconds.
+    writes.tone(pad('write', 'engine'), 'both', 41, 1000);
+    expect(engine.asked.at(-1)?.what).toEqual(['both', 41, 1000, 1_000_000]);
   });
 });

@@ -1977,6 +1977,8 @@ test('a Switch Pro Controller is shaken hands with, then read with its motion an
   await expect(page.locator('.stage .live-pad [data-control="right_trigger"]')).toHaveClass(
     /pressed/
   );
+  // What its player lights show, as it said.
+  await expect(card(page).locator('[data-player-lights]')).toHaveText('1 lit');
   // Vibrate plays its left actuator through HD rumble, on both bands at 160 and 320 Hz, 0.8 of
   // the most, the right at rest.
   const before = (await hid.sent(PRO)).length;
@@ -1993,6 +1995,148 @@ test('a Switch Pro Controller is shaken hands with, then read with its motion an
   const pad = card(page);
   await expect(pad.locator('[data-battery]')).toHaveText('Level 4 of 4, charging');
   await expect(pad.locator('[data-motion]')).toContainText('accelerometer 0.00, 1.00, 0.00 g');
+});
+
+/** Adds the Pro Controller through "+", lets its handshake run, and reads it through WebHID. */
+async function proThroughWebHid(page: Page): Promise<ReturnType<typeof fakeHid>> {
+  const hid = fakeHid(page);
+  await page.goto('/');
+  await expect(page.locator('.screen[data-models="read"]')).toBeAttached();
+  await expect(status(page)).toHaveAttribute('data-webhid', 'live');
+  await add(page).click();
+  await expect
+    .poll(async () => (await hid.sent(PRO)).some(([id, data]) => id === 0x01 && data[9] === 0x31))
+    .toBe(true);
+  await hid.report(PRO, 0x30, pro());
+  await tab(page, PRO, 'WebHID').click();
+  return hid;
+}
+
+/** The subcommands written to the Pro Controller from `from` on, each its number and the
+ * arguments that follow it, as hexadecimal. */
+async function subcommands(hid: ReturnType<typeof fakeHid>, from: number): Promise<string[]> {
+  return (await hid.sent(PRO))
+    .slice(from)
+    .filter(([id]) => id === 0x01)
+    .map(([, data]) =>
+      data
+        .slice(9, 14)
+        .map((byte) => byte.toString(16).padStart(2, '0'))
+        .join(' ')
+    );
+}
+
+test("Nintendo's stage sets a Switch Pro Controller's player lights and Home ring, shows what it says, and puts them back", async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await fakeWebHid(page);
+  const hid = await proThroughWebHid(page);
+  const drawing = page.locator('#stage .live-pad .pad-drawing');
+  await expect(drawing).toHaveAttribute('data-skin', 'switch-pro');
+  // As it said: its first player light lit, as Chrome's handshake leaves it.
+  await expect(drawing.locator('[data-player="0"]')).toHaveClass(/\bon\b/);
+  await expect(drawing.locator('[data-player="2"]')).not.toHaveClass(/\bon\b/);
+  const tools = page.locator('#stage .pad-tools');
+  await tools.getByRole('button', { name: 'Light', exact: true }).click();
+  const panel = page.locator('[data-light-panel="switch-pro"]');
+  await expect(panel.locator('[data-reported]')).toHaveText('The pad says: 1 lit');
+
+  // The third player light, beside the first as the pad says it is, then read back.
+  const before = (await hid.sent(PRO)).length;
+  await panel.getByRole('button', { name: 'Player 3', exact: true }).click();
+  await expect.poll(() => subcommands(hid, before)).toEqual(['30 05 00 00 00', '31 00 00 00 00']);
+  await expect(panel.locator('[data-reported]')).toHaveText('The pad says: 1 and 3 lit');
+  await expect(drawing.locator('[data-player="2"]')).toHaveClass(/\bon\b/);
+  await expect(panel.getByRole('button', { name: 'Player 3', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
+
+  // The Home ring, dimly lit: one cycle held at 8 of 15, as SDL sets it.
+  const dim = (await hid.sent(PRO)).length;
+  await panel.getByRole('button', { name: 'Dim', exact: true }).click();
+  await expect.poll(() => subcommands(hid, dim)).toEqual(['38 01 80 80 00']);
+  await expect(panel.getByRole('button', { name: 'Dim', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
+
+  // Closing the panel puts the player lights back as the pad said they were, and the Home ring
+  // out.
+  const close = (await hid.sent(PRO)).length;
+  await tools.getByRole('button', { name: 'Light', exact: true }).click();
+  await expect
+    .poll(() => subcommands(hid, close))
+    .toEqual(['30 01 00 00 00', '38 01 00 00 00', '31 00 00 00 00']);
+  await expect(drawing.locator('[data-player="2"]')).not.toHaveClass(/\bon\b/);
+});
+
+test("Nintendo's motor test plays a tone on one actuator, the other resting, and stops it", async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await fakeWebHid(page);
+  const hid = await proThroughWebHid(page);
+  await page
+    .locator('#stage .pad-tools')
+    .getByRole('button', { name: 'Motors', exact: true })
+    .click();
+  // A card for each actuator in the stick circles' place.
+  const left = page.locator('[data-motor-card="left"]');
+  await expect(left).toBeVisible();
+  await expect(page.locator('[data-motor-card="right"]')).toBeVisible();
+  await expect(page.locator('#stage [data-stick-circle]')).toHaveCount(0);
+  await expect(left.locator('[data-frequency]')).toHaveText('160 Hz');
+
+  // Play: 160 Hz on the left's low band at half the most, the right at rest.
+  const before = (await hid.sent(PRO)).length;
+  await left.locator('[data-play]').click();
+  await expect(left.locator('[data-play]')).toHaveAttribute('aria-pressed', 'true');
+  const rumble = async (from: number) =>
+    (await hid.sent(PRO))
+      .slice(from)
+      .filter(([id]) => id === 0x10)
+      .map(([, data]) => data.slice(1, 9).join());
+  await expect.poll(async () => (await rumble(before))[0]).toBe('0,1,64,98,0,1,64,64');
+  // Played again, it stops: its rest written to the pad.
+  await left.locator('[data-play]').click();
+  await expect(left.locator('[data-play]')).toHaveAttribute('aria-pressed', 'false');
+  await expect.poll(async () => (await rumble(before)).at(-1)).toBe('0,1,64,64,0,1,64,64');
+});
+
+test("on a phone, Nintendo's motor test is one panel, whose Both plays the two actuators at once", async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fakeWebHid(page);
+  const hid = await proThroughWebHid(page);
+  await page
+    .locator('#stage .pad-tools')
+    .getByRole('button', { name: 'Motors', exact: true })
+    .click();
+  // One panel under the drawing, the stick circles kept under it.
+  const panel = page.locator('[data-motor-test-panel]');
+  await expect(panel).toBeVisible();
+  await expect(page.locator('[data-motor-card]')).toHaveCount(0);
+  await expect(page.locator('#stage [data-stick-circle]')).toHaveCount(2);
+
+  const both = panel.getByRole('button', { name: 'Both', exact: true });
+  await both.click();
+  await expect(both).toHaveAttribute('aria-pressed', 'true');
+  const before = (await hid.sent(PRO)).length;
+  await panel.locator('[data-play]').click();
+  await expect
+    .poll(async () =>
+      (await hid.sent(PRO))
+        .slice(before)
+        .some(([id, data]) => id === 0x10 && data.slice(1, 9).join() === '0,1,64,98,0,1,64,98')
+    )
+    .toBe(true);
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
 });
 
 test("a pad presenting the Razer Panthera's ids is named by them, whichever pad it is", async ({

@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { TRIGGER_PRESS, TRIGGER_RELEASE, type AxisInfo } from '$lib/input/contract';
-import { TriggerState, triggerPressed } from './triggers';
+import {
+  TRIGGER_PRESS,
+  TRIGGER_RELEASE,
+  keyboardControls,
+  type AxisId,
+  type AxisInfo,
+  type DeviceInfo
+} from '$lib/input/contract';
+import { SWITCH_PRO_MODEL } from '$lib/input/hid/switchpro';
+import { TriggerState, triggerClicks, triggerPressed } from './triggers';
 
 describe('triggerPressed', () => {
   it.each([
@@ -101,5 +109,60 @@ describe('TriggerState', () => {
     expect(triggers.pressed).toEqual([true]);
     expect(triggers.sample([0.05, 1])).toBe(true);
     expect(triggers.pressed).toEqual([false]);
+  });
+});
+
+describe('triggerClicks', () => {
+  const trigger = (min: number, max: number, id: AxisId = 'right_trigger'): AxisInfo => ({
+    id,
+    raw: 'B7',
+    min,
+    max,
+    center: min,
+    inverted: false
+  });
+  const device = (
+    source: DeviceInfo['source'],
+    axes: AxisInfo[],
+    vendor?: number
+  ): Pick<DeviceInfo, 'source' | 'axes' | 'vendor'> => ({ source, axes, vendor });
+
+  it("takes as clicks the triggers a source declares over one step: a Switch pad's, a map's from a button, the keyboard's", () => {
+    for (const format of SWITCH_PRO_MODEL.formats) {
+      const axes = [...format.axes];
+      const zl = axes.findIndex((axis) => axis.id === 'left_trigger');
+      expect(triggerClicks(device('webhid', axes), zl)).toBe(true);
+      expect(triggerClicks(device('engine', axes), zl)).toBe(true);
+      // Its sticks are no triggers.
+      expect(triggerClicks(device('webhid', axes), 0)).toBe(false);
+    }
+    const keyboard = keyboardControls({ left_trigger: 'KeyQ', right_trigger: 'KeyE' }).axes;
+    expect(triggerClicks(device('keyboard', keyboard), 1)).toBe(true);
+    expect(triggerClicks(device('webhid', [trigger(0, 255)]), 0)).toBe(false);
+    expect(triggerClicks(device('engine', [trigger(0, 255)]), 0)).toBe(false);
+  });
+
+  it("takes a Gamepad API pad's triggers as clicks only on a Switch pad, by its family or Nintendo's id", () => {
+    const gamepad = (vendor?: number) => device('gamepad', [trigger(0, 1)], vendor);
+    expect(triggerClicks(gamepad(0x057e), 0)).toBe(true);
+    expect(triggerClicks(gamepad(), 0, { family: 'switch-pro' })).toBe(true);
+    expect(triggerClicks(gamepad(), 0, { family: 'joy-con' })).toBe(true);
+    expect(triggerClicks(gamepad(0x045e), 0)).toBe(false);
+    expect(triggerClicks(gamepad(0x045e), 0, { family: 'xinput' })).toBe(false);
+    // The Switch 2's GameCube controller has analog L and R.
+    expect(triggerClicks(gamepad(0x057e), 0, { family: 'switch-2' })).toBe(false);
+    expect(triggerClicks(gamepad(), 0)).toBe(false);
+  });
+
+  it('takes every trigger as a click on a layout that draws triggers as buttons', () => {
+    for (const layout of ['fight-pad', 'arcade', 'leverless', 'leverless-keys'] as const) {
+      expect(triggerClicks(device('engine', [trigger(0, 255)]), 0, { layout })).toBe(true);
+    }
+    expect(triggerClicks(device('engine', [trigger(0, 255)]), 0, { layout: 'pad' })).toBe(false);
+  });
+
+  it('takes nothing else as a trigger that clicks', () => {
+    expect(triggerClicks(device('webhid', [trigger(0, 1, 'leftx')]), 0)).toBe(false);
+    expect(triggerClicks(device('webhid', [trigger(0, 1)]), 1)).toBe(false);
   });
 });

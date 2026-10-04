@@ -4,8 +4,8 @@
   import Glyph from './Glyph.svelte';
   import Motors from './Motors.svelte';
   import Round from './Round.svelte';
-  import { smooth } from './shapes';
-  import { mirror, SONY_PADS, triggerFill, whole, type Skin, type Touchpad } from './sony';
+  import { mirror, smooth, whole } from './shapes';
+  import { SONY_PADS, triggerFill, type SonySkin, type Touchpad } from './sony';
   import Stick from './Stick.svelte';
 
   // A DualSense or a DualShock 4, drawn as itself from its entry in SONY_PADS: the real pad's
@@ -23,7 +23,7 @@
     skin,
     players = 0,
     lens = false
-  }: { skin: Skin; players?: number; lens?: boolean } = $props();
+  }: { skin: SonySkin; players?: number; lens?: boolean } = $props();
 
   const pad = $derived(SONY_PADS[skin]);
   const clip = $props.id();
