@@ -12,6 +12,7 @@ namespace Engine.Windows;
 internal static partial class HidNative
 {
     public const int HidpInput = 0;
+    public const int HidpOutput = 1;
     public const int HidpStatusSuccess = 0x00110000;
 
     public const uint DigcfPresent = 0x02;

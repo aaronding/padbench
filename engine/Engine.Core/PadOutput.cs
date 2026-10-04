@@ -11,8 +11,19 @@ namespace Engine.Core;
 /// </summary>
 public static class Rumble
 {
-    /// <summary>The longest rumble a command may ask for, in microseconds.</summary>
+    /// <summary>The longest rumble a command may ask for, in microseconds, which is a tone's
+    /// longest too.</summary>
     public const long MaxDurationUs = 5_000_000;
+}
+
+/// <summary>The tone command's limits: the frequencies a tone may have, in hertz, from the low
+/// band's lowest to the high band's highest, and the most its amplitude may be, in thousandths of
+/// the most the actuators play safely.</summary>
+public static class Tone
+{
+    public const int LowestHz = 41;
+    public const int HighestHz = 1253;
+    public const int MostAmplitude = 1000;
 }
 
 /// <summary>
@@ -28,8 +39,8 @@ public interface IPadOutputs
 }
 
 /// <summary>
-/// One physical pad's motors and, where it has them and the engine can set them, its lights and
-/// adaptive triggers. Each write returns false when it could not be made, with
+/// One physical pad's motors and, where it has them and the engine can set them, its lights,
+/// adaptive triggers and tones. Each write returns false when it could not be made, with
 /// <paramref name="failure"/> saying why as the end of a sentence for the log, such as "the pad
 /// would not open for writing", never quoting what the command held. A pad that has only motors,
 /// as an XInput pad has, leaves the rest as these defaults have them.
@@ -37,14 +48,31 @@ public interface IPadOutputs
 public interface IPadOutput
 {
     /// <summary>Sets the motors: <paramref name="strong"/> the low-frequency one,
-    /// <paramref name="weak"/> the high-frequency one, each from 0, off, to 65535.</summary>
+    /// <paramref name="weak"/> the high-frequency one, each from 0, off, to 65535; on a pad with
+    /// actuators, as a Switch Pro Controller has, the left and the right, which also stops a
+    /// tone.</summary>
     bool TrySetMotors(ushort strong, ushort weak, [NotNullWhen(false)] out string? failure);
 
-    /// <summary>Sets the light bar, the player lights, or both, each where given, until set
-    /// again.</summary>
-    bool TrySetLights((byte Red, byte Green, byte Blue)? light, byte? players, [NotNullWhen(false)] out string? failure)
+    /// <summary>Sets the light bar, the player lights, with those that flash, the Home ring, or
+    /// several, each where given, until set again.</summary>
+    bool TrySetLights(
+        (byte Red, byte Green, byte Blue)? light,
+        byte? players,
+        byte? flashing,
+        byte? home,
+        [NotNullWhen(false)] out string? failure)
     {
         failure = "the engine cannot set this pad's lights";
+        return false;
+    }
+
+    /// <summary>Plays a tone on <paramref name="side"/>'s actuator, or both, at
+    /// <paramref name="hz"/> and <paramref name="amplitude"/> thousandths of the most they play
+    /// safely, the other at rest, until the motors are set again; an amplitude of 0 stops
+    /// it.</summary>
+    bool TrySetTone(ToneSide side, int hz, int amplitude, [NotNullWhen(false)] out string? failure)
+    {
+        failure = "the engine cannot play tones on this pad";
         return false;
     }
 
@@ -56,7 +84,7 @@ public interface IPadOutput
         return false;
     }
 
-    /// <summary>Puts out the lights and sets off the triggers the engine set on the pad, as it
+    /// <summary>Puts back the lights and sets off the triggers the engine set on the pad, as it
     /// exits.</summary>
     void PutBack()
     {
@@ -64,10 +92,10 @@ public interface IPadOutput
 }
 
 /// <summary>
-/// When each rumbling pad's motors must stop. It is kept by pad rather than by device id, so a
-/// stop reaches a pad declared again under a new id while it rumbles, and a later rumble on the
-/// same pad replaces the earlier one's stop. A stop is not retried: it fails only when the pad is
-/// gone, and a pad that is gone is not rumbling.
+/// When each rumbling pad's motors must stop, a tone's as a rumble's. It is kept by pad rather than
+/// by device id, so a stop reaches a pad declared again under a new id while it rumbles, and a
+/// later rumble or tone on the same pad replaces the earlier one's stop. A stop is not retried: it
+/// fails only when the pad is gone, and a pad that is gone is not rumbling.
 /// </summary>
 public sealed class RumbleSchedule
 {

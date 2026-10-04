@@ -208,21 +208,42 @@ public readonly record struct AxisRange(long Min, long Center, long Max);
 /// multiplied, its biases left in.</summary>
 public sealed record MotionCalibration(IReadOnlyList<double> Scale);
 
-/// <summary>An output report a handshake writes: its id, and its bytes after the id.</summary>
-public sealed record HandshakeWrite(byte Id, byte[] Data);
+/// <summary>What a write of a link's carries out of what was asked of it, where it carries
+/// anything: the actuators' rumble or tone, the player lights or the Home ring.</summary>
+public enum LinkPart
+{
+    Actuators,
+    Players,
+    Home,
+}
 
-/// <summary>What a handshake does at a time: write a report, after which it is asked again at
-/// once, or wait until <see cref="Wake"/> and be asked again, unless a report comes first; neither
-/// once it is done.</summary>
-public readonly record struct HandshakeStep(HandshakeWrite? Write, long? Wake);
+/// <summary>A report a link writes: its id, its bytes after the id, and what of what was asked of
+/// the link it carries out, where it carries anything.</summary>
+public sealed record LinkWrite(byte Id, byte[] Data, LinkPart? Carries = null);
+
+/// <summary>What a link does at a time: write a report, after which it is asked again at once, or
+/// wait until <see cref="Wake"/> and be asked again, unless a report comes first; neither while
+/// nothing is owed.</summary>
+public readonly record struct LinkStep(LinkWrite? Write, long? Wake);
+
+/// <summary>What a pad's link can set, as the device's capabilities name it.</summary>
+public enum LinkWrites
+{
+    Motors,
+    Players,
+    Home,
+    Tones,
+}
 
 /// <summary>
-/// A handshake with a pad, as a step machine its reader drives, as web/src/lib/input/hid/formats.ts
-/// has it for WebHID, so both take the same steps (see <see cref="SwitchProHandshake"/>). The
-/// reader gives it every input report while it runs, and asks it what to do.
+/// A pad's link, as a step machine its reader drives, as web/src/lib/input/hid/formats.ts has it
+/// for WebHID, so both take the same steps (see <see cref="SwitchProLink"/>): first the handshake,
+/// then what is asked of it, paced. The reader gives it every input report, and asks it what to do:
+/// write a report, then ask again, or wait until a time and ask again, unless a report comes first.
 /// </summary>
-public interface IHandshake
+public interface IPadLink
 {
+    /// <summary>Whether the handshake has ended.</summary>
     bool Done { get; }
 
     /// <summary>Once done: each stick axis's range, as the pad's own calibration gives it or
@@ -232,16 +253,40 @@ public interface IHandshake
     /// <summary>Once done: the motion sensors' calibration, where it is sound.</summary>
     MotionCalibration? Motion { get; }
 
+    /// <summary>Once done: the colours the pad stores, where it stores them.</summary>
+    PadColours? Colours { get; }
+
+    /// <summary>What the pad's player lights show, as it last said, once it has: a new record each
+    /// time they change.</summary>
+    PlayerLightsState? PlayerLights { get; }
+
     /// <summary>Takes an input report the pad sent at <paramref name="t"/>, in
     /// microseconds.</summary>
     void Take(long t, byte id, ReadOnlySpan<byte> data);
 
     /// <summary>What to do at <paramref name="t"/>: the step it takes then.</summary>
-    HandshakeStep Advance(long t);
+    LinkStep Advance(long t);
 
-    /// <summary>Once done, a report the pad sent at <paramref name="t"/> that asks for a write, as
-    /// motion turned off again does, and the report to write.</summary>
-    HandshakeWrite? Watch(long t, byte id, ReadOnlySpan<byte> data);
+    /// <summary>Whether it can set <paramref name="part"/> on this pad.</summary>
+    bool Can(LinkWrites part);
+
+    /// <summary>Asks for Vibrate's motors, each from 0 to 255; 0 and 0 stop them.</summary>
+    void Rumble(int strong, int weak);
+
+    /// <summary>Asks for a tone at <paramref name="hz"/> and <paramref name="amplitude"/>
+    /// thousandths of the most on <paramref name="side"/>, the other at rest; an amplitude of 0
+    /// stops it.</summary>
+    void Tone(ToneSide side, int hz, int amplitude);
+
+    /// <summary>Asks for the player lights lit and flashing, a bit each from player 1's.</summary>
+    void SetPlayerLights(int lit, int flashing);
+
+    /// <summary>Asks for the Home ring at a brightness from 0, out, to 15.</summary>
+    void SetHome(int brightness);
+
+    /// <summary>Asks to put back what was asked: the actuators at rest, the player lights as the
+    /// pad said they were before they were first set, and the Home ring out.</summary>
+    void PutBack();
 }
 
 /// <summary>A controller model the engine decodes, by its USB ids, with every format it
@@ -273,14 +318,18 @@ public sealed record PadModel
     public IOutputReport? Output { get; init; }
 
     /// <summary>For a model that sends its full report only once a host has shaken hands with it,
-    /// as the Switch Pro Controller does: the handshake for a pad on a bus, whose output reports
-    /// are a length in bytes after their id, which the HID reader runs as it opens the
-    /// pad.</summary>
-    public Func<Bus, int, IHandshake>? Handshake { get; init; }
+    /// as the Switch Pro Controller does: the link for a pad on a bus, whose descriptor declares
+    /// the output reports given, each id to its length in bytes after the id, which shakes hands
+    /// with it as the HID reader opens it and paces every write after.</summary>
+    public Func<Bus, IReadOnlyDictionary<byte, int>, IPadLink>? Link { get; init; }
 
-    /// <summary>The model with its sticks declared by a pad's own calibration, which its handshake
+    /// <summary>The model with its sticks declared by a pad's own calibration, which its link
     /// read: each stick axis's range, in the order the model declares them.</summary>
     public Func<IReadOnlyList<AxisRange>, PadModel>? Calibrate { get; init; }
+
+    /// <summary>For a model whose link reads what its player lights show: how many it
+    /// has.</summary>
+    public PlayerLightsInfo? PlayerLights { get; init; }
 
     /// <summary>
     /// The format a report of <paramref name="id"/> and <paramref name="length"/> bytes is in. On

@@ -9,8 +9,8 @@ namespace Engine.Core.Hid;
 /// present too, such as GameSir's G7 Pro 8K in its Switch mode and GP2040-CE in its Switch Pro mode.
 ///
 /// It sends its full report, 0x30, only once a host has shaken hands with it (see
-/// <see cref="SwitchProHandshake"/>): over USB nothing at all until then, and over Bluetooth a
-/// simple report, 0x3F. Only the Bluetooth descriptor declares 0x3F, which gives the bus. Windows
+/// <see cref="SwitchProLink"/>, which also writes to it after): over USB nothing at all until then,
+/// and over Bluetooth a simple report, 0x3F. Only the Bluetooth descriptor declares 0x3F, which gives the bus. Windows
 /// pads every report to the length of the longest its descriptor declares, so a report is read at
 /// its own length.
 ///
@@ -21,7 +21,7 @@ namespace Engine.Core.Hid;
 /// a byte for the rumble at 11; and three motion samples, 12 bytes each from 12, each the
 /// accelerometer's x, y and z, then the gyroscope's, little-endian signed 16-bit. ZL and ZR are
 /// buttons, declared as triggers of one bit. A stick is declared with the pad's own calibration,
-/// which the handshake reads, up running the other way from SDL's. The latest motion sample, the
+/// which the link's handshake reads, up running the other way from SDL's. The latest motion sample, the
 /// third as Linux and dekuNukem's notes order them, is the report's motion row, in the
 /// DualSense's axes as SDL turns it, at full scales of 8 g and 2294 degrees a second. The
 /// battery's high nibble holds its level from 0 to 4 and whether it is charging, and its low bit
@@ -114,7 +114,7 @@ public static class SwitchPro
         ReadSimple);
 
     public static PadModel Model { get; } = ModelOf(
-        [SwitchProHandshake.DefaultRange, SwitchProHandshake.DefaultRange, SwitchProHandshake.DefaultRange, SwitchProHandshake.DefaultRange]);
+        [SwitchProLink.DefaultRange, SwitchProLink.DefaultRange, SwitchProLink.DefaultRange, SwitchProLink.DefaultRange]);
 
     /// <summary>The model with its sticks declared by <paramref name="sticks"/>, each axis's range
     /// in the order leftx, lefty, rightx, righty.</summary>
@@ -130,8 +130,12 @@ public static class SwitchPro
         // A copy may send its full report only on a change, as GP2040-CE does, so one that goes
         // silent is kept rather than taken as gone.
         Continuous = false,
-        Handshake = (bus, length) => new SwitchProHandshake(bus, length),
+
+        // Each output report at the length its descriptor declares: 63 bytes over USB and 48 over
+        // Bluetooth, as Chrome writes them where a copy's descriptor declares none.
+        Link = (bus, outputs) => new SwitchProLink(bus, outputs),
         Calibrate = ModelOf,
+        PlayerLights = new PlayerLightsInfo { Count = 4 },
     };
 
     private static AxisInfo TriggerAxis(string id, int bit) => new()

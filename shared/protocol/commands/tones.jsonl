@@ -1,0 +1,5 @@
+{"type":"tone","req":50,"id":2,"side":"left","hz":160,"amplitude":800,"durationUs":500000}
+{"type":"tone","req":51,"id":2,"side":"right","hz":1253,"amplitude":1000,"durationUs":5000000}
+{"type":"tone","req":52,"id":2,"side":"both","hz":41,"amplitude":1000,"durationUs":1}
+{"type":"tone","req":53,"id":2,"side":"both","hz":41,"amplitude":0,"durationUs":1}
+{"durationUs":250000,"amplitude":500,"hz":320,"side":"left","id":2,"req":54,"type":"tone"}

@@ -1032,7 +1032,8 @@ same TypeScript objects directly.
 - **`rumble`** sets a pad's two motors, `strong` and `weak` from 0 to 65535, for `durationUs`, at
   most five seconds, after which the engine stops them itself, as it does for every pad it rumbled
   when it exits. It is acked once the engine has set an XInput pad's motors, or handed a HID pad's
-  report to the pad's writer, whose write it does not wait for; or `invalid_command` after a
+  report to the pad's writer, or a Switch Pro Controller's rumble to the step machine that writes
+  it within its spacing, whose write it does not wait for; or `invalid_command` after a
   `log` line saying why not. The device line's `rumble` says whether the engine can: `write`;
   `after_switch` for a Bluetooth Sony pad in its reduced mode, which the write switches (see Known
   limits to design around); or `none`, as when it is absent. The engine writes rumble itself

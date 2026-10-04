@@ -4,8 +4,8 @@
 // GP2040-CE in its Switch Pro mode. Its descriptor does not describe the reports it sends, so only
 // this decoder reads it, never the generic one (decoders.ts).
 //
-// It sends its full report, 0x30, only once a host has shaken hands with it
-// (switchpro-handshake.ts): over USB nothing at all until then, and over Bluetooth a simple
+// It sends its full report, 0x30, only once a host has shaken hands with it (switchpro-link.ts,
+// which also writes to it after): over USB nothing at all until then, and over Bluetooth a simple
 // report, 0x3F. Only the Bluetooth descriptor declares 0x3F, which gives the bus. Windows pads
 // every Bluetooth report to the length of the longest its descriptor declares, 361 bytes, so a
 // report is read at its own length, not at the length that arrives.
@@ -46,7 +46,7 @@ import {
   type ReportFormat,
   type Spots
 } from './formats';
-import { DEFAULT_RANGE, SwitchProHandshake } from './switchpro-handshake';
+import { DEFAULT_RANGE, SwitchProLink } from './switchpro-link';
 
 export const NINTENDO = 0x057e;
 export const SWITCH_PRO = 0x2009;
@@ -257,11 +257,11 @@ function model(sticks: readonly AxisRange[]): PadModel {
     // A copy may send its full report only on a change, as GP2040-CE does, so one that goes
     // silent is kept rather than taken as gone.
     continuous: false,
-    // Its subcommand report, 0x01, at the length its descriptor declares: 63 bytes over USB and
-    // 48 over Bluetooth, as Chrome writes it where a copy's descriptor declares none.
-    handshake: (bus, outputs) =>
-      new SwitchProHandshake(bus, outputs.get(0x01) ?? (bus === 'bluetooth' ? 48 : 63)),
-    calibrate: (calibrated) => model(calibrated)
+    // Each output report at the length its descriptor declares: 63 bytes over USB and 48 over
+    // Bluetooth, as Chrome writes them where a copy's descriptor declares none.
+    link: (bus, outputs) => new SwitchProLink(bus, outputs),
+    calibrate: (calibrated) => model(calibrated),
+    playerLights: { count: 4 }
   };
 }
 

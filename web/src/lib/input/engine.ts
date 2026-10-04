@@ -13,6 +13,9 @@ import {
   ENGINE_SEND,
   KEYBOARD_KEY,
   RUMBLE_MAX_US,
+  TONE_HIGHEST_HZ,
+  TONE_LOWEST_HZ,
+  TONE_MOST_AMPLITUDE,
   deviceKey,
   type ClockCommand,
   type DeviceId,
@@ -31,10 +34,12 @@ import {
   type SourceStatus,
   type STREAMS,
   type StreamCommand,
+  type ToneCommand,
   type TriggerCommand
 } from './contract';
 import { fromHex, toHex } from './hex';
-import type { OutputState } from './hid/formats';
+import type { OutputState, ToneSide } from './hid/formats';
+import type { Lights } from './hid/reader';
 import { LineParser } from './lines';
 
 type Core = typeof import('@tauri-apps/api/core');
@@ -188,20 +193,51 @@ export class EngineSource implements InputSource {
 
   /**
    * Sets a device's light bar, red, green and blue from 0 to 255, its player lights, a bit each
-   * from the left, or both, each where given, until set again; the engine puts them out before it
-   * exits. Resolves as `rumble` does, and switches a pad as WebHID's `setLights` does.
+   * from the left, with those that flash on a pad that flashes them, and its Home ring, a
+   * brightness from 0 to 15, each where given, until set again; the engine puts them back before
+   * it exits. Resolves as `rumble` does, and switches a pad as WebHID's `setLights` does.
    */
-  setLights(device: DeviceId, lights: Pick<OutputState, 'light' | 'players'>): Promise<boolean> {
+  setLights(device: DeviceId, lights: Lights): Promise<boolean> {
     const id = this.#idOf(device);
-    if (id === undefined || (!lights.light && lights.players === undefined)) {
+    const { light, players, flashing, home } = lights;
+    if (id === undefined || (!light && players === undefined && home === undefined)) {
       return Promise.resolve(false);
     }
     return this.#send({
       type: 'light',
       req: this.#nextReq(),
       id,
-      ...(lights.light && { light: [...lights.light] }),
-      ...(lights.players !== undefined && { players: lights.players })
+      ...(light && { light: [...light] }),
+      ...(players !== undefined && { players }),
+      ...(players !== undefined && flashing && { flashing }),
+      ...(home !== undefined && { home })
+    });
+  }
+
+  /**
+   * Plays a tone on a device's actuators, `side` at `hz` and `amplitude` thousandths of the most,
+   * the other at rest, for `durationUs`, which the engine ends itself; an amplitude of 0 stops it.
+   * Resolves as `rumble` does.
+   */
+  tone(
+    device: DeviceId,
+    side: ToneSide,
+    hz: number,
+    amplitude: number,
+    durationUs: number
+  ): Promise<boolean> {
+    const id = this.#idOf(device);
+    if (id === undefined) return Promise.resolve(false);
+    const within = (value: number, low: number, high: number) =>
+      Math.round(Math.min(high, Math.max(low, value)));
+    return this.#send({
+      type: 'tone',
+      req: this.#nextReq(),
+      id,
+      side,
+      hz: within(hz, TONE_LOWEST_HZ, TONE_HIGHEST_HZ),
+      amplitude: within(amplitude, 0, TONE_MOST_AMPLITUDE),
+      durationUs: within(durationUs, 1, RUMBLE_MAX_US)
     });
   }
 
@@ -245,7 +281,7 @@ export class EngineSource implements InputSource {
 
   /** Sends a command answered by an ack, and resolves with whether it was ok. */
   #send(
-    command: KeyboardCommand | RumbleCommand | LightCommand | TriggerCommand
+    command: KeyboardCommand | RumbleCommand | LightCommand | TriggerCommand | ToneCommand
   ): Promise<boolean> {
     const core = this.#core;
     if (!core) return Promise.resolve(false);
@@ -515,6 +551,8 @@ export class EngineSource implements InputSource {
         if (message.touch !== undefined) info.touch = message.touch;
         if (message.motion !== undefined) info.motion = message.motion;
         if (message.battery !== undefined) info.battery = message.battery;
+        if (message.playerLights !== undefined) info.playerLights = message.playerLights;
+        if (message.colours !== undefined) info.colours = message.colours;
         if (message.vendor !== undefined && message.product !== undefined) {
           info.vendor = message.vendor;
           info.product = message.product;
@@ -525,10 +563,11 @@ export class EngineSource implements InputSource {
           axes: message.state.axes,
           changeCount: message.n
         };
-        const { touch, motion, battery } = message.state;
+        const { touch, motion, battery, playerLights } = message.state;
         if (touch !== undefined) state.touch = touch;
         if (motion !== undefined) state.motion = motion;
         if (battery !== undefined) state.battery = battery;
+        if (playerLights !== undefined) state.playerLights = playerLights;
         const known = this.#devices.has(id);
         // A snapshot declaring a device the page already has follows a stream that broke off: a
         // lost line, one that could not be read, or an attach that went unanswered. What happened
@@ -609,6 +648,11 @@ export class EngineSource implements InputSource {
           const { t, level, status } = message.p;
           input.battery = { t: t - offset, level, status };
           if (input.battery.t > latest) latest = input.battery.t;
+        }
+        if (message.l) {
+          const { t, lit, flashing } = message.l;
+          input.playerLights = { t: t - offset, lit, flashing };
+          if (input.playerLights.t > latest) latest = input.playerLights.t;
         }
         this.#lastTime.set(device, latest);
         sink.input(input);

@@ -50,10 +50,13 @@ public static class Keyboard
         Touch = ExtraSupport.None,
         Motion = ExtraSupport.None,
         Battery = ExtraSupport.None,
+        PlayerLights = ExtraSupport.None,
         Rumble = WriteSupport.None,
         Light = WriteSupport.None,
         Players = WriteSupport.None,
         Triggers = WriteSupport.None,
+        Home = WriteSupport.None,
+        Tones = WriteSupport.None,
     };
 
     /// <summary>Whether a command's keys are a map: every control and key on the lists, and no key

@@ -16,6 +16,13 @@ namespace Engine.Core.Hid;
 /// declared with, such as a Bluetooth Sony pad switched to its full report, changes the controls,
 /// so the device is removed and declared again under a new id, as the protocol asks. A report the
 /// decoder cannot read, damaged or of an unknown id, is still passed on raw and counted.
+///
+/// A model that sends its full report only once a host has shaken hands with it, as the Switch Pro
+/// Controller does, gives the pad a link (see <see cref="IPadLink"/>), which takes every report:
+/// while its handshake runs, every report is the link's alone, and the pad is declared on its first
+/// report after, its sticks by the calibration the handshake read, with the colours it read and
+/// its player lights, which a batch carries again whenever the pad says they changed. The reader
+/// drives the link, writing what it asks for.
 /// </summary>
 public sealed class HidPad
 {
@@ -45,7 +52,16 @@ public sealed class HidPad
     private (long Level, BatteryStatus Status) _battery;
     private (long Level, BatteryStatus Status) _readBattery;
 
-    public HidPad(PadModel model, string? name, HidDescription hid)
+    // Whether its sticks are declared by what its link read; whether it was declared with player
+    // lights; and what they showed as last sent.
+    private bool _calibrated;
+    private bool _readsLights;
+    private PlayerLightsState? _lights;
+
+    /// <summary>A pad of <paramref name="model"/>, its descriptor's input reports in
+    /// <paramref name="hid"/> and its output reports in <paramref name="outputs"/>, each id to its
+    /// length in bytes after the id, which a model's link writes by.</summary>
+    public HidPad(PadModel model, string? name, HidDescription hid, IReadOnlyDictionary<byte, int>? outputs = null)
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(hid);
@@ -62,6 +78,7 @@ public sealed class HidPad
         }
 
         _bus = model.BusOf(declared);
+        Link = model.Link?.Invoke(Bus, outputs ?? new Dictionary<byte, int>());
     }
 
     /// <summary>The device's id in the session, or 0 before its first readable report.</summary>
@@ -70,19 +87,11 @@ public sealed class HidPad
     /// <summary>How the pad is connected, from its descriptor.</summary>
     public Bus Bus => _bus ?? Bus.Unknown;
 
-    /// <summary>
-    /// Declares the pad's sticks from now on by its own calibration, each stick axis's range, which
-    /// its handshake read, where its model declares them so (see <see cref="PadModel.Calibrate"/>).
-    /// A pad already declared keeps what it was declared with until it is declared again.
-    /// </summary>
-    public void Calibrate(IReadOnlyList<AxisRange> sticks)
-    {
-        ArgumentNullException.ThrowIfNull(sticks);
-        if (_model.Calibrate is { } calibrate)
-        {
-            _model = calibrate(sticks);
-        }
-    }
+    /// <summary>The pad's link, where its model has one, which its reader drives.</summary>
+    public IPadLink? Link { get; }
+
+    /// <summary>Whether the pad sent anything while its link's handshake ran.</summary>
+    public bool Heard { get; private set; }
 
     /// <summary>One report, read at <paramref name="t"/>: its id, and the bytes after the
     /// id.</summary>
@@ -90,12 +99,37 @@ public sealed class HidPad
     {
         ArgumentNullException.ThrowIfNull(sink);
         _lastAt = t;
+        if (Link is { } link)
+        {
+            // While its handshake runs, every report is its link's alone; after, the link still
+            // takes each, for what the pad says of its player lights and its motion.
+            bool shaking = !link.Done;
+            link.Take(t, reportId, data);
+            if (shaking)
+            {
+                Heard = true;
+                return;
+            }
+
+            // Its sticks are declared from now on by the calibration the handshake read.
+            if (!_calibrated)
+            {
+                _calibrated = true;
+                if (link.Sticks is { } sticks && _model.Calibrate is { } calibrate)
+                {
+                    _model = calibrate(sticks);
+                }
+            }
+        }
+
         ReportFormat? format = _model.FormatOf(reportId, data.Length, _bus);
         if (format is null || !Read(format, data))
         {
-            // Not a report the decoder reads, or a damaged one: raw and counted, nothing more.
+            // Not a report the decoder reads, or a damaged one, such as a reply to the link: raw
+            // and counted, after what it says of the player lights.
             if (Id != 0)
             {
+                SendLights(sink, t);
                 sink.Input(Id, t, [], [], 1);
                 sink.Report(Id, t, reportId, data);
             }
@@ -129,13 +163,14 @@ public sealed class HidPad
             _readAxes.CopyTo(_axes, 0);
         }
 
-        // The report's touch and motion go first, so a press it carries, which goes out at once,
-        // takes them in the same batch.
+        // The report's touch, motion and player lights go first, so a press it carries, which goes
+        // out at once, takes them in the same batch.
         if (format.Extras is not null)
         {
             SendExtras(sink, t);
         }
 
+        SendLights(sink, t);
         sink.Input(Id, t, CollectionsMarshal.AsSpan(_changes), moved ? _axes : [], 1);
         sink.Report(Id, t, reportId, data);
     }
@@ -233,6 +268,17 @@ public sealed class HidPad
         }
     }
 
+    /// <summary>Sends what the pad's player lights show, where it was declared with them and its
+    /// link heard something new since they were last sent.</summary>
+    private void SendLights(IBackendSink sink, long t)
+    {
+        if (_readsLights && Link?.PlayerLights is { } lights && lights != _lights)
+        {
+            _lights = lights;
+            sink.PlayerLights(Id, t, lights.Lit, lights.Flashing);
+        }
+    }
+
     /// <summary>Whether the pad in <paramref name="format"/> reads an extra (<c>read</c>), has it
     /// only in the full report a reduced one is switched to (<c>after_switch</c>), or not at
     /// all.</summary>
@@ -262,6 +308,11 @@ public sealed class HidPad
         return format.Reduced ? WriteSupport.AfterSwitch : WriteSupport.Write;
     }
 
+    /// <summary>Whether the engine can set a part through the pad's link: <c>write</c> where the
+    /// link can, as the descriptor's output reports allow, and <c>none</c> otherwise, as for a pad
+    /// with no link.</summary>
+    private WriteSupport LinkSupport(LinkWrites part) => Link?.Can(part) == true ? WriteSupport.Write : WriteSupport.None;
+
     /// <summary>Declares the pad with <paramref name="format"/>'s controls, in the state just
     /// read, removing it first if it was declared with another format's.</summary>
     private void Declare(IBackendSink sink, ReportFormat format, long t)
@@ -275,6 +326,12 @@ public sealed class HidPad
         _battery = _readBattery;
         IReportExtras? extras = format.Extras;
         int[] held = [.. Enumerable.Range(0, _held.Length).Where(i => _held[i])];
+
+        // A pad with a link reads what its player lights show, where its model says how many it
+        // has, and is written to through the link alone, which sets no light bar or triggers.
+        PlayerLightsInfo? lights = Link is null ? null : _model.PlayerLights;
+        _readsLights = lights is not null;
+        _lights = _readsLights ? Link!.PlayerLights : null;
         Id = sink.AddDevice(
             new DeviceDescription
             {
@@ -287,6 +344,8 @@ public sealed class HidPad
                 Touch = extras?.Touch,
                 Motion = extras?.Motion,
                 Battery = extras?.Battery,
+                PlayerLights = lights,
+                Colours = Link?.Colours,
                 Caps = new Capabilities
                 {
                     ButtonChanges = new CompleteButtonChanges(),
@@ -294,10 +353,13 @@ public sealed class HidPad
                     Touch = Support(format, e => e.Touch),
                     Motion = Support(format, e => e.Motion),
                     Battery = Support(format, e => e.Battery),
-                    Rumble = OutputSupport(format, _ => true),
-                    Light = OutputSupport(format, sets => sets.Light),
-                    Players = OutputSupport(format, sets => sets.Players),
-                    Triggers = OutputSupport(format, sets => sets.Triggers),
+                    Rumble = Link is null ? OutputSupport(format, _ => true) : LinkSupport(LinkWrites.Motors),
+                    Light = Link is null ? OutputSupport(format, sets => sets.Light) : WriteSupport.None,
+                    Players = Link is null ? OutputSupport(format, sets => sets.Players) : LinkSupport(LinkWrites.Players),
+                    Triggers = Link is null ? OutputSupport(format, sets => sets.Triggers) : WriteSupport.None,
+                    Home = LinkSupport(LinkWrites.Home),
+                    Tones = LinkSupport(LinkWrites.Tones),
+                    PlayerLights = _readsLights ? ExtraSupport.Read : ExtraSupport.None,
                 },
                 Hid = _hid,
             },
@@ -309,6 +371,7 @@ public sealed class HidPad
                 Touch = extras?.Touch is null ? null : [.. _touch],
                 Motion = extras?.Motion is null ? null : [.. _motion],
                 Battery = extras?.Battery is null ? null : new BatteryState { Level = _battery.Level, Status = _battery.Status },
+                PlayerLights = _lights,
             });
     }
 }

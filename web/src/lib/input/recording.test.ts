@@ -164,7 +164,9 @@ function noWrites(calls: Call[]): Call[] {
               rumble: 'none',
               light: 'none',
               players: 'none',
-              triggers: 'none'
+              triggers: 'none',
+              home: 'none',
+              tones: 'none'
             }
           }
         }
@@ -704,7 +706,14 @@ describe('the recorded source', () => {
         source: 'engine',
         recording: 'mine.jsonl',
         stream: 'full',
-        capabilities: { rumble: 'none', light: 'none', players: 'none', triggers: 'none' }
+        capabilities: {
+          rumble: 'none',
+          light: 'none',
+          players: 'none',
+          triggers: 'none',
+          home: 'none',
+          tones: 'none'
+        }
       }
     });
   });

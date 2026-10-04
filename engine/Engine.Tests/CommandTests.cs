@@ -109,7 +109,8 @@ public sealed class CommandTests
     }
 
     /// <summary>The light and trigger samples read as the commands they are, each light's
-    /// extremes and each trigger's side among them.</summary>
+    /// extremes, the flashing player lights and the Home ring, and each trigger's side among
+    /// them.</summary>
     [TestMethod]
     public void ReadsLightsAndTriggers()
     {
@@ -118,18 +119,75 @@ public sealed class CommandTests
         Expect.Strings(
             commands.Select(command => command switch
             {
-                LightCommand light => $"light {light.Req} {light.Id} {(light.Light is null ? "-" : string.Join(',', light.Light))} {(light.Players is null ? "-" : $"{light.Players}")}",
+                LightCommand light => $"light {light.Req} {light.Id} {(light.Light is null ? "-" : string.Join(',', light.Light))} {Shown(light.Players)} {Shown(light.Flashing)} {Shown(light.Home)}",
                 TriggerCommand trigger => $"trigger {trigger.Req} {trigger.Id} {trigger.Side} {trigger.Effect}",
                 _ => $"{command}",
             }),
-            "light 30 1 255,0,64 -",
-            "light 31 1 - 4",
-            "light 32 1 0,0,0 0",
-            "light 33 1 255,255,255 31",
+            "light 30 1 255,0,64 - - -",
+            "light 31 1 - 4 - -",
+            "light 32 1 0,0,0 0 - -",
+            "light 33 1 255,255,255 31 - -",
             "trigger 34 1 Right 21f8030048922400000000",
             "trigger 35 1 Left 2504010700000000000000",
             "trigger 36 1 Both 0500000000000000000000",
-            "trigger 37 1 Right 26ff03ffffff3f0000ff00");
+            "trigger 37 1 Right 26ff03ffffff3f0000ff00",
+            "light 38 2 - - - 15",
+            "light 39 2 - 3 4 -",
+            "light 40 2 - 1 14 0");
+
+        static string Shown(int? value) => value is null ? "-" : $"{value}";
+    }
+
+    /// <summary>The tone samples read as the commands they are: each side, the frequencies'
+    /// and the amplitudes' extremes, the shortest and longest durations, and a stop.</summary>
+    [TestMethod]
+    public void ReadsTones()
+    {
+        IEnumerable<ToneCommand> tones = Read(File.ReadAllBytes(Samples.PathOf("commands/tones.jsonl")))
+            .Select(line => Json.As<ToneCommand>(Json.As<AcceptedCommand>(CommandParser.Parse(line)).Command));
+        Expect.Strings(
+            tones.Select(tone => $"{tone.Req} {tone.Id} {tone.Side} {tone.Hz} {tone.Amplitude} {tone.DurationUs}"),
+            "50 2 Left 160 800 500000",
+            "51 2 Right 1253 1000 5000000",
+            "52 2 Both 41 1000 1",
+            "53 2 Both 41 0 1",
+            "54 2 Left 320 500 250000");
+    }
+
+    /// <summary>Beyond the invalid samples: a tone's frequency, amplitude and duration are whole
+    /// numbers written as plain digits, within their ranges, and never null.</summary>
+    [TestMethod]
+    [DataRow("""{"type":"tone","req":1,"id":2,"side":"left","hz":1.6e2,"amplitude":0,"durationUs":1}""", DisplayName = "hz with an exponent")]
+    [DataRow("""{"type":"tone","req":1,"id":2,"side":"left","hz":null,"amplitude":0,"durationUs":1}""", DisplayName = "null hz")]
+    [DataRow("""{"type":"tone","req":1,"id":2,"side":"left","hz":160,"amplitude":-1,"durationUs":1}""", DisplayName = "negative amplitude")]
+    [DataRow("""{"type":"tone","req":1,"id":2,"side":"left","hz":160,"amplitude":0.5,"durationUs":1}""", DisplayName = "amplitude with a fraction")]
+    [DataRow("""{"type":"tone","req":1,"id":2,"side":"left","hz":160,"amplitude":0,"durationUs":0}""", DisplayName = "duration zero")]
+    [DataRow("""{"type":"tone","req":1,"id":2,"side":"LEFT","hz":160,"amplitude":0,"durationUs":1}""", DisplayName = "side in capitals")]
+    [DataRow("""{"type":"tone","req":1,"id":2,"hz":160,"amplitude":0,"durationUs":1}""", DisplayName = "no side")]
+    [DataRow("""{"type":"tone","req":1,"side":"left","hz":160,"amplitude":0,"durationUs":1}""", DisplayName = "no id")]
+    [DataRow("""{"type":"tone","req":1,"id":2,"side":"left","hz":160,"amplitude":0,"durationUs":1,"strong":1}""", DisplayName = "unknown member")]
+    public void RefusesAToneOutsideItsBounds(string text)
+    {
+        RejectedCommand rejected = Json.As<RejectedCommand>(Parse(text));
+        Assert.AreEqual(1u, rejected.Req);
+        Assert.AreEqual(ReasonCode.InvalidCommand, rejected.Code);
+    }
+
+    /// <summary>Beyond the invalid samples: the player lights that flash and the Home ring are
+    /// whole numbers within their ranges, and flashing goes only beside players, sharing no light
+    /// with them.</summary>
+    [TestMethod]
+    [DataRow("""{"type":"light","req":1,"id":2,"home":-1}""", DisplayName = "negative home")]
+    [DataRow("""{"type":"light","req":1,"id":2,"home":7.5}""", DisplayName = "home with a fraction")]
+    [DataRow("""{"type":"light","req":1,"id":2,"players":0,"flashing":32}""", DisplayName = "flashing too big")]
+    [DataRow("""{"type":"light","req":1,"id":2,"players":0,"flashing":-1}""", DisplayName = "negative flashing")]
+    [DataRow("""{"type":"light","req":1,"id":2,"light":[1,2,3],"flashing":1}""", DisplayName = "flashing beside the light bar alone")]
+    [DataRow("""{"type":"light","req":1,"id":2,"players":15,"flashing":15}""", DisplayName = "every light lit and flashing")]
+    public void RefusesALightOutsideItsBounds(string text)
+    {
+        RejectedCommand rejected = Json.As<RejectedCommand>(Parse(text));
+        Assert.AreEqual(1u, rejected.Req);
+        Assert.AreEqual(ReasonCode.InvalidCommand, rejected.Code);
     }
 
     /// <summary>Beyond the invalid samples: a magnitude or a duration is a whole number written as

@@ -8,8 +8,8 @@
 import { createContext } from 'svelte';
 import type { DeviceId, DeviceInfo, InputSink, InputSource } from './contract';
 import { isController } from './hid/decoders';
-import type { OutputState } from './hid/formats';
-import { HidReader, type SwitchResult } from './hid/reader';
+import type { OutputState, ToneSide } from './hid/formats';
+import { HidReader, type Lights, type SwitchResult } from './hid/reader';
 import { carryOut, deliver, type PageMessage, type Write, type WorkerMessage } from './hid/relay';
 import { webHid, type HID, type HIDDevice, type HIDDeviceFilter } from './hid/webhid-types';
 
@@ -203,12 +203,28 @@ export class WebHidSource implements InputSource {
   }
 
   /**
-   * Sets a pad's light bar, red, green and blue from 0 to 255, and its player lights, a bit each
-   * from the left, each where given and the pad has it, until set again; the reader puts them out
+   * Sets a pad's light bar, red, green and blue from 0 to 255, its player lights, a bit each from
+   * the left, with those that flash on a pad that flashes them, and its Home ring, a brightness
+   * from 0 to 15, each where given and the pad has it, until set again; the reader puts them back
    * when it lets the pad go. Resolves as `rumble` does, and switches a pad as it does.
    */
-  setLights(device: DeviceId, lights: Pick<OutputState, 'light' | 'players'>): Promise<boolean> {
+  setLights(device: DeviceId, lights: Lights): Promise<boolean> {
     return this.#write({ kind: 'lights', device, ...lights });
+  }
+
+  /**
+   * Plays a tone on a pad's actuators, `side` at `hz` and `amplitude` thousandths of the most, the
+   * other at rest, for `durationMs`, which the reader ends itself; an amplitude of 0 stops it.
+   * Resolves as `rumble` does.
+   */
+  tone(
+    device: DeviceId,
+    side: ToneSide,
+    hz: number,
+    amplitude: number,
+    durationMs: number
+  ): Promise<boolean> {
+    return this.#write({ kind: 'tone', device, side, hz, amplitude, durationMs });
   }
 
   /**

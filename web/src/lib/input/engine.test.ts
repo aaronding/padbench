@@ -532,6 +532,44 @@ describe('EngineSource', () => {
     expect(batch.battery).toEqual({ t: 5300 - OFFSET, level: 4, status: 'charging' });
   });
 
+  it("passes on a Switch Pro Controller's colours and player lights, with page times", async () => {
+    const lines = recorded('switch-pro.jsonl');
+    const infos: DeviceInfo[] = [];
+    const states: DeviceState[] = [];
+    await start(1, {
+      ...sink,
+      connected: (device, state) => (infos.push(device), states.push(state))
+    });
+    await snapshot(lines.slice(0, 5));
+    // A genuine pad, which stores its grips' colours too, and its lights as it answered at once.
+    expect(infos[0]).toMatchObject({
+      playerLights: { count: 4 },
+      colours: {
+        body: [50, 50, 50],
+        buttons: [230, 230, 230],
+        grips: [
+          [30, 30, 30],
+          [40, 40, 40]
+        ]
+      },
+      capabilities: { players: 'write', home: 'write', tones: 'write', playerLights: 'read' }
+    });
+    expect(states[0].playerLights).toEqual({ lit: 1, flashing: 0 });
+    // A copy that stores no colours and has not answered yet; and an XInput pad, with neither.
+    expect(infos[1].playerLights).toEqual({ count: 4 });
+    expect(infos[1].colours).toBeUndefined();
+    expect(states[1].playerLights).toBeUndefined();
+    expect(infos[2].playerLights).toBeUndefined();
+    expect(infos[2].capabilities).toMatchObject({ home: 'none', playerLights: 'none' });
+
+    [lines[7], lines[9]].forEach((line) => host.replay(line));
+    const batches = calls.filter(([kind]) => kind === 'input').map(([, b]) => b as InputBatch);
+    expect(batches.map((batch) => batch.playerLights)).toEqual([
+      { t: 1500 - OFFSET, lit: 3, flashing: 4 },
+      { t: 20000 - OFFSET, lit: 1, flashing: 0 }
+    ]);
+  });
+
   it("asks the engine for a device's full stream, and for nothing it does not have", async () => {
     const lines = recorded('session.jsonl');
     await start(7);
@@ -703,6 +741,60 @@ describe('EngineSource', () => {
     await expect(source!.setLights(pad, {})).resolves.toBe(false);
     await expect(source!.setTriggers(pad, {})).resolves.toBe(false);
     expect(host.clocks).toHaveLength(sent + 5);
+  });
+
+  it("sets a Switch Pro Controller's player lights and Home ring, and plays its tones", async () => {
+    const lines = recorded('session.jsonl');
+    await start(7);
+    await snapshot(lines.slice(0, 3));
+    const pad = 'engine:4f1c2a9e:1';
+    const ack = () => {
+      const { req } = host.clocks.at(-1)!;
+      host.replay(JSON.stringify({ type: 'ack', seq: 0, req, ok: true, code: 'ok' }));
+    };
+
+    // Those that flash go only with the player lights, and only where some do.
+    const lit = source!.setLights(pad, { players: 0b0011, flashing: 0b0100, home: 8 });
+    await settle();
+    expect(host.clocks.at(-1)).toEqual({
+      type: 'light',
+      req: expect.any(Number),
+      id: 1,
+      players: 3,
+      flashing: 4,
+      home: 8
+    });
+    ack();
+    await expect(lit).resolves.toBe(true);
+    void source!.setLights(pad, { players: 1, flashing: 0 });
+    await settle();
+    expect(host.clocks.at(-1)).toEqual({
+      type: 'light',
+      req: expect.any(Number),
+      id: 1,
+      players: 1
+    });
+    ack();
+    void source!.setLights(pad, { flashing: 2, home: 0 });
+    await settle();
+    expect(host.clocks.at(-1)).toEqual({ type: 'light', req: expect.any(Number), id: 1, home: 0 });
+    ack();
+
+    // A tone's frequency, amplitude and duration are kept within what the engine takes.
+    const tone = source!.tone(pad, 'left', 20.4, 1500, 9_000_000);
+    await settle();
+    expect(host.clocks.at(-1)).toEqual({
+      type: 'tone',
+      req: expect.any(Number),
+      id: 1,
+      side: 'left',
+      hz: 41,
+      amplitude: 1000,
+      durationUs: 5_000_000
+    });
+    ack();
+    await expect(tone).resolves.toBe(true);
+    await expect(source!.tone('engine:ffffffff:1', 'both', 160, 500, 1000)).resolves.toBe(false);
   });
 
   it('stops for an engine speaking an unknown major', async () => {

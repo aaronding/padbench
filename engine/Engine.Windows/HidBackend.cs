@@ -28,10 +28,14 @@ namespace Engine.Windows;
 /// to the pad, for writing, on its first write (see <see cref="Writer"/>).
 ///
 /// A model that sends its full report only once a host has shaken hands with it, as the Switch Pro
-/// Controller does, is shaken hands with as it opens (see <see cref="SwitchProHandshake"/>): every
-/// report goes to the handshake until it ends, on the session's thread, which hands the pad's writer
-/// each report the handshake asks for; the pad is declared on its first report after, its sticks
-/// by the calibration the handshake read. See docs/plan.md, Nintendo's handshake.
+/// Controller does, gives its pad a link (see <see cref="SwitchProLink"/>), which shakes hands with
+/// it as it opens and paces every write after. The pad hands the link every report, on the
+/// session's thread, which drives the link after each report and on every poll, at least every
+/// 16 ms, handing the pad's writer each report the link asks for; the pad is declared on its first
+/// report after the handshake, its sticks by the calibration the handshake read. Its rumble, its
+/// tones and its lights go to the link, which writes them in its own time, and as the engine exits
+/// the link puts back what it set, and the writes it still owes reach the pad, spaced as it asks,
+/// before the pad closes. See docs/plan.md, Nintendo's handshake.
 /// </summary>
 public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
 {
@@ -84,24 +88,14 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
             bool isGone = reader.Gone;
             while (reader.Reports.TryDequeue(out Report report))
             {
-                // While its handshake runs, every report is its; after, a report may ask it to write
-                // again.
-                if (reader.Handshake is { Done: false } handshake)
-                {
-                    reader.Heard = true;
-                    handshake.Take(report.T, report.Id, report.Data);
-                    Shake(sink, reader);
-                    continue;
-                }
-
+                // A pad with a link hands it the report, which may answer what it asked or ask for
+                // a write, as motion turned off again does.
                 reader.Pad.Take(sink, report.T, report.Id, report.Data);
-                if (reader.Handshake?.Watch(report.T, report.Id, report.Data) is { } again)
-                {
-                    reader.Send(again);
-                }
+                Drive(sink, reader);
             }
 
-            Shake(sink, reader);
+            // And what falls due with no report, such as a rumble's refresh.
+            Drive(sink, reader);
 
             if (isGone)
             {
@@ -122,23 +116,23 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
         }
     }
 
-    /// <summary>Takes a pad's handshake as far as it goes now, and logs one the pad answered
-    /// nothing of as it ends.</summary>
-    private void Shake(IBackendSink sink, Reader reader)
+    /// <summary>Takes a pad's link as far as it goes now, and logs a pad that answered nothing of
+    /// its handshake as it ends.</summary>
+    private void Drive(IBackendSink sink, Reader reader)
     {
-        if (reader.Shake(clock.Now) && !reader.Heard)
+        if (reader.Drive(clock.Now) && !reader.Pad.Heard)
         {
             sink.Log(LogLevel.Info, $"{reader.Name ?? "A HID pad"} answered nothing of its handshake, so it shows once it reports.");
         }
     }
 
-    /// <summary>The reader of the pad with this id, when the engine can write to its
-    /// model.</summary>
+    /// <summary>The reader of the pad with this id, when the engine can write to its model,
+    /// through its output report or its link.</summary>
     public IPadOutput? Find(long id)
     {
         foreach (Reader reader in _readers.Values)
         {
-            if (reader.Pad.Id == id && reader.Output is not null)
+            if (reader.Pad.Id == id && (reader.Output is not null || reader.Pad.Link is not null))
             {
                 return reader;
             }
@@ -151,6 +145,9 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
     {
         foreach (Reader reader in _readers.Values)
         {
+            // What a pad's link set goes back, and the writes it owes reach the pad, before the pad
+            // closes.
+            reader.Drain(clock);
             reader.Dispose();
         }
 
@@ -254,7 +251,7 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
                     },
                 ],
             };
-            var pad = new HidPad(model, name, description);
+            var pad = new HidPad(model, name, description, DeclaredOutputs(preparsed, caps));
             return new Reader(
                 path,
                 device,
@@ -263,8 +260,7 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
                 caps.FeatureReportByteLength,
                 name,
                 pad,
-                model.Output,
-                model.Handshake?.Invoke(pad.Bus, caps.OutputReportByteLength - 1));
+                model.Output);
         }
         finally
         {
@@ -280,13 +276,25 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
     private static unsafe int[][] DeclaredReports(nint preparsed, HidNative.Caps caps)
     {
         var ids = new SortedSet<byte>();
-        ReadReportIds(caps.NumberInputButtonCaps, preparsed, buttons: true, ids);
-        ReadReportIds(caps.NumberInputValueCaps, preparsed, buttons: false, ids);
+        ReadReportIds(HidNative.HidpInput, caps.NumberInputButtonCaps, preparsed, buttons: true, ids);
+        ReadReportIds(HidNative.HidpInput, caps.NumberInputValueCaps, preparsed, buttons: false, ids);
         int bytes = caps.InputReportByteLength - 1;
         return [.. ids.Select(id => new[] { (int)id, bytes })];
     }
 
-    private static unsafe void ReadReportIds(ushort count, nint preparsed, bool buttons, SortedSet<byte> ids)
+    /// <summary>The output reports the descriptor declares, each id to its bytes after the id,
+    /// which a model's link writes by: every one at the length of the longest, as Windows writes
+    /// them.</summary>
+    private static Dictionary<byte, int> DeclaredOutputs(nint preparsed, HidNative.Caps caps)
+    {
+        var ids = new SortedSet<byte>();
+        ReadReportIds(HidNative.HidpOutput, caps.NumberOutputButtonCaps, preparsed, buttons: true, ids);
+        ReadReportIds(HidNative.HidpOutput, caps.NumberOutputValueCaps, preparsed, buttons: false, ids);
+        int bytes = caps.OutputReportByteLength - 1;
+        return ids.ToDictionary(id => id, _ => bytes);
+    }
+
+    private static unsafe void ReadReportIds(int reportType, ushort count, nint preparsed, bool buttons, SortedSet<byte> ids)
     {
         if (count == 0)
         {
@@ -298,8 +306,8 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
         fixed (byte* pointer = entries)
         {
             int status = buttons
-                ? HidNative.HidP_GetButtonCaps(HidNative.HidpInput, pointer, ref length, preparsed)
-                : HidNative.HidP_GetValueCaps(HidNative.HidpInput, pointer, ref length, preparsed);
+                ? HidNative.HidP_GetButtonCaps(reportType, pointer, ref length, preparsed)
+                : HidNative.HidP_GetValueCaps(reportType, pointer, ref length, preparsed);
             if (status != HidNative.HidpStatusSuccess)
             {
                 return;
@@ -375,9 +383,9 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
     /// <summary>One report as read: when, its id, and the bytes after the id.</summary>
     private readonly record struct Report(long T, byte Id, byte[] Data);
 
-    /// <summary>One open pad, the thread that reads it, its handshake where its model has one, and
-    /// from its first write the writer that writes to it. All but the reading runs on the
-    /// session's thread.</summary>
+    /// <summary>One open pad, the thread that reads it, and from its first write the writer that
+    /// writes to it, through the pad's link where its model has one. All but the reading runs on
+    /// the session's thread.</summary>
     private sealed class Reader(
         string path,
         SafeFileHandle device,
@@ -386,19 +394,26 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
         int featureLength,
         string? name,
         HidPad pad,
-        IOutputReport? output,
-        IHandshake? handshake) : IPadOutput, IDisposable
+        IOutputReport? output) : IPadOutput, IDisposable
     {
+        /// <summary>The longest a link's last writes may take as the engine exits, in
+        /// microseconds: what falls due later is dropped.</summary>
+        private const long DrainUs = 150_000;
+
+        /// <summary>The most steps a link is taken through as the engine exits. A link owes a
+        /// handful of writes at most; the bound only guards against one that never ends.</summary>
+        private const int DrainSteps = 32;
+
         private volatile bool _stopping;
         private volatile bool _gone;
         private Writer? _writer;
-        private bool _shaken;
 
         public HidPad Pad { get; } = pad;
 
         public string? Name { get; } = name;
 
-        /// <summary>How the engine writes to the pad's model, when it can.</summary>
+        /// <summary>How the engine writes to the pad's model through its output report, when it
+        /// can.</summary>
         public IOutputReport? Output { get; } = output;
 
         /// <summary>The length Windows gives the pad's output reports, the id included, which
@@ -407,53 +422,66 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
 
         public ConcurrentQueue<Report> Reports { get; } = new();
 
-        /// <summary>The pad's handshake, where its model has one.</summary>
-        public IHandshake? Handshake { get; } = handshake;
+        /// <summary>The read failed: the pad was unplugged or turned off. Set after its last
+        /// report is queued.</summary>
+        public bool Gone => _gone;
 
-        /// <summary>Whether the pad sent anything while its handshake ran.</summary>
-        public bool Heard { get; set; }
-
-        /// <summary>
-        /// Takes the pad's handshake as far as it goes at <paramref name="t"/>: hands the writer
-        /// each report it asks for, and once it is done, declares the pad's sticks by the
-        /// calibration it read. Returns true the one time it ends.
-        /// </summary>
-        public bool Shake(long t)
+        /// <summary>Takes the pad's link as far as it goes at <paramref name="t"/>, handing the
+        /// writer each report it asks for. Returns true the one time its handshake ends.</summary>
+        public bool Drive(long t)
         {
-            if (Handshake is null || _shaken)
+            if (Pad.Link is not { } link)
             {
                 return false;
             }
 
-            while (!Handshake.Done)
+            bool shaking = !link.Done;
+            for (LinkStep step = link.Advance(t); step.Write is { } write; step = link.Advance(t))
             {
-                HandshakeStep step = Handshake.Advance(t);
+                Send(write);
+            }
+
+            return shaking && link.Done;
+        }
+
+        /// <summary>
+        /// As the engine exits: has the pad's link put back what it set, and hands the writer every
+        /// write it still owes, each when it falls due, waiting between them, so the pad takes them
+        /// before it closes; what falls due more than <see cref="DrainUs"/> on is dropped. Nothing
+        /// for a pad whose handshake never ended, or that is gone.
+        /// </summary>
+        public void Drain(IEngineClock clock)
+        {
+            if (Pad.Link is not { Done: true } link || _stopping || _gone)
+            {
+                return;
+            }
+
+            link.PutBack();
+            long end = clock.Now + DrainUs;
+            for (int steps = 0; steps < DrainSteps; steps++)
+            {
+                long t = clock.Now;
+                LinkStep step = link.Advance(t);
                 if (step.Write is { } write)
                 {
                     Send(write);
                 }
-                else if (step.Wake is not null)
+                else if (step.Wake is long wake && wake <= end)
                 {
-                    return false;
+                    // In whole milliseconds, rounded up, so the write is due on waking.
+                    Thread.Sleep((int)((wake - t + 999) / 1000));
                 }
                 else
                 {
                     break;
                 }
             }
-
-            _shaken = true;
-            if (Handshake.Sticks is { } sticks)
-            {
-                Pad.Calibrate(sticks);
-            }
-
-            return true;
         }
 
-        /// <summary>Hands the writer a report a handshake asks for, at the length Windows gives the
-        /// pad's output reports, opening the writer on the first.</summary>
-        public void Send(HandshakeWrite write)
+        /// <summary>Hands the writer a report the pad's link asks for, at the length Windows gives
+        /// the pad's output reports, opening the writer on the first.</summary>
+        public void Send(LinkWrite write)
         {
             if (_stopping)
             {
@@ -472,20 +500,73 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
             _writer.Send(report);
         }
 
-        /// <summary>The read failed: the pad was unplugged or turned off. Set after its last
-        /// report is queued.</summary>
-        public bool Gone => _gone;
-
         /// <summary>Hands the report that sets the motors to the pad's writer, opening it on the
-        /// first write; the writer writes it on its own thread.</summary>
-        public bool TrySetMotors(ushort strong, ushort weak, [NotNullWhen(false)] out string? failure) =>
-            TryWrite(OutputParts.Motors, state => state.Motors = ((byte)(strong >> 8), (byte)(weak >> 8)), out failure);
+        /// first write; the writer writes it on its own thread. A pad with a link asks its link for
+        /// them instead, from 0 to 255 each, which also stops a tone.</summary>
+        public bool TrySetMotors(ushort strong, ushort weak, [NotNullWhen(false)] out string? failure)
+        {
+            if (Pad.Link is not { } link)
+            {
+                return TryWrite(OutputParts.Motors, state => state.Motors = ((byte)(strong >> 8), (byte)(weak >> 8)), out failure);
+            }
+
+            if (!link.Can(LinkWrites.Motors))
+            {
+                failure = "the engine cannot rumble this pad";
+                return false;
+            }
+
+            if (!Writable(out failure))
+            {
+                return false;
+            }
+
+            link.Rumble(strong >> 8, weak >> 8);
+            return true;
+        }
 
         /// <summary>Hands the report that sets the lights to the pad's writer, as
-        /// <see cref="TrySetMotors"/> does.</summary>
-        public bool TrySetLights((byte Red, byte Green, byte Blue)? light, byte? players, [NotNullWhen(false)] out string? failure)
+        /// <see cref="TrySetMotors"/> does; a pad with a link asks its link for its player lights,
+        /// with those that flash, and its Home ring.</summary>
+        public bool TrySetLights(
+            (byte Red, byte Green, byte Blue)? light,
+            byte? players,
+            byte? flashing,
+            byte? home,
+            [NotNullWhen(false)] out string? failure)
         {
-            if ((light is not null && Output?.Sets.Light != true) || (players is not null && Output?.Sets.Players != true))
+            if (Pad.Link is { } link)
+            {
+                if (light is not null
+                    || (players is not null && !link.Can(LinkWrites.Players))
+                    || (home is not null && !link.Can(LinkWrites.Home)))
+                {
+                    failure = "the engine cannot set this pad's lights";
+                    return false;
+                }
+
+                if (!Writable(out failure))
+                {
+                    return false;
+                }
+
+                if (players is byte lit)
+                {
+                    link.SetPlayerLights(lit, flashing ?? 0);
+                }
+
+                if (home is byte brightness)
+                {
+                    link.SetHome(brightness);
+                }
+
+                return true;
+            }
+
+            if ((light is not null && Output?.Sets.Light != true)
+                || (players is not null && Output?.Sets.Players != true)
+                || flashing is not null
+                || home is not null)
             {
                 failure = "the engine cannot set this pad's lights";
                 return false;
@@ -501,6 +582,25 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
                     state.Players = players ?? state.Players;
                 },
                 out failure);
+        }
+
+        /// <summary>Asks the pad's link for a tone on its actuators, where it has a link that can
+        /// play one.</summary>
+        public bool TrySetTone(ToneSide side, int hz, int amplitude, [NotNullWhen(false)] out string? failure)
+        {
+            if (Pad.Link is not { } link || !link.Can(LinkWrites.Tones))
+            {
+                failure = "the engine cannot play tones on this pad";
+                return false;
+            }
+
+            if (!Writable(out failure))
+            {
+                return false;
+            }
+
+            link.Tone(side, hz, amplitude);
+            return true;
         }
 
         /// <summary>Hands the report that sets the triggers' effects to the pad's writer, as
@@ -526,11 +626,21 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
         }
 
         /// <summary>Puts out the lights and sets off the triggers the engine set, through the
-        /// writer, which writes it before it closes. A pad gone, its writer closed with it, has
-        /// nothing left to put back.</summary>
+        /// writer, which writes it before it closes; a pad with a link has its link put back what
+        /// it set, whose writes go out as the link is driven, or as the engine exits. A pad gone,
+        /// its writer closed with it, has nothing left to put back.</summary>
         public void PutBack()
         {
-            if (!_stopping)
+            if (_stopping)
+            {
+                return;
+            }
+
+            if (Pad.Link is { } link)
+            {
+                link.PutBack();
+            }
+            else
             {
                 _writer?.PutBack();
             }
@@ -558,6 +668,25 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
                 return false;
             }
 
+            if (!Writable(out failure))
+            {
+                return false;
+            }
+
+            _writer!.Want(parts, change);
+            return true;
+        }
+
+        /// <summary>Whether the pad can be written to: it is not gone, and its writer is open,
+        /// opened here on the first write.</summary>
+        private bool Writable([NotNullWhen(false)] out string? failure)
+        {
+            if (_stopping)
+            {
+                failure = "the pad is gone";
+                return false;
+            }
+
             _writer ??= Writer.Open(path, Output, Pad.Bus, OutputLength, featureLength);
             if (_writer is null)
             {
@@ -565,7 +694,6 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
                 return false;
             }
 
-            _writer.Want(parts, change);
             failure = null;
             return true;
         }
@@ -628,8 +756,8 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
     /// <summary>
     /// Writes to one pad through a second handle to it, opened for writing only and shared, as the
     /// reader's is. A thread of its own reads the model's feature report once, then writes each
-    /// report a handshake handed it, in order, and what the pad's <see cref="OutputWrites"/> gives
-    /// it each time it is asked, so the session never waits on a write, and a pad slower than the
+    /// report a link handed it, in order, and what the pad's <see cref="OutputWrites"/> gives it
+    /// each time it is asked, so the session never waits on a write, and a pad slower than the
     /// writes sent to it skips to what was set last. Every report is written at the length Windows
     /// gives the pad's output reports, as it asks, padded with zeros.
     /// </summary>

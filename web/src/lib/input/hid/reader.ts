@@ -16,10 +16,11 @@
 // to the full report the player asks for (`enhance`), or once something else has switched the pad.
 //
 // A model that sends its full report only once a host has shaken hands with it, as the Switch Pro
-// Controller does, is shaken hands with as it opens (switchpro-handshake.ts): every report goes to
-// the handshake until it ends, the pad is declared on its first report after, with the stick and
-// motion calibration the handshake read, and one that sent nothing through it is declared with no
-// controls. See docs/plan.md, Nintendo's handshake.
+// Controller does, has a link (switchpro-link.ts), which shakes hands with it as it opens: every
+// report goes to the link, the pad is declared on its first report after the handshake, with the
+// stick and motion calibration, the colours and the player lights it read, and one that sent
+// nothing through it is declared with no controls. Every write after goes through the link too,
+// which paces them. See docs/plan.md, Nintendo's handshake.
 
 import {
   BATTERY_STATUSES,
@@ -40,6 +41,8 @@ import {
   type InputSink,
   type Micros,
   type MotionRow,
+  type PlayerLightsReading,
+  type PlayerLightsState,
   type RawReport,
   type TouchRow,
   type WriteSupport,
@@ -53,12 +56,16 @@ import {
   TRIGGER_OFF,
   formatOf,
   sameControls,
-  type Handshake,
+  type LinkPart,
+  type LinkWrite,
+  type LinkWrites,
   type OutputPart,
   type OutputState,
   type OutputWrite,
+  type PadLink,
   type PadModel,
-  type ReportFormat
+  type ReportFormat,
+  type ToneSide
 } from './formats';
 import type {
   HID,
@@ -68,8 +75,9 @@ import type {
   HIDInputReportEvent
 } from './webhid-types';
 
-/** What the reader measures for a pad in `format`: every change and every report, and the
- * extras the format carries, or will once the pad is switched out of a reduced report. */
+/** What the reader measures for a pad in `format`: every change and every report, the extras
+ * the format carries, or will once the pad is switched out of a reduced report, and the player
+ * lights its link reads. */
 function capabilities(model: PadModel | undefined, format: ReportFormat | undefined): Capabilities {
   const support = (extra: 'touch' | 'motion' | 'battery'): ExtraSupport => {
     if (format?.[extra]) return 'read';
@@ -81,9 +89,14 @@ function capabilities(model: PadModel | undefined, format: ReportFormat | undefi
     reportRate: 'reports',
     touch: support('touch'),
     motion: support('motion'),
-    battery: support('battery')
+    battery: support('battery'),
+    playerLights: format && model?.link && model.playerLights ? 'read' : 'none'
   };
 }
+
+/** The lights a write asks for: the light bar's, the player lights lit and flashing, and the
+ * Home ring's brightness, each where given (see `HidReader.setLights`). */
+export type Lights = Pick<OutputState, 'light' | 'players'> & { flashing?: number; home?: number };
 
 /** A pad's touch and motion values and its battery's level and status index, as `readExtras`
  * fills them, each sized for what its format declares. */
@@ -153,6 +166,7 @@ interface Pending {
   touch: TouchRow[];
   motion: MotionRow[];
   battery: BatteryReading | undefined;
+  playerLights: PlayerLightsReading | undefined;
 }
 
 interface Pad {
@@ -206,11 +220,17 @@ interface Pad {
   redeclare: boolean;
   /** What waits for it to send its full report: a switch under way. */
   waiting: Set<(full: boolean) => void>;
-  /** Its handshake, where its model has one; the timer that takes it on; and whether the pad sent
-   * anything while it ran. */
-  handshake: Handshake | undefined;
-  shaking: ReturnType<typeof setTimeout> | undefined;
+  /** Its link, where its model has one; the timer that takes it on, and when it is due; whether
+   * the pad sent anything while its handshake ran; what waits for the link's writes, by what they
+   * carry; and whether it is declared with player lights, and what they showed as last delivered.
+   */
+  link: PadLink | undefined;
+  linking: ReturnType<typeof setTimeout> | undefined;
+  wake: number | undefined;
   heard: boolean;
+  carrying: Map<LinkPart, ((ok: boolean) => void)[]>;
+  readsLights: boolean;
+  lights: PlayerLightsState | undefined;
 }
 
 /** Each input report a descriptor declares, by id (0 for a device that numbers none), with its
@@ -345,6 +365,13 @@ export class HidReader {
   async rumble(id: DeviceId, strong: number, weak: number, durationMs: number): Promise<boolean> {
     const pad = this.#byId(id);
     if (!pad || this.#writes(pad, pad.format, 'motors') === 'none') return false;
+    const level = (value: number) => Math.round(Math.min(1, Math.max(0, value)) * 255);
+    if (pad.link) {
+      const link = pad.link;
+      return this.#play(pad, durationMs, strong > 0 || weak > 0, () =>
+        link.rumble(level(strong), level(weak))
+      );
+    }
     const firmware = pad.model?.output?.firmware;
     if (pad.newerRumble === undefined) {
       // Asked once, before the first rumble, over USB where reading it changes nothing, and over
@@ -357,7 +384,6 @@ export class HidReader {
     if (this.#pads.get(pad.device) !== pad) return false;
     clearTimeout(pad.rumbleStop);
     pad.rumbleStop = undefined;
-    const level = (value: number) => Math.round(Math.min(1, Math.max(0, value)) * 255);
     pad.output.motors = [level(strong), level(weak)];
     const write = this.#write(pad, ['motors']);
     // The stop is due from when the rumble is queued, whether or not it takes, so a rumble going
@@ -371,13 +397,59 @@ export class HidReader {
   }
 
   /**
-   * Sets a pad's light bar, red, green and blue from 0 to 255, and its player lights, a bit each
-   * from the left, each where given and the pad has it, and resolves with whether the pad took
-   * them. They stay as set until set again, and the reader puts them out when it lets the pad go.
+   * Plays a tone on a pad's actuators, `side` at `hz` and `amplitude` thousandths of the most, the
+   * other at rest, for `durationMs`, and stops it after; a later tone or rumble replaces the one
+   * going on, and an amplitude of 0 stops it at once. Resolves with whether the pad took it.
    */
-  setLights(id: DeviceId, lights: Pick<OutputState, 'light' | 'players'>): Promise<boolean> {
+  tone(
+    id: DeviceId,
+    side: ToneSide,
+    hz: number,
+    amplitude: number,
+    durationMs: number
+  ): Promise<boolean> {
+    const pad = this.#byId(id);
+    const link = pad?.link;
+    if (!pad || !link || this.#writes(pad, pad.format, 'tones') === 'none') {
+      return Promise.resolve(false);
+    }
+    return this.#play(pad, durationMs, amplitude > 0, () => link.tone(side, hz, amplitude));
+  }
+
+  /** Asks a pad's link for what its actuators play, and stops them after `durationMs` where they
+   * play; resolves with whether the pad took the report that carries it. */
+  #play(pad: Pad, durationMs: number, plays: boolean, ask: () => void): Promise<boolean> {
+    clearTimeout(pad.rumbleStop);
+    pad.rumbleStop = undefined;
+    ask();
+    const taken = this.#carried(pad, 'actuators');
+    this.#drive(pad);
+    if (plays) {
+      pad.rumbling = true;
+      pad.rumbleStop = setTimeout(() => this.#stopRumble(pad), durationMs);
+    } else pad.rumbling = false;
+    return taken;
+  }
+
+  /** Resolves with whether the pad took the link's next write that carries `part`. */
+  #carried(pad: Pad, part: LinkPart): Promise<boolean> {
+    return new Promise((resolve) => {
+      const waiting = pad.carrying.get(part) ?? [];
+      waiting.push(resolve);
+      pad.carrying.set(part, waiting);
+    });
+  }
+
+  /**
+   * Sets a pad's light bar, red, green and blue from 0 to 255, its player lights, a bit each from
+   * the left, with those that flash on a pad that flashes them, and its Home ring, a brightness
+   * from 0 to 15, each where given and the pad has it, and resolves with whether the pad took
+   * them. They stay as set until set again, and the reader puts them back when it lets the pad go.
+   */
+  setLights(id: DeviceId, lights: Lights): Promise<boolean> {
     const pad = this.#byId(id);
     if (!pad) return Promise.resolve(false);
+    if (pad.link) return this.#linkLights(pad, pad.link, lights);
     const parts: OutputPart[] = [];
     if (lights.light && this.#writes(pad, pad.format, 'light') !== 'none') parts.push('light');
     if (lights.players !== undefined && this.#writes(pad, pad.format, 'players') !== 'none') {
@@ -391,6 +463,23 @@ export class HidReader {
     if (parts.includes('light')) pad.output.light = lights.light;
     if (parts.includes('players')) pad.output.players = lights.players;
     return this.#write(pad, parts);
+  }
+
+  /** Asks a pad's link for its player lights and its Home ring, each where given and it can, and
+   * resolves with whether the pad took every report that carries them. */
+  #linkLights(pad: Pad, link: PadLink, lights: Lights): Promise<boolean> {
+    const taken: Promise<boolean>[] = [];
+    if (lights.players !== undefined && this.#writes(pad, pad.format, 'players') !== 'none') {
+      link.setPlayerLights(lights.players, lights.flashing ?? 0);
+      taken.push(this.#carried(pad, 'players'));
+    }
+    if (lights.home !== undefined && this.#writes(pad, pad.format, 'home') !== 'none') {
+      link.setHome(lights.home);
+      taken.push(this.#carried(pad, 'home'));
+    }
+    if (taken.length === 0) return Promise.resolve(false);
+    this.#drive(pad);
+    return Promise.all(taken).then((answers) => answers.every(Boolean));
   }
 
   /**
@@ -413,12 +502,18 @@ export class HidReader {
     return parts.length > 0 ? this.#write(pad, parts) : Promise.resolve(false);
   }
 
-  /** Whether the reader can write a part of a pad's output report, as its capabilities say. */
+  /** Whether the reader can write a part of a pad's output report, or what its link sets, as its
+   * capabilities say. */
   #writes(
     pad: Pad,
     format: ReportFormat | undefined,
-    part: 'motors' | 'light' | 'players' | 'triggers'
+    part: LinkWrites | 'light' | 'triggers'
   ): WriteSupport {
+    if (pad.link) {
+      if (part === 'light' || part === 'triggers') return 'none';
+      return format && pad.link.can(part) ? 'write' : 'none';
+    }
+    if (part === 'home' || part === 'tones') return 'none';
     const output = pad.model?.output;
     const bus = format?.bus ?? pad.bus;
     const id = output && bus ? output.reportId(bus) : undefined;
@@ -458,28 +553,78 @@ export class HidReader {
   }
 
   /**
-   * Takes a pad's handshake as far as it goes now: writes each report it asks for, and asks again
-   * when it says. Once it is done, the pad's sticks are declared with the calibration it read, its
-   * motion calibrated, and a pad that sent nothing through it is declared with no controls.
+   * Takes a pad's link as far as it goes now: writes each report it asks for, and asks again when
+   * it says. As its handshake ends, the pad's sticks are declared with the calibration it read,
+   * its motion calibrated, and a pad that sent nothing through it is declared with no controls.
    */
-  #shake(pad: Pad): void {
-    const handshake = pad.handshake;
-    if (!handshake || handshake.done || this.#pads.get(pad.device) !== pad) return;
-    clearTimeout(pad.shaking);
-    pad.shaking = undefined;
+  #drive(pad: Pad): void {
+    const link = pad.link;
+    if (!link || this.#pads.get(pad.device) !== pad) return;
     const t = this.#now();
-    while (!handshake.done) {
-      const { write, wake } = handshake.advance(t);
-      if (write) void this.#send(pad, write);
-      else if (wake !== undefined) {
-        pad.shaking = setTimeout(() => this.#shake(pad), (wake - t) / 1000);
-        return;
+    const shaking = !link.done;
+    let step = link.advance(t);
+    while (step.write) {
+      this.#sendLinked(pad, step.write);
+      step = link.advance(t);
+    }
+    if (shaking && link.done) {
+      if (link.sticks && pad.model?.calibrate) pad.model = pad.model.calibrate(link.sticks);
+      pad.calibration = link.motion;
+      pad.calibrationAsked = true;
+      if (!pad.heard) this.#declare(pad, undefined, t);
+    }
+    // A timer already set for that time still stands, so reports do not set one each.
+    if (step.wake === pad.wake) return;
+    clearTimeout(pad.linking);
+    pad.wake = step.wake;
+    pad.linking =
+      step.wake === undefined
+        ? undefined
+        : setTimeout(
+            () => {
+              pad.wake = pad.linking = undefined;
+              this.#drive(pad);
+            },
+            Math.max(0, (step.wake - t) / 1000)
+          );
+  }
+
+  /** Writes a report a pad's link asks for, and answers what waited for what it carries. */
+  #sendLinked(pad: Pad, write: LinkWrite): void {
+    const sent = this.#send(pad, write);
+    const waiting = write.carries && pad.carrying.get(write.carries);
+    if (!waiting) return;
+    pad.carrying.delete(write.carries!);
+    void sent.then((ok) => waiting.forEach((resolve) => resolve(ok)));
+  }
+
+  /**
+   * Puts back what a pad's link set, and queues every write it still owes, each when it is due,
+   * the stop of a rumble twice among them, behind the pad's other writes, so the pad closes only
+   * after them. What waits for a write gets no answer from a pad let go.
+   */
+  #drain(pad: Pad): void {
+    const link = pad.link;
+    clearTimeout(pad.linking);
+    pad.linking = pad.wake = undefined;
+    for (const waiting of pad.carrying.values()) waiting.forEach((resolve) => resolve(false));
+    pad.carrying.clear();
+    if (!link?.done) return;
+    link.putBack();
+    let t = this.#now();
+    let chain = pad.writing;
+    // A link owes a handful of writes at most; the bound only guards against one that never ends.
+    for (let steps = 0; steps < 16; steps++) {
+      const { write, wake } = link.advance(t);
+      if (write) {
+        chain = chain.then(() => pad.device.sendReport(write.id, write.data)).catch(() => {});
+      } else if (wake !== undefined) {
+        const wait = (wake - t) / 1000;
+        chain = chain.then(() => new Promise((resolve) => setTimeout(resolve, wait)));
+        t = wake;
       } else break;
     }
-    if (handshake.sticks && pad.model?.calibrate) pad.model = pad.model.calibrate(handshake.sticks);
-    pad.calibration = handshake.motion;
-    pad.calibrationAsked = true;
-    if (!pad.heard) this.#declare(pad, undefined, t);
+    pad.writing = chain;
   }
 
   /** Stops a pad's motors, if a rumble is going on. */
@@ -488,13 +633,25 @@ export class HidReader {
     clearTimeout(pad.rumbleStop);
     pad.rumbleStop = undefined;
     pad.rumbling = false;
+    if (pad.link) {
+      pad.link.rumble(0, 0);
+      this.#drive(pad);
+      return;
+    }
     pad.output.motors = [0, 0];
     void this.#write(pad, ['motors']);
   }
 
   /** Stops a pad's motors, sets its triggers off and puts its lights out, where padbench set
-   * them, as the reader lets it go. */
+   * them, as the reader lets it go; a pad with a link has its link put back what it set. */
   #putBack(pad: Pad): void {
+    if (pad.link) {
+      clearTimeout(pad.rumbleStop);
+      pad.rumbleStop = undefined;
+      pad.rumbling = false;
+      this.#drain(pad);
+      return;
+    }
     this.#stopRumble(pad);
     const parts: OutputPart[] = [];
     const { output } = pad;
@@ -685,9 +842,13 @@ export class HidReader {
       calibrationAsked: false,
       redeclare: false,
       waiting: new Set(),
-      handshake: undefined,
-      shaking: undefined,
-      heard: false
+      link: undefined,
+      linking: undefined,
+      wake: undefined,
+      heard: false,
+      carrying: new Map(),
+      readsLights: false,
+      lights: undefined
     };
     // Taken before the open, so a second call for the same device, from a connect event and a
     // rescan at once, finds it.
@@ -707,12 +868,9 @@ export class HidReader {
       return;
     }
     device.addEventListener('inputreport', this.#onReport);
-    if (model?.handshake) {
-      pad.handshake = model.handshake(
-        pad.bus ?? 'unknown',
-        declaredReports(device.collections, true)
-      );
-      this.#shake(pad);
+    if (model?.link) {
+      pad.link = model.link(pad.bus ?? 'unknown', declaredReports(device.collections, true));
+      this.#drive(pad);
     } else if (!model) this.#declare(pad, undefined, this.#now());
   }
 
@@ -735,7 +893,9 @@ export class HidReader {
         rumble: this.#writes(pad, format, 'motors'),
         light: this.#writes(pad, format, 'light'),
         players: this.#writes(pad, format, 'players'),
-        triggers: this.#writes(pad, format, 'triggers')
+        triggers: this.#writes(pad, format, 'triggers'),
+        home: this.#writes(pad, format, 'home'),
+        tones: this.#writes(pad, format, 'tones')
       },
       hid: pad.hid
     };
@@ -745,6 +905,9 @@ export class HidReader {
       info.motion = pad.calibration ? { ...format.motion, calibrated: true } : format.motion;
     }
     if (format?.battery) info.battery = format.battery;
+    const lights = info.capabilities.playerLights === 'read' ? pad.model?.playerLights : undefined;
+    if (lights) info.playerLights = lights;
+    if (format && pad.link?.colours) info.colours = pad.link.colours;
     pad.format = format;
     pad.redeclare = false;
     pad.held = pad.buttons.slice();
@@ -762,6 +925,9 @@ export class HidReader {
     if (format?.touch) state.touch = Array.from(touch);
     if (format?.motion) state.motion = Array.from(motion);
     if (format?.battery) state.battery = batteryState(battery);
+    pad.readsLights = lights !== undefined;
+    pad.lights = lights ? pad.link?.playerLights : undefined;
+    if (pad.lights) state.playerLights = pad.lights;
     pad.stateT = t;
     if (pad.connected) {
       this.#sink.changed(info, state);
@@ -785,16 +951,16 @@ export class HidReader {
     // can share the time of the state the one before it declared; input after a state is later.
     let t = Math.round((event.timeStamp + this.#offsetMs) * 1000);
     if (t <= pad.stateT) t = pad.stateT + 1;
-    // While its handshake runs, every report is its; after, a report may ask it to write again.
-    const handshake = pad.handshake;
-    if (handshake && !handshake.done) {
-      pad.heard = true;
-      handshake.take(t, reportId, data);
-      this.#shake(pad);
-      return;
+    // While its handshake runs, every report is its link's alone; after, a report may still ask
+    // it to write, as motion turned off again does.
+    const link = pad.link;
+    if (link) {
+      const shaking = !link.done;
+      link.take(t, reportId, data);
+      if (shaking) pad.heard = true;
+      this.#drive(pad);
+      if (shaking) return;
     }
-    const again = handshake?.watch(t, reportId, data);
-    if (again) void this.#send(pad, again);
     let format = pad.format;
     let declared = false;
     const same = format?.id === reportId && format.length <= data.byteLength;
@@ -835,9 +1001,17 @@ export class HidReader {
       reports: [],
       touch: [],
       motion: [],
-      battery: undefined
+      battery: undefined,
+      playerLights: undefined
     });
     batch.reports.push({ t, id: reportId, data });
+    // What the player lights show, where the pad said something new; the state a report declared
+    // carries it already.
+    const lights = link?.playerLights;
+    if (!declared && pad.readsLights && lights && lights !== pad.lights) {
+      pad.lights = lights;
+      batch.playerLights = { t, ...lights };
+    }
     let pressed = false;
     if (!declared && format && format.read(data, pad.buttons, pad.axes)) {
       const { buttons, axes, held, values } = pad;
@@ -903,6 +1077,7 @@ export class HidReader {
     if (batch.touch.length > 0) input.touch = batch.touch;
     if (batch.motion.length > 0) input.motion = batch.motion;
     if (batch.battery) input.battery = batch.battery;
+    if (batch.playerLights) input.playerLights = batch.playerLights;
     this.#sink.input(input);
   }
 
@@ -951,7 +1126,6 @@ export class HidReader {
 
   /** Sends what the pad has pending, then disconnects it. */
   #remove(pad: Pad, t: Micros): void {
-    clearTimeout(pad.shaking);
     this.#putBack(pad);
     this.#pads.delete(pad.device);
     for (const done of [...pad.waiting]) done(false);

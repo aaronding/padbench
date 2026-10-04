@@ -31,6 +31,8 @@ import {
   type HidDescription,
   type HidItem,
   type MotionInfo,
+  type PadColours,
+  type PlayerLightsInfo,
   type TouchInfo,
   motionValues,
   touchValues
@@ -93,10 +95,12 @@ interface Known {
   nextRow: number;
   /** The same for raw reports, which may have the declaration's own time. */
   nextReport: number;
-  /** The same for touch rows, motion rows and battery readings, which are later than it. */
+  /** The same for touch rows, motion rows, battery readings and player lights readings, which
+   * are later than it. */
   nextTouch: number;
   nextMotion: number;
   nextBattery: number;
+  nextLights: number;
   /** How many lines had been missed in all, as of this device's latest batch or device line. */
   missedAt: number;
 }
@@ -378,6 +382,8 @@ export class LineParser {
     optional(value, 'touch', touchInfo);
     optional(value, 'motion', motionInfo);
     optional(value, 'battery', batteryInfo);
+    optional(value, 'playerLights', playerLightsInfo);
+    optional(value, 'colours', padColours);
 
     const caps = object(value.caps, 'caps');
     const changes = object(caps.buttonChanges, 'caps.buttonChanges');
@@ -420,6 +426,13 @@ export class LineParser {
       reject('bad_field', 'state.battery is there exactly when a battery is declared');
     }
     if (device.battery) batteryReading(state.battery, device.battery, 'state.battery', false);
+    // What the player lights show is there only once the pad has said, so it may be absent.
+    if ('playerLights' in state) {
+      if (!device.playerLights) {
+        reject('bad_field', 'state.playerLights is there only when player lights are declared');
+      }
+      playerLightsReading(state.playerLights, device.playerLights, 'state.playerLights', false);
+    }
     const n = count(value.n, 'n');
     oneOf(value.stream, STREAMS, 'stream');
     optional(value, 'hid', hidDescription);
@@ -446,6 +459,7 @@ export class LineParser {
       nextTouch: t + 1,
       nextMotion: t + 1,
       nextBattery: t + 1,
+      nextLights: t + 1,
       missedAt: this.#missedTotal + missed
     });
     this.#snapshot?.declared.add(id);
@@ -516,7 +530,7 @@ export class LineParser {
       });
     }
 
-    const { touch, motion, battery } = known.declaration;
+    const { touch, motion, battery, playerLights } = known.declaration;
     let nextTouch = known.nextTouch;
     if ('c' in value) {
       if (!touch) reject('bad_field', `c on device ${id}, which declares no touch`);
@@ -542,6 +556,13 @@ export class LineParser {
       if (t < nextBattery) reject('out_of_order', `p at ${t} goes back in time`);
       nextBattery = t;
     }
+    let nextLights = known.nextLights;
+    if ('l' in value) {
+      if (!playerLights) reject('bad_field', `l on device ${id}, which declares no player lights`);
+      const t = playerLightsReading(value.l, playerLights, 'l', true);
+      if (t < nextLights) reject('out_of_order', `l at ${t} goes back in time`);
+      nextLights = t;
+    }
 
     known.held = held;
     known.count = n + b.length;
@@ -551,6 +572,7 @@ export class LineParser {
     known.nextTouch = nextTouch;
     known.nextMotion = nextMotion;
     known.nextBattery = nextBattery;
+    known.nextLights = nextLights;
     known.missedAt = missedAt;
     return lost;
   }
@@ -576,9 +598,9 @@ export class LineParser {
   }
 }
 
-const EXTRAS = ['touch', 'motion', 'battery'] as const;
+const EXTRAS = ['touch', 'motion', 'battery', 'playerLights'] as const;
 /** What a source may say it can write to a device. */
-const WRITES = ['rumble', 'light', 'players', 'triggers'] as const;
+const WRITES = ['rumble', 'light', 'players', 'triggers', 'home', 'tones'] as const;
 
 /** A number of something a device declares, such as a touch surface's contacts: from 1. */
 const size = (value: unknown, name: string) => integer(value, name, 1);
@@ -610,6 +632,50 @@ function batteryInfo(value: unknown, name: string): BatteryInfo {
   string(battery.raw, `${name}.raw`);
   size(battery.max, `${name}.max`);
   return battery as unknown as BatteryInfo;
+}
+
+/** Player lights, of which a pad has from one to eight. */
+function playerLightsInfo(value: unknown, name: string): PlayerLightsInfo {
+  const lights = object(value, name);
+  integer(lights.count, `${name}.count`, 1, 8);
+  return lights as unknown as PlayerLightsInfo;
+}
+
+/** A colour: its red, green and blue, each from 0 to 255. */
+function rgb(value: unknown, name: string): void {
+  const colour = array(value, name);
+  if (colour.length !== 3) reject('bad_field', `${name} has ${colour.length} items, not 3`);
+  colour.forEach((c, i) => integer(c, `${name}[${i}]`, 0, 255));
+}
+
+/** The colours a pad stores: its body's and its buttons', and its two grips' where given. */
+function padColours(value: unknown, name: string): PadColours {
+  const colours = object(value, name);
+  rgb(colours.body, `${name}.body`);
+  rgb(colours.buttons, `${name}.buttons`);
+  optional(colours, 'grips', (v, at) => {
+    const grips = array(v, `${name}.${at}`);
+    if (grips.length !== 2) reject('bad_field', `${name}.grips has ${grips.length} items, not 2`);
+    grips.forEach((grip, i) => rgb(grip, `${name}.grips[${i}]`));
+  });
+  return colours as unknown as PadColours;
+}
+
+/** What the player lights show, with its time when `timed`: a bit for each declared light, and
+ * none both lit and flashing. */
+function playerLightsReading(
+  value: unknown,
+  lights: PlayerLightsInfo,
+  name: string,
+  timed: boolean
+): number {
+  const reading = object(value, name);
+  const t = timed ? count(reading.t, `${name}.t`) : 0;
+  const most = 2 ** lights.count - 1;
+  const lit = integer(reading.lit, `${name}.lit`, 0, most);
+  const flashing = integer(reading.flashing, `${name}.flashing`, 0, most);
+  if (lit & flashing) reject('bad_field', `${name} has a light both lit and flashing`);
+  return t;
 }
 
 /** Checks a row of raw values after its time, or with it when `timed`, and returns the time (or
@@ -714,7 +780,9 @@ function sameDeclaration(a: DeviceMessage, b: DeviceMessage): boolean {
     a.keyboard === b.keyboard &&
     sameJson(a.touch, b.touch) &&
     sameJson(a.motion, b.motion) &&
-    sameJson(a.battery, b.battery)
+    sameJson(a.battery, b.battery) &&
+    sameJson(a.playerLights, b.playerLights) &&
+    sameJson(a.colours, b.colours)
   );
 }
 

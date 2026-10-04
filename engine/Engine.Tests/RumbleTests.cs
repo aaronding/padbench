@@ -269,9 +269,69 @@ public sealed class RumbleTests
         Assert.IsEmpty(_output.Take());
     }
 
+    /// <summary>A pad whose caps say it plays tones has the tone set and the command acked, with
+    /// nothing else sent; one whose caps say none, or say nothing, is refused after a log
+    /// line.</summary>
+    [TestMethod]
+    public void ATonePlaysWhereTheCapsSaySoAndIsRefusedElsewhere()
+    {
+        long id = Add(WriteSupport.Write, tones: WriteSupport.Write);
+        Command($$"""{"type":"tone","req":2,"id":{{id}},"side":"right","hz":1253,"amplitude":500,"durationUs":1000000}""");
+        Json.AssertLine("""{"type":"ack","req":2,"ok":true,"code":"ok"}""", _output.Take().Single());
+        Expect.Strings(_rumble.Pad(id).Tones, "Right 1253 500");
+
+        foreach (WriteSupport? support in new WriteSupport?[] { WriteSupport.None, null })
+        {
+            long refused = Add(WriteSupport.Write, tones: support);
+            Command($$"""{"type":"tone","req":3,"id":{{refused}},"side":"left","hz":160,"amplitude":800,"durationUs":500000}""");
+            List<EngineMessage> sent = _output.Take();
+            Assert.HasCount(2, sent);
+            Json.AssertLine(
+                """{"type":"log","level":"warn","message":"The tone could not play: the engine cannot play tones on this device."}""",
+                sent[0]);
+            Json.AssertLine("""{"type":"ack","req":3,"ok":false,"code":"invalid_command"}""", sent[1]);
+            Assert.IsEmpty(_rumble.Pad(refused).Tones);
+        }
+
+        Command("""{"type":"tone","req":4,"id":99,"side":"left","hz":160,"amplitude":800,"durationUs":500000}""");
+        Json.AssertLine("""{"type":"ack","req":4,"ok":false,"code":"invalid_command"}""", _output.Take().Single());
+    }
+
+    /// <summary>A tone stops when its time is up, as a rumble does; a later rumble or tone replaces
+    /// its stop, an amplitude of 0 stops it with none left for later, and one still playing stops
+    /// as the engine stops.</summary>
+    [TestMethod]
+    public void AToneStopsAsARumbleDoes()
+    {
+        long id = Add(WriteSupport.Write, tones: WriteSupport.Write);
+        FakeTarget pad = _rumble.Pad(id);
+        Command($$"""{"type":"tone","req":2,"id":{{id}},"side":"left","hz":160,"amplitude":800,"durationUs":500000}""");
+        _clock.Now = 1_000 + 500_000;
+        _session.Tick();
+        Expect.Strings(pad.Set.Select(Motors), "0 0");
+
+        Command($$"""{"type":"tone","req":3,"id":{{id}},"side":"both","hz":41,"amplitude":1000,"durationUs":1000000}""");
+        Command($$"""{"type":"rumble","req":4,"id":{{id}},"strong":100,"weak":100,"durationUs":100000}""");
+        _clock.Now += 100_000;
+        _session.Tick();
+        Expect.Strings(pad.Set.Select(Motors), "0 0", "100 100", "0 0");
+
+        Command($$"""{"type":"tone","req":5,"id":{{id}},"side":"right","hz":640,"amplitude":500,"durationUs":5000000}""");
+        Command($$"""{"type":"tone","req":6,"id":{{id}},"side":"right","hz":640,"amplitude":0,"durationUs":1}""");
+        _clock.Now += 5_000_000;
+        _session.Tick();
+        Expect.Strings(pad.Tones, "Left 160 800", "Both 41 1000", "Right 640 500", "Right 640 0");
+        Assert.HasCount(3, pad.Set, "the stopped tone leaves no stop behind");
+
+        Command($$"""{"type":"tone","req":7,"id":{{id}},"side":"left","hz":160,"amplitude":800,"durationUs":5000000}""");
+        _session.PutBack();
+        Expect.Strings(pad.Set.Skip(3).Select(Motors), "0 0");
+    }
+
     private static string Motors((ushort Strong, ushort Weak) set) => $"{set.Strong} {set.Weak}";
 
-    private long Add(WriteSupport? rumble) => _session.AddDevice(Pad(rumble), _clock.Now, [], []);
+    private long Add(WriteSupport? rumble, WriteSupport? tones = null) =>
+        _session.AddDevice(Pad(rumble) with { Caps = Pad(rumble).Caps with { Tones = tones } }, _clock.Now, [], []);
 
     private void Command(string json) => _session.Handle(Line(json));
 
@@ -297,13 +357,15 @@ public sealed class RumbleTests
         public IPadOutput? Find(long id) => Pad(id);
     }
 
-    /// <summary>A pad's motors: every setting that took, in order, and a reason to refuse the next
-    /// while <see cref="Failure"/> is set.</summary>
+    /// <summary>A pad's motors: every setting that took, in order, and every tone, in words, and a
+    /// reason to refuse the next while <see cref="Failure"/> is set.</summary>
     private sealed class FakeTarget : IPadOutput
     {
         public string? Failure { get; set; }
 
         public List<(ushort Strong, ushort Weak)> Set { get; } = [];
+
+        public List<string> Tones { get; } = [];
 
         public bool TrySetMotors(ushort strong, ushort weak, [NotNullWhen(false)] out string? failure)
         {
@@ -314,6 +376,18 @@ public sealed class RumbleTests
             }
 
             Set.Add((strong, weak));
+            return true;
+        }
+
+        public bool TrySetTone(ToneSide side, int hz, int amplitude, [NotNullWhen(false)] out string? failure)
+        {
+            failure = Failure;
+            if (failure is not null)
+            {
+                return false;
+            }
+
+            Tones.Add($"{side} {hz} {amplitude}");
             return true;
         }
     }

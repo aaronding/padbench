@@ -30,8 +30,10 @@ public sealed record RejectedCommand(uint? Req, ReasonCode Code, string Message)
 /// The codes: <c>unknown_command</c> when <c>type</c> is a string that names no command,
 /// <c>line_too_long</c> over the limit, and <c>invalid_command</c> for everything else, among it a
 /// keyboard command whose keys are not a map, a rumble command whose duration is out of range, a
-/// light command that sets nothing or sets a value out of range, and a trigger command whose effect
-/// is not eleven bytes in lowercase hexadecimal. No message ever quotes the line.
+/// light command that sets nothing, sets a value out of range, or flashes lights without its
+/// players or among them, a trigger command whose effect is not eleven bytes in lowercase
+/// hexadecimal, and a tone command whose frequency, amplitude or duration is out of range. No
+/// message ever quotes the line.
 ///
 /// Member names are compared by the parser's own reading, not System.Text.Json's. JSON allows an
 /// escaped lone surrogate, such as <c>"\ud800"</c>, anywhere a string goes, and .NET refuses to
@@ -174,15 +176,25 @@ public static class CommandParser
                 "Skipped a trigger command whose effect was not eleven bytes in lowercase hexadecimal.");
         }
 
+        if (command is ToneCommand tone && ToneProblem(tone) is { } wrong)
+        {
+            return new RejectedCommand(req, ReasonCode.InvalidCommand, $"Skipped a tone command {wrong}.");
+        }
+
         return new AcceptedCommand(command);
     }
 
     /// <summary>What is wrong with a light command, as the end of a sentence, or null.</summary>
     private static string? LightProblem(LightCommand command)
     {
-        if (command.Light is null && command.Players is null)
+        if (command.Flashing is not null && command.Players is null)
         {
-            return "that set neither the light bar nor the player lights";
+            return "whose flashing came without its players";
+        }
+
+        if (command.Light is null && command.Players is null && command.Home is null)
+        {
+            return "that set neither the light bar, the player lights nor the Home ring";
         }
 
         if (command.Light is { } light && (light.Length != 3 || light.Any(value => value is < 0 or > 255)))
@@ -190,7 +202,35 @@ public static class CommandParser
             return "whose light was not a red, a green and a blue from 0 to 255";
         }
 
-        return command.Players is < 0 or > 31 ? "whose players were not from 0 to 31" : null;
+        if (command.Players is < 0 or > 31 || command.Flashing is < 0 or > 31)
+        {
+            return "whose players or flashing were not from 0 to 31";
+        }
+
+        if ((command.Players & command.Flashing) is not (null or 0))
+        {
+            return "whose flashing named a light its players lit";
+        }
+
+        return command.Home is < 0 or > 15 ? "whose home was not from 0 to 15" : null;
+    }
+
+    /// <summary>What is wrong with a tone command, as the end of a sentence, or null.</summary>
+    private static string? ToneProblem(ToneCommand command)
+    {
+        if (command.Hz is < Tone.LowestHz or > Tone.HighestHz)
+        {
+            return $"whose hz was not from {Tone.LowestHz} to {Tone.HighestHz}";
+        }
+
+        if (command.Amplitude is < 0 or > Tone.MostAmplitude)
+        {
+            return $"whose amplitude was not from 0 to {Tone.MostAmplitude}";
+        }
+
+        return command.DurationUs is < 1 or > Rumble.MaxDurationUs
+            ? $"whose durationUs was not from 1 to {Rumble.MaxDurationUs}"
+            : null;
     }
 
     /// <summary>Whether a trigger effect is eleven bytes in lowercase hexadecimal, as the pad

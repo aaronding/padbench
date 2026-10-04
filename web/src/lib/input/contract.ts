@@ -174,6 +174,14 @@ export interface Capabilities {
   light?: WriteSupport;
   players?: WriteSupport;
   triggers?: WriteSupport;
+  /** Whether the source can set a Switch Pro Controller's Home ring, and play tones on its
+   * actuators for the motor test (see The stage in docs/plan.md). Absent means `none`, as from
+   * an engine older than protocol 0.9. */
+  home?: WriteSupport;
+  tones?: WriteSupport;
+  /** Whether the source reads what the pad's player lights show, as a Switch Pro Controller says
+   * when asked. Absent means `none`, as from an engine older than protocol 0.9. */
+  playerLights?: ExtraSupport;
 }
 
 /**
@@ -222,6 +230,30 @@ export interface BatteryState {
   status: BatteryStatus;
 }
 
+/** A colour, its red, green and blue each from 0 to 255. */
+export type Rgb = [red: number, green: number, blue: number];
+
+/** The colours a pad stores of itself, as a Switch Pro Controller does: its body's and its
+ * buttons', and its grips', the left's then the right's, where it stores those too. */
+export interface PadColours {
+  body: Rgb;
+  buttons: Rgb;
+  grips?: [left: Rgb, right: Rgb];
+}
+
+/** Player lights the source reads, as a Switch Pro Controller's: how many the pad has. */
+export interface PlayerLightsInfo {
+  count: number;
+}
+
+/** What a pad's player lights show: those lit and those flashing, a bit each from player 1's, the
+ * first from the left, each below 2 to the power of the declared count, and never both for one,
+ * since a light both lit and flashing shows lit. */
+export interface PlayerLightsState {
+  lit: number;
+  flashing: number;
+}
+
 /** The sources, in the order the page lists them: the Gamepad API, WebHID beside it in Chromium
  * browsers, the keyboard read as a controller in a browser, and the engine in the
  * app, which reads the keyboard itself there. */
@@ -258,6 +290,10 @@ export interface DeviceInfo {
   touch?: TouchInfo;
   motion?: MotionInfo;
   battery?: BatteryInfo;
+  /** Its player lights, when the source reads them, as `capabilities` says with `read`. */
+  playerLights?: PlayerLightsInfo;
+  /** The colours it stores of itself, where it does and the source read them. */
+  colours?: PadColours;
   capabilities: Capabilities;
   /** What the source itself reported about the device, verbatim, for a details line people can
    * copy into a report: the Gamepad API's `id` and `mapping`, and how many buttons and axes it
@@ -353,7 +389,7 @@ export function deviceKey(vendor?: number, product?: number, name?: string): str
  * indices of the buttons held, every axis's raw value in `DeviceInfo.axes` order, and how many
  * button changes the device has made so far. A device that declares touch, motion or a battery
  * has its latest values here too: a touch row's and a motion row's without their time, and the
- * battery's reading.
+ * battery's reading; and one that declares player lights, what they show, once the pad has said.
  */
 export interface DeviceState {
   t: Micros;
@@ -363,6 +399,7 @@ export interface DeviceState {
   touch?: readonly number[];
   motion?: readonly number[];
   battery?: BatteryState;
+  playerLights?: PlayerLightsState;
 }
 
 // ---- Keyboard ---------------------------------------------------------------------------------
@@ -513,6 +550,12 @@ export interface BatteryReading extends BatteryState {
   t: Micros;
 }
 
+/** What the player lights show from `t`, in a batch only when it changed since the batch before
+ * or the device's state. */
+export interface PlayerLightsReading extends PlayerLightsState {
+  t: Micros;
+}
+
 /** The values in a touch row after its time: three for each contact. */
 export function touchValues(touch: TouchInfo): number {
   return touch.contacts * 3;
@@ -554,6 +597,8 @@ export interface InputBatch {
   motion?: MotionRow[];
   /** The battery's latest reading, when it changed since the batch before. */
   battery?: BatteryReading;
+  /** What the player lights show, when the pad said something new since the batch before. */
+  playerLights?: PlayerLightsReading;
 }
 
 /** A report rate, counted over the `windowUs` ending at `t`. */
@@ -631,7 +676,7 @@ export interface InputSource {
 // engine ship together in the app, so this costs nothing there.
 
 /** The protocol this UI speaks, as `major.minor`. */
-export const PROTOCOL = '0.8';
+export const PROTOCOL = '0.9';
 export const PROTOCOL_PATTERN = /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/;
 
 /**
@@ -701,9 +746,10 @@ export interface HelloMessage extends WireLine {
  * row and battery reading sent later for this id is later than `t`. `n` is how many button
  * changes the device has made so far.
  *
- * `touch`, `motion` and `battery` are declared exactly when `caps` says `read` for them, and
- * `state` then carries their latest values: a touch row's and a motion row's without the time,
- * and the battery's reading, whose level is at most the declared `max`.
+ * `touch`, `motion`, `battery` and `playerLights` are declared exactly when `caps` says `read`
+ * for them, and `state` then carries their latest values: a touch row's and a motion row's without
+ * the time, the battery's reading, whose level is at most the declared `max`, and what the player
+ * lights show, once the pad has said. `colours` is part of the declaration.
  */
 export interface DeviceMessage extends WireLine {
   type: 'device';
@@ -719,6 +765,8 @@ export interface DeviceMessage extends WireLine {
   touch?: TouchInfo;
   motion?: MotionInfo;
   battery?: BatteryInfo;
+  playerLights?: PlayerLightsInfo;
+  colours?: PadColours;
   caps: Capabilities;
   state: {
     held: number[];
@@ -726,6 +774,7 @@ export interface DeviceMessage extends WireLine {
     touch?: number[];
     motion?: number[];
     battery?: BatteryState;
+    playerLights?: PlayerLightsState;
   };
   n: number;
   /** `thinned` unless a panel asked this device for its full stream (see `StreamCommand`). */
@@ -770,6 +819,9 @@ export interface BatchMessage extends WireLine {
   /** The battery's latest reading, when it changed since the device's last batch or device
    * line. */
   p?: { t: EngineMicros; level: number; status: BatteryStatus };
+  /** What the player lights show, when the pad said something new since the device's last batch
+   * or device line. Never thinned. */
+  l?: { t: EngineMicros; lit: number; flashing: number };
 }
 
 /** One raw input report on the wire: see `BatchMessage.r`. */
@@ -950,14 +1002,16 @@ export interface RumbleCommand {
 }
 
 /**
- * Sets a device's light bar, `light` its red, green and blue, each an integer from 0 to 255, its
- * player lights, `players` from 0 to 31 with a bit for each from the left, or both; at least one.
- * They stay until set again, and the engine puts out every light it set before it exits. Acked
- * `ok` once the report that sets them is handed to the pad's writer. A device the engine does not
- * have is rejected with `invalid_command`, and so, after a `log` line saying why, is one whose
- * `caps.light` or `caps.players`, for what the command sets, is not `write` or `after_switch`,
- * or one the engine could not write to. A pad whose caps say `after_switch` is switched to its full
- * report by the write, and declared again.
+ * Sets a device's light bar, `light` its red, green and blue, each an integer from 0 to 255; its
+ * player lights, `players` with a bit for each from the left, from 0 to 31, and to 15 on a pad
+ * with four, with `flashing` the same way for those that flash, on a Switch Pro Controller; its
+ * Home ring, `home`, a brightness from 0 to 15; or several, at least one. `flashing` goes only with
+ * `players`, and shares no bit with it. They stay until set again, and the engine puts back every
+ * light it set before it exits. Acked `ok` once the report that sets them is handed to the pad's
+ * writer. A device the engine does not have is rejected with `invalid_command`, and so, after a
+ * `log` line saying why, is one whose `caps.light`, `caps.players` or `caps.home`, for what the
+ * command sets, is not `write` or `after_switch`, or one the engine could not write to. A pad whose
+ * caps say `after_switch` is switched to its full report by the write, and declared again.
  */
 export interface LightCommand {
   type: 'light';
@@ -966,6 +1020,8 @@ export interface LightCommand {
   id: number;
   light?: [red: number, green: number, blue: number];
   players?: number;
+  flashing?: number;
+  home?: number;
 }
 
 /** Which adaptive trigger a trigger command sets. */
@@ -986,9 +1042,43 @@ export interface TriggerCommand {
   effect: string;
 }
 
+/** Which actuators a tone command plays on. */
+export const TONE_SIDES = ['left', 'right', 'both'] as const;
+
+/** The frequencies a tone may have, in hertz, and the most its amplitude may be: thousandths of the
+ * most the actuators play safely. */
+export const TONE_LOWEST_HZ = 41;
+export const TONE_HIGHEST_HZ = 1253;
+export const TONE_MOST_AMPLITUDE = 1000;
+
+/**
+ * Plays one frequency on a device's actuators, for the motor test (see The stage in
+ * docs/plan.md): on `side`, the other at rest, at `hz`, an integer from TONE_LOWEST_HZ to
+ * TONE_HIGHEST_HZ, and `amplitude`, from 0 to TONE_MOST_AMPLITUDE, for `durationUs`, from 1 to
+ * RUMBLE_MAX_US. A later tone or rumble replaces the one going on, and an amplitude of 0 stops it
+ * at once; the engine stops it itself when the time is up, and before it exits. Acked, and refused
+ * for `caps.tones`, as a rumble is.
+ */
+export interface ToneCommand {
+  type: 'tone';
+  req: number;
+  /** The engine's own id for the device, as its `device` line gives it. */
+  id: number;
+  side: (typeof TONE_SIDES)[number];
+  hz: number;
+  amplitude: number;
+  durationUs: number;
+}
+
 /** What a page may send, through ENGINE_SEND. */
 export type PageCommand =
-  ClockCommand | StreamCommand | KeyboardCommand | RumbleCommand | LightCommand | TriggerCommand;
+  | ClockCommand
+  | StreamCommand
+  | KeyboardCommand
+  | RumbleCommand
+  | LightCommand
+  | TriggerCommand
+  | ToneCommand;
 
 /** What only the host writes. */
 export type HostCommand = AttachCommand | DetachCommand;

@@ -6,3 +6,6 @@
 {"type":"trigger","req":35,"id":1,"side":"left","effect":"2504010700000000000000"}
 {"type":"trigger","req":36,"id":1,"side":"both","effect":"0500000000000000000000"}
 {"effect":"26ff03ffffff3f0000ff00","side":"right","id":1,"req":37,"type":"trigger"}
+{"type":"light","req":38,"id":2,"home":15}
+{"type":"light","req":39,"id":2,"players":3,"flashing":4}
+{"type":"light","req":40,"id":2,"players":1,"flashing":14,"home":0}

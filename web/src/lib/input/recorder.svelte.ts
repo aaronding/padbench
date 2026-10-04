@@ -13,6 +13,7 @@ import type {
   InputGap,
   InputSink,
   Micros,
+  PlayerLightsState,
   RateMeasurement,
   SourceKind,
   SourceStatus
@@ -47,6 +48,7 @@ interface Tracked {
   touch: readonly number[] | undefined;
   motion: readonly number[] | undefined;
   battery: BatteryState | undefined;
+  playerLights: PlayerLightsState | undefined;
 }
 
 export interface RecorderOptions {
@@ -153,6 +155,7 @@ export class Recorder implements InputSink {
       tracked.touch = batch.touch?.at(-1) ?? tracked.touch;
       tracked.motion = batch.motion?.at(-1) ?? tracked.motion;
       if (batch.battery) tracked.battery = batch.battery;
+      if (batch.playerLights) tracked.playerLights = batch.playerLights;
     }
     // Written before the next sink has it, which may move a row's time where it must.
     if (this.#device === batch.device) {
@@ -196,7 +199,8 @@ export class Recorder implements InputSink {
       axes: undefined,
       touch: undefined,
       motion: undefined,
-      battery: undefined
+      battery: undefined,
+      playerLights: undefined
     });
   }
 }
@@ -222,9 +226,13 @@ function stateOf(tracked: Tracked): DeviceState {
   const battery = tracked.battery
     ? { level: tracked.battery.level, status: tracked.battery.status }
     : state.battery;
+  const lights = tracked.playerLights
+    ? { lit: tracked.playerLights.lit, flashing: tracked.playerLights.flashing }
+    : state.playerLights;
   if (touch) out.touch = touch;
   if (motion) out.motion = motion;
   if (battery) out.battery = battery;
+  if (lights) out.playerLights = lights;
   return out;
 }
 

@@ -13,12 +13,12 @@ namespace Engine.Core;
 /// Keyboard capture, when the engine has one, runs only between a keyboard command with keys and
 /// the next without; the keyboard is then one more device, declared from the map.
 ///
-/// A rumble runs until its duration has passed, whatever the page does: the session keeps the
-/// stop by the physical pad, not its id, turns the motors off on the first tick that finds it due,
-/// and turns off every pad still rumbling when the engine stops, so a reload or a crash never
-/// leaves a pad rumbling. Lights and trigger effects stay as the page set them until it sets them
-/// again, and as the engine stops it puts out the lights and sets off the triggers it set, by
-/// physical pad too.
+/// A rumble or a tone runs until its duration has passed, whatever the page does: the session
+/// keeps the stop by the physical pad, not its id, turns the motors off on the first tick that
+/// finds it due, and turns off every pad still rumbling when the engine stops, so a reload or a
+/// crash never leaves a pad rumbling. Lights and trigger effects stay as the page set them until it
+/// sets them again, and as the engine stops it puts back the lights and sets off the triggers it
+/// set, by physical pad too.
 /// </summary>
 public sealed class EngineSession(
     IMessageOutput output,
@@ -38,6 +38,7 @@ public sealed class EngineSession(
     private const string Rumbles = "Rumble could not start";
     private const string Lights = "The lights could not be set";
     private const string Triggers = "The trigger effect could not be set";
+    private const string Tones = "The tone could not play";
 
     // In id order, which is the order they appeared: ids only ever grow.
     private readonly List<Device> _devices = [];
@@ -104,6 +105,9 @@ public sealed class EngineSession(
                 break;
             case AcceptedCommand { Command: TriggerCommand trigger }:
                 SetTrigger(trigger);
+                break;
+            case AcceptedCommand { Command: ToneCommand tone }:
+                SetTone(tone);
                 break;
             case RejectedCommand { Req: uint req } rejected:
                 output.Send(new AckMessage { Req = req, Ok = false, Code = rejected.Code });
@@ -173,6 +177,11 @@ public sealed class EngineSession(
             || (extras.Battery is null) != (description.Battery is null))
         {
             throw new ArgumentException("A device's state has its touch, motion and battery exactly when it declares them.", nameof(extras));
+        }
+
+        if (extras.PlayerLights is { } lights && !Shows(description.PlayerLights, lights.Lit, lights.Flashing))
+        {
+            throw new ArgumentException("A device's state has its player lights only when it declares them, and only those it has.", nameof(extras));
         }
 
         var device = new Device(++_lastId, description, t, axes.ToArray(), extras);
@@ -300,6 +309,23 @@ public sealed class EngineSession(
         }
     }
 
+    public void PlayerLights(long id, long t, int lit, int flashing)
+    {
+        Device device = Find(id);
+        if (!Shows(device.Description.PlayerLights, lit, flashing))
+        {
+            throw new ArgumentException("A device's player lights are those it declares, each lit or flashing, never both.", nameof(lit));
+        }
+
+        t = Advance(device, t);
+        device.PlayerLights = new PlayerLightsState { Lit = lit, Flashing = flashing };
+        if (_attached)
+        {
+            // Only the latest goes: the player lights are state, as the battery is.
+            device.PendingLights = new PlayerLightsReading { T = t, Lit = lit, Flashing = flashing };
+        }
+    }
+
     public void RemoveDevice(long id, long t)
     {
         Device device = Find(id);
@@ -322,9 +348,9 @@ public sealed class EngineSession(
         output.Send(line);
     }
 
-    /// <summary>Turns off every pad still rumbling, and puts out the lights and sets off the
-    /// triggers the engine set. The loop calls it as the engine stops, while the backends can still
-    /// reach the pads.</summary>
+    /// <summary>Turns off every pad still rumbling or playing a tone, and puts back the lights and
+    /// sets off the triggers the engine set. The loop calls it as the engine stops, while the
+    /// backends can still reach the pads.</summary>
     public void PutBack()
     {
         _rumbles.StopAll();
@@ -479,11 +505,14 @@ public sealed class EngineSession(
     }
 
     /// <summary>
-    /// Sets a device's light bar, its player lights or both, and acks once the report that sets
-    /// them is handed to the pad's writer; they stay until set again, and the engine puts them out
-    /// as it stops. A device the engine does not have is acked as invalid, as a stream command's
-    /// is; one whose caps do not say the engine can set what the command sets, or whose lights
-    /// could not be set, is acked as invalid after a log line saying why.
+    /// Sets a device's light bar, its player lights, with those that flash, its Home ring, or
+    /// several, and acks once the report that sets them is handed to the pad's writer, or, on a
+    /// pad with a link, once its link has them; they stay until set again, and the engine puts them
+    /// back as it stops. A device the engine does not have is acked as invalid, as a stream
+    /// command's is; one whose caps do not say the engine can set what the command sets, one that
+    /// declares fewer player lights than the command names, one that declares none and is asked to
+    /// flash them, or one whose lights could not be set, is acked as invalid after a log line
+    /// saying why.
     /// </summary>
     private void SetLights(LightCommand command)
     {
@@ -495,22 +524,82 @@ public sealed class EngineSession(
         }
 
         Capabilities caps = device.Description.Caps;
-        bool can = (command.Light is null || Writes(caps.Light)) && (command.Players is null || Writes(caps.Players));
+        bool can = (command.Light is null || Writes(caps.Light))
+            && (command.Players is null || Writes(caps.Players))
+            && (command.Home is null || Writes(caps.Home));
         if (!can || outputs?.Find(device.Id) is not { } target)
         {
             Refuse(command.Req, Lights, "the engine cannot set this device's lights");
             return;
         }
 
+        // A pad whose player lights the engine reads says how many it has, and only it flashes
+        // them; one that reads none takes as many as the command may name.
+        if (device.Description.PlayerLights is { } declared)
+        {
+            int beyond = ~((1 << declared.Count) - 1);
+            if ((command.Players & beyond) is not (null or 0) || (command.Flashing & beyond) is not (null or 0))
+            {
+                Refuse(command.Req, Lights, $"this device has {declared.Count} player lights");
+                return;
+            }
+        }
+        else if (command.Flashing is not null)
+        {
+            Refuse(command.Req, Lights, "the engine cannot flash this device's player lights");
+            return;
+        }
+
         (byte, byte, byte)? light = command.Light is [int red, int green, int blue] ? ((byte)red, (byte)green, (byte)blue) : null;
         byte? players = command.Players is int lit ? (byte)lit : null;
-        if (!target.TrySetLights(light, players, out string? failure))
+        byte? flashing = command.Flashing is int flashes ? (byte)flashes : null;
+        byte? home = command.Home is int brightness ? (byte)brightness : null;
+        if (!target.TrySetLights(light, players, flashing, home, out string? failure))
         {
             Refuse(command.Req, Lights, failure);
             return;
         }
 
         _written.Add(target);
+        output.Send(new AckMessage { Req = command.Req, Ok = true, Code = ReasonCode.Ok });
+    }
+
+    /// <summary>
+    /// Plays a tone on a device's actuators and acks once its link has it, which writes it within
+    /// its spacing, keeping when it stops, as a rumble's stop is kept; an amplitude of 0 stops it
+    /// at once. Refused as <see cref="SetRumble"/> refuses, by the device's <c>caps.tones</c>.
+    /// </summary>
+    private void SetTone(ToneCommand command)
+    {
+        Device? device = _devices.Find(device => device.Id == command.Id);
+        if (device is null)
+        {
+            output.Send(new AckMessage { Req = command.Req, Ok = false, Code = ReasonCode.InvalidCommand });
+            return;
+        }
+
+        if (!Writes(device.Description.Caps.Tones) || outputs?.Find(device.Id) is not { } target)
+        {
+            Refuse(command.Req, Tones, "the engine cannot play tones on this device");
+            return;
+        }
+
+        if (!target.TrySetTone(command.Side, command.Hz, command.Amplitude, out string? failure))
+        {
+            Refuse(command.Req, Tones, failure);
+            return;
+        }
+
+        // A tone replaces the rumble or tone going on, and its stop.
+        if (command.Amplitude == 0)
+        {
+            _rumbles.Cancel(target);
+        }
+        else
+        {
+            _rumbles.Start(target, clock.Now + command.DurationUs);
+        }
+
         output.Send(new AckMessage { Req = command.Req, Ok = true, Code = ReasonCode.Ok });
     }
 
@@ -550,6 +639,19 @@ public sealed class EngineSession(
     /// <summary>Whether a device's caps say the engine can write that part of it: at once, or by
     /// switching it.</summary>
     private static bool Writes(WriteSupport? support) => support is WriteSupport.Write or WriteSupport.AfterSwitch;
+
+    /// <summary>Whether player lights lit and flashing are what a device that declares
+    /// <paramref name="lights"/> can show: only its own, and none both.</summary>
+    private static bool Shows(PlayerLightsInfo? lights, int lit, int flashing)
+    {
+        if (lights is null)
+        {
+            return false;
+        }
+
+        int beyond = ~((1 << lights.Count) - 1);
+        return ((lit | flashing) & beyond) == 0 && (lit & flashing) == 0;
+    }
 
     /// <summary>Says why a write could not be made, then acks it as invalid.</summary>
     private void Refuse(uint req, string what, string why)
@@ -626,6 +728,8 @@ public sealed class EngineSession(
             Touch = description.Touch,
             Motion = description.Motion,
             Battery = description.Battery,
+            PlayerLights = description.PlayerLights,
+            Colours = description.Colours,
             Caps = description.Caps,
             State = new DeviceState
             {
@@ -634,6 +738,7 @@ public sealed class EngineSession(
                 Touch = device.Touch is null ? null : [.. device.Touch],
                 Motion = device.Motion is null ? null : [.. device.Motion],
                 Battery = device.Battery,
+                PlayerLights = device.PlayerLights,
             },
             N = device.N,
             Stream = device.Stream,
@@ -664,6 +769,7 @@ public sealed class EngineSession(
             C = device.TouchRows.Count == 0 ? null : full ? [.. device.TouchRows] : [.. touch],
             M = device.MotionRows.Count == 0 ? null : full ? [.. device.MotionRows] : [.. MotionThinning.Thin(device.MotionRows)],
             P = device.PendingBattery,
+            L = device.PendingLights,
             R = device.Reports.Count == 0
                 ? null
                 : [
@@ -744,6 +850,7 @@ public sealed class EngineSession(
             Touch = extras.Touch is null ? null : [.. extras.Touch];
             Motion = extras.Motion is null ? null : [.. extras.Motion];
             Battery = extras.Battery;
+            PlayerLights = extras.PlayerLights;
             Thinning = new Thinning(description.Axes, axes);
             TouchThinning = new TouchThinning(Touch);
             if (description.Caps.ReportRate != ReportRate.None)
@@ -775,13 +882,15 @@ public sealed class EngineSession(
 
         public long[] Axes { get; }
 
-        /// <summary>Its latest touch and motion values and battery reading, when it declares
-        /// them.</summary>
+        /// <summary>Its latest touch and motion values and battery reading, when it declares them,
+        /// and what its player lights show, once the pad has said.</summary>
         public long[]? Touch { get; }
 
         public long[]? Motion { get; }
 
         public BatteryState? Battery { get; set; }
+
+        public PlayerLightsState? PlayerLights { get; set; }
 
         /// <summary>How many button changes the device has made.</summary>
         public long N { get; set; }
@@ -798,13 +907,15 @@ public sealed class EngineSession(
 
         public List<long[]> Rows { get; } = [];
 
-        /// <summary>Touch and motion rows not yet sent, and the battery's latest reading since the
-        /// last batch, kept only while attached.</summary>
+        /// <summary>Touch and motion rows not yet sent, and the battery's and the player lights'
+        /// latest readings since the last batch, kept only while attached.</summary>
         public List<long[]> TouchRows { get; } = [];
 
         public List<long[]> MotionRows { get; } = [];
 
         public BatteryReading? PendingBattery { get; set; }
+
+        public PlayerLightsReading? PendingLights { get; set; }
 
         /// <summary>The latest raw report of each report id since the last batch, kept only while
         /// attached.</summary>
@@ -815,7 +926,13 @@ public sealed class EngineSession(
         public long LastReportAt { get; set; }
 
         public bool HasPending =>
-            Changes.Count != 0 || Rows.Count != 0 || Reports.Count != 0 || TouchRows.Count != 0 || MotionRows.Count != 0 || PendingBattery is not null;
+            Changes.Count != 0
+            || Rows.Count != 0
+            || Reports.Count != 0
+            || TouchRows.Count != 0
+            || MotionRows.Count != 0
+            || PendingBattery is not null
+            || PendingLights is not null;
 
         public long NextBatchAt { get; set; }
 
@@ -833,6 +950,7 @@ public sealed class EngineSession(
             TouchRows.Clear();
             MotionRows.Clear();
             PendingBattery = null;
+            PendingLights = null;
         }
     }
 }

@@ -40,7 +40,9 @@ pub enum PageCommand {
         duration_us: DurationUs,
     },
     /// A device's light bar, red, green and blue, its player lights, a bit each from the left,
-    /// or both; at least one, which `parse_page_command` checks.
+    /// with those that flash the same way, its Home ring, a brightness, or several; at least one,
+    /// and `flashing` only beside `players`, sharing no light with them, which
+    /// `parse_page_command` checks.
     Light {
         req: u32,
         id: u64,
@@ -56,6 +58,18 @@ pub enum PageCommand {
             skip_serializing_if = "Option::is_none"
         )]
         players: Option<Players>,
+        #[serde(
+            default,
+            deserialize_with = "present",
+            skip_serializing_if = "Option::is_none"
+        )]
+        flashing: Option<Players>,
+        #[serde(
+            default,
+            deserialize_with = "present",
+            skip_serializing_if = "Option::is_none"
+        )]
+        home: Option<Home>,
     },
     /// The effect on a device's left trigger, its right, or both.
     Trigger {
@@ -63,6 +77,17 @@ pub enum PageCommand {
         id: u64,
         side: TriggerSide,
         effect: TriggerEffect,
+    },
+    /// One frequency on a device's left actuator, its right, or both, for a while, the side not
+    /// named resting; an amplitude of 0 stops it.
+    Tone {
+        req: u32,
+        id: u64,
+        side: ToneSide,
+        hz: ToneHz,
+        amplitude: Amplitude,
+        #[serde(rename = "durationUs")]
+        duration_us: DurationUs,
     },
 }
 
@@ -74,8 +99,8 @@ fn present<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
     T::deserialize(deserializer).map(Some)
 }
 
-/// The player lights a light command sets, a bit each from the left. Read only from 0 to 31, as
-/// the engine accepts, for the five a DualSense has.
+/// The player lights a light command sets, or those it flashes, a bit each from the left. Read
+/// only from 0 to 31, as the engine accepts, for the five a DualSense has.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct Players(u8);
 
@@ -86,6 +111,72 @@ impl<'de> Deserialize<'de> for Players {
             Ok(Players(players))
         } else {
             Err(de::Error::custom("not player lights: from 0 to 31"))
+        }
+    }
+}
+
+/// The Home ring's brightness a light command sets, from 0, out, to 15, as the engine accepts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct Home(u8);
+
+impl<'de> Deserialize<'de> for Home {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let home = u8::deserialize(deserializer)?;
+        if home <= 15 {
+            Ok(Home(home))
+        } else {
+            Err(de::Error::custom(
+                "not a Home ring's brightness: from 0 to 15",
+            ))
+        }
+    }
+}
+
+/// Which actuators a tone command plays on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ToneSide {
+    Left,
+    Right,
+    Both,
+}
+
+/// The lowest and highest frequencies a tone may have, in hertz.
+pub const LOWEST_TONE_HZ: u16 = 41;
+pub const HIGHEST_TONE_HZ: u16 = 1253;
+
+/// A tone's frequency, a whole number of hertz. Read only from `LOWEST_TONE_HZ` to
+/// `HIGHEST_TONE_HZ`, as the engine accepts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct ToneHz(u16);
+
+impl<'de> Deserialize<'de> for ToneHz {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let hz = u16::deserialize(deserializer)?;
+        if (LOWEST_TONE_HZ..=HIGHEST_TONE_HZ).contains(&hz) {
+            Ok(ToneHz(hz))
+        } else {
+            Err(de::Error::custom(
+                "not a tone's frequency: from 41 to 1253 Hz",
+            ))
+        }
+    }
+}
+
+/// The most a tone's amplitude may be: thousandths of the most the actuators play safely.
+pub const MOST_TONE_AMPLITUDE: u16 = 1000;
+
+/// A tone's amplitude. Read only from 0 to `MOST_TONE_AMPLITUDE`, as the engine accepts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct Amplitude(u16);
+
+impl<'de> Deserialize<'de> for Amplitude {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let amplitude = u16::deserialize(deserializer)?;
+        if amplitude <= MOST_TONE_AMPLITUDE {
+            Ok(Amplitude(amplitude))
+        } else {
+            Err(de::Error::custom("not a tone's amplitude: from 0 to 1000"))
         }
     }
 }
@@ -121,11 +212,11 @@ impl<'de> Deserialize<'de> for TriggerEffect {
     }
 }
 
-/// The longest rumble the engine accepts, in microseconds.
+/// The longest rumble the engine accepts, in microseconds, which is a tone's longest too.
 pub const MAX_RUMBLE_US: u32 = 5_000_000;
 
-/// How long a rumble runs, in microseconds. Read only from 1 to `MAX_RUMBLE_US`, as the engine
-/// accepts, so the host never writes a rumble the engine would refuse.
+/// How long a rumble or a tone runs, in microseconds. Read only from 1 to `MAX_RUMBLE_US`, as the
+/// engine accepts, so the host never writes a rumble or a tone the engine would refuse.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct DurationUs(u32);
 
@@ -364,8 +455,8 @@ pub enum HostError {
 
 /// Reads a page's command. Only an object can be one: serde would otherwise take a sequence such
 /// as `["clock", 1]` for an internally tagged enum, a form the protocol does not have. A light
-/// command that sets neither the light bar nor the player lights is refused here, as the engine
-/// refuses it.
+/// command that sets neither the light bar, the player lights nor the Home ring, or flashes
+/// player lights without its players or among them, is refused here, as the engine refuses it.
 pub fn parse_page_command(value: Value) -> Result<PageCommand, HostError> {
     if !value.is_object() {
         return Err(HostError::InvalidCommand);
@@ -374,9 +465,17 @@ pub fn parse_page_command(value: Value) -> Result<PageCommand, HostError> {
         Ok(PageCommand::Light {
             light: None,
             players: None,
+            home: None,
             ..
         })
         | Err(_) => Err(HostError::InvalidCommand),
+        Ok(PageCommand::Light {
+            players,
+            flashing: Some(flashing),
+            ..
+        }) if players.is_none_or(|players| (players.0 & flashing.0) != 0) => {
+            Err(HostError::InvalidCommand)
+        }
         Ok(command) => Ok(command),
     }
 }
@@ -466,7 +565,7 @@ mod tests {
 
     #[test]
     fn reads_page_commands_and_writes_host_commands_as_the_samples_do() {
-        let mut seen = [0; 8];
+        let mut seen = [0; 9];
         let mut controls = std::collections::BTreeSet::new();
         let mut keys_seen = std::collections::BTreeSet::new();
         for (name, lines) in samples("commands") {
@@ -516,8 +615,12 @@ mod tests {
                         let written: Value = serde_json::from_str(&command_line(&command)).unwrap();
                         assert_eq!(written, value, "{name}: {line}");
                     }
-                    Some(kind @ ("light" | "trigger")) => {
-                        seen[if kind == "light" { 6 } else { 7 }] += 1;
+                    Some(kind @ ("light" | "trigger" | "tone")) => {
+                        seen[match kind {
+                            "light" => 6,
+                            "trigger" => 7,
+                            _ => 8,
+                        }] += 1;
                         let command = parse_line(&line)
                             .unwrap_or_else(|e| panic!("{name}: refused {line}: {e:?}"));
                         assert!(
@@ -525,6 +628,7 @@ mod tests {
                                 (kind, &command),
                                 ("light", PageCommand::Light { .. })
                                     | ("trigger", PageCommand::Trigger { .. })
+                                    | ("tone", PageCommand::Tone { .. })
                             ),
                             "{name}: {line}"
                         );
@@ -553,7 +657,7 @@ mod tests {
         }
         assert!(
             seen.iter().all(|&n| n > 0),
-            "clock, attach, detach, stream, keyboard, rumble, light, trigger: {seen:?}"
+            "clock, attach, detach, stream, keyboard, rumble, light, trigger, tone: {seen:?}"
         );
         // The keyboard commands name exactly the contract's controls and keys, so a key added on
         // one side only fails.
@@ -655,6 +759,120 @@ mod tests {
                 rumble(&strong, &weak, &duration),
                 Err(HostError::InvalidCommand),
                 "{strong} {weak} {duration}"
+            );
+        }
+    }
+
+    #[test]
+    fn reads_a_tone_only_within_its_bounds() {
+        use serde_json::json;
+
+        let tone = |side: &Value, hz: &Value, amplitude: &Value| {
+            parse_page_command(json!({
+                "type": "tone",
+                "req": 1,
+                "id": 2,
+                "side": side,
+                "hz": hz,
+                "amplitude": amplitude,
+                "durationUs": 1,
+            }))
+        };
+        assert_eq!(
+            tone(&json!("both"), &json!(LOWEST_TONE_HZ), &json!(0)),
+            Ok(PageCommand::Tone {
+                req: 1,
+                id: 2,
+                side: ToneSide::Both,
+                hz: ToneHz(LOWEST_TONE_HZ),
+                amplitude: Amplitude(0),
+                duration_us: DurationUs(1),
+            })
+        );
+        assert_eq!(
+            tone(
+                &json!("right"),
+                &json!(HIGHEST_TONE_HZ),
+                &json!(MOST_TONE_AMPLITUDE)
+            ),
+            Ok(PageCommand::Tone {
+                req: 1,
+                id: 2,
+                side: ToneSide::Right,
+                hz: ToneHz(HIGHEST_TONE_HZ),
+                amplitude: Amplitude(MOST_TONE_AMPLITUDE),
+                duration_us: DurationUs(1),
+            })
+        );
+        let refused = [
+            (json!("left"), json!(LOWEST_TONE_HZ - 1), json!(0)),
+            (json!("left"), json!(HIGHEST_TONE_HZ + 1), json!(0)),
+            (json!("left"), json!(160.0), json!(0)),
+            (json!("left"), json!("160"), json!(0)),
+            (json!("left"), Value::Null, json!(0)),
+            (json!("left"), json!(160), json!(MOST_TONE_AMPLITUDE + 1)),
+            (json!("left"), json!(160), json!(-1)),
+            (json!("left"), json!(160), json!(0.5)),
+            (json!("middle"), json!(160), json!(0)),
+            (json!("Left"), json!(160), json!(0)),
+        ];
+        for (side, hz, amplitude) in refused {
+            assert_eq!(
+                tone(&side, &hz, &amplitude),
+                Err(HostError::InvalidCommand),
+                "{side} {hz} {amplitude}"
+            );
+        }
+    }
+
+    #[test]
+    fn reads_flashing_player_lights_and_the_home_ring_only_as_the_engine_does() {
+        use serde_json::json;
+
+        let light = |members: Value| {
+            let mut command = json!({"type": "light", "req": 1, "id": 2});
+            for (key, value) in members.as_object().unwrap() {
+                command[key] = value.clone();
+            }
+            parse_page_command(command)
+        };
+        assert_eq!(
+            light(json!({"players": 3, "flashing": 12, "home": 15})),
+            Ok(PageCommand::Light {
+                req: 1,
+                id: 2,
+                light: None,
+                players: Some(Players(3)),
+                flashing: Some(Players(12)),
+                home: Some(Home(15)),
+            })
+        );
+        assert_eq!(
+            light(json!({"home": 0})),
+            Ok(PageCommand::Light {
+                req: 1,
+                id: 2,
+                light: None,
+                players: None,
+                flashing: None,
+                home: Some(Home(0)),
+            })
+        );
+        for members in [
+            json!({"home": 16}),
+            json!({"home": -1}),
+            json!({"home": null}),
+            json!({"home": 8, "flashing": 1}),
+            json!({"light": [1, 2, 3], "flashing": 1}),
+            json!({"players": 3, "flashing": 1}),
+            json!({"players": 0, "flashing": 32}),
+            json!({"players": 1, "flashing": null}),
+            json!({"flashing": 0}),
+        ] {
+            assert_eq!(
+                light(members.clone()),
+                Err(HostError::InvalidCommand),
+                "{members}"
             );
         }
     }
