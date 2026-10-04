@@ -255,6 +255,15 @@
   <circle class="hole" cx={hole.x} cy={hole.y} r={pad.speaker.r} />
 {/each}
 
+<!-- A DualShock 4's wells, under Share and Options, which reach over their rims when they grow
+     on a phone. -->
+{#if pad.dpad.well}
+  <circle class="well" cx={pad.dpad.x} cy={pad.dpad.y} r={pad.dpad.well} />
+{/if}
+{#if pad.face.well}
+  <circle class="well" cx={pad.face.x} cy={pad.face.y} r={pad.face.well} />
+{/if}
+
 {#each small as button (button.control)}
   <g
     class="control slim small"
@@ -293,14 +302,8 @@
   {/if}
 {/each}
 
-{#if pad.dpad.well}
-  <circle class="well" cx={pad.dpad.x} cy={pad.dpad.y} r={pad.dpad.well} />
-{/if}
 <Dpad x={pad.dpad.x} y={pad.dpad.y} kind="split" scale={pad.dpad.scale} />
 
-{#if pad.face.well}
-  <circle class="well" cx={pad.face.x} cy={pad.face.y} r={pad.face.well} />
-{/if}
 {#each FACE as [control, dx, dy] (control)}
   <Round
     {control}

@@ -51,8 +51,8 @@ export interface SonyPad {
    * its sides, and the player lights on its lip, under the touchpad's lower edge. */
   bezel?: Touchpad;
   /** The light bar: a strip along the touchpad's right side, as a curve through these points,
-   * which may turn round its lower corner, mirrored on its left; or a strip along the top edge
-   * between the shoulders. */
+   * which may turn round its lower corner, mirrored on its left; or a strip across the
+   * touchpad's top, where a DualShock 4 shows it. */
   light: { side: Half } | { top: readonly [Point, Point] };
   /** The DualSense's five player lights, in a row on the bezel's lip: their centre, the space
    * between them, and each one's size. */
@@ -205,79 +205,101 @@ export const SONY_PADS: Record<SonySkin, SonyPad> = {
     status: 0.705
   },
 
-  // Shorter grips, L1 and R1 as humps above the top edge, the d-pad and face buttons each in a
-  // round well, a wide flat touchpad, and the light bar along the top edge between the shoulders.
+  // Traced from a front photograph of the second model, whose body, at the published width, comes
+  // to the published 162 by 98 mm: the shell rising under L1 and R1, which stand about 3 mm above
+  // it, the shorter grips, and the bottom edge bulging under each stick. The d-pad and the face
+  // buttons each sit in a round well, Share and Options stand upright beside the touchpad, the
+  // light bar shows as a strip across the touchpad's top, the speaker's holes are in rows of five,
+  // four and three, and the PS button is level with the sticks.
   'dualshock-4': {
     viewBox: [0, 2, 600, 398],
     outline: [
-      [300, 51.5],
-      [391, 51.5],
-      [461, 56.5],
-      [517, 68.5],
-      [555.5, 93],
-      [575, 135],
-      [582, 184],
-      [578.5, 236.5],
-      [566, 296],
-      [548.5, 345],
-      [526, 376.5],
-      [494.5, 387],
-      [463, 378.5],
-      [443.5, 354],
-      [428, 320.5],
-      [407, 296],
-      [370, 284],
-      [335, 280.5],
-      [300, 280]
+      [300, 55],
+      [377, 55],
+      [413.5, 56],
+      [433, 53],
+      [450.5, 50],
+      [481, 49.5],
+      [504.5, 51],
+      [515.5, 56],
+      [526.5, 72],
+      [540, 97.5],
+      [550, 128],
+      [561.5, 171],
+      [570, 207.5],
+      [577, 244.5],
+      [582, 281],
+      [582.5, 318],
+      [578.5, 348.5],
+      [568.5, 368.5],
+      [553.5, 382.5],
+      [535, 390],
+      [515.5, 390.5],
+      [499.5, 386],
+      [486, 374.5],
+      [473, 355.5],
+      [460, 331],
+      [448, 302.5],
+      [439.5, 278],
+      [432.5, 267.5],
+      [423.5, 269.5],
+      [407.5, 277],
+      [389, 280],
+      [370.5, 276],
+      [355, 267],
+      [340, 264.5],
+      [300, 264.5]
     ],
     shoulder: {
       outline: [
-        [436, 68],
-        [437, 47],
-        [444, 41],
-        [461, 39.5],
-        [480, 41],
-        [497, 47],
-        [510, 56],
-        [521, 75],
-        [495, 82],
-        [460, 76]
+        [436.5, 82],
+        [437, 54.5],
+        [439.5, 43.5],
+        [448.5, 40],
+        [461.5, 38],
+        [476, 38],
+        [491, 39.5],
+        [501, 43.5],
+        [508.5, 49.5],
+        [513, 82],
+        [487, 92.5],
+        [456.5, 88.5]
       ],
-      label: [470, 50]
+      label: [470, 43.5]
     },
     trigger: {
       outline: [
-        [508, 52],
-        [504, 28],
+        [507, 52],
+        [503, 28],
         [488, 13],
-        [465, 9],
-        [447, 14.5],
-        [440, 30],
-        [441, 46],
+        [466, 9],
+        [448, 14.5],
+        [441, 30],
+        [442, 46],
         [470, 48]
       ],
-      label: [473, 27],
-      base: 40
+      label: [473, 24.5],
+      base: 38
     },
-    touchpad: { x: 208.5, y: 59.5, width: 183, height: 83, narrow: 2, radius: 5.5 },
+    touchpad: { x: 207, y: 76, width: 186, height: 86, narrow: 0, radius: 3, foot: 6.5 },
     light: {
       top: [
-        [205.5, 53],
-        [394.5, 53]
+        [221, 73],
+        [379, 73]
       ]
     },
-    motor: { x: 497, y: 335, coil: false },
-    speaker: { y: 198.5, rows: [6, 6, 6], across: 5.6, down: 5.25, r: 1.4 },
-    dpad: { x: 116.5, y: 149, scale: 0.85, well: 47 },
-    face: { x: 484, y: 149, spread: 36.75, r: 18, well: 55 },
+    motor: { x: 519, y: 330, coil: false },
+    speaker: { y: 177, rows: [5, 4, 3], across: 10.3, down: 7.5, r: 2.1 },
+    dpad: { x: 122.5, y: 142.5, scale: 0.84, well: 65 },
+    face: { x: 477.5, y: 142.5, spread: 41.5, r: 18, well: 65 },
     sticks: [
-      [219.5, 233],
-      [380.5, 233]
+      [208.5, 221.5],
+      [391.5, 221.5]
     ],
-    guide: { x: 300, y: 254, r: 14.5 },
-    start: { x: 414, y: 86, width: 10.5, height: 21, tilt: 12 },
+    guide: { x: 300, y: 223, r: 13.5 },
+    start: { x: 417, y: 85.5, width: 17, height: 29, tilt: 0 },
     printed: false,
-    status: 0.74
+    status: 0.705
   }
 };
 
