@@ -12,8 +12,8 @@
   import { tick } from 'svelte';
   import { getControllers } from '$lib/input/controllers.svelte';
   import { m } from '$lib/paraglide/messages.js';
-  import ControllerDetails from '../ControllerDetails.svelte';
   import Icon from '../Icon.svelte';
+  import { laterParts } from '../later.svelte';
   import { getScreen, type Tab } from './screen-state.svelte';
   import { TAB_ICONS, TAB_NAMES, shownTabs } from './tabs';
   import { inApp } from './window';
@@ -22,6 +22,7 @@
   const screen = getScreen();
 
   const chosen = $derived(controllers.devices.find((c) => c.info.id === screen.chosen));
+  const parts = $derived(laterParts());
   const tabs = $derived(shownTabs(controllers.details));
   /** What each tab shows, said before any pad on the website. */
   const ABOUT = [
@@ -117,7 +118,15 @@
   </div>
   <div class="body" id="details-tab" role="tabpanel" aria-labelledby="tab-{tab}">
     {#if chosen}
-      <ControllerDetails controller={chosen} labels={screen.drawn(chosen.info).labels} {tab} />
+      <!-- The details come with what only a pad shows, once the page has painted; the stage says
+           so while they load. -->
+      {#if parts}
+        <parts.ControllerDetails
+          controller={chosen}
+          labels={screen.drawn(chosen.info).labels}
+          {tab}
+        />
+      {/if}
     {:else}
       {#if landing}
         <section class="about" aria-labelledby="details-about">

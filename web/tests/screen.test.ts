@@ -68,6 +68,9 @@ async function connect(page: Page, ids: string[]): Promise<void> {
     (ids) => ids.forEach((id, slot) => (window as unknown as Fakes).fakePads.connect(slot, id)),
     ids
   );
+  // A pad is drawn once the tester's later parts are in, which the page loads once it has painted
+  // (docs/plan.md, Performance); until then the stage keeps the empty pad's outline.
+  await expect(page.locator('#stage [data-empty-pad]')).toHaveCount(0);
 }
 
 function tilt(page: Page, slot: number, axis: number, value: number) {

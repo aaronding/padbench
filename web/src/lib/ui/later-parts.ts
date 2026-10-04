@@ -1,0 +1,29 @@
+// The tester's later parts (docs/plan.md, Performance): what only a pad shows, and every dialog but
+// About and Privacy, which the build puts in a chunk of their own, with their styles, so the first
+// paint waits only on what the landing shows. Nothing imports this file but later.svelte.ts, by
+// import(), since a static import of any part here would bring it back into the page's own files.
+
+export { default as ControllerDetails } from './ControllerDetails.svelte';
+export { default as LightPanel } from './LightPanel.svelte';
+export { default as LivePad } from './LivePad.svelte';
+export { default as MotorTest } from './MotorTest.svelte';
+export { default as Pad3D } from './Pad3D.svelte';
+export { default as PadStatus } from './PadStatus.svelte';
+export { default as PanelSource } from './PanelSource.svelte';
+export { default as StickCircle } from './StickCircle.svelte';
+export { default as SwitchLightPanel } from './SwitchLightPanel.svelte';
+export { default as TriggerColumn } from './TriggerColumn.svelte';
+export { default as TriggerMeters } from './TriggerMeters.svelte';
+export { default as TriggerTest } from './TriggerTest.svelte';
+
+export { default as AppDialog } from './dialogs/AppDialog.svelte';
+export { default as DodgeTestDialog } from './dialogs/DodgeTestDialog.svelte';
+export { default as FeedbackDialog } from './dialogs/FeedbackDialog.svelte';
+export { default as MotionTestDialog } from './dialogs/MotionTestDialog.svelte';
+export { default as SettingsDialog } from './dialogs/SettingsDialog.svelte';
+export { default as SourcesDialog } from './dialogs/SourcesDialog.svelte';
+export { default as SwitchDialog } from './dialogs/SwitchDialog.svelte';
+export { default as WebHidDialog } from './dialogs/WebHidDialog.svelte';
+
+export { default as PadName } from './screen/PadName.svelte';
+export { default as PadTools } from './screen/PadTools.svelte';

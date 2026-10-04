@@ -17,7 +17,8 @@
   connect one, and on the website what padbench is too (Landing.svelte), with the tiles saying what
   they will show, and where WebHID reads, that "+" adds a controller the browser does not list. On a
   phone it is the Overview, which scrolls; with the details open there, only the heading and the
-  drawing stay.
+  drawing stay. A pad that comes before what only a pad shows has loaded (later.svelte.ts) gets the
+  empty pad's outline too, saying the stage is getting ready.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
@@ -27,26 +28,15 @@
   import type { TriggerId } from '$lib/model/triggers';
   import { m } from '$lib/paraglide/messages.js';
   import { CONTROLLERS_HEADING } from '../headings';
-  import LightPanel from '../LightPanel.svelte';
-  import LivePad from '../LivePad.svelte';
-  import MotorTest from '../MotorTest.svelte';
+  import { laterParts, loadLater } from '../later.svelte';
   import { nameOf } from '../names';
-  import PanelSource from '../PanelSource.svelte';
   import { isPad, viewBoxOf } from '../pad/layouts';
   import PadDrawing from '../pad/PadDrawing.svelte';
   import { DRAWINGS } from '../pad/skins';
   import type { SonySkin } from '../pad/sony';
-  import PadStatus from '../PadStatus.svelte';
   import { getPadWrites, type Side } from '../pad-writes.svelte';
-  import StickCircle from '../StickCircle.svelte';
-  import SwitchLightPanel from '../SwitchLightPanel.svelte';
-  import TriggerColumn from '../TriggerColumn.svelte';
-  import TriggerTest from '../TriggerTest.svelte';
-  import TriggerMeters from '../TriggerMeters.svelte';
   import { circlesBelow } from './circles';
   import Notices from './Notices.svelte';
-  import PadName from './PadName.svelte';
-  import PadTools from './PadTools.svelte';
   import Landing from './Landing.svelte';
   import { nintendoStage } from './nintendo';
   import { columnsBeside, panelsShow, playstationStage } from './playstation';
@@ -68,6 +58,16 @@
   /** The PlayStation stage the chosen pad gets, as what it presents as, or Nintendo's. */
   const playstation = $derived(playstationStage(chosen, screen, controllers));
   const nintendo = $derived(nintendoStage(chosen, screen, controllers));
+
+  /** Whether a pad is shown: the chosen one, or every one in All. */
+  const padShown = $derived(chosen !== undefined || (screen.all && devices.length > 0));
+  /** What only a pad shows, which loads once the page has painted (see later.svelte.ts). Until it
+   * is in, the stage says it is getting ready over the empty pad. */
+  const parts = $derived(laterParts());
+  // Should that load have failed, a pad shown tries it again.
+  $effect(() => {
+    if (padShown) void loadLater();
+  });
 
   /** Whether the phone's layout is on, where the PlayStation stage lays its trigger columns
    * under the drawing, and its trigger test in one panel under them. */
@@ -146,7 +146,7 @@
   );
 
   /** Whether the stage is the website's landing: no pad yet, where a source is reading. */
-  const landing = $derived(!inApp() && reading && !unavailable);
+  const landing = $derived(!inApp() && reading && !unavailable && !padShown);
   /** Whether "+" can add a controller the browser does not list, which the prompt says. */
   const addable = $derived(!inApp() && controllers.sources.webhid === 'live');
 
@@ -303,8 +303,8 @@
 
 {#snippet circle(controller: Controller, side: 'left' | 'right')}
   <div class="circle {side}">
-    {#if hasStick(controller, side)}
-      <StickCircle
+    {#if parts && hasStick(controller, side)}
+      <parts.StickCircle
         {controller}
         {side}
         beside={below || playstation !== undefined || nintendo !== undefined}
@@ -318,7 +318,9 @@
 {#snippet motorCard(controller: Controller, side: Side)}
   {#key controller.info.id}
     <div class="test {side === 'left' ? 'l2t' : 'r2t'}">
-      <MotorTest {controller} {side} />
+      {#if parts}
+        <parts.MotorTest {controller} {side} />
+      {/if}
     </div>
   {/key}
 {/snippet}
@@ -328,7 +330,9 @@
 {#snippet test(controller: Controller, side: Side, labels: Record<Side, string>)}
   {#key controller.info.id}
     <div class="test {side === 'left' ? 'l2t' : 'r2t'}">
-      <TriggerTest {controller} {side} {labels} />
+      {#if parts}
+        <parts.TriggerTest {controller} {side} {labels} />
+      {/if}
     </div>
   {/key}
 {/snippet}
@@ -349,7 +353,7 @@
   <!-- Takes focus from script only, when the control a keyboard user was on goes away. -->
   <h2 id={CONTROLLERS_HEADING} class="visually-hidden" tabindex="-1">{m.controllers_heading()}</h2>
 
-  {#if screen.all && devices.length > 0}
+  {#if parts && screen.all && devices.length > 0}
     <div class="everyone" style:--columns={columns}>
       {#each devices as controller (controller.info.id)}
         {@const drawn = screen.drawn(controller.info)}
@@ -361,7 +365,7 @@
             </button>
           </figcaption>
           {#if decoded(controller)}
-            <LivePad
+            <parts.LivePad
               {controller}
               layout={drawn.layout}
               labels={drawn.labels}
@@ -372,12 +376,12 @@
         </figure>
       {/each}
     </div>
-  {:else if chosen}
+  {:else if parts && chosen}
     {@const drawn = screen.drawn(chosen.info)}
     <!-- The pad's name, which opens its Controller tab, with its tools at the heading's end. -->
     <div class="head">
-      <PadName controller={chosen} />
-      <PadTools />
+      <parts.PadName controller={chosen} />
+      <parts.PadTools />
     </div>
     {#if twin}
       <div class="comparing" data-comparing>
@@ -387,7 +391,7 @@
               <strong>{SOURCE_NAMES[reading.info.source]()}</strong>
               <span>{measuresOf(reading)}</span>
             </figcaption>
-            <LivePad
+            <parts.LivePad
               controller={reading}
               layout={drawn.layout}
               labels={drawn.labels}
@@ -402,7 +406,7 @@
       <div class="drawing">
         {#if decoded(chosen)}
           <div class="frame" style:--aspect={aspect(chosen)}>
-            <LivePad
+            <parts.LivePad
               controller={chosen}
               layout={drawn.layout}
               labels={drawn.labels}
@@ -414,9 +418,9 @@
             <!-- On the PlayStation stage the trigger columns take their place; on Nintendo's,
                  its triggers only click, and have none. -->
             {#if isPad(drawn.layout) && !playstation && !nintendo}
-              <TriggerMeters controller={chosen} labels={drawn.labels} />
+              <parts.TriggerMeters controller={chosen} labels={drawn.labels} />
             {/if}
-            <PadStatus
+            <parts.PadStatus
               controller={chosen}
               board={!isPad(drawn.layout)}
               at={drawn.skin && DRAWINGS[drawn.skin].status}
@@ -430,7 +434,7 @@
         {#each ['left_trigger', 'right_trigger'] as const as trigger (trigger)}
           {@const side = trigger === 'left_trigger' ? 'left' : 'right'}
           <div class="trigger-column {side === 'left' ? 'l2' : 'r2'}">
-            <TriggerColumn
+            <parts.TriggerColumn
               controller={chosen}
               {trigger}
               labelling={drawn}
@@ -447,7 +451,7 @@
       {#if phone && triggerTest}
         <div class="trigger-panel cut" role="group" aria-label={m.toolbar_triggers()}>
           {#key chosen.info.id}
-            <TriggerTest
+            <parts.TriggerTest
               controller={chosen}
               side="left"
               labels={triggerLabels(chosen, drawn)}
@@ -473,7 +477,7 @@
         {#if noted}
           <section class="note cut" role="group" aria-labelledby="trigger-note" data-trigger-note>
             <h3 id="trigger-note">{m.toolbar_triggers()}</h3>
-            <PanelSource sets="triggers" />
+            <parts.PanelSource sets="triggers" />
           </section>
         {:else if testing}
           {@render test(chosen, 'left', triggerLabels(chosen, drawn))}
@@ -483,7 +487,7 @@
         {#if lit}
           <div class="light">
             {#key chosen.info.id}
-              <LightPanel controller={chosen} pad={playstation} />
+              <parts.LightPanel controller={chosen} pad={playstation} />
             {/key}
           </div>
         {/if}
@@ -503,7 +507,7 @@
       {#if phone && motorTest}
         <div class="motor-panel">
           {#key chosen.info.id}
-            <MotorTest controller={chosen} side="left" choose />
+            <parts.MotorTest controller={chosen} side="left" choose />
           {/key}
         </div>
       {/if}
@@ -521,7 +525,7 @@
         {#if motorNoted}
           <section class="note cut" role="group" aria-labelledby="motor-note" data-motor-note>
             <h3 id="motor-note">{m.vibrate()}</h3>
-            <PanelSource sets="tones" />
+            <parts.PanelSource sets="tones" />
           </section>
         {:else if motoring}
           {@render motorCard(chosen, 'left')}
@@ -531,7 +535,7 @@
         {#if lit}
           <div class="light">
             {#key chosen.info.id}
-              <SwitchLightPanel controller={chosen} />
+              <parts.SwitchLightPanel controller={chosen} />
             {/key}
           </div>
         {/if}
@@ -556,14 +560,16 @@
     <div class="empty" class:landing>
       <!-- What to do, over an empty pad, only its outline, where one will be drawn. -->
       <div class="prompt">
-        {#if unavailable}
+        {#if padShown}
+          <p class="message">{m.stage_loading()}</p>
+        {:else if unavailable}
           <p class="message">{m.status_unavailable()}</p>
         {:else if landing}
           <Landing />
         {:else if reading}
           <p class="message">{m.connect_prompt()}</p>
         {/if}
-        {#if addable && !unavailable}
+        {#if addable && !unavailable && !padShown}
           <p class="add-hint" data-add-hint>{m.stage_add_webhid()}</p>
         {/if}
       </div>

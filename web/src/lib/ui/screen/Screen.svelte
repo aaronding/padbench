@@ -20,6 +20,7 @@
   import Dialogs from '../dialogs/Dialogs.svelte';
   import { focusHeading, headingId } from '../headings';
   import { KeyboardMode, setKeyboardMode } from '../keyboard-mode.svelte';
+  import { loadLaterAfterPaint } from '../later.svelte';
   import { PadNames, setPadNames } from '../pad-names.svelte';
   import { PadWrites, setPadWrites } from '../pad-writes.svelte';
   import DetailsPanel from './DetailsPanel.svelte';
@@ -45,6 +46,8 @@
     keyboardMode.restore();
     names.restore();
     void screen.load(asset('/models.json'));
+    // What only a pad shows, and the dialogs but About and Privacy, once the landing has painted.
+    loadLaterAfterPaint();
     // The lights and trigger effects the stage's panels set are put back as the page is hidden,
     // and as it is closed, as far as a closing page can still write.
     const putBack = () => writes.putBackAll();

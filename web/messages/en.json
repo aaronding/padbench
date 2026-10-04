@@ -319,6 +319,7 @@
   "pad_source_press": "Two pads match. Press a button on this one.",
   "pad_source_press_alone": "Press a button on this pad to switch to WebHID.",
   "stage_add_webhid": "A controller the browser doesn't list can be added through WebHID, with +.",
+  "stage_loading": "Getting the controller's view ready…",
   "unreported": "The browser's Gamepad API cannot report {controls} on this controller.",
   "unreported_webhid": "WebHID can.",
   "unreported_webhid_on": "WebHID can, over {buses}.",

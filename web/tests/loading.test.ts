@@ -1,0 +1,98 @@
+import { expect, test, type Page, type Route } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
+import { fileURLToPath } from 'node:url';
+
+// What the home page loads before its first paint, and what after it (docs/plan.md, Performance):
+// the landing's own files, within the load budget, and the tester's later parts, what only a pad
+// shows and the other dialogs, which the page loads once it has painted, whatever pads connect.
+
+const BUILD = fileURLToPath(new URL('../build/', import.meta.url));
+
+/** The most the home page's HTML and the styles and scripts it names may come to, gzipped. */
+const BUDGET = 160 * 1024;
+
+/** Every file under /_app/immutable/ the home page names: the styles its first paint waits on,
+ * and the scripts it preloads and starts with. */
+function named(html: string): Set<string> {
+  return new Set(
+    [...html.matchAll(/["'](?:\.\/)?(_app\/immutable\/[^"']+)["']/g)].map(([, f]) => f)
+  );
+}
+
+test('what the home page loads before it paints stays within its budget', () => {
+  const html = readFileSync(`${BUILD}index.html`);
+  const files = [
+    ...named(html.toString()),
+    ...[...html.toString().matchAll(/<script src="\.\/([^"]+)"/g)].map(([, file]) => file)
+  ];
+  const sizes = Object.fromEntries(
+    files.map((file) => [file, gzipSync(readFileSync(`${BUILD}${file}`), { level: 9 }).length])
+  );
+  const total = gzipSync(html, { level: 9 }).length + Object.values(sizes).reduce((a, b) => a + b);
+  expect(total, JSON.stringify(sizes, null, 2)).toBeLessThanOrEqual(BUDGET);
+  // None of it is the later parts'.
+  expect(files.filter((file) => file.includes('later-parts'))).toEqual([]);
+});
+
+/** Fakes the Gamepad API in the page, with one pad to plug in. */
+async function fakeGamepad(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const pad = {
+      id: 'Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)',
+      index: 0,
+      connected: true,
+      mapping: 'standard',
+      timestamp: 0,
+      axes: [0, 0, 0, 0],
+      buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 }))
+    };
+    let connected = false;
+    Object.defineProperty(Navigator.prototype, 'getGamepads', {
+      configurable: true,
+      value: () => [connected ? pad : null, null, null, null]
+    });
+    (window as unknown as { plugIn: () => void }).plugIn = () => {
+      connected = true;
+      // GamepadEvent needs a real Gamepad, so the event is a plain one carrying the fake.
+      const event = new Event('gamepadconnected');
+      Object.defineProperty(event, 'gamepad', { value: pad });
+      window.dispatchEvent(event);
+    };
+  });
+}
+
+test('the later parts load once the page has painted, and a pad that comes first waits for them', async ({
+  page
+}) => {
+  // Every file the home page does not name is held back until let go, the later parts among them,
+  // which are known by their styles' name: the build runs their scripts only once those are in.
+  const first = named(readFileSync(`${BUILD}index.html`, 'utf8'));
+  const held: Route[] = [];
+  let letGo = false;
+  await page.route('**/_app/immutable/**', (route) => {
+    const file = new URL(route.request().url()).pathname.slice(1);
+    if (letGo || first.has(file) || file.includes('/workers/')) void route.continue();
+    else held.push(route);
+  });
+  const later = () =>
+    held.some((route) => /\/later-parts\.[\w-]+\.css$/.test(route.request().url()));
+  await fakeGamepad(page);
+
+  await page.goto('/');
+  await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
+  await expect(page.locator('[data-landing]')).toBeVisible();
+  // With no pad yet, the page has asked for them.
+  await expect.poll(later).toBe(true);
+
+  await page.evaluate(() => (window as unknown as { plugIn: () => void }).plugIn());
+  await expect(page.locator('[data-landing]')).toHaveCount(0);
+  await expect(page.locator('#stage')).toContainText("Getting the controller's view ready…");
+
+  letGo = true;
+  for (const route of held.splice(0)) await route.continue();
+  await expect(page.getByRole('heading', { name: 'Wireless Controller' })).toBeVisible();
+  await expect(page.locator('#stage [data-empty-pad]')).toHaveCount(0);
+  await expect(page.locator('#stage .pad-drawing')).toBeVisible();
+  await expect(page.locator('#stage')).not.toContainText("Getting the controller's view ready…");
+});
