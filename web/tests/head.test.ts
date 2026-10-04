@@ -6,7 +6,9 @@ import { fileURLToPath } from 'node:url';
 // runs (docs/plan.md, Search engines and link previews): its title and description, its address
 // on padbench.com, the preview tags and the image they name; the structured data on the home
 // page; and the sitemap, which robots.txt names, listing every page to index. That the structured
-// data breaks no security policy, the privacy test checks with every other part of the page.
+// data breaks no security policy, the privacy test checks with every other part of the page. And
+// that the head's scripts come after the security policy (docs/plan.md, Mode and skins), so the
+// browser fetches the page's stylesheets and scripts beside them rather than after them.
 
 const SITE = 'https://padbench.com';
 
@@ -123,6 +125,27 @@ test('the home page says what padbench is as structured data, and no other does'
     ]
   });
   for (const path of ['/about', '/privacy']) expect((await head(page, path)).data).toEqual([]);
+});
+
+test('every script in a page head comes after its security policy', async ({ page }) => {
+  for (const path of builtPages()) {
+    const response = await page.request.get(path);
+    expect(response.ok(), path).toBe(true);
+    const head = await page.evaluate(
+      (html) => {
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        return [...doc.head.children].map((element) =>
+          element.matches('meta[http-equiv="content-security-policy"]')
+            ? 'policy'
+            : element.localName
+        );
+      },
+      await response.text()
+    );
+    const policy = head.indexOf('policy');
+    expect(policy, path).toBeGreaterThan(-1);
+    expect(head.slice(0, policy), path).not.toContain('script');
+  }
 });
 
 test('the sitemap lists every page but those that say noindex, and robots.txt names it', async ({

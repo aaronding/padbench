@@ -7,14 +7,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
 
     <meta name="text-scale" content="scale" />
-    <!-- The saved mode, before the first paint, so the page never flashes the wrong one. -->
-    <script src="%sveltekit.assets%/mode.js"></script>
     <link rel="icon" href="%sveltekit.assets%/favicon.ico" sizes="16x16 32x32" />
     <link rel="icon" href="%sveltekit.assets%/favicon-32.png" type="image/png" sizes="32x32" />
     <link rel="icon" href="%sveltekit.assets%/icon-192.png" type="image/png" sizes="192x192" />
     <link rel="icon" href="%sveltekit.assets%/icon-512.png" type="image/png" sizes="512x512" />
     <link rel="apple-touch-icon" href="%sveltekit.assets%/apple-touch-icon.png" />
     %sveltekit.head%
+    <!-- The saved mode, before the first paint, so the page never flashes the wrong one. It comes
+         after the security policy's <meta>, which SvelteKit writes into the head above: Chromium
+         looks no further ahead for the page's files until it has applied that tag, so a script
+         before it would hold back every stylesheet and script until the script had loaded. -->
+    <script src="%sveltekit.assets%/mode.js"></script>
   </head>
 
   <body data-sveltekit-preload-data="hover">
