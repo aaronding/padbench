@@ -55,7 +55,7 @@ const TEXT: [string, string][] = [
 ];
 
 /** Other UI, at 3:1: edges, the accent's marks, focus rings, and the DualShock 4's coloured
- * symbols on its buttons. */
+ * symbols and the Xbox One's and the Series' coloured letters on their buttons. */
 const UI: [string, string][] = [
   ['--border', '--surface'],
   ['--accent', '--surface'],
@@ -64,7 +64,11 @@ const UI: [string, string][] = [
   ['--ps-triangle', '--pad-button'],
   ['--ps-circle', '--pad-button'],
   ['--ps-cross', '--pad-button'],
-  ['--ps-square', '--pad-button']
+  ['--ps-square', '--pad-button'],
+  ['--xbox-a', '--pad-button'],
+  ['--xbox-b', '--pad-button'],
+  ['--xbox-x', '--pad-button'],
+  ['--xbox-y', '--pad-button']
 ];
 
 for (const skin of ['default', 'contrast'] as const) {

@@ -5,15 +5,15 @@
   import Motors from './Motors.svelte';
   import Round from './Round.svelte';
   import { mirror, smooth, whole } from './shapes';
-  import { SONY_PADS, triggerFill, type SonySkin, type Touchpad } from './sony';
+  import ShouldersBehind from './ShouldersBehind.svelte';
+  import { SONY_PADS, type SonySkin, type Touchpad } from './sony';
   import Stick from './Stick.svelte';
 
   // A DualSense or a DualShock 4, drawn as itself from its entry in SONY_PADS: the real pad's
   // outline and parts, in the colours every drawing has. Its controls carry data-control as every
   // drawing's do, and its triggers fill with --value. Its triggers and shoulders are drawn first,
-  // behind the body, so only what stands above its top edge shows, as on the pad; and since a
-  // trigger stands behind its shoulder too, its fill rises from behind the shoulder, in the
-  // shoulder's shape, so all of the trigger that shows fills from the first pull. The light bar
+  // behind the body, so only what stands above its top edge shows, as on the pad, each trigger
+  // filling from behind its shoulder (ShouldersBehind.svelte). The light bar
   // and the player lights are drawn as padbench set them, and unlit until it does: the light
   // bar's colour comes from PadDrawing, and each player light set is lit (`on`). While the light
   // test counts the player lights, `lens` shows them four times larger over the touchpad, its
@@ -26,7 +26,6 @@
   }: { skin: SonySkin; players?: number; lens?: boolean } = $props();
 
   const pad = $derived(SONY_PADS[skin]);
-  const clip = $props.id();
   const label = (control: Parameters<typeof labelOf>[1]) => labelOf('playstation', control);
 
   const body = $derived(smooth(whole(pad.outline)));
@@ -36,34 +35,6 @@
 
   /** The seams where the shell's parts meet, open lines on both sides. */
   const seams = $derived(pad.seam ? both(pad.seam).map((points) => smooth(points, false)) : []);
-
-  /** The two of a part, right as the table gives it and left mirrored, with their controls. */
-  const sides = $derived(
-    (['left', 'right'] as const).map((side) => {
-      const flip = (points: readonly (readonly [number, number])[]) =>
-        side === 'left' ? points.map(mirror) : points;
-      const shoulder = smooth(flip(pad.shoulder.outline));
-      const fill = triggerFill(pad);
-      return {
-        side,
-        trigger: {
-          control: `${side}_trigger` as const,
-          d: smooth(flip(pad.trigger.outline)),
-          fill: {
-            ...fill,
-            shoulder,
-            x: side === 'left' ? 600 - fill.x - fill.width : fill.x
-          },
-          label: flip([pad.trigger.label])[0]
-        },
-        shoulder: {
-          control: `${side}_shoulder` as const,
-          d: shoulder,
-          label: flip([pad.shoulder.label])[0]
-        }
-      };
-    })
-  );
 
   /** The light bar's strips: one along each side of the touchpad, turning round its lower
    * corner, or one along the top edge. */
@@ -138,37 +109,7 @@
   ]);
 </script>
 
-<!-- Behind the body, as on the pad: the triggers, then the shoulder buttons in front of them. -->
-{#each sides as { side, trigger } (side)}
-  <g class="control trigger" data-control={trigger.control}>
-    <clipPath id="{clip}-{side}"><path d={trigger.d} /></clipPath>
-    <path class="cap" d={trigger.d} />
-    <g clip-path="url(#{clip}-{side})">
-      <g class="rise" style:--reach={trigger.fill.reach}>
-        <path d={trigger.fill.shoulder} />
-        <rect
-          x={trigger.fill.x}
-          y={trigger.fill.y}
-          width={trigger.fill.width}
-          height={trigger.fill.reach}
-        />
-      </g>
-    </g>
-    <path class="outline" d={trigger.d} />
-    <text class="label" x={trigger.label[0]} y={trigger.label[1]} font-size="12"
-      >{label(trigger.control)}</text
-    >
-  </g>
-{/each}
-
-{#each sides as { side, shoulder } (side)}
-  <g class="control bar" data-control={shoulder.control}>
-    <path class="cap" d={shoulder.d} />
-    <text class="label" x={shoulder.label[0]} y={shoulder.label[1]} font-size="12"
-      >{label(shoulder.control)}</text
-    >
-  </g>
-{/each}
+<ShouldersBehind shoulder={pad.shoulder} trigger={pad.trigger} labels="playstation" />
 
 <path class="shadow" d={body} transform="translate(0 7)" />
 <path class="body" d={body} />

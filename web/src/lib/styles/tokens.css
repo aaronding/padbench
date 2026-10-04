@@ -32,8 +32,9 @@
        drawings keep, which otherwise take the --pad-* tokens as every drawing does (see
        docs/plan.md, Controller drawings): a lit player light and its glow, a DualSense's white
        and a Switch Pro Controller's green; a Switch Pro Controller's lit Home ring and its glow,
-       blue, as the pad's LED is; and the colours of the DualShock 4's symbols, deeper in light
-       mode so each keeps 3:1 on its button. The light bar takes the colour padbench set. */
+       blue, as the pad's LED is; and the colours of the DualShock 4's symbols and of the Xbox
+       One's and the Series' letters, deeper in light mode so each keeps 3:1 on its button. The
+       light bar takes the colour padbench set. */
     --sony-led: #ffffff;
     --sony-led-glow: #5f9dff;
     --switch-led: #6dff5c;
@@ -44,6 +45,10 @@
     --ps-circle: light-dark(#c3302f, #f0605f);
     --ps-cross: light-dark(#2f63c4, #7aa3ea);
     --ps-square: light-dark(#a8378c, #e47fc8);
+    --xbox-a: light-dark(#2b7a1f, #6fcf5a);
+    --xbox-b: light-dark(#c42b2b, #f2615c);
+    --xbox-x: light-dark(#1d62c2, #5fa8f5);
+    --xbox-y: light-dark(#8a6400, #f0c22e);
 
     --bg: light-dark(
       color-mix(in oklab, var(--light-ground), var(--light-ink) 3%),

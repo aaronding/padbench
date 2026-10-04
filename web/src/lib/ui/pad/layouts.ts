@@ -124,12 +124,16 @@ const GAMECUBE: readonly Control[] = [
 ];
 
 // The controls of a pad drawn as itself: a pad's, with the touchpad on the Sony pads, Mute on a
-// DualSense alone, and Capture on a Switch Pro Controller, whose ZL and ZR are triggers that only
-// click.
+// DualSense alone, Capture on a Switch Pro Controller, whose ZL and ZR are triggers that only
+// click, Share on the Series' Xbox pad, and the four paddles on an Elite.
+const NO_MISC1 = PAD.filter((control) => control !== 'misc1');
 const SKINNED: Record<Skin, readonly Control[]> = {
   dualsense: [...PAD, 'touchpad'],
-  'dualshock-4': [...PAD.filter((control) => control !== 'misc1'), 'touchpad'],
-  'switch-pro': PAD
+  'dualshock-4': [...NO_MISC1, 'touchpad'],
+  'switch-pro': PAD,
+  'xbox-one': NO_MISC1,
+  'xbox-series': PAD,
+  'xbox-elite-2': [...NO_MISC1, ...PADDLES]
 };
 
 // Every control a drawing shows. A control a drawing lacks is never "broken", only unseen. A fight
