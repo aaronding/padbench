@@ -96,3 +96,32 @@ test('the later parts load once the page has painted, and a pad that comes first
   await expect(page.locator('#stage .pad-drawing')).toBeVisible();
   await expect(page.locator('#stage')).not.toContainText("Getting the controller's view ready…");
 });
+
+test('each game loads only as its dialog first opens', async ({ page }) => {
+  // A game is known by its styles' name, which the build takes from its dialog.
+  const requested: string[] = [];
+  page.on('request', (request) => requested.push(new URL(request.url()).pathname));
+  const asked = (game: string) =>
+    requested.some((path) => new RegExp(`/${game}\\.[\\w-]+\\.css$`).test(path));
+  await fakeGamepad(page);
+
+  await page.goto('/');
+  await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
+  await page.evaluate(() => (window as unknown as { plugIn: () => void }).plugIn());
+  await expect(page.locator('#stage [data-empty-pad]')).toHaveCount(0);
+  expect(asked('MotionTestDialog')).toBe(false);
+  expect(asked('DodgeTestDialog')).toBe(false);
+
+  await page.getByRole('button', { name: 'Tests', exact: true }).click();
+  await page.getByRole('button', { name: 'Fighting-game motions' }).click();
+  await expect(page.getByRole('dialog', { name: 'Motion test' })).toBeVisible();
+  expect(asked('MotionTestDialog')).toBe(true);
+  expect(asked('DodgeTestDialog')).toBe(false);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Motion test' })).toBeHidden();
+
+  await page.getByRole('button', { name: 'Tests', exact: true }).click();
+  await page.getByRole('button', { name: "Shoot 'em up: dodging bullets" }).click();
+  await expect(page.getByRole('dialog', { name: "Shoot 'em up test" })).toBeVisible();
+  expect(asked('DodgeTestDialog')).toBe(true);
+});

@@ -15,7 +15,14 @@
   import type { DeviceId, DeviceInfo, SourceKind } from '$lib/input/contract';
   import { getControllers } from '$lib/input/controllers.svelte';
   import { modelName } from '$lib/model/models';
-  import { FRAME_US, MOTIONS, ROLES, type HistoryEntry, type Role } from '$lib/model/motions';
+  import {
+    FRAME_US,
+    MOTIONS,
+    MotionInput,
+    ROLES,
+    type HistoryEntry,
+    type Role
+  } from '$lib/model/motions';
   import { m } from '$lib/paraglide/messages.js';
   import ControlLabel from '../ControlLabel.svelte';
   import KeyboardArea from '../KeyboardArea.svelte';
@@ -33,6 +40,7 @@
   const controllers = getControllers();
   const screen = getScreen();
   const test = controllers.motionTest;
+  test.use(MotionInput);
 
   const SOURCE_NAMES: Record<SourceKind, () => string> = {
     gamepad: m.source_name_gamepad,

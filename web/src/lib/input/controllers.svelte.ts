@@ -10,7 +10,8 @@ import { ReportIntervals } from '$lib/model/intervals';
 import { motionUnits } from '$lib/model/motion';
 import { MotionHistory } from '$lib/model/motion-history';
 import { Orientation, type SensorClock } from '$lib/model/orientation';
-import { ATTACKS, MotionInput } from '$lib/model/motions';
+import { ATTACKS } from '$lib/model/fighting';
+import type { MotionInput } from '$lib/model/motions';
 import { SecretSequence } from '$lib/model/secret';
 import { DPAD_IDS, SocdCheck, type Direction, type Held } from '$lib/model/socd';
 import { PadStats } from '$lib/model/stats';
@@ -182,8 +183,9 @@ export class Controller {
   /** The last few seconds of the motion sensors, in their units, for the Motion tab's traces.
    * Not reactive; the traces read it on their own frame. */
   readonly motionHistory = new MotionHistory();
-  /** Follows the directions and attacks for the motion test. Not reactive. */
-  readonly motions = new MotionInput();
+  /** Follows the directions and attacks for the motion test, once its code has loaded with its
+   * dialog (see followMotions). Not reactive. */
+  motions: MotionInput | undefined;
   /** The SOCD check, and the pairs of opposite directions the pad reported together. Not
    * reactive; `version` moves on when it changes what is shown. */
   readonly socd = new SocdCheck();
@@ -332,17 +334,32 @@ export class Controller {
     this.settle();
   }
 
+  /** Hands the motion test's matcher this pad's input from now on, starting from the directions
+   * it holds now, as though it had followed them all along. An attack held now counts from its
+   * next press. */
+  followMotions(motions: MotionInput): void {
+    const t = this.lastInput ?? 0;
+    for (const [index, down] of this.pressed.entries()) {
+      const direction = down ? DPAD[this.info.buttons[index].id] : undefined;
+      if (direction) motions.dpad(direction, true, t);
+    }
+    const { left } = this.#sticks;
+    const values = this.#normalised;
+    if (left) motions.stick(values[left[0]] ?? 0, values[left[1]] ?? 0, t);
+    this.motions = motions;
+  }
+
   /** Counts a control's press or release at `t`; a release changes what is shown only when it
    * makes the control's shortest press. */
   count(control: string, down: boolean, t: Micros): void {
     if (!down) {
-      this.motions.release(control, t);
+      this.motions?.release(control, t);
       if (this.stats.release(control, t)) this.version++;
       return;
     }
     if (ATTACKS.has(control)) this.#marker = true;
     this.stats.press(control, t);
-    this.motions.press(control, t);
+    this.motions?.press(control, t);
     this.version++;
   }
 
@@ -410,7 +427,7 @@ export class Controller {
     const { left, right } = this.#sticks;
     if (left) {
       this.stats.left.sample(values[left[0]], values[left[1]], row[0]);
-      this.motions.stick(values[left[0]], values[left[1]], row[0]);
+      this.motions?.stick(values[left[0]], values[left[1]], row[0]);
     }
     if (right) this.stats.right.sample(values[right[0]], values[right[1]], row[0]);
     // Only while the test watches the pad, and with nothing allocated, as this runs for every row.
@@ -874,6 +891,9 @@ export class Controllers implements InputSink {
   input(batch: InputBatch): void {
     const controller = this.#byId.get(batch.device);
     if (!controller) return;
+    // Once the motion test's code is in, every pad gets a matcher, from what it holds then.
+    const { Matcher } = this.motionTest;
+    if (Matcher && !controller.motions) controller.followMotions(new Matcher());
     // The shoot 'em up test reads every row and d-pad press of the pad it watches.
     const { dodgeTest } = this;
     controller.dodge = dodgeTest.device === controller.info.id ? dodgeTest.readings : undefined;
@@ -885,7 +905,7 @@ export class Controllers implements InputSink {
       controller.pressed[index] = value === 1;
       const direction = DPAD[id];
       if (direction) {
-        controller.motions.dpad(direction, value === 1, t);
+        controller.motions?.dpad(direction, value === 1, t);
         controller.dodge?.dpad(direction, value === 1);
       }
       controller.count(id, value === 1, t);
@@ -919,11 +939,13 @@ export class Controllers implements InputSink {
     // The motion test finds motions and keeps the history only on the pad it watches.
     const test = this.motionTest;
     const { motions } = controller;
-    const watched = test.device === controller.info.id;
-    motions.facingLeft = test.facingLeft;
-    motions.watching = watched;
-    for (const find of motions.flush()) test.record(find);
-    if (watched) test.follow(motions);
+    if (motions) {
+      const watched = test.device === controller.info.id;
+      motions.facingLeft = test.facingLeft;
+      motions.watching = watched;
+      for (const find of motions.flush()) test.record(find);
+      if (watched) test.follow(motions);
+    }
     for (const report of batch.reports ?? []) {
       controller.reports.set(report.id, report);
       controller.recorder?.(report);

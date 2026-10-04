@@ -1,10 +1,13 @@
 // The motion test's state (docs/plan.md, The motion test): the pad it watches while its dialog is
 // open, the motions performed on it, its input history, and which way the player faces. What was
 // performed stays while the page is open, for the pad it was performed on, and starts over for
-// another; only facing left is remembered in this browser.
+// another; only facing left is remembered in this browser. The matcher comes with the test's
+// dialog, a chunk of its own loaded as it first opens (docs/plan.md, Performance), so only its
+// type is imported here.
 
 import type { DeviceId, DeviceInfo } from './contract';
-import { MOTIONS, type Find, type HistoryEntry, type Motion } from '$lib/model/motions';
+import { MOTIONS, type Motion } from '$lib/model/fighting';
+import type { Find, HistoryEntry, MotionInput } from '$lib/model/motions';
 
 /** Where the page remembers that the player faces left. */
 export const MOTIONS_KEY = 'padbench.motions';
@@ -44,6 +47,9 @@ export class MotionTest {
   latest: LatestFind | undefined = $state.raw();
   /** Read for a player facing left: left and right swap. */
   facingLeft = $state(false);
+  /** The class each pad's matcher is made by, from when the dialog first opens; until then no pad
+   * has one (see Controller.followMotions). Not reactive. */
+  Matcher: (new () => MotionInput) | undefined;
   /** The pad the motions were performed on. */
   #for: DeviceId | undefined;
   #finds = 0;
@@ -53,6 +59,11 @@ export class MotionTest {
   /** How many of the motions have been performed. */
   get count(): number {
     return MOTIONS.filter((motion) => this.found[motion]).length;
+  }
+
+  /** Takes the class the pads' matchers are made by. */
+  use(Matcher: new () => MotionInput): void {
+    this.Matcher ??= Matcher;
   }
 
   /** Watches `device`, keeping what was performed on it, or starting over for another pad. */
