@@ -1047,18 +1047,18 @@ same TypeScript objects directly.
   older or the newer rumble. An ack never says the pad has motors: an arcade stick in XInput mode
   takes the write and nothing turns.
 - **`light`** sets a pad's light bar, `light` as red, green and blue from 0 to 255, its player
-  lights, `players` with a bit for each from the left, from 0 to 31 on a pad with five and to 15
-  on one with four, with `flashing` the same way for those that flash, on a pad that flashes them,
-  its Home ring, `home`, a brightness from 0 to 15, or several, as the light panel and the light
-  test ask (see Light test). It writes the same output report as WebHID, with what the engine set
-  before kept as it was, through the report and the writer rumble uses, or a Switch Pro Controller's
+  lights, `players` with a bit for each from the left, from 0 to 31 on a pad with five and to 15 on
+  one with four, with `flashing` the same way for those that flash, on a pad that flashes them, its
+  Home ring, `home`, a brightness from 0 to 15, or several, as the light panel and the light test
+  ask (see Light test). It writes the same output report as WebHID, with what the engine set before
+  kept as it was, through the report and the writer rumble uses, or a Switch Pro Controller's
   subcommands, its player lights followed by a read of them, and it is acked as `rumble` is, once
   the report is handed to the pad's writer. A DualSense's light bar is handed over before the first,
-  as through WebHID; the engine puts back each light it set when it exits, as the light test puts
-  them back. The device line's `light`, `players` and `home` say whether the engine can, as `rumble`
-  does: `light` that it can for a DualSense and a DualShock 4, `players` for a DualSense and a
-  Switch Pro Controller, `home` for a Switch Pro Controller alone, and each `none` for every other
-  pad for now.
+  as through WebHID. As the engine exits, it puts back what the page does (see Light test): a Switch
+  Pro Controller's player lights as the pad reported them, every other light staying as it set it.
+  The device line's `light`, `players` and `home` say whether the engine can, as `rumble` does:
+  `light` that it can for a DualSense and a DualShock 4, `players` for a DualSense and a Switch Pro
+  Controller, `home` for a Switch Pro Controller alone, and each `none` for every other pad for now.
 - **`trigger`** sets the effect on one adaptive trigger, or both: `side` (`left`, `right` or `both`)
   and `effect`, the eleven bytes the pad takes, in lowercase hexadecimal as a raw report's bytes
   are, which the UI builds (see Trigger test), so the engine needs no table of effects and a new one
@@ -1705,10 +1705,10 @@ nobody asked it to write to, sends this. From Linux's hid-nintendo, SDL's Switch
   of them in a row, which ends the handshake, still sends it: vibration on (0x48 0x01), without
   which, a source says of Joy-Cons over Bluetooth, the pad ignores rumble, and which Chrome, SDL and
   Linux all send; two more reads, its colours at 0x6050 (12) and whether it stores them, at 0x601B
-  (1); and last a read of its player lights (0x31), which changes nothing either. No rumble, player
-  lights or Home light until the player asks for them (see The stage). Each report is written at the
-  length the descriptor declares for it, 63 bytes after the id over USB and 48 over Bluetooth, zeros
-  after.
+  (1); and last a read of its player lights (0x31), which changes nothing on a genuine pad (but see
+  The player lights, below, for GP2040-CE). No rumble, player lights or Home light until the player
+  asks for them (see The stage). Each report is written at the length the descriptor declares for
+  it, 63 bytes after the id over USB and 48 over Bluetooth, zeros after.
 - **What it reads.** A stick's calibration is three pairs of 12-bit values: the left stick's reach
   above its centre, its centre and its reach below, and the right's centre, reach below and reach
   above. The user's own is used where its first two bytes, B2 A1, say it is there, otherwise the
@@ -1771,10 +1771,15 @@ nobody asked it to write to, sends this. From Linux's hid-nintendo, SDL's Switch
   - **The player lights** (0x30), in report 0x01, lit in the low four bits and flashing in the high
     four, followed by a read of them (0x31), so what the light panel and the drawing show is what
     the pad reports, not what padbench asked for. A reply that names 0x30, another program setting
-    them, as Chrome's handshake does, has them read again too. **The Home ring** (0x38) takes SDL's
-    four bytes, one cycle held at a brightness from 0 to 15. It has no read, so it shows as padbench
-    last left it, put back included, and as unknown before padbench has set it, since another
-    program may have: Chrome's handshake never touches it, and SDL lights it by default.
+    them, as Chrome's handshake does, has them read again too. The read carries the player lights
+    padbench last wrote, or 0 before it wrote any: a genuine pad's read takes nothing, but the
+    GP2040-CE board in its Switch Pro mode takes a read's byte as its player lights and answers with
+    it (its firmware's GET_PLAYER_LIGHTS), so there it keeps what padbench set, where a read with
+    nothing would put them out. A read padbench did not cause, as the handshake ends or after
+    another program set them, puts that board's lights as padbench last left them, or out. **The
+    Home ring** (0x38) takes SDL's four bytes, one cycle held at a brightness from 0 to 15. It has
+    no read, so it shows as padbench last left it, and as unknown before padbench has set it, since
+    another program may have: Chrome's handshake never touches it, and SDL lights it by default.
   - **Spaced:** no write goes sooner than 30 ms after the one before, as SDL spaces its rumble
     and Linux every report, 25 ms apart or more; one asked for meanwhile waits, a newer one of its
     kind in its place.
@@ -1873,6 +1878,13 @@ Chromium's WebHID and WebUSB code, and projects that drive the pad from Windows 
   unplugged; whether WebUSB and WebHID hold the pad at once in Chrome on Windows and on a Mac, and
   whether Steam running keeps either out; and what Chrome's Gamepad API shows of the pad set up in
   each report.
+- **Its lights** are four player lights, set by a command of the setup's own, 0x09, on interface 1's
+  bulk endpoints: a player's light alone, all on or all off, a pattern of the four, which SDL sends,
+  or a flash (ndeadly's notes). It has no light bar, and no command is known for any other light.
+  Nothing reads them back: 0x09 only sets, and SDL keeps what it set. So Nintendo's stage's light
+  panel sets them as it sets a Switch Pro Controller's, through WebUSB in the browser and WinUSB in
+  the app, as the setup goes, and keeps them as padbench left them, as it keeps every light no pad
+  reports (see Light test).
 - **Its stage** is Nintendo's (see The stage), and it is drawn as itself, as the Switch Pro
   Controller is, its GL and GR as tabs below the grips, as back buttons are (see Controller
   drawings); its record names it by its ids.
@@ -1881,9 +1893,13 @@ Chromium's WebHID and WebUSB code, and projects that drive the pad from Windows 
 
 A controller hardly ever reports what its lights show: the computer or the controller's own
 firmware sets them, and nothing reads them back. The one exception padbench knows is the Switch Pro
-Controller's player lights, which it reports when asked (subcommand 0x31). So padbench claims a
-light's state only there. Elsewhere it shows which lights a pad has, and offers an opt-in test that
-sets them while the user looks.
+Controller's player lights, which it reports when asked (subcommand 0x31). The DualSense and the
+DualShock 4 report neither their light bar nor their player lights: no input or feature report
+carries them; Linux's hid-playstation and hid-sony, SDL's PS4 and PS5 drivers, DS4Windows and
+dualsensectl keep only what they set; and the one read the DualSense's factory test channel names,
+action 15 of its LED device through feature reports 0x80 and 0x81, has no documented answer and no
+tool that uses it. So padbench claims a light's state only on the Switch Pro Controller. Elsewhere
+it shows which lights a pad has, and offers an opt-in test that sets them while the user looks.
 
 - **What a pad has:** the device panel says whether a pad has an RGB light (DualSense, DualShock 4),
   player lights (DualSense, Switch Pro) and a Home ring (Switch Pro), from the engine's device line
@@ -1901,22 +1917,25 @@ sets them while the user looks.
   numbers its players, from the middle out: the middle light, the inner pair, the outer pair with
   the middle, both pairs, then all five; a Switch Pro Controller's count up from one to four as a
   Switch numbers its players, one light more each time, as SDL and Linux light them; and its Home
-  ring lights fully for a second, then dimly for a second, then goes out. Each then asks whether
-  the player saw it, Yes or No, and the answer shows in the panel and with the other results in the
-  test details.
-- **A colour of the player's own:** on the PlayStation stage (see The stage), the light panel,
-  which Light in the pad tools opens, also sets the RGB light to a colour the player picks, as the
-  picker moves, and a DualSense's player lights in the three groups it lights together, each on or
-  off: the middle light, the inner pair and the outer pair, each a button that draws its group
-  among the five lights. Each is held until the player puts it out or leaves: closes the panel,
-  chooses another pad, or hides or closes the page. Then it is put back as the test is, and so it
-  is when the pad goes, WebHID stops or the engine exits, as far as the pad still listens.
+  ring lights fully for a second, then dimly for a second, then goes out. Each then goes back to
+  what padbench knows the pad showed before it: what the player had set, or a Switch Pro
+  Controller's player lights as the pad reported them; where it knows nothing, the light stays as
+  the test's last step left it, since putting it out would leave dark what may have been lit. Then
+  it asks whether the player saw it, Yes or No, and the answer shows in the panel and with the
+  other results in the test details.
+- **A colour of the player's own:** on the PlayStation stage (see The stage), the light panel, which
+  Light in the pad tools opens, also sets the RGB light to a colour the player picks, as the picker
+  moves, and a DualSense's player lights in the three groups it lights together, each on or off: the
+  middle light, the inner pair and the outer pair, each a button that draws its group among the five
+  lights. Each is held until the player sets it again or puts it out, and stays as set when the
+  player leaves, closing the panel, choosing another pad, or hiding or closing the page, and when
+  the pad goes, WebHID stops or the engine exits (see Put back afterwards).
 - **A Switch Pro Controller's own, on Nintendo's stage:** the light panel there sets each of its
   four player lights on or off, a button for each drawn among the four, and its Home ring Off, Dim
   or Bright (a brightness of 0, 8 or 15 of 15), none of them pressed until padbench has set it, each
-  held as the light bar is, and put back as the test puts back: its player lights as the pad
-  reported them before padbench first set them, and its Home ring out, since nothing says how it
-  was.
+  held as the light bar is, and put back as Put back afterwards says: its player lights as the pad
+  reported them before padbench first set them, and its Home ring kept as padbench left it, since
+  nothing says how it was.
 - **A DualSense's player lights in mirrored pairs:** its output report has a bit for each of the
   five lights, from the left, and the first DualSense boards light each on its own. From the
   fourth hardware generation, which the pad's feature report 0x20 gives, a bit lights its mirror
@@ -1927,12 +1946,13 @@ sets them while the user looks.
   drawing matches the pad without reading its generation.
 - **The drawing shows what padbench set:** a DualSense's or a DualShock 4's light bar is drawn in
   the colour the test or the player last set, with a glow, and a DualSense's player lights in their
-  pattern on the bezel under its touchpad, and both unlit while padbench has set nothing, since the
-  pad never says what they show (see Controller drawings). A DualSense's player lights are too small
-  there to read at a glance, so while their test counts, a lens over the touchpad shows them four
-  times larger, as the player compares them with the pad's. A Switch Pro Controller's player lights
-  are drawn as the pad reports them, and its Home ring as padbench last left it, or as unknown
-  before.
+  pattern on the bezel under its touchpad: unlit while padbench has set nothing, since the pad never
+  says what they show, and as padbench left them once it has, the panel closed and the page hidden
+  included, since that is what the pad then shows, for as long as the page knows it. A DualSense's
+  player lights are too small there to read at a glance, so while their test counts, a lens over the
+  touchpad shows them four times larger, as the player compares them with the pad's. A Switch Pro
+  Controller's player lights are drawn as the pad reports them, and its Home ring as padbench last
+  left it, or as unknown before.
 - **Pads that present as a DualShock 4, a DualSense or a Switch Pro Controller,** such as GameSir's
   Tarantula Pro in its PS4 mode and its G7 Pro 8K in its Switch mode, take the same writes, and
   whether their own lights follow them is up to their firmware. They are offered the test like the
@@ -1942,16 +1962,23 @@ sets them while the user looks.
   each writes the pad's output report, or a Switch Pro Controller's subcommands, the same bytes (see
   Engine messages). Chrome's Gamepad API has no lights, so on a pad it reads, Light chooses WebHID,
   and the panel opens once WebHID reads the pad (see Pad tools).
-- **Put back afterwards:** neither WebHID nor the engine can know what a Sony pad showed before, so
-  putting back puts the light bar and the player lights out, and a Switch Pro Controller's Home
-  ring; a Switch Pro Controller's player lights go back to what the pad reported before padbench
-  first set them, or out where it reported none. The engine also puts back each light it set as it
-  exits, should the page not have, as when the page goes away mid-test.
+- **Put back afterwards:** as the player leaves, by closing the panel, choosing another pad, or
+  hiding or closing the page, and as the pad goes, WebHID stops or the engine exits, padbench puts
+  back what the pad reported before padbench set it, and keeps everything else as it left it, as
+  joypad.ai does, since putting out a light nothing reported would leave dark what may have been
+  lit. A Switch Pro Controller's player lights go back to what the pad reported before padbench
+  first set them; where it never reported them, as a copy that does not answer, they stay. Every
+  other light stays as padbench last set it: a DualSense's and a DualShock 4's light bar and a
+  DualSense's player lights, which no report carries, and a Switch Pro Controller's Home ring, which
+  it has no read for. Trigger effects are not lights: they go off, since an effect left behind makes
+  the next game's triggers feel wrong (see Known limits). The engine puts back what it can as it
+  exits, should the page not have, as when the page goes away mid-test. Coming back to the page or
+  the pad sets nothing again until the player does; the pad shows what padbench left, and the
+  drawing with it.
 - **What each pad's report takes:** a DualSense's light bar is handed over before the first light
   padbench sets, by a report of its own that fades out the colour the pad keeps after connecting
-  over Bluetooth, as Linux does. A DualShock 4's report sets its motors and its light bar
-  together once padbench has set both, since some pads presenting its ids cancel one set alone
-  (Linux).
+  over Bluetooth, as Linux does. A DualShock 4's report sets its motors and its light bar together
+  once padbench has set both, since some pads presenting its ids cancel one set alone (Linux).
 - **Bluetooth Sony pads** get the same warning as rumble, since writing to one switches it to its
   full mode until it is powered off.
 - **Not offered:** Xbox pads, whose guide light Windows runs, and RGB rings on third-party pads in
@@ -3001,15 +3028,15 @@ shapes: the DualSense, the DualShock 4 and the Switch Pro Controller (below).
   the colour the light test set (see Light test) with a glow; a lit player light, white with its
   glow, ringed in the edge colour so it keeps 3:1 against the bezel in every skin and mode; and the
   DualShock 4's coloured symbols. The lights are drawn unlit, in shades mixed from the shell's,
-  while padbench has set none, since no Sony pad says what its lights show. In their shapes, these
-  three drawings are the exception to the style above and to its rule against imitation below. They
-  are still padbench's own SVG, never copied from another tester's artwork or from Sony's or
-  Nintendo's, and they leave out their makers' logos and wordmarks: the PS button is drawn plain,
-  Share and Options carry no words, and Home carries the house every drawing's guide button carries.
-  A pressed control lights as on every drawing. While the light test counts a DualSense's player
-  lights, a lens over the touchpad's lower half shows the five at four times their size, lit as
-  padbench set them, in a bezel of their own whose point marks the row under the touchpad, and it
-  goes when the count ends (see Light test).
+  while padbench has set none, since no Sony pad says what its lights show, and as padbench left
+  them once it has (see Light test). In their shapes, these three drawings are the exception to the
+  style above and to its rule against imitation below. They are still padbench's own SVG, never
+  copied from another tester's artwork or from Sony's or Nintendo's, and they leave out their
+  makers' logos and wordmarks: the PS button is drawn plain, Share and Options carry no words, and
+  Home carries the house every drawing's guide button carries. A pressed control lights as on every
+  drawing. While the light test counts a DualSense's player lights, a lens over the touchpad's lower
+  half shows the five at four times their size, lit as padbench set them, in a bezel of their own
+  whose point marks the row under the touchpad, and it goes when the count ends (see Light test).
 
   A pad is drawn as one when it is recognised as a DualSense, a DualShock 4 or a Switch Pro
   Controller, or presents as one by its ids, `054c:0ce6`, `054c:05c4` or `054c:09cc`, and
@@ -3491,9 +3518,12 @@ tester never asks for it.
   lists that Bluetooth device beside the same pad plugged in by cable, as a second pad with its
   ids that never changes, which padbench holds back once the pad is used (see WebHID: opt-in, pad
   by pad).
-- **Lights can be set, hardly ever read.** No API reports what a controller's lights show; only
-  a Switch Pro Controller says what its player lights do, when asked, and never its Home ring.
-  RGB rings on third-party pads are out of reach entirely (see Light test).
+- **Lights can be set, hardly ever read.** No API reports what a controller's lights show; only a
+  Switch Pro Controller says what its player lights do, when asked, and never its Home ring. The
+  DualSense and the DualShock 4 say nothing of theirs. So padbench puts back only what a pad
+  reported, and keeps every other light as it left it, rather than put out what may have been lit;
+  and its drawing knows a light only from what padbench set, until the page closes. RGB rings on
+  third-party pads are out of reach entirely (see Light test).
 - **Old pads are named, not read.** Some pads need more than padbench's readers: the DualShock 3,
   which sends nothing until it is asked and needs another driver over Bluetooth; Nintendo's
   GameCube adapter, whose HID interface needs a handshake that only raw USB access (WinUSB) can
@@ -3756,12 +3786,18 @@ DualSense. See WebHID: opt-in, pad by pad.
       one rumble report buzzes with no refresh after it. A genuine pad's Bluetooth simple report,
       before any handshake, waits for the copies that cannot send one, checked meanwhile against
       reports built from the sources.
-- [ ] The light test (see Light test) and the light panel's own colour, written through WebHID,
-      and through the engine's `light` command at protocol 0.8, both checked against the same
-      `shared/fixtures/hid/` bytes; put out on every way out; the player lights shown through a
-      lens on the drawing while their test counts; seen on a DualSense and a DualShock 4 in Chrome
-      and the app. A Switch Pro Controller's player lights counted and its Home ring lit, dimmed
-      and put out, at protocol 0.9, put back as the pad reported them.
+- [ ] The light test (see Light test) and the light panel's own colour, written through WebHID, and
+      through the engine's `light` command at protocol 0.8, both checked against the same
+      `shared/fixtures/hid/` bytes; on every way out, a Switch Pro Controller's player lights put
+      back as the pad reported them, and every other light kept as set, the drawing with it; the
+      player lights shown through a lens on the drawing while their test counts; seen on a DualSense
+      and a DualShock 4 in Chrome and the app. A Switch Pro Controller's player lights counted and
+      its Home ring lit, dimmed and put out, at protocol 0.9.
+- [ ] **With the DualSense, a DualShock 4 and a Switch Pro Controller,** over USB and Bluetooth, in
+      Chrome and the app: the lights set from the light panel still lit after closing the panel,
+      choosing another pad, hiding and closing the tab, letting the pad go and quitting the app, and
+      the drawing showing them until the page closes; a Switch Pro Controller's player lights back
+      as they were before, and its Home ring kept; and the trigger effects off after each.
 - [ ] The DualSense and the DualShock 4 drawn as themselves (see Controller drawings), the DualShock
       4 in outlines traced from a front photograph and laid over it, reviewed in light and dark, in
       High contrast and forced colours, pressed and at rest, and at phone width, with no Layout in
