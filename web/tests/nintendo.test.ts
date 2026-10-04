@@ -2,8 +2,10 @@ import { expect, test, type Page } from '@playwright/test';
 
 // The Switch Pro Controller drawn as itself, and Nintendo's stage it and every pad presenting as
 // one get (docs/plan.md, Controller drawings, The stage and Pad tools), through the Gamepad API:
-// no Layout, ZL and ZR as buttons with no meter, Light and Vibrate in its tools, never pressed
-// there, which sets neither. What Light and Vibrate open is in webhid.test.ts.
+// no Layout, ZL and ZR as buttons with no meter, Light and Vibrate in its tools, Light never
+// pressed there, which sets no lights, and Vibrate opening the motor test only where the browser
+// rumbles the pad, by strengths alone. What Light and Vibrate open through WebHID is in
+// webhid.test.ts.
 
 interface FakePads {
   /** Plugs in a standard pad at `slot`, named `id` as `Gamepad.id` names it. */
@@ -34,6 +36,10 @@ async function fakeGamepads(page: Page): Promise<void> {
           axes: [0, 0, 0, 0],
           buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 }))
         };
+        // The actuator a test gave the page, where it gave one, as a browser gives a pad it can
+        // rumble.
+        const actuator = (window as unknown as { actuator?: unknown }).actuator;
+        if (actuator) Object.assign(pad, { vibrationActuator: actuator });
         slots[slot] = pad;
         const event = new Event('gamepadconnected');
         Object.defineProperty(event, 'gamepad', { value: pad });
@@ -75,8 +81,8 @@ test('a Switch Pro Controller is drawn as itself, with no Layout, and Light and 
   await expect(page.locator('#stage [data-meter]')).toHaveCount(0);
   await page.evaluate(() => (window as unknown as Fakes).fakePads.pull(6, 1));
   await expect(drawing(page).locator('[data-control="left_trigger"]')).toHaveClass(/pressed/);
-  // Through the Gamepad API, which sets neither, Light and Vibrate are not pressed, and no panel
-  // shows: the stick circles keep their row.
+  // Through the Gamepad API, which sets no lights, and here cannot rumble the pad, Light and
+  // Vibrate are not pressed, and no panel shows: the stick circles keep their row.
   for (const name of ['Light', 'Vibrate']) {
     await expect(tool(page, name)).toHaveAttribute('aria-pressed', 'false');
   }
@@ -91,6 +97,69 @@ test('a Switch Pro Controller is drawn as itself, with no Layout, and Light and 
   await expect(tab.locator('li[data-control="left_trigger"] [data-shortest]')).not.toHaveText('');
   await page.getByRole('tab', { name: 'Sticks', exact: true }).click();
   await expect(tab.locator('[data-axis="left_trigger"]')).toHaveCount(0);
+});
+
+test("where the browser rumbles it, Nintendo's motor test plays each actuator's strength through it", async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await fakeGamepads(page);
+  await page.addInitScript(() => {
+    // An actuator that plays the dual rumble as Chrome gives a Switch Pro Controller, recording
+    // each effect and each reset: an effect completes once its time is up, unless a newer one or
+    // a reset cuts it short.
+    const played: unknown[] = [];
+    (window as unknown as { played: unknown[] }).played = played;
+    let playing: ((result: string) => void) | undefined;
+    const cut = () => {
+      playing?.('preempted');
+      playing = undefined;
+    };
+    (window as unknown as { actuator: unknown }).actuator = {
+      effects: ['dual-rumble'],
+      playEffect: (type: string, params: { duration: number }) => {
+        played.push([type, params]);
+        cut();
+        return new Promise((resolve) => {
+          playing = resolve;
+          setTimeout(() => {
+            if (playing !== resolve) return;
+            playing = undefined;
+            resolve('complete');
+          }, params.duration);
+        });
+      },
+      reset: () => {
+        played.push(['reset']);
+        cut();
+        return Promise.resolve('complete');
+      }
+    };
+  });
+  await connect(page, PRO);
+  const played = () => page.evaluate(() => (window as unknown as { played: unknown[] }).played);
+  // Vibrate opens the motor test through the Gamepad API, with no switch to WebHID: a card for
+  // each actuator, its strength alone, each saying what Chrome plays of it.
+  await tool(page, 'Vibrate').click();
+  await expect(tool(page, 'Vibrate')).toHaveAttribute('aria-pressed', 'true');
+  const left = page.locator('[data-motor-card="left"]');
+  const right = page.locator('[data-motor-card="right"]');
+  await expect(page.locator('[data-motor-card] [data-frequency]')).toHaveCount(0);
+  await expect(left.locator('[data-browser-motor]')).toContainText('141 Hz');
+  await expect(right.locator('[data-browser-motor]')).toContainText('182 Hz');
+  // The left plays as the strong motor, the right as the weak one, each alone.
+  const rumble = { duration: 1000, startDelay: 0 };
+  await left.locator('[data-play]').click();
+  await expect
+    .poll(async () => (await played())[0])
+    .toEqual(['dual-rumble', { ...rumble, strongMagnitude: 0.5, weakMagnitude: 0 }]);
+  await right.locator('[data-play]').click();
+  await expect
+    .poll(async () => (await played()).at(-1))
+    .toEqual(['dual-rumble', { ...rumble, strongMagnitude: 0, weakMagnitude: 0.5 }]);
+  await expect(left.locator('[data-play]')).toHaveAttribute('aria-pressed', 'false');
+  await right.locator('[data-play]').click();
+  await expect.poll(async () => (await played()).at(-1)).toEqual(['reset']);
 });
 
 test("a pad presenting as a Switch Pro Controller keeps Nintendo's stage when answered as another", async ({

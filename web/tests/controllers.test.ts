@@ -1227,12 +1227,16 @@ test('Vibrate rumbles a pad the engine can, and warns before switching a Bluetoo
     'PadBench cannot rumble this controller yet'
   );
 
-  // A Bluetooth DualSense in its reduced mode is switched by the rumble, so the page asks first.
+  // A Bluetooth DualSense in its reduced mode is switched by the rumble, so the motor test, which
+  // Vibrate opens on the PlayStation stage, asks before it plays.
   const sony = await context.newPage();
   await fakeEngine(sony, rumbling(hidDevice(), 'after_switch'));
   await sony.goto('/');
   await expect(status(sony)).toHaveAttribute('data-engine', 'live');
   await vibrate(sony).click();
+  await expect(vibrate(sony)).toHaveAttribute('aria-pressed', 'true');
+  const play = sony.locator('[data-motor-card="left"] [data-play]');
+  await play.click();
   // It names the pad, and says nothing of a browser's reading in the app, where none reads it.
   const warning = sony.getByRole('dialog', { name: /^Switch .*DualSense.* to its full report\?$/ });
   await expect(warning).toBeVisible();
@@ -1240,15 +1244,26 @@ test('Vibrate rumbles a pad the engine can, and warns before switching a Bluetoo
   await expect(warning).not.toContainText('browser');
   await warning.getByRole('button', { name: 'Cancel' }).click();
   await expect(warning).toBeHidden();
+  await expect(play).toHaveAttribute('aria-pressed', 'false');
   expect(await rumbles(sony)).toEqual([]);
-  // One it does not take after the warning is said beside Vibrate too, and ends the test there.
-  await refuse(sony, true);
-  await vibrate(sony).click();
+  // After it, the left motor alone at half strength, for a second at a time while Play is held,
+  // and nothing once Play is pressed again.
+  await play.click();
   await warning.getByRole('button', { name: 'Switch and vibrate' }).click();
   await expect(warning).toBeHidden();
-  await expect.poll(async () => (await rumbles(sony)).length).toBe(1);
-  await expect(failed(sony)).toHaveText(NOT_TAKEN);
-  expect((await rumbles(sony))[0]).toMatchObject({ strong: 52428, weak: 0 });
+  await expect(play).toHaveAttribute('aria-pressed', 'true');
+  await expect
+    .poll(async () => (await rumbles(sony))[0])
+    .toMatchObject({ strong: 32768, weak: 0, durationUs: 1_000_000 });
+  await play.click();
+  await expect(play).toHaveAttribute('aria-pressed', 'false');
+  await expect.poll(async () => (await rumbles(sony)).at(-1)).toMatchObject({ strong: 0, weak: 0 });
+  // One it does not take is said once, under the cards, rather than beside Vibrate.
+  await refuse(sony, true);
+  await play.click();
+  await warning.getByRole('button', { name: 'Switch and vibrate' }).click();
+  await expect(sony.locator('#stage').getByText('The pad did not take the rumble.')).toHaveCount(1);
+  await expect(failed(sony)).toBeEmpty();
 });
 
 test('Light and Triggers on a DualSense the engine cannot set yet say so, the triggers once across the row', async ({

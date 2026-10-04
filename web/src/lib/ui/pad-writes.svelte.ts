@@ -1,11 +1,13 @@
 // What the PlayStation and Nintendo stages' panels set on a pad through its source (docs/plan.md,
 // Light test, Trigger test and The stage): its light bar and player lights, a Switch Pro
-// Controller's Home ring, its adaptive triggers' effects and a Switch Pro Controller's tones, with
-// what each pad was last set to, which the drawing and the panels show, and how the player
-// answered the light test and the motor test's sweeps, which the test details carry. Through
-// WebHID in a browser and the engine in the app, each of which writes the pad's output report or
-// its subcommands; the Gamepad API cannot. With them, the switch of a Bluetooth Sony pad to its
-// full report, which the pad's Controller tab offers through WebHID, and how it went.
+// Controller's Home ring, its adaptive triggers' effects, and the motor test's motors, by their
+// strength or a Switch Pro Controller's as tones, with what each pad was last set to, which the
+// drawing and the panels show, and how the player answered the light test and the motor test's
+// sweeps, which the test details carry. Through WebHID in a browser and the engine in the app,
+// each of which writes the pad's output report or its subcommands; the Gamepad API sets none of
+// them but a motor's strength, through the browser's rumble. With them, the switch of a Bluetooth
+// Sony pad to its full report, which the pad's Controller tab offers through WebHID, and how it
+// went.
 //
 // What was set is put back as the player leaves it, where padbench knows how it was: a panel puts
 // back what it set as it closes, which it also does as another pad is chosen, and the page puts
@@ -22,6 +24,7 @@ import { createContext } from 'svelte';
 import type { DeviceId, DeviceInfo, PlayerLightsState, WriteSupport } from '$lib/input/contract';
 import { TRIGGER_OFF, type ToneSide } from '$lib/input/hid/formats';
 import type { EngineSource } from '$lib/input/engine';
+import type { GamepadSource } from '$lib/input/gamepad';
 import type { OutputState } from '$lib/input/hid/formats';
 import type { Lights, SwitchResult } from '$lib/input/hid/reader';
 import type { WebHidSource } from '$lib/input/webhid';
@@ -29,8 +32,8 @@ import { triggerEffect, type TriggerEffect } from '$lib/model/trigger-effects';
 
 export type Rgb = readonly [red: number, green: number, blue: number];
 export type Side = 'left' | 'right';
-/** What the panels set, as the source's capabilities name it. */
-export type Settable = 'light' | 'players' | 'triggers' | 'home' | 'tones';
+/** What the panels set, as the source's capabilities name it: `rumble` the motors' strength. */
+export type Settable = 'light' | 'players' | 'triggers' | 'home' | 'tones' | 'rumble';
 
 /** What padbench last set on a pad: each where it set it. */
 export interface PadSet {
@@ -49,11 +52,16 @@ export interface LightAnswers {
   home?: boolean;
 }
 
-/** How the player answered each sweep of the motor test: whether they felt it rise. */
-export type SweepAnswers = Partial<Record<ToneSide, boolean>>;
+/** How the player answered a sweep of the motor test: for one that climbed the frequency, whether
+ * they felt it rise; for one that climbed the strength, the strength at which they first felt it,
+ * from 0 to 1, or null where they felt nothing by full strength. */
+export type SweepAnswer = { rose: boolean } | { feltAt: number | null };
 
-/** How long a tone is asked to play for, after which its source stops it unless asked again, so a
- * tone outlives no page that went away: the motor test asks again while it plays. */
+/** How the player answered each motor's latest sweep, by its side. */
+export type SweepAnswers = Partial<Record<ToneSide, SweepAnswer>>;
+
+/** How long a tone or a motor is asked to play for, after which its source stops it unless asked
+ * again, so it outlives no page that went away: the motor test asks again while it plays. */
 export const TONE_HOLD_MS = 1000;
 
 /** What sets a pad's lights, trigger effects and tones: WebHID, or the engine. */
@@ -66,7 +74,7 @@ interface Writer {
 type Write = (writer: Writer) => Promise<boolean>;
 
 /** What a write sets, which `failed` names: a later one of the same kind waits for it. */
-type Kind = 'lights' | 'triggers' | 'tones';
+type Kind = 'lights' | 'triggers' | 'tones' | 'motors';
 
 /** A write that waits for the Bluetooth Sony warning, which the dialog carries out when asked, or
  * the switch to the full report itself, `full`. */
@@ -79,6 +87,7 @@ export interface PendingWrite {
 export class PadWrites {
   readonly #webhid: WebHidSource;
   readonly #engine: EngineSource | undefined;
+  readonly #gamepad: GamepadSource | undefined;
   #set = $state<Record<DeviceId, PadSet>>({});
   #answers = $state<Record<DeviceId, LightAnswers>>({});
   #sweeps = $state<Record<DeviceId, SweepAnswers>>({});
@@ -90,8 +99,15 @@ export class PadWrites {
    * state, since nothing shows it. */
   // eslint-disable-next-line svelte/prefer-svelte-reactivity
   readonly #before = new Map<DeviceId, PlayerLightsState | undefined>();
-  /** The tone a pad plays, which its drawing shows in its grips. */
+  /** The motor test's motor a pad plays, by its strength or as a tone, which its drawing shows in
+   * its grips. */
   playing = $state<{ device: DeviceId; side: ToneSide } | undefined>();
+  /** Whether what plays is a tone, rather than a motor by its strength alone: no state, since
+   * nothing shows it. */
+  #playsTone = false;
+  /** Rumbles the Gamepad API has answered, so whether the browser can rumble a pad, which it
+   * keeps to itself, is asked again after each: a pad it refused loses the motor test. */
+  #browserAnswers = $state(0);
   /** Whether the trigger test gives both triggers the same effect, by pad. */
   #same = $state<Record<DeviceId, boolean>>({});
   /** The write the Bluetooth Sony warning holds, until it is answered. */
@@ -110,9 +126,10 @@ export class PadWrites {
   // eslint-disable-next-line svelte/prefer-svelte-reactivity
   readonly #busy = new Map<string, Write | undefined>();
 
-  constructor(webhid: WebHidSource, engine?: EngineSource) {
+  constructor(webhid: WebHidSource, engine?: EngineSource, gamepad?: GamepadSource) {
     this.#webhid = webhid;
     this.#engine = engine;
+    this.#gamepad = gamepad;
   }
 
   /** The source that writes to a pad, by its id: WebHID's or the engine's. */
@@ -145,8 +162,8 @@ export class PadWrites {
     return this.#sweeps[device] ?? {};
   }
 
-  felt(device: DeviceId, side: ToneSide, rose: boolean): void {
-    this.#sweeps = { ...this.#sweeps, [device]: { ...this.sweeps(device), [side]: rose } };
+  felt(device: DeviceId, side: ToneSide, answer: SweepAnswer): void {
+    this.#sweeps = { ...this.#sweeps, [device]: { ...this.sweeps(device), [side]: answer } };
   }
 
   same(device: DeviceId): boolean {
@@ -158,15 +175,30 @@ export class PadWrites {
   }
 
   /** Whether a pad's source can set `what`, and whether that needs the Bluetooth Sony warning
-   * first: `after_switch`. Through WebHID and the engine, as their capabilities say. For `full`,
-   * the switch itself: `after_switch` while WebHID reads the pad in a reduced report, and `none`
-   * otherwise, as the engine's switch comes later. */
+   * first: `after_switch`. Through WebHID and the engine, as their capabilities say, and a motor's
+   * strength through the Gamepad API too, where the browser can rumble the pad, as Vibrate asks it
+   * (vibrate.ts). For `full`, the switch itself: `after_switch` while WebHID reads the pad in a
+   * reduced report, and `none` otherwise, as the engine's switch comes later. */
   support(info: DeviceInfo, what: Settable | 'full'): WriteSupport {
+    if (what === 'rumble' && info.source === 'gamepad') {
+      void this.#browserAnswers;
+      if (!this.#gamepad?.canVibrate(info.id)) return 'none';
+      return this.#gamepad.mayHaveToSwitch(info.id) ? 'after_switch' : 'write';
+    }
     if (!this.#writer(info.id)) return 'none';
     if (what !== 'full') return info.capabilities[what] ?? 'none';
     if (info.source !== 'webhid') return 'none';
     const { touch, motion, battery } = info.capabilities;
     return [touch, motion, battery].includes('after_switch') ? 'after_switch' : 'none';
+  }
+
+  /** What the motor test plays a pad's motors by: tones, where its source plays them, as a Switch
+   * Pro Controller's actuators, and otherwise their strength alone; and whether it can, and must
+   * warn first. */
+  motors(info: DeviceInfo): { tones: boolean; support: WriteSupport } {
+    const tones = this.support(info, 'tones');
+    if (tones !== 'none') return { tones: true, support: tones };
+    return { tones: false, support: this.support(info, 'rumble') };
   }
 
   /** How a pad's latest switch to its full report went, where there was one. */
@@ -211,14 +243,44 @@ export class PadWrites {
   tone(info: DeviceInfo, side: ToneSide, hz: number, amplitude: number): void {
     const device = info.id;
     this.playing = amplitude > 0 ? { device, side } : undefined;
+    this.#playsTone = true;
     this.#send(device, 'tones', () => this.#tone(device, side, hz, amplitude), true);
   }
 
-  /** Stops a pad's tone, if one plays. */
-  stopTone(device: DeviceId): void {
+  /**
+   * Plays a pad's motor on `side`, or both, by its strength alone, from 0 to 1, the other at rest,
+   * for TONE_HOLD_MS unless asked again; a strength of 0 stops it. The left is the strong motor and
+   * the right the weak, on every pad padbench rumbles (vibrate.ts). Through the Gamepad API it plays
+   * at once, each rumble cutting short the one before, which the browser counts as played; through
+   * WebHID and the engine, the latest asked for, once the write before it ends. `failed` says
+   * whether the pad took it.
+   */
+  motor(info: DeviceInfo, side: ToneSide, strength: number): void {
+    const device = info.id;
+    this.playing = strength > 0 ? { device, side } : undefined;
+    this.#playsTone = false;
+    const strong = side === 'right' ? 0 : strength;
+    const weak = side === 'left' ? 0 : strength;
+    if (info.source === 'gamepad') {
+      const gamepad = this.#gamepad;
+      if (!gamepad) return;
+      void gamepad.vibrate(device, strong, weak, TONE_HOLD_MS).then((ok) => {
+        if (!ok) this.failed = { device, kind: 'motors' };
+        else if (this.failedOn(device, 'motors')) this.failed = undefined;
+        this.#browserAnswers++;
+      });
+      return;
+    }
+    this.#send(device, 'motors', () => this.#rumble(device, strong, weak), true);
+  }
+
+  /** Stops what the motor test plays on a pad, a tone or a motor, if it plays one. */
+  stop(device: DeviceId): void {
     if (this.playing?.device !== device) return;
     this.playing = undefined;
-    this.#send(device, 'tones', () => this.#tone(device, 'both', 160, 0));
+    if (this.#playsTone) this.#send(device, 'tones', () => this.#tone(device, 'both', 160, 0));
+    else if (device.startsWith('gamepad:')) this.#gamepad?.stopVibrating(device);
+    else this.#send(device, 'motors', () => this.#rumble(device, 0, 0));
   }
 
   #tone(device: DeviceId, side: ToneSide, hz: number, amplitude: number): Promise<boolean> {
@@ -227,6 +289,16 @@ export class PadWrites {
     }
     const engine = device.startsWith('engine:') ? this.#engine : undefined;
     return engine?.tone(device, side, hz, amplitude, TONE_HOLD_MS * 1000) ?? Promise.resolve(false);
+  }
+
+  /** A rumble of TONE_HOLD_MS through WebHID or the engine, which each stop it when the time is up;
+   * 0 and 0 stop it at once. */
+  #rumble(device: DeviceId, strong: number, weak: number): Promise<boolean> {
+    if (device.startsWith('webhid:')) {
+      return this.#webhid.rumble(device, strong, weak, TONE_HOLD_MS);
+    }
+    const engine = device.startsWith('engine:') ? this.#engine : undefined;
+    return engine?.rumble(device, strong, weak, TONE_HOLD_MS * 1000) ?? Promise.resolve(false);
   }
 
   /** Sets an effect on one trigger, or on both while the test gives both the same. */
@@ -266,13 +338,13 @@ export class PadWrites {
   }
 
   /** Puts back what padbench can on every pad, as the page is hidden or closed, and stops the tone
-   * playing. */
+   * or the motor playing. */
   putBackAll(): void {
     for (const device of Object.keys(this.#set)) {
       this.putBackLights(device);
       this.putBackTriggers(device);
     }
-    if (this.playing) this.stopTone(this.playing.device);
+    if (this.playing) this.stop(this.playing.device);
   }
 
   /** Carries out a write, or, where it switches a Bluetooth Sony pad, holds it for the warning,

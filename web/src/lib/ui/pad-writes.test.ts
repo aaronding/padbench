@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DeviceInfo, WriteSupport } from '$lib/input/contract';
 import type { EngineSource } from '$lib/input/engine';
+import type { GamepadSource } from '$lib/input/gamepad';
 import { TRIGGER_OFF } from '$lib/input/hid/formats';
 import type { SwitchResult } from '$lib/input/hid/reader';
 import type { WebHidSource } from '$lib/input/webhid';
@@ -10,7 +11,7 @@ import { PadWrites } from './pad-writes.svelte';
 /** A WebHID source that records each write, and answers each when the test says. */
 function fakeWebHid() {
   const asked: {
-    kind: 'lights' | 'triggers' | 'tone';
+    kind: 'lights' | 'triggers' | 'tone' | 'rumble';
     device: string;
     what: unknown;
     answer: (ok: boolean) => void;
@@ -19,10 +20,32 @@ function fakeWebHid() {
     (kind: 'lights' | 'triggers') =>
     (device: string, what: unknown): Promise<boolean> =>
       new Promise((answer) => asked.push({ kind, device, what, answer }));
-  const tone = (device: string, ...what: unknown[]): Promise<boolean> =>
-    new Promise((answer) => asked.push({ kind: 'tone', device, what, answer }));
-  const source = { setLights: write('lights'), setTriggers: write('triggers'), tone };
+  const many =
+    (kind: 'tone' | 'rumble') =>
+    (device: string, ...what: unknown[]): Promise<boolean> =>
+      new Promise((answer) => asked.push({ kind, device, what, answer }));
+  const source = {
+    setLights: write('lights'),
+    setTriggers: write('triggers'),
+    tone: many('tone'),
+    rumble: many('rumble')
+  };
   return { source: source as unknown as WebHidSource, asked };
+}
+
+/** The Gamepad API's source, which rumbles a pad where the test lets it, and records each rumble
+ * and stop; each rumble answers as the test says. */
+function fakeGamepad({ rumbles = true, switches = false } = {}) {
+  const asked: { what: unknown[]; answer: (ok: boolean) => void }[] = [];
+  const stopped: string[] = [];
+  const source = {
+    canVibrate: () => rumbles,
+    mayHaveToSwitch: () => switches,
+    vibrate: (...what: unknown[]): Promise<boolean> =>
+      new Promise((answer) => asked.push({ what, answer })),
+    stopVibrating: (device: string) => stopped.push(device)
+  };
+  return { source: source as unknown as GamepadSource, asked, stopped };
 }
 
 /** The engine's source, which writes as WebHID's does. */
@@ -293,11 +316,85 @@ describe('PadWrites, the switch to the full report', () => {
     webhid.asked.at(-1)!.answer(false);
     await settle();
     expect(writes.failedOn('webhid:0', 'tones')).toBe(true);
-    writes.stopTone('webhid:0');
+    writes.stop('webhid:0');
     expect(writes.playing).toBeUndefined();
     expect(webhid.asked.at(-1)?.what).toEqual(['both', 160, 0, 1000]);
     // The engine takes its duration in microseconds.
     writes.tone(pad('write', 'engine'), 'both', 41, 1000);
     expect(engine.asked.at(-1)?.what).toEqual(['both', 41, 1000, 1_000_000]);
+  });
+
+  it('plays a motor by its strength alone, the other resting, held for a second, and stops it', async () => {
+    const webhid = fakeWebHid();
+    const engine = fakeEngine();
+    const writes = new PadWrites(webhid.source, engine.source);
+    const info = { ...pad(), capabilities: { ...pad().capabilities, rumble: 'write' as const } };
+    // The left is the strong motor, the right the weak.
+    writes.motor(info, 'left', 0.35);
+    expect(writes.playing).toEqual({ device: 'webhid:0', side: 'left' });
+    expect(webhid.asked.map(({ kind, what }) => [kind, what])).toEqual([
+      ['rumble', [0.35, 0, 1000]]
+    ]);
+    webhid.asked[0].answer(true);
+    await settle();
+    writes.motor(info, 'right', 0.95);
+    webhid.asked.at(-1)!.answer(true);
+    await settle();
+    expect(webhid.asked.at(-1)?.what).toEqual([0, 0.95, 1000]);
+    // Stopped, 0 and 0, which stop it at once.
+    writes.stop(info.id);
+    expect(writes.playing).toBeUndefined();
+    expect(webhid.asked.at(-1)?.what).toEqual([0, 0, 1000]);
+    // The engine takes its duration in microseconds, and one the pad does not take is said.
+    const app = { ...info, id: 'engine:0', source: 'engine' as const };
+    writes.motor(app, 'both', 1);
+    expect(engine.asked.at(-1)?.what).toEqual([1, 1, 1_000_000]);
+    engine.asked.at(-1)!.answer(false);
+    await settle();
+    expect(writes.failedOn('engine:0', 'motors')).toBe(true);
+  });
+
+  it('plays a motor through the Gamepad API where the browser rumbles the pad, each rumble at once', async () => {
+    const gamepad = fakeGamepad();
+    const writes = new PadWrites(fakeWebHid().source, undefined, gamepad.source);
+    const info = { ...pad('none', 'gamepad'), id: 'gamepad:0' };
+    expect(writes.support(info, 'rumble')).toBe('write');
+    expect(writes.motors(info)).toEqual({ tones: false, support: 'write' });
+    // Each rumble goes at once, cutting the one before short, as the browser plays it.
+    writes.motor(info, 'left', 0.5);
+    writes.motor(info, 'left', 0.55);
+    expect(gamepad.asked.map(({ what }) => what)).toEqual([
+      ['gamepad:0', 0.5, 0, 1000],
+      ['gamepad:0', 0.55, 0, 1000]
+    ]);
+    gamepad.asked[1].answer(false);
+    await settle();
+    expect(writes.failedOn('gamepad:0', 'motors')).toBe(true);
+    writes.stop(info.id);
+    expect(gamepad.stopped).toEqual(['gamepad:0']);
+    // A DualShock 4 that Chrome on Windows may switch gets the warning first, and a pad the
+    // browser cannot rumble has no motors to play.
+    const warned = new PadWrites(
+      fakeWebHid().source,
+      undefined,
+      fakeGamepad({ switches: true }).source
+    );
+    expect(warned.support(info, 'rumble')).toBe('after_switch');
+    const none = new PadWrites(
+      fakeWebHid().source,
+      undefined,
+      fakeGamepad({ rumbles: false }).source
+    );
+    expect(none.motors(info)).toEqual({ tones: false, support: 'none' });
+  });
+
+  it('plays a Switch Pro Controller by its tones, and keeps how each sweep was answered', () => {
+    const writes = new PadWrites(fakeWebHid().source);
+    const pro = { ...pad(), capabilities: { ...pad().capabilities, tones: 'write' as const } };
+    expect(writes.motors(pro)).toEqual({ tones: true, support: 'write' });
+    writes.felt(pro.id, 'left', { rose: true });
+    writes.felt(pro.id, 'right', { feltAt: 0.3 });
+    writes.felt(pro.id, 'right', { feltAt: null });
+    expect(writes.sweeps(pro.id)).toEqual({ left: { rose: true }, right: { feltAt: null } });
   });
 });

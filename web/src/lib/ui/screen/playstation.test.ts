@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { DeviceInfo, DeviceState } from '$lib/input/contract';
 import { Controller } from '$lib/input/controllers.svelte';
 import type { Recognition } from '$lib/model/models';
-import { playstationStage } from './playstation';
+import { motorsShow, panelsShow, playstationStage } from './playstation';
 
 function pad(vendor: number, product: number, extra: Partial<DeviceInfo> = {}): Controller {
   const info: DeviceInfo = {
@@ -44,5 +44,23 @@ describe('the PlayStation stage', () => {
     expect(playstationStage(dualsense, comparing, linked)).toBeUndefined();
     // Compare asked for, but no other reading to draw: the stage stays.
     expect(playstationStage(dualsense, comparing, controllers)).toBe('dualsense');
+  });
+});
+
+describe('the PlayStation stage’s panels', () => {
+  it('show where WebHID or the engine reads the pad, and never for a recording', () => {
+    for (const source of ['webhid', 'engine'] as const) {
+      expect(panelsShow({ source, recording: undefined })).toBe(true);
+      expect(motorsShow({ source, recording: undefined }, false)).toBe(true);
+      expect(panelsShow({ source, recording: 'pad.jsonl' })).toBe(false);
+      expect(motorsShow({ source, recording: 'pad.jsonl' }, true)).toBe(false);
+    }
+  });
+
+  it('take the motor test through the Gamepad API only where the browser rumbles the pad', () => {
+    expect(panelsShow({ source: 'gamepad', recording: undefined })).toBe(false);
+    expect(motorsShow({ source: 'gamepad', recording: undefined }, true)).toBe(true);
+    expect(motorsShow({ source: 'gamepad', recording: undefined }, false)).toBe(false);
+    expect(motorsShow({ source: 'gamepad', recording: 'pad.jsonl' }, true)).toBe(false);
   });
 });

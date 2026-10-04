@@ -89,6 +89,42 @@
       "strong": 0,
       "weak": 52428,
       "report": "3120100200cc00000000000000000000000000000000000000000000000000000000000000000000000400000000000000000000000000000000000000000000000000000000000000005438a455"
+    },
+    {
+      "about": "Over USB, the motor test's left motor alone at its least strength, a twentieth: 3277 of 65535, whose top byte is 12.",
+      "bus": "usb",
+      "vibration2": true,
+      "sequence": 0,
+      "strong": 3277,
+      "weak": 0,
+      "report": "020200000c00000000000000000000000000000000000000000000000000000000000000000000040000000000000000"
+    },
+    {
+      "about": "Over USB, the motor test's right motor alone at nineteen twentieths: 62258, whose top byte is 243.",
+      "bus": "usb",
+      "vibration2": true,
+      "sequence": 1,
+      "strong": 0,
+      "weak": 62258,
+      "report": "020200f30000000000000000000000000000000000000000000000000000000000000000000000040000000000000000"
+    },
+    {
+      "about": "Over USB, to a pad whose firmware takes only the first rumble, the left motor alone at three tenths: 19661, whose top byte is 76.",
+      "bus": "usb",
+      "vibration2": false,
+      "sequence": 0,
+      "strong": 19661,
+      "weak": 0,
+      "report": "020300004c00000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "about": "Over Bluetooth, the right motor alone at a tenth, the pad's fourth report: 6554, whose top byte is 25.",
+      "bus": "bluetooth",
+      "vibration2": true,
+      "sequence": 3,
+      "strong": 0,
+      "weak": 6554,
+      "report": "3130100200190000000000000000000000000000000000000000000000000000000000000000000000040000000000000000000000000000000000000000000000000000000000000000809d3ee5"
     }
   ],
   "lights": [

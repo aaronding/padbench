@@ -78,10 +78,13 @@
     const level = levelText(state, max, percent);
     return state.status === 'charging' ? m.pad_battery_charging({ level }) : level;
   });
-  /** Why Vibrate is not in the pad tools, asked again after each rumble, as they ask. */
+  /** Why Vibrate is not in the pad tools, asked again after each rumble, as they ask. On the
+   * PlayStation stage it is there where WebHID could rumble the pad, choosing WebHID on it as
+   * Light does, so then there is nothing to say. */
   const vibrate = $derived.by(() => {
     void screen.rumbles;
     const why = noRumble(info, rumblers, controllers, screen);
+    if (why === 'webhid' && presentsAs(info, known)) return undefined;
     return why && noRumbleText[why]();
   });
   /** What its player lights show, as the pad says, where its source reads them. */

@@ -365,7 +365,9 @@ export class HidReader {
   async rumble(id: DeviceId, strong: number, weak: number, durationMs: number): Promise<boolean> {
     const pad = this.#byId(id);
     if (!pad || this.#writes(pad, pad.format, 'motors') === 'none') return false;
-    const level = (value: number) => Math.round(Math.min(1, Math.max(0, value)) * 255);
+    // The top byte of the strength's 16-bit magnitude, as Linux takes a rumble's magnitude and the
+    // engine takes the page's, so both write the same bytes at every strength.
+    const level = (value: number) => Math.round(Math.min(1, Math.max(0, value)) * 65535) >> 8;
     if (pad.link) {
       const link = pad.link;
       return this.#play(pad, durationMs, strong > 0 || weak > 0, () =>

@@ -10,14 +10,16 @@
   did not take, said in words beside it; and on the PlayStation stage, Light, and on a pad
   presenting as a DualSense, Triggers, toggles that open the stage's light panel and the trigger
   test, which takes the stick circles' place under the drawing, or on a phone opens in one panel
-  under the trigger columns. On Nintendo's stage, Light, and Vibrate, which there opens the motor
-  test as Triggers does its, in place of the vibration test, unless no panel can show and WebHID
-  cannot be chosen, where it plays the vibration test still. Through the Gamepad API, which sets
-  none of them, the toggles are never pressed: each chooses WebHID on the pad, as its segment does,
-  and opens its panel once it has, or where the browser has no WebHID, opens the dialog that says
-  where it runs. A pad played from a recording takes no writes, so it has none of them, nor Vibrate.
-  Where Vibrate cannot run, the pad's Controller tab says why. All but the source keep only their
-  icons on a narrow stage, and show only for a device with a drawing.
+  under the drawing. On the PlayStation and Nintendo stages, Vibrate opens the motor test as
+  Triggers does its, in place of the vibration test, the two taking the circles' place in turn,
+  each closing the other. Through the Gamepad API, which sets none of them, the toggles are never
+  pressed: each chooses WebHID on the pad, as its segment does, and opens its panel once it has, or
+  where the browser has no WebHID, opens the dialog that says where it runs; but the motor test
+  plays strengths, which the browser's rumble sets, so Vibrate opens it through the Gamepad API
+  where the browser rumbles the pad, and chooses WebHID only where it cannot. A pad played from a
+  recording takes no writes, so it has none of them, nor Vibrate. Where Vibrate cannot run, the
+  pad's Controller tab says why. All but the source keep only their icons on a narrow stage, and
+  show only for a device with a drawing.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
@@ -31,10 +33,11 @@
   import Icon from '../Icon.svelte';
   import { openDialog } from '../dialogs/dialogs';
   import { chooseWebHid, hasWebHid, sourceChoice } from '../pad-source';
-  import { rumbleSupport, vibrationTest, type Motor } from '../vibrate';
+  import { getPadWrites } from '../pad-writes.svelte';
+  import { rumbleSupport, vibrationTest, webHidRumbles, type Motor } from '../vibrate';
   import LayoutPicker from './LayoutPicker.svelte';
   import { nintendoStage } from './nintendo';
-  import { panelsShow, playstationStage } from './playstation';
+  import { motorsShow, panelsShow, playstationStage } from './playstation';
   import { getScreen } from './screen-state.svelte';
   import SourceSwitch from './SourceSwitch.svelte';
   import TestsMenu from './TestsMenu.svelte';
@@ -42,6 +45,7 @@
   const controllers = getControllers();
   const rumblers = { gamepad: getGamepad(), webhid: getWebHid(), engine: getEngine() };
   const screen = getScreen();
+  const writes = getPadWrites();
   const id = $props.id();
 
   const chosen = $derived(controllers.devices.find((c) => c.info.id === screen.chosen));
@@ -71,28 +75,44 @@
     hid = hasWebHid();
   });
 
-  /** Whether Vibrate opens the motor test, on Nintendo's stage, rather than playing the vibration
-   * test: wherever its panels can show, or WebHID can be chosen for them. Where neither can, as in
-   * a browser with no WebHID, Vibrate plays the vibration test through the Gamepad API, where that
-   * can rumble the pad. */
-  const motorTest = $derived(
-    !!nintendo && chosen !== undefined && !chosen.info.recording && (panels || hid)
+  /** Whether the motor test can show for the chosen pad where it is: as the other panels, and
+   * through the Gamepad API too, where the browser rumbles the pad. */
+  const motorPanels = $derived(
+    chosen !== undefined &&
+      motorsShow(chosen.info, writes.support(chosen.info, 'rumble') !== 'none')
   );
 
-  /** Light, Triggers, or Vibrate on Nintendo's stage: opens or closes its panel; or through the
-   * Gamepad API, chooses WebHID on the pad from the click, as its segment does, and opens the
-   * panel once it has, which a cancelled picker leaves as it was; where the browser has no
-   * WebHID, the dialog that says where it runs opens instead. */
+  /** Whether Vibrate opens the motor test, on the PlayStation and Nintendo stages, rather than
+   * playing the vibration test: wherever it can show, or WebHID can be chosen for it and could
+   * rumble the pad. Where neither, nothing here can rumble the pad, which has no Vibrate. */
+  const motorTest = $derived.by(() => {
+    if (!chosen || chosen.info.recording || !(nintendo || playstation)) return false;
+    if (motorPanels) return true;
+    return hid && webHidRumbles(chosen.info, controllers, screen);
+  });
+
+  /** Opens or closes a panel; the trigger test and the motor test take the stick circles' place
+   * in turn, so opening one closes the other. */
+  function show(panel: 'lightOpen' | 'triggersOpen' | 'motorsOpen', open: boolean): void {
+    screen[panel] = open;
+    if (open && panel === 'triggersOpen') screen.motorsOpen = false;
+    if (open && panel === 'motorsOpen') screen.triggersOpen = false;
+  }
+
+  /** Light, Triggers, or Vibrate where it opens the motor test: opens or closes its panel; or
+   * where the panel cannot show through the Gamepad API, chooses WebHID on the pad from the click,
+   * as its segment does, and opens the panel once it has, which a cancelled picker leaves as it
+   * was; where the browser has no WebHID, the dialog that says where it runs opens instead. */
   function toggle(panel: 'lightOpen' | 'triggersOpen' | 'motorsOpen'): void {
     if (!chosen) return;
-    if (panels) {
-      screen[panel] = !screen[panel];
+    if (panel === 'motorsOpen' ? motorPanels : panels) {
+      show(panel, !screen[panel]);
     } else if (!hid) {
       openDialog('webhid');
     } else {
       void chooseWebHid({ webhid: rumblers.webhid, screen, controllers }, chosen.info).then(
         (chose) => {
-          if (chose) screen[panel] = true;
+          if (chose) show(panel, true);
         }
       );
     }
@@ -146,13 +166,14 @@
     {/if}
     {#if drawing && !drawing.info.keyboard}
       {#if motorTest}
-        <!-- On Nintendo's stage, Vibrate opens the motor test, which plays each actuator as the
-             vibration test would, and at any frequency. -->
+        <!-- On the PlayStation and Nintendo stages, Vibrate opens the motor test, which plays each
+             motor as the vibration test would, at any strength, and on a Switch Pro Controller at
+             any frequency. -->
         <button
           type="button"
           class="tool"
-          aria-pressed={panels && screen.motorsOpen}
-          aria-haspopup={panels || hid ? undefined : 'dialog'}
+          aria-pressed={motorPanels && screen.motorsOpen}
+          aria-haspopup={motorPanels || hid ? undefined : 'dialog'}
           title={m.vibrate()}
           data-tool="vibrate"
           onclick={() => toggle('motorsOpen')}

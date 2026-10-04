@@ -7,18 +7,19 @@
   the PlayStation stage: the stick circles in a row under the drawing with the light panel between
   them, or under them where the row has no room, which Light in the pad tools opens, and on a
   DualSense the trigger test's effects drawn on the meters. Triggers opens the trigger test in the
-  circles' place, a card under each side, or on a phone in one panel under the drawing; where the
-  stage is too short even so, it scrolls. A pad that presents as a Switch Pro Controller gets
-  Nintendo's stage: no trigger meters, since ZL and ZR only click, and the circles' row under the
-  drawing with Nintendo's light panel between them, which Light opens, or the motor test in their
-  place, a card under each side, or on a phone one panel under the drawing, which Vibrate opens
-  there. All draws every controller at once instead, each under a heading of its own that chooses
-  it, and the stage has none. With no controller, it says what to do over an empty pad's outline: to
-  connect one, and on the website what padbench is too (Landing.svelte), with the tiles saying what
-  they will show, and where WebHID reads, that "+" adds a controller the browser does not list. On a
-  phone it is the Overview, which scrolls; with the details open there, only the heading and the
-  drawing stay. A pad that comes before what only a pad shows has loaded (later.svelte.ts) gets the
-  empty pad's outline too, saying the stage is getting ready.
+  circles' place, a card under each side, or on a phone in one panel under the drawing, and Vibrate
+  the motor test there in its turn; where the stage is too short even so, it scrolls. A pad that
+  presents as a Switch Pro Controller gets Nintendo's stage: no trigger meters, since ZL and ZR only
+  click, and the circles' row under the drawing with Nintendo's light panel between them, which
+  Light opens, or the motor test in their place, a card under each side, or on a phone one panel
+  under the drawing, which Vibrate opens there. All draws every controller at once instead, each
+  under a heading of its own that chooses it, and the stage has none. With no controller, it says
+  what to do over an empty pad's outline: to connect one, and on the website what padbench is too
+  (Landing.svelte), with the tiles saying what they will show, and where WebHID reads, that "+" adds
+  a controller the browser does not list. On a phone it is the Overview, which scrolls; with the
+  details open there, only the heading and the drawing stay. A pad that comes before what only a pad
+  shows has loaded (later.svelte.ts) gets the empty pad's outline too, saying the stage is getting
+  ready.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
@@ -38,7 +39,7 @@
   import Notices from './Notices.svelte';
   import Landing from './Landing.svelte';
   import { nintendoStage } from './nintendo';
-  import { panelsShow, playstationStage } from './playstation';
+  import { motorsShow, panelsShow, playstationStage } from './playstation';
   import { getScreen } from './screen-state.svelte';
   import Tiles from './Tiles.svelte';
   import type { Motor } from '../vibrate';
@@ -84,8 +85,26 @@
   const panels = $derived(chosen !== undefined && panelsShow(chosen.info));
   /** Whether the light panel shows, as Light sets it. */
   const lit = $derived(panels && screen.lightOpen);
-  /** Whether Triggers shows the trigger test on a DualSense's stage. */
-  const triggerTest = $derived(playstation === 'dualsense' && panels && screen.triggersOpen);
+  /** Whether the motor test can show for the chosen pad: as the other panels, and through the
+   * Gamepad API too, where the browser rumbles the pad. */
+  const motorPanels = $derived(
+    chosen !== undefined &&
+      motorsShow(chosen.info, writes.support(chosen.info, 'rumble') !== 'none')
+  );
+  /** Whether Vibrate shows the motor test on the PlayStation or Nintendo stage; whether it takes
+   * the stick circles' place, as on a stage wider than a phone's; whether it is one note there,
+   * where the source reading the pad cannot play its motors yet; and whether it plays tones. */
+  const motorTest = $derived(
+    (playstation !== undefined || nintendo !== undefined) && motorPanels && screen.motorsOpen
+  );
+  const motoring = $derived(motorTest && !phone);
+  const motors = $derived(chosen && writes.motors(chosen.info));
+  const motorNoted = $derived(motoring && motors?.support === 'none');
+  /** Whether Triggers shows the trigger test on a DualSense's stage, unless the motor test has the
+   * circles' place, which the two take in turn. */
+  const triggerTest = $derived(
+    playstation === 'dualsense' && panels && screen.triggersOpen && !motorTest
+  );
   /** Whether the trigger test takes the stick circles' place under the drawing, as it does on a
    * stage wider than a phone's; and whether it is one note there, where the source reading the
    * pad cannot set the effects yet. */
@@ -93,18 +112,9 @@
   const noted = $derived(
     testing && chosen !== undefined && writes.support(chosen.info, 'triggers') === 'none'
   );
-  /** Whether Vibrate shows the motor test on Nintendo's stage; whether it takes the stick circles'
-   * place, as on a stage wider than a phone's; and whether it is one note there, where the source
-   * reading the pad cannot play tones yet. */
-  const motorTest = $derived(nintendo !== undefined && panels && screen.motorsOpen);
-  const motoring = $derived(motorTest && !phone);
-  const motorNoted = $derived(
-    motoring && chosen !== undefined && writes.support(chosen.info, 'tones') === 'none'
-  );
-
   /** The motors the vibration test is playing on a pad, or `still` between its steps, which its
-   * drawing shows in its grips while the test plays (see vibrate.ts), or those the motor test
-   * plays a tone on. */
+   * drawing shows in its grips while the test plays (see vibrate.ts), or the one the motor test
+   * plays. */
   function motorsOf(c: Controller): Motor | 'still' | undefined {
     const playing = screen.vibrating;
     if (playing?.device === c.info.id) return playing.on ? playing.motor : 'still';
@@ -309,6 +319,29 @@
   {/key}
 {/snippet}
 
+<!-- The motor test as one note across the row, where the source reading the pad cannot play its
+     motors yet. -->
+{#snippet motorNote()}
+  <section class="note cut" role="group" aria-labelledby="motor-note" data-motor-note>
+    <h3 id="motor-note">{m.vibrate()}</h3>
+    {#if parts}
+      <parts.PanelSource sets="motors" />
+    {/if}
+  </section>
+{/snippet}
+
+<!-- What the pad did not take, a tone or a rumble, said once for the pad, under both motor cards:
+     there for screen readers from the start, so it is said as it changes. -->
+{#snippet motorSaid(controller: Controller)}
+  <p class="said" role="status">
+    {#if motors?.tones}
+      {writes.failedOn(controller.info.id, 'tones') ? m.motors_failed() : ''}
+    {:else}
+      {writes.failedOn(controller.info.id, 'motors') ? m.motors_rumble_failed() : ''}
+    {/if}
+  </p>
+{/snippet}
+
 <!-- A trigger's card in the trigger test, each pad's its own, so one closing puts back what it
      set. -->
 {#snippet test(controller: Controller, side: Side, labels: Record<Side, string>)}
@@ -422,7 +455,8 @@
       </div>
     {/if}
     {#if playstation}
-      <!-- On a phone, the trigger test in one panel under the drawing. -->
+      <!-- On a phone, the trigger test in one panel under the drawing, or the motor test in its
+           place. -->
       {#if phone && triggerTest}
         <div class="trigger-panel cut" role="group" aria-label={m.toolbar_triggers()}>
           {#key chosen.info.id}
@@ -432,6 +466,12 @@
               labels={triggerLabels(chosen, drawn)}
               choose
             />
+          {/key}
+        </div>
+      {:else if phone && motorTest}
+        <div class="motor-panel">
+          {#key chosen.info.id}
+            <parts.MotorTest controller={chosen} side="left" choose />
           {/key}
         </div>
       {/if}
@@ -445,11 +485,15 @@
       <div
         class="row"
         class:lit
-        class:testing={testing && !noted}
-        class:noted
+        class:testing={(testing && !noted) || (motoring && !motorNoted)}
+        class:noted={noted || motorNoted}
         style:reading-flow="grid-rows"
       >
-        {#if noted}
+        {#if motorNoted}
+          {@render motorNote()}
+        {:else if motoring}
+          {@render motorCard(chosen, 'left')}
+        {:else if noted}
           <section class="note cut" role="group" aria-labelledby="trigger-note" data-trigger-note>
             <h3 id="trigger-note">{m.toolbar_triggers()}</h3>
             <parts.PanelSource sets="triggers" />
@@ -466,7 +510,12 @@
             {/key}
           </div>
         {/if}
-        {#if testing && !noted}
+        {#if motoring}
+          {#if !motorNoted}
+            {@render motorCard(chosen, 'right')}
+            {@render motorSaid(chosen)}
+          {/if}
+        {:else if testing && !noted}
           {@render test(chosen, 'right', triggerLabels(chosen, drawn))}
           <!-- A write the pad did not take, said once for the pad, under both cards: there for
                screen readers from the start, so it is said as it changes. -->
@@ -498,10 +547,7 @@
         style:reading-flow="grid-rows"
       >
         {#if motorNoted}
-          <section class="note cut" role="group" aria-labelledby="motor-note" data-motor-note>
-            <h3 id="motor-note">{m.vibrate()}</h3>
-            <parts.PanelSource sets="tones" />
-          </section>
+          {@render motorNote()}
         {:else if motoring}
           {@render motorCard(chosen, 'left')}
         {:else}
@@ -516,10 +562,7 @@
         {/if}
         {#if motoring && !motorNoted}
           {@render motorCard(chosen, 'right')}
-          <!-- A tone the pad did not take, said once for the pad, under both cards. -->
-          <p class="said" role="status">
-            {writes.failedOn(chosen.info.id, 'tones') ? m.motors_failed() : ''}
-          </p>
+          {@render motorSaid(chosen)}
         {:else if !motoring}
           {@render circle(chosen, 'right')}
         {/if}
