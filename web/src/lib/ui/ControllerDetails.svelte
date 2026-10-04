@@ -16,7 +16,6 @@
   import MotionTab from './details/MotionTab.svelte';
   import SticksTab from './details/SticksTab.svelte';
   import TimingTab from './details/TimingTab.svelte';
-  import { headingId } from './headings';
   import { nameOf } from './names';
   import type { Tab } from './screen/screen-state.svelte';
 
@@ -44,7 +43,8 @@
 
   const info = $derived(controller.info);
   const name = $derived(nameOf(controller, controllers));
-  const heading = $derived(headingId(info.id));
+  /** The heading's id, which the controls that act on the whole pad are described by. */
+  const heading = $props.id();
   // With several sources, one pad has a reading from each, under the same name: the name its
   // controls are announced by says which source this is.
   const label = $derived(
@@ -53,10 +53,7 @@
 </script>
 
 <article class="controller">
-  <!-- Headings take focus from script only, when the control a keyboard user was on goes away. -->
-  <h2 id={heading} class="visually-hidden" tabindex="-1" aria-label={several ? label : undefined}>
-    {name}
-  </h2>
+  <h2 id={heading} class="visually-hidden" aria-label={several ? label : undefined}>{name}</h2>
   {#if tab === 'controller'}
     <ControllerTab {controller} {labels} name={label} {heading} />
   {:else if tab === 'timing'}

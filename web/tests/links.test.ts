@@ -323,7 +323,7 @@ async function watchTap(page: Page, pads: string[]): Promise<Seen[]> {
         home:
           document.querySelector('#stage [data-control="guide"]')?.classList.contains('pressed') ===
           true,
-        heading: document.querySelector('article.controller h2')?.id
+        heading: document.querySelector('#stage [data-pad-name] .name')?.id
       });
     const observer = new MutationObserver(look);
     observer.observe(document.body, { subtree: true, childList: true, attributes: true });

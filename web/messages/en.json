@@ -46,7 +46,6 @@
   "tab_sticks": "Sticks",
   "tab_motion": "Motion",
   "tab_debug": "Debug",
-  "pad_model_unknown": "This source doesn't say which model",
   "pad_recording": "Recording",
   "pad_presents_as": "Presents as {name}",
   "tile_buttons": "Buttons",

@@ -2445,12 +2445,14 @@ screen readers, so the bar stays small beside the pad's name.
   WebHID, the prompt also says that a pad the browser does not list can be added through it,
   with "+" (see Top bar).
 - **The chosen pad's name heads the stage:** its model's once recognising it names one (see Model
-  matching), or the name it reports, and under it its connection and ids, marked when it plays
-  from a recording, what a copied id presents it as, and "Which pad is this?" where the model is not
-  settled. The name opens the pad's Controller tab, at what the pad is. Its tools (see Pad tools)
-  are at the heading's end at every width: they are small, and the name gives way to them, its line
-  under it wrapping. In All, each drawing has a heading of its own, its number and its name, which
-  chooses that pad and brings the details panel back, and the stage has none.
+  matching), or the name it reports, and under it only what warns of something: what a copied id
+  presents it as, and that it plays from a recording. Nothing else is said twice: its connection
+  shows on its drawing with its battery, and in What it is with its ids and "Which pad is this?".
+  The name opens the pad's Controller tab, at what the pad is, and takes focus when the control a
+  keyboard user was on goes away, as a pad's switch to its other reading does. Its tools (see Pad
+  tools) are at the heading's end at every width: they are small, and the name gives way to them,
+  its line under it wrapping. In All, each drawing has a heading of its own, its number and its
+  name, which chooses that pad and brings the details panel back, and the stage has none.
 - **The drawing** (see Controller drawings), as large as the stage allows, with a **stick
   circle** for each stick of a pad with sticks: on each side of the drawing, or in a row under it,
   each centred under its half with its readouts beside it and the drawing standing on the row,
