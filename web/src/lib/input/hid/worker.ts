@@ -49,7 +49,8 @@ scope.onmessage = ({ data: message }) => {
     }
     case 'rumble':
     case 'lights':
-    case 'triggers': {
+    case 'triggers':
+    case 'tone': {
       const answer = (ok: boolean) =>
         scope.postMessage({ kind: 'wrote', req: message.req, ok }, []);
       if (!reader) return answer(false);
@@ -61,6 +62,12 @@ scope.onmessage = ({ data: message }) => {
       const stopping = reader?.stop();
       reader = undefined;
       return void Promise.resolve(stopping).then(() => scope.close());
+    }
+    default: {
+      // Every message the page sends is answered above: one added to PageMessage and left out
+      // here does not compile, so a write never goes unanswered.
+      const unanswered: never = message;
+      return unanswered;
     }
   }
 };
