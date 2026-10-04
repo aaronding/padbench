@@ -5,7 +5,7 @@ import { fromHex } from '../hex';
 import { decoderFor, decoderOf } from './decoders';
 import { formatOf, type ReportFormat } from './formats';
 import { SWITCH_PRO_MODEL } from './switchpro';
-import { DEFAULT_RANGE } from './switchpro-handshake';
+import { DEFAULT_RANGE } from './switchpro-link';
 
 // Reports built from the Switch Pro Controller's layout in shared/fixtures/hid/switch-pro-input.json,
 // which the engine's tests read too (engine/Engine.Tests/SwitchProTests.cs). No genuine pad has
@@ -97,7 +97,7 @@ describe('the Switch Pro Controller', () => {
     expect(normalizeAxis(usb.axes[4], 1)).toBe(1);
   });
 
-  it('declares its sticks by the calibration its handshake read', () => {
+  it('declares its sticks by the calibration its link read, and keeps its link', () => {
     const calibrated = SWITCH_PRO_MODEL.calibrate!([
       { min: 510, center: 1980, max: 3540 },
       { min: 575, center: 2105, max: 3595 },
@@ -111,7 +111,8 @@ describe('the Switch Pro Controller', () => {
       [510, 2010, 3530],
       [470, 1950, 3510]
     ]);
-    expect(calibrated.handshake).toBeDefined();
+    expect(calibrated.link).toBeDefined();
+    expect(calibrated.playerLights).toEqual({ count: 4 });
   });
 
   it('takes its bus from the descriptor: the simple report only over Bluetooth', () => {

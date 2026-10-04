@@ -109,12 +109,13 @@ half, which the generator rounds to the even neighbour in single-precision float
 
 ## The Switch Pro Controller
 
-No genuine Switch Pro Controller has been captured, so two files beside the folders check its
-decoder and its handshake meanwhile, built from Linux's hid-nintendo, SDL's Switch driver,
-Chromium's `nintendo_controller.cc` and dekuNukem's Nintendo_Switch_Reverse_Engineering notes, the
-calibrations in them made up in the layouts those give. The website's tests
-(`web/src/lib/input/hid/switchpro.test.ts` and `switchpro-handshake.test.ts`) and the engine's
-(`engine/Engine.Tests/SwitchProTests.cs` and `SwitchProHandshakeTests.cs`) read both in place.
+No genuine Switch Pro Controller has been captured, so three files beside the folders check its
+decoder, its handshake and what its link writes after meanwhile, built from Linux's hid-nintendo,
+SDL's Switch driver, Chromium's `nintendo_controller.cc` and dekuNukem's
+Nintendo_Switch_Reverse_Engineering notes, the calibrations and colours in them made up in the
+layouts those give. The website's tests (`web/src/lib/input/hid/switchpro.test.ts` and
+`switchpro-link.test.ts`) and the engine's (`engine/Engine.Tests/SwitchProTests.cs` and
+`SwitchProLinkTests.cs`) read all three in place.
 
 `switch-pro-input.json` holds input reports, each its `bus`, its report `id` and its `data` in
 hexadecimal from the first byte after the id, as a capture's are, with what a decoder must read of
@@ -127,10 +128,22 @@ Windows pads a Bluetooth one, to 361 bytes, is among them.
 too, the USB commands (`usb`) and the `subcommands` it answers and those it `refuses`, its `memory`
 by address in hexadecimal, read as 0xFF where none is given, when it sends its `full` report (from
 a time in microseconds, once the report mode is set, `mode`, or `never`), the length its replies to
-reads say where it says another (`readLength`), and the reports another program's handshake has it
-send (`others`), each at its time. A played pad answers a write 8 ms after it, and sends its full
-report every 8 ms; each reply starts with nothing held and both sticks at 2048. The handshake
+reads say where it says another (`readLength`), the reports another program's handshake has it
+send (`others`), each at its time, and the byte it answers a read of its player lights with
+(`players`), which setting them sets. A played pad answers a write 8 ms after it, and sends its
+full report every 8 ms; each reply starts with nothing held and both sticks at 2048. The handshake
 starts at 0, and must make its first write at `firstWriteUs`, write the `writes`, each its id and
 bytes in hexadecimal with the zeros after its last byte left out, and read each stick axis's
-`sticks` (its minimum, centre and maximum, leftx, lefty, rightx, righty) and the `motion`
-calibration's scales, in the row's order, or `null` where it takes none.
+`sticks` (its minimum, centre and maximum, leftx, lefty, rightx, righty), the `motion`
+calibration's scales, in the row's order, the `colours` it stores, and what its `playerLights`
+show, each `null` where it takes none.
+
+`switch-pro-output.json` holds HD rumble's `encodings`, an actuator's two bands, each a frequency
+in hertz and an amplitude in Linux's units, and the four bytes they take; Vibrate's `motors`, a
+level from 0 to 255 and its bytes; and the motor test's `tones`, a frequency and an amplitude in
+thousandths of the most, and its bytes, all from Linux's own lookup in hid-nintendo, not from
+padbench's code. Its `plays` start where the first case of `switch-pro-handshake.json` ends, its
+pad played on: the `asks` of the link, each at a time (Vibrate's motors, a tone on a side, the
+player lights, the Home ring, or putting back what was set), what `others` set on the pad, its
+player lights, every report the link must write until `until`, each with its time, and what the
+pad's `playerLights` then show.

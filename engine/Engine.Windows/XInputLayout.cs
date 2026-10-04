@@ -85,10 +85,12 @@ public static class XInputLayout
                 ButtonChanges = new SampledButtonChanges { IntervalUs = intervalUs },
                 ReportRate = ReportRate.StateChanges,
 
-                // XInput pads have no touch or motion, and the engine reads no battery through it.
+                // XInput pads have no touch or motion, and the engine reads no battery or player
+                // lights through it.
                 Touch = ExtraSupport.None,
                 Motion = ExtraSupport.None,
                 Battery = ExtraSupport.None,
+                PlayerLights = ExtraSupport.None,
 
                 // Every pad XInput reads takes XInputSetState, which sets its two motors, and
                 // nothing more: an Xbox pad's guide light is Windows'.
@@ -96,6 +98,8 @@ public static class XInputLayout
                 Light = WriteSupport.None,
                 Players = WriteSupport.None,
                 Triggers = WriteSupport.None,
+                Home = WriteSupport.None,
+                Tones = WriteSupport.None,
             },
         };
 

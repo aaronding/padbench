@@ -251,5 +251,55 @@
     "answer": "ack",
     "req": 1,
     "code": "invalid_command"
+  },
+  "tone-hz-too-low.jsonl": {
+    "answer": "ack",
+    "req": 1,
+    "code": "invalid_command"
+  },
+  "tone-hz-too-high.jsonl": {
+    "answer": "ack",
+    "req": 1,
+    "code": "invalid_command"
+  },
+  "tone-hz-fraction.jsonl": {
+    "answer": "ack",
+    "req": 1,
+    "code": "invalid_command"
+  },
+  "tone-amplitude-too-big.jsonl": {
+    "answer": "ack",
+    "req": 1,
+    "code": "invalid_command"
+  },
+  "tone-unknown-side.jsonl": {
+    "answer": "ack",
+    "req": 1,
+    "code": "invalid_command"
+  },
+  "tone-without-duration.jsonl": {
+    "answer": "ack",
+    "req": 1,
+    "code": "invalid_command"
+  },
+  "tone-duration-too-long.jsonl": {
+    "answer": "ack",
+    "req": 1,
+    "code": "invalid_command"
+  },
+  "light-home-too-big.jsonl": {
+    "answer": "ack",
+    "req": 1,
+    "code": "invalid_command"
+  },
+  "light-flashing-without-players.jsonl": {
+    "answer": "ack",
+    "req": 1,
+    "code": "invalid_command"
+  },
+  "light-flashing-shares-a-light.jsonl": {
+    "answer": "ack",
+    "req": 1,
+    "code": "invalid_command"
   }
 }

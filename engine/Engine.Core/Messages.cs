@@ -219,6 +219,18 @@ public sealed record Capabilities
     public WriteSupport? Players { get; init; }
 
     public WriteSupport? Triggers { get; init; }
+
+    /// <summary>Whether the engine can set a Switch Pro Controller's Home ring, and play tones on
+    /// its actuators for the motor test. The engine says them for every device; absent reads as
+    /// <c>none</c>, as from an engine older than protocol 0.9.</summary>
+    public WriteSupport? Home { get; init; }
+
+    public WriteSupport? Tones { get; init; }
+
+    /// <summary>Whether the engine reads what the pad's player lights show, as a Switch Pro
+    /// Controller says when asked. The engine says it for every device; absent reads as
+    /// <c>none</c>, as from an engine older than protocol 0.9.</summary>
+    public ExtraSupport? PlayerLights { get; init; }
 }
 
 /// <summary>A touch surface: up to <c>contacts</c> fingers at once, each at a raw x from 0 to
@@ -283,6 +295,45 @@ public sealed record BatteryReading
     public required BatteryStatus Status { get; init; }
 }
 
+/// <summary>The colours a pad stores of itself, as a Switch Pro Controller does: its body's and
+/// its buttons', and its grips', the left's then the right's, where it stores those too, each as
+/// red, green and blue from 0 to 255.</summary>
+public sealed record PadColours
+{
+    public required int[] Body { get; init; }
+
+    public required int[] Buttons { get; init; }
+
+    public int[][]? Grips { get; init; }
+}
+
+/// <summary>Player lights the engine reads, as a Switch Pro Controller's: how many the pad
+/// has.</summary>
+public sealed record PlayerLightsInfo
+{
+    public required int Count { get; init; }
+}
+
+/// <summary>What a pad's player lights show: those lit and those flashing, a bit each from player
+/// 1's, each below 2 to the power of the declared count, and never both for one, since a light
+/// both lit and flashing shows lit.</summary>
+public sealed record PlayerLightsState
+{
+    public required int Lit { get; init; }
+
+    public required int Flashing { get; init; }
+}
+
+/// <summary>What a pad's player lights show from <c>t</c>, in a batch when it changed.</summary>
+public sealed record PlayerLightsReading
+{
+    public required long T { get; init; }
+
+    public required int Lit { get; init; }
+
+    public required int Flashing { get; init; }
+}
+
 /// <summary>
 /// What a HID device reports of its report descriptor: its product name, and each top-level
 /// collection's usage page and usage with the input reports it declares, each as
@@ -318,7 +369,7 @@ public sealed record WireReport
 
 /// <summary>A device's held buttons, by index, and every axis's raw value, in declared order;
 /// and, from a device that declares them, its latest touch and motion values without their time,
-/// and its battery's reading.</summary>
+/// its battery's reading, and what its player lights show, once the pad has said.</summary>
 public sealed record DeviceState
 {
     public required int[] Held { get; init; }
@@ -330,6 +381,8 @@ public sealed record DeviceState
     public long[]? Motion { get; init; }
 
     public BatteryState? Battery { get; init; }
+
+    public PlayerLightsState? PlayerLights { get; init; }
 }
 
 /// <summary>Every line the engine writes. The <c>type</c> member names the record.</summary>
@@ -392,13 +445,18 @@ public sealed record DeviceMessage : EngineMessage
 
     public required AxisInfo[] Axes { get; init; }
 
-    /// <summary>Its touch surface, motion sensors and battery, each declared exactly when
-    /// <c>caps</c> says the engine reads it.</summary>
+    /// <summary>Its touch surface, motion sensors, battery and player lights, each declared exactly
+    /// when <c>caps</c> says the engine reads it.</summary>
     public TouchInfo? Touch { get; init; }
 
     public MotionInfo? Motion { get; init; }
 
     public BatteryInfo? Battery { get; init; }
+
+    public PlayerLightsInfo? PlayerLights { get; init; }
+
+    /// <summary>The colours it stores of itself, where it does and the engine read them.</summary>
+    public PadColours? Colours { get; init; }
 
     public required Capabilities Caps { get; init; }
 
@@ -418,9 +476,9 @@ public sealed record DeviceMessage : EngineMessage
 /// <summary>One device's input since its last batch. <c>b</c> rows are <c>[t, index, value]</c>,
 /// <c>a</c> rows are <c>[t, ...values]</c>, and <c>n</c> is the number of the first change in
 /// <c>b</c>. <c>r</c>, from a HID device, holds the latest raw report of each report id since
-/// the last batch. <c>c</c> and <c>m</c> hold touch and motion rows, <c>[t, ...values]</c>, and
-/// <c>p</c> the battery's reading when it changed, each only when there is something to
-/// carry.</summary>
+/// the last batch. <c>c</c> and <c>m</c> hold touch and motion rows, <c>[t, ...values]</c>,
+/// <c>p</c> the battery's reading when it changed, and <c>l</c> what the player lights show when
+/// the pad said something new, each only when there is something to carry.</summary>
 public sealed record BatchMessage : EngineMessage
 {
     public required long Id { get; init; }
@@ -438,6 +496,8 @@ public sealed record BatchMessage : EngineMessage
     public long[][]? M { get; init; }
 
     public BatteryReading? P { get; init; }
+
+    public PlayerLightsReading? L { get; init; }
 }
 
 /// <summary>A device's report rate, counted over the <c>windowUs</c> ending at <c>t</c>.</summary>

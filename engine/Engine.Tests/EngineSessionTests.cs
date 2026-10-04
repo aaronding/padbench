@@ -45,6 +45,42 @@ public sealed class EngineSessionTests
         "caps":{"buttonChanges":{"kind":"sampled","intervalUs":1000},"reportRate":"state_changes"}
         """;
 
+    /// <summary>A pad that reads its four player lights and stores its colours, as a Switch Pro
+    /// Controller does, with one button and one axis.</summary>
+    private static readonly DeviceDescription Switch = new()
+    {
+        Vendor = 0x057e,
+        Product = 0x2009,
+        Bus = Bus.Usb,
+        Buttons = [new ButtonInfo { Id = "south" }],
+        Axes = [new AxisInfo { Id = "left_trigger", Raw = "[4].7", Min = 0, Max = 1, Center = 0, Inverted = false }],
+        PlayerLights = new PlayerLightsInfo { Count = 4 },
+        Colours = new PadColours { Body = [50, 50, 50], Buttons = [230, 230, 230], Grips = [[30, 30, 30], [40, 40, 40]] },
+        Caps = new Capabilities
+        {
+            ButtonChanges = new CompleteButtonChanges(),
+            ReportRate = ReportRate.Reports,
+            Players = WriteSupport.Write,
+            Home = WriteSupport.Write,
+            Tones = WriteSupport.Write,
+            PlayerLights = ExtraSupport.Read,
+        },
+    };
+
+    private const string SwitchColours =
+        """
+        "colours":{"body":[50,50,50],"buttons":[230,230,230],"grips":[[30,30,30],[40,40,40]]},
+        """;
+
+    private const string SwitchDeclaration =
+        $$"""
+        "vendor":1406,"product":8201,"bus":"usb",
+        "buttons":[{"id":"south"}],
+        "axes":[{"id":"left_trigger","raw":"[4].7","min":0,"max":1,"center":0,"inverted":false}],
+        "playerLights":{"count":4},{{SwitchColours}}
+        "caps":{"buttonChanges":{"kind":"complete"},"reportRate":"reports","players":"write","home":"write","tones":"write","playerLights":"read"}
+        """;
+
     [TestMethod]
     public void SendsOnlyAnswersAndLogsBeforeTheFirstAttach()
     {
@@ -79,7 +115,7 @@ public sealed class EngineSessionTests
         List<EngineMessage> sent = _output.Take();
         Assert.HasCount(5, sent);
         Json.AssertLine(
-            """{"type":"hello","req":42,"session":"5e55","protocol":"0.8","engine":"1.2.3","t":8000,"keyboard":false}""",
+            """{"type":"hello","req":42,"session":"5e55","protocol":"0.9","engine":"1.2.3","t":8000,"keyboard":false}""",
             sent[0]);
         Json.AssertLine(
             $$"""{"type":"device","id":1,"t":200,{{PadDeclaration}},"state":{"held":[0,2],"axes":[7,-7]},"n":1,"stream":"thinned"}""",
@@ -302,6 +338,74 @@ public sealed class EngineSessionTests
 
         Press(id, t: 500, 0);
         Json.AssertLine("""{"type":"batch","id":1,"n":0,"b":[[501,0,1]],"a":[[501,0,0]]}""", _output.Take().Single());
+    }
+
+    /// <summary>A pad whose player lights the engine reads declares them and the colours it
+    /// stores, and its state carries what its lights show once it has said, in the snapshot of
+    /// every attach.</summary>
+    [TestMethod]
+    public void TheDeviceLineAndTheSnapshotCarryColoursAndPlayerLights()
+    {
+        long id = _session.AddDevice(Switch, 100, [], [0], new ExtrasState { PlayerLights = new PlayerLightsState { Lit = 1, Flashing = 0 } });
+        long unread = _session.AddDevice(Switch with { Colours = null }, 150, [], [0]);
+        Attach(1, at: 200);
+        List<EngineMessage> snapshot = _output.Take();
+        Json.AssertLine(
+            $$$"""{"type":"device","id":{{{id}}},"t":100,{{{SwitchDeclaration}}},"state":{"held":[],"axes":[0],"playerLights":{"lit":1,"flashing":0}},"n":0,"stream":"thinned"}""",
+            snapshot[1]);
+        Json.AssertLine(
+            $$"""{"type":"device","id":{{unread}},"t":150,{{SwitchDeclaration.Replace(SwitchColours, string.Empty, StringComparison.Ordinal)}},"state":{"held":[],"axes":[0]},"n":0,"stream":"thinned"}""",
+            snapshot[2]);
+
+        _session.PlayerLights(id, 300, 3, 4);
+        _session.PlayerLights(unread, 310, 0, 15);
+        Attach(2, at: 400);
+        snapshot = _output.Take();
+        Assert.AreEqual(new PlayerLightsState { Lit = 3, Flashing = 4 }, Json.As<DeviceMessage>(snapshot[1]).State.PlayerLights);
+        Assert.AreEqual(new PlayerLightsState { Lit = 0, Flashing = 15 }, Json.As<DeviceMessage>(snapshot[2]).State.PlayerLights);
+    }
+
+    /// <summary>A batch carries what the player lights show as the latest reading since the batch
+    /// before, never a row of them, and nothing of them while detached.</summary>
+    [TestMethod]
+    public void ABatchCarriesOnlyThePlayerLightsLatestReading()
+    {
+        long id = _session.AddDevice(Switch, 0, [], [0]);
+        Attach(1, at: 0);
+        _ = _output.Take();
+
+        _session.PlayerLights(id, 100, 1, 0);
+        _session.PlayerLights(id, 200, 3, 4);
+        _clock.Now = EngineSession.BatchIntervalUs;
+        _session.Tick();
+        Json.AssertLine("""{"type":"batch","id":1,"n":0,"b":[],"a":[],"l":{"t":200,"lit":3,"flashing":4}}""", _output.Take().Single());
+
+        _clock.Now = 2 * EngineSession.BatchIntervalUs;
+        _session.Tick();
+        Assert.IsEmpty(_output.Take(), "nothing new to say");
+
+        Command("""{"type":"detach"}""", at: 40_000);
+        _session.PlayerLights(id, 40_100, 0, 0);
+        _clock.Now = 100_000;
+        _session.Tick();
+        Assert.IsEmpty(_output.Take());
+        Attach(2, at: 100_000);
+        Assert.AreEqual(new PlayerLightsState { Lit = 0, Flashing = 0 }, Json.As<DeviceMessage>(_output.Take()[1]).State.PlayerLights);
+    }
+
+    /// <summary>Player lights are only a declaring device's, and only those it has, none both lit
+    /// and flashing.</summary>
+    [TestMethod]
+    public void PlayerLightsAreOnlyThoseADeviceDeclares()
+    {
+        long pad = Add(t: 0);
+        long lights = _session.AddDevice(Switch, 0, [], [0]);
+        Assert.ThrowsExactly<ArgumentException>(() => _session.PlayerLights(pad, 10, 1, 0));
+        Assert.ThrowsExactly<ArgumentException>(() => _session.PlayerLights(lights, 10, 16, 0));
+        Assert.ThrowsExactly<ArgumentException>(() => _session.PlayerLights(lights, 10, 1, 1));
+        Assert.ThrowsExactly<ArgumentException>(() => _session.PlayerLights(lights, 10, -1, 0));
+        Assert.ThrowsExactly<ArgumentException>(
+            () => _session.AddDevice(Pad, 0, [], [0, 0], new ExtrasState { PlayerLights = new PlayerLightsState { Lit = 1, Flashing = 0 } }));
     }
 
     [TestMethod]

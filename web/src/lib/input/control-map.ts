@@ -267,6 +267,7 @@ interface Tracked {
   touch?: readonly number[];
   motion?: readonly number[];
   battery?: DeviceState['battery'];
+  playerLights?: DeviceState['playerLights'];
   /** The latest time anything from it carried. */
   t: Micros;
   /** The time of its latest declaration: what comes after is later. */
@@ -326,7 +327,7 @@ export class NamedControls implements InputSink {
 
   /** The device's state now, as the declaration made at its latest time gives it. */
   #state(device: Tracked): DeviceState {
-    const { naming, held, values, count, touch, motion, battery } = device;
+    const { naming, held, values, count, touch, motion, battery, playerLights } = device;
     device.stateT = device.t;
     const state: DeviceState = {
       t: device.t,
@@ -337,6 +338,7 @@ export class NamedControls implements InputSink {
     if (touch) state.touch = touch;
     if (motion) state.motion = motion;
     if (battery) state.battery = battery;
+    if (playerLights) state.playerLights = playerLights;
     if (!naming) return state;
     const named = nameState(naming, state);
     device.named = [...named.axes];
@@ -383,6 +385,7 @@ export class NamedControls implements InputSink {
     device.touch = state.touch;
     device.motion = state.motion;
     device.battery = state.battery;
+    device.playerLights = state.playerLights;
   }
 
   input(batch: InputBatch): void {
@@ -437,6 +440,10 @@ export class NamedControls implements InputSink {
     if (out.battery) {
       out.battery = { ...out.battery, t: later(out.battery.t) };
       device.battery = { level: out.battery.level, status: out.battery.status };
+    }
+    if (out.playerLights) {
+      out.playerLights = { ...out.playerLights, t: later(out.playerLights.t) };
+      device.playerLights = { lit: out.playerLights.lit, flashing: out.playerLights.flashing };
     }
     for (const report of out.reports ?? []) if (report.t > device.t) device.t = report.t;
     this.#sink.input(out);

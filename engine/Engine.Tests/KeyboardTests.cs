@@ -19,7 +19,7 @@ public sealed class KeyboardTests : IDisposable
     private const string Keyboard =
         """
         "bus":"unknown","keyboard":true,"stream":"thinned",
-        "caps":{"buttonChanges":{"kind":"complete"},"reportRate":"none","touch":"none","motion":"none","battery":"none","rumble":"none","light":"none","players":"none","triggers":"none"}
+        "caps":{"buttonChanges":{"kind":"complete"},"reportRate":"none","touch":"none","motion":"none","battery":"none","rumble":"none","light":"none","players":"none","triggers":"none","home":"none","tones":"none","playerLights":"none"}
         """;
 
     /// <summary>The keys and controls the commands use are exactly the engine's lists, so a key

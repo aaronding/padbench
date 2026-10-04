@@ -56,14 +56,14 @@ export function rumbleSupport(
 }
 
 /** Whether WebHID could rumble a pad the Gamepad API reads and cannot, as Chrome cannot a
- * DualSense on Windows. */
+ * DualSense on Windows: one whose output report it knows, or whose link writes its rumble. */
 export function webHidRumbles(
   info: DeviceInfo,
   controllers: Controllers,
   screen: Pick<Screen, 'recognise'>
 ): boolean {
   if (!webHidOffered(info, controllers, screen)) return false;
-  return decodersOf(info, screen).some((model) => model.output !== undefined);
+  return decodersOf(info, screen).some((model) => model.output !== undefined || !!model.link);
 }
 
 /** Why Vibrate is not offered for a pad, which its Controller tab says: the browser cannot rumble

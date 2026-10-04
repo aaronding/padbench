@@ -157,17 +157,31 @@ async function fakeWebHid(page: Page): Promise<void> {
         this.sent.push([id, Array.from(data)]);
         if (this.productName === 'Pro Controller') this.answer(id, data);
       }
-      /** Answers a Pro Controller's handshake as a genuine one does, a moment after each write:
-       * each USB command but no timeout in report 0x81, and each subcommand in report 0x21, a read
-       * of its memory with blank bytes. */
+      /** What a Pro Controller's player lights show, as the byte it answers their read with:
+       * the first lit, as Chrome's handshake leaves it. */
+      lights = 0x01;
+      /** Answers a Pro Controller as a genuine one does, a moment after each write: each USB
+       * command but no timeout in report 0x81, and each subcommand in report 0x21: a read of its
+       * memory with blank bytes but its colours, a black pad's with its grips'; its player
+       * lights, which setting them sets; and the rest taken. */
       answer(id: number, data: Uint8Array) {
         const head = [0, 0x91, 0, 0, 0, 0x00, 0x08, 0x80, 0x00, 0x08, 0x80, 0x0c];
+        const memory: Record<number, number[]> = {
+          0x6050: [50, 50, 50, 230, 230, 230, 30, 30, 30, 40, 40, 40],
+          0x601b: [2]
+        };
         let reply: [number, number[]] | undefined;
         if (id === 0x80 && data[0] !== 0x04) reply = [0x81, [data[0]]];
         else if (id === 0x01 && data[9] === 0x10) {
-          const read = [...data.subarray(10, 15), ...new Array<number>(data[14]).fill(0xff)];
-          reply = [0x21, [...head, 0x90, 0x10, ...read]];
-        } else if (id === 0x01) reply = [0x21, [...head, 0x80, data[9]]];
+          const address = data[10] | (data[11] << 8);
+          const bytes = memory[address] ?? new Array<number>(data[14]).fill(0xff);
+          reply = [0x21, [...head, 0x90, 0x10, ...data.subarray(10, 15), ...bytes]];
+        } else if (id === 0x01 && data[9] === 0x31) {
+          reply = [0x21, [...head, 0xb0, 0x31, this.lights]];
+        } else if (id === 0x01) {
+          if (data[9] === 0x30) this.lights = data[10];
+          reply = [0x21, [...head, 0x80, data[9]]];
+        }
         if (!reply) return;
         const [replyId, bytes] = reply;
         setTimeout(() => {
@@ -1928,7 +1942,8 @@ test('a Switch Pro Controller is shaken hands with, then read with its motion an
   await expect(status(page)).toHaveAttribute('data-webhid', 'live');
   await add(page).click();
   // Its handshake, before anything shows: the USB commands, then the reads of its memory, motion
-  // on and the full report, each answered.
+  // on and the full report, then vibration on, the reads of its colours and the read of its player
+  // lights, each answered.
   await expect
     .poll(async () =>
       (await hid.sent(PRO)).map(([id, data]) => [id, id === 0x80 ? data[0] : data[9]])
@@ -1943,7 +1958,11 @@ test('a Switch Pro Controller is shaken hands with, then read with its motion an
       [0x01, 0x10],
       [0x01, 0x10],
       [0x01, 0x40],
-      [0x01, 0x03]
+      [0x01, 0x03],
+      [0x01, 0x48],
+      [0x01, 0x10],
+      [0x01, 0x10],
+      [0x01, 0x31]
     ]);
   await hid.report(PRO, 0x30, pro());
   await tab(page, PRO, 'WebHID').click();
@@ -1958,8 +1977,17 @@ test('a Switch Pro Controller is shaken hands with, then read with its motion an
   await expect(page.locator('.stage .live-pad [data-control="right_trigger"]')).toHaveClass(
     /pressed/
   );
-  // Its rumble waits for Nintendo's stage: padbench cannot rumble it yet through WebHID.
-  await expect(card(page)).toContainText('PadBench cannot rumble this controller yet');
+  // Vibrate plays its left actuator through HD rumble, on both bands at 160 and 320 Hz, 0.8 of
+  // the most, the right at rest.
+  const before = (await hid.sent(PRO)).length;
+  await page.locator('.pad-tools [data-vibrate]').click();
+  await expect
+    .poll(async () =>
+      (await hid.sent(PRO))
+        .slice(before)
+        .some(([id, data]) => id === 0x10 && data.slice(1, 9).join() === '0,181,64,109,0,1,64,64')
+    )
+    .toBe(true);
 
   await openTab(page, 'Debug');
   const pad = card(page);

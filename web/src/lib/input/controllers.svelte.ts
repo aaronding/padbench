@@ -26,6 +26,7 @@ import type {
   InputSink,
   Micros,
   MotionInfo,
+  PlayerLightsState,
   RateMeasurement,
   RawReport,
   SourceKind,
@@ -151,6 +152,8 @@ export class Controller {
   touch: readonly number[] | undefined = $state.raw();
   motion: readonly number[] | undefined = $state.raw();
   battery: BatteryState | undefined = $state.raw();
+  /** What its player lights show, from a device that declares them, once the pad has said. */
+  playerLights: PlayerLightsState | undefined = $state.raw();
   /** The latest time the page was hidden, or out of focus where that stops the browser too, for
    * long enough to say so, while the browser stopped reporting this pad, until its notice is
    * dismissed (screen/Notices.svelte). */
@@ -235,11 +238,12 @@ export class Controller {
     this.#pushes(state.axes.map((v, i) => normalizeAxis(info.axes[i], v)));
   }
 
-  /** Takes the touch, motion and battery a device's state gives, or none. */
+  /** Takes the touch, motion, battery and player lights a device's state gives, or none. */
   #takeExtras(state: DeviceState): void {
     this.touch = state.touch;
     this.motion = state.motion;
     this.battery = state.battery;
+    this.playerLights = state.playerLights;
     const ranges = this.info.motion;
     if (ranges && state.motion) {
       const { gyro, accel } = motionUnits(state.motion, ranges.gyroRange, ranges.accelRange);
@@ -292,8 +296,8 @@ export class Controller {
     if (last) for (let i = 1; i < last.length; i++) this.axes[i - 1] = last[i];
   }
 
-  /** Takes a batch's touch and motion rows and battery reading: only the latest of each is
-   * kept, and the motion rows are counted. */
+  /** Takes a batch's touch and motion rows and its battery and player lights readings: only the
+   * latest of each is kept, and the motion rows are counted. */
   takeExtras(batch: InputBatch): void {
     const touch = batch.touch?.at(-1);
     if (touch) this.touch = touch.slice(1);
@@ -312,6 +316,8 @@ export class Controller {
       this.motion = motion[motion.length - 1].slice(1);
     }
     if (batch.battery) this.battery = { level: batch.battery.level, status: batch.battery.status };
+    const lights = batch.playerLights;
+    if (lights) this.playerLights = { lit: lights.lit, flashing: lights.flashing };
   }
 
   /** Writes the triggers that flipped at `t`, and only those, to the reactive state, and counts

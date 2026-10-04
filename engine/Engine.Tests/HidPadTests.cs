@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Engine.Core;
 using Engine.Core.Hid;
@@ -337,6 +338,112 @@ public sealed class HidPadTests
         Assert.IsGreaterThan(0, sent.OfType<RateMessage>().Single().Hz);
     }
 
+    /// <summary>A pad with a link declares what the link read, its colours and what its player
+    /// lights show, how many it has, and what the link can write, which is no light bar or
+    /// triggers.</summary>
+    [TestMethod]
+    public void APadWithALinkDeclaresWhatItReadAndWhatItCanWrite()
+    {
+        var link = new FakeLink
+        {
+            Colours = new PadColours { Body = [49, 49, 49], Buttons = [15, 15, 15] },
+            PlayerLights = new PlayerLightsState { Lit = 1, Flashing = 0 },
+        };
+        HidPad pad = Linked(link);
+        _clock.Now = 1000;
+        pad.Take(_session, _clock.Now, 0x30, SwitchProLinkTests.FullReport(Played.Still));
+        DeviceMessage device = _output.Take().OfType<DeviceMessage>().Single();
+        Assert.AreEqual("""{"body":[49,49,49],"buttons":[15,15,15]}""", JsonSerializer.Serialize(device.Colours!, ProtocolJson.Default.PadColours));
+        Assert.AreEqual(4, device.PlayerLights!.Count);
+        Assert.AreEqual(new PlayerLightsState { Lit = 1, Flashing = 0 }, device.State.PlayerLights);
+        Assert.AreEqual(ExtraSupport.Read, device.Caps.PlayerLights);
+        Assert.AreEqual(
+            "rumble Write players Write home Write tones Write light None triggers None",
+            $"rumble {device.Caps.Rumble} players {device.Caps.Players} home {device.Caps.Home} tones {device.Caps.Tones} light {device.Caps.Light} triggers {device.Caps.Triggers}");
+    }
+
+    /// <summary>A link that cannot rumble, as where the descriptor declares no report 0x10, leaves
+    /// the motors and the tones unwritable, and the lights it can set writable; and a pad whose
+    /// player lights have not answered has them declared, with nothing in its state.</summary>
+    [TestMethod]
+    public void WhatTheLinkCannotWriteTheCapsSayAndUnansweredLightsAreAbsentFromTheState()
+    {
+        var link = new FakeLink();
+        link.Writable.Remove(LinkWrites.Motors);
+        link.Writable.Remove(LinkWrites.Tones);
+        HidPad pad = Linked(link);
+        _clock.Now = 1000;
+        pad.Take(_session, _clock.Now, 0x30, SwitchProLinkTests.FullReport(Played.Still));
+        DeviceMessage device = _output.Take().OfType<DeviceMessage>().Single();
+        Assert.AreEqual(
+            "rumble None players Write home Write tones None",
+            $"rumble {device.Caps.Rumble} players {device.Caps.Players} home {device.Caps.Home} tones {device.Caps.Tones}");
+        Assert.IsNull(device.Colours);
+        Assert.AreEqual(4, device.PlayerLights!.Count);
+        Assert.IsNull(device.State.PlayerLights);
+    }
+
+    /// <summary>What the player lights show goes once each time the pad says something new: with
+    /// the reply that said it, passed on raw, or with a press, which goes out at once.</summary>
+    [TestMethod]
+    public void WhatThePlayerLightsShowIsSentOnceEachTimeThePadSaysItChanged()
+    {
+        var link = new FakeLink();
+        HidPad pad = Linked(link);
+        byte[] rest = SwitchProLinkTests.FullReport(Played.Still);
+        _clock.Now = 1000;
+        pad.Take(_session, _clock.Now, 0x30, rest);
+        _ = _output.Take();
+
+        // The reply to a read of its player lights, which the decoder does not read.
+        link.PlayerLights = new PlayerLightsState { Lit = 3, Flashing = 0 };
+        byte[] reply = new byte[63];
+        reply[12] = 0xb0;
+        reply[13] = 0x31;
+        reply[14] = 0x03;
+        _clock.Now = 2000;
+        pad.Take(_session, _clock.Now, 0x21, reply);
+        _clock.Now = 3000;
+        pad.Take(_session, _clock.Now, 0x30, rest);
+        link.PlayerLights = new PlayerLightsState { Lit = 3, Flashing = 0 };
+        _clock.Now = 4000;
+        pad.Take(_session, _clock.Now, 0x30, rest);
+        _clock.Now += EngineSession.BatchIntervalUs;
+        _session.Tick();
+        BatchMessage batch = _output.Take().OfType<BatchMessage>().Single();
+        Assert.AreEqual(new PlayerLightsReading { T = 2000, Lit = 3, Flashing = 0 }, batch.L);
+        Assert.IsTrue(batch.R!.Any(report => report.Id == 0x21));
+
+        // A press goes out at once, with what the same report's lights say.
+        link.PlayerLights = new PlayerLightsState { Lit = 0, Flashing = 15 };
+        byte[] pressed = (byte[])rest.Clone();
+        pressed[2] = 0x04;
+        _clock.Now += 1000;
+        pad.Take(_session, _clock.Now, 0x30, pressed);
+        batch = _output.Take().OfType<BatchMessage>().Single();
+        Assert.AreEqual(new PlayerLightsReading { T = _clock.Now, Lit = 0, Flashing = 15 }, batch.L);
+        Assert.HasCount(1, batch.B);
+    }
+
+    /// <summary>A pad without a link reads no player lights and stores no colours the engine reads,
+    /// and has no Home ring or tones to write.</summary>
+    [TestMethod]
+    public void APadWithoutALinkReadsNoPlayerLights()
+    {
+        JsonObject capture = Capture("054c-0ce6-usb/054c-0ce6-usb-2026-09-27.json");
+        HidPad pad = Open(capture);
+        Assert.IsNull(pad.Link);
+        _clock.Now = 1000;
+        pad.Take(_session, _clock.Now, 1, Convert.FromHexString(capture["steps"]![0]!["reports"]![0]!["data"]!.GetValue<string>()));
+        DeviceMessage device = _output.Take().OfType<DeviceMessage>().Single();
+        Assert.AreEqual(ExtraSupport.None, device.Caps.PlayerLights);
+        Assert.AreEqual(WriteSupport.None, device.Caps.Home);
+        Assert.AreEqual(WriteSupport.None, device.Caps.Tones);
+        Assert.IsNull(device.PlayerLights);
+        Assert.IsNull(device.Colours);
+        Assert.IsNull(device.State.PlayerLights);
+    }
+
     [TestMethod]
     public void NoRawReportGoesOutWhileDetached()
     {
@@ -348,5 +455,60 @@ public sealed class HidPadTests
         _clock.Now += EngineSession.BatchIntervalUs;
         _session.Tick();
         Assert.IsFalse(_output.Take().OfType<BatchMessage>().Any());
+    }
+
+    /// <summary>A Switch Pro Controller over USB whose link is <paramref name="link"/>.</summary>
+    private static HidPad Linked(FakeLink link) => new(
+        SwitchPro.Model with { Link = (_, _) => link },
+        "Pro Controller",
+        new HidDescription
+        {
+            ProductName = "Pro Controller",
+            Collections = [new HidTopLevel { UsagePage = 1, Usage = 4, InputReports = [[0x21, 63], [0x30, 63], [0x81, 63]] }],
+        });
+
+    /// <summary>A link whose handshake has ended, which read what the test gives it and can write
+    /// what <see cref="Writable"/> holds.</summary>
+    private sealed class FakeLink : IPadLink
+    {
+        public bool Done => true;
+
+        public IReadOnlyList<AxisRange>? Sticks => null;
+
+        public MotionCalibration? Motion => null;
+
+        public PadColours? Colours { get; init; }
+
+        public PlayerLightsState? PlayerLights { get; set; }
+
+        public HashSet<LinkWrites> Writable { get; } = [LinkWrites.Motors, LinkWrites.Players, LinkWrites.Home, LinkWrites.Tones];
+
+        public void Take(long t, byte id, ReadOnlySpan<byte> data)
+        {
+        }
+
+        public LinkStep Advance(long t) => default;
+
+        public bool Can(LinkWrites part) => Writable.Contains(part);
+
+        public void Rumble(int strong, int weak)
+        {
+        }
+
+        public void Tone(ToneSide side, int hz, int amplitude)
+        {
+        }
+
+        public void SetPlayerLights(int lit, int flashing)
+        {
+        }
+
+        public void SetHome(int brightness)
+        {
+        }
+
+        public void PutBack()
+        {
+        }
     }
 }

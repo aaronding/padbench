@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DeviceInfo, DeviceState, InputBatch, InputSink } from '../contract';
 import { FEATURE_SEED, INPUT_SEED, OUTPUT_SEED, sonyCrc } from './crc32';
+import { toHex } from '../hex';
 import { HidReader, declaredReports } from './reader';
 import type {
   HID,
@@ -216,6 +217,12 @@ const batches = () => of('input').map((call) => call[1] as InputBatch);
 
 /** Lets the reader's promises settle: getDevices, then each open. */
 const settle = () => vi.advanceTimersByTimeAsync(0);
+
+/** Moves the clock and the timers on by `ms`, in steps of `step`, so a timer that fires within it
+ * reads a clock no more than a step past its time. */
+async function waitInSteps(ms: number, step = 5) {
+  for (let waited = 0; waited < ms; waited += step) await wait(Math.min(step, ms - waited));
+}
 
 /** Moves the clock and the timers on by `ms`. */
 async function wait(ms: number) {
@@ -576,10 +583,13 @@ describe('HidReader', () => {
       touch: 'none',
       motion: 'none',
       battery: 'none',
+      playerLights: 'none',
       rumble: 'none',
       light: 'none',
       players: 'none',
-      triggers: 'none'
+      triggers: 'none',
+      home: 'none',
+      tones: 'none'
     });
     // What WebHID gave of the descriptor, its items with it, for the details and the capture.
     expect(info.hid?.collections[0].inputReports).toEqual([[0, 9]]);
@@ -696,14 +706,18 @@ describe('HidReader', () => {
       bytes.set([...HEAD, ...sample, ...sample, ...sample]);
       return bytes;
     };
-    /** Its factory calibration, as shared/fixtures/hid/switch-pro-handshake.json gives it. */
+    /** Its factory calibration and its colours, as shared/fixtures/hid/switch-pro-handshake.json
+     * gives them. */
     const MEMORY = new Map<number, string>([
       [0x603d, '18265dbc9783bea55fdae779dc855cf08561'],
-      [0x6020, 'e2ff32000a000040004000400c00f8ff05003b343b343b34']
+      [0x6020, 'e2ff32000a000040004000400c00f8ff05003b343b343b34'],
+      [0x6050, '323232e6e6e61e1e1e282828'],
+      [0x601b, '02']
     ]);
 
-    /** Has the pad answer its handshake at once, as a genuine one does, from MEMORY. */
-    function answers(pad: FakeDevice): void {
+    /** Has the pad answer what it is written at once, as a genuine one does, from MEMORY, its
+     * player lights first showing `lights`. */
+    function answers(pad: FakeDevice, lights = 0x01): void {
       const memory = new Map<number, number>();
       for (const [address, hex] of MEMORY) {
         hex.match(/../g)!.forEach((byte, i) => memory.set(address + i, parseInt(byte, 16)));
@@ -719,7 +733,10 @@ describe('HidReader', () => {
           if (data[0] !== 0x04) reply(0x81, [data[0]]);
           return;
         }
+        if (id !== 0x01) return;
         const subcommand = data[9];
+        if (subcommand === 0x30) lights = data[10];
+        if (subcommand === 0x31) return reply(0x21, [...HEAD, 0xb0, 0x31, lights]);
         if (subcommand !== 0x10) return reply(0x21, [...HEAD, 0x80, subcommand]);
         const address = data[10] | (data[11] << 8);
         const length = data[14];
@@ -727,6 +744,15 @@ describe('HidReader', () => {
         reply(0x21, [...HEAD, 0x90, 0x10, ...data.subarray(10, 15), ...bytes]);
       };
     }
+
+    /** What the pad was written from `from` on: each report's id, and for a subcommand its
+     * number, as hexadecimal. */
+    const sentSince = (pad: FakeDevice, from = 0) =>
+      pad.sent
+        .slice(from)
+        .map(([id, data]) =>
+          id === 0x01 ? `01 ${data[9].toString(16)}` : `${id.toString(16)} ${data[0]}`
+        );
 
     /** Opens the pad, and lets its handshake run to its end. */
     async function shaken(pad: FakeDevice): Promise<HidReader> {
@@ -740,20 +766,23 @@ describe('HidReader', () => {
       const pad = proUsb();
       answers(pad);
       await shaken(pad);
-      // The USB commands, then the four reads, motion on and the full report.
-      expect(
-        pad.sent.map(([id, data]) => (id === 0x80 ? `80 ${data[0]}` : `01 ${data[9]}`))
-      ).toEqual([
+      // The USB commands, then the four reads, motion on and the full report, then vibration on,
+      // the colours' two reads and the player lights' read.
+      expect(sentSince(pad)).toEqual([
         '80 2',
         '80 3',
         '80 2',
         '80 4',
-        '01 16',
-        '01 16',
-        '01 16',
-        '01 16',
-        '01 64',
-        '01 3'
+        '01 10',
+        '01 10',
+        '01 10',
+        '01 10',
+        '01 40',
+        '01 3',
+        '01 48',
+        '01 10',
+        '01 10',
+        '01 31'
       ]);
       expect(pad.sent.every(([, data]) => data.length === 63)).toBe(true);
       // Its replies counted nothing, and declared nothing.
@@ -766,9 +795,29 @@ describe('HidReader', () => {
         key: '057e:2009',
         name: 'Pro Controller',
         bus: 'usb',
-        capabilities: { motion: 'read', battery: 'read', touch: 'none', rumble: 'none' },
+        capabilities: {
+          motion: 'read',
+          battery: 'read',
+          touch: 'none',
+          playerLights: 'read',
+          rumble: 'write',
+          players: 'write',
+          home: 'write',
+          tones: 'write',
+          light: 'none',
+          triggers: 'none'
+        },
         motion: { raw: '[12]-[47]', gyroRange: 2294, accelRange: 8, calibrated: true },
-        battery: { raw: '[1]', max: 4 }
+        battery: { raw: '[1]', max: 4 },
+        playerLights: { count: 4 },
+        colours: {
+          body: [0x32, 0x32, 0x32],
+          buttons: [0xe6, 0xe6, 0xe6],
+          grips: [
+            [0x1e, 0x1e, 0x1e],
+            [0x28, 0x28, 0x28]
+          ]
+        }
       });
       // Its sticks declared by its factory calibration.
       const axes = info.axes as { id: string; min: number; center: number; max: number }[];
@@ -779,6 +828,7 @@ describe('HidReader', () => {
         ['righty', 470, 1950, 3510]
       ]);
       expect(state.battery).toEqual({ level: 4, status: 'charging' });
+      expect(state.playerLights).toEqual({ lit: 1, flashing: 0 });
       // 1 g on the sensors' z is 1 g up out of its face, the DualSense's y, calibrated.
       expect(state.motion?.[4]).toBe(Math.round(4096 * (16384 / (16384 - 10))));
     });
@@ -790,9 +840,99 @@ describe('HidReader', () => {
       pad.report(0x30, fullReport(), clock);
       const before = pad.sent.length;
       pad.report(0x30, fullReport(new Array<number>(12).fill(0)), clock + 8);
-      await settle();
+      // Thirty milliseconds after the handshake's last write.
+      await wait(30);
       expect(pad.sent.length).toBe(before + 1);
       expect(pad.sent[before][1].subarray(9, 11)).toEqual(new Uint8Array([0x40, 0x01]));
+    });
+
+    it('rumbles it through HD rumble, refreshed while it plays and stopped twice', async () => {
+      const pad = proUsb();
+      answers(pad);
+      const reader = await shaken(pad);
+      pad.report(0x30, fullReport(), clock);
+      const [[, info]] = of('connected') as [string, DeviceInfo][];
+      await wait(30);
+      const before = pad.sent.length;
+      const taken = reader.rumble(info.id, 0.8, 0, 500);
+      await settle();
+      await expect(taken).resolves.toBe(true);
+      // The left actuator at 0.8 on both bands, the right at rest, counted on from the handshake.
+      expect(toHex(new DataView(pad.sent[before][1].buffer, 0, 9))).toBe('0a00b5406d00014040');
+      expect(pad.sent[before][0]).toBe(0x10);
+      // Written again every 50 ms, then its rest twice, 50 ms apart.
+      await waitInSteps(600);
+      const after = pad.sent
+        .slice(before)
+        .map(([, data]) => toHex(new DataView(data.buffer, 1, 8)));
+      expect(after.filter((bytes) => bytes === '00b5406d00014040').length).toBe(10);
+      expect(after.slice(-2)).toEqual(['0001404000014040', '0001404000014040']);
+    });
+
+    it('plays a tone on one side, and stops it after its time', async () => {
+      const pad = proUsb();
+      answers(pad);
+      const reader = await shaken(pad);
+      pad.report(0x30, fullReport(), clock);
+      const [[, info]] = of('connected') as [string, DeviceInfo][];
+      await wait(30);
+      const before = pad.sent.length;
+      await expect(reader.tone(info.id, 'right', 1253, 500, 100)).resolves.toBe(true);
+      expect(toHex(new DataView(pad.sent[before][1].buffer, 1, 8))).toBe('00014040fc894040');
+      await waitInSteps(200);
+      expect(toHex(new DataView(pad.sent.at(-1)![1].buffer, 1, 8))).toBe('0001404000014040');
+    });
+
+    it('sets its player lights and its Home ring, and passes on what the pad then says', async () => {
+      const pad = proUsb();
+      answers(pad);
+      const reader = await shaken(pad);
+      pad.report(0x30, fullReport(), clock);
+      const [[, info]] = of('connected') as [string, DeviceInfo][];
+      await wait(30);
+      const before = pad.sent.length;
+      const taken = reader.setLights(info.id, { players: 0b0011, home: 8 });
+      await wait(30);
+      await wait(30);
+      await expect(taken).resolves.toBe(true);
+      expect(sentSince(pad, before)).toEqual(['01 30', '01 38', '01 31']);
+      expect(pad.sent[before][1][10]).toBe(0x03);
+      expect([...pad.sent[before + 1][1].subarray(10, 14)]).toEqual([0x01, 0x80, 0x80, 0x00]);
+      pad.report(0x30, fullReport(), clock);
+      await wait(16);
+      expect(batches().at(-1)?.playerLights).toEqual({
+        t: clock * 1000 - 16_000,
+        lit: 3,
+        flashing: 0
+      });
+    });
+
+    it('puts back what it set as it lets the pad go, and closes it after', async () => {
+      const pad = proUsb();
+      answers(pad, 0x02);
+      const reader = await shaken(pad);
+      pad.report(0x30, fullReport(), clock);
+      const [[, info]] = of('connected') as [string, DeviceInfo][];
+      await wait(30);
+      void reader.setLights(info.id, { players: 0b1000, home: 15 });
+      void reader.rumble(info.id, 0.5, 0.5, 5000);
+      await waitInSteps(200);
+      const before = pad.sent.length;
+      const stopped = reader.stop();
+      await waitInSteps(200);
+      await stopped;
+      // The rumble's rest, the player lights back as the pad said they were before, the Home ring
+      // out, and the read that follows the player lights.
+      expect(sentSince(pad, before)).toEqual([
+        `10 ${pad.sent[before][1][0]}`,
+        '01 30',
+        '01 38',
+        '01 31'
+      ]);
+      expect(toHex(new DataView(pad.sent[before][1].buffer, 1, 8))).toBe('0001404000014040');
+      expect(pad.sent[before + 1][1][10]).toBe(0x02);
+      expect([...pad.sent[before + 2][1].subarray(10, 14)]).toEqual([0x01, 0x00, 0x00, 0x00]);
+      expect(pad.opened).toBe(false);
     });
 
     it('declares one that answered nothing with no controls, once its handshake ends', async () => {

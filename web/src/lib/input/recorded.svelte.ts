@@ -223,6 +223,7 @@ export class RecordedSource implements InputSource {
         if (line.state.touch) state.touch = line.state.touch;
         if (line.state.motion) state.motion = line.state.motion;
         if (line.state.battery) state.battery = line.state.battery;
+        if (line.state.playerLights) state.playerLights = line.state.playerLights;
         if (known) sink.changed(info, state);
         else sink.connected(info, state);
         break;
@@ -258,6 +259,7 @@ export class RecordedSource implements InputSource {
           batch.motion = message.m;
         }
         if (message.p) batch.battery = { ...message.p, t: message.p.t + shift };
+        if (message.l) batch.playerLights = { ...message.l, t: message.l.t + shift };
         sink.input(batch);
         break;
       }
@@ -315,7 +317,9 @@ export class RecordedSource implements InputSource {
         rumble: 'none',
         light: 'none',
         players: 'none',
-        triggers: 'none'
+        triggers: 'none',
+        home: 'none',
+        tones: 'none'
       },
       recording: this.playback?.name ?? ''
     };
@@ -327,6 +331,8 @@ export class RecordedSource implements InputSource {
     if (line.touch) info.touch = line.touch;
     if (line.motion) info.motion = line.motion;
     if (line.battery) info.battery = line.battery;
+    if (line.playerLights) info.playerLights = line.playerLights;
+    if (line.colours) info.colours = line.colours;
     if (line.hid) info.hid = line.hid;
     if (line.keyboard) info.keyboard = true;
     if (line.reported) info.reported = line.reported;
@@ -352,7 +358,8 @@ function timeOf(message: EngineMessage): number | undefined {
         message.r?.at(-1)?.t,
         message.c?.at(-1)?.[0],
         message.m?.at(-1)?.[0],
-        message.p?.t
+        message.p?.t,
+        message.l?.t
       ].filter((t) => t !== undefined);
       return times.length > 0 ? Math.max(...times) : undefined;
     }

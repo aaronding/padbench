@@ -1,0 +1,487 @@
+{
+  "about": "What a Switch Pro Controller's link writes after its handshake (docs/plan.md, Nintendo's handshake): HD rumble's encodings, from Linux's own lookup in hid-nintendo, and the reports written, each at its time, after the handshake of the first pad of switch-pro-handshake.json.",
+  "encodings": [
+    {
+      "about": "Both bands at rest, 160 and 320 Hz at nothing: what every report carries while nothing plays.",
+      "bands": {
+        "low": 160,
+        "lowAmplitude": 0,
+        "high": 320,
+        "highAmplitude": 0
+      },
+      "bytes": "00014040"
+    },
+    {
+      "about": "Vibrate's strong motor at 0.8, 204 of 255, as Linux plays it: 802 rounds up to 808 on both bands.",
+      "bands": {
+        "low": 160,
+        "lowAmplitude": 802,
+        "high": 320,
+        "highAmplitude": 802
+      },
+      "bytes": "00b5406d"
+    },
+    {
+      "about": "The most, 1003, on both bands: the codes 0xC8 and 0x72, never past them.",
+      "bands": {
+        "low": 160,
+        "lowAmplitude": 1003,
+        "high": 320,
+        "highAmplitude": 1003
+      },
+      "bytes": "00c94072"
+    },
+    {
+      "about": "Past the most, which takes the most.",
+      "bands": {
+        "low": 160,
+        "lowAmplitude": 5000,
+        "high": 320,
+        "highAmplitude": 5000
+      },
+      "bytes": "00c94072"
+    },
+    {
+      "about": "The low band's lowest, 41 Hz, at its smallest step, 10: the amplitude's half step in the third byte's top bit.",
+      "bands": {
+        "low": 41,
+        "lowAmplitude": 10,
+        "high": 320,
+        "highAmplitude": 0
+      },
+      "bytes": "00018140"
+    },
+    {
+      "about": "The low band's highest, 626 Hz, at 500, which rounds up to 501.",
+      "bands": {
+        "low": 626,
+        "lowAmplitude": 500,
+        "high": 320,
+        "highAmplitude": 0
+      },
+      "bytes": "00017f62"
+    },
+    {
+      "about": "The high band's lowest, 82 Hz, and its highest, 1253 Hz, past which it takes 1253.",
+      "bands": {
+        "low": 160,
+        "lowAmplitude": 0,
+        "high": 82,
+        "highAmplitude": 1003
+      },
+      "bytes": "04c84040"
+    },
+    {
+      "about": "The high band at 1253 Hz, at 501.",
+      "bands": {
+        "low": 160,
+        "lowAmplitude": 0,
+        "high": 1253,
+        "highAmplitude": 501
+      },
+      "bytes": "fc894040"
+    },
+    {
+      "about": "The high band past its highest, at 2000 Hz, which takes 1253.",
+      "bands": {
+        "low": 160,
+        "lowAmplitude": 0,
+        "high": 2000,
+        "highAmplitude": 501
+      },
+      "bytes": "fc894040"
+    },
+    {
+      "about": "Frequencies between the table's steps round up: 151 Hz takes 153 on the low band, 321 Hz takes 327 on the high.",
+      "bands": {
+        "low": 151,
+        "lowAmplitude": 100,
+        "high": 321,
+        "highAmplitude": 100
+      },
+      "bytes": "041fbe47"
+    },
+    {
+      "about": "Chrome's own pair of frequencies, 141 Hz and 182 Hz, at 0.8.",
+      "bands": {
+        "low": 141,
+        "lowAmplitude": 800,
+        "high": 182,
+        "highAmplitude": 800
+      },
+      "bytes": "98b43a6d"
+    }
+  ],
+  "motors": [
+    {
+      "level": 0,
+      "bytes": "00014040"
+    },
+    {
+      "level": 1,
+      "bytes": "0003c040"
+    },
+    {
+      "level": 26,
+      "bytes": "001fc047"
+    },
+    {
+      "level": 128,
+      "bytes": "008bc062"
+    },
+    {
+      "level": 204,
+      "bytes": "00b5406d"
+    },
+    {
+      "level": 255,
+      "bytes": "00c94072"
+    }
+  ],
+  "tones": [
+    {
+      "hz": 41,
+      "amplitude": 1000,
+      "bytes": "00010172"
+    },
+    {
+      "hz": 160,
+      "amplitude": 800,
+      "bytes": "0001406d"
+    },
+    {
+      "hz": 313,
+      "amplitude": 10,
+      "bytes": "0001df40"
+    },
+    {
+      "hz": 320,
+      "amplitude": 1000,
+      "bytes": "00c94040"
+    },
+    {
+      "hz": 640,
+      "amplitude": 500,
+      "bytes": "80894040"
+    },
+    {
+      "hz": 1253,
+      "amplitude": 1000,
+      "bytes": "fcc94040"
+    },
+    {
+      "hz": 1300,
+      "amplitude": 999,
+      "bytes": "fcc94040"
+    }
+  ],
+  "plays": [
+    {
+      "about": "Vibrate's left motor at 0.8 for half a second, as the vibration test plays it: written at once, again every 50 ms while it plays, and its rest twice to stop it.",
+      "asks": [
+        {
+          "t": 1000000,
+          "rumble": [
+            204,
+            0
+          ]
+        },
+        {
+          "t": 1500000,
+          "rumble": [
+            0,
+            0
+          ]
+        }
+      ],
+      "until": 1700000,
+      "writes": [
+        [
+          1000000,
+          "100a00b5406d00014040"
+        ],
+        [
+          1050000,
+          "100b00b5406d00014040"
+        ],
+        [
+          1100000,
+          "100c00b5406d00014040"
+        ],
+        [
+          1150000,
+          "100d00b5406d00014040"
+        ],
+        [
+          1200000,
+          "100e00b5406d00014040"
+        ],
+        [
+          1250000,
+          "100f00b5406d00014040"
+        ],
+        [
+          1300000,
+          "100000b5406d00014040"
+        ],
+        [
+          1350000,
+          "100100b5406d00014040"
+        ],
+        [
+          1400000,
+          "100200b5406d00014040"
+        ],
+        [
+          1450000,
+          "100300b5406d00014040"
+        ],
+        [
+          1500000,
+          "10040001404000014040"
+        ],
+        [
+          1550000,
+          "10050001404000014040"
+        ]
+      ],
+      "playerLights": {
+        "lit": 0,
+        "flashing": 0
+      }
+    },
+    {
+      "about": "The motor test's tones: on the left on the low band, on the right on the high band, then on both, each the other side at rest, then stopped.",
+      "asks": [
+        {
+          "t": 1000000,
+          "tone": {
+            "side": "left",
+            "hz": 160,
+            "amplitude": 1000
+          }
+        },
+        {
+          "t": 1200000,
+          "tone": {
+            "side": "right",
+            "hz": 1253,
+            "amplitude": 500
+          }
+        },
+        {
+          "t": 1400000,
+          "tone": {
+            "side": "both",
+            "hz": 41,
+            "amplitude": 10
+          }
+        },
+        {
+          "t": 1600000,
+          "tone": {
+            "side": "both",
+            "hz": 41,
+            "amplitude": 0
+          }
+        }
+      ],
+      "until": 1800000,
+      "writes": [
+        [
+          1000000,
+          "100a0001407200014040"
+        ],
+        [
+          1050000,
+          "100b0001407200014040"
+        ],
+        [
+          1100000,
+          "100c0001407200014040"
+        ],
+        [
+          1150000,
+          "100d0001407200014040"
+        ],
+        [
+          1200000,
+          "100e00014040fc894040"
+        ],
+        [
+          1250000,
+          "100f00014040fc894040"
+        ],
+        [
+          1300000,
+          "100000014040fc894040"
+        ],
+        [
+          1350000,
+          "100100014040fc894040"
+        ],
+        [
+          1400000,
+          "10020001814000018140"
+        ],
+        [
+          1450000,
+          "10030001814000018140"
+        ],
+        [
+          1500000,
+          "10040001814000018140"
+        ],
+        [
+          1550000,
+          "10050001814000018140"
+        ],
+        [
+          1600000,
+          "10060001404000014040"
+        ],
+        [
+          1650000,
+          "10070001404000014040"
+        ]
+      ],
+      "playerLights": {
+        "lit": 0,
+        "flashing": 0
+      }
+    },
+    {
+      "about": "The player lights set and read back, the Home ring dimmed, then both put back: the player lights as the pad said they were before, and the Home ring out.",
+      "asks": [
+        {
+          "t": 1000000,
+          "players": {
+            "lit": 3,
+            "flashing": 0
+          }
+        },
+        {
+          "t": 1010000,
+          "home": 8
+        },
+        {
+          "t": 1200000,
+          "putBack": true
+        }
+      ],
+      "until": 1400000,
+      "writes": [
+        [
+          1000000,
+          "010a00014040000140403003"
+        ],
+        [
+          1030000,
+          "010b000140400001404038018080"
+        ],
+        [
+          1060000,
+          "010c000140400001404031"
+        ],
+        [
+          1200000,
+          "010d000140400001404030"
+        ],
+        [
+          1230000,
+          "010e00014040000140403801"
+        ],
+        [
+          1260000,
+          "010f000140400001404031"
+        ]
+      ],
+      "playerLights": {
+        "lit": 0,
+        "flashing": 0
+      }
+    },
+    {
+      "about": "A rumble going on rides in the player lights' reports, so setting them mid-rumble does not stop it.",
+      "asks": [
+        {
+          "t": 1000000,
+          "rumble": [
+            255,
+            128
+          ]
+        },
+        {
+          "t": 1020000,
+          "players": {
+            "lit": 1,
+            "flashing": 8
+          }
+        },
+        {
+          "t": 1200000,
+          "rumble": [
+            0,
+            0
+          ]
+        }
+      ],
+      "until": 1400000,
+      "writes": [
+        [
+          1000000,
+          "100a00c94072008bc062"
+        ],
+        [
+          1030000,
+          "010b00c94072008bc0623081"
+        ],
+        [
+          1060000,
+          "010c00c94072008bc06231"
+        ],
+        [
+          1110000,
+          "100d00c94072008bc062"
+        ],
+        [
+          1160000,
+          "100e00c94072008bc062"
+        ],
+        [
+          1200000,
+          "100f0001404000014040"
+        ],
+        [
+          1250000,
+          "10000001404000014040"
+        ]
+      ],
+      "playerLights": {
+        "lit": 1,
+        "flashing": 8
+      }
+    },
+    {
+      "about": "Another program sets the player lights, as Chrome's handshake does: they are read again.",
+      "asks": [],
+      "others": [
+        {
+          "t": 1000000,
+          "lights": 1
+        }
+      ],
+      "until": 1200000,
+      "writes": [
+        [
+          1000000,
+          "010a000140400001404031"
+        ]
+      ],
+      "playerLights": {
+        "lit": 1,
+        "flashing": 0
+      }
+    }
+  ]
+}

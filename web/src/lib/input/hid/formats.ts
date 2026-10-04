@@ -20,6 +20,9 @@ import type {
   ButtonInfo,
   Bus,
   MotionInfo,
+  PadColours,
+  PlayerLightsInfo,
+  PlayerLightsState,
   TouchInfo
 } from '../contract';
 import type { Calibration, CalibrationReport } from './calibration';
@@ -193,13 +196,15 @@ export interface PadModel {
    * before it writes an output report that sets nothing (reader.ts, `enhance`). */
   readonly switchReads?: readonly number[];
   /** For a model that sends its full report only once a host has shaken hands with it, as the
-   * Switch Pro Controller does: the handshake for a pad on `bus`, whose descriptor declares
-   * `outputs`, each output report's length after its id, which the reader runs as it opens the
-   * pad (reader.ts). */
-  handshake?(bus: Bus, outputs: ReadonlyMap<number, number>): Handshake;
-  /** The model with its sticks declared by a pad's own calibration, which its handshake read:
-   * each stick axis's range, in the order the model declares them. */
+   * Switch Pro Controller does: the link for a pad on `bus`, whose descriptor declares `outputs`,
+   * each output report's length after its id, which shakes hands with it as the reader opens it
+   * and paces every write after (reader.ts). */
+  link?(bus: Bus, outputs: ReadonlyMap<number, number>): PadLink;
+  /** The model with its sticks declared by a pad's own calibration, which its link read: each
+   * stick axis's range, in the order the model declares them. */
   calibrate?(sticks: readonly AxisRange[]): PadModel;
+  /** For a model whose link reads what its player lights show: how many it has. */
+  readonly playerLights?: PlayerLightsInfo;
 }
 
 /** A stick axis's calibration: its raw value at rest, and at its two ends. */
@@ -215,25 +220,57 @@ export interface OutputWrite {
   readonly data: Uint8Array<ArrayBuffer>;
 }
 
+/** What a write of a link's carries out of what was asked of it, where it carries anything: the
+ * actuators' rumble or tone, the player lights or the Home ring. */
+export type LinkPart = 'actuators' | 'players' | 'home';
+
+/** A report a link writes, and what of what was asked it carries out. */
+export interface LinkWrite extends OutputWrite {
+  readonly carries?: LinkPart;
+}
+
+/** What a pad's link can set, as the source's capabilities name it. */
+export type LinkWrites = 'motors' | 'players' | 'home' | 'tones';
+
+/** Which actuators a tone plays on. */
+export type ToneSide = 'left' | 'right' | 'both';
+
 /**
- * A handshake with a pad, as a step machine its reader drives, so WebHID and the engine take the
- * same steps (switchpro-handshake.ts). The reader gives it every input report while it runs, and
- * asks it what to do: write a report, then ask again, or wait until a time and ask again.
+ * A pad's link, as a step machine its reader drives, so WebHID and the engine take the same steps
+ * (switchpro-link.ts): first the handshake, then what is asked of it, paced. The reader gives it
+ * every input report, and asks it what to do: write a report, then ask again, or wait until a
+ * time and ask again, unless a report comes first.
  */
-export interface Handshake {
+export interface PadLink {
   /** Takes an input report the pad sent at `t`, in microseconds of page time. */
   take(t: number, id: number, data: DataView): void;
-  /** What to do at `t`: a report to write now, after which the reader asks again at once, or
-   * the time to ask again by, unless a report comes first. Nothing once it is done. */
-  advance(t: number): { write?: OutputWrite; wake?: number };
+  /** What to do at `t`: a report to write now, after which the reader asks again at once, or the
+   * time to ask again by. Nothing while nothing is owed. */
+  advance(t: number): { write?: LinkWrite; wake?: number };
+  /** Whether the handshake has ended. */
   readonly done: boolean;
   /** Once done: each stick axis's range, as the pad's own calibration gives it or failing that
-   * as a stick without one is taken, and its motion sensors' calibration, where it is sound. */
+   * as a stick without one is taken; its motion sensors' calibration, where it is sound; and the
+   * colours it stores, where it stores them. */
   readonly sticks?: readonly AxisRange[];
   readonly motion?: Calibration;
-  /** Once done, a report the pad sent at `t` that asks for a write, as motion turned off again
-   * does, and the report to write. */
-  watch(t: number, id: number, data: DataView): OutputWrite | undefined;
+  readonly colours?: PadColours;
+  /** What its player lights show, as the pad last said, once it has: a new object each time. */
+  readonly playerLights?: PlayerLightsState;
+  /** Whether it can set `part` on this pad. */
+  can(part: LinkWrites): boolean;
+  /** Asks for Vibrate's motors, each from 0 to 255; 0 and 0 stop them. */
+  rumble(strong: number, weak: number): void;
+  /** Asks for a tone at `hz` and `amplitude` thousandths of the most on `side`, the other at
+   * rest; an amplitude of 0 stops it. */
+  tone(side: ToneSide, hz: number, amplitude: number): void;
+  /** Asks for the player lights lit and flashing, a bit each from player 1's. */
+  setPlayerLights(lit: number, flashing: number): void;
+  /** Asks for the Home ring at a brightness from 0, out, to 15. */
+  setHome(brightness: number): void;
+  /** Asks to put back what was asked: the actuators at rest, the player lights as the pad said
+   * they were before they were first set, and the Home ring out. */
+  putBack(): void;
 }
 
 /** Whether two formats declare the very same controls, as a generic pad's report ids do, each

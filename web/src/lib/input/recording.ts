@@ -277,6 +277,8 @@ export class RecordingWriter {
     if (info.touch) line.touch = info.touch;
     if (info.motion) line.motion = info.motion;
     if (info.battery) line.battery = info.battery;
+    if (info.playerLights) line.playerLights = info.playerLights;
+    if (info.colours) line.colours = info.colours;
     line.caps = info.capabilities;
     const recorded: Record<string, unknown> = {
       held: [...state.held],
@@ -285,6 +287,7 @@ export class RecordingWriter {
     if (info.touch && state.touch) recorded.touch = [...state.touch];
     if (info.motion && state.motion) recorded.motion = [...state.motion];
     if (info.battery && state.battery) recorded.battery = { ...state.battery };
+    if (info.playerLights && state.playerLights) recorded.playerLights = { ...state.playerLights };
     line.state = recorded;
     line.n = state.changeCount;
     // A browser source thins nothing: every row it read is in its stream.
@@ -326,6 +329,10 @@ export class RecordingWriter {
       const { t, level, status } = batch.battery;
       line.p = { t: this.#time(t, after), level, status };
     }
+    if (batch.playerLights) {
+      const { t, lit, flashing } = batch.playerLights;
+      line.l = { t: this.#time(t, after), lit, flashing };
+    }
     this.#write(line);
   }
 }
@@ -355,6 +362,8 @@ function declarationOf(info: DeviceInfo, scale: number | undefined): string {
     touch,
     motion,
     battery,
+    playerLights,
+    colours,
     hid,
     keyboard,
     reported
@@ -369,6 +378,8 @@ function declarationOf(info: DeviceInfo, scale: number | undefined): string {
     touch,
     motion,
     battery,
+    playerLights,
+    colours,
     hid,
     keyboard,
     reported,
@@ -431,6 +442,10 @@ export function splitByReport(batch: InputBatch): InputBatch[] {
     if (motion.length > 0) part.motion = motion;
     if (batch.battery && batch.battery.t <= until && !parts.some((p) => p.battery)) {
       part.battery = batch.battery;
+    }
+    const lights = batch.playerLights;
+    if (lights && lights.t <= until && !parts.some((p) => p.playerLights)) {
+      part.playerLights = lights;
     }
     firstChange += part.buttons.length;
     parts.push(part);

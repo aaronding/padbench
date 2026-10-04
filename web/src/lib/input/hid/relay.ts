@@ -13,6 +13,7 @@ import type {
   RateMeasurement,
   SourceStatus
 } from '../contract';
+import type { ToneSide } from './formats';
 import type { HidReader, SwitchResult } from './reader';
 
 /** From the worker to the page: a sink call, that its workers have no WebHID, whether the pad
@@ -52,11 +53,24 @@ export type PageMessage =
       device: DeviceId;
       light?: readonly [number, number, number];
       players?: number;
+      flashing?: number;
+      home?: number;
     }
-  | { kind: 'triggers'; req: number; device: DeviceId; left?: Uint8Array; right?: Uint8Array };
+  | { kind: 'triggers'; req: number; device: DeviceId; left?: Uint8Array; right?: Uint8Array }
+  | {
+      kind: 'tone';
+      req: number;
+      device: DeviceId;
+      side: ToneSide;
+      hz: number;
+      amplitude: number;
+      durationMs: number;
+    };
 
 /** A write the page asks the reader for, before it is given the number its answer carries back. */
-export type Write = Unnumbered<Extract<PageMessage, { kind: 'rumble' | 'lights' | 'triggers' }>>;
+export type Write = Unnumbered<
+  Extract<PageMessage, { kind: 'rumble' | 'lights' | 'triggers' | 'tone' }>
+>;
 type Unnumbered<T> = T extends unknown ? Omit<T, 'req'> : never;
 
 /** Carries out a write, in the worker or on the page, and resolves with whether the pad took it. */
@@ -68,6 +82,8 @@ export function carryOut(reader: HidReader, write: Write): Promise<boolean> {
       return reader.setLights(write.device, write);
     case 'triggers':
       return reader.setTriggers(write.device, write);
+    case 'tone':
+      return reader.tone(write.device, write.side, write.hz, write.amplitude, write.durationMs);
   }
 }
 

@@ -48,13 +48,18 @@ public sealed record DeviceDescription
 
     public required AxisInfo[] Axes { get; init; }
 
-    /// <summary>Its touch surface, motion sensors and battery, each only when the backend reads
-    /// it, as <see cref="Caps"/> says.</summary>
+    /// <summary>Its touch surface, motion sensors, battery and player lights, each only when the
+    /// backend reads it, as <see cref="Caps"/> says.</summary>
     public TouchInfo? Touch { get; init; }
 
     public MotionInfo? Motion { get; init; }
 
     public BatteryInfo? Battery { get; init; }
+
+    public PlayerLightsInfo? PlayerLights { get; init; }
+
+    /// <summary>The colours it stores of itself, where it does and the backend read them.</summary>
+    public PadColours? Colours { get; init; }
 
     public required Capabilities Caps { get; init; }
 
@@ -65,9 +70,10 @@ public sealed record DeviceDescription
     public bool Keyboard { get; init; }
 }
 
-/// <summary>What a device that declares touch, motion or a battery holds of them when it appears:
-/// a touch row's and a motion row's values without their time, and the battery's reading, each
-/// present exactly when declared.</summary>
+/// <summary>What a device that declares touch, motion, a battery or player lights holds of them
+/// when it appears: a touch row's and a motion row's values without their time, and the battery's
+/// reading, each present exactly when declared; and what its player lights show, only when
+/// declared, and only once the pad has said.</summary>
 public sealed record ExtrasState
 {
     public long[]? Touch { get; init; }
@@ -75,6 +81,8 @@ public sealed record ExtrasState
     public long[]? Motion { get; init; }
 
     public BatteryState? Battery { get; init; }
+
+    public PlayerLightsState? PlayerLights { get; init; }
 }
 
 /// <summary>Where a backend reports devices and input: the session. Every time is engine time,
@@ -110,6 +118,10 @@ public interface IBackendSink
 
     /// <summary>A device's battery changed at <paramref name="t"/>.</summary>
     void Battery(long id, long t, long level, BatteryStatus status);
+
+    /// <summary>A device's player lights changed at <paramref name="t"/>, as the pad says: those
+    /// lit and those flashing, a bit each from player 1's.</summary>
+    void PlayerLights(long id, long t, int lit, int flashing);
 
     /// <summary>The device is gone. Its id is never used again.</summary>
     void RemoveDevice(long id, long t);

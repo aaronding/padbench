@@ -143,6 +143,58 @@ public sealed class LightsTests
             """{"type":"ack","req":3,"ok":false,"code":"invalid_command"}""");
     }
 
+    /// <summary>A pad that declares its four player lights, as a Switch Pro Controller does, takes
+    /// them with those that flash, and its Home ring, and is put back as the engine stops, a pad
+    /// set only its Home ring among them.</summary>
+    [TestMethod]
+    public void APadThatDeclaresItsPlayerLightsTakesThemFlashingAndItsHomeRing()
+    {
+        long id = AddSwitch(WriteSupport.Write);
+        long ring = AddSwitch(WriteSupport.Write);
+        Command($$"""{"type":"light","req":2,"id":{{id}},"players":3,"flashing":4,"home":8}""");
+        Command($$"""{"type":"light","req":3,"id":{{id}},"players":15,"flashing":0}""");
+        Command($$"""{"type":"light","req":4,"id":{{ring}},"home":15}""");
+        Lines(
+            """{"type":"ack","req":2,"ok":true,"code":"ok"}""",
+            """{"type":"ack","req":3,"ok":true,"code":"ok"}""",
+            """{"type":"ack","req":4,"ok":true,"code":"ok"}""");
+        Expect.Strings(_outputs.Pad(id).Writes, "players 3 flashing 4 home 8", "players 15 flashing 0");
+        Expect.Strings(_outputs.Pad(ring).Writes, "home 15");
+        _session.PutBack();
+        Assert.AreEqual(1, _outputs.Pad(id).PutBacks);
+        Assert.AreEqual(1, _outputs.Pad(ring).PutBacks);
+    }
+
+    /// <summary>Player lights beyond the four a pad declares, flashing ones on a pad that flashes
+    /// none, and a Home ring on a pad whose caps say none, are each refused after a log line saying
+    /// why.</summary>
+    [TestMethod]
+    public void LightsAPadCannotShowAreRefusedAfterALogLine()
+    {
+        long id = AddSwitch(WriteSupport.Write);
+        long ringless = AddSwitch(WriteSupport.None);
+        long dualSense = Add(WriteSupport.Write, WriteSupport.Write, WriteSupport.Write);
+        Command($$"""{"type":"light","req":2,"id":{{id}},"players":16}""");
+        Command($$"""{"type":"light","req":3,"id":{{id}},"players":1,"flashing":16}""");
+        Command($$"""{"type":"light","req":4,"id":{{dualSense}},"players":4,"flashing":1}""");
+        Command($$"""{"type":"light","req":5,"id":{{ringless}},"players":1,"home":8}""");
+        Command($$"""{"type":"light","req":6,"id":{{dualSense}},"home":8}""");
+        Lines(
+            """{"type":"log","level":"warn","message":"The lights could not be set: this device has 4 player lights."}""",
+            """{"type":"ack","req":2,"ok":false,"code":"invalid_command"}""",
+            """{"type":"log","level":"warn","message":"The lights could not be set: this device has 4 player lights."}""",
+            """{"type":"ack","req":3,"ok":false,"code":"invalid_command"}""",
+            """{"type":"log","level":"warn","message":"The lights could not be set: the engine cannot flash this device's player lights."}""",
+            """{"type":"ack","req":4,"ok":false,"code":"invalid_command"}""",
+            """{"type":"log","level":"warn","message":"The lights could not be set: the engine cannot set this device's lights."}""",
+            """{"type":"ack","req":5,"ok":false,"code":"invalid_command"}""",
+            """{"type":"log","level":"warn","message":"The lights could not be set: the engine cannot set this device's lights."}""",
+            """{"type":"ack","req":6,"ok":false,"code":"invalid_command"}""");
+        Assert.IsEmpty(_outputs.Pad(id).Writes);
+        Assert.IsEmpty(_outputs.Pad(ringless).Writes);
+        Assert.IsEmpty(_outputs.Pad(dualSense).Writes);
+    }
+
     /// <summary>That the lines sent since the last are these, in order.</summary>
     private void Lines(params string[] expected)
     {
@@ -156,6 +208,19 @@ public sealed class LightsTests
 
     private long Add(WriteSupport light, WriteSupport players, WriteSupport triggers) =>
         _session.AddDevice(Pad(light, players, triggers), _clock.Now, [], []);
+
+    /// <summary>A pad that declares its four player lights, as a Switch Pro Controller does, with
+    /// no light bar or triggers, and its Home ring as <paramref name="home"/> says.</summary>
+    private long AddSwitch(WriteSupport home) =>
+        _session.AddDevice(
+            Pad(WriteSupport.None, WriteSupport.Write, WriteSupport.None) with
+            {
+                PlayerLights = new PlayerLightsInfo { Count = 4 },
+                Caps = Pad(WriteSupport.None, WriteSupport.Write, WriteSupport.None).Caps with { Home = home, PlayerLights = ExtraSupport.Read },
+            },
+            _clock.Now,
+            [],
+            []);
 
     private void Command(string json) => _session.Handle(Line(json));
 
@@ -193,12 +258,22 @@ public sealed class LightsTests
         public bool TrySetMotors(ushort strong, ushort weak, [NotNullWhen(false)] out string? failure) =>
             Take($"motors {strong} {weak}", out failure);
 
-        public bool TrySetLights((byte Red, byte Green, byte Blue)? light, byte? players, [NotNullWhen(false)] out string? failure) =>
+        public bool TrySetLights(
+            (byte Red, byte Green, byte Blue)? light,
+            byte? players,
+            byte? flashing,
+            byte? home,
+            [NotNullWhen(false)] out string? failure) =>
             Take(
                 string.Join(
                     ' ',
-                    light is { } rgb ? $"light {rgb.Red},{rgb.Green},{rgb.Blue}" : null,
-                    players is { } lit ? $"players {lit}" : null).Trim(),
+                    new[]
+                    {
+                        light is { } rgb ? $"light {rgb.Red},{rgb.Green},{rgb.Blue}" : null,
+                        players is { } lit ? $"players {lit}" : null,
+                        flashing is { } flashes ? $"flashing {flashes}" : null,
+                        home is { } brightness ? $"home {brightness}" : null,
+                    }.Where(part => part is not null)),
                 out failure);
 
         public bool TrySetTriggers(byte[]? left, byte[]? right, [NotNullWhen(false)] out string? failure) =>
