@@ -43,6 +43,10 @@ async function fakeGamepads(page: Page): Promise<void> {
           axes: [0, 0, 0, 0],
           buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 }))
         };
+        // The actuator a test gave the page, where it gave one, as a browser gives a pad it can
+        // rumble one from the start.
+        const actuator = (window as unknown as { actuator?: unknown }).actuator;
+        if (actuator) Object.assign(pad, { vibrationActuator: actuator });
         slots[slot] = pad;
         const event = new Event('gamepadconnected');
         Object.defineProperty(event, 'gamepad', { value: pad });
@@ -714,16 +718,21 @@ test('Vibrate is offered where it can run, and the Controller tab says why where
   const vibrate = toolbar.getByRole('button', { name: 'Vibrate' });
   const reason = page.locator('article.controller [data-no-vibrate]');
   await page.getByRole('tab', { name: 'Controller', exact: true }).click();
-  // The fakes have no actuator, as a browser without one, so neither pad has Vibrate. WebHID
-  // could rumble a DualSense, where the browser has it.
-  const webhid = (await page.evaluate(() => 'hid' in navigator))
-    ? 'Through the browser, no rumble; WebHID can'
-    : 'Through the browser, no rumble';
+  // The fakes have no actuator, as a browser without one. On the PlayStation stage, where the
+  // browser has WebHID, which could rumble a DualSense, Vibrate is there to choose it, as Light
+  // is, so the tab has nothing to say of it; where the browser has no WebHID, there is neither.
+  const hid = await page.evaluate(() => 'hid' in navigator);
   await expect(toolbar.getByRole('button', { name: 'Light', exact: true })).toBeVisible();
-  await expect(vibrate).toHaveCount(0);
-  await expect(reason).toHaveText(webhid);
+  if (hid) {
+    await expect(vibrate).toHaveAttribute('aria-pressed', 'false');
+    await expect(reason).toHaveCount(0);
+  } else {
+    await expect(vibrate).toHaveCount(0);
+    await expect(reason).toHaveText('Through the browser, no rumble');
+  }
   // WebHID cannot rumble an Xbox pad either, so for one the browser cannot rumble, that is all.
   await tabs(page).nth(1).click();
+  await expect(vibrate).toHaveCount(0);
   await expect(reason).toHaveText('Through the browser, no rumble');
   // Off the PlayStation stage no pad has the light test, so Light is not in its tools, and the
   // tab says why: an Xbox pad's light is Windows'.
@@ -731,22 +740,27 @@ test('Vibrate is offered where it can run, and the Controller tab says why where
   await expect(page.locator('article.controller [data-no-light]')).toHaveText(
     "None: Windows runs an Xbox pad's light"
   );
-  await tabs(page).nth(0).click();
 
   // The Xbox pad gets an actuator that lists the rumble among its effects, as Chrome gives one.
-  await page.evaluate(() => {
-    const rumbled: unknown[] = [];
-    (window as unknown as { rumbled: unknown[] }).rumbled = rumbled;
-    const pad = navigator.getGamepads()[1] as unknown as Record<string, unknown>;
-    pad.vibrationActuator = {
-      type: 'dual-rumble',
-      effects: ['dual-rumble'],
-      playEffect(type: string, params: unknown) {
-        rumbled.push([type, params]);
-        return Promise.resolve('complete');
-      }
-    };
-  });
+  const actuator = (effects: string[], result: string) =>
+    page.evaluate(
+      ([effects, result]) => {
+        const rumbled: unknown[] = [];
+        (window as unknown as { rumbled: unknown[] }).rumbled = rumbled;
+        const pad = navigator.getGamepads()[1] as unknown as Record<string, unknown>;
+        pad.vibrationActuator = {
+          type: 'dual-rumble',
+          effects,
+          playEffect(type: string, params: unknown) {
+            rumbled.push([type, params]);
+            return Promise.resolve(result);
+          }
+        };
+      },
+      [effects, result] as const
+    );
+  await actuator(['dual-rumble'], 'complete');
+  await tabs(page).nth(0).click();
   await tabs(page).nth(1).click();
   await expect(reason).toHaveCount(0);
   await vibrate.click();
@@ -763,30 +777,124 @@ test('Vibrate is offered where it can run, and the Controller tab says why where
 
   // An actuator that lists no rumble cannot vibrate the pad, and nor can one that refuses to: a
   // refusal takes Vibrate away, says the rumble did not take, and the tab says why.
-  const actuator = (effects: string[], result: string) =>
-    page.evaluate(
-      ([effects, result]) => {
-        const pad = navigator.getGamepads()[0] as unknown as Record<string, unknown>;
-        pad.vibrationActuator = {
-          type: 'dual-rumble',
-          effects,
-          playEffect: () => Promise.resolve(result)
-        };
-      },
-      [effects, result] as const
-    );
   await actuator([], 'complete');
   await tabs(page).nth(0).click();
+  await tabs(page).nth(1).click();
   await expect(vibrate).toHaveCount(0);
   await actuator(['dual-rumble'], 'not-supported');
-  await tabs(page).nth(1).click();
   await tabs(page).nth(0).click();
+  await tabs(page).nth(1).click();
   await vibrate.click();
   await expect(vibrate).toHaveCount(0);
   await expect(toolbar.locator('.failed[role="status"]')).toHaveText(
     'The controller did not take the rumble. Try again, or reconnect it.'
   );
-  await expect(reason).toHaveText(webhid);
+  await expect(reason).toHaveText('Through the browser, no rumble');
+});
+
+test('on the PlayStation stage, the motor test plays through the browser where it rumbles the pad', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await fakeGamepads(page);
+  await page.addInitScript(() => {
+    // Every pad gets an actuator that plays the dual rumble, as Chrome on a Mac gives a
+    // DualSense, and records each effect and each reset.
+    const played: unknown[] = [];
+    (window as unknown as { played: unknown[] }).played = played;
+    (window as unknown as { actuator: unknown }).actuator = {
+      effects: ['dual-rumble'],
+      playEffect: (type: string, params: unknown) => {
+        played.push([type, params]);
+        return new Promise((resolve) => setTimeout(() => resolve('preempted'), 50));
+      },
+      reset: () => {
+        played.push(['reset']);
+        return Promise.resolve('complete');
+      }
+    };
+  });
+  await page.goto('/');
+  await connect(page, [DUALSENSE]);
+  const vibrate = page.locator('#stage .pad-tools').getByRole('button', { name: 'Vibrate' });
+  const played = () => page.evaluate(() => (window as unknown as { played: unknown[] }).played);
+  // Read now through the Gamepad API, which can rumble it: Vibrate opens the motor test there,
+  // with no switch to WebHID.
+  await page.getByRole('tab', { name: 'Controller', exact: true }).click();
+  await page.getByRole('tab', { name: 'Timing', exact: true }).click();
+  await vibrate.click();
+  await expect(vibrate).toHaveAttribute('aria-pressed', 'true');
+  const left = page.locator('[data-motor-card="left"]');
+  await expect(left).toBeVisible();
+  await left.locator('[data-play]').click();
+  await expect
+    .poll(async () => (await played())[0])
+    .toEqual([
+      'dual-rumble',
+      { duration: 1000, startDelay: 0, strongMagnitude: 0.5, weakMagnitude: 0 }
+    ]);
+  // Played again, it stops, by the actuator's reset, and the pad still takes the test.
+  await left.locator('[data-play]').click();
+  await expect.poll(async () => (await played()).at(-1)).toEqual(['reset']);
+  await expect(left.locator('[data-play]')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('#stage .pad-tools .said')).toBeEmpty();
+});
+
+test('Play plays a motor for four seconds, counted again from each move of its strength', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await fakeGamepads(page);
+  await page.addInitScript(() => {
+    // An actuator that plays the dual rumble as Chrome does: an effect completes once its time is
+    // up, unless a newer one or a reset cuts it short. It records each effect and each reset.
+    const played: unknown[] = [];
+    (window as unknown as { played: unknown[] }).played = played;
+    let playing: ((result: string) => void) | undefined;
+    const cut = () => {
+      playing?.('preempted');
+      playing = undefined;
+    };
+    (window as unknown as { actuator: unknown }).actuator = {
+      effects: ['dual-rumble'],
+      playEffect: (type: string, params: { duration: number }) => {
+        played.push([type, params]);
+        cut();
+        return new Promise((resolve) => {
+          playing = resolve;
+          setTimeout(() => {
+            if (playing !== resolve) return;
+            playing = undefined;
+            resolve('complete');
+          }, params.duration);
+        });
+      },
+      reset: () => {
+        played.push(['reset']);
+        cut();
+        return Promise.resolve('complete');
+      }
+    };
+  });
+  await page.goto('/');
+  await connect(page, [DUALSENSE]);
+  await page.locator('#stage .pad-tools').getByRole('button', { name: 'Vibrate' }).click();
+  const left = page.locator('[data-motor-card="left"]');
+  const play = left.locator('[data-play]');
+  await play.click();
+  await expect(play).toHaveAttribute('aria-pressed', 'true');
+  // Its strength moved partway through, the four seconds count from then, so it plays on past
+  // the first four.
+  await page.waitForTimeout(2500);
+  await left.locator('[data-strength]').press('ArrowRight');
+  await page.waitForTimeout(2500);
+  await expect(play).toHaveAttribute('aria-pressed', 'true');
+  // Then it stops by itself, by the actuator's reset, and the pad still takes the test.
+  await expect(play).toHaveAttribute('aria-pressed', 'false', { timeout: 4000 });
+  const played = await page.evaluate(() => (window as unknown as { played: unknown[] }).played);
+  expect(played.at(-1)).toEqual(['reset']);
+  await expect(left.locator('[data-play]')).toBeEnabled();
+  await expect(page.locator('#stage .row > .said')).toBeEmpty();
 });
 
 test("the details panel's button hides and shows it at every width", async ({ page }) => {

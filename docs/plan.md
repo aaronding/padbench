@@ -2412,18 +2412,19 @@ the drawing. They open the stage's own panels rather than a popover over it:
 the panels sit beside what they act on, so the drawing, the meters and the effect stay in view
 while the player presses the pad, and nothing closes when a click lands elsewhere. They show
 wherever their stage does, whatever reads the pad, and stay open from one pad on that stage to the
-next, for the visit. The Gamepad API sets neither the lights, the effects nor the tones, so on a pad
-it reads, Light, Triggers and Nintendo's Vibrate are never pressed and open nothing there: each
+next, for the visit. The Gamepad API sets neither the lights nor the effects, so on a pad it reads,
+Light and Triggers are never pressed and open nothing there: each
 chooses WebHID on the pad, as its segment does, and its panel opens once WebHID reads it. Where
 WebHID reads the pad already, that is at once; otherwise the picker opens, or a press is asked for
-(see WebHID: opt-in, pad by pad), and a cancelled picker leaves both as they were. The motor test on
-the PlayStation and Xbox stages plays strengths, which the Gamepad API rumbles too, so Vibrate opens
-it there through whatever reads the pad, where that can rumble it; on a pad the browser cannot
+(see WebHID: opt-in, pad by pad), and a cancelled picker leaves both as they were. The motor test
+plays strengths, which the Gamepad API rumbles too, so on all three stages Vibrate opens it through
+whatever reads the pad, where that can rumble it, the Gamepad API playing strengths alone (see
+Nintendo's stage, under The stage); on a pad the browser cannot
 rumble and WebHID can, as Chrome cannot a DualSense on Windows, it chooses WebHID, as Light does;
 and on an Xbox pad WebHID reads through the device Windows makes for it, which padbench writes
 nothing to, it chooses the Gamepad API, where the browser rumbles the pad.
-Where the browser has no WebHID, Light and Triggers open the dialog that says where it runs, and
-Nintendo's Vibrate plays the vibration test as on any other stage. Choosing the Gamepad API on a pad
+Where the browser has no WebHID, Light and Triggers open the dialog that says where it runs.
+Choosing the Gamepad API on a pad
 hides the panels it cannot set, which show again once WebHID reads it. A pad on any other stage gets
 Light once its light test exists (see Light test), and until then its Controller tab says why there
 is none.
@@ -2585,7 +2586,11 @@ screen readers, so the bar stays small beside the pad's name.
   - **The motor test,** which Vibrate opens there (see The motor test, under Stages share their
     parts), takes the stick circles' place: a card under each side for that side's actuator, each
     with its frequency, from 41 to 1253 Hz along the steps the pad takes, beside its strength, so
-    its Sweep climbs the frequency.
+    its Sweep climbs the frequency. Through the Gamepad API, where the browser rumbles the pad, the
+    cards play strengths alone, by its dual rumble, which Chrome plays on the left actuator at 141
+    Hz and on the right at 182 Hz, there at no more than a tenth of its strength, as its Nintendo
+    driver stands the actuators in for a pad's strong and weak motors; each card says so in its
+    frequency's place, and that WebHID plays any, and its Sweep climbs the strength.
   - **The light panel,** which Light opens: the four player lights, each a button that lights or
     puts out its light, drawn as the row of four; what the pad reports of them, in words; the Home
     ring, Off, Dim or Bright, none pressed until padbench has set it, beside a line saying the pad
@@ -2595,8 +2600,9 @@ screen readers, so the bar stays small beside the pad's name.
   - **On a phone,** Vibrate opens one motor panel under the drawing, with Left, Right and Both as
     segments, Both playing the two at once, and Light the light panel under that, over the stick
     circles.
-  - **What needs a write,** the light panel and the motor test, does not show while the Gamepad API
-    reads the pad, since Light and Vibrate choose WebHID instead (see Pad tools). Where the source
+  - **What needs a write,** the light panel, does not show while the Gamepad API reads the pad,
+    since Light chooses WebHID instead, and the motor test shows there only where the browser
+    rumbles the pad, Vibrate choosing WebHID where it cannot (see Pad tools). Where the source
     reading the pad cannot set what a panel sets, the panel says so, the motor test once, across the
     row. In All, and while Compare draws a pad's two readings, such a pad keeps its drawing but has
     no panels.
@@ -2660,8 +2666,9 @@ screen readers, so the bar stays small beside the pad's name.
     that side's motors, its grip's and on an Xbox pad its trigger's. Each motor has its strength,
     from nothing to full in twentieths, and where its source plays it at a frequency, its
     frequency, along the steps it takes, as sliders that play as they move while its Play is
-    pressed, which holds it playing until Play is pressed again; and Sweep, which plays it alone
-    and climbs. A motor with a frequency climbs that, from its lowest to its highest in four seconds
+    pressed, which plays it for four seconds, as long as a sweep, counted again from each move of a
+    slider, unless Play is pressed again sooner; and Sweep, which plays it alone and climbs. A motor
+    with a frequency climbs that, from its lowest to its highest in four seconds
     at the strength set, the frequency shown as it climbs, and then the test asks whether the
     player felt it rise, Yes or No. One without climbs its strength, from nothing to full in four
     seconds, the strength shown as it climbs, while the player presses Felt it, or any of the pad's
@@ -2670,12 +2677,14 @@ screen readers, so the bar stays small beside the pad's name.
     One motor plays at a time, the others resting, so each is felt alone, and the drawing shows the
     one playing (see Controller drawings). The answers are kept for the test details. Nothing plays
     until the player asks, and closing the test, choosing another pad, or hiding or closing the page
-    stops it. While Play is held, the page asks for the motor again every half second, for a second
+    stops it. While it plays, the page asks for the motor again every half second, for a second
     each time, so a motor outlives no page that went away: WebHID stops it when that time is up,
     and the engine at its deadline, at most five seconds on, and as it exits. It plays through the
     source reading the pad, as the vibration test does (see Pad tools): the Gamepad API's dual
-    rumble for the grips, and `trigger-rumble` for an Xbox pad's triggers, where the browser offers
-    them; and WebHID's and the engine's writes, a Switch Pro Controller's tones through its HD
+    rumble for the grips and a Switch Pro Controller's actuators, at frequencies the browser sets
+    for those (see Nintendo's stage), and `trigger-rumble` for an Xbox pad's triggers, where the
+    browser offers them; and WebHID's and the engine's writes, a Switch Pro Controller's tones
+    through its HD
     rumble (see Nintendo's handshake) and a DualSense's through its audio (see The DualSense's
     haptics), on a Bluetooth Sony pad in its reduced mode only after the warning (see Dialogs),
     since the first write switches it. A motor its source cannot play says why in its card; where
@@ -4171,15 +4180,17 @@ keeps up with every step, tested locally and not released.
       the browser and the app: a DualSense over USB and Bluetooth, in Chrome on Windows through
       WebHID and on a Mac through the Gamepad API, where each side should buzz alone, and in the
       app; and the G7 Pro 8K in its XInput mode, in Chrome on Windows and in the app.
-- [ ] **The motor test on the PlayStation stage** (see The stage), shared with Nintendo's: Vibrate
+- [x] **The motor test on the PlayStation stage** (see The stage), shared with Nintendo's: Vibrate
       opening it there in place of the vibration test; a card for each grip's motor with its
-      strength and Play, one motor at a time; and Sweep, from nothing to full in four seconds,
+      strength and Play, which plays it for four seconds, one motor at a time; and Sweep, from
+      nothing to full in four seconds,
       keeping the strength at which the player first felt it, by Felt it or a press on the pad.
       Through WebHID's and the engine's output reports, a DualSense's older and newer rumble among
       them, each motor alone at the test's strengths checked byte for byte in
       `shared/fixtures/hid/`, with WebHID turning a strength into the report's byte as the engine
-      does; through the Gamepad API where the browser rumbles the pad; and after the Bluetooth Sony
-      warning where the first write switches the pad. Tested end to end with fake WebHID pads, a
+      does; through the Gamepad API where the browser rumbles the pad, on Nintendo's stage too, by
+      strengths alone; and after the Bluetooth Sony warning where the first write switches the pad.
+      Tested end to end with fake WebHID pads, a
       fake Gamepad API actuator and the fake engine.
 - [ ] **A DualSense's frequencies over USB** (see The DualSense's haptics): in the app first, the
       engine's `tone` played through WASAPI on channels 3 and 4 of the pad's audio endpoint, found

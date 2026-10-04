@@ -99,7 +99,9 @@ DualShock 4, before any padding Windows asks for. The DualSense's rumble reports
 too whether the pad takes the second rumble (`vibration2`, from firmware update version 0x0224);
 its light reports are in `lights`, and its trigger reports in `triggers`. Both pads' rumble reports
 include each motor alone, as the vibration test plays them: the strong, the left motor, with the
-weak at 0, and the other way round.
+weak at 0, and the other way round; and each alone at strengths of the motor test's, a twentieth,
+three tenths and nineteen twentieths among them, where a pad takes the top byte of the 16-bit
+magnitude, as Linux and the engine do, and rounding the strength to 255 would write another.
 
 `trigger-effects.json` holds samples of Sony's trigger effects as Nielk1's TriggerEffectGenerator,
 at its revision 6, built them when run in .NET: each `effect` and its settings, as

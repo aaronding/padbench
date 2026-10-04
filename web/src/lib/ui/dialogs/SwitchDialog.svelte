@@ -3,13 +3,13 @@
   over Bluetooth starts in a reduced mode, and writing to it, as Vibrate does, and as setting its
   lights or a trigger effect does, switches it to its full report until it is turned off, which a
   game running now sees too, as does the switch the pad's Controller tab offers. So the page says
-  so, naming the pad, before it writes or switches, and does only when asked to: a rumble, the
-  light or effect the stage's panel holds for it, or the switch (pad-writes.svelte.ts). Chrome on
-  Windows rumbles a DualShock 4 the same way, and the page cannot tell whether it is on Bluetooth,
-  so there it says "if". It closes by itself when the pad it names is gone, switched already, or
-  no longer the chosen one, as it can be when Forward brings it back; and whether the write or the
-  switch took is said where it was asked for, beside Vibrate, in the panel or in the Controller
-  tab.
+  so, naming the pad, before it writes or switches, and does only when asked to: the vibration
+  test, the light, effect, tone or rumble the stage's panel holds for it, or the switch
+  (pad-writes.svelte.ts). Chrome on Windows rumbles a DualShock 4 the same way, and the page
+  cannot tell whether it is on Bluetooth, so there it says "if". It closes by itself when the pad
+  it names is gone, switched already, or no longer the chosen one, as it can be when Forward
+  brings it back; and whether the write or the switch took is said where it was asked for, beside
+  Vibrate, in the panel or in the Controller tab.
 -->
 <script lang="ts">
   import type { DeviceId } from '$lib/input/contract';
@@ -54,14 +54,15 @@
    * its name; whether the browser reads it too, as it does a pad WebHID reads, so that its
    * reading may stop; and whether it is only maybe on Bluetooth, which a page cannot tell through
    * the Gamepad API. */
-  /** What the warning says a held write sets: the lights, whichever, as the light, and a tone
-   * as a rumble. */
+  /** What the warning says a held write sets: the lights, whichever, as the light, and the motor
+   * test's tones and strengths as a rumble. */
   const WARNED = {
     light: 'light',
     players: 'light',
     home: 'light',
     triggers: 'triggers',
     tones: 'vibrate',
+    rumble: 'vibrate',
     full: 'full'
   } as const;
   let shown = $state({
@@ -93,7 +94,8 @@
     if (open && !answered && !pad) onclose();
   });
 
-  /** Plays the vibration test, as Vibrate does, its first step switching the pad. */
+  /** Plays the vibration test, as Vibrate does where no write is held, its first step switching
+   * the pad. */
   function vibrate(close: () => void): void {
     if (!pad) return;
     answered = true;
@@ -102,7 +104,8 @@
     void vibrationTest(info, rumblers, screen, controllers);
   }
 
-  /** Carries out the light, the effect or the switch held for the warning. */
+  /** Carries out the light, the effect, the motor test's tone or rumble, or the switch held for
+   * the warning. */
   function go(close: () => void): void {
     if (!pad || !held) return;
     answered = true;
@@ -138,11 +141,7 @@
     {#if shown.browser}{m.switch_note_browser()}{/if}
   </p>
   {#snippet foot(close)}
-    <button
-      type="button"
-      class="primary"
-      onclick={() => (shown.what === 'vibrate' ? vibrate(close) : go(close))}
-    >
+    <button type="button" class="primary" onclick={() => (held ? go(close) : vibrate(close))}>
       {action[shown.what]()}
     </button>
     <button type="button" onclick={() => cancel(close)}>{m.switch_cancel()}</button>

@@ -12,6 +12,7 @@ import type { LabelSet } from '$lib/model/controls';
 import { countsChatter } from '$lib/model/stats';
 import type { Recognition } from '$lib/model/models';
 import { m } from '$lib/paraglide/messages.js';
+import { getLocale } from '$lib/paraglide/runtime';
 import { drawnControls } from '../drawn';
 import type { Layout } from '../pad/layouts';
 import type { Skin } from '../pad/skins';
@@ -95,10 +96,18 @@ export function testDetails(
   }
   if (lights?.home !== undefined) lines.push(m.details_text_home({ result: result(lights.home) }));
   const sides = { left: m.motors_left, right: m.motors_right, both: m.motors_both } as const;
+  const percent = new Intl.NumberFormat(getLocale(), { style: 'percent' });
   for (const side of ['left', 'right', 'both'] as const) {
-    const rose = sweeps?.[side];
-    if (rose === undefined) continue;
-    const felt = rose ? m.motors_rose() : m.motors_not_rose();
+    const answer = sweeps?.[side];
+    if (answer === undefined) continue;
+    const felt =
+      'rose' in answer
+        ? answer.rose
+          ? m.motors_rose()
+          : m.motors_not_rose()
+        : answer.feltAt === null
+          ? m.motors_not_felt()
+          : m.motors_felt_at({ strength: percent.format(answer.feltAt) });
     lines.push(m.details_text_sweep({ side: sides[side](), result: felt }));
   }
   // What switched it, for the hardware check (docs/plan.md, WebHID: opt-in, pad by pad); nothing

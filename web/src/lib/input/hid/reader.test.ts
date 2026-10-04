@@ -1,6 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DeviceInfo, DeviceState, InputBatch, InputSink } from '../contract';
 import { FEATURE_SEED, INPUT_SEED, OUTPUT_SEED, sonyCrc } from './crc32';
+import type { OutputFixture } from './fixtures';
 import { toHex } from '../hex';
 import { HidReader, declaredReports } from './reader';
 import type {
@@ -1147,6 +1149,29 @@ describe('HidReader, rumbling', () => {
       [0x02, usbReport(0x02, 204, 0, 0x04)],
       [0x02, usbReport(0x02, 0, 0, 0x04)]
     ]);
+  });
+
+  it("writes each strength as the engine does, its 16-bit magnitude's top byte, as shared/fixtures/hid/ has it", async () => {
+    // The page gives a strength from 0 to 1, which the engine gets as a 16-bit magnitude; both
+    // write its top byte, so they write the same report, at the motor test's strengths too.
+    const file = new URL(
+      '../../../../../shared/fixtures/hid/dualsense-output.json',
+      import.meta.url
+    );
+    const { reports } = JSON.parse(readFileSync(file, 'utf8')) as { reports: OutputFixture[] };
+    const usb = reports.filter((entry) => entry.bus === 'usb' && entry.vibration2 !== false);
+    expect(usb.length).toBeGreaterThan(4);
+    for (const entry of usb) {
+      const pad = dualSenseUsb();
+      const reader = await started(pad);
+      pad.report(0x01, body(), 1000);
+      expect(await reader.rumble('webhid:0', entry.strong! / 65535, entry.weak! / 65535, 500)).toBe(
+        true
+      );
+      expect(hex(pad.sent[0][1])).toBe(entry.report.slice(2));
+      await reader.stop();
+      hid.devices.length = 0;
+    }
   });
 
   it('takes the older rumble on older firmware, and the newer where the firmware cannot say', async () => {

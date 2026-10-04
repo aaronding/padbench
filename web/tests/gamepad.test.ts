@@ -207,7 +207,9 @@ test.describe('in Chrome on Windows', () => {
       'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36'
   });
 
-  test('Vibrate warns once that a DualShock 4 on Bluetooth would be switched', async ({ page }) => {
+  test('the motor test warns once that a DualShock 4 on Bluetooth would be switched', async ({
+    page
+  }) => {
     await fakeBrowser(
       page,
       'chrome',
@@ -215,10 +217,16 @@ test.describe('in Chrome on Windows', () => {
       { rumbles: true }
     );
     await fake(page).reveal([]);
-    const vibrate = page.locator('#stage .pad-tools').getByRole('button', { name: 'Vibrate' });
     const played = () =>
       page.evaluate(() => (window as unknown as { played: { count: number } }).played.count);
+    // On the PlayStation stage Vibrate opens the motor test, through the browser, which rumbles
+    // the pad; nothing plays until the player asks.
+    const vibrate = page.locator('#stage .pad-tools').getByRole('button', { name: 'Vibrate' });
     await vibrate.click();
+    await expect(vibrate).toHaveAttribute('aria-pressed', 'true');
+    const left = page.locator('[data-motor-card="left"] [data-play]');
+    const right = page.locator('[data-motor-card="right"] [data-play]');
+    await left.click();
     const warning = page.getByRole('dialog', { name: /to its full report\?$/ });
     await expect(warning).toContainText('cannot tell whether it is on Bluetooth or USB');
     // The browser's own reading is padbench's here, and Chrome keeps it.
@@ -226,13 +234,16 @@ test.describe('in Chrome on Windows', () => {
     expect(await played()).toBe(0);
     await warning.getByRole('button', { name: 'Switch and vibrate' }).click();
     await expect(warning).toBeHidden();
-    // The vibration test's three steps: the left motor, the right, then both.
-    const said = page.locator('#stage .pad-tools .said');
-    await expect.poll(played).toBe(3);
-    await expect(said).toBeEmpty();
-    // Rumbled once, it is switched if it was on Bluetooth: Vibrate rumbles it straight away.
-    await vibrate.click();
-    await expect.poll(played).toBe(6);
+    await expect(left).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(played).toBeGreaterThan(0);
+    await expect(page.locator('#stage').getByText('The pad did not take the rumble.')).toHaveCount(
+      0
+    );
+    // Rumbled once, it is switched if it was on Bluetooth: the right motor plays straight away,
+    // and the left rests.
+    await right.click();
+    await expect(right).toHaveAttribute('aria-pressed', 'true');
+    await expect(left).toHaveAttribute('aria-pressed', 'false');
     await expect(warning).toBeHidden();
   });
 });

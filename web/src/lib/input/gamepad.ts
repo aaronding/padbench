@@ -286,6 +286,7 @@ export interface Actuator {
   readonly type?: string;
   canPlayEffectType?(type: string): boolean;
   playEffect?(type: 'dual-rumble', params: DualRumble): Promise<string>;
+  reset?(): Promise<string>;
 }
 
 /** Whether an actuator can play the dual rumble: by the effects it lists, where it lists them; by
@@ -550,6 +551,25 @@ export class GamepadSource implements InputSource {
     }
     this.#refused.add(id);
     return false;
+  }
+
+  /** Stops the rumble padbench started on a pad, as the motor test's Play does when pressed again:
+   * the effect playing is cut short by padbench's own, so it counts as played. Where the actuator
+   * cannot reset, a rumble of nothing takes its place. */
+  stopVibrating(id: DeviceId): void {
+    const actuator = this.#actuatorOf(id, true);
+    if (!canRumble(actuator)) return;
+    this.#rumbles.set(id, (this.#rumbles.get(id) ?? 0) + 1);
+    const stopped =
+      typeof actuator.reset === 'function'
+        ? actuator.reset()
+        : actuator.playEffect('dual-rumble', {
+            duration: 0,
+            startDelay: 0,
+            strongMagnitude: 0,
+            weakMagnitude: 0
+          });
+    void Promise.resolve(stopped).catch(() => {});
   }
 
   #padOf(id: DeviceId): Pad | undefined {
