@@ -1,8 +1,8 @@
 // The test details, as plain text someone can paste into an email or a report (docs/plan.md,
 // Feedback): the versions, the browser or the app, the source, and the recording a pad plays from,
 // where it does, the controller's reported id, mapping and key, the model it was recognised as and
-// what it presents as, what was measured, how the player answered the light test, and how a switch
-// to the pad's full report went.
+// what it presents as, what was measured, how the player answered the light test and the motor
+// test's sweeps, and how a switch to the pad's full report went.
 // Built only when shown, never sent by PadBench itself.
 
 import { version } from '../../../../package.json';
@@ -14,9 +14,9 @@ import type { Recognition } from '$lib/model/models';
 import { m } from '$lib/paraglide/messages.js';
 import { drawnControls } from '../drawn';
 import type { Layout } from '../pad/layouts';
-import type { Skin } from '../pad/sony';
+import type { Skin } from '../pad/skins';
 import type { SwitchResult } from '$lib/input/hid/reader';
-import type { LightAnswers } from '../pad-writes.svelte';
+import type { LightAnswers, SweepAnswers } from '../pad-writes.svelte';
 
 export { version };
 
@@ -36,14 +36,16 @@ export function testDetails(
     name,
     known,
     lights,
+    sweeps,
     switched
   }: {
     app: boolean;
     agent: string;
     name: string;
     known?: Pick<Recognition, 'model' | 'presentsAs'>;
-    /** How the player answered the light test, where they did. */
+    /** How the player answered the light test, and the motor test's sweeps, where they did. */
     lights?: LightAnswers;
+    sweeps?: SweepAnswers;
     /** How the pad's latest switch to its full report went, where there was one. */
     switched?: SwitchResult;
   }
@@ -90,6 +92,14 @@ export function testDetails(
     lines.push(m.details_text_light({ result: result(lights.light) }));
   if (lights?.players !== undefined) {
     lines.push(m.details_text_players({ result: result(lights.players) }));
+  }
+  if (lights?.home !== undefined) lines.push(m.details_text_home({ result: result(lights.home) }));
+  const sides = { left: m.motors_left, right: m.motors_right, both: m.motors_both } as const;
+  for (const side of ['left', 'right', 'both'] as const) {
+    const rose = sweeps?.[side];
+    if (rose === undefined) continue;
+    const felt = rose ? m.motors_rose() : m.motors_not_rose();
+    lines.push(m.details_text_sweep({ side: sides[side](), result: felt }));
   }
   // What switched it, for the hardware check (docs/plan.md, WebHID: opt-in, pad by pad); nothing
   // where it was switched already.

@@ -3,11 +3,12 @@
   // (docs/plan.md, Controller drawings, and Vibration test). The right one sits at `x` and `y`, and
   // the left mirrors it, as the drawings' tables give their right parts. A spinning motor is drawn
   // from its side, its can and the weight its shaft spins off centre, the left one's weight the
-  // heavier, as the pads have them; `coil`, a DualSense's, is a voice coil seen from its face, a
-  // round magnet in its ring. They show only while the drawing's data-motors is set, to the motor
-  // or motors playing or to `still` between steps; the one playing is lit and shakes, the left in
-  // wider, slower strokes than the right, and where less motion is asked for it is lit and keeps
-  // still. They show what padbench asked for, never what the pad did.
+  // heavier, as the pads have them; `coil`, a DualSense's voice coil or a Switch Pro Controller's
+  // linear actuator, is seen from its face, a round magnet in its ring. They show only while the
+  // drawing's data-motors is set, to the motor or motors playing or to `still` between steps; the
+  // one playing is lit and shakes, the left in wider, slower strokes than the right, and where less
+  // motion is asked for it is lit and keeps still. They show what padbench asked for, never what
+  // the pad did.
   let { x, y, coil = false }: { x: number; y: number; coil?: boolean } = $props();
 
   /** The left one first, its shaft turned in towards the middle, as the right's is. */

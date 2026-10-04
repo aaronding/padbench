@@ -6,7 +6,7 @@ import type { DeviceInfo } from '$lib/input/contract';
 import type { LabelSet } from '$lib/model/controls';
 import { shownControls, type ShownControl } from '$lib/model/labels';
 import { PADDLES, shownControls as drawnOn, type Layout } from './pad/layouts';
-import type { Skin } from './pad/sony';
+import type { Skin } from './pad/skins';
 
 export function drawnControls(
   info: Pick<DeviceInfo, 'buttons' | 'axes'>,

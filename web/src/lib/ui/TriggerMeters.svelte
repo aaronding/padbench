@@ -2,7 +2,8 @@
   The trigger meters, beside the triggers on the drawing's own box (docs/plan.md, The stage): each
   trigger's pull now as a fill and a percentage, the dotted tick where it counts as released and
   the solid one where it counts as pressed, and the highest it reached. The label lights while the
-  trigger counts as pressed. Redrawn each frame outside Svelte's reactivity, while the percentage
+  trigger counts as pressed. A trigger that only clicks, as a Switch pad's ZL and ZR, has none: it
+  lights on the drawing as a button does. Redrawn each frame outside Svelte's reactivity, while the percentage
   changes at most ten times a second, and hidden from screen readers, who get the Sticks tab. The
   drawing never mirrors, so neither do these.
 -->
@@ -12,6 +13,7 @@
   import type { Controller } from '$lib/input/controllers.svelte';
   import type { LabelSet } from '$lib/model/controls';
   import { deviceLabel } from '$lib/model/labels';
+  import { triggerClicks } from '$lib/model/triggers';
   import { getLocale } from '$lib/paraglide/runtime';
   import { driveMeters } from './meters';
   import { getScreen } from './screen/screen-state.svelte';
@@ -19,8 +21,14 @@
   let { controller, labels }: { controller: Controller; labels: LabelSet } = $props();
 
   const screen = getScreen();
-  /** The family whose words the pad prints, for the triggers' names. */
-  const printed = $derived(screen.recognise(controller.info).printed);
+  /** What the pad is recognised as: the family whose words it prints, for the triggers' names,
+   * and its own, which says whether its triggers only click. */
+  const recognised = $derived(screen.recognise(controller.info));
+  const printed = $derived(recognised.printed);
+  const clicks = $derived({
+    layout: screen.drawn(controller.info).layout,
+    family: recognised.family
+  });
 
   const percent = new Intl.NumberFormat(getLocale(), {
     style: 'percent',
@@ -30,7 +38,7 @@
   const meters = $derived(
     (['left_trigger', 'right_trigger'] as const).flatMap((id) => {
       const index = controller.info.axes.findIndex((axis) => axis.id === id);
-      if (index < 0) return [];
+      if (index < 0 || triggerClicks(controller.info, index, clicks)) return [];
       return [{ id, index, label: deviceLabel(controller.info.axes[index], { labels, printed }) }];
     })
   );

@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { NONE, type Model } from '$lib/model/models';
-import { smooth } from './shapes';
-import { presentsAs, skinOf, SKINS, SONY_PADS, triggerFill, whole, type Touchpad } from './sony';
+import { smooth, whole } from './shapes';
+import { skinOf } from './skins';
+import { presentsAs, SONY_PADS, triggerFill, type SonySkin, type Touchpad } from './sony';
+
+const SONY_SKINS = Object.keys(SONY_PADS) as SonySkin[];
 
 type Point = readonly [number, number];
 
@@ -77,7 +80,7 @@ function rightSide(pad: Touchpad, y: number): number {
 }
 
 describe('the DualSense and the DualShock 4 drawn as themselves', () => {
-  for (const skin of SKINS) {
+  for (const skin of SONY_SKINS) {
     it(`place the ${skin}'s parts inside its outline`, () => {
       const pad = SONY_PADS[skin];
       const body = whole(pad.outline);
@@ -100,7 +103,7 @@ describe('the DualSense and the DualShock 4 drawn as themselves', () => {
     });
   }
 
-  for (const skin of SKINS) {
+  for (const skin of SONY_SKINS) {
     it(`fill the ${skin}'s triggers from their shoulders' top, so a light pull shows`, () => {
       const pad = SONY_PADS[skin];
       const [shoulder, trigger] = [along(pad.shoulder.outline), along(pad.trigger.outline)];
@@ -191,5 +194,13 @@ describe('which pads get the PlayStation stage', () => {
   it('gives no other pad the stage', () => {
     expect(presentsAs(ids(0x045e, 0x028e), unknown)).toBeUndefined();
     expect(presentsAs(ids(0x1532, 0x0401), unknown)).toBeUndefined();
+  });
+
+  it('gives a Switch Pro Controller none, though it is drawn as itself, as it gets Nintendo’s', () => {
+    const pro = { model: model('nintendo-switch-pro-controller') as Model };
+    expect(skinOf(ids(0x057e, 0x2009), unknown, undefined)).toBe('switch-pro');
+    expect(presentsAs(ids(0x057e, 0x2009), unknown)).toBeUndefined();
+    expect(presentsAs(ids(0x057e, 0x2009), pro)).toBeUndefined();
+    expect(presentsAs({ vendor: undefined, product: undefined }, pro)).toBeUndefined();
   });
 });

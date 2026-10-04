@@ -6,7 +6,7 @@
 
 import type { DeviceInfo } from '$lib/input/contract';
 import type { Controller, Controllers } from '$lib/input/controllers.svelte';
-import { presentsAs, type Skin } from '../pad/sony';
+import { presentsAs, type SonySkin } from '../pad/sony';
 import type { Screen } from './screen-state.svelte';
 
 /** The PlayStation stage the chosen pad gets, as what it presents as: only while one pad is
@@ -15,7 +15,7 @@ export function playstationStage(
   chosen: Controller | undefined,
   screen: Pick<Screen, 'all' | 'compare' | 'recognise'>,
   controllers: Pick<Controllers, 'details' | 'twinOf'>
-): Skin | undefined {
+): SonySkin | undefined {
   if (!chosen || screen.all || chosen.info.keyboard) return undefined;
   if (screen.compare && controllers.details && controllers.twinOf(chosen)) return undefined;
   return presentsAs(chosen.info, screen.recognise(chosen.info));

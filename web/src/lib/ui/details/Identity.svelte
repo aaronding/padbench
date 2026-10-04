@@ -2,7 +2,8 @@
   What the pad is, at the top of the Controller tab (docs/plan.md, Details panel), as recognising
   it and its source say: its model, or failing one its maker, where its ids are its own, and its
   family; what a copied id presents it as, and in which mode; its name, connection, ids, battery,
-  and which source reads it, or which it was recorded through and from which recording; where
+  what its player lights show, where the pad says, and which source reads it, or which it was
+  recorded through and from which recording; where
   Vibrate cannot run, so the pad tools leave it out, why, and why there is no light test yet,
   unless it plays from a recording, which takes nothing; and "Which pad is this?" where that is
   not settled. Its spec sheet
@@ -18,9 +19,11 @@
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale } from '$lib/paraglide/runtime';
   import { hasLevel, levelText } from '../battery';
+  import { lightsText } from '../lights';
   import { webHidOffered } from '../pad-source';
   import { familyName } from '../names';
   import { presentsAs } from '../pad/sony';
+  import { presentsAsSwitch } from '../screen/nintendo';
   import { getScreen } from '../screen/screen-state.svelte';
   import { noRumble, type NoRumble } from '../vibrate';
   import WhichPad from '../WhichPad.svelte';
@@ -82,11 +85,15 @@
     const why = noRumble(info, rumblers, controllers, screen);
     return why && noRumbleText[why]();
   });
+  /** What its player lights show, as the pad says, where its source reads them. */
+  const lights = $derived(
+    info.playerLights && lightsText(controller.playerLights, info.playerLights.count, getLocale())
+  );
   /** Why there is no light test: it comes with the writes that set a pad's lights, which the
-   * Gamepad API has none of. A pad on the PlayStation stage has Light in its pad tools instead,
-   * which chooses WebHID on a pad the Gamepad API reads (PadTools.svelte). */
+   * Gamepad API has none of. A pad on the PlayStation or Nintendo stage has Light in its pad tools
+   * instead, which chooses WebHID on a pad the Gamepad API reads (PadTools.svelte). */
   const light = $derived(
-    presentsAs(info, known)
+    presentsAs(info, known) || presentsAsSwitch(info, known)
       ? undefined
       : info.source !== 'gamepad'
         ? m.device_light_later()
@@ -133,6 +140,10 @@
     </dd>
     <dt>{m.details_battery()}</dt>
     <dd>{battery}</dd>
+    {#if lights}
+      <dt>{m.device_player_lights()}</dt>
+      <dd data-player-lights>{lights}</dd>
+    {/if}
     <dt>{m.device_source()}</dt>
     <dd data-source={info.source}>
       {info.recording === undefined

@@ -3,20 +3,31 @@
   edge, how far it reached, where it rested after its latest release and how much it wandered
   there, and its drift, how far from centre it reads once let go, marked High in words past 10%
   once two releases agree on it; then every axis live, with the lowest and highest it reached, and
-  the triggers. Reach past full travel on the diagonals is normal for a squarish gate, and is
-  noted, never graded; nothing is graded good.
+  the triggers that do not only click. Reach past full travel on the diagonals is normal for a
+  squarish gate, and is noted, never graded; nothing is graded good.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
   import type { Controller } from '$lib/input/controllers.svelte';
   import type { LabelSet } from '$lib/model/controls';
   import { driftHigh } from '$lib/model/rest';
+  import { isTrigger, triggerClicks } from '$lib/model/triggers';
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale } from '$lib/paraglide/runtime';
   import Axes from '../Axes.svelte';
+  import { getScreen } from '../screen/screen-state.svelte';
 
   let { controller, labels, name }: { controller: Controller; labels: LabelSet; name: string } =
     $props();
+
+  const screen = getScreen();
+  /** Whether the device has an axis to show live: one that is not a trigger that only clicks, so
+   * the keyboard, whose only axes are such triggers, shows no empty readout. */
+  const live = $derived.by(() => {
+    const { info } = controller;
+    const context = { layout: screen.drawn(info).layout, family: screen.recognise(info).family };
+    return info.axes.some((axis, i) => !isTrigger(axis) || !triggerClicks(info, i, context));
+  });
 
   const percent = new Intl.NumberFormat(getLocale(), {
     style: 'percent',
@@ -102,7 +113,7 @@
   <p class="note">{m.sticks_note()}</p>
 {/if}
 
-{#if controller.info.axes.length > 0}
+{#if live}
   <Axes {controller} {name} {labels} />
 {/if}
 

@@ -1,7 +1,7 @@
 <!--
   A controller's axes as the device reports them: each stick as a dot in a square beside its x and
   y, each trigger as a bar beside its value, with the points where it counts as pressed and
-  released, and any other axis as a value; and under each, the lowest and highest it reached,
+  released, but one that only clicks, which is a button here too, and any other axis as a value; and under each, the lowest and highest it reached,
   which ticks also mark on the stick's square, x along its lower edge and y along its right, and
   on the trigger's bar. Each value reads as a percentage, which is the same for a pad whichever
   source reads it, with the source's raw value after it, which is not: the app's engine gives
@@ -28,7 +28,7 @@
   } from '$lib/model/axes';
   import type { LabelSet } from '$lib/model/controls';
   import { controlLabel, deviceLabel } from '$lib/model/labels';
-  import { isTrigger } from '$lib/model/triggers';
+  import { isTrigger, triggerClicks } from '$lib/model/triggers';
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale, getTextDirection } from '$lib/paraglide/runtime';
   import { getScreen } from './screen/screen-state.svelte';
@@ -42,6 +42,14 @@
   const printed = $derived(screen.recognise(controller.info).printed);
 
   const groups = $derived(axisGroups(controller.info.axes));
+  /** The triggers that do not only click: one that clicks is a button here too, and is left out. */
+  const pulled = $derived.by(() => {
+    const context = {
+      layout: screen.drawn(controller.info).layout,
+      family: screen.recognise(controller.info).family
+    };
+    return groups.triggers.filter((index) => !triggerClicks(controller.info, index, context));
+  });
   /** The axes that are a stick's y, whose percentage counts up as positive. */
   const stickYs = $derived(new Set(groups.sticks.map((stick) => stick.y)));
 
@@ -229,9 +237,9 @@
       </figure>
     {/each}
 
-    {#if groups.triggers.length > 0}
+    {#if pulled.length > 0}
       <div class="triggers">
-        {#each groups.triggers as index (index)}
+        {#each pulled as index (index)}
           {@const trigger = controller.info.axes[index]}
           <figure class="trigger" data-axis={trigger.id}>
             <figcaption>
@@ -276,7 +284,7 @@
     {/if}
   </div>
 
-  {#if groups.triggers.length > 0}
+  {#if pulled.length > 0}
     <p class="thresholds">
       {m.trigger_thresholds({
         press: percent.format(TRIGGER_PRESS),
