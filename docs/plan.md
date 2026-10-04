@@ -336,6 +336,9 @@ GitHub.
   Mac, then Safari on iPhone and iPad and Chrome on Android, then Firefox. Every browser is checked,
   and problems found in one that is not yet a target are logged as GitHub issues, fixed when their
   milestone comes, not blocking before.
+- **Pad priority:** Sony's pads first, then Nintendo's, then Xbox's, then licensed pads, then other
+  third-party pads, and the GP2040-CE board's own quirks last. What padbench offers a pad beyond its
+  controls, such as a stage of its family's own, comes in that order.
 
 ### Desktop: Tauri 2 with a C# engine
 
@@ -1546,9 +1549,9 @@ DualSense read through WebHID sit side by side.
      descriptors declare: their buttons, the touchpad's click, the hat, sticks and triggers.
      Whether a touchpad, motion sensors and a battery stand behind the rest of their report, a
      third-party pad says only in a feature report (0x03) SDL reads to find out. The map the
-     Razer Panthera's ids carry names them (see Model matching). No genuine DualShock 4 is on
-     hand yet, so its Bluetooth reports are checked against reports built from Linux's and SDL's
-     layouts alone, until one is captured.
+     Razer Panthera's ids carry names them (see Model matching). A genuine DualShock 4 is on hand
+     but not yet captured, so its Bluetooth reports are checked against reports built from Linux's
+     and SDL's layouts alone, until it is.
   4. **The Switch Pro Controller,** at Nintendo's `057e:2009`, which copies present too, such as
      GameSir's G7 Pro 8K in its Switch mode and the GP2040-CE board in its Switch Pro mode, both
      over USB. It is the first that needs writes, a handshake, before it sends its full report,
@@ -3749,8 +3752,9 @@ DualSense. See WebHID: opt-in, pad by pad.
 - [ ] The DualShock 4 in WebHID and the engine, tested first with the GP2040-CE board in its PS4
       mode, and with the GameSir Tarantula Pro in its PS4 mode (`054c:09cc`, copied) over USB
       too: a guided capture of it in `shared/fixtures/hid/`, with its connection, battery and
-      motion as its reports carry them. The DualShock 4's Bluetooth reports, reduced and full,
-      wait for a genuine pad: until one is on hand, reports built from its layout check them.
+      motion as its reports carry them. The genuine DualShock 4 on hand gets one too, over USB and
+      Bluetooth; until then, reports built from its layout check its Bluetooth reports, reduced and
+      full.
 - [ ] The Switch Pro Controller in WebHID (see Nintendo's handshake): its decoder, checked against
       reports built from the sources in `shared/fixtures/hid/switch-pro-input.json`, and its
       handshake, checked against `switch-pro-handshake.json`: a genuine pad over USB and over
@@ -3963,13 +3967,13 @@ keeps up with every step, tested locally and not released.
       scripts after the security policy, and the tester's later parts loaded once the page has
       painted, within the load budget.
 - [ ] **With pads in hand,** what the tests check only against fakes: in Chrome on Windows, a
-      DualSense rumbled through WebHID over USB and Bluetooth, and a DualShock 4, when one is to
-      hand, rumbled through the Gamepad API over Bluetooth after the warning, and still read by
-      Chrome after; each stick's rest and drift on the DualSense and the G7 Pro 8K; in Safari on the
-      Mac and in Firefox, a short press timed by `Gamepad.timestamp`; in Safari, the pad named
-      without its profile, and the notice after another window was in front; in Chrome, the notice
-      after a hidden tab; and the SOCD check on the GP2040-CE board at each of its SOCD settings, as
-      a pad and as a keyboard.
+      DualSense rumbled through WebHID over USB and Bluetooth, and a DualShock 4 rumbled through the
+      Gamepad API over Bluetooth after the warning, and still read by Chrome after; each stick's
+      rest and drift on the DualSense and the G7 Pro 8K; in Safari on the Mac and in Firefox, a
+      short press timed by `Gamepad.timestamp`; in Safari, the pad named without its profile, and
+      the notice after another window was in front; in Chrome, the notice after a hidden tab; and
+      the SOCD check on the GP2040-CE board at each of its SOCD settings, as a pad and as a
+      keyboard.
 - [ ] The guide at padbench.com/guide (see The guide), linked from the numbers it explains.
 - [x] What a public beta needs, first: `version.json`, which the build serves at
       padbench.com/version.json, and the version shown in About, both from `web/package.json`.
@@ -4015,10 +4019,10 @@ fallback where there is one.
       the engine sends nothing to an idle pad, beyond a Switch Pro Controller's handshake.
 - [ ] Rumble on the hardware, each motor alone and both: `XInputSetState` from the windowless
       engine, and whether Windows zeroes it when focus changes; the DualSense's output report over
-      USB and Bluetooth, and the DualShock 4's when one is to hand, at the length Windows asks for,
-      with the DualSense's firmware read on the write handle, the switch and the new id that
-      follows it, and its older and newer rumble; the stops at the deadline and on exit; and an
-      XInput arcade stick with no motors, which takes the write.
+      USB and Bluetooth, and the DualShock 4's, at the length Windows asks for, with the DualSense's
+      firmware read on the write handle, the switch and the new id that follows it, and its older
+      and newer rumble; the stops at the deadline and on exit; and an XInput arcade stick with no
+      motors, which takes the write.
 - [ ] The device type (XInput's subtype, as SDL3's joystick type) sent with each `device`, so
       the app draws an XInput-mode arcade stick or fight pad as one, and gives a wheel or flight
       stick no drawing; the browsers give none (see Model matching).
@@ -4155,6 +4159,23 @@ any other.
   the checks that section lists, then its setup through WebUSB and through `winusb.dll` in the
   engine, its report 0x05 decoded by WebHID and the engine against captures of it, its stick
   calibration from its memory, and Nintendo's stage for it.
+- **A genuine DualShock 4's battery,** which read 100% here over USB on Windows, where joypad.ai
+  read 40%. padbench and its engine read it as Linux and SDL do: the battery byte's low four bits
+  are the level, from 0 to 10, and its bit 0x10 says a cable is in, when 11 means full. A guided
+  capture of the pad on its cable and on its battery settles which reading is right, and is the
+  first of a genuine DualShock 4 in `shared/fixtures/hid/`.
+- **Licensed PS4 and PS5 pads** at ids of their own, such as Hori's, Nacon's, PDP's and Razer's, and
+  GP2040-CE's PS4 mode presenting as a Razer Panthera, which the generic decoder reads (see WebHID:
+  opt-in, pad by pad): read instead by the DualShock 4's and the DualSense's decoders where they
+  answer feature report 0x03 as SDL asks for it, 48 bytes with 0x27 at 2 from a PS4 pad and 0x28
+  from a PS5 one. It says what the pad has, motion sensors, a light bar, rumble, a touchpad and, on
+  a PS5 pad, player lights, and what it is: a pad, an arcade stick, a wheel or another. So what it
+  has shows, and Light and Vibrate are offered only where it has what they set. A Hori fighting
+  stick is on hand to check it with.
+- **The GP2040-CE board's lights in its Switch Pro mode,** which takes a read's byte as its player
+  lights: the read that ends the handshake asks with nothing, so opening the board puts its lights
+  out (see Nintendo's handshake). A board that names itself GP2040-CE could go without that read,
+  and keep its lights as they were.
 - **The G7 Pro 8K's rumble in its HID mode,** through WebHID and the engine, once its output
   report is known (see Vibration test).
 - Mac and Linux apps.
