@@ -41,7 +41,7 @@ public sealed record OutputState
 }
 
 /// <summary>What a model's output report sets beyond the motors; <c>Setup</c> where its light bar
-/// must be handed over, in a report of its own, before the first light is written.</summary>
+/// must be handed over, in a report of its own, before the first colour is written.</summary>
 public sealed record OutputSets(bool Light, bool Players, bool Triggers, bool Setup);
 
 /// <summary>

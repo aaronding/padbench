@@ -93,7 +93,7 @@
   ],
   "lights": [
     {
-      "about": "Over USB, before the first light: the light bar handed over, faded out.",
+      "about": "Over USB, before the first colour: the light bar handed over, faded out.",
       "bus": "usb",
       "sequence": 0,
       "parts": ["setup"],

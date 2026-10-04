@@ -1053,12 +1053,13 @@ same TypeScript objects directly.
   ask (see Light test). It writes the same output report as WebHID, with what the engine set before
   kept as it was, through the report and the writer rumble uses, or a Switch Pro Controller's
   subcommands, its player lights followed by a read of them, and it is acked as `rumble` is, once
-  the report is handed to the pad's writer. A DualSense's light bar is handed over before the first,
-  as through WebHID. As the engine exits, it puts back what the page does (see Light test): a Switch
-  Pro Controller's player lights as the pad reported them, every other light staying as it set it.
-  The device line's `light`, `players` and `home` say whether the engine can, as `rumble` does:
-  `light` that it can for a DualSense and a DualShock 4, `players` for a DualSense and a Switch Pro
-  Controller, `home` for a Switch Pro Controller alone, and each `none` for every other pad for now.
+  the report is handed to the pad's writer. A DualSense's light bar is handed over before the first
+  colour, as through WebHID. As the engine exits, it puts back what the page does (see Light test):
+  a Switch Pro Controller's player lights as the pad reported them, every other light staying as it
+  set it. The device line's `light`, `players` and `home` say whether the engine can, as `rumble`
+  does: `light` that it can for a DualSense and a DualShock 4, `players` for a DualSense and a
+  Switch Pro Controller, `home` for a Switch Pro Controller alone, and each `none` for every other
+  pad for now.
 - **`trigger`** sets the effect on one adaptive trigger, or both: `side` (`left`, `right` or `both`)
   and `effect`, the eleven bytes the pad takes, in lowercase hexadecimal as a raw report's bytes
   are, which the UI builds (see Trigger test), so the engine needs no table of effects and a new one
@@ -1975,10 +1976,14 @@ it shows which lights a pad has, and offers an opt-in test that sets them while 
   exits, should the page not have, as when the page goes away mid-test. Coming back to the page or
   the pad sets nothing again until the player does; the pad shows what padbench left, and the
   drawing with it.
-- **What each pad's report takes:** a DualSense's light bar is handed over before the first light
+- **What each pad's report takes:** a DualSense's light bar is handed over before the first colour
   padbench sets, by a report of its own that fades out the colour the pad keeps after connecting
-  over Bluetooth, as Linux does. A DualShock 4's report sets its motors and its light bar together
-  once padbench has set both, since some pads presenting its ids cancel one set alone (Linux).
+  over Bluetooth, as Linux does, and padbench's colour then lights it. Player lights set alone go
+  with nothing before them, over USB and Bluetooth alike, as dualsense-ts sets them, so the light
+  bar stays as it is: the hand-over would leave it dark, and so would the release of the pad's
+  lights that SDL sends first over Bluetooth (0x08 in byte 1), which puts every light out
+  (DS4Windows). A DualShock 4's report sets its motors and its light bar together once padbench has
+  set both, since some pads presenting its ids cancel one set alone (Linux).
 - **Bluetooth Sony pads** get the same warning as rumble, since writing to one switches it to its
   full mode until it is powered off.
 - **Not offered:** Xbox pads, whose guide light Windows runs, and RGB rings on third-party pads in
@@ -3794,10 +3799,12 @@ DualSense. See WebHID: opt-in, pad by pad.
       and a DualShock 4 in Chrome and the app. A Switch Pro Controller's player lights counted and
       its Home ring lit, dimmed and put out, at protocol 0.9.
 - [ ] **With the DualSense, a DualShock 4 and a Switch Pro Controller,** over USB and Bluetooth, in
-      Chrome and the app: the lights set from the light panel still lit after closing the panel,
-      choosing another pad, hiding and closing the tab, letting the pad go and quitting the app, and
-      the drawing showing them until the page closes; a Switch Pro Controller's player lights back
-      as they were before, and its Home ring kept; and the trigger effects off after each.
+      Chrome and the app: a DualSense's player lights set alone, its light bar left as it was, on a
+      pad padbench set before the page was reloaded and on one just connected, whose lights nothing
+      has set; the lights set from the light panel still lit after closing the panel, choosing
+      another pad, hiding and closing the tab, letting the pad go and quitting the app, and the
+      drawing showing them until the page closes; a Switch Pro Controller's player lights back as
+      they were before, and its Home ring kept; and the trigger effects off after each.
 - [ ] The DualSense and the DualShock 4 drawn as themselves (see Controller drawings), the DualShock
       4 in outlines traced from a front photograph and laid over it, reviewed in light and dark, in
       High contrast and forced colours, pressed and at rest, and at phone width, with no Layout in

@@ -1326,6 +1326,31 @@ describe('HidReader, lights and triggers', () => {
     expect(pad.sent.every(([, bytes]) => bytes[0] === 0)).toBe(true);
   });
 
+  it('sets a DualSense’s player lights alone with nothing before them, over USB and Bluetooth', async () => {
+    const usb = dualSenseUsb();
+    const bluetooth = dualSenseBluetooth();
+    const reader = await started(usb, bluetooth);
+    usb.report(0x01, body(), 1000);
+    bluetooth.report(0x01, new Uint8Array([128, 128, 128, 128, 0x08, 0, 0, 0, 0]), 1000);
+    const flags = (bytes: Uint8Array) => [bytes[1], bytes[38], bytes[41], bytes[43]];
+    // The player lights alone, with no report before them that would put the light bar out:
+    // neither the hand-over nor SDL's release of the lights (0x08 in byte 1).
+    expect(await reader.setLights('webhid:0', { players: 0b00100 })).toBe(true);
+    expect(usb.sent.map(([, bytes]) => flags(bytes))).toEqual([[0x10, 0, 0, 0x24]]);
+    // Over Bluetooth, the body two bytes in.
+    expect(await reader.setLights('webhid:1', { players: 0b00100 })).toBe(true);
+    expect(await reader.setLights('webhid:1', { players: 0b01110 })).toBe(true);
+    expect(bluetooth.sent.map(([, bytes]) => flags(bytes.subarray(2)))).toEqual([
+      [0x10, 0, 0, 0x24],
+      [0x10, 0, 0, 0x2e]
+    ]);
+    // A colour after them still hands the light bar over first, and the colour lights it.
+    expect(await reader.setLights('webhid:0', { light: [1, 2, 3] })).toBe(true);
+    const [, setup, light] = usb.sent.map(([, bytes]) => bytes);
+    expect([setup[38], setup[41]]).toEqual([0x02, 0x02]);
+    expect([light[1], ...light.subarray(44, 47)]).toEqual([0x04, 1, 2, 3]);
+  });
+
   it('sets a trigger effect on either trigger, leaving the other as it is', async () => {
     const pad = dualSenseUsb();
     const reader = await started(pad);

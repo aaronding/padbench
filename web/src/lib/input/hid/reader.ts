@@ -456,7 +456,9 @@ export class HidReader {
       parts.push('players');
     }
     if (parts.length === 0) return Promise.resolve(false);
-    if (pad.model?.output?.sets.setup && !pad.lightReady) {
+    // The light bar is handed over before the first colour alone, which lights it again; player
+    // lights set alone go with nothing before them, leaving the light bar as it is.
+    if (parts.includes('light') && pad.model?.output?.sets.setup && !pad.lightReady) {
       pad.lightReady = true;
       void this.#write(pad, ['setup']);
     }

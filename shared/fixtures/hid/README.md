@@ -93,7 +93,7 @@ and the Bluetooth ones' CRC-32 was checked with Python's `zlib.crc32`. Each give
 `strong` and `weak` magnitudes, from 0 to 65535, the `light` bar's red, green and blue, the
 `players` lights as a bit each from the left, and the `left` and `right` triggers' effects in
 hexadecimal; the `parts` the write is for, the motors where it gives none, or `setup`, which hands
-a DualSense's light bar over before its first light; and the whole `report` in hexadecimal, its id
+a DualSense's light bar over before its first colour; and the whole `report` in hexadecimal, its id
 first, at its own length: 48 bytes over USB and 78 over Bluetooth for a DualSense, 32 and 78 for a
 DualShock 4, before any padding Windows asks for. The DualSense's rumble reports, in `reports`, say
 too whether the pad takes the second rumble (`vibration2`, from firmware update version 0x0224);

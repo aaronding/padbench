@@ -158,7 +158,7 @@ export interface OutputFormat {
     length: number
   ): Uint8Array<ArrayBuffer> | undefined;
   /** What it sets beyond the motors; `setup` where the light bar must be handed over, in a report
-   * of its own, before the first light is written. */
+   * of its own, before the first colour is written. */
   readonly sets: { light: boolean; players: boolean; triggers: boolean; setup: boolean };
   /** The feature report that says whether the firmware is newer, and how to read it. */
   readonly firmware?: { id: number; newer(report: DataView): boolean | undefined };
