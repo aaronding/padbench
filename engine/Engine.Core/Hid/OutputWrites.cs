@@ -6,7 +6,7 @@ namespace Engine.Core.Hid;
 /// to the pad, which takes them. Parts asked for faster than the pad takes them are written
 /// together, from what was set last, as web/src/lib/input/hid/reader.ts writes them for WebHID.
 /// A model whose light bar must be handed over gets the report that does it before the first
-/// light.
+/// colour, and player lights set alone get nothing before them.
 /// </summary>
 public sealed class OutputWrites(IOutputReport output)
 {
@@ -55,7 +55,9 @@ public sealed class OutputWrites(IOutputReport output)
     /// <summary>
     /// Takes the reports to write now, in order, each the parts it sets, with what is set on the
     /// pad to write them from: none when nothing was asked for since the last take; the light
-    /// bar's hand-over before the first report that sets a light, where the model needs one.
+    /// bar's hand-over before the first report that sets a colour, where the model needs one,
+    /// which the colour then lights again; and none before player lights set alone, which leave
+    /// the light bar as it is.
     /// </summary>
     public IReadOnlyList<OutputParts> Take(out OutputState state)
     {
@@ -72,7 +74,7 @@ public sealed class OutputWrites(IOutputReport output)
             return [];
         }
 
-        if (_lightReady || !Output.Sets.Setup || (wanted & (OutputParts.Light | OutputParts.Players)) == 0)
+        if (_lightReady || !Output.Sets.Setup || !wanted.HasFlag(OutputParts.Light))
         {
             return [wanted];
         }

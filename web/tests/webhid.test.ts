@@ -1077,6 +1077,42 @@ test('a Bluetooth DualSense keeps its lights as the panel closes and the page hi
   await expect(drawing).toHaveAttribute('data-lit');
 });
 
+test('a USB DualSense’s player lights set alone leave its light bar as it is', async ({ page }) => {
+  await fakeWebHid(page);
+  const hid = fakeHid(page);
+  await page.goto('/');
+  await dualSenseThroughWebHid(page);
+  await tool(page, 'Light').click();
+  const panel = page.locator('[data-light-panel]');
+  // Over USB, the player lights alone, with no hand-over that would fade the light bar out.
+  await panel.getByRole('button', { name: 'Middle player light' }).click();
+  await expect.poll(async () => (await hid.sent(DUALSENSE)).length).toBe(1);
+  const [[, usb]] = await hid.sent(DUALSENSE);
+  expect([usb[1], usb[38], usb[41], usb[43]]).toEqual([0x10, 0, 0, 0x24]);
+});
+
+test('a Bluetooth DualSense’s player lights set alone leave its light bar as it is', async ({
+  page
+}) => {
+  await fakeWebHid(page);
+  const hid = fakeHid(page);
+  await page.goto('/');
+  await hid.bluetooth();
+  await dualSenseThroughWebHid(page, REDUCED);
+  await tool(page, 'Light').click();
+  await page
+    .locator('[data-light-panel]')
+    .getByRole('button', { name: 'Middle player light' })
+    .click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Switch and set the light' }).click();
+  // The player lights alone, the body two bytes in, with nothing before them: SDL's release of
+  // the lights (0x08 in byte 1) would put the light bar out, as the hand-over would.
+  await expect.poll(async () => (await hid.sent(DUALSENSE)).length).toBe(1);
+  const [[, bluetooth]] = await hid.sent(DUALSENSE);
+  const body = bluetooth.slice(2);
+  expect([body[1], body[38], body[41], body[43]]).toEqual([0x10, 0, 0, 0x24]);
+});
+
 test('Light sets a DualShock 4’s light bar, and keeps it as it closes', async ({ page }) => {
   await fakeWebHid(page);
   const hid = fakeHid(page);

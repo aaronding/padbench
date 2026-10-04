@@ -202,8 +202,11 @@ const bluetooth: ReportFormat = {
 //   pairs, the first with the fifth and the second with the fourth, so the light panel sets them
 //   in the groups every pad shows as written (model/player-lights.ts). Over Bluetooth the pad
 //   plays a show on its light bar as it connects and keeps a colour of its own after, so before
-//   the first light, a report of its own hands the light bar over by fading it out (flag2 0x02
-//   and 0x02 at 41), as Linux does, over USB too.
+//   the first colour, a report of its own hands the light bar over by fading it out (flag2 0x02
+//   and 0x02 at 41), as Linux does, over USB too, and the colour lights it again. Player lights
+//   set alone go with nothing before them, over USB and Bluetooth alike, as dualsense-ts sets
+//   them, leaving the light bar as it is: the hand-over would leave it dark, and so would the
+//   release SDL sends first over Bluetooth (flag1 0x08), which puts every light out.
 //
 // Over Bluetooth the body follows a sequence number in the high four bits of the first byte and
 // the tag 0x10, and the report, 77 bytes after its id, ends in a CRC-32 over the seed 0xA2 and the

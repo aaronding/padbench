@@ -149,8 +149,11 @@ public static class DualSense
     /// <item>The light bar's red, green and blue at 44 to 46 (0x04 in byte 1), and the five
     /// player lights at 43 (0x10 in byte 1), a bit each from the left, with 0x20 to light them at
     /// once rather than fade them in.</item>
-    /// <item>The light bar's hand-over, before the first light: 0x02 in byte 38 and in byte 41,
-    /// which fades out the colour the pad keeps after connecting over Bluetooth.</item>
+    /// <item>The light bar's hand-over, before the first colour: 0x02 in byte 38 and in byte 41,
+    /// which fades out the colour the pad keeps after connecting over Bluetooth, and which the
+    /// colour lights again. Player lights set alone get nothing before them, over USB and
+    /// Bluetooth alike, leaving the light bar as it is: the hand-over would leave it dark, and so
+    /// would SDL's release of the lights, 0x08 in byte 1, which puts every light out.</item>
     /// </list>
     /// </summary>
     public static void WriteOutput(Span<byte> report, Bus bus, OutputState state, OutputParts parts, bool vibration2, int sequence)

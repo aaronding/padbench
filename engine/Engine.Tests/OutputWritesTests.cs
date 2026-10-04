@@ -35,16 +35,19 @@ public sealed class OutputWritesTests
     }
 
     /// <summary>A DualSense's light bar is handed over, in a report of its own, before its first
-    /// light, and only then; a DualShock 4's needs none.</summary>
+    /// colour, and only then; player lights set alone get nothing before them, which leaves it as
+    /// it is; a DualShock 4's needs none.</summary>
     [TestMethod]
-    public void HandsADualSensesLightBarOverOnceBeforeItsFirstLight()
+    public void HandsADualSensesLightBarOverOnceBeforeItsFirstColour()
     {
         var dualSense = new OutputWrites(DualSense.Model.Output!);
         dualSense.Want(OutputParts.Right, state => state.Right = Feedback);
         CollectionAssert.AreEqual(new[] { OutputParts.Right }, dualSense.Take(out _).ToArray());
         dualSense.Want(OutputParts.Players, state => state.Players = 4);
-        CollectionAssert.AreEqual(new[] { OutputParts.Setup, OutputParts.Players }, dualSense.Take(out _).ToArray());
+        CollectionAssert.AreEqual(new[] { OutputParts.Players }, dualSense.Take(out _).ToArray());
         dualSense.Want(OutputParts.Light, state => state.Light = (0, 128, 255));
+        CollectionAssert.AreEqual(new[] { OutputParts.Setup, OutputParts.Light }, dualSense.Take(out _).ToArray());
+        dualSense.Want(OutputParts.Light, state => state.Light = (255, 0, 64));
         CollectionAssert.AreEqual(new[] { OutputParts.Light }, dualSense.Take(out _).ToArray());
 
         var dualShock4 = new OutputWrites(DualShock4.Model.Output!);
