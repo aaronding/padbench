@@ -2159,11 +2159,11 @@ behind the other, and the player feels which one did.
 
 A DualSense has no spinning motors but a voice coil in each grip, which its output report drives as
 two motors, one strength a side (see Vibration test). Over USB the pad is also a USB audio device:
-four output channels at 48 kHz in 16 bits, the first two its headset's and its speaker's, and the
-third and fourth its left and right actuators, which play whatever wave they are given. That is how
-a PS5 game plays its haptics, and how tools on Windows play theirs; Linux's driver and SDL leave
-those channels alone. So over USB padbench plays the motor test's tones on them, as sound: a sine at
-the frequency asked on the side's channel, or both, the others silent.
+four output channels at 48 kHz in 16 bits, the first two its headset jack's, the second of which its
+speaker plays, and the third and fourth its left and right actuators, which play whatever wave they
+are given. That is how a PS5 game plays its haptics, and how tools on Windows play theirs; Linux's
+driver and SDL leave those channels alone. So over USB padbench plays the motor test's tones on
+them, as sound: a sine at the frequency asked on the side's channel, or both, the others silent.
 
 - **In the app,** the engine finds the pad's audio endpoint among the playback devices Windows
   lists, by the container id Windows gives every device node of one physical device, which the
@@ -2626,8 +2626,8 @@ screen readers, so the bar stays small beside the pad's name.
     and `045e:02e0`, `045e:02fd` or `045e:0b20` for an Xbox One S pad, which their records list as
     Bluetooth's; in the app, the ids XInput gives tell the engine the same, and its device line says
     so (see Engine messages). What Chrome names a pad on the adapter, and which ids XInput gives one
-    there, its own or the adapter's, is for the hardware check to find; Chrome's list holds neither
-    adapter's ids.
+    there, its own or the adapter's, is for a check once an adapter is on hand; Chrome's list holds
+    neither adapter's ids.
   - **Through the browser** the grips play through the Gamepad API's dual rumble and the triggers
     through its `trigger-rumble` (`leftTrigger`, `rightTrigger`, from 0 to 1, beside the grips'
     magnitudes), which Chrome has offered since version 126: on Windows to those ids alone, playing
@@ -4188,13 +4188,17 @@ keeps up with every step, tested locally and not released.
       `trigger-rumble` and the fake engine.
 - [ ] **With pads in hand,** in Chrome on Windows and in the app: each motor felt alone at each
       strength, and where the Sweep is first felt, on a DualSense over USB and Bluetooth, the
-      genuine DualShock 4 over USB, an Xbox Wireless Controller and an Xbox One pad; the
-      DualSense's frequencies over USB, and whether Windows gives its audio four channels by
-      itself or must be set so, and whether a tone plays after a rumble once the report that sets
-      nothing went; the Xbox triggers on a cable, in Chrome and the app, whether Windows takes the
-      HID report from the windowless engine while another program is in front, two pads paired by a
-      press, and over Bluetooth the test saying why it cannot run, and whether the report reaches
-      the triggers there.
+      genuine DualShock 4 over USB, an Xbox Wireless Controller and an Xbox One S pad, and
+      Nintendo's motor test, now the shared one, on a genuine Switch Pro Controller; the
+      DualSense's frequencies over USB, in the app and in Chrome once the microphone is allowed,
+      whether Windows gives its audio four channels by itself or must be set so, and whether a
+      tone plays after a rumble once the report that sets nothing went; the Xbox triggers on a
+      cable, in Chrome and the app, whether Windows takes the HID report from the windowless engine
+      while another program is in front, and the two Xbox pads paired by a press; and over
+      Bluetooth, on both Xbox pads, the test saying why the triggers cannot run, and whether the
+      report reaches them there. The Xbox Wireless Adapter and the Elite Series 2 wait until one is
+      on hand: what Chrome and XInput name a pad on the adapter, and whether its triggers run there,
+      and the Elite's ids and its trigger locks.
 - [x] Chatter detection, drift and gates, as components, in the tiles and tabs The screen lays
       out: each stick's rest and drift measured from its releases (see The stage), and each
       axis's lowest and highest marked in the Sticks tab.
@@ -4439,6 +4443,10 @@ any other.
   are the level, from 0 to 10, and its bit 0x10 says a cable is in, when 11 means full. A guided
   capture of the pad on its cable and on its battery settles which reading is right, and is the
   first of a genuine DualShock 4 in `shared/fixtures/hid/`.
+- **A DualSense's speaker and headset jack,** played as the motor test plays its actuators, through
+  the pad's USB audio (see The DualSense's haptics): a tone on its first two channels, which the
+  headset jack plays, and the speaker the second of, once the output report routes the pad's audio
+  to the speaker and sets its volume.
 - **Licensed PS4 and PS5 pads** at ids of their own, such as Hori's, Nacon's, PDP's and Razer's, and
   GP2040-CE's PS4 mode presenting as a Razer Panthera, which the generic decoder reads (see WebHID:
   opt-in, pad by pad): read instead by the DualShock 4's and the DualSense's decoders where they
