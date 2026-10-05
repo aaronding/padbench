@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { INPUT_TRAVEL } from '$lib/input/controllers.svelte';
 import {
-  ANGLE_SECTORS,
   BULLET_R,
   CALM_BULLETS,
   CALM_PACE,
@@ -19,7 +18,6 @@ import {
   STAGES,
   STAGE_US,
   STEER_PAST,
-  StickReadings,
   stage
 } from './dodge';
 import { FIELD } from './field';
@@ -112,36 +110,6 @@ describe('readings', () => {
 });
 
 /** A reading of an 8-bit axis, as a pad sends 0 to 255 about 128. */
-const byte = (raw: number) => (raw - 128) / 127.5;
-
-describe('stick readings', () => {
-  it('read a dead zone where the stick jumps from 0, and none where it reports any push', () => {
-    const gated = new StickReadings();
-    for (const x of [0, 0, 0.08, 0.1, 0.3, 0.5]) gated.sample(x, 0);
-    expect(gated.deadZone).toBeCloseTo(0.08);
-
-    const fine = new StickReadings();
-    for (const raw of [128, 129, 130, 132, 140, 160]) fine.sample(byte(raw), 0);
-    expect(fine.deadZone).toBe(0);
-    expect(fine.step).toBeCloseTo(1 / 127.5);
-  });
-
-  it('read the five-degree angles reached past 10%, all of them all the way round', () => {
-    const stick = new StickReadings();
-    stick.sample(0.05, 0);
-    expect(stick.angles).toBe(0);
-    stick.sample(0.5, 0);
-    expect(stick.angles).toBe(1);
-
-    const round = new StickReadings();
-    for (let k = 0; k < 360; k++) {
-      const a = ((k + 0.5) * Math.PI) / 180;
-      round.sample(0.5 * Math.cos(a), -0.5 * Math.sin(a));
-    }
-    expect(round.angles).toBe(ANGLE_SECTORS);
-  });
-});
-
 /** Steps `game` frame by frame for `us`, with the push `sx`, `sy`, first taking away anything
  * about to touch the plane, so it is never hit unless a test means it to be. */
 function fly(game: DodgeGame, us: number, sx = 0, sy = 0, calm = false): void {

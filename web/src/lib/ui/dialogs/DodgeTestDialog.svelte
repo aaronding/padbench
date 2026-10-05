@@ -15,7 +15,6 @@
   import { hasDpad, hasLeftStick, hasRightStick } from '$lib/input/dodge-test.svelte';
   import { NumberPace, percentFormat } from '$lib/model/axes';
   import {
-    ANGLE_SECTORS,
     BULLET_R,
     DIAGONALS,
     DodgeGame,
@@ -25,6 +24,7 @@
   } from '$lib/model/dodge';
   import { FIELD } from '$lib/model/field';
   import { modelName } from '$lib/model/models';
+  import { ANGLE_SECTORS } from '$lib/model/stick-readings';
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale } from '$lib/paraglide/runtime';
   import Field from '../games/Field.svelte';
