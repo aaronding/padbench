@@ -493,9 +493,9 @@ test('a phone shows the drawing or the details, by the tabs along the bottom', a
   expect(tools.width).toBeLessThan(48);
   await expect(page.getByRole('button', { name: 'Details panel' })).toBeHidden();
 
-  // With only "+" after them, the tabs have room for their brands, and screen readers hear the
+  // Beside the logo and the name, the tabs show their numbers alone, and screen readers hear the
   // whole name.
-  await expect(tabs(page).nth(0)).toHaveText(/^1\s*Sony\s*$/);
+  await expect(tabs(page).nth(0)).toHaveText(/^1\s*$/);
   await expect(tabs(page).nth(0)).toHaveAccessibleName('1 Sony DualSense');
   await expect(tabs(page).nth(1)).toHaveAccessibleName(/^2 XInput/);
   await tabs(page).nth(1).click();
