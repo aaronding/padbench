@@ -43,8 +43,10 @@ export type NamedControl = StandardButtonId | StandardAxisId;
  * Which numbered control each named one is, in one way of numbering a pad's controls, such as
  * padbench's for HID pads (`hid`). `map` gives, by SDL's name, the numbered button or axis each
  * control is, an axis with `~` after it where its value runs the other way; a trigger can be a
- * button, for one that only clicks. `repeats` lists numbered controls that only repeat another,
- * as a board's buttons can repeat its hat's directions: they are left out.
+ * button, for one that only clicks, or half an axis, `+` after it for the half from its middle up
+ * and `-` for the half from its middle down, as Windows puts both triggers of an Xbox pad on one
+ * axis. `repeats` lists numbered controls that only repeat another, as a board's buttons can
+ * repeat its hat's directions: they are left out.
  */
 export interface ControlMap {
   map: Partial<Record<NamedControl, string>>;
@@ -65,6 +67,8 @@ const BUTTONS: readonly string[] = STANDARD_BUTTONS;
 const AXES: readonly string[] = STANDARD_AXES;
 const TRIGGERS: readonly string[] = ['left_trigger', 'right_trigger'];
 const INVERTED = '~';
+/** Half an axis: the numbered axis, and `+` for the half above its middle or `-` below it. */
+const HALF = /^(axis(?:0|[1-9][0-9]*))([+-])$/;
 
 /** Whether a device has a control its source could only number, which a map could name. */
 export function hasNumbered(device: Pick<DeviceInfo, 'buttons' | 'axes'>): boolean {
@@ -78,7 +82,8 @@ export function hasNumbered(device: Pick<DeviceInfo, 'buttons' | 'axes'>): boole
  * How a map names a device's controls: what the device is declared with, and where each value
  * comes from. Its buttons are the source's in order, renamed where the map names them, less those
  * that became triggers and the repeats; its axes are the source's in order, renamed, less the
- * repeats, then a trigger for each button that only clicks, from 0 to 1.
+ * repeats, an axis split in halves giving a trigger for each in its place, then a trigger for each
+ * button that only clicks, from 0 to 1.
  */
 export interface Naming {
   readonly buttons: readonly ButtonInfo[];
@@ -87,8 +92,9 @@ export interface Naming {
   readonly buttonOf: Int32Array;
   /** For each of the source's buttons: the index of the trigger it is declared as, or −1. */
   readonly clickOf: Int32Array;
-  /** For each axis declared: the index of the source's axis it reads, or −1 − the index of the
-   * source's button, for a trigger that only clicks. */
+  /** For each axis declared: the index of the source's axis it reads, two of them reading the
+   * same one where it is split in halves, or −1 − the index of the source's button, for a trigger
+   * that only clicks. */
   readonly sourceOf: Int32Array;
 }
 
@@ -96,8 +102,10 @@ export interface Naming {
  * How `map` names a device's controls, or undefined where it names none of them. An entry that
  * cannot apply is passed over: one naming a control the device declares already, as its hat
  * gives the d-pad; one whose numbered control the device lacks, or another entry took; a button
- * named from an axis, or a stick from a button. A trigger named from an axis rests at its end: its
- * minimum, or its maximum where it runs the other way.
+ * named from an axis, or a stick from a button, or anything but a trigger from half an axis. A
+ * trigger named from an axis rests at its end: its minimum, or its maximum where it runs the other
+ * way; one named from half an axis rests at the axis's middle, and is pulled all the way at the
+ * end of its half.
  */
 export function nameControls(
   device: Pick<DeviceInfo, 'buttons' | 'axes'>,
@@ -109,11 +117,29 @@ export function nameControls(
   const buttonNames = new Map<number, ButtonId>();
   const axisNames = new Map<number, { id: AxisId; inverted: boolean }>();
   const clicks = new Map<number, AxisId>();
+  /** The axes split in halves: each half's trigger, and whether it is the upper half. */
+  const halves = new Map<number, { id: AxisId; upper: boolean }[]>();
+  /** Whether a numbered control, or a half of it, is taken already. */
+  const taken = (numbered: string) =>
+    used.has(numbered) || used.has(`${numbered}+`) || used.has(`${numbered}-`);
   for (const [named, value] of Object.entries(map.map)) {
     if (!value || buttonAt.has(named) || axisAt.has(named)) continue;
+    const half = HALF.exec(value);
+    if (half) {
+      const axis = axisAt.get(half[1]);
+      if (!TRIGGERS.includes(named) || axis === undefined || used.has(half[1]) || used.has(value)) {
+        continue;
+      }
+      halves.set(axis, [
+        ...(halves.get(axis) ?? []),
+        { id: named as AxisId, upper: half[2] === '+' }
+      ]);
+      used.add(value);
+      continue;
+    }
     const inverted = value.endsWith(INVERTED);
     const numbered = inverted ? value.slice(0, -INVERTED.length) : value;
-    if (used.has(numbered)) continue;
+    if (taken(numbered)) continue;
     const button = NUMBERED_BUTTON.test(numbered) ? buttonAt.get(numbered) : undefined;
     const axis = NUMBERED_AXIS.test(numbered) ? axisAt.get(numbered) : undefined;
     if (BUTTONS.includes(named) && button !== undefined && !inverted) {
@@ -130,7 +156,7 @@ export function nameControls(
   const repeats = new Set(
     (map.repeats ?? []).filter(
       (id) =>
-        !used.has(id) &&
+        !taken(id) &&
         ((NUMBERED_BUTTON.test(id) && buttonAt.has(id)) ||
           (NUMBERED_AXIS.test(id) && axisAt.has(id)))
     )
@@ -150,6 +176,22 @@ export function nameControls(
   const sourceOf: number[] = [];
   device.axes.forEach((axis, i) => {
     if (repeats.has(axis.id)) return;
+    const split = halves.get(i);
+    if (split) {
+      // Each half, by the axis's raw values: the upper from its middle up to its maximum, and the
+      // lower from its middle down to its minimum, which runs the other way. The left trigger
+      // first, as the screen orders controls.
+      split.sort((a, b) => TRIGGERS.indexOf(a.id) - TRIGGERS.indexOf(b.id));
+      for (const { id, upper } of split) {
+        sourceOf.push(i);
+        axes.push(
+          upper
+            ? { ...axis, id, min: axis.center, inverted: false }
+            : { ...axis, id, max: axis.center, inverted: true }
+        );
+      }
+      return;
+    }
     sourceOf.push(i);
     const named = axisNames.get(i);
     if (!named) {
@@ -173,11 +215,14 @@ export function nameControls(
   return { buttons, axes, buttonOf, clickOf, sourceOf: Int32Array.from(sourceOf) };
 }
 
-/** The values a naming's axes take, from the source's buttons held and axis values. */
+/** The values a naming's axes take, from the source's buttons held and axis values, each held
+ * within what its axis is declared with: half an axis rests while the other half moves. */
 function namedAxes(naming: Naming, held: ArrayLike<number>, values: ArrayLike<number>): number[] {
-  return Array.from(naming.sourceOf, (source) =>
-    source >= 0 ? values[source] : held[-1 - source]
-  );
+  return Array.from(naming.sourceOf, (source, i) => {
+    if (source < 0) return held[-1 - source];
+    const { min, max } = naming.axes[i];
+    return Math.min(max, Math.max(min, values[source]));
+  });
 }
 
 /** A device's state in a naming's terms, from its source's. */

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { DeviceInfo, DeviceState, HidItem, InputBatch, InputSink } from './contract';
+import {
+  normalizeAxis,
+  type DeviceInfo,
+  type DeviceState,
+  type HidItem,
+  type InputBatch,
+  type InputSink
+} from './contract';
 import {
   NamedControls,
   fromSdl,
@@ -154,6 +161,43 @@ describe('nameControls', () => {
     expect(axis('left_trigger')).toMatchObject({ center: 0, inverted: false });
     expect(axis('right_trigger')).toMatchObject({ center: 255, inverted: true });
     expect(axis('lefty')).toMatchObject({ center: 128, inverted: true });
+  });
+
+  it('splits an axis into two triggers, each pulled from its middle out, as Windows gives an Xbox pad', () => {
+    // Z, 0 to 255 about its middle: the left trigger its upper half, the right its lower.
+    const named = nameControls(BOARD, {
+      map: { right_trigger: 'axis2-', left_trigger: 'axis2+', leftx: 'axis0' }
+    })!;
+    expect(named.axes.map(({ id }) => id)).toEqual([
+      'leftx',
+      'axis1',
+      'left_trigger',
+      'right_trigger',
+      'axis5'
+    ]);
+    expect([...named.sourceOf]).toEqual([0, 1, 2, 2, 3]);
+    const [left, right] = [named.axes[2], named.axes[3]];
+    /** Both triggers, from 0 let go to 1 pulled all the way, with Z at `z`. */
+    const pulled = (z: number) => {
+      const state = nameState(named, { t: 0, held: [], axes: [128, 128, z, 128], changeCount: 0 });
+      return [normalizeAxis(left, state.axes[2]), normalizeAxis(right, state.axes[3])];
+    };
+    // At rest both are let go; each is pulled all the way at its end, while the other rests.
+    expect(pulled(128)).toEqual([0, 0]);
+    expect(pulled(255)).toEqual([1, 0]);
+    expect(pulled(0)).toEqual([0, 1]);
+    expect(pulled(64)).toEqual([0, 0.5]);
+  });
+
+  it('takes half an axis for a trigger alone, and never a half and the whole axis together', () => {
+    const named = nameControls(BOARD, {
+      map: { leftx: 'axis2+', left_trigger: 'axis2+', right_trigger: 'axis2', rightx: 'axis5-' }
+    })!;
+    // A stick is never half an axis; the whole of an axis split in halves is taken; and half an
+    // axis names nothing but a trigger.
+    expect(named.axes.map(({ id }) => id)).toEqual(['axis0', 'axis1', 'left_trigger', 'axis5']);
+    const whole = nameControls(BOARD, { map: { right_trigger: 'axis2', left_trigger: 'axis2+' } })!;
+    expect(whole.axes.map(({ id }) => id)).toEqual(['axis0', 'axis1', 'right_trigger', 'axis5']);
   });
 
   it('passes over what cannot apply, and names nothing where nothing does', () => {

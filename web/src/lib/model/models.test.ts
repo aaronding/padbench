@@ -330,16 +330,20 @@ function mapProblems(controls: NonNullable<Identity['controls']>): string[] {
     for (const [named, numbered = ''] of Object.entries(map)) {
       const button = /^button(0|[1-9][0-9]*)$/.test(numbered);
       const axis = /^axis(0|[1-9][0-9]*)~?$/.test(numbered);
+      const half = /^axis(0|[1-9][0-9]*)[+-]$/.test(numbered);
       const fits = buttons.includes(named)
         ? button
-        : axes.includes(named) && (axis || (button && triggers.includes(named)));
+        : axes.includes(named) && (axis || ((button || half) && triggers.includes(named)));
       if (!fits) problems.push(`${named}: ${numbered}`);
-      const control = numbered.replace(/~$/, '');
-      if (used.has(control)) problems.push(`${control} twice`);
-      used.add(control);
+      // An axis gives each of its halves once, and is never named whole beside them.
+      const control = numbered.replace(/[~+-]$/, '');
+      const clashes = half ? [numbered, control] : [control, `${control}+`, `${control}-`];
+      if (clashes.some((clash) => used.has(clash))) problems.push(`${control} twice`);
+      used.add(half ? numbered : control);
     }
     for (const repeat of repeats) {
-      if (!/^(button|axis)(0|[1-9][0-9]*)$/.test(repeat) || used.has(repeat)) {
+      const clashes = [repeat, `${repeat}+`, `${repeat}-`];
+      if (!/^(button|axis)(0|[1-9][0-9]*)$/.test(repeat) || clashes.some((c) => used.has(c))) {
         problems.push(`repeats ${repeat}`);
       }
       used.add(repeat);
