@@ -81,6 +81,31 @@ function nameKey(info: DeviceInfo): string | undefined {
   return name ? name : undefined;
 }
 
+/** The device Windows makes for every pad on its Xbox driver, named "Controller (Xbox One For
+ * Windows)", which WebHID opens in Chrome on Windows. */
+export const XBOX_ON_WINDOWS = { vendor: 0x045e, product: 0x02ff } as const;
+
+/** Whether a reading is the Gamepad API's of an XInput pad, which says nothing of which pad it is:
+ * no ids and no name, as Chrome on Windows reads a wired Xbox pad. */
+export function isXInput(info: DeviceInfo): boolean {
+  return (
+    info.source === 'gamepad' &&
+    info.reported?.xinput === true &&
+    !hasIds(info) &&
+    nameKey(info) === undefined
+  );
+}
+
+/** Whether a reading is WebHID's of the device Windows makes for every pad on its Xbox driver,
+ * `045e:02ff`, which an XInput pad could be (see Controllers.#sameIds). */
+export function isXboxOnWindows(info: DeviceInfo): boolean {
+  return (
+    info.source === 'webhid' &&
+    info.vendor === XBOX_ON_WINDOWS.vendor &&
+    info.product === XBOX_ON_WINDOWS.product
+  );
+}
+
 /** The sensors' own clock in a motion row's values, after the six sensors, where the pad
  * reports one. */
 function clockOf(motion: MotionInfo, values: readonly number[]): SensorClock | undefined {
@@ -611,8 +636,11 @@ export class Controllers implements InputSink {
    * Gamepad API or WebHID, itself included: those with its vendor and product id. Where the Gamepad
    * API gives a pad no ids, as Chrome on a Mac gives none for the PlayStation pads it reads through
    * Apple's Game Controller framework, the name it reports stands in for them: WebHID's devices of
-   * that name, and the Gamepad API's other pads of that name with no ids. A pad played from a
-   * recording is never one of them, nor has any: it is never linked to a pad read now. */
+   * that name, and the Gamepad API's other pads of that name with no ids. An XInput pad, which it
+   * gives neither, as Chrome on Windows reads a wired Xbox pad, could be the device Windows makes
+   * for every pad on its Xbox driver, while WebHID reads one, and every other XInput pad is
+   * another of them; with no such device, it has none, as before. A pad played from a recording
+   * is never one of them, nor has any: it is never linked to a pad read now. */
   #sameIds(controller: Controller): { polled: Controller[]; hid: Controller[] } | undefined {
     const { info } = controller;
     if ((info.source !== 'gamepad' && info.source !== 'webhid') || info.recording !== undefined) {
@@ -620,6 +648,11 @@ export class Controllers implements InputSink {
     }
     const ofSource = (kind: SourceKind) =>
       this.devices.filter((c) => c.info.source === kind && c.info.recording === undefined);
+    if (isXInput(info)) {
+      const hid = ofSource('webhid').filter((c) => isXboxOnWindows(c.info));
+      if (hid.length === 0) return undefined;
+      return { polled: ofSource('gamepad').filter((c) => isXInput(c.info)), hid };
+    }
     if (info.source === 'gamepad' && !hasIds(info)) {
       const name = nameKey(info);
       if (name === undefined) return undefined;
@@ -633,7 +666,12 @@ export class Controllers implements InputSink {
       other.vendor === info.vendor && other.product === info.product;
     return {
       polled: ofSource('gamepad').filter((c) =>
-        hasIds(c.info) ? ids(c.info) : info.source === 'webhid' && nameKey(c.info) === nameKey(info)
+        hasIds(c.info)
+          ? ids(c.info)
+          : info.source === 'webhid' &&
+            (isXboxOnWindows(info)
+              ? isXInput(c.info)
+              : nameKey(info) !== undefined && nameKey(c.info) === nameKey(info))
       ),
       hid: ofSource('webhid').filter((c) => ids(c.info))
     };
@@ -706,6 +744,15 @@ export class Controllers implements InputSink {
     return [...same.polled, ...same.hid].some(
       (c) => c !== controller && c.changed && !this.heldBack(c)
     );
+  }
+
+  /** The reading whose name the screen gives `controller`: its own, or where it reports none
+   * and is linked to one that does, as an XInput pad to the device Windows makes for it, that
+   * one's, so the pad keeps one name through either source. */
+  namedBy(controller: Controller): Controller {
+    if (controller.info.name !== undefined || controller.info.keyboard) return controller;
+    const twin = this.linkOf(controller);
+    return twin?.info.name !== undefined ? twin : controller;
   }
 
   /** The same pad through its other source, for the comparison: its link, once WebHID decodes it

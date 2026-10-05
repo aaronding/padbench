@@ -7,7 +7,8 @@
   "extras": ["misc1"],
   "ids": [
     { "id": "045e:0b12", "bus": "usb" },
-    { "id": "045e:0b13", "bus": "bluetooth" }
+    { "id": "045e:0b13", "bus": "bluetooth" },
+    { "id": "045e:02ff", "copied": true }
   ],
   "names": [
     "^Microsoft Controller$",

@@ -735,9 +735,11 @@ set. It also names the model: the name the screen shows is padbench's, not the o
 which is often long or generic ("Wireless Controller"), with its brand for its tab; any word in a
 name that is not a product's own is translated like every other string. A pad no model names is
 called by the name it reports, and where its tab has no brand to show, by that name without the
-generic words at its end; a pad read through XInput with no name is called "XInput". What the model
-is like is its spec sheet's job (see Spec sheets). The file is generated from four sources, each
-with its licence notice, and records each one's version:
+generic words at its end. A reading that reports no name, linked to one through the other source
+that does, as an XInput pad to the device Windows makes for it, is called by that one's, so the pad
+keeps one name through either source; a pad read through XInput with neither is called "XInput".
+What the model is like is its spec sheet's job (see Spec sheets). The file is generated from four
+sources, each with its licence notice, and records each one's version:
 
 - **SDL's own lists** (zlib), at the SDL commit inside the pinned ppy.SDL3-CS release, which is a
   commit on SDL's main branch rather than one of SDL's releases: `controller_list.h` gives the
@@ -806,9 +808,12 @@ over every model instead. The answer is remembered for the pad's device key, bes
 layout, with the name the pad reports, and names the pad from then on, its layout and labels among
 it, while it reports that name: a board that borrows a pad's ids and names itself is not taken for
 the pad. A pad that reports no ids and no name has no key of its own, so its answer holds only while
-it is connected. An answer naming a model the file no longer holds counts as none. "None of these"
-stops the asking; a button asks again, with what fits as though unanswered, "Not this pad?" for a
-pad a model was found for, and "Which pad is this?" for one answered with none.
+it is connected; linked to a reading that has ids, as an XInput pad is to the device Windows makes
+for it (see WebHID: opt-in, pad by pad), it is asked and answered as that reading, and its layout
+and the source chosen for it are kept by that reading's key, so they hold for both. An answer
+naming a model the file no longer holds counts as none. "None of these" stops the asking; a button
+asks again, with what fits as though unanswered, "Not this pad?" for a pad a model was found for,
+and "Which pad is this?" for one answered with none.
 
 **Numbered controls are named by a map.** A generic HID pad's controls are numbered (see WebHID:
 opt-in, pad by pad), and a map says which numbered button or axis is which control: for each
@@ -1384,17 +1389,26 @@ DualSense read through WebHID sit side by side.
   is remembered per device key in this browser, as the source a pad of that model starts in; with
   none remembered, a pad starts in the Gamepad API, and in WebHID once it is approved. While two
   pads of one model are connected, each keeps the source chosen for it, for the visit, so choosing
-  the Gamepad API on one DualSense leaves the other in WebHID. Xbox pads, which WebHID cannot
-  reach, and the keyboard have no choice to make, so no segments. Not in the app, whose engine
-  reads HID itself.
+  the Gamepad API on one DualSense leaves the other in WebHID. An XInput pad has the choice where
+  the browser has WebHID, which reaches it on Windows through the device Windows makes for it
+  (below). An Xbox pad the Gamepad API gives its own ids, over Bluetooth or on a Mac, where nothing
+  shows WebHID can reach it, and the keyboard have no choice to make, so no segments. Not in the
+  app, whose engine reads HID itself.
 - **A pad's two readings are linked** before WebHID can be chosen on it, so the screen knows the
   Gamepad API pad and the WebHID device are one pad:
   - **What could be one pad:** a Gamepad API pad and a WebHID device with the same vendor and
     product id. Where the Gamepad API gives a pad no ids, as Chrome on a Mac gives none for the
     PlayStation pads it reads through Apple's Game Controller framework, the name it reports stands
     in for them: it could be any WebHID device of that name, and any other Gamepad API pad of that
-    name with no ids is another pad of its model. Below, a reading's ids mean whichever of these it
-    has.
+    name with no ids is another pad of its model; a name stands in only where there is one. An
+    XInput pad, which the Gamepad API gives neither, as Chrome on Windows reads a wired Xbox pad,
+    could be the device Windows makes for every pad on its Xbox driver, `045e:02ff`, named
+    "Controller (Xbox One For Windows)", which WebHID opens in Chrome and Edge on Windows: any such
+    device, while one is connected, and any other XInput pad is another of them. With none
+    connected, an XInput pad could be nothing, and neither waits nor links, as before. The device's
+    report is Windows' own, the same for every pad, and its controls are named by one map, so a
+    press links them as it links any pad's (see Model matching). Below, a reading's ids mean
+    whichever of these it has.
   - **By ids:** vendor and product id at once, while the two are the only connected readings with
     them, one in each source.
   - **By a press:** a control pressed through exactly one Gamepad API pad and exactly one WebHID
@@ -1455,7 +1469,8 @@ DualSense read through WebHID sit side by side.
   pad whose ids it does not give, by the model its name settles: the ids it presents as its own, not
   those it copies in another mode, that padbench decodes, where WebHID names the pad as the Gamepad
   API does, so its two readings link by that name (see above), as for a DualSense Chrome on a Mac
-  lists by its name alone; failing that, for any controller. Cancelling it leaves the pad in the
+  lists by its name alone; for an XInput pad, the device Windows makes for it; failing that, for
+  any controller. Cancelling it leaves the pad in the
   Gamepad API. **"+"** at the end of the controller tabs (see Top bar) opens the picker for any
   controller, for a pad the Gamepad API does not list: every model with a decoder of its own by
   vendor and product id, and anything whose top-level collection is a gamepad, joystick or
@@ -1471,7 +1486,10 @@ DualSense read through WebHID sit side by side.
   Motion tiles, and in the Timing, Motion and Controller tabs (see The screen), which chooses WebHID
   on that pad, as its segment does. A pad only the generic decoder would read gets no link: from the
   Gamepad API nothing says whether WebHID can reach it, and where it can, the generic reading adds
-  the true report rate and every button change, but no control; its segment reaches it. On the
+  the true report rate and every button change, but no control; its segment reaches it. An XInput
+  pad is the exception: WebHID reaches it through the device Windows makes for it, which the
+  generic decoder reads, and the report rate is what it would add to a pad the Gamepad API counts
+  none for, so it gets the links, which open the picker on that device alone. On the
   PlayStation stage, Light and Triggers choose WebHID on the pad whatever would read it, since the
   Gamepad API sets nothing their panels set (see Pad tools).
 - **Remembered afterwards.** On every visit the WebHID source opens the pads
@@ -2503,7 +2521,8 @@ screen readers, so the bar stays small beside the pad's name.
     Xbox Wireless Controller and `045e:0b05` or `045e:0b22` for the Elite Series 2; in the app,
     the pad's ids tell. So over Bluetooth the test says why it cannot run instead of running. What
     Chrome names a pad on the adapter is for the hardware check to find. It has nothing to light,
-    since Windows runs the guide light (see Light test), and WebHID cannot open the pads. What the
+    since Windows runs the guide light (see Light test), and plays nothing through WebHID, which
+    reaches the pads only through the device Windows makes for them. What the
     Elite's trigger locks, which shorten its triggers' travel, do to their readings is for a test
     with one to find.
   - **No stage of their own:** the DualSense Edge, which takes the PlayStation stage once someone
@@ -2568,9 +2587,10 @@ Three tiles under the drawing, each opening its tab in the details panel:
   Xbox pad in the app, since XInput counts only changes. The highest is a rate the pad kept for two
   readings in a row, so a count that jumps for one second, as an XInput pad's packet number can, is
   not taken for one, and it never shows below the latest. Through the Gamepad API, where WebHID can
-  read the pad, a "Use WebHID" link in place of any figure; where it cannot, as in Firefox
-  and Safari or for an Xbox pad, "Not measurable here", with no figure at all, not even a dash or a
-  ~250 Hz guess, and the Windows app as the way to measure it.
+  read the pad, a "Use WebHID" link in place of any figure, an XInput pad's included; where it
+  cannot, as in Firefox and Safari or for an Xbox pad the Gamepad API gives its own ids, "Not
+  measurable here", with no figure at all, not even a dash or a ~250 Hz guess, and the Windows app
+  as the way to measure it.
 - **Motion:** where the source reads the sensors, a small 3D pad turned as the controller is, and
   nothing else, since it shows the motion at a glance and the Motion tab has the figures. Its
   pitch, roll and yaw stay in the tile for screen readers alone, since the drawing says nothing
@@ -2597,7 +2617,9 @@ leave it, the icons alone, each named in its tooltip and for screen readers:
     this?" or "Not this pad?" (see Model matching); its spec sheet, with Load specs (see Spec
     sheets), or "No specs yet · Tell us", which opens Feedback with its controller category ticked;
     and why Vibrate is not in the pad tools, where it cannot run, and why there is no light test yet
-    (see Pad tools), which a pad played back does not say, since nothing can be sent to a recording.
+    (see Pad tools), or for an Xbox pad, read through XInput or the device Windows makes for it,
+    none at all, since Windows runs its light (see Light test), which a pad played back does not
+    say, since nothing can be sent to a recording.
     For the keyboard, its test area and key mapping follow (see Keyboard source), unless it plays
     from a recording.
   - **Buttons:** every control as a small card in a grid as wide as the panel, as many to a row as
@@ -3069,9 +3091,13 @@ Xbox One controller, the Xbox Wireless Controller of the Series X|S and the Elit
   first Bluetooth id, `045e:02e0`, is not among the ids: genuine pads have moved off it with their
   firmware, and 8BitDo's pads present it. Chrome on Windows gives a wired Xbox pad no ids, naming
   it "Xbox 360 Controller (XInput STANDARD GAMEPAD)", so there it is drawn as a pad with Xbox
-  labels; over Bluetooth, in other browsers and in the app, its ids tell. A pad drawn as
-  itself has no Layout (see Pad tools), and a layout or label set chosen for its key waits, unused,
-  until it is drawn otherwise. The two Sony pads are one component fed from one table, as the label
+  labels until WebHID reads the device Windows makes for it, `045e:02ff`, which presents as the
+  One: the pad is then drawn as the One through both readings until the player says which pad it
+  is, as "Which pad is this?" offers the three, which share that device's id, and the answer holds
+  for both readings (see Model matching). Without WebHID, a search answers it for this visit alone.
+  Over Bluetooth, in other browsers and in the app, its ids tell. A pad drawn as itself has no
+  Layout (see Pad tools), and a layout or label set chosen for its key waits, unused, until it is
+  drawn otherwise. The two Sony pads are one component fed from one table, as the label
   sets' pads are, the Switch Pro Controller a component of its own, fed from a table of its own,
   which the Switch 2 Pro Controller joins once padbench reads it, and the three Xbox pads one
   component fed from a third. The Sony and Xbox pads share the part that draws their shoulders and
@@ -3512,10 +3538,13 @@ tester never asks for it.
 
 ## Known limits to design around
 
-- **Xbox pads.** On the web they have no model id and no measurable report rate. Natively,
-  XInput's packet counter moves only on a state change, so it gives a state-change rate, not a
-  report rate. Microsoft's GameInput API might give per-report timestamps; test it before claiming
-  an Xbox report rate.
+- **Xbox pads.** Through the Gamepad API a wired one on Windows has no model id and no name, and no
+  measurable report rate. In Chrome and Edge on Windows WebHID reads the device Windows makes for
+  the pad on its Xbox driver, `045e:02ff`, the same for every Xbox pad, so it says no model either,
+  which the player's answer gives (see Model matching), and has no rumble; whether its reports come
+  at the pad's own rate is for a check with the pad. Natively, XInput's packet counter moves only on
+  a state change, so it gives a state-change rate, not a report rate. Microsoft's GameInput API
+  might give per-report timestamps; test it before claiming an Xbox report rate.
 - **Chrome** samples controllers every 4 ms, so the web version cannot tell 250 Hz from 1000 Hz.
   WebHID, in Chromium browsers only, sees every report from Sony, Switch and most generic HID pads.
 - **Safari** reports at most 17 buttons and about 120 updates a second, and hands them only to the
@@ -3821,6 +3850,19 @@ DualSense. See WebHID: opt-in, pad by pad.
       one rumble report buzzes with no refresh after it. A genuine pad's Bluetooth simple report,
       before any handshake, waits for the copies that cannot send one, checked meanwhile against
       reports built from the sources.
+- [x] Xbox pads through WebHID in Chrome and Edge on Windows, by the device Windows makes for
+      every pad on its Xbox driver, `045e:02ff`: an XInput pad linked to it, one of each by the ids
+      standing in, several by a press, and named by it through both; its controls named by
+      SDL_GameControllerDB's Windows map for Microsoft's pads, both triggers on halves of Z, listed
+      in the override file; the pad drawn as the One, and "Which pad is this?" offering the One,
+      the Series and the Elite Series 2, which list it as shared, the answer drawing the pad as
+      itself through either source; the "Gamepad API | WebHID" segments and "Use WebHID" on an
+      XInput pad, its picker for that device alone.
+- [ ] **With a genuine Xbox pad on Windows,** over USB and the Xbox Wireless Adapter, in Chrome:
+      whether Windows makes the device for each, what its report holds against the map (both
+      triggers on Z, no guide button), a guided capture of it in `shared/fixtures/hid/`, the two
+      readings linked by a press with a second XInput pad connected, and whether its reports come
+      at the pad's own rate.
 - [ ] The light test (see Light test) and the light panel's own colour, written through WebHID, and
       through the engine's `light` command at protocol 0.8, both checked against the same
       `shared/fixtures/hid/` bytes; on every way out, a Switch Pro Controller's player lights put

@@ -31,7 +31,7 @@
   import TopBar from './TopBar.svelte';
 
   const controllers = getControllers();
-  const screen = new Screen();
+  const screen = new Screen(controllers);
   setScreen(screen);
   const keyboardMode = new KeyboardMode(controllers, getKeyboard(), getEngine());
   setKeyboardMode(keyboardMode);

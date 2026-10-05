@@ -571,6 +571,81 @@ describe('Controllers, linking a pad’s two readings', () => {
     expect(linked(controllers, 'gamepad:0')).toBeUndefined();
   });
 
+  /** As Chrome on Windows lists a wired Xbox pad: an XInput pad, with neither ids nor a name; and
+   * the device Windows makes for every pad on its Xbox driver, as WebHID opens it there. */
+  const xinput: Partial<DeviceInfo> = {
+    key: 'unknown',
+    vendor: undefined,
+    product: undefined,
+    reported: {
+      id: 'Xbox 360 Controller (XInput STANDARD GAMEPAD)',
+      mapping: 'standard',
+      buttons: 17,
+      axes: 4,
+      xinput: true
+    }
+  };
+  const xboxOnWindows: Partial<DeviceInfo> = {
+    key: '045e:02ff',
+    vendor: 0x045e,
+    product: 0x02ff,
+    name: 'Controller (Xbox One For Windows)'
+  };
+
+  it('links an XInput pad to the device Windows makes for every Xbox pad, once WebHID reads it', () => {
+    const controllers = new Controllers();
+    controllers.connected(reading('gamepad:0', xinput), at(0, 0));
+    // With no such device, nothing could be the same pad: as for any XInput pad before.
+    expect(controllers.awaitsPress(byId(controllers, 'gamepad:0'))).toBe(false);
+    expect(controllers.heldBack(byId(controllers, 'gamepad:0'))).toBe(false);
+    // Another WebHID device, of other ids and another name, is a pad of its own.
+    controllers.connected(reading('webhid:1'), at(0, 0));
+    expect(linked(controllers, 'gamepad:0')).toBeUndefined();
+    expect(controllers.heldBack(byId(controllers, 'webhid:1'))).toBe(false);
+    controllers.connected(reading('webhid:0', xboxOnWindows), at(0, 0));
+    expect(linked(controllers, 'gamepad:0')).toBe('webhid:0');
+    expect(linked(controllers, 'webhid:0')).toBe('gamepad:0');
+  });
+
+  it('names an XInput pad by the device it is linked to, so it keeps one name through both', () => {
+    const controllers = new Controllers();
+    controllers.connected(reading('gamepad:0', xinput), at(0, 0));
+    const pad = byId(controllers, 'gamepad:0');
+    // Unlinked, it is named by itself, with no name to give.
+    expect(controllers.namedBy(pad)).toBe(pad);
+    controllers.connected(reading('webhid:0', xboxOnWindows), at(0, 0));
+    const device = byId(controllers, 'webhid:0');
+    expect(controllers.namedBy(pad)).toBe(device);
+    expect(controllers.namedBy(device)).toBe(device);
+  });
+
+  it('links one of two XInput pads to that device by a press of one control through both', () => {
+    const controllers = new Controllers();
+    controllers.connected(reading('gamepad:0', xinput), at(0, 0));
+    controllers.connected(reading('gamepad:1', xinput), at(0, 0));
+    controllers.connected(reading('webhid:0', xboxOnWindows), at(0, 0));
+    expect(linked(controllers, 'webhid:0')).toBeUndefined();
+    expect(controllers.heldBack(byId(controllers, 'webhid:0'))).toBe(true);
+    expect(controllers.awaitsPress(byId(controllers, 'gamepad:1'))).toBe(true);
+    press(controllers, 'webhid:0', 1_000_000);
+    press(controllers, 'gamepad:1', 1_008_000);
+    decide();
+    expect(linked(controllers, 'webhid:0')).toBe('gamepad:1');
+    expect(linked(controllers, 'gamepad:0')).toBeUndefined();
+    expect(controllers.heldBack(byId(controllers, 'webhid:0'))).toBe(false);
+  });
+
+  it('never takes a pad the Gamepad API names, or gives ids, for an XInput pad', () => {
+    const controllers = new Controllers();
+    controllers.connected(
+      reading('gamepad:0', { ...xinput, name: 'Xbox Wireless Controller' }),
+      at(0, 0)
+    );
+    controllers.connected(reading('webhid:0', xboxOnWindows), at(0, 0));
+    expect(linked(controllers, 'webhid:0')).toBeUndefined();
+    expect(controllers.heldBack(byId(controllers, 'webhid:0'))).toBe(false);
+  });
+
   it('links by ids only both ways, where a name stands in for one pad’s and ids for another’s', () => {
     // A Gamepad API pad with ids, another of its name with none, and one WebHID device with the
     // name and the ids: from the pad with ids it is the only match, but either pad could be its.

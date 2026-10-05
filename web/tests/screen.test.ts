@@ -723,14 +723,14 @@ test('Vibrate is offered where it can run, and the Controller tab says why where
   await expect(toolbar.getByRole('button', { name: 'Light', exact: true })).toBeVisible();
   await expect(vibrate).toHaveCount(0);
   await expect(reason).toHaveText(webhid);
-  // WebHID cannot read an Xbox pad, so for one the browser cannot rumble, that is all.
+  // WebHID cannot rumble an Xbox pad either, so for one the browser cannot rumble, that is all.
   await tabs(page).nth(1).click();
   await expect(reason).toHaveText('Through the browser, no rumble');
-  // Off the PlayStation stage no pad has the light test yet, so Light is not in its tools, and
-  // the tab says why.
+  // Off the PlayStation stage no pad has the light test, so Light is not in its tools, and the
+  // tab says why: an Xbox pad's light is Windows'.
   await expect(toolbar.getByRole('button', { name: 'Light' })).toHaveCount(0);
   await expect(page.locator('article.controller [data-no-light]')).toHaveText(
-    'Through the browser, none'
+    "None: Windows runs an Xbox pad's light"
   );
   await tabs(page).nth(0).click();
 

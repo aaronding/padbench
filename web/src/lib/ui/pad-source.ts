@@ -8,7 +8,7 @@
 
 import { tick } from 'svelte';
 import { deviceKey, type DeviceInfo } from '$lib/input/contract';
-import type { Controllers } from '$lib/input/controllers.svelte';
+import { isXInput, XBOX_ON_WINDOWS, type Controllers } from '$lib/input/controllers.svelte';
 import { controllerFilters, DECODED, decoderFor } from '$lib/input/hid/decoders';
 import type { PadModel } from '$lib/input/hid/formats';
 import type { HIDDeviceFilter } from '$lib/input/hid/webhid-types';
@@ -24,7 +24,9 @@ export interface SourceWays {
   controllers: Controllers;
 }
 
-/** Microsoft's vendor id, whose pads WebHID cannot open. */
+/** Microsoft's vendor id. The Gamepad API gives an Xbox pad its own ids only where it reads it
+ * otherwise than through Windows' Xbox driver, over Bluetooth or on a Mac, where nothing shows
+ * WebHID can open it. */
 const MICROSOFT = 0x045e;
 
 /** Whether this browser has WebHID, so choosing it on a pad opens its picker rather than saying
@@ -34,16 +36,19 @@ export function hasWebHid(): boolean {
   return !inApp() && typeof navigator !== 'undefined' && 'hid' in navigator;
 }
 
-/** Whether a pad has a source to choose: one the Gamepad API reads that WebHID could too, which
- * an Xbox pad is not, or one WebHID reads that the Gamepad API reads as well. The keyboard, the
- * app's engine and a pad played from a recording have none. */
+/** Whether a pad has a source to choose: one the Gamepad API reads that WebHID could too, or one
+ * WebHID reads that the Gamepad API reads as well. An Xbox pad with its own ids has none, nor an
+ * XInput pad where the browser has no WebHID; one where it has, which WebHID reaches through the
+ * device Windows makes for it on its Xbox driver, has. The keyboard, the app's engine and a pad
+ * played from a recording have none. */
 export function sourceChoice(info: DeviceInfo, controllers: Controllers): boolean {
   if (inApp() || info.recording !== undefined) return false;
   if (info.source === 'webhid') {
     const controller = controllers.devices.find((c) => c.info.id === info.id);
     return controller !== undefined && controllers.linkOf(controller) !== undefined;
   }
-  return info.source === 'gamepad' && info.reported?.xinput !== true && info.vendor !== MICROSOFT;
+  if (info.source !== 'gamepad' || info.vendor === MICROSOFT) return false;
+  return info.reported?.xinput !== true || (isXInput(info) && hasWebHid());
 }
 
 /**
@@ -70,11 +75,11 @@ export function decodersOf(info: DeviceInfo, screen: Pick<Screen, 'recognise'>):
 }
 
 /**
- * Whether a pad read through the Gamepad API could be measured through WebHID: one padbench can
- * decode, where WebHID runs, and not one played from a recording. Its links choose WebHID on it,
- * whether or not it is approved yet.
+ * Whether a pad read through the Gamepad API could be read through a decoder of its own in WebHID,
+ * where WebHID runs, and not one played from a recording: what WebHID would set on it, such as
+ * its lights, waits on that.
  */
-export function webHidOffered(
+export function webHidDecodes(
   info: DeviceInfo,
   controllers: Controllers,
   screen: Pick<Screen, 'recognise'>
@@ -82,6 +87,20 @@ export function webHidOffered(
   if (controllers.sources.webhid !== 'live' || info.source !== 'gamepad') return false;
   if (info.recording !== undefined) return false;
   return decodersOf(info, screen).length > 0;
+}
+
+/**
+ * Whether a pad read through the Gamepad API could be measured through WebHID: one padbench can
+ * decode (see webHidDecodes), or an XInput pad, whose report rate the device Windows makes for it
+ * counts, where WebHID runs. Its links choose WebHID on it, whether or not it is approved yet.
+ */
+export function webHidOffered(
+  info: DeviceInfo,
+  controllers: Controllers,
+  screen: Pick<Screen, 'recognise'>
+): boolean {
+  if (!isXInput(info)) return webHidDecodes(info, controllers, screen);
+  return controllers.sources.webhid === 'live' && info.recording === undefined;
 }
 
 /** Opens the browser's picker, listing what `filters` allow, and resolves with how many
@@ -131,9 +150,12 @@ export function chooseWebHid(ways: SourceWays, pad: DeviceInfo): Promise<boolean
   return chosen;
 }
 
-/** The picker's filters for a pad: its ids, its model's that padbench decodes, or failing both,
- * any controller. */
+/** The picker's filters for a pad: its ids, its model's that padbench decodes, the device Windows
+ * makes for an XInput pad, or failing all three, any controller. */
 function filtersOf(pad: DeviceInfo, screen: Pick<Screen, 'recognise'>): HIDDeviceFilter[] {
+  if (isXInput(pad)) {
+    return [{ vendorId: XBOX_ON_WINDOWS.vendor, productId: XBOX_ON_WINDOWS.product }];
+  }
   const { vendor, product } = pad;
   if (vendor !== undefined && product !== undefined) {
     return [{ vendorId: vendor, productId: product }];

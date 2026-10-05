@@ -298,7 +298,8 @@ export interface DeviceInfo {
   /** What the source itself reported about the device, verbatim, for a details line people can
    * copy into a report: the Gamepad API's `id` and `mapping`, and how many buttons and axes it
    * lists. `xinput` says the browser read the pad as an XInput pad, whose name says nothing of
-   * which pad it is. Never translated, and never used to recognize the pad. */
+   * which pad it is, which could be the device Windows makes for every Xbox pad (see
+   * Controllers.linkOf). Never translated, and never used to recognize the pad. */
   reported?: { id: string; mapping: string; buttons: number; axes: number; xinput: boolean };
   /** What a HID source reported of the device's report descriptor (see `HidDescription`). */
   hid?: HidDescription;

@@ -10,7 +10,8 @@
     { "id": "045e:02ea", "bus": "usb" },
     { "id": "045e:02e0", "bus": "bluetooth" },
     { "id": "045e:02fd", "bus": "bluetooth" },
-    { "id": "045e:0b20", "bus": "bluetooth" }
+    { "id": "045e:0b20", "bus": "bluetooth" },
+    { "id": "045e:02ff", "copied": true }
   ],
   "names": [
     "^Microsoft Controller$",
