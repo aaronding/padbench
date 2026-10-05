@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { helpPages } from './help-words';
 
 // Each prerendered page's head as search engines and link previews read it, before any script
 // runs (docs/plan.md, Search engines and link previews): its title and description, its address
@@ -27,7 +28,9 @@ const PAGES: Record<string, { title: string; description: string }> = {
     title: 'Privacy · PadBench',
     description:
       'PadBench keeps what it measures on your device, sends nothing unless you ask, and sets no cookies.'
-  }
+  },
+  // Help's, from its messages, so its articles come and go without this list.
+  ...helpPages()
 };
 
 /** Every page the build prerendered, by its address: about.html is /about. */
@@ -124,7 +127,9 @@ test('the home page says what padbench is as structured data, and no other does'
       }
     ]
   });
-  for (const path of ['/about', '/privacy']) expect((await head(page, path)).data).toEqual([]);
+  for (const path of Object.keys(PAGES).filter((path) => path !== '/')) {
+    expect((await head(page, path)).data, path).toEqual([]);
+  }
 });
 
 test('every script in a page head comes after its security policy', async ({ page }) => {

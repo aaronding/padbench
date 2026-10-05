@@ -1,0 +1,541 @@
+import { expect, test, type Page } from '@playwright/test';
+import { WHERE_PADS_SHOW } from '../src/lib/help/entries';
+import { HELP, helpPages } from './help-words';
+
+// Help (docs/plan.md, Help center), against the built site: its home leads to the questions and
+// the questions to the articles; every part an article lists is a heading on it, so a link to the
+// part opens there; the navigation marks the page shown; the page comes before the navigation in
+// the document, and no article is wider than a phone; the ways back to the tester, the logo and
+// Open the tester; and search engines are free to list every page. The tester's links into Help
+// open it in a new tab: Help in the status bar and More, and the landing's, under why a controller
+// may not show; the Controller tab's, under what it lists, screen.test.ts checks. The tests find
+// the articles from Help's navigation and its words from its messages, so whatever its articles
+// say, and however they are arranged, the tests hold.
+
+/** Every article's address, in the navigation's order. */
+async function articles(page: Page): Promise<string[]> {
+  await page.goto('/help');
+  return page
+    .getByRole('navigation', { name: HELP.help_topics })
+    .getByRole('link')
+    .evaluateAll((links) =>
+      links
+        .map((link) => (link as HTMLAnchorElement).pathname)
+        .filter((path) => path !== '/help/faq')
+    );
+}
+
+test("Help's home leads to the questions, and the questions to the articles", async ({ page }) => {
+  await page.goto('/help');
+  await expect(page).toHaveTitle(HELP.help_page_title);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('PadBench');
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText(HELP.help_title);
+
+  // Each question the home shows opens the questions at its answer.
+  const asked = page
+    .getByRole('region', { name: HELP.help_faq_title, exact: true })
+    .getByRole('listitem');
+  const questions = await asked.getByRole('link').allTextContents();
+  expect(questions.length).toBeGreaterThan(0);
+  for (const [i, question] of questions.entries()) {
+    await page.goto('/help');
+    await asked.getByRole('link').nth(i).click();
+    await expect(page).toHaveURL(/\/help\/faq#[a-z0-9-]+$/);
+    const id = new URL(page.url()).hash.slice(1);
+    await expect(page.locator(`main h3[id="${id}"]`)).toHaveText(question.trim());
+    await expect(page.locator(`main h3[id="${id}"]`)).toBeInViewport();
+  }
+
+  // Each question's Read more into Help opens its article, at the part it names.
+  await page.goto('/help/faq');
+  const more = await page
+    .locator('main section a[href*="/help/"]')
+    .evaluateAll((links) =>
+      links.map((link) => (link as HTMLAnchorElement).pathname + (link as HTMLAnchorElement).hash)
+    );
+  expect(more.length).toBeGreaterThan(0);
+  for (const [i, where] of more.entries()) {
+    await page.goto('/help/faq');
+    await page.locator('main section a[href*="/help/"]').nth(i).click();
+    const [path, anchor] = where.split('#');
+    await expect(page).toHaveURL(new RegExp(`${where}$`));
+    await expect(page).toHaveTitle(helpPages()[path].title);
+    if (anchor) await expect(page.locator(`main h3[id="${anchor}"]`)).toBeInViewport();
+  }
+});
+
+test('every part an article lists is a heading on it, and the navigation marks it', async ({
+  page
+}) => {
+  const paths = await articles(page);
+  expect(paths.length).toBeGreaterThan(0);
+  for (const path of paths) {
+    await page.goto(path);
+    const nav = page.getByRole('navigation', { name: HELP.help_topics });
+    const current = await nav
+      .locator('[aria-current="page"]')
+      .evaluateAll((links) => links.map((link) => (link as HTMLAnchorElement).pathname));
+    expect(current, path).toEqual([path]);
+    const contents = page.getByRole('navigation', { name: HELP.help_on_this_page });
+    const parts = await contents
+      .getByRole('link')
+      .evaluateAll((links) =>
+        links.map((link) => [link.getAttribute('href')!, link.textContent!.trim()] as const)
+      );
+    expect(parts.length, path).toBeGreaterThan(0);
+    for (const [href, words] of parts) {
+      const heading = page.locator(`h3[id="${href.slice(1)}"]`);
+      await expect(heading, `${path}${href}`).toHaveText(words);
+    }
+  }
+});
+
+test('the questions are each their own part, and the navigation marks them when shown', async ({
+  page
+}) => {
+  const [article] = await articles(page);
+  await page.goto(article);
+  const nav = page.getByRole('navigation', { name: HELP.help_topics });
+  const questions = nav.getByRole('link', { name: HELP.help_faq_title, exact: true });
+  await expect(questions).not.toHaveAttribute('aria-current');
+  // They open the first section, before its articles.
+  await expect(nav.getByRole('link').first()).toHaveText(HELP.help_faq_title);
+  await expect(nav.getByRole('list').first().getByRole('link').first()).toHaveText(
+    HELP.help_faq_title
+  );
+
+  await questions.click();
+  await expect(page).toHaveURL(/\/help\/faq$/);
+  await expect(questions).toHaveAttribute('aria-current', 'page');
+  const headings = page.locator('main h3');
+  expect(await headings.count()).toBeGreaterThan(5);
+  const ids = await headings.evaluateAll((all) => all.map((heading) => heading.id));
+  expect(ids.every((id) => /^[a-z0-9-]+$/.test(id))).toBe(true);
+  expect(new Set(ids).size).toBe(ids.length);
+});
+
+test('the page comes first, beside the navigation, which a phone keeps in its menu', async ({
+  page
+}) => {
+  const [first, second] = await articles(page);
+  await page.goto(first);
+  const main = page.getByRole('main');
+  const nav = page.getByRole('navigation', { name: HELP.help_topics });
+  const top = page.getByRole('banner');
+  const opens = top.getByRole('button', { name: HELP.help_menu, exact: true });
+  // First in the document, so it is what is read and reached first.
+  expect(
+    await main.evaluate((element) =>
+      Boolean(
+        element.compareDocumentPosition(document.querySelector('.help-nav')!) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+      )
+    )
+  ).toBe(true);
+  const wide = [(await main.boundingBox())!, (await nav.boundingBox())!];
+  expect(wide[1].x + wide[1].width).toBeLessThanOrEqual(wide[0].x + 1);
+  await expect(opens).toBeHidden();
+
+  // On a phone the top bar is one row: the logo alone, Help and the way back as icons, still
+  // named for screen readers, and the menu button. The tree and the settings are in the menu.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(nav).toBeHidden();
+  await expect(top.getByRole('group', { name: 'Mode' })).toBeHidden();
+  await expect(top.getByRole('heading', { level: 1 })).toHaveText('PadBench');
+  expect((await top.getByRole('heading', { level: 1 }).boundingBox())!.width).toBeLessThan(40);
+  await expect(top.getByRole('link', { name: HELP.help_title, exact: true })).toBeVisible();
+  await expect(top.getByRole('link', { name: HELP.help_open_tester })).toBeVisible();
+  expect((await top.locator('.row').boundingBox())!.height).toBeLessThanOrEqual(57);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+
+  const menu = page.getByRole('dialog', { name: HELP.help_menu });
+  const inMenu = menu.getByRole('navigation', { name: HELP.help_topics });
+  await opens.click();
+  await expect(menu).toBeVisible();
+  await expect(opens).toHaveAttribute('aria-expanded', 'true');
+  await expect(menu.getByRole('group', { name: 'Mode' })).toBeVisible();
+  await expect(menu.getByRole('combobox', { name: 'Language' })).toBeVisible();
+  await expect(inMenu.locator('[aria-current="page"]')).toHaveCount(1);
+  // Back closes it, staying on the page; so do Escape, back on the menu button, and a press beside
+  // the panel.
+  await page.goBack();
+  await expect(menu).toBeHidden();
+  await expect(page).toHaveURL(new RegExp(`${first}$`));
+  await opens.click();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await expect(opens).toBeFocused();
+  await expect(opens).toHaveAttribute('aria-expanded', 'false');
+  await opens.click();
+  await page.mouse.click(10, 400);
+  await expect(menu).toBeHidden();
+  await expect(page).toHaveURL(new RegExp(`${first}$`));
+  // Choosing a page opens it, and closes the menu; Back returns to the page it was opened on.
+  await opens.click();
+  await inMenu.locator(`a[href$="${second}"]`).click();
+  await expect(page).toHaveURL(new RegExp(`${second}$`));
+  await expect(menu).toBeHidden();
+  await page.goBack();
+  await expect(page).toHaveURL(new RegExp(`${first}$`));
+  await expect(menu).toBeHidden();
+  // Choosing the page shown only closes the menu.
+  await opens.click();
+  await inMenu.locator('[aria-current="page"]').click();
+  await expect(menu).toBeHidden();
+  await expect(page).toHaveURL(new RegExp(`${first}$`));
+
+  // Wide enough again, an open menu closes, and the tree is beside the page.
+  await opens.click();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(menu).toBeHidden();
+  await expect(nav).toBeVisible();
+});
+
+test('no article is wider than a phone', async ({ page }) => {
+  const paths = await articles(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const path of paths) {
+    await page.goto(path);
+    const width = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(width, path).toBeLessThanOrEqual(390);
+    // Nor any table in it, so none hides a column off to the side.
+    const tables = await page
+      .locator('main table')
+      .evaluateAll((all) =>
+        all.map((table) => table.parentElement!.scrollWidth - table.parentElement!.clientWidth)
+      );
+    expect(
+      tables.filter((overflow) => overflow > 0),
+      path
+    ).toEqual([]);
+  }
+});
+
+test('on the website, Help is a page: its settings in the top bar, as wide as the tree and the text, and its tree staying', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  const [article] = await articles(page);
+  await page.goto(article);
+  const top = page.getByRole('banner');
+  const foot = page.getByRole('contentinfo');
+  await expect(top.getByRole('group', { name: 'Mode' })).toBeVisible();
+  await expect(top.getByRole('combobox', { name: 'Language' })).toBeVisible();
+  await expect(foot).toContainText(HELP.help_copyright);
+  await expect(foot.getByRole('link', { name: HELP.help_title, exact: true })).toHaveCount(0);
+  await expect(foot.getByRole('group', { name: 'Mode' })).toHaveCount(0);
+  // Neither bar spans the window; each reaches a little past the page between them on either
+  // side, and the page is the tree beside the article's text, with nothing to spare beyond the
+  // text.
+  const body = (await page.locator('.help .body').boundingBox())!;
+  for (const bar of [top, foot]) {
+    const row = (await bar.locator('.row').boundingBox())!;
+    expect(row.width).toBeLessThan(1600);
+    expect(Math.abs(body.x - row.x - 32)).toBeLessThanOrEqual(1);
+    expect(Math.abs(row.width - body.width - 64)).toBeLessThanOrEqual(1);
+  }
+  // No title in the tree wraps: each sets on one line.
+  const wrapped = await page
+    .locator('.nav .help-nav')
+    .locator('a, .section')
+    .evaluateAll((all) =>
+      all
+        .filter((item) => {
+          const words = document.createRange();
+          words.selectNodeContents(item);
+          return new Set([...words.getClientRects()].map((line) => Math.round(line.top))).size > 1;
+        })
+        .map((item) => item.textContent!.trim())
+    );
+  expect(wrapped).toEqual([]);
+  const [text, column] = [
+    (await page.locator('main article').boundingBox())!,
+    (await page.getByRole('main').boundingBox())!
+  ];
+  expect(Math.abs(column.x + column.width - body.x - body.width)).toBeLessThanOrEqual(1);
+  expect(column.x + column.width - (text.x + text.width)).toBeLessThanOrEqual(29);
+  // The footer's words are at its end, under the way back to the tester.
+  const [about, tester] = [
+    (await foot.getByRole('link', { name: 'About', exact: true }).boundingBox())!,
+    (await top.getByRole('link', { name: HELP.help_open_tester }).boundingBox())!
+  ];
+  expect(Math.abs(about.x + about.width - (tester.x + tester.width))).toBeLessThanOrEqual(1);
+  // The tree, and the rule beside it, start level with the article, clear of the top bar, and
+  // stay in view as the page scrolls past them, as far from the window's top.
+  const nav = page.getByRole('navigation', { name: HELP.help_topics });
+  const [tree, bar] = [(await nav.boundingBox())!, (await top.boundingBox())!];
+  expect(Math.abs(tree.y - text.y)).toBeLessThanOrEqual(1);
+  expect(tree.y - (bar.y + bar.height)).toBeGreaterThan(16);
+  // Scrolled past where it stays, and short of where the page's end would take it up again.
+  await page.evaluate(() => window.scrollTo(0, 300));
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  expect(
+    Math.abs((await nav.boundingBox())!.y - (tree.y - (bar.y + bar.height)))
+  ).toBeLessThanOrEqual(1);
+  await expect(nav).toBeInViewport();
+  // The page scrolls as one, the footer at its end.
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect(foot).toBeInViewport();
+});
+
+test('in the app, Help is laid out as the app is: the bars stay, and the page scrolls between them', async ({
+  page
+}) => {
+  // A fake Tauri host that records what the page asks of its window.
+  await page.addInitScript(() => {
+    const asked: unknown[] = [];
+    (window as unknown as { asked: unknown[] }).asked = asked;
+    (window as unknown as { __TAURI_INTERNALS__: unknown }).__TAURI_INTERNALS__ = {
+      transformCallback: () => 1,
+      unregisterCallback: () => {},
+      async invoke(cmd: string, args: { action?: string }) {
+        if (cmd === 'window_maximized') return false;
+        if (cmd === 'window_control') {
+          asked.push(args.action);
+          return null;
+        }
+        // The engine never answers, so the page waits for it.
+        return new Promise(() => {});
+      }
+    };
+  });
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const [article] = await articles(page);
+  await page.goto(article);
+  const top = page.getByRole('banner');
+  const bar = page.getByRole('contentinfo');
+  // The top bar is the window's title bar, with the window's buttons, and drags the window.
+  await expect(top.getByRole('button', { name: 'Minimise' })).toBeVisible();
+  const [spacer, row] = [
+    (await top.locator('.spacer').boundingBox())!,
+    (await top.locator('.row').boundingBox())!
+  ];
+  await page.mouse.move(spacer.x + spacer.width / 2, row.y + row.height / 2);
+  await page.mouse.down();
+  await page.mouse.up();
+  expect(await page.evaluate(() => (window as unknown as { asked: unknown[] }).asked)).toContain(
+    'start_dragging'
+  );
+  // The settings are in the bottom bar, as in the tester's.
+  await expect(bar.getByRole('group', { name: 'Mode' })).toBeVisible();
+  await expect(top.getByRole('group', { name: 'Mode' })).toHaveCount(0);
+  // The window does not scroll; the page between the bars does, beside the tree, and the bars and
+  // the tree stay.
+  const nav = page.getByRole('navigation', { name: HELP.help_topics });
+  const before = [
+    (await top.boundingBox())!,
+    (await bar.boundingBox())!,
+    (await nav.boundingBox())!
+  ];
+  expect(before[1].y + before[1].height).toBeLessThanOrEqual(720 + 1);
+  const main = page.getByRole('main');
+  await main.evaluate((element) => element.scrollBy(0, 600));
+  expect(await main.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  const after = [
+    (await top.boundingBox())!,
+    (await bar.boundingBox())!,
+    (await nav.boundingBox())!
+  ];
+  expect(after.map((box) => box.y)).toEqual(before.map((box) => box.y));
+  // Another page starts at its top.
+  await nav.getByRole('link').last().click();
+  await expect(page.locator('main h2')).toBeVisible();
+  await expect.poll(() => main.evaluate((element) => element.scrollTop)).toBe(0);
+});
+
+test('About and Privacy open over Help, and Back or Escape closes them there', async ({ page }) => {
+  const [article] = await articles(page);
+  await page.goto(article);
+  const foot = page.getByRole('contentinfo');
+  const here = new RegExp(`${article}$`);
+  await foot.getByRole('link', { name: 'About', exact: true }).click();
+  const about = page.getByRole('dialog', { name: 'About PadBench' });
+  await expect(about).toBeVisible();
+  await expect(page).toHaveURL(here);
+  await page.goBack();
+  await expect(about).toBeHidden();
+  await expect(page).toHaveURL(here);
+  await foot.getByRole('link', { name: 'Privacy', exact: true }).click();
+  const privacy = page.getByRole('dialog', { name: 'Privacy' });
+  await expect(privacy).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(privacy).toBeHidden();
+  await expect(page).toHaveURL(here);
+  await expect(page.getByRole('navigation', { name: HELP.help_topics })).toBeVisible();
+});
+
+test('Help leads back to the tester, by Open the tester and by the logo', async ({ page }) => {
+  await page.goto('/help');
+  await page.getByRole('link', { name: HELP.help_open_tester }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveTitle('PadBench · Gamepad tester');
+  await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
+  // The logo and name, the page's heading, are one link to the tester too.
+  await page.goto('/help/faq');
+  const logo = page.getByRole('heading', { level: 1 }).getByRole('link', { name: 'PadBench' });
+  await logo.click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveTitle('PadBench · Gamepad tester');
+});
+
+test("the tester's status bar, and More on a phone, open Help in a new tab", async ({
+  page,
+  context
+}) => {
+  const status = page.locator('footer.status');
+  const link = status.getByRole('link', { name: HELP.help_title, exact: true });
+  await page.goto('/');
+  await expect(status).toHaveAttribute('data-gamepad', 'live');
+  await expect(link).toHaveAttribute('target', '_blank');
+  const [help] = await Promise.all([context.waitForEvent('page'), link.click()]);
+  await expect(help).toHaveURL(/\/help$/);
+  await expect(help).toHaveTitle(HELP.help_page_title);
+  await help.close();
+  // The tester stays as it was, still reading.
+  await expect(page).toHaveURL(/\/$/);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await expect(status).toHaveAttribute('data-gamepad', 'live');
+  await page.locator('.phone-tabs').getByRole('button', { name: 'More' }).click();
+  await expect(page.getByRole('button', { name: 'Open recording' })).toBeVisible();
+  const item = page.getByRole('button', { name: HELP.help_title, exact: true });
+  const [opened] = await Promise.all([context.waitForEvent('page'), item.click()]);
+  await expect(opened).toHaveURL(/\/help$/);
+  await expect(page).toHaveURL(/\/$/);
+});
+
+test("the landing says why a controller may not show, then leads to Help's table of it", async ({
+  page,
+  context
+}) => {
+  await page.goto('/');
+  const missing = page.locator('#stage [data-landing] [data-missing]');
+  await expect(missing.getByRole('listitem')).toHaveCount(0);
+  await missing.getByText("Don't see your controller?").click();
+  expect(await missing.getByRole('listitem').count()).toBeGreaterThan(0);
+  // A Bluetooth pad the Gamepad API leaves out is read through WebHID, added with +.
+  await expect(missing).toContainText('WebHID');
+  const more = missing.getByRole('link');
+  await expect(more).toHaveAttribute('target', '_blank');
+  const [help] = await Promise.all([context.waitForEvent('page'), more.click()]);
+  const [path, anchor] = WHERE_PADS_SHOW.split('#');
+  await expect(help).toHaveURL(new RegExp(`${WHERE_PADS_SHOW}$`));
+  await expect(help).toHaveTitle(helpPages()[path].title);
+  await expect(help.locator(`main h3[id="${anchor}"]`)).toBeInViewport();
+});
+
+test("What works where marks the reader's own system and browser, and in the app none", async ({
+  page
+}) => {
+  const [path] = WHERE_PADS_SHOW.split('#');
+  const yours = HELP.help_compatibility_yours;
+
+  /** What each table marks Yours, read on a phone's screen in a browser saying it is `agent`: a
+   * computer's row by its system and browser, a phone's by its system, a column by its heading. */
+  async function marked(agent: string, touchPoints: number): Promise<string[][]> {
+    const reader = await page.context().newPage();
+    await reader.addInitScript(
+      ([agent, touchPoints]) => {
+        Object.defineProperty(navigator, 'userAgent', { get: () => agent });
+        Object.defineProperty(navigator, 'maxTouchPoints', { get: () => touchPoints });
+      },
+      [agent, touchPoints] as const
+    );
+    await reader.setViewportSize({ width: 390, height: 844 });
+    await reader.goto(path);
+    const tags = reader.locator('main table').getByText(yours, { exact: true });
+    await expect(tags.first()).toBeVisible();
+    // A marked column is tinted all the way down.
+    const features = reader.getByRole('table', { name: HELP.help_compatibility_features });
+    await expect(features.locator('td.yours')).toHaveCount(
+      (await features.locator('thead th.yours').count()) *
+        (await features.locator('tbody tr').count())
+    );
+    const marks = await reader.locator('main table').evaluateAll((tables, yours) => {
+      const name = (cell: Element | null) => {
+        const words = cell?.cloneNode(true) as Element | undefined;
+        words?.querySelectorAll('span').forEach((tag) => tag.textContent === yours && tag.remove());
+        return words?.textContent?.trim() ?? '';
+      };
+      return tables.map((table) =>
+        [...table.querySelectorAll('th')]
+          .filter((cell) => [...cell.children].some((tag) => tag.textContent === yours))
+          .map((cell) =>
+            cell.scope === 'col'
+              ? name(cell)
+              : `${name(cell.closest('tbody')!.querySelector('th[scope="rowgroup"]'))} ${name(cell)}`.trim()
+          )
+      );
+    }, yours);
+    // The mark widens no table past its box.
+    const overflow = await reader
+      .locator('main table')
+      .evaluateAll((all) =>
+        all.map((table) => table.parentElement!.scrollWidth - table.parentElement!.clientWidth)
+      );
+    expect(overflow.filter((by) => by > 0)).toEqual([]);
+    await reader.close();
+    return marks;
+  }
+
+  const mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)';
+  expect(await marked(`${mac} Gecko/20100101 Firefox/143.0`, 0), 'Firefox on a Mac').toEqual([
+    [`${HELP.help_compatibility_os_macos} ${HELP.help_compatibility_firefox}`],
+    [],
+    [HELP.help_compatibility_firefox]
+  ]);
+  expect(
+    await marked(
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36 Edg/141.0.0.0',
+      10
+    ),
+    'Edge on Windows'
+  ).toEqual([
+    [`${HELP.help_compatibility_os_windows} ${HELP.help_compatibility_chromium}`],
+    [],
+    [HELP.help_compatibility_chrome_edge]
+  ]);
+  // An iPad says it is a Mac, but a Mac has no touch screen.
+  expect(
+    await marked(`${mac} AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15`, 5),
+    'Safari on an iPad'
+  ).toEqual([[], [HELP.help_compatibility_os_ios], [HELP.help_compatibility_os_ios]]);
+  expect(
+    await marked(
+      'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Mobile Safari/537.36',
+      5
+    ),
+    'Chrome on Android'
+  ).toEqual([[], [HELP.help_compatibility_os_android], [HELP.help_compatibility_os_android]]);
+
+  // On the website the page says what the mark is, and that nothing is sent; in the app, whose
+  // pads the app reads itself, neither the mark nor the note shows.
+  const note = page.getByText(HELP.help_compatibility_yours_note);
+  await page.goto(path);
+  await expect(note).toBeVisible();
+  await page.addInitScript(() => {
+    (window as unknown as { __TAURI_INTERNALS__: unknown }).__TAURI_INTERNALS__ = {
+      transformCallback: () => 1,
+      unregisterCallback: () => {},
+      // The host never answers, so the page waits for it.
+      invoke: () => new Promise(() => {})
+    };
+  });
+  await page.goto(path);
+  await expect(note).toHaveCount(0);
+  await expect(page.locator('main').getByText(yours, { exact: true })).toHaveCount(0);
+});
+
+test('search engines are free to list every page of Help, which the sitemap names', async ({
+  page
+}) => {
+  const paths = ['/help', '/help/faq', ...(await articles(page))];
+  const sitemap = await (await page.request.get('/sitemap.xml')).text();
+  for (const path of paths) {
+    const html = await (await page.request.get(path)).text();
+    expect(html, path).not.toMatch(/<meta name="robots" content="noindex"/);
+    expect(sitemap, path).toContain(`<loc>https://padbench.com${path}</loc>`);
+  }
+});

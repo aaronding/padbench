@@ -1,7 +1,8 @@
 <!--
   High contrast, beside the mode (docs/plan.md, Mode and skins): a toggle between the Default
   skin and High contrast, saved for the next visit, in light and dark alike. An icon, named for
-  what it chooses; `labelled`, as in Settings, the icon with the name beside it.
+  what it chooses; `labelled`, as in Settings, the icon with the name beside it; and in a top bar,
+  `bar`, one of the top bar's icon buttons.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
@@ -11,7 +12,7 @@
 
   // Prerendered pages cannot know the saved choice, so it is read once the page runs; the page
   // itself is already in the right skin, from static/mode.js.
-  let { labelled = false }: { labelled?: boolean } = $props();
+  let { labelled = false, bar = false }: { labelled?: boolean; bar?: boolean } = $props();
 
   let skin = $state<Skin>('default');
   onMount(() => {
@@ -26,7 +27,7 @@
 
 <button
   type="button"
-  class="skin"
+  class={bar ? 'icon-button' : 'skin'}
   class:labelled
   aria-pressed={skin === 'contrast'}
   aria-label={labelled ? undefined : m.skin_contrast()}

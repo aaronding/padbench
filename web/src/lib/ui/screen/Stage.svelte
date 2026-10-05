@@ -894,6 +894,19 @@
       max-inline-size: 50rem;
     }
 
+    /* Why a controller may not show, once opened, takes the outline's room. */
+    .landing:has(:global([data-missing][open])) .ghost-box {
+      display: none;
+    }
+
+    /* Where the stage keeps to one screen and the landing is taller still, it scrolls rather than
+       run under the tiles. */
+    @media (min-width: 45em) {
+      .empty.landing {
+        overflow-y: auto;
+      }
+    }
+
     /* Notices sit over the foot of the drawing, so nothing moves when one appears. */
     .notices {
       grid-area: draw;

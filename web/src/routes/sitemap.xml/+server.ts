@@ -2,19 +2,34 @@
 // its canonical link gives (docs/plan.md, Search engines and link previews). The pages come from
 // their files, so a new page joins it as it is added. A page search engines must not index, as the
 // admin page will be, says noindex and has to be left out here too: tests/head.test.ts fails on a
-// page listed with noindex.
+// page listed with noindex. A route with a parameter makes its pages from what it lists, as Help's
+// articles come from its tree.
+import { ARTICLES } from '$lib/help/tree';
 import { locales, localizeHref } from '$lib/paraglide/runtime';
 
 export const prerender = true;
 
-/** Each page's address, from its file: ../(tester)/about/+page.svelte is /about. */
-const pages = Object.keys(import.meta.glob('../**/+page.svelte')).map(
-  (file) =>
-    file
-      .slice('..'.length)
-      .replace(/\/\([^/]+\)/g, '')
-      .replace(/\/\+page\.svelte$/, '') || '/'
-);
+/** The pages each route with a parameter makes: one for each article in Help's tree. */
+const MADE: Record<string, string[]> = {
+  '/help/[article]': Object.keys(ARTICLES).map((article) => `/help/${article}`)
+};
+
+/** Each page's address, from its file: ../(tester)/about/+page.svelte is /about, and a route
+ * with a parameter is the pages it makes, so a new one fails here until this lists them. */
+const pages = Object.keys(import.meta.glob('../**/+page.svelte'))
+  .map(
+    (file) =>
+      file
+        .slice('..'.length)
+        .replace(/\/\([^/]+\)/g, '')
+        .replace(/\/\+page\.svelte$/, '') || '/'
+  )
+  .flatMap((path) => {
+    if (!path.includes('[')) return [path];
+    const made = MADE[path];
+    if (!made) throw new Error(`The sitemap does not list the pages ${path} makes`);
+    return made;
+  });
 
 export function GET(): Response {
   const urls = locales

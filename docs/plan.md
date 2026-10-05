@@ -44,8 +44,8 @@ The order of work is under Milestones.
   changed, with no virtual DOM and a runtime of a few KB. That suits a page updating 60 times a
   second, and keeps the app's web view small.
 - **Why SvelteKit over plain Svelte:** padbench will have more than one page: the tester, the SF6
-  input check, privacy and about, and later guides and per-model pages. SvelteKit gives routing,
-  shared layouts and per-page HTML.
+  input check, privacy and about, and Help, with a page for each controller. SvelteKit gives
+  routing, shared layouts and per-page HTML.
 - **One build for the website and the app.** The same output runs on padbench.com and inside Tauri.
   A small script in `<head>` sets `data-host="app"` or `"web"` before the first paint, so
   website-only parts never flash in the app. `@tauri-apps/api` is loaded by dynamic import, only in
@@ -92,10 +92,11 @@ script runs, and its words come from `web/messages/` like every other string.
   The image is committed, and drawn again when the logo, the headline or the drawing changes. With
   the first translation, each language's pages get an image of their own, drawn from that
   language's landing.
-- **The sitemap,** padbench.com/sitemap.xml, built with the site from the pages' files: every page
-  in every language, by its canonical address, and no dates, since a build's date would say every
-  page changed. `robots.txt` allows every page and names the sitemap. A page that must not be
-  indexed, such as the admin page (milestone 12), says `noindex` and is left out.
+- **The sitemap,** padbench.com/sitemap.xml, built with the site from the pages' files, and a
+  route with a parameter from what it lists, as Help's articles from its tree: every page in every
+  language, by its canonical address, and no dates, since a build's date would say every page
+  changed. `robots.txt` allows every page and names the sitemap. A page that must not be indexed,
+  such as the admin page (milestone 12), says `noindex` and is left out.
 - **Structured data on the home page:** a JSON-LD block naming the site (`WebSite`, so search
   results can call it PadBench) and the tester (`WebApplication`: a free utility, in any browser).
   It is a data block, which no browser runs, so the security policy needs no hash for it, and
@@ -537,7 +538,8 @@ padbench/
     eslint.config.js, .prettierignore    lint rules, and what its formatter skips
     vite.config.ts      Vite, SvelteKit (its config lives here) and Vitest
     tsconfig.json, playwright.config.ts
-    messages/           translations, one JSON file per language (Paraglide)
+    messages/           translations, one JSON file per language (Paraglide); help/ holds
+                        Help's, the same way
     models/             the hand-edited records just models reads: the override file and one
                         record per curated pad (see Model matching and Spec sheets)
     project.inlang/     Paraglide's settings
@@ -545,7 +547,7 @@ padbench/
                         specs.json) for just models, version.json for just gen, and the link
                         preview for just link-preview
     src/
-      routes/           pages: / (tester), /input-check, /privacy, /about, later /guides/...;
+      routes/           pages: / (tester), /input-check, /privacy, /about, /help/... (Help);
                         and sitemap.xml, built from them
       lib/
         input/          sources behind one contract (contract.ts): Gamepad API, WebHID (its
@@ -554,6 +556,7 @@ padbench/
         model/          named controls and label sets (controls.ts), layouts, controller
                         models (models.ts) and their spec sheets, diagnostics
         ui/             Svelte components; the controller drawings in ui/pad/
+        help/           Help's tree, its articles and the parts of its pages
         styles/         tokens, skins, base, components
         paraglide/      compiled messages, written by just gen and ignored
     static/             favicons, the link preview, robots.txt, _headers, models.json,
@@ -2158,7 +2161,7 @@ behind the other, and the player feels which one did.
   later rumble would replace the one going on, with one stop at its end, but no step starts
   before the one before it has stopped and paused. The engine sets an XInput pad's left motor
   from `strong` and its right from `weak`.
-- **What the player should feel,** which the guide says too (see The guide). The words name the
+- **What the player should feel,** which Help says too (see Help center). The words name the
   motor padbench asked for, never one the pad reports, so padbench never says a motor is dead: a
   pad with one motor or one actuator buzzes at every step, and an XInput arcade stick takes the
   write while nothing turns, and nothing tells either from a dead motor.
@@ -2342,15 +2345,15 @@ widths, and with each source; this section is what it settled.
   and the Sticks tab, change at most ten times a second, while the dots and fills follow every
   sample; and a stick within its drift and three times its typical wander of centre reads "At rest",
   and its gate ring on the drawing stays unlit (see The stage).
-- **Three widths.** From 45em the details panel is docked beside the stage, level with it;
-  below 75em it is narrower. The panel's button, at the top bar's end, hides it, giving the stage
-  its column, and shows it again; the panel has no close button of its own. All, which draws every
-  controller and so no one pad's details, hides the panel and its button. Below 45em is the
-  phone layout: one column, with the stage (its heading, the drawing, the stick circles and the
-  tiles) as an Overview, and tabs along the bottom for the Overview, each of the details panel's
-  tabs, and More, whose menu holds what the hidden status bar would: the mode, High contrast, the
-  language, Open recording, Feedback, About and Privacy; in All, only the Overview and More. The top bar keeps the
-  logo and the controller tabs.
+- **Three widths.** From 45em the details panel is docked beside the stage, level with it; below
+  75em it is narrower. The panel's button, at the top bar's end, hides it, giving the stage its
+  column, and shows it again; the panel has no close button of its own. All, which draws every
+  controller and so no one pad's details, hides the panel and its button. Below 45em is the phone
+  layout: one column, with the stage (its heading, the drawing, the stick circles and the tiles) as
+  an Overview, and tabs along the bottom for the Overview, each of the details panel's tabs, and
+  More, whose menu holds what the hidden status bar would: the mode, High contrast, the language,
+  Open recording, Help, Feedback, About and Privacy; in All, only the Overview and More. The top bar
+  keeps the logo and the controller tabs.
 - **The top bar is the controllers', the bottom bar padbench's.** Everything about the pads (the
   view, their tabs, All, keyboard mode) is at the top; the mode, the language, About, Feedback and
   Privacy are at the bottom.
@@ -2503,7 +2506,8 @@ screen readers, so the bar stays small beside the pad's name.
   and the details panel what each tab will. On a phone the Overview scrolls through them. The app
   keeps the plain prompt, since its players have chosen it already. Where the browser has
   WebHID, the prompt also says that a pad the browser does not list can be added through it,
-  with "+" (see Top bar).
+  with "+" (see Top bar). On the website, why a controller may not show is folded under the
+  waiting line (see Help center).
 - **The chosen pad's name heads the stage:** its model's once recognising it names one (see Model
   matching), or the name it reports, and under it only what warns of something: what a copied id
   presents it as, and that it plays from a recording. Nothing else is said twice: its connection
@@ -2963,10 +2967,10 @@ stage).
   app's engine starting, restarting or failed; the Gamepad API needs no label), and the debugging
   details, with a button that hides them.
 - **On the right,** what is about padbench rather than the pads: the mode as three small icons
-  (Auto, Light, Dark) and High contrast's toggle, the language as a dropdown of every language padbench is translated into,
-  each named in itself, with no icon beside it, and Open recording, About and Feedback, underlined
-  as links. Open recording opens the system's file picker, for a recording to play back (see
-  Recordings). The version is in About.
+  (Auto, Light, Dark) and High contrast's toggle, the language as a dropdown of every language
+  padbench is translated into, each named in itself, with no icon beside it, and Open recording,
+  Help, About and Feedback, underlined as links. Open recording opens the system's file picker, for
+  a recording to play back (see Recordings). The version is in About.
 
 ### Dialogs
 
@@ -3000,7 +3004,7 @@ stage).
   goes on only when asked, and closes by itself when the pad it names is gone, switched already or
   no longer chosen; and on a touch device, Settings (see Layout).
 - **On a phone** a dialog fills the screen, and since the status bar is hidden, More, at the end
-  of the tabs along the bottom, holds the mode, High contrast, the language, Open recording,
+  of the tabs along the bottom, holds the mode, High contrast, the language, Open recording, Help,
   Feedback, About and Privacy; on a touch device, Settings in place of the first three.
 
 ### The motion test
@@ -3327,36 +3331,6 @@ and no position, so nothing to score. It is opt-in, and watches only the pad it 
   readings it shares with the first-person shooter test in `model/trigger-readings.ts`, beside the
   sticks' in `model/stick-readings.ts`; and the chase camera and the strips its roads are laid in on
   the 3D games' groundwork (see The first-person shooter test).
-
-### The guide
-
-A page at padbench.com/guide, prerendered like About, which explains in plain words how game
-controllers work and how padbench measures them, so a number on the screen can be understood and
-trusted. The screen links to its sections where a number needs explaining: the Timing tab to
-polling, each tile's title to its section, the notices to the sources.
-
-- **How a pad talks to a computer:** reports, the polling rate and the report interval; USB,
-  Bluetooth and dongles, and what each does to the rate; HID and XInput; and why the same pad
-  can report differently on each connection.
-- **How padbench reads it:** the browser's Gamepad API, which hands the page a snapshot once a
-  frame; WebHID, chosen pad by pad, which reads every report; and the Windows app's engine,
-  which reads every report even while a game has focus. What each can and cannot measure, as
-  the Input sources dialog says in short.
-- **What the numbers mean:** the polling rate, the median interval, jitter (p99 − median) and
-  the longest gap, with the histogram read aloud; why padbench shows no latency figure;
-  chatter, a switch bouncing, and debounce; a stick's rest, drift and dead zone, its gate and
-  how round it is; a trigger's range and the points where it counts as pressed and released;
-  the gyroscope and the accelerometer, tilt, and why yaw drifts; and what a board does with
-  opposite directions, the firmware settings behind each result (GP2040-CE's Off, Neutral, Last
-  Win, First Win and Up Priority, and that its 4-way mode reads as last pressed wins and its
-  d-pad-as-stick modes show the check nothing) and the rules tournaments set.
-- **Fighting-game notation:** numpad directions, the twelve motions the motion test finds, and
-  frames at 60 a second.
-- **Motors:** what each pad's two should feel like in the vibration test, alone and together (see
-  Vibration test), and why padbench cannot tell a dead motor from a pad without one.
-- **Privacy, in a line:** what padbench keeps, which Privacy says in full.
-
-Its sentences come from `web/messages/` like every other, so it is translated with the screen.
 
 ### Hidden things
 
@@ -3785,10 +3759,13 @@ runs next to games.
   the test measures and answers the Timing tab's request for every row (see Recordings). The memory targets under Desktop are process
   numbers, measured in the go/no-go checks and again before each release.
 - **Load budget:** what the home page's first paint can wait on, its HTML and the styles and
-  scripts it names, comes to at most 160 KB gzipped, none of it the later parts'. Gzip stands in
-  for the compression Cloudflare chooses, so the number is the same on every machine.
-  `tests/loading.test.ts` checks it against the build, and that the later parts load once the
-  page has painted, before any pad, and that a pad that comes first waits for them.
+  scripts it names, comes to at most 160 KB gzipped, none of it the later parts'. It takes in
+  what Help costs every page, about 2.3 KB: SvelteKit's code for running a page's `load`, which
+  every page carries once one route has one, as Help's articles do, and the chunks the bundler
+  splits off from the tester's own for the logo and the pickers Help's pages share with it (see
+  Help center). Gzip stands in for the compression Cloudflare chooses, so the number is the same on
+  every machine. `tests/loading.test.ts` checks it against the build, and that the later parts
+  load once the page has painted, before any pad, and that a pad that comes first waits for them.
 
 ## Spec sheets
 
@@ -3843,7 +3820,7 @@ claims beside its measurements of the pad in the player's hands.
   posts to `/api/report` on the Worker, with the abuse protection under Hosting, into a review queue
   in D1. A report is a suggestion, never a record: nothing reaches `specs.json` without the review
   above. Collected data is published openly (see Privacy).
-- **Later,** the same file can feed the per-model pages.
+- **The same file feeds each pad's page in Help** (see Help center).
 
 Not chosen:
 
@@ -3862,6 +3839,246 @@ Not chosen:
   no licence or API for reuse that could be found either, Wikipedia covers mostly the consoles' own
   pads under CC BY-SA, which would carry over to the data, and makers' pages are prose.
 
+## Help center
+
+Help, at padbench.com/help, explains in plain words how game controllers work, how padbench measures
+them and what to do when a pad misbehaves, so a number on the screen can be understood and trusted.
+It is a set of pages of its own, prerendered like every other, in the website and the app alike, and
+the tester opens it where a number needs explaining.
+
+- **It is called Help** wherever a reader sees it: the status bar, the phone's More and its pages'
+  titles. The plan calls it the help center and the code `help`, never "guide", which already names
+  the Xbox, PS and Home button among the controls.
+- **One tree,** `web/src/lib/help/content/tree.ts`, holds its sections, their articles in order and
+  each article's anchors, the parts of it a link may open at. Help's navigation, its home and every
+  link into Help come from it, through `tree.ts` beside `content/`, which gives the tree its shape,
+  typed, so a link to an article or an anchor the tree lacks is a type error. A unit test checks
+  that the tree, the articles' pages and the names of their messages agree, and an end-to-end test
+  that every part an article lists is a heading on it.
+- **Its names** are short noun phrases in sentence case, as a reader looks for them, such as
+  "Controller not detected" or "Sticks", never a sentence; the questions are "Frequently asked
+  questions". Help's tree shows each section's name in its own case, bold and as large as its pages'
+  names, which stand indented under it, and an article's section shows above its name the same way.
+- **Its sections:**
+  - **Getting started:** the questions frequently asked, first (below); connecting a controller over
+    USB, Bluetooth or a dongle, a Bluetooth pad the browser does not list, which WebHID reads
+    instead, a pad in XInput mode on a Mac, which macOS reads only from macOS 15 Sequoia, and not
+    every one then, and pressing a button on it so the browser shows it; what works where, its three
+    tables first, so whoever asks why a pad or a test does not show finds the answer at a glance:
+    whether a pad shows on a computer, Windows, macOS and Linux each with Chromium's browsers,
+    Firefox and Safari, by USB and by Bluetooth, and where WebHID reads it in full; whether it shows
+    on a phone or tablet, Android and iPhone and iPad; and which tests and tools work in each
+    browser, Vibrate, the motor test's frequencies, an Xbox pad's trigger motors, a DualSense's
+    trigger effects, the lights, the polling rate and chatter, and motion, touchpad and battery. On
+    the website, once the page runs, the reader's own system and browser are marked in each table,
+    their row or column tinted and named Yours, as told on the device from what the browser says of
+    itself, which the page says and sends nowhere; the app, which reads pads itself, marks none. A
+    cell with more to it leads to where Help explains it; after the tables come a Bluetooth pad a
+    Mac's browser leaves out, Xbox and XInput pads on a Mac, and the udev rule WebHID needs on
+    Linux; the Windows app, what it adds, and installing and updating it; and the mini games, the
+    four tests under Tests in a pad's tools, on one page, a part each: fighting-game motions, with
+    numpad directions, the twelve motions the motion test finds and frames at 60 a second; the shoot
+    'em up test; the first-person shooter test, its readings of the right stick and the triggers and
+    its look settings; and the racing test, steering by turning the pad or by the stick, its
+    settings, its readings and the feedback a DualSense gives.
+  - **Measurements and tests:** the polling rate and timing, the median interval, jitter (p99 −
+    median) and the longest gap, the histogram read aloud, and why padbench shows no latency figure;
+    buttons and chatter, a switch bouncing, and debounce; opposite directions, beside the buttons a
+    leverless board's directions are, what a board does with them, the firmware settings behind each
+    result (GP2040-CE's Off, Neutral, Last Win, First Win and Up Priority, and that its 4-way mode
+    reads as last pressed wins and its d-pad-as-stick modes show the check nothing) and the rules
+    tournaments set; sticks, their rest, drift and dead zone, and how far and how round they reach;
+    triggers, their range and the points where they count as pressed and released; vibration and
+    lights, what each pad's motors should feel like in the vibration test, alone and together (see
+    Vibration test), why padbench cannot tell a dead motor from a pad without one, and the lights it
+    sets; the trigger effects and the motor test; and motion sensors, the gyroscope and the
+    accelerometer, tilt, and why yaw drifts.
+  - **How it works:** reports and connections: how a pad talks to a computer, reports, the polling
+    rate and the report interval, USB, Bluetooth and dongles and what each does to the rate, HID and
+    XInput, and why the same pad can report differently on each connection; the input sources, the
+    browser's Gamepad API, WebHID and the Windows app's engine, and what each can and cannot
+    measure, as the Input sources dialog says in short; recognising controllers; and recordings.
+  - **Troubleshooting:** a controller that is not detected, first; "Not measurable here"; Safari,
+    iPhone and iPad; Firefox stopping reading a pad; and Sony pads on Bluetooth, whose report a
+    write switches.
+  - **Controllers:** a page for each curated pad (below).
+  - **Privacy,** in a line, linking to /privacy, which stays the one full account.
+- **Frequently asked questions:** the questions people ask first, each answered in two or three
+  sentences with a link to the article that says more, at the top of Help's home, and in full at
+  /help/faq, the first page of Getting started in Help's navigation: what padbench can test, every
+  measurement in a line, and the mini games; a controller that is not detected; a pad paired over
+  Bluetooth that does not show, which WebHID reads; which browsers work and what each misses;
+  whether a stick drifts and how much is too much; what Edge means under a stick; why one pad reads
+  differently in another browser or on another connection; "Not measurable here"; why there is no
+  latency figure; why Vibrate does not show for a pad; a pad shown as the wrong model; switching a
+  pad's mode; what the Windows app adds; whether padbench sends anything; and whether it is free.
+  The answers are on the page for people to read, never only in structured data, and none is on the
+  tester's screen, which keeps to one screen with no page scroll.
+- **Help explains what a source can measure, not the technology behind it,** as the screen does (see
+  Input sources). Each value of the contract's closed lists of what a source can do has its section:
+  the report rate's `reports`, `state_changes`, `capped` and `none`; button changes' `complete` and
+  `sampled`; the touch surface's, the motion sensors' and the battery's `read`, `after_switch` and
+  `none`; and the writes' `write`, `after_switch` and `none`. A "?" chooses its short answer and its
+  Read more by that value, never by the source, so a new reader in the engine, such as GameInput or
+  the Mac's and Linux's, changes Help only if it brings a new value, and a test fails on a value
+  with no section. The technologies are named in one place, the Input sources article: the
+  browser's, the Gamepad API and WebHID, and the app's, XInput, HID and Raw Input for the keyboard,
+  with the Mac's and Linux's when their apps come.
+- **Help says what is, and promises nothing:** what padbench does now, and of what has not been
+  released, only that it has not, never when or whether it comes. What comes later is this plan's
+  to say, not Help's.
+- **Where the website and the app differ,** a paragraph has a message for each, as Privacy's do, and
+  the page shows the one for where it is read once it runs. On the website, what the app adds is
+  said too, marked as the Windows app's; in the app, steps only a browser has, such as allowing a
+  pad through WebHID, are left out.
+- **Each article is a page and a file of its own:** one route, `src/routes/help/[article]/`,
+  prerendered for every article in the tree, shows the article's component from
+  `src/lib/help/content/articles/`, named after it, so the build splits each article into a chunk of
+  its own, loaded as its page opens, and the route table every page loads, the tester's first paint
+  among them, gains one entry however many articles there are. The sitemap lists each article from
+  the tree. Its sentences are messages in `web/messages/help/`, named after their article, one file
+  per language beside the screen's, which Paraglide reads as one set; each paragraph is a message,
+  so a changed paragraph is translated again alone. Its figures are drawn to scale in the tokens'
+  colours, with their words from the messages too.
+- **Titles,** as every page's (see Search engines and link previews): an article's own name, worded
+  as someone would search for it, then the site's, as in "Stick drift, dead zones and roundness ·
+  PadBench"; Help's home is "Help · PadBench".
+- **Help's pages** are laid out as where they are read. On the website, as a site's pages are: a top
+  bar reaching a little past the page on each side, under a faint rule, with the logo and name as
+  the page's heading, which lead back to the tester as "Open the tester" does, Help's name, the
+  mode, High contrast and the language as the top bar's own icon buttons, the language with a globe
+  before its name, then, past a rule, "Open the tester", outlined in the accent and as tall as they
+  are; Help's tree beside the article, wide enough that no title in it wraps, starting level with
+  the article and staying in view as the page scrolls, with a faint rule beside it from its first
+  item to its last, which never meets the top bar, its sections' articles along a rule of their own
+  that a highlight leaves clear; the page no wider than the tree and a line of the article's text,
+  which stops at 68 characters, so nothing is left empty beyond it; and a footer as wide as the top
+  bar, with no rule, the copyright, "© 2026 padbench.com", and plain links to Privacy and About at
+  its end, under "Open the tester", and centred on a phone. The page scrolls as one. In the app, as
+  the app is: the top bar is the window's title bar, which drags the window and ends with the
+  window's buttons, the bottom bar holds Privacy, the mode, High contrast, the language and About,
+  as the tester's status bar does, and both stay while only the page between them scrolls, beside
+  the tree, which scrolls on its own. On a phone, or in a window as narrow, the article is alone on
+  the page, and the top bar is one row: the logo without the name, Help as a question mark and the
+  tester as the pad icon, their words kept for screen readers, and a menu button. Its panel slides
+  in from the window's end edge over the page, with the settings, on the website, and Help's tree.
+  It opens by shallow routing, as About and Privacy do, so Back closes it, as do Escape and a press
+  beside it; a page chosen from it takes its place in history, so Back from there returns to the
+  page it was opened on. About and Privacy open over Help's page, as over the tester's, and Back
+  closes them there.
+
+**From the tester:**
+
+- **A "?" beside what needs explaining:** a measurement, a result such as "Not measurable here", or
+  a source; never every label, and once for each term in a view, so the second stick's Drift has
+  none. It opens two or three sentences in place, in a popover on a computer and in a sheet from the
+  bottom on a phone, the tap-to-read explanation milestone 10 asks for, with Read more. It sits
+  beside a tile's title, never inside it, since the title is a button already. It is drawn at 15
+  pixels and pressed across 24, WCAG's least target, and screen readers hear "What is drift?".
+- **Read more** opens the article at the part it names, as in `/help/sticks#drift`: on the website
+  in a new tab, as every link from the tester into Help does, and in the app in the window, as Help
+  opens there (below).
+- **Every link from the tester into Help opens it in a new tab,** on the website: Help in the status
+  bar and More, the landing's link for a controller that does not show, the Controller tab's under
+  what it lists, and Read more. Help is read beside the tester, which keeps reading its pads and
+  keeps everything it has measured.
+- **Help in the status bar,** before About, and in the phone's More, opens Help's home: in a new tab
+  on the website, and in the window in the app.
+- **Why a controller may not show,** folded under the landing's waiting line (see The stage): a line
+  each on a cable that only charges, a Bluetooth pad the browser does not list, which "+" adds
+  through WebHID in Chrome and Edge, as some pads on a Mac need, a pad in XInput mode on a Mac, apps
+  that remap controllers, and the pads Safari and Firefox do not show; with a link to Help's table
+  of where a pad shows. Its words are the tester's own messages, so nothing of Help comes with the
+  first paint.
+- **Under what the Controller tab lists** that padbench can play or set on a pad, a link to Help's
+  table of which tests and tools work where, so what the tab leaves out can be looked up; not for
+  the keyboard, nor a recording.
+- **In the app,** Help opens in the window, since the app has no tabs, laid out as the app is (see
+  Help's pages above): its top bar is then the window's title bar, with the window's buttons, and
+  "Open the tester" goes back, so the window needs no Back button. A link out of Help to another
+  site goes through the host, which opens the default browser by a key from a closed list (see
+  Donations). Each article in the app ends with a link to its newest version on padbench.com, sent
+  as the article's id, which the host opens only if the tree in its own build has it.
+
+**How it is delivered, kept and updated:**
+
+- **Nothing of Help comes with the tester's first paint.** The short answers come with the tester's
+  later parts; an article loads as its page or its Read more opens; and the search index, written
+  per language by a prerendered endpoint, loads as the search box is first used. Each is the same
+  file for every visitor, so none says anything about a pad (see Privacy). `tests/loading.test.ts`
+  checks that no article's text is among what the home page's first paint waits on. What of Help
+  every page carries is the router's, an entry in its route table for the articles' one route and
+  the code that runs the `load` bringing each article's chunk, and the chunks the bundler splits off
+  for the components Help's pages share with the tester, the logo and the pickers, all within the
+  load budget (see Performance).
+- **In the app** the same files are inside it, so Help works offline and loads nothing.
+- **A change to Help** reaches the website with the next deploy, and the app with its next release,
+  so the app's Help describes the app it is in.
+- **Files in the repository, not a database or a CMS:** every change is reviewed, tested by
+  `just verify`, kept in history and translated with the same checks as the screen's words, and Help
+  needs no server, key or subscription. inlang's editors work on the same files: Sherlock, an
+  extension for VS Code, shows each message in the code that uses it, and Fink is an editor for
+  translators. Later the admin page (milestone 12) can edit Help's messages as it does the records,
+  by pull request.
+- **Its content apart from its code:** what Help says and how it is arranged, the tree, the
+  questions, the articles, their figures and the part of an article each of a source's values
+  points to, is in `web/src/lib/help/content/`, and its words in `web/messages/help/`; the code
+  that shows them, Help's pages, its navigation, an article's frame and the tree's shape, is beside
+  `content/` and in `src/routes/help/`. Writing, rewriting, adding, removing or rearranging
+  articles and questions changes only the content and the messages, so such a change is reviewed as
+  words, and the tests hold whatever the articles say: they find Help's pages from its messages,
+  named after each page, and its articles from its navigation, and name Help's words by their
+  messages' keys.
+- **Public,** as the tester's pages are: Help's pages are in the sitemap, nothing asks search
+  engines to leave them out, and the tester leads to them, from its status bar and More, its
+  landing and its Controller tab (above).
+
+**Translations** follow the screen's (see Translations from day one). An article's address and
+anchors stay English in every language, as in `/ja/help/sticks#drift`, since links and the "?" name
+them, and only its headings are translated. An article appears in a language once every paragraph of
+it is translated; until then it shows in English, with a line saying so, says `noindex` and is left
+out of that language's sitemap. Search matches parts of words, so Japanese and Chinese need no word
+splitting, and each article has search words of its own in each language, from its glossary. Help is
+translated after the screen, the articles the "?" open first.
+
+**Controller pages,** at /help/controllers/<model id>, one for each curated pad, generated from its
+record and, from milestone 11, its spec sheet:
+
+- **What each holds:** how the pad presents itself, its ids, name and family on each connection and
+  in each mode, and how to switch modes where its maker says; what each source reads of it, from a
+  table in `web/src/lib/help/` of what each family's capabilities are through each source, which a
+  test checks against the engine's sample messages in `shared/protocol/messages/`; notes from
+  padbench's own captures; its spec sheet beside what padbench measures (see Spec sheets); its model
+  number, and plain links to its maker's product page, manual and support page; and "Test this pad",
+  which opens the tester.
+- **An index** at /help/controllers, searched by name and filtered by maker, layout, what a pad
+  presents as and connection.
+- **Not on them:** history, where to buy, affiliate links, or how often a pad is tested, which
+  padbench never counts.
+- **Kept out of search until it says something:** a page says `noindex` until its record has a spec
+  sheet or a note, so a page of ids alone is never offered as an answer.
+- **Linked from the tester without preloading,** since the page's address names the pad and the site
+  preloads a link's page on hover (see Privacy).
+
+**For developers,** later: what padbench learnt of each browser's Gamepad API, how each writes
+`Gamepad.id`, what `Gamepad.timestamp` means in Chrome, Firefox and Safari, and how to read a pad
+through WebHID.
+
+Not chosen:
+
+- **A wiki anyone can edit:** accounts, moderation and a store of its own, for pages that would skip
+  the review every record goes through.
+- **GitHub's wiki:** a separate repository, outside review, `just verify` and translation, which
+  sends readers and search engines to github.com rather than padbench.com.
+- **A CMS or a database for its text:** see above.
+- **The newest Help fetched by the app:** the app loads nothing unasked (see Privacy), and newer
+  Help could describe what the installed app cannot do.
+- **A FAQ on the tester's screen:** it would break the one screen with no page scroll, and bring
+  nothing in search, since Google has shown FAQ rich results only for well-known government and
+  health sites since August 2023.
+- **A tour of the screen, or of its layouts and labels:** the screen names its parts itself, and an
+  article walking through them would change with every change to it. Help explains what the screen
+  measures and why, and the "?" explains a part where it stands.
 ## Feedback
 
 Wanted, at **lower priority**: built after the core tester works, in milestone 11 with controller
@@ -3967,26 +4184,26 @@ tester never asks for it.
   the app's update check. Loading specs says nothing about the pad, since every visitor fetches the
   same file (see Spec sheets); nor does `models.json`, which the page fetches from padbench.com as
   it loads, the same file whatever pads connect (see Model matching); nor do the tester's later
-  parts, which it loads once it has painted, whatever pads connect (see Performance), nor a
-  game's files, the same for every visitor, which it loads as the game first opens. A
-  recording, like a guided
-  capture, is a file saved on the device only when asked, and opening one reads it in the page:
-  neither sends anything (see Recordings). The microphone, which Chrome asks for before it names a
-  DualSense's audio output, is asked for only when the player asks the motor test for the pad's
-  frequencies, after the card says why: padbench opens it for a moment to learn the devices'
-  names, closes it at once, and records nothing (see The DualSense's haptics). Developer tools show
-  no requests to anyone but padbench.com. That covers padbench's own code; the WebView2 runtime the
-  app runs in is Microsoft's, updates itself through Edge Update, and the installer fetches it from
-  Microsoft when it is missing. /privacy says so.
+  parts, which it loads once it has painted, whatever pads connect (see Performance), nor a game's
+  files, the same for every visitor, which it loads as the game first opens, nor Help's pages and
+  articles, the same for every visitor too (see Help center). A recording, like a guided capture, is
+  a file saved on the device only when asked, and opening one reads it in the page: neither sends
+  anything (see Recordings). The microphone, which Chrome asks for before it names a DualSense's
+  audio output, is asked for only when the player asks the motor test for the pad's frequencies,
+  after the card says why: padbench opens it for a moment to learn the devices' names, closes it at
+  once, and records nothing (see The DualSense's haptics). Developer tools show no requests to
+  anyone but padbench.com. That covers padbench's own code; the WebView2 runtime the app runs in is
+  Microsoft's, updates itself through Edge Update, and the installer fetches it from Microsoft when
+  it is missing. /privacy says so.
 - Fonts and scripts are served from padbench.com itself, so there are no third-party requests at
   all. A Playwright test enforces it against the built site: every request goes to the page's own
   origin, none is a POST or carries a body, no cookie is set or sent, and any
   `securitypolicyviolation` fails the test, all while a pad plays through every part of the page:
-  each tab of the details, the debugging details, the dialogs, the mode, and /about and /privacy
-  loaded afresh. The pad is a Gamepad API one faked in the page, playing a fixed sequence that shows
-  the debugging details, then goes round every button, stick and trigger, until a recording of a
-  real pad playing it is in `shared/fixtures/recordings/`; the test then opens that through "Open
-  recording", which it checks too (see Recordings).
+  each tab of the details, the debugging details, the dialogs, the mode, /about and /privacy loaded
+  afresh, and Help's home, its questions and an article. The pad is a Gamepad API one faked in the
+  page, playing a fixed sequence that shows the debugging details, then goes round every button,
+  stick and trigger, until a recording of a real pad playing it is in `shared/fixtures/recordings/`;
+  the test then opens that through "Open recording", which it checks too (see Recordings).
   A second test, with "Report this controller" (milestone 11), sends a controller report and checks
   that nothing goes before its confirmation, and that what goes after it is exactly what it showed.
 - **Cloudflare features that inject scripts or requests are off** on the padbench.com zone: Email
@@ -4605,7 +4822,26 @@ keeps up with every step, tested locally and not released.
       the notice after another window was in front; in Chrome, the notice after a hidden tab; and
       the SOCD check on the GP2040-CE board at each of its SOCD settings, as a pad and as a
       keyboard.
-- [ ] The guide at padbench.com/guide (see The guide), linked from the numbers it explains.
+- [x] Help's groundwork (see Help center): its tree, its messages beside the screen's, its pages'
+      frame, its home and the questions frequently asked at /help/faq, and its first article,
+      Sticks; with the tests that keep the tree, the articles' pages and their headings in step, and
+      Help out of the tester's first paint.
+- [x] Help's articles: the rest of Measurements and tests, Getting started with the mini games on
+      one page, How it works and Troubleshooting, with a section for each value of the contract's
+      closed lists of what a source can do, and the test that fails on a value with none.
+      Installing and updating the Windows app join its article once the app ships (milestone 9).
+- [x] Help in the status bar and the phone's More, opening Help's pages, in a new tab on the
+      website and in the window in the app; Help's pages laid out as a site's pages on the website,
+      and as the app is in the app.
+- [x] What works where, in Help: whether a pad shows, by system, browser and connection, and which
+      tests and tools work in each browser; why a controller may not show, folded under the
+      landing's waiting line; and the landing's and the Controller tab's links to the tables.
+- [x] Help's content apart from its code, in `content/` and its messages, with the tests finding
+      Help's pages and words from its messages.
+- [x] Help published: listed in the sitemap, open to search engines, and linked from the tester.
+- [ ] The "?" beside the tester's measurements, results and sources, with Read more, which opens
+      the article in a new tab on the website and in the window in the app.
+- [ ] Help's search, over an index written per language.
 - [x] What a public beta needs, first: `version.json`, which the build serves at
       padbench.com/version.json, and the version shown in About, both from `web/package.json`.
 - [x] The global error handler with "Copy details", and the contact channel on /about.
@@ -4725,6 +4961,9 @@ reports and feedback share. See Spec sheets and Feedback.
       nothing goes before its confirmation (see Privacy).
 - [ ] The Feedback dialog, with Send and with copying the details for contact@padbench.com, and
       the Worker's forwarding to the developer's email (see Feedback).
+- [ ] Controller pages in Help (see Help center): each curated pad's page from its record and its
+      spec sheet, the index, and the table of what each source reads of each family, checked against
+      the engine's sample messages.
 - [ ] **Done when** a DualSense shows its spec sheet beside its measured report rate, in Chrome
       through WebHID and in the app, and a pad with no record offers the search link and a report
       that reaches the review queue only after its confirmation.
@@ -4818,6 +5057,7 @@ any other.
   and keep its lights as they were.
 - **The G7 Pro 8K's rumble in its HID mode,** through WebHID and the engine, once its output
   report is known (see Vibration test).
+- **For developers,** in Help (see Help center).
 - Mac and Linux apps.
 - **Keyboard and mouse testing,** if padbench ever grows to it: a keyboard's and a mouse's own
   polling rate, key rollover, chatter and sensor, measured in their own ways. Not the keyboard
@@ -4837,7 +5077,6 @@ any other.
   history would sit behind one async store.
 - **Feedback and report retention:** how long feedback and report rows stay in D1 before a Cron
   Trigger purges them, and how a sender asks for theirs to be erased.
-- **UI and content:** an FAQ on the tester page, guide pages.
 - **What's new:** a dated line on the website's landing naming padbench's latest change, such as a
   controller it newly recognises, linking to release notes; perhaps fed by the date each record
   joined `models.json`, so a short list of recently added controllers keeps itself current. Not

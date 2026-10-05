@@ -7,8 +7,10 @@
   say which source reads a live pad; what padbench can play or set on it, Vibrate, Light and
   Triggers, as the pad has them (pad-features.ts), each with what it is on this pad, and "through
   WebHID", with Use WebHID, where only WebHID reaches it, leaving out what nothing reaches and
-  everything for a recording, which takes nothing; and "Which pad is this?" where that is not
-  settled. Its spec sheet joins it with spec sheets.
+  everything for a recording, which takes nothing; under them, a link to Help's table of which tests
+  and tools work where, so what is left out can be looked up, in a new tab on the website and in the
+  window in the app; and "Which pad is this?" where that is not settled. Its spec sheet joins it
+  with spec sheets.
 -->
 <script lang="ts">
   import type { Bus, DeviceInfo, Rgb, SourceKind } from '$lib/input/contract';
@@ -16,9 +18,12 @@
   import { getEngine } from '$lib/input/engine';
   import { getGamepad } from '$lib/input/gamepad';
   import { getWebHid } from '$lib/input/webhid';
+  import { WHERE_TOOLS_WORK } from '$lib/help/entries';
   import { modelName } from '$lib/model/models';
   import { m } from '$lib/paraglide/messages.js';
-  import { getLocale } from '$lib/paraglide/runtime';
+  import { getLocale, localizeHref } from '$lib/paraglide/runtime';
+  import { resolve } from '$app/paths';
+  import type { Pathname } from '$app/types';
   import { hasLevel, levelText } from '../battery';
   import { lightsText } from '../lights';
   import { chooseWebHid, webHidDecodes } from '../pad-source';
@@ -34,11 +39,17 @@
   import { presentsAs } from '../pad/sony';
   import { presentsAsSwitch } from '../screen/nintendo';
   import { getScreen } from '../screen/screen-state.svelte';
+  import { inApp } from '../screen/window';
   import { presentsAsXbox } from '../screen/xbox';
   import { webHidRumbles } from '../vibrate';
   import WhichPad from '../WhichPad.svelte';
 
   let { controller }: { controller: Controller } = $props();
+
+  /** Where Help says which tests and tools work where, and whether it opens in a new tab, as on
+   * the website, or in the window, as in the app. */
+  const whereHref = resolve(localizeHref(WHERE_TOOLS_WORK) as Pathname);
+  const app = inApp();
 
   const busText: Record<Bus, () => string> = {
     usb: m.bus_usb,
@@ -225,6 +236,18 @@
         data-features-webhid
         onclick={() => chooseWebHid({ webhid: rumblers.webhid, screen, controllers }, info)}
         >{m.tile_use_webhid()}</button
+      >
+    </p>
+  {/if}
+  <!-- What nothing here reaches is left out, so where it would work is a link away. Nothing can be
+       sent to a recording, which is no question of where. -->
+  {#if !info.keyboard && info.recording === undefined}
+    <p>
+      <a
+        href={whereHref}
+        target={app ? undefined : '_blank'}
+        rel={app ? undefined : 'noopener'}
+        data-what-works-where>{m.device_what_works_where()}</a
       >
     </p>
   {/if}

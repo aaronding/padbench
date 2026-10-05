@@ -1,11 +1,15 @@
 <!--
   The language, in the bottom bar (docs/plan.md, Translations from day one): every language
   padbench is translated into, each named in itself. Choosing one goes to the same page at that
-  language's address, such as /ja/, so a shared link opens in the language it was shared in.
+  language's address, such as /ja/, so a shared link opens in the language it was shared in. In a
+  top bar, `bar`, it is as tall as the top bar's icon buttons, with a globe before the name.
 -->
 <script lang="ts">
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale, locales, setLocale, type Locale } from '$lib/paraglide/runtime';
+  import Icon from './Icon.svelte';
+
+  let { bar = false }: { bar?: boolean } = $props();
 
   const id = $props.id();
 
@@ -17,16 +21,19 @@
 </script>
 
 <label class="visually-hidden" for={id}>{m.language()}</label>
-<select
-  {id}
-  value={getLocale()}
-  onchange={(event) => setLocale(event.currentTarget.value as Locale)}
-  data-language
->
-  {#each locales as locale (locale)}
-    <option value={locale} lang={locale}>{nameOf(locale)}</option>
-  {/each}
-</select>
+<span class="language" class:bar>
+  {#if bar}<Icon name="globe" />{/if}
+  <select
+    {id}
+    value={getLocale()}
+    onchange={(event) => setLocale(event.currentTarget.value as Locale)}
+    data-language
+  >
+    {#each locales as locale (locale)}
+      <option value={locale} lang={locale}>{nameOf(locale)}</option>
+    {/each}
+  </select>
+</span>
 
 <style>
   @layer components {
@@ -54,12 +61,46 @@
       font-size: 12px;
     }
 
+    .language {
+      position: relative;
+      display: inline-flex;
+    }
+
+    /* In a top bar: as tall as its icon buttons, borderless until pointed at, with a globe before
+       the name. */
+    .bar :global(.icon) {
+      position: absolute;
+      inset-block-start: 50%;
+      inset-inline-start: 9px;
+      inline-size: 16px;
+      block-size: 16px;
+      translate: 0 -50%;
+      pointer-events: none;
+    }
+
+    .bar select {
+      block-size: 32px;
+      padding-inline: 31px 22px;
+      line-height: 30px;
+      border-color: transparent;
+      background-color: transparent;
+      font-size: 13px;
+    }
+
+    .bar select:hover {
+      background-color: var(--accent-soft);
+    }
+
     /* The arrow sits at the end the text runs to. */
     :global([dir='rtl']) select {
       padding-inline: 20px 6px;
       background-position:
         7px 55%,
         11px 55%;
+    }
+
+    :global([dir='rtl']) .bar select {
+      padding-inline: 31px 22px;
     }
   }
 </style>

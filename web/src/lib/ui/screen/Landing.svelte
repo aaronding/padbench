@@ -1,17 +1,32 @@
 <!--
   The website's stage before any controller has come (docs/plan.md, The stage): what padbench is,
   in a heading and a line, the three steps that bring a pad onto the screen, and that the page is
-  waiting for one. It stands over the empty pad's outline, and goes once a pad is shown. The app,
-  whose players have chosen it already, keeps the plain prompt.
+  waiting for one, with why a controller may not show folded under it, and a link to Help's table
+  of where a controller shows, which opens in a new tab. It stands over the empty pad's outline,
+  and goes once a pad is shown. The app, whose players have chosen it already, keeps the plain
+  prompt.
 -->
 <script lang="ts">
+  import { resolve } from '$app/paths';
+  import type { Pathname } from '$app/types';
+  import { WHERE_PADS_SHOW } from '$lib/help/entries';
   import { m } from '$lib/paraglide/messages.js';
+  import { localizeHref } from '$lib/paraglide/runtime';
 
   const STEPS = [
     [m.landing_step_connect, m.landing_step_connect_text],
     [m.landing_step_press, m.landing_step_press_text],
     [m.landing_step_read, m.landing_step_read_text]
   ] as const;
+
+  /** Why a controller may not show, a line each. */
+  const MISSING = [
+    m.landing_missing_cable,
+    m.landing_missing_bluetooth,
+    m.landing_missing_mac,
+    m.landing_missing_apps,
+    m.landing_missing_browser
+  ];
 </script>
 
 <section class="landing" aria-labelledby="landing-title" data-landing>
@@ -27,6 +42,17 @@
     {/each}
   </ol>
   <p class="waiting"><span class="lamp" aria-hidden="true"></span>{m.landing_waiting()}</p>
+  <details class="missing" data-missing>
+    <summary>{m.landing_missing()}</summary>
+    <ul>
+      {#each MISSING as reason (reason)}
+        <li>{reason()}</li>
+      {/each}
+    </ul>
+    <a href={resolve(localizeHref(WHERE_PADS_SHOW) as Pathname)} target="_blank" rel="noopener">
+      {m.landing_missing_help()}
+    </a>
+  </details>
 </section>
 
 <style>
@@ -127,6 +153,36 @@
       .lamp {
         animation: none;
       }
+    }
+
+    /* Why a controller may not show, folded under the waiting line until asked for. */
+    .missing {
+      max-inline-size: 38rem;
+      font-size: 13px;
+      color: var(--text-muted);
+      text-align: start;
+    }
+
+    .missing summary {
+      inline-size: fit-content;
+      margin-inline: auto;
+      font-weight: 600;
+      color: var(--accent-text);
+      cursor: pointer;
+    }
+
+    .missing ul {
+      display: grid;
+      gap: 4px;
+      margin: 8px 0 0;
+      padding-inline-start: 1.2em;
+    }
+
+    .missing a {
+      display: block;
+      margin-block-start: 8px;
+      padding-inline-start: 1.2em;
+      font-weight: 600;
     }
 
     /* Narrow, the steps go one under another. */

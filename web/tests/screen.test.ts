@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { WHERE_TOOLS_WORK } from '../src/lib/help/entries';
 
 // The screen's frame (docs/plan.md, The screen): the controller tabs, "+N" and All, choosing
 // the controller with input, the stage's heading with the pad's name and its tools, the layout
@@ -740,6 +741,14 @@ test('Vibrate is offered where it can run, and the Controller tab lists what pad
   // listed: no Vibrate, and no Light, since Windows runs an Xbox pad's light.
   await tabs(page).nth(1).click();
   await expect(vibrate).toHaveCount(0);
+  // Under the list, a link to Help's table of which tests and tools work where, in a new tab, so
+  // what is left out can be looked up.
+  const where = tab.locator('[data-what-works-where]');
+  await expect(where).toHaveText('What works where');
+  await expect(where).toHaveAttribute('target', '_blank');
+  expect(await where.evaluate((a) => (a as HTMLAnchorElement).href)).toMatch(
+    new RegExp(`${WHERE_TOOLS_WORK}$`)
+  );
   await expect(toolbar.getByRole('button', { name: 'Light' })).toHaveCount(0);
   await expect(tab.locator('[data-feature]')).toHaveCount(0);
   await expect(useWebHid).toHaveCount(0);

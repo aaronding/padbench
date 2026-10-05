@@ -1,7 +1,8 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
+import { HELP } from './help-words';
 
 // What the home page loads before its first paint, and what after it (docs/plan.md, Performance):
 // the landing's own files, within the load budget, and the tester's later parts, what only a pad
@@ -33,6 +34,33 @@ test('what the home page loads before it paints stays within its budget', () => 
   expect(total, JSON.stringify(sizes, null, 2)).toBeLessThanOrEqual(BUDGET);
   // None of it is the later parts'.
   expect(files.filter((file) => file.includes('later-parts'))).toEqual([]);
+});
+
+/** A page's HTML and every file under /_app/immutable/ it names, as one text. */
+function firstPaint(page: string): string {
+  const html = readFileSync(`${BUILD}${page}`, 'utf8');
+  return [html, ...[...named(html)].map((file) => readFileSync(`${BUILD}${file}`, 'utf8'))].join();
+}
+
+test("nothing of Help comes with the home page's first paint (docs/plan.md, Help center)", () => {
+  // Help's sentences, each by its start, long enough to be its own, and in plain ASCII, which the
+  // build writes as it is.
+  const sentences = Object.entries(HELP)
+    .filter(([key]) => key !== '$schema')
+    .map(([, text]) => text.slice(0, 50))
+    .filter((start) => start.length === 50 && /^[\x20-\x7e]+$/.test(start));
+  expect(sentences.length).toBeGreaterThan(10);
+  // Help's own pages carry most of them, so the check finds them where they are, whatever the
+  // articles say.
+  const help = ['help.html', ...readdirSync(`${BUILD}help`).map((file) => `help/${file}`)]
+    .filter((page) => page.endsWith('.html'))
+    .map(firstPaint)
+    .join();
+  expect(sentences.filter((sentence) => help.includes(sentence)).length).toBeGreaterThan(
+    sentences.length / 2
+  );
+  const home = firstPaint('index.html');
+  expect(sentences.filter((sentence) => home.includes(sentence))).toEqual([]);
 });
 
 /** Fakes the Gamepad API in the page, with one pad to plug in. */
