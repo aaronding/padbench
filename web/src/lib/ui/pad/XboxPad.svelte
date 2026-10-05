@@ -8,7 +8,8 @@
   import { mirror, smooth, whole, type Half } from './shapes';
   import ShouldersBehind from './ShouldersBehind.svelte';
   import Stick from './Stick.svelte';
-  import { TRIGGER_MOTOR, XBOX_PADS, type XboxSkin } from './xbox';
+  import type { XboxSkin } from './xbox';
+  import { TRIGGER_MOTOR, XBOX_PADS } from './xbox-pads';
 
   // An Xbox One controller, an Xbox Wireless Controller of the Series X|S or an Elite Series 2,
   // drawn as itself from its entry in XBOX_PADS: the real pad's outline and parts, drawn in

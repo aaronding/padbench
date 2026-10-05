@@ -35,7 +35,9 @@
   import { laterParts, loadLater } from '../later.svelte';
   import { nameOf } from '../names';
   import { isPad, marginOf, viewBoxOf } from '../pad/layouts';
-  import PadDrawing from '../pad/PadDrawing.svelte';
+  import Pad from '../pad/Pad.svelte';
+  import PadFrame from '../pad/PadFrame.svelte';
+  import { PADS } from '../pad/pads';
   import { DRAWINGS } from '../pad/skins';
   import { getPadWrites, type Side } from '../pad-writes.svelte';
   import { circlesBelow } from './circles';
@@ -639,7 +641,9 @@
       </div>
       <div class="ghost-box">
         <div class="ghost" aria-hidden="true" data-empty-pad style:--aspect={GHOST_ASPECT}>
-          <PadDrawing layout="pad" labels="xbox" />
+          <!-- The pad with Xbox labels, in its frame alone, so the page paints it without
+               loading every other drawing, which come with what only a pad shows. -->
+          <PadFrame layout="pad"><Pad pad={PADS.xbox} labels="xbox" /></PadFrame>
         </div>
       </div>
     </div>

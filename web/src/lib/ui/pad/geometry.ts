@@ -2,7 +2,7 @@
 // shapes.ts draws them, and where points and curves lie. Only the tests import it.
 
 import { expect } from 'vitest';
-import { SONY_PADS } from './sony';
+import { SONY_PADS } from './sony-pads';
 import { smooth, whole } from './shapes';
 
 export type Point = readonly [number, number];

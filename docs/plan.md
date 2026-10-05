@@ -3567,14 +3567,17 @@ runs next to games.
   than one reporting sixty.
 - **The first paint waits only on the landing.** The scripts and styles the home page names,
   which its first paint can wait on, are what the website shows before any pad: the top bar, the
-  landing over the empty pad's outline, and with it every controller drawing, which one wrapper
-  draws, the tiles waiting, the notices, the details panel's list of what its tabs show, the
-  status bar, About and Privacy, and the sources, which start in the root layout so no
-  measurement misses its start.
-  The tester's later parts, what only a pad shows (its live drawing, the stick circles, the
-  trigger meters, the trigger test, the light panels, PlayStation's and Nintendo's,
-  the motor test, the pad's name and tools, the 3D pad and the details tabs) and every other dialog but the games, are a chunk of their own with
-  their styles, named by `ui/later-parts.ts`, which `ui/later.svelte.ts` loads:
+  landing over the empty pad's outline, the pad with Xbox labels drawn alone in the frame every
+  drawing shares, with the styles of them all, the tiles waiting, the notices, the details panel's
+  list of what its tabs show, the status bar, About and Privacy, and the sources, which start in
+  the root layout so no measurement misses its start. So are the box and the connection's place
+  of each pad drawn as itself, which the stage lays it out by, but not its drawing's table.
+  The tester's later parts, what only a pad shows (its live drawing, with every other controller
+  drawing, the pads drawn as themselves and the boards, and their tables; the stick circles, the
+  trigger meters, the trigger test, the light panels, PlayStation's and Nintendo's, the motor test,
+  the pad's name and tools, the 3D pad and the details tabs) and every other dialog but the games,
+  are a chunk of their own with their styles, named by `ui/later-parts.ts`, which
+  `ui/later.svelte.ts` loads:
   - **once the page has painted,** on the frame after it mounts, or at once in a hidden tab, which
     draws no frames. So a pad that comes finds them in, and the request is the same for every
     visitor whatever pads connect: it says nothing about a pad (see Privacy), as loading them when

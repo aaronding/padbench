@@ -6,6 +6,7 @@ import { mirror, whole } from './shapes';
 import { DRAWINGS, skinOf } from './skins';
 
 const pad = NINTENDO_PADS['switch-pro'];
+const drawing = DRAWINGS['switch-pro'];
 const body = along(whole(pad.outline));
 
 /** Whether a circle lies wholly inside the body. */
@@ -120,12 +121,12 @@ describe('the Switch Pro Controller drawn as itself', () => {
   });
 
   it('puts the connection and battery between L and R, above the top edge', () => {
-    const [, top, , height] = pad.viewBox;
+    const [, top, , height] = drawing.viewBox;
     // Centred there, clear of the outline, the shoulders and the triggers, with the drawing LEAST
     // pixels tall, where a pixel is the most units.
     const perPx = height / LEAST;
     const [half, tall] = [(STATUS.width / 2) * perPx, STATUS.height * perPx];
-    const middle = top + pad.status * height;
+    const middle = top + drawing.status * height;
     const [y0, y1] = [middle - tall / 2, middle + tall / 2];
     expect(y0).toBeGreaterThan(top);
     expect(y1).toBeLessThan(topAt(body, 300));
@@ -138,16 +139,18 @@ describe('the Switch Pro Controller drawn as itself', () => {
     }
     // And the whole outline in its box, with its shadow under it.
     for (const [x, py] of body) {
-      expect(x).toBeGreaterThan(pad.viewBox[0]);
+      expect(x).toBeGreaterThan(drawing.viewBox[0]);
       expect(py + 7).toBeLessThan(top + height);
     }
   });
 
   it('leaves its margin empty beside the pad’s top third, where the trigger meters stand', () => {
-    const [x0, top, width, height] = pad.viewBox;
+    const [x0, top, width, height] = drawing.viewBox;
     const parts = [body, along(pad.shoulder.outline), along(pad.trigger.outline)];
     const reach = parts.flat().filter(([, y]) => y <= top + height / 3);
-    expect(Math.max(...reach.map(([x]) => x))).toBeLessThanOrEqual(x0 + width * (1 - pad.margin));
+    expect(Math.max(...reach.map(([x]) => x))).toBeLessThanOrEqual(
+      x0 + width * (1 - drawing.margin)
+    );
   });
 
   it('shows L and R above the top edge and ZL and ZR above them, each with room for its label', () => {
@@ -185,7 +188,6 @@ describe('the Switch Pro Controller drawn as itself', () => {
 
   it('is drawn with Nintendo’s labels', () => {
     expect(DRAWINGS['switch-pro'].labels).toBe('nintendo');
-    expect(DRAWINGS['switch-pro'].viewBox).toEqual(pad.viewBox);
   });
 });
 

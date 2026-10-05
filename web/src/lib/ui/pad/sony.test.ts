@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { NONE, type Model } from '$lib/model/models';
 import { along, bottomAt, extent, inside, PER_MM, topAt, type Point } from './geometry';
 import { mirror, triggerFill, whole } from './shapes';
-import { skinOf } from './skins';
-import { presentsAs, SONY_PADS, type SonySkin, type Touchpad } from './sony';
+import { DRAWINGS, skinOf } from './skins';
+import { presentsAs, type SonySkin } from './sony';
+import { SONY_PADS, type Touchpad } from './sony-pads';
 
 const SONY_SKINS = Object.keys(SONY_PADS) as SonySkin[];
 
@@ -98,6 +99,7 @@ describe('the DualSense and the DualShock 4 drawn as themselves', () => {
 
 describe('the DualShock 4, traced from a photograph', () => {
   const pad = SONY_PADS['dualshock-4'];
+  const drawing = DRAWINGS['dualshock-4'];
   const body = along(whole(pad.outline));
 
   /** A part as a line with a radius round it: a round button is a point, and a pill the line
@@ -230,11 +232,11 @@ describe('the DualShock 4, traced from a photograph', () => {
   });
 
   it('keeps the whole drawing in its box', () => {
-    const [, top, , height] = pad.viewBox;
+    const [, top, , height] = drawing.viewBox;
     // The triggers at the top, and the outline with its shadow under it.
     expect(Math.min(...along(pad.trigger.outline).map(([, y]) => y))).toBeGreaterThan(top);
     for (const [x, y] of body) {
-      expect(x).toBeGreaterThan(pad.viewBox[0]);
+      expect(x).toBeGreaterThan(drawing.viewBox[0]);
       expect(y + 7).toBeLessThan(top + height);
     }
   });
@@ -279,14 +281,15 @@ for (const skin of SONY_SKINS) {
   describe(`where the stage's parts stand on the ${skin}`, () => {
     const pad = SONY_PADS[skin];
     const body = along(whole(pad.outline));
+    const drawing = DRAWINGS[skin];
 
     it('puts the connection and battery between L1 and R1, above the top edge', () => {
-      const [, top, , height] = pad.viewBox;
+      const [, top, , height] = drawing.viewBox;
       // Centred there, clear of the outline, the shoulders and the triggers, with the drawing LEAST
       // pixels tall, where a pixel is the most units.
       const perPx = height / LEAST;
       const [half, tall] = [(STATUS.width / 2) * perPx, STATUS.height * perPx];
-      const middle = top + pad.status * height;
+      const middle = top + drawing.status * height;
       const [y0, y1] = [middle - tall / 2, middle + tall / 2];
       expect(y0).toBeGreaterThan(top);
       expect(y1).toBeLessThan(topAt(body, 300));
@@ -300,10 +303,12 @@ for (const skin of SONY_SKINS) {
     });
 
     it('leaves its margin empty beside the pad’s top third, where the trigger meters stand', () => {
-      const [x0, top, width, height] = pad.viewBox;
+      const [x0, top, width, height] = drawing.viewBox;
       const parts = [body, along(pad.shoulder.outline), along(pad.trigger.outline)];
       const reach = parts.flat().filter(([, y]) => y <= top + height / 3);
-      expect(Math.max(...reach.map(([x]) => x))).toBeLessThanOrEqual(x0 + width * (1 - pad.margin));
+      expect(Math.max(...reach.map(([x]) => x))).toBeLessThanOrEqual(
+        x0 + width * (1 - drawing.margin)
+      );
     });
   });
 }
