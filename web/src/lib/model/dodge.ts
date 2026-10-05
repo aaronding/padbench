@@ -9,62 +9,7 @@ import type { Micros } from '$lib/input/contract';
 import { FIELD } from './field';
 import { seeded } from './seeded';
 import type { Direction } from './socd';
-
-/** Smaller differences than this are the same reading, a float's rounding. */
-const SAME = 1e-6;
-
-/** A dead zone within this many of the stick's smallest steps is none: the stick reports as fine a
- * push as it reads at all. */
-const NONE_WITHIN_STEPS = 2;
-
-/** Angles are read with the stick past this, in sectors of five degrees. */
-export const STICK_PAST = 0.1;
-export const ANGLE_SECTORS = 72;
-
-/** What a stick reports: its dead zone, from the smallest push it reports past centre and its
- * smallest step, and the angles it reaches. */
-export class StickReadings {
-  /** The smallest push reported past centre. */
-  smallest: number | undefined;
-  /** The smallest change between two readings of an axis. */
-  step: number | undefined;
-  readonly sectors = new Uint8Array(ANGLE_SECTORS);
-  #x: number | undefined;
-  #y: number | undefined;
-
-  /** The dead zone: the smallest push reported, or none where that is within a few steps. */
-  get deadZone(): number | undefined {
-    const smallest = this.smallest;
-    if (smallest === undefined) return undefined;
-    return smallest <= (this.step ?? 0) * NONE_WITHIN_STEPS + SAME ? 0 : smallest;
-  }
-
-  /** The angle sectors reached. */
-  get angles(): number {
-    let count = 0;
-    for (const reached of this.sectors) count += reached;
-    return count;
-  }
-
-  /** Takes a reading, up negative, as the axes are normalised. */
-  sample(x: number, y: number): void {
-    this.#stepFrom(x, this.#x);
-    this.#stepFrom(y, this.#y);
-    this.#x = x;
-    this.#y = y;
-    const r = Math.sqrt(x * x + y * y);
-    if (r > SAME && (this.smallest === undefined || r < this.smallest - SAME)) this.smallest = r;
-    if (Math.max(Math.abs(x), Math.abs(y)) < STICK_PAST) return;
-    const angle = (Math.atan2(-y, x) + 2 * Math.PI) % (2 * Math.PI);
-    this.sectors[Math.floor(angle / ((2 * Math.PI) / ANGLE_SECTORS)) % ANGLE_SECTORS] = 1;
-  }
-
-  #stepFrom(value: number, last: number | undefined): void {
-    if (last === undefined) return;
-    const change = Math.abs(value - last);
-    if (change > SAME && (this.step === undefined || change < this.step - SAME)) this.step = change;
-  }
-}
+import { StickReadings } from './stick-readings';
 
 /** Which control steers the plane. */
 export type Steering = 'dpad' | 'left' | 'right';
