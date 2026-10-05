@@ -2771,8 +2771,9 @@ leave it, the icons alone, each named in its tooltip and for screen readers:
 
 - **Controller:** the pad itself, one part under another, in this order. The pad's name on the stage
   opens it at the top, and the Buttons tile at the buttons.
-  - **What it is:** its model, or failing one its maker, where its ids are its own, and its family;
-    what it presents as, and in which mode; connection, ids, lights, battery, the colours a Switch
+  - **What it is,** under no heading but one for screen readers, since it starts the tab: its
+    model, or failing one its maker, where its ids are its own, and its family; what it presents
+    as, and in which mode; its name, ids, connection, battery, lights, the colours a Switch
     Pro Controller stores, in hexadecimal, which a copy may not, and for a pad played back, which
     source it was recorded through and from which recording; "Which pad is
     this?" or "Not this pad?" (see Model matching); its spec sheet, with Load specs (see Spec
