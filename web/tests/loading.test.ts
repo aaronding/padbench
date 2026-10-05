@@ -111,6 +111,7 @@ test('each game loads only as its dialog first opens', async ({ page }) => {
   await expect(page.locator('#stage [data-empty-pad]')).toHaveCount(0);
   expect(asked('MotionTestDialog')).toBe(false);
   expect(asked('DodgeTestDialog')).toBe(false);
+  expect(asked('ShooterTestDialog')).toBe(false);
 
   await page.getByRole('button', { name: 'Tests', exact: true }).click();
   await page.getByRole('button', { name: 'Fighting-game motions' }).click();
@@ -124,4 +125,13 @@ test('each game loads only as its dialog first opens', async ({ page }) => {
   await page.getByRole('button', { name: "Shoot 'em up: dodging bullets" }).click();
   await expect(page.getByRole('dialog', { name: "Shoot 'em up test" })).toBeVisible();
   expect(asked('DodgeTestDialog')).toBe(true);
+  // The first-person shooter, which brings Three.js with it, has still not loaded.
+  expect(asked('ShooterTestDialog')).toBe(false);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: "Shoot 'em up test" })).toBeHidden();
+
+  await page.getByRole('button', { name: 'Tests', exact: true }).click();
+  await page.getByRole('button', { name: 'First-person shooter: bots in an arena' }).click();
+  await expect(page.getByRole('dialog', { name: 'First-person shooter test' })).toBeVisible();
+  expect(asked('ShooterTestDialog')).toBe(true);
 });

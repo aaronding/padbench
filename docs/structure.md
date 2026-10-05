@@ -109,8 +109,9 @@ web/
                         writes, version.json, the website's version, which `just gen` writes
                         (ignored), and _headers, the headers Cloudflare sends with them
   tests/                Playwright end-to-end tests, head.test.ts among them, which reads each
-                        page's head as search engines and link previews do, and loading.test.ts,
-                        what the home page loads before its first paint and after it
+                        page's head as search engines and link previews do, loading.test.ts,
+                        what the home page loads before its first paint and after it, and
+                        shooter.test.ts, which checks the first-person shooter draws its view
 ```
 
 Inside `web/src/lib/`, as the plan lays out:
