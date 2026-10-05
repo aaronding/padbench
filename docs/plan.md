@@ -276,6 +276,18 @@ The project can be developed and built from Windows, macOS or Linux.
 - **Playwright** for whole pages in Chromium, WebKit and Firefox, driven by sources faked in the
   page and by recordings opened through "Open recording" (see Recordings), so no controller is
   needed.
+- **Each commit runs the checks of what it changes,** and a branch runs every check, `just verify`,
+  before its pull request. A change to one part needs nothing of the others, and a change to the
+  docs needs no check at all, since nothing reads them. Within the website, the end-to-end tests
+  take most of `just verify-web`'s time, and measured by coverage, most of its code runs in nearly
+  every one of them, so a change there runs them all. A few modules run in only a few tests: the
+  games, recordings' files, Nintendo's, Xbox's and the arcade drawings, and About and Privacy. A
+  change to one runs only those, by file name, or by a tag in the tests' titles, such as `@games`,
+  where they sit among other tests. `CLAUDE.md` holds the table of what each change runs, since
+  every session follows it. `just lint` keeps Prettier's and ESLint's caches in
+  `web/node_modules/.cache/`, so it rechecks only the files that changed. Two of the Svelte rules
+  read types from other files, which ESLint's cache does not follow, so `just verify` runs
+  `just lint-full`, which lints every file afresh.
 - **Each part formats itself with its own tool,** and nothing is global: Prettier for `web/`
   (with its Svelte plugin) and for `worker/`, each with its settings in its own `package.json`;
   rustfmt for `desktop/`; `dotnet format` for `engine/`, following `.editorconfig`. **ESLint**,
@@ -299,15 +311,15 @@ The commands, run from the repository root:
 | `just icons` | Regenerates the app's icons and the website's favicons from `shared/brand/`; the files are committed |
 | `just dev` | Vite dev server with instant reload |
 | `just check` | The website's type checks, with `svelte-check` |
-| `just lint` / `just format` | The website's format check and lint (Prettier and ESLint) / its formatter |
-| `just test` | Vitest unit tests |
-| `just test-e2e` | Playwright tests in Chromium; `just test-e2e-all` adds WebKit and Firefox. `just verify` runs the Chromium set until milestone 10 |
+| `just lint` / `just format` | The website's format check and lint (Prettier and ESLint), rechecking only the files that changed; `just lint-full`, which `just verify` runs, lints every file / its formatter |
+| `just test` | Vitest unit tests; `just test <name>` runs only the files whose path holds the name |
+| `just test-e2e` | Playwright tests in Chromium; `just test-e2e-all` adds WebKit and Firefox. Names narrow either to the files whose name holds one, and `--grep @games` to the tests tagged `@games`. `just verify` runs the Chromium set until milestone 10 |
 | `just browsers` | Downloads the browsers Playwright runs in, once per machine |
 | `just engine-build` / `just engine-test` | Publish the C# engine for Tauri, through `engine/build.cs` / run its tests |
 | `just engine-format` / `just engine-check` | `dotnet format`, with the whitespace rules for `engine/build.cs` / the same, checking only |
 | `just host-format` / `just host-check` / `just host-test` | `cargo fmt` / `cargo fmt --check` and `clippy` / `cargo test`, for the Tauri host |
 | `just worker-format` / `just worker-check` | The Worker's Prettier / its type check (`tsc`) and format check |
-| `just verify` | Every check above: the website's and the Worker's, then the engine's and the host's. It stands in for CI while the repo is local, and CI runs the same thing later |
+| `just verify` | Every check and every test above: the website's and the Worker's, then the engine's and the host's. A branch passes it before its pull request, while each commit runs only the checks of what it changes. It stands in for CI until CI runs the same thing |
 | `just verify-web` | The website's and the Worker's checks alone, for a machine without .NET or Rust |
 | `just check-links` | Checks that every maker's link in `web/static/specs.json` still answers. It needs the network, so `just verify` does not run it |
 | `just build-web` | The site, into `web/build/`: Tauri's `frontendDist`, and what wrangler deploys |

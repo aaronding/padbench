@@ -183,7 +183,7 @@ async function effects(page: Page): Promise<string[]> {
   );
 }
 
-test('the racing test draws its circuit, steers by the pad turned like a wheel, and puts the triggers back', async ({
+test('the racing test draws its circuit, steers by the pad turned like a wheel, and puts the triggers back @games', async ({
   page
 }) => {
   // Drawn in software where there is no GPU, the view takes a few frames a second, and this test
@@ -282,7 +282,7 @@ test('the racing test draws its circuit, steers by the pad turned like a wheel, 
   await expect.poll(async () => (await effects(page)).at(-1)).toBe('both 05');
 });
 
-test('through the Gamepad API the racing test steers by the left stick, and says why', async ({
+test('through the Gamepad API the racing test steers by the left stick, and says why @games', async ({
   page
 }) => {
   test.slow();
@@ -361,7 +361,7 @@ test('through the Gamepad API the racing test steers by the left stick, and says
   await expect(dialog).toContainText('a quick pull or let-go of a trigger can pass');
 });
 
-test('the racing test keeps its settings in this browser once changed', async ({ page }) => {
+test('the racing test keeps its settings in this browser once changed @games', async ({ page }) => {
   await fakeEngine(page);
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'DualSense Wireless Controller' })).toBeVisible();
@@ -527,7 +527,7 @@ async function fakeWebHid(page: Page): Promise<void> {
   });
 }
 
-test('through the Gamepad API, Use WebHID moves the racing test to WebHID, where the pad steers by its turn', async ({
+test('through the Gamepad API, Use WebHID moves the racing test to WebHID, where the pad steers by its turn @games', async ({
   page
 }) => {
   test.slow();

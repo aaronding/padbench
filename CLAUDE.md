@@ -13,10 +13,45 @@ before changing anything:
 just runs everything from the root, and `just` on its own lists the recipes.
 
 - `just install` once, then `just dev` for the website or `just app` for the Windows app.
-- `just verify` runs every check. A machine without .NET or Rust runs `just verify-web` instead.
+- `just verify` runs every check and every test. A machine without .NET or Rust runs
+  `just verify-web` instead.
+- `just test` and `just test-e2e` run every unit and end-to-end test, and names narrow them, as
+  `just test shooter` or `just test-e2e recordings`. `just test-e2e-all` adds WebKit and Firefox.
 - `just build-app` builds the Windows exe and its installer.
 
-Run `just verify`, or `just verify-web` on the Mac, before every commit, and fix what it finds.
+## Checks
+
+Each commit runs the checks of what it changes, from the table below, and fixes what they find. A
+branch passes `just verify`, or `just verify-web` on the Mac, before its pull request opens and
+before each later push to it, unless the commits since its last full run change only docs. Run it
+too whenever unsure what a change reaches.
+
+| What the commit changes | What it runs |
+|---|---|
+| Only `docs/`, `README.md` or `CLAUDE.md` | Nothing |
+| `worker/` | `just worker-check` |
+| `engine/` | `just engine-check engine-test engine-build` |
+| `desktop/` | `just host-check host-test`, once `just build-web engine-build` has run on the machine |
+| `web/scripts/`, but not the files they write | `just lint check test` |
+| Only tests in `web/` | `just lint check test`, and `just test-e2e` with the changed files in `web/tests/` |
+| One of the website's modules below, with its own strings in `web/messages/` | `just lint check test`, and the module's `just test-e2e` |
+| Anything else in `web/` | `just verify-web` |
+| `shared/`, the `justfile`, `.editorconfig` or `.gitattributes` | `just verify` |
+
+A commit that spans rows runs each row's checks; `just verify` covers them all.
+
+| Module, in `web/src/` | Its files | Its `just test-e2e` |
+|---|---|---|
+| The games | `lib/model/shooter/`, `lib/model/racing/`, `dodge.ts`, `motions.ts`, `field.ts`, `seeded.ts`, `stick-readings.ts`, `trigger-readings.ts`, `held.ts` and `response.ts`; `lib/ui/games/`, `motion-names.ts` and the four `*TestDialog.svelte` | `--grep @games` |
+| Recordings' files | `lib/input/recording.ts`, `lib/ui/recording.ts` | `recordings` |
+| Nintendo's drawing | `lib/ui/pad/nintendo.ts`, `NintendoPad.svelte` | `nintendo` |
+| Xbox's drawing | `lib/ui/pad/xbox-pads.ts`, `XboxPad.svelte` | `xbox` |
+| Arcade sticks and leverless boards | `lib/ui/pad/`: `ArcadeStick`, `AttackButtons`, `Case`, `FunctionRow`, `Key`, `Leverless`, `LeverlessKeys` and `Readout`, each `.svelte` | `screen` |
+| About, Privacy and the error notice | `routes/(tester)/about/`, `routes/(tester)/privacy/`, `lib/ui/ErrorNotice.svelte`, `lib/ui/dialogs/test-details.ts` | `dialogs errors home privacy head` |
+
+A module's end-to-end tests that sit among other tests carry its tag in their titles, as the games'
+carry `@games`, and a module's new test file joins its row. Everything else in `web/` is run by
+most end-to-end tests, so a change to it runs them all.
 
 ## How the repository is kept
 

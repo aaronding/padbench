@@ -74,7 +74,7 @@ async function play(
   );
 }
 
-test('the first-person shooter test draws its arena, turns with the right stick, and reads the pad', async ({
+test('the first-person shooter test draws its arena, turns with the right stick, and reads the pad @games', async ({
   page
 }) => {
   // Drawn in software where there is no GPU, the view takes a few frames a second, and this test
@@ -161,7 +161,7 @@ test('the first-person shooter test draws its arena, turns with the right stick,
   await expect(page.locator('[data-view]')).toHaveCount(0);
 });
 
-test('where WebGL cannot draw, the first-person shooter test says so, and still reads the pad', async ({
+test('where WebGL cannot draw, the first-person shooter test says so, and still reads the pad @games', async ({
   page
 }) => {
   // A browser with WebGL turned off gives a canvas no 3D context.
@@ -203,7 +203,7 @@ test('where WebGL cannot draw, the first-person shooter test says so, and still 
   ).toHaveCount(0);
 });
 
-test('the first-person shooter test keeps its look settings in this browser once changed', async ({
+test('the first-person shooter test keeps its look settings in this browser once changed @games', async ({
   page
 }) => {
   await fakeGamepad(page);

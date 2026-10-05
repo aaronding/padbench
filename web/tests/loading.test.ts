@@ -97,7 +97,7 @@ test('the later parts load once the page has painted, and a pad that comes first
   await expect(page.locator('#stage')).not.toContainText("Getting the controller's view ready…");
 });
 
-test('each game loads only as its dialog first opens', async ({ page }) => {
+test('each game loads only as its dialog first opens @games', async ({ page }) => {
   // A game is known by its styles' name, which the build takes from its dialog.
   const requested: string[] = [];
   page.on('request', (request) => requested.push(new URL(request.url()).pathname));
