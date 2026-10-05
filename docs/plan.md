@@ -297,8 +297,10 @@ The project can be developed and built from Windows, macOS or Linux.
   with its first code of its own (see Feedback). The Worker's TypeScript is type-checked by its
   own `tsc` and `tsconfig.json`.
 - **No PowerShell or shell scripts in the build.** Every recipe line is one plain command (pnpm,
-  cargo or `dotnet`), so cmd.exe and a Unix shell run it alike, and anything longer is a program
-  in the part it serves. All of them run the same on every OS.
+  cargo or `dotnet`), so cmd.exe and a Unix shell run it alike, and anything longer is a program in
+  the part it serves. All of them run the same on every OS. The one shell script, the cloud
+  sessions' hook (see Development machines), is no part of the build: it sets up a Linux container
+  before anything it could run instead is installed.
 - **LF line endings everywhere,** in the repository and in every working copy, whatever the OS or
   its `core.autocrlf` setting. `.gitattributes` enforces it with no exceptions, `.editorconfig`
   tells editors, and every formatter writes LF.
@@ -348,6 +350,15 @@ GitHub.
   `just verify-web`, the website's and the Worker's half of `just verify`: just cannot yet tell
   whether a tool is installed without an unstable feature, so `just verify` does not skip
   anything.
+- **Claude Code's cloud sessions** run in a Linux container with Node and pnpm but neither just nor
+  .NET, so they check their work as the Mac does, with `just verify-web`, and a change that reaches
+  the engine or the host waits for the Windows PC. A SessionStart hook,
+  `.claude/hooks/session-start.sh`, registered in `.claude/settings.json`, sets each one up before
+  it starts: just at a pinned version, checked against its release's SHA256SUMS; `just install`; and
+  the Chromium build the website's Playwright looks for. Where the environment's network refuses
+  Playwright's download site, as it does now, the newest headless Chromium the container already has
+  is linked where Playwright looks. The hook runs only in the cloud, and each step skips what is
+  already there.
 - **Setup** for both goes in `docs/setup.md`, written with the scaffold.
 - **Testing priority:** the order of Targets: Chrome on Windows and macOS first, then Safari on the
   Mac, then Safari on iPhone and iPad and Chrome on Android, then Firefox. Every browser is checked,
@@ -518,6 +529,7 @@ padbench/
   justfile              every command (just dev, just app, just verify, ...), each running a
                         part's own tool in that part's folder; `just` lists them
   CLAUDE.md             the working rules Claude reads at the start of every session
+  .claude/              Claude Code's settings, and the hook that sets up its cloud sessions
   web/                  the UI: the website, and the page the Windows app shows (SvelteKit)
     package.json        the website's version, its dependencies, and its Prettier settings
     pnpm-lock.yaml      the exact version of every dependency
