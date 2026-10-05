@@ -2530,21 +2530,23 @@ screen readers, so the bar stays small beside the pad's name.
   fall: when a first release takes over from an untouched stick, when a third sets the furthest
   aside, and while the release going on settles. Within its drift and three times its typical
   wander, the median over its releases, the stick reads as at rest, and never past the quarter of
-  its travel a still stick keeps within. Once two releases agree on the drift, resting within 2%
-  of it or past it, a drift past 10% of travel reads **High** in the Sticks tab, in words, judged
-  on the figure shown to a tenth of a percent, so one that reads 10% never does: a stick resting
-  there reaches past the dead zone many games leave it (Microsoft's sample uses 10%,
-  DS4Windows 8%). A browser or the pad itself may apply a dead zone of its own and hide drift, so
-  a low figure is what reaches padbench, not a promise. Nothing is graded good, and besides
-  chatter, where it is counted, no other figure is graded: not the reach, the gate's roundness,
-  the polling rate or the Buttons tile's count, since testers disagree on every line and a
-  squarish gate is often meant. Until its first release, a stick untouched since it
-  connected, or since Reset traces, which measures both again, stands in for one; and a stick
-  that has only read centre has neither, since one that is not reading reads centre too: a dead
-  axis, or one a browser declares and never fills. Readings are summed in 10 ms buckets, so a
-  fast pad costs no more than a slow one, and rows that arrive late, after a stall, count from
-  the latest time already judged. The engine's thinned stream keeps each 4 ms window's extremes,
-  so above 250 Hz the wander reads somewhat larger than it is.
+  its travel a still stick keeps within. The drawing, the stick circles and the Sticks tab ask one
+  test, so they agree, and it counts a stick resting exactly at its drift, as a perfectly still one
+  does, as within it, whatever the last bits of the sums the drift comes from. Once two releases
+  agree on the drift, resting within 2% of it or past it, a drift past 10% of travel reads **High**
+  in the Sticks tab, in words, judged on the figure shown to a tenth of a percent, so one that reads
+  10% never does: a stick resting there reaches past the dead zone many games leave it (Microsoft's
+  sample uses 10%, DS4Windows 8%). A browser or the pad itself may apply a dead zone of its own and
+  hide drift, so a low figure is what reaches padbench, not a promise. Nothing is graded good, and
+  besides chatter, where it is counted, no other figure is graded: not the reach, the gate's
+  roundness, the polling rate or the Buttons tile's count, since testers disagree on every line and
+  a squarish gate is often meant. Until its first release, a stick untouched since it connected, or
+  since Reset traces, which measures both again, stands in for one; and a stick that has only read
+  centre has neither, since one that is not reading reads centre too: a dead axis, or one a browser
+  declares and never fills. Readings are summed in 10 ms buckets, so a fast pad costs no more than a
+  slow one, and rows that arrive late, after a stall, count from the latest time already judged. The
+  engine's thinned stream keeps each 4 ms window's extremes, so above 250 Hz the wander reads
+  somewhat larger than it is.
 - **A trigger meter beside each trigger,** standing just off the pad's edge, from the top of its
   drawing's box down a third of its height, on every pad's stage but Nintendo's: in the margin the
   box leaves empty beside the pad there, which each drawing says, so the meters stand as close to

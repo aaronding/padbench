@@ -205,7 +205,7 @@
       // Up reads as positive, as in the Sticks tab.
       write(
         live,
-        rest && Math.hypot(at[0], at[1]) <= rest.radius
+        trace.atRest(at[0], at[1], now)
           ? m.stick_at_rest()
           : m.stick_live_value({ x: percent.format(at[0]), y: percent.format(-at[1]) })
       );
