@@ -30,6 +30,7 @@
     m.privacy_kept_details,
     m.privacy_kept_motions,
     m.privacy_kept_shooter,
+    m.privacy_kept_racing,
     ...(app
       ? [m.privacy_kept_tab_app]
       : [

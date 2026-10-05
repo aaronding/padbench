@@ -1,11 +1,13 @@
 // What the 3D games' worlds are made of (docs/plan.md, The first-person shooter test): daylight,
-// a sky, flat-shaded materials in one colour each, tile lines drawn as textures the game makes
-// itself, and boxes and other low-poly shapes measured in metres. No models or images are loaded.
+// a sky, flat-shaded materials in one colour each, tile lines and stripes drawn as textures the
+// game makes itself, boxes and other low-poly shapes measured in metres, and strips laid along a
+// path, as a road is. No models or images are loaded.
 
 import {
   BackSide,
   BoxGeometry,
   BufferAttribute,
+  BufferGeometry,
   Color,
   CylinderGeometry,
   DataTexture,
@@ -16,6 +18,7 @@ import {
   Mesh,
   MeshBasicMaterial,
   MeshLambertMaterial,
+  NearestFilter,
   RepeatWrapping,
   RGBAFormat,
   SphereGeometry,
@@ -118,6 +121,87 @@ export function tiles(shade = 0.86, size = 64): Texture {
   texture.minFilter = LinearMipmapLinearFilter;
   texture.needsUpdate = true;
   return texture;
+}
+
+/** A texture of stripes, one of each colour in turn, which repeated along a strip lays a stripe of
+ * each a tile long, as a kerb's red and white. Its bytes are sRGB, as it is marked. */
+export function stripes(colours: readonly ColorRepresentation[]): Texture {
+  const data = new Uint8Array(colours.length * 4);
+  const colour = new Color();
+  for (const [k, each] of colours.entries()) {
+    colour.set(each).convertLinearToSRGB();
+    data.set(
+      [Math.round(colour.r * 255), Math.round(colour.g * 255), Math.round(colour.b * 255), 255],
+      k * 4
+    );
+  }
+  const texture = new DataTexture(data, 1, colours.length, RGBAFormat);
+  texture.colorSpace = SRGBColorSpace;
+  texture.wrapS = texture.wrapT = RepeatWrapping;
+  texture.magFilter = texture.minFilter = NearestFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+/** A strip laid along a path, as a road or a wall along it is. `points` holds each of its
+ * cross-sections in turn, `across` points to a section from its one edge to its other, each as x,
+ * y and z in metres; `along` is how far along the path each section is. Its texture runs a tile
+ * every `tile` metres, along it and across it. Closed, its last section joins its first, `length`
+ * along the path. Its faces face up where its sections run from left to right along the path. */
+export function strip(
+  points: ArrayLike<number>,
+  across: number,
+  along: ArrayLike<number>,
+  material: Material,
+  {
+    closed = false,
+    tile = 1,
+    length = 0
+  }: { closed?: boolean; tile?: number; length?: number } = {}
+): Mesh {
+  const sections = along.length;
+  // Closed, the first section comes again at the end, so the texture runs on across the join.
+  const rows = closed ? sections + 1 : sections;
+  const position = new Float32Array(rows * across * 3);
+  const uv = new Float32Array(rows * across * 2);
+  for (let row = 0; row < rows; row++) {
+    const section = row % sections;
+    const v = (row === sections ? length : along[section]) / tile;
+    // Across, by the distance from the section's first point.
+    let u = 0;
+    for (let a = 0; a < across; a++) {
+      const from = (section * across + a) * 3;
+      const to = (row * across + a) * 3;
+      position[to] = points[from];
+      position[to + 1] = points[from + 1];
+      position[to + 2] = points[from + 2];
+      if (a > 0) {
+        u += Math.hypot(
+          points[from] - points[from - 3],
+          points[from + 1] - points[from - 2],
+          points[from + 2] - points[from - 1]
+        );
+      }
+      uv[(row * across + a) * 2] = u / tile;
+      uv[(row * across + a) * 2 + 1] = v;
+    }
+  }
+  const index: number[] = [];
+  for (let row = 0; row + 1 < rows; row++) {
+    for (let a = 0; a + 1 < across; a++) {
+      const here = row * across + a;
+      const next = here + across;
+      index.push(here, here + 1, next + 1, here, next + 1, next);
+    }
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new BufferAttribute(position, 3));
+  geometry.setAttribute('uv', new BufferAttribute(uv, 2));
+  geometry.setIndex(index);
+  geometry.computeVertexNormals();
+  const mesh = new Mesh(geometry, material);
+  mesh.receiveShadow = true;
+  return mesh;
 }
 
 /** A box from its least corner to its greatest, in metres, its textures tiled a tile every

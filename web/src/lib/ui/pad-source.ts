@@ -165,6 +165,22 @@ function filtersOf(pad: DeviceInfo, screen: Pick<Screen, 'recognise'>): HIDDevic
   return models.map((model) => ({ vendorId: model.vendor, productId: model.product }));
 }
 
+/** WebHID on a pad the Gamepad API reads, as a game offers it (see Dialogs.svelte): whether WebHID
+ * would read the pad (see webHidOffered), and choosing it on the pad, from a click (see
+ * chooseWebHid). */
+export interface WebHidOffer {
+  offered(info: DeviceInfo): boolean;
+  choose(info: DeviceInfo): Promise<boolean>;
+}
+
+/** The offer of WebHID through `ways`, for the games, which are handed it. */
+export function webHidOffer(ways: SourceWays): WebHidOffer {
+  return {
+    offered: (info) => webHidOffered(info, ways.controllers, ways.screen),
+    choose: (info) => chooseWebHid(ways, info)
+  };
+}
+
 /** Reads a pad through the Gamepad API, from a click, choosing that reading; on a pad asked for a
  * press, it ends the request, in place of the WebHID asked for (see Screen.setSource). */
 export function chooseGamepad({ screen, controllers }: SourceWays, pad: DeviceInfo): void {

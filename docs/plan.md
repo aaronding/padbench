@@ -3718,16 +3718,21 @@ runs next to games.
 - **Each game loads as it opens.** The games, the motion test, the shoot 'em up test, the
   first-person shooter test and the racing test now, and more to come, some of them large or drawn
   in 3D, are each a chunk of their own: the dialog with its engine, the motion test's matcher
-  (`model/motions.ts`), the shoot 'em up's game (`model/dodge.ts`), the shooter's
-  (`model/shooter/`) and the racing test's (`model/racing/`), with Three.js, which only the 3D
-  games import, so it is a chunk the first of them brings; each loads as its
-  dialog first opens, and is kept from then on. The dialog opens once its chunk is in. The page's
-  own files keep only what a game needs before it opens: which pads can take it, and the motions
-  and attacks (`model/fighting.ts`) the SOCD check and the test's count read. The input layer
-  imports the engines' types alone, and each dialog hands its engine's classes over as it opens
-  (see The motion test). A new game joins the table in `ui/dialogs/Dialogs.svelte`, its import
-  written as the later parts' is, through `ui/on-demand.svelte.ts`, so it stays out of the server's
-  build too.
+  (`model/motions.ts`), the shoot 'em up's game (`model/dodge.ts`), the shooter's (`model/shooter/`)
+  and the racing test's (`model/racing/`), with Three.js, which only the 3D games import, so it is a
+  chunk the first of them brings; each loads as its dialog first opens, and is kept from then on.
+  The dialog opens once its chunk is in. The page's own files keep only what a game needs before it
+  opens: which pads can take it, and the motions and attacks (`model/fighting.ts`) the SOCD check
+  and the test's count read. The input layer imports the engines' types alone, and each dialog hands
+  its engine's classes over as it opens (see The motion test); the first-person shooter's and the
+  racing test's state, the pad each watches and its settings, comes with its dialog too, which makes
+  it as it first opens, and the controllers store keeps it from then on. A game that writes to its
+  pad or offers WebHID on it, as the racing test does, is handed the screen's writes and the way to
+  WebHID as it is drawn, and says what it says in messages of its own, even where another part says
+  the same: whatever the page's own files hold that a game imports, a message among it, the bundler
+  splits into a file of its own, which the first paint then waits on too. A new game joins the table
+  in `ui/dialogs/Dialogs.svelte`, its import written as the later parts' is, through
+  `ui/on-demand.svelte.ts`, so it stays out of the server's build too.
 - **Budgets:** no long task over 50 ms while testing, and padbench's own work on the main thread,
   its script, style and layout, under 4 ms a frame at 60 fps. A Playwright test in `just verify`
   checks both while a fast pad streams in, as each details tab that draws as it goes is opened and
@@ -4511,7 +4516,7 @@ keeps up with every step, tested locally and not released.
 - [x] The shoot 'em up test, from Tests in the pad tools (see The shoot 'em up test).
 - [x] The first-person shooter test, from Tests in the pad tools, on the 3D games' groundwork, with
       gyro aim through WebHID and the app (see The first-person shooter test).
-- [ ] The racing test, from Tests in the pad tools, on the 3D games' groundwork, steered by turning
+- [x] The racing test, from Tests in the pad tools, on the 3D games' groundwork, steered by turning
       the pad through WebHID and the app and by the left stick elsewhere, with a DualSense's
       triggers and every pad's rumble played as it drives (see The racing test).
 - [x] A steady axes readout (see Layout): the dots follow every sample, the numbers change at

@@ -13,6 +13,7 @@ import { Orientation, type SensorClock } from '$lib/model/orientation';
 import { ATTACKS } from '$lib/model/fighting';
 import type { MotionInput } from '$lib/model/motions';
 import { SecretSequence } from '$lib/model/secret';
+import type { RacingReadings } from '$lib/model/racing/readings';
 import type { ShooterReadings } from '$lib/model/shooter/readings';
 import { DPAD_IDS, SocdCheck, type Direction, type Held } from '$lib/model/socd';
 import { PadStats } from '$lib/model/stats';
@@ -37,7 +38,8 @@ import type {
 import { normalizeAxis } from './contract';
 import { DodgeTest } from './dodge-test.svelte';
 import { MotionTest } from './motion-test.svelte';
-import { ShooterTest } from './shooter-test.svelte';
+import type { RacingTest } from './racing-test.svelte';
+import type { ShooterTest } from './shooter-test.svelte';
 
 /** How long `Controller.samples` counts rows over, in microseconds. */
 const SAMPLES_WINDOW_US = 1_000_000;
@@ -241,6 +243,9 @@ export class Controller {
   /** What the first-person shooter test reads from every row, while it watches this pad. Not
    * reactive. */
   shooter: ShooterReadings | undefined;
+  /** What the racing test reads from every row and every motion row, while it watches this pad.
+   * Not reactive. */
+  racing: RacingReadings | undefined;
   #sticks: Sticks;
   /** Where the triggers are among the axes, or -1. */
   #triggerAxes: [left: number, right: number];
@@ -354,6 +359,7 @@ export class Controller {
         const { gyro, accel } = motionUnits(values, ranges.gyroRange, ranges.accelRange);
         this.orientation.update(gyro, accel, row[0], clockOf(ranges, values));
         this.motionHistory.add(row[0], gyro, accel);
+        this.racing?.move(gyro, accel, row[0], this.orientation.still);
       }
       this.motion = motion[motion.length - 1].slice(1);
     }
@@ -483,6 +489,13 @@ export class Controller {
       this.#triggerAxes[0] >= 0 ? values[this.#triggerAxes[0]] : undefined,
       this.#triggerAxes[1] >= 0 ? values[this.#triggerAxes[1]] : undefined
     );
+    this.racing?.sample(
+      left && values[left[0]],
+      left && values[left[1]],
+      this.#triggerAxes[0] >= 0 ? values[this.#triggerAxes[0]] : undefined,
+      this.#triggerAxes[1] >= 0 ? values[this.#triggerAxes[1]] : undefined,
+      row[0]
+    );
   }
 }
 
@@ -600,9 +613,13 @@ export class Controllers implements InputSink {
   readonly motionTest = new MotionTest();
   /** The shoot 'em up test: the pad it watches, its readings and its game. */
   readonly dodgeTest = new DodgeTest();
+  /** The racing test: the pad it watches, its readings, its game and the steering settings,
+   * which it keeps in this browser. Made by its dialog as it first opens, which brings it, since
+   * nothing needs it before (docs/plan.md, Performance). */
+  racingTest: RacingTest | undefined;
   /** The first-person shooter test: the pad it watches, its readings, its game and the look
-   * settings. */
-  readonly shooterTest = new ShooterTest();
+   * settings. Made by its dialog as it first opens, as the racing test is. */
+  shooterTest: ShooterTest | undefined;
 
   // An index for the sources' calls, never read by a component: `devices` is what they watch.
   // eslint-disable-next-line svelte/prefer-svelte-reactivity
@@ -965,12 +982,13 @@ export class Controllers implements InputSink {
     // Once the motion test's code is in, every pad gets a matcher, from what it holds then.
     const { Matcher } = this.motionTest;
     if (Matcher && !controller.motions) controller.followMotions(new Matcher());
-    // The shoot 'em up test reads every row and d-pad press of the pad it watches, and the
-    // first-person shooter test every row.
-    const { dodgeTest, shooterTest } = this;
-    controller.dodge = dodgeTest.device === controller.info.id ? dodgeTest.readings : undefined;
-    controller.shooter =
-      shooterTest.device === controller.info.id ? shooterTest.readings : undefined;
+    // The shoot 'em up test reads every row and d-pad press of the pad it watches, the
+    // first-person shooter test every row, and the racing test every row and motion row.
+    const { dodgeTest, shooterTest, racingTest } = this;
+    const watched = controller.info.id;
+    controller.dodge = dodgeTest.device === watched ? dodgeTest.readings : undefined;
+    controller.shooter = shooterTest?.device === watched ? shooterTest.readings : undefined;
+    controller.racing = racingTest?.device === watched ? racingTest.readings : undefined;
     const before = controller.lastInput;
     let pressedAt: Micros | undefined;
     const { buttons } = batch;

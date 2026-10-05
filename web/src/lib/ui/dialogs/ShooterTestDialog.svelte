@@ -11,6 +11,7 @@
   import { untrack } from 'svelte';
   import type { DeviceId, SourceKind } from '$lib/input/contract';
   import { getControllers } from '$lib/input/controllers.svelte';
+  import { ShooterTest } from '$lib/input/shooter-test.svelte';
   import { NumberPace, percentFormat } from '$lib/model/axes';
   import { modelName } from '$lib/model/models';
   import { noControls, ShooterGame, type Phase } from '$lib/model/shooter/game';
@@ -41,7 +42,8 @@
 
   const controllers = getControllers();
   const screen = getScreen();
-  const test = controllers.shooterTest;
+  // The test's state comes with its dialog, and the controllers store keeps it from then on.
+  const test = (controllers.shooterTest ??= new ShooterTest());
   test.use(ShooterReadings, ShooterGame);
   const percent = percentFormat(getLocale());
   /** The smallest step, finer than a tenth of a percent on a stick read at 16 bits. */

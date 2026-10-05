@@ -140,6 +140,9 @@ export class PadWrites {
   /** The pad a switch to its full report is under way on, and how each pad's latest went. */
   switching = $state<DeviceId | undefined>();
   #switched = $state<Record<DeviceId, SwitchResult>>({});
+  /** The pads a game rumbles, which putting back stops: no state, since nothing shows it. */
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity
+  readonly #rumbling = new Set<DeviceId>();
   /** Writes under way, by pad and what they set, and the latest asked for while they are: no
    * state, since nothing shows them. */
   // eslint-disable-next-line svelte/prefer-svelte-reactivity
@@ -368,12 +371,46 @@ export class PadWrites {
 
   /** Sets an effect on one trigger, or on both while the test gives both the same. */
   setEffect(info: DeviceInfo, side: Side, effect: TriggerEffect): void {
-    const bytes = triggerEffect(effect);
-    if (!bytes) return;
     const sides: Side[] = this.same(info.id) ? ['left', 'right'] : [side];
-    this.#record(info.id, Object.fromEntries(sides.map((s) => [s, effect])));
-    const effects = Object.fromEntries(sides.map((s) => [s, bytes]));
-    this.#send(info.id, 'triggers', (writer) => writer.setTriggers(info.id, effects), true);
+    this.setEffects(info, Object.fromEntries(sides.map((s) => [s, effect])));
+  }
+
+  /** Sets each trigger given its own effect, in one write, as a game sets them: the trigger
+   * test's Same as L2 is the test's, not the game's. */
+  setEffects(info: DeviceInfo, effects: Partial<Record<Side, TriggerEffect>>): void {
+    const sides = (['left', 'right'] as const).filter((side) => effects[side]);
+    const bytes = sides.map((side) => triggerEffect(effects[side]!));
+    if (sides.length === 0 || bytes.some((b) => !b)) return;
+    this.#record(info.id, Object.fromEntries(sides.map((side) => [side, effects[side]])));
+    const written = Object.fromEntries(sides.map((side, k) => [side, bytes[k]!]));
+    this.#send(info.id, 'triggers', (writer) => writer.setTriggers(info.id, written), true);
+  }
+
+  /**
+   * Rumbles a pad as a game does, its strong, left motor and its weak, right one each at its own
+   * strength, from 0 to 1, for TONE_HOLD_MS unless asked again, through whatever reads it, as
+   * Vibrate's motors play; none at all stops it. Neither the drawing nor the motor test shows it,
+   * and nothing says whether the pad took it.
+   */
+  rumble(info: DeviceInfo, strong: number, weak: number): void {
+    const device = info.id;
+    if (strong <= 0 && weak <= 0) {
+      this.stopRumble(device);
+      return;
+    }
+    this.#rumbling.add(device);
+    if (info.source === 'gamepad') {
+      void this.#gamepad?.vibrate(device, strong, weak, TONE_HOLD_MS);
+      return;
+    }
+    this.#send(device, 'motors', () => this.#rumble(device, strong, weak));
+  }
+
+  /** Stops a game's rumble on a pad, if it rumbles one. */
+  stopRumble(device: DeviceId): void {
+    if (!this.#rumbling.delete(device)) return;
+    if (device.startsWith('gamepad:')) this.#gamepad?.stopVibrating(device);
+    else this.#send(device, 'motors', () => this.#rumble(device, 0, 0));
   }
 
   /** Puts a pad's player lights back as the pad said they were before padbench first set them,
@@ -409,6 +446,7 @@ export class PadWrites {
       this.putBackLights(device);
       this.putBackTriggers(device);
     }
+    for (const device of [...this.#rumbling]) this.stopRumble(device);
     if (this.playing) this.stop(this.playing.device);
   }
 

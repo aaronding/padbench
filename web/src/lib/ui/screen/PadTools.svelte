@@ -33,6 +33,7 @@
   import { getEngine } from '$lib/input/engine';
   import { getGamepad } from '$lib/input/gamepad';
   import { takesMotionTest } from '$lib/input/motion-test.svelte';
+  import { takesRacingTest } from '$lib/input/racing-test.svelte';
   import { takesShooterTest } from '$lib/input/shooter-test.svelte';
   import { getWebHid } from '$lib/input/webhid';
   import { m } from '$lib/paraglide/messages.js';
@@ -201,7 +202,7 @@
       {@const { info, drawn } = drawing}
       <LayoutPicker {info} {drawn} />
     {/if}
-    {#if drawing && (takesMotionTest(drawing.info) || takesDodgeTest(drawing.info) || takesShooterTest(drawing.info))}
+    {#if drawing && (takesMotionTest(drawing.info) || takesDodgeTest(drawing.info) || takesShooterTest(drawing.info) || takesRacingTest(drawing.info))}
       <TestsMenu info={drawing.info} />
     {/if}
     {#if drawing && !drawing.info.keyboard}
