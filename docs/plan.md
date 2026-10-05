@@ -2328,11 +2328,11 @@ widths, and with each source; this section is what it settled.
   Privacy are at the bottom.
 - **Each setting sits where it applies:** the mode and the language in the bottom bar, with High
   contrast beside the mode; the way the player faces in the motion test; the look settings in the
-  first-person shooter test; Open recording in the bottom bar. The one Settings dialog is for
-  touch: on a device whose main pointer is a finger (`pointer: coarse`), a phone or a tablet, More
-  holds Settings, which draws the mode, High contrast and the language at a finger's size, and
-  every row of More is 48 pixels high. A narrow window on a computer keeps them as small controls
-  in More itself.
+  first-person shooter test; the settings in the racing test; Open recording in the bottom bar. The
+  one Settings dialog is for touch: on a device whose main pointer is a finger (`pointer: coarse`),
+  a phone or a tablet, More holds Settings, which draws the mode, High contrast and the language at
+  a finger's size, and every row of More is 48 pixels high. A narrow window on a computer keeps them
+  as small controls in More itself.
 - **Right to left:** every margin, padding and position is a logical property, so Arabic and
   Hebrew mirror the screen. The drawing and the stick circles stay left to right (see Controller
   drawings).
@@ -2407,8 +2407,9 @@ Layout, since its drawing is the pad.
 Then Tests, a button with its icon, which opens the tests the pad can take, each of which opens in
 a dialog of its own: Fighting-game motions (see The motion test), on a controller with a d-pad or
 a left stick, and Shoot 'em up (see The shoot 'em up test), on one with a d-pad or a stick, the
-keyboard read as a controller included for both; and First-person shooter (see The first-person
-shooter test), on one with both sticks. More join the list as they are built (see Later).
+keyboard read as a controller included for both; First-person shooter (see The first-person
+shooter test), on one with both sticks; and Racing (see The racing test), on one with a left stick,
+and triggers or shoulders. More join the list as they are built (see Later).
 Unlike Layout, it shows on a pad drawn as itself too.
 
 Then Vibrate, only where it can run; where it cannot, the pad's Controller tab says why ("Through
@@ -2952,15 +2953,15 @@ stage).
   from, and in the app the update check); Privacy; Feedback (see Feedback); Get the Windows app,
   once its download exists (see Top bar); WebHID, where the browser has none (see WebHID); Input
   sources, the source's details, which a status bar chip opens; the motion test (see The motion
-  test); the shoot 'em up test (see The shoot 'em up test); the first-person shooter test, larger
-  than the rest, its view able to fill the screen (see The first-person shooter test); the light
-  test, for a pad off the PlayStation stage, whose light panel holds it instead (see The stage); the
-  warning before padbench switches a Bluetooth Sony pad to its full report, by the Controller tab's
-  switch or by a write, which names the pad, says what changes, until when, and that a running game
-  sees it too, or, for a DualShock 4 the browser rumbles, that it changes only if the pad is on
-  Bluetooth, which the page cannot tell, goes on only when asked, and closes by itself when the pad
-  it names is gone, switched already or no longer chosen; and on a touch device, Settings (see
-  Layout).
+  test); the shoot 'em up test (see The shoot 'em up test); the first-person shooter test and the
+  racing test, larger than the rest, their views able to fill the screen (see The first-person
+  shooter test and The racing test); the light test, for a pad off the PlayStation stage, whose
+  light panel holds it instead (see The stage); the warning before padbench switches a Bluetooth
+  Sony pad to its full report, by the Controller tab's switch or by a write, which names the pad,
+  says what changes, until when, and that a running game sees it too, or, for a DualShock 4 the
+  browser rumbles, that it changes only if the pad is on Bluetooth, which the page cannot tell,
+  goes on only when asked, and closes by itself when the pad it names is gone, switched already or
+  no longer chosen; and on a touch device, Settings (see Layout).
 - **On a phone** a dialog fills the screen, and since the status bar is hidden, More, at the end
   of the tabs along the bottom, holds the mode, High contrast, the language, Open recording,
   Feedback, About and Privacy; on a touch device, Settings in place of the first three.
@@ -3153,16 +3154,136 @@ opened for.
 - **The source,** named in the dialog: through the Gamepad API the page reads once a frame, so a
   quick pull or let-go of a trigger can pass where it first or last reads between two readings,
   and only a slow one shows it; WebHID and the app read every report.
-- **On the 3D games' groundwork,** in `ui/games/3d/`, which the motion-steered racing game next
-  builds on too (see Later): the renderer set up in the game's view, resized with it, at most two
-  device pixels to each of the page's, and at most about four million in all; a simulation stepped
-  120 times a second whatever the screen's refresh, drawn between its steps, which stops while the
-  page is hidden and gives back its WebGL context as the game closes; the lights, the sky, the
-  materials and the shapes its worlds are made of; and the map from the pad's controls to the
-  game's actions. A game reads the pad's sticks, buttons and presses from what the controllers
-  store keeps of every pad, once a step; only its readings take every row, while it watches the
-  pad, with nothing allocated, as the shoot 'em up's do, and a pad no game watches costs nothing
-  more. Where the browser cannot draw in WebGL, the dialog says so, and the readings still read.
+- **On the 3D games' groundwork,** in `ui/games/3d/`, which the racing test builds on too (see The
+  racing test): the renderer set up in the game's view, resized with it, at most two device pixels
+  to each of the page's, and at most about four million in all; a simulation stepped 120 times a
+  second whatever the screen's refresh, drawn between its steps, which stops while the page is
+  hidden and gives back its WebGL context as the game closes; the lights, the sky, the materials
+  and the shapes its worlds are made of, strips laid along a curve among them, as a road is; a
+  chase camera, which follows what it is given from behind and above, a little late; and the map
+  from the pad's controls to the game's actions. A game reads the pad's sticks, buttons and
+  presses from what the controllers store keeps of every pad, once a step; only its readings take
+  every row, while it watches the pad, with nothing allocated, as the shoot 'em up's do, and a pad
+  no game watches costs nothing more. Where the browser cannot draw in WebGL, the dialog says so,
+  and the readings still read.
+
+### The racing test
+
+A racing game close to a real one, drawn in 3D: a car on a circuit of real corners, steered by
+turning the pad like a wheel, as Gran Turismo 7 lets a DualSense steer, with R2 the throttle and L2
+the brake, beside what the pad reports as it is driven. Like the first-person shooter test it is a
+measurement of the pad dressed as a game: there are no lap times, no laps counted, no other cars
+and no position, so nothing to score. It is opt-in, and watches only the pad it was opened for.
+
+- **Where:** Tests lists Racing for a pad with a left stick, and triggers or shoulders, since the
+  left stick steers where the pad's turn is not read. The readings and the game stay while the page
+  is open, for the pad they were taken on, and start over for another; none of them is kept on the
+  device.
+- **The view moves as a racing game's does** (see The first-person shooter test): a chase camera
+  behind and above the car, which follows it round a little late, so a slide shows the car
+  sideways, or a bumper camera low at its nose, which pitches and rolls with the body. Triangle
+  switches between them, the chase camera first. The dialog is laid out as the first-person shooter
+  test's: as wide, the view at 16:9 with the readings and the settings beside it, or under it on a
+  narrow screen, and Fullscreen. Over the view, in a bottom corner, clear of the car the chase
+  camera keeps in the middle: a steering wheel turned as the pad is, or as the stick pushes, up to
+  full lock, its top marked in gold, as a racing wheel's is; over it, a meter each way, left and
+  right, of the steering the car takes, after the response curve; and beside it, as the pad has
+  them, the brake on the left and the throttle on the right, each a bar named by its control. In
+  the other corner, the speed. No time, no lap and no map.
+- **Steering by turning the pad,** for a pad whose motion sensors are read, through WebHID and the
+  app: its turn as a wheel, its roll about the axis towards the player, read once a step from the
+  pad's turn in space, as the controllers store adds it up from the gyroscope (see Details panel,
+  Motion), whose tilt gravity holds, so the angle never drifts however long the pad is turned. The
+  angle is the rise of the pad's right grip, its nose's pitch left out, so the pad steers alike held
+  flat, tilted towards the player or upright, and right round, past a quarter turn too; turned
+  anticlockwise, as a wheel turned left, it steers left. Through the Gamepad API, which passes on no
+  motion, and for a pad without motion sensors, such as an Xbox pad, the left stick steers instead,
+  its push across the steering, and the dialog says why at its top. Where turning the pad could
+  steer, that stands out, tinted with the accent as the tiles' links to WebHID are (see The
+  screen): through the Gamepad API where this browser's WebHID would read the pad, with Use WebHID,
+  a standing accent button, which chooses WebHID on the pad as its tools do (see Pad tools), and
+  the test follows the pad to that reading, which its turn steers, starting over there; where the
+  browser has no WebHID, saying that WebHID, in Chrome or Edge, or the Windows app reads a pad's
+  motion; and for a Bluetooth Sony pad in its reduced report, that its motion comes once it is
+  switched to its full report, from its Controller tab.
+- **Settings,** with the readings, remembered in this browser once changed (see Privacy): full lock,
+  how far the pad turns for the most the front wheels turn, from 30° to 180° in steps of 10°, 90°
+  the default; the response curve, as the first-person shooter test's look settings have it, Linear,
+  as turned, the default, Exponential, finer near the centre, or Dynamic, an S-curve, for the stick
+  too; and the speed, in km/h or mph, starting in mph where the browser's language is US or UK
+  English, en-US or en-GB, whose roads are signed in miles, and in km/h for every other language,
+  Canadian English among them. Recentre, with them and on R3, takes how the pad is held now as
+  straight ahead, for a player who holds it tilted; until then, level is straight ahead, as gravity
+  says, and what Recentre took holds for the visit. Defaults sets the settings back and forgets
+  them, leaving straight ahead as it is. Where the stick steers, full lock and Recentre are
+  unavailable, and say why.
+- **The controls,** named in the dialog by the pad's own labels: R2 the throttle and L2 the brake,
+  each read for how far it is pulled, with no dead zone of padbench's own, so the trigger's own
+  behaviour shows; held with the car stopped, L2 puts it in reverse, then drives it back while R2
+  brakes, until it stops and R2 takes it forward again. A pad without triggers drives and brakes
+  with its shoulders, fully or not at all. Square puts the car back on the road, stopped and facing
+  the way round; Triangle switches the camera; R3 recentres; Options pauses.
+- **The car:** an arcade-but-believable model in plain TypeScript, with no physics engine: a
+  rear-driven sports car of 1,300 kg and about 180 kW, up to about 250 km/h, as its two axles,
+  stepped four times in each of the game's steps. Each axle's tyres grip by their slip angle, the
+  angle between where they point and where they go, up to a limit set by the load on them and the
+  surface under them, a limit shared between cornering and driving or braking: pushed too hard, the
+  front tyres give up first and the car runs wide, or the rear do and it swings round, as lifting
+  off the throttle mid-corner, or stamping on it, can make them. Braking moves weight onto the
+  front tyres and the throttle onto the rear, and cornering onto the outside ones, which grip a
+  little less for it; the body pitches and rolls to show it. The front wheels turn up to 30° at
+  walking pace, less as the speed rises, to about 5° at the top, as racing games ease their
+  steering. The brakes have ABS, so the wheels never lock, but what braking takes from the grip
+  leaves less for turning.
+- **The circuit:** one closed circuit, a smooth curve of straights and corners joined by spirals,
+  as roads are laid, about 2.4 km round: a 160° hairpin at the end of a 600-metre main straight; a
+  left-hander whose camber falls away from it; fast esses; a tight right-hander; a chicane, its
+  kerbs there to be ridden; a long right-hander banked at 10°; a flat-out kink; and a quick right
+  onto the main straight. The road is 12 m wide, with red and white kerbs along both sides through
+  every corner, grass past them, and a barrier past the grass, nearer along the straights and
+  further out where a car leaving the road goes. Every corner but that left-hander leans into
+  itself, a little, or the banked one a lot. The grass grips about half as well as the road and
+  drags at the car, slowing it hard. The car starts on the main straight, stopped. Like the
+  first-person shooter's arena, every part is a shape the game makes itself, under a sky and a sun,
+  with no models or textures to load.
+- **The barrier** stops a car that crosses the grass: the car bounces back off it with a little of
+  the speed it hit with, sliding along it, and a blow off its middle turns it.
+- **Feedback,** while the game plays, through whatever reads the pad, where that can set it, but
+  never on a Bluetooth Sony pad in its reduced report, which a write would switch: on a DualSense,
+  through WebHID and the app, its adaptive triggers (see Trigger test), L2 firming up as it is
+  pressed, a slope of resistance from a tenth of its travel to four fifths, rising from 1 to 6 of
+  8, which buzzes while the ABS holds the brakes at the grip's limit, and R2 a light resistance,
+  which buzzes while the rear tyres spin; and its rumble, through the motors Vibrate plays (see
+  Vibration test): the right, weak motor buzzes on the kerbs, harder with speed, and the left,
+  strong one rumbles on the grass and thumps on a hit, harder the faster it was. The game sets both
+  triggers back to off and stops its rumble whenever it stops: paused, its dialog closed, another
+  pad chosen, the page hidden or closed, as the trigger test's panel does as it closes.
+- **Its readings,** each of the pad, never of the player:
+  - **steering by the pad's turn:** how many motion rows reach the page a second; the gyroscope's
+    **drift and noise at rest**, its mean and its spread on its worst axis while the pad lies still
+    for a second or more, still as the Motion tab judges it; the **smallest change in steering
+    angle** it reports, the accelerometer's smallest step across the pad as an angle of gravity,
+    since gravity holds the angle; and **how steadily the angle holds** while a corner is held:
+    each stretch of a second or more in which it stays within 3° of where the stretch began, at
+    least 5° from straight ahead, gives its standard deviation, and the median of them shows;
+  - **steering by the stick:** the left stick's dead zone and how far it reaches, as the
+    first-person shooter test reads its right stick;
+  - **the throttle and the brake,** each by its label: its **range**, the lowest and highest it
+    reads; its **levels**, how many readings its travel has, by its smallest step; its **press and
+    release points**, as the first-person shooter test reads them; and how much it **wanders while
+    held**: each stretch of a second or more in which it stays within 3% of its travel of where the
+    stretch began, between 5% and 95% of it, gives its standard deviation, and the median of them
+    shows.
+- **Pausing:** the game stops while the page is hidden, while the dialog is closed and from
+  Options, and goes on from where it was.
+- **The source,** named in the dialog: through the Gamepad API the page reads once a frame, so a
+  quick pull or let-go of a trigger can pass where it first or last reads between two readings, and
+  only a slow one shows it; WebHID and the app read every report.
+- **Its parts:** the game in plain TypeScript in `model/racing/`, the circuit, the car, the
+  steering, the game and the readings each a file of its own, with unit tests; the triggers'
+  readings it shares with the first-person shooter test in `model/trigger-readings.ts`, beside the
+  sticks' in `model/stick-readings.ts`; and the chase camera and the strips its roads are laid in on
+  the 3D games' groundwork (see The first-person shooter test).
 
 ### The guide
 
@@ -3588,11 +3709,12 @@ runs next to games.
     Nothing is lost meanwhile, since the sources read and measure from the start. A load that
     failed goes to the error notice (see Feedback), and the next pad shown or dialog opened tries
     it again. In the app the chunk is a file inside it, so it is there at once.
-- **Each game loads as it opens.** The games, the motion test, the shoot 'em up test and the
-  first-person shooter test now, and more to come, some of them large or drawn in 3D, are each a
-  chunk of their own: the dialog with its engine, the motion test's matcher (`model/motions.ts`),
-  the shoot 'em up's game (`model/dodge.ts`) and the shooter's (`model/shooter/`), with Three.js,
-  which only the 3D games import, so it is a chunk the first of them brings; each loads as its
+- **Each game loads as it opens.** The games, the motion test, the shoot 'em up test, the
+  first-person shooter test and the racing test now, and more to come, some of them large or drawn
+  in 3D, are each a chunk of their own: the dialog with its engine, the motion test's matcher
+  (`model/motions.ts`), the shoot 'em up's game (`model/dodge.ts`), the shooter's
+  (`model/shooter/`) and the racing test's (`model/racing/`), with Three.js, which only the 3D
+  games import, so it is a chunk the first of them brings; each loads as its
   dialog first opens, and is kept from then on. The dialog opens once its chunk is in. The page's
   own files keep only what a game needs before it opens: which pads can take it, and the motions
   and attacks (`model/fighting.ts`) the SOCD check and the test's count read. The input layer
@@ -3838,10 +3960,10 @@ tester never asks for it.
   permissions; and scroll positions and dialogs in the tab's history, or in the app while its window
   is open. Each item is erased by its own control where it has one (Auto, High contrast off, hiding
   the debugging details, Facing right in the motion test, Defaults in the first-person shooter
-  test, Forget in WebHID), and all of it by clearing the site's data, or in the app by deleting the
-  `com.padbench.desktop` folder in `%LOCALAPPDATA%`, which the uninstaller leaves behind unless its
-  "Delete the application data" box is ticked. A unit test fails when the page keeps an item in
-  storage that /privacy does not list.
+  test and in the racing test, Forget in WebHID), and all of it by clearing the site's data, or in
+  the app by deleting the `com.padbench.desktop` folder in `%LOCALAPPDATA%`, which the uninstaller
+  leaves behind unless its "Delete the application data" box is ticked. A unit test fails when the
+  page keeps an item in storage that /privacy does not list.
 - **"Report this controller"** is opt-in and shows exactly what it will send before it sends it
   (see Spec sheets). Collected data is published openly, never sold.
 
@@ -4383,6 +4505,9 @@ keeps up with every step, tested locally and not released.
 - [x] The shoot 'em up test, from Tests in the pad tools (see The shoot 'em up test).
 - [x] The first-person shooter test, from Tests in the pad tools, on the 3D games' groundwork, with
       gyro aim through WebHID and the app (see The first-person shooter test).
+- [ ] The racing test, from Tests in the pad tools, on the 3D games' groundwork, steered by turning
+      the pad through WebHID and the app and by the left stick elsewhere, with a DualSense's
+      triggers and every pad's rumble played as it drives (see The racing test).
 - [x] A steady axes readout (see Layout): the dots follow every sample, the numbers change at
       most ten times a second, and a stick within its drift and three times its typical wander
       reads as at rest, with the drift shown once as a number of its own (see The stage).
@@ -4605,12 +4730,15 @@ any other.
 - **More tests in Tests** (see Pad tools), each a measurement of the pad dressed as a small game,
   never a score of the player, and never a reaction time, since padbench shows no latency figure. A
   2D one is as still as the shoot 'em up test; a 3D one moves its view as its genre does, as the
-  first-person shooter test's does. Next, a motion-steered racing game on the 3D games' groundwork
-  (see The first-person shooter test), steered by turning the pad, with a trigger eased like a
-  throttle, which shows how much the reading wanders while held, how even its curve is, and any
-  drift; for open-world games, holding a steady walk on the stick shows the same of the stick. For
-  shooters, beyond the first-person shooter test's readings: how far the right stick overshoots
-  when let go, and how fast a trigger repeats.
+  first-person shooter and racing tests' do, on their groundwork. For open-world games, holding a
+  steady walk on the stick shows how much the stick wanders while held, as the racing test shows of
+  the triggers. For shooters, beyond the first-person shooter test's readings: how far the right
+  stick overshoots when let go, and how fast a trigger repeats. For racing, beyond the racing
+  test's: how evenly a trigger reads along its travel, the widest stretch of it a slow pull never
+  reports.
+- **An Xbox pad's trigger motors in the racing test,** under the fingers as Forza plays them, as the
+  brakes reach the grip's limit and the rear tyres spin: through the Gamepad API's `trigger-rumble`
+  where the browser plays it, and the engine's `rumble` in the app (see Engine messages).
 - **The Switch 2 Pro Controller,** once one is on hand (see The Switch 2 Pro Controller): first
   the checks that section lists, then its setup through WebUSB and through `winusb.dll` in the
   engine, its report 0x05 decoded by WebHID and the engine against captures of it, its stick
