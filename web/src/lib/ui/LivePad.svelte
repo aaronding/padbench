@@ -326,7 +326,7 @@
           part.el.style.setProperty('--y', String(atY / 1000));
         }
         const trace = part.side === 'left' ? controller.stats.left : controller.stats.right;
-        const moved = Math.hypot(x, y) > Math.max(MOVED, trace.rest(now * 1000)?.radius ?? 0);
+        const moved = Math.hypot(x, y) > MOVED && !trace.atRest(x, y, now * 1000);
         if (moved === part.moved) continue;
         part.moved = moved;
         part.el.classList.toggle('moved', moved);

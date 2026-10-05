@@ -114,6 +114,23 @@ describe('StickTrace', () => {
     expect(trace.rest(now)?.releases).toBe(0);
   });
 
+  it('reads a stick held perfectly still at its drift as at rest, whenever it is asked', () => {
+    // The drift of a stick that rests without wandering is where it reads, given back by sums
+    // whose last bits change as time goes on; at 690 ms they leave it a hair below the reading.
+    const trace = new StickTrace();
+    const [x, y] = [4000 / 32767, 3000 / 32768];
+    trace.sample(0, 0, 0);
+    trace.sample(1, 0, 1_000_000);
+    trace.sample(1300 / 32767, -900 / 32768, 1_050_000);
+    trace.sample(0, -1, 2_000_000);
+    trace.sample(x, y, 2_050_337);
+    const counted = 2_050_337 + STILL_US + 100_000;
+    expect(trace.drift(counted)).toBeCloseTo(Math.hypot(x, y), 12);
+    for (let now = counted; now < counted + 5_000_000; now += 10_000) {
+      expect(trace.atRest(x, y, now)).toBe(true);
+    }
+  });
+
   it('counts the middle of the travel as no reach', () => {
     const trace = new StickTrace();
     trace.sample(0.3, 0, 0);

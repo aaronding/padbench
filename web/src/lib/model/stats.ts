@@ -25,6 +25,12 @@ export function countsChatter(changes: Capabilities['buttonChanges']): boolean {
   return changes.kind === 'complete' || changes.intervalUs < CHATTER_READINGS_US;
 }
 
+/** How far past its rest radius a reading still counts as at rest. A stick that rests without
+ * wandering, as a perfectly still one does, has its drift where it reads, given back by sums whose
+ * last bits change as time goes on and leave it a hair either side of the reading; this is far
+ * below the smallest step any stick reports. */
+const REST_SLACK = 1e-9;
+
 /** The sectors a stick's reach is traced in, around the circle. */
 export const SECTORS = 72;
 
@@ -74,10 +80,11 @@ export class StickTrace {
   }
 
   /** Whether a reading at `now` shows the stick at rest: within its drift and three times its
-   * typical wander of centre, once it has been let go. */
+   * typical wander of centre, once it has been let go. The stage's drawing, the stick circles and
+   * the Sticks tab all ask this, so they agree. */
   atRest(x: number, y: number, now: Micros): boolean {
     const rest = this.#rest.measure(now);
-    return rest !== undefined && Math.sqrt(x * x + y * y) <= rest.radius;
+    return rest !== undefined && Math.sqrt(x * x + y * y) <= rest.radius + REST_SLACK;
   }
 
   /** The share of sectors the stick has reached into, from 0 to 1. */
