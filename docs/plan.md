@@ -801,8 +801,8 @@ SDL_GameControllerDB alone gives 11 names, the ids multi-mode boards borrow, and
 makers use. A copied id never names a model by itself, though a pad's name can settle which pad it
 is (see Multi-mode boards). Either way the UI says what the pad presents as: the product whose
 record lists the id as its own, or failing one the lists' name for it. When models fit a pad and
-none is settled, the stage says **"Which pad is this?"** under the pad's name, and the Controller
-tab asks it, with up to five of them and "None of these", narrowed by what the tester has seen the
+none is settled, the Controller tab asks **"Which pad is this?"** in What it is (see The stage),
+with up to five of them and "None of these", narrowed by what the tester has seen the
 pad do: of the models that fit, only those with every control beyond a standard pad's it has
 pressed, such as a touchpad's click or a back button. Where more than five fit, and for a pad that
 reports no name and no ids, such as an XInput pad in Chrome on Windows, it asks with a search box
@@ -3235,7 +3235,10 @@ Our own small CSS framework, a design system rather than a library.
 - **Cascade layers** make precedence explicit: `@layer reset, tokens, base, components, utilities`.
   Svelte's scoped component styles sit outside every layer, and unlayered styles beat all layers,
   so component styles are wrapped in `@layer components`. Otherwise a utility could never override
-  a component.
+  a component. A layer takes its place where a stylesheet first names it, so `index.css`, whose
+  first line orders them, comes before every component's styles: the build links the root
+  layout's styles first on every page, and in development, where each module's styles go in as the
+  module runs, Vite starts every stylesheet with the order (`vite.config.ts`).
 - **A handful of primitives:** panel, button, chip, stat row, table, notice, toggle. A few layout
   utilities: stack, cluster, grid, visually-hidden. Probably 300–500 lines. Most styling lives
   inside Svelte components, scoped automatically.
