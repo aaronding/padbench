@@ -4,7 +4,9 @@
   narrowed by the controls beyond a standard pad's it has been seen to press, and "None of these";
   where more fit, or the pad reports no name and no ids, as an XInput pad does in Chrome on Windows,
   a search box over every model. The answer is remembered for the pad's device key and name, or for
-  a pad that reports neither ids nor a name, while it is connected. "Not this pad?" asks again, of
+  a pad that reports neither ids nor a name, while it is connected; such a pad linked to a reading
+  with ids, as an XInput pad to the device Windows makes for it, is asked and answered as that
+  reading (see Screen.knownBy). "Not this pad?" asks again, of
   any pad a model was found for, however it was found, with what fits it unanswered.
 -->
 <script lang="ts">
@@ -25,6 +27,9 @@
   const LISTED = 8;
 
   const info = $derived(controller.info);
+  /** What the pad is known by: its own reading, or the one with ids it is linked to (see
+   * Screen.knownBy). */
+  const who = $derived(screen.knownBy(info));
   const known = $derived(screen.recognise(info));
   const answer = $derived(screen.answer(info));
   /** Whether the player asked to choose again, through "Not this pad?". */
@@ -35,7 +40,7 @@
 
   /** A pad that reports no name and no ids, which only a search can place. */
   const nameless = $derived(
-    info.name === undefined && info.vendor === undefined && info.keyboard !== true
+    who.name === undefined && who.vendor === undefined && info.keyboard !== true
   );
 
   /** The models that fit, as though unanswered while asking again, less those lacking a control
@@ -43,7 +48,7 @@
   const offered = $derived.by(() => {
     void controller.version;
     const fits =
-      again && screen.models ? screen.models.recognise(info).candidates : known.candidates;
+      again && screen.models ? screen.models.recognise(who).candidates : known.candidates;
     return narrow(fits, controller.stats.presses.keys());
   });
 

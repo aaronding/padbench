@@ -422,16 +422,18 @@ export const XBOX_MODELS: Readonly<Record<string, XboxSkin>> = {
 };
 
 /** The ids that present as each, Microsoft's own: the One's over USB, the first model's and the
- * One S's, and the One S's over Bluetooth; the Series' and the Elite's over USB and Bluetooth.
- * Not the One S's first Bluetooth id, `045e:02e0`, which 8BitDo's pads present too (see
- * web/models/overrides.json): a genuine pad has moved off it with its firmware, so a pad that
- * still presents it is more often a copy. */
+ * One S's, and the One S's over Bluetooth; the Series' and the Elite's over USB and Bluetooth;
+ * and the device Windows makes for any pad on its Xbox driver, `045e:02ff`, which presents as the
+ * One, as the pad is drawn until the player says which it is. Not the One S's first Bluetooth id,
+ * `045e:02e0`, which 8BitDo's pads present too (see web/models/overrides.json): a genuine pad has
+ * moved off it with its firmware, so a pad that still presents it is more often a copy. */
 export const XBOX_IDS: Readonly<Record<string, XboxSkin>> = {
   '045e:02d1': 'xbox-one',
   '045e:02dd': 'xbox-one',
   '045e:02ea': 'xbox-one',
   '045e:02fd': 'xbox-one',
   '045e:0b20': 'xbox-one',
+  '045e:02ff': 'xbox-one',
   '045e:0b12': 'xbox-series',
   '045e:0b13': 'xbox-series',
   '045e:0b00': 'xbox-elite-2',

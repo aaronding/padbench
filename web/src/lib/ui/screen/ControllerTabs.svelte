@@ -58,7 +58,9 @@
   /** How much each tab shows beside its place: its brand, or nothing. */
   type Level = 'brand' | 'place';
   const LEVELS: Level[] = ['brand', 'place'];
-  const names = $derived(new Map(devices.map((c) => [c, tabNames(c, screen.recognise(c.info))])));
+  const names = $derived(
+    new Map(devices.map((c) => [c, tabNames(controllers.namedBy(c), screen.recognise(c.info))]))
+  );
   /** The brand, or for a pad with none, its short name. */
   const brandOf = (c: Controller) => {
     const { name, brand } = names.get(c) ?? { name: '' };

@@ -10,7 +10,12 @@
 -->
 <script lang="ts">
   import type { Bus, Rgb, SourceKind } from '$lib/input/contract';
-  import { getControllers, type Controller } from '$lib/input/controllers.svelte';
+  import {
+    getControllers,
+    isXboxOnWindows,
+    isXInput,
+    type Controller
+  } from '$lib/input/controllers.svelte';
   import { getEngine } from '$lib/input/engine';
   import { getGamepad } from '$lib/input/gamepad';
   import { getWebHid } from '$lib/input/webhid';
@@ -19,7 +24,7 @@
   import { getLocale } from '$lib/paraglide/runtime';
   import { hasLevel, levelText } from '../battery';
   import { lightsText } from '../lights';
-  import { webHidOffered } from '../pad-source';
+  import { webHidDecodes } from '../pad-source';
   import { familyName } from '../names';
   import { presentsAs } from '../pad/sony';
   import { presentsAsSwitch } from '../screen/nintendo';
@@ -101,16 +106,20 @@
       : m.colours_two({ body, buttons });
   });
   /** Why there is no light test: it comes with the writes that set a pad's lights, which the
-   * Gamepad API has none of. A pad on the PlayStation or Nintendo stage has Light in its pad tools
+   * Gamepad API has none of, and WebHID only through a decoder of the pad's own. An Xbox pad
+   * read through XInput, or through the device Windows makes for it, has none at all, since
+   * Windows runs its light. A pad on the PlayStation or Nintendo stage has Light in its pad tools
    * instead, which chooses WebHID on a pad the Gamepad API reads (PadTools.svelte). */
   const light = $derived(
     presentsAs(info, known) || presentsAsSwitch(info, known)
       ? undefined
-      : info.source !== 'gamepad'
-        ? m.device_light_later()
-        : webHidOffered(info, controllers, screen)
-          ? m.device_light_webhid()
-          : m.device_light_browser()
+      : isXInput(info) || isXboxOnWindows(info)
+        ? m.device_light_xbox()
+        : info.source !== 'gamepad'
+          ? m.device_light_later()
+          : webHidDecodes(info, controllers, screen)
+            ? m.device_light_webhid()
+            : m.device_light_browser()
   );
 </script>
 

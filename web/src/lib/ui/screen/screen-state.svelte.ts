@@ -74,6 +74,13 @@ export function readSources(text: string | null): Record<string, PadSource> {
 /** What the screen asks of the controllers to know which reading of each pad to show. */
 type Readings = Pick<Controllers, 'devices' | 'linkOf' | 'heldBack'>;
 
+/** What the screen asks of the controllers to know a reading that reports nothing to know it by
+ * (see Screen.knownBy). */
+type Links = Pick<Controllers, 'devices' | 'linkOf'>;
+
+/** What a reading is known by: its key and name, and the reading itself. */
+type Keyed = Pick<DeviceInfo, 'key'> & Partial<Pick<DeviceInfo, 'id' | 'name'>>;
+
 /** What the player chose for a device: its layout and label set, and which pad it is, a model's
  * id or NONE, with the name the pad reported then, since pads that borrow each other's ids tell
  * themselves apart by their names. */
@@ -128,6 +135,14 @@ export const QUIET_US = 2_000_000;
 const PRESS_WAIT_MS = 2000;
 
 export class Screen {
+  /** The controllers, by which a reading that reports neither ids nor a name is known by the one
+   * it is linked to (see knownBy); with none, as in tests, every reading is known by itself. */
+  readonly #links: Links | undefined;
+
+  constructor(links?: Links) {
+    this.#links = links;
+  }
+
   /** The source last chosen for a pad of each model, by device key, which a pad of that model
    * starts in; with none chosen, it is read through WebHID once it is approved, and the Gamepad
    * API until then. */
@@ -234,16 +249,28 @@ export class Screen {
     this.modelsFailed = true;
   }
 
+  /** What a reading is known by: itself; or where it reports neither ids nor a name, as the
+   * Gamepad API's reading of an XInput pad, the reading it is linked to, where that one has ids,
+   * as the device Windows makes for every Xbox pad does (see Controllers.#sameIds). So the
+   * answer to "Which pad is this?", the layout chosen and the source remembered hold for both of
+   * a pad's readings, by that one's key. */
+  knownBy<T extends Keyed>(info: T): T | DeviceInfo {
+    if (info.key !== UNKNOWN_KEY || info.name !== undefined || info.id === undefined) return info;
+    const reading = this.#links?.devices.find((c) => c.info.id === info.id);
+    const twin = reading && this.#links?.linkOf(reading);
+    return twin && twin.info.key !== UNKNOWN_KEY ? twin.info : info;
+  }
+
   /** What a device is recognised as, with the player's answer to "Which pad is this?" (see
-   * ModelList.recognise). */
+   * ModelList.recognise), by what it is known by. */
   recognise(info: Recognised): Recognition {
-    return this.models?.recognise(info, this.answer(info)) ?? UNKNOWN;
+    return this.models?.recognise(this.knownBy(info), this.answer(info)) ?? UNKNOWN;
   }
 
   /** Whether the player chose how a device is drawn, rather than taking what recognising it
    * proposes. */
-  chose(info: Pick<DeviceInfo, 'key'>): boolean {
-    const choice = this.#choices[info.key];
+  chose(info: Keyed): boolean {
+    const choice = this.#choices[this.knownBy(info).key];
     return choice?.layout !== undefined || choice?.labels !== undefined;
   }
 
@@ -251,7 +278,8 @@ export class Screen {
    * while there is none. An answer holds for the name it was given for, so a board that borrows a
    * pad's ids and names itself is not taken for the pad; and one naming a model the models no
    * longer hold is none, so the pad is asked about again. */
-  answer(info: Named): string | undefined {
+  answer(device: Named): string | undefined {
+    const info = this.knownBy(device);
     const { model, name } =
       info.key === UNKNOWN_KEY
         ? { model: info.id === undefined ? undefined : this.#visit[info.id], name: info.name }
@@ -263,10 +291,11 @@ export class Screen {
   /** Remembers the player's answer for a device, a model's id or NONE, with the name it reports,
    * or forgets it, to ask again. A pad that reports no ids and no name keeps it for this visit. */
   setAnswer(
-    info: Named,
+    device: Named,
     model: string | undefined,
     storage: Pick<Storage, 'setItem'> = localStorage
   ): void {
+    const info = this.knownBy(device);
     if (info.key === UNKNOWN_KEY) {
       if (info.id === undefined) return;
       if (model === undefined) delete this.#visit[info.id];
@@ -307,7 +336,8 @@ export class Screen {
    * Xbox One, Series X|S or Elite Series 2 controller, in the labels its drawing prints, which no
    * choice changes; otherwise the player's choice; failing that, what recognising it proposes;
    * and failing that, a pad with its vendor's labels. */
-  drawn(info: Recognised): Drawn {
+  drawn(device: Recognised): Drawn {
+    const info = this.knownBy(device);
     const known = this.recognise(info);
     const skin = skinOf(info, known, this.answer(info));
     if (skin) return { layout: 'pad', labels: DRAWINGS[skin].labels, printed: known.printed, skin };
@@ -321,11 +351,12 @@ export class Screen {
 
   /** Draws a device in another layout or with other labels, from now on. */
   setDrawn(
-    info: Pick<DeviceInfo, 'key'>,
+    device: Keyed,
     change: Partial<Pick<Drawn, 'layout' | 'labels'>>,
     storage: Pick<Storage, 'setItem'> = localStorage
   ): void {
-    this.#choices[info.key] = { ...this.#choices[info.key], ...change };
+    const { key } = this.knownBy(device);
+    this.#choices[key] = { ...this.#choices[key], ...change };
     this.#store(storage);
   }
 
@@ -340,11 +371,11 @@ export class Screen {
   /** The source a pad is read through, by either of its readings: the one chosen for it this
    * visit, through that reading or its linked `twin`; failing that, the one its model's key
    * remembers; and failing that, WebHID once it is approved. */
-  sourceOf(info: Pick<DeviceInfo, 'id' | 'key'>, twin?: DeviceId): PadSource {
+  sourceOf(info: Keyed & Pick<DeviceInfo, 'id'>, twin?: DeviceId): PadSource {
     return (
       this.#chosen[info.id] ??
       (twin === undefined ? undefined : this.#chosen[twin]) ??
-      this.sources[info.key] ??
+      this.sources[this.knownBy(info).key] ??
       'webhid'
     );
   }
@@ -355,7 +386,7 @@ export class Screen {
    * leaves another as it was. The Gamepad API, chosen on a pad asked for a press, ends the
    * request, in place of the WebHID it was asked for. */
   setSource(
-    pad: Pick<DeviceInfo, 'id' | 'key'>,
+    pad: Keyed & Pick<DeviceInfo, 'id'>,
     source: PadSource,
     readings?: Readings,
     storage: Pick<Storage, 'setItem'> = localStorage
@@ -373,7 +404,7 @@ export class Screen {
     if (source === 'gamepad' && (this.linking === pad.id || this.linking === twin?.info.id)) {
       this.linking = undefined;
     }
-    this.sources[pad.key] = source;
+    this.sources[this.knownBy(pad).key] = source;
     try {
       storage.setItem(SOURCES_KEY, JSON.stringify(this.sources));
     } catch {

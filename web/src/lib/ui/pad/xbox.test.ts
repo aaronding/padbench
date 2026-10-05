@@ -284,6 +284,15 @@ describe('which pads are drawn as Xbox pads', () => {
     }
   });
 
+  it('draws the device Windows makes for any Xbox pad as the One, until the player says which', () => {
+    expect(skinOf(ids(0x045e, 0x02ff), unknown, undefined)).toBe('xbox-one');
+    const series = { model: model('microsoft-xbox-wireless-controller') as Model };
+    expect(skinOf(ids(0x045e, 0x02ff), series, 'microsoft-xbox-wireless-controller')).toBe(
+      'xbox-series'
+    );
+    expect(skinOf(ids(0x045e, 0x02ff), unknown, NONE)).toBeUndefined();
+  });
+
   it('draws a pad recognised as one as one, by its name alone where it reports no ids', () => {
     for (const [id, skin] of [
       ['microsoft-xbox-one-controller', 'xbox-one'],

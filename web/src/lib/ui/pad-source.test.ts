@@ -1,8 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DeviceInfo } from '$lib/input/contract';
 import type { Controllers } from '$lib/input/controllers.svelte';
 import { ModelList } from '$lib/model/models';
-import { decodersOf, webHidOffered } from './pad-source';
+import { decodersOf, sourceChoice, webHidOffered } from './pad-source';
 
 /** Sony's pads as their records list them: a DualShock 4 by its two ids and its USB adaptor's,
  * and a DualSense Edge, which padbench has no decoder of its own for. */
@@ -116,5 +116,52 @@ describe('WebHID offered on a pad', () => {
     expect(webHidOffered(mac, controllers('unavailable'), screen)).toBe(false);
     expect(webHidOffered({ ...mac, source: 'webhid' }, controllers('live'), screen)).toBe(false);
     expect(webHidOffered(pad({ name: 'Some Pad' }), controllers('live'), screen)).toBe(false);
+  });
+
+  /** As Chrome on Windows lists a wired Xbox pad: an XInput pad, with no ids and no name. */
+  const xinput = pad({
+    key: 'unknown',
+    reported: {
+      id: 'Xbox 360 Controller (XInput STANDARD GAMEPAD)',
+      mapping: 'standard',
+      buttons: 17,
+      axes: 4,
+      xinput: true
+    }
+  });
+
+  it('is offered for an XInput pad, whose report rate the device Windows makes for it counts', () => {
+    expect(webHidOffered(xinput, controllers('live'), screen)).toBe(true);
+    expect(webHidOffered(xinput, controllers('unavailable'), screen)).toBe(false);
+    // An Xbox pad the Gamepad API gives its own ids, over Bluetooth or on a Mac, is not.
+    const bluetooth = pad({ vendor: 0x045e, product: 0x0b13, name: 'Xbox Wireless Controller' });
+    expect(webHidOffered(bluetooth, controllers('live'), screen)).toBe(false);
+  });
+});
+
+describe('a pad’s source to choose', () => {
+  const none = { devices: [] } as unknown as Controllers;
+  const xinput = pad({
+    key: 'unknown',
+    reported: {
+      id: 'Xbox 360 Controller (XInput STANDARD GAMEPAD)',
+      mapping: 'standard',
+      buttons: 17,
+      axes: 4,
+      xinput: true
+    }
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('is there for an XInput pad only where the browser has WebHID', () => {
+    vi.stubGlobal('navigator', {});
+    expect(sourceChoice(xinput, none)).toBe(false);
+    vi.stubGlobal('navigator', { hid: {} });
+    expect(sourceChoice(xinput, none)).toBe(true);
+    // Never for an Xbox pad with its own ids, nor one the Gamepad API names, whatever the browser.
+    expect(sourceChoice(pad({ vendor: 0x045e, product: 0x0b13 }), none)).toBe(false);
+    expect(sourceChoice({ ...xinput, name: 'Xbox Wireless Controller' }, none)).toBe(false);
   });
 });

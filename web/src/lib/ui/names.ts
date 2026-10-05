@@ -1,9 +1,10 @@
-// How a controller is named on the screen: its name as its source reports it; a pad with none is
-// at least called XInput when the browser says it read it that way, and the keyboard, which has
-// none, is called the keyboard. A number follows when another pad shown shares the name, counting
-// the pads of the name shown before it (see Controllers.numberOf). Its tab calls it by its model
-// once one is recognised, or by its brand where there is less room. The families a pad can present
-// as are named here too.
+// How a controller is named on the screen: its name as its source reports it, or where it reports
+// none, the name of the reading it is linked to through the other source (see
+// Controllers.namedBy); a pad with neither is at least called XInput when the browser says it read
+// it that way, and the keyboard, which has none, is called the keyboard. A number follows when
+// another pad shown shares the name, counting the pads of the name shown before it (see
+// Controllers.numberOf). Its tab calls it by its model once one is recognised, or by its brand
+// where there is less room. The families a pad can present as are named here too.
 
 import type { DeviceInfo } from '$lib/input/contract';
 import type { Controller, Controllers } from '$lib/input/controllers.svelte';
@@ -42,14 +43,16 @@ export function title(
   return numbered ? m.controller_numbered({ name: shown, number: String(number) }) : shown;
 }
 
-/** A controller's name, with its number when another one shown shares the name. */
+/** A controller's name, with its number when another one shown shares the name: its own, or its
+ * link's (see Controllers.namedBy). */
 export function nameOf(controller: Controller, controllers: Controllers): string {
-  const { info } = controller;
+  const named = controllers.namedBy(controller);
+  const { info } = named;
   return title(
     info.name,
     info.reported?.xinput === true,
-    controllers.numberOf(controller),
-    controllers.numbered(controller),
+    controllers.numberOf(named),
+    controllers.numbered(named),
     info.keyboard
   );
 }
@@ -88,10 +91,10 @@ export interface TabNames {
   brand?: string;
 }
 
-/** A controller's names for its tab: its model's once one is recognised, or else its own short
- * name (see shortNameOf); and its brand, the model's, or where its ids are its own, their
- * maker's, when that is shorter than the name. A copied id's maker made the pad it copies, not
- * this one. */
+/** A controller's names for its tab, given the reading that names it (see Controllers.namedBy):
+ * its model's once one is recognised, or else its own short name (see shortNameOf); and its
+ * brand, the model's, or where its ids are its own, their maker's, when that is shorter than the
+ * name. A copied id's maker made the pad it copies, not this one. */
 export function tabNames(
   controller: Controller,
   known: Pick<Recognition, 'model' | 'maker' | 'listed'>

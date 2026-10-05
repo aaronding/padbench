@@ -698,6 +698,92 @@ describe('Screen, how a device is drawn', () => {
     expect(screen.answer(one)).toBeUndefined();
   });
 
+  it('knows an XInput pad by the device Windows makes for it, while the two are linked', () => {
+    // Chrome on Windows reads a wired Xbox pad as an XInput pad, with no ids and no name, and
+    // WebHID opens the device Windows makes for every Xbox pad on its driver.
+    const base = {
+      bus: 'unknown',
+      buttons: [{ id: 'south', raw: 'B0' }],
+      axes: [],
+      capabilities: { buttonChanges: { kind: 'complete' }, reportRate: 'none' }
+    } as const;
+    const xinput: DeviceInfo = {
+      ...base,
+      id: 'gamepad:0',
+      source: 'gamepad',
+      key: 'unknown',
+      reported: {
+        id: 'Xbox 360 Controller (XInput STANDARD GAMEPAD)',
+        mapping: 'standard',
+        buttons: 17,
+        axes: 4,
+        xinput: true
+      }
+    };
+    const windows: DeviceInfo = {
+      ...base,
+      id: 'webhid:0',
+      source: 'webhid',
+      key: '045e:02ff',
+      vendor: 0x045e,
+      product: 0x02ff,
+      name: 'Controller (Xbox One For Windows)'
+    };
+    const state: DeviceState = { t: 0, held: [], axes: [], changeCount: 0 };
+    const controllers = new Controllers();
+    controllers.connected(xinput, state);
+    const shared = { id: '045e:02ff', copied: true as const };
+    const xbox = (name: string) => ({
+      brand: 'Microsoft',
+      name,
+      family: 'xbox-one' as const,
+      ids: [shared]
+    });
+    const screen = new Screen(controllers);
+    screen.models = new ModelList({
+      format: 1,
+      sources: {},
+      makers: {},
+      ids: { '045e:02ff': { family: 'xbox-one', name: 'Xbox One Controller', copied: true } },
+      hints: [],
+      generic: [],
+      prefixes: [],
+      models: {
+        'microsoft-xbox-one-controller': xbox('Xbox One Wireless Controller'),
+        'microsoft-xbox-wireless-controller': xbox('Xbox Wireless Controller')
+      },
+      records: ''
+    });
+    const storage = memory();
+
+    // Alone, it is known by itself: nothing to find a model by.
+    expect(screen.knownBy(xinput)).toBe(xinput);
+    expect(screen.recognise(xinput).candidates).toEqual([]);
+
+    // Linked, it is known by that device: its models are asked about, and the answer, the layout
+    // and the source chosen through either reading are kept by that device's key, for both.
+    controllers.connected(windows, state);
+    expect(screen.knownBy(xinput)).toEqual(windows);
+    expect(screen.recognise(xinput).candidates.map((m) => m.id)).toEqual([
+      'microsoft-xbox-one-controller',
+      'microsoft-xbox-wireless-controller'
+    ]);
+    screen.setAnswer(xinput, 'microsoft-xbox-wireless-controller', storage);
+    expect(screen.answer(windows)).toBe('microsoft-xbox-wireless-controller');
+    expect(screen.drawn(xinput).skin).toBe('xbox-series');
+    expect(screen.drawn(windows).skin).toBe('xbox-series');
+    expect(JSON.parse(storage.map.get(DRAWN_KEY)!)).toEqual({
+      '045e:02ff': { model: 'microsoft-xbox-wireless-controller', name: windows.name }
+    });
+    screen.setSource(xinput, 'gamepad', controllers, storage);
+    expect(screen.sources).toEqual({ '045e:02ff': 'gamepad' });
+
+    // Once the device goes, it is known by itself again.
+    controllers.disconnected('webhid:0', 0);
+    expect(screen.knownBy(xinput)).toBe(xinput);
+    expect(screen.answer(xinput)).toBeUndefined();
+  });
+
   it('keeps only layouts and label sets that exist', () => {
     const stored = JSON.stringify({
       a: { layout: 'arcade', labels: 'sega' },

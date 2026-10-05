@@ -21,6 +21,9 @@ interface FakeHid {
   forgotten(name: string): boolean;
   /** Has the fake DualSense declare Bluetooth's reports, before it is opened. */
   bluetooth(): void;
+  /** Plugs in an Xbox pad on Windows' Xbox driver, so the pickers offer the device Windows makes
+   * for it. */
+  xbox(): void;
   /** The feature reports read from the fake device of that product name, by id. */
   featureReads(name: string): number[];
   /** Has the fake device of that product name start sending a report once a feature report is
@@ -34,7 +37,7 @@ interface FakeHid {
 type Fakes = {
   fakeHid: FakeHid;
   fakePad: {
-    connect(slot?: number): void;
+    connect(slot?: number, id?: string): void;
     press(slot: number, index: number, down: boolean): void;
   };
 };
@@ -47,6 +50,9 @@ const VENDOR = 'Vendor Pad';
 const DS4 = 'Wireless Controller';
 const PANTHERA = 'GP2040-CE (PS4)';
 const PRO = 'Pro Controller';
+const XBOX = 'Controller (Xbox One For Windows)';
+/** How Chrome on Windows lists a wired Xbox pad through the Gamepad API. */
+const XINPUT = 'Xbox 360 Controller (XInput STANDARD GAMEPAD)';
 
 /** A report of a generic pad's descriptor below: the buttons held, by their bit, then the hat,
  * centred at 8, in a byte of its own, then its axes, each a byte. */
@@ -57,6 +63,12 @@ function generic(buttonBytes: number, held: number[] = [], hat = 8, axes = [128,
 }
 /** GP2040-CE's report: 32 buttons, the hat, then X, Y, Z and Rz. */
 const board = (held?: number[], hat?: number, axes?: number[]) => generic(4, held, hat, axes);
+
+/** The report of the device Windows makes for every Xbox pad on its driver, as the fake below
+ * declares it: 10 buttons in two bytes, the hat, then X, Y, Z, Rx and Ry, both triggers on Z, at
+ * rest in its middle, the left trigger pulling it up and the right down. */
+const xbox = (held?: number[], hat?: number, z = 128) =>
+  generic(2, held, hat, [128, 128, z, 128, 128]);
 
 /** A DualShock 4's report 0x01 over USB, as its descriptor declares it: X, Y, Z and Rz, the hat,
  * then 14 buttons from bit 36, a counter, Rx and Ry, and 54 bytes of its own, which its decoder
@@ -234,6 +246,7 @@ async function fakeWebHid(page: Page): Promise<void> {
       { usagePage: 1, usage: 5, inputReports: [{ reportId: 0, items }] }
     ];
     const [x, y, z, rz] = [0x1_0030, 0x1_0031, 0x1_0032, 0x1_0035];
+    const [rx, ry] = [0x1_0033, 0x1_0034];
     // A DualShock 4's descriptor, which every pad presenting its ids or the Razer Panthera's
     // copies.
     const ds4 = [
@@ -291,6 +304,14 @@ async function fakeWebHid(page: Page): Promise<void> {
         }
       ])
     ];
+    // The device Windows makes for every Xbox pad on its driver, as WebHID opens it there, which
+    // the pickers offer once a test plugs in an Xbox pad (see FakeHid.xbox).
+    const xbox = new FakeDevice(
+      0x045e,
+      0x02ff,
+      'Controller (Xbox One For Windows)',
+      descriptor(buttons(10), field(1, 6, { isConstant: true }), ...hat, axes([x, y, z, rx, ry]))
+    );
     const approved: FakeDevice[] = [];
     const filters: Record<string, number>[][] = [];
     const matches = (device: FakeDevice, filter: Record<string, number>) =>
@@ -351,6 +372,9 @@ async function fakeWebHid(page: Page): Promise<void> {
           if (read === feature) (window as unknown as Fakes).fakeHid.report(name, id, bytes);
         };
       },
+      xbox() {
+        if (!available.includes(xbox)) available.push(xbox);
+      },
       bluetooth() {
         const device = byName('DualSense Wireless Controller');
         Object.defineProperty(device, 'collections', {
@@ -374,9 +398,12 @@ async function fakeWebHid(page: Page): Promise<void> {
       value: () => [...slots]
     });
     (window as unknown as Fakes).fakePad = {
-      connect(slot = 0) {
+      connect(
+        slot = 0,
+        id = 'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)'
+      ) {
         const pad = {
-          id: 'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)',
+          id,
           index: slot,
           connected: true,
           mapping: 'standard',
@@ -1980,6 +2007,101 @@ test('a generic pad is read through its descriptor, and named and drawn as its r
     logicalMaximum: 7,
     hasNull: true
   });
+});
+
+test('an XInput pad is read through the device Windows makes for it, linked, and known by it', async ({
+  page
+}) => {
+  await fakeWebHid(page);
+  const hid = fakeHid(page);
+  await page.goto('/');
+  await expect(page.locator('.screen[data-models="read"]')).toBeAttached();
+  await expect(status(page)).toHaveAttribute('data-webhid', 'live');
+  await page.evaluate((id) => {
+    (window as unknown as Fakes).fakeHid.xbox();
+    (window as unknown as Fakes).fakePad.connect(0, id);
+  }, XINPUT);
+  const through = (via: string) =>
+    page.getByRole('heading', { name: new RegExp(`, through ${via}$`) });
+  await expect(through('the Gamepad API')).toBeAttached();
+
+  // Where the browser has WebHID, an XInput pad can be read through it: the picker offers the
+  // device Windows makes for every Xbox pad, and the two readings link, one of each, so the pad
+  // shows once, through WebHID.
+  await source(page, 'WebHID').click();
+  expect(await hid.filters()).toEqual([[{ vendorId: 0x045e, productId: 0x02ff }]]);
+  await hid.report(XBOX, 0, xbox());
+  await expect(through('WebHID')).toBeAttached();
+  await expect(source(page, 'WebHID')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('navigation', { name: 'Controllers' })).toHaveCount(0);
+
+  // Its controls are named by the map for Windows' report: Button 1 is A, the bottom face button,
+  // and each trigger is half of Z, let go at its middle, and resting while the other is pulled.
+  const drawn = (selector: string) => page.locator(`.stage .live-pad ${selector}`);
+  await hid.report(XBOX, 0, xbox([0]));
+  await expect(drawn('[data-control="south"]')).toHaveClass(/pressed/);
+  await hid.report(XBOX, 0, xbox());
+  await openTab(page, 'Sticks');
+  const pulled = (trigger: string) => page.locator(`[data-axis="${trigger}"] .value`);
+  await expect(pulled('left_trigger')).toHaveText('0% (128)');
+  await expect(pulled('right_trigger')).toHaveText('0% (128)');
+  await hid.report(XBOX, 0, xbox([], 8, 255));
+  await expect(pulled('left_trigger')).toHaveText('100% (255)');
+  await expect(pulled('right_trigger')).toHaveText('0% (128)');
+  await hid.report(XBOX, 0, xbox([], 8, 0));
+  await expect(pulled('left_trigger')).toHaveText('0% (128)');
+  await expect(pulled('right_trigger')).toHaveText('100% (0)');
+  await hid.report(XBOX, 0, xbox());
+
+  // Which pad it is, the device cannot say: it is drawn as the One, which it presents as, and
+  // through either source the Xbox pads that present it are offered, with "None of these"; the
+  // answer draws the pad as itself through both.
+  await expect(drawn('.pad-drawing')).toHaveAttribute('data-skin', 'xbox-one');
+  await openTab(page, 'Controller');
+  const offered = card(page).locator('button[data-model]');
+  await expect(offered).toHaveCount(4);
+  await source(page, 'Gamepad API').click();
+  await expect(through('the Gamepad API')).toBeAttached();
+  await expect(offered).toHaveCount(4);
+  await expect(drawn('.pad-drawing')).toHaveAttribute('data-skin', 'xbox-one');
+  // The pad keeps the device's name through either source.
+  const named = page.locator('[data-pad-name] .name');
+  await expect(named).toHaveText(XBOX);
+  await expect(
+    page.getByRole('heading', { name: `${XBOX}, through the Gamepad API` })
+  ).toBeAttached();
+  await card(page).locator('button[data-model="microsoft-xbox-wireless-controller"]').click();
+  await expect(drawn('.pad-drawing')).toHaveAttribute('data-skin', 'xbox-series');
+  await source(page, 'WebHID').click();
+  await expect(through('WebHID')).toBeAttached();
+  await expect(drawn('.pad-drawing')).toHaveAttribute('data-skin', 'xbox-series');
+  // Windows runs an Xbox pad's light, through either source.
+  await expect(card(page).locator('[data-no-light]')).toHaveText(
+    "None: Windows runs an Xbox pad's light"
+  );
+});
+
+test('an XInput pad and the device Windows makes for it, added through "+", show as one pad', async ({
+  page
+}) => {
+  await fakeWebHid(page);
+  await page.goto('/');
+  await expect(page.locator('.screen[data-models="read"]')).toBeAttached();
+  await expect(status(page)).toHaveAttribute('data-webhid', 'live');
+  await page.evaluate((id) => {
+    (window as unknown as Fakes).fakeHid.xbox();
+    (window as unknown as Fakes).fakePad.connect(0, id);
+  }, XINPUT);
+  await add(page).click();
+  await fakeHid(page).report(XBOX, 0, xbox());
+  // Linked, one of each: one pad, read through WebHID once it is approved, with no tab of its
+  // own for the XInput reading. ("+" approves every fake device the picker lists, so the one
+  // padbench can read nothing of shows beside it.)
+  const tabs = page.getByRole('navigation', { name: 'Controllers' }).getByRole('button');
+  await expect(tabs.filter({ hasText: XBOX })).toHaveCount(1);
+  await expect(tabs.filter({ hasText: 'XInput' })).toHaveCount(0);
+  await tabs.filter({ hasText: XBOX }).click();
+  await expect(source(page, 'WebHID')).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('a generic pad its record does not name is named by SDL_GameControllerDB', async ({
