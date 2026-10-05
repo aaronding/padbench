@@ -805,7 +805,7 @@ test('a DualSense read through WebHID shows its presses, its rate and its report
   // The pad the Gamepad API shows can be read through WebHID, whose picker lists that pad alone.
   // The button goes once WebHID reads it, and a keyboard user is taken to that reading's heading
   // rather than to the page's start.
-  const offer = card(page).getByRole('button', { name: 'Use WebHID' });
+  const offer = card(page).locator('.source-card').getByRole('button', { name: 'Use WebHID' });
   await offer.focus();
   await page.keyboard.press('Enter');
   expect(await hid.filters()).toEqual([MODEL]);
@@ -871,7 +871,9 @@ test('a DualSense read through WebHID shows its presses, its rate and its report
   await expect(padName(page)).toBeFocused();
   expect(await hid.forgotten(DUALSENSE)).toBe(true);
   await expect(page.getByText(`${DUALSENSE} disconnected from WebHID.`)).toBeAttached();
-  await expect(card(page).getByRole('button', { name: 'Use WebHID' })).toBeVisible();
+  await expect(
+    card(page).locator('.source-card').getByRole('button', { name: 'Use WebHID' })
+  ).toBeVisible();
 
   // Nothing approved any more, so WebHID asks again.
   await source(page, 'WebHID').click();
@@ -900,15 +902,20 @@ test('on the PlayStation stage, Vibrate opens the motor test, choosing WebHID on
   await page.evaluate(() => (window as unknown as Fakes).fakePad.connect());
 
   // Chrome gives a DualSense no actuator, and WebHID can rumble it: Vibrate is there, not pressed,
-  // and chooses WebHID on the pad as Light does, so the Controller tab has nothing to say of it.
+  // and chooses WebHID on the pad as Light does, and the Controller tab lists it through WebHID.
   const vibrate = vibrateTool(page);
   await openTab(page, 'Controller');
   await expect(vibrate).toHaveAttribute('aria-pressed', 'false');
-  await expect(card(page).locator('[data-no-vibrate]')).toHaveCount(0);
+  const feature = card(page).locator('[data-feature="vibrate"]');
+  await expect(feature).toHaveText('A voice coil in each grip, through WebHID');
   await vibrate.click();
   await hid.report(DUALSENSE, 1, usbReport());
   await expect(reading(page, 'WebHID')).toBeAttached();
   await expect(vibrate).toHaveAttribute('aria-pressed', 'true');
+  // Through WebHID, the tab lists all three as reached, with no Use WebHID.
+  await expect(feature).toHaveText('A voice coil in each grip');
+  await expect(card(page).locator('[data-reach="here"]')).toHaveCount(3);
+  await expect(card(page).locator('[data-features-webhid]')).toHaveCount(0);
 
   // A card for each grip's motor in the stick circles' place, by its strength alone; nothing is
   // written until the player asks.
@@ -2498,10 +2505,8 @@ test('an XInput pad is read through the device Windows makes for it, linked, and
   await source(page, 'WebHID').click();
   await expect(through('WebHID')).toBeAttached();
   await expect(drawn('.pad-drawing')).toHaveAttribute('data-skin', 'xbox-series');
-  // Windows runs an Xbox pad's light, through either source.
-  await expect(card(page).locator('[data-no-light]')).toHaveText(
-    "None: Windows runs an Xbox pad's light"
-  );
+  // Windows runs an Xbox pad's light, so through either source the tab lists none.
+  await expect(card(page).locator('[data-feature="light"]')).toHaveCount(0);
 });
 
 test('an XInput pad and the device Windows makes for it, added through "+", show as one pad', async ({
@@ -3120,7 +3125,7 @@ test("the Debug tab says what the source measures, and Compare draws a pad's two
   await expect(card(page).locator('[data-compare]')).toHaveCount(0);
 
   await openTab(page, 'Controller');
-  await card(page).getByRole('button', { name: 'Use WebHID' }).click();
+  await card(page).locator('.source-card').getByRole('button', { name: 'Use WebHID' }).click();
   await hid.report(DUALSENSE, 1, usbReport());
   await expect(reading(page, 'WebHID')).toBeVisible();
 
@@ -3168,7 +3173,7 @@ test('a pad read through WebHID shows the time between its reports in the Timing
   await expect(status(page)).toHaveAttribute('data-gamepad', 'live');
   await page.evaluate(() => (window as unknown as Fakes).fakePad.connect());
   await openTab(page, 'Controller');
-  await card(page).getByRole('button', { name: 'Use WebHID' }).click();
+  await card(page).locator('.source-card').getByRole('button', { name: 'Use WebHID' }).click();
   // The fake DualSense sends its latest report again every 4 ms while it is open.
   await hid.report(DUALSENSE, 1, usbReport());
   await expect(reading(page, 'WebHID')).toBeVisible();

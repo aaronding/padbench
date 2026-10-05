@@ -21,8 +21,8 @@
   through WebHID, which reads a wired one through the device Windows makes for it, which padbench
   writes nothing to, Vibrate chooses the pad's Gamepad API reading and opens the motor test there.
   A pad played from a
-  recording takes no writes, so it has none of them, nor Vibrate. Where Vibrate cannot run, the
-  pad's Controller tab says why. All but the source keep only their icons on a narrow stage, and
+  recording takes no writes, so it has none of them, nor Vibrate. The pad's Controller tab lists
+  what of Vibrate, Light and Triggers padbench reaches on it (pad-features.ts). All but the source keep only their icons on a narrow stage, and
   show only for a device with a drawing.
 -->
 <script lang="ts">

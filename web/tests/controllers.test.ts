@@ -1245,16 +1245,15 @@ test('Vibrate rumbles a pad the engine can, and warns before switching a Bluetoo
   await expect(failed(page)).toBeEmpty();
   await expect(vibrate(page)).not.toHaveAttribute('aria-describedby');
 
-  // One whose engine cannot rumble it has no Vibrate, and its Controller tab says why.
+  // One whose engine cannot rumble it has no Vibrate, nor does its Controller tab list it.
   const plain = await context.newPage();
   await fakeEngine(plain, rumbling(xinputDevice(), 'none'));
   await waitForEngine(plain);
   await expect(plain.getByRole('button', { name: 'Layout', exact: true })).toBeVisible();
   await expect(vibrate(plain)).toHaveCount(0);
   await openTab(plain, 'Controller');
-  await expect(plain.locator('article.controller [data-no-vibrate]')).toHaveText(
-    'PadBench cannot rumble this controller yet'
-  );
+  await expect(plain.locator('article.controller dl').first()).toBeVisible();
+  await expect(plain.locator('article.controller [data-feature="vibrate"]')).toHaveCount(0);
 
   // A Bluetooth DualSense in its reduced mode is switched by the rumble, so the motor test, which
   // Vibrate opens on the PlayStation stage, asks before it plays.
