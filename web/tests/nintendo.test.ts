@@ -88,11 +88,17 @@ test('a Switch Pro Controller is drawn as itself, with no Layout, and Light and 
   }
   await expect(page.locator('[data-light-panel], [data-motor-card]')).toHaveCount(0);
   await expect(page.locator('#stage [data-stick-circle]')).toHaveCount(2);
-  // The Controller tab names no light test it lacks, times ZL's press as a button's, and shows
-  // no bar for it in the Sticks tab.
+  // The Controller tab lists the lights WebHID can set, where the browser has it, times ZL's press
+  // as a button's, and shows no bar for it in the Sticks tab.
   await page.getByRole('tab', { name: 'Controller', exact: true }).click();
   const tab = page.locator('article.controller');
-  await expect(tab.locator('[data-no-light]')).toHaveCount(0);
+  if (await page.evaluate(() => 'hid' in navigator)) {
+    await expect(tab.locator('[data-feature="light"]')).toHaveText(
+      'Player lights and Home ring, through WebHID'
+    );
+  } else {
+    await expect(tab.locator('[data-feature]')).toHaveCount(0);
+  }
   await page.evaluate(() => (window as unknown as Fakes).fakePads.pull(6, 0));
   await expect(tab.locator('li[data-control="left_trigger"] [data-shortest]')).not.toHaveText('');
   await page.getByRole('tab', { name: 'Sticks', exact: true }).click();

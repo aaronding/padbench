@@ -707,7 +707,7 @@ test('a pad is drawn as a guess, and says so, when the models cannot be read', a
   );
 });
 
-test('Vibrate is offered where it can run, and the Controller tab says why where it cannot', async ({
+test('Vibrate is offered where it can run, and the Controller tab lists what padbench reaches', async ({
   page
 }) => {
   await fakeGamepads(page);
@@ -715,30 +715,34 @@ test('Vibrate is offered where it can run, and the Controller tab says why where
   await connect(page, [DUALSENSE, XBOX]);
   const toolbar = page.locator('#stage .pad-tools');
   const vibrate = toolbar.getByRole('button', { name: 'Vibrate' });
-  const reason = page.locator('article.controller [data-no-vibrate]');
+  const tab = page.locator('article.controller');
+  const feature = (name: string) => tab.locator(`[data-feature="${name}"]`);
+  const useWebHid = tab.locator('[data-features-webhid]');
   await page.getByRole('tab', { name: 'Controller', exact: true }).click();
   // The fakes have no actuator, as a browser without one. On the PlayStation stage, where the
-  // browser has WebHID, which could rumble a DualSense, Vibrate is there to choose it, as Light
-  // is, so the tab has nothing to say of it; where the browser has no WebHID, there is neither.
+  // browser has WebHID, which could rumble a DualSense and set its lights and triggers, Vibrate is
+  // there to choose it, as Light is, and the tab lists all three through WebHID, with Use WebHID;
+  // where the browser has no WebHID, it lists none of them.
   const hid = await page.evaluate(() => 'hid' in navigator);
   await expect(toolbar.getByRole('button', { name: 'Light', exact: true })).toBeVisible();
   if (hid) {
     await expect(vibrate).toHaveAttribute('aria-pressed', 'false');
-    await expect(reason).toHaveCount(0);
+    await expect(feature('vibrate')).toHaveText('A voice coil in each grip, through WebHID');
+    await expect(feature('light')).toHaveText('Light bar and player lights, through WebHID');
+    await expect(feature('triggers')).toHaveText('Adaptive L2 and R2, through WebHID');
+    await expect(useWebHid).toHaveText('Use WebHID');
   } else {
     await expect(vibrate).toHaveCount(0);
-    await expect(reason).toHaveText('Through the browser, no rumble');
+    await expect(tab.locator('[data-feature]')).toHaveCount(0);
+    await expect(useWebHid).toHaveCount(0);
   }
-  // WebHID cannot rumble an Xbox pad either, so for one the browser cannot rumble, that is all.
+  // WebHID cannot rumble an Xbox pad either, so for one the browser cannot rumble, nothing is
+  // listed: no Vibrate, and no Light, since Windows runs an Xbox pad's light.
   await tabs(page).nth(1).click();
   await expect(vibrate).toHaveCount(0);
-  await expect(reason).toHaveText('Through the browser, no rumble');
-  // Off the PlayStation stage no pad has the light test, so Light is not in its tools, and the
-  // tab says why: an Xbox pad's light is Windows'.
   await expect(toolbar.getByRole('button', { name: 'Light' })).toHaveCount(0);
-  await expect(page.locator('article.controller [data-no-light]')).toHaveText(
-    "None: Windows runs an Xbox pad's light"
-  );
+  await expect(tab.locator('[data-feature]')).toHaveCount(0);
+  await expect(useWebHid).toHaveCount(0);
 
   // The Xbox pad gets an actuator that lists the rumble among its effects, as Chrome gives one.
   const actuator = (effects: string[], result: string) =>
@@ -761,7 +765,8 @@ test('Vibrate is offered where it can run, and the Controller tab says why where
   await actuator(['dual-rumble'], 'complete');
   await tabs(page).nth(0).click();
   await tabs(page).nth(1).click();
-  await expect(reason).toHaveCount(0);
+  await expect(feature('vibrate')).toHaveText('Each motor on its own, then both');
+  await expect(feature('vibrate')).toHaveAttribute('data-reach', 'here');
   await vibrate.click();
   // The vibration test: the left motor alone, the strong one, then the right, the weak one, then
   // both, each for half a second.
@@ -775,7 +780,7 @@ test('Vibrate is offered where it can run, and the Controller tab says why where
   await expect(toolbar.locator('.said')).toBeEmpty();
 
   // An actuator that lists no rumble cannot vibrate the pad, and nor can one that refuses to: a
-  // refusal takes Vibrate away, says the rumble did not take, and the tab says why.
+  // refusal takes Vibrate away, says the rumble did not take, and the tab no longer lists it.
   await actuator([], 'complete');
   await tabs(page).nth(0).click();
   await tabs(page).nth(1).click();
@@ -788,7 +793,7 @@ test('Vibrate is offered where it can run, and the Controller tab says why where
   await expect(toolbar.locator('.failed[role="status"]')).toHaveText(
     'The controller did not take the rumble. Try again, or reconnect it.'
   );
-  await expect(reason).toHaveText('Through the browser, no rumble');
+  await expect(feature('vibrate')).toHaveCount(0);
 });
 
 test('on the PlayStation stage, the motor test plays through the browser where it rumbles the pad', async ({

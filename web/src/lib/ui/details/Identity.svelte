@@ -4,19 +4,15 @@
   family; what a copied id presents it as, and in which mode; its name, ids, connection, battery,
   what its player lights show, where the pad says, the colours it stores, where it stores them, and
   for a recording, which source it was recorded through and from which file, since the pad's tools
-  say which source reads a live pad; where Vibrate
-  cannot run, so the pad tools leave it out, why, and why there is no light test yet, unless it
-  plays from a recording, which takes nothing; and "Which pad is this?" where that is not settled.
-  Its spec sheet joins it with spec sheets.
+  say which source reads a live pad; what padbench can play or set on it, Vibrate, Light and
+  Triggers, as the pad has them (pad-features.ts), each with what it is on this pad, and "through
+  WebHID", with Use WebHID, where only WebHID reaches it, leaving out what nothing reaches and
+  everything for a recording, which takes nothing; and "Which pad is this?" where that is not
+  settled. Its spec sheet joins it with spec sheets.
 -->
 <script lang="ts">
-  import type { Bus, Rgb, SourceKind } from '$lib/input/contract';
-  import {
-    getControllers,
-    isXboxOnWindows,
-    isXInput,
-    type Controller
-  } from '$lib/input/controllers.svelte';
+  import type { Bus, DeviceInfo, Rgb, SourceKind } from '$lib/input/contract';
+  import { getControllers, type Controller } from '$lib/input/controllers.svelte';
   import { getEngine } from '$lib/input/engine';
   import { getGamepad } from '$lib/input/gamepad';
   import { getWebHid } from '$lib/input/webhid';
@@ -25,12 +21,21 @@
   import { getLocale } from '$lib/paraglide/runtime';
   import { hasLevel, levelText } from '../battery';
   import { lightsText } from '../lights';
-  import { webHidDecodes } from '../pad-source';
+  import { chooseWebHid, webHidDecodes } from '../pad-source';
   import { familyName } from '../names';
+  import {
+    listedFeatures,
+    settablesOf,
+    type Feature,
+    type FeaturePad,
+    type Reach
+  } from '../pad-features';
+  import { getPadWrites } from '../pad-writes.svelte';
   import { presentsAs } from '../pad/sony';
   import { presentsAsSwitch } from '../screen/nintendo';
   import { getScreen } from '../screen/screen-state.svelte';
-  import { noRumble, type NoRumble } from '../vibrate';
+  import { presentsAsXbox } from '../screen/xbox';
+  import { webHidRumbles } from '../vibrate';
   import WhichPad from '../WhichPad.svelte';
 
   let { controller }: { controller: Controller } = $props();
@@ -55,15 +60,16 @@
   });
   const hex = (n: number) => n.toString(16).padStart(4, '0');
 
-  const noRumbleText: Record<NoRumble, () => string> = {
-    webhid: m.device_vibrate_webhid,
-    browser: m.device_vibrate_browser,
-    later: m.device_vibrate_later
+  const featureName: Record<Feature, () => string> = {
+    vibrate: m.vibrate,
+    light: m.toolbar_light,
+    triggers: m.toolbar_triggers
   };
 
   const screen = getScreen();
   const controllers = getControllers();
   const rumblers = { gamepad: getGamepad(), webhid: getWebHid(), engine: getEngine() };
+  const writes = getPadWrites();
 
   const info = $derived(controller.info);
   const known = $derived(screen.recognise(info));
@@ -77,15 +83,6 @@
     if (!hasLevel(state)) return m.device_battery_unknown();
     const level = levelText(state, max, percent);
     return state.status === 'charging' ? m.pad_battery_charging({ level }) : level;
-  });
-  /** Why Vibrate is not in the pad tools, asked again after each rumble, as they ask. On the
-   * PlayStation stage it is there where WebHID could rumble the pad, choosing WebHID on it as
-   * Light does, so then there is nothing to say. */
-  const vibrate = $derived.by(() => {
-    void screen.rumbles;
-    const why = noRumble(info, rumblers, controllers, screen);
-    if (why === 'webhid' && presentsAs(info, known)) return undefined;
-    return why && noRumbleText[why]();
   });
   /** What its player lights show, as the pad says, where its source reads them. */
   const lights = $derived(
@@ -103,22 +100,61 @@
       ? m.colours_four({ body, buttons, left: hex(stored.grips[0]), right: hex(stored.grips[1]) })
       : m.colours_two({ body, buttons });
   });
-  /** Why there is no light test: it comes with the writes that set a pad's lights, which the
-   * Gamepad API has none of, and WebHID only through a decoder of the pad's own. An Xbox pad
-   * read through XInput, or through the device Windows makes for it, has none at all, since
-   * Windows runs its light. A pad on the PlayStation or Nintendo stage has Light in its pad tools
-   * instead, which chooses WebHID on a pad the Gamepad API reads (PadTools.svelte). */
-  const light = $derived(
-    presentsAs(info, known) || presentsAsSwitch(info, known)
-      ? undefined
-      : isXInput(info) || isXboxOnWindows(info)
-        ? m.device_light_xbox()
-        : info.source !== 'gamepad'
-          ? m.device_light_later()
-          : webHidDecodes(info, controllers, screen)
-            ? m.device_light_webhid()
-            : m.device_light_browser()
+  /** The pad whose features it has, as it presents. */
+  const pad = $derived.by((): FeaturePad | undefined => {
+    const listsTriggers = info.source === 'gamepad' && rumblers.gamepad.listsTriggerRumble(info.id);
+    return (
+      presentsAs(info, known) ??
+      presentsAsSwitch(info, known) ??
+      (presentsAsXbox(info, known, listsTriggers) ? 'xbox' : undefined)
+    );
+  });
+  /** Whether the source reading a pad writes any of what a feature needs. */
+  const writesAny = (of: DeviceInfo, feature: Feature) =>
+    settablesOf(feature, pad).some((what) => writes.support(of, what) !== 'none');
+  /** How padbench reaches each of the pad's features: through its source, as the pad tools play
+   * and set them, or through WebHID, where the Gamepad API reads the pad and WebHID would reach
+   * it; and on an Xbox pad WebHID reads through the device Windows makes for it, Vibrate through
+   * the pad's Gamepad API reading, which Vibrate chooses (PadTools.svelte). Asked again after each
+   * rumble, as the pad tools ask, since a pad the browser refused loses its rumble. */
+  const reach = (feature: Feature): Reach | undefined => {
+    void screen.rumbles;
+    if (writesAny(info, feature)) return 'here';
+    if (feature === 'vibrate' && pad === 'xbox' && info.source === 'webhid') {
+      const twin = controllers.linkOf(controller);
+      return twin?.info.source === 'gamepad' && writesAny(twin.info, feature) ? 'here' : undefined;
+    }
+    const webhid =
+      feature === 'vibrate'
+        ? webHidRumbles(info, controllers, screen)
+        : webHidDecodes(info, controllers, screen);
+    return webhid ? 'webhid' : undefined;
+  };
+  /** The features listed, none for a recording, which takes nothing, nor for the keyboard. */
+  const features = $derived(
+    info.keyboard || info.recording !== undefined ? [] : listedFeatures(pad, reach)
   );
+  /** What each feature is on the pad. */
+  const featureText = (feature: Feature): string => {
+    if (feature === 'triggers') return m.device_has_adaptive();
+    if (feature === 'light') {
+      if (pad === 'dualsense') return m.device_has_light_bar_players();
+      if (pad === 'switch-pro') return m.device_has_switch_lights();
+      return m.device_has_light_bar();
+    }
+    switch (pad) {
+      case 'dualsense':
+        return m.device_has_voice_coils();
+      case 'dualshock-4':
+        return m.device_has_motors();
+      case 'switch-pro':
+        return m.device_has_actuators();
+      case 'xbox':
+        return m.device_has_xbox_motors();
+      default:
+        return m.device_has_vibrate();
+    }
+  };
 </script>
 
 <!-- First in the tab, so its heading is for screen readers alone. -->
@@ -173,18 +209,25 @@
         {m.via_recording({ source: sourceName[info.source](), file: info.recording })}
       </dd>
     {/if}
-    <!-- Nothing can be sent to a recording, which is no reason of the pad's. -->
-    {#if !info.keyboard && info.recording === undefined}
-      {#if vibrate}
-        <dt>{m.vibrate()}</dt>
-        <dd data-no-vibrate>{vibrate}</dd>
-      {/if}
-      {#if light}
-        <dt>{m.device_light()}</dt>
-        <dd data-no-light>{light}</dd>
-      {/if}
-    {/if}
+    {#each features as { feature, reach } (feature)}
+      <dt>{featureName[feature]()}</dt>
+      <dd data-feature={feature} data-reach={reach}>
+        {reach === 'webhid'
+          ? m.device_through_webhid({ what: featureText(feature) })
+          : featureText(feature)}
+      </dd>
+    {/each}
   </dl>
+  {#if features.some((f) => f.reach === 'webhid')}
+    <p>
+      <button
+        type="button"
+        data-features-webhid
+        onclick={() => chooseWebHid({ webhid: rumblers.webhid, screen, controllers }, info)}
+        >{m.tile_use_webhid()}</button
+      >
+    </p>
+  {/if}
   {#if !info.keyboard}
     <!-- Asking again is one pad's; another chosen starts afresh. -->
     {#key info.id}
@@ -215,6 +258,10 @@
     dd {
       margin: 0;
       overflow-wrap: anywhere;
+    }
+
+    p {
+      margin: 0;
     }
   }
 </style>

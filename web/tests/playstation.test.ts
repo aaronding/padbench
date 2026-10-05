@@ -110,9 +110,14 @@ test('a DualSense is drawn as itself, with no Layout, and Light and Triggers in 
     0
   );
   await expect(page.locator('#stage [data-stick-circle]')).toHaveCount(2);
-  // The Controller tab no longer says why there is no light test: Light is in the tools.
+  // The Controller tab lists the light and the triggers, which WebHID sets, where the browser has it.
   await page.getByRole('tab', { name: 'Controller', exact: true }).click();
-  await expect(page.locator('article.controller [data-no-light]')).toHaveCount(0);
+  const feature = (name: string) => page.locator(`article.controller [data-feature="${name}"]`);
+  const hid = await page.evaluate(() => 'hid' in navigator);
+  for (const name of ['light', 'triggers']) {
+    if (hid) await expect(feature(name)).toHaveAttribute('data-reach', 'webhid');
+    else await expect(feature(name)).toHaveCount(0);
+  }
 });
 
 test('a pad presenting as a DualShock 4 is drawn as one, until it is answered as another pad', async ({

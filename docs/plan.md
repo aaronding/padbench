@@ -1990,9 +1990,11 @@ action 15 of its LED device through feature reports 0x80 and 0x81, has no docume
 tool that uses it. So padbench claims a light's state only on the Switch Pro Controller. Elsewhere
 it shows which lights a pad has, and offers an opt-in test that sets them while the user looks.
 
-- **What a pad has:** the device panel says whether a pad has an RGB light (DualSense, DualShock 4),
-  player lights (DualSense, Switch Pro) and a Home ring (Switch Pro), from the engine's device line
-  in the app and the model in WebHID, whose capabilities say which each can set. For XInput pads it
+- **What a pad has:** the Controller tab lists, under Light, the lights padbench can set on the
+  pad: a light bar and player lights on a DualSense, a light bar on a DualShock 4, and player
+  lights and a Home ring on a Switch Pro Controller, where the source reading the pad sets them,
+  as the engine's device line says in the app and the model's capabilities in WebHID, or "through
+  WebHID", with Use WebHID, where the Gamepad API reads it (see Details panel). For XInput pads it
   shows the player number (1 to 4), which is the quarter an Xbox 360 pad's ring lights.
 - **What a Switch Pro Controller reports:** its four player lights, which are lit and which flash,
   read as its handshake ends and after every write to them (see Nintendo's handshake). The
@@ -2438,8 +2440,8 @@ shooter test), on one with both sticks; and Racing (see The racing test), on one
 and triggers or shoulders. More join the list as they are built (see Later).
 Unlike Layout, it shows on a pad drawn as itself too.
 
-Then Vibrate, only where it can run; where it cannot, the pad's Controller tab says why ("Through
-the browser, no rumble; WebHID can"). One press plays the vibration test, each motor on its own and
+Then Vibrate, only where it can run, as the pad's Controller tab lists it (see Details panel). One
+press plays the vibration test, each motor on its own and
 then both (see Vibration test), with the motor playing named in words beside Vibrate, which screen
 readers are told; a press while it plays does nothing. On the PlayStation, Nintendo and Xbox stages,
 Vibrate opens the stage's motor test instead (below). Through the Gamepad API it plays where the
@@ -2450,7 +2452,7 @@ when another page plays on the pad. Through WebHID and the app it plays through 
 the pads padbench knows how to rumble: a DualSense and a DualShock 4, by their output reports, a
 Switch Pro Controller by its HD rumble (see Nintendo's handshake), and in the app every XInput pad
 too. Where the browser cannot rumble a pad that WebHID can, as Chrome cannot a DualSense on
-Windows, the Controller tab says so. A Bluetooth Sony pad in its reduced mode
+Windows, the Controller tab lists Vibrate "through WebHID". A Bluetooth Sony pad in its reduced mode
 gets the warning first (see Dialogs), since the first write switches it, and so does a DualShock 4
 in Chrome on Windows until it has rumbled once: Chrome rumbles one on Bluetooth by the report that
 switches it, and the page cannot tell Bluetooth from USB, so the warning says "if". A step the pad
@@ -2482,9 +2484,8 @@ and on an Xbox pad WebHID reads through the device Windows makes for it, which p
 nothing to, it chooses the Gamepad API, where the browser rumbles the pad.
 Where the browser has no WebHID, Light and Triggers open the dialog that says where it runs.
 Choosing the Gamepad API on a pad
-hides the panels it cannot set, which show again once WebHID reads it. A pad on any other stage gets
-Light once its light test exists (see Light test), and until then its Controller tab says why there
-is none.
+hides the panels it cannot set, which show again once WebHID reads it. A pad on any other stage has
+no Light, and its Controller tab lists none.
 
 On a narrow stage, as on a phone or beside the docked details panel on a small screen, Layout,
 Tests, Vibrate, Light and Triggers keep only their icons, with their names in their tooltips and for
@@ -2851,10 +2852,18 @@ leave it, the icons alone, each named in its tooltip and for screen readers:
     source it was recorded through and from which recording; "Which pad is
     this?" or "Not this pad?" (see Model matching); its spec sheet, with Load specs (see Spec
     sheets), or "No specs yet · Tell us", which opens Feedback with its controller category ticked;
-    and why Vibrate is not in the pad tools, where it cannot run, and why there is no light test yet
-    (see Pad tools), or for an Xbox pad, read through XInput or the device Windows makes for it,
-    none at all, since Windows runs its light (see Light test), which a pad played back does not
-    say, since nothing can be sent to a recording.
+    and what padbench can play or set on the pad, by what it presents as, each under its pad
+    tool's name with what it is on that pad (see Pad tools): on a DualSense, Vibrate, "A voice coil
+    in each grip", Light, "Light bar and player lights", and Triggers, "Adaptive L2 and R2"; on a
+    DualShock 4, Vibrate, "A motor in each grip", and Light, "Light bar"; on a Switch Pro
+    Controller, Vibrate, "A linear actuator in each grip", and Light, "Player lights and Home ring";
+    on an Xbox pad with trigger motors, Vibrate alone, "A motor in each grip and in each trigger",
+    since Windows runs its light (see Light test); and on any other pad, Vibrate alone, "Each motor
+    on its own, then both". Each is listed where the source reading the pad plays or sets it, as
+    the pad tools do, and where the Gamepad API reads the pad and WebHID would, "through WebHID",
+    with one Use WebHID under them all, which chooses WebHID on the pad as its segment does. What
+    neither reaches is left out, with no reason given, and so is everything for a pad played back,
+    since nothing can be sent to a recording.
     For the keyboard, its test area and key mapping follow (see Keyboard source), unless it plays
     from a recording.
   - **Buttons:** every control as a small card in a grid as wide as the panel, as many to a row as

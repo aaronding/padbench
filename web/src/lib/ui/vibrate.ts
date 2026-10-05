@@ -1,6 +1,6 @@
 // Vibrate, the pad tools' rumble (docs/plan.md, Pad tools and Vibration test): asked of whichever
-// source reads the pad, which says beforehand whether it can, and offered only where it can, with
-// the reason in the pad's Controller tab where it cannot. Through the Gamepad API the browser's
+// source reads the pad, which says beforehand whether it can, and offered only where it can, as the
+// pad's Controller tab lists it (pad-features.ts). Through the Gamepad API the browser's
 // actuator is asked; WebHID and the app write the pad's own output report, and a Bluetooth Sony
 // pad in its reduced mode is switched to its full report by it, so the page warns first, as it
 // does for a DualShock 4 that Chrome on Windows would switch the same way, if it is on Bluetooth.
@@ -68,22 +68,6 @@ export function webHidRumbles(
 ): boolean {
   if (!webHidOffered(info, controllers, screen)) return false;
   return decodersOf(info, screen).some((model) => model.output !== undefined || !!model.link);
-}
-
-/** Why Vibrate is not offered for a pad, which its Controller tab says: the browser cannot rumble
- * it, though WebHID could; the browser cannot; or its source could, but padbench cannot
- * rumble this pad yet. Undefined where it can. */
-export type NoRumble = 'webhid' | 'browser' | 'later';
-
-export function noRumble(
-  info: DeviceInfo,
-  rumblers: Rumblers,
-  controllers: Controllers,
-  screen: Pick<Screen, 'recognise'>
-): NoRumble | undefined {
-  if (rumbleSupport(info, rumblers) !== 'none') return undefined;
-  if (info.source !== 'gamepad') return 'later';
-  return webHidRumbles(info, controllers, screen) ? 'webhid' : 'browser';
 }
 
 /** A step's two motors, from 0 to 1: the strong is the left motor, the weak the right. */
