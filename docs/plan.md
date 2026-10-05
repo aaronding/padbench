@@ -2317,8 +2317,9 @@ widths, and with each source; this section is what it settled.
 
 ### Top bar
 
-- **The logo and the name** (see Logo and name), and the logo alone on a phone, set apart from
-  the tabs by a short divider, since the tabs are the pads' and the name is padbench's.
+- **The logo and the name** (see Logo and name), on a phone too, a little smaller there, where the
+  tabs show only their numbers beside them, set apart from the tabs by a short divider, since the
+  tabs are the pads' and the name is padbench's.
 - **A tab for each controller,** only while more than one is connected: a lone one is named at the
   stage's head (see The stage), and has nothing to be told from. Each shows its number and its
   brand, the model's once recognising it names one (see Model matching) or, for ids that are its

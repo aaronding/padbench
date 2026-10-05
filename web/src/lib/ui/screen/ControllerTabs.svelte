@@ -338,8 +338,10 @@
         scrollbar-width: none;
       }
 
+      /* Each at its own width, so the row scrolls rather than squeeze them into each other. */
       .tab,
       .tabs :global(.tab) {
+        flex: none;
         gap: 4px;
         padding-inline: 7px;
       }

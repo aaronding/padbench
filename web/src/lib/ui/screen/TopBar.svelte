@@ -7,7 +7,8 @@
   out, since it hides the panel. The mode, the language, About and Feedback are in the bottom bar.
   In the app it is the window's title bar as well, since the window has no system one: a press on
   its empty space drags the window, a double click maximises or restores it, and the window's own
-  buttons end it. On a phone the logo stands alone.
+  buttons end it. On a phone too it has the logo and the name, its tabs showing only their numbers
+  beside them.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
