@@ -815,7 +815,9 @@ opt-in, pad by pad), and a map says which numbered button or axis is which contr
 control it names, the button or axis behind it, with `~` after an axis that runs the other way,
 and the numbered buttons that repeat a named control, such as the four buttons some pads report
 beside their hat for the d-pad, which are left out. A trigger a map names from a button reads as
-a trigger fully pulled or let go, and a stick's axis as the stick; what a map leaves unnamed keeps
+a trigger fully pulled or let go; one it names from half an axis, as Windows puts both of an Xbox
+pad's triggers on one axis, reads from the axis's middle out to the end of its half, and rests
+while the other half moves; and a stick's axis reads as the stick. What a map leaves unnamed keeps
 its number. Maps come from four places, the first that has one for the pad naming it:
 
 1. **The pad's record,** for the mode recognition finds, under its numbering (`hid`, the generic

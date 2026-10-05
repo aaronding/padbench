@@ -61,7 +61,9 @@ orders of browsers with no standard layout. Each map holds:
 - `map`: for each control it names, by its id in `web/src/lib/input/contract.ts`, the numbered
   button or axis behind it, `button0` for Button 1 and `axis0` for X, with `~` after an axis that
   runs the other way from SDL's: `"lefty": "axis1~"`. A trigger named from a button reads as fully
-  pulled or let go.
+  pulled or let go. One named from half an axis, `+` after it for the half above the axis's middle
+  and `-` for the half below, rests at the middle and is pulled all the way at the end:
+  `"left_trigger": "axis2+"`, as Windows puts both of an Xbox pad's triggers on Z.
 - `repeats`: numbered buttons that only repeat a named control, such as the four some pads report
   beside their hat for the d-pad. They are left out, so a press shows once.
 
