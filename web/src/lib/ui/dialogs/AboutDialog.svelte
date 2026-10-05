@@ -6,7 +6,7 @@
 <script lang="ts">
   import { m } from '$lib/paraglide/messages.js';
   import Dialog from './Dialog.svelte';
-  import { version } from './test-details';
+  import { version } from '../../../../package.json';
 
   let { open, onclose }: { open: boolean; onclose: () => void } = $props();
 

@@ -7,8 +7,9 @@ namespace Engine.Core.Hid;
 // shared/fixtures/hid/dualsense-output.json and dualshock4-output.json, byte for byte.
 
 /// <summary>The parts of a pad's output report one write sets: those of
-/// <see cref="OutputState"/>, and <c>Setup</c>, which hands a DualSense's light bar from its own
-/// startup show to the computer.</summary>
+/// <see cref="OutputState"/>; <c>Setup</c>, which hands a DualSense's light bar from its own
+/// startup show to the computer; and <c>Audio</c>, the report that sets nothing, which hands a
+/// DualSense's actuators back from the rumble to its audio.</summary>
 [Flags]
 public enum OutputParts
 {
@@ -19,6 +20,7 @@ public enum OutputParts
     Left = 8,
     Right = 16,
     Setup = 32,
+    Audio = 64,
 }
 
 /// <summary>What the engine has set on a pad through its output report, as it now stands: each

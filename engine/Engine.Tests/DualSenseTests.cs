@@ -311,9 +311,9 @@ public sealed class DualSenseTests
     }
 
     /// <summary>The reports in shared/fixtures/hid/dualsense-output.json, byte for byte, which
-    /// WebHID's are held to as well: the rumbles, the lights and the trigger effects. Their
-    /// Bluetooth CRCs were checked with zlib when they were written, so this checks
-    /// <see cref="SonyCrc"/>'s output seed too.</summary>
+    /// WebHID's are held to as well: the rumbles, the lights, the trigger effects and the
+    /// actuators' hand-back to the pad's audio. Their Bluetooth CRCs were checked with zlib when
+    /// they were written, so this checks <see cref="SonyCrc"/>'s output seed too.</summary>
     [TestMethod]
     public void WritesTheReportsTheFixtureGives()
     {
@@ -321,7 +321,8 @@ public sealed class DualSenseTests
         Assert.HasCount(14, fixture["reports"]!.AsArray());
         Assert.HasCount(6, fixture["lights"]!.AsArray());
         Assert.HasCount(4, fixture["triggers"]!.AsArray());
-        foreach (string list in (string[])["reports", "lights", "triggers"])
+        Assert.HasCount(2, fixture["audio"]!.AsArray());
+        foreach (string list in (string[])["reports", "lights", "triggers", "audio"])
         {
             foreach (JsonNode? entry in fixture[list]!.AsArray())
             {

@@ -1,7 +1,8 @@
 <!--
   Privacy (docs/plan.md, Privacy), also at padbench.com/privacy, saying only what applies where it
   is read: that nothing leaves the device unless someone sends it; on the website what the page
-  loads and what Cloudflare sees, and in the app that it loads nothing, its update check and
+  loads, what Cloudflare sees, and when and why the microphone is asked for, and in the app that it
+  loads nothing, its update check and
   Microsoft's WebView2, which are not PadBench's; and every item kept on the device, where, for how
   long and how to erase it. The page is prerendered as the website's, and the app's shows once it
   runs, which in the app is before the dialog can open.
@@ -30,7 +31,12 @@
     m.privacy_kept_motions,
     ...(app
       ? [m.privacy_kept_tab_app]
-      : [m.privacy_kept_sources, m.privacy_kept_webhid, m.privacy_kept_tab])
+      : [
+          m.privacy_kept_sources,
+          m.privacy_kept_webhid,
+          m.privacy_kept_microphone,
+          m.privacy_kept_tab
+        ])
   ]);
 </script>
 
@@ -54,6 +60,7 @@
     <p>{m.privacy_nothing_sent()}</p>
     <p>{m.privacy_loads()}</p>
     <p>{m.privacy_host()}</p>
+    <p>{m.privacy_microphone()}</p>
   {/if}
   <section>
     <h3>{m.privacy_kept_heading()}</h3>

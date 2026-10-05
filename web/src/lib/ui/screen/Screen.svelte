@@ -15,6 +15,7 @@
   import { getControllers } from '$lib/input/controllers.svelte';
   import { getEngine } from '$lib/input/engine';
   import { getGamepad } from '$lib/input/gamepad';
+  import { HapticAudio } from '$lib/input/haptic-audio.svelte';
   import { getKeyboard } from '$lib/input/keyboard';
   import { getWebHid } from '$lib/input/webhid';
   import Announcer from '../Announcer.svelte';
@@ -39,7 +40,7 @@
   const named = getNamedControls();
   const names = new PadNames();
   setPadNames(names);
-  const writes = new PadWrites(getWebHid(), getEngine(), getGamepad());
+  const writes = new PadWrites(getWebHid(), getEngine(), getGamepad(), new HapticAudio());
   setPadWrites(writes);
 
   onMount(() => {

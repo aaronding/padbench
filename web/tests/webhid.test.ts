@@ -1067,6 +1067,248 @@ test("on a phone, the PlayStation stage's motor test is one panel, whose Both pl
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
+/** What the fake microphone, outputs and Web Audio saw: the microphone asked for and its tracks
+ * stopped; each context's output, its destination's channels, and whether it plays; and every
+ * frequency the oscillator was set to, where each side's level was last set, and which merger
+ * input each side feeds. */
+interface FakeAudio {
+  asked: number;
+  stopped: number;
+  sinks: string[];
+  channels: { count: number; mode: string; interpretation: string };
+  state: string;
+  hz: number[];
+  left: number;
+  right: number;
+  inputs: Record<'left' | 'right', number>;
+}
+
+/** Fakes the microphone, the outputs Chrome lists, which it names only once the page may use the
+ * microphone, and Web Audio, for a DualSense's speakers mixed in `channels`. */
+async function fakeAudio(
+  page: Page,
+  { allow = true, channels = 4, outputs = ['Speakers (DualSense Wireless Controller)'] } = {}
+): Promise<void> {
+  await page.addInitScript(
+    ({ allow, channels, outputs }) => {
+      const seen = {
+        asked: 0,
+        stopped: 0,
+        sinks: [] as string[],
+        channels: { count: 2, mode: 'max', interpretation: 'speakers' },
+        state: 'running',
+        hz: [] as number[],
+        left: 0,
+        right: 0,
+        inputs: { left: -1, right: -1 }
+      };
+      (window as unknown as { fakeAudio: typeof seen }).fakeAudio = seen;
+      let named = false;
+      const devices = [
+        { kind: 'audiooutput', deviceId: 'default', label: `Default - ${outputs[0] ?? ''}` },
+        ...outputs.map((label, i) => ({ kind: 'audiooutput', deviceId: `pad-${i}`, label })),
+        { kind: 'audiooutput', deviceId: 'desk', label: 'Speakers (Realtek(R) Audio)' }
+      ];
+      Object.defineProperty(navigator, 'mediaDevices', {
+        configurable: true,
+        value: {
+          async getUserMedia() {
+            seen.asked++;
+            if (!allow) throw new DOMException('Permission denied', 'NotAllowedError');
+            named = true;
+            return { getTracks: () => [{ stop: () => seen.stopped++ }] };
+          },
+          async enumerateDevices() {
+            return devices.map((d) => ({ ...d, label: named ? d.label : '', groupId: '' }));
+          }
+        }
+      });
+      const node = (connect: (target: unknown, input?: number) => void) => ({
+        connect(target: unknown, _output?: number, input?: number) {
+          connect(target, input);
+          return target;
+        }
+      });
+      class FakeContext {
+        currentTime = 0;
+        state = 'running';
+        destination = {
+          maxChannelCount: channels,
+          set channelCount(count: number) {
+            seen.channels.count = count;
+          },
+          set channelCountMode(mode: string) {
+            seen.channels.mode = mode;
+          },
+          set channelInterpretation(interpretation: string) {
+            seen.channels.interpretation = interpretation;
+          }
+        };
+        // A plain field: the page runs this as it is written, with no helpers for private ones.
+        gains: unknown[] = [];
+        constructor(options: { sinkId?: string } = {}) {
+          seen.sinks.push(options.sinkId ?? '');
+        }
+        createOscillator() {
+          return {
+            ...node(() => {}),
+            frequency: {
+              value: 440,
+              setValueAtTime: (hz: number) => seen.hz.push(hz)
+            },
+            start() {}
+          };
+        }
+        createGain() {
+          const side = this.gains.length === 0 ? 'left' : 'right';
+          const gain = {
+            ...node((_, input) => (seen.inputs[side] = input ?? 0)),
+            gain: {
+              value: 1,
+              setTargetAtTime: (level: number) => (seen[side] = level)
+            }
+          };
+          this.gains.push(gain);
+          return gain;
+        }
+        createChannelMerger() {
+          return node(() => {});
+        }
+        async resume() {
+          this.state = seen.state = 'running';
+        }
+        async suspend() {
+          this.state = seen.state = 'suspended';
+        }
+        async close() {
+          this.state = seen.state = 'closed';
+        }
+        setSinkId() {
+          return Promise.resolve();
+        }
+      }
+      Object.defineProperty(window, 'AudioContext', { configurable: true, value: FakeContext });
+    },
+    { allow, channels, outputs }
+  );
+}
+
+test("in Chrome, a DualSense's frequencies over USB play through Web Audio once the player lets it find the pad's audio", async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await fakeWebHid(page);
+  await fakeAudio(page);
+  const hid = fakeHid(page);
+  const seen = () => page.evaluate(() => (window as unknown as { fakeAudio: FakeAudio }).fakeAudio);
+  await page.goto('/');
+  await dualSenseThroughWebHid(page);
+  await vibrateTool(page).click();
+
+  // Strengths first, through its output report, and under the cards why the frequencies need the
+  // microphone: nothing is asked for until the player asks.
+  const left = page.locator('[data-motor-card="left"]');
+  await expect(left.locator('[data-strength]')).toBeVisible();
+  await expect(left.locator('[data-frequency]')).toHaveCount(0);
+  const note = page.locator('#stage [data-motor-hint]');
+  await expect(note).toHaveAttribute('data-motor-hint', 'ask');
+  await expect(note).toContainText('closes it at once and records nothing');
+  expect((await seen()).asked).toBe(0);
+  await left.locator('[data-play]').click();
+  await expect.poll(async () => (await dualSenseMotors(hid))[0]).toBe('2,0,0,128');
+  await left.locator('[data-play]').click();
+  await expect.poll(async () => (await dualSenseMotors(hid)).at(-1)).toBe('2,0,0,0');
+
+  // Asked, the microphone opens and closes at once, the pad's output is found by its name, and
+  // its four channels are played as they are, the tones on the third and fourth.
+  await note.getByRole('button', { name: 'Find its audio' }).click();
+  await expect(left.locator('[data-frequency]')).toHaveText('160 Hz');
+  await expect(note).toHaveCount(0);
+  let audio = await seen();
+  expect([audio.asked, audio.stopped]).toEqual([1, 1]);
+  expect(audio.sinks).toEqual(['pad-0']);
+  expect(audio.channels).toEqual({ count: 4, mode: 'explicit', interpretation: 'discrete' });
+  expect(audio.inputs).toEqual({ left: 2, right: 3 });
+
+  // Play: after the report that hands the actuators back from the rumble, 160 Hz on the left alone
+  // at half of full scale.
+  const before = (await hid.sent(DUALSENSE)).length;
+  await left.locator('[data-play]').click();
+  await expect.poll(async () => (await seen()).left).toBe(0.5);
+  audio = await seen();
+  expect([audio.hz, audio.right, audio.state]).toEqual([[160], 0, 'running']);
+  expect(await dualSenseMotors(hid, before)).toEqual(['0,0,0,0']);
+
+  // Played again, it falls silent, and nothing more is written to the pad.
+  await left.locator('[data-play]').click();
+  await expect.poll(async () => (await seen()).left).toBe(0);
+  expect(await dualSenseMotors(hid, before)).toEqual(['0,0,0,0']);
+
+  // The right's Sweep climbs from the lowest step to the last under 1000 Hz.
+  const right = page.locator('[data-motor-card="right"]');
+  await right.locator('[data-sweep]').click();
+  await expect(right.getByRole('button', { name: 'Yes', exact: true })).toBeVisible({
+    timeout: 8000
+  });
+  const swept = (await seen()).hz.slice(1);
+  expect(swept[0]).toBe(41);
+  expect(Math.max(...swept)).toBe(987);
+  expect((await seen()).right).toBe(0);
+});
+
+test('in Chrome, the motor test says why it found no audio for a DualSense, and looks again when asked', async ({
+  page,
+  context
+}) => {
+  const open = async (on: Page) => {
+    await on.setViewportSize({ width: 1440, height: 900 });
+    await fakeWebHid(on);
+    fakeHid(on);
+    await on.goto('/');
+    await dualSenseThroughWebHid(on);
+    await vibrateTool(on).click();
+    return on.locator('#stage [data-motor-hint]');
+  };
+
+  // The microphone refused: Chrome cannot name the outputs.
+  await fakeAudio(page, { allow: false });
+  const refused = await open(page);
+  await refused.getByRole('button', { name: 'Find its audio' }).click();
+  await expect(refused).toHaveAttribute('data-motor-hint', 'denied');
+  await expect(refused.getByRole('button', { name: 'Look again' })).toBeVisible();
+
+  // Mixed in stereo: how to set its speakers to Quadraphonic, then look again.
+  const stereo = await context.newPage();
+  await fakeAudio(stereo, { channels: 2 });
+  const two = await open(stereo);
+  await two.getByRole('button', { name: 'Find its audio' }).click();
+  await expect(two).toHaveAttribute('data-motor-hint', 'stereo');
+  await expect(two).toContainText("set the pad's speakers to Quadraphonic");
+  expect(
+    await stereo.evaluate(() => (window as unknown as { fakeAudio: FakeAudio }).fakeAudio.state)
+  ).toBe('closed');
+
+  // Two outputs named as a DualSense, or none: it cannot tell which is the pad's.
+  const several = await context.newPage();
+  await fakeAudio(several, {
+    outputs: [
+      'Speakers (DualSense Wireless Controller)',
+      'Speakers (2- DualSense Wireless Controller)'
+    ]
+  });
+  const both = await open(several);
+  await both.getByRole('button', { name: 'Find its audio' }).click();
+  await expect(both).toHaveAttribute('data-motor-hint', 'several');
+
+  const none = await context.newPage();
+  await fakeAudio(none, { outputs: [] });
+  const missing = await open(none);
+  await missing.getByRole('button', { name: 'Find its audio' }).click();
+  await expect(missing).toHaveAttribute('data-motor-hint', 'missing');
+  await missing.getByRole('button', { name: 'Look again' }).click();
+  await expect(missing).toHaveAttribute('data-motor-hint', 'missing');
+});
+
 /** Reads the DualSense through WebHID, as its pad tools' WebHID does, from its first report. */
 async function dualSenseThroughWebHid(page: Page, first = usbReport()): Promise<void> {
   const hid = fakeHid(page);

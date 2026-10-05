@@ -295,7 +295,7 @@ describe('which DualSense format a report is in', () => {
 describe("the DualSense's output report", () => {
   const file = new URL('../../../../../shared/fixtures/hid/dualsense-output.json', import.meta.url);
   const fixture = JSON.parse(readFileSync(file, 'utf8')) as Record<
-    'reports' | 'lights' | 'triggers',
+    'reports' | 'lights' | 'triggers' | 'audio',
     OutputFixture[]
   >;
   const output = DUALSENSE_MODEL.output!;
@@ -312,6 +312,14 @@ describe("the DualSense's output report", () => {
     expect(fixture.lights.length).toBeGreaterThan(0);
     expect(fixture.triggers.length).toBeGreaterThan(0);
     for (const { id, bytes } of buildOutputs(output, [...fixture.lights, ...fixture.triggers])) {
+      expect(id[0]).toBe(id[1]);
+      expect(bytes[0]).toBe(bytes[1]);
+    }
+  });
+
+  it('builds the hand-back of its actuators to its audio, which sets nothing, byte for byte', () => {
+    expect(fixture.audio.length).toBeGreaterThan(0);
+    for (const { id, bytes } of buildOutputs(output, fixture.audio)) {
       expect(id[0]).toBe(id[1]);
       expect(bytes[0]).toBe(bytes[1]);
     }

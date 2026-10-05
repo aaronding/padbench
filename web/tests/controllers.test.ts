@@ -48,6 +48,8 @@ interface FakeEngine {
   refuseRumbles: boolean;
   /** The lights and trigger effects the page set, in order, each acked ok. */
   writes: Record<string, unknown>[];
+  /** The tones the page asked for, in order, each acked ok. */
+  tones: Record<string, unknown>[];
 }
 
 type Fakes = { fakePad: FakePad; fakeEngine: FakeEngine };
@@ -205,6 +207,7 @@ async function fakeEngine(page: Page, declaration = xinputDevice()): Promise<voi
     const asked: string[] = [];
     const rumbles: Record<string, unknown>[] = [];
     const writes: Record<string, unknown>[] = [];
+    const tones: Record<string, unknown>[] = [];
 
     (window as unknown as { __TAURI_INTERNALS__: unknown }).__TAURI_INTERNALS__ = {
       transformCallback(callback: Callback) {
@@ -250,6 +253,11 @@ async function fakeEngine(page: Page, declaration = xinputDevice()): Promise<voi
             setTimeout(() => send({ type: 'ack', req: command.req, ok: true, code: 'ok' }));
             return null;
           }
+          if (command.type === 'tone') {
+            tones.push(command);
+            setTimeout(() => send({ type: 'ack', req: command.req, ok: true, code: 'ok' }));
+            return null;
+          }
           if (command.type === 'stream') {
             // As the engine answers: the device line with its new stream, then the ack.
             asked.push(command.stream!);
@@ -271,6 +279,7 @@ async function fakeEngine(page: Page, declaration = xinputDevice()): Promise<voi
       rumbles,
       refuseRumbles: false,
       writes,
+      tones,
       press(down) {
         send({ type: 'batch', id: 1, n: changes++, b: [[engineNow(), 0, down ? 1 : 0]], a: [] });
       },
@@ -1264,6 +1273,92 @@ test('Vibrate rumbles a pad the engine can, and warns before switching a Bluetoo
   await warning.getByRole('button', { name: 'Switch and vibrate' }).click();
   await expect(sony.locator('#stage').getByText('The pad did not take the rumble.')).toHaveCount(1);
   await expect(failed(sony)).toBeEmpty();
+});
+
+test("the motor test plays a DualSense's frequencies through the engine over USB, up to 1000 Hz", async ({
+  page
+}) => {
+  const declared = hidDevice();
+  const caps = { ...(declared.caps as Record<string, unknown>), tones: 'write' };
+  await fakeEngine(page, { ...declared, caps });
+  await page.goto('/');
+  await expect(status(page)).toHaveAttribute('data-engine', 'live');
+  const tones = () => page.evaluate(() => (window as unknown as Fakes).fakeEngine.tones);
+  await page
+    .locator('#stage .pad-tools')
+    .getByRole('button', { name: 'Vibrate', exact: true })
+    .click();
+
+  // Each card has a frequency beside its strength, from 160 Hz, as a Switch Pro Controller's
+  // has, and nothing to say of why it would play none.
+  const left = page.locator('[data-motor-card="left"]');
+  await expect(left.locator('[data-frequency]')).toHaveText('160 Hz');
+  await expect(page.locator('#stage [data-motor-hint]')).toHaveCount(0);
+
+  // Play: the left actuator alone at half the most, held a second at a time; played again, it
+  // stops.
+  await left.locator('[data-play]').click();
+  await expect
+    .poll(async () => (await tones())[0])
+    .toMatchObject({ type: 'tone', side: 'left', hz: 160, amplitude: 500, durationUs: 1_000_000 });
+  await left.locator('[data-play]').click();
+  await expect.poll(async () => (await tones()).at(-1)).toMatchObject({ amplitude: 0 });
+
+  // Its highest step is the last under 1000 Hz, where its actuators would fold a tone back.
+  await left.getByRole('slider', { name: 'Frequency' }).focus();
+  await page.keyboard.press('End');
+  await expect(left.locator('[data-frequency]')).toHaveText('987 Hz');
+
+  // Sweep climbs from the lowest to there, then asks whether the player felt it rise.
+  const from = (await tones()).length;
+  await left.locator('[data-sweep]').click();
+  await expect(left.getByRole('button', { name: 'Yes', exact: true })).toBeVisible({
+    timeout: 8000
+  });
+  const swept = (await tones()).slice(from).map((tone) => tone.hz as number);
+  expect(swept[0]).toBe(41);
+  expect(Math.max(...swept)).toBe(987);
+});
+
+test('a DualSense the engine plays no frequencies on says why: Quadraphonic over USB, the cable over Bluetooth', async ({
+  page,
+  context
+}) => {
+  const vibrate = (on: Page) =>
+    on.locator('#stage .pad-tools').getByRole('button', { name: 'Vibrate', exact: true });
+  // The sample's DualSense, over USB, which the engine found mixed in two channels: the cards play
+  // strengths, and the row says how to set the pad's speakers.
+  await fakeEngine(page, hidDevice());
+  await page.goto('/');
+  await expect(status(page)).toHaveAttribute('data-engine', 'live');
+  await vibrate(page).click();
+  await expect(page.locator('[data-motor-card="left"] [data-strength]')).toBeVisible();
+  await expect(page.locator('[data-motor-card] [data-frequency]')).toHaveCount(0);
+  const hint = page.locator('#stage [data-motor-hint]');
+  await expect(hint).toHaveCount(1);
+  await expect(hint).toHaveAttribute('data-motor-hint', 'quadraphonic');
+  await expect(hint).toHaveText(/set the pad's speakers to Quadraphonic/);
+
+  // On a phone, the motor panel says the same.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator('[data-motor-test-panel] [data-motor-hint]')).toHaveAttribute(
+    'data-motor-hint',
+    'quadraphonic'
+  );
+
+  // Over Bluetooth there is no audio, so its frequencies need its cable.
+  const bluetooth = await context.newPage();
+  await fakeEngine(bluetooth, { ...hidDevice(), bus: 'bluetooth' });
+  await bluetooth.goto('/');
+  await expect(status(bluetooth)).toHaveAttribute('data-engine', 'live');
+  await vibrate(bluetooth).click();
+  await expect(bluetooth.locator('#stage [data-motor-hint]')).toHaveAttribute(
+    'data-motor-hint',
+    'cable'
+  );
+  await expect(bluetooth.locator('#stage [data-motor-hint]')).toHaveText(
+    "Frequencies need the pad's cable: over Bluetooth, it plays strengths alone."
+  );
 });
 
 test('Light and Triggers on a DualSense the engine cannot set yet say so, the triggers once across the row', async ({

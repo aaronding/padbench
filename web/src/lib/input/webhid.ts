@@ -228,6 +228,15 @@ export class WebHidSource implements InputSource {
   }
 
   /**
+   * Hands a DualSense's actuators back from its rumble to its audio, over USB, before a tone its
+   * audio plays (docs/plan.md, The DualSense's haptics), where a rumble gave them to it. Resolves
+   * as `rumble` does.
+   */
+  handBack(device: DeviceId): Promise<boolean> {
+    return this.#write({ kind: 'hand-back', device });
+  }
+
+  /**
    * Sets the effect on a pad's left trigger, its right, or both, each its eleven bytes
    * (model/trigger-effects.ts), until set again; the reader sets them off when it lets the pad go.
    * Resolves as `rumble` does, and switches a pad as it does.

@@ -36,6 +36,13 @@ namespace Engine.Windows;
 /// tones and its lights go to the link, which writes them in its own time, and as the engine exits
 /// the link puts back what it set, and the writes it still owes reach the pad, spaced as it asks,
 /// before the pad closes. See docs/plan.md, Nintendo's handshake.
+///
+/// A DualSense over USB is also a USB audio device, whose third and fourth channels drive its
+/// actuators, and plays its tones there, through <see cref="PadAudio"/>: its interface's container,
+/// which its audio endpoint shares, is watched, and the pad declares tones while Windows mixes that
+/// endpoint in four channels, looked at again every two seconds. Before a tone after a rumble the
+/// pad is written the report that hands its actuators back to its audio; a rumble stops the tone.
+/// See docs/plan.md, The DualSense's haptics.
 /// </summary>
 public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
 {
@@ -54,6 +61,9 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
 
     private EventWaitHandle? _wake;
     private long _scanAt;
+
+    /// <summary>What plays tones on DualSenses over USB, from the first one found.</summary>
+    private PadAudio? _audio;
 
     public void WaitForPoll(WaitHandle wake)
     {
@@ -114,6 +124,21 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
             _readers.Remove(path);
             sink.Log(LogLevel.Info, "A HID pad was unplugged or turned off.");
         }
+
+        // What a DualSense's audio was found to be, which decides its tones, and what went wrong
+        // playing them.
+        if (_audio is { } audio)
+        {
+            while (audio.Problems.TryDequeue(out string? problem))
+            {
+                sink.Log(LogLevel.Warn, problem);
+            }
+
+            foreach (Reader reader in _readers.Values)
+            {
+                reader.TellTones(sink, clock.Now);
+            }
+        }
     }
 
     /// <summary>Takes a pad's link as far as it goes now, and logs a pad that answered nothing of
@@ -152,12 +177,16 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
         }
 
         _readers.Clear();
+
+        // After the readers, whose tones it stops.
+        _audio?.Dispose();
+        _audio = null;
     }
 
     private void Scan(IBackendSink sink)
     {
         var present = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (string path in InterfacePaths())
+        foreach ((string path, Guid? container) in InterfacePaths())
         {
             present.Add(path);
             if (_readers.ContainsKey(path) || _passed.Contains(path))
@@ -165,7 +194,7 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
                 continue;
             }
 
-            Reader? reader = path.Contains("IG_", StringComparison.OrdinalIgnoreCase) ? null : Open(path);
+            Reader? reader = path.Contains("IG_", StringComparison.OrdinalIgnoreCase) ? null : Open(path, container);
             if (reader is null)
             {
                 _passed.Add(path);
@@ -173,6 +202,13 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
             }
 
             _readers.Add(path, reader);
+            if (reader.Container is Guid audible)
+            {
+                _audio ??= new PadAudio();
+                _audio.Watch(audible);
+                reader.Audio = _audio;
+            }
+
             sink.Log(LogLevel.Info, $"Reading {reader.Name ?? "a HID pad"} through HID, over {reader.Pad.Bus.ToString().ToLowerInvariant()}.");
             if (reader.Output?.Length(reader.Pad.Bus) is int length && reader.OutputLength > length)
             {
@@ -186,8 +222,10 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
         _passed.IntersectWith(present);
     }
 
-    /// <summary>Opens an interface if it is a pad the engine decodes, or returns null.</summary>
-    private static Reader? Open(string path)
+    /// <summary>Opens an interface if it is a pad the engine decodes, or returns null; the
+    /// container Windows gives its device node is kept for a model whose actuators play its audio,
+    /// over USB, where it has audio.</summary>
+    private static Reader? Open(string path, Guid? container)
     {
         // First with no access at all, which any HID interface allows, even a keyboard's, to ask
         // what it is before asking to read it.
@@ -260,7 +298,8 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
                 caps.FeatureReportByteLength,
                 name,
                 pad,
-                model.Output);
+                model.Output,
+                model.HapticAudio && pad.Bus == Bus.Usb ? container : null);
         }
         finally
         {
@@ -333,10 +372,11 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
         return name.Length == 0 ? null : name;
     }
 
-    /// <summary>The device path of every HID interface present, from SetupAPI.</summary>
-    private static unsafe List<string> InterfacePaths()
+    /// <summary>The device path of every HID interface present, from SetupAPI, with the container
+    /// of its device node where SetupAPI gives one.</summary>
+    private static unsafe List<(string Path, Guid? Container)> InterfacePaths()
     {
-        var paths = new List<string>();
+        var paths = new List<(string, Guid?)>();
         HidNative.HidD_GetHidGuid(out Guid hid);
         nint set = HidNative.SetupDiGetClassDevsW(in hid, 0, 0, HidNative.DigcfPresent | HidNative.DigcfDeviceInterface);
         if (set == -1)
@@ -362,12 +402,13 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
                 // The size here is the fixed part of SP_DEVICE_INTERFACE_DETAIL_DATA_W, not of the
                 // buffer: 8 on 64-bit Windows, where the path is aligned after the size.
                 *(uint*)detail = nint.Size == 8 ? 8u : 6u;
-                if (HidNative.SetupDiGetDeviceInterfaceDetailW(set, ref data, detail, needed, out _, 0))
+                var node = new HidNative.DeviceInfoData { Size = (uint)sizeof(HidNative.DeviceInfoData) };
+                if (HidNative.SetupDiGetDeviceInterfaceDetailW(set, ref data, detail, needed, out _, (nint)(&node)))
                 {
                     string path = new((char*)(detail + sizeof(uint)));
                     if (path.Length > 0)
                     {
-                        paths.Add(path);
+                        paths.Add((path, ContainerOf(set, ref node)));
                     }
                 }
             }
@@ -378,6 +419,17 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
         }
 
         return paths;
+    }
+
+    /// <summary>The container Windows gives a device node, which every node of one physical device
+    /// shares, or null where it gives none.</summary>
+    private static unsafe Guid? ContainerOf(nint set, ref HidNative.DeviceInfoData node)
+    {
+        Guid container;
+        return HidNative.SetupDiGetDevicePropertyW(set, ref node, HidNative.ContainerId, out uint type, &container, (uint)sizeof(Guid), out _, 0)
+            && type == HidNative.DevicePropertyGuid
+            ? container
+            : null;
     }
 
     /// <summary>One report as read: when, its id, and the bytes after the id.</summary>
@@ -394,7 +446,8 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
         int featureLength,
         string? name,
         HidPad pad,
-        IOutputReport? output) : IPadOutput, IDisposable
+        IOutputReport? output,
+        Guid? container) : IPadOutput, IDisposable
     {
         /// <summary>The longest a link's last writes may take as the engine exits, in
         /// microseconds: what falls due later is dropped.</summary>
@@ -408,6 +461,12 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
         private volatile bool _gone;
         private Writer? _writer;
 
+        // Whether the last report written to the pad gave its actuators to the rumble, as every
+        // one that sets the motors does: so until a tone hands them back, since another program
+        // may have rumbled the pad. And its audio as the reader last told the session of it.
+        private bool _rumbled = true;
+        private PadAudio.Endpoint? _endpoint;
+
         public HidPad Pad { get; } = pad;
 
         public string? Name { get; } = name;
@@ -419,6 +478,13 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
         /// <summary>The length Windows gives the pad's output reports, the id included, which
         /// every write must be.</summary>
         public int OutputLength { get; } = outputLength;
+
+        /// <summary>For a pad whose actuators play its audio, over USB: the container its audio
+        /// endpoint shares with it.</summary>
+        public Guid? Container { get; } = container;
+
+        /// <summary>What plays its tones, once its container is watched.</summary>
+        public PadAudio? Audio { get; set; }
 
         public ConcurrentQueue<Report> Reports { get; } = new();
 
@@ -501,13 +567,31 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
         }
 
         /// <summary>Hands the report that sets the motors to the pad's writer, opening it on the
-        /// first write; the writer writes it on its own thread. A pad with a link asks its link for
-        /// them instead, from 0 to 255 each, which also stops a tone.</summary>
+        /// first write; the writer writes it on its own thread. A rumble stops a tone the pad's
+        /// audio plays, and a stop while nothing rumbles, as at a tone's deadline, writes nothing.
+        /// A pad with a link asks its link for them instead, from 0 to 255 each, which also stops a
+        /// tone.</summary>
         public bool TrySetMotors(ushort strong, ushort weak, [NotNullWhen(false)] out string? failure)
         {
             if (Pad.Link is not { } link)
             {
-                return TryWrite(OutputParts.Motors, state => state.Motors = ((byte)(strong >> 8), (byte)(weak >> 8)), out failure);
+                if (Audio is { } audio && Container is Guid container)
+                {
+                    audio.Silence(container);
+                    if (strong == 0 && weak == 0 && !_rumbled)
+                    {
+                        failure = null;
+                        return true;
+                    }
+                }
+
+                if (!TryWrite(OutputParts.Motors, state => state.Motors = ((byte)(strong >> 8), (byte)(weak >> 8)), out failure))
+                {
+                    return false;
+                }
+
+                _rumbled = true;
+                return true;
             }
 
             if (!link.Can(LinkWrites.Motors))
@@ -585,22 +669,87 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
         }
 
         /// <summary>Asks the pad's link for a tone on its actuators, where it has a link that can
-        /// play one.</summary>
+        /// play one; or hands a DualSense's tone to its audio, after the report that hands its
+        /// actuators back from a rumble, where one gave them to it.</summary>
         public bool TrySetTone(ToneSide side, int hz, int amplitude, [NotNullWhen(false)] out string? failure)
         {
-            if (Pad.Link is not { } link || !link.Can(LinkWrites.Tones))
+            if (Pad.Link is { } link)
+            {
+                if (!link.Can(LinkWrites.Tones))
+                {
+                    failure = "the engine cannot play tones on this pad";
+                    return false;
+                }
+
+                if (!Writable(out failure))
+                {
+                    return false;
+                }
+
+                link.Tone(side, hz, amplitude);
+                return true;
+            }
+
+            if (Audio is not { } audio || Container is not Guid container)
             {
                 failure = "the engine cannot play tones on this pad";
                 return false;
             }
 
-            if (!Writable(out failure))
+            if (amplitude == 0)
             {
+                audio.Silence(container);
+                failure = null;
+                return true;
+            }
+
+            if (_rumbled)
+            {
+                if (!TryWrite(OutputParts.Audio, _ => { }, out failure))
+                {
+                    return false;
+                }
+
+                _rumbled = false;
+            }
+
+            if (!audio.Play(container, side, hz, amplitude))
+            {
+                failure = "Windows does not mix the pad's audio in four channels";
                 return false;
             }
 
-            link.Tone(side, hz, amplitude);
+            failure = null;
             return true;
+        }
+
+        /// <summary>Declares whether the pad plays tones through its audio, as it was found at the
+        /// last look, logging what was found each time it changes; an endpoint no longer found
+        /// plays none.</summary>
+        public void TellTones(IBackendSink sink, long t)
+        {
+            if (Audio is not { } audio || Container is not Guid container)
+            {
+                return;
+            }
+
+            PadAudio.Endpoint? endpoint = audio.Found(container);
+            if (endpoint == _endpoint)
+            {
+                return;
+            }
+
+            _endpoint = endpoint;
+            Pad.SetTones(sink, endpoint is { Plays: true } ? WriteSupport.Write : WriteSupport.None, t);
+            string pad = Name ?? "the DualSense";
+            sink.Log(
+                LogLevel.Info,
+                endpoint switch
+                {
+                    null => $"Windows no longer lists {pad}'s audio, so it plays no tones.",
+                    { Plays: true } => $"Playing {pad}'s tones on its actuators through its audio.",
+                    _ => $"Windows mixes {pad}'s audio in {endpoint.Value.Channels} channels, where its actuators need four, so it plays no tones until its speakers are set to Quadraphonic.",
+                });
         }
 
         /// <summary>Hands the report that sets the triggers' effects to the pad's writer, as
@@ -711,6 +860,11 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
 
         public void Dispose()
         {
+            if (Audio is { } audio && Container is Guid container)
+            {
+                audio.Forget(container);
+            }
+
             // The thread may be blocked in ReadFile; the handle closes once that read returns,
             // and the thread, a background one, then stops, or goes with the process.
             _stopping = true;

@@ -38,6 +38,29 @@ internal static partial class HidNative
         public nint Reserved;
     }
 
+    /// <summary>SP_DEVINFO_DATA: the device node an interface belongs to.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    public struct DeviceInfoData
+    {
+        public uint Size;
+        public Guid ClassGuid;
+        public uint DevInst;
+        public nint Reserved;
+    }
+
+    /// <summary>DEVPROPKEY: a property's format id and property id.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    public readonly struct DevicePropertyKey(Guid format, uint id)
+    {
+        public readonly Guid Format = format;
+        public readonly uint Id = id;
+    }
+
+    /// <summary>DEVPKEY_Device_ContainerId, which every device node of one physical device shares,
+    /// its audio endpoints' too, and DEVPROP_TYPE_GUID, its type.</summary>
+    public static readonly DevicePropertyKey ContainerId = new(new Guid("8C7ED206-3F8A-4827-B3AB-AE9E1FAEFC6C"), 2);
+    public const uint DevicePropertyGuid = 0x0d;
+
     [StructLayout(LayoutKind.Sequential)]
     public struct Attributes
     {
@@ -119,6 +142,18 @@ internal static partial class HidNative
         uint detailSize,
         out uint required,
         nint deviceInfo);
+
+    [LibraryImport("setupapi.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static unsafe partial bool SetupDiGetDevicePropertyW(
+        nint set,
+        ref DeviceInfoData deviceInfo,
+        in DevicePropertyKey key,
+        out uint type,
+        void* buffer,
+        uint bufferSize,
+        out uint required,
+        uint flags);
 
     [LibraryImport("setupapi.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]

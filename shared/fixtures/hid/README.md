@@ -92,16 +92,18 @@ and the Bluetooth ones' CRC-32 was checked with Python's `zlib.crc32`. Each give
 `sequence`, how many reports went to the pad before it; what padbench has set on the pad: the
 `strong` and `weak` magnitudes, from 0 to 65535, the `light` bar's red, green and blue, the
 `players` lights as a bit each from the left, and the `left` and `right` triggers' effects in
-hexadecimal; the `parts` the write is for, the motors where it gives none, or `setup`, which hands
-a DualSense's light bar over before its first colour; and the whole `report` in hexadecimal, its id
-first, at its own length: 48 bytes over USB and 78 over Bluetooth for a DualSense, 32 and 78 for a
-DualShock 4, before any padding Windows asks for. The DualSense's rumble reports, in `reports`, say
-too whether the pad takes the second rumble (`vibration2`, from firmware update version 0x0224);
-its light reports are in `lights`, and its trigger reports in `triggers`. Both pads' rumble reports
-include each motor alone, as the vibration test plays them: the strong, the left motor, with the
-weak at 0, and the other way round; and each alone at strengths of the motor test's, a twentieth,
-three tenths and nineteen twentieths among them, where a pad takes the top byte of the 16-bit
-magnitude, as Linux and the engine do, and rounding the strength to 255 would write another.
+hexadecimal; the `parts` the write is for, the motors where it gives none, `setup`, which hands a
+DualSense's light bar over before its first colour, or `audio`, the report that sets nothing, which
+hands a DualSense's actuators back from its rumble to its audio; and the whole `report` in
+hexadecimal, its id first, at its own length: 48 bytes over USB and 78 over Bluetooth for a
+DualSense, 32 and 78 for a DualShock 4, before any padding Windows asks for. The DualSense's rumble
+reports, in `reports`, say too whether the pad takes the second rumble (`vibration2`, from firmware
+update version 0x0224); its light reports are in `lights`, its trigger reports in `triggers`, and
+its hand-backs to its audio in `audio`. Both pads' rumble reports include each motor alone, as the
+vibration test plays them: the strong, the left motor, with the weak at 0, and the other way round;
+and each alone at strengths of the motor test's, a twentieth, three tenths and nineteen twentieths
+among them, where a pad takes the top byte of the 16-bit magnitude, as Linux and the engine do, and
+rounding the strength to 255 would write another.
 
 `trigger-effects.json` holds samples of Sony's trigger effects as Nielk1's TriggerEffectGenerator,
 at its revision 6, built them when run in .NET: each `effect` and its settings, as

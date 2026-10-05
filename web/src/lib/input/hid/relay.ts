@@ -65,11 +65,12 @@ export type PageMessage =
       hz: number;
       amplitude: number;
       durationMs: number;
-    };
+    }
+  | { kind: 'hand-back'; req: number; device: DeviceId };
 
 /** A write the page asks the reader for, before it is given the number its answer carries back. */
 export type Write = Unnumbered<
-  Extract<PageMessage, { kind: 'rumble' | 'lights' | 'triggers' | 'tone' }>
+  Extract<PageMessage, { kind: 'rumble' | 'lights' | 'triggers' | 'tone' | 'hand-back' }>
 >;
 type Unnumbered<T> = T extends unknown ? Omit<T, 'req'> : never;
 
@@ -84,6 +85,8 @@ export function carryOut(reader: HidReader, write: Write): Promise<boolean> {
       return reader.setTriggers(write.device, write);
     case 'tone':
       return reader.tone(write.device, write.side, write.hz, write.amplitude, write.durationMs);
+    case 'hand-back':
+      return reader.handBack(write.device);
   }
 }
 

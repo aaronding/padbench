@@ -114,6 +114,9 @@ public static class DualSense
         Continuous = true,
 
         Output = new OutputReport(),
+
+        // Over USB its third and fourth audio channels drive its actuators.
+        HapticAudio = true,
     };
 
     /// <summary>The main output report's length, its id included: 48 bytes over USB, as SDL
@@ -154,6 +157,10 @@ public static class DualSense
     /// colour lights again. Player lights set alone get nothing before them, over USB and
     /// Bluetooth alike, leaving the light bar as it is: the hand-over would leave it dark, and so
     /// would SDL's release of the lights, 0x08 in byte 1, which puts every light out.</item>
+    /// <item>The actuators' hand-back to the pad's audio, <see cref="OutputParts.Audio"/>: the
+    /// report with no flag set, which sets nothing. A rumble's flags give the actuators to the
+    /// rumble, and the stop keeps them so, until a report without them comes, as SDL notes; only
+    /// then do they play what the pad's audio sends them over USB.</item>
     /// </list>
     /// </summary>
     public static void WriteOutput(Span<byte> report, Bus bus, OutputState state, OutputParts parts, bool vibration2, int sequence)

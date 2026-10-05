@@ -203,8 +203,9 @@ interface Pad {
   /** What it has been written: whether its firmware takes the newer way of rumbling, once
    * asked; the output reports written, which a Bluetooth report counts; each write after the one
    * before; what padbench has set on it, and whether its light bar has been handed over; whether
-   * its motors may be running, from when a rumble is queued until a stop is; and the timer that
-   * stops them. */
+   * its motors may be running, from when a rumble is queued until a stop is; the timer that stops
+   * them; and whether a DualSense's actuators were last handed back to its audio, which every
+   * report that sets the motors gives back to the rumble. */
   newerRumble: boolean | undefined;
   written: number;
   writing: Promise<unknown>;
@@ -212,6 +213,7 @@ interface Pad {
   lightReady: boolean;
   rumbling: boolean;
   rumbleStop: ReturnType<typeof setTimeout> | undefined;
+  handedBack: boolean;
   /** Its motion sensors' calibration, once read and found sound; whether it has been asked for,
    * so it is read once; and whether its next report declares it again, with its motion now
    * calibrated. */
@@ -418,6 +420,26 @@ export class HidReader {
     return this.#play(pad, durationMs, amplitude > 0, () => link.tone(side, hz, amplitude));
   }
 
+  /**
+   * Hands a DualSense's actuators back from its rumble to its audio, over USB, which then plays
+   * the motor test's tones on them (docs/plan.md, The DualSense's haptics), by the report that sets
+   * nothing, where they were not handed back since the last report that set the motors, padbench's
+   * or another program's before it. A rumble going on stops with it, and its stop is not written,
+   * which would give them to the rumble again. Resolves with whether the pad took the report, or
+   * true where none was needed.
+   */
+  handBack(id: DeviceId): Promise<boolean> {
+    const pad = this.#byId(id);
+    if (!pad || pad.link || this.#writes(pad, pad.format, 'motors') !== 'write') {
+      return Promise.resolve(false);
+    }
+    if (pad.handedBack) return Promise.resolve(true);
+    clearTimeout(pad.rumbleStop);
+    pad.rumbleStop = undefined;
+    pad.rumbling = false;
+    return this.#write(pad, ['audio']);
+  }
+
   /** Asks a pad's link for what its actuators play, and stops them after `durationMs` where they
    * play; resolves with whether the pad took the report that carries it. */
   #play(pad: Pad, durationMs: number, plays: boolean, ask: () => void): Promise<boolean> {
@@ -540,6 +562,8 @@ export class HidReader {
         : undefined;
     if (!data) return Promise.resolve(false);
     pad.written++;
+    if (parts.includes('motors')) pad.handedBack = false;
+    if (parts.includes('audio')) pad.handedBack = true;
     return this.#send(pad, { id: id!, data });
   }
 
@@ -834,6 +858,7 @@ export class HidReader {
       output: {},
       lightReady: false,
       rumbling: false,
+      handedBack: false,
       rumbleStop: undefined,
       calibration: undefined,
       calibrationAsked: false,
