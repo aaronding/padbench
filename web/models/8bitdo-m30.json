@@ -1,7 +1,7 @@
 {
   "brand": "8BitDo",
   "name": "M30",
-  "layout": "retro",
+  "layout": "fight-pad",
   "ids": [
     { "id": "2dc8:5006", "mode": "hid", "bus": "usb" },
     { "id": "2dc8:0651", "mode": "hid", "bus": "bluetooth" },

@@ -1,10 +1,8 @@
 import type { LabelSet } from '$lib/model/controls';
-import type { Grips } from './body';
 
-// The pad drawings for each label set: the ordinary pads, and the fight pads. Each borrows its
-// family's layout, never its look: where the d-pad, sticks and small buttons sit, and the kind of
-// d-pad. All share one neutral outline (body.ts), whose grips alone follow the family, and
-// padbench's own style.
+// The pad drawings for each label set, the ordinary pads and the fight pads: where their parts sit.
+// Each ordinary pad takes its family's layout: where the d-pad, sticks and small buttons sit, and
+// the kind of d-pad. Their outlines are in outlines.ts.
 
 export type DpadKind = 'cross' | 'disc' | 'split' | 'octagon';
 
@@ -15,8 +13,6 @@ type Small = Point &
   ({ r: number } | { width: number; height: number; icon?: boolean; print?: boolean });
 
 export interface Pad {
-  // The only part of the shared outline that differs by family.
-  grips: Grips;
   leftStick: Point;
   // A fight pad has none: both stick clicks are buttons on its left shoulder, and its one stick
   // has no click.
@@ -33,89 +29,90 @@ export interface Pad {
   touchpad?: Point & { width: number; height: number; narrow: number };
   // Where a fight pad shows its direction in numpad notation.
   readout?: Point;
+  // Whether the d-pad and the left stick share one plate, as on a PC fight pad.
+  plate?: boolean;
 }
 
 export const PADS: Record<LabelSet, Pad> = {
   // Offset sticks, a cross d-pad on a round disc, and a large guide button at the top with back
   // and start below it and a small share bar under them.
   xbox: {
-    grips: 'broad',
-    leftStick: { x: 150, y: 158 },
-    rightStick: { x: 372, y: 246 },
-    dpad: { x: 228, y: 246, kind: 'disc' },
-    face: { x: 450, y: 154, kind: 'diamond' },
-    guide: { x: 300, y: 118, r: 19 },
-    back: { x: 252, y: 160, r: 13 },
-    start: { x: 348, y: 160, r: 13 },
-    misc1: { x: 300, y: 198, width: 28, height: 14, icon: true }
+    leftStick: { x: 152, y: 164 },
+    rightStick: { x: 372, y: 242 },
+    dpad: { x: 228, y: 242, kind: 'disc' },
+    face: { x: 448, y: 164, kind: 'diamond' },
+    guide: { x: 300, y: 124, r: 19 },
+    back: { x: 254, y: 168, r: 13 },
+    start: { x: 346, y: 168, r: 13 },
+    misc1: { x: 300, y: 206, width: 28, height: 14, icon: true }
   },
 
   // Offset sticks, a cross d-pad, and minus and plus at the top with capture below minus and
   // home below plus.
   nintendo: {
-    grips: 'slim',
-    leftStick: { x: 150, y: 160 },
-    rightStick: { x: 372, y: 248 },
-    dpad: { x: 228, y: 248, kind: 'cross' },
-    face: { x: 450, y: 156, kind: 'diamond' },
-    back: { x: 250, y: 126, r: 12 },
-    start: { x: 350, y: 126, r: 12 },
-    misc1: { x: 262, y: 170, r: 11 },
-    guide: { x: 338, y: 170, r: 13 }
+    leftStick: { x: 152, y: 166 },
+    rightStick: { x: 372, y: 254 },
+    dpad: { x: 228, y: 254, kind: 'cross' },
+    face: { x: 448, y: 166, kind: 'diamond' },
+    back: { x: 250, y: 132, r: 12 },
+    start: { x: 350, y: 132, r: 12 },
+    misc1: { x: 262, y: 178, r: 11 },
+    guide: { x: 338, y: 178, r: 13 }
   },
 
   // Sticks side by side below, a d-pad of four separate buttons, a touchpad narrowing towards
   // the bottom between the d-pad and the face buttons with create and options leaning beside
   // it, and the guide button between the sticks with mute lying at their lower edge.
   playstation: {
-    grips: 'middle',
-    leftStick: { x: 228, y: 238 },
-    rightStick: { x: 372, y: 238 },
+    leftStick: { x: 228, y: 230 },
+    rightStick: { x: 372, y: 230 },
     dpad: { x: 144, y: 162, kind: 'split' },
     face: { x: 456, y: 162, kind: 'diamond' },
     touchpad: { x: 212, y: 94, width: 176, height: 68, narrow: 12 },
     back: { x: 198, y: 112, width: 8, height: 22, print: true },
     start: { x: 402, y: 112, width: 8, height: 22, print: true },
     guide: { x: 300, y: 230, r: 15 },
-    misc1: { x: 300, y: 278, width: 30, height: 7 }
+    misc1: { x: 300, y: 266, width: 30, height: 7 }
   }
 };
 
-// Fight pads: a large d-pad on an octagonal plate at the top left, where a pad's left stick
-// would be; one stick below it; six face buttons in two rows, mapped as fight sticks map them,
-// so R1 and R2 are among them; L1 and L2 on the right shoulder, completing a fight stick's
-// eight under the right hand; and the stick clicks on the left shoulder. The small buttons sit
-// as on the family's pads, fitted round the six.
+// Fight pads, in the likeness of HORI's Fighting Commander OCTA: a large d-pad on an octagonal
+// plate at the top left, where a pad's left stick would be; one stick below it; six face buttons in
+// two rows, mapped as fight sticks map them, so R1 and R2 are among them; L1 and L2 on the right
+// shoulder, completing a fight stick's eight under the right hand; and the stick clicks on the
+// left shoulder. The PC one, for Xbox's labels and Nintendo's, sets the d-pad and the stick on one
+// plate, with the guide button at the top and the small buttons in a row under it; the PlayStation
+// one has the touchpad across the top, Create and Options beside it and the PS button under it.
 const FIGHT = {
-  // A fight pad's body is its maker's, not a console family's.
-  grips: 'middle',
-  leftStick: { x: 236, y: 240 },
-  dpad: { x: 150, y: 165, kind: 'octagon' },
-  face: { x: 392, y: 192, kind: 'rows' },
-  readout: { x: 150, y: 262 }
+  dpad: { x: 126, y: 178, kind: 'octagon' },
+  face: { x: 392, y: 196, kind: 'rows' },
+  readout: { x: 96, y: 266 }
 } as const;
+
+const PC_FIGHT = { ...FIGHT, leftStick: { x: 209, y: 242 }, plate: true } as const;
 
 export const FIGHT_PADS: Record<LabelSet, Pad> = {
   xbox: {
-    ...FIGHT,
-    guide: { x: 300, y: 118, r: 19 },
-    back: { x: 254, y: 160, r: 13 },
-    start: { x: 346, y: 160, r: 13 },
-    misc1: { x: 300, y: 196, width: 28, height: 14, icon: true }
+    ...PC_FIGHT,
+    guide: { x: 300, y: 126, r: 17 },
+    back: { x: 246, y: 164, r: 12 },
+    start: { x: 354, y: 164, r: 12 },
+    misc1: { x: 300, y: 180, width: 26, height: 13, icon: true }
   },
   nintendo: {
-    ...FIGHT,
-    back: { x: 252, y: 128, r: 12 },
-    start: { x: 348, y: 128, r: 12 },
-    misc1: { x: 262, y: 172, r: 11 },
-    guide: { x: 338, y: 172, r: 13 }
+    ...PC_FIGHT,
+    back: { x: 256, y: 132, r: 12 },
+    start: { x: 344, y: 132, r: 12 },
+    misc1: { x: 266, y: 176, r: 11 },
+    guide: { x: 334, y: 176, r: 13 }
   },
   playstation: {
     ...FIGHT,
-    touchpad: { x: 222, y: 94, width: 140, height: 66, narrow: 10 },
-    back: { x: 208, y: 112, width: 8, height: 22, print: true },
-    start: { x: 376, y: 112, width: 8, height: 22, print: true },
-    guide: { x: 300, y: 196, r: 15 },
-    misc1: { x: 300, y: 280, width: 30, height: 7 }
+    leftStick: { x: 220, y: 246 },
+    touchpad: { x: 200, y: 94, width: 200, height: 62, narrow: 10 },
+    back: { x: 188, y: 108, width: 8, height: 22, print: true },
+    start: { x: 412, y: 108, width: 8, height: 22, print: true },
+    guide: { x: 300, y: 186, r: 15 },
+    misc1: { x: 300, y: 264, width: 30, height: 8 }
   }
 };

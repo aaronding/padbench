@@ -1,20 +1,21 @@
 <script lang="ts">
   import { labelOf, type LabelSet } from '$lib/model/controls';
   import { SHARED_LABELS } from '$lib/model/labels';
-  import { GRIP_MOTOR, GRIPS, padBody } from './body';
   import Dpad from './Dpad.svelte';
   import { ATTACK_ROWS, FUNCTION_GLYPHS, type Paddle } from './layouts';
   import Motors from './Motors.svelte';
+  import { FIGHT_SHAPES, PAD_SHAPES, TRIGGER_MOTOR } from './outlines';
   import type { Pad } from './pads';
   import Readout from './Readout.svelte';
   import Round from './Round.svelte';
-  import { cutRect } from './shapes';
+  import { cutRect, smooth, whole } from './shapes';
   import Shoulder from './Shoulder.svelte';
+  import ShouldersBehind from './ShouldersBehind.svelte';
   import SlimButton from './SlimButton.svelte';
   import Stick from './Stick.svelte';
-  import Trigger from './Trigger.svelte';
 
-  // A pad or a fight pad, drawn from its entry in PADS or FIGHT_PADS. A fight pad has no right
+  // A pad or a fight pad, drawn from its entry in PADS or FIGHT_PADS: its outline curved through
+  // its shape's points, its shoulder buttons and triggers behind it. A fight pad has no right
   // stick. Its left shoulder holds the stick clicks, L3 in front and R3 behind, and its right
   // shoulder L1 and L2, so the right hand has all eight of a fight stick's buttons: R1 and R2 are
   // among the six face buttons. HORI's and Razer's fight pads have them so.
@@ -28,7 +29,25 @@
     paddles = []
   }: { pad: Pad; labels: LabelSet; paddles?: readonly Paddle[] } = $props();
 
-  const body = $derived(padBody(pad.grips));
+  const fight = $derived(pad.rightStick === undefined);
+  /** Its outline: its family's, or a fight pad's (outlines.ts). */
+  const shape = $derived((fight ? FIGHT_SHAPES : PAD_SHAPES)[labels]);
+  const body = $derived(smooth(whole(shape.outline)));
+
+  /** The plate a PC fight pad sets its d-pad and stick on: a capsule round the line between them,
+   * wide enough to hold the d-pad's well. */
+  const plate = $derived.by(() => {
+    const { dpad, leftStick: stick } = pad;
+    const r = 62;
+    const length = Math.hypot(stick.x - dpad.x, stick.y - dpad.y);
+    const [nx, ny] = [((stick.y - dpad.y) / length) * r, ((dpad.x - stick.x) / length) * r];
+    const at = (x: number, y: number) => `${+x.toFixed(1)} ${+y.toFixed(1)}`;
+    return (
+      `M ${at(dpad.x + nx, dpad.y + ny)} L ${at(stick.x + nx, stick.y + ny)} ` +
+      `A ${r} ${r} 0 0 1 ${at(stick.x - nx, stick.y - ny)} L ${at(dpad.x - nx, dpad.y - ny)} ` +
+      `A ${r} ${r} 0 0 1 ${at(dpad.x + nx, dpad.y + ny)} Z`
+    );
+  });
 
   // A tab sits a fraction `t` of the way along a stretch of the right grip's inner edge, just
   // outside it and turned with it; the left grip's tabs mirror the right's.
@@ -43,7 +62,7 @@
   }
   const tabs = $derived.by(() => {
     // The grip's inner edge, from its tip up to where it meets the middle.
-    const [, tip, bend, top] = GRIPS[pad.grips];
+    const [tip, bend, top] = shape.grip;
     const upper = tab(top, bend, 0.45);
     const lower = tab(bend, tip, 0.4);
     const mirror = (t: typeof upper) => ({ x: 600 - t.x, y: t.y, tilt: -t.tilt });
@@ -63,7 +82,6 @@
     const edge = t ? (Math.atan2(t.narrow, t.height) * 180) / Math.PI : 0;
     return { back: -edge, start: edge, guide: 0, misc1: 0 };
   });
-  const fight = $derived(pad.rightStick === undefined);
 
   // Each shoulder's front button, and the one behind it where a trigger would be.
   const shoulders = $derived(
@@ -104,45 +122,16 @@
   );
 </script>
 
-<Trigger
-  control={shoulders.left[1]}
-  x={150}
-  y={28}
-  width={84}
-  height={46}
-  tilt={-6}
-  label={labelOf(labels, shoulders.left[1])}
-/>
-<Trigger
-  control={shoulders.right[1]}
-  x={450}
-  y={28}
-  width={84}
-  height={46}
-  tilt={6}
-  label={labelOf(labels, shoulders.right[1])}
-/>
+<ShouldersBehind shoulder={shape.shoulder} trigger={shape.trigger} {labels} controls={shoulders} />
 
 <path class="shadow" d={body} transform="translate(0 7)" />
 <path class="body" d={body} />
 <!-- The trigger motors show only while the motor test plays one, which it does only on an Xbox
      pad's. -->
-<Motors x={GRIP_MOTOR[0]} y={GRIP_MOTOR[1]} triggers={{ x: 450, y: 34, tilt: 6 }} />
-<Shoulder
-  control={shoulders.left[0]}
-  x={146}
-  y={60}
-  width={128}
-  tilt={-4}
-  label={labelOf(labels, shoulders.left[0])}
-/>
-<Shoulder
-  control={shoulders.right[0]}
-  x={454}
-  y={60}
-  width={128}
-  tilt={4}
-  label={labelOf(labels, shoulders.right[0])}
+<Motors
+  x={shape.motor[0]}
+  y={shape.motor[1]}
+  triggers={{ x: shape.triggerMotor[0], y: shape.triggerMotor[1], ...TRIGGER_MOTOR }}
 />
 
 {#if pad.touchpad}
@@ -171,6 +160,9 @@
   </g>
 {/if}
 
+{#if pad.plate}
+  <path class="well" d={plate} />
+{/if}
 <Stick
   control="left_stick"
   stick="left"

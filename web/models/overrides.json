@@ -522,10 +522,6 @@
     {
       "pattern": "fight(ing)? ?pad|fighting commander",
       "layout": "fight-pad"
-    },
-    {
-      "pattern": "game ?cube",
-      "layout": "gamecube"
     }
   ],
   "generic": [

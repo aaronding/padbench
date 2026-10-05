@@ -26,8 +26,6 @@
   "tests_shooter": "First-person shooter: bots in an arena",
   "layout_pad": "Pad",
   "layout_fight_pad": "Fight pad",
-  "layout_retro": "Retro six-button pad",
-  "layout_gamecube": "GameCube-style pad",
   "layout_arcade": "Arcade stick",
   "layout_leverless": "Leverless",
   "layout_leverless_keys": "Leverless, keyboard keys",

@@ -2,8 +2,8 @@
 // matching), from four sources:
 //   - SDL's own lists, at the SDL commit inside the ppy.SDL3-CS release pinned below:
 //     controller_list.h, the family of each vendor and product id and a name for some, and
-//     SDL_joystick.c's lists of arcade sticks and GameCube controllers, whose layout they give,
-//     and of wheels, flight sticks, throttles, guitars and drum kits, which are no pads;
+//     SDL_joystick.c's list of arcade sticks, whose layout it gives, and its lists of wheels,
+//     flight sticks, throttles, guitars and drum kits, which are no pads;
 //   - SDL_GameControllerDB, at a pinned commit: a name for an id it gives exactly one, where SDL's
 //     list has none and the id is not copied, and its Windows mapping, where it has exactly one,
 //     which names a generic HID pad's controls where its record does not;
@@ -92,10 +92,7 @@ const FAMILY_OF_TYPE: Readonly<Record<string, Family | null>> = {
 };
 
 /** SDL_joystick.c's lists that say how a device is laid out, and the layout each gives. */
-const LAYOUT_LISTS: readonly [list: string, layout: Layout][] = [
-  ['arcadestick_devices', 'arcade'],
-  ['gamecube_devices', 'gamecube']
-];
+const LAYOUT_LISTS: readonly [list: string, layout: Layout][] = [['arcadestick_devices', 'arcade']];
 
 /** SDL_joystick.c's lists of devices that are no pads, and what each is. */
 const KIND_LISTS: readonly [list: string, kind: Kind][] = [

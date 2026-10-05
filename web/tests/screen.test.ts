@@ -290,12 +290,11 @@ test('the layout and labels chosen for a pad draw it so, and are kept for it', a
   await expect(layout(page)).toHaveAttribute('title', 'Arcade stick · Xbox');
   await expect(page.locator('ul.buttons li[data-control="south"] .name')).toHaveText('A');
 
-  // A layout that prints its own letters has no label set to choose, and keeps the one chosen.
-  await pickLayout(page, 'Retro six-button pad');
-  await expect(layout(page)).toHaveAttribute('title', 'Retro six-button pad');
-  await layout(page).click();
-  await expect(page.locator('.menu:visible').getByRole('button', { name: 'Xbox' })).toHaveCount(0);
-  await page.locator('.menu:visible').getByRole('button', { name: 'Arcade stick' }).click();
+  // Every layout keeps the label set chosen, the fight pad as the arcade stick.
+  await pickLayout(page, 'Fight pad');
+  await expect(layout(page)).toHaveAttribute('title', 'Fight pad · Xbox');
+  await expect(drawing).toHaveAttribute('data-layout', 'fight-pad');
+  await pickLayout(page, 'Arcade stick');
   await expect(layout(page)).toHaveAttribute('title', 'Arcade stick · Xbox');
 
   // Kept for this pad.

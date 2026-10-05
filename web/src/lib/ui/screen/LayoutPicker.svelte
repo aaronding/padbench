@@ -1,7 +1,7 @@
 <!--
   How the chosen pad is drawn, in the pad tools (docs/plan.md, Pad tools): a button, Layout, whose
-  tooltip names the choice, and which opens the choices: each layout, and under them, for a layout
-  that does not print its own letters, the label set it is drawn with. Both are remembered for the
+  tooltip names the choice, and which opens the choices: each layout, and under them the label set
+  it is drawn with. Both are remembered for the
   device. On a phone the button keeps only its icon, its name in its tooltip and for screen readers.
 -->
 <script lang="ts">
@@ -9,7 +9,7 @@
   import { LABEL_SETS, type LabelSet } from '$lib/model/controls';
   import { m } from '$lib/paraglide/messages.js';
   import Icon from '../Icon.svelte';
-  import { LAYOUTS, printsOwnLetters, type Layout } from '../pad/layouts';
+  import { LAYOUTS, type Layout } from '../pad/layouts';
   import Menu from './Menu.svelte';
   import { getScreen, type Drawn } from './screen-state.svelte';
 
@@ -21,8 +21,6 @@
   const layoutName: Record<Layout, () => string> = {
     pad: m.layout_pad,
     'fight-pad': m.layout_fight_pad,
-    retro: m.layout_retro,
-    gamecube: m.layout_gamecube,
     arcade: m.layout_arcade,
     leverless: m.layout_leverless,
     'leverless-keys': m.layout_leverless_keys
@@ -34,14 +32,12 @@
     nintendo: m.labels_nintendo
   };
 
-  /** The choice, as the tooltip names it: the layout, and its label set where it takes one. */
+  /** The choice, as the tooltip names it: the layout, and its label set. */
   const current = $derived(
-    printsOwnLetters(drawn.layout)
-      ? layoutName[drawn.layout]()
-      : m.layout_with_labels({
-          layout: layoutName[drawn.layout](),
-          labels: labelSetName[drawn.labels]()
-        })
+    m.layout_with_labels({
+      layout: layoutName[drawn.layout](),
+      labels: labelSetName[drawn.labels]()
+    })
   );
 
   function choose(change: Partial<Pick<Drawn, 'layout' | 'labels'>>, done: () => void): void {
@@ -66,23 +62,21 @@
         </button>
       </li>
     {/each}
-    {#if !printsOwnLetters(drawn.layout)}
-      <li><hr /></li>
-      <li class="labels">
-        <span class="heading" id="{id}-labels">{m.toolbar_labels()}</span>
-        <div class="segments" role="group" aria-labelledby="{id}-labels">
-          {#each LABEL_SETS as set (set)}
-            <button
-              type="button"
-              aria-pressed={drawn.labels === set}
-              onclick={() => choose({ labels: set }, done)}
-            >
-              <span class="bold-width" data-text={labelSetName[set]()}>{labelSetName[set]()}</span>
-            </button>
-          {/each}
-        </div>
-      </li>
-    {/if}
+    <li><hr /></li>
+    <li class="labels">
+      <span class="heading" id="{id}-labels">{m.toolbar_labels()}</span>
+      <div class="segments" role="group" aria-labelledby="{id}-labels">
+        {#each LABEL_SETS as set (set)}
+          <button
+            type="button"
+            aria-pressed={drawn.labels === set}
+            onclick={() => choose({ labels: set }, done)}
+          >
+            <span class="bold-width" data-text={labelSetName[set]()}>{labelSetName[set]()}</span>
+          </button>
+        {/each}
+      </div>
+    </li>
   {/snippet}
 </Menu>
 

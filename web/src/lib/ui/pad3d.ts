@@ -1,48 +1,19 @@
 // The 3D pad's shape and how it is seen (docs/plan.md, Tiles and Details panel): a pad's outline
 // given thickness, turned as the controller is (model/orientation.ts), and seen from where the
-// player sits, looking down at it on a table. The outline and the controls' places follow the label
-// set's drawing: an Xbox, PlayStation or Nintendo pad.
+// player sits, looking down at it on a table. The outline and the controls' places are the label
+// set's pad's, as its drawing has them (outlines.ts and pads.ts): an Xbox, PlayStation or Nintendo pad.
 
 import type { LabelSet } from '$lib/model/controls';
 import type { Vector } from '$lib/model/orientation';
+import { PAD_SHAPES } from './pad/outlines';
+import { PADS } from './pad/pads';
+import { stretches, whole, type Point } from './pad/shapes';
 
 /** A point on the pad: x to the right, y away from the player, z up out of its face. */
 export type Point3 = [x: number, y: number, z: number];
 
 /** Half the pad's thickness, in the units of its half-width. */
 export const THICKNESS = 0.08;
-
-// The outline's right half, in the 600 × 420 drawing's own coordinates, y down; the left half is
-// its mirror.
-const TOP_EDGE: [number, number][] = [
-  [300, 82],
-  [378, 82],
-  [392, 70],
-  [526, 79],
-  [558, 106],
-  [584, 206],
-  [598, 330]
-];
-const GRIPS: Record<LabelSet, [number, number][]> = {
-  xbox: [
-    [576, 396],
-    [496, 410],
-    [448, 364],
-    [408, 322]
-  ],
-  playstation: [
-    [580, 390],
-    [524, 404],
-    [474, 356],
-    [430, 318]
-  ],
-  nintendo: [
-    [583, 386],
-    [546, 398],
-    [500, 352],
-    [452, 318]
-  ]
-};
 
 /** Where the controls sit, in the drawing's coordinates: each stick with the control its click
  * is, the d-pad's centre, the face buttons' centre, and a PlayStation pad's touchpad as its
@@ -54,47 +25,54 @@ export interface Face {
   touchpad?: [x: number, y: number, width: number, height: number];
 }
 
-export const FACES: Record<LabelSet, Face> = {
-  xbox: {
+/** The controls of the label set's pad, where its drawing has them (pads.ts). */
+export function faceOf(set: LabelSet): Face {
+  const { leftStick, rightStick, dpad, face, touchpad } = PADS[set];
+  return {
     sticks: [
-      [150, 158, 'left_stick'],
-      [372, 246, 'right_stick']
+      [leftStick.x, leftStick.y, 'left_stick'],
+      ...(rightStick ? [[rightStick.x, rightStick.y, 'right_stick'] as Face['sticks'][number]] : [])
     ],
-    dpad: [228, 246],
-    buttons: [450, 154]
-  },
-  playstation: {
-    sticks: [
-      [228, 238, 'left_stick'],
-      [372, 238, 'right_stick']
-    ],
-    dpad: [144, 162],
-    buttons: [456, 162],
-    touchpad: [212, 94, 176, 68]
-  },
-  nintendo: {
-    sticks: [
-      [150, 160, 'left_stick'],
-      [372, 248, 'right_stick']
-    ],
-    dpad: [228, 248],
-    buttons: [450, 156]
-  }
-};
+    dpad: [dpad.x, dpad.y],
+    buttons: [face.x, face.y],
+    touchpad: touchpad && [touchpad.x, touchpad.y, touchpad.width, touchpad.height]
+  };
+}
+
+/** Points along the curve smooth() draws through a closed outline (pad/shapes.ts), `steps` to each
+ * stretch between two of its points. */
+function curve(points: readonly Point[], steps: number): Point[] {
+  return stretches(points, true).flatMap(([from, first, second, to]) =>
+    Array.from({ length: steps }, (_, k): Point => {
+      const t = k / steps;
+      const u = 1 - t;
+      const w = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t];
+      const along = (i: 0 | 1) =>
+        w[0] * from[i] + w[1] * first[i] + w[2] * second[i] + w[3] * to[i];
+      return [along(0), along(1)];
+    })
+  );
+}
+
+/** How many points each stretch of the outline's curve is drawn with. */
+const STEPS = 2;
+
+/** Each label set's outline, worked out once. */
+const outlines = new Map<LabelSet, [number, number][]>();
 
 /** A point of the drawing, in the pad's own units: its half-width is 1. */
 export function onPad(px: number, py: number): [number, number] {
   return [(px - 300) / 300, (210 - py) / 300];
 }
 
-/** The pad's outline, all the way round, in its own units. */
+/** The pad's outline, all the way round, in its own units: the curve its drawing draws. */
 export function outlineOf(set: LabelSet): [number, number][] {
-  const right = [...TOP_EDGE, ...GRIPS[set], [300, 314] as [number, number]];
-  const left = right
-    .slice(1, -1)
-    .map(([x, y]) => [600 - x, y] as [number, number])
-    .reverse();
-  return [...right, ...left].map(([x, y]) => onPad(x, y));
+  let outline = outlines.get(set);
+  if (!outline) {
+    outline = curve(whole(PAD_SHAPES[set].outline), STEPS).map(([x, y]) => onPad(x, y));
+    outlines.set(set, outline);
+  }
+  return outline;
 }
 
 /** The view: the pad on a table, seen from above at this angle, in degrees. */
@@ -102,14 +80,21 @@ const VIEW = 56;
 
 /** Turns points as the pad is turned, `rotate` taking a vector from the pad's own axes to the
  * world's (model/orientation.ts), whatever way up that leaves it. Then into the view, where z is
- * towards the viewer. */
+ * towards the viewer. Both are linear, so where they take each of the pad's axes says where they
+ * take any point, and the pad's many points are turned with a few multiplications each. */
 export function turner(rotate: (v: Vector) => Vector): (p: Point3) => Point3 {
   const rad = Math.PI / 180;
   const [cv, sv] = [Math.cos(VIEW * rad), Math.sin(VIEW * rad)];
-  return (p) => {
+  const axis = (p: Point3): Point3 => {
     const [a, b, c] = fromSensor(rotate(toSensor(p)));
     return [a, b * cv + c * sv, -b * sv + c * cv];
   };
+  const [x, y, z] = [axis([1, 0, 0]), axis([0, 1, 0]), axis([0, 0, 1])];
+  return ([a, b, c]) => [
+    a * x[0] + b * y[0] + c * z[0],
+    a * x[1] + b * y[1] + c * z[1],
+    a * x[2] + b * y[2] + c * z[2]
+  ];
 }
 
 /** Whether the pad's face is towards the viewer. */
