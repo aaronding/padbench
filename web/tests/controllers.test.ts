@@ -1954,7 +1954,9 @@ test('the Motion tile tilts with a DualSense read by the engine, and says why it
   );
 });
 
-test('the motion test marks each command performed, beside the input history', async ({ page }) => {
+test('the motion test marks each command performed, beside the input history @games', async ({
+  page
+}) => {
   await fakeGamepads(page);
   await connectGamepad(page);
   await expect(page.locator('.live-pad')).toBeVisible();
@@ -2050,7 +2052,7 @@ test('the motion test marks each command performed, beside the input history', a
   await expect(dialog).toContainText('0 of 12 performed');
 });
 
-test("the shoot 'em up test flies the plane with the d-pad or either stick, whichever moved last", async ({
+test("the shoot 'em up test flies the plane with the d-pad or either stick, whichever moved last @games", async ({
   page
 }) => {
   await fakeGamepads(page);

@@ -28,33 +28,38 @@ verify: verify-web engine-check engine-test engine-build host-check host-test
 
 # The website's and the Worker's checks alone, for a machine without .NET or Rust, such as a Mac.
 [group('check')]
-verify-web: lint check test test-e2e worker-check
+verify-web: lint-full check test test-e2e worker-check
     @echo Website and Worker checks passed.
 
-# Check the website's formatting, and lint it.
+# Check the website's formatting, and lint it, rechecking only the files that changed.
 [group('check')]
 lint:
     pnpm --dir web run lint
+
+# The same with ESLint rechecking every file, since two of its rules read types from other files.
+[group('check')]
+lint-full:
+    pnpm --dir web run lint:full
 
 # Type-check the website.
 [group('check')]
 check:
     pnpm --dir web run check
 
-# Unit tests (Vitest).
+# Unit tests (Vitest); narrow them to the files whose path holds a name, as `just test shooter`.
 [group('check')]
-test:
-    pnpm --dir web run test
+test *names:
+    pnpm --dir web run test {{ names }}
 
-# End-to-end tests against the built site, in Chromium.
+# End-to-end tests against the built site, in Chromium; narrow them as `just test-e2e recordings`.
 [group('check')]
-test-e2e:
-    pnpm --dir web run test:e2e
+test-e2e *args:
+    pnpm --dir web run test:e2e {{ args }}
 
-# End-to-end tests in Chromium, WebKit and Firefox.
+# End-to-end tests in Chromium, WebKit and Firefox, narrowed as `just test-e2e` is.
 [group('check')]
-test-e2e-all:
-    pnpm --dir web run test:e2e:all
+test-e2e-all *args:
+    pnpm --dir web run test:e2e:all {{ args }}
 
 # Format the website with its Prettier.
 [group('format')]
