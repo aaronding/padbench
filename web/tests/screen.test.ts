@@ -483,14 +483,13 @@ test('a phone shows the drawing or the details, by the tabs along the bottom', a
 
   await sections.getByRole('button', { name: 'Controller' }).click();
   await expect(page.getByRole('complementary', { name: 'Details' })).toBeVisible();
-  // The stage's heading stays over the smaller drawing, its tools beside the name, as icons; and
-  // the top bar has no panel button.
+  // The stage's heading stays over the smaller drawing, its tools under the name, as icons, so a
+  // long name keeps the stage's width; and the top bar has no panel button.
   const light = page.locator('#stage').getByRole('button', { name: 'Light', exact: true });
   await expect(light).toBeVisible();
   const name = (await heading(page).boundingBox())!;
   const tools = (await light.boundingBox())!;
-  expect(tools.x).toBeGreaterThan(name.x + name.width);
-  expect(tools.y).toBeLessThan(name.y + name.height);
+  expect(tools.y).toBeGreaterThanOrEqual(name.y + name.height);
   expect(tools.width).toBeLessThan(48);
   await expect(page.getByRole('button', { name: 'Details panel' })).toBeHidden();
 
