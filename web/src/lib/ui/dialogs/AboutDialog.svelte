@@ -20,6 +20,7 @@
     ['devalue', 'MIT'],
     ['clsx', 'MIT'],
     ['Paraglide JS', 'MIT'],
+    ['three.js', 'MIT'],
     ['Tauri', 'MIT / Apache-2.0'],
     ['serde', 'MIT / Apache-2.0'],
     ['SDL', 'Zlib'],

@@ -13,6 +13,7 @@ import { Orientation, type SensorClock } from '$lib/model/orientation';
 import { ATTACKS } from '$lib/model/fighting';
 import type { MotionInput } from '$lib/model/motions';
 import { SecretSequence } from '$lib/model/secret';
+import type { ShooterReadings } from '$lib/model/shooter/readings';
 import { DPAD_IDS, SocdCheck, type Direction, type Held } from '$lib/model/socd';
 import { PadStats } from '$lib/model/stats';
 import { TriggerState } from '$lib/model/triggers';
@@ -36,6 +37,7 @@ import type {
 import { normalizeAxis } from './contract';
 import { DodgeTest } from './dodge-test.svelte';
 import { MotionTest } from './motion-test.svelte';
+import { ShooterTest } from './shooter-test.svelte';
 
 /** How long `Controller.samples` counts rows over, in microseconds. */
 const SAMPLES_WINDOW_US = 1_000_000;
@@ -122,6 +124,12 @@ function dpadOf(info: DeviceInfo): Record<Direction, number> {
   const at = (direction: Direction) =>
     info.buttons.findIndex((button) => button.id === DPAD_IDS[direction]);
   return { up: at('up'), down: at('down'), left: at('left'), right: at('right') };
+}
+
+/** Where a device's triggers are among its axes, by index, or -1. */
+function triggersOf(info: DeviceInfo): [left: number, right: number] {
+  const at = (id: string) => info.axes.findIndex((axis) => axis.id === id);
+  return [at('left_trigger'), at('right_trigger')];
 }
 
 function sticksOf(info: DeviceInfo): Sticks {
@@ -230,7 +238,12 @@ export class Controller {
   /** What the shoot 'em up test reads from every row and every d-pad press, while it watches this
    * pad. Not reactive. */
   dodge: DodgeReadings | undefined;
+  /** What the first-person shooter test reads from every row, while it watches this pad. Not
+   * reactive. */
+  shooter: ShooterReadings | undefined;
   #sticks: Sticks;
+  /** Where the triggers are among the axes, or -1. */
+  #triggerAxes: [left: number, right: number];
   /** Where the d-pad's directions are among the buttons, or -1, and what they hold now, reused
    * for every press. */
   #dpad: Record<Direction, number>;
@@ -255,6 +268,7 @@ export class Controller {
     this.listedHolding = state.held.map((index) => info.buttons[index].id);
     this.info = $state.raw(info);
     this.#sticks = sticksOf(info);
+    this.#triggerAxes = triggersOf(info);
     this.#dpad = dpadOf(info);
     this.pressed = $state(heldButtons(info, state));
     this.#triggerState = new TriggerState(info.axes, state.axes);
@@ -283,6 +297,7 @@ export class Controller {
   reset(info: DeviceInfo, state: DeviceState): void {
     this.info = info;
     this.#sticks = sticksOf(info);
+    this.#triggerAxes = triggersOf(info);
     this.#dpad = dpadOf(info);
     this.pressed = heldButtons(info, state);
     const previous = this.#lost ? undefined : this.#triggerState;
@@ -455,12 +470,18 @@ export class Controller {
       this.motions?.stick(values[left[0]], values[left[1]], row[0]);
     }
     if (right) this.stats.right.sample(values[right[0]], values[right[1]], row[0]);
-    // Only while the test watches the pad, and with nothing allocated, as this runs for every row.
+    // Only while a test watches the pad, and with nothing allocated, as this runs for every row.
     this.dodge?.sample(
       left && values[left[0]],
       left && values[left[1]],
       right && values[right[0]],
       right && values[right[1]]
+    );
+    this.shooter?.sample(
+      right && values[right[0]],
+      right && values[right[1]],
+      this.#triggerAxes[0] >= 0 ? values[this.#triggerAxes[0]] : undefined,
+      this.#triggerAxes[1] >= 0 ? values[this.#triggerAxes[1]] : undefined
     );
   }
 }
@@ -579,6 +600,9 @@ export class Controllers implements InputSink {
   readonly motionTest = new MotionTest();
   /** The shoot 'em up test: the pad it watches, its readings and its game. */
   readonly dodgeTest = new DodgeTest();
+  /** The first-person shooter test: the pad it watches, its readings, its game and the look
+   * settings. */
+  readonly shooterTest = new ShooterTest();
 
   // An index for the sources' calls, never read by a component: `devices` is what they watch.
   // eslint-disable-next-line svelte/prefer-svelte-reactivity
@@ -941,9 +965,12 @@ export class Controllers implements InputSink {
     // Once the motion test's code is in, every pad gets a matcher, from what it holds then.
     const { Matcher } = this.motionTest;
     if (Matcher && !controller.motions) controller.followMotions(new Matcher());
-    // The shoot 'em up test reads every row and d-pad press of the pad it watches.
-    const { dodgeTest } = this;
+    // The shoot 'em up test reads every row and d-pad press of the pad it watches, and the
+    // first-person shooter test every row.
+    const { dodgeTest, shooterTest } = this;
     controller.dodge = dodgeTest.device === controller.info.id ? dodgeTest.readings : undefined;
+    controller.shooter =
+      shooterTest.device === controller.info.id ? shooterTest.readings : undefined;
     const before = controller.lastInput;
     let pressedAt: Micros | undefined;
     const { buttons } = batch;

@@ -30,6 +30,9 @@
     ),
     'dodge-test': new OnDemand(() =>
       import.meta.env.SSR ? never() : import('./DodgeTestDialog.svelte')
+    ),
+    'shooter-test': new OnDemand(() =>
+      import.meta.env.SSR ? never() : import('./ShooterTestDialog.svelte')
     )
   };
   const games = Object.entries(GAMES) as [

@@ -22,6 +22,7 @@
     name,
     wide = false,
     wider = false,
+    widest = false,
     children,
     foot
   }: {
@@ -35,6 +36,8 @@
     wide?: boolean;
     /** Wider still, for two columns side by side, as the motion test's. */
     wider?: boolean;
+    /** The widest and tallest, for a 3D game's view drawn large beside its readings. */
+    widest?: boolean;
     children: Snippet;
     /** Its buttons, given its way out, which plays before `onclose` is asked. */
     foot?: Snippet<[() => void]>;
@@ -92,6 +95,7 @@
   class="dialog"
   class:wide
   class:wider
+  class:widest
   class:closing
   aria-labelledby={id}
   data-dialog={name}
@@ -149,6 +153,15 @@
 
     .dialog.wider {
       inline-size: min(56rem, calc(100vw - 32px));
+    }
+
+    .dialog.widest {
+      inline-size: min(84rem, calc(100vw - 32px));
+    }
+
+    .dialog.widest,
+    .dialog.widest .frame {
+      max-block-size: min(94dvh, 64rem);
     }
 
     .dialog::backdrop {
@@ -267,7 +280,8 @@
     @media (max-width: 44.99em) {
       .dialog,
       .dialog.wide,
-      .dialog.wider {
+      .dialog.wider,
+      .dialog.widest {
         inline-size: 100vw;
         max-inline-size: 100vw;
         block-size: 100dvh;
@@ -275,7 +289,8 @@
         margin: 0;
       }
 
-      .frame {
+      .frame,
+      .dialog.widest .frame {
         --c: 0px;
         block-size: 100dvh;
         max-block-size: 100dvh;
