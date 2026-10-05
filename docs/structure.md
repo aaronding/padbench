@@ -79,8 +79,9 @@ web/
   pnpm-lock.yaml        the exact version of every dependency, written by pnpm
   pnpm-workspace.yaml   pnpm's settings, such as the one-day hold on new releases; pnpm reads
                         them only from this file
-  vite.config.ts        Vite, SvelteKit's configuration with the pages' security policy, and
-                        Vitest
+  vite.config.ts        Vite, SvelteKit's configuration with the pages' security policy, the
+                        cascade layers' order at the head of every stylesheet in development,
+                        and Vitest
   tsconfig.json
   eslint.config.js      lint rules for the UI: JavaScript, TypeScript and Svelte
   .prettierignore       what its formatter skips: generated and built files, static/, the lockfile

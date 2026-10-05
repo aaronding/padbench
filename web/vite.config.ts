@@ -1,10 +1,37 @@
+import { readFileSync } from 'node:fs';
 import { paraglideVitePlugin } from '@inlang/paraglide-js';
+import { isCSSRequest, type Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
 
+/**
+ * The cascade layers' order, from the first line of src/lib/styles/index.css, put at the start of
+ * every stylesheet, in development only. A layer takes its place in the order where a stylesheet
+ * first names it, so the order holds only while index.css comes before every component's styles.
+ * The build links the root layout's styles first on every page, but the dev server puts each
+ * module's styles in as the module runs, and SvelteKit loads a page's layouts and the page itself
+ * at once, so a Help page loaded directly could get its components' styles first: their layer,
+ * components, then came below base, whose rules beat theirs, there and on every page after it.
+ */
+function layerOrderInDev(): Plugin {
+  const css = readFileSync(new URL('./src/lib/styles/index.css', import.meta.url), 'utf8');
+  const order = /^@layer [\w\s,-]+;/m.exec(css)?.[0];
+  if (!order) throw new Error('src/lib/styles/index.css does not order the cascade layers');
+  return {
+    name: 'padbench:layer-order-in-dev',
+    apply: 'serve',
+    // After Vite's CSS plugin, so the styles are CSS, Svelte's compiled and index.css's imports
+    // inlined, and before it wraps them in the script that puts them on the page.
+    transform(code, id) {
+      if (isCSSRequest(id)) return { code: `${order}\n${code}`, map: null };
+    }
+  };
+}
+
 export default defineConfig({
   plugins: [
+    layerOrderInDev(),
     sveltekit({
       compilerOptions: {
         // Force runes mode for the project, except for libraries. Can be removed in svelte 6.
