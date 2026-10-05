@@ -1253,7 +1253,7 @@ test('Vibrate rumbles a pad the engine can, and warns before switching a Bluetoo
   await expect(vibrate(plain)).toHaveCount(0);
   await openTab(plain, 'Controller');
   await expect(plain.locator('article.controller [data-no-vibrate]')).toHaveText(
-    'PadBench cannot rumble this controller yet'
+    'PadBench cannot rumble this controller'
   );
 
   // A Bluetooth DualSense in its reduced mode is switched by the rumble, so the motor test, which
@@ -1485,13 +1485,13 @@ test('Light and Triggers on a DualSense the engine cannot set yet say so, the tr
   await tool('Light').click();
   await expect(tool('Light')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('[data-light-panel] [data-panel-source]')).toHaveText(
-    "Setting this pad's lights comes later."
+    "PadBench can't set this pad's lights here."
   );
   await tool('Triggers').click();
   const note = page.locator('#stage section[data-trigger-note]');
   await expect(note).toHaveCount(1);
   await expect(note.locator('[data-panel-source]')).toHaveText(
-    "Setting the triggers' effects comes later."
+    "PadBench can't set this pad's trigger effects here."
   );
   for (const name of ['L2', 'R2']) {
     await expect(page.getByRole('group', { name, exact: true })).toHaveCount(0);
