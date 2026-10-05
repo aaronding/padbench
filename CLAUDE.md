@@ -23,10 +23,10 @@ just runs everything from the root, and `just` on its own lists the recipes.
 
 Each commit runs the checks of what it changes, from the table below, and fixes what they find.
 Before its pull request opens, and before each later push to it, a branch passes `just verify-web`
-if it changes only the website, the Worker, their recipes or the docs, and `just verify` otherwise,
-unless the commits since its last such run change only docs. A branch that reaches the engine or
-the host therefore waits for a machine with .NET and Rust. Run `just verify` whenever unsure what a
-change reaches.
+if it changes only the website, the Worker, their recipes, `.claude/`, `.gitignore` or the docs, and
+`just verify` otherwise, unless the commits since its last such run change only docs. A branch that
+reaches the engine or the host therefore waits for a machine with .NET and Rust. Run `just verify`
+whenever unsure what a change reaches.
 
 | What the commit changes | What it runs |
 |---|---|
@@ -40,6 +40,7 @@ change reaches.
 | Anything else in `web/` | `just verify-web` |
 | The `justfile` | The checks of each part whose recipes it changes, as if that part had changed; `just verify` for its settings, or for `verify` itself |
 | `shared/`, `.editorconfig` or `.gitattributes` | `just verify` |
+| `.claude/` | Its hook, as a cloud session runs it: `CLAUDE_CODE_REMOTE=true .claude/hooks/session-start.sh` |
 
 A commit that spans rows runs each row's checks; `just verify` covers them all.
 
@@ -62,9 +63,9 @@ most end-to-end tests, so a change to it runs them all.
   pnpm), `desktop/` (Tauri, cargo) and `engine/` (C#, dotnet). Each builds from its own files with
   its own tools. Nothing JavaScript lives outside `web/` and `worker/`; the Tauri CLI is
   `cargo tauri`.
-- **A minimal root:** the justfile, the README, the licence, this file, the git and editor
-  settings, and `shared/` once it has real files. No root `package.json` or other tool config, and
-  no placeholder folders or files.
+- **A minimal root:** the justfile, the README, the licence, this file, the git, editor and Claude
+  Code settings, and `shared/` once it has real files. No root `package.json` or other tool config,
+  and no placeholder folders or files.
 - **Shared things have one home:** `shared/` when no project owns them, otherwise their owner. A
   just recipe writes each project's copy, which is committed. Test data in `shared/` is read in
   place.
@@ -98,6 +99,8 @@ most end-to-end tests, so a change to it runs them all.
 
 ## Sessions
 
+- A cloud session sets itself up before it starts, through `.claude/hooks/session-start.sh`: just,
+  the dependencies and Playwright's Chromium, so the checks run as written.
 - Never start another Claude session. When work would go better in a fresh one, write a brief that
   stands on its own (the task, what to read, the facts it needs) and hand it to the user, who
   starts the session in the padbench project so it is listed with the others.
