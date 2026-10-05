@@ -676,14 +676,15 @@
       grid-area: tiles;
     }
 
-    /* The name at the heading's start, the pad tools at its end, which they keep however narrow
-       the stage: they are small, and the name gives way, its line under it wrapping. */
+    /* The name at the heading's start, the pad tools at its end; where the two do not fit on one
+       line, the tools go under the name, at its start, rather than cut the name short. */
     .head {
       grid-area: head;
       display: flex;
+      flex-wrap: wrap;
       align-items: start;
       justify-content: space-between;
-      gap: 16px;
+      gap: 6px 16px;
       min-inline-size: 0;
     }
 
@@ -1087,6 +1088,18 @@
         background-size: 14px 14px;
         overflow: auto;
         overscroll-behavior: contain;
+      }
+
+      /* The name over its tools, each with the stage's width, so a long name is not cut short
+         beside them. */
+      .head {
+        flex-direction: column;
+        align-items: start;
+        gap: 6px;
+      }
+
+      .head > :global(.pad-name) {
+        align-self: stretch;
       }
 
       .drawing {

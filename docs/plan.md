@@ -2363,15 +2363,16 @@ widths, and with each source; this section is what it settled.
 
 ### Pad tools
 
-The chosen pad's own tools, in a small bar at the end of the stage's heading, beside the pad's name
-and over the drawing they change (see The stage): only as wide as what it holds, never across the
-stage. First, on the website, the pad's source, "Gamepad API | WebHID" as segments, on every pad
-WebHID could read (see WebHID: opt-in, pad by pad); they keep their words at every width, since
-they name the sources the Sources dialog explains. Then Layout, a button with its icon, whose
-tooltip names how the pad is drawn ("Pad · PlayStation"), opens the choices: each layout, and
-under them, for a layout that does not print its own letters, its label sets as a row of
-segments. A pad drawn as itself, a DualSense, a DualShock 4, a Switch Pro Controller or one of the
-three Xbox pads (see Controller drawings), has no Layout, since its drawing is the pad.
+The chosen pad's own tools, in a small bar at the end of the stage's heading, beside the pad's name,
+or under it where the two do not fit on one line, as on a phone, and over the drawing they change
+(see The stage): only as wide as what it holds, never across the stage. First, on the website, the
+pad's source, "Gamepad API | WebHID" as segments, on every pad WebHID could read (see WebHID:
+opt-in, pad by pad); they keep their words at every width, since they name the sources the Sources
+dialog explains. Then Layout, a button with its icon, whose tooltip names how the pad is drawn ("Pad
+· PlayStation"), opens the choices: each layout, and under them, for a layout that does not print
+its own letters, its label sets as a row of segments. A pad drawn as itself, a DualSense, a
+DualShock 4, a Switch Pro Controller or one of the three Xbox pads (see Controller drawings), has no
+Layout, since its drawing is the pad.
 
 Then Tests, a button with its icon, which opens the tests the pad can take, each of which opens in
 a dialog of its own: Fighting-game motions (see The motion test), on a controller with a d-pad or
@@ -2449,9 +2450,10 @@ screen readers, so the bar stays small beside the pad's name.
   shows on its drawing with its battery, and in What it is with its ids and "Which pad is this?".
   The name opens the pad's Controller tab, at what the pad is, and takes focus when the control a
   keyboard user was on goes away, as a pad's switch to its other reading does. Its tools (see Pad
-  tools) are at the heading's end at every width: they are small, and the name gives way to them,
-  its line under it wrapping. In All, each drawing has a heading of its own, its number and its
-  name, which chooses that pad and brings the details panel back, and the stage has none.
+  tools) are at the heading's end where the two fit on one line, and under the name, at its start,
+  where they do not, as always on a phone, so a long name is not cut short beside them. In All, each
+  drawing has a heading of its own, its number and its name, which chooses that pad and brings the
+  details panel back, and the stage has none.
 - **The drawing** (see Controller drawings), as large as the stage allows, with a **stick
   circle** for each stick of a pad with sticks: on each side of the drawing, or in a row under it,
   each centred under its half with its readouts beside it and the drawing standing on the row,
