@@ -71,6 +71,11 @@
       color-mix(in oklab, var(--light-ground), var(--light-ink) 24%),
       color-mix(in oklab, var(--dark-ground), var(--dark-ink) 16%)
     );
+    /* Fainter still, for a rule that only sets one part of a page apart from the next. */
+    --border-faint: light-dark(
+      color-mix(in oklab, var(--light-ground), var(--light-ink) 13%),
+      color-mix(in oklab, var(--dark-ground), var(--dark-ink) 10%)
+    );
     --text: light-dark(var(--light-ink), var(--dark-ink));
     --text-muted: light-dark(
       color-mix(in oklab, var(--light-ink), var(--light-ground) 20%),

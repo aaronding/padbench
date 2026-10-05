@@ -2,13 +2,19 @@
   The phone layout's tabs, along the bottom (docs/plan.md, Layout): the Overview, which is the
   drawing, its stick circles and the tiles, then each of the details panel's tabs, which All
   leaves out, since it shows no details; and More, since a phone has no bottom bar, with the mode,
-  the language, Open recording, Feedback, About and Privacy.
+  the language, Open recording, Help, Feedback, About and Privacy. Help opens Help's pages as in
+  the status bar: in a new tab on the website, and in the window in the app.
 -->
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
+  import { goto } from '$app/navigation';
+  import { resolve } from '$app/paths';
+  import type { Pathname } from '$app/types';
   import { getControllers } from '$lib/input/controllers.svelte';
   import { getRecorded } from '$lib/input/recorded.svelte';
   import { m } from '$lib/paraglide/messages.js';
+  import { localizeHref } from '$lib/paraglide/runtime';
   import { openDialog } from '../dialogs/dialogs';
   import Icon from '../Icon.svelte';
   import LanguagePicker from '../LanguagePicker.svelte';
@@ -18,11 +24,16 @@
   import Menu from './Menu.svelte';
   import { getScreen, type Tab } from './screen-state.svelte';
   import { TAB_ICONS, TAB_NAMES, shownTabs } from './tabs';
+  import { inApp } from './window';
 
   const controllers = getControllers();
   const screen = getScreen();
   const recorded = getRecorded();
   let file: HTMLInputElement;
+
+  /** Inside the app, where Help opens in the window rather than in a new tab. */
+  let app = $state(false);
+  onMount(() => (app = inApp()));
 
   const tabs = $derived(screen.all ? [] : shownTabs(controllers.details));
   /** A device whose main pointer is a finger: More holds Settings, and every row is a finger's
@@ -82,6 +93,18 @@
       <li>
         <button type="button" class:finger={touch.current} onclick={() => (done(), file.click())}
           >{m.open_recording()}</button
+        >
+      </li>
+      <li>
+        <button
+          type="button"
+          class:finger={touch.current}
+          onclick={() => {
+            done();
+            const help = resolve(localizeHref('/help') as Pathname);
+            if (app) void goto(help);
+            else window.open(help, '_blank', 'noopener');
+          }}>{m.help_title()}</button
         >
       </li>
       {#each MORE as [dialog, text] (dialog)}

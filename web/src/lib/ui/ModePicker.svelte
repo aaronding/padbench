@@ -1,7 +1,8 @@
 <!--
   The mode: Auto, which follows the system, Light or Dark, saved for the next visit
   (docs/plan.md, Mode and skins). In the bottom bar and the phone's More it is `compact`, three
-  small icons named for what they choose; otherwise, three labelled segments.
+  small icons named for what they choose; in a top bar, `bar`, three of the top bar's icon buttons,
+  the one chosen pressed; otherwise, three labelled segments.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
@@ -9,7 +10,7 @@
   import { m } from '$lib/paraglide/messages.js';
   import Icon from './Icon.svelte';
 
-  let { compact = false }: { compact?: boolean } = $props();
+  let { compact = false, bar = false }: { compact?: boolean; bar?: boolean } = $props();
 
   const icons = { auto: 'auto', light: 'sun', dark: 'moon' } as const;
 
@@ -32,9 +33,20 @@
   }
 </script>
 
-<div class="segments" class:compact role="group" aria-label={m.mode_label()}>
+<div class:segments={!bar} class:compact class:bar role="group" aria-label={m.mode_label()}>
   {#each MODES as each (each)}
-    {#if compact}
+    {#if bar}
+      <button
+        type="button"
+        class="icon-button"
+        aria-pressed={mode === each}
+        aria-label={names[each]()}
+        title={names[each]()}
+        onclick={() => choose(each)}
+      >
+        <Icon name={icons[each]} />
+      </button>
+    {:else if compact}
       <button
         type="button"
         aria-pressed={mode === each}
@@ -72,6 +84,12 @@
     .compact :global(.icon) {
       inline-size: 14px;
       block-size: 14px;
+    }
+
+    /* In a top bar, the top bar's icon buttons side by side. */
+    .bar {
+      display: inline-flex;
+      gap: 2px;
     }
   }
 </style>

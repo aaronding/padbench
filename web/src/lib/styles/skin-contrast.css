@@ -9,6 +9,7 @@
     --surface-raised: light-dark(var(--white), #0d0d0d);
     --border: light-dark(var(--black), var(--white));
     --border-subtle: light-dark(#333333, #b3b3b3);
+    --border-faint: light-dark(#333333, #b3b3b3);
     --text: light-dark(var(--black), var(--white));
     --text-muted: light-dark(#1a1a1a, #e0e0e0);
     --accent: light-dark(#00594f, #d2c4ff);

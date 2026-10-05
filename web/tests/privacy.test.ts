@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { HELP } from './help-words';
 
 // The privacy test (docs/plan.md, Privacy), against the built site: every request goes to the
 // page's own origin, none is a POST or carries a body, no cookie is set or sent, and no security
@@ -176,6 +177,20 @@ test('nothing goes anywhere but the page itself, and nothing is posted or rememb
   await expect(page.getByRole('dialog', { name: 'About PadBench' })).toBeVisible();
   await openPlaying(page, '/privacy');
   await expect(page.getByRole('dialog', { name: 'Privacy' })).toBeVisible();
+
+  // Help, loaded afresh: its home, the questions, an article and the mode there, then back. Its
+  // words come from its messages, so its articles change without this test.
+  await page.goto('/help');
+  await page.getByRole('link', { name: HELP.help_faq_every }).click();
+  await expect(page.getByRole('heading', { level: 2, name: HELP.help_faq_title })).toBeVisible();
+  const article = page.getByRole('navigation', { name: HELP.help_topics }).getByRole('link').last();
+  const name = (await article.textContent())!.trim();
+  await article.click();
+  await expect(page.getByRole('heading', { level: 2, name, exact: true })).toBeVisible();
+  const helpBar = page.getByRole('banner');
+  for (const mode of ['Dark', 'Auto']) await helpBar.getByRole('button', { name: mode }).click();
+  await page.getByRole('link', { name: HELP.help_open_tester }).click();
+  await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
 
   await Promise.all(reads);
   expect(requests.length).toBeGreaterThan(0);
