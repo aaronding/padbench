@@ -50,6 +50,9 @@ interface FakeEngine {
   writes: Record<string, unknown>[];
   /** The tones the page asked for, in order, each acked ok. */
   tones: Record<string, unknown>[];
+  /** Sends the pad's device line again, under its id, with these caps, as the engine does when
+   * what it can write to the pad changes. */
+  recap(caps: Record<string, unknown>): void;
 }
 
 type Fakes = { fakePad: FakePad; fakeEngine: FakeEngine };
@@ -86,6 +89,19 @@ function xinputDevice(): Record<string, unknown> {
     .filter(Boolean)
     .map((line) => JSON.parse(line))
     .find((message) => message.type === 'device' && message.id === 4);
+}
+
+/** The engine's declarations of Xbox pads with trigger motors, from the samples: an Xbox Wireless
+ * Controller through XInput, before the engine has found the interface its trigger motors are
+ * written through and after, and an Xbox One pad over Bluetooth. */
+function xboxDevices(): Record<'waiting' | 'bluetooth' | 'found', Record<string, unknown>> {
+  const sample = new URL('../../shared/protocol/messages/trigger-rumble.jsonl', import.meta.url);
+  const [waiting, bluetooth, found] = readFileSync(sample, 'utf8')
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => JSON.parse(line))
+    .filter((message) => message.type === 'device');
+  return { waiting, bluetooth, found };
 }
 
 /** The engine's declaration of a DualSense read through its HID reader, from the samples. */
@@ -280,6 +296,10 @@ async function fakeEngine(page: Page, declaration = xinputDevice()): Promise<voi
       refuseRumbles: false,
       writes,
       tones,
+      recap(caps) {
+        Object.assign(device, { caps });
+        send({ ...device, t: engineNow(), n: changes, stream });
+      },
       press(down) {
         send({ type: 'batch', id: 1, n: changes++, b: [[engineNow(), 0, down ? 1 : 0]], a: [] });
       },
@@ -1359,6 +1379,97 @@ test('a DualSense the engine plays no frequencies on says why: Quadraphonic over
   await expect(bluetooth.locator('#stage [data-motor-hint]')).toHaveText(
     "Frequencies need the pad's cable: over Bluetooth, it plays strengths alone."
   );
+});
+
+test("Xbox's stage plays each grip's motor and each trigger's through the engine, once it finds them", async ({
+  page,
+  context
+}) => {
+  const { waiting, bluetooth, found } = xboxDevices();
+  const vibrate = (on: Page) =>
+    on.locator('#stage .pad-tools').getByRole('button', { name: 'Vibrate', exact: true });
+  const rumbles = (on: Page) => on.evaluate(() => (window as unknown as Fakes).fakeEngine.rumbles);
+  // An Xbox Wireless Controller beside another, whose trigger motors the engine has not found yet.
+  await fakeEngine(page, waiting);
+  await page.goto('/');
+  await expect(status(page)).toHaveAttribute('data-engine', 'live');
+  // Xbox's stage has no light panel, and Vibrate opens its motor test in the circles' place: a
+  // card under each side, with the grip's motor and the trigger's, named by the pad's label.
+  await expect(
+    page.locator('#stage .pad-tools').getByRole('button', { name: 'Light' })
+  ).toHaveCount(0);
+  await vibrate(page).click();
+  await expect(vibrate(page)).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#stage [data-stick-circle]')).toHaveCount(0);
+  const left = page.locator('[data-motor-card="left"]');
+  const right = page.locator('[data-motor-card="right"]');
+  const grip = left.locator('[data-motor-part="grip"]');
+  const trigger = left.locator('[data-motor-part="trigger"]');
+  await expect(grip.getByRole('heading')).toHaveText('Grip');
+  await expect(trigger.getByRole('heading')).toHaveText('LT');
+  await expect(right.locator('[data-motor-part="trigger"]').getByRole('heading')).toHaveText('RT');
+  // Until the engine finds them, the trigger motors wait for a press, and the grips play.
+  await expect(trigger.locator('[data-no-triggers]')).toHaveText(
+    "The app has not found these trigger motors yet: press any of this pad's buttons, so it can tell this pad from another Xbox pad."
+  );
+  await expect(trigger.locator('[data-play]')).toHaveCount(0);
+  await grip.locator('[data-play]').click();
+  await expect
+    .poll(async () => (await rumbles(page))[0])
+    .toEqual({
+      type: 'rumble',
+      req: expect.any(Number),
+      id: 1,
+      strong: 32768,
+      weak: 0,
+      durationUs: 1_000_000
+    });
+
+  // Found, its caps change under the same id, and the trigger's motor plays alone, the grips
+  // resting, its motor drawn on its trigger.
+  await page.evaluate(
+    (caps) => (window as unknown as Fakes).fakeEngine.recap(caps),
+    found.caps as Record<string, unknown>
+  );
+  await trigger.locator('[data-play]').click();
+  await expect(trigger.locator('[data-play]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(grip.locator('[data-play]')).toHaveAttribute('aria-pressed', 'false');
+  await expect
+    .poll(async () => (await rumbles(page)).at(-1))
+    .toMatchObject({
+      strong: 0,
+      weak: 0,
+      leftTrigger: 32768,
+      rightTrigger: 0,
+      durationUs: 1_000_000
+    });
+  await expect(page.locator('#stage .pad-drawing')).toHaveAttribute('data-motors', 'left-trigger');
+  await expect(page.locator('#stage [data-motor="left-trigger"]')).toBeVisible();
+  // Played again, every motor stops at once, the triggers' among them.
+  await trigger.locator('[data-play]').click();
+  await expect.poll(async () => (await rumbles(page)).at(-1)).toMatchObject({ strong: 0, weak: 0 });
+  expect((await rumbles(page)).at(-1)).not.toHaveProperty('leftTrigger');
+  await expect(page.locator('#stage .pad-drawing')).not.toHaveAttribute('data-motors');
+
+  // The right trigger's sweep climbs until a press of the pad, and keeps where it was felt.
+  const sweep = right.locator('[data-motor-part="trigger"]');
+  await sweep.locator('[data-sweep]').click();
+  await expect(sweep.locator('[data-motor-test="sweep"]')).toContainText('Rising through');
+  await expect.poll(async () => (await rumbles(page)).at(-1)).toMatchObject({ leftTrigger: 0 });
+  await page.evaluate(() => (window as unknown as Fakes).fakeEngine.press(true));
+  await expect(sweep.locator('[data-answer="sweep"]')).toHaveText(/^First felt at \d+%$/);
+
+  // Over Bluetooth, Windows leaves the trigger motors still, so they say why, and the grips play.
+  const remote = await context.newPage();
+  await fakeEngine(remote, bluetooth);
+  await remote.goto('/');
+  await expect(status(remote)).toHaveAttribute('data-engine', 'live');
+  await vibrate(remote).click();
+  const far = remote.locator('[data-motor-card="right"]');
+  await expect(far.locator('[data-no-triggers="bluetooth"]')).toHaveText(
+    'Over Bluetooth, Windows leaves the trigger motors still: connect the pad by its cable to feel them.'
+  );
+  await expect(far.locator('[data-motor-part="grip"] [data-play]')).toBeVisible();
 });
 
 test('Light and Triggers on a DualSense the engine cannot set yet say so, the triggers once across the row', async ({

@@ -182,6 +182,10 @@ export interface Capabilities {
   /** Whether the source reads what the pad's player lights show, as a Switch Pro Controller says
    * when asked. Absent means `none`, as from an engine older than protocol 0.9. */
   playerLights?: ExtraSupport;
+  /** Whether the source can rumble the pad's trigger motors, as an Xbox One or Series pad has
+   * beside its grips' (see Xbox's stage in docs/plan.md): `write` or `none`. Absent means `none`,
+   * as from an engine older than protocol 0.10. */
+  triggerRumble?: WriteSupport;
 }
 
 /**
@@ -677,7 +681,7 @@ export interface InputSource {
 // engine ship together in the app, so this costs nothing there.
 
 /** The protocol this UI speaks, as `major.minor`. */
-export const PROTOCOL = '0.9';
+export const PROTOCOL = '0.10';
 export const PROTOCOL_PATTERN = /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/;
 
 /**
@@ -985,12 +989,15 @@ export const RUMBLE_MAX_US = 5_000_000;
 /**
  * Rumbles a device: `strong` is the low-frequency motor and `weak` the high-frequency one, as the
  * Gamepad API names them (XInput's left and right), each an integer from 0 to 65535, for
- * `durationUs`, from 1 to RUMBLE_MAX_US. A later rumble replaces the one going on, and 0 and 0
- * stop it at once; the engine stops the motors itself when the time is up, and before it exits.
- * Acked `ok` once the motors are set. A device the engine does not have is rejected with
- * `invalid_command`, and so, after a `log` line saying why, is one whose `caps.rumble` is not
- * `write` or `after_switch`, or one the engine could not write to. A pad whose `caps.rumble` is
- * `after_switch` is switched to its full report by the rumble, and declared again.
+ * `durationUs`, from 1 to RUMBLE_MAX_US; and on a pad with trigger motors, an Xbox One or Series
+ * pad's, those too, `leftTrigger` and `rightTrigger` the same way, each absent as 0. A later rumble
+ * replaces the one going on, and all at 0 stop it at once; the engine stops the motors itself when
+ * the time is up, and before it exits. Acked `ok` once the motors are set. A device the engine
+ * does not have is rejected with `invalid_command`, and so, after a `log` line saying why, is one
+ * whose `caps.rumble` is not `write` or `after_switch`, one whose `caps.triggerRumble` is not
+ * `write` asked for its trigger motors, even at 0, or one the engine could not write to. A pad
+ * whose `caps.rumble` is `after_switch` is switched to its full report by the rumble, and declared
+ * again.
  */
 export interface RumbleCommand {
   type: 'rumble';
@@ -999,6 +1006,8 @@ export interface RumbleCommand {
   id: number;
   strong: number;
   weak: number;
+  leftTrigger?: number;
+  rightTrigger?: number;
   durationUs: number;
 }
 

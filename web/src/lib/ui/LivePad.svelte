@@ -22,7 +22,7 @@
   import { PADDLES, type Layout } from './pad/layouts';
   import PadDrawing from './pad/PadDrawing.svelte';
   import type { Skin } from './pad/skins';
-  import type { Motor } from './vibrate';
+  import type { Motor, TriggerMotor } from './vibrate';
 
   let {
     controller,
@@ -50,8 +50,9 @@
     /** Whether the light test is counting the player lights, which it then shows magnified. */
     lens?: boolean;
     /** The motors the vibration test is playing, or `still` between its steps, which the drawing
-     * shows in its grips while it plays. */
-    motors?: Motor | 'still';
+     * shows in its grips while it plays; or the motor test's, an Xbox pad's trigger motors
+     * among them. */
+    motors?: Motor | TriggerMotor | 'still';
   } = $props();
 
   let root: HTMLDivElement;

@@ -3,3 +3,6 @@
 {"type":"rumble","req":22,"id":3,"strong":65535,"weak":0,"durationUs":5000000}
 {"type":"rumble","req":23,"id":3,"strong":0,"weak":65535,"durationUs":1}
 {"durationUs":250000,"weak":13107,"strong":26214,"id":3,"req":24,"type":"rumble"}
+{"type":"rumble","req":25,"id":3,"strong":0,"weak":0,"leftTrigger":32768,"durationUs":1000000}
+{"type":"rumble","req":26,"id":3,"strong":13107,"weak":0,"leftTrigger":0,"rightTrigger":65535,"durationUs":500000}
+{"type":"rumble","req":27,"id":3,"strong":0,"weak":0,"leftTrigger":0,"rightTrigger":0,"durationUs":1}

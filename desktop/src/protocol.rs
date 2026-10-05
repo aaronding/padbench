@@ -30,12 +30,27 @@ pub enum PageCommand {
         keys: KeyMap,
     },
     /// A device's two motors for a while: `strong` the low-frequency one, `weak` the
-    /// high-frequency one, both 0 to stop.
+    /// high-frequency one, all 0 to stop; and on a pad with trigger motors, its triggers' too,
+    /// each absent as 0.
     Rumble {
         req: u32,
         id: u64,
         strong: u16,
         weak: u16,
+        #[serde(
+            rename = "leftTrigger",
+            default,
+            deserialize_with = "present",
+            skip_serializing_if = "Option::is_none"
+        )]
+        left_trigger: Option<u16>,
+        #[serde(
+            rename = "rightTrigger",
+            default,
+            deserialize_with = "present",
+            skip_serializing_if = "Option::is_none"
+        )]
+        right_trigger: Option<u16>,
         #[serde(rename = "durationUs")]
         duration_us: DurationUs,
     },
@@ -728,6 +743,8 @@ mod tests {
                 id: 3,
                 strong: 65535,
                 weak: 0,
+                left_trigger: None,
+                right_trigger: None,
                 duration_us: DurationUs(MAX_RUMBLE_US),
             })
         );
@@ -738,6 +755,8 @@ mod tests {
                 id: 3,
                 strong: 0,
                 weak: 65535,
+                left_trigger: None,
+                right_trigger: None,
                 duration_us: DurationUs(1),
             })
         );
@@ -759,6 +778,61 @@ mod tests {
                 rumble(&strong, &weak, &duration),
                 Err(HostError::InvalidCommand),
                 "{strong} {weak} {duration}"
+            );
+        }
+    }
+
+    #[test]
+    fn reads_a_rumbles_trigger_motors_only_within_their_bounds() {
+        use serde_json::json;
+
+        let rumble = |left: Option<Value>, right: Option<Value>| {
+            let mut command = json!({
+                "type": "rumble",
+                "req": 1,
+                "id": 3,
+                "strong": 0,
+                "weak": 0,
+                "durationUs": 1,
+            });
+            if let Some(left) = left {
+                command["leftTrigger"] = left;
+            }
+            if let Some(right) = right {
+                command["rightTrigger"] = right;
+            }
+            parse_page_command(command)
+        };
+        let read = |left: Option<u16>, right: Option<u16>| {
+            Ok(PageCommand::Rumble {
+                req: 1,
+                id: 3,
+                strong: 0,
+                weak: 0,
+                left_trigger: left,
+                right_trigger: right,
+                duration_us: DurationUs(1),
+            })
+        };
+        assert_eq!(rumble(Some(json!(65535)), None), read(Some(65535), None));
+        assert_eq!(rumble(None, Some(json!(0))), read(None, Some(0)));
+        assert_eq!(
+            rumble(Some(json!(1)), Some(json!(2))),
+            read(Some(1), Some(2))
+        );
+        let refused = [
+            (Some(json!(65536)), None),
+            (None, Some(json!(-1))),
+            (Some(json!(0.5)), None),
+            (Some(json!("1")), None),
+            (Some(Value::Null), None),
+            (None, Some(Value::Null)),
+        ];
+        for (left, right) in refused {
+            assert_eq!(
+                rumble(left.clone(), right.clone()),
+                Err(HostError::InvalidCommand),
+                "{left:?} {right:?}"
             );
         }
     }

@@ -18,11 +18,32 @@ namespace Engine.Windows;
 /// A pad is rumbled through its slot, with XInputSetState from the same DLL it is read through,
 /// on the session's thread: XInput's left motor is the strong, low-frequency one, and its right
 /// the weak, high-frequency one.
+///
+/// An Xbox One or Series pad on a cable or the adapter has its four motors, the triggers' among
+/// them, set through the HID interface Windows gives it instead (see <see cref="TriggerInterface"/>),
+/// once the backend knows which slot's that is. Every such interface has the same ids, so the
+/// backend pairs them (see <see cref="PressPairing{TSlot, TInterface}"/>): with no press where one
+/// slot and one interface are left unpaired, and by a press seen through both where there are more.
+/// Until then, and over Bluetooth, the pad's device line says its trigger motors cannot rumble, and
+/// its grips go through XInputSetState; once paired, its caps change under the same id. The
+/// interfaces are looked for as such a pad connects, and every two seconds while one is unpaired.
+/// Should Windows refuse the report, the pad's grips go back to XInputSetState, and its trigger
+/// motors to none. See docs/plan.md, The trigger motors.
 /// </summary>
 public sealed class XInputBackend : IInputBackend, IPadOutputs
 {
     private const int SlotCount = 4;
     private const long EmptySlotRecheckUs = 2_000_000;
+
+    /// <summary>How often the HID interfaces are looked for while an Xbox pad waits for its
+    /// own, and how often what its presses pair is settled.</summary>
+    private const long ScanIntervalUs = 2_000_000;
+    private const long SettleIntervalUs = 16_000;
+
+    /// <summary>The buttons the HID interface reports as buttons too, which a press pairs by: A,
+    /// B, X and Y, the bumpers, View and Menu, and the sticks' clicks, but not the d-pad, a hat
+    /// there, nor the guide button.</summary>
+    private const ushort PairingBits = 0xF3F0;
 
     /// <summary>
     /// A packet number that jumps further than this is a reconnect, where the counter restarts
@@ -37,6 +58,14 @@ public sealed class XInputBackend : IInputBackend, IPadOutputs
 
     private readonly IEngineClock _clock;
     private readonly Slot[] _slots;
+
+    // The interfaces Xbox pads' motors are written through, found and open, which slot's each is,
+    // and the interfaces looked at and passed over, so each scan does not open them again.
+    private readonly Dictionary<string, TriggerInterface> _interfaces = new(StringComparer.OrdinalIgnoreCase);
+    private readonly PressPairing<Slot, TriggerInterface> _pairing = new();
+    private readonly HashSet<string> _passed = new(StringComparer.OrdinalIgnoreCase);
+    private long _scanAt;
+    private long _settleAt;
 
     // Reused on every poll, so reading a pad allocates nothing; the session copies what it keeps.
     private readonly ButtonChange[] _changes = new ButtonChange[XInputLayout.MaxButtons];
@@ -136,6 +165,7 @@ public sealed class XInputBackend : IInputBackend, IPadOutputs
                 {
                     sink.RemoveDevice(slot.Id, t);
                     slot.Id = 0;
+                    Disconnect(slot);
                 }
 
                 continue;
@@ -150,6 +180,11 @@ public sealed class XInputBackend : IInputBackend, IPadOutputs
                 Read(sink, slot, state, t);
             }
         }
+
+        if (_interfaces.Count > 0 || _pairing.Waiting)
+        {
+            KeepInterfaces(sink);
+        }
     }
 
     /// <summary>The slot the pad with this id is in.</summary>
@@ -157,6 +192,14 @@ public sealed class XInputBackend : IInputBackend, IPadOutputs
 
     public void Dispose()
     {
+        // The interfaces' writers first write the last report each was handed, such as the
+        // motors' stop as the engine exits.
+        foreach (TriggerInterface found in _interfaces.Values)
+        {
+            found.Dispose();
+        }
+
+        _interfaces.Clear();
         _timer?.Dispose();
         _timer = null;
     }
@@ -221,6 +264,27 @@ public sealed class XInputBackend : IInputBackend, IPadOutputs
     private void Connect(IBackendSink sink, uint index, Slot slot, XInputNative.State state, long t)
     {
         (ushort? vendor, ushort? product) = Identify(index);
+        slot.Vendor = vendor;
+        slot.Product = product;
+        slot.Interface = null;
+        slot.XInputRumbling = false;
+
+        // A pad whose trigger motors the backend can reach is paired with its interface, at once
+        // where it is the only one waiting.
+        slot.Triggers = XboxTriggers.HasTriggerMotors(vendor, product) && !XboxTriggers.OverBluetooth(vendor, product);
+        if (slot.Triggers)
+        {
+            _pairing.AddSlot(slot);
+            Scan(sink);
+            Pair(sink, t);
+            if (slot.Interface is null)
+            {
+                sink.Log(
+                    LogLevel.Info,
+                    $"The Xbox pad in XInput slot {index + 1} has trigger motors, which rumble once the engine finds the HID interface Windows gives it: by itself where the pad is the only one waiting, or by a press of one of its buttons.");
+            }
+        }
+
         ReadOnlySpan<ushort> bits = XInputLayout.Bits(ReadsGuide);
         int held = 0;
         for (int button = 0; button < bits.Length; button++)
@@ -234,11 +298,173 @@ public sealed class XInputBackend : IInputBackend, IPadOutputs
         FillAxes(state.Gamepad);
         slot.Packet = state.PacketNumber;
         slot.Buttons = state.Gamepad.Buttons;
-        slot.Id = sink.AddDevice(
-            XInputLayout.Describe(vendor, product, ReadsGuide, _timer!.IntervalUs),
-            t,
-            _held.AsSpan(0, held),
-            _axes);
+        slot.Id = sink.AddDevice(Describe(slot), t, _held.AsSpan(0, held), _axes);
+    }
+
+    /// <summary>A pad's slot is empty: its pairing goes, and its interface is left to pair
+    /// again.</summary>
+    private void Disconnect(Slot slot)
+    {
+        if (slot.Triggers)
+        {
+            _pairing.RemoveSlot(slot);
+        }
+
+        slot.Triggers = false;
+        slot.Interface = null;
+    }
+
+    /// <summary>How the pad in <paramref name="slot"/> is declared, its trigger motors writable
+    /// once its interface is found.</summary>
+    private DeviceDescription Describe(Slot slot) => XInputLayout.Describe(
+        slot.Vendor,
+        slot.Product,
+        ReadsGuide,
+        _timer!.IntervalUs,
+        slot.Interface is null ? WriteSupport.None : WriteSupport.Write);
+
+    /// <summary>
+    /// Keeps the interfaces up to date: hands the pairing the presses read through each, lets go
+    /// of those gone or refused, looks for more every two seconds while a pad waits for its own,
+    /// and settles what the presses pair.
+    /// </summary>
+    private void KeepInterfaces(IBackendSink sink)
+    {
+        long now = _clock.Now;
+        List<TriggerInterface>? dropped = null;
+        foreach (TriggerInterface found in _interfaces.Values)
+        {
+            while (found.Presses.TryDequeue(out long pressed))
+            {
+                _pairing.InterfacePressed(found, pressed);
+            }
+
+            if (found.Gone || found.Refused)
+            {
+                (dropped ??= []).Add(found);
+            }
+        }
+
+        if (dropped is not null)
+        {
+            foreach (TriggerInterface found in dropped)
+            {
+                Drop(sink, found, now);
+            }
+        }
+
+        if (_pairing.Waiting && now >= _scanAt)
+        {
+            Scan(sink);
+        }
+
+        if (_pairing.Waiting && now >= _settleAt)
+        {
+            _settleAt = now + SettleIntervalUs;
+            Pair(sink, now);
+        }
+    }
+
+    /// <summary>Looks among the HID interfaces of XInput's pads, which the HID reader passes over,
+    /// for those Xbox pads' motors are written through, and lets go of those no longer
+    /// listed.</summary>
+    private void Scan(IBackendSink sink)
+    {
+        _scanAt = _clock.Now + ScanIntervalUs;
+        var present = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach ((string path, _) in HidBackend.InterfacePaths())
+        {
+            if (!path.Contains("IG_", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            present.Add(path);
+            if (_interfaces.ContainsKey(path) || _passed.Contains(path))
+            {
+                continue;
+            }
+
+            TriggerInterface? found = TriggerInterface.Open(path, _clock, out bool declined);
+            if (found is null)
+            {
+                _passed.Add(path);
+                if (declined)
+                {
+                    sink.Log(LogLevel.Warn, "Windows gives an Xbox pad's HID interface no report the engine knows for its trigger motors, so they cannot rumble.");
+                }
+
+                continue;
+            }
+
+            _interfaces.Add(path, found);
+            _pairing.AddInterface(found);
+        }
+
+        foreach (TriggerInterface found in _interfaces.Values.Where(found => !present.Contains(found.Path)).ToArray())
+        {
+            Drop(sink, found, _clock.Now);
+        }
+
+        // An interface that went away may come back under the same path, and is looked at afresh.
+        _passed.IntersectWith(present);
+    }
+
+    /// <summary>Settles what can be settled, and declares the trigger motors of each pad paired
+    /// now.</summary>
+    private void Pair(IBackendSink sink, long t)
+    {
+        foreach (Slot slot in _pairing.Settle(t))
+        {
+            if (!_pairing.TryGet(slot, out TriggerInterface found))
+            {
+                continue;
+            }
+
+            slot.Interface = found;
+            if (slot.Id != 0)
+            {
+                sink.ChangeCaps(slot.Id, t, Describe(slot).Caps);
+            }
+
+            sink.Log(LogLevel.Info, $"Rumbling the Xbox pad in XInput slot {slot.Index + 1} through its HID interface, its trigger motors with its grips.");
+        }
+    }
+
+    /// <summary>Lets go of an interface gone, or refused, which is not opened again while it is
+    /// there; the pad paired with it, while still in its slot, rumbles through XInput again, and
+    /// its trigger motors no more.</summary>
+    private void Drop(IBackendSink sink, TriggerInterface found, long t)
+    {
+        bool refused = !found.Gone && found.Refused;
+        _interfaces.Remove(found.Path);
+        _pairing.RemoveInterface(found);
+        found.Dispose();
+        foreach (Slot slot in _slots)
+        {
+            if (slot.Interface != found)
+            {
+                continue;
+            }
+
+            slot.Interface = null;
+            if (slot.Id == 0)
+            {
+                continue;
+            }
+
+            if (refused)
+            {
+                _passed.Add(found.Path);
+            }
+
+            sink.ChangeCaps(slot.Id, t, Describe(slot).Caps);
+            sink.Log(
+                refused ? LogLevel.Warn : LogLevel.Info,
+                refused
+                    ? $"Windows refused the report that sets the motors of the Xbox pad in XInput slot {slot.Index + 1}, so its grips rumble through XInput, and its trigger motors not at all."
+                    : $"The HID interface of the Xbox pad in XInput slot {slot.Index + 1} went, so its trigger motors cannot rumble until it is found again.");
+        }
     }
 
     private void Read(IBackendSink sink, Slot slot, XInputNative.State state, long t)
@@ -258,6 +484,12 @@ public sealed class XInputBackend : IInputBackend, IPadOutputs
             {
                 _changes[changes++] = new ButtonChange(button, (state.Gamepad.Buttons & bit) != 0);
             }
+        }
+
+        // A press on a pad waiting for its interface may pair it.
+        if (slot.Triggers && slot.Interface is null && (flipped & state.Gamepad.Buttons & PairingBits) != 0)
+        {
+            _pairing.SlotPressed(slot, t);
         }
 
         FillAxes(state.Gamepad);
@@ -300,14 +532,59 @@ public sealed class XInputBackend : IInputBackend, IPadOutputs
         public ushort Buttons;
         public long RecheckAt;
 
-        public bool TrySetMotors(ushort strong, ushort weak, [NotNullWhen(false)] out string? failure)
+        /// <summary>The pad's ids, as ordinal 108 gave them; whether it has trigger motors the
+        /// backend can reach, an Xbox One or Series pad's not over Bluetooth; and the interface
+        /// they are written through, once paired.</summary>
+        public ushort? Vendor;
+        public ushort? Product;
+        public bool Triggers;
+        public TriggerInterface? Interface;
+
+        /// <summary>Whether XInputSetState last set the grips going, which the interface's report
+        /// would fight, so it stops them before the first.</summary>
+        public bool XInputRumbling;
+
+        public uint Index => index;
+
+        public bool TrySetMotors(ushort strong, ushort weak, [NotNullWhen(false)] out string? failure) =>
+            TrySetRumble(strong, weak, 0, 0, out failure);
+
+        /// <summary>Sets all four motors through the pad's interface, once paired; until then the
+        /// grips alone, through XInputSetState.</summary>
+        public bool TrySetRumble(ushort strong, ushort weak, ushort leftTrigger, ushort rightTrigger, [NotNullWhen(false)] out string? failure)
+        {
+            if (Interface is { } paired)
+            {
+                if (XInputRumbling && SetState(0, 0) == XInputNative.ErrorSuccess)
+                {
+                    XInputRumbling = false;
+                }
+
+                return paired.TrySend(strong, weak, leftTrigger, rightTrigger, out failure);
+            }
+
+            if (leftTrigger != 0 || rightTrigger != 0)
+            {
+                failure = "the engine has not found the HID interface this pad's trigger motors are written through";
+                return false;
+            }
+
+            uint result = SetState(strong, weak);
+            failure = result == XInputNative.ErrorSuccess ? null : $"XInputSetState failed with error {result}";
+            if (failure is null)
+            {
+                XInputRumbling = strong != 0 || weak != 0;
+            }
+
+            return failure is null;
+        }
+
+        private uint SetState(ushort strong, ushort weak)
         {
             var vibration = new XInputNative.Vibration { LeftMotorSpeed = strong, RightMotorSpeed = weak };
-            uint result = backend._library == Library.XInput14
+            return backend._library == Library.XInput14
                 ? XInputNative.X14.SetState(index, vibration)
                 : XInputNative.X910.SetState(index, vibration);
-            failure = result == XInputNative.ErrorSuccess ? null : $"XInputSetState failed with error {result}";
-            return failure is null;
         }
     }
 }

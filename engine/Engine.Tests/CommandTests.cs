@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.Json.Nodes;
 using Engine.Core;
@@ -93,19 +94,22 @@ public sealed class CommandTests
     }
 
     /// <summary>The rumble samples read as the commands they are, each field's extremes among
-    /// them.</summary>
+    /// them, the trigger motors' each absent where a line leaves them out.</summary>
     [TestMethod]
     public void ReadsRumbles()
     {
         IEnumerable<RumbleCommand> rumbles = Read(File.ReadAllBytes(Samples.PathOf("commands/rumble.jsonl")))
             .Select(line => Json.As<RumbleCommand>(Json.As<AcceptedCommand>(CommandParser.Parse(line)).Command));
         Expect.Strings(
-            rumbles.Select(rumble => $"{rumble.Req} {rumble.Id} {rumble.Strong} {rumble.Weak} {rumble.DurationUs}"),
-            "20 3 52428 52428 500000",
-            "21 3 0 0 1",
-            "22 3 65535 0 5000000",
-            "23 3 0 65535 1",
-            "24 3 26214 13107 250000");
+            rumbles.Select(rumble => $"{rumble.Req} {rumble.Id} {rumble.Strong} {rumble.Weak} {rumble.LeftTrigger?.ToString(CultureInfo.InvariantCulture) ?? "-"} {rumble.RightTrigger?.ToString(CultureInfo.InvariantCulture) ?? "-"} {rumble.DurationUs}"),
+            "20 3 52428 52428 - - 500000",
+            "21 3 0 0 - - 1",
+            "22 3 65535 0 - - 5000000",
+            "23 3 0 65535 - - 1",
+            "24 3 26214 13107 - - 250000",
+            "25 3 0 0 32768 - 1000000",
+            "26 3 13107 0 0 65535 500000",
+            "27 3 0 0 0 0 1");
     }
 
     /// <summary>The light and trigger samples read as the commands they are, each light's

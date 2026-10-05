@@ -22,6 +22,10 @@ import type { Screen } from './screen/screen-state.svelte';
 export const MOTORS = ['left', 'right', 'both'] as const;
 export type Motor = (typeof MOTORS)[number];
 
+/** An Xbox pad's trigger motors, as the motor test plays them and the drawing shows them, by
+ * side: one alone, or both. */
+export type TriggerMotor = `${Motor}-trigger`;
+
 /** Each step at 0.8 for half a second, with a quarter of a second between steps. */
 const STRENGTH = 0.8;
 const DURATION_MS = 500;

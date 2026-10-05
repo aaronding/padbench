@@ -50,8 +50,22 @@ public interface IPadOutput
     /// <summary>Sets the motors: <paramref name="strong"/> the low-frequency one,
     /// <paramref name="weak"/> the high-frequency one, each from 0, off, to 65535; on a pad with
     /// actuators, as a Switch Pro Controller has, the left and the right, which also stops a
-    /// tone.</summary>
+    /// tone. On a pad with trigger motors, all at 0 stops those too.</summary>
     bool TrySetMotors(ushort strong, ushort weak, [NotNullWhen(false)] out string? failure);
+
+    /// <summary>Sets the grips' motors as <see cref="TrySetMotors"/> does and, on a pad with trigger
+    /// motors, as an Xbox One or Series pad has, the triggers' too, each from 0 to 65535. A pad with
+    /// none takes only triggers at 0.</summary>
+    bool TrySetRumble(ushort strong, ushort weak, ushort leftTrigger, ushort rightTrigger, [NotNullWhen(false)] out string? failure)
+    {
+        if (leftTrigger != 0 || rightTrigger != 0)
+        {
+            failure = "the engine cannot rumble this pad's trigger motors";
+            return false;
+        }
+
+        return TrySetMotors(strong, weak, out failure);
+    }
 
     /// <summary>Sets the light bar, the player lights, with those that flash, the Home ring, or
     /// several, each where given, until set again.</summary>

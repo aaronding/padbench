@@ -1,0 +1,44 @@
+{
+  "reports": [
+    {
+      "about": "The left trigger's motor alone at half strength, as the motor test plays it.",
+      "strong": 0,
+      "weak": 0,
+      "leftTrigger": 32768,
+      "rightTrigger": 0,
+      "report": "000f32000000ff00eb"
+    },
+    {
+      "about": "The right trigger's motor alone at full strength.",
+      "strong": 0,
+      "weak": 0,
+      "leftTrigger": 0,
+      "rightTrigger": 65535,
+      "report": "000f00640000ff00eb"
+    },
+    {
+      "about": "The strong grip motor at a fifth, beside both triggers at a twentieth: 13107 and 3277, in hundredths 20 and 5.",
+      "strong": 13107,
+      "weak": 0,
+      "leftTrigger": 3277,
+      "rightTrigger": 3277,
+      "report": "000f05051400ff00eb"
+    },
+    {
+      "about": "The weak grip motor alone at nineteen twentieths: 62258, in hundredths 95.",
+      "strong": 0,
+      "weak": 62258,
+      "leftTrigger": 0,
+      "rightTrigger": 0,
+      "report": "000f0000005fff00eb"
+    },
+    {
+      "about": "All four stopped, as a rumble's end writes it.",
+      "strong": 0,
+      "weak": 0,
+      "leftTrigger": 0,
+      "rightTrigger": 0,
+      "report": "000f00000000ff00eb"
+    }
+  ]
+}

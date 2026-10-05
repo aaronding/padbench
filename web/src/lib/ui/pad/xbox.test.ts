@@ -3,7 +3,7 @@ import { NONE, type Model } from '$lib/model/models';
 import { along, bottomAt, extent, inside, PER_MM, topAt, type Point } from './geometry';
 import { mirror, triggerFill, whole } from './shapes';
 import { DRAWINGS, skinOf } from './skins';
-import { XBOX_PADS, XBOX_SKINS, type XboxPad } from './xbox';
+import { TRIGGER_MOTOR, XBOX_PADS, XBOX_SKINS, type XboxPad } from './xbox';
 
 /** A part as a line with a radius round it: a round button is a point, and a pill the line along
  * its middle, between the centres of its rounded ends. */
@@ -186,6 +186,30 @@ for (const skin of XBOX_SKINS) {
       const xs = trigger.map(([x]) => x);
       for (let x = Math.min(...xs) + 1; x < Math.max(...xs); x += 2) {
         expect(bottomAt(trigger, x), `${x}`).toBeGreaterThan(topAt(shoulder, x));
+      }
+    });
+
+    it('shows the trigger motor on the trigger, above its bumper and clear of its label', () => {
+      // The right one as Motors.svelte draws it, mirrored so its can is towards the trigger's outer
+      // edge: the can, shaft and weight, from 22 units before its centre to 18.5 after it and 10
+      // above and below, scaled and turned as TRIGGER_MOTOR says, with a unit of room round it.
+      const [shoulder, trigger] = [along(pad.shoulder.outline), along(pad.trigger.outline)];
+      const [x, y] = pad.triggerMotor;
+      const { scale, tilt } = TRIGGER_MOTOR;
+      const [cos, sin] = [Math.cos((tilt * Math.PI) / 180), Math.sin((tilt * Math.PI) / 180)];
+      const [lx, ly] = pad.trigger.label;
+      const room = 1 / scale;
+      for (let u = -22 - room; u <= 18.5 + room; u += 0.5) {
+        for (let v = -10 - room; v <= 10 + room; v += 0.5) {
+          const at: Point = [
+            x - u * scale * cos - v * scale * sin,
+            y - u * scale * sin + v * scale * cos
+          ];
+          expect(inside(at, trigger), `${at}`).toBe(true);
+          expect(inside(at, shoulder), `${at}`).toBe(false);
+          // RT's letters, about 8 either side of its middle and 5 above and below.
+          expect(Math.abs(at[0] - lx) < 9 && Math.abs(at[1] - ly) < 6, `${at}`).toBe(false);
+        }
       }
     });
 

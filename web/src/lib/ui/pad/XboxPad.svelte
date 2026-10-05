@@ -8,7 +8,7 @@
   import { mirror, smooth, whole, type Half } from './shapes';
   import ShouldersBehind from './ShouldersBehind.svelte';
   import Stick from './Stick.svelte';
-  import { XBOX_PADS, type XboxSkin } from './xbox';
+  import { TRIGGER_MOTOR, XBOX_PADS, type XboxSkin } from './xbox';
 
   // An Xbox One controller, an Xbox Wireless Controller of the Series X|S or an Elite Series 2,
   // drawn as itself from its entry in XBOX_PADS: the real pad's outline and parts, drawn in
@@ -17,8 +17,8 @@
   // so only what stands above its top edge shows, each trigger filling from behind its bumper
   // (ShouldersBehind.svelte); an Elite's paddles are behind it too, below its grips. The face's
   // top edge, dipping under the guide button, and the edges of an Elite's rubber grips are lines
-  // with no fill, clipped to the outline. Its motors show in its grips while Vibrate tests them
-  // (Motors.svelte).
+  // with no fill, clipped to the outline. Its motors show in its grips while Vibrate tests them,
+  // and on its triggers while the motor test plays theirs (Motors.svelte).
   let { skin }: { skin: XboxSkin } = $props();
 
   const pad = $derived(XBOX_PADS[skin]);
@@ -26,6 +26,14 @@
   const label = (control: Parameters<typeof labelOf>[1]) => labelOf('xbox', control);
 
   const body = $derived(smooth(whole(pad.outline)));
+
+  /** The right trigger's motor, which shows while the motor test plays it: on the trigger, beside
+   * its label, above the bumper. */
+  const triggerMotor = $derived({
+    x: pad.triggerMotor[0],
+    y: pad.triggerMotor[1],
+    ...TRIGGER_MOTOR
+  });
 
   /** The lines on the face: its top edge's dip as one line across the middle, and an Elite's
    * grips' edges, one on each side. */
@@ -92,7 +100,7 @@
   {/each}
 </g>
 
-<Motors x={pad.motor[0]} y={pad.motor[1]} />
+<Motors x={pad.motor[0]} y={pad.motor[1]} triggers={triggerMotor} />
 
 <!-- The One's round well, under its cross; an Elite's marks round its dish. -->
 {#if pad.dpad.well}

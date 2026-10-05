@@ -105,6 +105,15 @@ and each alone at strengths of the motor test's, a twentieth, three tenths and n
 among them, where a pad takes the top byte of the 16-bit magnitude, as Linux and the engine do, and
 rounding the strength to 255 would write another.
 
+`xbox-output.json` holds the report that sets an Xbox One or Series pad's four motors through the
+HID interface Windows gives the pad on a cable or the adapter, each from the engine's 16-bit
+magnitudes: the id's byte 0, since that interface's descriptor numbers no reports, the on bits
+0x0f, the left and right triggers' and the strong and weak grips' strengths in hundredths, as SDL
+divides them, then the longest duration, no delay and SDL's repeats. It is the report the pad's own
+Bluetooth descriptor declares as 0x03, which SDL writes there. Only the engine writes it: WebHID
+reads a wired pad through that interface in Chrome, but padbench writes nothing to it there; the
+hardware check confirms what Windows does with it.
+
 `trigger-effects.json` holds samples of Sony's trigger effects as Nielk1's TriggerEffectGenerator,
 at its revision 6, built them when run in .NET: each `effect` and its settings, as
 `web/src/lib/model/trigger-effects.ts` names them, and the eleven `bytes` the generator wrote, or

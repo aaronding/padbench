@@ -183,7 +183,7 @@ public sealed class HidPad
     /// Says whether the engine can play tones on the pad's actuators through something beside its
     /// reports, as its reader finds a DualSense's audio over USB, which it looks at again at every
     /// scan (see docs/plan.md, The DualSense's haptics); a pad with a link plays its own. A change
-    /// declares the pad again, under a new id, so its device line says so; before its first
+    /// changes the pad's caps, under the same id, so its device line says so; before its first
     /// readable report, the pad is declared with it then.
     /// </summary>
     public void SetTones(IBackendSink sink, WriteSupport tones, long t)
@@ -197,7 +197,7 @@ public sealed class HidPad
         _tones = tones;
         if (Id != 0 && _format is { } format)
         {
-            Declare(sink, format, t);
+            sink.ChangeCaps(Id, t, Caps(format));
         }
     }
 
@@ -339,6 +339,24 @@ public sealed class HidPad
     /// with no link.</summary>
     private WriteSupport LinkSupport(LinkWrites part) => Link?.Can(part) == true ? WriteSupport.Write : WriteSupport.None;
 
+    /// <summary>What the engine reads of the pad in <paramref name="format"/>, and what it can
+    /// write to it.</summary>
+    private Capabilities Caps(ReportFormat format) => new()
+    {
+        ButtonChanges = new CompleteButtonChanges(),
+        ReportRate = ReportRate.Reports,
+        Touch = Support(format, e => e.Touch),
+        Motion = Support(format, e => e.Motion),
+        Battery = Support(format, e => e.Battery),
+        Rumble = Link is null ? OutputSupport(format, _ => true) : LinkSupport(LinkWrites.Motors),
+        Light = Link is null ? OutputSupport(format, sets => sets.Light) : WriteSupport.None,
+        Players = Link is null ? OutputSupport(format, sets => sets.Players) : LinkSupport(LinkWrites.Players),
+        Triggers = Link is null ? OutputSupport(format, sets => sets.Triggers) : WriteSupport.None,
+        Home = LinkSupport(LinkWrites.Home),
+        Tones = Link is null ? _tones : LinkSupport(LinkWrites.Tones),
+        PlayerLights = _readsLights ? ExtraSupport.Read : ExtraSupport.None,
+    };
+
     /// <summary>Declares the pad with <paramref name="format"/>'s controls, in the state just
     /// read, removing it first if it was declared with another format's.</summary>
     private void Declare(IBackendSink sink, ReportFormat format, long t)
@@ -372,21 +390,7 @@ public sealed class HidPad
                 Battery = extras?.Battery,
                 PlayerLights = lights,
                 Colours = Link?.Colours,
-                Caps = new Capabilities
-                {
-                    ButtonChanges = new CompleteButtonChanges(),
-                    ReportRate = ReportRate.Reports,
-                    Touch = Support(format, e => e.Touch),
-                    Motion = Support(format, e => e.Motion),
-                    Battery = Support(format, e => e.Battery),
-                    Rumble = Link is null ? OutputSupport(format, _ => true) : LinkSupport(LinkWrites.Motors),
-                    Light = Link is null ? OutputSupport(format, sets => sets.Light) : WriteSupport.None,
-                    Players = Link is null ? OutputSupport(format, sets => sets.Players) : LinkSupport(LinkWrites.Players),
-                    Triggers = Link is null ? OutputSupport(format, sets => sets.Triggers) : WriteSupport.None,
-                    Home = LinkSupport(LinkWrites.Home),
-                    Tones = Link is null ? _tones : LinkSupport(LinkWrites.Tones),
-                    PlayerLights = _readsLights ? ExtraSupport.Read : ExtraSupport.None,
-                },
+                Caps = Caps(format),
                 Hid = _hid,
             },
             t,

@@ -32,13 +32,21 @@ one over Bluetooth in its reduced mode, whose touch, motion and battery come onl
 answered as the `keyboard` command promises, and a page attaching while capture is on.
 
 `commands/rumble.jsonl` holds rumbles at 0.8 on both motors, at each motor's extremes and the
-shortest and longest durations, and a stop, with both motors at 0. `messages/rumble.jsonl`
-answers rumbles: an XInput pad's rumble and stop, acked; a rumble for a generic HID pad, whose
-`caps.rumble` is `none`, acked as invalid after the `log` line saying why; and one for a device
-the engine does not have, acked as invalid with no `log` line. The device lines across
-`messages/` say `rumble` as the engine does: `write` for an XInput pad and a DualSense over USB,
-`after_switch` for a Bluetooth DualSense in its reduced mode, whose write switches it, and `none`
-for the keyboard and a generic HID pad; the others leave it out, as an engine older than 0.6 does.
+shortest and longest durations, and a stop, with both motors at 0; then the trigger motors, one
+named alone, both with a grip's, at their extremes, and a stop naming all four.
+`messages/rumble.jsonl` answers rumbles: an XInput pad's rumble and stop, acked; a rumble for a
+generic HID pad, whose `caps.rumble` is `none`, acked as invalid after the `log` line saying why;
+and one for a device the engine does not have, acked as invalid with no `log` line. The device
+lines across `messages/` say `rumble` as the engine does: `write` for an XInput pad and a DualSense
+over USB, `after_switch` for a Bluetooth DualSense in its reduced mode, whose write switches it,
+and `none` for the keyboard and a generic HID pad; the others leave it out, as an engine older than
+0.6 does. `messages/trigger-rumble.jsonl` is an Xbox Wireless Controller through XInput and an
+Xbox One pad over Bluetooth, each with `caps.triggerRumble` `none`: the first's trigger motors are
+refused, after the `log` line saying why, until the engine finds the interface they are written
+through, when its device line goes again under the same id with `write`, and they are then set and
+stopped, acked; the second's, named beside its grips', are acked as invalid after the `log` line,
+and its grips alone are acked. The device lines in the other files leave `triggerRumble` out, as an
+engine older than 0.10 does.
 
 `commands/lights.jsonl` sets a light bar's colour, the player lights, both at once and both at
 their extremes, and an effect on the right trigger, the left and both, the last line with its keys

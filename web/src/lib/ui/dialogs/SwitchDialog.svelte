@@ -63,6 +63,7 @@
     triggers: 'triggers',
     tones: 'vibrate',
     rumble: 'vibrate',
+    triggerRumble: 'vibrate',
     full: 'full'
   } as const;
   let shown = $state({

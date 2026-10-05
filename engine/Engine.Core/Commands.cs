@@ -57,8 +57,10 @@ public sealed record KeyboardCommand : EngineCommand
 /// <summary>
 /// Sets one device's two motors for <c>durationUs</c>, in place of any rumble it had: strong is
 /// the low-frequency motor and weak the high-frequency one, as the Gamepad API names them, and
-/// both at 0 stop it at once. <see cref="CommandParser"/> accepts only a duration from 1 to
-/// <see cref="Rumble.MaxDurationUs"/>.
+/// all at 0 stop it at once; and on a pad with trigger motors, an Xbox One or Series pad's, those
+/// too, <c>leftTrigger</c> and <c>rightTrigger</c> each from 0 to 65535, absent as 0, which only a
+/// pad whose <c>caps.triggerRumble</c> is <c>write</c> takes. <see cref="CommandParser"/> accepts
+/// only a duration from 1 to <see cref="Rumble.MaxDurationUs"/>.
 /// </summary>
 public sealed record RumbleCommand : EngineCommand
 {
@@ -70,7 +72,14 @@ public sealed record RumbleCommand : EngineCommand
 
     public required ushort Weak { get; init; }
 
+    public ushort? LeftTrigger { get; init; }
+
+    public ushort? RightTrigger { get; init; }
+
     public required long DurationUs { get; init; }
+
+    /// <summary>Whether it names the trigger motors at all, even to stop them.</summary>
+    public bool NamesTriggers => LeftTrigger is not null || RightTrigger is not null;
 }
 
 /// <summary>
