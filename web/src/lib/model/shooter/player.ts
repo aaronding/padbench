@@ -3,11 +3,8 @@
 // walks, sprints and aims down sights at their own speeds, jumps, falls, and slides along whatever
 // it runs into. No dead zone of padbench's own: whatever push the stick reports turns and moves.
 
+import { response, type Curve } from '../response';
 import { grounded, rise, slide, START, type Body } from './arena';
-
-/** How a push of the right stick becomes a speed of turning, from 0 to 1. */
-export type Curve = 'linear' | 'exponential' | 'dynamic';
-export const CURVES = ['linear', 'exponential', 'dynamic'] as const satisfies readonly Curve[];
 
 /** When the pad's own turn aims too: never, while aiming down sights, or always. */
 export type GyroAim = 'off' | 'aiming' | 'always';
@@ -54,19 +51,6 @@ export const SPRINT_FROM = 0.5;
 const SPRINT_ENDS = 0.3;
 
 const RADIANS = Math.PI / 180;
-
-/** How fast the view turns at a push from 0 to 1, as a share of full speed. */
-export function response(push: number, curve: Curve): number {
-  switch (curve) {
-    case 'linear':
-      return push;
-    case 'exponential':
-      return push * push;
-    case 'dynamic':
-      // An S-curve: slow near the centre, quick through the middle, level near the edge.
-      return push * push * (3 - 2 * push);
-  }
-}
 
 /** What the player asks of the body in a step. */
 export interface Moves {
