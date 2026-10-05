@@ -111,8 +111,11 @@ web/
                         (ignored), and _headers, the headers Cloudflare sends with them
   tests/                Playwright end-to-end tests, head.test.ts among them, which reads each
                         page's head as search engines and link previews do, loading.test.ts,
-                        what the home page loads before its first paint and after it, and
-                        shooter.test.ts, which checks the first-person shooter draws its view
+                        what the home page loads before its first paint and after it,
+                        shooter.test.ts, which checks the first-person shooter draws its view,
+                        and racing.test.ts, which checks the racing test draws its circuit and
+                        steers by a fake engine's motion; and beside them images.ts, what both
+                        read of a view's screenshots
 ```
 
 Inside `web/src/lib/`, as the plan lays out:
