@@ -355,10 +355,10 @@ GitHub.
   the engine or the host waits for the Windows PC. A SessionStart hook,
   `.claude/hooks/session-start.sh`, registered in `.claude/settings.json`, sets each one up before
   it starts: just at a pinned version, checked against its release's SHA256SUMS; `just install`; and
-  the Chromium build the website's Playwright looks for. Where the environment's network refuses
-  Playwright's download site, as it does now, the newest headless Chromium the container already has
-  is linked where Playwright looks. The hook runs only in the cloud, and each step skips what is
-  already there.
+  the Chromium build the website's Playwright looks for, from Playwright's download site, which the
+  environment's network settings allow. Where a network refuses it, the newest headless Chromium the
+  container already has is linked where Playwright looks instead. The hook runs only in the cloud,
+  and each step skips what is already there.
 - **Setup** for both goes in `docs/setup.md`, written with the scaffold.
 - **Testing priority:** the order of Targets: Chrome on Windows and macOS first, then Safari on the
   Mac, then Safari on iPhone and iPad and Chrome on Android, then Firefox. Every browser is checked,
