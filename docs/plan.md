@@ -59,6 +59,9 @@ The order of work is under Milestones.
 - **The fast paths stay plain TypeScript** outside Svelte's reactivity: canvas stick traces, sample
   ring buffers and timing. Components only display their results.
 - **No CSS framework from outside.** Our own small one, described under Styling.
+- **Three.js** draws the 3D games, from shapes they make themselves, with no models or textures to
+  load. Only the 3D games import it, so it comes with the first of them to open, never with the
+  page (see Performance).
 - **Minimum browsers:** Chrome and Edge 123, Safari 17.5, Firefox 120, which `light-dark()` already
   requires. Vite's `build.target` uses the same numbers. Older browsers get a "browser too old"
   notice rather than a page whose colours have silently vanished.
@@ -2325,11 +2328,12 @@ widths, and with each source; this section is what it settled.
   view, their tabs, All, keyboard mode) is at the top; the mode, the language, About, Feedback and
   Privacy are at the bottom.
 - **Each setting sits where it applies:** the mode and the language in the bottom bar, with High
-  contrast beside the mode; the way the player faces in the motion test; Open recording in the
-  bottom bar. The one Settings dialog is for touch: on a device whose main
-  pointer is a finger (`pointer: coarse`), a phone or a tablet, More holds Settings, which draws
-  the mode, High contrast and the language at a finger's size, and every row of More is 48 pixels
-  high. A narrow window on a computer keeps them as small controls in More itself.
+  contrast beside the mode; the way the player faces in the motion test; the look settings in the
+  first-person shooter test; Open recording in the bottom bar. The one Settings dialog is for
+  touch: on a device whose main pointer is a finger (`pointer: coarse`), a phone or a tablet, More
+  holds Settings, which draws the mode, High contrast and the language at a finger's size, and
+  every row of More is 48 pixels high. A narrow window on a computer keeps them as small controls
+  in More itself.
 - **Right to left:** every margin, padding and position is a logical property, so Arabic and
   Hebrew mirror the screen. The drawing and the stick circles stay left to right (see Controller
   drawings).
@@ -2404,7 +2408,8 @@ Layout, since its drawing is the pad.
 Then Tests, a button with its icon, which opens the tests the pad can take, each of which opens in
 a dialog of its own: Fighting-game motions (see The motion test), on a controller with a d-pad or
 a left stick, and Shoot 'em up (see The shoot 'em up test), on one with a d-pad or a stick, the
-keyboard read as a controller included for both; more join the list as they are built (see Later).
+keyboard read as a controller included for both; and First-person shooter (see The first-person
+shooter test), on one with both sticks. More join the list as they are built (see Later).
 Unlike Layout, it shows on a pad drawn as itself too.
 
 Then Vibrate, only where it can run; where it cannot, the pad's Controller tab says why ("Through
@@ -2948,13 +2953,15 @@ stage).
   from, and in the app the update check); Privacy; Feedback (see Feedback); Get the Windows app,
   once its download exists (see Top bar); WebHID, where the browser has none (see WebHID); Input
   sources, the source's details, which a status bar chip opens; the motion test (see The motion
-  test); the shoot 'em up test (see The shoot 'em up test); the light test, for a pad
-  off the PlayStation stage, whose light panel holds it instead (see The stage); the warning before
-  padbench switches a Bluetooth Sony pad to its full report, by the Controller tab's switch or by a
-  write, which names the pad, says what changes, until when, and that a running game sees it too,
-  or, for a DualShock 4 the browser rumbles, that it changes only if the pad is on Bluetooth, which
-  the page cannot tell, goes on only when asked, and closes by itself when the pad it names is gone,
-  switched already or no longer chosen; and on a touch device, Settings (see Layout).
+  test); the shoot 'em up test (see The shoot 'em up test); the first-person shooter test, larger
+  than the rest, its view able to fill the screen (see The first-person shooter test); the light
+  test, for a pad off the PlayStation stage, whose light panel holds it instead (see The stage); the
+  warning before padbench switches a Bluetooth Sony pad to its full report, by the Controller tab's
+  switch or by a write, which names the pad, says what changes, until when, and that a running game
+  sees it too, or, for a DualShock 4 the browser rumbles, that it changes only if the pad is on
+  Bluetooth, which the page cannot tell, goes on only when asked, and closes by itself when the pad
+  it names is gone, switched already or no longer chosen; and on a touch device, Settings (see
+  Layout).
 - **On a phone** a dialog fills the screen, and since the status bar is hidden, More, at the end
   of the tabs along the bottom, holds the mode, High contrast, the language, Open recording,
   Feedback, About and Privacy; on a touch device, Settings in place of the first three.
@@ -3025,15 +3032,15 @@ opened for.
   controller included, whose test area the dialog holds in a browser (see Keyboard source). The
   readings stay while the page is open, for the pad they were taken on, and start over for another;
   none of them is kept on the device.
-- **The view never moves, so no one is made motion sick:** a flat, fixed field inside the dialog,
-  never the whole screen, with a faint grid that stays still. It never scrolls, as the arcade games'
-  does; the plane, the enemy planes and their bullets are the only things that move, small against
-  the field, and none of them is ever as fast as the plane at full speed, which crosses the field's
-  width in two seconds, even at the hardest, whose fastest bullet goes 75 field units a second to
-  the plane's 80. No camera, zoom, explosions, flashes, shake or sound, and never more than 32
-  bullets at once at first, nor 60 at the hardest. Where the system asks for less motion, the enemy
-  planes and their bullets come at two thirds of their pace, less often, and never more than 24 at
-  once.
+- **The view never moves, as no 2D test's does, so no one is made motion sick:** a flat, fixed
+  field inside the dialog, never the whole screen, with a faint grid that stays still. It never
+  scrolls, as the arcade games' does; the plane, the enemy planes and their bullets are the only
+  things that move, small against the field, and none of them is ever as fast as the plane at full
+  speed, which crosses the field's width in two seconds, even at the hardest, whose fastest bullet
+  goes 75 field units a second to the plane's 80. No camera, zoom, explosions, flashes, shake or
+  sound, and never more than 32 bullets at once at first, nor 60 at the hardest. Where the system
+  asks for less motion, the enemy planes and their bullets come at two thirds of their pace, less
+  often, and never more than 24 at once.
 - **The game:** the player's plane starts at the foot of the field, larger than the enemy planes,
   with a dot in its middle that is all a bullet must miss. A second after it first moves, small
   enemy planes come in from the top, one every 1.6 seconds and at most four at once at first, each
@@ -3067,6 +3074,96 @@ opened for.
     none, since the stick then reports as fine a push as it reads at all.
 - **The source,** named in the dialog: through the Gamepad API the page reads once a frame, so a
   quick roll across a diagonal can fall between two readings; WebHID and the app read every report.
+
+### The first-person shooter test
+
+A first-person shooter close to a real one, drawn in 3D: an arena of blocks, a rifle, and bots that
+hunt the player in waves, beside what the right stick and the triggers report as they play it. Like
+the shoot 'em up test it is a measurement of the pad dressed as a game: there is no score, no count
+of bots downed, no wave number and no reaction time. It is opt-in, and watches only the pad it was
+opened for.
+
+- **Where:** Tests lists First-person shooter for a pad with both sticks, since the left one moves
+  and the right one looks. The readings and the game stay while the page is open, for the pad they
+  were taken on, and start over for another; none of them is kept on the device.
+- **The view moves as a shooter's does:** a first-person camera at eye height, which the right
+  stick turns, recoil kicks and aiming down sights zooms. Keeping still is the 2D tests' rule (see
+  The shoot 'em up test); a 3D game moves its view as its genre does, which whoever opens it
+  expects. The dialog is larger than the others, up to 84rem across, with the view at 16:9 and the
+  readings beside it, or under it on a narrow screen, and a Fullscreen button, where the browser
+  has one, which puts the view and its readings on the whole screen until Escape.
+- **The controls, laid out as console shooters lay them out,** and named in the dialog by the pad's
+  own labels: the left stick moves and the right stick looks; R2 fires and L2 aims down sights,
+  each pressed as padbench counts a trigger pressed (from 18% of its travel, released below 8%);
+  Cross jumps, Square reloads, and a click of the left stick sprints for as long as the stick
+  pushes forward; Options pauses. A pad without triggers fires and aims with its shoulders. The
+  sticks have no dead zone of padbench's own and there is no aim assist, so the stick's own
+  behaviour shows: a push it does not report turns nothing, and a stick that moves in jumps turns
+  the view in jumps.
+- **Look settings,** with the readings, remembered in this browser once changed (see Privacy): the
+  look sensitivity, from 1 to 10, the right stick at full push turning the view 40° a second for
+  each step, 200° at 5, the default, up and down at three quarters of that, and slower while aiming
+  down sights; and the response curve, how a push becomes that speed: Linear, as pushed;
+  Exponential, the push squared, finer near the centre; and Dynamic, an S-curve, slow near the
+  centre, quick through the middle and level near the edge. Defaults sets them back and forgets
+  them.
+- **The arena:** one walled square, 40 m across, with crates, low walls, pillars and two raised
+  platforms to jump onto, every one a box in a flat colour, under a sky and a sun: shapes the game
+  makes itself, with no models or textures to load. The player is a body 0.6 m across and 1.8 m
+  tall, its eye at 1.6 m; it walks at 4.5 m a second, sprints at 6.8 and aims down sights at 2.6,
+  jumps over a metre, and slides along whatever it runs into.
+- **The rifle:** hitscan, so a shot lands the moment it is fired, where the crosshair points within
+  its spread: 30 rounds, 10 a second while R2 is held, reloading in 1.8 seconds with Square, or by
+  itself once empty. Each shot kicks the view up and a little to either side, which the right stick
+  pulls back down, and widens the spread, which the crosshair's gap shows: tighter aiming down
+  sights, wider on the move and in the air. A shot hits the first thing on its line, a block or a
+  bot, a quarter of a bot's health in its body and half in its head, and a mark at the crosshair
+  says it hit.
+- **The bots:** low-poly figures that patrol the arena, chase the player once they see it or are
+  shot, finding their way round the blocks over a grid of 1 m, and shoot back in bursts of three
+  when their line to the player is clear, their aim a few degrees off, more while the player
+  moves. Their muzzles flash, so the player sees who fires, and the edge of the view reddens when
+  the player is hit.
+- **Health and waves:** the player has 100 health, which comes back once it goes four seconds
+  unhit. The first wave comes two seconds after the player first moves or looks, and each next one
+  four seconds after the last bot of the one before is down, its bots coming in one by one at the
+  arena's edge, away from the player. Each wave is harder than the one before, up to the eighth,
+  which then comes again and again: from three bots to ten, a little faster each time, quicker to
+  fire once they see the player, firing more often, harder hitting, and aiming from 6° off to
+  2.5°. At no health the player is down, and two seconds later the game starts over from the first
+  wave: the arena clears, health and the rifle are full, the player is back at the start, and the
+  bots come once it moves again. Nothing says which wave it is, since that would be a score.
+- **Its readings,** each of the pad, never of the player:
+  - the right stick's **dead zone**, the smallest push it reports past centre, under which the view
+    does not turn at all; one within two of the stick's smallest steps between readings is none;
+  - **how far it reaches**, the furthest push it reports, as a share of its travel: a stick that
+    falls short of its edge never turns the view at full speed;
+  - its **smallest step**, the smallest change between two readings of an axis, and how many levels
+    that makes across its travel;
+  - each trigger's **press and release points**, where a pull first reads past rest and where a
+    let-go last reads before it, at their least, so a trigger that jumps from rest to a third of
+    its travel shows it, as does one that reads only fully pulled or let go, or one that comes back
+    short of where it rested; within two of the trigger's smallest steps, each is none.
+- **Gyro aim,** for a pad whose motion sensors are read, through WebHID and the app: a setting
+  with the others, Off, While aiming down sights or Always, which adds the pad's turn to the right
+  stick's, as Switch and PlayStation shooters can, a degree of the view for each degree the pad
+  turns: its turn about gravity turns the view, and its nose rising looks up, as
+  `model/orientation.ts` adds them up from the gyroscope and gravity, its drift taken out.
+- **Pausing:** the game stops while the page is hidden, while the dialog is closed and from
+  Options, and goes on from where it was.
+- **The source,** named in the dialog: through the Gamepad API the page reads once a frame, so a
+  quick pull or let-go of a trigger can pass where it first or last reads between two readings,
+  and only a slow one shows it; WebHID and the app read every report.
+- **On the 3D games' groundwork,** in `ui/games/3d/`, which the motion-steered racing game next
+  builds on too (see Later): the renderer set up in the game's view, resized with it, at most two
+  device pixels to each of the page's, and at most about four million in all; a simulation stepped
+  120 times a second whatever the screen's refresh, drawn between its steps, which stops while the
+  page is hidden and gives back its WebGL context as the game closes; the lights, the sky, the
+  materials and the shapes its worlds are made of; and the map from the pad's controls to the
+  game's actions. A game reads the pad's sticks, buttons and presses from what the controllers
+  store keeps of every pad, once a step; only its readings take every row, while it watches the
+  pad, with nothing allocated, as the shoot 'em up's do, and a pad no game watches costs nothing
+  more. Where the browser cannot draw in WebGL, the dialog says so, and the readings still read.
 
 ### The guide
 
@@ -3490,16 +3587,18 @@ runs next to games.
     Nothing is lost meanwhile, since the sources read and measure from the start. A load that
     failed goes to the error notice (see Feedback), and the next pad shown or dialog opened tries
     it again. In the app the chunk is a file inside it, so it is there at once.
-- **Each game loads as it opens.** The games, the motion test and the shoot 'em up test now, and
-  more to come, some of them large or drawn in 3D, are each a chunk of their own: the dialog with
-  its engine, the motion test's matcher (`model/motions.ts`) and the shoot 'em up's game
-  (`model/dodge.ts`), loaded as its dialog first opens and kept from then on. The dialog opens once
-  its chunk is in. The page's own files keep only what a game needs before it opens: which pads
-  can take it, and the motions and attacks (`model/fighting.ts`) the SOCD check and the test's
-  count read. The input layer imports the engines' types alone, and each dialog hands its engine's
-  classes over as it opens (see The motion test). A new game joins the table in
-  `ui/dialogs/Dialogs.svelte`, its import written as the later parts' is, through
-  `ui/on-demand.svelte.ts`, so it stays out of the server's build too.
+- **Each game loads as it opens.** The games, the motion test, the shoot 'em up test and the
+  first-person shooter test now, and more to come, some of them large or drawn in 3D, are each a
+  chunk of their own: the dialog with its engine, the motion test's matcher (`model/motions.ts`),
+  the shoot 'em up's game (`model/dodge.ts`) and the shooter's (`model/shooter/`), with Three.js,
+  which only the 3D games import, so it is a chunk the first of them brings; each loads as its
+  dialog first opens, and is kept from then on. The dialog opens once its chunk is in. The page's
+  own files keep only what a game needs before it opens: which pads can take it, and the motions
+  and attacks (`model/fighting.ts`) the SOCD check and the test's count read. The input layer
+  imports the engines' types alone, and each dialog hands its engine's classes over as it opens
+  (see The motion test). A new game joins the table in `ui/dialogs/Dialogs.svelte`, its import
+  written as the later parts' is, through `ui/on-demand.svelte.ts`, so it stays out of the server's
+  build too.
 - **Budgets:** no long task over 50 ms while testing, and padbench's own work on the main thread,
   its script, style and layout, under 4 ms a frame at 60 fps. A Playwright test in `just verify`
   checks both while a fast pad streams in, as each details tab that draws as it goes is opened and
@@ -3737,10 +3836,11 @@ tester never asks for it.
   where the player let padbench use it for a DualSense's frequencies, in the browser's own
   permissions; and scroll positions and dialogs in the tab's history, or in the app while its window
   is open. Each item is erased by its own control where it has one (Auto, High contrast off, hiding
-  the debugging details, Facing right in the motion test, Forget in WebHID), and all of it by
-  clearing the site's data, or in the app by deleting the `com.padbench.desktop` folder in
-  `%LOCALAPPDATA%`, which the uninstaller leaves behind unless its "Delete the application data" box
-  is ticked. A unit test fails when the page keeps an item in storage that /privacy does not list.
+  the debugging details, Facing right in the motion test, Defaults in the first-person shooter
+  test, Forget in WebHID), and all of it by clearing the site's data, or in the app by deleting the
+  `com.padbench.desktop` folder in `%LOCALAPPDATA%`, which the uninstaller leaves behind unless its
+  "Delete the application data" box is ticked. A unit test fails when the page keeps an item in
+  storage that /privacy does not list.
 - **"Report this controller"** is opt-in and shows exactly what it will send before it sends it
   (see Spec sheets). Collected data is published openly, never sold.
 
@@ -4266,6 +4366,8 @@ keeps up with every step, tested locally and not released.
       source, and the Controller tab's presses and the Buttons tile already show the pad is read.
 - [x] The motion test, from Tests in the pad tools (see The motion test).
 - [x] The shoot 'em up test, from Tests in the pad tools (see The shoot 'em up test).
+- [x] The first-person shooter test, from Tests in the pad tools, on the 3D games' groundwork, with
+      gyro aim through WebHID and the app (see The first-person shooter test).
 - [x] A steady axes readout (see Layout): the dots follow every sample, the numbers change at
       most ten times a second, and a stick within its drift and three times its typical wander
       reads as at rest, with the drift shown once as a number of its own (see The stage).
@@ -4486,13 +4588,14 @@ any other.
   counted from the source's timestamps, `floor((t − t0) / 16 667 µs)`, not from animation frames,
   and profiles are keyed by the device key (see Model matching).
 - **More tests in Tests** (see Pad tools), each a measurement of the pad dressed as a small game,
-  never a score of the player, and never a reaction time, since padbench shows no latency figure,
-  and as still as the shoot 'em up test.
-  For shooters: aiming the right stick at small targets, which shows the smallest movement the
-  stick registers, its dead zone and how far it overshoots; and tapping a trigger, which shows
-  where it counts as pressed and released, and how fast it repeats. For open-world and racing
-  games: holding a steady walk on the stick and easing a trigger like a throttle, which show how
-  much the reading wanders while held, how even its curve is, and any drift.
+  never a score of the player, and never a reaction time, since padbench shows no latency figure. A
+  2D one is as still as the shoot 'em up test; a 3D one moves its view as its genre does, as the
+  first-person shooter test's does. Next, a motion-steered racing game on the 3D games' groundwork
+  (see The first-person shooter test), steered by turning the pad, with a trigger eased like a
+  throttle, which shows how much the reading wanders while held, how even its curve is, and any
+  drift; for open-world games, holding a steady walk on the stick shows the same of the stick. For
+  shooters, beyond the first-person shooter test's readings: how far the right stick overshoots
+  when let go, and how fast a trigger repeats.
 - **The Switch 2 Pro Controller,** once one is on hand (see The Switch 2 Pro Controller): first
   the checks that section lists, then its setup through WebUSB and through `winusb.dll` in the
   engine, its report 0x05 decoded by WebHID and the engine against captures of it, its stick
