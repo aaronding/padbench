@@ -234,9 +234,10 @@ describe('Screen, two pads of one model', () => {
     const storage = memory();
     expect(ids(screen.shownOf(controllers))).toEqual(['webhid:0', 'webhid:1']);
 
-    // The Gamepad API on the second leaves the first in WebHID, and the key remembers it.
+    // The Gamepad API on the second leaves the first in WebHID, and the key remembers it. Each
+    // keeps its place, that of the first of its readings to come.
     screen.setSource(byId(controllers, 'webhid:1').info, 'gamepad', controllers, storage);
-    expect(ids(screen.shownOf(controllers))).toEqual(['gamepad:1', 'webhid:0']);
+    expect(ids(screen.shownOf(controllers))).toEqual(['webhid:0', 'gamepad:1']);
     expect(JSON.parse(storage.map.get(SOURCES_KEY)!)).toEqual({ '054c:0ce6': 'gamepad' });
     // WebHID on the second again, then the Gamepad API on the first: each keeps its own.
     screen.setSource(byId(controllers, 'gamepad:1').info, 'webhid', controllers, storage);

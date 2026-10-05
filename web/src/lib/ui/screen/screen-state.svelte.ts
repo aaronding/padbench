@@ -412,18 +412,29 @@ export class Screen {
     }
   }
 
-  /** The controllers shown, of those connected: each pad once, through the source chosen for it
-   * where both read it and their readings are linked; a reading held back (see
-   * Controllers.heldBack) not at all; and every other source's, the keyboard's and the engine's,
-   * as they come. */
+  /** The controllers shown, of those connected, in the order they came: each pad once, through
+   * the source chosen for it where both read it and their readings are linked, in the place of
+   * the first of its readings to come, so it keeps its place whichever source reads it; a reading
+   * held back (see Controllers.heldBack) not at all; and every other source's, the keyboard's and
+   * the engine's, as they come. */
   shownOf(controllers: Readings): Controller[] {
-    return controllers.devices.filter((c) => {
+    const { devices } = controllers;
+    /** Each controller shown, and its place. */
+    const shown: [Controller, number][] = [];
+    for (const [i, c] of devices.entries()) {
       const { source } = c.info;
-      if (source !== 'gamepad' && source !== 'webhid') return true;
-      if (controllers.heldBack(c)) return false;
+      if (source !== 'gamepad' && source !== 'webhid') {
+        shown.push([c, i]);
+        continue;
+      }
+      if (controllers.heldBack(c)) continue;
       const twin = controllers.linkOf(c);
-      return !twin || this.sourceOf(c.info, twin.info.id) === source;
-    });
+      if (!twin) shown.push([c, i]);
+      else if (this.sourceOf(c.info, twin.info.id) === source) {
+        shown.push([c, Math.min(i, devices.indexOf(twin))]);
+      }
+    }
+    return shown.sort(([, a], [, b]) => a - b).map(([c]) => c);
   }
 
   /** Asks for a press on a pad, to link its two readings, as its WebHID does where another pad
