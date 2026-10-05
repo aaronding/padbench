@@ -73,6 +73,10 @@ export interface XboxPad {
   /** The right motor's centre, in the right grip, which the drawing shows while Vibrate tests
    * them, the left mirroring it: a spinning motor, as an Xbox pad's are. */
   motor: Point;
+  /** The right trigger's motor's centre, which the drawing shows while the motor test plays it,
+   * the left mirroring it: on the part of the trigger above its bumper, beside its label, drawn as
+   * TRIGGER_MOTOR says. */
+  triggerMotor: Point;
   /** Where the connection and battery sit, as a share of the box's height down from its top: the
    * middle of their line, between LB and RB, above the top edge. */
   status: number;
@@ -80,6 +84,10 @@ export interface XboxPad {
    * triggers, where their meters stand on the stage. */
   margin: number;
 }
+
+/** How the trigger motors are drawn on these pads: at half a grip motor's size, the most a
+ * trigger leaves room for above its bumper, and turned as the bumper's top edge slopes there. */
+export const TRIGGER_MOTOR = { scale: 0.5, tilt: 22.5 } as const;
 
 /** The box each is drawn in. */
 const BOX = [0, 0, 600, 424] as const;
@@ -188,6 +196,7 @@ export const XBOX_PADS: Record<XboxSkin, XboxPad> = {
       [413.5, 53.5]
     ],
     motor: [506, 340],
+    triggerMotor: [452, 42.5],
     status: 0.054,
     margin: 0.13
   },
@@ -279,6 +288,7 @@ export const XBOX_PADS: Record<XboxSkin, XboxPad> = {
     start: { x: 339.5, y: 138.5, r: 10.5 },
     share: { x: 300, y: 167.5, width: 25, height: 12 },
     motor: [505, 338],
+    triggerMotor: [452, 40.5],
     status: 0.056,
     margin: 0.13
   },
@@ -415,6 +425,7 @@ export const XBOX_PADS: Record<XboxSkin, XboxPad> = {
       lower: { x: 465, y: 387, tilt: 47.5 }
     },
     motor: [506, 340],
+    triggerMotor: [452.5, 42.5],
     status: 0.054,
     margin: 0.13
   }

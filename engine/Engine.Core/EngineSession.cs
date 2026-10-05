@@ -326,6 +326,49 @@ public sealed class EngineSession(
         }
     }
 
+    /// <summary>
+    /// What the engine can write to a device changed: the batch it has pending goes first, as it
+    /// was read, then its device line with the new caps at <paramref name="t"/>, so the page knows
+    /// what it can write from there on. While detached, the next attach's snapshot declares them.
+    /// </summary>
+    public void ChangeCaps(long id, long t, Capabilities caps)
+    {
+        ArgumentNullException.ThrowIfNull(caps);
+        Device device = Find(id);
+        Capabilities declared = device.Description.Caps;
+        if (caps == declared)
+        {
+            return;
+        }
+
+        Capabilities reads = caps with
+        {
+            Rumble = declared.Rumble,
+            Light = declared.Light,
+            Players = declared.Players,
+            Triggers = declared.Triggers,
+            Home = declared.Home,
+            Tones = declared.Tones,
+            TriggerRumble = declared.TriggerRumble,
+        };
+        if (reads != declared)
+        {
+            throw new ArgumentException("Only what the engine can write to a device may change under its id.", nameof(caps));
+        }
+
+        if (_attached)
+        {
+            SendBatch(device, clock.Now);
+        }
+
+        _ = Advance(device, t);
+        device.Description = device.Description with { Caps = caps };
+        if (_attached)
+        {
+            output.Send(Declare(device));
+        }
+    }
+
     public void RemoveDevice(long id, long t)
     {
         Device device = Find(id);
@@ -466,10 +509,11 @@ public sealed class EngineSession(
     }
 
     /// <summary>
-    /// Sets a device's motors and acks once they are set, keeping when they stop; both at 0 stop
+    /// Sets a device's motors and acks once they are set, keeping when they stop; all at 0 stop
     /// them at once. A device the engine does not have is acked as invalid, as a stream command's
-    /// is; one it cannot rumble, or whose motors could not be set, is acked as invalid after a log
-    /// line saying why. Attached or not, the same.
+    /// is; one it cannot rumble, one whose <c>caps.triggerRumble</c> is not <c>write</c> asked for
+    /// its trigger motors, even to stop them, or one whose motors could not be set, is acked as
+    /// invalid after a log line saying why. Attached or not, the same.
     /// </summary>
     private void SetRumble(RumbleCommand command)
     {
@@ -486,13 +530,25 @@ public sealed class EngineSession(
             return;
         }
 
-        if (!target.TrySetMotors(command.Strong, command.Weak, out string? failure))
+        if (command.NamesTriggers && device.Description.Caps.TriggerRumble != WriteSupport.Write)
         {
-            Refuse(command.Req, Rumbles, failure);
+            Refuse(command.Req, Rumbles, "the engine cannot rumble this device's trigger motors");
             return;
         }
 
-        if (command.Strong == 0 && command.Weak == 0)
+        ushort left = command.LeftTrigger ?? 0;
+        ushort right = command.RightTrigger ?? 0;
+        string? failure;
+        bool set = command.NamesTriggers
+            ? target.TrySetRumble(command.Strong, command.Weak, left, right, out failure)
+            : target.TrySetMotors(command.Strong, command.Weak, out failure);
+        if (!set)
+        {
+            Refuse(command.Req, Rumbles, failure!);
+            return;
+        }
+
+        if (command.Strong == 0 && command.Weak == 0 && left == 0 && right == 0)
         {
             _rumbles.Cancel(target);
         }
@@ -869,7 +925,8 @@ public sealed class EngineSession(
 
         public long Id { get; }
 
-        public DeviceDescription Description { get; }
+        /// <summary>As declared, with the write caps as last changed.</summary>
+        public DeviceDescription Description { get; set; }
 
         /// <summary>The time of the state below: when the device was last read with
         /// input.</summary>

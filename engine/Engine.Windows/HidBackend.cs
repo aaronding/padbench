@@ -333,7 +333,7 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
         return ids.ToDictionary(id => id, _ => bytes);
     }
 
-    private static unsafe void ReadReportIds(int reportType, ushort count, nint preparsed, bool buttons, SortedSet<byte> ids)
+    internal static unsafe void ReadReportIds(int reportType, ushort count, nint preparsed, bool buttons, SortedSet<byte> ids)
     {
         if (count == 0)
         {
@@ -373,8 +373,9 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
     }
 
     /// <summary>The device path of every HID interface present, from SetupAPI, with the container
-    /// of its device node where SetupAPI gives one.</summary>
-    private static unsafe List<(string Path, Guid? Container)> InterfacePaths()
+    /// of its device node where SetupAPI gives one; the XInput backend looks among them for the
+    /// interfaces an Xbox pad's trigger motors are written through.</summary>
+    internal static unsafe List<(string Path, Guid? Container)> InterfacePaths()
     {
         var paths = new List<(string, Guid?)>();
         HidNative.HidD_GetHidGuid(out Guid hid);
@@ -913,9 +914,10 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
     /// report a link handed it, in order, and what the pad's <see cref="OutputWrites"/> gives it
     /// each time it is asked, so the session never waits on a write, and a pad slower than the
     /// writes sent to it skips to what was set last. Every report is written at the length Windows
-    /// gives the pad's output reports, as it asks, padded with zeros.
+    /// gives the pad's output reports, as it asks, padded with zeros. The XInput backend writes an
+    /// Xbox pad's trigger motors through one, with whole reports alone.
     /// </summary>
-    private sealed class Writer : IDisposable
+    internal sealed class Writer : IDisposable
     {
         /// <summary>How long disposing waits for the last report asked for, such as a rumble's
         /// stop as the engine exits, to be written.</summary>
@@ -931,6 +933,7 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
         private readonly AutoResetEvent _asked = new(false);
         private readonly Thread _thread;
         private bool _stopping;
+        private volatile bool _failed;
 
         private Writer(SafeFileHandle device, IOutputReport? output, Bus bus, int outputLength, int featureLength)
         {
@@ -942,6 +945,10 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
             _thread = new Thread(Write) { IsBackground = true, Name = "padengine hid writer" };
             _thread.Start();
         }
+
+        /// <summary>Whether a write has failed, as when Windows refuses the report: the next is
+        /// still tried.</summary>
+        public bool Failed => _failed;
 
         /// <summary>Opens the pad at <paramref name="path"/> for writing and starts the thread, or
         /// returns null when the pad will not open, as when another program holds it
@@ -1063,7 +1070,10 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
         {
             Array.Clear(report);
             _writes!.Output.Write(report, _bus, state, parts, feature, sequence);
-            _ = HidNative.WriteFile(_device, pointer, report.Length, out _, 0);
+            if (!HidNative.WriteFile(_device, pointer, report.Length, out _, 0))
+            {
+                _failed = true;
+            }
         }
 
         /// <summary>Writes a report handed whole. A write that fails is not tried again, as
@@ -1073,7 +1083,10 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
         {
             fixed (byte* pointer = whole)
             {
-                _ = HidNative.WriteFile(_device, pointer, whole.Length, out _, 0);
+                if (!HidNative.WriteFile(_device, pointer, whole.Length, out _, 0))
+                {
+                    _failed = true;
+                }
             }
         }
 

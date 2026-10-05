@@ -13,7 +13,7 @@
   import SonyPad from './SonyPad.svelte';
   import { isXbox } from './xbox';
   import XboxPad from './XboxPad.svelte';
-  import type { Motor } from '../vibrate';
+  import type { Motor, TriggerMotor } from '../vibrate';
 
   // The controller drawing. It is built once; live input only changes it through the DOM, never by
   // rebuilding it:
@@ -39,7 +39,8 @@
   // player lights magnified while the light test counts them. A Switch Pro Controller's player
   // lights are drawn as the pad reports them, lit and flashing, and its Home ring as padbench
   // last set it, or as unknown until then. `motors` shows a drawing's motors in its grips while
-  // Vibrate tests them (data-motors): the one playing, both, or `still` between steps
+  // Vibrate tests them (data-motors): the one playing, both, or `still` between steps, and an
+  // Xbox pad's trigger motors while the motor test plays one
   // (Motors.svelte).
   let {
     layout,
@@ -64,7 +65,7 @@
       home?: number;
     };
     lens?: boolean;
-    motors?: Motor | 'still';
+    motors?: Motor | TriggerMotor | 'still';
   } = $props();
 
   /** The light bar's colour, where padbench set one that lights it. */

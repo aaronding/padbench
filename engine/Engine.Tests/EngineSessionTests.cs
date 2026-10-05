@@ -115,7 +115,7 @@ public sealed class EngineSessionTests
         List<EngineMessage> sent = _output.Take();
         Assert.HasCount(5, sent);
         Json.AssertLine(
-            """{"type":"hello","req":42,"session":"5e55","protocol":"0.9","engine":"1.2.3","t":8000,"keyboard":false}""",
+            """{"type":"hello","req":42,"session":"5e55","protocol":"0.10","engine":"1.2.3","t":8000,"keyboard":false}""",
             sent[0]);
         Json.AssertLine(
             $$"""{"type":"device","id":1,"t":200,{{PadDeclaration}},"state":{"held":[0,2],"axes":[7,-7]},"n":1,"stream":"thinned"}""",
@@ -296,6 +296,48 @@ public sealed class EngineSessionTests
         Assert.HasCount(2, sent);
         Json.AssertLine("""{"type":"batch","id":1,"n":0,"b":[],"a":[[100,4,4],[200,5,5]]}""", sent[0]);
         Json.AssertLine("""{"type":"removed","id":1,"t":300}""", sent[1]);
+    }
+
+    /// <summary>What the engine can write to a device changes under its id: the batch it has
+    /// pending goes first, then its device line with the new caps, holding what it holds, and
+    /// input after it is later than its t. The same caps again send nothing; caps that read the
+    /// device otherwise are no change one id may carry; and while detached nothing goes, the next
+    /// snapshot declaring them.</summary>
+    [TestMethod]
+    public void ChangesWhatADeviceCanWriteUnderItsId()
+    {
+        long id = Add(t: 0);
+        Attach(1, at: 0);
+        Press(id, t: 100, 1);
+        _ = _output.Take();
+        Move(id, t: 200, 5, 5);
+
+        Capabilities caps = Pad.Caps with { Rumble = WriteSupport.Write, TriggerRumble = WriteSupport.Write };
+        _session.ChangeCaps(id, 300, caps);
+        List<EngineMessage> sent = _output.Take();
+        Assert.HasCount(2, sent);
+        Json.AssertLine("""{"type":"batch","id":1,"n":1,"b":[],"a":[[200,5,5]]}""", sent[0]);
+        DeviceMessage again = Json.As<DeviceMessage>(sent[1]);
+        Assert.AreEqual(id, again.Id);
+        Assert.AreEqual(300, again.T);
+        Assert.AreEqual(caps, again.Caps);
+        Expect.Strings(again.State.Held.Select(held => $"{held}"), "1");
+        Expect.Strings(again.State.Axes.Select(axis => $"{axis}"), "5", "5");
+        Assert.AreEqual(1, again.N);
+
+        Press(id, t: 300, 2);
+        Assert.AreEqual(301, Json.As<BatchMessage>(_output.Take().Single()).B[0][0]);
+
+        _session.ChangeCaps(id, 400, caps);
+        Assert.IsEmpty(_output.Take(), "the same caps again");
+        Assert.ThrowsExactly<ArgumentException>(() => _session.ChangeCaps(id, 500, caps with { ReportRate = ReportRate.Reports }));
+
+        Command("""{"type":"detach","req":2}""", at: 600);
+        _ = _output.Take();
+        _session.ChangeCaps(id, 700, Pad.Caps);
+        Assert.IsEmpty(_output.Take());
+        Attach(3, at: 800);
+        Assert.AreEqual(Pad.Caps, _output.Take().OfType<DeviceMessage>().Single().Caps);
     }
 
     [TestMethod]

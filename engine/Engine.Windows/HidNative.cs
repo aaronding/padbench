@@ -15,6 +15,9 @@ internal static partial class HidNative
     public const int HidpOutput = 1;
     public const int HidpStatusSuccess = 0x00110000;
 
+    /// <summary>The button page, whose usages a report's buttons have.</summary>
+    public const ushort ButtonPage = 0x09;
+
     public const uint DigcfPresent = 0x02;
     public const uint DigcfDeviceInterface = 0x10;
 
@@ -120,6 +123,24 @@ internal static partial class HidNative
 
     [LibraryImport("hid.dll")]
     public static unsafe partial int HidP_GetValueCaps(int reportType, void* caps, ref ushort length, nint preparsed);
+
+    /// <summary>The most usages of a page a report can hold at once, such as its buttons.</summary>
+    [LibraryImport("hid.dll")]
+    public static partial uint HidP_MaxUsageListLength(int reportType, ushort usagePage, nint preparsed);
+
+    /// <summary>The usages of a page held in a report, such as its buttons that are down: as many
+    /// as <paramref name="length"/> says on the way in, and how many on the way out. A link
+    /// collection of 0 is every collection's.</summary>
+    [LibraryImport("hid.dll")]
+    public static unsafe partial int HidP_GetUsages(
+        int reportType,
+        ushort usagePage,
+        ushort linkCollection,
+        ushort* usages,
+        ref uint length,
+        nint preparsed,
+        byte* report,
+        uint reportLength);
 
     [LibraryImport("setupapi.dll", SetLastError = true)]
     public static partial nint SetupDiGetClassDevsW(in Guid classGuid, nint enumerator, nint parent, uint flags);

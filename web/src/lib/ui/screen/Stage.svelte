@@ -12,19 +12,22 @@
   presents as a Switch Pro Controller gets Nintendo's stage: no trigger meters, since ZL and ZR only
   click, and the circles' row under the drawing with Nintendo's light panel between them, which
   Light opens, or the motor test in their place, a card under each side, or on a phone one panel
-  under the drawing, which Vibrate opens there. All draws every controller at once instead, each
-  under a heading of its own that chooses it, and the stage has none. With no controller, it says
-  what to do over an empty pad's outline: to connect one, and on the website what padbench is too
-  (Landing.svelte), with the tiles saying what they will show, and where WebHID reads, that "+" adds
-  a controller the browser does not list. On a phone it is the Overview, which scrolls; with the
-  details open there, only the heading and the drawing stay. A pad that comes before what only a pad
-  shows has loaded (later.svelte.ts) gets the empty pad's outline too, saying the stage is getting
-  ready.
+  under the drawing, which Vibrate opens there. A pad that presents as an Xbox pad with trigger
+  motors gets Xbox's stage, arranged as Nintendo's, with no light panel but with a trigger meter
+  beside each trigger, its motor test's cards each holding the side's grip motor and its trigger's
+  (xbox.ts). All draws every controller at once instead, each under a heading of its own that
+  chooses it, and the stage has none. With no controller, it says what to do over an empty pad's
+  outline: to connect one, and on the website what padbench is too (Landing.svelte), with the tiles
+  saying what they will show, and where WebHID reads, that "+" adds a controller the browser does
+  not list. On a phone it is the Overview, which scrolls; with the details open there, only the
+  heading and the drawing stay. A pad that comes before what only a pad shows has loaded
+  (later.svelte.ts) gets the empty pad's outline too, saying the stage is getting ready.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
   import type { SourceKind } from '$lib/input/contract';
   import { getControllers, type Controller } from '$lib/input/controllers.svelte';
+  import { getGamepad } from '$lib/input/gamepad';
   import { deviceLabel, type Labelling } from '$lib/model/labels';
   import { meteredTriggers, type TriggerId } from '$lib/model/triggers';
   import { m } from '$lib/paraglide/messages.js';
@@ -42,12 +45,14 @@
   import { motorsShow, panelsShow, playstationStage } from './playstation';
   import { getScreen } from './screen-state.svelte';
   import Tiles from './Tiles.svelte';
-  import type { Motor } from '../vibrate';
+  import type { Motor, TriggerMotor } from '../vibrate';
   import { inApp } from './window';
+  import { xboxMotorsShow, xboxStage } from './xbox';
 
   const controllers = getControllers();
   const screen = getScreen();
   const writes = getPadWrites();
+  const gamepad = getGamepad();
 
   const devices = $derived(screen.shownOf(controllers));
   const chosen = $derived(devices.find((c) => c.info.id === screen.chosen));
@@ -55,9 +60,18 @@
   const twin = $derived(
     chosen && screen.compare && controllers.details ? controllers.twinOf(chosen) : undefined
   );
-  /** The PlayStation stage the chosen pad gets, as what it presents as, or Nintendo's. */
+  /** The PlayStation stage the chosen pad gets, as what it presents as, or Nintendo's, or
+   * Xbox's. */
   const playstation = $derived(playstationStage(chosen, screen, controllers));
   const nintendo = $derived(nintendoStage(chosen, screen, controllers));
+  const xbox = $derived(
+    xboxStage(
+      chosen,
+      screen,
+      controllers,
+      (info) => info.source === 'gamepad' && gamepad.listsTriggerRumble(info.id)
+    )
+  );
 
   /** Whether a pad is shown: the chosen one, or every one in All. */
   const padShown = $derived(chosen !== undefined || (screen.all && devices.length > 0));
@@ -85,21 +99,35 @@
   const panels = $derived(chosen !== undefined && panelsShow(chosen.info));
   /** Whether the light panel shows, as Light sets it. */
   const lit = $derived(panels && screen.lightOpen);
+  /** Whether the source reading the chosen pad can rumble its trigger motors, on Xbox's
+   * stage. */
+  const triggerMotors = $derived(
+    xbox && chosen !== undefined && writes.support(chosen.info, 'triggerRumble') !== 'none'
+  );
   /** Whether the motor test can show for the chosen pad: as the other panels, and through the
-   * Gamepad API too, where the browser rumbles the pad. */
+   * Gamepad API too, where the browser rumbles the pad; and on Xbox's stage wherever its source
+   * plays any of its motors, its grips' or its triggers' (xbox.ts). */
   const motorPanels = $derived(
     chosen !== undefined &&
-      motorsShow(chosen.info, writes.support(chosen.info, 'rumble') !== 'none')
+      (xbox
+        ? xboxMotorsShow(
+            chosen.info,
+            writes.support(chosen.info, 'rumble') !== 'none' || triggerMotors
+          )
+        : motorsShow(chosen.info, writes.support(chosen.info, 'rumble') !== 'none'))
   );
-  /** Whether Vibrate shows the motor test on the PlayStation or Nintendo stage; whether it takes
-   * the stick circles' place, as on a stage wider than a phone's; whether it is one note there,
-   * where the source reading the pad cannot play its motors yet; and whether it plays tones. */
+  /** Whether Vibrate shows the motor test on the PlayStation, Nintendo or Xbox stage; whether it
+   * takes the stick circles' place, as on a stage wider than a phone's; whether it is one note
+   * there, where the source reading the pad cannot play its motors yet; and whether it plays
+   * tones. */
   const motorTest = $derived(
-    (playstation !== undefined || nintendo !== undefined) && motorPanels && screen.motorsOpen
+    (playstation !== undefined || nintendo !== undefined || xbox) &&
+      motorPanels &&
+      screen.motorsOpen
   );
   const motoring = $derived(motorTest && !phone);
   const motors = $derived(chosen && writes.motors(chosen.info));
-  const motorNoted = $derived(motoring && motors?.support === 'none');
+  const motorNoted = $derived(motoring && motors?.support === 'none' && !triggerMotors);
   /** Whether Triggers shows the trigger test on a DualSense's stage, unless the motor test has the
    * circles' place, which the two take in turn. */
   const triggerTest = $derived(
@@ -114,11 +142,13 @@
   );
   /** The motors the vibration test is playing on a pad, or `still` between its steps, which its
    * drawing shows in its grips while the test plays (see vibrate.ts), or the one the motor test
-   * plays. */
-  function motorsOf(c: Controller): Motor | 'still' | undefined {
+   * plays, an Xbox pad's trigger motors among them. */
+  function motorsOf(c: Controller): Motor | TriggerMotor | 'still' | undefined {
     const playing = screen.vibrating;
     if (playing?.device === c.info.id) return playing.on ? playing.motor : 'still';
-    return writes.playing?.device === c.info.id ? writes.playing.side : undefined;
+    const motor = writes.playing;
+    if (motor?.device !== c.info.id) return undefined;
+    return motor.part === 'trigger' ? `${motor.side}-trigger` : motor.side;
   }
 
   /** The lights a pad's drawing shows: what padbench set; the player lights as the pad says they
@@ -223,8 +253,9 @@
     /** The share of the drawing's box its trigger meters stand in, on each side, where it has
      * meters. */
     const inset = chosen && metered(chosen) ? marginOfChosen(chosen) : undefined;
-    // The PlayStation stage and Nintendo's keep their circles in the row under the drawing.
-    if (!element || aspectNow === undefined || playstation || nintendo) {
+    // The PlayStation stage, Nintendo's and Xbox's keep their circles in the row under the
+    // drawing.
+    if (!element || aspectNow === undefined || playstation || nintendo || xbox) {
       below = false;
       return;
     }
@@ -301,19 +332,23 @@
       <parts.StickCircle
         {controller}
         {side}
-        beside={below || playstation !== undefined || nintendo !== undefined}
+        beside={below || playstation !== undefined || nintendo !== undefined || xbox}
       />
     {/if}
   </div>
 {/snippet}
 
 <!-- An actuator's card in the motor test, each pad's its own, so one closing stops what it
-     played. -->
+     played; on Xbox's stage, with the side's trigger motor under its grip's. -->
 {#snippet motorCard(controller: Controller, side: Side)}
   {#key controller.info.id}
     <div class="test {side === 'left' ? 'l2t' : 'r2t'}">
       {#if parts}
-        <parts.MotorTest {controller} {side} />
+        <parts.MotorTest
+          {controller}
+          {side}
+          triggers={xbox ? triggerLabels(controller, screen.drawn(controller.info)) : undefined}
+        />
       {/if}
     </div>
   {/key}
@@ -364,6 +399,7 @@
   class:below
   class:ps={playstation !== undefined}
   class:ns={nintendo !== undefined}
+  class:xs={xbox}
   id="stage"
   style:--side="{SIDE_REM}rem"
   bind:this={stage}
@@ -530,22 +566,28 @@
           {@render circle(chosen, 'right')}
         {/if}
       </div>
-    {:else if nintendo}
-      <!-- On a phone, the motor test in one panel under the drawing, a card of its own. -->
+    {:else if nintendo || xbox}
+      <!-- On a phone, the motor test in one panel under the drawing, a card of its own, on Xbox's
+           stage each side's trigger motor under its grip's. -->
       {#if phone && motorTest}
         <div class="motor-panel">
           {#key chosen.info.id}
-            <parts.MotorTest controller={chosen} side="left" choose />
+            <parts.MotorTest
+              controller={chosen}
+              side="left"
+              choose
+              triggers={xbox ? triggerLabels(chosen, drawn) : undefined}
+            />
           {/key}
         </div>
       {/if}
       <!-- The stick circles, with Nintendo's light panel between them, or while Vibrate shows the
-           motor test on a stage wider than a phone's, a card for each actuator in their place, or
-           one note across the row where the source cannot play tones yet, as on the PlayStation
-           stage. -->
+           motor test on a stage wider than a phone's, a card for each side's motors in their place,
+           or one note across the row where the source cannot play them yet, as on the PlayStation
+           stage. Xbox's stage has no light panel, since Windows runs the guide light. -->
       <div
         class="row"
-        class:lit
+        class:lit={lit && !!nintendo}
         class:testing={motoring && !motorNoted}
         class:noted={motorNoted}
         style:reading-flow="grid-rows"
@@ -557,7 +599,7 @@
         {:else}
           {@render circle(chosen, 'left')}
         {/if}
-        {#if lit}
+        {#if lit && nintendo}
           <div class="light">
             {#key chosen.info.id}
               <parts.SwitchLightPanel controller={chosen} />
@@ -906,12 +948,12 @@
         'tiles';
     }
 
-    /* Nintendo's stage: the drawing, and under it the stick circles' row, with the light panel
-       between them while it shows, or the motor test in their place, as on the PlayStation stage,
-       with no trigger meters. The drawing stays tall enough to keep the connection and battery
-       readable between its shoulders, so on a window too short for both panels the stage
-       scrolls, as the PlayStation stage does. */
-    .stage.ns:not(.all) {
+    /* Nintendo's stage, and Xbox's: the drawing, with Xbox's trigger meters beside it, and under
+       it the stick circles' row, with Nintendo's light panel between them while it shows, or the
+       motor test in their place, as on the PlayStation stage. The drawing stays tall enough to
+       keep the connection and battery readable between its shoulders, so on a window too short
+       for both panels the stage scrolls, as the PlayStation stage does. */
+    .stage:is(.ns, .xs):not(.all) {
       grid-template-columns: minmax(0, 1fr);
       grid-template-rows: auto minmax(17rem, 1fr) auto auto;
       grid-template-areas:
@@ -1116,7 +1158,7 @@
       /* The last resort, on a window too short for what the PlayStation stage's panels show,
          even with the trigger columns under the drawing: the stage scrolls inside itself, rather
          than let its parts overlap or the drawing shrink past a meter's height. */
-      .stage:is(.ps, .ns) {
+      .stage:is(.ps, .ns, .xs) {
         overflow-y: auto;
         overscroll-behavior: contain;
       }
@@ -1228,9 +1270,9 @@
           'right left';
       }
 
-      /* Nintendo's stage on a phone: under the drawing the motor panel, then the light panel over
-         the circles. */
-      .stage.ns:not(.all) {
+      /* Nintendo's stage, and Xbox's, on a phone: under the drawing the motor panel, then the light
+         panel over the circles. */
+      .stage:is(.ns, .xs):not(.all) {
         grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
         grid-template-rows: auto;
         grid-template-areas:
@@ -1241,7 +1283,7 @@
           'tiles tiles';
       }
 
-      .stage:is(.ps, .ns)[data-section='details'] {
+      .stage:is(.ps, .ns, .xs)[data-section='details'] {
         grid-template-areas:
           'head head'
           'draw draw';

@@ -897,6 +897,132 @@ test('Play plays a motor for four seconds, counted again from each move of its s
   await expect(page.locator('#stage .row > .said')).toBeEmpty();
 });
 
+test("Xbox's stage plays each grip's motor and each trigger's through the browser's trigger-rumble", async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await fakeGamepads(page);
+  await page.addInitScript(() => {
+    // Every pad gets an actuator that plays the dual rumble and the trigger motors, as Chrome
+    // gives an Xbox pad, and records each effect and each reset.
+    const played: unknown[] = [];
+    (window as unknown as { played: unknown[] }).played = played;
+    (window as unknown as { actuator: unknown }).actuator = {
+      effects: ['dual-rumble', 'trigger-rumble'],
+      playEffect: (type: string, params: unknown) => {
+        played.push([type, params]);
+        return new Promise((resolve) => setTimeout(() => resolve('preempted'), 50));
+      },
+      reset: () => {
+        played.push(['reset']);
+        return Promise.resolve('complete');
+      }
+    };
+  });
+  await page.goto('/');
+  // Chrome on Windows reads a wired one as an XInput pad with no ids, which only its actuator
+  // tells from an Xbox 360 pad.
+  await connect(page, [XBOX]);
+  const tools = page.locator('#stage .pad-tools');
+  const vibrate = tools.getByRole('button', { name: 'Vibrate' });
+  const played = () => page.evaluate(() => (window as unknown as { played: unknown[] }).played);
+  // No light panel, since Windows runs the guide light.
+  await expect(tools.getByRole('button', { name: 'Light' })).toHaveCount(0);
+  await vibrate.click();
+  await expect(vibrate).toHaveAttribute('aria-pressed', 'true');
+  const left = page.locator('[data-motor-card="left"]');
+  const grip = left.locator('[data-motor-part="grip"]');
+  const trigger = left.locator('[data-motor-part="trigger"]');
+  await expect(trigger.getByRole('heading')).toHaveText('LT');
+  await expect(
+    page.locator('[data-motor-card="right"] [data-motor-part="trigger"]').getByRole('heading')
+  ).toHaveText('RT');
+  await trigger.locator('[data-play]').click();
+  const rumble = { duration: 1000, startDelay: 0 };
+  await expect
+    .poll(async () => (await played())[0])
+    .toEqual([
+      'trigger-rumble',
+      { ...rumble, strongMagnitude: 0, weakMagnitude: 0, leftTrigger: 0.5, rightTrigger: 0 }
+    ]);
+  await expect(page.locator('#stage .pad-drawing')).toHaveAttribute('data-motors', 'left-trigger');
+  // The grip's plays by the dual rumble, cutting the trigger's short: one at a time.
+  await grip.locator('[data-play]').click();
+  await expect
+    .poll(async () => (await played()).at(-1))
+    .toEqual(['dual-rumble', { ...rumble, strongMagnitude: 0.5, weakMagnitude: 0 }]);
+  await expect(trigger.locator('[data-play]')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('#stage .pad-drawing')).toHaveAttribute('data-motors', 'left');
+  // Played again, it stops, by the actuator's reset.
+  await grip.locator('[data-play]').click();
+  await expect.poll(async () => (await played()).at(-1)).toEqual(['reset']);
+
+  // On a phone, one panel under the drawing, whose Both plays both triggers at once.
+  await page.setViewportSize({ width: 390, height: 844 });
+  const panel = page.locator('[data-motor-test-panel]');
+  await expect(panel).toBeVisible();
+  await panel.getByRole('button', { name: 'Both', exact: true }).click();
+  await expect(panel.locator('[data-motor-part="trigger"]').getByRole('heading')).toHaveText(
+    'LT and RT'
+  );
+  await panel.locator('[data-motor-part="trigger"] [data-play]').click();
+  await expect
+    .poll(async () => (await played()).at(-1))
+    .toEqual([
+      'trigger-rumble',
+      { ...rumble, strongMagnitude: 0, weakMagnitude: 0, leftTrigger: 0.5, rightTrigger: 0.5 }
+    ]);
+  await expect(page.locator('#stage .pad-drawing')).toHaveAttribute('data-motors', 'both-trigger');
+});
+
+test("Xbox's trigger motors say why they cannot run: Bluetooth on Windows, or a browser without them", async ({
+  browser
+}) => {
+  // Chrome on Windows, which still offers the trigger motors over Bluetooth, where Windows leaves
+  // them still.
+  const windows = await browser.newContext({
+    userAgent:
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36',
+    viewport: { width: 1440, height: 900 }
+  });
+  const page = await windows.newPage();
+  await fakeGamepads(page);
+  await page.addInitScript(() => {
+    (window as unknown as { actuator: unknown }).actuator = {
+      effects: ['dual-rumble', 'trigger-rumble'],
+      playEffect: () => Promise.resolve('complete')
+    };
+  });
+  await page.goto('/');
+  await connect(page, ['Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)']);
+  const vibrate = page.locator('#stage .pad-tools').getByRole('button', { name: 'Vibrate' });
+  await vibrate.click();
+  const right = page.locator('[data-motor-card="right"]');
+  await expect(right.locator('[data-no-triggers="bluetooth"]')).toHaveText(
+    'Over Bluetooth, Windows leaves the trigger motors still: connect the pad by its cable to feel them.'
+  );
+  await expect(right.locator('[data-motor-part="grip"] [data-play]')).toBeVisible();
+
+  // A browser whose actuator plays only the dual rumble cannot play them, wherever it runs.
+  const other = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const plain = await other.newPage();
+  await fakeGamepads(plain);
+  await plain.addInitScript(() => {
+    (window as unknown as { actuator: unknown }).actuator = {
+      effects: ['dual-rumble'],
+      playEffect: () => Promise.resolve('complete')
+    };
+  });
+  await plain.goto('/');
+  await connect(plain, ['Xbox One Controller (STANDARD GAMEPAD Vendor: 045e Product: 02ea)']);
+  await plain.locator('#stage .pad-tools').getByRole('button', { name: 'Vibrate' }).click();
+  await expect(plain.locator('[data-motor-card="left"] [data-no-triggers="browser"]')).toHaveText(
+    'This browser cannot play the trigger motors. Chrome and Edge play them, on Windows and on a Mac.'
+  );
+  await windows.close();
+  await other.close();
+});
+
 test("the details panel's button hides and shows it at every width", async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await fakeGamepads(page);

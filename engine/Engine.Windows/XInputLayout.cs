@@ -62,9 +62,10 @@ public static class XInputLayout
 
     /// <summary>
     /// How an XInput pad is declared: with <c>guide</c> when the backend reads it, its ids when
-    /// ordinal 108 gave them, and the interval the poll keeps (see PollTimer). XInput knows no
-    /// name, and none is made up, so the UI names the pad from its ids; nor does it know the bus,
-    /// since a wired pad, a wireless adapter and Bluetooth all look alike through it.
+    /// ordinal 108 gave them, the interval the poll keeps (see PollTimer), and whether the backend
+    /// can rumble its trigger motors. XInput knows no name, and none is made up, so the UI names
+    /// the pad from its ids; nor does it know the bus, since a wired pad, a wireless adapter and
+    /// Bluetooth all look alike through it.
     ///
     /// The poll reads once an interval, so a press and release inside one can be missed. The
     /// packet number moves only when the state changes, so the rate counts state changes.
@@ -73,7 +74,8 @@ public static class XInputLayout
         ushort? vendor,
         ushort? product,
         bool guide,
-        long intervalUs = PollTimer.TimerIntervalUs) => new()
+        long intervalUs = PollTimer.TimerIntervalUs,
+        WriteSupport triggerRumble = WriteSupport.None) => new()
         {
             Vendor = vendor,
             Product = product,
@@ -93,13 +95,16 @@ public static class XInputLayout
                 PlayerLights = ExtraSupport.None,
 
                 // Every pad XInput reads takes XInputSetState, which sets its two motors, and
-                // nothing more: an Xbox pad's guide light is Windows'.
+                // nothing more: an Xbox pad's guide light is Windows'. An Xbox One or Series pad's
+                // trigger motors are written another way, once the backend finds it (see
+                // XInputBackend).
                 Rumble = WriteSupport.Write,
                 Light = WriteSupport.None,
                 Players = WriteSupport.None,
                 Triggers = WriteSupport.None,
                 Home = WriteSupport.None,
                 Tones = WriteSupport.None,
+                TriggerRumble = triggerRumble,
             },
         };
 

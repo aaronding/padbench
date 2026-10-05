@@ -17,7 +17,7 @@ import { drawnControls } from '../drawn';
 import type { Layout } from '../pad/layouts';
 import type { Skin } from '../pad/skins';
 import type { SwitchResult } from '$lib/input/hid/reader';
-import type { LightAnswers, SweepAnswers } from '../pad-writes.svelte';
+import type { LightAnswers, MotorKey, SweepAnswers } from '../pad-writes.svelte';
 
 export { version };
 
@@ -95,10 +95,18 @@ export function testDetails(
     lines.push(m.details_text_players({ result: result(lights.players) }));
   }
   if (lights?.home !== undefined) lines.push(m.details_text_home({ result: result(lights.home) }));
-  const sides = { left: m.motors_left, right: m.motors_right, both: m.motors_both } as const;
+  // Each grip's motor, then an Xbox pad's trigger motors.
+  const motors: Record<MotorKey, () => string> = {
+    left: m.motors_left,
+    right: m.motors_right,
+    both: m.motors_both,
+    'left-trigger': m.motors_left_trigger,
+    'right-trigger': m.motors_right_trigger,
+    'both-trigger': m.motors_both_trigger
+  };
   const percent = new Intl.NumberFormat(getLocale(), { style: 'percent' });
-  for (const side of ['left', 'right', 'both'] as const) {
-    const answer = sweeps?.[side];
+  for (const [motor, name] of Object.entries(motors) as [MotorKey, () => string][]) {
+    const answer = sweeps?.[motor];
     if (answer === undefined) continue;
     const felt =
       'rose' in answer
@@ -108,7 +116,7 @@ export function testDetails(
         : answer.feltAt === null
           ? m.motors_not_felt()
           : m.motors_felt_at({ strength: percent.format(answer.feltAt) });
-    lines.push(m.details_text_sweep({ side: sides[side](), result: felt }));
+    lines.push(m.details_text_sweep({ side: name(), result: felt }));
   }
   // What switched it, for the hardware check (docs/plan.md, WebHID: opt-in, pad by pad); nothing
   // where it was switched already.

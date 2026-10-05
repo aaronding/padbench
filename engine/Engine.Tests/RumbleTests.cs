@@ -55,6 +55,68 @@ public sealed class RumbleTests
         }
     }
 
+    /// <summary>The answers after the snapshot in shared/protocol/messages/trigger-rumble.jsonl are
+    /// the session's own: an Xbox Wireless Controller refused its trigger motors until the engine
+    /// finds its interface, when its caps change under the same id, then its trigger motors set
+    /// and stopped; and an Xbox One pad over Bluetooth, whose trigger motors the engine cannot
+    /// reach, refused them, even with its grips', and rumbled by its grips alone.</summary>
+    [TestMethod]
+    public void AnswersTriggerRumblesAsTheSampleDoes()
+    {
+        List<string> sample = Samples.TextLines(Samples.PathOf("messages/trigger-rumble.jsonl"));
+        long series = AddDeclared(sample[1]);
+        long bluetooth = AddDeclared(sample[2]);
+        Command("""{"type":"attach","req":1}""");
+        _ = _output.Take();
+        Command($$"""{"type":"rumble","req":2,"id":{{series}},"strong":0,"weak":0,"leftTrigger":32768,"durationUs":1000000}""");
+        Capabilities found = Json.As<DeviceMessage>(Json.Deserialize(sample[6])).Caps;
+        _session.ChangeCaps(series, 1500, found);
+        Command($$"""{"type":"rumble","req":3,"id":{{series}},"strong":0,"weak":0,"leftTrigger":32768,"durationUs":1000000}""");
+        Command($$"""{"type":"rumble","req":4,"id":{{series}},"strong":0,"weak":0,"leftTrigger":0,"rightTrigger":0,"durationUs":1}""");
+        Command($$"""{"type":"rumble","req":5,"id":{{bluetooth}},"strong":13107,"weak":0,"rightTrigger":65535,"durationUs":500000}""");
+        Command($$"""{"type":"rumble","req":6,"id":{{bluetooth}},"strong":13107,"weak":0,"durationUs":500000}""");
+
+        List<EngineMessage> sent = _output.Take();
+        Assert.HasCount(sample.Count - 4, sent);
+        for (int index = 0; index < sent.Count; index++)
+        {
+            var expected = JsonNode.Parse(sample[index + 4])!.AsObject();
+            expected.Remove("seq");
+            Json.AssertLine(expected.ToJsonString(), sent[index]);
+        }
+
+        Expect.Strings(_rumble.Pad(series).Rumbles, "0 0 32768 0", "0 0 0 0");
+        Expect.Strings(_rumble.Pad(bluetooth).Rumbles);
+        Expect.Strings(_rumble.Pad(bluetooth).Set.Select(Motors), "13107 0");
+    }
+
+    /// <summary>A pad that declares no trigger motors, or says nothing of them, is refused a rumble
+    /// that names them, even at 0, and its pad is not asked. One whose trigger motors take it plays
+    /// all four, and stops all four at its end.</summary>
+    [TestMethod]
+    public void TriggerMotorsAreRefusedWhereTheCapsDoNotSayWriteAndStopWithTheRest()
+    {
+        foreach (WriteSupport? triggers in new WriteSupport?[] { WriteSupport.None, null })
+        {
+            long id = Add(WriteSupport.Write, triggers: triggers);
+            Command($$"""{"type":"rumble","req":2,"id":{{id}},"strong":0,"weak":0,"leftTrigger":0,"durationUs":1}""");
+            List<EngineMessage> sent = _output.Take();
+            Json.AssertLine(
+                """{"type":"log","level":"warn","message":"Rumble could not start: the engine cannot rumble this device's trigger motors."}""",
+                sent[0]);
+            Json.AssertLine("""{"type":"ack","req":2,"ok":false,"code":"invalid_command"}""", sent[1]);
+            Assert.IsEmpty(_rumble.Pad(id).Rumbles);
+        }
+
+        long xbox = Add(WriteSupport.Write, triggers: WriteSupport.Write);
+        Command($$"""{"type":"rumble","req":3,"id":{{xbox}},"strong":100,"weak":200,"leftTrigger":300,"rightTrigger":400,"durationUs":250000}""");
+        Json.AssertLine("""{"type":"ack","req":3,"ok":true,"code":"ok"}""", _output.Take().Single());
+        _clock.Now += 250_000;
+        _session.Tick();
+        Expect.Strings(_rumble.Pad(xbox).Rumbles, "100 200 300 400");
+        Expect.Strings(_rumble.Pad(xbox).Set.Select(Motors), "0 0");
+    }
+
     [TestMethod]
     public void ADeviceTheEngineDoesNotHaveIsAckedAsInvalidWithNoLog()
     {
@@ -330,8 +392,25 @@ public sealed class RumbleTests
 
     private static string Motors((ushort Strong, ushort Weak) set) => $"{set.Strong} {set.Weak}";
 
-    private long Add(WriteSupport? rumble, WriteSupport? tones = null) =>
-        _session.AddDevice(Pad(rumble) with { Caps = Pad(rumble).Caps with { Tones = tones } }, _clock.Now, [], []);
+    private long Add(WriteSupport? rumble, WriteSupport? tones = null, WriteSupport? triggers = null) =>
+        _session.AddDevice(Pad(rumble) with { Caps = Pad(rumble).Caps with { Tones = tones, TriggerRumble = triggers } }, _clock.Now, [], []);
+
+    /// <summary>Adds the device a sample's device line declares, at its t.</summary>
+    private long AddDeclared(string line)
+    {
+        DeviceMessage declared = Json.As<DeviceMessage>(Json.Deserialize(line));
+        var description = new DeviceDescription
+        {
+            Name = declared.Name,
+            Vendor = declared.Vendor,
+            Product = declared.Product,
+            Bus = declared.Bus,
+            Buttons = declared.Buttons,
+            Axes = declared.Axes,
+            Caps = declared.Caps,
+        };
+        return _session.AddDevice(description, declared.T, [], declared.State.Axes);
+    }
 
     private void Command(string json) => _session.Handle(Line(json));
 
@@ -357,15 +436,30 @@ public sealed class RumbleTests
         public IPadOutput? Find(long id) => Pad(id);
     }
 
-    /// <summary>A pad's motors: every setting that took, in order, and every tone, in words, and a
-    /// reason to refuse the next while <see cref="Failure"/> is set.</summary>
+    /// <summary>A pad's motors: every setting that took, in order, every rumble that named the
+    /// trigger motors and every tone, in words, and a reason to refuse the next while
+    /// <see cref="Failure"/> is set.</summary>
     private sealed class FakeTarget : IPadOutput
     {
         public string? Failure { get; set; }
 
         public List<(ushort Strong, ushort Weak)> Set { get; } = [];
 
+        public List<string> Rumbles { get; } = [];
+
         public List<string> Tones { get; } = [];
+
+        public bool TrySetRumble(ushort strong, ushort weak, ushort leftTrigger, ushort rightTrigger, [NotNullWhen(false)] out string? failure)
+        {
+            failure = Failure;
+            if (failure is not null)
+            {
+                return false;
+            }
+
+            Rumbles.Add($"{strong} {weak} {leftTrigger} {rightTrigger}");
+            return true;
+        }
 
         public bool TrySetMotors(ushort strong, ushort weak, [NotNullWhen(false)] out string? failure)
         {

@@ -125,7 +125,9 @@
 
 <path class="shadow" d={body} transform="translate(0 7)" />
 <path class="body" d={body} />
-<Motors x={GRIP_MOTOR[0]} y={GRIP_MOTOR[1]} />
+<!-- The trigger motors show only while the motor test plays one, which it does only on an Xbox
+     pad's. -->
+<Motors x={GRIP_MOTOR[0]} y={GRIP_MOTOR[1]} triggers={{ x: 450, y: 34, tilt: 6 }} />
 <Shoulder
   control={shoulders.left[0]}
   x={146}

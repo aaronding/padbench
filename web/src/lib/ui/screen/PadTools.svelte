@@ -10,19 +10,24 @@
   did not take, said in words beside it; and on the PlayStation stage, Light, and on a pad
   presenting as a DualSense, Triggers, toggles that open the stage's light panel and the trigger
   test, which takes the stick circles' place under the drawing, or on a phone opens in one panel
-  under the drawing. On the PlayStation and Nintendo stages, Vibrate opens the motor test as
+  under the drawing. On the PlayStation, Nintendo and Xbox stages, Vibrate opens the motor test as
   Triggers does its, in place of the vibration test, the two taking the circles' place in turn,
   each closing the other. Through the Gamepad API, which sets none of them, the toggles are never
   pressed: each chooses WebHID on the pad, as its segment does, and opens its panel once it has, or
   where the browser has no WebHID, opens the dialog that says where it runs; but the motor test
-  plays strengths, which the browser's rumble sets, so Vibrate opens it through the Gamepad API
-  where the browser rumbles the pad, and chooses WebHID only where it cannot. A pad played from a
+  plays strengths, which the browser's rumble sets, an Xbox pad's trigger motors' among them, so
+  Vibrate opens it through the Gamepad API where the browser rumbles the pad, and chooses WebHID
+  only where it cannot. Windows runs an Xbox pad's guide light, so Xbox's stage has no Light; and
+  through WebHID, which reads a wired one through the device Windows makes for it, which padbench
+  writes nothing to, Vibrate chooses the pad's Gamepad API reading and opens the motor test there.
+  A pad played from a
   recording takes no writes, so it has none of them, nor Vibrate. Where Vibrate cannot run, the
   pad's Controller tab says why. All but the source keep only their icons on a narrow stage, and
   show only for a device with a drawing.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
+  import type { DeviceInfo } from '$lib/input/contract';
   import { getControllers } from '$lib/input/controllers.svelte';
   import { takesDodgeTest } from '$lib/input/dodge-test.svelte';
   import { getEngine } from '$lib/input/engine';
@@ -32,7 +37,7 @@
   import { m } from '$lib/paraglide/messages.js';
   import Icon from '../Icon.svelte';
   import { openDialog } from '../dialogs/dialogs';
-  import { chooseWebHid, hasWebHid, sourceChoice } from '../pad-source';
+  import { chooseGamepad, chooseWebHid, hasWebHid, sourceChoice } from '../pad-source';
   import { getPadWrites } from '../pad-writes.svelte';
   import { rumbleSupport, vibrationTest, webHidRumbles, type Motor } from '../vibrate';
   import LayoutPicker from './LayoutPicker.svelte';
@@ -41,6 +46,7 @@
   import { getScreen } from './screen-state.svelte';
   import SourceSwitch from './SourceSwitch.svelte';
   import TestsMenu from './TestsMenu.svelte';
+  import { xboxMotorsShow, xboxStage } from './xbox';
 
   const controllers = getControllers();
   const rumblers = { gamepad: getGamepad(), webhid: getWebHid(), engine: getEngine() };
@@ -62,9 +68,18 @@
     chosen !== undefined && !screen.all && sourceChoice(chosen.info, controllers)
   );
   /** The PlayStation stage the chosen pad gets, whose panels Light and Triggers open, or
-   * Nintendo's, whose panels Light and Vibrate open. */
+   * Nintendo's, whose panels Light and Vibrate open, or Xbox's, whose motor test Vibrate opens. */
   const playstation = $derived(drawing && playstationStage(chosen, screen, controllers));
   const nintendo = $derived(drawing && nintendoStage(chosen, screen, controllers));
+  const xbox = $derived(
+    !!drawing &&
+      xboxStage(
+        chosen,
+        screen,
+        controllers,
+        (info) => info.source === 'gamepad' && rumblers.gamepad.listsTriggerRumble(info.id)
+      )
+  );
   /** Whether those panels can show for the chosen pad: not through the Gamepad API, where Light
    * and Triggers choose WebHID on it instead. */
   const panels = $derived(chosen !== undefined && panelsShow(chosen.info));
@@ -75,19 +90,38 @@
     hid = hasWebHid();
   });
 
+  /** Whether the source reading a pad plays any of its motors, its grips' or an Xbox pad's
+   * triggers'. */
+  const plays = (info: DeviceInfo) =>
+    writes.support(info, 'rumble') !== 'none' || writes.support(info, 'triggerRumble') !== 'none';
+
   /** Whether the motor test can show for the chosen pad where it is: as the other panels, and
-   * through the Gamepad API too, where the browser rumbles the pad. */
+   * through the Gamepad API too, where the browser rumbles the pad; and on Xbox's stage wherever
+   * its source plays any of its motors (xbox.ts). */
   const motorPanels = $derived(
     chosen !== undefined &&
-      motorsShow(chosen.info, writes.support(chosen.info, 'rumble') !== 'none')
+      (xbox
+        ? xboxMotorsShow(chosen.info, plays(chosen.info))
+        : motorsShow(chosen.info, writes.support(chosen.info, 'rumble') !== 'none'))
   );
 
-  /** Whether Vibrate opens the motor test, on the PlayStation and Nintendo stages, rather than
-   * playing the vibration test: wherever it can show, or WebHID can be chosen for it and could
-   * rumble the pad. Where neither, nothing here can rumble the pad, which has no Vibrate. */
+  /** On Xbox's stage, where WebHID reads the pad through the device Windows makes for it, which
+   * padbench writes nothing to: its Gamepad API reading, where the browser rumbles that, which
+   * Vibrate chooses, opening the test there, as Light chooses WebHID on the PlayStation stage. */
+  const gamepadTwin = $derived.by(() => {
+    if (!xbox || !chosen || chosen.info.source !== 'webhid' || motorPanels) return undefined;
+    const twin = controllers.linkOf(chosen);
+    return twin?.info.source === 'gamepad' && plays(twin.info) ? twin : undefined;
+  });
+
+  /** Whether Vibrate opens the motor test, on the PlayStation, Nintendo and Xbox stages, rather
+   * than playing the vibration test: wherever it can show, or WebHID can be chosen for it and
+   * could rumble the pad; on Xbox's stage, where it can show, or where the pad's Gamepad API
+   * reading can play it. Where neither, nothing here can rumble the pad, which has no Vibrate. */
   const motorTest = $derived.by(() => {
-    if (!chosen || chosen.info.recording || !(nintendo || playstation)) return false;
+    if (!chosen || chosen.info.recording || !(nintendo || playstation || xbox)) return false;
     if (motorPanels) return true;
+    if (xbox) return gamepadTwin !== undefined;
     return hid && webHidRumbles(chosen.info, controllers, screen);
   });
 
@@ -102,11 +136,16 @@
   /** Light, Triggers, or Vibrate where it opens the motor test: opens or closes its panel; or
    * where the panel cannot show through the Gamepad API, chooses WebHID on the pad from the click,
    * as its segment does, and opens the panel once it has, which a cancelled picker leaves as it
-   * was; where the browser has no WebHID, the dialog that says where it runs opens instead. */
+   * was; where the browser has no WebHID, the dialog that says where it runs opens instead. On
+   * Xbox's stage through WebHID, Vibrate chooses the pad's Gamepad API reading, and opens the
+   * motor test there. */
   function toggle(panel: 'lightOpen' | 'triggersOpen' | 'motorsOpen'): void {
     if (!chosen) return;
     if (panel === 'motorsOpen' ? motorPanels : panels) {
       show(panel, !screen[panel]);
+    } else if (panel === 'motorsOpen' && gamepadTwin) {
+      chooseGamepad({ webhid: rumblers.webhid, screen, controllers }, chosen.info);
+      show(panel, true);
     } else if (!hid) {
       openDialog('webhid');
     } else {
@@ -166,9 +205,9 @@
     {/if}
     {#if drawing && !drawing.info.keyboard}
       {#if motorTest}
-        <!-- On the PlayStation and Nintendo stages, Vibrate opens the motor test, which plays each
-             motor as the vibration test would, at any strength, and on a Switch Pro Controller at
-             any frequency. -->
+        <!-- On the PlayStation, Nintendo and Xbox stages, Vibrate opens the motor test, which
+             plays each motor as the vibration test would, at any strength, on a Switch Pro
+             Controller at any frequency, and on an Xbox pad its trigger motors too. -->
         <button
           type="button"
           class="tool"

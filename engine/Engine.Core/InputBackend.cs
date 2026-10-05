@@ -123,6 +123,15 @@ public interface IBackendSink
     /// lit and those flashing, a bit each from player 1's.</summary>
     void PlayerLights(long id, long t, int lit, int flashing);
 
+    /// <summary>
+    /// What the engine can write to a device changed at <paramref name="t"/>, as a DualSense's
+    /// tones do once its audio is found, and an Xbox pad's trigger motors once the interface they
+    /// are written through is: its device line goes again under the same id, with these caps and
+    /// everything else as declared. Only the write caps may change; a device whose other caps
+    /// change is removed and added again.
+    /// </summary>
+    void ChangeCaps(long id, long t, Capabilities caps);
+
     /// <summary>The device is gone. Its id is never used again.</summary>
     void RemoveDevice(long id, long t);
 

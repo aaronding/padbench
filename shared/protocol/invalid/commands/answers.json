@@ -301,5 +301,20 @@
     "answer": "ack",
     "req": 1,
     "code": "invalid_command"
+  },
+  "rumble-left-trigger-too-big.jsonl": {
+    "answer": "ack",
+    "req": 1,
+    "code": "invalid_command"
+  },
+  "rumble-right-trigger-negative.jsonl": {
+    "answer": "ack",
+    "req": 1,
+    "code": "invalid_command"
+  },
+  "rumble-left-trigger-fraction.jsonl": {
+    "answer": "ack",
+    "req": 1,
+    "code": "invalid_command"
   }
 }

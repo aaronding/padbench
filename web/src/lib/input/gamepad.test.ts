@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { InputSink } from './contract';
-import { GamepadSource, canRumble, parseGamepadId } from './gamepad';
+import { GamepadSource, canRumble, canRumbleTriggers, parseGamepadId } from './gamepad';
 
 // The Gamepad API faked in Node: navigator.getGamepads() returns snapshots the test controls,
 // animation frames run when the test says so, and performance.now() is the test's clock.
@@ -678,6 +678,47 @@ describe('GamepadSource', () => {
     source.stop();
   });
 
+  it("rumbles an Xbox pad's trigger motors beside its grips, and a refusal of them keeps the grips", async () => {
+    const source = new GamepadSource();
+    source.start(sink);
+    const played: unknown[][] = [];
+    const actuator = {
+      effects: ['dual-rumble', 'trigger-rumble'],
+      playEffect: async (...effect: unknown[]) => {
+        played.push(effect);
+        return effect[0] === 'trigger-rumble' && played.length > 1 ? 'not-supported' : 'complete';
+      }
+    };
+    slots[0] = Object.assign(pad(0), { vibrationActuator: actuator });
+    gamepadEvent('gamepadconnected', slots[0]);
+    frame();
+    expect(source.listsTriggerRumble('gamepad:0')).toBe(true);
+    expect(source.canRumbleTriggers('gamepad:0')).toBe(true);
+    expect(await source.vibrate('gamepad:0', 0, 0, 1000, { left: 0.5, right: 2 })).toBe(true);
+    expect(played).toEqual([
+      [
+        'trigger-rumble',
+        {
+          duration: 1000,
+          startDelay: 0,
+          strongMagnitude: 0,
+          weakMagnitude: 0,
+          leftTrigger: 0.5,
+          rightTrigger: 1
+        }
+      ]
+    ]);
+    // Refused once, the trigger motors are not asked again, and the grips still are.
+    expect(await source.vibrate('gamepad:0', 0, 0, 1000, { left: 0, right: 0.5 })).toBe(false);
+    expect(source.canRumbleTriggers('gamepad:0')).toBe(false);
+    expect(source.listsTriggerRumble('gamepad:0')).toBe(true);
+    expect(await source.vibrate('gamepad:0', 0, 0, 1000, { left: 0, right: 0.5 })).toBe(false);
+    expect(source.canVibrate('gamepad:0')).toBe(true);
+    expect(await source.vibrate('gamepad:0', 0.5, 0, 1000)).toBe(true);
+    expect(played).toHaveLength(3);
+    source.stop();
+  });
+
   const DUALSHOCK_4 = 'Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 05c4)';
   const DUALSENSE = 'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)';
 
@@ -793,5 +834,22 @@ describe('canRumble', () => {
     expect(canRumble(null)).toBe(false);
     expect(canRumble(undefined)).toBe(false);
     expect(canRumble({ type: 'dual-rumble' })).toBe(false);
+  });
+});
+
+describe('canRumbleTriggers', () => {
+  const play = () => Promise.resolve('complete');
+
+  it('goes by the effects an actuator lists, or by asking, but never by its type alone', () => {
+    expect(
+      canRumbleTriggers({ effects: ['dual-rumble', 'trigger-rumble'], playEffect: play })
+    ).toBe(true);
+    expect(canRumbleTriggers({ effects: ['dual-rumble'], playEffect: play })).toBe(false);
+    expect(
+      canRumbleTriggers({ canPlayEffectType: (t) => t === 'trigger-rumble', playEffect: play })
+    ).toBe(true);
+    expect(canRumbleTriggers({ type: 'dual-rumble', playEffect: play })).toBe(false);
+    expect(canRumbleTriggers({ effects: ['trigger-rumble'] })).toBe(false);
+    expect(canRumbleTriggers(null)).toBe(false);
   });
 });

@@ -1063,20 +1063,30 @@ same TypeScript objects directly.
   GameInput set the triggers' too, but apply rumble only to the program whose window is in front,
   which the engine, with no window, never is: SDL prefers XInput for rumble for that reason, and
   GameInput's own documentation says so. So for an Xbox One or Series pad the engine writes all four
-  motors into the output report of the HID interface Windows gives the pad, the one XInput reads it
-  through, whose descriptor declares an on bit for each motor, four strengths from 0 to 100, a
-  duration, a delay and a count of repeats, as the pad's own Bluetooth descriptor does in its report
-  0x03, the triggers' strengths before the grips', as SDL orders that report's. The grips go in that
-  report too, since two ways of setting a pad's motors cancel each other's (SDL issue 12095). That
-  interface presents the same ids, `045e:02ff`, for every pad on a cable or the adapter, so the
-  engine pairs each with its XInput slot: alone, it is the only one; beside another such pad, by a
-  press seen through both at once, as the page links a pad's two readings (see WebHID: opt-in, pad
-  by pad), its device line saying `triggerRumble` `none` until then, when the motor test asks for a
-  press. Over Bluetooth, where Windows' own ways leave the triggers still, the pad's report reaches
-  the pad as its descriptor declares it, and whether Windows passes the triggers' strengths on is
-  for the hardware check to find; until it shows they run, the device line says `none` there. Not
-  chosen: the host, whose window is in front while the player tests, since the host only relays and
-  never reads a pad.
+  motors into the output report of the HID interface Windows gives the pad on a cable or the
+  adapter, its path marked `IG_` as every XInput pad's is, whose descriptor declares the report the
+  pad's own Bluetooth descriptor declares as 0x03: an on bit for each motor, four strengths from 0
+  to 100, the triggers' before the grips', as SDL orders them, a duration, a delay and a count of
+  repeats. That interface numbers no reports, so the report goes with the id 0, as Windows takes a
+  report from a descriptor without ids, checked byte for byte in
+  `shared/fixtures/hid/xbox-output.json`; an interface whose descriptor declares anything else is
+  not written, and the log says so. The grips go in that report too, since two ways of setting a
+  pad's motors cancel each other's (SDL issue 12095), so the engine stops what XInput set before
+  its first. The report goes through a writer thread, as a HID pad's do. That interface, the device
+  Windows makes for the pad, which WebHID reads in Chrome (see WebHID: opt-in, pad by pad), presents
+  the same ids, `045e:02ff`, for every pad on a cable or the adapter, so the engine pairs each with
+  its XInput slot: alone, they are each other's; beside another such pad, by a press seen through
+  both within 30 ms, and on no other slot or interface near it, the presses read from the
+  interface's own reports, as the page links a pad's two readings (see WebHID: opt-in, pad by pad);
+  and once one is paired, the one of each left are each other's. Until then its device line says
+  `triggerRumble` `none`, and the motor test asks for a press; once paired, its device line goes
+  again under the same id with `write`. The interfaces are looked for as such a pad connects and
+  every two seconds while one is unpaired. Should Windows refuse the report, the pad's grips go
+  back to `XInputSetState`, and its device line says `none` again. Over Bluetooth, where Windows'
+  own ways leave the triggers still, the pad's own HID interface takes its report 0x03, and whether
+  Windows passes the triggers' strengths on is for the hardware check to find; until it shows they
+  run, the device line says `none` there. Not chosen: the host, whose window is in front while the
+  player tests, since the host only relays and never reads a pad.
 - **`light`** sets a pad's light bar, `light` as red, green and blue from 0 to 255, its player
   lights, `players` with a bit for each from the left, from 0 to 31 on a pad with five and to 15 on
   one with four, with `flashing` the same way for those that flash, on a pad that flashes them, its
@@ -2171,7 +2181,8 @@ them, as sound: a sine at the frequency asked on the side's channel, or both, th
   only once the pad's speaker is set to Quadraphonic: in stereo it would fold the actuators'
   channels into the speaker. So the device line says `tones` `write` for a DualSense over USB
   whose endpoint the engine found at four channels, and `none` otherwise, looked at again at every
-  scan, so setting Quadraphonic declares the pad again with its tones (see Engine messages); and
+  scan, so setting Quadraphonic sends the pad's device line again, under the same id, with its
+  tones (see Engine messages); and
   where it says `none` over USB, the motor test says how to set it, once under its cards: in
   Windows' Sound control panel, the pad's speakers under Playback, then Configure. The engine
   plays the tone on a thread of its own, which every call into Windows' audio is made on, and
@@ -2637,8 +2648,8 @@ screen readers, so the bar stays small beside the pad's name.
   has, and arranges the rest as Nintendo's stage does, with Vibrate in its tools opening its motor
   test (see Pad tools), and no light panel, since Windows runs the guide light (see Light test).
   - **On a wide stage,** the drawing, the pad drawn as itself where it is known, or a pad with Xbox
-    labels (see Controller drawings), with its trigger meters on it, and the stick circles in the
-    row under it.
+    labels (see Controller drawings), with its trigger meters beside it as on every stage, and the
+    stick circles in the row under it.
   - **The motor test,** which Vibrate opens there (see The motor test, under Stages share their
     parts), takes the stick circles' place: a card under each side for that side's grip motor and
     its trigger's, the trigger named by the pad's label, LT or RT, each with its own strength,
@@ -3738,8 +3749,11 @@ tester never asks for it.
 - **Xbox pads.** Through the Gamepad API a wired one on Windows has no model id and no name, and no
   measurable report rate. In Chrome and Edge on Windows WebHID reads the device Windows makes for
   the pad on its Xbox driver, `045e:02ff`, the same for every Xbox pad, so it says no model either,
-  which the player's answer gives (see Model matching), and has no rumble; whether its reports come
-  at the pad's own rate is for a check with the pad. Natively, XInput's packet counter moves only on
+  which the player's answer gives (see Model matching), and padbench rumbles nothing through it
+  there, where the Gamepad API plays the pad's four motors (see Xbox's stage under The stage),
+  though the engine sets them through that device in the app (see Engine messages); whether its
+  reports come at the pad's own rate is for a check with the pad. Natively, XInput's packet counter
+  moves only on
   a state change, so it gives a state-change rate, not a report rate. Microsoft's GameInput API
   might give per-report timestamps; test it before claiming an Xbox report rate.
 - **Chrome** samples controllers every 4 ms, so the web version cannot tell 250 Hz from 1000 Hz.
@@ -4216,16 +4230,21 @@ keeps up with every step, tested locally and not released.
       through Web Audio and `setSinkId` once the player has let the page use the microphone. The
       cards' frequency from 41 to 987 Hz along the Switch Pro Controller's steps, and over
       Bluetooth the test saying the frequencies need the cable.
-- [ ] **Xbox's stage** (see The stage), for the Xbox Wireless Controller, the Elite Series 2 and
+- [x] **Xbox's stage** (see The stage), for the Xbox Wireless Controller, the Elite Series 2 and
       Xbox One pads, at protocol 0.10: the motor test with the grips' motors and the triggers',
       each alone, with its Sweep, the trigger motors drawn as they play; in the browser through the
       Gamepad API's dual rumble and `trigger-rumble`, and in the app through the engine's
       `rumble`, which gains `leftTrigger` and `rightTrigger`, written with the grips' strengths in
       the output report of the pad's HID interface, paired with its XInput slot, and its device
-      line's `triggerRumble` (see Engine messages); over Bluetooth on Windows, each trigger saying
-      why it cannot run. With samples and invalid samples in `shared/protocol/`, through the host
-      and into recordings, and tested end to end with a fake Gamepad API actuator that offers
-      `trigger-rumble` and the fake engine.
+      line's `triggerRumble`, which goes again under the same id once the pad is paired, as a
+      DualSense's `tones` does once its audio is found (see Engine messages); over Bluetooth on
+      Windows, each trigger saying why it cannot run, and in the app, until the pad is paired, that
+      a press lets the engine find them; WebHID's reading of a wired pad, the device Windows makes
+      for it, taking the stage too, its Vibrate choosing the pad's Gamepad API reading; and the
+      trigger motors drawn on the three Xbox drawings' triggers. With samples and invalid samples
+      in `shared/protocol/`, through the host and into recordings, and tested end to end with a
+      fake Gamepad API actuator that offers `trigger-rumble`, a fake of that device, and the fake
+      engine.
 - [ ] **With pads in hand,** in Chrome on Windows and in the app: each motor felt alone at each
       strength, and where the Sweep is first felt, on a DualSense over USB and Bluetooth, the
       genuine DualShock 4 over USB, an Xbox Wireless Controller and an Xbox One S pad, and
@@ -4487,6 +4506,10 @@ any other.
   the pad's USB audio (see The DualSense's haptics): a tone on its first two channels, which the
   headset jack plays, and the speaker the second of, once the output report routes the pad's audio
   to the speaker and sets its volume.
+- **An Xbox pad's four motors through WebHID,** by the report the engine writes to the device
+  Windows makes for a wired pad (see Engine messages), the same bytes checked against the same
+  fixture, once the hardware check shows Windows takes it from the engine: the motor test could then
+  play on the pad's WebHID reading too, rather than choose its Gamepad API reading.
 - **Licensed PS4 and PS5 pads** at ids of their own, such as Hori's, Nacon's, PDP's and Razer's, and
   GP2040-CE's PS4 mode presenting as a Razer Panthera, which the generic decoder reads (see WebHID:
   opt-in, pad by pad): read instead by the DualShock 4's and the DualSense's decoders where they

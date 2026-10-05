@@ -411,6 +411,10 @@ async function fakeWebHid(page: Page): Promise<void> {
           axes: [0, 0, 0, 0],
           buttons: Array.from({ length: 18 }, () => ({ pressed: false, touched: false, value: 0 }))
         };
+        // The actuator a test gave the page, where it gave one, as a browser gives a pad it can
+        // rumble one from the start.
+        const actuator = (window as unknown as { actuator?: unknown }).actuator;
+        if (actuator) Object.assign(pad, { vibrationActuator: actuator });
         slots[slot] = pad;
         const event = new Event('gamepadconnected');
         Object.defineProperty(event, 'gamepad', { value: pad });
@@ -2363,6 +2367,69 @@ test('a generic pad is read through its descriptor, and named and drawn as its r
     logicalMaximum: 7,
     hasNull: true
   });
+});
+
+test("on Xbox's stage through the device Windows makes, Vibrate chooses the Gamepad API, where the test plays", async ({
+  page
+}) => {
+  await fakeWebHid(page);
+  await page.addInitScript(() => {
+    // Chrome gives a wired Xbox pad an actuator that plays the dual rumble and the trigger
+    // motors, and records each effect.
+    const played: unknown[] = [];
+    (window as unknown as { played: unknown[] }).played = played;
+    (window as unknown as { actuator: unknown }).actuator = {
+      effects: ['dual-rumble', 'trigger-rumble'],
+      playEffect: (type: string, params: unknown) => {
+        played.push([type, params]);
+        return new Promise((resolve) => setTimeout(() => resolve('preempted'), 50));
+      },
+      reset: () => Promise.resolve('complete')
+    };
+  });
+  const hid = fakeHid(page);
+  await page.goto('/');
+  await expect(page.locator('.screen[data-models="read"]')).toBeAttached();
+  await expect(status(page)).toHaveAttribute('data-webhid', 'live');
+  await page.evaluate((id) => {
+    (window as unknown as Fakes).fakeHid.xbox();
+    (window as unknown as Fakes).fakePad.connect(0, id);
+  }, XINPUT);
+  const through = (via: string) =>
+    page.getByRole('heading', { name: new RegExp(`, through ${via}$`) });
+  await source(page, 'WebHID').click();
+  await hid.report(XBOX, 0, xbox());
+  await expect(through('WebHID')).toBeAttached();
+
+  // Read through the device, which padbench writes nothing to, the pad keeps Xbox's stage, with no
+  // light panel; Vibrate chooses its Gamepad API reading, which plays the motor test.
+  const tools = page.locator('#stage .pad-tools');
+  await expect(tools.getByRole('button', { name: 'Light' })).toHaveCount(0);
+  const vibrate = tools.getByRole('button', { name: 'Vibrate', exact: true });
+  await expect(vibrate).toHaveAttribute('aria-pressed', 'false');
+  await vibrate.click();
+  await expect(through('the Gamepad API')).toBeAttached();
+  await expect(vibrate).toHaveAttribute('aria-pressed', 'true');
+  const trigger = page.locator('[data-motor-card="left"] [data-motor-part="trigger"]');
+  await trigger.locator('[data-play]').click();
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { played: unknown[] }).played[0]))
+    .toEqual([
+      'trigger-rumble',
+      {
+        duration: 1000,
+        startDelay: 0,
+        strongMagnitude: 0,
+        weakMagnitude: 0,
+        leftTrigger: 0.5,
+        rightTrigger: 0
+      }
+    ]);
+  // Back on the device, the test is not there, and Vibrate is not pressed.
+  await source(page, 'WebHID').click();
+  await expect(through('WebHID')).toBeAttached();
+  await expect(page.locator('[data-motor-card]')).toHaveCount(0);
+  await expect(vibrate).toHaveAttribute('aria-pressed', 'false');
 });
 
 test('an XInput pad is read through the device Windows makes for it, linked, and known by it', async ({

@@ -277,15 +277,25 @@ export interface DualRumble {
   weakMagnitude: number;
 }
 
+/** The dual rumble with an Xbox pad's trigger motors beside the grips', as `playEffect` takes
+ * `trigger-rumble`: each trigger's magnitude from 0 to 1. */
+export interface TriggerRumble extends DualRumble {
+  leftTrigger: number;
+  rightTrigger: number;
+}
+
 /** A pad's actuator as browsers give it, beyond TypeScript's types: the effects it can play, which
- * Chrome lists from version 126 as the spec does; Safari's check for one; and the type older
- * Chrome gives instead. A browser that cannot rumble a pad at all, as Chrome on Windows cannot a
- * DualSense, gives it no actuator. */
+ * Chrome lists from version 126 as the spec does, `trigger-rumble` among them for an Xbox pad's
+ * trigger motors; Safari's check for one; and the type older Chrome gives instead. A browser that
+ * cannot rumble a pad at all, as Chrome on Windows cannot a DualSense, gives it no actuator. */
 export interface Actuator {
   readonly effects?: readonly string[];
   readonly type?: string;
   canPlayEffectType?(type: string): boolean;
-  playEffect?(type: 'dual-rumble', params: DualRumble): Promise<string>;
+  playEffect?(
+    type: 'dual-rumble' | 'trigger-rumble',
+    params: DualRumble | TriggerRumble
+  ): Promise<string>;
   reset?(): Promise<string>;
 }
 
@@ -302,6 +312,19 @@ export function canRumble(
   return actuator.type === undefined || actuator.type === 'dual-rumble';
 }
 
+/** Whether an actuator can play an Xbox pad's trigger motors, `trigger-rumble`: by the effects it
+ * lists, or by asking, where it can be asked; never by an older type alone. */
+export function canRumbleTriggers(
+  actuator: Actuator | null | undefined
+): actuator is Actuator & Required<Pick<Actuator, 'playEffect'>> {
+  if (typeof actuator?.playEffect !== 'function') return false;
+  if (Array.isArray(actuator.effects)) return actuator.effects.includes('trigger-rumble');
+  if (typeof actuator.canPlayEffectType === 'function') {
+    return actuator.canPlayEffectType('trigger-rumble');
+  }
+  return false;
+}
+
 /** The Gamepad API source, for what the page asks of a pad, such as Vibrate. */
 export const [getGamepad, setGamepad] = createContext<GamepadSource>();
 
@@ -313,8 +336,10 @@ export class GamepadSource implements InputSource {
   #pads = new Map<number, Pad>();
   #counter = 0;
   #frame = 0;
-  /** The pads the browser refused to rumble, and those it rumbled. */
+  /** The pads the browser refused to rumble, those whose trigger motors it refused to, and those
+   * it rumbled. */
   readonly #refused = new Set<DeviceId>();
+  readonly #triggersRefused = new Set<DeviceId>();
   readonly #rumbled = new Set<DeviceId>();
   /** Each pad's latest rumble, numbered, so one cut short by a newer is told from one refused. */
   readonly #rumbles = new Map<DeviceId, number>();
@@ -509,6 +534,18 @@ export class GamepadSource implements InputSource {
     return !this.#refused.has(id) && canRumble(this.#actuatorOf(id));
   }
 
+  /** Whether a pad's actuator lists the trigger motors' effect, which tells an Xbox pad with them
+   * from one without where the browser gives no ids (see xbox.ts). */
+  listsTriggerRumble(id: DeviceId): boolean {
+    return canRumbleTriggers(this.#actuatorOf(id));
+  }
+
+  /** Whether the browser can rumble a pad's trigger motors, as far as its actuator says, and it has
+   * not refused to since it connected. */
+  canRumbleTriggers(id: DeviceId): boolean {
+    return !this.#triggersRefused.has(id) && canRumbleTriggers(this.#actuatorOf(id));
+  }
+
   /** Whether rumbling a pad through the browser may switch it to its full report, until it has
    * rumbled once: a DualShock 4, which Chrome on Windows rumbles over Bluetooth by the output
    * report that switches it, and which the page cannot tell from one on USB. */
@@ -523,24 +560,42 @@ export class GamepadSource implements InputSource {
   }
 
   /** Rumbles a pad, if the browser can: the strong motor and the weak one each from 0 to 1, for
-   * `durationMs`. Resolves as the effect ends, to whether it played. A pad the browser refuses,
-   * with `not-supported` or `invalid-parameter` or by rejecting, counts as one it cannot rumble
-   * from then on. A rumble cut short, `preempted`, played if a newer one of padbench's own cut
-   * it, and did not otherwise: Safari says so when the pad's haptics fail to start, and when
-   * another page plays on the pad, so the pad may still rumble later. */
-  async vibrate(id: DeviceId, strong: number, weak: number, durationMs: number): Promise<boolean> {
+   * `durationMs`, and with `triggers`, an Xbox pad's trigger motors beside them, by
+   * `trigger-rumble`. Resolves as the effect ends, to whether it played. A pad the browser
+   * refuses, with `not-supported` or `invalid-parameter` or by rejecting, counts as one it cannot
+   * rumble from then on, or whose trigger motors it cannot. A rumble cut short, `preempted`,
+   * played if a newer one of padbench's own cut it, and did not otherwise: Safari says so when the
+   * pad's haptics fail to start, and when another page plays on the pad, so the pad may still
+   * rumble later. */
+  async vibrate(
+    id: DeviceId,
+    strong: number,
+    weak: number,
+    durationMs: number,
+    triggers?: { left: number; right: number }
+  ): Promise<boolean> {
     const actuator = this.#actuatorOf(id, true);
-    if (!this.canVibrate(id) || !canRumble(actuator)) return false;
+    const plays = triggers
+      ? this.canRumbleTriggers(id) && canRumbleTriggers(actuator)
+      : this.canVibrate(id) && canRumble(actuator);
+    if (!plays || typeof actuator?.playEffect !== 'function') return false;
     const turn = (this.#rumbles.get(id) ?? 0) + 1;
     this.#rumbles.set(id, turn);
     const magnitude = (value: number) => Math.min(1, Math.max(0, value));
+    const rumble: DualRumble = {
+      duration: durationMs,
+      startDelay: 0,
+      strongMagnitude: magnitude(strong),
+      weakMagnitude: magnitude(weak)
+    };
     try {
-      const result = await actuator.playEffect('dual-rumble', {
-        duration: durationMs,
-        startDelay: 0,
-        strongMagnitude: magnitude(strong),
-        weakMagnitude: magnitude(weak)
-      });
+      const result = await (triggers
+        ? actuator.playEffect('trigger-rumble', {
+            ...rumble,
+            leftTrigger: magnitude(triggers.left),
+            rightTrigger: magnitude(triggers.right)
+          })
+        : actuator.playEffect('dual-rumble', rumble));
       if (result === 'complete' || (result === 'preempted' && this.#rumbles.get(id) !== turn)) {
         this.#rumbled.add(id);
         return true;
@@ -549,7 +604,7 @@ export class GamepadSource implements InputSource {
     } catch {
       // Refused, as below.
     }
-    this.#refused.add(id);
+    (triggers ? this.#triggersRefused : this.#refused).add(id);
     return false;
   }
 

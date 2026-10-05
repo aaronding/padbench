@@ -230,8 +230,13 @@ public sealed class SwitchProTests
         Command(session, clock, """{"type":"tone","req":5,"id":3,"side":"left","hz":160,"amplitude":800,"durationUs":500000}""");
         Command(session, clock, """{"type":"light","req":6,"id":3,"home":8}""");
 
+        // The sample's hello says the protocol it was written at, and the session the engine's
+        // own, which EngineSessionTests pins.
         List<EngineMessage> sent = output.Take();
         Assert.HasCount(sample.Count, sent);
+        JsonObject expected = JsonNode.Parse(sample[0])!.AsObject();
+        expected["protocol"] = EngineProtocol.Version;
+        sample[0] = expected.ToJsonString();
         for (int index = 0; index < sent.Count; index++)
         {
             Assert.IsTrue(

@@ -174,10 +174,18 @@ export class EngineSource implements InputSource {
 
   /**
    * Rumbles a device the engine reads, both motors from 0 to 1, for `durationUs`, which the engine
-   * ends itself. Resolves with whether the engine set the motors: false for a device it does not
-   * have or cannot rumble, when the host refused the command, or when no answer came in time.
+   * ends itself; and with `triggers`, its trigger motors too, as an Xbox One or Series pad has,
+   * each from 0 to 1, where its `caps.triggerRumble` says the engine can. Resolves with whether the
+   * engine set the motors: false for a device it does not have or cannot rumble, when the host
+   * refused the command, or when no answer came in time.
    */
-  rumble(device: DeviceId, strong: number, weak: number, durationUs: number): Promise<boolean> {
+  rumble(
+    device: DeviceId,
+    strong: number,
+    weak: number,
+    durationUs: number,
+    triggers?: { left: number; right: number }
+  ): Promise<boolean> {
     const id = this.#idOf(device);
     if (id === undefined) return Promise.resolve(false);
     const magnitude = (value: number) => Math.round(Math.min(1, Math.max(0, value)) * 65535);
@@ -187,6 +195,10 @@ export class EngineSource implements InputSource {
       id,
       strong: magnitude(strong),
       weak: magnitude(weak),
+      ...(triggers && {
+        leftTrigger: magnitude(triggers.left),
+        rightTrigger: magnitude(triggers.right)
+      }),
       durationUs: Math.round(Math.min(RUMBLE_MAX_US, Math.max(1, durationUs)))
     });
   }

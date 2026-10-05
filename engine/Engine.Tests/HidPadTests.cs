@@ -290,10 +290,10 @@ public sealed class HidPadTests
 
     /// <summary>A DualSense over USB whose reader finds its audio plays tones on its actuators, as
     /// its device line says: told before its first report, it is declared with them; told after,
-    /// it is declared again, under a new id, holding what it held; and told the same again, or
+    /// its caps change under the same id, holding what it held; and told the same again, or
     /// nothing new, nothing is sent.</summary>
     [TestMethod]
-    public void TonesFoundBesideItsReportsAreDeclaredAndAChangeDeclaresThePadAgain()
+    public void TonesFoundBesideItsReportsAreDeclaredAndAChangeChangesThePadsCaps()
     {
         JsonObject capture = Capture("054c-0ce6-usb/054c-0ce6-usb-2026-09-27.json");
         byte[] rest = Convert.FromHexString(capture["steps"]![0]!["reports"]![0]!["data"]!.GetValue<string>());
@@ -317,10 +317,11 @@ public sealed class HidPadTests
         _clock.Now = 3000;
         pad.SetTones(_session, WriteSupport.Write, _clock.Now);
         List<EngineMessage> sent = _output.Take();
-        Assert.AreEqual(first, sent.OfType<RemovedMessage>().Single().Id);
+        Assert.IsEmpty(sent.OfType<RemovedMessage>());
         DeviceMessage again = sent.OfType<DeviceMessage>().Single();
-        Assert.AreNotEqual(first, again.Id);
+        Assert.AreEqual(first, again.Id);
         Assert.AreEqual(pad.Id, again.Id);
+        Assert.AreEqual(3000, again.T);
         Assert.AreEqual(WriteSupport.Write, again.Caps.Tones);
         Assert.AreEqual(WriteSupport.Write, again.Caps.Rumble);
         CollectionAssert.AreEqual(declared.State.Held.ToArray(), again.State.Held.ToArray(), "✕ still held");

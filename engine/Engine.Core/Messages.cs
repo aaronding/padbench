@@ -231,6 +231,12 @@ public sealed record Capabilities
     /// Controller says when asked. The engine says it for every device; absent reads as
     /// <c>none</c>, as from an engine older than protocol 0.9.</summary>
     public ExtraSupport? PlayerLights { get; init; }
+
+    /// <summary>Whether the engine can rumble the pad's trigger motors, as an Xbox One or Series
+    /// pad has, beside its grips'. The engine says it for every pad XInput reads; absent reads as
+    /// <c>none</c>, as from an engine older than protocol 0.10, and from every other pad, which has
+    /// none.</summary>
+    public WriteSupport? TriggerRumble { get; init; }
 }
 
 /// <summary>A touch surface: up to <c>contacts</c> fingers at once, each at a raw x from 0 to

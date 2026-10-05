@@ -35,11 +35,12 @@ function fakeWebHid() {
 
 /** The Gamepad API's source, which rumbles a pad where the test lets it, and records each rumble
  * and stop; each rumble answers as the test says. */
-function fakeGamepad({ rumbles = true, switches = false } = {}) {
+function fakeGamepad({ rumbles = true, switches = false, triggers = true } = {}) {
   const asked: { what: unknown[]; answer: (ok: boolean) => void }[] = [];
   const stopped: string[] = [];
   const source = {
     canVibrate: () => rumbles,
+    canRumbleTriggers: () => triggers,
     mayHaveToSwitch: () => switches,
     vibrate: (...what: unknown[]): Promise<boolean> =>
       new Promise((answer) => asked.push({ what, answer })),
@@ -303,7 +304,7 @@ describe('PadWrites, the switch to the full report', () => {
     const engine = fakeEngine();
     const writes = new PadWrites(webhid.source, engine.source);
     writes.tone(pad(), 'left', 160, 500);
-    expect(writes.playing).toEqual({ device: 'webhid:0', side: 'left' });
+    expect(writes.playing).toEqual({ device: 'webhid:0', side: 'left', part: 'grip' });
     expect(webhid.asked.map(({ kind, what }) => [kind, what])).toEqual([
       ['tone', ['left', 160, 500, 1000]]
     ]);
@@ -331,7 +332,7 @@ describe('PadWrites, the switch to the full report', () => {
     const info = { ...pad(), capabilities: { ...pad().capabilities, rumble: 'write' as const } };
     // The left is the strong motor, the right the weak.
     writes.motor(info, 'left', 0.35);
-    expect(writes.playing).toEqual({ device: 'webhid:0', side: 'left' });
+    expect(writes.playing).toEqual({ device: 'webhid:0', side: 'left', part: 'grip' });
     expect(webhid.asked.map(({ kind, what }) => [kind, what])).toEqual([
       ['rumble', [0.35, 0, 1000]]
     ]);
@@ -348,7 +349,7 @@ describe('PadWrites, the switch to the full report', () => {
     // The engine takes its duration in microseconds, and one the pad does not take is said.
     const app = { ...info, id: 'engine:0', source: 'engine' as const };
     writes.motor(app, 'both', 1);
-    expect(engine.asked.at(-1)?.what).toEqual([1, 1, 1_000_000]);
+    expect(engine.asked.at(-1)?.what).toEqual([1, 1, 1_000_000, undefined]);
     engine.asked.at(-1)!.answer(false);
     await settle();
     expect(writes.failedOn('engine:0', 'motors')).toBe(true);
@@ -364,8 +365,8 @@ describe('PadWrites, the switch to the full report', () => {
     writes.motor(info, 'left', 0.5);
     writes.motor(info, 'left', 0.55);
     expect(gamepad.asked.map(({ what }) => what)).toEqual([
-      ['gamepad:0', 0.5, 0, 1000],
-      ['gamepad:0', 0.55, 0, 1000]
+      ['gamepad:0', 0.5, 0, 1000, undefined],
+      ['gamepad:0', 0.55, 0, 1000, undefined]
     ]);
     gamepad.asked[1].answer(false);
     await settle();
@@ -388,6 +389,44 @@ describe('PadWrites, the switch to the full report', () => {
     expect(none.motors(info)).toEqual({ tones: false, support: 'none' });
   });
 
+  it("plays an Xbox pad's trigger motors, the grips resting, through the browser and the engine", async () => {
+    const gamepad = fakeGamepad();
+    const engine = fakeEngine();
+    const writes = new PadWrites(fakeWebHid().source, engine.source, gamepad.source);
+    const browser = { ...pad('none', 'gamepad'), id: 'gamepad:0' };
+    expect(writes.support(browser, 'triggerRumble')).toBe('write');
+    writes.motor(browser, 'left', 0.5, 'trigger');
+    expect(writes.playing).toEqual({ device: 'gamepad:0', side: 'left', part: 'trigger' });
+    writes.motor(browser, 'both', 0.25, 'trigger');
+    expect(gamepad.asked.map(({ what }) => what)).toEqual([
+      ['gamepad:0', 0, 0, 1000, { left: 0.5, right: 0 }],
+      ['gamepad:0', 0, 0, 1000, { left: 0.25, right: 0.25 }]
+    ]);
+    // Through the engine, beside the grips at 0, where its caps say it can; a stop names none.
+    const app: DeviceInfo = {
+      ...pad('none', 'engine'),
+      id: 'engine:0',
+      capabilities: { ...pad().capabilities, rumble: 'write', triggerRumble: 'write' }
+    };
+    expect(writes.support(app, 'triggerRumble')).toBe('write');
+    writes.motor(app, 'right', 1, 'trigger');
+    expect(engine.asked.at(-1)?.what).toEqual([0, 0, 1_000_000, { left: 0, right: 1 }]);
+    engine.asked.at(-1)!.answer(true);
+    await settle();
+    writes.stop(app.id);
+    expect(engine.asked.at(-1)?.what).toEqual([0, 0, 1_000_000, undefined]);
+    // A pad whose caps say nothing of them, or a browser that cannot play them, has none.
+    expect(writes.support({ ...app, capabilities: pad().capabilities }, 'triggerRumble')).toBe(
+      'none'
+    );
+    const none = new PadWrites(
+      fakeWebHid().source,
+      undefined,
+      fakeGamepad({ triggers: false }).source
+    );
+    expect(none.support(browser, 'triggerRumble')).toBe('none');
+  });
+
   it('plays a Switch Pro Controller by its tones, and keeps how each sweep was answered', () => {
     const writes = new PadWrites(fakeWebHid().source);
     const pro = { ...pad(), capabilities: { ...pad().capabilities, tones: 'write' as const } };
@@ -395,6 +434,11 @@ describe('PadWrites, the switch to the full report', () => {
     writes.felt(pro.id, 'left', { rose: true });
     writes.felt(pro.id, 'right', { feltAt: 0.3 });
     writes.felt(pro.id, 'right', { feltAt: null });
-    expect(writes.sweeps(pro.id)).toEqual({ left: { rose: true }, right: { feltAt: null } });
+    writes.felt(pro.id, 'left-trigger', { feltAt: 0.15 });
+    expect(writes.sweeps(pro.id)).toEqual({
+      left: { rose: true },
+      right: { feltAt: null },
+      'left-trigger': { feltAt: 0.15 }
+    });
   });
 });
