@@ -2,13 +2,13 @@
   The stage (docs/plan.md, The stage): headed by the chosen controller's name, with its pad tools at
   the heading's end; its drawing, as large as the stage allows, with a stick circle on each side for
   a pad with sticks, a trigger meter beside each trigger, just outside the drawing, for which the
-  stage keeps room, and the connection and battery below the pad; the three tiles under it; and
-  notices over its foot, one at a time. A pad that presents as a DualSense or a DualShock 4 gets
+  stage keeps room, and the connection and battery between its shoulders; the three tiles under it;
+  and notices over its foot, one at a time. A pad that presents as a DualSense or a DualShock 4 gets
   the PlayStation stage: the stick circles in a row under the drawing with the light panel between
   them, or under them where the row has no room, which Light in the pad tools opens, and on a
-  DualSense the trigger test's effects drawn on the meters. Triggers opens the trigger test in
-  the circles' place, a card under each side, or on a phone in one panel under the drawing; where
-  the stage is too short even so, it scrolls. A pad that presents as a Switch Pro Controller gets
+  DualSense the trigger test's effects drawn on the meters. Triggers opens the trigger test in the
+  circles' place, a card under each side, or on a phone in one panel under the drawing; where the
+  stage is too short even so, it scrolls. A pad that presents as a Switch Pro Controller gets
   Nintendo's stage: no trigger meters, since ZL and ZR only click, and the circles' row under the
   drawing with Nintendo's light panel between them, which Light opens, or the motor test in their
   place, a card under each side, or on a phone one panel under the drawing, which Vibrate opens
@@ -861,8 +861,8 @@
     /* Nintendo's stage: the drawing, and under it the stick circles' row, with the light panel
        between them while it shows, or the motor test in their place, as on the PlayStation stage,
        with no trigger meters. The drawing stays tall enough to keep the connection and battery
-       between its grips, so on a window too short for both panels the stage scrolls, as the
-       PlayStation stage does. */
+       readable between its shoulders, so on a window too short for both panels the stage
+       scrolls, as the PlayStation stage does. */
     .stage.ns:not(.all) {
       grid-template-columns: minmax(0, 1fr);
       grid-template-rows: auto minmax(17rem, 1fr) auto auto;

@@ -20,8 +20,8 @@ export type Skin = (typeof SKINS)[number];
 /** What the page needs of a pad drawn as itself: the label set its drawing prints, by which the
  * page names its controls too; the box it is drawn in, as an SVG viewBox, which the stage sizes
  * it from; where the connection and battery sit, as a share of the box's height down from its
- * top, just under the bottom edge between the grips; and the share of the box's width left empty
- * beside the pad's top third, where the trigger meters stand. */
+ * top, the middle of their line, between the shoulder buttons, above the top edge; and the share
+ * of the box's width left empty beside the pad's top third, where the trigger meters stand. */
 export interface Drawing {
   labels: LabelSet;
   viewBox: readonly [x: number, y: number, width: number, height: number];

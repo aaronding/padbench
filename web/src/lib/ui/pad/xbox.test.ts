@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { NONE, type Model } from '$lib/model/models';
 import { along, bottomAt, extent, inside, PER_MM, topAt, type Point } from './geometry';
-import { triggerFill, whole } from './shapes';
+import { mirror, triggerFill, whole } from './shapes';
 import { DRAWINGS, skinOf } from './skins';
 import { XBOX_PADS, XBOX_SKINS, type XboxPad } from './xbox';
 
@@ -55,10 +55,10 @@ const CROSS = 52;
 const GROWN = 1.4;
 
 /** The drawing's height at 17rem, the least Nintendo's stage keeps its own at, in pixels; and the
- * line of the connection and battery there, taken as 150 pixels wide, and as tall as its icons at
- * 12 pixels (PadStatus.svelte). */
+ * line of the connection and battery there, its icons and a full battery's level, taken as 80
+ * pixels wide, and as tall as its icons at 12 pixels (PadStatus.svelte). */
 const LEAST = 17 * 16;
-const STATUS = { width: 150, height: 16 };
+const STATUS = { width: 80, height: 16 };
 
 const FACE: Point[] = [
   [0, -1],
@@ -140,18 +140,21 @@ for (const skin of XBOX_SKINS) {
       }
     });
 
-    it('puts the connection and battery just under the bottom edge between the grips', () => {
+    it('puts the connection and battery between LB and RB, above the top edge', () => {
       const [, top, , height] = pad.viewBox;
-      const below = top + pad.status * height - bottomAt(body, 300);
-      expect(below).toBeGreaterThan(0);
-      expect(below).toBeLessThan(20);
-      // Between the grips and clear of the outline, centred and from its top down, with the
-      // drawing LEAST pixels tall, where a pixel is the most units.
+      // Centred there, clear of the outline, the shoulders and the triggers, with the drawing LEAST
+      // pixels tall, where a pixel is the most units.
       const perPx = height / LEAST;
       const [half, tall] = [(STATUS.width / 2) * perPx, STATUS.height * perPx];
-      const [y0, y1] = [top + pad.status * height, top + pad.status * height + tall];
-      expect(inside([300, (y0 + y1) / 2], body)).toBe(false);
-      for (const [x, y] of body) {
+      const middle = top + pad.status * height;
+      const [y0, y1] = [middle - tall / 2, middle + tall / 2];
+      expect(y0).toBeGreaterThan(top);
+      expect(y1).toBeLessThan(topAt(body, 300));
+      const sides = [pad.shoulder.outline, pad.trigger.outline].flatMap((part) => [
+        along(part),
+        along(part.map(mirror))
+      ]);
+      for (const [x, y] of [...body, ...sides.flat()]) {
         expect(Math.abs(x - 300) < half && y > y0 && y < y1, `${x} ${y}`).toBe(false);
       }
       // And the whole drawing in its box: the triggers at the top, and the outline with its
@@ -244,18 +247,11 @@ describe('the Elite’s paddles', () => {
     { ...lower, x: 600 - lower.x, tilt: -lower.tilt }
   ].map((tab, i) => pill(`P${i + 1}`, [tab.x, tab.y], 34, 16, tab.tilt));
 
-  it('stand below its grips, clear of the body, of each other and of the connection and battery', () => {
+  it('stand below its grips, clear of the body and of each other', () => {
     for (const tab of tabs) {
       for (const point of body) expect(gap(tab, round('', point, 0)), tab.name).toBeGreaterThan(0);
       expect(inside(tab.from, body), tab.name).toBe(false);
       for (const other of tabs) if (other !== tab) expect(gap(tab, other)).toBeGreaterThan(0);
-      // The connection and battery's line, at its widest (see above).
-      const [, top, , height] = pad.viewBox;
-      const half = (STATUS.width / 2) * (height / LEAST);
-      for (const end of [tab.from, tab.to]) {
-        const y = top + pad.status * height;
-        expect(Math.abs(end[0] - 300) - tab.r > half || end[1] + tab.r < y).toBe(true);
-      }
     }
   });
 
