@@ -48,6 +48,9 @@ export interface NintendoPad {
   /** Where the connection and battery sit, as a share of the box's height down from its top:
    * just under the bottom edge between the grips, below the player lights. */
   status: number;
+  /** The share of the box's width left empty on each side of the pad's top third, beside its
+   * triggers, where their meters stand on the stage. */
+  margin: number;
 }
 
 export const NINTENDO_PADS: Record<NintendoSkin, NintendoPad> = {
@@ -144,7 +147,8 @@ export const NINTENDO_PADS: Record<NintendoSkin, NintendoPad> = {
     home: { x: 338, y: 170, r: 11, ring: 16.5 },
     players: { y: 313.5, spacing: 28.5, width: 9, height: 3.5 },
     motor: { x: 513, y: 372 },
-    status: 0.74
+    status: 0.74,
+    margin: 0.11
   }
 };
 

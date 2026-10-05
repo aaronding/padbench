@@ -76,6 +76,9 @@ export interface XboxPad {
   /** Where the connection and battery sit, as a share of the box's height down from its top:
    * just under the bottom edge between the grips. */
   status: number;
+  /** The share of the box's width left empty on each side of the pad's top third, beside its
+   * triggers, where their meters stand on the stage. */
+  margin: number;
 }
 
 /** The box each is drawn in. */
@@ -185,7 +188,8 @@ export const XBOX_PADS: Record<XboxSkin, XboxPad> = {
       [413.5, 53.5]
     ],
     motor: [506, 340],
-    status: 0.744
+    status: 0.744,
+    margin: 0.13
   },
 
   // Traced from a straight front photograph of the pad, whose outline at its published 153 mm wide
@@ -275,7 +279,8 @@ export const XBOX_PADS: Record<XboxSkin, XboxPad> = {
     start: { x: 339.5, y: 138.5, r: 10.5 },
     share: { x: 300, y: 167.5, width: 25, height: 12 },
     motor: [505, 338],
-    status: 0.739
+    status: 0.739,
+    margin: 0.13
   },
 
   // Traced from a straight front photograph of the pad at the same 153 mm wide, which its face
@@ -410,7 +415,8 @@ export const XBOX_PADS: Record<XboxSkin, XboxPad> = {
       lower: { x: 465, y: 387, tilt: 47.5 }
     },
     motor: [506, 340],
-    status: 0.747
+    status: 0.747,
+    margin: 0.13
   }
 };
 

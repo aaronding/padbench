@@ -8,7 +8,7 @@ import {
   type DeviceInfo
 } from '$lib/input/contract';
 import { SWITCH_PRO_MODEL } from '$lib/input/hid/switchpro';
-import { TriggerState, triggerClicks, triggerPressed } from './triggers';
+import { meteredTriggers, TriggerState, triggerClicks, triggerPressed } from './triggers';
 
 describe('triggerPressed', () => {
   it.each([
@@ -164,5 +164,20 @@ describe('triggerClicks', () => {
   it('takes nothing else as a trigger that clicks', () => {
     expect(triggerClicks(device('webhid', [trigger(0, 1, 'leftx')]), 0)).toBe(false);
     expect(triggerClicks(device('webhid', [trigger(0, 1)]), 1)).toBe(false);
+  });
+
+  it('gives a meter to each trigger that does not only click, L2 first, by its axis', () => {
+    const both = [
+      trigger(0, 255, 'right_trigger'),
+      trigger(0, 255, 'leftx'),
+      trigger(0, 255, 'left_trigger')
+    ];
+    expect(meteredTriggers(device('engine', both))).toEqual([
+      { id: 'left_trigger', index: 2 },
+      { id: 'right_trigger', index: 0 }
+    ]);
+    expect(meteredTriggers(device('engine', both), { layout: 'fight-pad' })).toEqual([]);
+    expect(meteredTriggers(device('gamepad', [trigger(0, 1)], 0x057e))).toEqual([]);
+    expect(meteredTriggers(device('webhid', [trigger(0, 1, 'leftx')]))).toEqual([]);
   });
 });

@@ -65,8 +65,10 @@ async function connect(page: Page, id: string): Promise<void> {
 const tools = (page: Page) => page.locator('#stage .pad-tools');
 const tool = (page: Page, name: string) => tools(page).getByRole('button', { name, exact: true });
 const drawing = (page: Page) => page.locator('#stage .pad-drawing');
-const column = (page: Page, trigger: string) =>
-  page.locator(`#stage [data-trigger-column="${trigger}"]`);
+const meter = (page: Page, trigger: string) => page.locator(`#stage [data-meter="${trigger}"]`);
+/** The share of the DualSense drawing's box left empty beside its top third, where its trigger
+ * meters stand (sony.ts). */
+const MARGIN = 0.08;
 
 test('a DualSense is drawn as itself, with no Layout, and Light and Triggers in its tools', async ({
   page
@@ -77,19 +79,24 @@ test('a DualSense is drawn as itself, with no Layout, and Light and Triggers in 
   await expect(drawing(page)).toHaveAttribute('data-skin', 'dualsense');
   await expect(tool(page, 'Layout')).toHaveCount(0);
 
-  // A trigger column on each side, its meter in place of the one on the drawing: L2 on the left.
-  await expect(page.locator('#stage .meters')).toHaveCount(0);
-  const l2 = column(page, 'left_trigger');
-  const r2 = column(page, 'right_trigger');
-  await expect(l2.locator('.label')).toHaveText('L2');
+  // A meter beside each trigger, in the margin the drawing's box leaves empty beside the pad, from
+  // its top down a third of its height, with no label, since it stands by its trigger: L2's on the
+  // left.
+  const l2 = meter(page, 'left_trigger');
+  const r2 = meter(page, 'right_trigger');
+  await expect(l2.locator('.label')).toHaveCount(0);
   const [left, pad, right] = await Promise.all(
-    [l2, page.locator('#stage .live-pad'), r2].map(async (part) => (await part.boundingBox())!)
+    [l2, page.locator('#stage .frame'), r2].map(async (part) => (await part.boundingBox())!)
   );
-  expect(left.x + left.width).toBeLessThanOrEqual(pad.x + 1);
-  expect(right.x).toBeGreaterThanOrEqual(pad.x + pad.width - 1);
+  expect(left.x + left.width).toBeLessThanOrEqual(pad.x + MARGIN * pad.width + 1);
+  expect(right.x).toBeGreaterThanOrEqual(pad.x + (1 - MARGIN) * pad.width - 1);
+  for (const side of [left, right]) {
+    expect(Math.abs(side.y - pad.y)).toBeLessThan(1);
+    expect(Math.abs(side.height - pad.height / 3)).toBeLessThan(2);
+  }
   // Pulled half way, the meter fills half way, and the trigger on the drawing with it.
   await page.evaluate(() => (window as unknown as Fakes).fakePads.pull(6, 0.5));
-  await expect(l2.locator('[data-meter]')).toHaveCSS('--value', '0.5');
+  await expect(l2).toHaveCSS('--value', '0.5');
   await expect(l2.locator('.value')).toHaveText('50%');
   await expect(drawing(page).locator('[data-control="left_trigger"]')).toHaveCSS('--value', '0.5');
 
@@ -117,9 +124,9 @@ test('a pad presenting as a DualShock 4 is drawn as one, until it is answered as
   await expect(drawing(page)).toHaveAttribute('data-skin', 'dualshock-4');
   await expect(tool(page, 'Layout')).toHaveCount(0);
   await expect(tool(page, 'Light')).toBeVisible();
-  // Its triggers have no motors: no Triggers, and narrower columns with the meter alone.
+  // Its triggers have no motors: no Triggers, and the meters alone.
   await expect(tool(page, 'Triggers')).toHaveCount(0);
-  await expect(column(page, 'left_trigger')).toHaveClass(/narrow/);
+  await expect(page.locator('#stage [data-meter]')).toHaveCount(2);
   // No notice that it may be drawn wrong: "Which pad is this?" under its name asks instead.
   await expect(page.locator('[data-notice="layout"]')).toHaveCount(0);
 
@@ -133,29 +140,32 @@ test('a pad presenting as a DualShock 4 is drawn as one, until it is answered as
   await expect(drawing(page)).toHaveAttribute('data-layout', 'pad');
   await expect(tool(page, 'Layout')).toBeVisible();
   await expect(tool(page, 'Light')).toBeVisible();
-  await expect(column(page, 'right_trigger')).toBeVisible();
+  await expect(meter(page, 'right_trigger')).toBeVisible();
 });
 
-test('the trigger columns lie under the drawing where they do not fit beside it, and on a phone', async ({
+test('the trigger meters stay beside the drawing on a narrow stage and on a phone', async ({
   page
 }) => {
   await page.setViewportSize({ width: 1024, height: 1300 });
   await fakeGamepads(page);
   await connect(page, DUALSENSE);
-  await expect(page.locator('#stage')).toHaveClass(/\bunder\b/);
-  const below = async () => {
-    const pad = (await page.locator('#stage .live-pad').boundingBox())!;
-    const meter = (await column(page, 'left_trigger').boundingBox())!;
-    return meter.y >= pad.y + pad.height - 1;
+  const beside = async () => {
+    const pad = (await page.locator('#stage .frame').boundingBox())!;
+    const [left, right] = await Promise.all(
+      ['left_trigger', 'right_trigger'].map(async (id) => (await meter(page, id).boundingBox())!)
+    );
+    return (
+      left.x + left.width <= pad.x + MARGIN * pad.width + 1 &&
+      right.x >= pad.x + (1 - MARGIN) * pad.width - 1 &&
+      left.x >= 0 &&
+      right.x + right.width <= page.viewportSize()!.width
+    );
   };
-  expect(await below()).toBe(true);
-  await expect(column(page, 'left_trigger')).toHaveClass(/lying/);
+  expect(await beside()).toBe(true);
 
-  // On a phone too (and with its panels open, in webhid.test.ts).
+  // On a phone too, and the screen keeps no page scroll at that width, as it does for every pad.
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(column(page, 'left_trigger')).toHaveClass(/lying/);
-  expect(await below()).toBe(true);
-  // The screen keeps no page scroll at that width, as it does for every pad.
+  await expect.poll(beside).toBe(true);
   const overflow = await page.evaluate(() => {
     const root = document.documentElement;
     return [root.scrollWidth - root.clientWidth, root.scrollHeight - root.clientHeight];

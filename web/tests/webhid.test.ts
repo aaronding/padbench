@@ -1357,11 +1357,11 @@ test('Triggers set a DualSense’s effects through WebHID, drawn over the zones,
   await page.goto('/');
   await dualSenseThroughWebHid(page);
   await tool(page, 'Triggers').click();
-  // Each trigger's test, a card under the drawing, and its column beside it, with its meter.
+  // Each trigger's test, a card under the drawing, and its meter beside the trigger.
   const l2 = page.getByRole('group', { name: 'L2', exact: true });
   const r2 = page.getByRole('group', { name: 'R2', exact: true });
-  const l2Meter = page.locator('[data-trigger-column="left_trigger"]');
-  const r2Meter = page.locator('[data-trigger-column="right_trigger"]');
+  const l2Meter = page.locator('#stage [data-meter="left_trigger"]');
+  const r2Meter = page.locator('#stage [data-meter="right_trigger"]');
 
   // Nothing is written until an effect is picked: Feedback on L2, from 30% at strength 6.
   expect(await hid.sent(DUALSENSE)).toEqual([]);
@@ -1420,14 +1420,14 @@ test('Triggers puts the trigger test in the stick circles’ place under the dra
   await tool(page, 'Triggers').click();
 
   // The circles go, and a card for each trigger takes their place, under its own half of the
-  // drawing, with the meters beside the drawing at the drawing's height.
+  // drawing, with the meters beside the triggers, a third of the drawing's height.
   await expect(circles).toHaveCount(0);
   const [pad, left, right, meter] = await Promise.all(
     [
-      page.locator('#stage .live-pad'),
+      page.locator('#stage .frame'),
       page.getByRole('group', { name: 'L2', exact: true }),
       page.getByRole('group', { name: 'R2', exact: true }),
-      page.locator('[data-trigger-column="left_trigger"] [data-meter]')
+      page.locator('#stage [data-meter="left_trigger"]')
     ].map(async (part) => (await part.boundingBox())!)
   );
   const middle = pad.x + pad.width / 2;
@@ -1436,7 +1436,9 @@ test('Triggers puts the trigger test in the stick circles’ place under the dra
   expect(left.x + left.width).toBeLessThanOrEqual(middle);
   expect(right.x).toBeGreaterThanOrEqual(middle);
   expect(meter.y + meter.height).toBeLessThanOrEqual(left.y);
-  expect(meter.height).toBeGreaterThanOrEqual(pad.height - 1);
+  // In the margin the drawing's box leaves empty beside the pad, 8% of its width (sony.ts).
+  expect(meter.x + meter.width).toBeLessThanOrEqual(pad.x + 0.08 * pad.width + 1);
+  expect(Math.abs(meter.height - pad.height / 3)).toBeLessThan(2);
 
   // Closing it brings the circles back.
   await tool(page, 'Triggers').click();
@@ -1508,7 +1510,7 @@ test('on a phone, Both gives both triggers the shown one’s effect, Off too whe
   const panel = page.locator('#stage .trigger-panel');
   const segment = (name: string) =>
     panel.getByRole('group', { name: 'Trigger' }).getByRole('button', { name, exact: true });
-  const r2Meter = page.locator('[data-trigger-column="right_trigger"]');
+  const r2Meter = page.locator('#stage [data-meter="right_trigger"]');
   // Its status is there for screen readers before it has anything to say.
   await expect(panel.getByRole('status')).toHaveCount(1);
   await expect(panel.getByRole('status')).toBeEmpty();
@@ -1554,7 +1556,7 @@ test('on a phone, the trigger panel’s segments name the triggers by the pad’
     .click();
   await page.locator('#stage .pad-tools').getByRole('button', { name: 'Layout' }).click();
   await page.locator('.menu:visible').getByRole('button', { name: 'Xbox', exact: true }).click();
-  await expect(page.locator('[data-trigger-column="left_trigger"] [data-meter] .label')).toHaveText(
+  await expect(page.locator('#stage .pad-drawing [data-control="left_trigger"]')).toContainText(
     'LT'
   );
 
@@ -1664,8 +1666,8 @@ test('the stage measures itself as its parts change size, not again at every wri
 /** The parts of the PlayStation stage that must never cover one another, by name. */
 const STAGE_PARTS = {
   drawing: '#stage .live-pad',
-  'L2 meter': '[data-trigger-column="left_trigger"] [data-meter]',
-  'R2 meter': '[data-trigger-column="right_trigger"] [data-meter]',
+  'L2 meter': '#stage [data-meter="left_trigger"]',
+  'R2 meter': '#stage [data-meter="right_trigger"]',
   'L2 test': '#stage [data-trigger-test="left"]',
   'R2 test': '#stage [data-trigger-test="right"]',
   'light panel': '#stage [data-light-panel]',
@@ -1682,8 +1684,12 @@ async function covered(page: Page): Promise<{ crossing: string[]; under: string[
       const element = document.querySelector(selector);
       return element ? [{ name, box: element.getBoundingClientRect() }] : [];
     });
+    // The meters stand inside the drawing's box, in the margin it leaves empty beside the pad,
+    // which the drawings' own tests check, so they are not taken to cross the drawing.
+    const apart = (a: string, b: string) => a === 'drawing' && b.endsWith('meter');
     const crossing = boxes.flatMap((a, i) =>
       boxes.slice(i + 1).flatMap((b) => {
+        if (apart(a.name, b.name) || apart(b.name, a.name)) return [];
         const across = Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left);
         const down = Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top);
         return across > 0.5 && down > 0.5 ? [`${a.name} and ${b.name}`] : [];

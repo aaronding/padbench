@@ -1,9 +1,8 @@
-// The trigger meters' drawing, shared by the meters on the drawing (TriggerMeters.svelte) and the
-// PlayStation stage's trigger columns (TriggerColumn.svelte): each frame, every element with
-// data-meter under a root gets its trigger's pull now as --value, the highest it reached as
-// --high, and the class `on` while it counts as pressed, and its `.value` the percentage, at most
-// ten times a second. Outside Svelte's reactivity, only where something changed, and in one
-// animation frame for every meter on the page, however many draw.
+// The trigger meters' drawing (TriggerMeters.svelte): each frame, every element with data-meter
+// under a root gets its trigger's pull now as --value, the highest it reached as --high, and the
+// class `on` while it counts as pressed, and its `.value` the percentage, at most ten times a
+// second. Outside Svelte's reactivity, only where something changed, and in one animation frame
+// for every meter on the page, however many draw.
 
 import { normalizeAxis } from '$lib/input/contract';
 import type { Controller } from '$lib/input/controllers.svelte';

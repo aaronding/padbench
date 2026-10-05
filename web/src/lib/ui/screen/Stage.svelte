@@ -1,15 +1,15 @@
 <!--
   The stage (docs/plan.md, The stage): headed by the chosen controller's name, with its pad tools at
   the heading's end; its drawing, as large as the stage allows, with a stick circle on each side for
-  a pad with sticks, the trigger meters beside the triggers, and the connection and battery below
-  the pad; the three tiles under it; and notices over its foot, one at a time. A pad that presents
-  as a DualSense or a DualShock 4 gets the PlayStation stage: a trigger column on each side of the
-  drawing in place of the meters on it, or lying under it where they do not fit, as on a phone, and
-  the stick circles in a row under the drawing with the light panel between them, or under them
-  where the row has no room, which Light in the pad tools opens. Triggers opens the trigger test in
-  the circles' place, a card under each side, or on a phone in one panel under the columns; where
+  a pad with sticks, a trigger meter beside each trigger, just outside the drawing, for which the
+  stage keeps room, and the connection and battery below the pad; the three tiles under it; and
+  notices over its foot, one at a time. A pad that presents as a DualSense or a DualShock 4 gets
+  the PlayStation stage: the stick circles in a row under the drawing with the light panel between
+  them, or under them where the row has no room, which Light in the pad tools opens, and on a
+  DualSense the trigger test's effects drawn on the meters. Triggers opens the trigger test in
+  the circles' place, a card under each side, or on a phone in one panel under the drawing; where
   the stage is too short even so, it scrolls. A pad that presents as a Switch Pro Controller gets
-  Nintendo's stage: no trigger columns, since ZL and ZR only click, and the circles' row under the
+  Nintendo's stage: no trigger meters, since ZL and ZR only click, and the circles' row under the
   drawing with Nintendo's light panel between them, which Light opens, or the motor test in their
   place, a card under each side, or on a phone one panel under the drawing, which Vibrate opens
   there. All draws every controller at once instead, each under a heading of its own that chooses
@@ -25,21 +25,20 @@
   import type { SourceKind } from '$lib/input/contract';
   import { getControllers, type Controller } from '$lib/input/controllers.svelte';
   import { deviceLabel, type Labelling } from '$lib/model/labels';
-  import type { TriggerId } from '$lib/model/triggers';
+  import { meteredTriggers, type TriggerId } from '$lib/model/triggers';
   import { m } from '$lib/paraglide/messages.js';
   import { CONTROLLERS_HEADING } from '../headings';
   import { laterParts, loadLater } from '../later.svelte';
   import { nameOf } from '../names';
-  import { isPad, viewBoxOf } from '../pad/layouts';
+  import { isPad, marginOf, viewBoxOf } from '../pad/layouts';
   import PadDrawing from '../pad/PadDrawing.svelte';
   import { DRAWINGS } from '../pad/skins';
-  import type { SonySkin } from '../pad/sony';
   import { getPadWrites, type Side } from '../pad-writes.svelte';
   import { circlesBelow } from './circles';
   import Notices from './Notices.svelte';
   import Landing from './Landing.svelte';
   import { nintendoStage } from './nintendo';
-  import { columnsBeside, panelsShow, playstationStage } from './playstation';
+  import { panelsShow, playstationStage } from './playstation';
   import { getScreen } from './screen-state.svelte';
   import Tiles from './Tiles.svelte';
   import type { Motor } from '../vibrate';
@@ -69,8 +68,8 @@
     if (padShown) void loadLater();
   });
 
-  /** Whether the phone's layout is on, where the PlayStation stage lays its trigger columns
-   * under the drawing, and its trigger test in one panel under them. */
+  /** Whether the phone's layout is on, where the PlayStation stage lays its trigger test in one
+   * panel under the drawing. */
   let phone = $state(false);
   onMount(() => {
     const query = matchMedia('(max-width: 44.99em)');
@@ -189,68 +188,48 @@
    * the stage decides from its own size where the details panel fits beside it (see circles.ts).
    * The phone's layout always has them below, and so does the PlayStation stage. */
   let below = $state(false);
-  /** Whether the PlayStation stage's trigger columns stand beside the drawing, which it decides
-   * from its own size, or lie under it (see playstation.ts). */
-  let beside = $state(true);
 
-  /** A trigger column's width beside the drawing, in rem: a DualShock 4's, with no trigger
-   * test, is narrower. Its height under the drawing, lying, and the least its meter needs
-   * standing beside it: the meter's 6rem track and its head over it, which the stage's grid
-   * keeps for the drawing's row too. */
-  const COLUMN_REM: Record<SonySkin, number> = { dualsense: 8.5, 'dualshock-4': 6 };
-  const LYING_REM = 3.25;
-  const METER_REM = 7.75;
+  /** The room kept on each side of a drawing with trigger meters, in rem: a meter and its gap. */
+  const SIDE_REM = 3;
+  /** The share of a pad's drawing box left empty beside its top third, where its meters stand. */
+  const marginOfChosen = (c: Controller) => {
+    const { layout, skin } = screen.drawn(c.info);
+    return marginOf(layout, skin);
+  };
+  /** Whether a pad's drawing has trigger meters beside it: a pad's, not a board's, off Nintendo's
+   * stage, whose triggers only click, with a trigger that does not. */
+  const metered = (c: Controller) => {
+    const { layout } = screen.drawn(c.info);
+    return (
+      isPad(layout) &&
+      !nintendo &&
+      meteredTriggers(c.info, { layout, family: screen.recognise(c.info).family }).length > 0
+    );
+  };
 
   $effect(() => {
     const aspectNow = chosen && !twin && !screen.all ? aspect(chosen) : undefined;
     const element = stage;
-    const pad = playstation;
-    // What the row under the drawing holds sets its height: the circles, the trigger test or its
-    // note, and the light panel. As they come and go, the row and what is in it are observed
-    // again; a card that grows for another effect resizes its own cell and the row, which are
-    // observed already.
-    void [testing, noted, lit, motoring, motorNoted];
-    if (!element || aspectNow === undefined || nintendo) {
+    /** The share of the drawing's box its trigger meters stand in, on each side, where it has
+     * meters. */
+    const inset = chosen && metered(chosen) ? marginOfChosen(chosen) : undefined;
+    // The PlayStation stage and Nintendo's keep their circles in the row under the drawing.
+    if (!element || aspectNow === undefined || playstation || nintendo) {
       below = false;
-      beside = true;
       return;
     }
     const measure = () => {
       const tiles = element.querySelector('.tiles');
       if (!tiles || !matchMedia('(min-width: 45em)').matches) {
         below = false;
-        beside = true;
         return;
       }
       const style = getComputedStyle(element);
       const px = (value: string) => parseFloat(value) || 0;
       const rem = px(getComputedStyle(document.documentElement).fontSize);
-      if (pad) {
-        // The row under the drawing, the circles with the light panel or the trigger test in
-        // their place, and the tiles, which are under the drawing either way.
-        const height = (selector: string) =>
-          element.querySelector(selector)?.getBoundingClientRect().height ?? 0;
-        below = false;
-        beside = columnsBeside({
-          width: element.clientWidth - px(style.paddingInlineStart) - px(style.paddingInlineEnd),
-          height:
-            element.clientHeight -
-            px(style.paddingBlockStart) -
-            px(style.paddingBlockEnd) -
-            (height('.head') + px(style.rowGap)),
-          columnGap: px(style.columnGap),
-          rowGap: px(style.rowGap),
-          below: height('.row') + height('.tiles') + 2 * px(style.rowGap),
-          column: { width: COLUMN_REM[pad] * rem, under: LYING_REM * rem, least: METER_REM * rem },
-          aspect: aspectNow,
-          widest: 62.5 * rem
-        });
-        return;
-      }
       const figure = element.querySelector('.stick-circle');
       if (!figure) {
         below = false;
-        beside = true;
         return;
       }
       // A circle's parts are the same size wherever it stands, so both arrangements are measured
@@ -260,8 +239,13 @@
         figure.querySelector(selector)?.getBoundingClientRect().height ?? 0;
       const [caption, ring, readouts] = [height('figcaption'), height('canvas'), height('dl')];
       const gap = px(getComputedStyle(figure).rowGap);
+      // The room the meters take beside the drawing: a meter and its gap, less the margin of the
+      // drawing's box they stand in, as wide as the drawing is now.
+      const frame = element.querySelector('.frame')?.clientWidth ?? 0;
+      const sides = inset === undefined ? 0 : 2 * Math.max(0, SIDE_REM * rem - inset * frame);
       below = circlesBelow({
-        width: element.clientWidth - px(style.paddingInlineStart) - px(style.paddingInlineEnd),
+        width:
+          element.clientWidth - px(style.paddingInlineStart) - px(style.paddingInlineEnd) - sides,
         // The heading takes its row above the drawing either way.
         height:
           element.clientHeight -
@@ -282,10 +266,10 @@
       });
     };
     // The stage's size, the tiles' and the circles' cells, which a circle fills once the pad's
-    // sticks are known, and on the PlayStation stage, the row under the drawing and what it holds.
+    // sticks are known.
     const observer = new ResizeObserver(measure);
     observer.observe(element);
-    for (const part of element.querySelectorAll('.head, .tiles, .circle, .row, .row > *')) {
+    for (const part of element.querySelectorAll('.head, .tiles, .circle')) {
       observer.observe(part);
     }
     return () => observer.disconnect();
@@ -343,9 +327,8 @@
   class:below
   class:ps={playstation !== undefined}
   class:ns={nintendo !== undefined}
-  class:under={playstation !== undefined && !beside}
   id="stage"
-  style:--meter="{METER_REM}rem"
+  style:--side="{SIDE_REM}rem"
   bind:this={stage}
   data-section={screen.section}
   aria-labelledby={CONTROLLERS_HEADING}
@@ -405,7 +388,12 @@
     {:else}
       <div class="drawing">
         {#if decoded(chosen)}
-          <div class="frame" style:--aspect={aspect(chosen)}>
+          <div
+            class="frame"
+            class:metered={metered(chosen)}
+            style:--aspect={aspect(chosen)}
+            style:--inset={marginOf(drawn.layout, drawn.skin)}
+          >
             <parts.LivePad
               controller={chosen}
               layout={drawn.layout}
@@ -415,10 +403,12 @@
               lens={writes.counting === chosen.info.id}
               motors={motorsOf(chosen)}
             />
-            <!-- On the PlayStation stage the trigger columns take their place; on Nintendo's,
-                 its triggers only click, and have none. -->
-            {#if isPad(drawn.layout) && !playstation && !nintendo}
-              <parts.TriggerMeters controller={chosen} labels={drawn.labels} />
+            <!-- On Nintendo's stage its triggers only click, and have none. -->
+            {#if metered(chosen)}
+              <parts.TriggerMeters
+                controller={chosen}
+                effects={playstation ? writes.of(chosen.info.id) : {}}
+              />
             {/if}
             <parts.PadStatus
               controller={chosen}
@@ -430,21 +420,6 @@
           <p class="message">{m.not_decoded()}</p>
         {/if}
       </div>
-      {#if playstation}
-        {#each ['left_trigger', 'right_trigger'] as const as trigger (trigger)}
-          {@const side = trigger === 'left_trigger' ? 'left' : 'right'}
-          <div class="trigger-column {side === 'left' ? 'l2' : 'r2'}">
-            <parts.TriggerColumn
-              controller={chosen}
-              {trigger}
-              labelling={drawn}
-              lying={!beside || phone}
-              narrow={playstation === 'dualshock-4'}
-              effect={writes.of(chosen.info.id)[side]}
-            />
-          </div>
-        {/each}
-      {/if}
     {/if}
     {#if playstation}
       <!-- On a phone, the trigger test in one panel under the drawing. -->
@@ -639,6 +614,14 @@
       inline-size: min(100cqi, 62.5rem);
       container-type: inline-size;
       user-select: none;
+    }
+
+    /* A drawing with trigger meters keeps room on each side for them: --side, a meter and its gap,
+       less the --inset of its box the drawing leaves empty there, where they stand. Solved for
+       the drawing's width, that is the cell less twice --side, over 1 less twice --inset, or the
+       whole cell where the empty margin holds the meters already. */
+    .frame.metered {
+      inline-size: min(100cqi, (100cqi - 2 * var(--side)) / (1 - 2 * var(--inset, 0)), 62.5rem);
     }
 
     .circle {
@@ -861,54 +844,23 @@
         'tiles tiles';
     }
 
-    /* The PlayStation stage: a trigger column on each side of the drawing, L2 on the left and R2
-       on the right whatever the page's direction, as the drawing is, and under the drawing the
-       stick circles' row, with the light panel between them while it shows, or the trigger test
-       in their place. The drawing's row keeps at least the height a meter needs, beside it or
-       not: where the stage has less, it scrolls (see the last resort below). */
+    /* The PlayStation stage: the drawing, with its trigger meters beside it, and under it the
+       stick circles' row, with the light panel between them while it shows, or the trigger test in
+       their place. The drawing's row keeps at least 12rem, so its meters keep a readable height:
+       where the stage has less, it scrolls (see the last resort below). */
     .stage.ps:not(.all) {
-      grid-template-columns: auto minmax(0, 1fr) auto;
-      grid-template-rows: auto minmax(var(--meter, 0), 1fr) auto auto;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto minmax(12rem, 1fr) auto auto;
       grid-template-areas:
-        'head head head'
-        'l2 draw r2'
-        'row row row'
-        'tiles tiles tiles';
-    }
-
-    :global([dir='rtl']) .stage.ps:not(.all) {
-      grid-template-areas:
-        'head head head'
-        'r2 draw l2'
-        'row row row'
-        'tiles tiles tiles';
-    }
-
-    /* Where the columns do not fit beside the drawing, or its row is too short for their meters,
-       they stand side by side under it, lying along the stage, over the row under it. */
-    .stage.ps.under:not(.all) {
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-      grid-template-rows: auto minmax(var(--meter, 0), 1fr) auto auto auto;
-      grid-template-areas:
-        'head head'
-        'draw draw'
-        'l2 r2'
-        'row row'
-        'tiles tiles';
-    }
-
-    :global([dir='rtl']) .stage.ps.under:not(.all) {
-      grid-template-areas:
-        'head head'
-        'draw draw'
-        'r2 l2'
-        'row row'
-        'tiles tiles';
+        'head'
+        'draw'
+        'row'
+        'tiles';
     }
 
     /* Nintendo's stage: the drawing, and under it the stick circles' row, with the light panel
        between them while it shows, or the motor test in their place, as on the PlayStation stage,
-       with no trigger columns. The drawing stays tall enough to keep the connection and battery
+       with no trigger meters. The drawing stays tall enough to keep the connection and battery
        between its grips, so on a window too short for both panels the stage scrolls, as the
        PlayStation stage does. */
     .stage.ns:not(.all) {
@@ -919,25 +871,6 @@
         'draw'
         'row'
         'tiles';
-    }
-
-    .trigger-column {
-      display: grid;
-    }
-
-    /* Beside the drawing, a column is as tall as the drawing's row, never taller. */
-    @media (min-width: 45em) {
-      .stage.ps:not(.under) .trigger-column {
-        min-block-size: 0;
-      }
-    }
-
-    .l2 {
-      grid-area: l2;
-    }
-
-    .r2 {
-      grid-area: r2;
     }
 
     /* The stick circles, each centred under its half, with the light panel between them. */
@@ -1118,6 +1051,15 @@
         inline-size: min(100cqi, calc(100cqb * var(--aspect)), 62.5rem);
       }
 
+      .frame.metered {
+        inline-size: min(
+          100cqi,
+          (100cqi - 2 * var(--side)) / (1 - 2 * var(--inset, 0)),
+          calc(100cqb * var(--aspect)),
+          62.5rem
+        );
+      }
+
       /* The last resort, on a window too short for what the PlayStation stage's panels show,
          even with the trigger columns under the drawing: the stage scrolls inside itself, rather
          than let its parts overlap or the drawing shrink past a meter's height. */
@@ -1163,6 +1105,14 @@
         inline-size: min(100cqi, calc(100cqb * var(--aspect)));
       }
 
+      .frame.metered {
+        inline-size: min(
+          100cqi,
+          (100cqi - 2 * var(--side)) / (1 - 2 * var(--inset, 0)),
+          calc(100cqb * var(--aspect))
+        );
+      }
+
       .circle {
         justify-items: center;
       }
@@ -1186,27 +1136,14 @@
         display: none;
       }
 
-      /* The PlayStation stage on a phone: the trigger columns lying under the drawing, and under
-         them the trigger panel and the light panel, over the circles. */
-      .stage.ps:not(.all),
-      .stage.ps.under:not(.all) {
+      /* The PlayStation stage on a phone: under the drawing the trigger panel, then the light
+         panel over the circles, as Nintendo's has its motor panel. */
+      .stage.ps:not(.all) {
         grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
         grid-template-rows: auto;
         grid-template-areas:
           'head head'
           'draw draw'
-          'l2 r2'
-          'trig trig'
-          'row row'
-          'tiles tiles';
-      }
-
-      :global([dir='rtl']) .stage.ps:not(.all),
-      :global([dir='rtl']) .stage.ps.under:not(.all) {
-        grid-template-areas:
-          'head head'
-          'draw draw'
-          'r2 l2'
           'trig trig'
           'row row'
           'tiles tiles';
@@ -1245,7 +1182,7 @@
           'draw draw';
       }
 
-      .stage[data-section='details'] :is(.row, .trigger-panel, .motor-panel, .trigger-column) {
+      .stage[data-section='details'] :is(.row, .trigger-panel, .motor-panel) {
         display: none;
       }
     }

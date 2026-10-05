@@ -288,6 +288,20 @@ const model = (id: string): Pick<Model, 'id'> => ({ id });
 const ids = (vendor: number, product: number) => ({ vendor, product });
 const unknown = { model: undefined };
 
+for (const skin of SONY_SKINS) {
+  describe(`where the stage's parts stand on the ${skin}`, () => {
+    const pad = SONY_PADS[skin];
+    const body = along(whole(pad.outline));
+
+    it('leaves its margin empty beside the pad’s top third, where the trigger meters stand', () => {
+      const [x0, top, width, height] = pad.viewBox;
+      const parts = [body, along(pad.shoulder.outline), along(pad.trigger.outline)];
+      const reach = parts.flat().filter(([, y]) => y <= top + height / 3);
+      expect(Math.max(...reach.map(([x]) => x))).toBeLessThanOrEqual(x0 + width * (1 - pad.margin));
+    });
+  });
+}
+
 describe('which pads are drawn as themselves', () => {
   it('draws a pad with a DualSense’s or a DualShock 4’s ids as one, whoever made it', () => {
     expect(skinOf(ids(0x054c, 0x0ce6), unknown, undefined)).toBe('dualsense');
