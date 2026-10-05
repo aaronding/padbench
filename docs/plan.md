@@ -2882,8 +2882,8 @@ leave it, the icons alone, each named in its tooltip and for screen readers:
     for one the Gamepad API reads that WebHID could, "Use WebHID" (see WebHID).
 - **Timing:** the polling rate, with the average interval, and from the latest 2,000 intervals
   between reports the median, jitter (p99 − median), the longest gap and a histogram; why padbench
-  shows no latency figure; and every chatter bounce, or through the Gamepad API why chatter is not
-  counted there, and where it can be. The intervals need every report's time:
+  shows no latency figure (see Known limits); and every chatter bounce, or through the Gamepad API
+  why chatter is not counted there, and where it can be. The intervals need every report's time:
   WebHID passes each one on, and the engine's full stream does, so the tab asks the engine for it
   while open and gives the thinned stream back after. The Gamepad API gives none, and an XInput
   pad's state changes are not reports.
@@ -3908,6 +3908,17 @@ tester never asks for it.
   reported, and keeps every other light as it left it, rather than put out what may have been lit;
   and its drawing knows a light only from what padbench set, until the page closes. RGB rings on
   third-party pads are out of reach entirely (see Light test).
+- **Latency is out of software's reach.** A report says nothing of when its button was pressed:
+  the switch's bounce and the firmware's debounce, the firmware's scan of its buttons, and a
+  Bluetooth or dongle radio all come before it, unseen, so two pads that both report 1,000 times a
+  second can be many milliseconds apart. Software knows only the polling's share, at most one
+  report interval, which the polling rate already gives, and a figure built on it would read as
+  the whole delay. So padbench shows no latency figure, and its games no reaction time, which the
+  player's own reaction, around 200 ms and tens of milliseconds different from one try to the
+  next, would swamp. The one delay it shows is between two of its own sources, both timed on the
+  page's clock (see Comparison view). A pad's real figure needs a rig that presses its button and
+  times the report's arrival: a measurement made once per model, not one a visitor's browser can
+  make.
 - **Old pads are named, not read.** Some pads need more than padbench's readers: the DualShock 3,
   which sends nothing until it is asked and needs another driver over Bluetooth; Nintendo's
   GameCube adapter, whose HID interface needs a handshake that only raw USB access (WinUSB) can
