@@ -27,10 +27,10 @@ const FACE: Point[] = [
 ];
 
 /** The drawing's least height on Nintendo's stage, which keeps it 17rem tall, in pixels; and the
- * line of the connection and battery there, taken as 150 pixels wide, and as tall as its icons
- * at 12 pixels (PadStatus.svelte). */
+ * line of the connection and battery there, its icons and a full battery's level, taken as 80
+ * pixels wide, and as tall as its icons at 12 pixels (PadStatus.svelte). */
 const LEAST = 17 * 16;
-const STATUS = { width: 150, height: 16 };
+const STATUS = { width: 80, height: 16 };
 
 /** Each round part and the circle it fills: the buttons with their sockets, the sticks' wells, the
  * d-pad's reach, Capture's corners and Home's ring; the small buttons grown, as on a phone. */
@@ -119,18 +119,21 @@ describe('the Switch Pro Controller drawn as itself', () => {
     }
   });
 
-  it('puts the connection and battery just under the bottom edge between the grips', () => {
+  it('puts the connection and battery between L and R, above the top edge', () => {
     const [, top, , height] = pad.viewBox;
-    const below = top + pad.status * height - bottomAt(body, 300);
-    expect(below).toBeGreaterThan(pad.players.height);
-    expect(below).toBeLessThan(20);
-    // Between the grips and clear of the outline, centred and from its top down, with the drawing
-    // at its least, LEAST pixels tall, where a pixel is the most units.
+    // Centred there, clear of the outline, the shoulders and the triggers, with the drawing LEAST
+    // pixels tall, where a pixel is the most units.
     const perPx = height / LEAST;
     const [half, tall] = [(STATUS.width / 2) * perPx, STATUS.height * perPx];
-    const [y0, y1] = [top + pad.status * height, top + pad.status * height + tall];
-    expect(inside([300, (y0 + y1) / 2], body)).toBe(false);
-    for (const [x, y] of body) {
+    const middle = top + pad.status * height;
+    const [y0, y1] = [middle - tall / 2, middle + tall / 2];
+    expect(y0).toBeGreaterThan(top);
+    expect(y1).toBeLessThan(topAt(body, 300));
+    const sides = [pad.shoulder.outline, pad.trigger.outline].flatMap((part) => [
+      along(part),
+      along(part.map(mirror))
+    ]);
+    for (const [x, y] of [...body, ...sides.flat()]) {
       expect(Math.abs(x - 300) < half && y > y0 && y < y1, `${x} ${y}`).toBe(false);
     }
     // And the whole outline in its box, with its shadow under it.

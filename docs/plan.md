@@ -2576,9 +2576,9 @@ screen readers, so the bar stays small beside the pad's name.
   with no trigger meters, since ZL and ZR only click, and with Light and Vibrate in its tools
   opening its panels (see Pad tools):
   - **On a wide stage,** the drawing, as large as the stage allows, though never too short to keep
-    the connection and battery between its grips, and the stick circles in the row under it, with
-    the light panel between them while Light shows it, or under them where the row has no room for
-    it. On a window too short for the drawing and both panels, the stage scrolls.
+    the connection and battery readable between its shoulders, and the stick circles in the row
+    under it, with the light panel between them while Light shows it, or under them where the row
+    has no room for it. On a window too short for the drawing and both panels, the stage scrolls.
   - **The motor test,** which Vibrate opens there (see The motor test, under Stages share their
     parts), takes the stick circles' place: a card under each side for that side's actuator, each
     with its frequency, from 41 to 1253 Hz along the steps the pad takes, beside its strength, so
@@ -2686,14 +2686,16 @@ screen readers, so the bar stays small beside the pad's name.
     what they claim beyond it, such as an 8 kHz rate or Hall effect sticks, is what the tester
     measures of any pad; and Valve's Steam Controller and the Steam Deck's own controls, with their
     trackpads and haptics, which no record names yet.
-- **Connection and battery,** together just below the pad's lower edge, like a phone's status bar
-  (on a board, in its lower corner), wherever the source reports them: USB, Bluetooth or a dongle,
-  and the pad's own battery level and whether it is charging. A level is shown as the share of its
-  most it reaches, except the lowest, which is under the first step rather than empty: "<10%" for
-  a DualSense's 0, which means 0 to 9%. A battery reporting a fault, or a status padbench cannot
-  read, has no level to show, and the Controller tab says which. The Gamepad API reports neither,
-  so through it nothing shows, unless a model record tells the connection from ids that differ by
-  it, as an Xbox pad's do over Bluetooth.
+- **Connection and battery,** together between the pad's shoulder buttons, L1 and R1 or LB and RB,
+  centred above its top edge, like a phone's status bar (on a board, in its lower corner), wherever
+  the source reports them: USB, Bluetooth or a dongle as its icon alone, its name in the icon's
+  tooltip and for screen readers, so the line fits between the shoulders however small the drawing;
+  and the pad's own battery, its icon with a bolt while it charges, and its level. A level is shown
+  as the share of its most it reaches, except the lowest, which is under the first step rather than
+  empty: "<10%" for a DualSense's 0, which means 0 to 9%. A battery reporting a fault, or a status
+  padbench cannot read, has no level to show, and the Controller tab says which. The Gamepad API
+  reports neither, so through it nothing shows, unless a model record tells the connection from ids
+  that differ by it, as an Xbox pad's do over Bluetooth.
 - **Notices,** at the foot of the stage, one at a time, the most important first: in the app,
   "Keyboard capture is on" (see Keyboard source), which stays as long as capture does, with the
   button that turns it off; a recording being made (see Recordings), which stays as long as it

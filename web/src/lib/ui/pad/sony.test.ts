@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { NONE, type Model } from '$lib/model/models';
 import { along, bottomAt, extent, inside, PER_MM, topAt, type Point } from './geometry';
-import { triggerFill, whole } from './shapes';
+import { mirror, triggerFill, whole } from './shapes';
 import { skinOf } from './skins';
 import { presentsAs, SONY_PADS, type SonySkin, type Touchpad } from './sony';
 
@@ -141,12 +141,6 @@ describe('the DualShock 4, traced from a photograph', () => {
   const SOCKET = 59;
   const GROWN = 1.4;
 
-  /** The drawing's height at 17rem, the least Nintendo's stage keeps its own at, in pixels; and the
-   * line of the connection and battery there, taken as 150 pixels wide, and as tall as its icons
-   * at 12 pixels (PadStatus.svelte). */
-  const LEAST = 17 * 16;
-  const STATUS = { width: 150, height: 16 };
-
   /** Each part, with its socket: Share and Options as pills, standing as they lean, the PS button,
    * the face buttons, the sticks' wells and the d-pad's reach; the small buttons grown, as on a
    * phone. */
@@ -235,22 +229,9 @@ describe('the DualShock 4, traced from a photograph', () => {
     }
   });
 
-  it('puts the connection and battery just under the bottom edge between the grips', () => {
+  it('keeps the whole drawing in its box', () => {
     const [, top, , height] = pad.viewBox;
-    const below = top + pad.status * height - bottomAt(body, 300);
-    expect(below).toBeGreaterThan(0);
-    expect(below).toBeLessThan(20);
-    // Between the grips and clear of the outline, under the bulges below the sticks too, centred
-    // and from its top down, with the drawing LEAST pixels tall, where a pixel is the most units.
-    const perPx = height / LEAST;
-    const [half, tall] = [(STATUS.width / 2) * perPx, STATUS.height * perPx];
-    const [y0, y1] = [top + pad.status * height, top + pad.status * height + tall];
-    expect(inside([300, (y0 + y1) / 2], body)).toBe(false);
-    for (const [x, y] of body) {
-      expect(Math.abs(x - 300) < half && y > y0 && y < y1, `${x} ${y}`).toBe(false);
-    }
-    // And the whole drawing in its box: the triggers at the top, and the outline with its shadow
-    // under it.
+    // The triggers at the top, and the outline with its shadow under it.
     expect(Math.min(...along(pad.trigger.outline).map(([, y]) => y))).toBeGreaterThan(top);
     for (const [x, y] of body) {
       expect(x).toBeGreaterThan(pad.viewBox[0]);
@@ -288,10 +269,35 @@ const model = (id: string): Pick<Model, 'id'> => ({ id });
 const ids = (vendor: number, product: number) => ({ vendor, product });
 const unknown = { model: undefined };
 
+/** The drawing's height at 17rem, the least Nintendo's stage keeps its own at, in pixels; and the
+ * line of the connection and battery there, its icons and a full battery's level, taken as 80
+ * pixels wide, and as tall as its icons at 12 pixels (PadStatus.svelte). */
+const LEAST = 17 * 16;
+const STATUS = { width: 80, height: 16 };
+
 for (const skin of SONY_SKINS) {
   describe(`where the stage's parts stand on the ${skin}`, () => {
     const pad = SONY_PADS[skin];
     const body = along(whole(pad.outline));
+
+    it('puts the connection and battery between L1 and R1, above the top edge', () => {
+      const [, top, , height] = pad.viewBox;
+      // Centred there, clear of the outline, the shoulders and the triggers, with the drawing LEAST
+      // pixels tall, where a pixel is the most units.
+      const perPx = height / LEAST;
+      const [half, tall] = [(STATUS.width / 2) * perPx, STATUS.height * perPx];
+      const middle = top + pad.status * height;
+      const [y0, y1] = [middle - tall / 2, middle + tall / 2];
+      expect(y0).toBeGreaterThan(top);
+      expect(y1).toBeLessThan(topAt(body, 300));
+      const sides = [pad.shoulder.outline, pad.trigger.outline].flatMap((part) => [
+        along(part),
+        along(part.map(mirror))
+      ]);
+      for (const [x, y] of [...body, ...sides.flat()]) {
+        expect(Math.abs(x - 300) < half && y > y0 && y < y1, `${x} ${y}`).toBe(false);
+      }
+    });
 
     it('leaves its margin empty beside the pad’s top third, where the trigger meters stand', () => {
       const [x0, top, width, height] = pad.viewBox;

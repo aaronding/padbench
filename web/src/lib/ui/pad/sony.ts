@@ -78,8 +78,8 @@ export interface SonyPad {
   printed: boolean;
   /** The DualSense's Mute, a slim bar under the PS button. */
   mute?: Pill;
-  /** Where the connection and battery sit, as a share of the box's height down from its top:
-   * just under the bottom edge between the grips. */
+  /** Where the connection and battery sit, as a share of the box's height down from its top: the
+   * middle of their line, between L1 and R1, above the top edge. */
   status: number;
   /** The share of the box's width left empty on each side of the pad's top third, beside its
    * triggers, where their meters stand on the stage. */
@@ -205,7 +205,7 @@ export const SONY_PADS: Record<SonySkin, SonyPad> = {
     start: { x: 431, y: 91, width: 11.5, height: 23, tilt: 9.5 },
     printed: true,
     mute: { x: 300, y: 256.5, width: 27, height: 6.5, tilt: 0 },
-    status: 0.705,
+    status: 0.057,
     margin: 0.08
   },
 
@@ -303,7 +303,7 @@ export const SONY_PADS: Record<SonySkin, SonyPad> = {
     guide: { x: 300, y: 223, r: 13.5 },
     start: { x: 417, y: 85.5, width: 17, height: 29, tilt: 0 },
     printed: false,
-    status: 0.705,
+    status: 0.068,
     margin: 0.075
   }
 };

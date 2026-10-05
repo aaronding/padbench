@@ -1,7 +1,9 @@
 <!--
   The connection and the battery, together, like a phone's status bar (docs/plan.md, The stage):
-  just below a pad's lower edge, or in a board's lower corner, wherever the source reports them.
-  USB, Bluetooth or a dongle, and the pad's own battery level and whether it is charging. The
+  centred between a pad's shoulder buttons, above its top edge, or in a board's lower corner,
+  wherever the source reports them. USB, Bluetooth or a dongle as its icon alone, its name in the
+  tooltip and for screen readers, so the line fits between the shoulders however small the
+  drawing; and the pad's own battery, its icon with a bolt while it charges, and its level. The
   Gamepad API reports neither, so through it nothing shows, unless the pad's record tells the
   connection from ids that differ by it, as an Xbox pad's do over Bluetooth.
 -->
@@ -13,9 +15,8 @@
   import { hasLevel, levelShare, levelText } from './battery';
   import { getScreen } from './screen/screen-state.svelte';
 
-  // `at` places it on a drawing whose bottom edge between the grips sits elsewhere than a pad's,
-  // as a share of the drawing's height down from its top, as the DualSense's and the DualShock
-  // 4's own drawings do.
+  // `at` places it on a drawing whose shoulders sit elsewhere than a pad's: the middle of the line,
+  // as a share of the drawing's height down from its top, as the pads drawn as themselves do.
   let {
     controller,
     board = false,
@@ -60,7 +61,7 @@
     style:inset-block-start={at === undefined ? undefined : `${at * 100}%`}
   >
     {#if busText[bus]}
-      <span class="connection" data-connection={bus}>
+      <span class="connection" data-connection={bus} title={busText[bus]?.()}>
         <svg viewBox="0 0 16 16" aria-hidden="true">
           {#if bus === 'usb'}
             <path d="M5 1.5h6v4.5H5zM3.5 6h9v4L10 12.5H6L3.5 10zM8 12.5v2.5M7 3.5v.5M9 3.5v.5" />
@@ -70,7 +71,7 @@
             <path d="M1.5 9.5h8v4h-8zM9.5 10.5h3v2h-3zM3.5 6.5l2-1.5 2 1.5M1.5 4 5.5 1l4 3" />
           {/if}
         </svg>
-        {busText[bus]?.()}
+        <span class="visually-hidden">{busText[bus]?.()}</span>
       </span>
     {/if}
     {#if battery}
@@ -82,7 +83,10 @@
             <path class="bolt" d="M10.5 1.5 7 6.5h3l-1 4 4-5.5h-3z" />
           {/if}
         </svg>
-        {battery.charging ? m.pad_battery_charging({ level: battery.text }) : battery.text}
+        <span aria-hidden="true">{battery.text}</span>
+        <span class="visually-hidden"
+          >{battery.charging ? m.pad_battery_charging({ level: battery.text }) : battery.text}</span
+        >
       </span>
     {/if}
   </div>
@@ -90,15 +94,16 @@
 
 <style>
   @layer components {
-    /* Placed on the drawing, which never mirrors: centred under a pad, or in a board's corner. */
+    /* Placed on the drawing, which never mirrors: centred between a pad's shoulders, level with
+       them, or in a board's corner. */
     .pad-status {
       position: absolute;
-      inset-block-start: 77.5%;
+      inset-block-start: 14%;
       inset-inline-start: 50%;
-      translate: -50% 0;
+      translate: -50% -50%;
       z-index: 1;
       display: flex;
-      gap: 1.1em;
+      gap: 0.7em;
       align-items: center;
       font-size: max(10px, 2.1cqi);
       font-weight: 600;
@@ -118,6 +123,11 @@
       display: inline-flex;
       align-items: center;
       gap: 0.35em;
+    }
+
+    /* The connection's name is in its tooltip, so it takes the pointer that the line lets through. */
+    .connection {
+      pointer-events: auto;
     }
 
     .connection svg {
