@@ -1,7 +1,7 @@
 <!--
   What the pad is, at the top of the Controller tab (docs/plan.md, Details panel), as recognising it
   and its source say: its model, or failing one its maker, where its ids are its own, and its
-  family; what a copied id presents it as, and in which mode; its name, connection, ids, battery,
+  family; what a copied id presents it as, and in which mode; its name, ids, connection, battery,
   what its player lights show, where the pad says, the colours it stores, where it stores them, and
   for a recording, which source it was recorded through and from which file, since the pad's tools
   say which source reads a live pad; where Vibrate
@@ -118,8 +118,9 @@
   );
 </script>
 
+<!-- First in the tab, so its heading is for screen readers alone. -->
 <section>
-  <h3>{m.device_identity()}</h3>
+  <h3 class="visually-hidden">{m.device_identity()}</h3>
   <dl>
     {#if known.model}
       <dt>{m.device_model()}</dt>
@@ -145,14 +146,14 @@
     {/if}
     <dt>{m.device_name()}</dt>
     <dd>{info.name ?? '—'}</dd>
-    <dt>{m.device_connection()}</dt>
-    <dd>{busText[info.bus === 'unknown' ? (known.bus ?? 'unknown') : info.bus]()}</dd>
     <dt>{m.device_ids()}</dt>
     <dd class="num">
       {info.vendor !== undefined && info.product !== undefined
         ? `${hex(info.vendor)}:${hex(info.product)}`
         : '—'}
     </dd>
+    <dt>{m.device_connection()}</dt>
+    <dd>{busText[info.bus === 'unknown' ? (known.bus ?? 'unknown') : info.bus]()}</dd>
     <dt>{m.details_battery()}</dt>
     <dd>{battery}</dd>
     {#if lights}
@@ -194,15 +195,6 @@
     section {
       display: grid;
       gap: 8px;
-    }
-
-    h3 {
-      margin: 0;
-      font-size: 11px;
-      font-weight: 650;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      color: var(--text-muted);
     }
 
     dl {
