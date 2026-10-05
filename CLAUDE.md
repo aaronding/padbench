@@ -21,10 +21,12 @@ just runs everything from the root, and `just` on its own lists the recipes.
 
 ## Checks
 
-Each commit runs the checks of what it changes, from the table below, and fixes what they find. A
-branch passes `just verify`, or `just verify-web` on the Mac, before its pull request opens and
-before each later push to it, unless the commits since its last full run change only docs. Run it
-too whenever unsure what a change reaches.
+Each commit runs the checks of what it changes, from the table below, and fixes what they find.
+Before its pull request opens, and before each later push to it, a branch passes `just verify-web`
+if it changes only the website, the Worker, their recipes or the docs, and `just verify` otherwise,
+unless the commits since its last such run change only docs. A branch that reaches the engine or
+the host therefore waits for a machine with .NET and Rust. Run `just verify` whenever unsure what a
+change reaches.
 
 | What the commit changes | What it runs |
 |---|---|
@@ -36,7 +38,8 @@ too whenever unsure what a change reaches.
 | Only tests in `web/` | `just lint check test`, and `just test-e2e` with the changed files in `web/tests/` |
 | One of the website's modules below, with its own strings in `web/messages/` | `just lint check test`, and the module's `just test-e2e` |
 | Anything else in `web/` | `just verify-web` |
-| `shared/`, the `justfile`, `.editorconfig` or `.gitattributes` | `just verify` |
+| The `justfile` | The checks of each part whose recipes it changes, as if that part had changed; `just verify` for its settings, or for `verify` itself |
+| `shared/`, `.editorconfig` or `.gitattributes` | `just verify` |
 
 A commit that spans rows runs each row's checks; `just verify` covers them all.
 
