@@ -1,34 +1,38 @@
 <!--
-  The trigger meters, beside the triggers on the drawing's own box (docs/plan.md, The stage): each
-  trigger's pull now as a fill and a percentage, the dotted tick where it counts as released and
-  the solid one where it counts as pressed, and the highest it reached. The label lights while the
-  trigger counts as pressed. A trigger that only clicks, as a Switch pad's ZL and ZR, has none: it
-  lights on the drawing as a button does. Redrawn each frame outside Svelte's reactivity, while the percentage
-  changes at most ten times a second, and hidden from screen readers, who get the Sticks tab. The
-  drawing never mirrors, so neither do these.
+  The trigger meters, each standing beside its trigger, just off the pad's edge, in the margin its
+  drawing's box leaves empty there or past it, from the box's top down a third of its height
+  (docs/plan.md, The stage), the stage keeping room for them: the trigger's pull now as a fill from
+  the bottom, with its percentage over it, the dashed line where it counts as released and the solid
+  one where it counts as pressed, both reaching past the track, and the highest it reached, in the
+  accent. The percentage is bold while the trigger counts as pressed. They carry no label, since
+  each stands by the trigger it measures. A trigger that only clicks, as a Switch pad's ZL and ZR,
+  has none: it lights on the drawing as a button does. On a DualSense the effect the trigger test
+  set is drawn over the track in its ten zones, as each zone's strength, striped where it buzzes,
+  under a fill light enough to show it. Redrawn each frame outside Svelte's reactivity (meters.ts),
+  the percentage at most ten times a second, and hidden from screen readers, who get the Sticks tab.
+  The drawing never mirrors, so neither do these.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
   import { TRIGGER_PRESS, TRIGGER_RELEASE } from '$lib/input/contract';
   import type { Controller } from '$lib/input/controllers.svelte';
-  import type { LabelSet } from '$lib/model/controls';
-  import { deviceLabel } from '$lib/model/labels';
-  import { triggerClicks } from '$lib/model/triggers';
+  import { vibrates, zoneStrengths, type TriggerEffect } from '$lib/model/trigger-effects';
+  import { meteredTriggers } from '$lib/model/triggers';
   import { getLocale } from '$lib/paraglide/runtime';
   import { driveMeters } from './meters';
+  import type { Side } from './pad-writes.svelte';
   import { getScreen } from './screen/screen-state.svelte';
 
-  let { controller, labels }: { controller: Controller; labels: LabelSet } = $props();
+  let {
+    controller,
+    effects = {}
+  }: {
+    controller: Controller;
+    /** The effect the trigger test set on each trigger, if any. */
+    effects?: Partial<Record<Side, TriggerEffect>>;
+  } = $props();
 
   const screen = getScreen();
-  /** What the pad is recognised as: the family whose words it prints, for the triggers' names,
-   * and its own, which says whether its triggers only click. */
-  const recognised = $derived(screen.recognise(controller.info));
-  const printed = $derived(recognised.printed);
-  const clicks = $derived({
-    layout: screen.drawn(controller.info).layout,
-    family: recognised.family
-  });
 
   const percent = new Intl.NumberFormat(getLocale(), {
     style: 'percent',
@@ -36,10 +40,9 @@
   });
 
   const meters = $derived(
-    (['left_trigger', 'right_trigger'] as const).flatMap((id) => {
-      const index = controller.info.axes.findIndex((axis) => axis.id === id);
-      if (index < 0 || triggerClicks(controller.info, index, clicks)) return [];
-      return [{ id, index, label: deviceLabel(controller.info.axes[index], { labels, printed }) }];
+    meteredTriggers(controller.info, {
+      layout: screen.drawn(controller.info).layout,
+      family: screen.recognise(controller.info).family
     })
   );
 
@@ -49,19 +52,26 @@
 </script>
 
 <div class="meters" bind:this={root} aria-hidden="true">
-  {#each meters as { id, index, label } (id)}
+  {#each meters as { id, index } (id)}
+    {@const side = id === 'left_trigger' ? 'left' : 'right'}
+    {@const effect = effects[side]}
     <div
-      class="meter {id === 'left_trigger' ? 'left' : 'right'}"
+      class="meter {side}"
       data-meter={id}
       data-index={index}
       style:--release={TRIGGER_RELEASE}
       style:--press={TRIGGER_PRESS}
     >
-      <div class="head">
-        <span class="label">{label}</span>
-        <span class="value num">0%</span>
-      </div>
+      <span class="value num">0%</span>
       <div class="track">
+        {#if effect && effect.kind !== 'off'}
+          <span class="effect" class:buzz={vibrates(effect)} data-effect={effect.kind}>
+            {#each zoneStrengths(effect) as strength, zone (zone)}
+              <i style:--strength={strength}></i>
+            {/each}
+          </span>
+          <i class="zones"></i>
+        {/if}
         <div class="fill"></div>
         <i class="mark release"></i>
         <i class="mark press"></i>
@@ -81,98 +91,136 @@
       direction: ltr;
     }
 
+    /* The stage keeps --side free on each side of the drawing for these: the meter's width and
+       the gap between it and the drawing. */
     .meter {
       position: absolute;
-      inset-block-start: 0.8%;
-      inline-size: 16.5%;
+      inset-block-start: 0;
+      block-size: 33%;
+      inline-size: calc(var(--side, 3rem) - 0.5rem);
       display: grid;
-      gap: 0.35em;
-      font-size: max(9px, 2.05cqi);
+      grid-template-rows: auto minmax(0, 1fr);
+      justify-items: center;
+      gap: 3px;
+      font-size: 12px;
+      user-select: none;
+      contain: layout style;
     }
 
+    /* Inside the --inset of the drawing's box that it leaves empty beside its triggers, as close
+       to the pad as that lets them stand. */
     .left {
-      inset-inline-start: 0.4%;
+      right: calc((1 - var(--inset, 0)) * 100% + 0.5rem);
     }
 
     .right {
-      inset-inline-end: 0.4%;
-    }
-
-    .head {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      gap: 4px;
-    }
-
-    .right .head {
-      flex-direction: row-reverse;
-    }
-
-    .label {
-      font-weight: 800;
+      left: calc((1 - var(--inset, 0)) * 100% + 0.5rem);
     }
 
     .value {
       color: var(--text-muted);
-    }
-
-    .meter:global(.on) .label {
-      color: var(--accent-text);
-      text-decoration: underline;
-      text-underline-offset: 2px;
+      line-height: 1.2;
     }
 
     .meter:global(.on) .value {
-      color: var(--text);
+      color: var(--accent-text);
+      font-weight: 700;
     }
 
     .track {
       position: relative;
-      block-size: max(6px, 1.4cqi);
+      inline-size: 1.25rem;
+      min-block-size: 0;
       background: var(--surface);
       border: 1px solid var(--border);
     }
 
-    .right .track {
-      transform: scaleX(-1);
-    }
-
+    /* Scaled rather than sized, so a trigger's pull, which changes every frame, needs no
+       layout. */
     .fill {
       position: absolute;
-      inset-block: 0;
-      inset-inline-start: 0;
-      inline-size: calc(var(--value, 0) * 100%);
+      inset: 0;
       background: var(--accent);
+      transform-origin: bottom;
+      transform: scaleY(var(--value, 0));
     }
 
+    /* Over an effect, the fill lets its bands show through, so the effect stays in view where the
+       finger is. */
+    .effect ~ .fill {
+      background: color-mix(in oklab, var(--accent), transparent 50%);
+    }
+
+    /* The effect the trigger test set, each zone's strength as a band from the track's start,
+       under the live fill, and striped where the effect buzzes rather than pushes back. */
+    .effect {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column-reverse;
+    }
+
+    .effect i {
+      flex: 1;
+      --band: color-mix(in oklab, var(--warn), transparent 45%);
+      background: linear-gradient(
+        to right,
+        var(--band) 0 calc(var(--strength) * 100%),
+        transparent 0
+      );
+    }
+
+    .effect.buzz i {
+      --band: repeating-linear-gradient(45deg, var(--warn) 0 2px, transparent 2px 5px);
+      background:
+        linear-gradient(to right, transparent calc(var(--strength) * 100%), var(--surface) 0),
+        var(--band);
+    }
+
+    /* The ten zones the effect is set in, a tenth of the travel each, while one is set. */
+    .zones {
+      position: absolute;
+      inset: 0;
+      background: repeating-linear-gradient(
+        to top,
+        transparent 0 calc(10% - 1px),
+        color-mix(in oklab, var(--border), transparent 40%) calc(10% - 1px) 10%
+      );
+    }
+
+    /* Where the trigger counts as released, dashed, and as pressed, solid: both 2px, reaching well
+       past the track on each side, so they read as the meter's two thresholds. */
     .mark {
       position: absolute;
-      inset-block: -3px;
-      inline-size: 0;
+      inset-inline: -7px;
+      z-index: 1;
+      block-size: 0;
+      translate: 0 1px;
     }
 
     .release {
-      inset-inline-start: calc(var(--release) * 100%);
-      border-inline-start: 1px dotted var(--text-muted);
+      inset-block-end: calc(var(--release) * 100%);
+      border-block-start: 2px dashed var(--text);
     }
 
     .press {
-      inset-inline-start: calc(var(--press) * 100%);
-      border-inline-start: 1px solid var(--text);
+      inset-block-end: calc(var(--press) * 100%);
+      border-block-start: 2px solid var(--text);
     }
 
+    /* The highest it reached, in the accent, so it is never taken for a threshold. */
     .high {
       position: absolute;
-      inset-block: -4px;
-      inset-inline-start: calc(var(--high, 0) * 100%);
-      inline-size: 2px;
-      translate: -1px 0;
-      background: var(--text);
+      inset-inline: 0;
+      inset-block-end: calc(var(--high, 0) * 100%);
+      block-size: 2px;
+      translate: 0 1px;
+      background: var(--accent-text);
     }
 
     @media (forced-colors: active) {
       .fill,
+      .effect ~ .fill,
       .high {
         background: Highlight;
       }

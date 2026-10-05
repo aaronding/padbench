@@ -2080,14 +2080,13 @@ shows it.
   that effect, to change on its own. Each pad keeps it for the visit. On a phone, Both among the
   panel's segments does the same for the trigger the panel shows: both take its effect, or go off
   where only the other had one.
-- **Where:** in WebHID and the app, for a DualSense, whose report padbench knows, on the
-  PlayStation stage (see The stage): while Triggers in the pad tools shows the test, a card for
-  each trigger under the drawing, in the stick circles' place, and on a phone one panel for both.
-  The Gamepad API cannot: Chrome's `trigger-rumble` is the Xbox pads' impulse triggers, not these.
-  Through it the stage keeps a DualSense's trigger columns, with the meters live, and Triggers
-  chooses WebHID, the test opening once WebHID reads the pad (see Pad tools). Where the source
-  reading the pad cannot set them yet, the test is one note across the row in place of the two
-  cards, saying so.
+- **Where:** in WebHID and the app, for a DualSense, whose report padbench knows, on the PlayStation
+  stage (see The stage): while Triggers in the pad tools shows the test, a card for each trigger
+  under the drawing, in the stick circles' place, and on a phone one panel for both. The Gamepad API
+  cannot: Chrome's `trigger-rumble` is the Xbox pads' impulse triggers, not these. Through it the
+  stage keeps a DualSense's trigger meters live, and Triggers chooses WebHID, the test opening once
+  WebHID reads the pad (see Pad tools). Where the source reading the pad cannot set them yet, the
+  test is one note across the row in place of the two cards, saying so.
 - **Bluetooth Sony pads** get the same warning as rumble, since the write switches a DualSense in
   its reduced mode to its full report until it is turned off.
 
@@ -2407,7 +2406,7 @@ plays each motor as that test would, at any strength, and on a pad that takes it
 besides. Each is a toggle, pressed while its panel shows: Light opens and closes the stage's light
 panel, Triggers the trigger test and Vibrate the motor test, the last two taking the stick circles'
 place under the drawing in turn, each closing the other, or on a phone opening in one panel under
-the drawing and its trigger columns. They open the stage's own panels rather than a popover over it:
+the drawing. They open the stage's own panels rather than a popover over it:
 the panels sit beside what they act on, so the drawing, the meters and the effect stay in view
 while the player presses the pad, and nothing closes when a click lands elsewhere. They show
 wherever their stage does, whatever reads the pad, and stay open from one pad on that stage to the
@@ -2499,11 +2498,18 @@ screen readers, so the bar stays small beside the pad's name.
   fast pad costs no more than a slow one, and rows that arrive late, after a stall, count from
   the latest time already judged. The engine's thinned stream keeps each 4 ms window's extremes,
   so above 250 Hz the wander reads somewhat larger than it is.
-- **Trigger meters beside the triggers,** on the drawing's own box: the live fill and percentage,
-  ticks where the trigger counts as released and as pressed, and the highest it reached. A trigger
-  that only clicks, as a Switch pad's ZL and ZR, has none (see The source contract): it lights on
-  the drawing as a button does, the Sticks tab leaves it out, and the Controller tab times its
-  presses as a button's.
+- **A trigger meter beside each trigger,** standing just off the pad's edge, from the top of its
+  drawing's box down a third of its height, on every pad's stage but Nintendo's: in the margin the
+  box leaves empty beside the pad there, which each drawing says, so the meters stand as close to
+  the pad as its triggers' corner allows, and past it where the margin is narrower than a meter, the
+  stage keeping that room on each side of the drawing at every width, a phone's too: the live fill
+  from the bottom, with the percentage over it, bold while the trigger counts as pressed; a dashed
+  line where it counts as released and a solid one where it counts as pressed, both 2px and reaching
+  past the track on each side, so the two thresholds stand out; and the highest it reached, in the
+  accent, so it is never taken for one. They carry no label, since each stands by the trigger it
+  measures. A trigger that only clicks, as a Switch pad's ZL and ZR, has none (see The source
+  contract): it lights on the drawing as a button does, the Sticks tab leaves it out, and the
+  Controller tab times its presses as a button's.
 - **A family of pads can have a stage of its own,** laid out around what those pads do that others
   do not, in place of the shared one. The PlayStation stage is the first: for a pad that presents
   as a DualSense or a DualShock 4, by its ids, `054c:0ce6`, and `054c:05c4` or `054c:09cc`,
@@ -2516,24 +2522,20 @@ screen readers, so the bar stays small beside the pad's name.
   circles (save while the trigger test or the motor test takes their place), connection and
   battery, the notices and the tiles under it, and arranges the rest itself, with Light, Triggers
   and Vibrate in its tools opening its panels (see Pad tools):
-  - **On a wide stage,** the drawing in the middle, a trigger column on each side, L2 on the left
-    and R2 on the right whatever the page's direction, as the drawing is, and the stick circles in
-    the row under the drawing, with the light panel between them while Light shows it, or under
-    them where the row has no room for it. Each column takes the place of that trigger's meter on
-    the drawing: a tall meter of the trigger's travel in its ten zones, with its label and
-    percentage over it, the live fill, the ticks where it counts as released and as pressed, and
-    the highest it reached. On a DualSense, the effect the trigger test set is drawn over the
-    zones as each zone's strength, striped where it buzzes, under a fill light enough to show it
-    where the finger is, with what the pad says of its effect.
+  - **On a wide stage,** the drawing, with its trigger meters beside it as on every stage, and the
+    stick circles in the row under it, with the light panel between them while Light shows it, or
+    under them where the row has no room for it. On a DualSense, the effect the trigger test set
+    is drawn over each meter's track in its ten zones, as each zone's strength, striped where it
+    buzzes, under a fill light enough to show it where the finger is, with what the pad says of
+    its effect.
   - **The trigger test,** which Triggers opens on a DualSense (see Trigger test), takes the stick
     circles' place in the row under the drawing: a card under each side, cut as the stage's cards
     are, headed by its trigger's label, L2 or R2 as the pad's labels name it, with the light panel
     between the two or under them, as it is between the circles. Each has the effect, a dropdown,
     and its settings as sliders that write as they move, in as many columns as the card has room
-    for; R2's has "Same as L2". The columns beside the drawing keep their meters alone, at full
-    height, so the effect stays in view while the player presses. Closing the test brings the
-    circles back, their traces kept meanwhile. A DualShock 4's triggers have no motors, so it has
-    no test, and its columns are narrower.
+    for; R2's has "Same as L2". The meters beside the triggers stay, so the effect stays in view
+    while the player presses. Closing the test brings the circles back, their traces kept
+    meanwhile. A DualShock 4's triggers have no motors, so it has no test.
   - **The motor test,** which Vibrate opens (see The motor test, under Stages share their parts),
     takes the stick circles' place as the trigger test does, the two in turn: a card under each
     side for that side's motor, with the light panel between the two or under them, as between the
@@ -2547,15 +2549,13 @@ screen readers, so the bar stays small beside the pad's name.
   - **The light panel,** which Light opens: the light bar's colour, a swatch and a picker, the
     player lights where the pad has them, a button for each group a DualSense lights together,
     and the light test (see Light test).
-  - **Where the columns do not fit beside the drawing,** or its row is shorter than a meter needs,
-    its track and its head, they stand side by side under it, above the row of circles or cards,
-    their meters lying along it. Where even that leaves the drawing less than a meter's height, as
-    with both panels open on a short window, the stage scrolls inside itself rather than shrink
-    the drawing further or let its parts overlap.
-  - **On a phone,** the columns lie side by side under the drawing, as where they do not fit
-    beside it, and Triggers opens one trigger panel under them, with the two triggers, named by
-    the pad's labels as the cards are, and Both as segments, or Vibrate one motor panel in its
-    place, as on Nintendo's stage, and Light the light panel under that, over the stick circles.
+  - **Where the window is too short** for the drawing to keep 12rem with what is under it, as with
+    both panels open, the stage scrolls inside itself rather than shrink the drawing further, and
+    its meters with it, or let its parts overlap.
+  - **On a phone,** Triggers opens one trigger panel under the drawing, with the two triggers,
+    named by the pad's labels as the cards are, and Both as segments, or Vibrate one motor panel in
+    its place, as on Nintendo's stage, and Light the light panel under that, over the stick
+    circles.
   - **What needs a report the Gamepad API does not give** (the battery and motion in the tiles)
     keeps its place while the Gamepad API reads the pad, saying that WebHID can, with the button
     that turns it on, so the stage keeps its shape when it does. What needs a write, the light
@@ -2565,7 +2565,7 @@ screen readers, so the bar stays small beside the pad's name.
     the panel says so, the trigger test and the motor test once, across the row, rather than in
     each card.
   - **In All, and while Compare draws a pad's two readings,** such a pad keeps its drawing but has
-    no columns or panels: the stage is for one pad, read one way.
+    no meters or panels: the stage is for one pad, read one way.
 - **Nintendo's stage** is the second, for a pad that presents as a Switch Pro Controller, by its
   ids, `057e:2009`, whoever made it, or failing ids by the model it is recognised as, since its
   reports and subcommands are what the stage is built on, so GameSir's G7 Pro 8K and GP2040-CE in
@@ -2573,7 +2573,7 @@ screen readers, so the bar stays small beside the pad's name.
   Switch 2 Pro Controller). As on the PlayStation stage, the stage follows what the pad presents as
   and the drawing what it is, so a copy answered for keeps the stage and gets its own drawing and
   Layout back. It keeps what every stage has, and arranges the rest as the PlayStation stage does,
-  with no trigger columns, since ZL and ZR only click, and with Light and Vibrate in its tools
+  with no trigger meters, since ZL and ZR only click, and with Light and Vibrate in its tools
   opening its panels (see Pad tools):
   - **On a wide stage,** the drawing, as large as the stage allows, though never too short to keep
     the connection and battery between its grips, and the stick circles in the row under it, with
@@ -2646,11 +2646,10 @@ screen readers, so the bar stays small beside the pad's name.
   - What the Elite's trigger locks, which shorten its triggers' travel, do to their readings is for
     a test with one to find. In All, such a pad keeps its drawing but has no motor test.
 - **Stages share their parts.** Each part of a family's stage is a panel there because the pad has
-  what it tests: the trigger columns for triggers worth following through their travel, the light
-  panel for lights padbench can set, and a test of what the triggers or the motors can do, in the
-  stick circles' place. So Nintendo's stage reuses the PlayStation stage's arrangement, and Xbox's
-  reuses Nintendo's, each adding a panel only for what is theirs alone, and the three share one
-  motor test:
+  what it tests: the light panel for lights padbench can set, and a test of what the triggers or the
+  motors can do, in the stick circles' place. So Nintendo's stage reuses the PlayStation stage's
+  arrangement, and Xbox's reuses Nintendo's, each adding a panel only for what is theirs alone, and
+  the three share one motor test:
   - **The motor test,** which Vibrate opens on the PlayStation, Nintendo and Xbox stages in place of
     the vibration test, since it plays each motor on its own as that test does, at any strength,
     and on a pad that takes it at any frequency too (see Vibration test). It takes the stick
@@ -3435,7 +3434,7 @@ runs next to games.
   status bar, About and Privacy, and the sources, which start in the root layout so no
   measurement misses its start.
   The tester's later parts, what only a pad shows (its live drawing, the stick circles, the
-  trigger meters and columns, the trigger test, the light panels, PlayStation's and Nintendo's,
+  trigger meters, the trigger test, the light panels, PlayStation's and Nintendo's,
   the motor test, the pad's name and tools, the 3D pad and the details tabs) and every other dialog but the games, are a chunk of their own with
   their styles, named by `ui/later-parts.ts`, which `ui/later.svelte.ts` loads:
   - **once the page has painted,** on the frame after it mounts, or at once in a hidden tab, which
@@ -4057,8 +4056,8 @@ DualSense. See WebHID: opt-in, pad by pad.
 - [ ] The DualSense and the DualShock 4 drawn as themselves (see Controller drawings), the DualShock
       4 in outlines traced from a front photograph and laid over it, reviewed in light and dark, in
       High contrast and forced colours, pressed and at rest, and at phone width, with no Layout in
-      their pad tools; and the PlayStation stage (see The stage), with its trigger columns and light
-      panel at each of the stage's widths, opened by Light and Triggers in the pad tools, for a
+      their pad tools; and the PlayStation stage (see The stage), with its light panel and trigger
+      test at each of the stage's widths, opened by Light and Triggers in the pad tools, for a
       DualSense, a DualShock 4's ids and the Tarantula Pro in its PS4 mode, drawn as a DualShock 4
       until it is answered for and as itself, with Layout, after.
 - [ ] The trigger test (see Trigger test): `triggerEffect()` for Sony's effects, checked against
@@ -4067,7 +4066,7 @@ DualSense. See WebHID: opt-in, pad by pad.
       bytes; set back to off on every way out.
 - [ ] **With the DualSense,** over USB and Bluetooth, in Chrome and the app: each effect felt on
       both triggers; guided captures with each effect set, which confirm where the input report
-      says what the effect is doing, before the columns show it; and the triggers off after
+      says what the effect is doing, before the meters show it; and the triggers off after
       choosing another pad, unplugging it, closing the tab and quitting the app.
 - [ ] **Done when** a DualSense, a DualShock 4 and a Switch Pro Controller, genuine and copied,
       each show every control, their true report rate and their extras through WebHID in Chrome

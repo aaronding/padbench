@@ -44,6 +44,16 @@ export function viewBoxOf(
   return isPad(layout) ? [0, 0, 600, 420] : [0, 0, 600, 340];
 }
 
+/** The share of a drawing's box width left empty on each side of the pad's top third, beside its
+ * triggers, where their meters stand on the stage: a pad drawn as itself says its own; the shared
+ * pad outline (body.ts) reaches to within 5% of its box there, and the retro pad's lobes to within
+ * 7%; a board has no trigger meters. */
+export function marginOf(layout: Layout, skin?: Skin): number {
+  if (skin) return DRAWINGS[skin].margin;
+  if (layout === 'retro') return 0.07;
+  return isPad(layout) ? 0.05 : 0;
+}
+
 // A pad's back buttons or paddles, which a pad or a fight pad shows only when the device has them.
 export const PADDLES = ['left_paddle1', 'left_paddle2', 'right_paddle1', 'right_paddle2'] as const;
 export type Paddle = (typeof PADDLES)[number];

@@ -13,7 +13,6 @@ export { default as PadStatus } from './PadStatus.svelte';
 export { default as PanelSource } from './PanelSource.svelte';
 export { default as StickCircle } from './StickCircle.svelte';
 export { default as SwitchLightPanel } from './SwitchLightPanel.svelte';
-export { default as TriggerColumn } from './TriggerColumn.svelte';
 export { default as TriggerMeters } from './TriggerMeters.svelte';
 export { default as TriggerTest } from './TriggerTest.svelte';
 

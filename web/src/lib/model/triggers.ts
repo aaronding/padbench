@@ -57,6 +57,18 @@ export function triggerClicks(
   return family ? CLICKING.includes(family) : info.vendor === NINTENDO;
 }
 
+/** The triggers whose pull the stage follows with a meter beside them: those a device has as axes
+ * and that do not only click, by their ids and their axes' indices, L2's first. */
+export function meteredTriggers(
+  info: Pick<DeviceInfo, 'source' | 'axes' | 'vendor'>,
+  context: { layout?: Layout; family?: Family } = {}
+): { id: TriggerId; index: number }[] {
+  return TRIGGERS.flatMap((id) => {
+    const index = info.axes.findIndex((axis) => axis.id === id);
+    return index < 0 || triggerClicks(info, index, context) ? [] : [{ id, index }];
+  });
+}
+
 /** Whether a trigger is pressed at `travel`, from 0 at rest to 1 fully pulled, given whether it
  * was pressed before. */
 export function triggerPressed(was: boolean, travel: number): boolean {

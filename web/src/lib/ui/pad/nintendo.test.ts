@@ -140,6 +140,13 @@ describe('the Switch Pro Controller drawn as itself', () => {
     }
   });
 
+  it('leaves its margin empty beside the pad’s top third, where the trigger meters stand', () => {
+    const [x0, top, width, height] = pad.viewBox;
+    const parts = [body, along(pad.shoulder.outline), along(pad.trigger.outline)];
+    const reach = parts.flat().filter(([, y]) => y <= top + height / 3);
+    expect(Math.max(...reach.map(([x]) => x))).toBeLessThanOrEqual(x0 + width * (1 - pad.margin));
+  });
+
   it('shows L and R above the top edge and ZL and ZR above them, each with room for its label', () => {
     const [shoulder, trigger] = [along(pad.shoulder.outline), along(pad.trigger.outline)];
     const [[sx, sy], [tx, ty]] = [pad.shoulder.label, pad.trigger.label];
