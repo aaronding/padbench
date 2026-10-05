@@ -747,9 +747,8 @@ sources, each with its licence notice, and records each one's version:
 - **SDL's own lists** (zlib), at the SDL commit inside the pinned ppy.SDL3-CS release, which is a
   commit on SDL's main branch rather than one of SDL's releases: `controller_list.h` gives the
   family of each vendor and product id, and a name for about a quarter of them (142 of 605 at
-  ppy.SDL3-CS 2026.722.0), and `SDL_joystick.c` lists the ids of arcade sticks and GameCube
-  controllers, whose layout they give, and of wheels, flight sticks, throttles, guitars and drum
-  kits, which are no pads.
+  ppy.SDL3-CS 2026.722.0), and `SDL_joystick.c` lists the ids of arcade sticks, whose layout it
+  gives, and of wheels, flight sticks, throttles, guitars and drum kits, which are no pads.
 - **SDL_GameControllerDB** (zlib), at a commit the generator pins: names from the community, used
   only where an id has exactly one name there, SDL's list has none, and it is not a copied id. It
   has names for about 620 ids that SDL's list lacks, and they are uneven: the DualSense is "PS5
@@ -3293,60 +3292,63 @@ with two or ten.
 ### Controller drawings
 
 The tester draws the controller in the player's hands, so every press shows where it happened.
-The drawings are padbench's own, in one flat style with soft depth and angular shapes to match the
-sharp corners of the rest of the UI, rather than the ones in sf6-input-check: straight edges, small
-cut corners on rectangles, and trapezoid triggers. Buttons, sticks and the lever's ball stay round,
-as the real parts are. They depend on nothing but the named controls, so they are built ahead of the
-rest of the tester (see Milestones). Six pads are drawn as themselves instead, in their own
-shapes: the DualSense, the DualShock 4, the Switch Pro Controller, and three of Microsoft's, the
-Xbox One controller, the Xbox Wireless Controller of the Series X|S and the Elite Series 2
-(below).
+The drawings are padbench's own, in one flat style with soft depth, rather than the ones in
+sf6-input-check. A pad in the hands is curved, as a pad is, its shoulder buttons and triggers
+standing behind its body; the boards keep straight edges and small cut corners
+on their rectangles, to match the sharp corners of the rest of the UI. Buttons, sticks and the
+lever's ball stay round, as the real parts are. They depend on nothing but the named controls, so
+they are built ahead of the rest of the tester (see Milestones). Six pads are drawn as themselves
+instead, in their own shapes: the DualSense, the DualShock 4, the Switch Pro Controller, and three
+of Microsoft's, the Xbox One controller, the Xbox Wireless Controller of the Series X|S and the
+Elite Series 2 (below).
 
 | Drawing | For | Shows |
 |---|---|---|
-| **Pad, Xbox labels** | Xbox-style pads, and pads with no known model | Broad grips, offset sticks, a cross d-pad on a round disc, a large guide button at the top with back and start below it and a small `misc1` bar under them; and on every pad, four face buttons, shoulders and analog triggers |
-| **Pad, Nintendo labels** | Switch Pro-style pads | Slim grips, offset sticks, a cross d-pad, − and + at the top with capture below − and home below + |
+| **Pad, Xbox labels** | Xbox-style pads, and pads with no known model | A compact, broad body, LB and RB wrapping its top corners over LT and RT, and short, full grips; offset sticks, a cross d-pad on a round disc, a large guide button at the top with back and start below it and a small `misc1` bar under them; and on every pad, four face buttons, shoulders and analog triggers |
+| **Pad, Nintendo labels** | Switch Pro-style pads | A long, flat top under long L and R, ZL and ZR behind them, and long grips running nearly straight down; offset sticks, a cross d-pad, − and + at the top with capture below − and home below + |
 | **DualSense** | A pad recognised as a DualSense, or presenting as one by its ids, `054c:0ce6` | The real pad's shape, measured from it: the long grips, flaring out to their widest near their tips, with the wide, nearly flat edge between them; the seams where its shell's parts meet, from beside the light bar down to each grip's tip; L1 and R1 as humps above the top edge, with L2 and R2 behind them as the deeper triggers whose travel the trigger test sets; the large touchpad, narrowing towards the bottom, its top along the body's top edge, in a bezel that holds the light bar along each side and round the lower corners, and the five player lights on its lip; a d-pad of four separate buttons, the face buttons, Create and Options beside the touchpad's top corners with their icons, the speaker grille as a row of five holes over a row of four, the sticks, and a plain PS button between them with Mute as a slim bar under it |
 | **DualShock 4** | A pad recognised as a DualShock 4, or presenting as one by its ids, `054c:05c4` or `054c:09cc` | The real pad's shape, traced from a front photograph of it: the shell rising under L1 and R1, which stand only a little above it, with the shorter triggers behind them; the shorter grips, and the bottom edge bulging under each stick; the d-pad and the face buttons each in a round well, the face buttons' coloured symbols, the wide flat touchpad with the light bar's strip across its top, where the second model shows it, Share and Options upright beside the touchpad, the speaker grille under it, its holes in rows of five, four and three, the sticks, and a plain PS button level with them |
 | **Switch Pro Controller** | A pad recognised as a Switch Pro Controller, or presenting as one by its ids, `057e:2009` | The real pad's shape, traced from a front photograph of it: the wide body with the near-flat top edge, the grips flaring out as they reach down, and the nearly flat edge between them, turning sharply into each grip; L and R as humps above the top edge, with ZL and ZR behind them, which only click and so have no fill; the left stick high on the left and the d-pad, a plain cross, below it and inward; the face buttons high on the right and the right stick below them and inward; − and + near the top, Capture, a square, under −, and Home under + in its ring; the four player lights in a row on the bottom edge between the grips; in outlines, as the DualSense |
 | **Xbox One controller** | A pad recognised as an Xbox One controller, the first model or the One S, or presenting as one by its ids, `045e:02d1`, `045e:02dd` or `045e:02ea` over USB, or `045e:02fd` or `045e:0b20` over Bluetooth | The real pad's shape, traced from a front photograph of the One S: large LB and RB standing above the top edge and wrapping over its corners, with LT and RT behind them; the grips flaring out low down; the face's top edge dipping under the large guide button; the left stick high on the left and the d-pad, a cross in a round well, below it and inward; the face buttons high on the right, their letters in their colours, and the right stick below them and inward; View and Menu between; in outlines, as the DualSense |
 | **Xbox Wireless Controller** | A pad recognised as the Series X\|S's Xbox Wireless Controller, or presenting as one by its ids, `045e:0b12` or `045e:0b13` | The real pad's shape, traced from a front photograph of it: the One's layout under smaller bumpers, the face running flat up to the top edge with the guide button on it, Share under the guide button, and the d-pad a cross on a round plate; its letters in their colours; in outlines, as the DualSense |
 | **Xbox Elite Series 2** | A pad recognised as one, or presenting as one by its ids, `045e:0b00`, `045e:0b05` or `045e:0b22` | The real pad's shape, traced from a front photograph of it: an outline and bumpers close to the One's, the edges of its rubber grips down each grip's outer side and across its handle, the face dipping under the guide button, the d-pad a dish on its plate with sixteen marks round it, the three profile lights beside it, the profile button under the guide button, plain letters, and its four paddles, P1 to P4, as tabs below the grips; in outlines, as the DualSense |
-| **Pad, PlayStation labels** | PlayStation-style pads | Grips between the other two's, sticks side by side below, a d-pad of four separate buttons pointing inward, a touchpad narrowing towards the bottom with create and options standing beside it as slim bars leaning with its edges, their icons printed above them, guide between the sticks with mute as a slim bar at their lower edge |
-| **Fight pad** | Pads made for fighting games, such as HORI's Fighting Commander OCTA and Razer's Raion, in each label set | A large d-pad on an octagonal plate where a pad's left stick would be, one stick below it with no click, six face buttons in two rows with R1 and R2 among them, L1 and L2 on the right shoulder, the stick clicks on the left shoulder (L3 in front, R3 behind), the direction in numpad notation, and the family's small buttons and touchpad |
-| **Retro six-button pad** | Saturn and Mega Drive-style pads, such as 8BitDo's M30, and other pads with no sticks | A d-pad, six face buttons with X Y Z over A B C, L and R on top, back, start and guide, in a shorter outline with no grips; its own letters in any label set |
-| **GameCube-style pad** | GameCube controllers on adapters, and Nintendo's GameCube controller for the Switch 2 | The neutral pad outline, with a control stick on an octagonal gate, the d-pad below it, a small C-stick, a big A with B, X and Y curving round it, Z and ZL, analog L and R, START, and Home and Capture on the top edge; its own letters in any label set |
+| **Pad, PlayStation labels** | PlayStation-style pads | A flat top, wide round the touchpad, short L1 and R1 on its corners with L2 and R2 behind them, and long grips reaching down and out; sticks side by side below, a d-pad of four separate buttons pointing inward, a touchpad narrowing towards the bottom with create and options standing beside it as slim bars leaning with its edges, their icons printed above them, guide between the sticks with mute as a slim bar at their lower edge |
+| **Fight pad** | Pads made for fighting games, such as HORI's Fighting Commander OCTA and Razer's Raion, in each label set | In the likeness of HORI's Fighting Commander OCTA: long, flat shoulder buttons along the top edge, a broad body and short grips, a large d-pad on an octagonal plate where a pad's left stick would be, one stick below it with no click, six face buttons in two rows with R1 and R2 among them, L1 and L2 on the right shoulder, the stick clicks on the left shoulder (L3 in front, R3 behind), and the direction in numpad notation. The PC one, for Xbox's labels and Nintendo's, is squarer, its d-pad and stick on one plate, the guide button at the top with the small buttons in a row under it; the PlayStation one is rounder, with the touchpad across the top, Create and Options beside it and the PS button under it |
 | **Arcade stick** | Sticks with a lever | A lever in a square gate, a short bar on each side that lights for the direction the stick reports, the direction in numpad notation on the ball, eight buttons, back, guide, start, both stick clicks |
 | **Leverless** | All-button boards, in the common all-button layout | Left and down level, right lower and right beside the eight buttons, a larger up button below between the hands, the direction in numpad notation, and the rest as the arcade stick |
 | **Leverless, keyboard keys** | Boards with the directions on keyboard switches, such as the Mixbox | The directions as arrow keys, up straight above down, the cluster turned slightly clockwise, the direction in numpad notation below them, and the rest as the arcade stick |
 
 - **Layout and labels come separately.** The layout comes from recognising the pad, or from the
-  layout picker (pad, fight pad, retro six-button pad, GameCube-style pad, arcade stick, leverless,
-  leverless with keyboard keys), remembered per device. A known model gives its own; failing one,
-  its ids do where the model list places them: SDL's lists of arcade sticks and GameCube
-  controllers, and the override file's fight pads and arcade sticks, which SDL calls only a pad; or
-  a name that says so, such as one with "leverless" in it; or a family of pads, a pad (see Model
-  matching). Others are picked by hand. Nothing a keyboard-key board reports sets it apart from
-  other leverless boards, so only the picker chooses that layout, and the UI names it by its keys,
-  not by any product. The labels come from the label set, Xbox, PlayStation or Nintendo, taken
-  from the model or from the family the pad or its mode presents as. A leverless board in PS4 mode
-  shows □ △ R1 L1 on its buttons. Until the model list is read, and for a pad nothing in it knows,
-  the vendor id chooses the set, the same from every source: Sony's pads get PlayStation's,
+  layout picker (pad, fight pad, arcade stick, leverless, leverless with keyboard keys), remembered
+  per device. A known model gives its own; failing one, its ids do where the model list places them:
+  SDL's list of arcade sticks, and the override file's fight pads and arcade sticks, which SDL calls
+  only a pad; or a name that says so, such as one with "leverless" in it; or a family of pads, a pad
+  (see Model matching). Others are picked by hand. Nothing a keyboard-key board reports sets it
+  apart from other leverless boards, so only the picker chooses that layout, and the UI names it by
+  its keys, not by any product. The labels come from the label set, Xbox, PlayStation or Nintendo,
+  taken from the model or from the family the pad or its mode presents as. A leverless board in PS4
+  mode shows □ △ R1 L1 on its buttons. Until the model list is read, and for a pad nothing in it
+  knows, the vendor id chooses the set, the same from every source: Sony's pads get PlayStation's,
   Nintendo's get Nintendo's, and every other pad Xbox's; a lone Joy-Con, which Chrome turns
   sideways, keeps Xbox's labels, since Nintendo's would name every button wrongly. The PlayStation
   set's words are the DualSense's, so a pad of the PS4's family keeps its Share, and one of the
   PS3's its Select and Start, whoever made it; a model's own family decides for a pad its record
   names, so a PS5 pad in PS4 mode keeps its Create.
-- **A pad is drawn for its labels.** Each label set's pad borrows its family's layout: where the
-  sticks, d-pad and small buttons sit, and the kind of d-pad. Its grips follow the family too, as
-  the families' own pads differ most there: slimmest on the Nintendo pad, broadest on the Xbox
-  pad, and between the two on the PlayStation pad. It never borrows the family's look: the rest of
-  the outline is one neutral shape that every pad shares, with the same angular style and neutral
-  colours, no logos, no coloured face buttons. The layout and the grips are what players
-  recognise; a family's whole outline would copy its design, and be wrong for the many third-party
-  pads that carry a family's labels in a body of their own. The three are one component fed from
-  one table (`pads.ts`). Fight pads and the GameCube-style pad keep the middle grips whatever the
-  label set.
+- **A pad is drawn for its labels,** in its family's likeness, so a player tells an Xbox,
+  PlayStation or Nintendo pad at a glance. Each label set's pad has its family's layout, where the
+  sticks, d-pad and small buttons sit and the kind of d-pad, and an outline in its family's
+  proportions: compact and broad with bumpers wrapping the corners and short grips for Xbox, a flat
+  top round the touchpad and long grips reaching out for PlayStation, a long flat top and grips
+  running nearly straight down for Nintendo. It copies no real pad's shape: the outline is
+  padbench's own, simpler than any pad's, in neutral colours, with no logos and no coloured face
+  buttons, so it holds for the many third-party pads that carry a family's labels in a body of their
+  own, and the pads drawn as themselves (below) stay the real ones. Its shoulders and triggers stand
+  behind the body, the triggers' fill rising from behind the shoulders, as on the pads drawn as
+  themselves. The three are one component fed from two tables, their layouts in `pads.ts` and their
+  outlines in `outlines.ts`. Fight pads are in their maker's likeness rather than a family's, HORI's
+  Fighting Commander OCTA, the PC one for Xbox's labels and Nintendo's and the PlayStation one for
+  PlayStation's. The 3D pad (see Tiles and Details panel) is the label set's pad's outline, curved
+  as the drawing draws it, given thickness.
 - **The DualSense, the DualShock 4, the Switch Pro Controller and the three Xbox pads are drawn as
   themselves,** as other pad testers draw them: their own parts are what the tester tests, and the
   PlayStation and Nintendo stages are built around their triggers, lights, touchpads, motors and
@@ -3428,20 +3430,13 @@ Xbox One controller, the Xbox Wireless Controller of the Series X|S and the Elit
   P4 as the Elite prints them, as the list of controls labels them too. The Elite drawn as itself
   always shows its four so, behind its body, as they are on the pad's back; where its source does
   not report them, they never light.
-- **Some layouts print their own letters.** A retro six-button pad and a GameCube-style pad show
-  what is printed on them whatever the label set: A B C X Y Z L R, and A B X Y Z L R. They map as
-  the pads do. The retro pad maps as 8BitDo's M30 does on Windows: X Y Z over A B C are a fight
-  stick's first three columns, L is L1 and R is L2. The GameCube pad maps as SDL3 does, by
-  position: A south, B west, X east, Y north; Z is `right_shoulder`, ZL `left_shoulder`, and L and
-  R are the analog triggers, whose click at full press shows as pressed. Z's and the click's
-  mapping are the common ones, not yet checked against SDL's source. A browser that gives any of
-  these no standard layout takes its order from the pad's record (see Model matching).
 - **Not every device gets a drawing.** Wheels, flight sticks, throttles, guitars, drum kits and
-  dance pads get only the list of controls, never a pad drawing. SNES-style pads with no sticks
-  take the retro pad in the picker. Left for later: the Japanese cabinets' button curves and the
-  Neo Geo's four in a row, which map as the arcade stick does; the all-button controllers made
-  for Smash (B0XX, Frame1), which fake analog values with modifier buttons; and a single Joy-Con
-  held sideways.
+  dance pads get only the list of controls, never a pad drawing. A pad with no sticks takes the pad,
+  or the fight pad where it has six face buttons, as 8BitDo's M30 does, whose X Y Z over A B C are a
+  fight stick's first three columns; the sticks drawn stay still. Left for later: the Japanese
+  cabinets' button curves and the Neo Geo's four in a row, which map as the arcade stick does; the
+  all-button controllers made for Smash (B0XX, Frame1), which fake analog values with modifier
+  buttons; and a single Joy-Con held sideways.
 - **The eight buttons** follow the common arcade layout on the arcade stick: a top row that curves
   with the fingers, and a bottom row set slightly left of it. The leverless boards use the common
   all-button layout, measured from a real board: closer together, with the bottom row almost
@@ -3475,7 +3470,7 @@ Xbox One controller, the Xbox Wireless Controller of the Series X|S and the Elit
   the source reads touch: WebHID and the app, not the Gamepad API. A click of the touchpad
   lights it as any button.
 - **The motors, while Vibrate tests them** (see Vibration test). A drawing with grips, every pad
-  and fight pad, the GameCube-style pad and every pad drawn as itself, shows a motor in each grip,
+  and fight pad and every pad drawn as itself, shows a motor in each grip,
   where the pads hold theirs, from the press until the test ends, and while the motor test plays
   one: a small motor seen from its side, its can and the weight its shaft spins off centre, or on
   a DualSense and a Switch Pro Controller a round magnet in its ring, as their voice coil and
@@ -3483,8 +3478,8 @@ Xbox One controller, the Xbox Wireless Controller of the Series X|S and the Elit
   can, while the motor test plays that trigger's. The one playing is lit and shakes, the left, the
   heavier, in wider and slower strokes than the right; with both playing, both do, and between
   steps both rest. Where the system asks for less motion, the one playing is lit and keeps still.
-  As with the lights, they show what padbench asked for, never what the pad did. The retro pad, the
-  arcade stick and the leverless boards have no grips and show none; the words beside Vibrate say
+  As with the lights, they show what padbench asked for, never what the pad did. The arcade stick
+  and the leverless boards have no grips and show none; the words beside Vibrate say
   which is playing on every pad.
 - **Moved is not clicked.** A stick or lever off centre takes the class `moved`: a stick past a
   tenth of its travel, or past its drift and three times its typical wander where that is
@@ -4232,8 +4227,7 @@ DualSense. See WebHID: opt-in, pad by pad.
 - [x] The drawing on the tester page, driven by live input, beside the list of buttons, first as a
       pad with Xbox labels for every pad (alpha 3, and alpha 4, `web-v0.1.0-alpha.4`, which fixes
       the drawing coming out black in the production build).
-- [x] More drawings (see Controller drawings): the fight pad, the retro six-button pad, the
-      GameCube-style pad, and back buttons on pads.
+- [x] More drawings (see Controller drawings): the fight pad, and back buttons on pads.
 - [x] The label set chosen by vendor until milestone 8 matches models (see Controller drawings),
       in the list of controls, the axes readout and the drawing.
 - [ ] The drawings driven by live input on the tester page, with the layout picker (see Controller
@@ -4245,6 +4239,10 @@ DualSense. See WebHID: opt-in, pad by pad.
       laid over them, for each one's ids and its model, with no Layout in their pad tools, and the
       Elite with its paddles; reviewed in light and dark, in High contrast and forced colours,
       pressed and at rest, and at phone width.
+- [ ] The pads drawn for their labels in their families' likeness, curved, their shoulders and
+      triggers behind the body; the fight pads in the likeness of HORI's Fighting Commander OCTA,
+      for PC and for PlayStation; and the 3D pad from the same outlines; reviewed in light and dark,
+      in High contrast and forced colours, pressed and at rest, and at phone width.
 - [x] The screen designed (see The screen): a clickable prototype, reviewed in light and dark, at
       desktop, tablet and phone widths and with each source; and the logo and the name drawn, in
       `shared/brand/`: `logo.svg`, `logo-16.svg` and `name.svg`.

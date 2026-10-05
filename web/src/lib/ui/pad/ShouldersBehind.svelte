@@ -1,25 +1,42 @@
+<script module lang="ts">
+  import type { Control } from '$lib/model/controls';
+
+  type Side = 'left' | 'right';
+
+  /** A pad's: its shoulder buttons in front, its triggers behind. */
+  const SHOULDERS: Record<Side, readonly [front: Control, behind: Control]> = {
+    left: ['left_shoulder', 'left_trigger'],
+    right: ['right_shoulder', 'right_trigger']
+  };
+</script>
+
 <script lang="ts">
   import { labelOf, type LabelSet } from '$lib/model/controls';
   import { mirror, smooth, triggerFill, type Half, type Point } from './shapes';
 
-  // The shoulder buttons and analog triggers of a pad drawn as itself, a Sony pad's or an Xbox
-  // pad's, from the right ones its table gives, the left mirrored. They are drawn first, behind the
-  // body, so only what stands above its top edge shows, as on the pad: the triggers, then the
-  // shoulders in front of them. Since a trigger stands behind its shoulder too, its fill rises from
-  // behind the shoulder, in the shoulder's shape, so all of the trigger that shows fills from the
-  // first pull (see triggerFill), with --value set on the trigger as on every drawing.
+  // The shoulder buttons and analog triggers of a pad, from the right ones its table gives, the
+  // left mirrored: a pad drawn as itself, a Sony pad or an Xbox pad, and every pad drawn in its
+  // family's likeness. A fight pad has other controls there (see Pad.svelte). They are drawn
+  // first, behind the body, so only what stands above its top edge shows, as on the pad: the
+  // triggers, then the shoulders in front of them. Since a trigger stands behind its shoulder too, its fill rises from behind the
+  // shoulder, in the shoulder's shape, so all of the trigger that shows fills from the first pull
+  // (see triggerFill), with --value set on the trigger as on every drawing; a button there, as a
+  // fight pad's R3, only takes the pressed class.
   let {
     shoulder,
     trigger,
-    labels
+    labels,
+    controls = SHOULDERS
   }: {
     shoulder: { outline: Half; label: Point };
     trigger: { outline: Half; label: Point; base: number };
     labels: LabelSet;
+    /** Each side's control in front, where a shoulder button is, and behind, where a trigger is. */
+    controls?: Record<Side, readonly [front: Control, behind: Control]>;
   } = $props();
 
   const clip = $props.id();
-  const label = (control: Parameters<typeof labelOf>[1]) => labelOf(labels, control);
+  const label = (control: Control) => labelOf(labels, control);
 
   const sides = $derived(
     (['left', 'right'] as const).map((side) => {
@@ -29,7 +46,7 @@
       return {
         side,
         trigger: {
-          control: `${side}_trigger` as const,
+          control: controls[side][1],
           d: smooth(flip(trigger.outline)),
           fill: {
             ...fill,
@@ -39,7 +56,7 @@
           label: flip([trigger.label])[0]
         },
         shoulder: {
-          control: `${side}_shoulder` as const,
+          control: controls[side][0],
           d: outline,
           label: flip([shoulder.label])[0]
         }

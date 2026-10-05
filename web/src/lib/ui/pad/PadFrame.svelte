@@ -350,10 +350,6 @@
       transform: translate(calc(var(--x, 0) * 16px), calc(var(--y, 0) * 16px));
     }
 
-    .pad-drawing :global(.stick.mini .knob) {
-      transform: translate(calc(var(--x, 0) * 11px), calc(var(--y, 0) * 11px));
-    }
-
     .pad-drawing :global(.lever .knob) {
       transform: translate(calc(var(--x, 0) * 24px), calc(var(--y, 0) * 24px));
     }

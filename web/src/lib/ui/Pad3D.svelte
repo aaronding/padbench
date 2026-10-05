@@ -13,7 +13,7 @@
   import { motionUnits } from '$lib/model/motion';
   import { onColoursChange, resolveColours } from './colours';
   import {
-    FACES,
+    faceOf,
     GYRO_AXES,
     THICKNESS,
     accelArrow,
@@ -96,22 +96,35 @@
 
       const t = THICKNESS;
       const outline = outlineOf(labels);
-      // The side walls that face the viewer, the far ones first.
-      const walls: { quad: Point3[]; depth: number }[] = [];
+      // Each point of the outline on the face and on the back, turned and seen once a frame.
+      const top = outline.map(([x, y]) => at([x, y, t]));
+      const bottom = outline.map(([x, y]) => at([x, y, -t]));
+      // The side walls that face the viewer, as one band: the outline is a curve in many short
+      // walls, all of one colour, so they are filled together, with no seam between them, and the
+      // band is edged above and below.
+      const band = new Path2D();
+      const edges = new Path2D();
       for (let k = 0; k < outline.length; k++) {
         const [x1, y1] = outline[k];
         const [x2, y2] = outline[(k + 1) % outline.length];
         if (turn([-(y2 - y1), x2 - x1, 0])[2] <= 0) continue;
-        const quad: Point3[] = [
-          [x1, y1, t],
-          [x2, y2, t],
-          [x2, y2, -t],
-          [x1, y1, -t]
-        ];
-        walls.push({ quad, depth: quad.reduce((sum, p) => sum + turn(p)[2], 0) });
+        const next = (k + 1) % outline.length;
+        const [a, b, c, d] = [top[k], top[next], bottom[next], bottom[k]];
+        band.moveTo(...a);
+        band.lineTo(...b);
+        band.lineTo(...c);
+        band.lineTo(...d);
+        band.closePath();
+        edges.moveTo(...a);
+        edges.lineTo(...b);
+        edges.moveTo(...d);
+        edges.lineTo(...c);
       }
-      walls.sort((a, b) => a.depth - b.depth);
-      for (const wall of walls) polygon(wall.quad.map(at), colours['--border-subtle']);
+      g.fillStyle = colours['--border-subtle'];
+      g.fill(band);
+      g.strokeStyle = colours['--border'];
+      g.lineWidth = big ? 1.2 : 0.9;
+      g.stroke(edges);
       /** What the sensors read, over the pad, on the larger one only: the gyroscope's turning
        * arrows round the pad's axes, and the accelerometer's arrow from its centre. */
       const sensors = () => {
@@ -155,19 +168,13 @@
       };
 
       if (!faceUp(turn)) {
-        polygon(
-          outline.map(([x, y]) => at([x, y, -t])),
-          colours['--surface']
-        );
+        polygon(bottom, colours['--surface']);
         sensors();
         return;
       }
-      polygon(
-        outline.map(([x, y]) => at([x, y, t])),
-        colours['--surface-raised']
-      );
+      polygon(top, colours['--surface-raised']);
 
-      const face = FACES[labels];
+      const face = faceOf(labels);
       const z = t + 0.004;
       const fill = (lit: boolean) => (lit ? colours['--accent'] : colours['--bg']);
       const onFace = (px: number, py: number) => at([...onPad(px, py), z]);

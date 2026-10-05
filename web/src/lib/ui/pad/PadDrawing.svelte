@@ -1,7 +1,6 @@
 <script lang="ts">
   import type { LabelSet } from '$lib/model/controls';
   import ArcadeStick from './ArcadeStick.svelte';
-  import GameCubePad from './GameCubePad.svelte';
   import type { Layout, Paddle } from './layouts';
   import Leverless from './Leverless.svelte';
   import LeverlessKeys from './LeverlessKeys.svelte';
@@ -9,7 +8,6 @@
   import Pad from './Pad.svelte';
   import PadFrame from './PadFrame.svelte';
   import { FIGHT_PADS, PADS } from './pads';
-  import RetroPad from './RetroPad.svelte';
   import type { Skin } from './skins';
   import SonyPad from './SonyPad.svelte';
   import { isXbox } from './xbox';
@@ -81,10 +79,6 @@
     <Pad pad={PADS[labels]} {labels} {paddles} />
   {:else if layout === 'fight-pad'}
     <Pad pad={FIGHT_PADS[labels]} {labels} {paddles} />
-  {:else if layout === 'retro'}
-    <RetroPad {labels} />
-  {:else if layout === 'gamecube'}
-    <GameCubePad />
   {:else if layout === 'arcade'}
     <ArcadeStick {labels} />
   {:else if layout === 'leverless'}
