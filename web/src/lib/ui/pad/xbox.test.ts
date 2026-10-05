@@ -3,7 +3,8 @@ import { NONE, type Model } from '$lib/model/models';
 import { along, bottomAt, extent, inside, PER_MM, topAt, type Point } from './geometry';
 import { mirror, triggerFill, whole } from './shapes';
 import { DRAWINGS, skinOf } from './skins';
-import { TRIGGER_MOTOR, XBOX_PADS, XBOX_SKINS, type XboxPad } from './xbox';
+import { XBOX_SKINS } from './xbox';
+import { TRIGGER_MOTOR, XBOX_PADS, type XboxPad } from './xbox-pads';
 
 /** A part as a line with a radius round it: a round button is a point, and a pill the line along
  * its middle, between the centres of its rounded ends. */
@@ -104,6 +105,7 @@ function parts(pad: XboxPad, grow = 1) {
 
 for (const skin of XBOX_SKINS) {
   const pad = XBOX_PADS[skin];
+  const drawing = DRAWINGS[skin];
   const body = along(whole(pad.outline));
 
   /** Whether a part lies wholly inside the body. */
@@ -141,12 +143,12 @@ for (const skin of XBOX_SKINS) {
     });
 
     it('puts the connection and battery between LB and RB, above the top edge', () => {
-      const [, top, , height] = pad.viewBox;
+      const [, top, , height] = drawing.viewBox;
       // Centred there, clear of the outline, the shoulders and the triggers, with the drawing LEAST
       // pixels tall, where a pixel is the most units.
       const perPx = height / LEAST;
       const [half, tall] = [(STATUS.width / 2) * perPx, STATUS.height * perPx];
-      const middle = top + pad.status * height;
+      const middle = top + drawing.status * height;
       const [y0, y1] = [middle - tall / 2, middle + tall / 2];
       expect(y0).toBeGreaterThan(top);
       expect(y1).toBeLessThan(topAt(body, 300));
@@ -161,16 +163,18 @@ for (const skin of XBOX_SKINS) {
       // shadow under it.
       expect(Math.min(...along(pad.trigger.outline).map(([, y]) => y))).toBeGreaterThan(top);
       for (const [x, y] of body) {
-        expect(x).toBeGreaterThan(pad.viewBox[0]);
+        expect(x).toBeGreaterThan(drawing.viewBox[0]);
         expect(y + 7).toBeLessThan(top + height);
       }
     });
 
     it('leaves its margin empty beside the pad’s top third, where the trigger meters stand', () => {
-      const [x0, top, width, height] = pad.viewBox;
+      const [x0, top, width, height] = drawing.viewBox;
       const parts = [body, along(pad.shoulder.outline), along(pad.trigger.outline)];
       const reach = parts.flat().filter(([, y]) => y <= top + height / 3);
-      expect(Math.max(...reach.map(([x]) => x))).toBeLessThanOrEqual(x0 + width * (1 - pad.margin));
+      expect(Math.max(...reach.map(([x]) => x))).toBeLessThanOrEqual(
+        x0 + width * (1 - drawing.margin)
+      );
     });
 
     it('shows RB above the top edge and RT above it, each with room for its label', () => {
@@ -227,7 +231,6 @@ for (const skin of XBOX_SKINS) {
 
     it('is drawn with Xbox labels', () => {
       expect(DRAWINGS[skin].labels).toBe('xbox');
-      expect(DRAWINGS[skin].viewBox).toEqual(pad.viewBox);
     });
   });
 }

@@ -2,16 +2,16 @@
 // the Switch Pro Controller, and the Xbox One controller, the Xbox Wireless Controller of the
 // Series X|S and the Elite Series 2, each in the real pad's shape, in padbench's own SVG, whatever
 // the layout, so none has Layout in its pad tools. SonyPad.svelte draws the two Sony pads from the
-// table in sony.ts, NintendoPad.svelte the Switch Pro Controller from the table in nintendo.ts,
-// and XboxPad.svelte the three Xbox pads from the table in xbox.ts. Here: which pads are drawn so,
-// and what the rest of the page needs of each drawing.
+// table in sony-pads.ts, NintendoPad.svelte the Switch Pro Controller from the table in
+// nintendo.ts, and XboxPad.svelte the three Xbox pads from the table in xbox-pads.ts, which only
+// the drawings load. Here: which pads are drawn so, and what the rest of the page needs of each
+// drawing, so it needs none of their tables.
 
 import { deviceKey, type DeviceInfo } from '$lib/input/contract';
 import type { LabelSet } from '$lib/model/controls';
 import { NONE, type Recognition } from '$lib/model/models';
-import { NINTENDO_PADS } from './nintendo';
-import { SONY_IDS, SONY_MODELS, SONY_PADS } from './sony';
-import { XBOX_IDS, XBOX_MODELS, XBOX_PADS, XBOX_SKINS } from './xbox';
+import { SONY_IDS, SONY_MODELS } from './sony';
+import { XBOX_IDS, XBOX_MODELS, XBOX_SKINS } from './xbox';
 
 /** The pads drawn as themselves. */
 export const SKINS = ['dualsense', 'dualshock-4', 'switch-pro', ...XBOX_SKINS] as const;
@@ -29,18 +29,16 @@ export interface Drawing {
   margin: number;
 }
 
-const drawing = (
-  labels: LabelSet,
-  { viewBox, status, margin }: Omit<Drawing, 'labels'>
-): Drawing => ({ labels, viewBox, status, margin });
+// The Xbox pads' box, which all three share.
+const XBOX_BOX = [0, 0, 600, 424] as const;
 
 export const DRAWINGS: Record<Skin, Drawing> = {
-  dualsense: drawing('playstation', SONY_PADS.dualsense),
-  'dualshock-4': drawing('playstation', SONY_PADS['dualshock-4']),
-  'switch-pro': drawing('nintendo', NINTENDO_PADS['switch-pro']),
-  'xbox-one': drawing('xbox', XBOX_PADS['xbox-one']),
-  'xbox-series': drawing('xbox', XBOX_PADS['xbox-series']),
-  'xbox-elite-2': drawing('xbox', XBOX_PADS['xbox-elite-2'])
+  dualsense: { labels: 'playstation', viewBox: [0, 0, 600, 424], status: 0.057, margin: 0.08 },
+  'dualshock-4': { labels: 'playstation', viewBox: [0, 2, 600, 398], status: 0.068, margin: 0.075 },
+  'switch-pro': { labels: 'nintendo', viewBox: [0, 0, 600, 440], status: 0.073, margin: 0.11 },
+  'xbox-one': { labels: 'xbox', viewBox: XBOX_BOX, status: 0.054, margin: 0.13 },
+  'xbox-series': { labels: 'xbox', viewBox: XBOX_BOX, status: 0.056, margin: 0.13 },
+  'xbox-elite-2': { labels: 'xbox', viewBox: XBOX_BOX, status: 0.054, margin: 0.13 }
 };
 
 /** The skin each model padbench draws as itself is drawn in, by its id in web/models/. */

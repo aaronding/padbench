@@ -10,8 +10,6 @@ import type { Half, Point } from './shapes';
 export type NintendoSkin = 'switch-pro';
 
 export interface NintendoPad {
-  /** The box it is drawn in, as an SVG viewBox. */
-  viewBox: readonly [x: number, y: number, width: number, height: number];
   /** The body's right half, from the top centre round to the bottom centre, through which a
    * curve with no corners runs. Under R its top edge follows R's lower edge, so that R shows as
    * much of itself as on the pad. */
@@ -45,12 +43,6 @@ export interface NintendoPad {
    * the motors, the left mirroring it: a round magnet in its ring, as its HD rumble's linear
    * actuators are. */
   motor: { x: number; y: number };
-  /** Where the connection and battery sit, as a share of the box's height down from its top: the
-   * middle of their line, between L and R, above the top edge. */
-  status: number;
-  /** The share of the box's width left empty on each side of the pad's top third, beside its
-   * triggers, where their meters stand on the stage. */
-  margin: number;
 }
 
 export const NINTENDO_PADS: Record<NintendoSkin, NintendoPad> = {
@@ -60,7 +52,6 @@ export const NINTENDO_PADS: Record<NintendoSkin, NintendoPad> = {
   // them, which turns sharply into each grip. Each part sits where the photograph has it; the
   // pad is not symmetric, so the d-pad is further from the middle than the right stick.
   'switch-pro': {
-    viewBox: [0, 0, 600, 440],
     outline: [
       [300, 64],
       [356.5, 64.5],
@@ -146,9 +137,7 @@ export const NINTENDO_PADS: Record<NintendoSkin, NintendoPad> = {
     capture: { x: 262, y: 168.5, side: 17.5 },
     home: { x: 338, y: 170, r: 11, ring: 16.5 },
     players: { y: 313.5, spacing: 28.5, width: 9, height: 3.5 },
-    motor: { x: 513, y: 372 },
-    status: 0.073,
-    margin: 0.11
+    motor: { x: 513, y: 372 }
   }
 };
 

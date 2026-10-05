@@ -6,7 +6,8 @@
   import Round from './Round.svelte';
   import { mirror, smooth, whole } from './shapes';
   import ShouldersBehind from './ShouldersBehind.svelte';
-  import { SONY_PADS, type SonySkin, type Touchpad } from './sony';
+  import type { SonySkin } from './sony';
+  import { SONY_PADS, type Touchpad } from './sony-pads';
   import Stick from './Stick.svelte';
 
   // A DualSense or a DualShock 4, drawn as itself from its entry in SONY_PADS: the real pad's
