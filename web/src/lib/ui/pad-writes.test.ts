@@ -149,6 +149,35 @@ describe('PadWrites', () => {
     expect(asked).toHaveLength(1);
   });
 
+  it("sets each trigger a game's own effect in one write, whatever the trigger test gives both", async () => {
+    const { source, asked } = fakeWebHid();
+    const writes = new PadWrites(source);
+    const info = pad();
+    writes.setSame(info.id, true);
+    writes.setEffects(info, { left: DEFAULT_EFFECTS.slope, right: DEFAULT_EFFECTS.feedback });
+    expect(asked.map(({ kind, what }) => [kind, what])).toEqual([
+      [
+        'triggers',
+        {
+          left: triggerEffect(DEFAULT_EFFECTS.slope),
+          right: triggerEffect(DEFAULT_EFFECTS.feedback)
+        }
+      ]
+    ]);
+    expect(writes.of(info.id)).toEqual({
+      left: DEFAULT_EFFECTS.slope,
+      right: DEFAULT_EFFECTS.feedback
+    });
+    asked[0].answer(true);
+    await settle();
+    // Put back as the player leaves, as the trigger test's are.
+    writes.putBackAll();
+    expect(asked.at(-1)?.what).toEqual({ left: TRIGGER_OFF, right: TRIGGER_OFF });
+    // An effect the builder refuses writes nothing.
+    writes.setEffects(info, { left: { kind: 'feedback', position: 12, strength: 1 } });
+    expect(asked).toHaveLength(2);
+  });
+
   it('gives both triggers the effect while the test sets the same on both', () => {
     const { source, asked } = fakeWebHid();
     const writes = new PadWrites(source);
@@ -387,6 +416,31 @@ describe('PadWrites, the switch to the full report', () => {
       fakeGamepad({ rumbles: false }).source
     );
     expect(none.motors(info)).toEqual({ tones: false, support: 'none' });
+  });
+
+  it('rumbles a pad as a game does, each motor its own strength, and stops as the player leaves', async () => {
+    const webhid = fakeWebHid();
+    const gamepad = fakeGamepad();
+    const writes = new PadWrites(webhid.source, undefined, gamepad.source);
+    const info = { ...pad(), capabilities: { ...pad().capabilities, rumble: 'write' as const } };
+    writes.rumble(info, 0.6, 0.3);
+    expect(writes.playing).toBeUndefined();
+    expect(webhid.asked.map(({ kind, what }) => [kind, what])).toEqual([
+      ['rumble', [0.6, 0.3, 1000]]
+    ]);
+    webhid.asked[0].answer(true);
+    await settle();
+    // Nothing at all stops it, once.
+    writes.rumble(info, 0, 0);
+    expect(webhid.asked.at(-1)?.what).toEqual([0, 0, 1000]);
+    writes.stopRumble(info.id);
+    expect(webhid.asked).toHaveLength(2);
+    // Through the Gamepad API at once, and stopped as the page is hidden.
+    const browser = { ...pad('none', 'gamepad'), id: 'gamepad:0' };
+    writes.rumble(browser, 0.2, 0.8);
+    expect(gamepad.asked.map(({ what }) => what)).toEqual([['gamepad:0', 0.2, 0.8, 1000]]);
+    writes.putBackAll();
+    expect(gamepad.stopped).toEqual(['gamepad:0']);
   });
 
   it("plays an Xbox pad's trigger motors, the grips resting, through the browser and the engine", async () => {

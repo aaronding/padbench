@@ -17,6 +17,7 @@ const LISTED: Record<string, string> = {
   'padbench.details': 'privacy_kept_details',
   'padbench.motions': 'privacy_kept_motions',
   'padbench.shooter': 'privacy_kept_shooter',
+  'padbench.racing': 'privacy_kept_racing',
   'padbench.sources': 'privacy_kept_sources'
 };
 

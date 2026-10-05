@@ -4,14 +4,23 @@
   the page's own, since /about and /privacy are prerendered with them open; the others come with
   the tester's later parts (later.svelte.ts), once the page has painted, and one opened before
   they are in opens as they arrive. Each game is a chunk of its own, loaded as its dialog first
-  opens, which opens once it is in, and kept from then on, so it closes as it opened.
+  opens, which opens once it is in, and kept from then on, so it closes as it opened. A game
+  writes to its pad through the screen's writes, and offers WebHID on it through the screen's
+  sources, each handed to it here rather than imported, so its chunk shares nothing more with the
+  page's own than it must, which keeps the page's first paint as it was (docs/plan.md,
+  Performance).
 -->
 <script lang="ts">
   import type { Component } from 'svelte';
   import { page } from '$app/state';
   import type { DeviceId } from '$lib/input/contract';
+  import { getControllers } from '$lib/input/controllers.svelte';
+  import { getWebHid } from '$lib/input/webhid';
   import { laterParts, loadLater } from '../later.svelte';
   import { OnDemand, never } from '../on-demand.svelte';
+  import { webHidOffer, type WebHidOffer } from '../pad-source';
+  import { getPadWrites, type PadWrites } from '../pad-writes.svelte';
+  import { getScreen } from '../screen/screen-state.svelte';
   import AboutDialog from './AboutDialog.svelte';
   import { ROUTED, closeDialog, openDialogOf, type ShallowDialog } from './dialogs';
   import PrivacyDialog from './PrivacyDialog.svelte';
@@ -19,8 +28,20 @@
   const open = $derived(openDialogOf(page));
   const close = () => closeDialog(page);
   const parts = $derived(laterParts());
+  const writes = getPadWrites();
+  const toWebHid = webHidOffer({
+    webhid: getWebHid(),
+    screen: getScreen(),
+    controllers: getControllers()
+  });
 
-  type GameProps = { open: boolean; onclose: () => void; device: DeviceId | undefined };
+  type GameProps = {
+    open: boolean;
+    onclose: () => void;
+    device: DeviceId | undefined;
+    writes: PadWrites;
+    toWebHid: WebHidOffer;
+  };
 
   /** The games, each a chunk of its own with its dialog and its engine, however large, loaded as
    * its dialog first opens. A new game joins here. */
@@ -33,6 +54,9 @@
     ),
     'shooter-test': new OnDemand(() =>
       import.meta.env.SSR ? never() : import('./ShooterTestDialog.svelte')
+    ),
+    'racing-test': new OnDemand(() =>
+      import.meta.env.SSR ? never() : import('./RacingTestDialog.svelte')
     )
   };
   const games = Object.entries(GAMES) as [
@@ -62,6 +86,6 @@
 {#each games as [name, game] (name)}
   {#if game.value}
     {@const Game = game.value.default}
-    <Game open={open === name} onclose={close} device={page.state.device} />
+    <Game open={open === name} onclose={close} device={page.state.device} {writes} {toWebHid} />
   {/if}
 {/each}
