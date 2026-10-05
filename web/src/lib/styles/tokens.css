@@ -122,6 +122,14 @@
     );
     --window-close: var(--windows-close);
     --on-window-close: var(--white);
+    /* What the 3D games draw over their views, whose worlds keep their own colours in either
+       mode: white, outlined in black to read on any of them; the edge reddened when the player is
+       hit; a hit's mark, gold for a head and red for the shot that downed a bot. */
+    --view-ink: var(--white);
+    --view-shade: color-mix(in oklab, var(--black), transparent 45%);
+    --view-hurt: color-mix(in oklab, var(--dark-bad), transparent 40%);
+    --view-head: var(--dark-warn);
+    --view-down: var(--dark-bad);
   }
   :root {
     color-scheme: light dark;

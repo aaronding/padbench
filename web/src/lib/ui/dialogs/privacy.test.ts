@@ -16,6 +16,7 @@ const LISTED: Record<string, string> = {
   'padbench.keyboard': 'privacy_kept_keyboard',
   'padbench.details': 'privacy_kept_details',
   'padbench.motions': 'privacy_kept_motions',
+  'padbench.shooter': 'privacy_kept_shooter',
   'padbench.sources': 'privacy_kept_sources'
 };
 

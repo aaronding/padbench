@@ -3103,9 +3103,9 @@ opened for.
 - **Look settings,** with the readings, remembered in this browser once changed (see Privacy): the
   look sensitivity, from 1 to 10, the right stick at full push turning the view 40° a second for
   each step, 200° at 5, the default, up and down at three quarters of that, and slower while aiming
-  down sights; and the response curve, how a push becomes that speed: Linear, as pushed;
-  Exponential, the push squared, finer near the centre; and Dynamic, an S-curve, slow near the
-  centre, quick through the middle and level near the edge. Defaults sets them back and forgets
+  down sights; and the response curve, how a push becomes that speed: Linear, as pushed, the
+  default; Exponential, the push squared, finer near the centre; and Dynamic, an S-curve, slow near
+  the centre, quick through the middle and level near the edge. Defaults sets them back and forgets
   them.
 - **The arena:** one walled square, 40 m across, with crates, low walls, pillars and two raised
   platforms to jump onto, every one a box in a flat colour, under a sky and a sun: shapes the game

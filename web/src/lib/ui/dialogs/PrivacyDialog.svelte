@@ -29,6 +29,7 @@
     m.privacy_kept_keyboard,
     m.privacy_kept_details,
     m.privacy_kept_motions,
+    m.privacy_kept_shooter,
     ...(app
       ? [m.privacy_kept_tab_app]
       : [
