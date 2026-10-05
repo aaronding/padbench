@@ -142,6 +142,20 @@ export class Orientation {
     return this.#turn ? rotate(this.#turn, vector) : vector;
   }
 
+  /** Where up is, in the pad's own axes, as a unit vector into `out`, gravity holding it as it
+   * holds the tilt: false, with `out` left as it was, before the first motion row. Allocates
+   * nothing, for a game to read once a step. */
+  up(out: [number, number, number]): boolean {
+    const turn = this.#turn;
+    if (!turn) return false;
+    // The world's up turned back into the pad's axes: the turn's second row.
+    const [w, x, y, z] = turn;
+    out[0] = 2 * (x * y + w * z);
+    out[1] = 1 - 2 * (x * x + z * z);
+    out[2] = 2 * (y * z - w * x);
+    return true;
+  }
+
   /** The pad's pitch, roll and yaw, in degrees. */
   angles(): Angles {
     const nose = this.rotate([0, 0, -1]);

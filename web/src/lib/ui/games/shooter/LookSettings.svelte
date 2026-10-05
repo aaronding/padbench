@@ -5,11 +5,10 @@
   the stick's. Defaults sets them back, and the browser forgets them.
 -->
 <script lang="ts">
+  import { CURVES, type Curve } from '$lib/model/response';
   import {
-    CURVES,
     GYRO_AIMS,
     SENSITIVITIES,
-    type Curve,
     type GyroAim,
     type LookSettings
   } from '$lib/model/shooter/player';

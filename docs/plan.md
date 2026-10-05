@@ -3228,13 +3228,18 @@ and no position, so nothing to score. It is opt-in, and watches only the pad it 
   stepped four times in each of the game's steps. Each axle's tyres grip by their slip angle, the
   angle between where they point and where they go, up to a limit set by the load on them and the
   surface under them, a limit shared between cornering and driving or braking: pushed too hard, the
-  front tyres give up first and the car runs wide, or the rear do and it swings round, as lifting
-  off the throttle mid-corner, or stamping on it, can make them. Braking moves weight onto the
-  front tyres and the throttle onto the rear, and cornering onto the outside ones, which grip a
-  little less for it; the body pitches and rolls to show it. The front wheels turn up to 30° at
-  walking pace, less as the speed rises, to about 5° at the top, as racing games ease their
-  steering. The brakes have ABS, so the wheels never lock, but what braking takes from the grip
-  leaves less for turning.
+  front tyres give up and the car runs wide, or the rear do and its tail steps out, as a sudden lift
+  or stab of the brakes mid-corner, or the rear wheels on the grass, can make them. Braking moves
+  weight onto the front tyres and the throttle onto the rear, and cornering onto the outside ones,
+  which grip a little less for it; the body pitches and rolls to show it. The rear tyres grip a
+  little more than the front, as a rear-driven car's wider ones do. The front wheels turn up to 30°
+  at walking pace, less as the speed rises, to about 5° at the top, as racing games ease their
+  steering. As a racing game's assists are by default: the brakes have ABS, so the wheels never lock
+  and still steer: braked fully, the car turns less sharply than rolling, but turns, the front
+  tyres' grip shared between braking and most of the cornering their steering asks for; the rear
+  brakes take only part of what grip cornering leaves the rear tyres, so braking into a corner too
+  fast runs the car wide rather than round; and traction control gives the rear tyres no more push
+  than cornering leaves them, so the throttle never spins them.
 - **The circuit:** one closed circuit, a smooth curve of straights and corners joined by spirals,
   as roads are laid, about 2.4 km round: a 160° hairpin at the end of a 600-metre main straight; a
   left-hander whose camber falls away from it; fast esses; a tight right-hander; a chicane, its
@@ -3253,11 +3258,12 @@ and no position, so nothing to score. It is opt-in, and watches only the pad it 
   through WebHID and the app, its adaptive triggers (see Trigger test), L2 firming up as it is
   pressed, a slope of resistance from a tenth of its travel to four fifths, rising from 1 to 6 of
   8, which buzzes while the ABS holds the brakes at the grip's limit, and R2 a light resistance,
-  which buzzes while the rear tyres spin; and its rumble, through the motors Vibrate plays (see
-  Vibration test): the right, weak motor buzzes on the kerbs, harder with speed, and the left,
-  strong one rumbles on the grass and thumps on a hit, harder the faster it was. The game sets both
-  triggers back to off and stops its rumble whenever it stops: paused, its dialog closed, another
-  pad chosen, the page hidden or closed, as the trigger test's panel does as it closes.
+  which buzzes while traction control holds the rear tyres back; and its rumble, through the motors
+  Vibrate plays (see Vibration test): the right, weak motor buzzes on the kerbs, harder with speed,
+  and the left, strong one rumbles on the grass and thumps on a hit, harder the faster it was. The
+  game sets both triggers back to off and stops its rumble whenever it stops: paused, its dialog
+  closed, another pad chosen, the page hidden or closed, as the trigger test's panel does as it
+  closes.
 - **Its readings,** each of the pad, never of the player:
   - **steering by the pad's turn:** how many motion rows reach the page a second; the gyroscope's
     **drift and noise at rest**, its mean and its spread on its worst axis while the pad lies still

@@ -14,7 +14,8 @@
   import { NumberPace, percentFormat } from '$lib/model/axes';
   import { modelName } from '$lib/model/models';
   import { noControls, ShooterGame, type Phase } from '$lib/model/shooter/game';
-  import { ShooterReadings, type TriggerPoints } from '$lib/model/shooter/readings';
+  import { ShooterReadings } from '$lib/model/shooter/readings';
+  import type { TriggerPoints } from '$lib/model/trigger-readings';
   import { MAGAZINE, RELOAD_US } from '$lib/model/shooter/weapon';
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale } from '$lib/paraglide/runtime';
