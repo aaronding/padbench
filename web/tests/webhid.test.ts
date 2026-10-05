@@ -2102,6 +2102,12 @@ test('an XInput pad and the device Windows makes for it, added through "+", show
   await expect(tabs.filter({ hasText: 'XInput' })).toHaveCount(0);
   await tabs.filter({ hasText: XBOX }).click();
   await expect(source(page, 'WebHID')).toHaveAttribute('aria-pressed', 'true');
+  // Its tab is first, in the place of its first reading, the XInput one, through either source.
+  await expect(tabs.first()).toContainText(XBOX);
+  await source(page, 'Gamepad API').click();
+  await expect(source(page, 'Gamepad API')).toHaveAttribute('aria-pressed', 'true');
+  await expect(tabs.first()).toContainText(XBOX);
+  await expect(tabs.filter({ hasText: XBOX })).toHaveCount(1);
 });
 
 test('a generic pad its record does not name is named by SDL_GameControllerDB', async ({

@@ -2249,7 +2249,9 @@ widths, and with each source; this section is what it settled.
   own, their maker's, and for a pad with neither, its short name: its name without the generic words
   at its end, "Wireless Controller" and the like, unless too little would be left. Where the tabs
   have no room for those, each shows only its number. Whatever a tab shows, its tooltip has the name
-  the pad reports and screen readers hear its full name, "1 Sony DualSense". A chip mark says
+  the pad reports and screen readers hear its full name, "1 Sony DualSense". The tabs go in the
+  order the pads came, a pad read through both sources in the place of the first of its readings,
+  so it keeps its tab and number whichever source reads it. A chip mark says
   WebHID reads it, another that it plays from a recording (see Recordings), and its lamp lights
   while any of its controls is held. Up to four tabs
   from 75em and two below, then "+N" for the rest, whose menu lists them and whose lamp lights when
