@@ -3,31 +3,33 @@
   side's motor, in the stick circles' place under the drawing, headed Left or Right, which screen
   readers reach as a group named so; or on a phone, one panel for both, with Left, Right and Both as
   segments, Both playing the two at once. Its strength, and where its source plays it as a tone, as
-  a Switch Pro Controller's actuators, its frequency, along the steps the pad takes
-  (switchpro-rumble.ts), as sliders that play as they move while its Play is pressed, which plays
-  the motor for four seconds, as long as a sweep, counted again from each move of a slider, asked
-  for again every half second, unless Play is pressed again sooner. Through Chrome's Gamepad API,
-  which plays a Nintendo pad's actuators each at a frequency of its own, the card says so in the
-  frequency's place. And Sweep, which plays it alone and climbs: a tone's frequency from its lowest
-  to its highest in four seconds at the strength set, the frequency shown as it climbs, then asks
-  whether the player felt it rise; or a motor's strength from nothing to full in four seconds, the
-  strength shown as it climbs, while the player presses Felt it, or any of the pad's buttons, the
-  moment they feel it, which stops it there, since a worn spinning motor starts late. The answers
-  are kept for the test details. One motor plays at a time, the other resting, so each is felt
-  alone. Nothing plays until the player asks, on a Bluetooth Sony pad in its reduced mode only after
-  the warning, and the test stops as it closes, which it also does as another pad is chosen, and as
-  the page is hidden. The phone's panel says so where the source reading the pad cannot play its
-  motors yet, and that the pad did not take what played; for the cards, the stage says each once for
-  both.
+  a Switch Pro Controller's actuators and a DualSense's over USB, its frequency, along the steps the
+  pad takes (switchpro-rumble.ts, haptics.ts), as sliders that play as they move while its Play is
+  pressed, which plays the motor for four seconds, as long as a sweep, counted again from each move
+  of a slider, asked for again every half second, unless Play is pressed again sooner. Through
+  Chrome's Gamepad API, which plays a Nintendo pad's actuators each at a frequency of its own, the
+  card says so in the frequency's place. And Sweep, which plays it alone and climbs: a tone's
+  frequency from its lowest to its highest in four seconds at the strength set, the frequency shown
+  as it climbs, then asks whether the player felt it rise; or a motor's strength from nothing to
+  full in four seconds, the strength shown as it climbs, while the player presses Felt it, or any of
+  the pad's buttons, the moment they feel it, which stops it there, since a worn spinning motor
+  starts late. The answers are kept for the test details. One motor plays at a time, the other
+  resting, so each is felt alone. Nothing plays until the player asks, on a Bluetooth Sony pad in
+  its reduced mode only after the warning, and the test stops as it closes, which it also does as
+  another pad is chosen, and as the page is hidden. The phone's panel says so where the source
+  reading the pad cannot play its motors yet, that the pad did not take what played, and why a
+  DualSense plays no frequencies; for the cards, the stage says each once for both.
 -->
 <script lang="ts">
   import { onDestroy, tick } from 'svelte';
   import type { Controller } from '$lib/input/controllers.svelte';
+  import { toneSteps } from '$lib/input/haptics';
   import type { ToneSide } from '$lib/input/hid/formats';
   import { FREQUENCIES } from '$lib/input/hid/switchpro-rumble';
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale } from '$lib/paraglide/runtime';
   import { openDialog } from './dialogs/dialogs';
+  import FrequencyNote from './FrequencyNote.svelte';
   import { hasWebHid } from './pad-source';
   import PanelSource from './PanelSource.svelte';
   import { getPadWrites, TONE_HOLD_MS, type Side, type SweepAnswer } from './pad-writes.svelte';
@@ -52,6 +54,8 @@
    * whether it can play it at all, and must warn first. */
   const tones = $derived(writes.motors(info).tones);
   const support = $derived(writes.motors(info).support);
+  /** The frequencies its tones step through. */
+  const steps = $derived(toneSteps(info));
   /** The motor the segments chose, on a phone. */
   let chosen = $state<ToneSide | undefined>();
   const side = $derived<ToneSide>(chosen ?? given);
@@ -64,7 +68,8 @@
   const PLAY_MS = 4000;
   /** How long before a held motor runs out it is asked for again. */
   const AGAIN_MS = TONE_HOLD_MS / 2;
-  /** Where the sliders start: 160 Hz, the low band's rest, and half the strength. */
+  /** Where the sliders start: 160 Hz, the Switch Pro Controller's low band's rest, at the same
+   * step in every pad's frequencies, and half the strength. */
   const START = FREQUENCIES.indexOf(160);
 
   let step = $state(START);
@@ -82,7 +87,7 @@
    * plays, so Play's time counts from the latest. */
   let asked = $state(0);
 
-  const hz = $derived(FREQUENCIES[step]);
+  const hz = $derived(steps[Math.min(step, steps.length - 1)]);
   const amplitude = $derived(strength * 10);
   const playing = $derived(
     writes.playing?.device === info.id && writes.playing.side === side && !sweeping
@@ -166,8 +171,8 @@
     for (;;) {
       const done = Math.min(1, (performance.now() - start) / SWEEP_MS);
       if (tones) {
-        step = Math.round(done * (FREQUENCIES.length - 1));
-        writes.tone(info, side, FREQUENCIES[step], amplitude);
+        step = Math.round(done * (steps.length - 1));
+        writes.tone(info, side, steps[step], amplitude);
       } else {
         // From its first step, since a strength of nothing stops it.
         climbed = Math.max(done, SWEEP_STEP_MS / SWEEP_MS);
@@ -257,7 +262,7 @@
       <input
         type="range"
         min="0"
-        max={FREQUENCIES.length - 1}
+        max={steps.length - 1}
         step="1"
         bind:value={step}
         aria-valuetext={hertz(hz)}
@@ -308,6 +313,9 @@
       {tones ? m.motors_failed() : m.motors_rumble_failed()}
     {/if}
   </p>
+  {#if choose}
+    <FrequencyNote {controller} />
+  {/if}
   {#if asking}
     <div class="actions">
       <button type="button" onclick={() => answer({ rose: true })}>{m.light_yes()}</button>

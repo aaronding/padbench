@@ -1,3 +1,4 @@
+using Engine.Core;
 using Engine.Core.Hid;
 
 namespace Engine.Tests;
@@ -32,6 +33,31 @@ public sealed class OutputWritesTests
         CollectionAssert.AreEqual(new[] { OutputParts.Light | OutputParts.Motors }, writes.Take(out OutputState state).ToArray());
         Assert.AreEqual(((byte)3, (byte)0, (byte)0), state.Light);
         Assert.AreEqual(((byte)100, (byte)100), state.Motors);
+    }
+
+    /// <summary>A DualSense's actuators handed back to its audio and a rumble undo each other, so
+    /// of the two asked for before the pad takes them, the later is written, beside the rest; the
+    /// hand-back sets nothing of the state.</summary>
+    [TestMethod]
+    public void OfARumbleAndAHandBackToTheAudioTheLaterIsWritten()
+    {
+        var writes = new OutputWrites(DualSense.Model.Output!);
+        writes.Want(OutputParts.Motors, state => state.Motors = (255, 255));
+        writes.Want(OutputParts.Light, state => state.Light = (0, 0, 255));
+        writes.Want(OutputParts.Audio, _ => { });
+        CollectionAssert.AreEqual(new[] { OutputParts.Setup, OutputParts.Light | OutputParts.Audio }, writes.Take(out OutputState state).ToArray());
+        Assert.AreEqual(((byte)255, (byte)255), state.Motors);
+
+        writes.Want(OutputParts.Audio, _ => { });
+        writes.Want(OutputParts.Motors, state => state.Motors = (0, 0));
+        CollectionAssert.AreEqual(new[] { OutputParts.Motors }, writes.Take(out _).ToArray());
+
+        // Written, a report with the hand-back and a light flags the light alone.
+        var report = new byte[48];
+        DualSense.WriteOutput(report, Bus.Usb, state, OutputParts.Light | OutputParts.Audio, true, 0);
+        Assert.AreEqual(0, report[1]);
+        Assert.AreEqual(0x04, report[2]);
+        Assert.AreEqual(0, report[39]);
     }
 
     /// <summary>A DualSense's light bar is handed over, in a report of its own, before its first

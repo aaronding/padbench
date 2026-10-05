@@ -1206,6 +1206,48 @@ describe('HidReader, rumbling', () => {
     expect(pad.sent.map(([, bytes]) => bytes[3])).toEqual([204, 102, 0]);
   });
 
+  it("hands a DualSense's actuators back to its audio once after each rumble, which then ends there", async () => {
+    const pad = dualSenseUsb();
+    const reader = await started(pad);
+    pad.report(0x01, body(), 1000);
+    // Before any rumble of padbench's, another program's may have given them to the rumble.
+    expect(await reader.handBack('webhid:0')).toBe(true);
+    expect(pad.sent.map(([id, bytes]) => [id, hex(bytes)])).toEqual([
+      [0x02, hex(new Uint8Array(47))]
+    ]);
+    // Handed back already: nothing more is written.
+    expect(await reader.handBack('webhid:0')).toBe(true);
+    expect(pad.sent).toHaveLength(1);
+
+    // A rumble gives them to the rumble again; the hand-back ends it there, and its stop, which
+    // would give them back to the rumble, is not written.
+    await reader.rumble('webhid:0', 0.8, 0.8, 500);
+    await wait(100);
+    expect(await reader.handBack('webhid:0')).toBe(true);
+    await wait(1000);
+    expect(pad.sent.map(([, bytes]) => hex(bytes))).toEqual([
+      hex(new Uint8Array(47)),
+      usbReport(0x02, 204, 204, 0x04),
+      hex(new Uint8Array(47))
+    ]);
+  });
+
+  it('hands back nothing on a pad it cannot rumble, or one declaring no output report', async () => {
+    const generic = new FakeDevice(0x10c4, 0x82c0, 'GP2040-CE (Generic)', reports([0, 8]));
+    const silent = new FakeDevice(
+      0x054c,
+      0x0ce6,
+      'DualSense Wireless Controller',
+      reports([1, 63])
+    );
+    const reader = await started(generic, silent);
+    silent.report(0x01, body(), 1000);
+    expect(await reader.handBack('webhid:0')).toBe(false);
+    expect(await reader.handBack('webhid:1')).toBe(false);
+    expect(await reader.handBack('webhid:9')).toBe(false);
+    expect([...generic.sent, ...silent.sent]).toEqual([]);
+  });
+
   it('still stops a rumble going on when the one replacing it is refused', async () => {
     const pad = dualSenseUsb();
     const reader = await started(pad);

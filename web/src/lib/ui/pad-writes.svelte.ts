@@ -5,9 +5,10 @@
 // drawing and the panels show, and how the player answered the light test and the motor test's
 // sweeps, which the test details carry. Through WebHID in a browser and the engine in the app,
 // each of which writes the pad's output report or its subcommands; the Gamepad API sets none of
-// them but a motor's strength, through the browser's rumble. With them, the switch of a Bluetooth
-// Sony pad to its full report, which the pad's Controller tab offers through WebHID, and how it
-// went.
+// them but a motor's strength, through the browser's rumble; and a DualSense's tones over USB, in
+// the app through the engine's audio and in Chrome through Web Audio once its output is found
+// (haptic-audio.svelte.ts). With them, the switch of a Bluetooth Sony pad to its full report, which
+// the pad's Controller tab offers through WebHID, and how it went.
 //
 // What was set is put back as the player leaves it, where padbench knows how it was: a panel puts
 // back what it set as it closes, which it also does as another pad is chosen, and the page puts
@@ -25,6 +26,8 @@ import type { DeviceId, DeviceInfo, PlayerLightsState, WriteSupport } from '$lib
 import { TRIGGER_OFF, type ToneSide } from '$lib/input/hid/formats';
 import type { EngineSource } from '$lib/input/engine';
 import type { GamepadSource } from '$lib/input/gamepad';
+import type { HapticAudio } from '$lib/input/haptic-audio.svelte';
+import { playsAudio } from '$lib/input/haptics';
 import type { OutputState } from '$lib/input/hid/formats';
 import type { Lights, SwitchResult } from '$lib/input/hid/reader';
 import type { WebHidSource } from '$lib/input/webhid';
@@ -88,6 +91,7 @@ export class PadWrites {
   readonly #webhid: WebHidSource;
   readonly #engine: EngineSource | undefined;
   readonly #gamepad: GamepadSource | undefined;
+  readonly #audio: HapticAudio | undefined;
   #set = $state<Record<DeviceId, PadSet>>({});
   #answers = $state<Record<DeviceId, LightAnswers>>({});
   #sweeps = $state<Record<DeviceId, SweepAnswers>>({});
@@ -126,10 +130,29 @@ export class PadWrites {
   // eslint-disable-next-line svelte/prefer-svelte-reactivity
   readonly #busy = new Map<string, Write | undefined>();
 
-  constructor(webhid: WebHidSource, engine?: EngineSource, gamepad?: GamepadSource) {
+  constructor(
+    webhid: WebHidSource,
+    engine?: EngineSource,
+    gamepad?: GamepadSource,
+    audio?: HapticAudio
+  ) {
     this.#webhid = webhid;
     this.#engine = engine;
     this.#gamepad = gamepad;
+    this.#audio = audio;
+  }
+
+  /** What plays a DualSense's tones in the browser, where the browser can play to its output. */
+  get audio(): HapticAudio | undefined {
+    return this.#audio?.available ? this.#audio : undefined;
+  }
+
+  /** Whether a pad's tones would play through the browser's audio: a DualSense WebHID reads over
+   * USB, in a browser that can play to its output. */
+  hearsAudio(info: Pick<DeviceInfo, 'source' | 'bus' | 'vendor' | 'product'>): boolean {
+    return (
+      info.source === 'webhid' && info.bus === 'usb' && playsAudio(info) && this.audio !== undefined
+    );
   }
 
   /** The source that writes to a pad, by its id: WebHID's or the engine's. */
@@ -175,11 +198,15 @@ export class PadWrites {
   }
 
   /** Whether a pad's source can set `what`, and whether that needs the Bluetooth Sony warning
-   * first: `after_switch`. Through WebHID and the engine, as their capabilities say, and a motor's
+   * first: `after_switch`. Through WebHID and the engine, as their capabilities say; a motor's
    * strength through the Gamepad API too, where the browser can rumble the pad, as Vibrate asks it
-   * (vibrate.ts). For `full`, the switch itself: `after_switch` while WebHID reads the pad in a
-   * reduced report, and `none` otherwise, as the engine's switch comes later. */
+   * (vibrate.ts); and a DualSense's tones over USB through the browser's audio, once its output is
+   * found. For `full`, the switch itself: `after_switch` while WebHID reads the pad in a reduced
+   * report, and `none` otherwise, as the engine's switch comes later. */
   support(info: DeviceInfo, what: Settable | 'full'): WriteSupport {
+    if (what === 'tones' && this.hearsAudio(info)) {
+      return this.#audio!.plays(info.id) ? 'write' : 'none';
+    }
     if (what === 'rumble' && info.source === 'gamepad') {
       void this.#browserAnswers;
       if (!this.#gamepad?.canVibrate(info.id)) return 'none';
@@ -284,6 +311,14 @@ export class PadWrites {
   }
 
   #tone(device: DeviceId, side: ToneSide, hz: number, amplitude: number): Promise<boolean> {
+    const audio = this.#audio;
+    if (audio?.plays(device)) {
+      // The pad's actuators play its audio only once handed back from a rumble, which writes
+      // nothing where nothing gave them to it since.
+      return this.#webhid
+        .handBack(device)
+        .then((ok) => audio.play(device, side, hz, amplitude, TONE_HOLD_MS) && ok);
+    }
     if (device.startsWith('webhid:')) {
       return this.#webhid.tone(device, side, hz, amplitude, TONE_HOLD_MS);
     }

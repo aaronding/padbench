@@ -2172,33 +2172,48 @@ them, as sound: a sine at the frequency asked on the side's channel, or both, th
   channels into the speaker. So the device line says `tones` `write` for a DualSense over USB
   whose endpoint the engine found at four channels, and `none` otherwise, looked at again at every
   scan, so setting Quadraphonic declares the pad again with its tones (see Engine messages); and
-  where it says `none` over USB, the motor test's cards say how to set it: the pad's speaker in
-  Windows' sound settings, its format, Quadraphonic.
+  where it says `none` over USB, the motor test says how to set it, once under its cards: in
+  Windows' Sound control panel, the pad's speakers under Playback, then Configure. The engine
+  plays the tone on a thread of its own, which every call into Windows' audio is made on, and
+  opens the pad's stream on its first tone, closing it once the tone has been silent a second, so
+  it holds the pad's audio only while the test plays. Each side's level ramps over a few
+  milliseconds as it starts, changes and stops, and the sine keeps its phase as a sweep moves it,
+  since the actuators play a click as a knock.
 - **In Chrome,** Web Audio plays the same tone, through an `AudioContext` set to the pad's output
   with `setSinkId` (Chrome 110 and later), its destination at four discrete channels and the tone
-  on the third or the fourth. Chrome names output devices, and lets a page play to one that is not
-  the default, only once the page may use the microphone. So the first time the player asks the
-  motor test for a DualSense's frequencies, through WebHID over USB, the card says why the browser
-  will ask for the microphone, and that padbench opens it only to learn the devices' names, closes
-  it at once and records nothing; then asks, and finds the pad's output by its name. Chrome mixes
-  in shared mode too, so there it needs Quadraphonic as well, and says so where the output has
-  fewer channels. Firefox and Safari have no `setSinkId` for Web Audio, so there the cards keep
-  the strength alone.
+  on the third or the fourth, each side's level ramping as the engine's does. Chrome names output
+  devices, and lets a page play to one that is not the default, only once the page may use the
+  microphone. So a DualSense that WebHID reads over USB starts with its strengths, and a line under
+  its cards says that Chrome can play its frequencies once it finds the pad's audio, why it will
+  ask for the microphone, and that padbench opens it only to learn the devices' names, closes it
+  at once and records nothing, with Find its audio, which asks. Then the pad's output is found by
+  its name, "DualSense Wireless Controller" inside the speakers' name Windows gives it, or failing
+  any so named, the older "Wireless Controller", leaving aside the outputs Windows picks, and the
+  cards take a frequency. Where none is found, the line says why, with Look again: the microphone
+  refused; no output so named; several, which the page cannot tell apart, so the others are to be
+  unplugged; or one mixed in fewer than four channels, since Chrome mixes in shared mode too, so
+  there it needs Quadraphonic as well. The context is suspended once the tone has been silent a
+  second, and a tone falls silent by itself when not asked again within its second, as the
+  engine's deadline does. Before a tone after a rumble, WebHID writes the report that sets
+  nothing, as the engine does. Firefox and Safari have no `setSinkId` for Web Audio, and no
+  WebHID, so there the cards keep the strength alone.
 - **A rumble mutes them.** Once an output report sets the pad's rumble, the older rumble or the
   newer, the pad stops playing its audio on the actuators, until a report with no rumble flagged
   comes (SDL notes the bit). So before a tone after a rumble, padbench writes the report that sets
   nothing, which over USB switches nothing; and a rumble after a tone stops the tone, as a later
   tone or rumble always replaces the one going on.
-- **Frequencies and strength.** From 41 Hz, the motor test's lowest, to 1000 Hz, in twelfths of an
-  octave. Sony's own haptic streams are sampled at 3 kHz, the Bluetooth reports' and Remote Play's
-  alike, and over USB the pad's response repeats every 3 kHz, so a tone above 1.5 kHz would come
-  back felt as a lower one; and feeling falls away above about 1 kHz anyway, keenest near 250 Hz.
-  The strength is thousandths of full scale, which games play, the test starting at half; Windows'
-  volume for the pad's speaker scales it too, since the pad's only volume control is the whole
-  device's.
+- **Frequencies and strength.** The steps a Switch Pro Controller's slider takes (see Nintendo's
+  handshake), from 41 Hz, the motor test's lowest, to 987 Hz, the last under 1000 Hz, so a step is
+  the same frequency on both pads. Sony's own haptic streams are sampled at 3 kHz, the Bluetooth
+  reports' and Remote Play's alike, and over USB the pad's response repeats every 3 kHz, so a tone
+  above 1.5 kHz would come back felt as a lower one; and feeling falls away above about 1 kHz
+  anyway, keenest near 250 Hz. The strength is thousandths of full scale, which games play, the
+  test starting at half; Windows' volume for the pad's speaker scales it too, since the pad's only
+  volume control is the whole device's.
 - **Over Bluetooth** there is no audio device: the pad takes its haptics in output reports Sony
   never documented (0x32 carries two channels of 8-bit samples at 3 kHz), so padbench plays it
-  there by strength alone, and its cards say the frequencies need the cable.
+  there by strength alone, and the motor test says, once under its cards, that the frequencies need
+  the cable.
 - **Not chosen: exclusive mode,** which would need no setting changed, since it plays the pad's own
   four-channel format: it takes the pad's audio from every other program while it holds it, and
   Windows refuses it while one plays to the pad.
@@ -2548,8 +2563,9 @@ screen readers, so the bar stays small beside the pad's name.
     DualSense's are voice coils, which its output report drives as those two motors, one strength a
     side, in its older rumble or its newer, so through the report they take a strength alone too;
     over USB, where padbench reaches the pad's audio, they take a frequency as well (see The
-    DualSense's haptics), and the Sweep climbs that, as on Nintendo's stage. Over Bluetooth each of
-    a DualSense's cards says the frequencies need its cable.
+    DualSense's haptics), and the Sweep climbs that, as on Nintendo's stage. Where a DualSense plays
+    no frequencies, a line under the cards says why: over Bluetooth, that they need its cable, and
+    in the app over USB, how to set its speakers to Quadraphonic.
   - **The light panel,** which Light opens: the light bar's colour, a swatch and a picker, the
     player lights where the pad has them, a button for each group a DualSense lights together,
     and the light test (see Light test).
@@ -4192,14 +4208,14 @@ keeps up with every step, tested locally and not released.
       strengths alone; and after the Bluetooth Sony warning where the first write switches the pad.
       Tested end to end with fake WebHID pads, a
       fake Gamepad API actuator and the fake engine.
-- [ ] **A DualSense's frequencies over USB** (see The DualSense's haptics): in the app first, the
+- [x] **A DualSense's frequencies over USB** (see The DualSense's haptics): in the app first, the
       engine's `tone` played through WASAPI on channels 3 and 4 of the pad's audio endpoint, found
       by the container its HID interface shares, after the report that sets nothing where a rumble
       muted them, its device line's `tones` saying `write` while Windows mixes the endpoint at four
-      channels, and the cards saying how to set Quadraphonic where it does not; then in Chrome,
+      channels, and the test saying how to set Quadraphonic where it does not; then in Chrome,
       through Web Audio and `setSinkId` once the player has let the page use the microphone. The
-      cards' frequency from 41 to 1000 Hz in twelfths of an octave, and over Bluetooth the cards
-      saying the frequencies need the cable.
+      cards' frequency from 41 to 987 Hz along the Switch Pro Controller's steps, and over
+      Bluetooth the test saying the frequencies need the cable.
 - [ ] **Xbox's stage** (see The stage), for the Xbox Wireless Controller, the Elite Series 2 and
       Xbox One pads, at protocol 0.10: the motor test with the grips' motors and the triggers',
       each alone, with its Sweep, the trigger motors drawn as they play; in the browser through the

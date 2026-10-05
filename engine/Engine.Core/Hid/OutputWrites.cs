@@ -20,13 +20,25 @@ public sealed class OutputWrites(IOutputReport output)
     public IOutputReport Output { get; } = output;
 
     /// <summary>Changes what is set on the pad, and asks for the report that sets
-    /// <paramref name="parts"/>, beside whatever was asked for and not yet taken.</summary>
+    /// <paramref name="parts"/>, beside whatever was asked for and not yet taken. The motors and
+    /// the hand-back to the pad's audio undo each other, so of the two the later asked for is
+    /// written.</summary>
     public void Want(OutputParts parts, Action<OutputState> change)
     {
         ArgumentNullException.ThrowIfNull(change);
         lock (_gate)
         {
             change(_state);
+            if (parts.HasFlag(OutputParts.Audio))
+            {
+                _wanted &= ~OutputParts.Motors;
+            }
+
+            if (parts.HasFlag(OutputParts.Motors))
+            {
+                _wanted &= ~OutputParts.Audio;
+            }
+
             _wanted |= parts;
         }
     }

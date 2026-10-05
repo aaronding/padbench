@@ -50,7 +50,8 @@ scope.onmessage = ({ data: message }) => {
     case 'rumble':
     case 'lights':
     case 'triggers':
-    case 'tone': {
+    case 'tone':
+    case 'hand-back': {
       const answer = (ok: boolean) =>
         scope.postMessage({ kind: 'wrote', req: message.req, ok }, []);
       if (!reader) return answer(false);

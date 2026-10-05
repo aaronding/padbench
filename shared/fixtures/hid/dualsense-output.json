@@ -213,5 +213,23 @@
       "parts": ["left", "right"],
       "report": "3170100c00000000000000000005000000000000000000000500000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000f85c439d"
     }
+  ],
+  "audio": [
+    {
+      "about": "Over USB, after a rumble and before a tone: the report with no flag set, which sets nothing, the motors set before included, and so hands the actuators back to the pad's audio.",
+      "bus": "usb",
+      "sequence": 0,
+      "strong": 65535,
+      "weak": 65535,
+      "parts": ["audio"],
+      "report": "020000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "about": "Over Bluetooth, the pad's sixth report: the same report, which the pad takes there too, though it has no audio there.",
+      "bus": "bluetooth",
+      "sequence": 5,
+      "parts": ["audio"],
+      "report": "3150100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000f921ab74"
+    }
   ]
 }

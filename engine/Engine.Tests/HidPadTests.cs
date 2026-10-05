@@ -288,6 +288,49 @@ public sealed class HidPadTests
         Assert.AreEqual(0, again.N);
     }
 
+    /// <summary>A DualSense over USB whose reader finds its audio plays tones on its actuators, as
+    /// its device line says: told before its first report, it is declared with them; told after,
+    /// it is declared again, under a new id, holding what it held; and told the same again, or
+    /// nothing new, nothing is sent.</summary>
+    [TestMethod]
+    public void TonesFoundBesideItsReportsAreDeclaredAndAChangeDeclaresThePadAgain()
+    {
+        JsonObject capture = Capture("054c-0ce6-usb/054c-0ce6-usb-2026-09-27.json");
+        byte[] rest = Convert.FromHexString(capture["steps"]![0]!["reports"]![0]!["data"]!.GetValue<string>());
+        byte[] cross = Convert.FromHexString(capture["steps"]!.AsArray()
+            .Single(step => step!["key"]!.GetValue<string>() == "south")!["reports"]![0]!["data"]!.GetValue<string>());
+
+        HidPad early = Open(capture);
+        early.SetTones(_session, WriteSupport.Write, _clock.Now);
+        Assert.IsEmpty(_output.Take(), "nothing to say before its first report");
+        _clock.Now = 1000;
+        early.Take(_session, _clock.Now, 1, rest);
+        Assert.AreEqual(WriteSupport.Write, _output.Take().OfType<DeviceMessage>().Single().Caps.Tones);
+
+        HidPad pad = Open(capture);
+        _clock.Now = 2000;
+        pad.Take(_session, _clock.Now, 1, cross);
+        DeviceMessage declared = _output.Take().OfType<DeviceMessage>().Single();
+        Assert.AreEqual(WriteSupport.None, declared.Caps.Tones);
+        long first = pad.Id;
+
+        _clock.Now = 3000;
+        pad.SetTones(_session, WriteSupport.Write, _clock.Now);
+        List<EngineMessage> sent = _output.Take();
+        Assert.AreEqual(first, sent.OfType<RemovedMessage>().Single().Id);
+        DeviceMessage again = sent.OfType<DeviceMessage>().Single();
+        Assert.AreNotEqual(first, again.Id);
+        Assert.AreEqual(pad.Id, again.Id);
+        Assert.AreEqual(WriteSupport.Write, again.Caps.Tones);
+        Assert.AreEqual(WriteSupport.Write, again.Caps.Rumble);
+        CollectionAssert.AreEqual(declared.State.Held.ToArray(), again.State.Held.ToArray(), "✕ still held");
+
+        pad.SetTones(_session, WriteSupport.Write, 4000);
+        Assert.IsEmpty(_output.Take());
+        pad.SetTones(_session, WriteSupport.None, 5000);
+        Assert.AreEqual(WriteSupport.None, _output.Take().OfType<DeviceMessage>().Single().Caps.Tones);
+    }
+
     /// <summary>A pad whose model has no rumble report, or none on its bus, cannot be
     /// rumbled.</summary>
     [TestMethod]

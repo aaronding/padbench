@@ -319,6 +319,11 @@ public sealed record PadModel
     /// triggers, or null when it cannot.</summary>
     public IOutputReport? Output { get; init; }
 
+    /// <summary>Whether its pads are also USB audio devices over USB whose third and fourth
+    /// channels drive their actuators, as a DualSense is, so a reader may play tones on them as
+    /// sound (see docs/plan.md, The DualSense's haptics).</summary>
+    public bool HapticAudio { get; init; }
+
     /// <summary>For a model that sends its full report only once a host has shaken hands with it,
     /// as the Switch Pro Controller does: the link for a pad on a bus, whose descriptor declares
     /// the output reports given, each id to its length in bytes after the id, which shakes hands

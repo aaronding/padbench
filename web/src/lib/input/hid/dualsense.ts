@@ -207,6 +207,10 @@ const bluetooth: ReportFormat = {
 //   set alone go with nothing before them, over USB and Bluetooth alike, as dualsense-ts sets
 //   them, leaving the light bar as it is: the hand-over would leave it dark, and so would the
 //   release SDL sends first over Bluetooth (flag1 0x08), which puts every light out.
+// - The actuators' hand-back to the pad's audio, `audio`: the report with no flag set, which sets
+//   nothing. A rumble's flags give the actuators to the rumble, and its stop keeps them so, until
+//   a report without them comes, as SDL notes; only then do they play what the pad's audio sends
+//   them over USB, as the motor test's tones do (docs/plan.md, The DualSense's haptics).
 //
 // Over Bluetooth the body follows a sequence number in the high four bits of the first byte and
 // the tag 0x10, and the report, 77 bytes after its id, ends in a CRC-32 over the seed 0xA2 and the

@@ -130,9 +130,10 @@ export interface OutputState {
 export const TRIGGER_EFFECT_LENGTH = 11;
 export const TRIGGER_OFF: Uint8Array = Uint8Array.of(0x05, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 
-/** A part of the output report one write sets: one of `OutputState`'s, or `setup`, which hands a
- * DualSense's light bar from its own startup show to the computer. */
-export type OutputPart = keyof OutputState | 'setup';
+/** A part of the output report one write sets: one of `OutputState`'s; `setup`, which hands a
+ * DualSense's light bar from its own startup show to the computer; or `audio`, the report that
+ * sets nothing, which hands a DualSense's actuators back from its rumble to its audio. */
+export type OutputPart = keyof OutputState | 'setup' | 'audio';
 
 /**
  * How padbench writes to a model through WebHID: the output report that sets its motors and, as

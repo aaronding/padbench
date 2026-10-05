@@ -58,6 +58,10 @@ public sealed class HidPad
     private bool _readsLights;
     private PlayerLightsState? _lights;
 
+    // Whether the engine can play tones on its actuators through something beside its reports,
+    // as its reader says (see SetTones).
+    private WriteSupport _tones = WriteSupport.None;
+
     /// <summary>A pad of <paramref name="model"/>, its descriptor's input reports in
     /// <paramref name="hid"/> and its output reports in <paramref name="outputs"/>, each id to its
     /// length in bytes after the id, which a model's link writes by.</summary>
@@ -173,6 +177,28 @@ public sealed class HidPad
         SendLights(sink, t);
         sink.Input(Id, t, CollectionsMarshal.AsSpan(_changes), moved ? _axes : [], 1);
         sink.Report(Id, t, reportId, data);
+    }
+
+    /// <summary>
+    /// Says whether the engine can play tones on the pad's actuators through something beside its
+    /// reports, as its reader finds a DualSense's audio over USB, which it looks at again at every
+    /// scan (see docs/plan.md, The DualSense's haptics); a pad with a link plays its own. A change
+    /// declares the pad again, under a new id, so its device line says so; before its first
+    /// readable report, the pad is declared with it then.
+    /// </summary>
+    public void SetTones(IBackendSink sink, WriteSupport tones, long t)
+    {
+        ArgumentNullException.ThrowIfNull(sink);
+        if (tones == _tones)
+        {
+            return;
+        }
+
+        _tones = tones;
+        if (Id != 0 && _format is { } format)
+        {
+            Declare(sink, format, t);
+        }
     }
 
     /// <summary>The pad is gone. A report after this declares it anew, under a new id.</summary>
@@ -358,7 +384,7 @@ public sealed class HidPad
                     Players = Link is null ? OutputSupport(format, sets => sets.Players) : LinkSupport(LinkWrites.Players),
                     Triggers = Link is null ? OutputSupport(format, sets => sets.Triggers) : WriteSupport.None,
                     Home = LinkSupport(LinkWrites.Home),
-                    Tones = LinkSupport(LinkWrites.Tones),
+                    Tones = Link is null ? _tones : LinkSupport(LinkWrites.Tones),
                     PlayerLights = _readsLights ? ExtraSupport.Read : ExtraSupport.None,
                 },
                 Hid = _hid,

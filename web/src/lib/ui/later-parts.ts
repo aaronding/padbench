@@ -5,6 +5,7 @@
 // static import of any part here would bring it back into the page's own files.
 
 export { default as ControllerDetails } from './ControllerDetails.svelte';
+export { default as FrequencyNote } from './FrequencyNote.svelte';
 export { default as LightPanel } from './LightPanel.svelte';
 export { default as LivePad } from './LivePad.svelte';
 export { default as MotorTest } from './MotorTest.svelte';

@@ -340,6 +340,10 @@
       {writes.failedOn(controller.info.id, 'motors') ? m.motors_rumble_failed() : ''}
     {/if}
   </p>
+  <!-- Why a DualSense plays no frequencies, where it plays none, once under both cards too. -->
+  {#if parts}
+    <parts.FrequencyNote {controller} />
+  {/if}
 {/snippet}
 
 <!-- A trigger's card in the trigger test, each pad's its own, so one closing puts back what it
@@ -1021,7 +1025,12 @@
       grid-area: r2t;
     }
 
-    /* A write the pad did not take, in a line of its own across the row, under the cards. */
+    /* A write the pad did not take, and why a DualSense plays no frequencies, each in a line of its
+       own across the row, under the cards. */
+    .row > :global(.motor-hint) {
+      grid-column: 1 / -1;
+    }
+
     .row .said {
       grid-column: 1 / -1;
       margin: 0;
