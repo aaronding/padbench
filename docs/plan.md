@@ -5080,7 +5080,7 @@ and checked once one is on hand.
 - [ ] The phone layout (see The screen) on real phones, with tap-to-read explanations instead of
       hover tooltips.
 - [ ] `just verify` runs `just test-e2e-all` from here on; WebKit and Firefox failures now block.
-- [ ] **Sending a pad's details** (see Sending a pad's details): Copy details and Check every
+- [x] **Sending a pad's details** (see Sending a pad's details): Copy details and Check every
       control in the Controller tab, the check's guide ringing each control on the pad's drawing as
       it records the pad, and the file shared or saved with the pad's details in its header, as
       every recording now is, so friends check the pads and browsers not on hand; a pad whose

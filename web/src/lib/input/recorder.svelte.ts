@@ -18,7 +18,7 @@ import type {
   SourceKind,
   SourceStatus
 } from './contract';
-import { RECORDING_LIMIT, RecordingWriter } from './recording';
+import { RECORDING_LIMIT, RecordingWriter, type Described } from './recording';
 
 /** A recording being made, or one that stopped and waits to be saved or discarded: the pad, the
  * source it is read through, when it began and stopped, in page milliseconds, and why it stopped
@@ -63,6 +63,11 @@ export interface RecorderOptions {
 export class Recorder implements InputSink {
   /** The recording being made, or waiting to be saved, which the stage's notice shows. */
   recording: RecordingStatus | undefined = $state.raw();
+  /** Gives a pad's details, as Copy details does, and the map that names its numbered controls
+   * here, which a recording of it is saved with, so whoever it is sent to reads the one and plays
+   * it back named by the other; set by the screen once it can (see ui/RecordingDetails.svelte).
+   * Not reactive. */
+  describe: ((device: DeviceId) => Described | undefined) | undefined;
 
   readonly #next: InputSink;
   readonly #now: () => number;
@@ -112,11 +117,13 @@ export class Recorder implements InputSink {
     this.#end(undefined);
   }
 
-  /** The stopped recording as a file, which the recorder then forgets. */
-  take(): RecordingFile | undefined {
+  /** The stopped recording as a file, with its pad's details and map in its header, as
+   * `describe` gives them where they are not given, which the recorder then forgets. */
+  take(described?: Described): RecordingFile | undefined {
     const writer = this.#writer;
-    if (!writer || this.#device !== undefined) return undefined;
-    const file = { name: this.#name, text: writer.text() };
+    const device = this.recording?.device;
+    if (!writer || this.#device !== undefined || device === undefined) return undefined;
+    const file = { name: this.#name, text: writer.text(described ?? this.describe?.(device)) };
     this.discard();
     return file;
   }

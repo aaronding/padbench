@@ -2,9 +2,13 @@
 // input/control-map.ts and docs/plan.md, Model matching), in this order: the pad's record, for the
 // mode recognising it finds, and failing that its ids', for ids whose report every pad presenting
 // them sends, as a DualShock 4's, both of which the captures in shared/fixtures/hid/ check; the
-// person's own guided capture of it, kept in this browser by the pad's device key and the name it
-// reports, so it names that pad here until its record or its ids do; and SDL_GameControllerDB's
-// mapping for its ids, which nothing here checks.
+// person's own guided capture of it, or the map their check of every control made, kept in this
+// browser by the pad's device key and the name it reports, so it names that pad here until its
+// record or its ids do; and SDL_GameControllerDB's mapping for its ids, which nothing here checks.
+// A pad the Gamepad API numbers, as a browser does one it gives no standard layout, is numbered
+// the browser's own way, so only a map made in this browser names it. A pad played back from a
+// recording is named by the map the recording was saved with, made where it was recorded, after
+// its record and its ids, and by no map of this browser's.
 
 import { createContext } from 'svelte';
 import type { DeviceInfo } from '$lib/input/contract';
@@ -63,7 +67,8 @@ export class PadNames {
     }
   }
 
-  /** Names a pad's controls in this browser by the map its guided capture gave. */
+  /** Names a pad's controls in this browser by the map its guided capture, or its check of every
+   * control, gave. */
   teach(
     info: Pick<DeviceInfo, 'key' | 'name'>,
     map: ControlMap,
@@ -84,14 +89,23 @@ export class PadNames {
   }
 
   /** What names a device's numbered controls, and where it came from: for a HID source, whose
-   * numbering is padbench's own. */
-  resolve(screen: Screen, info: DeviceInfo): Resolved | undefined {
-    if (!info.hid) return undefined;
+   * numbering is padbench's own; for the Gamepad API, a map made in this browser; and for a pad
+   * played back, the map its recording was saved with, `recorded`. */
+  resolve(screen: Screen, info: DeviceInfo, recorded?: ControlMap): Resolved | undefined {
+    const played = info.recording !== undefined;
+    const own: Resolved | undefined =
+      played && recorded ? { map: recorded, from: 'recording' } : undefined;
+    if (!info.hid) {
+      if (played) return own;
+      const taught = info.source === 'gamepad' ? this.taught(info) : undefined;
+      return taught ? { map: taught, from: 'capture' } : undefined;
+    }
     const recognised = screen.recognise(info);
     const record = recognised.identity?.controls?.hid;
     if (record) return { map: record, from: 'record' };
     const ids = recognised.listed?.controls?.hid;
     if (ids) return { map: ids, from: 'ids' };
+    if (played) return own;
     const taught = this.taught(info);
     if (taught) return { map: taught, from: 'capture' };
     const sdl = recognised.listed?.sdl;

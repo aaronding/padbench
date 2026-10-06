@@ -31,7 +31,8 @@
     skin,
     lights,
     lens = false,
-    motors
+    motors,
+    asked
   }: {
     controller: Controller;
     layout?: Layout;
@@ -53,6 +54,10 @@
      * shows in its grips while it plays; or the motor test's, an Xbox pad's trigger motors
      * among them. */
     motors?: Motor | TriggerMotor | 'still';
+    /** The control the check of every control asks for, by its id, or a stick to roll round, as
+     * `stick:left` or `stick:right`, which the drawing rings (see docs/plan.md, Sending a pad's
+     * details). */
+    asked?: string;
   } = $props();
 
   let root: HTMLDivElement;
@@ -364,6 +369,20 @@
       }
     });
     return () => cancelAnimationFrame(frame);
+  });
+
+  // The control asked for, ringed until another is, on the drawing as it is built for the layout.
+  $effect(() => {
+    void layout;
+    void skin;
+    void labels;
+    if (asked === undefined) return;
+    const selector = asked.startsWith('stick:')
+      ? `[data-stick="${asked.slice('stick:'.length)}"]`
+      : `[data-control="${asked}"]`;
+    const el = root.querySelector(selector);
+    el?.classList.add('asked');
+    return () => el?.classList.remove('asked');
   });
 </script>
 

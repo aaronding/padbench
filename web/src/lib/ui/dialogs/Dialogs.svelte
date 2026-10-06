@@ -82,6 +82,8 @@
   <parts.WebHidDialog open={open === 'webhid'} onclose={close} />
   <parts.SettingsDialog open={open === 'settings'} onclose={close} />
   <parts.SwitchDialog open={open === 'switch'} onclose={close} device={page.state.device} />
+  <parts.CheckDialog open={open === 'check'} onclose={close} device={page.state.device} />
+  <parts.RecordingDetails />
 {/if}
 {#each games as [name, game] (name)}
   {#if game.value}
