@@ -191,7 +191,7 @@ export const ARTICLES = {
     pageTitle: m.help_games_page_title,
     pageDescription: m.help_games_page_description,
     anchors: {
-      motions: m.help_games_motions,
+      fighting: m.help_games_fighting,
       shmup: m.help_games_shmup,
       shooter: m.help_games_shooter,
       racing: m.help_games_racing
