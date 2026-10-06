@@ -52,8 +52,9 @@
   const privacy = resolve(localizeHref('/privacy') as Pathname);
   const about = resolve(localizeHref('/about') as Pathname);
 
-  /** Inside the app, where Help is laid out as the app is, in a window of its own. Known once the
-   * page runs, since the pages are prerendered for the website. */
+  /** Inside the app, where Help is in a window of its own, for what the page does there. Known
+   * once the page runs, since the pages are prerendered for the website; how it is laid out
+   * follows static/mode.js's mark instead, there before the first paint. */
   let app = $state(false);
   onMount(() => {
     app = inApp();
@@ -170,7 +171,10 @@
   }
 </script>
 
-<div class="help" class:app>
+<!-- What is the website's alone and what is the app's alone are both on the page, and the mark
+     static/mode.js puts on <html> before the first paint, in the app, shows one or the other, so
+     the page is laid out as where it is read from the start, never the website's way first. -->
+<div class="help">
   <!-- In the app, the window's title bar: dragging it is the system's pointer gesture, the
        system's shortcuts move the window from the keyboard, and Tab reaches the bar's buttons. -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -182,13 +186,11 @@
         <Icon name="help" /><span class="label">{m.help_title()}</span>
       </a>
       <span class="spacer"></span>
-      {#if !app}
-        <div class="choices">
-          <ModePicker bar />
-          <SkinToggle bar />
-          <LanguagePicker bar />
-        </div>
-      {/if}
+      <div class="choices web-only">
+        <ModePicker bar />
+        <SkinToggle bar />
+        <LanguagePicker bar />
+      </div>
       <a class="tester" data-cut-control href={tester}>
         <Icon name="device" /><span class="label">{m.help_open_tester()}</span>
       </a>
@@ -202,9 +204,9 @@
       >
         <Icon name="menu" />
       </button>
-      {#if app}
+      <div class="window-buttons app-only">
         <WindowControls />
-      {/if}
+      </div>
     </div>
   </header>
   <div class="scroll" bind:this={scroller}>
@@ -216,28 +218,24 @@
         <HelpNav />
       </div>
     </div>
-    {#if !app}
-      <footer class="foot">
-        <div class="row">
-          <span>{m.help_copyright()}</span>
-          <a href={privacy} onclick={(event) => over(event, 'privacy')}>{m.privacy_title()}</a>
-          <a href={about} onclick={(event) => over(event, 'about')}>{m.about()}</a>
-        </div>
-      </footer>
-    {/if}
-  </div>
-  {#if app}
-    <footer class="bottom">
-      <a class="plain" href={privacy} onclick={(event) => over(event, 'privacy')}>
-        <Icon name="lock" />{m.privacy_link()}
-      </a>
-      <span class="spacer"></span>
-      <ModePicker compact />
-      <SkinToggle />
-      <LanguagePicker />
-      <a class="plain" href={about} onclick={(event) => over(event, 'about')}>{m.about()}</a>
+    <footer class="foot web-only">
+      <div class="row">
+        <span>{m.help_copyright()}</span>
+        <a href={privacy} onclick={(event) => over(event, 'privacy')}>{m.privacy_title()}</a>
+        <a href={about} onclick={(event) => over(event, 'about')}>{m.about()}</a>
+      </div>
     </footer>
-  {/if}
+  </div>
+  <footer class="bottom app-only">
+    <a class="plain" href={privacy} onclick={(event) => over(event, 'privacy')}>
+      <Icon name="lock" />{m.privacy_link()}
+    </a>
+    <span class="spacer"></span>
+    <ModePicker compact />
+    <SkinToggle />
+    <LanguagePicker />
+    <a class="plain" href={about} onclick={(event) => over(event, 'about')}>{m.about()}</a>
+  </footer>
 </div>
 
 <!-- A press on the dialog itself, outside its panel, is on the backdrop. -->
@@ -283,12 +281,25 @@
       min-block-size: 100dvh;
     }
 
+    /* Where it is read, the website or the app, from the mark static/mode.js puts on <html> before
+       the first paint. */
+    :global(:root[data-app]) .web-only,
+    :global(:root:not([data-app])) .app-only {
+      display: none;
+    }
+
+    /* The window's buttons sit in the top bar's row as if nothing held them. */
+    .window-buttons {
+      display: contents;
+    }
+
     /* On the website, the page is as wide as the tree beside a line of the article's text, which
        stops at 68 characters for reading, so nothing is left empty beyond the text; it is
        measured in the page's own font size, the article's too. The top bar and the footer reach a
        little past it on each side, framing it. In the app, the page beside the tree fills the
-       window, so that it scrolls wherever the pointer is over it. */
-    .help:not(.app) {
+       window, so that it scrolls wherever the pointer is over it, its scroll bar at the window's
+       edge. */
+    :global(:root:not([data-app])) .help {
       --page: calc(18rem + 56px + 68ch);
       --bar: calc(var(--page) + 64px);
     }
@@ -407,7 +418,7 @@
        is taller than the window, with a faint rule beside it from its first item to its last. It
        starts level with the page's text, and keeps that gap from the window's edges as it stays,
        so the rule never meets the top bar. */
-    .help:not(.app) .nav :global(.help-nav) {
+    :global(:root:not([data-app])) .nav :global(.help-nav) {
       position: sticky;
       inset-block-start: var(--top);
       max-block-size: calc(100dvh - 2 * var(--top));
@@ -418,7 +429,7 @@
     }
 
     /* In the app, a sidebar, ruled off the page from bar to bar. */
-    .app .nav {
+    :global(:root[data-app]) .nav {
       border-inline-end: 1px solid var(--border-subtle);
     }
 
@@ -447,43 +458,47 @@
     }
 
     /* In the app, as the app is: the bars across the window, staying, and the page scrolling
-       between them. */
-    .help.app {
+       between them, from one edge of the window to the other. */
+    :global(:root[data-app]) .help {
       grid-template-rows: auto minmax(0, 1fr) auto;
       block-size: 100dvh;
     }
 
-    .app .scroll {
+    :global(:root[data-app]) .scroll {
       display: block;
       overflow-y: auto;
+    }
+
+    :global(:root[data-app]) .body {
+      max-inline-size: none;
     }
 
     /* Wide enough for the tree beside the page, each scrolls on its own, so the tree stays in
        view as a sidebar does. */
     @media (min-width: 45em) {
-      .app .scroll {
+      :global(:root[data-app]) .scroll {
         display: grid;
         overflow: hidden;
       }
 
-      .app .body {
+      :global(:root[data-app]) .body {
         grid-template-rows: minmax(0, 1fr);
         min-block-size: 0;
       }
 
-      .app main,
-      .app .nav {
+      :global(:root[data-app]) main,
+      :global(:root[data-app]) .nav {
         min-block-size: 0;
         overflow-y: auto;
       }
     }
 
-    .app .top {
+    :global(:root[data-app]) .top {
       background: var(--surface);
       border-block-end: 1px solid var(--border-subtle);
     }
 
-    .app .top .row {
+    :global(:root[data-app]) .top .row {
       /* The bar's side margin, which the window's buttons reach past to sit at its very edge. */
       --gutter: 12px;
       max-inline-size: none;

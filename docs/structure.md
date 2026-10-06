@@ -114,9 +114,10 @@ web/
                         favicons, link-preview.png, the image a link to padbench.com shows,
                         which `just link-preview` draws, mode.js, which puts the saved mode on
                         the page before its first paint, and again as another page changes it,
-                        models.json, which `just models` writes, version.json, the website's
-                        version, which `just gen` writes (ignored), and _headers, the headers
-                        Cloudflare sends with them
+                        and in the app marks the page as the app's, models.json, which
+                        `just models` writes, version.json, the website's version, which
+                        `just gen` writes (ignored), and _headers, the headers Cloudflare sends
+                        with them
   tests/                Playwright end-to-end tests, head.test.ts among them, which reads each
                         page's head as search engines and link previews do, loading.test.ts,
                         what the home page loads before its first paint and after it,

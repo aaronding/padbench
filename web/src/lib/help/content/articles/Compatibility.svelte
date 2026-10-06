@@ -131,8 +131,8 @@
   ];
 
   /** Where the page is read, once it runs on the website; nowhere in the app, which reads pads
-   * itself, nor where it is prerendered. As in WebOrApp, the app is asked about here itself, so
-   * that ui/screen/window.ts stays out of Help's chunks. */
+   * itself, nor where it is prerendered. The app is asked about here itself, so that
+   * ui/screen/window.ts stays out of Help's chunks. */
   let where: Where = $state({});
   onMount(() => {
     if (!('__TAURI_INTERNALS__' in window)) {

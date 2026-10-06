@@ -50,9 +50,9 @@ and GameSir's, in the modes they present as. The order of work is under Mileston
   input check, privacy and about, and Help, with a page for each controller. SvelteKit gives
   routing, shared layouts and per-page HTML.
 - **One build for the website and the app.** The same output runs on padbench.com and inside Tauri.
-  A small script in `<head>` sets `data-host="app"` or `"web"` before the first paint, so
-  website-only parts never flash in the app. `@tauri-apps/api` is loaded by dynamic import, only in
-  the app.
+  A small script in `<head>` marks `<html>` with `data-app` inside the app before the first paint,
+  so website-only parts never flash in the app (see Mode and skins). `@tauri-apps/api` is loaded by
+  dynamic import, only in the app.
 - **Browser-only code runs in the browser.** Pages are prerendered in Node, where there is no
   `navigator.getGamepads`. Anything touching the controller, `window` or storage runs after the page
   mounts, never at the top level of a module.
@@ -3670,10 +3670,12 @@ Details:
   and passes them to whatever draws the traces, since a worker has no computed style. The SVG
   controller follows automatically through its classes.
 - **No flash of the wrong theme:** a small script in `<head>` applies the saved choice before the
-  first paint. It is a small same-origin file, together with the language and host scripts, so the
-  security policy needs no hash for it. These scripts close the head, after the security policy's
-  `<meta>`: Chromium looks no further ahead for the page's files until it has applied that tag,
-  so a script before it would hold back every stylesheet and script by a round trip.
+  first paint, and inside the app marks the page as the app's, so a page laid out and worded as
+  the app is, as Help's are in their window, is so from its first paint, never the website's way
+  until its scripts run. It is a small same-origin file, together with the language script, so
+  the security policy needs no hash for it. These scripts close the head, after the security
+  policy's `<meta>`: Chromium looks no further ahead for the page's files until it has applied
+  that tag, so a script before it would hold back every stylesheet and script by a round trip.
   `tests/head.test.ts` checks the order on every page.
 - **Saved** in local storage, in the app too, because a `<head>` script cannot read a file before
   the first paint. The app draws its own title bar, so the mode needs nothing from the host.
@@ -4205,9 +4207,9 @@ the tester opens it where a number needs explaining.
   released, only that it has not, never when or whether it comes. What comes later is this plan's
   to say, not Help's.
 - **Where the website and the app differ,** a paragraph has a message for each, as Privacy's do, and
-  the page shows the one for where it is read once it runs. On the website, what the app adds is
-  said too, marked as the Windows app's; in the app, steps only a browser has, such as allowing a
-  pad through WebHID, are left out.
+  the page carries both, showing the one for where it is read from its first paint (see Mode and
+  skins). On the website, what the app adds is said too, marked as the Windows app's; in the app,
+  steps only a browser has, such as allowing a pad through WebHID, are left out.
 - **Each article is a page and a file of its own:** one route, `src/routes/help/[article]/`,
   prerendered for every article in the tree, shows the article's component from
   `src/lib/help/content/articles/`, named after it, so the build splits each article into a chunk of
@@ -4232,19 +4234,23 @@ the tester opens it where a number needs explaining.
   which stops at 68 characters, so nothing is left empty beyond it; and a footer as wide as the top
   bar, with no rule, the copyright, "© 2026 padbench.com", and plain links to Privacy and About at
   its end, under "Open the tester", and centred on a phone. The page scrolls as one. In the app, in
-  Help's own window (below), as the app is: the top bar is the window's title bar, which drags the
-  window and ends with the window's buttons, the bottom bar holds Privacy, the mode, High contrast,
-  the language and About, as the tester's status bar does, and both stay while only the page
-  between them scrolls, beside the tree, which scrolls on its own. There the logo and "Open the
-  tester" bring the tester's window forward, and a link to Privacy or About, from the bottom bar or
-  a page, opens it over Help's page. On a phone, or in a window as narrow, the article is alone on
-  the page, and the top bar is one row: the logo without the name, Help as a question mark and the
-  tester as the pad icon, their words kept for screen readers, and a menu button. Its panel slides
-  in from the window's end edge over the page, with the settings, on the website, and Help's tree.
-  It opens by shallow routing, as About and Privacy do, so Back closes it, as do Escape and a press
-  beside it; a page chosen from it takes its place in history, so Back from there returns to the
-  page it was opened on. About and Privacy open over Help's page, as over the tester's, and Back
-  closes them there.
+  Help's own window (below), as the app is, from its first paint: the top bar is the window's
+  title bar, which drags the window and ends with the window's buttons, the bottom bar holds
+  Privacy, the mode, High contrast, the language and About, as the tester's status bar does, and
+  both stay while only the page between them scrolls, beside the tree, which scrolls on its own;
+  the tree and the page fill the window from edge to edge, so the page's scroll bar is at the
+  window's. There the logo and "Open the tester" bring the tester's window forward, and a link to
+  Privacy or About, from the bottom bar or a page, opens it over Help's page. Both ways of laying
+  out Help are in each page, the website's and the app's, as are both wordings of a paragraph
+  that differs between them, and the mark the head script puts on the page in the app (see Mode
+  and skins) shows one of each, so nothing waits on the page's scripts. On a phone, or in a window
+  as narrow, the article is alone on the page, and the top bar is one row: the logo without the
+  name, Help as a question mark and the tester as the pad icon, their words kept for screen
+  readers, and a menu button. Its panel slides in from the window's end edge over the page, with
+  the settings, on the website, and Help's tree. It opens by shallow routing, as About and Privacy
+  do, so Back closes it, as do Escape and a press beside it; a page chosen from it takes its place
+  in history, so Back from there returns to the page it was opened on. About and Privacy open over
+  Help's page, as over the tester's, and Back closes them there.
 
 **From the tester:**
 
