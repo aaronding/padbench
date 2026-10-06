@@ -26,6 +26,8 @@ test('the mode follows the system on Auto', async ({ page }) => {
 test('a chosen mode is kept, and applied before the page runs', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto('/');
+  // The buttons do nothing until the page has run, as the status bar says.
+  await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
   const light = await background(page);
   await modes(page).getByRole('button', { name: 'Dark' }).click();
   await expect(modes(page).getByRole('button', { name: 'Dark' })).toHaveAttribute(
@@ -43,6 +45,7 @@ test('a chosen mode is kept, and applied before the page runs', async ({ page })
   await page.unroute('**/_app/**/*.js');
 
   await page.reload();
+  await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
   await modes(page).getByRole('button', { name: 'Auto' }).click();
   await page.reload();
   expect(await page.evaluate(() => document.documentElement.dataset.mode)).toBeUndefined();
@@ -58,6 +61,10 @@ test("the mode and High contrast chosen in one page reach padbench's others open
   await page.goto('/');
   const help = await context.newPage();
   await help.goto('/help');
+  // Each page once it has run, so that its buttons work and its own picker follows the other's
+  // choice. Help's pages have no status bar to say when, but SvelteKit adds its announcer then.
+  await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
+  await expect(help.locator('#svelte-announcer')).toBeAttached();
   const helpBar = help.getByRole('banner');
   await modes(page).getByRole('button', { name: 'Dark' }).click();
   await expect(help.locator('html')).toHaveAttribute('data-mode', 'dark');
