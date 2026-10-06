@@ -106,6 +106,20 @@ describe('a game’s actions', () => {
     expect(actions.held('jump')).toBe(true);
   });
 
+  it('count a press made just before the pad is described anew, as when its frame rate changes', () => {
+    const state = pad(['start'], []);
+    const actions = new PadActions(BINDINGS);
+    actions.read(state);
+    state.press('start', true);
+    actions.read({ ...state, info: { ...state.info } });
+    expect(actions.pressed('pause')).toBe(true);
+    // Another pad's are its own, and none counts from before it was first read.
+    state.press('start', false);
+    state.press('start', true);
+    actions.read({ ...state, info: { ...state.info, id: 'other' } });
+    expect(actions.pressed('pause')).toBe(false);
+  });
+
   it('read the sticks normalised, up negative, and none where the pad has no such stick', () => {
     const state = pad([], ['leftx', 'lefty']);
     const actions = new PadActions(BINDINGS);
