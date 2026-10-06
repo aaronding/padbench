@@ -857,7 +857,9 @@
       --pad-edge: var(--border);
     }
 
-    .ghost :global(:is(.shadow, .print)) {
+    /* No shadow or printed icons, and no trigger's fill, which rests behind its shoulder, where
+       only a solid shoulder hides it. */
+    .ghost :global(:is(.shadow, .print, .rise)) {
       display: none;
     }
 
