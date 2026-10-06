@@ -841,13 +841,14 @@ test('the Sticks tab marks the lowest and highest each axis reached', async ({ p
   await expect(gate.locator('.tick.y[data-low]')).toHaveCSS('--at', '0');
   await expect(page.locator('[data-axis="leftx"] .range')).toHaveText('Lowest -50%, highest 75%');
 
-  // A trigger's highest, marked on its bar.
-  const bar = page.locator('[data-axis="left_trigger"] .bar');
+  // A trigger's lowest and highest, in words for screen readers, whom the stage's meters leave
+  // out; it has no bar here, since its meter stands beside it on the stage.
+  const trigger = page.locator('[data-axis="left_trigger"]');
   await page.evaluate(() => (window as unknown as Fakes).fakePad.pull(6, 0.6));
   await afterPoll(page);
   await page.evaluate(() => (window as unknown as Fakes).fakePad.pull(6, 0));
-  await expect(bar.locator('.tick[data-high]')).toHaveCSS('--at', '0.6');
-  await expect(bar.locator('.tick[data-low]')).toHaveCSS('--at', '0');
+  await expect(trigger.locator('.range')).toHaveText('Lowest 0%, highest 60%');
+  await expect(trigger.locator('.bar, .tick')).toHaveCount(0);
 });
 
 test('an axis row from the engine shows how far, with its raw integers, and up is up', async ({
@@ -862,7 +863,6 @@ test('an axis row from the engine shows how far, with its raw integers, and up i
   await expect(left.locator('[data-axis="lefty"] .raw')).toHaveText('sThumbLY');
   await expect(page.locator('[data-axis="left_trigger"] .label')).toHaveText('LT');
   await expect(page.locator('[data-axis="left_trigger"] .raw')).toHaveText('bLeftTrigger');
-  await expect(page.getByText('the solid mark is where it counts as pressed (18%')).toBeVisible();
 
   // XInput's up is positive, which the engine declares inverted: the dot still goes up, and the
   // percentage reads as it does for the same pad in the browser.
@@ -877,12 +877,6 @@ test('an axis row from the engine shows how far, with its raw integers, and up i
   expect(offset.y).toBeLessThan(-20);
   expect(offset.x).toBeLessThan(0);
   expect(await dotOffset(page, 'right')).toEqual({ x: 0, y: 0 });
-
-  // Half its travel fills half the bar.
-  const fill = await page
-    .locator('[data-axis="left_trigger"] .bar')
-    .evaluate((bar) => bar.querySelector('.fill')!.clientWidth / bar.clientWidth);
-  expect(fill).toBeCloseTo(128 / 255, 1);
 });
 
 test('a stick pushed all the way does not make the page scroll sideways', async ({ page }) => {

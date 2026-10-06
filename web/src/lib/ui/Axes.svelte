@@ -1,21 +1,22 @@
 <!--
   A controller's axes as the device reports them: each stick as a dot in a square beside its x and
-  y, each trigger as a bar beside its value, with the points where it counts as pressed and
-  released, but one that only clicks, which is a button here too, and any other axis as a value; and under each, the lowest and highest it reached,
-  which ticks also mark on the stick's square, x along its lower edge and y along its right, and
-  on the trigger's bar. Each value reads as a percentage, which is the same for a pad whichever
+  y, and any other axis as a value; and under each, the lowest and highest it reached, which ticks
+  also mark on the stick's square, x along its lower edge and y along its right. Each trigger that
+  does not only click, one that clicks being a button here too, is in words for screen readers
+  alone, its value and the lowest and highest it reached, since the stage's meters show it and are
+  hidden from them. Each value reads as a percentage, which is the same for a pad whichever
   source reads it, with the source's raw value after it, which is not: the app's engine gives
   XInput's integers and the browser the Gamepad API's fractions, each with its own sign for up. A
   stick within its drift and three times its typical wander of centre reads as at rest instead.
   Where a stick's or a trigger's axis sits in the pad's report shows beside it only with the
   debugging details; an axis with no other name is known by it, so always shows it.
   Values change up to every frame, so they never pass through Svelte: the markup is built from the
-  device's description alone, and a frame loop writes into it, moving the dots and fills every
-  frame and changing the numbers at most ten times a second, so they read rather than flicker.
+  device's description alone, and a frame loop writes into it, moving the dots every frame and
+  changing the numbers at most ten times a second, so they read rather than flicker.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { TRIGGER_PRESS, TRIGGER_RELEASE, normalizeAxis } from '$lib/input/contract';
+  import { normalizeAxis } from '$lib/input/contract';
   import { getControllers, type Controller } from '$lib/input/controllers.svelte';
   import {
     NumberPace,
@@ -28,7 +29,7 @@
   } from '$lib/model/axes';
   import type { LabelSet } from '$lib/model/controls';
   import { controlLabel, deviceLabel } from '$lib/model/labels';
-  import { isTrigger, triggerClicks } from '$lib/model/triggers';
+  import { triggerClicks } from '$lib/model/triggers';
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale, getTextDirection } from '$lib/paraglide/runtime';
   import { getScreen } from './screen/screen-state.svelte';
@@ -76,11 +77,11 @@
 
   // What the frame loop writes to, by axis index, bound by the markup: each axis's value, and the
   // element whose --at is its position. A stick's two axes move nested elements, the outer across
-  // and the inner, the dot, down; a trigger's fills its bar.
+  // and the inner, the dot, down.
   const values: (HTMLElement | null)[] = [];
   const movers: (HTMLElement | null)[] = [];
   /** Where each axis's lowest and highest so far are written, a few times a second, and the ticks
-   * that mark them on its square or bar. */
+   * that mark them on its square. */
   const ranges: (HTMLElement | null)[] = [];
   const lows: (HTMLElement | null)[] = [];
   const highs: (HTMLElement | null)[] = [];
@@ -100,7 +101,7 @@
     stale = true;
   });
 
-  /** Moves the dots and fills of the axes that moved since the last frame, and changes the numbers
+  /** Moves the dots of the axes that moved since the last frame, and changes the numbers
    * when they are due. Between those, nothing is allocated: a position's text is made once, up
    * front. */
   function draw(now: number): void {
@@ -115,7 +116,7 @@
       drawn[i] = value;
       const mover = movers[i];
       if (mover) {
-        const step = positionStep(normalizeAxis(info[i], value), isTrigger(info[i]) ? 0 : -1);
+        const step = positionStep(normalizeAxis(info[i], value), -1);
         mover.style.setProperty('--at', positionText(step));
       }
     }
@@ -159,10 +160,9 @@
   }
 
   /** Writes each axis's lowest and highest so far, as its percentage reads, up as positive, and
-   * moves its ticks to them, where the dot or the fill would be. */
+   * moves its ticks to them, where the dot would be. */
   function drawRanges(count: number): void {
     const { low, high } = controller.stats;
-    const info = controller.info.axes;
     for (let i = 0; i < count; i++) {
       if (low[i] === undefined) continue;
       const element = ranges[i];
@@ -172,9 +172,8 @@
         const text = m.axis_range({ low: percent.format(a), high: percent.format(b) });
         if (element.textContent !== text) element.textContent = text;
       }
-      const lowest = isTrigger(info[i]) ? 0 : -1;
-      mark(lows[i], positionStep(low[i], lowest));
-      mark(highs[i], positionStep(high[i], lowest));
+      mark(lows[i], positionStep(low[i], -1));
+      mark(highs[i], positionStep(high[i], -1));
     }
   }
 
@@ -238,31 +237,20 @@
     {/each}
 
     {#if pulled.length > 0}
-      <div class="triggers">
+      <!-- The triggers, for screen readers alone, as the stage's meters show them. -->
+      <dl class="visually-hidden">
         {#each pulled as index (index)}
           {@const trigger = controller.info.axes[index]}
-          <figure class="trigger" data-axis={trigger.id}>
-            <figcaption>
+          <div data-axis={trigger.id}>
+            <dt>
               <span class="label">{deviceLabel(trigger, { labels, printed })}</span>
               {#if controllers.details}<span class="raw">{trigger.raw}</span>{/if}
-            </figcaption>
-            <div
-              class="bar"
-              aria-hidden="true"
-              style:--press={TRIGGER_PRESS}
-              style:--release={TRIGGER_RELEASE}
-            >
-              <div class="fill" bind:this={movers[index]}></div>
-              <div class="mark press"></div>
-              <div class="mark release"></div>
-              <i class="tick" data-low bind:this={lows[index]} hidden></i>
-              <i class="tick" data-high bind:this={highs[index]} hidden></i>
-            </div>
-            <span class="value" bind:this={values[index]}></span>
-            <span class="range" bind:this={ranges[index]}></span>
-          </figure>
+            </dt>
+            <dd class="value" bind:this={values[index]}></dd>
+            <dd class="range" bind:this={ranges[index]}></dd>
+          </div>
         {/each}
-      </div>
+      </dl>
     {/if}
 
     {#if groups.others.length > 0}
@@ -283,15 +271,6 @@
       </figure>
     {/if}
   </div>
-
-  {#if pulled.length > 0}
-    <p class="thresholds">
-      {m.trigger_thresholds({
-        press: percent.format(TRIGGER_PRESS),
-        release: percent.format(TRIGGER_RELEASE)
-      })}
-    </p>
-  {/if}
 </div>
 
 <style>
@@ -451,77 +430,8 @@
       translate: 0 calc(var(--at) * var(--reach));
     }
 
-    .triggers {
-      display: grid;
-      gap: 1rem;
-    }
-
-    .trigger {
-      display: grid;
-      grid-template-columns: auto auto;
-      align-items: center;
-      column-gap: 0.75rem;
-    }
-
-    .trigger figcaption {
-      grid-column: 1 / -1;
-    }
-
-    /* A trigger's travel, with the press and release points marked beneath it, where the fill
-       cannot hide them. */
-    .bar {
-      position: relative;
-      inline-size: 8rem;
-      block-size: 1rem;
-      margin-block: 0.4rem 0.5rem;
-      border: 2px solid currentColor;
-      border-radius: 0.3rem;
-    }
-
-    .fill {
-      --at: 0;
-      block-size: 100%;
-      inline-size: calc(var(--at) * 100%);
-      background: CanvasText;
-    }
-
-    .mark {
-      position: absolute;
-      inset-block-start: calc(100% + 2px);
-      block-size: 0.5rem;
-      border-inline-start: 2px solid currentColor;
-      translate: -1px 0;
-    }
-
-    .press {
-      inset-inline-start: calc(var(--press) * 100%);
-    }
-
-    .release {
-      inset-inline-start: calc(var(--release) * 100%);
-      border-inline-start-style: dotted;
-    }
-
-    /* The lowest and highest the trigger reached, above the bar, where the fill cannot hide them
-       and the press and release points beneath do not meet them. */
-    .bar .tick {
-      --at: 0;
-      position: absolute;
-      inset-block-end: calc(100% + 2px);
-      inset-inline-start: calc(var(--at) * 100%);
-      block-size: 0.4rem;
-      border-inline-start: 2px solid currentColor;
-      translate: -1px 0;
-    }
-
-    .thresholds {
-      margin-block: 0.5rem 0;
-      font-size: 0.85em;
-    }
-
     @media (forced-colors: active) {
-      .dot,
-      .fill {
+      .dot {
         forced-color-adjust: none;
         background: CanvasText;
       }
