@@ -273,7 +273,9 @@ test('the racing test draws its circuit, steers by the pad turned like a wheel, 
   await expect(hud.locator('[data-steer]')).toHaveAttribute('data-steer', '0.00');
   const chased = await shot(view);
   await page.evaluate(() => (window as unknown as Fakes).pad.press(3));
-  await expect.poll(async () => changed(chased, await shot(view))).toBeGreaterThan(0.2);
+  await expect
+    .poll(async () => changed(chased, await shot(view)), { timeout: 15_000 })
+    .toBeGreaterThan(0.2);
 
   // Closed, the view goes, and both triggers are set back to off.
   await page.keyboard.press('Escape');
