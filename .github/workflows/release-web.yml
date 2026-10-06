@@ -1,6 +1,6 @@
-# Releases the website (docs/plan.md, Releases), started by hand from the Actions tab on main: every
-# check of `just verify`, the website's and the Worker's on Linux and the engine's and the host's on
-# Windows; then the next version in web/package.json, a deploy to padbench.com, the web-v tag, and a
+# Releases the website (docs/plan.md, Releases), started by hand from the Actions tab on main:
+# `just verify-web`, the website's and the Worker's checks, which are all a website release needs;
+# then the next version in web/package.json, a deploy to padbench.com, the web-v tag, and a
 # GitHub release with the notes `just version-web` writes and the build zipped. It deploys before
 # it pushes the version and the tag, so a run that fails before its push leaves nothing behind but
 # the deploy, and the next run releases the same version.
@@ -57,36 +57,9 @@ jobs:
         run: pnpm --dir web exec playwright install --with-deps chromium
       - run: just verify-web
 
-  verify-app:
-    name: Engine and host checks
-    runs-on: windows-latest
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-        with:
-          version: ${{ env.PNPM_VERSION }}
-          cache: true
-          cache_dependency_path: |
-            web/pnpm-lock.yaml
-            worker/pnpm-lock.yaml
-      - uses: actions/setup-node@v7
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-      - uses: taiki-e/install-action@v2
-        with:
-          tool: just@${{ env.JUST_VERSION }}
-      - uses: actions/setup-dotnet@v6
-        with:
-          global-json-file: engine/global.json
-      - run: just install
-      # The host is built against the site and the engine, as Tauri's beforeBuildCommand builds them.
-      - run: just build-web engine-build
-      - run: just engine-check engine-test host-check host-test
-
   release:
     name: Version, deploy, tag and release
-    needs: [verify-web, verify-app]
+    needs: verify-web
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20

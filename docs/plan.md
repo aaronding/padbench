@@ -329,8 +329,8 @@ The commands, run from the repository root:
 | `just engine-format` / `just engine-check` | `dotnet format`, with the whitespace rules for `engine/build.cs` / the same, checking only |
 | `just host-format` / `just host-check` / `just host-test` | `cargo fmt` / `cargo fmt --check` and `clippy` / `cargo test`, for the Tauri host |
 | `just worker-format` / `just worker-check` | The Worker's Prettier / its type check (`tsc`) and format check |
-| `just verify` | Every check and every test above: the website's and the Worker's, then the engine's and the host's. A branch that reaches the engine or the host passes it before its pull request, and one that changes only the website or the Worker passes `just verify-web`; each commit runs only the checks of what it changes. The release workflow runs it before every release (see Releases); for pull requests it stands in for CI |
-| `just verify-web` | The website's and the Worker's checks alone, for a machine without .NET or Rust |
+| `just verify` | Every check and every test above: the website's and the Worker's, then the engine's and the host's. A branch that reaches the engine or the host passes it before its pull request, and one that changes only the website or the Worker passes `just verify-web`; each commit runs only the checks of what it changes. It stands in for CI; the website's release workflow runs `just verify-web` (see Releases) |
+| `just verify-web` | The website's and the Worker's checks alone, for a machine without .NET or Rust, and before each release of the website |
 | `just check-links` | Checks that every maker's link in `web/static/specs.json` still answers. It needs the network, so `just verify` does not run it |
 | `just build-web` | The site, into `web/build/`: Tauri's `frontendDist`, and what wrangler deploys |
 | `just deploy-web` | `wrangler deploy`: the static assets in `web/build/` and the Worker, together |
@@ -536,8 +536,10 @@ The website is released from GitHub Actions, by the "Release the website" workfl
 version to release, or nothing for the next after `web/package.json`'s (0.1.0-alpha.6 to
 0.1.0-alpha.7, 0.1.0 to 0.1.1), and in order:
 
-1. **Runs every check of `just verify`:** `just verify-web` on Linux, and the engine's and the
-   host's on a Windows runner, the host's once `just build-web engine-build` has run.
+1. **Runs `just verify-web`,** the website's and the Worker's checks, on Linux. A website release
+   reaches nothing else, as a pull request that changes only the website needs nothing else. The
+   engine's and the host's checks wait for the app's releases, and for a real Windows PC: the
+   engine's tests time its 1 ms poll, which GitHub's shared Windows machines stretch to 2 ms.
 2. **Sets the version** through `just version-web`, which also writes the release notes,
    `dist/padbench-web-<version>.md`: the subjects of the commits since the last `web-v` tag that
    change `web/`, `worker/` or `shared/`, newest first, without the commits that set earlier

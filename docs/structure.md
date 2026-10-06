@@ -317,7 +317,7 @@ Each part formats itself, with its own tool and settings:
 | `.editorconfig`, `.gitattributes`, `.gitignore` | Editor settings, LF line endings everywhere, what git ignores |
 | `README.md`, `LICENSE` | What padbench is, and the MIT licence |
 | `CLAUDE.md` | The working rules Claude reads at the start of every session here: commands, how the repository is kept, commits |
-| `.github/workflows/` | `release-web.yml`, the workflow that releases the website from the Actions tab: every check, the version, the deploy, the tag and the GitHub release with its notes (see the plan's Releases) |
+| `.github/workflows/` | `release-web.yml`, the workflow that releases the website from the Actions tab: the website's and the Worker's checks, the version, the deploy, the tag and the GitHub release with its notes (see the plan's Releases) |
 | `.claude/` | Claude Code's settings (`settings.json`), and the hook a cloud session runs as it starts (`hooks/session-start.sh`): it installs just, the website's and the Worker's dependencies, and the Chromium build Playwright looks for. Everything else Claude Code keeps here is ignored |
 
 ## Planned

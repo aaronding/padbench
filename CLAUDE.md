@@ -19,7 +19,7 @@ just runs everything from the root, and `just` on its own lists the recipes.
   `just test shooter` or `just test-e2e recordings`. `just test-e2e-all` adds WebKit and Firefox.
 - `just build-app` builds the Windows exe and its installer.
 - The website is released from GitHub, by the "Release the website" workflow in the Actions tab:
-  it runs every check, sets the version, deploys, tags and publishes the release notes.
+  it runs `just verify-web`, sets the version, deploys, tags and publishes the release notes.
 
 ## Checks
 
