@@ -133,7 +133,8 @@ DigitalOcean, Fly.io, Render and Railway.
 - **Abuse protection** from the endpoints' first version, since they are the only things that cost
   anything: rate limiting before any database write, a honeypot field, log sampling kept low, and
   no secondary indexes on the insert-only feedback and report tables.
-- **Deploys** with `wrangler deploy`, from the developer's machine now and from CI later.
+- **Deploys** with `wrangler deploy`, from GitHub Actions as each release runs (see Releases), or
+  from the developer's machine with `just deploy-web`.
 
 **Portability,** so moving away stays easy:
 
@@ -251,8 +252,9 @@ The project can be developed and built from Windows, macOS or Linux.
   they run in, so the engine and host commands run inside `engine/` and `desktop/`. Node, pnpm
   and the Tauri CLI are not pinned: pnpm reads its pins only from a `package.json` at the root of
   a workspace, and the Tauri CLI is installed per machine. `docs/setup.md` states their versions
-  instead (Node 22.18 or later, pnpm 12, the Tauri CLI 2.11.5), and CI will pin them in its
-  workflow. No `.node-version` either: it only serves Node version managers.
+  instead (Node 22.18 or later, pnpm 12, the Tauri CLI 2.11.5), and the release workflow pins Node
+  24, pnpm 12 and just 1.43.0 in its own file. No `.node-version` either: it only serves Node
+  version managers.
 - **just** runs every command, from the root `justfile`. Each recipe runs a part's own tool in that
   part's folder: pnpm for `web/`, cargo for `desktop/`, `dotnet` for `engine/`. `just` on its own
   lists them. It is one small program on Windows, macOS and Linux, and the justfile needs version
@@ -327,11 +329,12 @@ The commands, run from the repository root:
 | `just engine-format` / `just engine-check` | `dotnet format`, with the whitespace rules for `engine/build.cs` / the same, checking only |
 | `just host-format` / `just host-check` / `just host-test` | `cargo fmt` / `cargo fmt --check` and `clippy` / `cargo test`, for the Tauri host |
 | `just worker-format` / `just worker-check` | The Worker's Prettier / its type check (`tsc`) and format check |
-| `just verify` | Every check and every test above: the website's and the Worker's, then the engine's and the host's. A branch that reaches the engine or the host passes it before its pull request, and one that changes only the website or the Worker passes `just verify-web`; each commit runs only the checks of what it changes. It stands in for CI until CI runs the same thing |
+| `just verify` | Every check and every test above: the website's and the Worker's, then the engine's and the host's. A branch that reaches the engine or the host passes it before its pull request, and one that changes only the website or the Worker passes `just verify-web`; each commit runs only the checks of what it changes. The release workflow runs it before every release (see Releases); for pull requests it stands in for CI |
 | `just verify-web` | The website's and the Worker's checks alone, for a machine without .NET or Rust |
 | `just check-links` | Checks that every maker's link in `web/static/specs.json` still answers. It needs the network, so `just verify` does not run it |
 | `just build-web` | The site, into `web/build/`: Tauri's `frontendDist`, and what wrangler deploys |
 | `just deploy-web` | `wrangler deploy`: the static assets in `web/build/` and the Worker, together |
+| `just version-web` | Sets the website's version in `web/package.json` to the next after it, or to the one given, and writes its release notes to `dist/` (see Releases) |
 | `just app` | The Tauri app against the dev server, through `cargo tauri dev` |
 | `just build-app` | The Tauri app for the OS it runs on, through `cargo tauri build`: the exe in `desktop/target/release/`, with the engine beside it, and the installer in `desktop/target/release/bundle/nsis/`. A build for another target, such as ARM64, goes under `desktop/target/<triple>/` instead |
 | `just release` | Gathers the installers, the MSIX bundle and `padbench-web-<version>.zip` into `dist/` for a GitHub release |
@@ -501,7 +504,7 @@ such as `web-v0.1.0-alpha.1` (see Milestones).
 
 | Artifact | Contents | Built by | Published |
 |---|---|---|---|
-| **Website** | The SvelteKit static build in `web/build/`, including generated `version.json`, `sitemap.xml`, `models.json` and `specs.json` (from SDL's lists, SDL_GameControllerDB, usb.ids and padbench's own records), the committed `link-preview.png` (see Search engines and link previews) and `_headers` (frame-ancestors, Permissions-Policy allowing gamepad and hid for self, Referrer-Policy, caching; see below). The security policy is a per-page `<meta>` from `kit.csp`, which the app's pages carry too; `tauri.conf.json` adds the app's own | `just build-web` | Cloudflare, by `just deploy-web`. Zipped as `padbench-web-<version>.zip` only as a release asset on GitHub |
+| **Website** | The SvelteKit static build in `web/build/`, including generated `version.json`, `sitemap.xml`, `models.json` and `specs.json` (from SDL's lists, SDL_GameControllerDB, usb.ids and padbench's own records), the committed `link-preview.png` (see Search engines and link previews) and `_headers` (frame-ancestors, Permissions-Policy allowing gamepad and hid for self, Referrer-Policy, caching; see below). The security policy is a per-page `<meta>` from `kit.csp`, which the app's pages carry too; `tauri.conf.json` adds the app's own | `just build-web` | Cloudflare, by the release workflow's `just deploy-web` (see Releases). Zipped as `padbench-web-<version>.zip` only as a release asset on GitHub |
 | **Windows app, x64 and ARM64** | The Tauri app with the engine bundled in: a per-user NSIS installer per architecture (not a portable build, which Tauri's updater cannot update); later an MSIX bundle carrying both architectures for the Microsoft Store, which signs it for free | `just build-app` on Windows; `just release` gathers everything into `dist/` | A download on padbench.com, linked from the website; later the Microsoft Store |
 
 **The security policy** is a `<meta>` in every prerendered page, from `kit.csp` in hash mode, so
@@ -526,6 +529,38 @@ ARM64 build tools, and GitHub has Windows ARM64 runners for CI. The thin slice b
 properly needs an ARM64 machine or a trusted tester with one; until then the ARM64 build is
 marked untested on real hardware.
 
+### Releases
+
+The website is released from GitHub Actions, by the "Release the website" workflow,
+`.github/workflows/release-web.yml`, started by hand from the Actions tab on `main`. It takes the
+version to release, or nothing for the next after `web/package.json`'s (0.1.0-alpha.6 to
+0.1.0-alpha.7, 0.1.0 to 0.1.1), and in order:
+
+1. **Runs every check of `just verify`:** `just verify-web` on Linux, and the engine's and the
+   host's on a Windows runner, the host's once `just build-web engine-build` has run.
+2. **Sets the version** through `just version-web`, which also writes the release notes,
+   `dist/padbench-web-<version>.md`: the subjects of the commits since the last `web-v` tag that
+   change `web/`, `worker/` or `shared/`, newest first, without the commits that set earlier
+   versions, and a link comparing the two tags. The subjects already say what changed, in plain
+   words, so they are the notes; `just version-web` run on a machine shows what a release would say.
+3. **Commits the version and tags it,** as the person who started the run, under their GitHub
+   no-reply address, as every commit is; the tag is `web-v<version>`, annotated "Website
+   <version>".
+4. **Deploys** with `just deploy-web`, whose check after the deploy finds nothing injected.
+5. **Pushes the commit and the tag** together, atomically, so neither lands when `main` has moved
+   on since the run started.
+6. **Publishes a GitHub release** on the tag, with the notes and `padbench-web-<version>.zip`,
+   marked a pre-release while the version has a pre-release part, as alphas and betas do.
+
+It deploys before it pushes, so a run that fails leaves no tag without its deploy, and the next run
+releases the same version. A version must be newer than every one tagged and no older than
+`web/package.json`'s, so one set in `web/package.json` by a pull request and not yet tagged is
+released as it is when it is asked for by name. One release runs at a time. The deploy's
+credentials are two secrets, `CLOUDFLARE_API_TOKEN`, a token from Cloudflare's "Edit Cloudflare
+Workers" template, and `CLOUDFLARE_ACCOUNT_ID`, in the repository's `padbench.com` environment,
+which can also ask for an approval before each deploy. The Windows app's releases join the same
+way with its download (milestone 12).
+
 ### Repository layout
 
 ```
@@ -534,6 +569,7 @@ padbench/
                         part's own tool in that part's folder; `just` lists them
   CLAUDE.md             the working rules Claude reads at the start of every session
   .claude/              Claude Code's settings, and the hook that sets up its cloud sessions
+  .github/workflows/    release-web.yml, the workflow that releases the website (see Releases)
   web/                  the UI: the website, and the page the Windows app shows (SvelteKit)
     package.json        the website's version, its dependencies, and its Prettier settings
     pnpm-lock.yaml      the exact version of every dependency
@@ -547,8 +583,9 @@ padbench/
                         record per curated pad (see Model matching and Spec sheets)
     project.inlang/     Paraglide's settings
     scripts/            Node .ts generators: the icons for just icons, models.json (and later
-                        specs.json) for just models, version.json for just gen, and the link
-                        preview for just link-preview
+                        specs.json) for just models, version.json for just gen, the link
+                        preview for just link-preview, and the version and release notes for
+                        just version-web
     src/
       routes/           pages: / (tester), /input-check, /privacy, /about, /help/... (Help);
                         and sitemap.xml, built from them
@@ -5063,6 +5100,8 @@ keeps up with every step, tested locally and not released.
 - [x] Alpha 6, `web-v0.1.0-alpha.6`: the tester so far on padbench.com, with device recognition,
       the measurements, the new screen and its landing, and what search engines and link previews
       read, so it can be tried with real pads before beta 1.
+- [x] Releases from GitHub Actions: the "Release the website" workflow, which checks, versions,
+      deploys, tags and publishes each release with its notes (see Releases).
 - [ ] **Done when** a checklist of Playwright tests covering everything sf6-input-check's tester
       does passes on every source, and beta 1 is deployed and tagged.
 

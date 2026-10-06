@@ -18,15 +18,17 @@ just runs everything from the root, and `just` on its own lists the recipes.
 - `just test` and `just test-e2e` run every unit and end-to-end test, and names narrow them, as
   `just test shooter` or `just test-e2e recordings`. `just test-e2e-all` adds WebKit and Firefox.
 - `just build-app` builds the Windows exe and its installer.
+- The website is released from GitHub, by the "Release the website" workflow in the Actions tab:
+  it runs every check, sets the version, deploys, tags and publishes the release notes.
 
 ## Checks
 
 Each commit runs the checks of what it changes, from the table below, and fixes what they find.
 Before its pull request opens, and before each later push to it, a branch passes `just verify-web`
-if it changes only the website, the Worker, their recipes, `.claude/`, `.gitignore` or the docs, and
-`just verify` otherwise, unless the commits since its last such run change only docs. A branch that
-reaches the engine or the host therefore waits for a machine with .NET and Rust. Run `just verify`
-whenever unsure what a change reaches.
+if it changes only the website, the Worker, their recipes, `.claude/`, `.github/`, `.gitignore` or
+the docs, and `just verify` otherwise, unless the commits since its last such run change only docs.
+A branch that reaches the engine or the host therefore waits for a machine with .NET and Rust. Run
+`just verify` whenever unsure what a change reaches.
 
 | What the commit changes | What it runs |
 |---|---|
@@ -41,6 +43,7 @@ whenever unsure what a change reaches.
 | The `justfile` | The checks of each part whose recipes it changes, as if that part had changed; `just verify` for its settings, or for `verify` itself |
 | `shared/`, `.editorconfig` or `.gitattributes` | `just verify` |
 | `.claude/` | Its hook, as a cloud session runs it: `CLAUDE_CODE_REMOTE=true .claude/hooks/session-start.sh` |
+| `.github/workflows/` | Nothing locally; the workflow's next run tries it |
 
 A commit that spans rows runs each row's checks; `just verify` covers them all.
 
@@ -64,8 +67,8 @@ most end-to-end tests, so a change to it runs them all.
   its own tools. Nothing JavaScript lives outside `web/` and `worker/`; the Tauri CLI is
   `cargo tauri`.
 - **A minimal root:** the justfile, the README, the licence, this file, the git, editor and Claude
-  Code settings, and `shared/` once it has real files. No root `package.json` or other tool config,
-  and no placeholder folders or files.
+  Code settings, GitHub's workflows in `.github/`, and `shared/` once it has real files. No root
+  `package.json` or other tool config, and no placeholder folders or files.
 - **Shared things have one home:** `shared/` when no project owns them, otherwise their owner. A
   just recipe writes each project's copy, which is committed. Test data in `shared/` is read in
   place.
