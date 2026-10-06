@@ -21,8 +21,9 @@ test('every page names its own address on padbench.com as the canonical one', as
     const html = await (await page.request.get(path)).text();
     expect(html).toContain(`<link rel="canonical" href="https://padbench.com${path}"`);
   }
-  // And on the page as it moves to another, with the preview tags (see head.test.ts).
+  // And on the running page as it moves to another, with the preview tags (see head.test.ts).
   await page.goto('/?from=a-link');
+  await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
   const canonical = page.locator('link[rel="canonical"]');
   const url = page.locator('meta[property="og:url"]');
   const title = page.locator('meta[property="og:title"]');

@@ -570,6 +570,7 @@ test.describe('on a touch phone', () => {
     // Firefox has no mobile emulation, so its pointer stays a mouse.
     test.skip(browserName === 'firefox', 'no mobile emulation');
     await page.goto('/');
+    await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
     const sections = page.getByRole('navigation', { name: 'Sections' });
     await sections.getByRole('button', { name: 'More' }).tap();
     const more = sections.locator('.menu');

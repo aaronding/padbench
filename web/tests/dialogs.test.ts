@@ -2,10 +2,13 @@ import { expect, test } from '@playwright/test';
 
 // The dialogs (docs/plan.md, Dialogs): About and Privacy at their own addresses, prerendered, and
 // opening over the tester; the others on shallow routes; and Back, Escape, the close button and
-// the backdrop all closing them.
+// the backdrop all closing them. A test opens one from the tester once the page has run, as the
+// status bar says: until then a link is the browser's to follow, loading the dialog's address
+// afresh, and a button does nothing.
 
 test('About opens over the tester at its own address, and Back closes it', async ({ page }) => {
   await page.goto('/');
+  await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
   await page.getByRole('contentinfo').getByRole('link', { name: 'About' }).click();
   const about = page.getByRole('dialog', { name: 'About PadBench' });
   await expect(about).toBeVisible();
@@ -30,6 +33,7 @@ test('the build serves its version at /version.json, the one About shows', async
 
 test('the close button goes back too, so Forward opens the dialog again', async ({ page }) => {
   await page.goto('/');
+  await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
   await page.getByRole('contentinfo').getByRole('link', { name: 'Private by default' }).click();
   const privacy = page.getByRole('dialog', { name: 'Privacy' });
   await expect(privacy).toContainText('Your data stays on this device');
@@ -85,6 +89,8 @@ test("in the app, Privacy says what the app keeps and how to erase it, and nothi
     };
   });
   await page.goto('/');
+  // In the app the engine reads the pads, and this one stays starting.
+  await expect(page.locator('footer.status')).toHaveAttribute('data-engine', 'starting');
   await page.getByRole('contentinfo').getByRole('link', { name: 'Private by default' }).click();
   const privacy = page.getByRole('dialog', { name: 'Privacy' });
   await expect(privacy).toContainText('only when you press Check for updates');
@@ -98,6 +104,7 @@ test('Feedback opens on a shallow route: the address stays, and Back closes it',
   page
 }) => {
   await page.goto('/');
+  await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
   const open = () =>
     page.getByRole('contentinfo').getByRole('button', { name: 'Feedback' }).click();
   await open();
@@ -122,6 +129,7 @@ test('Feedback fills in an email to send, shows the test details, and posts noth
     if (request.method() !== 'GET') posts.push(request.url());
   });
   await page.goto('/');
+  await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
   await page.getByRole('contentinfo').getByRole('button', { name: 'Feedback' }).click();
   const feedback = page.getByRole('dialog', { name: 'Send feedback' });
   await feedback.getByRole('textbox', { name: 'What happened' }).fill('Show the dead zone.');
@@ -169,6 +177,7 @@ test("on a phone, the tabs' More holds the mode and the language, and opens the 
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
+  await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
   await page.getByRole('button', { name: 'More' }).click();
   const more = page.locator('nav.phone-tabs');
   await expect(more.getByRole('group', { name: 'Mode' })).toBeVisible();
