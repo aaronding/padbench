@@ -39,6 +39,7 @@
   import {
     inApp,
     inHelpWindow,
+    menuOnTitleBar,
     openHelp,
     pressOnTitleBar,
     showTester,
@@ -175,10 +176,11 @@
      static/mode.js puts on <html> before the first paint, in the app, shows one or the other, so
      the page is laid out as where it is read from the start, never the website's way first. -->
 <div class="help">
-  <!-- In the app, the window's title bar: dragging it is the system's pointer gesture, the
-       system's shortcuts move the window from the keyboard, and Tab reaches the bar's buttons. -->
+  <!-- In the app, the window's title bar: dragging it and its menu on a right click are the
+       system's pointer gestures, the system's shortcuts move the window from the keyboard, and Tab
+       reaches the bar's buttons. -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <header class="top" onmousedown={press}>
+  <header class="top" onmousedown={press} oncontextmenu={menuOnTitleBar}>
     <div class="row">
       <Brand short link />
       <span class="divider" aria-hidden="true"></span>

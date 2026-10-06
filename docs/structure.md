@@ -213,7 +213,8 @@ desktop/
                             page when it navigates or its window closes, and closing Help's
                             window with the tester's
   src/window.rs             the two commands a page's title bar invokes: minimise, maximise
-                            or restore, close, drag, and whether the window is maximised
+                            or restore, close, drag, the window's menu, and whether the window
+                            is maximised
   src/help.rs               Help's window: which pages it may show, opening it or taking the
                             open one to a page (help_open), its mark on its pages, and the way
                             back to the tester's window (tester_show)
