@@ -3665,9 +3665,8 @@ Details:
 - **The accent marks only what is on or chosen:** the chosen tab, pressed controls, primary
   buttons, focus, traces, and the tile whose tab is open. Card borders stay neutral. The accent is
   not a setting.
-- **No brand imitation:** no console logos or trademarked styling, but in the DualSense's and the
-  DualShock 4's own drawings, which keep their pads' shapes and still carry no logos (see
-  Controller drawings).
+- **No logos or copied artwork,** in the drawings and the labels alike, as Controller drawings sets
+  out: real pads' shapes only in the six pads drawn as themselves.
 
 Starting set: **Default** and **High contrast**, which doubles as an accessibility feature.
 Default's dark mode is black and purple (`#baa4ff`). Its light mode is white and teal in two
@@ -3694,11 +3693,11 @@ Elite Series 2 (below).
 | **Pad, Xbox labels** | Xbox-style pads, and pads with no known model | A compact, broad body, LB and RB wrapping its top corners over LT and RT, and short, full grips; offset sticks, a cross d-pad on a round disc, a large guide button at the top with back and start below it and a small `misc1` bar under them; and on every pad, four face buttons, shoulders and analog triggers |
 | **Pad, Nintendo labels** | Switch Pro-style pads | A long, flat top under long L and R, ZL and ZR behind them, and long grips running nearly straight down; offset sticks, a cross d-pad, − and + at the top with capture below − and home below + |
 | **DualSense** | A pad recognised as a DualSense, or presenting as one by its ids, `054c:0ce6` | The real pad's shape, measured from it: the long grips, flaring out to their widest near their tips, with the wide, nearly flat edge between them; the seams where its shell's parts meet, from beside the light bar down to each grip's tip; L1 and R1 as humps above the top edge, with L2 and R2 behind them as the deeper triggers whose travel the trigger test sets; the large touchpad, narrowing towards the bottom, its top along the body's top edge, in a bezel that holds the light bar along each side and round the lower corners, and the five player lights on its lip; a d-pad of four separate buttons, the face buttons, Create and Options beside the touchpad's top corners with their icons, the speaker grille as a row of five holes over a row of four, the sticks, and a plain PS button between them with Mute as a slim bar under it |
-| **DualShock 4** | A pad recognised as a DualShock 4, or presenting as one by its ids, `054c:05c4` or `054c:09cc` | The real pad's shape, traced from a front photograph of it: the shell rising under L1 and R1, which stand only a little above it, with the shorter triggers behind them; the shorter grips, and the bottom edge bulging under each stick; the d-pad and the face buttons each in a round well, the face buttons' coloured symbols, the wide flat touchpad with the light bar's strip across its top, where the second model shows it, Share and Options upright beside the touchpad, the speaker grille under it, its holes in rows of five, four and three, the sticks, and a plain PS button level with them |
+| **DualShock 4** | A pad recognised as a DualShock 4, or presenting as one by its ids, `054c:05c4` or `054c:09cc` | The real pad's shape, traced from a front photograph of it: the shell rising under L1 and R1, which stand only a little above it, with the shorter triggers behind them; the shorter grips, and the bottom edge bulging under each stick; the d-pad and the face buttons each in a round well, the wide flat touchpad with the light bar's strip across its top, where the second model shows it, Share and Options upright beside the touchpad, the speaker grille under it, its holes in rows of five, four and three, the sticks, and a plain PS button level with them |
 | **Switch Pro Controller** | A pad recognised as a Switch Pro Controller, or presenting as one by its ids, `057e:2009` | The real pad's shape, traced from a front photograph of it: the wide body with the near-flat top edge, the grips flaring out as they reach down, and the nearly flat edge between them, turning sharply into each grip; L and R as humps above the top edge, with ZL and ZR behind them, which only click and so have no fill; the left stick high on the left and the d-pad, a plain cross, below it and inward; the face buttons high on the right and the right stick below them and inward; − and + near the top, Capture, a square, under −, and Home under + in its ring; the four player lights in a row on the bottom edge between the grips; in outlines, as the DualSense |
-| **Xbox One controller** | A pad recognised as an Xbox One controller, the first model or the One S, or presenting as one by its ids, `045e:02d1`, `045e:02dd` or `045e:02ea` over USB, or `045e:02fd` or `045e:0b20` over Bluetooth | The real pad's shape, traced from a front photograph of the One S: large LB and RB standing above the top edge and wrapping over its corners, with LT and RT behind them; the grips flaring out low down; the face's top edge dipping under the large guide button; the left stick high on the left and the d-pad, a cross in a round well, below it and inward; the face buttons high on the right, their letters in their colours, and the right stick below them and inward; View and Menu between; in outlines, as the DualSense |
-| **Xbox Wireless Controller** | A pad recognised as the Series X\|S's Xbox Wireless Controller, or presenting as one by its ids, `045e:0b12` or `045e:0b13` | The real pad's shape, traced from a front photograph of it: the One's layout under smaller bumpers, the face running flat up to the top edge with the guide button on it, Share under the guide button, and the d-pad a cross on a round plate; its letters in their colours; in outlines, as the DualSense |
-| **Xbox Elite Series 2** | A pad recognised as one, or presenting as one by its ids, `045e:0b00`, `045e:0b05` or `045e:0b22` | The real pad's shape, traced from a front photograph of it: an outline and bumpers close to the One's, the edges of its rubber grips down each grip's outer side and across its handle, the face dipping under the guide button, the d-pad a dish on its plate with sixteen marks round it, the three profile lights beside it, the profile button under the guide button, plain letters, and its four paddles, P1 to P4, as tabs below the grips; in outlines, as the DualSense |
+| **Xbox One controller** | A pad recognised as an Xbox One controller, the first model or the One S, or presenting as one by its ids, `045e:02d1`, `045e:02dd` or `045e:02ea` over USB, or `045e:02fd` or `045e:0b20` over Bluetooth | The real pad's shape, traced from a front photograph of the One S: large LB and RB standing above the top edge and wrapping over its corners, with LT and RT behind them; the grips flaring out low down; the face's top edge dipping under the large guide button; the left stick high on the left and the d-pad, a cross in a round well, below it and inward; the face buttons high on the right, and the right stick below them and inward; View and Menu between; in outlines, as the DualSense |
+| **Xbox Wireless Controller** | A pad recognised as the Series X\|S's Xbox Wireless Controller, or presenting as one by its ids, `045e:0b12` or `045e:0b13` | The real pad's shape, traced from a front photograph of it: the One's layout under smaller bumpers, the face running flat up to the top edge with the guide button on it, Share under the guide button, and the d-pad a cross on a round plate; in outlines, as the DualSense |
+| **Xbox Elite Series 2** | A pad recognised as one, or presenting as one by its ids, `045e:0b00`, `045e:0b05` or `045e:0b22` | The real pad's shape, traced from a front photograph of it: an outline and bumpers close to the One's, the edges of its rubber grips down each grip's outer side and across its handle, the face dipping under the guide button, the d-pad a dish on its plate with sixteen marks round it, the three profile lights beside it, the profile button under the guide button, and its four paddles, P1 to P4, as tabs below the grips; in outlines, as the DualSense |
 | **Pad, PlayStation labels** | PlayStation-style pads | A flat top, wide round the touchpad, short L1 and R1 on its corners with L2 and R2 behind them, and long grips reaching down and out; sticks side by side below, a d-pad of four separate buttons pointing inward, a touchpad narrowing towards the bottom with create and options standing beside it as slim bars leaning with its edges, their icons printed above them, guide between the sticks with mute as a slim bar at their lower edge |
 | **Fight pad** | Pads made for fighting games, such as HORI's Fighting Commander OCTA and Razer's Raion, in each label set | In the likeness of HORI's Fighting Commander OCTA: long, flat shoulder buttons along the top edge, a broad body and short grips, a large d-pad on an octagonal plate where a pad's left stick would be, one stick below it with no click, six face buttons in two rows with R1 and R2 among them, L1 and L2 on the right shoulder, the stick clicks on the left shoulder (L3 in front, R3 behind), and the direction in numpad notation. The PC one, for Xbox's labels and Nintendo's, is squarer, its d-pad and stick on one plate, the guide button at the top with the small buttons in a row under it; the PlayStation one is rounder, with the touchpad across the top, Create and Options beside it and the PS button under it |
 | **Arcade stick** | Sticks with a lever | A lever in a square gate, a short bar on each side that lights for the direction the stick reports, the direction in numpad notation on the ball, eight buttons, back, guide, start, both stick clicks |
@@ -3756,15 +3755,15 @@ Elite Series 2 (below).
   skin as the other drawings do, with no black parts. Only what the pads show of themselves has
   colours of its own: the light bar, drawn in the colour the light test set (see Light test) with
   a glow; a lit player light, white with its glow, ringed in the edge colour so it keeps 3:1
-  against the bezel in every skin and mode; the DualShock 4's coloured symbols; and the Xbox One's
-  and the Series' coloured letters, where the Elite's are plain. The lights are drawn unlit, in
+  against the bezel in every skin and mode. Their labels, the DualShock 4's symbols and the Xbox
+  pads' letters included, are in the one label colour every drawing has, so they look like
+  padbench rather than like the pads' own print. The lights are drawn unlit, in
   shades mixed from the shell's, while padbench has set none, since no Sony pad says what its
-  lights show, and as padbench left them once it has (see Light test). In their shapes, these
-  drawings are the exception to the style above and to its rule against imitation below. They are
-  still padbench's own SVG, never copied from another tester's artwork or from Sony's, Nintendo's
-  or Microsoft's, and they leave out their makers' logos and wordmarks: the PS button is drawn
-  plain, Share and Options carry no words, and Home and an Xbox pad's guide button carry the house
-  every drawing's guide button carries. A pressed control lights as on every drawing. While the
+  lights show, and as padbench left them once it has (see Light test). In their shapes and these
+  lights, these drawings are the exception to the style above. They keep the rule below, no logos
+  or copied artwork: they are padbench's own SVG, and the PS button is drawn plain, Share and
+  Options carry no words, and Home and an Xbox pad's guide button carry the house every drawing's
+  guide button carries. A pressed control lights as on every drawing. While the
   light test counts a DualSense's player lights, a lens over the touchpad's lower half shows the
   five at four times their size, lit as padbench set them, in a bezel of their own whose point
   marks the row under the touchpad, and it goes when the count ends (see Light test).
@@ -3834,19 +3833,23 @@ Elite Series 2 (below).
   shoulder. The stick clicks take the left shoulder, `left_stick` in front and `right_stick`
   behind. (Razer's Raion does this in its L3/R3 bumper mode; in its other mode it repeats R1 and
   R2 on the right shoulder, which the drawing shows on the face.)
-- **No brand imitation,** but in the drawings of the pads drawn as themselves (above):
-  labels in one neutral colour, not coloured face buttons; the guide button carries a house, or
-  PlayStation's "PS" in plain rounded letters, never a console logo. The other function
-  buttons carry icons in the same spirit: Create three rays fanning up, Options three lines, Mute a
-  microphone struck through, Share an arrow pointing up. PlayStation's symbols and the small
-  function buttons' icons are drawn as shapes, so they look the same in every system font. So are
-  they wherever a label is shown as text, in the details and on the tiles: ✕ ○ □ △, the d-pad's
-  arrows, Nintendo's − and +, the function buttons' icons (Create, Options, Mute, PS), Share's
-  arrow wherever a pad prints Share (a DualShock 4's too, where the DualSense has Create), and the
-  touchpad, which has nothing printed on it, as its outline, narrowing towards the bottom: each as
-  the shape alone, with the text kept for screen readers, so the labels line up as squares.
-  Letters (A, L1, ZL) stay text, and so does another word the set's icon does not stand for, such
-  as a DualShock 3's Select and Start.
+- **No logos or copied artwork.** Every drawing and every label is padbench's own SVG, never traced
+  from Sony's, Nintendo's or Microsoft's artwork or from another tester's, and none carries a
+  maker's logo or wordmark. Only the six pads drawn as themselves (above) keep their real shapes;
+  every other drawing stands for the many pads that carry a family's labels in a body of their own,
+  so it keeps padbench's own outline. Every drawing's labels are in one neutral colour, never the
+  coloured symbols or letters some pads print. The guide button carries a house, or PlayStation's
+  "PS" in plain rounded letters, never a console logo. The other function buttons carry icons in the
+  same spirit: Create three rays fanning up, Options three lines, Mute a microphone struck through,
+  Share an arrow pointing up. PlayStation's symbols and the small function buttons' icons are drawn
+  as shapes, so they look the same in every system font. So are they wherever a label is shown as
+  text, in the details and on the tiles: ✕ ○ □ △, the d-pad's arrows, Nintendo's − and +, the
+  function buttons' icons (Create, Options, Mute, PS), Share's arrow wherever a pad prints Share (a
+  DualShock 4's too, where the DualSense has Create), and the touchpad, which has nothing printed on
+  it, as its outline, narrowing towards the bottom: each as the shape alone, with the text kept for
+  screen readers, so the labels line up as squares. Letters (A, L1, ZL) stay text, and so does
+  another word the set's icon does not stand for, such as a DualShock 3's Select and Start. Every
+  label shown as text is in the text colour.
 - **Built once, changed through the DOM.** Inline SVG in Svelte components in
   `web/src/lib/ui/pad/`. Every control is an element with `data-control="south"` (and so on);
   live input sets the class `pressed` on it, `--x` and `--y` (−1 to 1) on the element with
