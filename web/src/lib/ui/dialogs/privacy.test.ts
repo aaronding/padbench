@@ -15,7 +15,6 @@ const LISTED: Record<string, string> = {
   'padbench.notices': 'privacy_kept_notices',
   'padbench.keyboard': 'privacy_kept_keyboard',
   'padbench.details': 'privacy_kept_details',
-  'padbench.motions': 'privacy_kept_motions',
   'padbench.shooter': 'privacy_kept_shooter',
   'padbench.racing': 'privacy_kept_racing',
   'padbench.sources': 'privacy_kept_sources'
@@ -23,7 +22,7 @@ const LISTED: Record<string, string> = {
 
 /** Keys an older version kept, which the page now only removes, so /privacy has nothing to say of
  * them. */
-const REMOVED = ['padbench.view'];
+const REMOVED = ['padbench.view', 'padbench.motions'];
 
 describe('the items /privacy lists', () => {
   it('are every key the page keeps', () => {

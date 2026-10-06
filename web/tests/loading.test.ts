@@ -137,18 +137,18 @@ test('each game loads only as its dialog first opens @games', async ({ page }) =
   await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
   await page.evaluate(() => (window as unknown as { plugIn: () => void }).plugIn());
   await expect(page.locator('#stage [data-empty-pad]')).toHaveCount(0);
-  expect(asked('MotionTestDialog')).toBe(false);
+  expect(asked('FightingTestDialog')).toBe(false);
   expect(asked('DodgeTestDialog')).toBe(false);
   expect(asked('ShooterTestDialog')).toBe(false);
   expect(asked('RacingTestDialog')).toBe(false);
 
   await page.getByRole('button', { name: 'Tests', exact: true }).click();
-  await page.getByRole('button', { name: 'Fighting-game motions' }).click();
-  await expect(page.getByRole('dialog', { name: 'Motion test' })).toBeVisible();
-  expect(asked('MotionTestDialog')).toBe(true);
+  await page.getByRole('button', { name: /^Fighting game/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Fighting-game test' })).toBeVisible();
+  expect(asked('FightingTestDialog')).toBe(true);
   expect(asked('DodgeTestDialog')).toBe(false);
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog', { name: 'Motion test' })).toBeHidden();
+  await expect(page.getByRole('dialog', { name: 'Fighting-game test' })).toBeHidden();
 
   await page.getByRole('button', { name: 'Tests', exact: true }).click();
   await page.getByRole('button', { name: "Shoot 'em up: dodging bullets" }).click();

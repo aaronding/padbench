@@ -1,7 +1,7 @@
 <!--
   Tests, in the pad tools (docs/plan.md, Pad tools): a button that opens the tests the chosen pad
-  can take, each in a dialog of its own about that pad: Fighting-game motions
-  (MotionTestDialog.svelte), for a pad with a d-pad or a left stick, Shoot 'em up
+  can take, each in a dialog of its own about that pad: Fighting game
+  (FightingTestDialog.svelte), for a pad with a d-pad or a left stick, Shoot 'em up
   (DodgeTestDialog.svelte), for one with a d-pad or a stick, First-person shooter
   (ShooterTestDialog.svelte), for one with both sticks, and Racing (RacingTestDialog.svelte), for
   one with a left stick, and triggers or shoulders. On a narrow stage the button keeps only its
@@ -10,7 +10,7 @@
 <script lang="ts">
   import type { DeviceInfo } from '$lib/input/contract';
   import { takesDodgeTest } from '$lib/input/dodge-test.svelte';
-  import { takesMotionTest } from '$lib/input/motion-test.svelte';
+  import { takesFightingTest } from '$lib/input/fighting-test.svelte';
   import { takesRacingTest } from '$lib/input/racing-test.svelte';
   import { takesShooterTest } from '$lib/input/shooter-test.svelte';
   import { m } from '$lib/paraglide/messages.js';
@@ -21,7 +21,7 @@
   let { info }: { info: DeviceInfo } = $props();
 
   function test(
-    name: 'motion-test' | 'dodge-test' | 'shooter-test' | 'racing-test',
+    name: 'fighting-test' | 'dodge-test' | 'shooter-test' | 'racing-test',
     done: () => void
   ): void {
     done();
@@ -34,10 +34,10 @@
     <Icon name="tests" /><span class="label">{m.toolbar_tests()}</span>
   {/snippet}
   {#snippet items(done)}
-    {#if takesMotionTest(info)}
+    {#if takesFightingTest(info)}
       <li>
-        <button type="button" aria-haspopup="dialog" onclick={() => test('motion-test', done)}>
-          {m.tests_motions()}
+        <button type="button" aria-haspopup="dialog" onclick={() => test('fighting-test', done)}>
+          {m.tests_fighting()}
         </button>
       </li>
     {/if}

@@ -202,7 +202,7 @@ test('the racing test draws its circuit, steers by the pad turned like a wheel, 
   const hud = dialog.locator('[data-hud]');
   const reading = (name: string) => dialog.locator(`[data-reading="${name}"] .value`);
   await expect(view).toBeVisible();
-  await expect(dialog.locator('[data-no-webgl]')).toHaveCount(0);
+  await expect(dialog.locator('[data-unable]')).toHaveCount(0);
   await expect(dialog.locator('[data-message]')).toHaveText(
     'Turn the controller to steer, and pull R2 to drive'
   );

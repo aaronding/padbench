@@ -1,7 +1,7 @@
 import { inflateSync } from 'node:zlib';
 import type { Locator } from '@playwright/test';
 
-// What the 3D games' browser tests read of a view as it is drawn: its pixels, from a screenshot,
+// What the games' browser tests read of a view as it is drawn: its pixels, from a screenshot,
 // how many colours it holds, how much of it changed, and the colour of a row of it.
 
 /** An image's pixels, four bytes each, from a PNG of 8-bit RGB or RGBA, as screenshots are. */

@@ -159,7 +159,7 @@
   {#if pad}
     <p class="note" data-reading={pad.info.source}>
       {readsKeys(pad.info)
-        ? m.motion_test_reading_keyboard()
+        ? m.dodge_reading_keyboard()
         : m.dodge_reading({ name: padName, source: SOURCE_NAMES[pad.info.source]() })}
     </p>
     {#if readsKeys(pad.info)}

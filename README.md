@@ -24,7 +24,9 @@ tiles that count the controls seen and any bounce; and a details panel for what 
 buttons, its timing, sticks and motion. On a phone, tabs along the bottom take the panel's place.
 It recognises controllers by their ids and names, measures where each stick rests and so its drift,
 each button's shortest press and what a board does with opposite directions, and vibrates a pad
-where it can. It names the fighting-game commands you perform beside an input history, so a d-pad that drops a diagonal shows it, and turns a 3D pad as a DualSense is turned. On the
+where it can. It plays the fighting-game commands you perform as a fighter's moves on a training
+dummy, beside an input history, so a d-pad that drops a diagonal shows it, and turns a 3D pad as a
+DualSense is turned. On the
 website it reads controllers through the browser's Gamepad API, and a keyboard as a controller, for
 leverless boards in keyboard mode. In Chrome and Edge, each pad can also be read through WebHID once
 you approve it, report by report: its true report rate and its raw reports, with the DualSense

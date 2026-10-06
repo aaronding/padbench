@@ -34,9 +34,9 @@
     /** Which dialog this is, for the page's tests. */
     name: string;
     wide?: boolean;
-    /** Wider still, for two columns side by side, as the motion test's. */
+    /** Wider still, for two columns side by side, as the shoot 'em up test's. */
     wider?: boolean;
-    /** The widest and tallest, for a 3D game's view drawn large beside its readings. */
+    /** The widest and tallest, for a game's view drawn large beside its readings. */
     widest?: boolean;
     children: Snippet;
     /** Its buttons, given its way out, which plays before `onclose` is asked. */

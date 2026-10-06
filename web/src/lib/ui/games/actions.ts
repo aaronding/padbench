@@ -1,5 +1,5 @@
-// The map from a pad's controls to a 3D game's actions (docs/plan.md, The first-person shooter
-// test): each action is bound to the first of its controls the pad has, a button or a trigger, and
+// The map from a pad's controls to a game's actions (docs/plan.md, The first-person shooter test):
+// each action is bound to the first of its controls the pad has, a button or a trigger, and
 // read once a step from what the controllers store keeps of every pad: whether each is held, and
 // its presses, so a press let go within one frame still counts. The sticks and the triggers'
 // pulls are read the same way. Nothing here runs per row, and reading allocates nothing.

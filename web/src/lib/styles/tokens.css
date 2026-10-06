@@ -127,10 +127,11 @@
     );
     --window-close: var(--windows-close);
     --on-window-close: var(--white);
-    /* What the 3D games draw over their views, whose worlds keep their own colours in either
-       mode: white, outlined in black to read on any of them; the edge reddened when the player is
-       hit; a hit's mark, gold for a head and red for the shot that downed a bot; and a car's
-       throttle in green, its brake in red, and its steering wheel's top marked in gold. */
+    /* What the games draw over their views, whose worlds keep their own colours in either mode:
+       white, outlined in black to read on any of them; the edge reddened when the player is hit;
+       a hit's mark, gold for a head and red for the shot that downed a bot; a car's throttle in
+       green, its brake in red, and its steering wheel's top marked in gold; and the training
+       dummy's health in gold, red once it runs low. */
     --view-ink: var(--white);
     --view-shade: color-mix(in oklab, var(--black), transparent 45%);
     --view-hurt: color-mix(in oklab, var(--dark-bad), transparent 40%);
@@ -139,6 +140,7 @@
     --view-throttle: var(--dark-good);
     --view-brake: var(--dark-bad);
     --view-mark: var(--dark-warn);
+    --view-health: var(--dark-warn);
   }
   :root {
     color-scheme: light dark;
