@@ -147,7 +147,7 @@ impl Windows for AppWindows<'_> {
             .initialization_script(MARK)
             .on_navigation(move |to| stays_in_help(to, &first))
             .build()
-            .map(drop)
+            .map(|help| crate::window::no_browser_shortcuts(&help))
             .map_err(|e| e.to_string())
     }
 }

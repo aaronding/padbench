@@ -110,6 +110,9 @@ pub fn run() {
                 )?;
             }
             app.manage::<Host>(engine::start());
+            if let Some(tester) = app.get_webview_window(MAIN) {
+                window::no_browser_shortcuts(&tester);
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

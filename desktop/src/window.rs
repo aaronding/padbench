@@ -2,10 +2,11 @@
 //! system one (`decorations` is off): the page's minimise, maximise and close buttons, dragging
 //! the window by the bar's empty space, and the window's menu, which a right click there opens,
 //! reach the window the page is in through these two commands, which both windows' capabilities
-//! allow, the tester's and Help's.
+//! allow, the tester's and Help's. And, as the app is no browser, its windows' browser shortcuts
+//! are off once it is released.
 
 use serde::Deserialize;
-use tauri::Window;
+use tauri::{WebviewWindow, Window};
 
 /// What the page's title bar may ask of its window. The set is closed, so a page can do nothing
 /// else to it: not resize it or move it by an amount. Nor can a page open a window: only the
@@ -51,6 +52,43 @@ pub fn window_control(window: Window, action: WindowAction) -> Result<(), String
 #[tauri::command]
 pub fn window_maximized(window: Window) -> Result<bool, String> {
     window.is_maximized().map_err(|e| e.to_string())
+}
+
+/// Turns off the web view's browser shortcuts in a window of the released app: reload (Ctrl+R
+/// and F5), print, find, the back and forward keys and the like. The app is not a browser, and in
+/// the tester a reload would throw away everything measured. A development build keeps them, so
+/// a page can be reloaded while it is worked on; text editing keys and Alt+F4 stay either way.
+pub fn no_browser_shortcuts(window: &WebviewWindow) {
+    if cfg!(debug_assertions) {
+        return;
+    }
+    #[cfg(windows)]
+    if let Err(e) = window.with_webview(|webview| {
+        if let Err(e) = browser_shortcuts_off(&webview.controller()) {
+            log::warn!("could not turn the browser shortcuts off: {e}");
+        }
+    }) {
+        log::warn!("could not reach the web view to turn its shortcuts off: {e}");
+    }
+}
+
+/// WebView2's own setting, which Tauri leaves out.
+#[cfg(windows)]
+fn browser_shortcuts_off(
+    controller: &webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Controller,
+) -> windows_core::Result<()> {
+    use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Settings3;
+    use windows_core::Interface;
+
+    // SAFETY: the controller is the window's live one, on the thread that owns it, where
+    // with_webview runs this.
+    unsafe {
+        let settings = controller
+            .CoreWebView2()?
+            .Settings()?
+            .cast::<ICoreWebView2Settings3>()?;
+        settings.SetAreBrowserAcceleratorKeysEnabled(false)
+    }
 }
 
 #[cfg(windows)]

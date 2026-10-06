@@ -214,7 +214,7 @@ desktop/
                             window with the tester's
   src/window.rs             the two commands a page's title bar invokes: minimise, maximise
                             or restore, close, drag, the window's menu, and whether the window
-                            is maximised
+                            is maximised; and the browser shortcuts, off in a released app
   src/help.rs               Help's window: which pages it may show, opening it or taking the
                             open one to a page (help_open), its mark on its pages, and the way
                             back to the tester's window (tester_show)
