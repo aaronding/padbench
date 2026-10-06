@@ -306,13 +306,21 @@ describe('modelName', () => {
 });
 
 describe('vendorOf', () => {
-  it('gives the vendor id all its own ids share, leaving out those it copies', () => {
-    const ids = (...entries: Identity[]) => ({ ids: entries });
-    expect(vendorOf(ids({ id: '054c:0ce6', bus: 'usb' }, { id: '054c:0ce6' }))).toBe(0x054c);
-    expect(vendorOf(ids({ id: '045e:0b12' }, { id: '045e:02ff', copied: true }))).toBe(0x045e);
-    expect(vendorOf(ids({ id: '10c4:82c0' }, { id: '0f0d:0092' }))).toBeUndefined();
-    expect(vendorOf(ids({ id: '054c:09cc', copied: true }))).toBeUndefined();
-    expect(vendorOf({})).toBeUndefined();
+  const ids = (...entries: Identity[]) => ({ ids: entries });
+
+  it('gives the vendor id all of a model’s own ids share, leaving out those it copies', () => {
+    expect(vendorOf([ids({ id: '054c:0ce6', bus: 'usb' }, { id: '054c:0ce6' })])).toBe(0x054c);
+    expect(vendorOf([ids({ id: '045e:0b12' }, { id: '045e:02ff', copied: true })])).toBe(0x045e);
+    expect(vendorOf([ids({ id: '10c4:82c0' }, { id: '0f0d:0092' })])).toBeUndefined();
+    expect(vendorOf([ids({ id: '054c:09cc', copied: true })])).toBeUndefined();
+    expect(vendorOf([{}])).toBeUndefined();
+  });
+
+  it('gives the one several models share, and none for models of two makers, or none', () => {
+    const xbox = [ids({ id: '045e:0b12' }), ids({ id: '045e:0b22' }), ids({ id: '045e:02ea' })];
+    expect(vendorOf(xbox)).toBe(0x045e);
+    expect(vendorOf([...xbox, ids({ id: '054c:0ce6' })])).toBeUndefined();
+    expect(vendorOf([])).toBeUndefined();
   });
 });
 
