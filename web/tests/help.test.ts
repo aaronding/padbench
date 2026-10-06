@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { WHERE_PADS_SHOW } from '../src/lib/help/entries';
+import { NOT_DETECTED, WHERE_TOOLS_WORK } from '../src/lib/help/entries';
 import { HELP, helpPages } from './help-words';
 
 // Help (docs/plan.md, Help center), against the built site: its home leads to the questions and
@@ -7,8 +7,8 @@ import { HELP, helpPages } from './help-words';
 // part opens there; the navigation marks the page shown; the page comes before the navigation in
 // the document, and no article is wider than a phone; the ways back to the tester, the logo and
 // Open the tester; and search engines are free to list every page. The tester's links into Help
-// open it in a new tab: Help in the status bar and More, and the landing's, under why a controller
-// may not show; the Controller tab's, under what it lists, screen.test.ts checks. The tests find
+// open it in a new tab: Help in the status bar and More, and the landing's, for a controller that
+// doesn't show; the Controller tab's, under what it lists, screen.test.ts checks. The tests find
 // the articles from Help's navigation and its words from its messages, so whatever its articles
 // say, and however they are arranged, the tests hold.
 
@@ -407,30 +407,25 @@ test("the tester's status bar, and More on a phone, open Help in a new tab", asy
   await expect(page).toHaveURL(/\/$/);
 });
 
-test("the landing says why a controller may not show, then leads to Help's table of it", async ({
+test("the landing leads a controller that doesn't show to Help's article on it", async ({
   page,
   context
 }) => {
   await page.goto('/');
-  const missing = page.locator('#stage [data-landing] [data-missing]');
-  await expect(missing.getByRole('listitem')).toHaveCount(0);
-  await missing.getByText("Don't see your controller?").click();
-  expect(await missing.getByRole('listitem').count()).toBeGreaterThan(0);
-  // A Bluetooth pad the Gamepad API leaves out is read through WebHID, added with +.
-  await expect(missing).toContainText('WebHID');
-  const more = missing.getByRole('link');
-  await expect(more).toHaveAttribute('target', '_blank');
-  const [help] = await Promise.all([context.waitForEvent('page'), more.click()]);
-  const [path, anchor] = WHERE_PADS_SHOW.split('#');
-  await expect(help).toHaveURL(new RegExp(`${WHERE_PADS_SHOW}$`));
-  await expect(help).toHaveTitle(helpPages()[path].title);
-  await expect(help.locator(`main h3[id="${anchor}"]`)).toBeInViewport();
+  const missing = page
+    .locator('#stage [data-landing]')
+    .getByRole('link', { name: "Don't see your controller?" });
+  await expect(missing).toHaveAttribute('target', '_blank');
+  const [help] = await Promise.all([context.waitForEvent('page'), missing.click()]);
+  await expect(help).toHaveURL(new RegExp(`${NOT_DETECTED}$`));
+  await expect(help).toHaveTitle(helpPages()[NOT_DETECTED].title);
+  await expect(page).toHaveURL(/\/$/);
 });
 
 test("What works where marks the reader's own system and browser, and in the app none", async ({
   page
 }) => {
-  const [path] = WHERE_PADS_SHOW.split('#');
+  const [path] = WHERE_TOOLS_WORK.split('#');
   const yours = HELP.help_compatibility_yours;
 
   /** What each table marks Yours, read on a phone's screen in a browser saying it is `agent`: a

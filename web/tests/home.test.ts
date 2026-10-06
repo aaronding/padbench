@@ -8,10 +8,12 @@ test('the home page says what padbench is, and asks for a controller', async ({ 
   await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
   await expect(
     page.getByRole('heading', {
-      name: 'A gamepad tester that measures, not just lights up buttons'
+      name: 'Test and measure everything in your browser'
     })
   ).toBeVisible();
-  await expect(page.getByText('Waiting for a controller')).toBeVisible();
+  await expect(
+    page.getByText('Connect a controller by USB or Bluetooth, then press any button.')
+  ).toBeVisible();
 });
 
 test('every page names its own address on padbench.com as the canonical one', async ({ page }) => {

@@ -1073,16 +1073,13 @@ test('with no controller, the website says what padbench is over an empty pad', 
   await page.goto('/');
   const empty = page.locator('[data-empty-pad]');
   await expect(empty).toBeVisible();
-  // What padbench is, the steps that bring a pad, and that the page waits for one.
+  // What padbench is, and how to bring a pad onto the screen.
   const landing = page.locator('#stage [data-landing]');
   await expect(
-    landing.getByRole('heading', {
-      name: 'A gamepad tester that measures, not just lights up buttons'
-    })
+    landing.getByRole('heading', { name: 'Test and measure everything in your browser' })
   ).toBeVisible();
-  await expect(landing.getByRole('listitem')).toHaveCount(3);
-  await expect(landing.getByRole('listitem').first()).toContainText('Connect');
-  await expect(landing).toContainText('Waiting for a controller');
+  await expect(landing).toContainText('on PlayStation, Xbox and Nintendo controllers');
+  await expect(landing).toContainText('Connect a controller by USB or Bluetooth');
   expect((await empty.boundingBox())!.width).toBeGreaterThan(200);
   // It is above the outline, and the tiles wait under it, each saying what it will show.
   const prompt = (await page.locator('#stage .prompt').boundingBox())!;

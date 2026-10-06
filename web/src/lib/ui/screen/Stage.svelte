@@ -889,14 +889,9 @@
       text-wrap: balance;
     }
 
-    /* The website's landing is wider, so its heading keeps to two lines. */
+    /* The website's landing is wider, so its heading keeps to one line where the stage allows. */
     .landing .prompt {
       max-inline-size: 50rem;
-    }
-
-    /* Why a controller may not show, once opened, takes the outline's room. */
-    .landing:has(:global([data-missing][open])) .ghost-box {
-      display: none;
     }
 
     /* Where the stage keeps to one screen and the landing is taller still, it scrolls rather than
