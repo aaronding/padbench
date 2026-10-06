@@ -105,45 +105,6 @@
       --player-off: color-mix(in oklab, var(--body), var(--edge) 55%);
     }
 
-    /* The DualShock 4's face buttons carry their symbols in their colours, and the Xbox One's and
-       the Series' their letters in theirs, each deep enough in light mode to read on its
-       button. */
-    .pad-drawing[data-skin='dualshock-4'] :global([data-control='north']) {
-      --label: var(--ps-triangle);
-    }
-
-    .pad-drawing[data-skin='dualshock-4'] :global([data-control='east']) {
-      --label: var(--ps-circle);
-    }
-
-    .pad-drawing[data-skin='dualshock-4'] :global([data-control='south']) {
-      --label: var(--ps-cross);
-    }
-
-    .pad-drawing[data-skin='dualshock-4'] :global([data-control='west']) {
-      --label: var(--ps-square);
-    }
-
-    .pad-drawing:is([data-skin='xbox-one'], [data-skin='xbox-series'])
-      :global([data-control='south']) {
-      --label: var(--xbox-a);
-    }
-
-    .pad-drawing:is([data-skin='xbox-one'], [data-skin='xbox-series'])
-      :global([data-control='east']) {
-      --label: var(--xbox-b);
-    }
-
-    .pad-drawing:is([data-skin='xbox-one'], [data-skin='xbox-series'])
-      :global([data-control='west']) {
-      --label: var(--xbox-x);
-    }
-
-    .pad-drawing:is([data-skin='xbox-one'], [data-skin='xbox-series'])
-      :global([data-control='north']) {
-      --label: var(--xbox-y);
-    }
-
     .pad-drawing :global(.body) {
       fill: var(--body);
       stroke: var(--edge);
