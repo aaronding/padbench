@@ -2955,8 +2955,11 @@ leave it, the icons alone, each named in its tooltip and for screen readers:
   pad's state changes are not reports.
 - **Sticks:** for each stick, how far its reach along the edge is from round, how far it
   reached, its rest and its drift, marked High past 10% once two releases agree (see The stage);
-  then each axis live, with ticks at the lowest and highest it reached, and the triggers that do
-  not only click, since one that clicks is a button here too.
+  then each axis live, with ticks at the lowest and highest it reached. The triggers that do not
+  only click are there for screen readers alone, each one's pull and the lowest and highest it
+  reached in words, since the meters beside them on the stage show those and are hidden from
+  screen readers; the meters' press and release points are explained in Help (see Help center). A
+  trigger that clicks is a button, in the Controller tab.
 - **Motion:** the motion view, which shows what the sensors read rather than only the tilt they
   imply. The larger 3D pad, turned as the controller is, carries the accelerometer as an arrow
   from its centre, its direction and its length in g: a pad at rest points it straight down at

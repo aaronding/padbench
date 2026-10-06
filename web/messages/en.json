@@ -272,7 +272,6 @@
   "stick_y": "Y",
   "axes_other": "Other axes",
   "axis_value": "{percent} ({raw})",
-  "trigger_thresholds": "Under each trigger, the solid mark is where it counts as pressed ({press} of its travel), and the dotted one where it counts as released again ({release}).",
   "label_view": "View",
   "label_menu": "Menu",
   "label_guide": "Xbox",

@@ -2,8 +2,8 @@
   The Sticks tab (docs/plan.md, Details panel): for each stick, how round its reach is along the
   edge, how far it reached, where it rested after its latest release and how much it wandered
   there, and its drift, how far from centre it reads once let go, marked High in words past 10%
-  once two releases agree on it; then every axis live, with the lowest and highest it reached, and
-  the triggers that do not only click. Reach past full travel on the diagonals is normal for a
+  once two releases agree on it; then every axis live, with the lowest and highest it reached, the
+  triggers that do not only click in words for screen readers alone. Reach past full travel on the diagonals is normal for a
   squarish gate, and is noted, never graded; nothing is graded good.
 -->
 <script lang="ts">
