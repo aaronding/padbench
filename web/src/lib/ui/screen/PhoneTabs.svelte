@@ -2,8 +2,9 @@
   The phone layout's tabs, along the bottom (docs/plan.md, Layout): the Overview, which is the
   drawing, its stick circles and the tiles, then each of the details panel's tabs, which All
   leaves out, since it shows no details; and More, since a phone has no bottom bar, with the mode,
-  the language, Open recording, Help, Feedback, About and Privacy. Help opens Help's pages as in
-  the status bar: in a new tab on the website, and in the window in the app.
+  the language, Open recording while the debugging details are shown, Help, Feedback, About and
+  Privacy. Help opens Help's pages as in the status bar: in a new tab on the website, and in the
+  window in the app.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
@@ -90,11 +91,13 @@
           </div>
         </li>
       {/if}
-      <li>
-        <button type="button" class:finger={touch.current} onclick={() => (done(), file.click())}
-          >{m.open_recording()}</button
-        >
-      </li>
+      {#if controllers.details}
+        <li>
+          <button type="button" class:finger={touch.current} onclick={() => (done(), file.click())}
+            >{m.open_recording()}</button
+          >
+        </li>
+      {/if}
       <li>
         <button
           type="button"

@@ -17,6 +17,7 @@ import {
   type InputSource,
   type Micros
 } from './contract';
+import type { ControlMap } from './control-map';
 import { fromHex } from './hex';
 import { LineParser } from './lines';
 import {
@@ -58,6 +59,12 @@ export class RecordedSource implements InputSource {
 
   /** The recording open, or the file refused, which the stage's notice says. */
   playback: Playback | undefined = $state.raw();
+  /** The details of the pad the open recording holds, where it was saved with them, which its
+   * Controller tab shows. */
+  details: string | undefined = $state.raw();
+  /** The map that named the pad's numbered controls where it was recorded, which names them as it
+   * plays back. */
+  map: ControlMap | undefined = $state.raw();
 
   readonly #now: () => number;
   #sink: InputSink | undefined;
@@ -124,6 +131,8 @@ export class RecordedSource implements InputSource {
     );
     this.#shift = this.#pageNow() - header.t;
     this.#latest = 0;
+    this.details = header.details;
+    this.map = header.map;
     this.playback = { name, state: 'playing' };
     this.#play();
   }
@@ -138,6 +147,8 @@ export class RecordedSource implements InputSource {
     const t = this.#pageNow();
     for (const { id } of this.#devices.values()) this.#sink?.disconnected(id, t);
     this.#devices.clear();
+    this.details = undefined;
+    this.map = undefined;
     this.playback = undefined;
   }
 

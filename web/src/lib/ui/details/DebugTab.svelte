@@ -2,7 +2,8 @@
   The Debug tab (docs/plan.md, Hidden things), once A B X Y Y B A has shown it: what the source
   reported, verbatim, and what it measures, with Copy details, so a tester can paste it into a
   report; Record, which records the pad as its source reads it, to a file on this device
-  (docs/plan.md, Recordings), unless it plays from a recording already; the pad's touchpad, motion
+  (docs/plan.md, Recordings), unless it plays from a recording already, and Open recording, which
+  plays one back; the pad's touchpad, motion
   and battery as read; the raw buttons and axes live; for an engine pad, what thinning keeps, with
   the box that turns it off, unless it plays from a recording, whose stream is as it was recorded;
   and for a pad read through both the Gamepad API and WebHID, Compare.
@@ -11,17 +12,17 @@
   import type { Controller } from '$lib/input/controllers.svelte';
   import { getControllers } from '$lib/input/controllers.svelte';
   import { getEngine } from '$lib/input/engine';
+  import { getRecorded } from '$lib/input/recorded.svelte';
   import { getRecorder } from '$lib/input/recorder.svelte';
   import type { LabelSet } from '$lib/model/controls';
   import { m } from '$lib/paraglide/messages.js';
-  import { testDetails } from '../dialogs/test-details';
+  import { measuresOf } from '../dialogs/test-details';
   import ExtrasReadout from '../ExtrasReadout.svelte';
-  import { nameOf } from '../names';
   import { getPadWrites } from '../pad-writes.svelte';
-  import { saveRecording } from '../recording';
+  import { playChosen, RECORDING_TYPES, saveRecording } from '../recording';
   import { getScreen } from '../screen/screen-state.svelte';
-  import { inApp } from '../screen/window';
   import CompareReadings from './CompareReadings.svelte';
+  import { detailsText, toClipboard } from './copy-details';
   import RawLive from './RawLive.svelte';
 
   let { controller, labels }: { controller: Controller; labels: LabelSet } = $props();
@@ -31,7 +32,9 @@
   const screen = getScreen();
   const writes = getPadWrites();
   const recorder = getRecorder();
+  const recorded = getRecorded();
   const id = $props.id();
+  let file: HTMLInputElement;
   const info = $derived(controller.info);
   /** Whether this pad is being recorded now, and whether its recording stopped by itself and
    * waits to be saved or discarded in the stage's notice. */
@@ -57,40 +60,11 @@
   }
   const twin = $derived(controllers.twinOf(controller));
 
-  const measures = $derived.by(() => {
-    const { buttonChanges, reportRate } = info.capabilities;
-    const changes =
-      buttonChanges.kind === 'complete'
-        ? m.debug_changes_complete()
-        : m.debug_changes_sampled({ ms: (buttonChanges.intervalUs / 1000).toFixed(1) });
-    const rates = {
-      reports: m.debug_rate_reports,
-      state_changes: m.debug_rate_changes,
-      capped: m.debug_rate_capped,
-      none: m.debug_rate_none
-    };
-    return [changes, rates[reportRate]()];
-  });
+  const measures = $derived(measuresOf(info));
 
   let copied = $state(false);
   async function copy(): Promise<void> {
-    const text = [
-      testDetails(controller, screen.drawn(info), {
-        app: inApp(),
-        agent: navigator.userAgent,
-        name: nameOf(controller, controllers),
-        known: screen.recognise(info),
-        lights: writes.answers(info.id),
-        sweeps: writes.sweeps(info.id),
-        switched: writes.switched(info.id)
-      }),
-      ...measures
-    ].join('\n');
-    try {
-      await navigator.clipboard.writeText(text);
-    } catch {
-      return;
-    }
+    if (!(await toClipboard(detailsText(controller, controllers, screen, writes)))) return;
     copied = true;
     setTimeout(() => (copied = false), 2000);
   }
@@ -169,6 +143,16 @@
       </button>
     </div>
   {/if}
+  <div>
+    <button type="button" onclick={() => file.click()}>{m.open_recording()}</button>
+    <input
+      type="file"
+      accept={RECORDING_TYPES}
+      hidden
+      bind:this={file}
+      onchange={() => playChosen(file, recorded)}
+    />
+  </div>
 </section>
 
 <section>

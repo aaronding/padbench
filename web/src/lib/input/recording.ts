@@ -22,19 +22,31 @@ import {
   type RateMeasurement,
   type SourceKind
 } from './contract';
+import type { ControlMap } from './control-map';
 import { toHex } from './hex';
 
 /** The recording format this padbench writes, and the newest it reads. */
 export const RECORDING_FORMAT = 1;
 
 /** A recording's first line: its format, the protocol its lines follow, the source its pad was
- * read through, and when it began, on the recording's own clock. Lines before `t` play at once. */
-export interface RecordingHeader {
+ * read through, and when it began, on the recording's own clock. Lines before `t` play at once.
+ * `details`, where it is, are the pad's details as Copy details gives them, written as the
+ * recording was saved, for whoever it is sent to; and `map`, the map that named the pad's
+ * numbered controls where it was recorded, which names them where it is played back (see
+ * docs/plan.md, Sending a pad's details). */
+export interface RecordingHeader extends Described {
   type: 'recording';
   format: number;
   protocol: string;
   source: SourceKind;
   t: number;
+}
+
+/** What a recording is saved with beside its lines: the pad's details, and the map that named
+ * its numbered controls. */
+export interface Described {
+  details?: string;
+  map?: ControlMap;
 }
 
 /** What the Gamepad API's pads say they reported, which a recording of them keeps. */
@@ -91,12 +103,15 @@ export function readHeader(line: string): RecordingHeader | Refusal {
   const version = PROTOCOL_PATTERN.exec(protocol);
   if (!version) return 'not_recording';
   if (version[1] !== OUR_MAJOR) return 'other_protocol';
+  const map = readMap(header.map);
   return {
     type: 'recording',
     format: format as number,
     protocol,
     source: source as SourceKind,
-    t: t as number
+    t: t as number,
+    ...(typeof header.details === 'string' && { details: header.details }),
+    ...(map && { map })
   };
 }
 
@@ -146,6 +161,18 @@ interface Written {
   scale: number | undefined;
 }
 
+/** A header's map, where it reads as one: every name a string, and its repeats, if any, a list
+ * of them. What it names is checked as it is used, and what cannot apply passed over. */
+function readMap(value: unknown): ControlMap | undefined {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
+  const { map, repeats } = value as Record<string, unknown>;
+  if (typeof map !== 'object' || map === null || Array.isArray(map)) return undefined;
+  if (!Object.values(map).every((numbered) => typeof numbered === 'string')) return undefined;
+  const strings = Array.isArray(repeats) && repeats.every((id) => typeof id === 'string');
+  if (repeats !== undefined && !strings) return undefined;
+  return value as ControlMap;
+}
+
 /**
  * Writes what a source delivers about one pad as a recording's lines: the browser sources' calls
  * as the engine would have sent them, and the engine's as they reached the page. Every time is
@@ -154,7 +181,7 @@ interface Written {
 export class RecordingWriter {
   readonly #source: SourceKind;
   readonly #base: Micros;
-  readonly #header: string;
+  readonly #header: RecordingHeader;
   readonly #lines: string[] = [];
   #size = 0;
   #seq = 0;
@@ -174,8 +201,8 @@ export class RecordingWriter {
       source,
       t: Math.max(0, Math.round(start - base))
     };
-    this.#header = JSON.stringify(header);
-    this.#size = this.#header.length + 1;
+    this.#header = header;
+    this.#size = JSON.stringify(header).length + 1;
   }
 
   /** How many characters the recording has, its header and every line with its LF. */
@@ -183,9 +210,15 @@ export class RecordingWriter {
     return this.#size;
   }
 
-  /** The recording as a file: its header, then a line each, each ended by an LF. */
-  text(): string {
-    return [this.#header, ...this.#lines, ''].join('\n');
+  /** The recording as a file: its header, with the pad's details and map where they are given,
+   * then a line each, each ended by an LF. */
+  text({ details, map }: Described = {}): string {
+    const header = JSON.stringify({
+      ...this.#header,
+      ...(details !== undefined && { details }),
+      ...(map && { map })
+    });
+    return [header, ...this.#lines, ''].join('\n');
   }
 
   /** Declares a device, with its state: as the recording begins, or as it connects. */

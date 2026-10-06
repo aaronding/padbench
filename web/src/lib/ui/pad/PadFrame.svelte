@@ -473,6 +473,33 @@
       transform: scale(0.93);
     }
 
+    /* The control the check of every control asks for (docs/plan.md, Sending a pad's details):
+       ringed heavily, pressed or not, and pulsing where motion is welcome, so it shows without
+       colour too. A stick to roll round rings its gate. */
+    .pad-drawing :global(.asked :is(.cap, .outline)),
+    .pad-drawing :global(.stick.asked .gate) {
+      stroke: var(--accent);
+      stroke-width: 6;
+    }
+
+    /* Tinted too, so a shoulder that shows only an edge above the body still stands out. */
+    .pad-drawing :global(.asked:not(.pressed) .cap) {
+      fill: color-mix(in oklab, var(--accent) 30%, var(--button));
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .pad-drawing :global(.asked :is(.cap, .outline)),
+      .pad-drawing :global(.stick.asked .gate) {
+        animation: pad-asked 1.2s ease-in-out infinite;
+      }
+    }
+
+    @keyframes -global-pad-asked {
+      50% {
+        stroke-opacity: 0.45;
+      }
+    }
+
     /* Narrow, as at phone width, the drawing shrinks with its labels: stick labels grow to stay
        readable, still inside the knob's dish, and the small buttons grow whole, icon and all,
        with room left around them. */
@@ -489,6 +516,11 @@
     }
 
     @media (forced-colors: active) {
+      .pad-drawing :global(.asked :is(.cap, .outline)),
+      .pad-drawing :global(.stick.asked .gate) {
+        stroke: Highlight;
+      }
+
       .pad-drawing {
         --body: Canvas;
         --edge: CanvasText;

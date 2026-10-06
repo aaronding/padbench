@@ -6,6 +6,7 @@
 
 import { createContext } from 'svelte';
 import type { DodgeReadings } from '$lib/model/dodge';
+import type { PadCheck } from '$lib/model/pad-check';
 import { ReportIntervals } from '$lib/model/intervals';
 import { motionUnits } from '$lib/model/motion';
 import { MotionHistory } from '$lib/model/motion-history';
@@ -246,6 +247,10 @@ export class Controller {
   /** What the racing test reads from every row and every motion row, while it watches this pad.
    * Not reactive. */
   racing: RacingReadings | undefined;
+  /** The check of every control, which takes every press, release, and stick and axis reading
+   * while it runs (see docs/plan.md, Sending a pad's details). Not reactive: whatever moves it on
+   * moves `version`. */
+  check: PadCheck | undefined;
   #sticks: Sticks;
   /** Where the triggers are among the axes, or -1. */
   #triggerAxes: [left: number, right: number];
@@ -400,10 +405,12 @@ export class Controller {
   count(control: string, down: boolean, t: Micros): void {
     if (!down) {
       this.motions?.release(control, t);
+      if (this.check?.release(control)) this.version++;
       if (this.stats.release(control, t)) this.version++;
       return;
     }
     if (ATTACKS.has(control)) this.#marker = true;
+    this.check?.press(control);
     this.stats.press(control, t);
     this.motions?.press(control, t);
     this.version++;
@@ -469,13 +476,18 @@ export class Controller {
     values.length = axes.length;
     for (let i = 0; i < axes.length; i++) values[i] = normalizeAxis(axes[i], row[i + 1]);
     this.stats.range(values);
+    if (this.check?.axes(values)) this.version++;
     if (this.#pushes(values)) this.lastInput = row[0];
     const { left, right } = this.#sticks;
     if (left) {
       this.stats.left.sample(values[left[0]], values[left[1]], row[0]);
       this.motions?.stick(values[left[0]], values[left[1]], row[0]);
+      if (this.check?.stick('left', values[left[0]], values[left[1]])) this.version++;
     }
-    if (right) this.stats.right.sample(values[right[0]], values[right[1]], row[0]);
+    if (right) {
+      this.stats.right.sample(values[right[0]], values[right[1]], row[0]);
+      if (this.check?.stick('right', values[right[0]], values[right[1]])) this.version++;
+    }
     // Only while a test watches the pad, and with nothing allocated, as this runs for every row.
     this.dodge?.sample(
       left && values[left[0]],

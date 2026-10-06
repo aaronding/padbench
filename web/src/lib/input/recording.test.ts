@@ -240,6 +240,22 @@ describe('a recording header', () => {
     });
   });
 
+  it('carries the pad’s details where it was saved with them', () => {
+    const details = 'PadBench 0.1.0\nController: DualSense';
+    expect(readHeader(line({ details }))).toEqual({ ...header, details });
+    // Anything else in their place is passed over, as an older padbench passes over them all.
+    expect(readHeader(line({ details: 7 }))).toEqual(header);
+  });
+
+  it('carries the map that named the pad where it was recorded', () => {
+    const map = { map: { south: 'button1', lefty: 'axis1~' }, repeats: ['button9'] };
+    expect(readHeader(line({ map }))).toEqual({ ...header, map });
+    // One that does not read as a map is passed over.
+    for (const bad of [7, [], { map: 'south' }, { map: { south: 1 } }, { map: {}, repeats: [1] }]) {
+      expect(readHeader(line({ map: bad }))).toEqual(header);
+    }
+  });
+
   it('is named for the source and the moment it began', () => {
     expect(fileName('engine', new Date(2026, 0, 2, 3, 4, 5))).toBe(
       'padbench-engine-20260102-030405.jsonl'
@@ -593,8 +609,14 @@ describe('the recorder', () => {
     recorder.start('engine:abc:7');
     expect(recorder.canRecord('engine:abc:7')).toBe(false);
     recorder.stop();
-    const { text } = recorder.take()!;
+    const { text } = recorder.take({
+      details: 'Controller: test pad',
+      map: { map: { south: 'button0' } }
+    })!;
     const [header, device] = text.split('\n').map((line) => line && JSON.parse(line));
+    // Saved with the pad's details, and the map that names it, as every recording is saved.
+    expect(header.details).toBe('Controller: test pad');
+    expect(header.map).toEqual({ map: { south: 'button0' } });
     // Declared as of its own declaration, which everything after comes later than, holding what
     // it holds now; the recording began at page time 10 ms.
     expect(header.t).toBe(5_000);
@@ -716,6 +738,21 @@ describe('the recorded source', () => {
         }
       }
     });
+  });
+
+  it('keeps the details it was saved with while it is open', () => {
+    const lines = recording([device]).split('\n');
+    const map = { map: { south: 'button1' } };
+    const header = { ...JSON.parse(lines[0]), details: 'Controller: a friend’s pad', map };
+    const { source } = open([JSON.stringify(header), ...lines.slice(1)].join('\n'));
+    expect(source.details).toBe('Controller: a friend’s pad');
+    expect(source.map).toEqual(map);
+    source.close();
+    expect(source.details).toBeUndefined();
+    expect(source.map).toBeUndefined();
+    // One saved without them has none.
+    source.open(recording([device]), 'plain.jsonl');
+    expect(source.details).toBeUndefined();
   });
 
   it('stops at a damaged line, saying after how long', () => {

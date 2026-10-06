@@ -1,6 +1,7 @@
 <!--
   The Controller tab (docs/plan.md, Details panel), in order: what the pad is (Identity.svelte);
-  for the keyboard, its test area and key mapping, unless it plays from a recording; its buttons (ButtonsGrid.svelte); what it does
+  for the keyboard, its test area and key mapping, unless it plays from a recording; its details,
+  to send (SendDetails.svelte); its buttons (ButtonsGrid.svelte); what it does
   with opposite directions held together; and what its source measures (SourceCard.svelte). The
   pad's name on the stage opens it at what the pad is, and the Buttons tile at its buttons.
 
@@ -22,6 +23,7 @@
   import ButtonsGrid from './ButtonsGrid.svelte';
   import Identity from './Identity.svelte';
   import OppositeDirections from './OppositeDirections.svelte';
+  import SendDetails from './SendDetails.svelte';
 
   let {
     controller,
@@ -87,6 +89,8 @@
 {#if info.keyboard && !info.recording}
   <KeyboardMode area={!areaElsewhere} />
 {/if}
+
+<SendDetails {controller} />
 
 <section class="buttons" aria-labelledby="details-buttons-title" bind:this={buttons}>
   <h3 id="details-buttons-title">{m.details_buttons()}</h3>

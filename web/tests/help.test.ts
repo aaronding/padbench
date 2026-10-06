@@ -399,7 +399,8 @@ test("the tester's status bar, and More on a phone, open Help in a new tab", asy
   await page.goto('/');
   await expect(status).toHaveAttribute('data-gamepad', 'live');
   await page.locator('.phone-tabs').getByRole('button', { name: 'More' }).click();
-  await expect(page.getByRole('button', { name: 'Open recording' })).toBeVisible();
+  // Open recording is one of the debugging details, which this page has not shown.
+  await expect(page.getByRole('button', { name: 'Open recording' })).toHaveCount(0);
   const item = page.getByRole('button', { name: HELP.help_title, exact: true });
   const [opened] = await Promise.all([context.waitForEvent('page'), item.click()]);
   await expect(opened).toHaveURL(/\/help$/);

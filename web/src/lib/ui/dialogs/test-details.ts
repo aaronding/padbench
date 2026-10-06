@@ -1,16 +1,20 @@
 // The test details, as plain text someone can paste into an email or a report (docs/plan.md,
 // Feedback): the versions, the browser or the app, the source, and the recording a pad plays from,
 // where it does, the controller's reported id, mapping and key, the model it was recognised as and
-// what it presents as, what was measured, how the player answered the light test and the motor
-// test's sweeps, and how a switch to the pad's full report went.
+// what it presents as, what was measured, the controls not seen yet and how the check of every
+// control went, with the map it made of a pad whose controls are only numbered, how the player answered the light test and the motor test's sweeps, and how a
+// switch to the pad's full report went; and, for the Controller and Debug tabs' Copy details, what
+// the source can measure.
 // Built only when shown, never sent by PadBench itself.
 
 import { version } from '../../../../package.json';
-import type { SourceKind } from '$lib/input/contract';
+import type { AxisInfo, ButtonInfo, DeviceInfo, SourceKind } from '$lib/input/contract';
 import type { Controller } from '$lib/input/controllers.svelte';
 import type { LabelSet } from '$lib/model/controls';
+import { deviceLabel } from '$lib/model/labels';
 import { countsChatter } from '$lib/model/stats';
-import type { Recognition } from '$lib/model/models';
+import type { Family, Recognition } from '$lib/model/models';
+import type { CheckStep } from '$lib/model/pad-check';
 import { m } from '$lib/paraglide/messages.js';
 import { getLocale } from '$lib/paraglide/runtime';
 import { drawnControls } from '../drawn';
@@ -30,7 +34,7 @@ const sourceName: Record<SourceKind, () => string> = {
 
 export function testDetails(
   controller: Controller | undefined,
-  drawn: { layout: Layout; labels: LabelSet; skin?: Skin } | undefined,
+  drawn: { layout: Layout; labels: LabelSet; printed?: Family; skin?: Skin } | undefined,
   {
     app,
     agent,
@@ -78,16 +82,59 @@ export function testDetails(
         : m.details_text_rate_counting();
   lines.push(m.details_text_rate({ rate: measured }));
   const all = drawnControls(info, drawn.layout, drawn.labels, drawn.skin);
-  const seen = all.filter(({ control }) => stats.presses.has(control.id)).length;
+  const unseen = all.filter(({ control }) => !stats.presses.has(control.id));
   lines.push(
     m.details_text_seen({
-      seen: String(seen),
+      seen: String(all.length - unseen.length),
       total: String(all.length),
       bounces: countsChatter(info.capabilities.buttonChanges)
         ? String(stats.bounceCount)
         : m.details_text_chatter_unmeasurable()
     })
   );
+  // Each control by its label and its id, which is the same whatever the label set.
+  const named = (control: ButtonInfo | AxisInfo) =>
+    `${deviceLabel(control, drawn)} (${control.id})`;
+  // Every control is unseen before the first press, which the line above says already.
+  if (unseen.length > 0 && unseen.length < all.length) {
+    lines.push(m.details_text_unseen({ controls: unseen.map((c) => named(c.control)).join(', ') }));
+  }
+  const check = controller.check;
+  if (check) {
+    lines.push(
+      m.details_text_check({
+        done: String(check.done),
+        total: String(check.steps.length)
+      })
+    );
+    const stepName = (step: CheckStep) => {
+      if (step.kind === 'control') return named(step.control.control);
+      if (step.kind === 'find') return named({ id: step.control, raw: step.control } as ButtonInfo);
+      return (step.side === 'left' ? m.stick_left : m.stick_right)();
+    };
+    if (check.skipped.length > 0) {
+      lines.push(
+        m.details_text_check_skipped({ controls: check.skipped.map(stepName).join(', ') })
+      );
+    }
+    // A mapping's map, as a record takes it, and what it found that a map cannot say, with where
+    // the axis rested and where it went.
+    if (check.mapping) {
+      const { map } = check.map();
+      if (Object.keys(map).length > 0) {
+        lines.push(m.details_text_map({ map: JSON.stringify(map) }));
+      }
+      const axes = check.unmapped();
+      if (axes.length > 0) {
+        const fixed = (n: number) => n.toFixed(2);
+        const found = axes.map(
+          ({ control, answer }) =>
+            `${control} ${answer.numbered} ${fixed(answer.from)} → ${fixed(answer.to)}`
+        );
+        lines.push(m.details_text_map_axes({ controls: found.join(', ') }));
+      }
+    }
+  }
   const result = (saw: boolean) => (saw ? m.light_seen() : m.light_unseen());
   if (lights?.light !== undefined)
     lines.push(m.details_text_light({ result: result(lights.light) }));
@@ -132,4 +179,21 @@ export function testDetails(
     lines.push(m.details_text_switch({ result: m.details_text_switch_failed() }));
   }
   return lines.join('\n');
+}
+
+/** What the source can measure of the pad, as the Debug tab lists it: whether it sees every button
+ * change, and what its polling rate counts. */
+export function measuresOf(info: Pick<DeviceInfo, 'capabilities'>): string[] {
+  const { buttonChanges, reportRate } = info.capabilities;
+  const changes =
+    buttonChanges.kind === 'complete'
+      ? m.debug_changes_complete()
+      : m.debug_changes_sampled({ ms: (buttonChanges.intervalUs / 1000).toFixed(1) });
+  const rates = {
+    reports: m.debug_rate_reports,
+    state_changes: m.debug_rate_changes,
+    capped: m.debug_rate_capped,
+    none: m.debug_rate_none
+  };
+  return [changes, rates[reportRate]()];
 }

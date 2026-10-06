@@ -12,6 +12,7 @@
   import { onMount, tick, untrack } from 'svelte';
   import { asset } from '$app/paths';
   import { getNamedControls } from '$lib/input/control-map';
+  import { getRecorded } from '$lib/input/recorded.svelte';
   import { getControllers } from '$lib/input/controllers.svelte';
   import { getEngine } from '$lib/input/engine';
   import { getGamepad } from '$lib/input/gamepad';
@@ -38,6 +39,7 @@
   const keyboardMode = new KeyboardMode(controllers, getKeyboard(), getEngine());
   setKeyboardMode(keyboardMode);
   const named = getNamedControls();
+  const recorded = getRecorded();
   const names = new PadNames();
   setPadNames(names);
   const writes = new PadWrites(getWebHid(), getEngine(), getGamepad(), new HapticAudio());
@@ -67,10 +69,11 @@
 
   // The controls a pad's source could only number are named as recognising the pad finds them:
   // again as pads come and go, and whenever what names them changes, the models read, a pad
-  // answered for, or a capture made.
+  // answered for, a capture made, or a recording opened with a map.
   $effect(() => {
     void controllers.devices.length;
-    named.resolveWith((info) => names.resolve(screen, info));
+    void recorded.map;
+    named.resolveWith((info) => names.resolve(screen, info, recorded.map));
   });
 
   // The choice follows the controllers as they come and go, and a pad from one source to the

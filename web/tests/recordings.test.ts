@@ -3,7 +3,8 @@ import { expect, test, type Page, type TestInfo } from '@playwright/test';
 
 // Recordings (docs/plan.md, Recordings): a pad from each source, faked in the page, is recorded
 // through Record in its Debug tab and saved, then played back in a fresh page through Open
-// recording, the only way the page plays one, and the screen must show it as it showed the pad.
+// recording, the only way the page plays one, among the debugging details, and the screen must
+// show it as it showed the pad.
 
 /** The debugging details are shown, as A B X Y Y B A would show them, so Record is there. */
 async function showDetails(page: Page): Promise<void> {
@@ -446,9 +447,22 @@ test('a DualSense the app reads plays back on the website as the app showed it',
   await expect(card(website).getByText('Send every sample (no thinning)')).toHaveCount(0);
 });
 
+test('Open recording is one of the debugging details, in the status bar before any pad', async ({
+  page
+}) => {
+  await page.goto('/');
+  const bar = page.getByRole('contentinfo');
+  await expect(bar.getByRole('link', { name: 'About' })).toBeVisible();
+  await expect(bar.getByRole('button', { name: 'Open recording' })).toHaveCount(0);
+  await showDetails(page);
+  await page.reload();
+  await expect(bar.getByRole('button', { name: 'Open recording' })).toBeVisible();
+});
+
 test('Open recording in the More menu of a phone refuses a file that is no recording', async ({
   page
 }, info) => {
+  await showDetails(page);
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto('/');
   const path = info.outputPath('notes.jsonl');

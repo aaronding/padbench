@@ -26,7 +26,8 @@ export type ShallowDialog =
   | 'app'
   | 'webhid'
   | 'settings'
-  | 'switch';
+  | 'switch'
+  | 'check';
 
 export type DialogName = RoutedDialog | ShallowDialog;
 
