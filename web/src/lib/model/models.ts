@@ -236,11 +236,13 @@ export function modelName(model: Pick<Model, 'brand' | 'name'>): string {
 
 const hex = (n: number) => n.toString(16).padStart(4, '0');
 
-/** The vendor id of a model's maker: the one all its own ids share, leaving out those it copies,
- * or none where they share none. */
-export function vendorOf(model: Pick<Model, 'ids'>): number | undefined {
+/** The vendor id of the maker of `models`: the one all their own ids share, leaving out those
+ * they copy, or none where they share none, as for no models at all. */
+export function vendorOf(models: readonly Pick<Model, 'ids'>[]): number | undefined {
   const vendors = new Set(
-    (model.ids ?? []).filter((entry) => !entry.copied).map((entry) => entry.id.slice(0, 4))
+    models.flatMap((model) =>
+      (model.ids ?? []).filter((entry) => !entry.copied).map((entry) => entry.id.slice(0, 4))
+    )
   );
   return vendors.size === 1 ? parseInt([...vendors][0], 16) : undefined;
 }

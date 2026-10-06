@@ -71,10 +71,10 @@ function button17Of(vendor: number | undefined, buttons: number): ButtonId | und
 
 /**
  * The map that names button 17 of a pad the Gamepad API gave the standard layout but no ids, by
- * `vendor`, the vendor id of the maker of the model the page recognises it as: Chrome on a Mac
- * gives no ids for the pads it reads through Apple's Game Controller framework, its PlayStation
- * pads among them, and fills their button 17 by maker as everywhere else. None for any other pad,
- * nor for a maker whose use of it is not known.
+ * `vendor`, the vendor id of its maker as the page recognises it, from its model or every model it
+ * could be: Chrome on a Mac gives no ids for the pads it reads through Apple's Game Controller
+ * framework, its PlayStation pads among them, and fills their button 17 by maker as everywhere
+ * else. None for any other pad, nor for a maker whose use of it is not known.
  */
 export function button17ByMaker(
   device: Pick<DeviceInfo, 'source' | 'vendor' | 'buttons' | 'reported'>,

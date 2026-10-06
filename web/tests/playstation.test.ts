@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 // Layout for a pad drawn as itself, Light and Triggers in its tools, never pressed through the
 // Gamepad API, which sets neither, and the columns beside the drawing, under it where they do not
 // fit, and under it on a phone; and the touchpad's click of a pad the browser gives no ids, named
-// by its model's maker. What Light and Triggers open is in webhid.test.ts.
+// by its maker as recognising it finds. What Light and Triggers open is in webhid.test.ts.
 
 interface FakePads {
   /** Plugs in a standard pad at `slot`, named `id` as `Gamepad.id` names it, with `buttons`
@@ -25,6 +25,9 @@ const XBOX = 'Xbox 360 Controller (XInput STANDARD GAMEPAD)';
 /** A DualSense as Chrome on a Mac lists it, reading it through Apple's Game Controller framework:
  * by its name, with no ids, and with the touchpad's click as button 17. */
 const MAC_DUALSENSE = 'DualSense Wireless Controller (STANDARD GAMEPAD)';
+/** A DualShock 4 as Chrome on a Mac lists it: by the name it reports, too common to say which pad
+ * it is, with no ids. */
+const MAC_DS4 = 'Wireless Controller (STANDARD GAMEPAD)';
 
 /** Fakes the Gamepad API in the page, with four slots of standard pads, of 17 buttons unless
  * `connect` says otherwise. */
@@ -297,6 +300,26 @@ test("a DualSense Chrome on a Mac gives no ids lights its touchpad, named by its
   await expect(page.locator('article.controller')).toContainText(
     "The browser's Gamepad API cannot report Mute on this controller."
   );
+});
+
+test('a DualShock 4 Chrome on a Mac gives no ids names its touchpad before it is answered', async ({
+  page
+}) => {
+  await fakeGamepads(page);
+  await connect(page, MAC_DS4, 18);
+  // Its name settles no model, so it is drawn as a pad; but the DualShock 4 is the only model it
+  // could be, so its maker is Sony's, and button 17 the touchpad's click.
+  await expect(drawing(page)).not.toHaveAttribute('data-skin');
+  await expect(page.locator('ul.buttons li[data-control="touchpad"]')).toHaveCount(1);
+  await expect(page.locator('ul.buttons li[data-control="button17"]')).toHaveCount(0);
+
+  // Answered as a DualShock 4, it is drawn as one, and the click lights the drawn touchpad.
+  await page.getByRole('tab', { name: 'Controller', exact: true }).click();
+  await page.locator('[data-question="which-pad"] button[data-model="sony-dualshock-4"]').click();
+  await expect(drawing(page)).toHaveAttribute('data-skin', 'dualshock-4');
+  const touchpad = drawing(page).locator('[data-control="touchpad"]');
+  await page.evaluate(() => (window as unknown as Fakes).fakePads.pull(17, 1));
+  await expect(touchpad).toHaveClass(/pressed/);
 });
 
 test('every other pad keeps the shared stage, with Layout and no Light', async ({ page }) => {
