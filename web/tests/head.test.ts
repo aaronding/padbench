@@ -90,7 +90,7 @@ test('every page has its own title, description, address and preview tags', asyn
       'og:image:width': '1200',
       'og:image:height': '630',
       'og:image:alt':
-        'The PadBench logo and “A gamepad tester that measures, not just lights up buttons”,' +
+        'The PadBench logo and “Test and measure everything in your browser”,' +
         ' beside a drawing of a gamepad with a button, a trigger and a stick in use.',
       'twitter:card': 'summary_large_image'
     });

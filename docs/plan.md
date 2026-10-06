@@ -2516,16 +2516,17 @@ screen readers, so the bar stays small beside the pad's name.
 
 - **With no controller,** what to do, then an empty pad's outline, dashed and faint, where one will
   be drawn, and the tiles under it, each waiting with a dash, so the screen keeps its shape when a
-  pad comes. On the website this is the page a first visit lands on, so it
-  says what padbench is too: a heading ("A gamepad tester that measures, not just lights up
-  buttons"), a line on which pads it reads and that nothing pressed leaves the page, the three steps
-  that bring a pad onto the screen (connect it, press any button, read it), and that the page is
-  waiting for one, over a smaller outline; each tile says what it will show in place of its dash,
-  and the details panel what each tab will. On a phone the Overview scrolls through them. The app
-  keeps the plain prompt, since its players have chosen it already. Where the browser has
-  WebHID, the prompt also says that a pad the browser does not list can be added through it,
-  with "+" (see Top bar). On the website, why a controller may not show is folded under the
-  waiting line (see Help center).
+  pad comes. On the website this is the page a first visit lands on, so it says what padbench is
+  too, in as few words as it can: a heading ("Test and measure everything in your browser"), a line
+  naming what it tests and on which pads (buttons, sticks, triggers, lights and vibration on
+  PlayStation, Xbox and Nintendo controllers, the brands visitors search by), and one line that
+  brings a pad onto the screen ("Connect a controller by USB or Bluetooth, then press any button"),
+  a lamp before it pulsing while the page waits, over a smaller outline; each tile says what it will
+  show in place of its dash, and the details panel what each tab will. On a phone the Overview scrolls through them. The app keeps the plain prompt,
+  since its players have chosen it already. Where the browser has WebHID, the prompt also says that
+  a pad the browser does not list can be added through it, with "+" (see Top bar). On the website,
+  "Don't see your controller?" under that line opens Help's article on a controller not detected
+  (see Help center).
 - **The chosen pad's name heads the stage:** its model's once recognising it names one (see Model
   matching), or the name it reports, and under it only what warns of something: what a copied id
   presents it as, and that it plays from a recording. Nothing else is said twice: its connection
@@ -4185,12 +4186,11 @@ the tester opens it where a number needs explaining.
   keeps everything it has measured.
 - **Help in the status bar,** before About, and in the phone's More, opens Help's home: in a new tab
   on the website, and in the window in the app.
-- **Why a controller may not show,** folded under the landing's waiting line (see The stage): a line
-  each on a cable that only charges, a Bluetooth pad the browser does not list, which "+" adds
-  through WebHID in Chrome and Edge, as some pads on a Mac need, a pad in XInput mode on a Mac, apps
-  that remap controllers, and the pads Safari and Firefox do not show; with a link to Help's table
-  of where a pad shows. Its words are the tester's own messages, so nothing of Help comes with the
-  first paint.
+- **"Don't see your controller?"** under the landing's line on connecting a pad (see The stage)
+  opens Help's article on a controller not detected, which goes through what to try in order: a
+  press, the cable or the pairing, apps that remap controllers, the browser, and "+" for a pad the
+  browser does not list. The landing carries only the link, so nothing of Help comes with the first
+  paint.
 - **Under what the Controller tab lists** that padbench can play or set on a pad, a link to Help's
   table of which tests and tools work where, so what the tab leaves out can be looked up; not for
   the keyboard, nor a recording.
@@ -5008,9 +5008,9 @@ keeps up with every step, tested locally and not released.
       Forget in WebHID in the Controller tab; and Compare for any linked pad, two identical
       DualSenses included. Checked with two DualSenses, one over USB and one over Bluetooth, in
       Chrome on Windows.
-- [x] The website's first screen says what padbench is: before any pad, a heading, the three steps
-      and that the page waits for one, over the empty pad, with the tiles and the details panel
-      saying what they will show (see The stage).
+- [x] The website's first screen says what padbench is: before any pad, a heading, a line on what
+      it tests and one on connecting a pad, its lamp saying the page waits for one, over the empty
+      pad, with the tiles and the details panel saying what they will show (see The stage).
 - [x] The budget test (see Performance): no long task over 50 ms, and padbench's own main-thread
       work under 4 ms a frame, while a fast pad streams in with each tab that draws open.
 - [x] The first paint waiting only on the landing (see Performance and Mode and skins): the head's
@@ -5036,8 +5036,8 @@ keeps up with every step, tested locally and not released.
       website and in the window in the app; Help's pages laid out as a site's pages on the website,
       and as the app is in the app.
 - [x] What works where, in Help: whether a pad shows, by system, browser and connection, and which
-      tests and tools work in each browser; why a controller may not show, folded under the
-      landing's waiting line; and the landing's and the Controller tab's links to the tables.
+      tests and tools work in each browser; the landing's link to the article on a controller not
+      detected; and the Controller tab's link to the tables.
 - [x] Help's content apart from its code, in `content/` and its messages, with the tests finding
       Help's pages and words from its messages.
 - [x] Help published: listed in the sitemap, open to search engines, and linked from the tester.
