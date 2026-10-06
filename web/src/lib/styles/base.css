@@ -68,6 +68,52 @@
     outline-offset: 2px;
   }
 
+  /* Scroll bars on Windows (docs/plan.md, Styling), the app's and the website's, which
+     static/mode.js marks before the first paint: the browser's own, which scroll as they always
+     do, drawn in padbench's look rather than Windows' wide grey ones with arrows. They are thin,
+     with no arrows, a square thumb in the edges' colour that turns the accent's under the pointer
+     and while dragged, a little wider then, on a clear track. Every other system, a Mac's above
+     all, keeps its own, and so does Windows where it forces its colours. */
+  @media not (forced-colors: active) {
+    :where(:root[data-windows], :root[data-windows] *)::-webkit-scrollbar {
+      inline-size: 10px;
+      block-size: 10px;
+    }
+
+    :where(:root[data-windows], :root[data-windows] *)::-webkit-scrollbar-track,
+    :where(:root[data-windows], :root[data-windows] *)::-webkit-scrollbar-corner {
+      background: transparent;
+    }
+
+    :where(:root[data-windows], :root[data-windows] *)::-webkit-scrollbar-button {
+      display: none;
+    }
+
+    :where(:root[data-windows], :root[data-windows] *)::-webkit-scrollbar-thumb {
+      border: 2px solid transparent;
+      background: var(--border) padding-box;
+    }
+
+    :where(:root[data-windows], :root[data-windows] *)::-webkit-scrollbar-thumb:hover,
+    :where(:root[data-windows], :root[data-windows] *)::-webkit-scrollbar-thumb:active {
+      border-width: 1px;
+      background-color: var(--accent);
+    }
+  }
+
+  /* Firefox has none of the parts above: on Windows it takes a thin bar in the same colours.
+     Chrome would drop the parts for these, so only a browser without them gets them. */
+  @supports not selector(::-webkit-scrollbar) {
+    :root[data-windows] {
+      scrollbar-color: var(--border) transparent;
+    }
+
+    :root[data-windows],
+    :root[data-windows] * {
+      scrollbar-width: thin;
+    }
+  }
+
   a {
     color: var(--accent-text);
   }
