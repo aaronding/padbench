@@ -2395,9 +2395,11 @@ widths, and with each source; this section is what it settled.
 
 ### Top bar
 
-- **The logo and the name** (see Logo and name), on a phone too, a little smaller there, where the
-  tabs show only their numbers beside them, set apart from the tabs by a short divider, since the
-  tabs are the pads' and the name is padbench's.
+- **The logo and the name** (see Logo and name), a little smaller on a phone, set apart by a short
+  divider from what follows of the pads' own, the tabs, keyboard mode's toggle or "+", since those
+  are the pads' and the name is padbench's. With none of them, as with a lone pad on a phone, there
+  is nothing to set apart, and no divider. On a phone, while the tabs show, the logo stands alone
+  beside them, the name kept for screen readers, which leaves the tabs room for their brands.
 - **A tab for each controller,** only while more than one is connected: a lone one is named at the
   stage's head (see The stage), and has nothing to be told from. Each shows its number and its
   brand, the model's once recognising it names one (see Model matching) or, for ids that are its
@@ -3556,7 +3558,7 @@ and no position, so nothing to score. It is opt-in, and watches only the pad it 
 - **The name:** "PadBench" in padbench's own angular letters, drawn on a pixel grid (a unit of 2
   pixels and a stroke of 4) so it stays sharp, with "Pad" in the text colour, never the accent, and
   "Bench" in the accent. `shared/brand/name.svg` is the source. The top bar shows the logo, then the
-  name.
+  name, or on a phone beside the controllers' tabs the logo alone (see Top bar).
 
 ## Styling
 
