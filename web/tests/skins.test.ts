@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 // The skins (docs/plan.md, Mode and skins): High contrast turns on and stays for the next visit,
 // before the first paint, and every skin is readable in both modes: text at 4.5:1 against what
-// it sits on, and other UI at 3:1.
+// it sits on, and other UI at 3:1, scroll bars' thumbs among it.
 
 /** Each token as the browser paints it, in sRGB, read back through a canvas. */
 async function colours(page: Page, tokens: string[]): Promise<Record<string, number[]>> {
@@ -54,9 +54,10 @@ const TEXT: [string, string][] = [
   ['--pad-lit-label', '--pad-lit']
 ];
 
-/** Other UI, at 3:1: edges, the accent's marks and focus rings. */
+/** Other UI, at 3:1: edges, scroll bars' thumbs, the accent's marks and focus rings. */
 const UI: [string, string][] = [
   ['--border', '--surface'],
+  ['--border', '--bg'],
   ['--accent', '--surface'],
   ['--accent', '--bg'],
   ['--focus', '--surface']

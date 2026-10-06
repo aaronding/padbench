@@ -3651,6 +3651,17 @@ Our own small CSS framework, a design system rather than a library.
   inside Svelte components, scoped automatically.
 - **System fonts.** If a web font is ever added, it is served from padbench.com, never from
   Google Fonts.
+- **Scroll bars in padbench's look on Windows,** the app's and the website's, where the system's
+  are wide and grey, with arrows, unlike anything else on the page. They are the browser's own,
+  which scroll as they always do, styled in `base.css` rather than drawn by a script, which would
+  have to redo wheel, keyboard, touch, dragging and what screen readers hear, and cost work on
+  every scroll: thin, 10 pixels, with no arrows, a square thumb in `--border` that turns
+  `--accent` under the pointer and while dragged, on a clear track, so they follow the mode and
+  High contrast. Chromium's browsers, WebView2 among them, draw them from their parts, and Firefox
+  takes only a thin bar in the same colours. Every other system keeps its own: a Mac's, an
+  iPhone's and an iPad's, Android's and Linux's; and so does Windows where it forces its colours.
+  CSS cannot tell systems apart, so the head script marks Windows before the first paint (see Mode
+  and skins), from `navigator.platform`.
 
 ### Mode and skins
 
@@ -3677,11 +3688,12 @@ Details:
 - **No flash of the wrong theme:** a small script in `<head>` applies the saved choice before the
   first paint, and inside the app marks the page as the app's, so a page laid out and worded as
   the app is, as Help's are in their window, is so from its first paint, never the website's way
-  until its scripts run. It is a small same-origin file, together with the language script, so
-  the security policy needs no hash for it. These scripts close the head, after the security
-  policy's `<meta>`: Chromium looks no further ahead for the page's files until it has applied
-  that tag, so a script before it would hold back every stylesheet and script by a round trip.
-  `tests/head.test.ts` checks the order on every page.
+  until its scripts run; on Windows it marks the page as Windows', where the scroll bars are
+  padbench's own (see Styling). It is a small same-origin file, together with the language
+  script, so the security policy needs no hash for it. These scripts close the head, after
+  the security policy's `<meta>`: Chromium looks no further ahead for the page's files until it
+  has applied that tag, so a script before it would hold back every stylesheet and script by a
+  round trip. `tests/head.test.ts` checks the order on every page.
 - **Saved** in local storage, in the app too, because a `<head>` script cannot read a file before
   the first paint. The app draws its own title bar, so the mode needs nothing from the host.
 - **The same in every window:** a mode or High contrast chosen in one of padbench's pages shows at
