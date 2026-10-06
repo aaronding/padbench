@@ -875,7 +875,9 @@ its number. Maps come from four places, the first that has one for the pad namin
    trigger's step moved, and which way. It names the pad in that browser from then on, kept in
    local storage by its device key with the name the pad reports, until its record or its ids
    have a map. The saved capture holds everything the map is worked out from, so one attached to
-   an issue gives the pad's record its map.
+   an issue gives the pad's record its map. The check of every control maps a pad the same way
+   through any source, the Gamepad API's numbering included, in browsers with no WebHID, and its
+   map is kept and names the pad alike (see Sending a pad's details).
 4. **SDL_GameControllerDB's Windows mapping** for the pad's ids, where every one there agrees and
    the ids are not copied, converted from the DirectInput numbering SDL gives (buttons in order
    of their usages, axes counted among those the pad has) where that leaves no doubt: buttons
@@ -894,8 +896,10 @@ corrected, later.
 **Browsers with no standard layout** give a pad only numbered buttons and axes, in an order of
 their own: Firefox on the Mac and Chrome on Android did, in alpha 1. The order is the same for a
 given pad in a given browser, so it is worked out once, not by each player: a pad's record gives a
-map for each such browser's numbering, beside its `hid` one, taken from reports or from a capture
-of the pad, and the pad is named and drawn there with nothing asked of the player. Recognition
+map for each such browser's numbering, beside its `hid` one, taken from reports, from a capture
+of the pad, or from the map a check of every control made in that browser, which its recording
+carries (see Sending a pad's details), and the pad is named and drawn there with nothing asked of
+the player. Recognition
 says which pad it is, and the record which raw button is which, since that differs by browser and
 OS. A pad no record covers keeps its numbered buttons, pressed and counted in the Controller tab as
 they are, with a notice that the browser does not say which button is which, and that Chrome or
@@ -1372,7 +1376,10 @@ a report.
   which carries the pad's capabilities as the wire does, so the header does not repeat them, then
   `batch`, `rate`, `gap` and `removed`. Times are whole microseconds from the recording's own
   zero. Nothing else goes in: `hello`, `ack`, `clock`, `log` and `keyboard` lines are about the
-  engine's connection, not the pad.
+  engine's connection, not the pad. The header may also carry `details`, the pad's details as
+  Copy details gives them as the recording is saved, for whoever it is sent to, and `map`, the
+  map that named the pad's numbered controls where it was recorded (see Sending a pad's details),
+  both of which an older padbench passes over.
 - **What only a recording carries:** four optional fields the engine never sends, which the
   recorded source reads and the line parser passes over, as it does any field it does not know. A
   `device` line may carry `reported`, what the Gamepad API reported of the pad (its `id`,
@@ -1395,8 +1402,9 @@ a report.
   carries at most one report of each id, so a recording keeps every report's time, for the Timing
   tab; a rate is rounded to whole hertz; and a browser source's device says `full` for its
   stream, since it thins nothing.
-- **Recording a pad:** "Record" in the pad's Debug tab (see Hidden things) records that pad
-  through the source that reads it: first its declaration and its state as of the latest input
+- **Recording a pad:** "Record" in the pad's Debug tab (see Hidden things), or Check every control
+  in its Controller tab (see Sending a pad's details), records that pad through the source that
+  reads it: first its declaration and its state as of the latest input
   the page has had from it, then whatever its source delivers, until "Stop and save" in the
   stage's notice, which stays while it records, with how long it has run. The recorder keeps every
   pad's latest state as its input passes, so a recording can start at any moment. A pad that goes,
@@ -1409,8 +1417,12 @@ a report.
   needed: with the budget test's pad, at 1,000 reports a second, recorded while each tab was
   judged, padbench's own work stayed as it was without, 2.7 to 3.0 ms a frame at best, with no
   long task, and the recording grew by about 50 KB a second.
-- **Playing one back:** "Open recording", in the bottom bar and in a phone's More (see Status
-  bar), opens the system's file picker, and the recorded source reads the chosen file in the page.
+- **Playing one back:** "Open recording", one of the debugging details (see Hidden things), in
+  the pad's Debug tab, beside their chip in the status bar and in a phone's More while they are
+  shown, opens the system's file picker, for a `.jsonl` file or one shared as `.txt` (see Sending
+  a pad's details), and the recorded source reads the chosen file in the page. A header's `map`
+  names the pad's numbered controls as it plays, after its record or its ids where they name them,
+  and no map of this browser's does.
   Lines before the header's `t` play at once, so the pad starts as it was when the recording
   began, and the rest at the pace they were recorded, every time moved onto the page's clock, so
   each panel measures the pad as it did when it was read. Each line passes the same line parser
@@ -2356,14 +2368,16 @@ widths, and with each source; this section is what it settled.
   layout: one column, with the stage (its heading, the drawing, the stick circles and the tiles) as
   an Overview, and tabs along the bottom for the Overview, each of the details panel's tabs, and
   More, whose menu holds what the hidden status bar would: the mode, High contrast, the language,
-  Open recording, Help, Feedback, About and Privacy; in All, only the Overview and More. The top bar
+  Open recording while the debugging details are shown, Help, Feedback, About and Privacy; in All,
+  only the Overview and More. The top bar
   keeps the logo and the controller tabs.
 - **The top bar is the controllers', the bottom bar padbench's.** Everything about the pads (the
   view, their tabs, All, keyboard mode) is at the top; the mode, the language, About, Feedback and
   Privacy are at the bottom.
 - **Each setting sits where it applies:** the mode and the language in the bottom bar, with High
   contrast beside the mode; the dummy's settings in the fighting-game test; the look settings in
-  the first-person shooter test; the settings in the racing test; Open recording in the bottom bar.
+  the first-person shooter test; the settings in the racing test; Open recording with the
+  debugging details.
   The one Settings dialog is for touch: on a device whose main pointer is a finger (`pointer:
   coarse`), a phone or a tablet, More holds Settings, which draws the mode, High contrast and the
   language at a finger's size, and every row of More is 48 pixels high. A narrow window on a
@@ -2874,6 +2888,9 @@ leave it, the icons alone, each named in its tooltip and for screen readers:
     since nothing can be sent to a recording.
     For the keyboard, its test area and key mapping follow (see Keyboard source), unless it plays
     from a recording.
+  - **Its details, to send:** Copy details, and Check every control, which records the pad while it
+    walks through each control in its guide, then shares or saves the file, the pad's details
+    inside it (see Sending a pad's details).
   - **Buttons:** every control as a small card in a grid as wide as the panel, as many to a row as
     fit, in the screen's order: its label, its presses ("—" until the first, which a screen reader
     hears as "Not seen"), and under them its shortest press, so the grid takes a third to a half of
@@ -2969,12 +2986,13 @@ stage).
 - **On the left,** "Private by default", underlined as a link, which opens Privacy, then chips
   that show only when they have something to say: the input source when it needs attention (the
   app's engine starting, restarting or failed; the Gamepad API needs no label), and the debugging
-  details, with a button that hides them.
+  details, with Open recording, which opens the system's file picker for a recording to play back
+  (see Recordings), and a button that hides them. The chip stays while they are shown, so a
+  recording can be opened before any pad connects.
 - **On the right,** what is about padbench rather than the pads: the mode as three small icons
   (Auto, Light, Dark) and High contrast's toggle, the language as a dropdown of every language
-  padbench is translated into, each named in itself, with no icon beside it, and Open recording,
-  Help, About and Feedback, underlined as links. Open recording opens the system's file picker, for
-  a recording to play back (see Recordings). The version is in About.
+  padbench is translated into, each named in itself, with no icon beside it, and Help, About and
+  Feedback, underlined as links. The version is in About.
 
 ### Dialogs
 
@@ -2997,8 +3015,9 @@ stage).
   open-source code the website and the app are built with and the lists `models.json` is written
   from, and in the app the update check); Privacy; Feedback (see Feedback); Get the Windows app,
   once its download exists (see Top bar); WebHID, where the browser has none (see WebHID); Input
-  sources, the source's details, which a status bar chip opens; the shoot 'em up test (see The
-  shoot 'em up test); the fighting-game test, the first-person shooter test and the racing test,
+  sources, the source's details, which a status bar chip opens; the check of every control's
+  guide (see Sending a pad's details); the shoot 'em up test (see The shoot 'em up test); the
+  fighting-game test, the first-person shooter test and the racing test,
   larger than the rest, their views able to fill the screen (see The fighting-game test, The
   first-person shooter test and The racing test); the light test, for a pad off the PlayStation
   stage, whose light panel holds it instead (see The stage); the warning before padbench switches a
@@ -3008,8 +3027,70 @@ stage).
   goes on only when asked, and closes by itself when the pad it names is gone, switched already or
   no longer chosen; and on a touch device, Settings (see Layout).
 - **On a phone** a dialog fills the screen, and since the status bar is hidden, More, at the end
-  of the tabs along the bottom, holds the mode, High contrast, the language, Open recording, Help,
-  Feedback, About and Privacy; on a touch device, Settings in place of the first three.
+  of the tabs along the bottom, holds the mode, High contrast, the language, Open recording while
+  the debugging details are shown, Help, Feedback, About and Privacy; on a touch device, Settings
+  in place of the first three.
+
+### Sending a pad's details
+
+A friend with a pad or a browser the developer has not got can check it from afar: padbench gathers
+what it read of the pad, and the friend sends it on by email or a messenger, as they would a photo.
+padbench sends nothing itself; the clipboard and the system's share sheet are the friend's own. It
+is built on Recordings: the same recorder records the pad, the same file holds it, and the same Open
+recording plays it back; what it adds is the guide, the sharing, and the pad's details in the file.
+
+- **Under what the pad is,** in its Controller tab, where anyone can find it, not behind the
+  debugging details: Copy details, and Check every control.
+- **Copy details** copies the test details, as Feedback attaches them (see Feedback), with what the
+  source reported and what it measures, as the Debug tab copies them, and the controls the drawing
+  shows that have not been seen yet, so a button that never reached the page is named. After a
+  check, they also say how many steps were done and which controls the friend skipped. The button
+  says Copied for a moment.
+- **Check every control opens its guide,** a dialog, full screen on a phone (see Dialogs). It first
+  says what will happen and that the recording holds the pad's details, with Start. Then it records
+  the pad (see Recordings) while it walks the friend through it, one step at a time: each control
+  the drawing shows, in the screen's order, pressed, each trigger pulled until it counts as
+  pressed, and then each stick rolled round to its edge, which counts once it has gone past halfway
+  in each of eight directions. Each step shows the pad's drawing with the control to use ringed in
+  the accent and tinted, pulsing where motion is welcome, a stick's gate for a stick; how far
+  along the check is, as "Step 5 of 19" over a bar; and the step in words, the control by its label,
+  which screen readers hear as it changes. A control used out of turn is ticked off all the same.
+  Skip passes a control that does not respond, and Stop ends the check early. The check ends when
+  every step is done or skipped, at Stop, when the guide is closed, or when the pad goes, and the
+  recording stops with it.
+- **A pad whose controls are only numbered is mapped,** as a browser numbers a pad it gives no
+  standard layout, or the generic decoder one no map names: the guide says so before Start, then
+  asks for each stick pushed right, then down, and each control the drawing shows that the pad does
+  not name, ringed as above, and takes whichever numbered button or axis answers the step asked
+  for, one that answered no step before. An axis answers once it has moved past halfway from where
+  it rested as the check began; a trigger is its axis, the whole of it from the end it rested at,
+  or the half it moved along where it rested in the middle, as Windows puts two triggers on one
+  axis, or, where only a button answers it, that button once it is let go. A stick's axis that ran
+  left or up is marked as running the other way. The answers make a map (see Model matching):
+  once the check ends, it names the pad's controls in this browser, kept as a guided capture's
+  map is; Copy details and the recording's details give it as a record takes it, and list what a
+  map cannot say, such as a d-pad on a hat's one axis, with the axis and where it went. A pad left
+  with numbered controls after it maps only what is still unnamed.
+- **Sending the file:** at its end the guide says how the check went, and offers Share, which opens
+  the system's share sheet with the recording, where the browser shares files, Save the recording,
+  which saves it on the device to attach by hand, and Copy details. The Controller tab keeps what
+  the check found, with Share and Save, once the guide is closed. Browsers share only some kinds of
+  file, Chrome text but not JSON lines, so where a `.jsonl` cannot be shared, the same lines go as
+  a `.txt` file, which Open recording opens as well.
+- **The details travel in the file:** every recording is saved with its pad's details in its
+  header, as Copy details gives them at that moment, and with the map that names its numbered
+  controls in this browser, where one does (see Recordings), from the check, from Record and from
+  the stage's notice alike, so the file alone says which pad, browser and system it came from, how
+  the check went, and which numbered control is which.
+- **Reading it:** the developer opens the file with Open recording, among the debugging details
+  (see Hidden things), which plays the pad back as it was read, every panel measuring it as the
+  friend's did (see Recordings); a recording saved with a map, from a check or a guided capture,
+  plays back named by it; and the played-back pad's Controller tab shows the details it was saved
+  with, under "Details sent with the recording".
+- **Not offered** for a pad played back from a recording, which has nothing new to record; not
+  started, with the reason, for a pad whose drawing shows nothing to ask for; and waiting, with the
+  reason, while a recording is being made of another pad or of this one from its Debug tab, since
+  one pad is recorded at a time.
 
 ### The fighting-game test
 
@@ -3454,14 +3535,14 @@ and no position, so nothing to score. It is opt-in, and watches only the pad it 
 
 - **A B X Y Y B A** (by position: south, east, west, north, north, east, south), pressed on the
   controller within four seconds, shows the debugging details: the Debug tab, and a chip in the
-  status bar. The tab shows what the source reported (the id, the mapping, the buttons and axes,
-  the device key and the model it is recognised as, whether button changes are complete or
-  sampled, and what the polling rate counts), the raw buttons and axes live, Copy details, and
-  Record, which records the pad to a file (see Recordings); for a pad both read, Compare (see
-  Comparison view); and beside each control's name in the
-  Controller tab's buttons and the Sticks tab's axes, where it sits in the pad's report ("[7].5",
-  "B6", "sThumbLX"), which is noise to anyone but the one debugging a decoder. The same sequence
-  hides them.
+  status bar, with Open recording, which More holds on a phone. The tab shows what the source
+  reported (the id, the mapping, the buttons and axes, the device key and the model it is recognised
+  as, whether button changes are complete or sampled, and what the polling rate counts), the raw
+  buttons and axes live, Copy details, Record, which records the pad to a file, and Open recording,
+  which plays one back (see Recordings); for a pad both read, Compare (see Comparison view); and
+  beside each control's name in the Controller tab's buttons and the Sticks tab's axes, where it
+  sits in the pad's report ("[7].5", "B6", "sThumbLX"), which is noise to anyone but the one
+  debugging a decoder. The same sequence hides them.
 
 ### Logo and name
 
@@ -4814,9 +4895,9 @@ keeps up with every step, tested locally and not released.
       reports no name or ids (see Model matching).
 - [ ] Pads a browser gives no standard layout (Firefox on the Mac and Chrome on Android did, in
       alpha 1): their records give each such browser's order of numbered buttons and axes, as
-      maps like a generic HID pad's, taken from reports or a capture, so the pad is named and
-      drawn there with nothing asked of the player; a pad no record covers keeps its numbered
-      buttons, with a notice that the browser does not say which is which (see Model
+      maps like a generic HID pad's, taken from reports, a capture or a check's map, so the pad is
+      named and drawn there with nothing asked of the player; a pad no record covers keeps its
+      numbered buttons, with a notice that the browser does not say which is which (see Model
       matching). With them, what such pads report beside their controls: a hat switch given as
       one axis resting outside -1..1, or on Linux as two axes of -1, 0 and 1, read as the d-pad's
       four buttons; slots the browser lists that never move; triggers given as axes resting at
@@ -4999,6 +5080,15 @@ and checked once one is on hand.
 - [ ] The phone layout (see The screen) on real phones, with tap-to-read explanations instead of
       hover tooltips.
 - [ ] `just verify` runs `just test-e2e-all` from here on; WebKit and Firefox failures now block.
+- [ ] **Sending a pad's details** (see Sending a pad's details): Copy details and Check every
+      control in the Controller tab, the check's guide ringing each control on the pad's drawing as
+      it records the pad, and the file shared or saved with the pad's details in its header, as
+      every recording now is, so friends check the pads and browsers not on hand; a pad whose
+      controls are only numbered mapped by the check, which names it in that browser, and whose
+      recording carries the map, which names it where it plays back; and Open recording moved
+      among the debugging details. Tested end to end with faked pads, a standard one and one with
+      no standard layout, the file opened again through Open recording, its details shown and its
+      pad named.
 - [ ] **The Switch 2 Pro Controller** (see The Switch 2 Pro Controller): first the checks that
       section lists, with the pad; then its setup through WebUSB and through `winusb.dll` in the
       engine, its report 0x05 decoded by WebHID and the engine against captures of it, its stick
