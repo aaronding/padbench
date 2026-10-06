@@ -94,6 +94,13 @@ build-web:
 deploy-web: build-web
     pnpm --dir worker run deploy
 
+# Set the website's version in web/package.json to the next after it, or to the one given, as
+# `just version-web 0.1.0-beta.1`, and write its release notes to dist/ from the commits since the
+# last web-v tag. GitHub's "Release the website" workflow runs it, then deploys and tags.
+[group('build')]
+version-web *version:
+    node web/scripts/release.ts {{ version }}
+
 # Build the Windows app's installer.
 [group('build')]
 [working-directory('desktop')]

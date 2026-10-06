@@ -1,0 +1,169 @@
+# Releases the website (docs/plan.md, Releases), started by hand from the Actions tab on main: every
+# check of `just verify`, the website's and the Worker's on Linux and the engine's and the host's on
+# Windows; then the next version in web/package.json, a deploy to padbench.com, the web-v tag, and a
+# GitHub release with the notes `just version-web` writes and the build zipped. It deploys before
+# it pushes the version and the tag, so a run that fails before its push leaves nothing behind but
+# the deploy, and the next run releases the same version.
+#
+# It needs two secrets, in the repository or its padbench.com environment: CLOUDFLARE_API_TOKEN,
+# a token from Cloudflare's "Edit Cloudflare Workers" template, and CLOUDFLARE_ACCOUNT_ID.
+
+name: Release the website
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The version, such as 0.1.0-beta.1. Empty for the next after web/package.json's.
+        required: false
+        default: ''
+
+# One release at a time, and none cancelled halfway.
+concurrency:
+  group: release-web
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+# The versions docs/setup.md states for Node and pnpm, and the just the cloud sessions pin.
+env:
+  NODE_VERSION: '24'
+  PNPM_VERSION: '12'
+  JUST_VERSION: '1.43.0'
+
+jobs:
+  verify-web:
+    name: Website and Worker checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: ${{ env.PNPM_VERSION }}
+          cache: true
+          cache_dependency_path: |
+            web/pnpm-lock.yaml
+            worker/pnpm-lock.yaml
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: just@${{ env.JUST_VERSION }}
+      - run: just install
+      - name: Install Playwright's Chromium
+        run: pnpm --dir web exec playwright install --with-deps chromium
+      - run: just verify-web
+
+  verify-app:
+    name: Engine and host checks
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: ${{ env.PNPM_VERSION }}
+          cache: true
+          cache_dependency_path: |
+            web/pnpm-lock.yaml
+            worker/pnpm-lock.yaml
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: just@${{ env.JUST_VERSION }}
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: engine/global.json
+      - run: just install
+      # The host is built against the site and the engine, as Tauri's beforeBuildCommand builds them.
+      - run: just build-web engine-build
+      - run: just engine-check engine-test host-check host-test
+
+  release:
+    name: Version, deploy, tag and release
+    needs: [verify-web, verify-app]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    environment:
+      name: padbench.com
+      url: https://padbench.com
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+      - uses: pnpm/action-setup@v6
+        with:
+          version: ${{ env.PNPM_VERSION }}
+          cache: true
+          cache_dependency_path: |
+            web/pnpm-lock.yaml
+            worker/pnpm-lock.yaml
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: just@${{ env.JUST_VERSION }}
+      - run: just install
+
+      - name: Set the version, and write the release notes
+        env:
+          ASKED: ${{ inputs.version }}
+        run: |
+          just version-web ${ASKED:+"$ASKED"}
+          echo "VERSION=$(node -p "require('./web/package.json').version")" >> "$GITHUB_ENV"
+
+      # The commit and the tag are made by the person who started the run, under their name and
+      # GitHub no-reply address, as every commit in the history is (CLAUDE.md, Commits).
+      - name: Commit the version, and tag it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+          ACTOR_ID: ${{ github.actor_id }}
+        run: |
+          name=$(gh api "users/$ACTOR" --jq '.name // empty' || true)
+          git config user.name "${name:-$ACTOR}"
+          git config user.email "$ACTOR_ID+$ACTOR@users.noreply.github.com"
+          git config commit.gpgsign false
+          if ! git diff --quiet web/package.json; then
+            git commit web/package.json -m "Release the website as $VERSION" \
+              -m "The Release the website workflow checked the commit before this one, deployed this one to padbench.com and tagged it web-v$VERSION."
+          fi
+          git tag -a "web-v$VERSION" -m "Website $VERSION"
+
+      - name: Deploy to padbench.com
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: just deploy-web
+
+      - name: Zip the build
+        run: cd web/build && zip -qr "../../dist/padbench-web-$VERSION.zip" .
+
+      # Atomic, so the version commit and its tag land together, or neither does when main has
+      # moved on since the run started.
+      - name: Push the version and the tag
+        run: |
+          if [ "$(git rev-parse HEAD)" != "$GITHUB_SHA" ]; then
+            git push --atomic origin HEAD:main "web-v$VERSION"
+          else
+            git push origin "web-v$VERSION"
+          fi
+
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flags=()
+          if [[ "$VERSION" == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "web-v$VERSION" "dist/padbench-web-$VERSION.zip" --verify-tag \
+            --title "Website $VERSION" --notes-file "dist/padbench-web-$VERSION.md" "${flags[@]}"
