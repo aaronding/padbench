@@ -8,9 +8,9 @@
   Triggers, as the pad has them (pad-features.ts), each with what it is on this pad, and "through
   WebHID", with Use WebHID, where only WebHID reaches it, leaving out what nothing reaches and
   everything for a recording, which takes nothing; under them, a link to Help's table of which tests
-  and tools work where, so what is left out can be looked up, in a new tab on the website and in the
-  window in the app; and "Which pad is this?" where that is not settled. Its spec sheet joins it
-  with spec sheets.
+  and tools work where, so what is left out can be looked up, in a new tab on the website and in
+  Help's own window in the app; and "Which pad is this?" where that is not settled. Its spec sheet
+  joins it with spec sheets.
 -->
 <script lang="ts">
   import type { Bus, DeviceInfo, Rgb, SourceKind } from '$lib/input/contract';
@@ -39,17 +39,15 @@
   import { presentsAs } from '../pad/sony';
   import { presentsAsSwitch } from '../screen/nintendo';
   import { getScreen } from '../screen/screen-state.svelte';
-  import { inApp } from '../screen/window';
+  import { intoHelp } from '../screen/window';
   import { presentsAsXbox } from '../screen/xbox';
   import { webHidRumbles } from '../vibrate';
   import WhichPad from '../WhichPad.svelte';
 
   let { controller }: { controller: Controller } = $props();
 
-  /** Where Help says which tests and tools work where, and whether it opens in a new tab, as on
-   * the website, or in the window, as in the app. */
+  /** Where Help says which tests and tools work where. */
   const whereHref = resolve(localizeHref(WHERE_TOOLS_WORK) as Pathname);
-  const app = inApp();
 
   const busText: Record<Bus, () => string> = {
     usb: m.bus_usb,
@@ -243,11 +241,8 @@
        sent to a recording, which is no question of where. -->
   {#if !info.keyboard && info.recording === undefined}
     <p>
-      <a
-        href={whereHref}
-        target={app ? undefined : '_blank'}
-        rel={app ? undefined : 'noopener'}
-        data-what-works-where>{m.device_what_works_where()}</a
+      <a href={whereHref} target="_blank" rel="noopener" onclick={intoHelp} data-what-works-where
+        >{m.device_what_works_where()}</a
       >
     </p>
   {/if}

@@ -49,6 +49,36 @@ test('a chosen mode is kept, and applied before the page runs', async ({ page })
   expect(await background(page)).toBe(light);
 });
 
+test("the mode and High contrast chosen in one page reach padbench's others open beside it", async ({
+  page,
+  context
+}) => {
+  // The tester and Help side by side, as Help opens on the website, in a tab of its own, and in
+  // the app, in a window of its own.
+  await page.goto('/');
+  const help = await context.newPage();
+  await help.goto('/help');
+  const helpBar = help.getByRole('banner');
+  await modes(page).getByRole('button', { name: 'Dark' }).click();
+  await expect(help.locator('html')).toHaveAttribute('data-mode', 'dark');
+  await expect(
+    helpBar.getByRole('group', { name: 'Mode' }).getByRole('button', { name: 'Dark' })
+  ).toHaveAttribute('aria-pressed', 'true');
+  await helpBar.getByRole('button', { name: 'High contrast' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-skin', 'contrast');
+  await expect(
+    page.getByRole('contentinfo').getByRole('button', { name: 'High contrast' })
+  ).toHaveAttribute('aria-pressed', 'true');
+  // Back to Auto and the Default skin, each page follows the system again.
+  await modes(page).getByRole('button', { name: 'Auto' }).click();
+  await helpBar.getByRole('button', { name: 'High contrast' }).click();
+  await expect(help.locator('html')).not.toHaveAttribute('data-mode');
+  await expect(page.locator('html')).not.toHaveAttribute('data-skin');
+  await expect(
+    helpBar.getByRole('group', { name: 'Mode' }).getByRole('button', { name: 'Auto' })
+  ).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('the top bar shows the logo and the name as the heading', async ({ page }) => {
   await page.goto('/');
   const heading = page.getByRole('heading', { level: 1 });

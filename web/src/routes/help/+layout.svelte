@@ -5,19 +5,21 @@
   own buttons, and a link back to the tester; the page, with Help's navigation beside it, staying in
   view as the page scrolls, the two together no wider than the tree and a line of the article's
   text; and a footer as wide, with the copyright and a row of plain links at its end. The page
-  scrolls as one. In the app, as the app is: the top bar is the window's title bar, which drags the
-  window and ends with the window's buttons, and the bottom bar holds Privacy, the mode, High
-  contrast, the language and About; both stay, and only the page between them scrolls, beside the
-  tree, which scrolls on its own. On a phone, or in a window as narrow, the top bar keeps the logo
-  alone, Help and the way back as icons, and a menu button, whose panel slides in over the page with
-  the navigation, and on the website the settings, and which Back closes. The sources still start in
-  the root layout, so going to Help and back resets no measurement. About and Privacy open over
-  Help's page, as they do over the tester's, and Back closes them there.
+  scrolls as one. In the app, as the app is, in Help's own window beside the tester's: the top bar
+  is the window's title bar, which drags the window and ends with the window's buttons, and the
+  bottom bar holds Privacy, the mode, High contrast, the language and About; both stay, and only the
+  page between them scrolls, beside the tree, which scrolls on its own. There the way back, the
+  logo or Open the tester, brings the tester's window forward, and the tester's window never shows
+  Help. On a phone, or in a window as narrow, the top bar keeps the logo alone, Help and the way
+  back as icons, and a menu button, whose panel slides in over the page with the navigation, and on
+  the website the settings, and which Back closes. On the website the sources still start in the
+  root layout, so going to Help and back resets no measurement. About and Privacy open over Help's
+  page, as they do over the tester's, and Back closes them there.
 -->
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
-  import { afterNavigate, pushState } from '$app/navigation';
+  import { afterNavigate, beforeNavigate, goto, pushState } from '$app/navigation';
   import { page } from '$app/state';
   import { resolve } from '$app/paths';
   import type { Pathname } from '$app/types';
@@ -34,7 +36,14 @@
   import type { RoutedDialog } from '$lib/ui/dialogs/dialogs';
   import PrivacyDialog from '$lib/ui/dialogs/PrivacyDialog.svelte';
   import WindowControls from '$lib/ui/screen/WindowControls.svelte';
-  import { inApp, pressOnTitleBar, windowControl } from '$lib/ui/screen/window';
+  import {
+    inApp,
+    inHelpWindow,
+    openHelp,
+    pressOnTitleBar,
+    showTester,
+    windowControl
+  } from '$lib/ui/screen/window';
 
   let { children } = $props();
 
@@ -43,10 +52,38 @@
   const privacy = resolve(localizeHref('/privacy') as Pathname);
   const about = resolve(localizeHref('/about') as Pathname);
 
-  /** Inside the app, where Help is laid out as the app is. Known once the page runs, since the
-   * pages are prerendered for the website. */
+  /** Inside the app, where Help is laid out as the app is, in a window of its own. Known once the
+   * page runs, since the pages are prerendered for the website. */
   let app = $state(false);
-  onMount(() => (app = inApp()));
+  onMount(() => {
+    app = inApp();
+    if (!app) return;
+    if (!inHelpWindow()) {
+      // The tester's window never shows Help, which has a window of its own: Help opens there,
+      // at this page, and the tester comes back.
+      void openHelp(page.url.pathname + page.url.hash);
+      void goto(tester, { replaceState: true });
+      return;
+    }
+    // Laid out as the app is, the page scrolls between the bars rather than the window, so the
+    // part the address names, which the window was scrolled to as the page loaded, is brought into
+    // view again, as a link to it within Help brings it.
+    const part =
+      page.url.hash && document.getElementById(decodeURIComponent(page.url.hash.slice(1)));
+    if (part) void tick().then(() => part.scrollIntoView());
+  });
+
+  /** In Help's window, Help alone shows, and the tester keeps its own window: a link out of Help
+   * to About or Privacy opens it over Help's page, as the bottom bar's do, and one to the tester,
+   * the logo or Open the tester, brings the tester's window forward. */
+  beforeNavigate((navigation) => {
+    const to = navigation.to?.route.id;
+    if (!inHelpWindow() || navigation.willUnload || !to || to.startsWith('/help')) return;
+    navigation.cancel();
+    const dialog = to.endsWith('/about') ? 'about' : to.endsWith('/privacy') ? 'privacy' : null;
+    if (dialog) pushState('', { overHelp: dialog });
+    else void showTester();
+  });
 
   /** In the app, what scrolls: the page between the bars, or in a wide window the page beside the
    * tree, which a new page starts at the top of, as a window would, unless its address names a

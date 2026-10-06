@@ -1,4 +1,5 @@
 mod engine;
+mod help;
 #[cfg(windows)]
 mod job;
 mod lines;
@@ -17,8 +18,8 @@ use engine::Engine;
 use protocol::{HostError, HostEvent, parse_attach_args, parse_send_args};
 use relay::Page;
 
-/// The window whose page reads the engine. It is the only one the capability lets invoke the
-/// engine commands.
+/// The tester's window, whose page reads the engine. It is the only one the capabilities let
+/// invoke the engine commands, and `help_open`.
 const MAIN: &str = "main";
 
 /// The attached page's two Channels: engine lines on one, the host's own events on the other.
@@ -115,7 +116,9 @@ pub fn run() {
             engine_attach,
             engine_send,
             window::window_control,
-            window::window_maximized
+            window::window_maximized,
+            help::help_open,
+            help::tester_show
         ])
         // A page that starts loading (a dev reload, a language switch) is a new page, which
         // knows nothing and attaches again; the old one must stop receiving first.
@@ -124,9 +127,11 @@ pub fn run() {
                 detach(webview.app_handle());
             }
         })
+        // Help's window goes with the tester's, so the app exits and the engine stops.
         .on_window_event(|window, event| {
             if window.label() == MAIN && matches!(event, WindowEvent::Destroyed) {
                 detach(window.app_handle());
+                help::close(window.app_handle());
             }
         })
         .build(tauri::generate_context!())

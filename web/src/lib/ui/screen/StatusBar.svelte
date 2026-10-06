@@ -6,13 +6,12 @@
   recording to play back (docs/plan.md, Recordings), and a button that hides them. Every source's
   status is also on the bar as a data attribute, which the page's tests read. It begins with
   "Private by default", which opens Privacy, and ends with what is about PadBench rather than the
-  controllers: the mode, High contrast, the language, Help, About and Feedback. Help opens Help's pages: on the
-  website in a new tab, beside the tester, and in the app in its window, laid out as the app is,
-  with a way back (docs/plan.md, Help center). Its link names no part of Help's tree, which would
-  bring every article's words with the tester.
+  controllers: the mode, High contrast, the language, Help, About and Feedback. Help opens Help's
+  home beside the tester: on the website in a new tab, and in the app in Help's own window
+  (docs/plan.md, Help center). Its link names no part of Help's tree, which would bring every
+  article's words with the tester.
 -->
 <script lang="ts">
-  import { onMount } from 'svelte';
   import type { SourceKind, SourceStatus } from '$lib/input/contract';
   import { getControllers } from '$lib/input/controllers.svelte';
   import { getRecorded } from '$lib/input/recorded.svelte';
@@ -26,15 +25,11 @@
   import ModePicker from '../ModePicker.svelte';
   import { playChosen, RECORDING_TYPES } from '../recording';
   import SkinToggle from '../SkinToggle.svelte';
-  import { inApp } from './window';
+  import { intoHelp } from './window';
 
   const controllers = getControllers();
   const recorded = getRecorded();
   let file: HTMLInputElement | undefined = $state();
-
-  /** Inside the app, where Help opens in the window rather than in a new tab. */
-  let app = $state(false);
-  onMount(() => (app = inApp()));
 
   const sourceText: Record<SourceKind, () => string> = {
     gamepad: m.source_gamepad,
@@ -127,8 +122,9 @@
   <a
     class="plain"
     href={resolve(localizeHref('/help') as Pathname)}
-    target={app ? undefined : '_blank'}
-    rel={app ? undefined : 'noopener'}>{m.help_title()}</a
+    target="_blank"
+    rel="noopener"
+    onclick={intoHelp}>{m.help_title()}</a
   >
   <a
     class="plain"
