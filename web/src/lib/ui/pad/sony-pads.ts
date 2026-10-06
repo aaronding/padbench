@@ -45,12 +45,13 @@ export interface SonyPad {
    * its sides, and the player lights on its lip, under the touchpad's lower edge. */
   bezel?: Touchpad;
   /** The light bar: a strip along the touchpad's right side, as a curve through these points,
-   * which may turn round its lower corner, mirrored on its left; or a strip across the
+   * turning round its lower corner, mirrored on its left, and fading out from `fade`'s first
+   * height to its second, as the pad's light does into the clear lip; or a strip across the
    * touchpad's top, where a DualShock 4 shows it. */
-  light: { side: Half } | { top: readonly [Point, Point] };
-  /** The DualSense's five player lights, in a row on the bezel's lip: their centre, the space
-   * between them, and each one's size. */
-  players?: { y: number; spacing: number; width: number; height: number };
+  light: { side: Half; fade: readonly [number, number] } | { top: readonly [Point, Point] };
+  /** The DualSense's five player lights, in a row on the bezel's lip: their height, each one's
+   * place across from the pad's middle, from the left, and each one's size. */
+  players?: { y: number; at: readonly number[]; width: number; height: number };
   /** The right motor's centre, in the right grip, which the drawing shows while Vibrate tests
    * them, the left mirroring it; and whether it is a voice coil, as a DualSense's are, rather than
    * a spinning motor. */
@@ -107,7 +108,7 @@ export const SONY_PADS: Record<SonySkin, SonyPad> = {
       [300, 285.5]
     ],
     seam: [
-      [401.5, 140],
+      [398.5, 140],
       [405, 161],
       [416, 179],
       [433, 199.5],
@@ -150,36 +151,46 @@ export const SONY_PADS: Record<SonySkin, SonyPad> = {
       label: [473, 29],
       base: 44
     },
+    // The touchpad's top arches a little above the shell's edge, as the pad's does, and the
+    // bezel's top runs along the same arch out to its corners, so only the touchpad's shows. The
+    // bezel is a band of one width round the touchpad's sides and bottom.
     touchpad: {
       x: 190,
-      y: 50.5,
+      y: 47,
       width: 220,
-      height: 117,
+      height: 120.5,
       narrow: 19,
       radius: 8,
-      foot: 20,
-      crown: 5
+      foot: 26,
+      crown: 6
     },
     bezel: {
       x: 181.5,
-      y: 50.5,
+      y: 47,
       width: 237,
-      height: 127,
+      height: 130.5,
       narrow: 19,
       radius: 8,
-      foot: 25,
-      crown: 8
+      foot: 34.5,
+      crown: 7.04
     },
     light: {
       side: [
-        [414, 61],
-        [404.5, 104],
-        [396, 146],
-        [390.5, 163],
-        [378, 172]
-      ]
+        [414.4, 61],
+        [408.6, 85],
+        [403.7, 106],
+        [398.8, 127],
+        [395.25, 142.25],
+        [390.6, 155.5],
+        [384.1, 164.9],
+        [375.6, 170.6],
+        [365, 172.5]
+      ],
+      fade: [138, 170]
     },
-    players: { y: 172.5, spacing: 8, width: 4, height: 2.5 },
+    // Measured from photographs of the pad lit: the middle light, the inner pair close beside it
+    // and the outer pair far out towards the lip's corners.
+    players: { y: 172.5, at: [-59, -18.5, 0, 18.5, 59], width: 9, height: 2.5 },
     motor: { x: 530, y: 338, coil: true },
     speaker: { y: 190.5, rows: [5, 4], across: 10.5, down: 6.5, r: 2 },
     dpad: { x: 126, y: 150.5, scale: 0.82 },
