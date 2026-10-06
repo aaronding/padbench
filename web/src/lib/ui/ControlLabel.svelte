@@ -1,8 +1,8 @@
 <!--
-  A control's label in the details and on the tiles: PlayStation's symbols, the d-pad's arrows and
-  the function buttons' icons drawn as the drawing draws them, in place of the text, rather than
-  left to the system font (see control-glyph.ts); a label with no shape, such as Touchpad, as
-  text. The text stays in the page for screen readers and for copying.
+  A control's label in the details and on the tiles: PlayStation's symbols, the d-pad's arrows,
+  the function buttons' icons and the touchpad's outline drawn as shapes, in place of the text,
+  rather than left to the system font (see control-glyph.ts); a label with no shape, such as L1 or
+  Select, as text. The text stays in the page for screen readers and for copying.
 -->
 <script lang="ts">
   import type { LabelSet } from '$lib/model/controls';

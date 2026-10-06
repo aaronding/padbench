@@ -20,14 +20,27 @@ describe('labelGlyph', () => {
     expect(labelGlyph('guide', 'PS', 'playstation')).toEqual({ name: 'ps', turn: 0 });
   });
 
-  it("gives no icon to a word the set's own icon does not stand for", () => {
-    // A DualShock 4's Share, and a DualShock 3's Select and Start.
-    expect(labelGlyph('back', 'Share', 'playstation')).toBeUndefined();
+  it('draws Share as its arrow wherever a pad prints it', () => {
+    // A DualShock 4's, in the PlayStation set, whose own icon there is Create's.
+    expect(labelGlyph('back', 'Share', 'playstation')).toEqual({ name: 'share', turn: 0 });
+    expect(labelGlyph('misc1', 'Share', 'xbox')?.name).toBe('share');
+  });
+
+  it('draws the touchpad as its outline, in every set', () => {
+    expect(labelGlyph('touchpad', 'Touchpad', 'playstation')).toEqual({
+      name: 'touchpad',
+      turn: 0
+    });
+    expect(labelGlyph('touchpad', 'Touchpad', 'xbox')?.name).toBe('touchpad');
+  });
+
+  it("gives no icon to another word the set's own icon does not stand for", () => {
+    // A DualShock 3's Select and Start.
+    expect(labelGlyph('back', 'Select', 'playstation')).toBeUndefined();
     expect(labelGlyph('start', 'Start', 'playstation')).toBeUndefined();
   });
 
-  it('leaves letters, and a control with no icon, as text', () => {
-    expect(labelGlyph('touchpad', 'Touchpad', 'playstation')).toBeUndefined();
+  it('leaves letters as text', () => {
     expect(labelGlyph('south', 'A', 'xbox')).toBeUndefined();
     expect(labelGlyph('left_shoulder', 'L1', 'playstation')).toBeUndefined();
   });

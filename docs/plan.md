@@ -3836,15 +3836,17 @@ Elite Series 2 (below).
   R2 on the right shoulder, which the drawing shows on the face.)
 - **No brand imitation,** but in the drawings of the pads drawn as themselves (above):
   labels in one neutral colour, not coloured face buttons; the guide button carries a house, or
-  PlayStation's "PS" in padbench's angular letters, never a console logo. The other function
+  PlayStation's "PS" in plain rounded letters, never a console logo. The other function
   buttons carry icons in the same spirit: Create three rays fanning up, Options three lines, Mute a
-  microphone struck through. PlayStation's symbols and the small function buttons' icons are drawn
-  as shapes, so they look the same in every system font. So are they
-  wherever a label is shown as text, in the details and on the tiles: ✕ ○ □ △, the d-pad's
-  arrows, Nintendo's − and +, and the function buttons' icons (Create, Options, Mute, PS) as the
-  shape alone, with the text kept for screen readers. A control with no icon, such as the
-  touchpad, keeps its word, and so does a word the set's icon does not stand for, such as a
-  DualShock 4's Share.
+  microphone struck through, Share an arrow pointing up. PlayStation's symbols and the small
+  function buttons' icons are drawn as shapes, so they look the same in every system font. So are
+  they wherever a label is shown as text, in the details and on the tiles: ✕ ○ □ △, the d-pad's
+  arrows, Nintendo's − and +, the function buttons' icons (Create, Options, Mute, PS), Share's
+  arrow wherever a pad prints Share (a DualShock 4's too, where the DualSense has Create), and the
+  touchpad, which has nothing printed on it, as its outline, narrowing towards the bottom: each as
+  the shape alone, with the text kept for screen readers, so the labels line up as squares.
+  Letters (A, L1, ZL) stay text, and so does another word the set's icon does not stand for, such
+  as a DualShock 3's Select and Start.
 - **Built once, changed through the DOM.** Inline SVG in Svelte components in
   `web/src/lib/ui/pad/`. Every control is an element with `data-control="south"` (and so on);
   live input sets the class `pressed` on it, `--x` and `--y` (−1 to 1) on the element with

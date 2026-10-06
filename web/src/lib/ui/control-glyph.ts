@@ -1,12 +1,14 @@
 // Which of the drawings' shapes stands for a control's label where the label is shown as text,
 // in the details and on the tiles, drawn alone in place of the text, which stays for screen
 // readers: the symbols a system font draws its own way (✕ ○ □ △, the d-pad's arrows, Nintendo's −
-// and +), and the small function buttons' icons as the drawing has them (Create's rays, Options'
-// lines, Mute's microphone, PS). A pad that prints another word there (a DualShock 4's Share,
-// where the DualSense has Create) keeps its word, since the icon is the set's, and so does a
-// control with no icon, such as the touchpad.
+// and +), the small function buttons' icons as the drawing has them (Create's rays, Options'
+// lines, Mute's microphone, PS), Share's arrow wherever a pad prints Share (a DualShock 4's, where
+// the DualSense has Create, as well as the Series' Xbox pad's), and the touchpad, which has no
+// printed name, as its outline. Another word a pad prints (a DualShock 3's Select and Start) keeps
+// its word, since the icon there is the set's.
 
 import { labelOf, type Control, type LabelSet } from '$lib/model/controls';
+import { m } from '$lib/paraglide/messages.js';
 import { glyphFor, type GlyphName } from './pad/Glyph.svelte';
 import { FUNCTION_GLYPHS } from './pad/layouts';
 
@@ -26,6 +28,8 @@ export function labelGlyph(id: string, text: string, labels: LabelSet): LabelGly
   if (text in ARROWS) return { name: 'arrow', turn: ARROWS[text] };
   const symbol = glyphFor(text) ?? SIGNS[text];
   if (symbol) return { name: symbol, turn: 0 };
+  if (id === 'touchpad') return { name: 'touchpad', turn: 0 };
+  if (FUNCTIONS.has(id) && text === m.label_share()) return { name: 'share', turn: 0 };
   if (FUNCTIONS.has(id) && labelOf(labels, id as Control) === text) {
     const name = FUNCTION_GLYPHS[labels][id as keyof (typeof FUNCTION_GLYPHS)[LabelSet]];
     return { name, turn: 0 };
