@@ -397,6 +397,12 @@ Chosen after comparing C# + WebView2, Electron and fully native UIs.
 - **No browser menu:** a right click anywhere else in the app opens nothing, as in a native app,
   but in a text field, where the web view's menu cuts, copies and pastes. On the website the
   browser keeps its menu.
+- **No browser shortcuts in the released app:** the web view's own, reload (Ctrl+R and F5),
+  print, find, the back and forward keys and the like, are off in both windows, so a stray key
+  never reloads the tester and throws away what it measured. The host turns them off through
+  WebView2's own setting, which Tauri leaves out. A development build, as `just app` runs, keeps
+  them, so a page can be reloaded while it is worked on; text editing keys and Alt+F4 stay either
+  way.
 - **Two windows: the tester's, and Help's beside it** (see Help center). Help's is one window
   only, labelled `help`, which the host opens and every link into Help reuses; no page can open a
   window. The tester's page asks for Help with `help_open`, naming one of Help's own pages: its
