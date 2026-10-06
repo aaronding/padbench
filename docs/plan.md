@@ -319,7 +319,7 @@ The commands, run from the repository root:
 | `just gen` | Generated files: Paraglide's compiled messages and `version.json`, the website's version from `web/package.json`, and later the tray's strings copied into `desktop/`. The website's own check, lint, test and build run its part first, so a fresh clone passes `just check` |
 | `just models` | Regenerates `web/static/models.json`, and from milestone 13 `web/static/specs.json`, from SDL's lists, SDL_GameControllerDB and usb.ids at the versions its generator pins and the records in `web/models/`, whenever a pin or a record changes; it needs the network, and both files are committed |
 | `just icons` | Regenerates the app's icons and the website's favicons from `shared/brand/`; the files are committed |
-| `just dev` | Vite dev server with instant reload |
+| `just dev` | Vite dev server with instant reload. Paraglide's messages are compiled first as one module per language, as the dev server keeps them, so it never starts by watching the thousands of files, one per message, that `just gen` and the build write, while it replaces them |
 | `just check` | The website's type checks, with `svelte-check` |
 | `just lint` / `just format` | The website's format check and lint (Prettier and ESLint), rechecking only the files that changed; `just lint-full`, which `just verify` runs, lints every file / its formatter |
 | `just test` | Vitest unit tests; `just test <name>` runs only the files whose path holds the name |
