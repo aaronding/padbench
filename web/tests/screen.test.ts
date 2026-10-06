@@ -1111,6 +1111,10 @@ test('with no controller, the website says what padbench is over an empty pad', 
   await expect(landing).toContainText('on PlayStation, Xbox and Nintendo controllers');
   await expect(landing).toContainText('Connect a controller by USB or Bluetooth');
   expect((await empty.boundingBox())!.width).toBeGreaterThan(200);
+  // An outline only: no trigger's fill shows where the shoulders, see-through here, overlap it.
+  const rises = empty.locator('.rise');
+  expect(await rises.count()).toBeGreaterThan(0);
+  for (const rise of await rises.all()) await expect(rise).toBeHidden();
   // It is above the outline, and the tiles wait under it, each saying what it will show.
   const prompt = (await page.locator('#stage .prompt').boundingBox())!;
   expect(prompt.y).toBeLessThan((await empty.boundingBox())!.y);
