@@ -66,8 +66,8 @@ export class PadActions<A extends string> {
   }
 
   /** Reads the pad: whether each action is held now, and whether it was pressed since the last
-   * read. Presses made before the first read after `forget`, or before the pad's description
-   * last changed, do not count. */
+   * read. Presses made before the first read after `forget` do not count; one made just before the
+   * pad was described anew, as it is when its frame rate changes, still does. */
   read(pad: PadState): void {
     if (pad.info !== this.#info) this.#bind(pad);
     for (const bound of this.#all) {
@@ -123,9 +123,12 @@ export class PadActions<A extends string> {
 
   #bind(pad: PadState): void {
     const { info } = pad;
+    // The same pad described anew goes on counting each action's presses where its control stays.
+    const same = this.#info?.id === info.id;
     this.#info = info;
     for (const [action, controls] of Object.entries(this.#bindings) as [A, readonly string[]][]) {
       const bound = this.#bound[action];
+      const was = bound.control;
       bound.control = undefined;
       bound.button = bound.axis = -1;
       for (const control of controls) {
@@ -137,7 +140,10 @@ export class PadActions<A extends string> {
         bound.axis = button < 0 ? axis : -1;
         break;
       }
-      bound.presses = bound.control === undefined ? 0 : (pad.stats.presses.get(bound.control) ?? 0);
+      if (!same || bound.control !== was) {
+        bound.presses =
+          bound.control === undefined ? 0 : (pad.stats.presses.get(bound.control) ?? 0);
+      }
       bound.held = bound.pressed = false;
     }
     for (const side of ['left', 'right'] as const) {
