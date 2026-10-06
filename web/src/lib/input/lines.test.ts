@@ -89,6 +89,7 @@ const rejections: Record<string, [InvalidReason, RegExp?]> = {
   'press-while-held.jsonl': ['alternation', /presses/],
   'protocol-not-a-version.jsonl': ['bad_field', /^protocol .* major\.minor/],
   'redeclared-buttons.jsonl': ['redeclared'],
+  'redeclared-colours.jsonl': ['redeclared'],
   'redeclared-hid.jsonl': ['redeclared'],
   'redeclared-motion.jsonl': ['redeclared'],
   'redeclared-player-lights.jsonl': ['redeclared'],
@@ -486,6 +487,27 @@ describe('LineParser', () => {
       Object.assign(wrong.hid.collections[0].items[1], change);
       expect(fresh.parse(JSON.stringify(wrong)), JSON.stringify(change)).toMatchObject({
         reason: 'bad_field'
+      });
+    }
+  });
+
+  it('compares the colours a device stores by what they hold when it is declared again', () => {
+    const [hello, coloured] = valid.find((file) => file.name === 'switch-pro.jsonl')!.lines;
+    const parser = new LineParser();
+    parser.parse(hello);
+    expect(parser.parse(coloured)).toMatchObject({ kind: 'message' });
+    // Its full stream asked for: the same colours in lists parsed anew, then with their keys in
+    // another order.
+    expect(parser.parse(line(coloured, { seq: 3, stream: 'full' }))).toMatchObject({
+      kind: 'message'
+    });
+    const { body, buttons, grips } = JSON.parse(coloured).colours;
+    const reordered = line(coloured, { seq: 4, colours: { grips, buttons, body } });
+    expect(parser.parse(reordered)).toMatchObject({ kind: 'message' });
+    // Its grips the other way round, or no colours at all, are another pad.
+    for (const colours of [{ body, buttons, grips: [grips[1], grips[0]] }, undefined]) {
+      expect(parser.parse(line(coloured, { seq: 5, colours }))).toMatchObject({
+        reason: 'redeclared'
       });
     }
   });

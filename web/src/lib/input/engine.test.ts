@@ -570,6 +570,27 @@ describe('EngineSource', () => {
     ]);
   });
 
+  it('reads on when a pad that stores its colours is declared again for its full stream', async () => {
+    const lines = recorded('switch-pro.jsonl');
+    const changed: DeviceInfo[] = [];
+    await start(1, { ...sink, changed: (device) => changed.push(device) });
+    await snapshot(lines.slice(0, 5));
+    // The Timing tab asks for the genuine pad's full stream, and the engine declares it again
+    // under its id, with the same colours, then acks.
+    source!.stream('engine:7c3a9e51:1', 'full');
+    const { req } = host.clocks.at(-1)!;
+    host.replay(lines[14]);
+    host.replay(JSON.stringify({ ...JSON.parse(lines[15]), req }));
+    expect(changed).toEqual([
+      expect.objectContaining({
+        id: 'engine:7c3a9e51:1',
+        stream: 'full',
+        colours: JSON.parse(lines[1]).colours
+      })
+    ]);
+    expect(host.attaches).toHaveLength(1);
+  });
+
   it("asks the engine for a device's full stream, and for nothing it does not have", async () => {
     const lines = recorded('session.jsonl');
     await start(7);
