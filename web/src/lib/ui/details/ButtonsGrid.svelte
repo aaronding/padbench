@@ -186,7 +186,7 @@
       background: var(--surface);
     }
 
-    /* A label in words, such as Touchpad, a size down, so it fits beside its count. */
+    /* A label in words, such as Select, a size down, so it fits beside its count. */
     .name {
       grid-area: name;
       min-inline-size: 0;
