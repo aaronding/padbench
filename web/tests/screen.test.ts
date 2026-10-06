@@ -1,9 +1,10 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { WHERE_TOOLS_WORK } from '../src/lib/help/entries';
 
 // The screen's frame (docs/plan.md, The screen): the controller tabs, "+N" and All, choosing
 // the controller with input, the stage's heading with the pad's name and its tools, the layout
-// and label set, the three widths with no page scroll, and in the app the window's own title bar.
+// and label set, the three widths with no page scroll, and in the app the window's own title bar,
+// its menu on a right click, and no browser menu elsewhere.
 
 interface FakePads {
   /** Plugs in a pad at `slot`, named `id` as `Gamepad.id` names it. */
@@ -597,10 +598,25 @@ test.describe('on a touch phone', () => {
   });
 });
 
-test('the website draws no window buttons', async ({ page }) => {
+/** Whether a right click on `target` would open the browser's own menu: whether the page let the
+ * click's contextmenu event through. */
+async function opensBrowserMenu(page: Page, target: Locator): Promise<boolean> {
+  await page.evaluate(() =>
+    addEventListener(
+      'contextmenu',
+      (event) => ((window as unknown as { menu: boolean }).menu = !event.defaultPrevented),
+      { once: true }
+    )
+  );
+  await target.click({ button: 'right' });
+  return page.evaluate(() => (window as unknown as { menu: boolean }).menu);
+}
+
+test('the website draws no window buttons, and leaves the browser its menu', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
   await expect(page.getByRole('button', { name: 'Minimise' })).toHaveCount(0);
+  expect(await opensBrowserMenu(page, page.locator('#stage'))).toBe(true);
 });
 
 test("in the app, the top bar is the window's title bar", async ({ page }) => {
@@ -648,6 +664,10 @@ test("in the app, the top bar is the window's title bar", async ({ page }) => {
   await page.mouse.down();
   await page.mouse.up();
   await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2);
+  // A right click there opens the window's menu, as a system title bar's does, and one on a button
+  // the bar holds does not.
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: 'right' });
+  await bar.getByRole('button', { name: 'Minimise' }).click({ button: 'right' });
   await bar.getByRole('button', { name: 'Minimise' }).click();
 
   await page.getByRole('button', { name: 'Close', exact: true }).click();
@@ -658,9 +678,21 @@ test("in the app, the top bar is the window's title bar", async ({ page }) => {
     'start_dragging',
     'start_dragging',
     'toggle_maximize',
+    'show_menu',
     'minimize',
     'close'
   ]);
+
+  // Anywhere in the app a right click opens no browser menu, as in a native app, but in a text
+  // field, where it cuts, copies and pastes.
+  expect(await opensBrowserMenu(page, page.locator('#stage'))).toBe(false);
+  expect(await opensBrowserMenu(page, bar.getByRole('button', { name: 'Minimise' }))).toBe(false);
+  await page.evaluate(() => {
+    const field = Object.assign(document.createElement('input'), { type: 'text', id: 'typing' });
+    field.style.cssText = 'position: fixed; inset: 0 auto auto 0; z-index: 10';
+    document.body.append(field);
+  });
+  expect(await opensBrowserMenu(page, page.locator('#typing'))).toBe(true);
 });
 
 test('a pad drawn by a guess says so, and "Not now" hides it from then on', async ({ page }) => {

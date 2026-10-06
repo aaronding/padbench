@@ -386,12 +386,17 @@ Chosen after comparing C# + WebView2, Electron and fully native UIs.
 - **The app draws its own title bar.** Its windows have no system title bar: the page's top bar
   takes its place (see The screen), with minimise, maximise and close at its end, drawn as
   Windows draws its own, full height, with close turning red. A press on the bar's empty space
-  drags the window, so the system's snapping works, and a double click maximises or restores it.
-  They reach the window they are in through two commands of the app's own, `window_control`, with
-  a closed set of actions (minimise, maximise or restore, close, start dragging), and
+  drags the window, so the system's snapping works, a double click maximises or restores it, and a
+  right click opens the window's own menu at the pointer, Windows' Restore, Move, Size, Minimise,
+  Maximise and Close, each enabled as Windows enables it for the window's state. They reach the
+  window they are in through two commands of the app's own, `window_control`, with a closed set of
+  actions (minimise, maximise or restore, close, start dragging, open the window's menu), and
   `window_maximized`, so the page still gets no core or plugin permissions. Without the system's
   bar, Windows 11's Snap Layouts flyout on the maximise button is lost; Win+Z and dragging to a
   screen edge still snap.
+- **No browser menu:** a right click anywhere else in the app opens nothing, as in a native app,
+  but in a text field, where the web view's menu cuts, copies and pastes. On the website the
+  browser keeps its menu.
 - **Two windows: the tester's, and Help's beside it** (see Help center). Help's is one window
   only, labelled `help`, which the host opens and every link into Help reuses; no page can open a
   window. The tester's page asks for Help with `help_open`, naming one of Help's own pages: its

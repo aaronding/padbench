@@ -496,11 +496,17 @@ test("Help's window reads no pad, its title bar works its own window, and its wa
   const [article] = await articles(page);
   await page.goto(article);
   const top = page.getByRole('banner');
-  // Once the page has run, its title bar works its window, by the window's buttons.
+  // Once the page has run, its title bar works its window: the window's buttons, and a right click
+  // on its empty space, which opens the window's menu.
   await ran(page);
   await top.getByRole('button', { name: 'Minimise' }).click();
   await top.getByRole('button', { name: 'Maximise' }).click();
   await top.getByRole('button', { name: 'Close', exact: true }).click();
+  const [spacer, row] = [
+    (await top.locator('.spacer').boundingBox())!,
+    (await top.locator('.row').boundingBox())!
+  ];
+  await page.mouse.click(spacer.x + spacer.width / 2, row.y + row.height / 2, { button: 'right' });
   // Open the tester and the logo bring the tester's window forward, and Help's stays as it was.
   await top.getByRole('link', { name: HELP.help_open_tester }).click();
   await top.getByRole('heading', { level: 1 }).getByRole('link', { name: 'PadBench' }).click();
@@ -510,6 +516,7 @@ test("Help's window reads no pad, its title bar works its own window, and its wa
       'window_control minimize',
       'window_control toggle_maximize',
       'window_control close',
+      'window_control show_menu',
       'tester_show',
       'tester_show'
     ]);

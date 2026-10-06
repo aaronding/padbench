@@ -22,12 +22,13 @@ serde_json = "1"
 tauri = { version = "2.11.6", features = [] }
 tauri-plugin-log = "2"
 
-# The Job Object that takes the engine down with the host, and the flag that starts it without a
-# console window.
+# The Job Object that takes the engine down with the host, the flag that starts it without a
+# console window, and the window menu a right click on the page's title bar opens.
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = [
     "Win32_Foundation",
     "Win32_Security",
     "Win32_System_JobObjects",
     "Win32_System_Threading",
+    "Win32_UI_WindowsAndMessaging",
 ] }

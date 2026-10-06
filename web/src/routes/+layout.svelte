@@ -15,7 +15,7 @@
   import { locales, localizeHref } from '$lib/paraglide/runtime';
   import { m } from '$lib/paraglide/messages.js';
   import { caughtErrors } from '$lib/ui/errors.svelte';
-  import { inHelpWindow } from '$lib/ui/screen/window';
+  import { inHelpWindow, noBrowserMenu } from '$lib/ui/screen/window';
   import '$lib/styles/index.css';
 
   let { children } = $props();
@@ -92,6 +92,9 @@
   <meta property="og:image:alt" content={m.link_preview_alt({ headline: m.landing_title() })} />
   <meta name="twitter:card" content="summary_large_image" />
 </svelte:head>
+
+<!-- In the app, in either window, a right click opens no browser menu (window.ts). -->
+<svelte:window oncontextmenu={noBrowserMenu} />
 
 <!-- Shown by CSS alone, in a browser too old for the tokens (see base.css). -->
 <p class="too-old" role="alert">{m.browser_too_old()}</p>

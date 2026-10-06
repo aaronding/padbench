@@ -1,15 +1,17 @@
 // The app's windows, which have no system title bar: the page's top bar is its window's title bar,
-// and asks the host for what the system's would do, through the app's own two window commands
-// (desktop/src/window.rs). Help has a window of its own beside the tester's (desktop/src/help.rs):
-// the tester opens it through the host, and Help brings the tester's forward. Tauri's code is
-// imported only when one is used, so the website never loads it.
+// and asks the host for what the system's would do, its window menu among it, through the app's
+// own two window commands (desktop/src/window.rs). As in a native app, a right click opens no
+// browser menu there. Help has a window of its own beside the tester's (desktop/src/help.rs): the
+// tester opens it through the host, and Help brings the tester's forward. Tauri's code is imported
+// only when one is used, so the website never loads it.
 
 type Core = typeof import('@tauri-apps/api/core');
 
 let core: Promise<Core> | undefined;
 
 /** What the top bar may ask of the window: exactly the host's closed set. */
-export type WindowAction = 'minimize' | 'toggle_maximize' | 'close' | 'start_dragging';
+export type WindowAction =
+  'minimize' | 'toggle_maximize' | 'close' | 'start_dragging' | 'show_menu';
 
 export const WINDOW_CONTROL = 'window_control';
 export const WINDOW_MAXIMIZED = 'window_maximized';
@@ -79,16 +81,43 @@ export async function showTester(): Promise<void> {
   await invoke(TESTER_SHOW);
 }
 
+/** Whether a press on the title bar is on its empty space, rather than on anything it holds that
+ * does something itself, a button or a tab, or on an open menu, marked data-no-drag. */
+function onEmptySpace(target: EventTarget | null): boolean {
+  return (
+    target instanceof Element &&
+    !target.closest('button, a, input, select, textarea, label, summary, [data-no-drag]')
+  );
+}
+
 /** What a press on the title bar starts: dragging the window, or on a double click maximising
- * or restoring it, as a system title bar does. A press on anything the bar holds that does
- * something itself, a button or a tab, is left to it, and so is one on an open menu, marked
- * data-no-drag. */
+ * or restoring it, as a system title bar does. A press on anything the bar holds is left to it. */
 export function pressOnTitleBar(event: MouseEvent): WindowAction | undefined {
-  if (event.button !== 0) return undefined;
-  const target = event.target;
-  if (!(target instanceof Element)) return undefined;
-  if (target.closest('button, a, input, select, textarea, label, summary, [data-no-drag]')) {
-    return undefined;
-  }
+  if (event.button !== 0 || !onEmptySpace(event.target)) return undefined;
   return event.detail === 2 ? 'toggle_maximize' : 'start_dragging';
+}
+
+/** A right click on the title bar's empty space, in the app, opens the window's own menu at the
+ * pointer, as a system title bar's does. */
+export function menuOnTitleBar(event: MouseEvent): void {
+  if (!inApp() || !onEmptySpace(event.target)) return;
+  event.preventDefault();
+  void windowControl('show_menu');
+}
+
+/** Whether a right click is in a text field, where the browser's menu cuts, copies and pastes. */
+function inTextField(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable || target instanceof HTMLTextAreaElement) return true;
+  return (
+    target instanceof HTMLInputElement &&
+    ['text', 'search', 'email', 'url', 'tel', 'number', 'password'].includes(target.type)
+  );
+}
+
+/** A right click anywhere in the app opens no browser menu, as a native app's opens none, but in
+ * a text field; the title bar's opens the window's menu instead. On the website the browser's
+ * menu stays. */
+export function noBrowserMenu(event: MouseEvent): void {
+  if (inApp() && !inTextField(event.target)) event.preventDefault();
 }
