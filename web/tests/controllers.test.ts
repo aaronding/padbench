@@ -1072,7 +1072,8 @@ test('a finger on a DualSense read by the engine moves on the drawn touchpad, tr
   expect(await onPad()).toBe(true);
 
   // Down the left side, where the pad narrows, and into both lower corners, which are rounder:
-  // still on the touchpad, near where the surface's edge and corners are.
+  // still on the touchpad, near where the surface's edge and corners are, within half a lower
+  // corner's size, as far as its curve lies in from the corner's point.
   for (const [x, y, near] of [
     [0, 540, [left + narrow / 2, box[1] + (box[3] + box[4]) / 2]],
     [0, 886, [left + narrow, bottom - foot]],
@@ -1080,7 +1081,7 @@ test('a finger on a DualSense read by the engine moves on the drawn touchpad, tr
     [1919, 1079, [right - narrow, bottom]]
   ] as const) {
     await touch(x, y);
-    await expect.poll(() => from(near), `${x}, ${y}`).toBeLessThan(10);
+    await expect.poll(() => from(near), `${x}, ${y}`).toBeLessThan(foot / 2);
     expect(await onPad(), `${x}, ${y}`).toBe(true);
   }
 

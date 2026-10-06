@@ -38,23 +38,26 @@
   const seams = $derived(pad.seam ? both(pad.seam).map((points) => smooth(points, false)) : []);
 
   /** The light bar's strips: one along each side of the touchpad, turning round its lower
-   * corner, or one along the top edge. */
+   * corner, where it fades out (`fade`), or one along the top edge. */
   const light = $derived(
     'side' in pad.light
       ? both(pad.light.side).map((points) => smooth(points, false))
       : [`M ${pad.light.top[0].join(' ')} H ${pad.light.top[1][0]}`]
   );
+  const fade = $props.id();
 
   /** A touchpad, or its bezel: its top a curve that rises to its middle, its sides narrowing
-   * towards the bottom, and rounded corners. */
+   * towards the bottom, and rounded corners, the lower ones going on from the sides' slant, so
+   * a side turns into the bottom edge with no kink. */
   function shape({ x, y, width, height, narrow, radius: r, foot = r, crown = 0 }: Touchpad) {
     const [middle, right, top, bottom] = [x + width / 2, x + width, y + crown, y + height];
+    const turn = narrow + (narrow / (bottom - foot - top - r)) * foot;
     return (
       `M ${x + r} ${top} Q ${middle} ${y - crown} ${right - r} ${top} ` +
       `Q ${right} ${top} ${right} ${top + r} ` +
       `L ${right - narrow} ${bottom - foot} ` +
-      `Q ${right - narrow} ${bottom} ${right - narrow - foot} ${bottom} ` +
-      `H ${x + narrow + foot} Q ${x + narrow} ${bottom} ${x + narrow} ${bottom - foot} ` +
+      `Q ${right - turn} ${bottom} ${right - narrow - foot} ${bottom} ` +
+      `H ${x + narrow + foot} Q ${x + turn} ${bottom} ${x + narrow} ${bottom - foot} ` +
       `L ${x} ${top + r} Q ${x} ${top} ${x + r} ${top} Z`
     );
   }
@@ -75,16 +78,18 @@
     ['south', 0, 1]
   ] as const;
 
-  /** How much larger the lens shows the player lights. */
-  const ZOOM = 4;
+  /** How the lens shows the player lights: each this large, and as far apart as on the pad
+   * times SPREAD, so the three groups stay apart and the lens stays inside the touchpad. */
+  const LENS = { width: 14, height: 8, spread: 1.15 };
 
   /** The lens over the touchpad's lower half: a box cut at its corners, with a point under its
-   * middle that marks the row of lights, and the five lights in it at ZOOM times their size. */
+   * middle that marks the row of lights, and the five lights in it, larger. */
   const magnified = $derived.by(() => {
     const p = pad.players;
     if (!p) return undefined;
-    const [spacing, width, height] = [p.spacing * ZOOM, p.width * ZOOM, p.height * ZOOM];
-    const [half, high, cut] = [2 * spacing + width / 2 + 12, height / 2 + 10, 6];
+    const { width, height, spread } = LENS;
+    const far = Math.max(...p.at.map(Math.abs)) * spread;
+    const [half, high, cut] = [far + width / 2 + 10, height / 2 + 10, 6];
     const [left, right, middle] = [300 - half, 300 + half, p.y - 44];
     const [top, bottom, tip] = [middle - high, middle + high, p.y - p.height / 2 - 4];
     return {
@@ -92,9 +97,9 @@
         `M ${left + cut} ${top} H ${right - cut} L ${right} ${top + cut} V ${bottom - cut} ` +
         `L ${right - cut} ${bottom} H 310 L 300 ${tip} L 290 ${bottom} H ${left + cut} ` +
         `L ${left} ${bottom - cut} V ${top + cut} Z`,
-      lights: [0, 1, 2, 3, 4].map((i) => ({
+      lights: p.at.map((at, i) => ({
         i,
-        x: 300 + (i - 2) * spacing - width / 2,
+        x: 300 + at * spread - width / 2,
         y: middle - height / 2
       })),
       width,
@@ -125,9 +130,27 @@
   <path class="bezel" d={shape(pad.bezel)} />
 {/if}
 
-<!-- As padbench set it, or unlit: no pad says what its lights show. -->
+<!-- As padbench set it, or unlit: no pad says what its lights show. Along the sides, it fades out
+     round the lower corners into the clear lip, as the pad's does. -->
+{#if 'side' in pad.light}
+  {@const [from, to] = pad.light.fade}
+  <defs>
+    <linearGradient id="{fade}-fall" gradientUnits="userSpaceOnUse" x1="0" y1={from} x2="0" y2={to}>
+      <stop offset="0" stop-color="white" />
+      <stop offset="1" stop-color="black" />
+    </linearGradient>
+    <mask id="{fade}-fade" maskUnits="userSpaceOnUse" x="0" y="0" width="600" height="440">
+      <rect width="600" height="440" fill="url(#{fade}-fall)" />
+    </mask>
+  </defs>
+{/if}
 {#each light as d (d)}
-  <path class="light" data-light {d} />
+  <path
+    class="light"
+    data-light
+    {d}
+    mask={'side' in pad.light ? `url(#${fade}-fade)` : undefined}
+  />
 {/each}
 
 <g class="control touchpad" data-control="touchpad">
@@ -159,12 +182,12 @@
 <!-- On the bezel's lip, under the touchpad's lower edge. -->
 {#if pad.players}
   {@const p = pad.players}
-  {#each [0, 1, 2, 3, 4] as i (i)}
+  {#each p.at as at, i (i)}
     <rect
       class="player"
       class:on={((players >> i) & 1) === 1}
       data-player={i}
-      x={300 + (i - 2) * p.spacing - p.width / 2}
+      x={300 + at - p.width / 2}
       y={p.y - p.height / 2}
       width={p.width}
       height={p.height}

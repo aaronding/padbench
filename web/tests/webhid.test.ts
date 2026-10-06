@@ -1666,7 +1666,7 @@ test('the light test steps the light bar through its colours, and keeps whether 
   await expect(feedback.locator('[data-test-details]')).toContainText('Light bar test: Seen');
 });
 
-test('the light test counts the player lights through a lens on the drawing, four times their size', async ({
+test('the light test counts the player lights through a lens on the drawing, larger, in their groups', async ({
   page
 }) => {
   await fakeWebHid(page);
@@ -1687,11 +1687,19 @@ test('the light test counts the player lights through a lens on the drawing, fou
   await expect(magnified(2)).toHaveClass(/\bon\b/);
   await expect(magnified(1)).not.toHaveClass(/\bon\b/);
   await expect(drawing.locator('[data-player="2"]')).toHaveClass(/\bon\b/);
-  // An unlit light's box, which no outline widens.
+  // An unlit light's box, which no outline widens: larger in the lens.
   const small = (await drawing.locator('[data-player="0"]').boundingBox())!;
   const large = (await magnified(0).boundingBox())!;
-  expect(large.width / small.width).toBeCloseTo(4, 1);
-  expect(large.height / small.height).toBeCloseTo(4, 1);
+  expect(large.width).toBeGreaterThan(small.width);
+  expect(large.height / small.height).toBeGreaterThan(3);
+  // In the lens as on the pad, the outer pair stands far out from the middle three.
+  const middles = await Promise.all(
+    [0, 1, 2].map(async (i) => {
+      const box = (await magnified(i).boundingBox())!;
+      return box.x + box.width / 2;
+    })
+  );
+  expect(middles[1] - middles[0]).toBeGreaterThan(2 * (middles[2] - middles[1]));
   // Up to all five, then it goes as the test asks whether the player saw them.
   await expect(magnified(0)).toHaveClass(/\bon\b/, { timeout: 6000 });
   await expect(panel.locator('[data-light-test]')).toHaveText(
