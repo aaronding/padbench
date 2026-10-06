@@ -540,6 +540,8 @@ version to release, or nothing for the next after `web/package.json`'s (0.1.0-al
    reaches nothing else, as a pull request that changes only the website needs nothing else. The
    engine's and the host's checks wait for the app's releases, and for a real Windows PC: the
    engine's tests time its 1 ms poll, which GitHub's shared Windows machines stretch to 2 ms.
+   The form's "Skip just verify-web" leaves this step out, when the checks have already passed on
+   a machine on the same commit.
 2. **Sets the version** through `just version-web`, which also writes the release notes,
    `dist/padbench-web-<version>.md`: the subjects of the commits since the last `web-v` tag that
    change `web/`, `worker/` or `shared/`, newest first, without the commits that set earlier

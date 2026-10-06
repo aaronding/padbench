@@ -3,7 +3,8 @@
 # then the next version in web/package.json, a deploy to padbench.com, the web-v tag, and a
 # GitHub release with the notes `just version-web` writes and the build zipped. It deploys before
 # it pushes the version and the tag, so a run that fails before its push leaves nothing behind but
-# the deploy, and the next run releases the same version.
+# the deploy, and the next run releases the same version. Its form can skip `just verify-web`, when
+# it has already passed on a machine on the same commit.
 #
 # It needs two secrets, in the repository or its padbench.com environment: CLOUDFLARE_API_TOKEN,
 # a token from Cloudflare's "Edit Cloudflare Workers" template, and CLOUDFLARE_ACCOUNT_ID.
@@ -17,6 +18,10 @@ on:
         description: The version, such as 0.1.0-beta.1. Empty for the next after web/package.json's.
         required: false
         default: ''
+      skip-checks:
+        description: Skip just verify-web, already passed on a machine on this commit.
+        type: boolean
+        default: false
 
 # One release at a time, and none cancelled halfway.
 concurrency:
@@ -35,6 +40,7 @@ env:
 jobs:
   verify-web:
     name: Website and Worker checks
+    if: ${{ !inputs.skip-checks }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -60,7 +66,10 @@ jobs:
   release:
     name: Version, deploy, tag and release
     needs: verify-web
-    if: github.ref == 'refs/heads/main'
+    # After the checks pass, or when the form skips them, and only on main.
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' &&
+      (needs.verify-web.result == 'success' || needs.verify-web.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
