@@ -206,6 +206,36 @@ test('tabs show only with several controllers, each by its place and brand, or i
   await expect(tabs(page).nth(2)).toHaveAccessibleName('3 XInput');
 });
 
+test("the top bar's divider stands only before the controllers' own, and tabs take the name's room on a phone", async ({
+  page
+}) => {
+  // A phone's browser has no WebHID, so no "+".
+  await page.addInitScript(() => delete (Navigator.prototype as { hid?: unknown }).hid);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fakeGamepads(page);
+  await page.goto('/');
+  const bar = page.locator('header.top');
+  const name = bar.locator('.brand .name');
+  const divider = bar.locator('.divider');
+
+  // A lone pad has no tab, so nothing follows the logo and the name to set apart.
+  await connect(page, [DUALSENSE]);
+  await expect(name).toBeVisible();
+  await expect(divider).toHaveCount(0);
+
+  // With tabs, the logo stands alone, the name still read by screen readers, and the divider sets
+  // it apart from them.
+  await page.evaluate((id) => (window as unknown as Fakes).fakePads.connect(1, id), XBOX);
+  await expect(tabs(page)).toHaveCount(3);
+  await expect(name).toBeHidden();
+  await expect(bar.getByRole('heading', { level: 1 })).toHaveText('PadBench');
+  await expect(divider).toBeVisible();
+
+  // On a computer the name stays beside the tabs.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(name).toBeVisible();
+});
+
 test('"+N" holds the controllers that do not fit, and input chooses one', async ({ page }) => {
   // Below 75em two tabs fit.
   await page.setViewportSize({ width: 1024, height: 768 });
@@ -497,9 +527,9 @@ test('a phone shows the drawing or the details, by the tabs along the bottom', a
   expect(tools.width).toBeLessThan(48);
   await expect(page.getByRole('button', { name: 'Details panel' })).toBeHidden();
 
-  // Beside the logo and the name, the tabs show their numbers alone, and screen readers hear the
-  // whole name.
-  await expect(tabs(page).nth(0)).toHaveText(/^1\s*$/);
+  // Beside the logo, which stands alone, the tabs have room for their brands, and screen readers
+  // hear the whole name.
+  await expect(tabs(page)).toHaveText(['1 Sony', '2 XInput', '']);
   await expect(tabs(page).nth(0)).toHaveAccessibleName('1 Sony DualSense');
   await expect(tabs(page).nth(1)).toHaveAccessibleName(/^2 XInput/);
   await tabs(page).nth(1).click();

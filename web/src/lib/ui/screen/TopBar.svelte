@@ -7,11 +7,13 @@
   out, since it hides the panel. The mode, the language, About and Feedback are in the bottom bar.
   In the app it is the window's title bar as well, since the window has no system one: a press on
   its empty space drags the window, a double click maximises or restores it, and the window's own
-  buttons end it. On a phone too it has the logo and the name, its tabs showing only their numbers
-  beside them.
+  buttons end it. A divider sets the logo and the name apart from what follows of the controllers'
+  own, and goes when nothing does. On a phone the name goes while there are tabs, so they have room
+  beside the logo for their brands.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { getControllers } from '$lib/input/controllers.svelte';
   import { m } from '$lib/paraglide/messages.js';
   import Brand from '../Brand.svelte';
   import AddController from './AddController.svelte';
@@ -23,6 +25,7 @@
   import { inApp, pressOnTitleBar, windowControl } from './window';
 
   const screen = getScreen();
+  const controllers = getControllers();
 
   /** Inside the app, where this bar is the window's title bar. Known once the page runs, since
    * pages are prerendered for the website and the app alike. */
@@ -34,6 +37,14 @@
 
   /** On the website on Windows, where Get the Windows app is offered. */
   let windows = $state(false);
+
+  /** Whether the controllers have tabs, as they do with more than one. */
+  const tabbed = $derived(screen.shownOf(controllers).length > 1);
+  /** Whether anything of the controllers' follows the name: their tabs, keyboard mode's toggle,
+   * which shows with the debugging details, or "+", where WebHID reads. */
+  const divided = $derived(
+    tabbed || controllers.details || (!app && controllers.sources.webhid === 'live')
+  );
 
   onMount(() => {
     app = inApp();
@@ -54,8 +65,10 @@
      system's own shortcuts move and size the window, and the bar's buttons are reached by Tab. -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <header class="top" onmousedown={press}>
-  <Brand />
-  <span class="divider" aria-hidden="true"></span>
+  <Brand short={tabbed} />
+  {#if divided}
+    <span class="divider" aria-hidden="true"></span>
+  {/if}
   <!-- The tabs take the bar's free width, with keyboard mode's toggle at their end; then "+". -->
   <ControllerTabs />
   {#if !app}
