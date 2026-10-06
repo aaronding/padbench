@@ -7,11 +7,13 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { m } from '$lib/paraglide/messages.js';
-  import { isMaximized, windowControl } from './window';
+  import { inApp, isMaximized, windowControl } from './window';
 
   let maximized = $state(false);
 
   onMount(() => {
+    // Help's pages carry these on the website too, hidden, and ask nothing of a window there.
+    if (!inApp()) return;
     const check = () => isMaximized().then((now) => (maximized = now));
     check();
     window.addEventListener('resize', check);

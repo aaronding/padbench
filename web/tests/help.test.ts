@@ -11,10 +11,10 @@ import { HELP, helpPages } from './help-words';
 // Open the tester; and search engines are free to list every page. On the website the tester's
 // links into Help open it in a new tab: Help in the status bar and More, and the landing's, for a
 // controller that doesn't show; the Controller tab's, under what it lists, screen.test.ts checks.
-// In the app, against a fake host, they open Help's own window instead, which starts no source,
-// and whose way back brings the tester's window forward. The tests find the articles from Help's
-// navigation and its words from its messages, so whatever its articles say, and however they are
-// arranged, the tests hold.
+// In the app, against a fake host, they open Help's own window instead, which starts no source, is
+// laid out as the app is from its first paint, and whose way back brings the tester's window
+// forward. The tests find the articles from Help's navigation and its words from its messages, so
+// whatever its articles say, and however they are arranged, the tests hold.
 
 /** What a fake host recorded of the commands the page invoked, each with its arguments. */
 type Invoked = { invoked: [string, Record<string, unknown>][] };
@@ -102,6 +102,19 @@ function invoked(page: Page): Promise<string[]> {
         [command, ...Object.values(args ?? {}).filter((arg) => typeof arg === 'string')].join(' ')
       )
   );
+}
+
+/** Waits, in the app, for the page's scripts to have run. Its title bar's window buttons are
+ * there from the first paint, before them, so being shown says nothing; once they run, the
+ * buttons ask the host whether the window is maximised. */
+async function ran(page: Page): Promise<void> {
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        (window as unknown as Invoked).invoked.some(([command]) => command === 'window_maximized')
+      )
+    )
+    .toBe(true);
 }
 
 /** The engine's declaration of an XInput pad, from the samples. */
@@ -391,6 +404,7 @@ test("in the app, Help's window is laid out as the app is: the bars stay, and th
   const bar = page.getByRole('contentinfo');
   // The top bar is the window's title bar, with the window's buttons, and drags the window.
   await expect(top.getByRole('button', { name: 'Minimise' })).toBeVisible();
+  await ran(page);
   const [spacer, row] = [
     (await top.locator('.spacer').boundingBox())!,
     (await top.locator('.row').boundingBox())!
@@ -421,10 +435,58 @@ test("in the app, Help's window is laid out as the app is: the bars stay, and th
     (await nav.boundingBox())!
   ];
   expect(after.map((box) => box.y)).toEqual(before.map((box) => box.y));
+  // The tree and the page beside it fill the window from edge to edge, so the page's scroll bar is
+  // at the window's right edge.
+  const [tree, column] = [
+    (await page.locator('.help .nav').boundingBox())!,
+    (await main.boundingBox())!
+  ];
+  expect(tree.x).toBe(0);
+  expect(Math.round(column.x + column.width)).toBe(1280);
   // Another page starts at its top.
   await nav.getByRole('link').last().click();
   await expect(page.locator('main h2')).toBeVisible();
   await expect.poll(() => main.evaluate((element) => element.scrollTop)).toBe(0);
+});
+
+test("Help's window is laid out as the app is from its first paint, before its scripts run", async ({
+  page
+}) => {
+  await fakeHost(page, { help: true });
+  await page.setViewportSize({ width: 1280, height: 720 });
+  // With the page's own scripts kept out, only the prerendered page and static/mode.js lay it out.
+  await page.route('**/_app/**/*.js', (route) => route.abort());
+  await page.goto(WHERE_TOOLS_WORK.split('#')[0]);
+  const top = page.getByRole('banner');
+  await expect(top.getByRole('button', { name: 'Minimise' })).toBeVisible();
+  await expect(top.getByRole('group', { name: 'Mode' })).toBeHidden();
+  await expect(page.getByRole('contentinfo').getByRole('group', { name: 'Mode' })).toBeVisible();
+  await expect(page.getByText(HELP.help_copyright)).toBeHidden();
+  // The window itself does not scroll; the page between the bars does.
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(720);
+});
+
+test("an article's words for the website, or for the app, show only there, from the first paint", async ({
+  page
+}) => {
+  await page.goto('/help');
+  const article = await page
+    .getByRole('navigation', { name: HELP.help_topics })
+    .getByRole('link', { name: HELP.help_windows_app_title, exact: true })
+    .getAttribute('href');
+  const [web, app] = [
+    page.getByText(HELP.help_windows_app_lead, { exact: true }),
+    page.getByText(HELP.help_windows_app_lead_app, { exact: true })
+  ];
+  // With the page's own scripts kept out, only the prerendered page and static/mode.js decide.
+  await page.route('**/_app/**/*.js', (route) => route.abort());
+  await page.goto(article!);
+  await expect(web).toBeVisible();
+  await expect(app).toBeHidden();
+  await fakeHost(page, { help: true });
+  await page.goto(article!);
+  await expect(app).toBeVisible();
+  await expect(web).toBeHidden();
 });
 
 test("Help's window reads no pad, its title bar works its own window, and its way back brings the tester's forward", async ({
@@ -434,7 +496,8 @@ test("Help's window reads no pad, its title bar works its own window, and its wa
   const [article] = await articles(page);
   await page.goto(article);
   const top = page.getByRole('banner');
-  // The page has run: its title bar has the window's buttons.
+  // Once the page has run, its title bar works its window, by the window's buttons.
+  await ran(page);
   await top.getByRole('button', { name: 'Minimise' }).click();
   await top.getByRole('button', { name: 'Maximise' }).click();
   await top.getByRole('button', { name: 'Close', exact: true }).click();
@@ -464,13 +527,14 @@ test("Help's window opens at the part its address names, and keeps to Help: Priv
   // Laid out as the app is, the page scrolls between the bars, and the part is in view there.
   const [path, part] = WHERE_TOOLS_WORK.split('#');
   await page.goto(WHERE_TOOLS_WORK);
-  await expect(page.getByRole('banner').getByRole('button', { name: 'Minimise' })).toBeVisible();
+  await ran(page);
   await expect(page.locator(`main h3[id="${part}"]`)).toBeInViewport();
   await expect(page).toHaveURL(new RegExp(`${path}#${part}$`));
 
   // Help's home leads to Privacy, which opens over it, as in the bottom bar, rather than the
   // tester opening in Help's window.
   await page.goto('/help');
+  await ran(page);
   await page.getByRole('link', { name: HELP.help_privacy_more }).click();
   const privacy = page.getByRole('dialog', { name: 'Privacy' });
   await expect(privacy).toBeVisible();
@@ -695,8 +759,8 @@ test("What works where marks the reader's own system and browser, and in the app
   await expect(note).toBeVisible();
   await fakeHost(page, { help: true });
   await page.goto(path);
-  await expect(page.getByRole('banner').getByRole('button', { name: 'Minimise' })).toBeVisible();
-  await expect(note).toHaveCount(0);
+  await ran(page);
+  await expect(note).toBeHidden();
   await expect(page.locator('main').getByText(yours, { exact: true })).toHaveCount(0);
 });
 
