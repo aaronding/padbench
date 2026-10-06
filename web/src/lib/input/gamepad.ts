@@ -7,6 +7,7 @@
 // before the page read it (gamepad-clock.ts).
 
 import { createContext } from 'svelte';
+import type { ControlMap } from './control-map';
 import { FrameIntervals, GamepadClock } from './gamepad-clock';
 import {
   deviceKey,
@@ -60,6 +61,34 @@ const BUTTON_17_BY_VENDOR: ReadonlyMap<number, ButtonId> = new Map([
 const STANDARD_STICKS = ['leftx', 'lefty', 'rightx', 'righty'] as const;
 const LEFT_TRIGGER = 6;
 const RIGHT_TRIGGER = 7;
+
+/** What button 17 of a standard pad with `buttons` buttons is, by its maker's `vendor` id, where
+ * Chrome's use of it is known. */
+function button17Of(vendor: number | undefined, buttons: number): ButtonId | undefined {
+  const elite = vendor === 0x045e && buttons > BUTTON_17 + 1;
+  return vendor === undefined || elite ? undefined : BUTTON_17_BY_VENDOR.get(vendor);
+}
+
+/**
+ * The map that names button 17 of a pad the Gamepad API gave the standard layout but no ids, by
+ * `vendor`, the vendor id of the maker of the model the page recognises it as: Chrome on a Mac
+ * gives no ids for the pads it reads through Apple's Game Controller framework, its PlayStation
+ * pads among them, and fills their button 17 by maker as everywhere else. None for any other pad,
+ * nor for a maker whose use of it is not known.
+ */
+export function button17ByMaker(
+  device: Pick<DeviceInfo, 'source' | 'vendor' | 'buttons' | 'reported'>,
+  vendor: number | undefined
+): ControlMap | undefined {
+  const { reported } = device;
+  const numbered = `button${BUTTON_17}`;
+  if (device.source !== 'gamepad' || device.vendor !== undefined) return undefined;
+  if (reported?.mapping !== 'standard' || !device.buttons.some(({ id }) => id === numbered)) {
+    return undefined;
+  }
+  const named = button17Of(vendor, reported.buttons);
+  return named ? { map: { [named]: numbered } } : undefined;
+}
 
 /** What the Gamepad API reads, read every `intervalUs`. It gives no touch, motion or battery,
  * whatever the pad has. */
@@ -195,8 +224,9 @@ function twoSided(id: AxisInfo['id'], raw: string): AxisInfo {
  * The controls of a pad. A standard layout gets SDL's names: sticks from axes 0 to 3 (the W3C's
  * up is negative, as SDL's is, so nothing is inverted) and triggers from buttons 6 and 7, whose
  * values run from 0 to 1. Button 17 is named by the pad's `vendor` where Chrome's use of it is
- * known. Anything else past the standard layout, and every control of a pad without it, is
- * numbered by its index. The raw names are the API's own: `B4`, `A0`.
+ * known, and on a pad with no ids by the page (see `button17ByMaker`). Anything else past the
+ * standard layout, and every control of a pad without it, is numbered by its index. The raw names
+ * are the API's own: `B4`, `A0`.
  */
 export function gamepadLayout(
   pad: Pick<Gamepad, 'mapping' | 'buttons' | 'axes'>,
@@ -204,8 +234,7 @@ export function gamepadLayout(
 ): Layout {
   const layout: Layout = { buttons: [], axes: [], buttonSources: [], axisSources: [] };
   const standard = pad.mapping === 'standard';
-  const elite = vendor === 0x045e && pad.buttons.length > BUTTON_17 + 1;
-  const button17 = vendor === undefined || elite ? undefined : BUTTON_17_BY_VENDOR.get(vendor);
+  const button17 = button17Of(vendor, pad.buttons.length);
   for (let i = 0; i < pad.buttons.length; i++) {
     if (standard && (i === LEFT_TRIGGER || i === RIGHT_TRIGGER)) continue;
     const named = i === BUTTON_17 ? button17 : STANDARD_LAYOUT[i];

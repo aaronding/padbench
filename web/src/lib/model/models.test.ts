@@ -15,6 +15,7 @@ import {
   NUMBERINGS,
   modelName,
   narrow,
+  vendorOf,
   type Identity,
   type Model,
   type ModelsFile
@@ -301,6 +302,17 @@ describe('modelName', () => {
     expect(modelName({ brand: 'Nintendo', name: 'Nintendo Switch Pro Controller' })).toBe(
       'Nintendo Switch Pro Controller'
     );
+  });
+});
+
+describe('vendorOf', () => {
+  it('gives the vendor id all its own ids share, leaving out those it copies', () => {
+    const ids = (...entries: Identity[]) => ({ ids: entries });
+    expect(vendorOf(ids({ id: '054c:0ce6', bus: 'usb' }, { id: '054c:0ce6' }))).toBe(0x054c);
+    expect(vendorOf(ids({ id: '045e:0b12' }, { id: '045e:02ff', copied: true }))).toBe(0x045e);
+    expect(vendorOf(ids({ id: '10c4:82c0' }, { id: '0f0d:0092' }))).toBeUndefined();
+    expect(vendorOf(ids({ id: '054c:09cc', copied: true }))).toBeUndefined();
+    expect(vendorOf({})).toBeUndefined();
   });
 });
 

@@ -4,11 +4,13 @@ import { expect, test, type Page } from '@playwright/test';
 // pad presenting as one get (docs/plan.md, Controller drawings, The stage and Pad tools): no
 // Layout for a pad drawn as itself, Light and Triggers in its tools, never pressed through the
 // Gamepad API, which sets neither, and the columns beside the drawing, under it where they do not
-// fit, and under it on a phone. What Light and Triggers open is in webhid.test.ts.
+// fit, and under it on a phone; and the touchpad's click of a pad the browser gives no ids, named
+// by its model's maker. What Light and Triggers open is in webhid.test.ts.
 
 interface FakePads {
-  /** Plugs in a standard pad at `slot`, named `id` as `Gamepad.id` names it. */
-  connect(slot: number, id: string): void;
+  /** Plugs in a standard pad at `slot`, named `id` as `Gamepad.id` names it, with `buttons`
+   * buttons. */
+  connect(slot: number, id: string, buttons: number): void;
   /** Sets how far a button of the pad in slot 0 is pulled, from 0 to 1, as a trigger is. */
   pull(index: number, value: number): void;
 }
@@ -20,8 +22,12 @@ const DUALSENSE = 'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c 
  * mode among them. */
 const DS4 = 'Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 09cc)';
 const XBOX = 'Xbox 360 Controller (XInput STANDARD GAMEPAD)';
+/** A DualSense as Chrome on a Mac lists it, reading it through Apple's Game Controller framework:
+ * by its name, with no ids, and with the touchpad's click as button 17. */
+const MAC_DUALSENSE = 'DualSense Wireless Controller (STANDARD GAMEPAD)';
 
-/** Fakes the Gamepad API in the page, with four slots of standard pads with 17 buttons. */
+/** Fakes the Gamepad API in the page, with four slots of standard pads, of 17 buttons unless
+ * `connect` says otherwise. */
 async function fakeGamepads(page: Page): Promise<void> {
   await page.addInitScript(() => {
     const slots: unknown[] = [null, null, null, null];
@@ -30,7 +36,7 @@ async function fakeGamepads(page: Page): Promise<void> {
       value: () => [...slots]
     });
     (window as unknown as Fakes).fakePads = {
-      connect(slot, id) {
+      connect(slot, id, buttons) {
         const pad = {
           id,
           index: slot,
@@ -38,7 +44,11 @@ async function fakeGamepads(page: Page): Promise<void> {
           mapping: 'standard',
           timestamp: 0,
           axes: [0, 0, 0, 0],
-          buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 }))
+          buttons: Array.from({ length: buttons }, () => ({
+            pressed: false,
+            touched: false,
+            value: 0
+          }))
         };
         slots[slot] = pad;
         const event = new Event('gamepadconnected');
@@ -54,12 +64,16 @@ async function fakeGamepads(page: Page): Promise<void> {
   });
 }
 
-/** Opens the tester, and plugs in a pad once the page reads pads and knows the models. */
-async function connect(page: Page, id: string): Promise<void> {
+/** Opens the tester, and plugs in a pad of `buttons` buttons once the page reads pads and knows
+ * the models. */
+async function connect(page: Page, id: string, buttons = 17): Promise<void> {
   await page.goto('/');
   await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
   await expect(page.locator('.screen')).toHaveAttribute('data-models', 'read');
-  await page.evaluate((id) => (window as unknown as Fakes).fakePads.connect(0, id), id);
+  await page.evaluate(
+    ([id, buttons]) => (window as unknown as Fakes).fakePads.connect(0, id, buttons),
+    [id, buttons] as const
+  );
 }
 
 const tools = (page: Page) => page.locator('#stage .pad-tools');
@@ -258,6 +272,31 @@ test('the DualSense and the DualShock 4 follow the mode as every drawing does, w
   }
   // Light in light mode and dark in dark mode, so it follows the mode.
   expect(bodies[0]).not.toEqual(bodies[2]);
+});
+
+test("a DualSense Chrome on a Mac gives no ids lights its touchpad, named by its model's maker", async ({
+  page
+}) => {
+  await fakeGamepads(page);
+  await connect(page, MAC_DUALSENSE, 18);
+  await expect(drawing(page)).toHaveAttribute('data-skin', 'dualsense');
+
+  // Button 17 is the touchpad's click, in the drawing and in the list of buttons.
+  const touchpad = drawing(page).locator('[data-control="touchpad"]');
+  await expect(touchpad).not.toHaveClass(/pressed/);
+  await page.evaluate(() => (window as unknown as Fakes).fakePads.pull(17, 1));
+  await expect(touchpad).toHaveClass(/pressed/);
+  await expect(page.locator('ul.buttons li[data-control="touchpad"]')).toHaveCount(1);
+  await expect(page.locator('ul.buttons li[data-control="button17"]')).toHaveCount(0);
+  await page.evaluate(() => (window as unknown as Fakes).fakePads.pull(17, 0));
+  await expect(touchpad).not.toHaveClass(/pressed/);
+
+  // With none of its buttons left only numbered, the Controller tab says the browser leaves Mute
+  // out.
+  await page.getByRole('tab', { name: 'Controller', exact: true }).click();
+  await expect(page.locator('article.controller')).toContainText(
+    "The browser's Gamepad API cannot report Mute on this controller."
+  );
 });
 
 test('every other pad keeps the shared stage, with Layout and no Light', async ({ page }) => {
