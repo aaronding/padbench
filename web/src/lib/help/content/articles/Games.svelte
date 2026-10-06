@@ -1,8 +1,8 @@
 <!--
-  Help's article on the mini games (docs/plan.md, Help center, Getting started, and The motion
-  test, The shoot 'em up test, The first-person shooter test and The racing test): the four tests
-  under Tests in a pad's tools, each a part of its own, with how it plays and what it reads of the
-  pad, and their settings where they have them.
+  Help's article on the mini games (docs/plan.md, Help center, Getting started, and The
+  fighting-game test, The shoot 'em up test, The first-person shooter test and The racing test):
+  the four tests under Tests in a pad's tools, each a part of its own, with how it plays and what
+  it reads of the pad, and their settings where they have them.
 -->
 <script lang="ts">
   import { m } from '$lib/paraglide/messages.js';
@@ -12,14 +12,15 @@
 
   const { anchors } = ARTICLES.games;
 
-  const motions = [
-    m.help_games_motions_qcf,
-    m.help_games_motions_dp,
-    m.help_games_motions_hcf,
-    m.help_games_motions_double,
-    m.help_games_motions_360,
-    m.help_games_motions_22,
-    m.help_games_motions_charge
+  const commands = [
+    m.help_games_fighting_qcf,
+    m.help_games_fighting_dp,
+    m.help_games_fighting_hcf,
+    m.help_games_fighting_double,
+    m.help_games_fighting_360,
+    m.help_games_fighting_22,
+    m.help_games_fighting_charge,
+    m.help_games_fighting_dashes
   ];
 
   const shmup = [
@@ -42,25 +43,30 @@
 <Article id="games">
   <p class="lead">{m.help_games_lead()}</p>
 
-  <h3 id="motions">{anchors.motions()}</h3>
-  <p>{m.help_games_motions_1()}</p>
-  <h4>{m.help_games_motions_numpad()}</h4>
-  <p>{m.help_games_motions_numpad_1()}</p>
-  <p>{m.help_games_motions_numpad_2()}</p>
-  <h4>{m.help_games_motions_list()}</h4>
+  <h3 id="fighting">{anchors.fighting()}</h3>
+  <p>{m.help_games_fighting_1()}</p>
+  <p>{m.help_games_fighting_2()}</p>
+  <h4>{m.help_games_fighting_numpad()}</h4>
+  <p>{m.help_games_fighting_numpad_1()}</p>
+  <p>{m.help_games_fighting_numpad_2()}</p>
+  <h4>{m.help_games_fighting_list()}</h4>
+  <p>{m.help_games_fighting_list_1()}</p>
   <ul>
-    {#each motions as motion, i (i)}
-      <li>{motion()}</li>
+    {#each commands as command, i (i)}
+      <li>{command()}</li>
     {/each}
   </ul>
-  <h4>{m.help_games_motions_frames()}</h4>
-  <p>{m.help_games_motions_frames_1()}</p>
-  <p>{m.help_games_motions_frames_2()}</p>
-  <h4>{m.help_games_motions_buttons()}</h4>
-  <p>{m.help_games_motions_buttons_1()}</p>
-  <h4>{m.help_games_motions_history()}</h4>
-  <p>{m.help_games_motions_history_1()}</p>
-  <p>{m.help_games_motions_history_2()}</p>
+  <h4>{m.help_games_fighting_frames()}</h4>
+  <p>{m.help_games_fighting_frames_1()}</p>
+  <p>{m.help_games_fighting_frames_2()}</p>
+  <h4>{m.help_games_fighting_buttons()}</h4>
+  <p>{m.help_games_fighting_buttons_1()}</p>
+  <p>{m.help_games_fighting_buttons_2()}</p>
+  <h4>{m.help_games_fighting_dummy()}</h4>
+  <p>{m.help_games_fighting_dummy_1()}</p>
+  <h4>{m.help_games_fighting_history()}</h4>
+  <p>{m.help_games_fighting_history_1()}</p>
+  <p>{m.help_games_fighting_history_2()}</p>
 
   <h3 id="shmup">{anchors.shmup()}</h3>
   <p>{m.help_games_shmup_1()}</p>
