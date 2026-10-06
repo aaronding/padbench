@@ -2,9 +2,9 @@ import { expect, test } from '@playwright/test';
 
 // The dialogs (docs/plan.md, Dialogs): About and Privacy at their own addresses, prerendered, and
 // opening over the tester; the others on shallow routes; and Back, Escape, the close button and
-// the backdrop all closing them. A test opens one from the tester once the page has run, as the
-// status bar says: until then a link is the browser's to follow, loading the dialog's address
-// afresh, and a button does nothing.
+// the backdrop all closing them. A test clicks on the tester once the page has run, as the status
+// bar says: until then a link is the browser's to follow, loading its address afresh, and a button
+// does nothing.
 
 test('About opens over the tester at its own address, and Back closes it', async ({ page }) => {
   await page.goto('/');
@@ -197,6 +197,7 @@ test('the bottom bar holds the mode and the language, and there is no Settings',
 }) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto('/');
+  await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
   await expect(page.getByRole('button', { name: 'Settings' })).toHaveCount(0);
   await expect(
     page.getByRole('contentinfo').getByRole('combobox', { name: 'Language' })

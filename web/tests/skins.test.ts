@@ -92,6 +92,7 @@ test('High contrast turns on from the bottom bar, and is there before the next f
   page
 }) => {
   await page.goto('/');
+  await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
   const toggle = page.getByRole('contentinfo').getByRole('button', { name: 'High contrast' });
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await toggle.click();

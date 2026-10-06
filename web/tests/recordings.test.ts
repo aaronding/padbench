@@ -465,6 +465,7 @@ test('Open recording in the More menu of a phone refuses a file that is no recor
   await showDetails(page);
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto('/');
+  await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
   const path = info.outputPath('notes.jsonl');
   writeFileSync(path, '{"type":"hello"}\n');
   const chooser = page.waitForEvent('filechooser');
