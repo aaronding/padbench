@@ -772,7 +772,11 @@ Gamepad`, or `Name Gamepad` for a simpler pad, with no ids. WebKit is told apart
 only ones without `touched`, and Apple's from WebKitGTK, Linux's, which writes the device's own
 name, by the platform. Button 17, past the standard layout, is named by the pad's maker where
 Chrome's use of it is known: Sony's touchpad, Nintendo's Capture, Microsoft's Share, though not on
-an Elite pad, whose 17 to 20 are its paddles.
+an Elite pad, whose 17 to 20 are its paddles. The source knows the maker by the pad's ids. Chrome
+on a Mac gives none for the pads it reads through Apple's Game Controller framework, its
+PlayStation pads among them, and fills their button 17 by maker all the same, so there the source
+leaves it numbered, and the page names it by the maker of the model it recognises the pad as, by
+its name or the player's answer: the vendor id the model's own ids share (see Model matching).
 
 **Named controls use SDL3's names**: neutral and positional. The ids are SDL3's
 enum names, lowercased without the `SDL_GAMEPAD_BUTTON_` / `SDL_GAMEPAD_AXIS_` prefix. SDL's own
@@ -935,7 +939,9 @@ its number. Maps come from four places, the first that has one for the pad namin
    decoder's, the same in WebHID and the engine), taken from a guided capture or the maker's
    source, and checked by every capture of the pad in `shared/fixtures/hid/`. A multi-mode
    board's modes that share ids take one each, told apart by name, as GP2040-CE's Generic HID
-   and PS3 modes are.
+   and PS3 modes are. Through the Gamepad API, the record's maker names a standard pad's button
+   17 where the browser gives no ids, as for Chrome on a Mac (see The source contract), whether
+   the pad is read now or played back.
 2. **The pad's ids,** in the override file, for ids whose report every pad presenting them
    sends, as a PS4 reads a DualShock 4's report from whatever presents a licensed pad's ids, such
    as the Razer Panthera's, which GP2040-CE's PS4 mode presents under the DualShock 4's own

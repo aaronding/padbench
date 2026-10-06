@@ -236,6 +236,15 @@ export function modelName(model: Pick<Model, 'brand' | 'name'>): string {
 
 const hex = (n: number) => n.toString(16).padStart(4, '0');
 
+/** The vendor id of a model's maker: the one all its own ids share, leaving out those it copies,
+ * or none where they share none. */
+export function vendorOf(model: Pick<Model, 'ids'>): number | undefined {
+  const vendors = new Set(
+    (model.ids ?? []).filter((entry) => !entry.copied).map((entry) => entry.id.slice(0, 4))
+  );
+  return vendors.size === 1 ? parseInt([...vendors][0], 16) : undefined;
+}
+
 /**
  * The candidates what a pad has been seen to do leaves: those that have every control beyond a
  * standard pad's it has pressed, such as a touchpad's click or a back button. Should that leave

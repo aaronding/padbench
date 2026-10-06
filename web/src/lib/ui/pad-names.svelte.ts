@@ -6,14 +6,18 @@
 // browser by the pad's device key and the name it reports, so it names that pad here until its
 // record or its ids do; and SDL_GameControllerDB's mapping for its ids, which nothing here checks.
 // A pad the Gamepad API numbers, as a browser does one it gives no standard layout, is numbered
-// the browser's own way, so only a map made in this browser names it. A pad played back from a
+// the browser's own way, so only a map made in this browser names it; but a standard pad's button
+// 17, which the Gamepad API names by the pad's maker, is named by its model's maker where the
+// browser gives no ids, as Chrome on a Mac gives none (gamepad.ts). A pad played back from a
 // recording is named by the map the recording was saved with, made where it was recorded, after
 // its record and its ids, and by no map of this browser's.
 
 import { createContext } from 'svelte';
 import type { DeviceInfo } from '$lib/input/contract';
 import { fromSdl, type ControlMap, type Resolved } from '$lib/input/control-map';
+import { button17ByMaker } from '$lib/input/gamepad';
 import { genericLayout } from '$lib/input/hid/generic';
+import { vendorOf } from '$lib/model/models';
 import type { Screen } from './screen/screen-state.svelte';
 
 /** Where the maps people's captures gave are kept, in this browser or web view. */
@@ -89,13 +93,17 @@ export class PadNames {
   }
 
   /** What names a device's numbered controls, and where it came from: for a HID source, whose
-   * numbering is padbench's own; for the Gamepad API, a map made in this browser; and for a pad
-   * played back, the map its recording was saved with, `recorded`. */
+   * numbering is padbench's own; for the Gamepad API, button 17 by its model's maker, or a map made
+   * in this browser; and for a pad played back, the map its recording was saved with,
+   * `recorded`. */
   resolve(screen: Screen, info: DeviceInfo, recorded?: ControlMap): Resolved | undefined {
     const played = info.recording !== undefined;
     const own: Resolved | undefined =
       played && recorded ? { map: recorded, from: 'recording' } : undefined;
     if (!info.hid) {
+      const model = info.source === 'gamepad' ? screen.recognise(info).model : undefined;
+      const byMaker = model && button17ByMaker(info, vendorOf(model));
+      if (byMaker) return { map: byMaker, from: 'record' };
       if (played) return own;
       const taught = info.source === 'gamepad' ? this.taught(info) : undefined;
       return taught ? { map: taught, from: 'capture' } : undefined;

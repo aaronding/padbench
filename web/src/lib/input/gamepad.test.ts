@@ -1,6 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { InputSink } from './contract';
-import { GamepadSource, canRumble, canRumbleTriggers, parseGamepadId } from './gamepad';
+import type { DeviceInfo, InputSink } from './contract';
+import { nameControls } from './control-map';
+import {
+  GamepadSource,
+  button17ByMaker,
+  canRumble,
+  canRumbleTriggers,
+  parseGamepadId
+} from './gamepad';
 
 // The Gamepad API faked in Node: navigator.getGamepads() returns snapshots the test controls,
 // animation frames run when the test says so, and performance.now() is the test's clock.
@@ -744,6 +751,50 @@ describe('GamepadSource', () => {
     vi.stubGlobal('navigator', {});
     new GamepadSource().start(sink);
     expect(calls).toEqual([['status', 'gamepad', 'unavailable']]);
+  });
+});
+
+describe('button17ByMaker', () => {
+  const SONY = 0x054c;
+  const MICROSOFT = 0x045e;
+
+  /** What the source declares of a pad `Gamepad.id` names `id`, with `count` buttons. */
+  function declared(id: string, count = 18, mapping = 'standard'): DeviceInfo {
+    const source = new GamepadSource();
+    source.start(sink);
+    slots[0] = pad(0, {
+      id,
+      mapping,
+      buttons: Array.from({ length: count }, () => ({ pressed: false, touched: false, value: 0 }))
+    });
+    gamepadEvent('gamepadconnected', slots[0]);
+    source.stop();
+    return of('connected').at(-1)![1] as DeviceInfo;
+  }
+
+  it("names button 17 of a pad Chrome on a Mac gives no ids by its model's maker", () => {
+    const dualSense = declared('DualSense Wireless Controller (STANDARD GAMEPAD)');
+    expect(dualSense.buttons.at(-1)).toEqual({ id: 'button17', raw: 'B17' });
+    const map = button17ByMaker(dualSense, SONY);
+    expect(map).toEqual({ map: { touchpad: 'button17' } });
+    expect(nameControls(dualSense, map!)?.buttons.at(-1)).toEqual({ id: 'touchpad', raw: 'B17' });
+
+    const xbox = declared('Xbox Wireless Controller (STANDARD GAMEPAD)');
+    expect(button17ByMaker(xbox, MICROSOFT)).toEqual({ map: { misc1: 'button17' } });
+  });
+
+  it('names none where its maker is not known, nor an Elite pad’s, whose 17 is a paddle', () => {
+    const pad = declared('Some Pad (STANDARD GAMEPAD)');
+    expect(button17ByMaker(pad, undefined)).toBeUndefined();
+    expect(button17ByMaker(pad, 0x2dc8)).toBeUndefined();
+    const elite = declared('Xbox Elite Wireless Controller Series 2 (STANDARD GAMEPAD)', 21);
+    expect(button17ByMaker(elite, MICROSOFT)).toBeUndefined();
+  });
+
+  it('leaves a pad with ids, with no button 17 or without the standard layout to its source', () => {
+    expect(button17ByMaker(declared(DS4), SONY)).toBeUndefined();
+    expect(button17ByMaker(declared('DualSense Wireless Controller', 17), SONY)).toBeUndefined();
+    expect(button17ByMaker(declared('Some Pad', 18, ''), SONY)).toBeUndefined();
   });
 });
 
