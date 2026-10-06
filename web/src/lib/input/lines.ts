@@ -29,7 +29,6 @@ import {
   type DeviceMessage,
   type EngineMessage,
   type HidDescription,
-  type HidItem,
   type MotionInfo,
   type PadColours,
   type PlayerLightsInfo,
@@ -795,16 +794,15 @@ function sameDeclaration(a: DeviceMessage, b: DeviceMessage): boolean {
 }
 
 /** Whether two small declarations of plain values are the same, key order aside, and absent
- * only when both are. */
-function sameJson(a: object | undefined, b: object | undefined): boolean {
-  if (!a || !b) return a === b;
+ * only when both are. Lists, such as a pad's colours and a HID device's items, are compared item
+ * by item, in order, since two lines parsed apart never share one. */
+function sameJson(a: unknown, b: unknown): boolean {
+  if (Array.isArray(a) && Array.isArray(b)) {
+    return a.length === b.length && a.every((item, i) => sameJson(item, b[i]));
+  }
+  if (!isObject(a) || !isObject(b)) return a === b;
   const keys = Object.keys(a);
-  if (keys.length !== Object.keys(b).length) return false;
-  return keys.every((key) => {
-    const x: unknown = (a as Record<string, unknown>)[key];
-    const y: unknown = (b as Record<string, unknown>)[key];
-    return isObject(x) && isObject(y) ? sameJson(x, y) : x === y;
-  });
+  return keys.length === Object.keys(b).length && keys.every((key) => sameJson(a[key], b[key]));
 }
 
 function sameButton(a: ButtonInfo, b: ButtonInfo): boolean {
@@ -822,11 +820,6 @@ function sameAxis(a: AxisInfo, b: AxisInfo): boolean {
   );
 }
 
-function sameItem(a: HidItem, b: HidItem): boolean {
-  const usages = (item: HidItem) => (item.usages ?? []).join();
-  return sameJson({ ...a, usages: usages(a) }, { ...b, usages: usages(b) });
-}
-
 function sameHid(a: HidDescription | undefined, b: HidDescription | undefined): boolean {
   if (!a || !b) return a === b;
   return (
@@ -842,9 +835,7 @@ function sameHid(a: HidDescription | undefined, b: HidDescription | undefined): 
           const [otherId, otherBytes] = d.inputReports[j];
           return id === otherId && bytes === otherBytes;
         }) &&
-        (c.items === undefined) === (d.items === undefined) &&
-        (c.items ?? []).length === (d.items ?? []).length &&
-        (c.items ?? []).every((item, j) => sameItem(item, d.items![j]))
+        sameJson(c.items, d.items)
       );
     })
   );

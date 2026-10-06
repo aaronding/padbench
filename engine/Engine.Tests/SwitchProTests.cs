@@ -180,7 +180,8 @@ public sealed class SwitchProTests
     /// after Chrome's handshake, which lit its first player light, and a copy that stores no
     /// colours and never answered its player lights' read, each shaken hands with as its case in
     /// shared/fixtures/hid/switch-pro-handshake.json plays it, beside an XInput pad; then the
-    /// answers to their lights and tones, and the player lights each pad then says.
+    /// answers to their lights and tones, the player lights each pad then says, and the genuine
+    /// pad declared again for its full stream.
     /// </summary>
     [TestMethod]
     public void TheSampleSessionIsWhatTheEngineSends()
@@ -229,6 +230,10 @@ public sealed class SwitchProTests
         // The XInput pad has no tones or Home ring.
         Command(session, clock, """{"type":"tone","req":5,"id":3,"side":"left","hz":160,"amplitude":800,"durationUs":500000}""");
         Command(session, clock, """{"type":"light","req":6,"id":3,"home":8}""");
+
+        // The genuine pad's full stream, as the Timing tab asks for it: declared again under its
+        // id, with the colours it stores.
+        Command(session, clock, """{"type":"stream","req":7,"id":1,"stream":"full"}""");
 
         // The sample's hello says the protocol it was written at, and the session the engine's
         // own, which EngineSessionTests pins.

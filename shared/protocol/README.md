@@ -73,5 +73,6 @@ in its state; and an XInput pad, which has no Home ring or tones. Then the light
 the two Switch pads take, acked; a batch on each carrying `l`, the genuine pad's lights changed,
 flashing among them, and the copy's first answer, each with the reply that said it, passed on raw;
 and a tone and a Home ring for the XInput pad, each acked as invalid after the `log` line saying
-why. The device lines in the other files leave `home`, `tones` and `playerLights` out, as an engine
-older than 0.9 does.
+why. Last, the genuine pad's full stream is asked for, and it is declared again under its id, with
+the colours it stores, before the ack. The device lines in the other files leave `home`, `tones`
+and `playerLights` out, as an engine older than 0.9 does.

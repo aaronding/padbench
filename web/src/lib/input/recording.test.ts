@@ -497,6 +497,60 @@ const engineScript: Script = (sink) => {
   );
 };
 
+// The engine's Switch Pro Controller, with the colours it stores, which are lists, declared again
+// under its id when its full stream is asked for, as the Timing tab asks.
+const switchPro: DeviceInfo = {
+  id: 'engine:abc:8',
+  source: 'engine',
+  key: '057e:2009',
+  name: 'Pro Controller',
+  vendor: 0x057e,
+  product: 0x2009,
+  bus: 'usb',
+  buttons: [{ id: 'south', raw: '[2].2' }],
+  axes: [{ id: 'leftx', raw: '[5].0-[6].3', min: 510, max: 3540, center: 1980, inverted: false }],
+  playerLights: { count: 4 },
+  colours: {
+    body: [50, 50, 50],
+    buttons: [230, 230, 230],
+    grips: [
+      [30, 30, 30],
+      [40, 40, 40]
+    ]
+  },
+  capabilities: {
+    buttonChanges: { kind: 'complete' },
+    reportRate: 'reports',
+    players: 'write',
+    home: 'write',
+    tones: 'write',
+    playerLights: 'read'
+  },
+  stream: 'thinned'
+};
+
+const switchProScript: Script = (sink) => {
+  const playerLights = { lit: 1, flashing: 0 };
+  sink.connected(switchPro, { t: 990_000, held: [], axes: [1980], changeCount: 0, playerLights });
+  sink.input({
+    device: 'engine:abc:8',
+    firstChange: 0,
+    buttons: [[1_001_000, 0, 1]],
+    axes: [[1_001_000, 2400]]
+  });
+  sink.changed(
+    { ...switchPro, stream: 'full' },
+    { t: 1_010_000, held: [0], axes: [2400], changeCount: 1, playerLights }
+  );
+  sink.input({
+    device: 'engine:abc:8',
+    firstChange: 1,
+    buttons: [[1_020_000, 0, 0]],
+    axes: [[1_020_000, 1980]]
+  });
+  sink.disconnected('engine:abc:8', 1_030_000);
+};
+
 describe('a recording of each source', () => {
   it('plays a Gamepad API pad back as the screen had it, its fractions and its gap included', () => {
     const { live, played, text } = roundTrip(gamepadScript, 'gamepad:0');
@@ -587,6 +641,21 @@ describe('a recording of each source', () => {
     const { live, played, text } = roundTrip(engineScript, 'engine:abc:7');
     parseAll(text);
     expect(asLive(played, ['engine:abc:7'])).toEqual(noWrites(live));
+  });
+
+  it('plays a pad declared again under its id back to its end, the colours it stores included', () => {
+    const { live, played, text } = roundTrip(switchProScript, 'engine:abc:8');
+    parseAll(text);
+    const devices = text
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => JSON.parse(line))
+      .filter((line) => line.type === 'device');
+    expect(devices.map(({ id, stream }) => [id, stream])).toEqual([
+      [1, 'thinned'],
+      [1, 'full']
+    ]);
+    expect(asLive(played, ['engine:abc:8'])).toEqual(noWrites(live));
   });
 });
 
