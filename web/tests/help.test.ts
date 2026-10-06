@@ -234,6 +234,9 @@ test('the page comes first, beside the navigation, which a phone keeps in its me
 }) => {
   const [first, second] = await articles(page);
   await page.goto(first);
+  // Until the page has run, its menu button does nothing. Help's pages have no status bar to say
+  // when it has, but SvelteKit adds its announcer then.
+  await expect(page.locator('#svelte-announcer')).toBeAttached();
   const main = page.getByRole('main');
   const nav = page.getByRole('navigation', { name: HELP.help_topics });
   const top = page.getByRole('banner');
@@ -600,6 +603,9 @@ test("the tester's window never shows Help: a page of Help there opens in Help's
 test('About and Privacy open over Help, and Back or Escape closes them there', async ({ page }) => {
   const [article] = await articles(page);
   await page.goto(article);
+  // Until the page has run, the browser follows the links itself, to /about and /privacy. Help's
+  // pages have no status bar to say when it has, but SvelteKit adds its announcer then.
+  await expect(page.locator('#svelte-announcer')).toBeAttached();
   const foot = page.getByRole('contentinfo');
   const here = new RegExp(`${article}$`);
   await foot.getByRole('link', { name: 'About', exact: true }).click();
