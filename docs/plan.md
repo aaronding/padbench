@@ -1300,13 +1300,13 @@ In a browser:
   timed by its event's `timeStamp`, which is on the page's clock. Key repeats are ignored.
 - **Only inside a focused test area,** so it never fights keyboard navigation: a box in the
   keyboard's Controller tab, under what it is, which moves beside the SOCD check's steps while the
-  check runs, and into the motion test's dialog while the test watches the keyboard, so each is
-  played where it is read; there is one at a time. A click or Tab focuses it, and the check's Check
-  focuses it beside the steps; where it has focus when the check ends, focus goes to the check's
-  button, by the results. Inside it, a mapped key is the controller's, with `preventDefault`, and
-  every other key does what it always does, so Tab leaves unless it is mapped. **Escape is the exit
-  key:** it takes focus off the area, whatever is mapped. The area says whether it is reading, and
-  how to leave.
+  check runs, and into the fighting-game test's or the shoot 'em up test's dialog while either
+  watches the keyboard, so each is played where it is read; there is one at a time. A click or Tab
+  focuses it, and the check's Check focuses it beside the steps; where it has focus when the check
+  ends, focus goes to the check's button, by the results. Inside it, a mapped key is the
+  controller's, with `preventDefault`, and every other key does what it always does, so Tab leaves
+  unless it is mapped. **Escape is the exit key:** it takes focus off the area, whatever is mapped.
+  The area says whether it is reading, and how to leave.
 - **Leaving the area releases every held key** at that time, since their `keyup` will not come
   to it. A gap from that time comes first, so none of those releases times a press, and the time
   until focus comes back is a gap too (`lost: 'all'`): the keys may have moved unseen.
@@ -1739,8 +1739,8 @@ DualSense read through WebHID sit side by side.
   WebHID with a pad in it.
 - **One pad, two sources.** Once approved, a pad is read through both the Gamepad API and WebHID,
   whichever its segments show, so switching is instant and Compare, in the Debug tab, shows both
-  readings of a linked pad (see Comparison view). The motion test reads only the one its dialog
-  was opened for (see The motion test).
+  readings of a linked pad (see Comparison view). The fighting-game test reads only the one its
+  dialog was opened for (see The fighting-game test).
 - **Shared decoders:** `shared/fixtures/hid/<vid-pid>-<bus>/` holds reports captured from real
   pads, each labelled with the control held while it was captured. The guided capture, at the end
   of the raw report view, records them for any pad WebHID reads, decoded or not: the pad at
@@ -2358,12 +2358,12 @@ widths, and with each source; this section is what it settled.
   view, their tabs, All, keyboard mode) is at the top; the mode, the language, About, Feedback and
   Privacy are at the bottom.
 - **Each setting sits where it applies:** the mode and the language in the bottom bar, with High
-  contrast beside the mode; the way the player faces in the motion test; the look settings in the
-  first-person shooter test; the settings in the racing test; Open recording in the bottom bar. The
-  one Settings dialog is for touch: on a device whose main pointer is a finger (`pointer: coarse`),
-  a phone or a tablet, More holds Settings, which draws the mode, High contrast and the language at
-  a finger's size, and every row of More is 48 pixels high. A narrow window on a computer keeps them
-  as small controls in More itself.
+  contrast beside the mode; the dummy's settings in the fighting-game test; the look settings in
+  the first-person shooter test; the settings in the racing test; Open recording in the bottom bar.
+  The one Settings dialog is for touch: on a device whose main pointer is a finger (`pointer:
+  coarse`), a phone or a tablet, More holds Settings, which draws the mode, High contrast and the
+  language at a finger's size, and every row of More is 48 pixels high. A narrow window on a
+  computer keeps them as small controls in More itself.
 - **Right to left:** every margin, padding and position is a logical property, so Arabic and
   Hebrew mirror the screen. The drawing and the stick circles stay left to right (see Controller
   drawings).
@@ -2436,8 +2436,8 @@ DualShock 4, a Switch Pro Controller or one of the three Xbox pads (see Controll
 Layout, since its drawing is the pad.
 
 Then Tests, a button with its icon, which opens the tests the pad can take, each of which opens in
-a dialog of its own: Fighting-game motions (see The motion test), on a controller with a d-pad or
-a left stick, and Shoot 'em up (see The shoot 'em up test), on one with a d-pad or a stick, the
+a dialog of its own: Fighting game (see The fighting-game test), on a controller with a d-pad or a
+left stick, and Shoot 'em up (see The shoot 'em up test), on one with a d-pad or a stick, the
 keyboard read as a controller included for both; First-person shooter (see The first-person
 shooter test), on one with both sticks; and Racing (see The racing test), on one with a left stick,
 and triggers or shoulders. More join the list as they are built (see Later).
@@ -2758,9 +2758,9 @@ screen readers, so the bar stays small beside the pad's name.
     once.
   - **No stage of their own:** the DualSense Edge, which takes the PlayStation stage once someone
     can test one; arcade sticks and leverless boards, which have nothing to set, and whose own
-    checks, the SOCD check and the motion test, padbench has already; third-party pads, which take
-    the stage of the family they present as, as the Tarantula Pro takes the PlayStation stage, while
-    what they claim beyond it, such as an 8 kHz rate or Hall effect sticks, is what the tester
+    checks, the SOCD check and the fighting-game test, padbench has already; third-party pads, which
+    take the stage of the family they present as, as the Tarantula Pro takes the PlayStation stage,
+    while what they claim beyond it, such as an 8 kHz rate or Hall effect sticks, is what the tester
     measures of any pad; and Valve's Steam Controller and the Steam Deck's own controls, with their
     trackpads and haptics, which no record names yet.
 - **Connection and battery,** together between the pad's shoulder buttons, L1 and R1 or LB and RB,
@@ -2993,81 +2993,193 @@ stage).
   open-source code the website and the app are built with and the lists `models.json` is written
   from, and in the app the update check); Privacy; Feedback (see Feedback); Get the Windows app,
   once its download exists (see Top bar); WebHID, where the browser has none (see WebHID); Input
-  sources, the source's details, which a status bar chip opens; the motion test (see The motion
-  test); the shoot 'em up test (see The shoot 'em up test); the first-person shooter test and the
-  racing test, larger than the rest, their views able to fill the screen (see The first-person
-  shooter test and The racing test); the light test, for a pad off the PlayStation stage, whose
-  light panel holds it instead (see The stage); the warning before padbench switches a Bluetooth
-  Sony pad to its full report, by the Controller tab's switch or by a write, which names the pad,
-  says what changes, until when, and that a running game sees it too, or, for a DualShock 4 the
-  browser rumbles, that it changes only if the pad is on Bluetooth, which the page cannot tell,
+  sources, the source's details, which a status bar chip opens; the shoot 'em up test (see The
+  shoot 'em up test); the fighting-game test, the first-person shooter test and the racing test,
+  larger than the rest, their views able to fill the screen (see The fighting-game test, The
+  first-person shooter test and The racing test); the light test, for a pad off the PlayStation
+  stage, whose light panel holds it instead (see The stage); the warning before padbench switches a
+  Bluetooth Sony pad to its full report, by the Controller tab's switch or by a write, which names
+  the pad, says what changes, until when, and that a running game sees it too, or, for a DualShock 4
+  the browser rumbles, that it changes only if the pad is on Bluetooth, which the page cannot tell,
   goes on only when asked, and closes by itself when the pad it names is gone, switched already or
   no longer chosen; and on a touch device, Settings (see Layout).
 - **On a phone** a dialog fills the screen, and since the status bar is hidden, More, at the end
   of the tabs along the bottom, holds the mode, High contrast, the language, Open recording, Help,
   Feedback, About and Privacy; on a touch device, Settings in place of the first three.
 
-### The motion test
+### The fighting-game test
 
-Any fighting-game motion the player performs, found and named, beside the input history fighting
-games draw, laid out as sf6-input-check's viewer was. The history shows what the pad sent, input by
-input, so a d-pad or a stick that drops a direction shows it. It is opt-in: nothing watches for
-motions until its dialog is open.
+A small fighting game drawn in 2D: the player's fighter against a training dummy, as a fighting
+game's training mode has one, beside the input history fighting games draw and the commands the
+player works through. Every command performed comes out as one of the fighter's moves: 623P a
+rising uppercut, 236P a blast of energy, 214K a spinning kick, 360P a command grab. The history
+shows what the pad sent, input by input, so a d-pad or a stick that drops a direction shows it.
+Like the other tests it is a measurement of the pad dressed as a game: there is no score, no count
+of hits, combos or knockdowns, and no reaction time. It is opt-in: nothing watches for commands
+until its dialog is open, and it watches only the pad it was opened for.
 
-- **Where:** Tests, in the pad tools (see Pad tools), lists the tests the pad can take, and
-  Fighting-game motions opens this one, for a controller with a d-pad or a left stick, the keyboard
-  read as a controller included, whose test area the dialog holds in a browser (see Keyboard
-  source). The dialog names the pad it was opened for, as the stage's heading does, and watches
-  only that pad.
-- **On the left, the commands:** a line saying to perform any command, such as 623P, 236K or 360P;
-  which of the pad's buttons punch and which kick, by its own labels; and the twelve motions, each
-  by its numpad notation, its arrows (turned for a player facing left) and a common name, never a
-  game's own name for a move: 236 quarter-circle forward, 214 quarter-circle back, 623 dragon
-  punch, 421 reverse dragon punch, 41236 and 63214 the half-circles, 236236 and 214214 the doubles,
-  360 the full circle, 22 down, down, and the charges [4]6 and [2]8. A motion performed is marked
-  Performed, with the latest command and its frames ("236K, 4 frames"), and the heading counts how
-  many of the twelve are. Screen readers hear each one performed from the dialog's own live region.
-- **On the right, the input history,** one row per input, newest at the top: how many frames it was
-  held, as games count them, at least 1 and never past 99, the newest counting up while it is
-  held; the direction as it was pushed, N for neutral; the punches and kicks held, each a P or a K
-  coloured by strength as the games colour them, light blue, medium yellow and heavy red, bright on
-  the input that pressed it and faint while it is only held; and the command it performed. It
-  keeps the latest 20.
+- **Where:** Tests, in the pad tools (see Pad tools), lists Fighting game for a controller with a
+  d-pad or a left stick, the keyboard read as a controller included, whose test area the dialog
+  holds in a browser (see Keyboard source). The dialog names the pad it was opened for, as the
+  stage's heading does. What was performed and the game stay while the page is open, for the pad
+  they were played on, and start over for another pad; none of it is kept on the device.
+- **The view is still, as every 2D test's is** (see The shoot 'em up test): one stage the width of
+  the view, walled at both ends, with no camera to follow the fighters, no zoom and no shake. The
+  dialog is laid out as the first-person shooter test's is: as wide, the view at 16:9 with the
+  input history and the commands beside it, or under it on a narrow screen, and a Fullscreen
+  button, which puts the view, the history and the commands on the whole screen until Escape. Over
+  the view, the dummy's health, and the name of each special as it comes out, with its command;
+  under it, the dummy's settings.
+- **Drawn in detailed 2D,** on a canvas, all in code, with no image files. The fighter is padbench's
+  own: a martial artist with a modern look, in a navy baseball cap worn backwards, a sleeveless
+  jacket in padbench's teal hanging loose and unbelted over a dark undershirt, wrapped hands, cuffed
+  trousers and white sneakers, built from layered vector shapes with outlines and two tones of
+  shading, and eased between key poses. The dummy is a padded grey training mannequin with a target
+  on its chest, on the same frame. Both jump as a body does: they crouch before they leave the
+  floor, push off with the legs straight, draw the knees up over the top, the fighter somersaulting
+  in a jump forward or back, reach the legs down, and land low, the knees taking the weight on the
+  first frame down. Fast moves leave motion smears, a hit throws sparks and a block a ring, dust
+  rises where feet land and slide, and every hit holds both still for a few frames, 6 to 11 by the
+  attack's strength, as fighting games do. The stage is a dojo seen from the side at dusk, drawn in
+  layers: the sky and mountains through its open back, its paper screens, pillars and lanterns, and
+  its plank floor. Drawing reads only the game's state, where each fighter is, what it is doing and
+  how many frames into it, so the art can be replaced without touching the game. Where the system
+  asks for less motion there are no smears or dust, and the sparks are small.
+- **The fighter** walks forward and back, crouches, and jumps straight up, forward and back, leaving
+  the ground after 4 frames, in which a special still comes out instead, as a 360 ending upwards
+  needs; dashes with 66 and back-dashes with 44; has six normals, light, medium and heavy punch and
+  kick, each standing, crouching and jumping, one normal to a jump; throws; and has a special for
+  each of the twelve motions. Any attack ends a motion with its special, a punch or a kick, so every
+  command found comes out on the stage; the commands name each by the button players know it by, and
+  the heaviest button pressed sets its strength, which changes how fast, how high or how far it
+  goes. The doubles are supers, which always come out, with no meter to fill. Every move has
+  startup, active and recovery frames, hitboxes and hurtboxes, hitstun, blockstun and pushback, in
+  whole frames at 60 a second, which is the game's step. A special cancels a normal from its first
+  active frame to the 4th frame of its recovery, whether or not the normal hit, and a command
+  performed while the fighter cannot act waits for up to 8 frames, then goes. Nothing hits the
+  fighter.
+- **The throw,** as fighting games have it: light punch and light kick pressed together, or up to 2
+  frames apart, the light normal the first began turning into the throw, from the floor and free. It
+  takes the dummy 5 frames on, for 3 frames, close in, as it stands or crouches free, but never in
+  the air, reeling or blocking a hit, and the dummy cannot block it. A throw tosses it ahead, and
+  one with back held lifts it over the fighter's head to land behind, so the two switch sides;
+  either knocks it down, for 120 of its health. One that takes nothing leaves the fighter reaching
+  for 30 frames.
+- **The moves,** each with padbench's own name, never one from Capcom's games or another's, while
+  the notation, such as 623P, is the community's. Which command does which move is the fighter's
+  move list, as a fighting game gives it, the one place each command is bound to its move and the
+  button it is known by, and the throw to its two buttons: the fighter does, and the commands, the
+  callouts and the legend name, whatever it says, so a move takes another command by changing its
+  line there and nothing else:
+  - Palm Flare, 236P: energy thrown from both palms, pushed out on straight arms from a low, wide
+    half crouch, slow from a light attack and fast from a heavy one, one at a time, a new one
+    taking the place of the last;
+  - Updraft Fist, 623P: a lunge into a rising uppercut, the fist drawn down by the knee in a crouch
+    and swung up past the chin as the fighter leaves the floor, never out first, to the arm straight
+    up over the head, the other arm bent with its fist held up by the chest, the front knee tucked
+    high and the back leg trailing straight, its toes pointed, at the top of a rise a little higher
+    than a jump, higher the heavier; its lunge and its fist reach the dummy from further off than
+    any normal, and it throws the dummy up;
+  - Pinwheel Kick, 214K: a spinning kick carried through the air, further and with more hits the
+    heavier;
+  - Recoil Kick, 421K: a rising kick hopping back, further back the heavier;
+  - Shoulder Ram, 41236P: a lunging shoulder charge, further the heavier;
+  - Hammer Heel, 63214K: a heel brought down after a hop, an overhead, further the heavier;
+  - Grand Flare, 236236P: a super, a long blast of several hits, from a lower crouch still;
+  - Pinwheel Storm, 214214K: a super, a rising string of spinning kicks;
+  - Turnstile Slam, 360P: a command grab, which spins round with the dummy and slams it down,
+    the light one reaching furthest and the heavy one hitting hardest; it grabs the dummy only
+    while it stands or crouches free;
+  - Quake Fist, 22P: a punch to the floor whose shockwave runs out along it, a low, further the
+    heavier;
+  - Comet Roll, [4]6P: a tucked roll forward, which bounces off what it hits, faster and further
+    the heavier;
+  - Crescent Flip, [2]8K: a backflip kick against jumps, higher the heavier.
+- **Sides:** the fighter is on the 1P side, the dummy's left, or the 2P side, its right, and the pad
+  is read for that side, as fighting games read it, so forward is always towards the dummy and there
+  is nothing to set. The side switches the moment the fighter passes the dummy, in the air too, and
+  each direction is read for the side as it comes, so a motion begun coming down from a jump over
+  the dummy is read for the side it lands on; the fighter itself turns to face the dummy once it is
+  down and free to. The dummy swung round the fighter in a throw leaves the side as it was. The
+  commands' arrows turn with the side.
+- **The dummy,** a computer training dummy as in a fighting game's training mode, never fights back.
+  Its settings, kept for the visit: Stand, Crouch or Jump, on the spot again and again; and Block:
+  None, All, or After first hit, which blocks from the hit after the first until the dummy has stood
+  free for half a second. It blocks each attack as it must be blocked, standing for an overhead and
+  crouching for a low, but never a grab or a throw, nor in the air. It takes hits, hitstun and
+  knockback; a launcher throws it up, to be hit up to three more times before it lands, and a
+  launcher, a sweep, a slam or a throw knocks it down, to get up a moment later. Its health, a bar
+  over the view, refills once it has stood free for a second, so it is never knocked out, and
+  nothing counts its knockdowns, since that would be a score.
+- **The commands, the test's readings:** a line saying to perform any command, such as 623P, 236K or
+  360P; which of the pad's buttons punch, which kick and which two throw, by its own labels; and the
+  fourteen commands, each shown first as players know it, by its arrows, turned for the side the
+  fighter is on, and a common name with the button it is known by, such as "Quarter-circle forward +
+  Punch", with its notation smaller beside it ("236P"), and the move's name. The motions' common
+  names are never a game's own name for a move: 236 quarter-circle forward, 214 quarter-circle back,
+  623 dragon punch, 421 reverse dragon punch, 41236 and 63214 the half-circles, 236236 and 214214
+  the doubles, 360 the full circle, 22 down, down, the charges [4]6 and [2]8, and the dashes 66
+  forward, forward and 44 back, back. A command performed is marked Performed, with the latest
+  command and its frames ("236K, 4 frames"), and the heading counts how many of the fourteen are.
+  Screen readers hear each one performed from the dialog's own live region.
+- **The input history,** one row per input, newest at the top: how many frames it was held, as
+  games count them, at least 1 and never past 99, the newest counting up while it is held; the
+  direction as it was pushed, N for neutral; the punches and kicks held, each a P or a K coloured
+  by strength as the games colour them, light blue, medium yellow and heavy red, bright on the
+  input that pressed it and faint while it is only held; and the command it performed. It keeps
+  the latest 20.
 - **Punches and kicks** are read by position, as fighting games lay them out by default: the left
   face buttons and the right shoulder punch, light to heavy, the lower face buttons and the right
   trigger kick, and the left shoulder and trigger press a heavy or a medium punch and kick
-  together. An attack of both is a PK.
-- **What counts,** as fighting games count it: frames from the source's timestamps, at 60 a second.
-  Directions come from the d-pad, or while it is at rest from the left stick pushed past half its
-  travel, and those a report changes together are entered as one, so down and forward pressed at
-  once on a d-pad are a 3 with no 2 before it. A motion counts only when an attack follows its last
-  direction within 5 frames, pressed with it or after it, even once the pad is back at neutral, so
-  turning a stick to test it never fires one. Its directions come within a window of frames (11 for
-  a quarter-circle or a dragon punch, which takes the shortcuts games accept, 15 for a half-circle,
-  20 for the doubles, 21 for the full circle, and 22's down, neutral and down at most 8 apart), and
-  a charge is held for 40 frames. The longest motion the directions make is the one found, so a
-  236236 is not taken for its last 236, and an attack uses its motion up.
-- **What is kept:** the motions performed stay while the page is open, for the pad they were
-  performed on, and start over for another pad; none of them is kept on the device. The player
-  faces right, or left from the dialog's foot, which swaps left and right; facing left is
-  remembered in this browser, and Facing right forgets it.
+  together. An attack of both is a PK, whose normal is the punch.
+- **What counts,** as Street Fighter V and 6 count it, loosely, rather than as strictly as the older
+  games: frames from the source's timestamps, at 60 a second. Directions come from the d-pad, or
+  while it is at rest from the left stick pushed past half its travel, and those a report changes
+  together are entered as one, so down and forward pressed at once on a d-pad are a 3 with no 2
+  before it. A motion's directions come in order, others allowed between them: a dragon punch is any
+  forward, forward or a diagonal beside it, then any down, then any forward, so 626, 323 and 6236
+  are all 623, and a reverse dragon punch likewise; a half-circle may skip one of its diagonals but
+  not both; the doubles need both their forwards or backs. Its window runs from the last frame its
+  first direction was held to the frame its last came, so a walk forward into 23 is a 623: 11 frames
+  for a quarter-circle or a dragon punch, 12 for a half-circle, 20 for the doubles, 32 for the full
+  circle, every side of the gate and an up, and 22's down, neutral and down at most 8 apart; a
+  charge is held for 40 frames. A motion counts only when an attack follows within 10 frames of its
+  last direction, pressed with it or after it, the pad free to have moved on, even back to neutral,
+  so turning a stick to test it never fires one. Where the directions make more than one motion, the
+  one found is the first in the games' own order: the full circle, the doubles and the half-circles
+  before the dragon punches, those before the charges, and those before the quarter-circles and
+  down, down; so a 236236 is not taken for its last 236, and a walk forward into a 236 is a dragon
+  punch, as in the games. An attack uses its motion up. The dashes need no attack: 66 and 44 are
+  forward or back, neutral, and forward or back again, each at most 8 frames after the one before,
+  found as the second comes, so a 236 or a 623, which never passes forward, neutral and forward,
+  never dashes; each uses its directions up, so every dash takes two taps of its own.
+- **The controls,** named in the dialog by the pad's own labels: the d-pad or the left stick moves,
+  the punches and kicks attack, light punch and light kick together throw, Options pauses, and the
+  button the pad has in place of Back, such as a DualSense's Create, puts the fighter and the dummy
+  back in the middle.
+- **Pausing:** the game stops while the page is hidden, while the dialog is closed and from
+  Options, and goes on from where it was.
 - **The source,** named in the dialog: through the Gamepad API a quick motion can fall between two
   readings, so the test can miss one there, never invent one, and the dialog says so; WebHID and
   the app read every report.
-- **On a phone** the dialog is one column, the history straight after what to do, so it stays in
-  view while the player plays, and the commands under it by notation, name and Performed.
-- **Its matcher** is the one the input check builds on (see Later), and once the input check
-  exists, the dialog links to it. It loads with the dialog, the first time it opens (see
-  Performance); from then on every pad's matcher follows its directions, starting from those it
-  holds then, so a direction held as the dialog opens counts, and an attack held then counts from
-  its next press.
+- **On a phone** the dialog is one column: the view, then the history, so it stays in view while
+  the player plays, then the commands by notation, name and Performed, and the dummy's settings.
+- **Its parts:** the game in plain TypeScript in `model/fight/`, the moves and their frame data, the
+  move list, the fighter, the dummy and the game each a file of its own, with unit tests; the
+  matcher in `model/motions.ts`, which the input check builds on too (see Later), and once it
+  exists, the dialog links to it; and the drawing in `ui/games/fight/`, the fighters' frame and
+  poses, the fighter's, the dummy's and the stage's art, and the effects, on what every game drawn
+  on a canvas shares, the loop stepping it 60 times a second (see The first-person shooter test).
+  Its matcher and its game load with the dialog, the first time it opens (see Performance); from
+  then on every pad's matcher follows its directions, starting from those it holds then, so a
+  direction held as the dialog opens counts, and an attack held then counts from its next press.
 
 ### The shoot 'em up test
 
 A plane to fly between bullets, as arcade shoot 'em ups ask, beside what the d-pad and the sticks
 do as they fly it. It is a measurement of the pad dressed as a game: there is no score, no time
-survived and no reaction time. Like the motion test it is opt-in, and watches only the pad it was
-opened for.
+survived and no reaction time. Like the fighting-game test it is opt-in, and watches only the pad
+it was opened for.
 
 - **Where:** Tests lists Shoot 'em up for a pad with a d-pad or a stick, the keyboard read as a
   controller included, whose test area the dialog holds in a browser (see Keyboard source). The
@@ -3195,18 +3307,20 @@ opened for.
 - **The source,** named in the dialog: through the Gamepad API the page reads once a frame, so a
   quick pull or let-go of a trigger can pass where it first or last reads between two readings,
   and only a slow one shows it; WebHID and the app read every report.
-- **On the 3D games' groundwork,** in `ui/games/3d/`, which the racing test builds on too (see The
-  racing test): the renderer set up in the game's view, resized with it, at most two device pixels
-  to each of the page's, and at most about four million in all; a simulation stepped 120 times a
-  second whatever the screen's refresh, drawn between its steps, which stops while the page is
-  hidden and gives back its WebGL context as the game closes; the lights, the sky, the materials
-  and the shapes its worlds are made of, strips laid along a curve among them, as a road is; a
-  chase camera, which follows what it is given from behind and above, a little late; and the map
-  from the pad's controls to the game's actions. A game reads the pad's sticks, buttons and
-  presses from what the controllers store keeps of every pad, once a step; only its readings take
-  every row, while it watches the pad, with nothing allocated, as the shoot 'em up's do, and a pad
-  no game watches costs nothing more. Where the browser cannot draw in WebGL, the dialog says so,
-  and the readings still read.
+- **On the games' groundwork,** which the racing test builds on too (see The racing test). In
+  `ui/games/`, what every game drawn on a canvas shares, the fighting-game test's 2D one among them
+  (see The fighting-game test): its view, the canvas resized with it, at most two device pixels to
+  each of the page's and at most about four million in all, what the game shows over it, and
+  Fullscreen; a simulation stepped at a fixed rate whatever the screen's refresh, 120 times a
+  second for the 3D games, drawn between its steps, which stops while the page is hidden; and the
+  map from the pad's controls to the game's actions. In `ui/games/3d/`, the 3D games' own: the
+  renderer set up in the view, which gives back its WebGL context as the game closes; the lights,
+  the sky, the materials and the shapes its worlds are made of, strips laid along a curve among
+  them, as a road is; and a chase camera, which follows what it is given from behind and above, a
+  little late. A game reads the pad's sticks, buttons and presses from what the controllers store
+  keeps of every pad, once a step; only its readings take every row, while it watches the pad,
+  with nothing allocated, as the shoot 'em up's do, and a pad no game watches costs nothing more.
+  Where the browser cannot draw in WebGL, the dialog says so, and the readings still read.
 
 ### The racing test
 
@@ -3726,16 +3840,17 @@ runs next to games.
     Nothing is lost meanwhile, since the sources read and measure from the start. A load that
     failed goes to the error notice (see Feedback), and the next pad shown or dialog opened tries
     it again. In the app the chunk is a file inside it, so it is there at once.
-- **Each game loads as it opens.** The games, the motion test, the shoot 'em up test, the
+- **Each game loads as it opens.** The games, the fighting-game test, the shoot 'em up test, the
   first-person shooter test and the racing test now, and more to come, some of them large or drawn
-  in 3D, are each a chunk of their own: the dialog with its engine, the motion test's matcher
-  (`model/motions.ts`), the shoot 'em up's game (`model/dodge.ts`), the shooter's (`model/shooter/`)
-  and the racing test's (`model/racing/`), with Three.js, which only the 3D games import, so it is a
-  chunk the first of them brings; each loads as its dialog first opens, and is kept from then on.
-  The dialog opens once its chunk is in. The page's own files keep only what a game needs before it
-  opens: which pads can take it, and the motions and attacks (`model/fighting.ts`) the SOCD check
-  and the test's count read. The input layer imports the engines' types alone, and each dialog hands
-  its engine's classes over as it opens (see The motion test); the first-person shooter's and the
+  in 3D, are each a chunk of their own: the dialog with its engine, the fighting-game test's matcher
+  (`model/motions.ts`) and game (`model/fight/`), the shoot 'em up's game (`model/dodge.ts`), the
+  shooter's (`model/shooter/`) and the racing test's (`model/racing/`), with Three.js, which only
+  the 3D games import, so it is a chunk the first of them brings; each loads as its dialog first
+  opens, and is kept from then on. The dialog opens once its chunk is in. The page's own files keep
+  only what a game needs before it opens: which pads can take it, and the motions and attacks
+  (`model/fighting.ts`) the SOCD check and the test's count read. The input layer imports the
+  engines' types alone, and each dialog hands its engine's classes over as it opens (see The
+  fighting-game test); the first-person shooter's and the
   racing test's state, the pad each watches and its settings, comes with its dialog too, which makes
   it as it first opens, and the controllers store keeps it from then on. A game that writes to its
   pad or offers WebHID on it, as the racing test does, is handed the screen's writes and the way to
@@ -3876,11 +3991,12 @@ the tester opens it where a number needs explaining.
     cell with more to it leads to where Help explains it; after the tables come a Bluetooth pad a
     Mac's browser leaves out, Xbox and XInput pads on a Mac, and the udev rule WebHID needs on
     Linux; the Windows app, what it adds, and installing and updating it; and the mini games, the
-    four tests under Tests in a pad's tools, on one page, a part each: fighting-game motions, with
-    numpad directions, the twelve motions the motion test finds and frames at 60 a second; the shoot
-    'em up test; the first-person shooter test, its readings of the right stick and the triggers and
-    its look settings; and the racing test, steering by turning the pad or by the stick, its
-    settings, its readings and the feedback a DualSense gives.
+    four tests under Tests in a pad's tools, on one page, a part each: the fighting-game test, its
+    controls, numpad directions read for the side the fighter is on, the fourteen commands and the
+    moves they do, frames at 60 a second, the throw and the dummy's settings; the shoot 'em up test;
+    the first-person shooter test, its readings of the right stick and the triggers and its look
+    settings; and the racing test, steering by turning the pad or by the stick, its settings, its
+    readings and the feedback a DualSense gives.
   - **Measurements and tests:** the polling rate and timing, the median interval, jitter (p99 −
     median) and the longest gap, the histogram read aloud, and why padbench shows no latency figure;
     buttons and chatter, a switch bouncing, and debounce; opposite directions, beside the buttons a
@@ -4224,8 +4340,8 @@ tester never asks for it.
   where the player let padbench use it for a DualSense's frequencies, in the browser's own
   permissions; and scroll positions and dialogs in the tab's history, or in the app while its window
   is open. Each item is erased by its own control where it has one (Auto, High contrast off, hiding
-  the debugging details, Facing right in the motion test, Defaults in the first-person shooter
-  test and in the racing test, Forget in WebHID), and all of it by clearing the site's data, or in
+  the debugging details, Defaults in the first-person shooter test and in the racing test, Forget
+  in WebHID), and all of it by clearing the site's data, or in
   the app by deleting the `com.padbench.desktop` folder in `%LOCALAPPDATA%`, which the uninstaller
   leaves behind unless its "Delete the application data" box is ticked. A unit test fails when the
   page keeps an item in storage that /privacy does not list.
@@ -4766,7 +4882,8 @@ keeps up with every step, tested locally and not released.
 - [x] The rest of sf6-input-check's tester: the SOCD check and each button's shortest press (see
       Details panel). Its count of inputs seen is left out: it counted different things on each
       source, and the Controller tab's presses and the Buttons tile already show the pad is read.
-- [x] The motion test, from Tests in the pad tools (see The motion test).
+- [x] The fighting-game test, from Tests in the pad tools: the fighter's moves on a training dummy,
+      drawn in 2D, beside the input history and the commands (see The fighting-game test).
 - [x] The shoot 'em up test, from Tests in the pad tools (see The shoot 'em up test).
 - [x] The first-person shooter test, from Tests in the pad tools, on the 3D games' groundwork, with
       gyro aim through WebHID and the app (see The first-person shooter test).
@@ -5008,21 +5125,22 @@ any other.
   real submission; the Store build dropping the updater through a config overlay; GameInput's
   redistributable, which an MSIX cannot install; then the submission. Fallback: submit a signed
   EXE/MSI (own certificate, an offline WebView2 installer of about 127 MB, self-updating).
-- The SF6 input check at /input-check, after the tester's first release, built on the motion test's
-  matcher (see The motion test), whose dialog links to it once it exists.
+- The SF6 input check at /input-check, after the tester's first release, built on the
+  fighting-game test's matcher (see The fighting-game test), whose dialog links to it once it
+  exists.
   sf6-input-check's LAN second-screen viewer is not part of v1. The command data ships as committed
   JSON with its Capcom attribution, and a Capcom notice goes into the licence then. Frames are
   counted from the source's timestamps, `floor((t − t0) / 16 667 µs)`, not from animation frames,
   and profiles are keyed by the device key (see Model matching).
 - **More tests in Tests** (see Pad tools), each a measurement of the pad dressed as a small game,
   never a score of the player, and never a reaction time, since padbench shows no latency figure. A
-  2D one is as still as the shoot 'em up test; a 3D one moves its view as its genre does, as the
-  first-person shooter and racing tests' do, on their groundwork. For open-world games, holding a
-  steady walk on the stick shows how much the stick wanders while held, as the racing test shows of
-  the triggers. For shooters, beyond the first-person shooter test's readings: how far the right
-  stick overshoots when let go, and how fast a trigger repeats. For racing, beyond the racing
-  test's: how evenly a trigger reads along its travel, the widest stretch of it a slow pull never
-  reports.
+  2D one is as still as the shoot 'em up and fighting-game tests; a 3D one moves its view as its
+  genre does, as the first-person shooter and racing tests' do, on their groundwork. For open-world
+  games, holding a steady walk on the stick shows how much the stick wanders while held, as the
+  racing test shows of the triggers. For shooters, beyond the first-person shooter test's readings:
+  how far the right stick overshoots when let go, and how fast a trigger repeats. For racing, beyond
+  the racing test's: how evenly a trigger reads along its travel, the widest stretch of it a slow
+  pull never reports.
 - **An Xbox pad's trigger motors in the racing test,** under the fingers as Forza plays them, as the
   brakes reach the grip's limit and the rear tyres spin: through the Gamepad API's `trigger-rumble`
   where the browser plays it, and the engine's `rumble` in the app (see Engine messages).
