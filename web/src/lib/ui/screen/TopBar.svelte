@@ -28,7 +28,7 @@
    * pages are prerendered for the website and the app alike. */
   let app = $state(false);
 
-  /** Whether the app's download exists (milestone 9). Until it does, there is nothing to get, so
+  /** Whether the app's download exists (milestone 12). Until it does, there is nothing to get, so
    * Get the Windows app is not offered, and its dialog waits. */
   const DOWNLOAD = false;
 

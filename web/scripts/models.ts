@@ -14,7 +14,7 @@
 // `just models` runs it when a pin or a record changes, and the file it writes is committed, so
 // the website builds from its own files and offline. Each download is checked against its
 // SHA-256, so a changed or refused download fails loudly rather than write a wrong file. Until the
-// engine pins ppy.SDL3-CS itself (milestone 9), this file pins it.
+// engine pins ppy.SDL3-CS itself (milestone 12), this file pins it.
 
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';

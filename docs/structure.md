@@ -143,7 +143,7 @@ TypeScript, Prettier and unit tests. `icons.ts` draws every icon and favicon fro
 with the Tauri CLI, and packs the `.ico` files itself, since their 16-pixel size comes from
 `logo-16.svg`. `models.ts` writes `static/models.json` from SDL's lists, SDL_GameControllerDB and
 usb.ids, which it downloads at the versions it pins and checks against their SHA-256, and the
-records in `web/models/`; from milestone 11 it writes `specs.json` too. `version.ts` writes
+records in `web/models/`; from milestone 13 it writes `specs.json` too. `version.ts` writes
 `static/version.json`, the website's version from `package.json`, which the build serves as it
 is. `link-preview.ts` draws `static/link-preview.png` from the built site in Playwright's
 Chromium: the top bar's logo and name, the landing's headline, set in Noto Sans from its package so

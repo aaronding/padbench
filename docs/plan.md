@@ -14,20 +14,23 @@ use it (see Donations).
 
 ## Targets, in order
 
-1. **Chrome web and the Windows app, built together, the website released first.** They share
-   the UI and the source contract, so building both from the start keeps the contract honest:
-   every feature is checked against a browser source and the engine at once. Edge comes with
-   Chrome, since it is the same engine. The website goes out as alphas and betas on padbench.com
-   while the app keeps up, tested locally; then the app ships as a download linked from the
-   website, for x64 and ARM64, and later on the Microsoft Store, which signs it for free.
+1. **Chrome on Windows and the Mac, with the Windows app built beside it.** They share the UI
+   and the source contract, so building both from the start keeps the contract honest: every
+   feature is checked against a browser source and the engine at once. Edge comes with Chrome,
+   since it is the same engine. The website goes out as alphas and betas on padbench.com while
+   the app keeps up with every step, tested locally and not released.
 2. **Safari on the Mac.**
 3. **Safari on iPhone and iPad, and Chrome on Android,** with a phone layout. No store apps: new
    tester apps in the iOS and Android stores get almost no installs.
 4. **Firefox** gets the basics working, with no extra effort beyond that.
-5. **Mac and Linux apps,** later, from the same Tauri shell. A Mac app needs the Apple Developer
+5. **The Windows app's download,** once the website works in each browser above, for x64 and
+   ARM64, linked from the website, and later on the Microsoft Store, which signs it for free.
+6. **Mac and Linux apps,** later, from the same Tauri shell. A Mac app needs the Apple Developer
    Program at $99 a year.
 
-The order of work is under Milestones.
+Across the browsers, the pads come in three rounds: Sony's, Nintendo's and Microsoft's own pads
+first, then pads made under their licence, such as HORI's, then third-party pads, such as Beitong's
+and GameSir's, in the modes they present as. The order of work is under Milestones.
 
 ## Stack
 
@@ -96,7 +99,7 @@ script runs, and its words come from `web/messages/` like every other string.
   route with a parameter from what it lists, as Help's articles from its tree: every page in every
   language, by its canonical address, and no dates, since a build's date would say every page
   changed. `robots.txt` allows every page and names the sitemap. A page that must not be indexed,
-  such as the admin page (milestone 12), says `noindex` and is left out.
+  such as the admin page (milestone 14), says `noindex` and is left out.
 - **Structured data on the home page:** a JSON-LD block naming the site (`WebSite`, so search
   results can call it PadBench) and the tester (`WebApplication`: a free utility, in any browser).
   It is a data block, which no browser runs, so the security policy needs no hash for it, and
@@ -270,7 +273,7 @@ The project can be developed and built from Windows, macOS or Linux.
   the compiler holds it to the engine's rules, and `just engine-check` checks its whitespace. The
   website's generators are `.ts` files in `web/scripts/`, run directly by Node, which strips the
   types itself, and checked by the website's own TypeScript, Prettier and unit tests: `icons.ts`
-  for the icons, `models.ts` for `models.json` and from milestone 11 `specs.json`, and `version.ts`
+  for the icons, `models.ts` for `models.json` and from milestone 13 `specs.json`, and `version.ts`
   for `version.json`. No helper imports another part's code.
 - **Vitest** for unit tests of the logic: drift maths, layout detection, message parsing. It runs on
   Vite, so it shares SvelteKit's configuration.
@@ -312,13 +315,13 @@ The commands, run from the repository root:
 |---|---|
 | `just install` | The website's and the Worker's dependencies, with pnpm |
 | `just gen` | Generated files: Paraglide's compiled messages and `version.json`, the website's version from `web/package.json`, and later the tray's strings copied into `desktop/`. The website's own check, lint, test and build run its part first, so a fresh clone passes `just check` |
-| `just models` | Regenerates `web/static/models.json`, and from milestone 11 `web/static/specs.json`, from SDL's lists, SDL_GameControllerDB and usb.ids at the versions its generator pins and the records in `web/models/`, whenever a pin or a record changes; it needs the network, and both files are committed |
+| `just models` | Regenerates `web/static/models.json`, and from milestone 13 `web/static/specs.json`, from SDL's lists, SDL_GameControllerDB and usb.ids at the versions its generator pins and the records in `web/models/`, whenever a pin or a record changes; it needs the network, and both files are committed |
 | `just icons` | Regenerates the app's icons and the website's favicons from `shared/brand/`; the files are committed |
 | `just dev` | Vite dev server with instant reload |
 | `just check` | The website's type checks, with `svelte-check` |
 | `just lint` / `just format` | The website's format check and lint (Prettier and ESLint), rechecking only the files that changed; `just lint-full`, which `just verify` runs, lints every file / its formatter |
 | `just test` | Vitest unit tests; `just test <name>` runs only the files whose path holds the name |
-| `just test-e2e` | Playwright tests in Chromium; `just test-e2e-all` adds WebKit and Firefox. Names narrow either to the files whose name holds one, and `--grep @games` to the tests tagged `@games`. `just verify` runs the Chromium set until milestone 10 |
+| `just test-e2e` | Playwright tests in Chromium; `just test-e2e-all` adds WebKit and Firefox. Names narrow either to the files whose name holds one, and `--grep @games` to the tests tagged `@games`. `just verify` runs the Chromium set until milestone 9 |
 | `just browsers` | Downloads the browsers Playwright runs in, once per machine |
 | `just engine-build` / `just engine-test` | Publish the C# engine for Tauri, through `engine/build.cs` / run its tests |
 | `just engine-format` / `just engine-check` | `dotnet format`, with the whitespace rules for `engine/build.cs` / the same, checking only |
@@ -519,7 +522,7 @@ other file keeps Cloudflare's default, revalidated on each load.
 supports it: Tauri (`aarch64-pc-windows-msvc`), .NET NativeAOT (`win-arm64`), ppy.SDL3-CS (ships
 a `win-arm64` SDL) and WebView2. NativeAOT can compile ARM64 on an x64 PC with Visual Studio's
 ARM64 build tools, and GitHub has Windows ARM64 runners for CI. The thin slice builds x64 only;
-`just build-app` builds both from milestone 9 on, when the app's download needs both. Testing it
+`just build-app` builds both from milestone 12 on, when the app's download needs both. Testing it
 properly needs an ARM64 machine or a trusted tester with one; until then the ARM64 build is
 marked untested on real hardware.
 
@@ -904,7 +907,7 @@ says nothing about them. `just models` regenerates it when a pin or a record cha
 generator, `web/scripts/models.ts`, takes SDL's lists at the SDL commit inside the ppy.SDL3-CS
 release it pins, SDL_GameControllerDB and usb.ids at the versions it pins, checks each download
 against its SHA-256, and applies the records in `web/models/`. Until the engine pins ppy.SDL3-CS
-(milestone 9), the generator pins it itself; from then it reads the engine's pin, and `just verify`
+(milestone 12), the generator pins it itself; from then it reads the engine's pin, and `just verify`
 fails if the two differ. The website's unit tests check the records offline, and that
 `models.json` is written from them at the generator's pins, through a digest of the records the
 file keeps. The app gets the file inside
@@ -921,7 +924,7 @@ JSON only exists between the engine and the UI; browser sources produce the
 same TypeScript objects directly.
 
 - **Every line carries `seq`,** up by one per line, so the UI can spot a gap and ask for a
-  `replay` from the last engine time it holds. Until `replay` exists (milestone 9), a gap, or a
+  `replay` from the last engine time it holds. Until `replay` exists (milestone 12), a gap, or a
   line the UI cannot parse, makes it attach again and take the new snapshot as the truth.
 - **`attach`, then `hello`.** A page is rebuilt on every dev reload, every reopen from the tray and
   every language switch, and a new page knows nothing. So the UI sends `attach` every time it
@@ -1027,7 +1030,7 @@ same TypeScript objects directly.
     SDL takes it, and the motion goes out raw. A Switch Pro Controller keeps its calibration in its
     memory, which its handshake reads, and WebHID applies it as SDL does (see Nintendo's
     handshake). The engine sends motion raw until it reads calibrations, with its `enhanced`
-    command (milestone 9), when it applies the one a Switch Pro Controller's handshake read too. Raw, the nominal full scales give approximate units:
+    command (milestone 12), when it applies the one a Switch Pro Controller's handshake read too. Raw, the nominal full scales give approximate units:
     at rest a DualSense's accelerometer reads about 1 g (0.98 to 1.01 g across its USB capture),
     which is enough to check the values on hardware. A pad copying another's report reads raw by its
     own sensor's scale, the Tarantula Pro's 1.13 to 1.19 g held still by the DualShock 4's; whether
@@ -1220,9 +1223,9 @@ What follows for the design:
   name.
 - **To test with real boards,** since everything above comes from reading GP2040-CE's source. The
   developer owns a GP2040-CE board, tested through WebHID in its Generic HID, PS4 and Switch Pro
-  modes in milestone 6, and through the engine mode by mode in milestone 9. It is
+  modes in milestone 6, and through the engine mode by mode in milestone 12. It is
   a USB full-speed device and tops out at 1 kHz, so the 8 kHz paths are tested with an 8 kHz pad
-  (see the test hardware table in milestone 9), or with synthetic data.
+  (see the test hardware table in milestone 12), or with synthetic data.
 
 ### Comparison view
 
@@ -1243,7 +1246,7 @@ hides, rounds or delays. It comes almost free once every source speaks the same 
   while WebHID reads it, whether the Gamepad API keeps following it: of the presses WebHID saw
   since, how many the Gamepad API saw too within the quarter of a second it pairs presses in, and
   where it saw none, that it stopped following, as it may for a report Chrome cannot parse.
-- **In the app** the same view compares the engine with the web view's Gamepad API (milestone 9).
+- **In the app** the same view compares the engine with the web view's Gamepad API (milestone 12).
 
 ### Keyboard source
 
@@ -1340,7 +1343,7 @@ Privacy: the engine is capturing keys system-wide, which is exactly what a keylo
 - it is visibly indicated: on the page by the first of the stage's notices (see The screen),
   "Keyboard capture is on", which says padbench reads the mapped keys even while other apps have
   focus and no other keys, with a button that turns it off, and which "Not now" cannot hide; and by
-  the tray. The tray comes with tray mode (milestone 9): its icon and tooltip change while the
+  the tray. The tray comes with tray mode (milestone 12): its icon and tooltip change while the
   host's last `keyboard` line says on, and its menu gets "Stop keyboard capture", which the host
   writes as a `keyboard` command with no keys. Until then, closing the window ends the app and the
   engine with it, so capture never outlives the window and the page's notice;
@@ -1633,8 +1636,8 @@ DualSense read through WebHID sit side by side.
      descriptor declares, so the checksum is read where 0x11's own length puts it. Its battery
      byte says whether a cable is in, and only then reads charging, full or a fault. Pads at ids
      of their own that send its report, such as licensed PS4 pads and GP2040-CE's PS4 mode
-     presenting as a Razer Panthera, stay with the generic decoder, which reads what their
-     descriptors declare: their buttons, the touchpad's click, the hat, sticks and triggers.
+     presenting as a Razer Panthera, stay with the generic decoder until milestone 10, reading what
+     their descriptors declare: their buttons, the touchpad's click, the hat, sticks and triggers.
      Whether a touchpad, motion sensors and a battery stand behind the rest of their report, a
      third-party pad says only in a feature report (0x03) SDL reads to find out. The map the
      Razer Panthera's ids carry names them (see Model matching). A genuine DualShock 4 is on hand
@@ -1660,11 +1663,12 @@ DualSense read through WebHID sit side by side.
      something writes to the pad, so they are passed on raw. Over Bluetooth, until a handshake
      switches it, it sends the simple report: two button bytes, a hat and four 16-bit sticks,
      centred at 0x8000 and growing downward, with no extras.
-  5. **The Switch 2 Pro Controller,** once one is on hand, whose HID reports flow only once a
-     second interface, which WebUSB reaches, sets it up (see The Switch 2 Pro Controller).
+  5. **The Switch 2 Pro Controller,** in milestone 9, whose HID reports flow only once a second
+     interface, which WebUSB reaches, sets it up (see The Switch 2 Pro Controller).
 
   The DualSense Edge shares the DualSense's reports, with two function buttons and two back
-  paddles in the high bits of its third button byte, and joins when someone can test one.
+  paddles in the high bits of its third button byte, and joins in milestone 9, checked against
+  reports built from that layout until one is on hand.
 - **Sony pads over Bluetooth** start in a reduced mode. WebHID reads that mode as it is, changing
   nothing, and the pad's Controller tab offers "Switch to its full report" (touchpad, motion,
   battery), after the warning that it lasts until the pad is powered off and changes what a
@@ -1913,7 +1917,7 @@ nobody asked it to write to, sends this. From Linux's hid-nintendo, SDL's Switch
 
 ### The Switch 2 Pro Controller
 
-Planned, to build once one is on hand. On a PC it works over USB only: over Bluetooth it uses
+Planned for milestone 9, with the pad on hand. On a PC it works over USB only: over Bluetooth it uses
 Bluetooth LE, which Windows does not read as a pad, and SDL leaves Bluetooth out. From SDL's
 `SDL_hidapi_switch2.c` (added in SDL's pull request 13327), ndeadly's switch2_controller_research,
 Chromium's WebHID and WebUSB code, and projects that drive the pad from Windows and from Chrome:
@@ -2261,8 +2265,8 @@ them, as sound: a sine at the frequency asked on the side's channel, or both, th
 - **Not chosen: exclusive mode,** which would need no setting changed, since it plays the pad's own
   four-channel format: it takes the pad's audio from every other program while it holds it, and
   Windows refuses it while one plays to the pad.
-- **The DualSense Edge** has the same audio, under its own name, and joins when the Edge does (see
-  The stage).
+- **The DualSense Edge** has the same audio, under its own name, and joins with the Edge (see The
+  stage).
 
 ### Engine backends by platform
 
@@ -2293,7 +2297,7 @@ versioned by release date. It ships SDL builds for Windows, macOS, Linux, Androi
 - **Read-only unless asked:** SDL's hints are set before `SDL_Init`: enhanced reports `auto`, player
   and home LEDs off. Nothing writes to a pad unless the user asked for that write, but for the
   handshake a Switch Pro Controller needs before it reports at all (see Nintendo's handshake).
-  Milestone 9 confirms with a USB capture that the engine sends nothing else to an idle pad.
+  Milestone 12 confirms with a USB capture that the engine sends nothing else to an idle pad.
 - **A GPU test,** if padbench ever has one, would not use SDL: the browser's WebGL or WebGPU runs
   the same test on the website and inside WebView2.
 
@@ -2412,7 +2416,7 @@ widths, and with each source; this section is what it settled.
   Gamepad API does not list, through the browser's picker straight from the click (see WebHID:
   opt-in, pad by pad), named "Add a controller through WebHID…" in its tooltip and for screen
   readers. Each pad's own source is chosen in its pad tools (see Pad tools). Not in the app.
-- **Get the Windows app,** once the app's download exists (milestone 9), and hidden until then,
+- **Get the Windows app,** once the app's download exists (milestone 12), and hidden until then,
   though its dialog is built: on the website on Windows only, a standing accent button at the
   bar's end, since the app reads the pads better still, that opens a dialog with what the app
   adds, the Microsoft Store and the installer. Not in the app, and not on other systems or on
@@ -2756,8 +2760,8 @@ screen readers, so the bar stays small beside the pad's name.
     the source can play none of the pad's, the test is one note across the row. On a phone, one
     panel under the drawing, with Left, Right and Both as segments, Both playing the two sides at
     once.
-  - **No stage of their own:** the DualSense Edge, which takes the PlayStation stage once someone
-    can test one; arcade sticks and leverless boards, which have nothing to set, and whose own
+  - **No stage of their own:** the DualSense Edge, which takes the PlayStation stage as it joins
+    (milestone 9); arcade sticks and leverless boards, which have nothing to set, and whose own
     checks, the SOCD check and the fighting-game test, padbench has already; third-party pads, which
     take the stage of the family they present as, as the Tarantula Pro takes the PlayStation stage,
     while what they claim beyond it, such as an 8 kHz rate or Hall effect sticks, is what the tester
@@ -4088,7 +4092,7 @@ the tester opens it where a number needs explaining.
 - **A "?" beside what needs explaining:** a measurement, a result such as "Not measurable here", or
   a source; never every label, and once for each term in a view, so the second stick's Drift has
   none. It opens two or three sentences in place, in a popover on a computer and in a sheet from the
-  bottom on a phone, the tap-to-read explanation milestone 10 asks for, with Read more. It sits
+  bottom on a phone, the tap-to-read explanation milestone 9 asks for, with Read more. It sits
   beside a tile's title, never inside it, since the title is a button already. It is drawn at 15
   pixels and pressed across 24, WCAG's least target, and screen readers hear "What is drift?".
 - **Read more** opens the article at the part it names, as in `/help/sticks#drift`: on the website
@@ -4134,7 +4138,7 @@ the tester opens it where a number needs explaining.
   `just verify`, kept in history and translated with the same checks as the screen's words, and Help
   needs no server, key or subscription. inlang's editors work on the same files: Sherlock, an
   extension for VS Code, shows each message in the code that uses it, and Fink is an editor for
-  translators. Later the admin page (milestone 12) can edit Help's messages as it does the records,
+  translators. Later the admin page (milestone 14) can edit Help's messages as it does the records,
   by pull request.
 - **Its content apart from its code:** what Help says and how it is arranged, the tree, the
   questions, the articles, their figures and the part of an article each of a source's values
@@ -4158,7 +4162,7 @@ splitting, and each article has search words of its own in each language, from i
 translated after the screen, the articles the "?" open first.
 
 **Controller pages,** at /help/controllers/<model id>, one for each curated pad, generated from its
-record and, from milestone 11, its spec sheet:
+record and, from milestone 13, its spec sheet:
 
 - **What each holds:** how the pad presents itself, its ids, name and family on each connection and
   in each mode, and how to switch modes where its maker says; what each source reads of it, from a
@@ -4197,7 +4201,7 @@ Not chosen:
   measures and why, and the "?" explains a part where it stands.
 ## Feedback
 
-Wanted, at **lower priority**: built after the core tester works, in milestone 11 with controller
+Wanted, at **lower priority**: built after the core tester works, in milestone 13 with controller
 reports, since both are Worker endpoints that share its code, its abuse protection and D1. The
 design is below; the Worker's destination address is chosen when it is built.
 
@@ -4320,7 +4324,7 @@ tester never asks for it.
   page, playing a fixed sequence that shows the debugging details, then goes round every button,
   stick and trigger, until a recording of a real pad playing it is in `shared/fixtures/recordings/`;
   the test then opens that through "Open recording", which it checks too (see Recordings).
-  A second test, with "Report this controller" (milestone 11), sends a controller report and checks
+  A second test, with "Report this controller" (milestone 13), sends a controller report and checks
   that nothing goes before its confirmation, and that what goes after it is exactly what it showed.
 - **Cloudflare features that inject scripts or requests are off** on the padbench.com zone: Email
   Address Obfuscation, Speed Brain, Rocket Loader, bot JavaScript detections (including Bot Fight
@@ -4508,7 +4512,7 @@ layer (engine, pipe, host, Channel, UI) so the contract is real before features 
       its own `tsconfig.json` and checks its formatting with its own Prettier, in
       `just verify-web` as well, since it needs only Node.
 - [ ] The padbench.com zone gets the settings under Privacy, before the first release (#10).
-- [ ] A short /privacy page, deployed before the first release (#11).
+- [x] A short /privacy page, deployed before the first release (#11).
 - [x] **Done when:** one pad's presses show in the same component from Chrome and from the app; one
       `shared/protocol/` sample passes both a Vitest and a C# test; and `just build-app` produces an
       installer whose NativeAOT engine runs from the installed location.
@@ -4526,7 +4530,7 @@ they have. The Windows app is tested locally and not released.
       preview address (`preview.padbench.com`, a second wrangler environment) waits until a
       release needs trying before it replaces the live site.
 - [x] Problems found on other devices, browsers and pads are logged as issues. Safari, Firefox and
-      phones are not blocking yet (see milestone 10).
+      phones are not blocking yet (see milestone 9).
 - [x] Alpha 2, `web-v0.1.0-alpha.2`: the fixes from alpha 1's testing that were small, and
       debugging details a tester can show with A B X Y Y B A and copy into an issue.
 
@@ -4800,11 +4804,11 @@ keeps up with every step, tested locally and not released.
       replacing its XInput bitmask with named controls; `layouts.js`'s detection tables become
       `models.json` plus the records in `web/models/`, with `just models` and its generator, which
       also takes names from SDL_GameControllerDB and makers from usb.ids (see Model matching).
-      Until the engine pins ppy.SDL3-CS (milestone 9), the generator pins its SDL commit itself.
+      Until the engine pins ppy.SDL3-CS (milestone 12), the generator pins its SDL commit itself.
       `store.js` goes with /input-check, not the tester, and the branches for sf6-input-check's
       agent (`Store.detect`, `AgentSource`) are not ported.
 - [x] The first curated pads' records, with their ids per mode and connection and their name
-      patterns; their spec sheets follow in milestone 11 (see Spec sheets).
+      patterns; their spec sheets follow in milestone 13 (see Spec sheets).
 - [x] Copied ids shown as what the pad presents as, and "Which pad is this?" when models fit and
       none is settled, remembered by device key, with a search box over every model for a pad that
       reports no name or ids (see Model matching).
@@ -4946,7 +4950,7 @@ keeps up with every step, tested locally and not released.
 - [x] Help's articles: the rest of Measurements and tests, Getting started with the mini games on
       one page, How it works and Troubleshooting, with a section for each value of the contract's
       closed lists of what a source can do, and the test that fails on a value with none.
-      Installing and updating the Windows app join its article once the app ships (milestone 9).
+      Installing and updating the Windows app join its article once the app ships (milestone 12).
 - [x] Help in the status bar and the phone's More, opening Help's pages, in a new tab on the
       website and in the window in the app; Help's pages laid out as a site's pages on the website,
       and as the app is in the app.
@@ -4976,10 +4980,83 @@ keeps up with every step, tested locally and not released.
 - [ ] **Done when** a checklist of Playwright tests covering everything sf6-input-check's tester
       does passes on every source, and beta 1 is deployed and tagged.
 
-### 9. The Windows app, linked from the website
+### 9. Sony, Nintendo and Xbox pads in every browser
 
-The app's own checks and features, then a download link on padbench.com. Each check has its
-fallback where there is one.
+Sony's, Nintendo's and Microsoft's own pads, in each browser in the order of Targets: Chrome on
+Windows and the Mac, Safari on the Mac, then Safari on iPhone and iPad and Chrome on Android, then
+Firefox. The app keeps up with every step, tested locally and not released. On hand: a DualShock 4,
+a DualSense, a Switch Pro Controller, a Switch 2 Pro Controller, an Xbox One pad and an Xbox
+Wireless Controller, with a Windows PC, a Mac, an iPhone, an iPad and an Android phone. The
+DualSense Edge and the Elite Series 2 are built against reports built from their layouts and fakes,
+and checked once one is on hand.
+
+- [ ] Browser quirks, and notices: Safari needs a click first, and reads pads only while its page
+      has focus; iOS hides most arcade sticks and keeps the Home button for itself. Firefox on
+      Windows stops reading a HID pad, such as the DualSense, while an app that reads raw input
+      itself has focus (Chrome or Edge did, in testing, and many games do), though it keeps
+      reading behind File Explorer; most likely it asks Windows for background input only when
+      the app in front does not take it.
+- [ ] The phone layout (see The screen) on real phones, with tap-to-read explanations instead of
+      hover tooltips.
+- [ ] `just verify` runs `just test-e2e-all` from here on; WebKit and Firefox failures now block.
+- [ ] **The Switch 2 Pro Controller** (see The Switch 2 Pro Controller): first the checks that
+      section lists, with the pad; then its setup through WebUSB and through `winusb.dll` in the
+      engine, its report 0x05 decoded by WebHID and the engine against captures of it, its stick
+      calibration from its memory, its player lights, and Nintendo's stage for it, drawn as itself.
+- [ ] **The DualSense Edge** in WebHID and the engine, at `054c:0df2`: the DualSense's decoders
+      with its function buttons and back paddles, its haptics' audio under its own name, and the
+      PlayStation stage, checked against reports built from its layout, and with a pad once one is
+      on hand.
+- [ ] **With the pads on hand, in each of those browsers:** each pad named, drawn and read in full
+      as the browser gives it, and its stage's tests where the browser runs them; what each browser
+      leaves out, such as Safari's buttons past 17 and iOS's Home button, said where it applies;
+      and a pad a browser gives no standard layout named by its record's map (see milestone 8).
+- [ ] **Done when** each pad on hand shows every control its browser gives, named and drawn, in
+      Chrome on Windows and the Mac, Safari on the Mac, iPhone and iPad, and Chrome on Android, and
+      the website says what a browser cannot show; and the Switch 2 Pro Controller, and the
+      DualSense Edge against fakes, read in full through WebHID and the app.
+
+### 10. Licensed pads
+
+Pads made under Sony's, Nintendo's or Microsoft's licence, at ids of their own, in the browsers of
+milestone 9. The app keeps up with every step, tested locally and not released. On hand: a HORI
+fighting stick for PS5.
+
+- [ ] **Licensed PS4 and PS5 pads** at ids of their own, such as HORI's, Nacon's, PDP's and Razer's,
+      and GP2040-CE's PS4 mode presenting as a Razer Panthera, which the generic decoder reads (see
+      WebHID: opt-in, pad by pad): read instead by the DualShock 4's and the DualSense's decoders,
+      in WebHID and the engine, where they answer feature report 0x03 as SDL asks for it, 48 bytes
+      with 0x27 at 2 from a PS4 pad and 0x28 from a PS5 one. It says what the pad has, motion
+      sensors, a light bar, rumble, a touchpad and, on a PS5 pad, player lights, and what it is: a
+      pad, an arcade stick, a wheel or another. So what it has shows, and Light and Vibrate are
+      offered only where it has what they set.
+- [ ] **With the HORI stick,** in each browser of milestone 9 and the app: its answer to 0x03, a
+      guided capture of it in `shared/fixtures/hid/`, its record, and what each browser shows of it.
+- [ ] **Done when** the HORI stick is named, drawn as an arcade stick and read in full through WebHID
+      and the app, offers only the tools it has, and shows in each browser what that browser gives.
+
+### 11. Third-party pads
+
+Pads of other makers, in the modes they present as, Nintendo's, PS4 and XInput among them, in the
+browsers of milestone 9. The app keeps up with every step, tested locally and not released. On
+hand: the Beitong A1N2, GameSir's G7 Pro 8K and Tarantula Pro, and the GP2040-CE board.
+
+- [ ] A guided capture of a pad whose motion sensors read zero, as GP2040-CE's PS4 and Switch Pro
+      modes send, accepted by the captures' check, in their README, `fixtures.ts` and
+      `CaptureTests.cs` alike.
+- [ ] **With the pads on hand,** each in each of its modes, in each browser of milestone 9 and the
+      app: named as what it presents as, or as itself where its record knows the mode; drawn; read
+      in full as the browser gives it; a guided capture of each HID mode in `shared/fixtures/hid/`;
+      and a pad a browser gives no standard layout named by its record's map (see milestone 8),
+      the Beitong A1N2's in Firefox on the Mac and Chrome on Android among them (#4, #5).
+- [ ] **Done when** each pad on hand, in each of its modes, is named, drawn and read in each browser
+      of milestone 9 and the app, as far as that browser gives it.
+
+### 12. The Windows app, linked from the website
+
+The app's own checks and features, then a download link on padbench.com, once the website works
+in every browser with each round of pads (milestones 9 to 11). Each check has its fallback where
+there is one.
 
 - [ ] **ppy.SDL3-CS under NativeAOT** works, and `SDL3.dll` is placed through `bundle.resources`.
       Fallback: the engine reads vid:pid and the USB name without SDL; `models.json` still comes
@@ -5044,22 +5121,7 @@ fallback where there is one.
 - [ ] **Deploys:** `just deploy-web` from CI once the repo is on GitHub, the same command as
       locally.
 
-### 10. Safari, phones and Firefox
-
-In the order of Targets: Safari on the Mac, then Safari on iPhone and iPad and Chrome on Android,
-then Firefox.
-
-- [ ] Browser quirks, and notices: Safari needs a click first, and reads pads only while its page
-      has focus; iOS hides most arcade sticks and keeps the Home button for itself. Firefox on
-      Windows stops reading a HID pad, such as the DualSense, while an app that reads raw input
-      itself has focus (Chrome or Edge did, in testing, and many games do), though it keeps
-      reading behind File Explorer; most likely it asks Windows for background input only when
-      the app in front does not take it.
-- [ ] The phone layout (see The screen) on real phones, with tap-to-read explanations instead of
-      hover tooltips.
-- [ ] `just verify` runs `just test-e2e-all` from here on; WebKit and Firefox failures now block.
-
-### 11. Spec sheets, reports and feedback
+### 13. Spec sheets, reports and feedback
 
 The maker's claims beside padbench's measurements, and the Worker's first code, which controller
 reports and feedback share. See Spec sheets and Feedback.
@@ -5085,11 +5147,11 @@ reports and feedback share. See Spec sheets and Feedback.
       through WebHID and in the app, and a pad with no record offers the search link and a report
       that reaches the review queue only after its confirmation.
 
-### 12. The admin page
+### 14. The admin page
 
 A page for the developer to keep padbench's own records from a browser, rather than by editing
 files: the names and the rest of the model records, and the controller reports and feedback that
-milestone 11 queues. The records stay files in the repository, which remain the one source of
+milestone 13 queues. The records stay files in the repository, which remain the one source of
 truth; the page edits them by pull request, so every change is reviewed, tested and deployed as
 any other.
 
@@ -5102,7 +5164,7 @@ any other.
 - [ ] **The records:** each curated pad's names (its full name and the short one its tab shows,
       and the name a maker uses in another market, per language), its ids per mode and
       connection, its name patterns, family, layout and label set; the override file's
-      corrections and copied ids; and from milestone 11, the spec sheets. The page shows what
+      corrections and copied ids; and from milestone 13, the spec sheets. The page shows what
       `models.json` makes of a pad as it is edited: which model its ids and name lead to, and
       how the tester would name and draw it.
 - [ ] **Saving opens a pull request** with the changed records, through a GitHub App installed on
@@ -5144,10 +5206,6 @@ any other.
 - **An Xbox pad's trigger motors in the racing test,** under the fingers as Forza plays them, as the
   brakes reach the grip's limit and the rear tyres spin: through the Gamepad API's `trigger-rumble`
   where the browser plays it, and the engine's `rumble` in the app (see Engine messages).
-- **The Switch 2 Pro Controller,** once one is on hand (see The Switch 2 Pro Controller): first
-  the checks that section lists, then its setup through WebUSB and through `winusb.dll` in the
-  engine, its report 0x05 decoded by WebHID and the engine against captures of it, its stick
-  calibration from its memory, and Nintendo's stage for it.
 - **A genuine DualShock 4's battery,** which read 100% here over USB on Windows, where joypad.ai
   read 40%. padbench and its engine read it as Linux and SDL do: the battery byte's low four bits
   are the level, from 0 to 10, and its bit 0x10 says a cable is in, when 11 means full. A guided
@@ -5161,14 +5219,6 @@ any other.
   Windows makes for a wired pad (see Engine messages), the same bytes checked against the same
   fixture, once the hardware check shows Windows takes it from the engine: the motor test could then
   play on the pad's WebHID reading too, rather than choose its Gamepad API reading.
-- **Licensed PS4 and PS5 pads** at ids of their own, such as Hori's, Nacon's, PDP's and Razer's, and
-  GP2040-CE's PS4 mode presenting as a Razer Panthera, which the generic decoder reads (see WebHID:
-  opt-in, pad by pad): read instead by the DualShock 4's and the DualSense's decoders where they
-  answer feature report 0x03 as SDL asks for it, 48 bytes with 0x27 at 2 from a PS4 pad and 0x28
-  from a PS5 one. It says what the pad has, motion sensors, a light bar, rumble, a touchpad and, on
-  a PS5 pad, player lights, and what it is: a pad, an arcade stick, a wheel or another. So what it
-  has shows, and Light and Vibrate are offered only where it has what they set. A Hori fighting
-  stick is on hand to check it with.
 - **The GP2040-CE board's lights in its Switch Pro mode,** which takes a read's byte as its player
   lights: the read that ends the handshake asks with nothing, so opening the board puts its lights
   out (see Nintendo's handshake). A board that names itself GP2040-CE could go without that read,
@@ -5186,7 +5236,7 @@ any other.
 - **v1 scope:** separate minimums for a soft launch and for a launch post on Reddit.
 - **When the repo goes public:** at beta 1, or with the app's download. The download is hosted on
   padbench.com, so it does not need a public repo.
-- **Signing the app's download,** before milestone 9 links it: without the Store, nothing signs it
+- **Signing the app's download,** before milestone 12 links it: without the Store, nothing signs it
   for free, and an unsigned download shows SmartScreen's warning. Azure Artifact Signing (about
   $120 a year; identity validation takes days) or unsigned with SHA-256 checksums.
 - **Where donations go,** before the link is added: GitHub Sponsors (if its review approves the
@@ -5200,7 +5250,7 @@ any other.
   joined `models.json`, so a short list of recently added controllers keeps itself current. Not
   general gamepad news, which goes stale without upkeep, and which fetched from other sites would
   break the privacy promise.
-- **How the feedback Worker sends mail** (milestone 11): Cloudflare's email binding for Workers
+- **How the feedback Worker sends mail** (milestone 13): Cloudflare's email binding for Workers
   sends free only to addresses verified in Email Routing, which needs its own MX records, and
   padbench.com's are iCloud's. Either Email Routing on a subdomain alone, with the developer's
   address verified there, if Cloudflare allows it beside another provider's MX at the root; Email
@@ -5211,6 +5261,6 @@ any other.
   bindings, but in the tabs it sits beside the pads as if it were one, and a stray key press on a
   page that follows presses would choose it. Where it belongs (a tab of its own, the Controller tab,
   or a page of its own), and what starts it, is still to decide.
-- **The admin page's reach** (milestone 12): pull requests only, or also a small set of live
+- **The admin page's reach** (milestone 14): pull requests only, or also a small set of live
   overrides, such as a name, served by the Worker between releases, which the website would read
   and the app would not.
