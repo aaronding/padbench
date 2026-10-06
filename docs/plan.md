@@ -563,7 +563,9 @@ released as it is when it is asked for by name. One release runs at a time. The 
 credentials are two secrets, `CLOUDFLARE_API_TOKEN`, a token from Cloudflare's "Edit Cloudflare
 Workers" template, and `CLOUDFLARE_ACCOUNT_ID`, in the repository's `padbench.com` environment,
 which can also ask for an approval before each deploy. The Windows app's releases join the same
-way with its download (milestone 12).
+way with its download (milestone 12). The README's Status names no version, so a release leaves it
+as it is: it says what the tester does, and changes with the features, while the Releases page
+lists the versions.
 
 ### Repository layout
 

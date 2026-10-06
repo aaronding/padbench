@@ -16,26 +16,34 @@ Website: [padbench.com](https://padbench.com)
 
 ## Status
 
-Alpha 6 (milestones 5 to 7, and most of 8, of [docs/plan.md](docs/plan.md), which records the decisions made
-before any code: the stack, the input sources and their contract, the desktop app's engine, and the
-milestones). The tester fills one screen: a tab for each controller, its drawing lit as it is
-pressed, with its sticks and triggers, labelled as Xbox, PlayStation or Switch pads label them;
-tiles that count the controls seen and any bounce; and a details panel for what it is and its
-buttons, its timing, sticks and motion. On a phone, tabs along the bottom take the panel's place.
-It recognises controllers by their ids and names, measures where each stick rests and so its drift,
-each button's shortest press and what a board does with opposite directions, and vibrates a pad
-where it can. It plays the fighting-game commands you perform as a fighter's moves on a training
-dummy, beside an input history, so a d-pad that drops a diagonal shows it, and turns a 3D pad as a
-DualSense is turned. On the
-website it reads controllers through the browser's Gamepad API, and a keyboard as a controller, for
-leverless boards in keyboard mode. In Chrome and Edge, each pad can also be read through WebHID once
-you approve it, report by report: its true report rate and its raw reports, with the DualSense
-decoded, touchpad, motion and battery included, other pads read through their report descriptors, and a pad read both ways shown once, its two
-readings compared in the Debug tab, where any pad can also be recorded to a file, to play back later
-with Open recording, as the tests do to run without a controller. In the Windows app, the same page
-is fed by the app's own engine, which reads XInput controllers natively, the DualSense report by
-report through HID, and the keyboard even while a game has focus. The tester is ported from the gamepad test page of
-sf6-input-check, an earlier fighting-game tool by the same author (private for now).
+The website is out as alphas on [padbench.com](https://padbench.com); from alpha 7, each release is
+listed with its notes under the repository's Releases. It covers milestones 5 to 7, and most of 8, of
+[docs/plan.md](docs/plan.md), which records the decisions made before any code: the stack, the input
+sources and their contract, the desktop app's engine, and the milestones. The Windows app keeps up
+with it, tested locally and not yet released.
+
+The tester fills one screen: a tab for each controller, its drawing lit as it is pressed, with its
+sticks and triggers, labelled as Xbox, PlayStation or Switch pads label them; tiles that count the
+controls seen and any bounce; and a details panel for what it is and its buttons, its timing,
+sticks and motion. On a phone, tabs along the bottom take the panel's place. It recognises
+controllers by their ids and names, measures where each stick rests and so its drift, each
+button's shortest press and what a board does with opposite directions, vibrates a pad where it
+can, and turns a 3D pad as a DualSense is turned. Its Tests are four short games that read the pad
+as games do: a fighting game that plays the commands you perform as a fighter's moves on a
+training dummy, beside an input history, so a d-pad that drops a diagonal shows it; a shoot 'em up;
+a first-person shooter; and a racing game steered by the pad turned like a wheel. Help, at
+/help, explains what each measurement means and what works where.
+
+On the website it reads controllers through the browser's Gamepad API, and a keyboard as a
+controller, for leverless boards in keyboard mode. In Chrome and Edge, each pad can also be read
+through WebHID once you approve it, report by report: its true report rate and its raw reports,
+with the DualSense, the DualShock 4 and the Switch Pro Controller decoded, other pads read through
+their report descriptors, and a pad read both ways shown once, its two readings compared in the
+Debug tab, where any pad can also be recorded to a file, to play back later with Open recording,
+as the tests do to run without a controller. In the Windows app, the same page is fed by the app's
+own engine, which reads XInput controllers natively, Sony's and Nintendo's pads report by report
+through HID, and the keyboard even while a game has focus. The tester is ported from the gamepad
+test page of sf6-input-check, an earlier fighting-game tool by the same author (private for now).
 
 ## Running it
 
