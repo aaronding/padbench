@@ -1,0 +1,11 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "help",
+  "description": "The page in Help's window may ask its own window to minimise, maximise, close or be dragged, and bring the tester's window forward, and nothing else: no engine command, and no core or plugin permissions",
+  "windows": ["help"],
+  "permissions": [
+    "allow-window-control",
+    "allow-window-maximized",
+    "allow-tester-show"
+  ]
+}

@@ -1,12 +1,13 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "The page in the main window may attach to the engine, send it page commands, and ask its own window to minimise, maximise, close or be dragged, and nothing else: no core or plugin permissions",
+  "description": "The page in the tester's window may attach to the engine, send it page commands, ask its own window to minimise, maximise, close or be dragged, and open Help in Help's window, and nothing else: no core or plugin permissions",
   "windows": ["main"],
   "permissions": [
     "allow-engine-attach",
     "allow-engine-send",
     "allow-window-control",
-    "allow-window-maximized"
+    "allow-window-maximized",
+    "allow-help-open"
   ]
 }

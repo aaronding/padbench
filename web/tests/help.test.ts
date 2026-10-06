@@ -1,16 +1,118 @@
 import { expect, test, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 import { NOT_DETECTED, WHERE_TOOLS_WORK } from '../src/lib/help/entries';
+import { HELP_MARK } from '../src/lib/ui/screen/window';
 import { HELP, helpPages } from './help-words';
 
 // Help (docs/plan.md, Help center), against the built site: its home leads to the questions and
 // the questions to the articles; every part an article lists is a heading on it, so a link to the
 // part opens there; the navigation marks the page shown; the page comes before the navigation in
 // the document, and no article is wider than a phone; the ways back to the tester, the logo and
-// Open the tester; and search engines are free to list every page. The tester's links into Help
-// open it in a new tab: Help in the status bar and More, and the landing's, for a controller that
-// doesn't show; the Controller tab's, under what it lists, screen.test.ts checks. The tests find
-// the articles from Help's navigation and its words from its messages, so whatever its articles
-// say, and however they are arranged, the tests hold.
+// Open the tester; and search engines are free to list every page. On the website the tester's
+// links into Help open it in a new tab: Help in the status bar and More, and the landing's, for a
+// controller that doesn't show; the Controller tab's, under what it lists, screen.test.ts checks.
+// In the app, against a fake host, they open Help's own window instead, which starts no source,
+// and whose way back brings the tester's window forward. The tests find the articles from Help's
+// navigation and its words from its messages, so whatever its articles say, and however they are
+// arranged, the tests hold.
+
+/** What a fake host recorded of the commands the page invoked, each with its arguments. */
+type Invoked = { invoked: [string, Record<string, unknown>][] };
+
+/** A fake of the app's host, in the page, which records every command the page invokes and
+ * answers its window's title bar. Its engine has `pad`, a pad's declaration from the samples, at
+ * rest, when one is given, and otherwise never answers. `help` marks the page as the host marks
+ * Help's own window, and otherwise it is the tester's. */
+async function fakeHost(
+  page: Page,
+  { help = false, pad }: { help?: boolean; pad?: Record<string, unknown> } = {}
+): Promise<void> {
+  await page.addInitScript(
+    ([help, pad, mark]) => {
+      type Callback = (data: unknown) => void;
+      const callbacks = new Map<number, Callback>();
+      let nextId = 1;
+      const invoked: Invoked['invoked'] = [];
+      (window as unknown as Invoked).invoked = invoked;
+      if (help) Object.assign(window, { [mark]: true });
+      // The engine's clock runs far from the page's, as a real one does.
+      const now = () => Math.round(performance.now() * 1000) + 5_000_000_000;
+      let channel: number | undefined;
+      let index = 0;
+      let seq = 1;
+      const send = (message: Record<string, unknown>) => {
+        const delivered = { message: JSON.stringify({ ...message, seq: seq++ }), index: index++ };
+        if (channel !== undefined) callbacks.get(channel)?.(delivered);
+      };
+      (window as unknown as { __TAURI_INTERNALS__: unknown }).__TAURI_INTERNALS__ = {
+        transformCallback(callback: Callback) {
+          callbacks.set(nextId, callback);
+          return nextId++;
+        },
+        unregisterCallback(id: number) {
+          callbacks.delete(id);
+        },
+        async invoke(cmd: string, args: Record<string, unknown>) {
+          invoked.push([cmd, args]);
+          if (cmd === 'window_maximized') return false;
+          if (!cmd.startsWith('engine_')) return null;
+          // With no pad, the engine never answers, so the page waits for it.
+          if (!pad) return new Promise(() => {});
+          if (cmd === 'engine_attach') {
+            channel = (args.channel as { id: number }).id;
+            index = 0;
+            const { req } = args;
+            const at = { held: [], axes: (pad.axes as unknown[]).map(() => 0) };
+            setTimeout(() => {
+              const hello = {
+                session: 'e2e00001',
+                protocol: '0.1',
+                engine: '0.1.0',
+                keyboard: false
+              };
+              send({ type: 'hello', req, ...hello, t: now() });
+              send({ ...pad, id: 1, t: now() - 10, n: 0, stream: 'thinned', state: at });
+              send({ type: 'ack', req, ok: true, code: 'ok' });
+            });
+            return null;
+          }
+          const { type, req } = args.command as { type: string; req: number };
+          setTimeout(() =>
+            send(
+              type === 'clock'
+                ? { type: 'clock', req, t: now() }
+                : { type: 'ack', req, ok: true, code: 'ok' }
+            )
+          );
+          return null;
+        }
+      };
+    },
+    [help, pad ?? null, HELP_MARK] as const
+  );
+}
+
+/** The commands the page invoked, as `command` or `command argument`, leaving out the title
+ * bar's asking whether the window is maximised. */
+function invoked(page: Page): Promise<string[]> {
+  return page.evaluate(() =>
+    (window as unknown as Invoked).invoked
+      .filter(([command]) => command !== 'window_maximized')
+      .map(([command, args]) =>
+        [command, ...Object.values(args ?? {}).filter((arg) => typeof arg === 'string')].join(' ')
+      )
+  );
+}
+
+/** The engine's declaration of an XInput pad, from the samples. */
+function xinputPad(): Record<string, unknown> {
+  const devices = new URL('../../shared/protocol/messages/devices.jsonl', import.meta.url);
+  return readFileSync(devices, 'utf8')
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => JSON.parse(line))
+    .find((message) => message.type === 'device' && message.id === 4);
+}
 
 /** Every article's address, in the navigation's order. */
 async function articles(page: Page): Promise<string[]> {
@@ -278,27 +380,10 @@ test('on the website, Help is a page: its settings in the top bar, as wide as th
   await expect(foot).toBeInViewport();
 });
 
-test('in the app, Help is laid out as the app is: the bars stay, and the page scrolls between them', async ({
+test("in the app, Help's window is laid out as the app is: the bars stay, and the page scrolls between them", async ({
   page
 }) => {
-  // A fake Tauri host that records what the page asks of its window.
-  await page.addInitScript(() => {
-    const asked: unknown[] = [];
-    (window as unknown as { asked: unknown[] }).asked = asked;
-    (window as unknown as { __TAURI_INTERNALS__: unknown }).__TAURI_INTERNALS__ = {
-      transformCallback: () => 1,
-      unregisterCallback: () => {},
-      async invoke(cmd: string, args: { action?: string }) {
-        if (cmd === 'window_maximized') return false;
-        if (cmd === 'window_control') {
-          asked.push(args.action);
-          return null;
-        }
-        // The engine never answers, so the page waits for it.
-        return new Promise(() => {});
-      }
-    };
-  });
+  await fakeHost(page, { help: true });
   await page.setViewportSize({ width: 1280, height: 720 });
   const [article] = await articles(page);
   await page.goto(article);
@@ -313,9 +398,7 @@ test('in the app, Help is laid out as the app is: the bars stay, and the page sc
   await page.mouse.move(spacer.x + spacer.width / 2, row.y + row.height / 2);
   await page.mouse.down();
   await page.mouse.up();
-  expect(await page.evaluate(() => (window as unknown as { asked: unknown[] }).asked)).toContain(
-    'start_dragging'
-  );
+  expect(await invoked(page)).toContain('window_control start_dragging');
   // The settings are in the bottom bar, as in the tester's.
   await expect(bar.getByRole('group', { name: 'Mode' })).toBeVisible();
   await expect(top.getByRole('group', { name: 'Mode' })).toHaveCount(0);
@@ -342,6 +425,105 @@ test('in the app, Help is laid out as the app is: the bars stay, and the page sc
   await nav.getByRole('link').last().click();
   await expect(page.locator('main h2')).toBeVisible();
   await expect.poll(() => main.evaluate((element) => element.scrollTop)).toBe(0);
+});
+
+test("Help's window reads no pad, its title bar works its own window, and its way back brings the tester's forward", async ({
+  page
+}) => {
+  await fakeHost(page, { help: true });
+  const [article] = await articles(page);
+  await page.goto(article);
+  const top = page.getByRole('banner');
+  // The page has run: its title bar has the window's buttons.
+  await top.getByRole('button', { name: 'Minimise' }).click();
+  await top.getByRole('button', { name: 'Maximise' }).click();
+  await top.getByRole('button', { name: 'Close', exact: true }).click();
+  // Open the tester and the logo bring the tester's window forward, and Help's stays as it was.
+  await top.getByRole('link', { name: HELP.help_open_tester }).click();
+  await top.getByRole('heading', { level: 1 }).getByRole('link', { name: 'PadBench' }).click();
+  await expect
+    .poll(() => invoked(page))
+    .toEqual([
+      'window_control minimize',
+      'window_control toggle_maximize',
+      'window_control close',
+      'tester_show',
+      'tester_show'
+    ]);
+  await expect(page).toHaveURL(new RegExp(`${article}$`));
+  await expect(page.getByRole('navigation', { name: HELP.help_topics })).toBeVisible();
+  // No source started, so the page never asked for the engine.
+  expect((await invoked(page)).filter((command) => command.startsWith('engine_'))).toEqual([]);
+});
+
+test("Help's window opens at the part its address names, and keeps to Help: Privacy opens over its page", async ({
+  page
+}) => {
+  await fakeHost(page, { help: true });
+  await page.setViewportSize({ width: 1280, height: 720 });
+  // Laid out as the app is, the page scrolls between the bars, and the part is in view there.
+  const [path, part] = WHERE_TOOLS_WORK.split('#');
+  await page.goto(WHERE_TOOLS_WORK);
+  await expect(page.getByRole('banner').getByRole('button', { name: 'Minimise' })).toBeVisible();
+  await expect(page.locator(`main h3[id="${part}"]`)).toBeInViewport();
+  await expect(page).toHaveURL(new RegExp(`${path}#${part}$`));
+
+  // Help's home leads to Privacy, which opens over it, as in the bottom bar, rather than the
+  // tester opening in Help's window.
+  await page.goto('/help');
+  await page.getByRole('link', { name: HELP.help_privacy_more }).click();
+  const privacy = page.getByRole('dialog', { name: 'Privacy' });
+  await expect(privacy).toBeVisible();
+  await expect(page).toHaveURL(/\/help$/);
+  await page.keyboard.press('Escape');
+  await expect(privacy).toBeHidden();
+  await expect(page).toHaveURL(/\/help$/);
+  expect(await invoked(page)).toEqual([]);
+});
+
+test("in the app, the tester's links into Help open Help's own window, and the tester stays", async ({
+  page
+}) => {
+  await fakeHost(page, { pad: xinputPad() });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/');
+  const status = page.locator('footer.status');
+  await expect(status).toHaveAttribute('data-engine', 'live');
+  await expect(page.locator('#stage [data-empty-pad]')).toHaveCount(0);
+  const opened = async () =>
+    (await invoked(page)).filter((command) => command.startsWith('help_open'));
+
+  // Help in the status bar, at Help's home.
+  await status.getByRole('link', { name: HELP.help_title, exact: true }).click();
+  await expect.poll(opened).toEqual(['help_open /help']);
+  // What works where, under what the Controller tab lists, at its table.
+  await page.getByRole('tab', { name: 'Controller', exact: true }).click();
+  await page.locator('[data-what-works-where]').click();
+  await expect.poll(opened).toEqual(['help_open /help', `help_open ${WHERE_TOOLS_WORK}`]);
+  // Help in More, on a phone.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('.phone-tabs').getByRole('button', { name: 'More' }).click();
+  await page.getByRole('button', { name: HELP.help_title, exact: true }).click();
+  await expect
+    .poll(opened)
+    .toEqual(['help_open /help', `help_open ${WHERE_TOOLS_WORK}`, 'help_open /help']);
+
+  // The tester stays as it was, in its window, still reading its pad; nothing opened beside it.
+  await expect(page).toHaveURL(/\/$/);
+  await expect(status).toHaveAttribute('data-engine', 'live');
+  expect(page.context().pages()).toHaveLength(1);
+});
+
+test("the tester's window never shows Help: a page of Help there opens in Help's window, and the tester comes back", async ({
+  page
+}) => {
+  await fakeHost(page);
+  await page.goto(WHERE_TOOLS_WORK);
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveTitle('PadBench · Gamepad tester');
+  expect((await invoked(page)).filter((command) => command.startsWith('help_open'))).toEqual([
+    `help_open ${WHERE_TOOLS_WORK}`
+  ]);
 });
 
 test('About and Privacy open over Help, and Back or Escape closes them there', async ({ page }) => {
@@ -511,15 +693,9 @@ test("What works where marks the reader's own system and browser, and in the app
   const note = page.getByText(HELP.help_compatibility_yours_note);
   await page.goto(path);
   await expect(note).toBeVisible();
-  await page.addInitScript(() => {
-    (window as unknown as { __TAURI_INTERNALS__: unknown }).__TAURI_INTERNALS__ = {
-      transformCallback: () => 1,
-      unregisterCallback: () => {},
-      // The host never answers, so the page waits for it.
-      invoke: () => new Promise(() => {})
-    };
-  });
+  await fakeHost(page, { help: true });
   await page.goto(path);
+  await expect(page.getByRole('banner').getByRole('button', { name: 'Minimise' })).toBeVisible();
   await expect(note).toHaveCount(0);
   await expect(page.locator('main').getByText(yours, { exact: true })).toHaveCount(0);
 });

@@ -1,12 +1,13 @@
 <!--
-  The mode: Auto, which follows the system, Light or Dark, saved for the next visit
+  The mode: Auto, which follows the system, Light or Dark, saved for the next visit, and followed
+  at once by padbench's other pages open beside this one, such as the app's other window
   (docs/plan.md, Mode and skins). In the bottom bar and the phone's More it is `compact`, three
   small icons named for what they choose; in a top bar, `bar`, three of the top bar's icon buttons,
   the one chosen pressed; otherwise, three labelled segments.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { MODES, savedMode, setMode, type Mode } from '$lib/styles/mode';
+  import { MODE_KEY, MODES, savedMode, setMode, type Mode } from '$lib/styles/mode';
   import { m } from '$lib/paraglide/messages.js';
   import Icon from './Icon.svelte';
 
@@ -31,7 +32,14 @@
     mode = next;
     setMode(next);
   }
+
+  /** Another of padbench's pages chose a mode, which static/mode.js has put on this one too. */
+  function follow(event: StorageEvent): void {
+    if (event.key === null || event.key === MODE_KEY) mode = savedMode();
+  }
 </script>
+
+<svelte:window onstorage={follow} />
 
 <div class:segments={!bar} class:compact class:bar role="group" aria-label={m.mode_label()}>
   {#each MODES as each (each)}

@@ -15,6 +15,7 @@
   import { locales, localizeHref } from '$lib/paraglide/runtime';
   import { m } from '$lib/paraglide/messages.js';
   import { caughtErrors } from '$lib/ui/errors.svelte';
+  import { inHelpWindow } from '$lib/ui/screen/window';
   import '$lib/styles/index.css';
 
   let { children } = $props();
@@ -51,6 +52,9 @@
   setKeyboard(keyboard);
 
   onMount(() => {
+    // Help's own window in the app starts none: the tester's window reads the pads, and keeps
+    // reading them while Help is open beside it.
+    if (inHelpWindow()) return;
     controllers.restoreDetails();
     controllers.fightingTest.restore();
     const sources: InputSource[] = [];

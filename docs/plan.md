@@ -381,16 +381,34 @@ Chosen after comparing C# + WebView2, Electron and fully native UIs.
 
 - **Shell:** Tauri 2 (2.11.x; 3.0 is in alpha). It shows the SvelteKit build in the system web
   view: WebView2 on Windows, WKWebView on macOS, WebKitGTK on Linux. No HTTP server and no open
-  port. The Rust host starts, restarts and relays the engine, and owns the window and tray: a few
+  port. The Rust host starts, restarts and relays the engine, and owns the windows and tray: a few
   hundred lines.
-- **The app draws its own title bar.** The window has no system title bar: the page's top bar
+- **The app draws its own title bar.** Its windows have no system title bar: the page's top bar
   takes its place (see The screen), with minimise, maximise and close at its end, drawn as
   Windows draws its own, full height, with close turning red. A press on the bar's empty space
   drags the window, so the system's snapping works, and a double click maximises or restores it.
-  They reach the window through two commands of the app's own, `window_control`, with a closed set
-  of actions (minimise, maximise or restore, close, start dragging), and `window_maximized`, so the
-  page still gets no core or plugin permissions. Without the system's bar, Windows 11's Snap
-  Layouts flyout on the maximise button is lost; Win+Z and dragging to a screen edge still snap.
+  They reach the window they are in through two commands of the app's own, `window_control`, with
+  a closed set of actions (minimise, maximise or restore, close, start dragging), and
+  `window_maximized`, so the page still gets no core or plugin permissions. Without the system's
+  bar, Windows 11's Snap Layouts flyout on the maximise button is lost; Win+Z and dragging to a
+  screen edge still snap.
+- **Two windows: the tester's, and Help's beside it** (see Help center). Help's is one window
+  only, labelled `help`, which the host opens and every link into Help reuses; no page can open a
+  window. The tester's page asks for Help with `help_open`, naming one of Help's own pages: its
+  home, an article or the questions, under a language's address or not, and at one of its parts or
+  not, such as `/ja/help/sticks#drift`. The host refuses anything else with an error. It opens the
+  window at that page, at the tester's own address, 960 by 800 with the tester's minimum, without
+  the system's title bar and titled as its page is; or, when the window is open, it loads the page
+  there and brings the window to the front, restored if it was minimised. Every page the window
+  loads, its reloads and language switches included, carries the host's mark before any of the
+  page's scripts runs, so it knows it is Help's window and starts no source, and the host lets the
+  window load Help's pages and nothing else. Help's way back is `tester_show`, which brings the
+  tester's window to the front, restored. Each window has a capability file of its own, listing
+  only the app's own commands: the tester's the engine's two, its title bar's two and
+  `help_open`; Help's its title bar's two and `tester_show`, and none of the engine's, so its page
+  never reaches the engine. Help's close button closes Help's window alone; closing the tester's
+  closes Help's with it, so the app exits and the engine stops as with the tester's alone. Help's
+  window adds a WebView2 renderer process while it is open (see milestone 12's memory check).
 - **Engine:** a separate C# program, compiled ahead of time with .NET NativeAOT, which Tauri
   launches as a helper ("sidecar"). It reuses sf6-input-check's XInput and HID readers on Windows,
   for timing, and SDL3 for device discovery and the identity facts (vendor and product id, name,
@@ -419,7 +437,7 @@ one browser tab                      engine process (C#)
    its own process and hands the         │  stdout: JSON lines    stdin: commands
    page a snapshot)                      ▼
                                      Tauri host process (Rust)
-                                       window, tray, starts and restarts the engine, relays
+                                       windows, tray, starts and restarts the engine, relays
                                          │  Tauri IPC: a Channel for the stream,
                                          │  invoke() for commands
                                          ▼
@@ -452,10 +470,10 @@ one browser tab                      engine process (C#)
   same pad is about 411 KB a second. Each thinned batch line is about 2 KB, under the 8 KB up to
   which Tauri delivers a Channel message directly; a full-stream line at 8 kHz is about 7 KB, close
   to that limit. None of this needs a binary encoding.
-- **Tray mode:** closing the window destroys the web view rather than hiding it. The engine keeps
-  capturing, and a tray icon reopens the window. The new page gets the current state through
-  `attach`, then backfills the tray session from the replay buffers with `replay` (see Engine
-  messages).
+- **Tray mode:** closing the tester's window destroys its web view, and Help's, rather than hiding
+  them. The engine keeps capturing, and a tray icon reopens the tester's window. The new page gets
+  the current state through `attach`, then backfills the tray session from the replay buffers with
+  `replay` (see Engine messages).
 - **Keeping the message format in sync:** the TypeScript types in `web/src/lib/input/contract.ts`
   are the source of truth, and `shared/protocol/` holds sample lines every side's tests read in
   place. `messages/` holds engine sessions the TypeScript line parser must accept and the C#
@@ -3659,6 +3677,12 @@ Details:
   `tests/head.test.ts` checks the order on every page.
 - **Saved** in local storage, in the app too, because a `<head>` script cannot read a file before
   the first paint. The app draws its own title bar, so the mode needs nothing from the host.
+- **The same in every window:** a mode or High contrast chosen in one of padbench's pages shows at
+  once in its others open beside it, the app's two windows, the tester's and Help's, and the
+  website's tabs, such as Help's beside the tester's: the `<head>` script puts the saved choice
+  on the page again on the `storage` event another page's change fires, and the pickers follow.
+  The language is in each page's address, so each window keeps its own until a link from the other
+  names it.
 - **Readable in every skin:** text needs 4.5:1 against what it sits on and other UI 3:1, in each
   skin and mode; good, warning and bad never rely on colour alone. A Playwright test measures
   the token pairs in each skin and mode.
@@ -4207,11 +4231,13 @@ the tester opens it where a number needs explaining.
   that a highlight leaves clear; the page no wider than the tree and a line of the article's text,
   which stops at 68 characters, so nothing is left empty beyond it; and a footer as wide as the top
   bar, with no rule, the copyright, "© 2026 padbench.com", and plain links to Privacy and About at
-  its end, under "Open the tester", and centred on a phone. The page scrolls as one. In the app, as
-  the app is: the top bar is the window's title bar, which drags the window and ends with the
-  window's buttons, the bottom bar holds Privacy, the mode, High contrast, the language and About,
-  as the tester's status bar does, and both stay while only the page between them scrolls, beside
-  the tree, which scrolls on its own. On a phone, or in a window as narrow, the article is alone on
+  its end, under "Open the tester", and centred on a phone. The page scrolls as one. In the app, in
+  Help's own window (below), as the app is: the top bar is the window's title bar, which drags the
+  window and ends with the window's buttons, the bottom bar holds Privacy, the mode, High contrast,
+  the language and About, as the tester's status bar does, and both stay while only the page
+  between them scrolls, beside the tree, which scrolls on its own. There the logo and "Open the
+  tester" bring the tester's window forward, and a link to Privacy or About, from the bottom bar or
+  a page, opens it over Help's page. On a phone, or in a window as narrow, the article is alone on
   the page, and the top bar is one row: the logo without the name, Help as a question mark and the
   tester as the pad icon, their words kept for screen readers, and a menu button. Its panel slides
   in from the window's end edge over the page, with the settings, on the website, and Help's tree.
@@ -4229,14 +4255,14 @@ the tester opens it where a number needs explaining.
   beside a tile's title, never inside it, since the title is a button already. It is drawn at 15
   pixels and pressed across 24, WCAG's least target, and screen readers hear "What is drift?".
 - **Read more** opens the article at the part it names, as in `/help/sticks#drift`: on the website
-  in a new tab, as every link from the tester into Help does, and in the app in the window, as Help
-  opens there (below).
+  in a new tab, as every link from the tester into Help does, and in the app in Help's window, as
+  every link into Help does there (below).
 - **Every link from the tester into Help opens it in a new tab,** on the website: Help in the status
   bar and More, the landing's link for a controller that does not show, the Controller tab's under
   what it lists, and Read more. Help is read beside the tester, which keeps reading its pads and
   keeps everything it has measured.
 - **Help in the status bar,** before About, and in the phone's More, opens Help's home: in a new tab
-  on the website, and in the window in the app.
+  on the website, and in Help's window in the app.
 - **"Don't see your controller?"** under the landing's line on connecting a pad (see The stage)
   opens Help's article on a controller not detected, which goes through what to try in order: a
   press, the cable or the pairing, apps that remap controllers, the browser, and "+" for a pad the
@@ -4245,12 +4271,19 @@ the tester opens it where a number needs explaining.
 - **Under what the Controller tab lists** that padbench can play or set on a pad, a link to Help's
   table of which tests and tools work where, so what the tab leaves out can be looked up; not for
   the keyboard, nor a recording.
-- **In the app,** Help opens in the window, since the app has no tabs, laid out as the app is (see
-  Help's pages above): its top bar is then the window's title bar, with the window's buttons, and
-  "Open the tester" goes back, so the window needs no Back button. A link out of Help to another
-  site goes through the host, which opens the default browser by a key from a closed list (see
-  Donations). Each article in the app ends with a link to its newest version on padbench.com, sent
-  as the article's id, which the host opens only if the tree in its own build has it.
+- **In the app,** Help opens beside the tester in a window of its own, since the app has no tabs,
+  and the tester keeps its window, reading its pads all the while (see Desktop). There is only ever
+  one Help window: every link into Help, whichever it is, opens it at the page it names, or, when
+  it is open, takes it there and brings it to the front, restored if it was minimised. Its pages are
+  laid out as the app is (see Help's pages above): its top bar is the window's title bar, with the
+  window's buttons, and the logo and "Open the tester" bring the tester's window forward rather than
+  load the tester there, so the window needs no Back button. Help's window reads no pad: its pages
+  start no source and cannot reach the engine. The tester's window never shows Help; should it
+  load a page of Help, Help's window opens at that page and the tester comes back. Closing the
+  tester's window closes Help's too. A link out of Help to another site goes through the host,
+  which opens the default browser by a key from a closed list (see Donations). Each article in the
+  app ends with a link to its newest version on padbench.com, sent as the article's id, which the
+  host opens only if the tree in its own build has it.
 
 **How it is delivered, kept and updated:**
 
@@ -4622,8 +4655,10 @@ layer (engine, pipe, host, Channel, UI) so the contract is real before features 
       with kill-on-close (see Engine structure); stdout carries the protocol only, through one
       writer thread; `ack {req, ok, code}` with the shared reason-code list; stdin line length
       capped (see Engine messages).
-- [x] Relay trust: the web view gets no shell, fs or http plugin permissions, and one capability
-      file lists only the app's own commands. The relay parses commands into a closed Rust enum
+- [x] Relay trust: the web views get no shell, fs or http plugin permissions, and two capability
+      files, one for each window, list only the app's own commands: the tester's window has the
+      engine's two, its title bar's two and `help_open`, and Help's window its title bar's two and
+      `tester_show`, and none of the engine's. The relay parses commands into a closed Rust enum
       and never forwards raw strings. The host starts the engine itself, without Tauri's shell
       plugin.
 - [x] The line parser is separate from the Channel, so a recording file can feed it later.
@@ -5084,8 +5119,10 @@ keeps up with every step, tested locally and not released.
       closed lists of what a source can do, and the test that fails on a value with none.
       Installing and updating the Windows app join its article once the app ships (milestone 12).
 - [x] Help in the status bar and the phone's More, opening Help's pages, in a new tab on the
-      website and in the window in the app; Help's pages laid out as a site's pages on the website,
-      and as the app is in the app.
+      website and in Help's own window in the app, one only, which every link into Help reuses and
+      brings to the front, beside the tester's, which keeps reading; Help's pages laid out as a
+      site's pages on the website, and as the app is in the app, where their way back brings the
+      tester's window forward.
 - [x] What works where, in Help: whether a pad shows, by system, browser and connection, and which
       tests and tools work in each browser; the landing's link to the article on a controller not
       detected; and the Controller tab's link to the tables.
@@ -5093,7 +5130,7 @@ keeps up with every step, tested locally and not released.
       Help's pages and words from its messages.
 - [x] Help published: listed in the sitemap, open to search engines, and linked from the tester.
 - [ ] The "?" beside the tester's measurements, results and sources, with Read more, which opens
-      the article in a new tab on the website and in the window in the app.
+      the article in a new tab on the website and in Help's window in the app.
 - [ ] Help's search, over an index written per language.
 - [x] What a public beta needs, first: `version.json`, which the build serves at
       padbench.com/version.json, and the version shown in About, both from `web/package.json`.
@@ -5208,8 +5245,14 @@ there is one.
 - [ ] `just models` reads the ppy.SDL3-CS version the engine pins, in place of its own pin in
       `web/scripts/models.ts`, and `just verify` fails when `models.json` was written at another
       (see Model matching).
-- [ ] **Memory** measured with the window open, and with the web view destroyed while the host and
-      engine keep running. Fallback: publish the measured numbers; the architecture stays.
+- [ ] **Memory** measured with the tester's window open, with Help's window open beside it, and
+      with the web views destroyed while the host and engine keep running. Fallback: publish the
+      measured numbers; the architecture stays. Measured so far, on the Windows PC on 2026-10-06,
+      in a release build reading one Bluetooth pad, each state left for 20 seconds: the tester's
+      window alone, 326 MB private and 516 MB working set across nine processes; with Help's window
+      open too, 411 MB and 635 MB across ten, its own renderer 37 MB and 81 MB of that, and
+      WebView2's GPU process 26 MB more private; Help's window closed again, its renderer gone,
+      358 MB and 561 MB.
 - [ ] **Gamepad API inside WebView2.** Fallback: no "what Chrome sees" in the app, and no stand-in
       source while the engine is down.
 - [ ] **Update and uninstall while the engine is running,** with an NSIS pre-install hook that ends

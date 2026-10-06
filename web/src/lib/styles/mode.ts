@@ -1,6 +1,6 @@
 // The mode and the skin, two independent choices (docs/plan.md, Mode and skins), each kept in
 // local storage and put on <html>, where static/mode.js puts them again before the next visit's
-// first paint.
+// first paint, and on padbench's other pages open at the time as soon as they change.
 
 /** Light, dark, or Auto, which follows the system. */
 export type Mode = 'auto' | 'light' | 'dark';
