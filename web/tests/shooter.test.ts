@@ -93,7 +93,7 @@ test('the first-person shooter test draws its arena, turns with the right stick,
   const view = dialog.locator('[data-view]');
   const reading = (name: string) => dialog.locator(`[data-reading="${name}"] .value`);
   await expect(view).toBeVisible();
-  await expect(dialog.locator('[data-no-webgl]')).toHaveCount(0);
+  await expect(dialog.locator('[data-unable]')).toHaveCount(0);
   await expect(dialog.locator('[data-message]')).toHaveText('Move or look to begin');
   // The controls, by the pad's own labels.
   await expect(dialog.locator('[data-action="fire"]')).toHaveText('Fire R2');
@@ -183,7 +183,7 @@ test('where WebGL cannot draw, the first-person shooter test says so, and still 
   await page.getByRole('button', { name: 'Tests', exact: true }).click();
   await page.getByRole('button', { name: 'First-person shooter: bots in an arena' }).click();
   const dialog = page.getByRole('dialog', { name: 'First-person shooter test' });
-  await expect(dialog.locator('[data-no-webgl]')).toHaveText(
+  await expect(dialog.locator('[data-unable]')).toHaveText(
     'This browser cannot draw in 3D here, so the game cannot show. The readings still read the controller.'
   );
   await expect(dialog.getByRole('button', { name: 'Fullscreen' })).toHaveCount(0);

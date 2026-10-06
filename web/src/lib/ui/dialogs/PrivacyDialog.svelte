@@ -28,7 +28,6 @@
     m.privacy_kept_notices,
     m.privacy_kept_keyboard,
     m.privacy_kept_details,
-    m.privacy_kept_motions,
     m.privacy_kept_shooter,
     m.privacy_kept_racing,
     ...(app

@@ -46,7 +46,7 @@ A commit that spans rows runs each row's checks; `just verify` covers them all.
 
 | Module, in `web/src/` | Its files | Its `just test-e2e` |
 |---|---|---|
-| The games | `lib/model/shooter/`, `lib/model/racing/`, `dodge.ts`, `motions.ts`, `field.ts`, `seeded.ts`, `stick-readings.ts`, `trigger-readings.ts`, `held.ts` and `response.ts`; `lib/ui/games/`, `motion-names.ts` and the four `*TestDialog.svelte` | `--grep @games` |
+| The games | `lib/model/shooter/`, `lib/model/racing/`, `lib/model/fight/`, `dodge.ts`, `motions.ts`, `field.ts`, `seeded.ts`, `stick-readings.ts`, `trigger-readings.ts`, `held.ts` and `response.ts`; `lib/ui/games/`, `motion-names.ts` and the four `*TestDialog.svelte` | `--grep @games` |
 | Recordings' files | `lib/input/recording.ts`, `lib/ui/recording.ts` | `recordings` |
 | Nintendo's drawing | `lib/ui/pad/nintendo.ts`, `NintendoPad.svelte` | `nintendo` |
 | Xbox's drawing | `lib/ui/pad/xbox-pads.ts`, `XboxPad.svelte` | `xbox` |

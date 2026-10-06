@@ -37,7 +37,7 @@ import type {
 } from './contract';
 import { normalizeAxis } from './contract';
 import { DodgeTest } from './dodge-test.svelte';
-import { MotionTest } from './motion-test.svelte';
+import { FightingTest } from './fighting-test.svelte';
 import type { RacingTest } from './racing-test.svelte';
 import type { ShooterTest } from './shooter-test.svelte';
 
@@ -218,8 +218,8 @@ export class Controller {
   /** The last few seconds of the motion sensors, in their units, for the Motion tab's traces.
    * Not reactive; the traces read it on their own frame. */
   readonly motionHistory = new MotionHistory();
-  /** Follows the directions and attacks for the motion test, once its code has loaded with its
-   * dialog (see followMotions). Not reactive. */
+  /** Follows the directions and attacks for the fighting-game test, once its code has loaded with
+   * its dialog (see followMotions). Not reactive. */
   motions: MotionInput | undefined;
   /** The SOCD check, and the pairs of opposite directions the pad reported together. Not
    * reactive; `version` moves on when it changes what is shown. */
@@ -380,9 +380,9 @@ export class Controller {
     this.settle();
   }
 
-  /** Hands the motion test's matcher this pad's input from now on, starting from the directions
-   * it holds now, as though it had followed them all along. An attack held now counts from its
-   * next press. */
+  /** Hands the fighting-game test's matcher this pad's input from now on, starting from the
+   * directions it holds now, as though it had followed them all along. An attack held now counts
+   * from its next press. */
   followMotions(motions: MotionInput): void {
     const t = this.lastInput ?? 0;
     for (const [index, down] of this.pressed.entries()) {
@@ -499,7 +499,7 @@ export class Controller {
   }
 }
 
-/** The d-pad's buttons, by the direction each gives the motion test. */
+/** The d-pad's buttons, by the direction each gives the fighting-game test. */
 const DPAD: Record<string, 'up' | 'down' | 'left' | 'right' | undefined> = {
   dpad_up: 'up',
   dpad_down: 'down',
@@ -609,8 +609,9 @@ export class Controllers implements InputSink {
   /** The pads whose Gamepad API and WebHID readings a press linked, each reading to the other's
    * (see #decideLink); others are linked by their ids alone (see linkOf). */
   links: Record<DeviceId, DeviceId> = $state({});
-  /** The motion test: the pad it watches, the motions performed and its input history. */
-  readonly motionTest = new MotionTest();
+  /** The fighting-game test: the pad it watches, the commands performed, its input history, its
+   * game, which comes with its dialog, and the dummy's settings. */
+  readonly fightingTest = new FightingTest();
   /** The shoot 'em up test: the pad it watches, its readings and its game. */
   readonly dodgeTest = new DodgeTest();
   /** The racing test: the pad it watches, its readings, its game and the steering settings,
@@ -979,8 +980,8 @@ export class Controllers implements InputSink {
   input(batch: InputBatch): void {
     const controller = this.#byId.get(batch.device);
     if (!controller) return;
-    // Once the motion test's code is in, every pad gets a matcher, from what it holds then.
-    const { Matcher } = this.motionTest;
+    // Once the fighting-game test's code is in, every pad gets a matcher, from what it holds then.
+    const { Matcher } = this.fightingTest;
     if (Matcher && !controller.motions) controller.followMotions(new Matcher());
     // The shoot 'em up test reads every row and d-pad press of the pad it watches, the
     // first-person shooter test every row, and the racing test every row and motion row.
@@ -1028,14 +1029,15 @@ export class Controllers implements InputSink {
     }
     controller.takeExtras(batch);
     this.#time(controller, batch);
-    // The motion test finds motions and keeps the history only on the pad it watches.
-    const test = this.motionTest;
+    // The fighting-game test finds commands and keeps the history only on the pad it watches, and
+    // reads them for the way its fighter faces.
+    const test = this.fightingTest;
     const { motions } = controller;
     if (motions) {
       const watched = test.device === controller.info.id;
       motions.facingLeft = test.facingLeft;
       motions.watching = watched;
-      for (const find of motions.flush()) test.record(find);
+      for (const press of motions.flush()) test.take(press);
       if (watched) test.follow(motions);
     }
     for (const report of batch.reports ?? []) {

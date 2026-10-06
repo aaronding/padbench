@@ -46,8 +46,8 @@
   /** The games, each a chunk of its own with its dialog and its engine, however large, loaded as
    * its dialog first opens. A new game joins here. */
   const GAMES: Partial<Record<ShallowDialog, OnDemand<{ default: Component<GameProps> }>>> = {
-    'motion-test': new OnDemand(() =>
-      import.meta.env.SSR ? never() : import('./MotionTestDialog.svelte')
+    'fighting-test': new OnDemand(() =>
+      import.meta.env.SSR ? never() : import('./FightingTestDialog.svelte')
     ),
     'dodge-test': new OnDemand(() =>
       import.meta.env.SSR ? never() : import('./DodgeTestDialog.svelte')

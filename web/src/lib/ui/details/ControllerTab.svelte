@@ -55,7 +55,7 @@
     void controller.version;
     return (
       controller.socd.step !== undefined ||
-      controllers.motionTest.device === info.id ||
+      controllers.fightingTest.device === info.id ||
       controllers.dodgeTest.device === info.id
     );
   });

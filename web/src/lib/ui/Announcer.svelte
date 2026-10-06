@@ -1,8 +1,8 @@
 <!--
   What screen readers are told as it happens: controllers connecting and disconnecting, and the
   debugging details shown or hidden. Announcing every press would drown the reader, so presses
-  are not; the Buttons list says what is held, and the motion test reads back its tries in its own
-  dialog. Each announcement is its own element, so one that reads like the last is still
+  are not; the Buttons list says what is held, and the fighting-game test reads back each command
+  performed in its own dialog. Each announcement is its own element, so one that reads like the last is still
   announced.
 -->
 <script lang="ts">

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { STILL_US } from '$lib/model/rest';
+import { FightGame } from '$lib/model/fight/game';
 import { MotionInput } from '$lib/model/motions';
 import type { DeviceInfo, DeviceState } from './contract';
 import { Controllers, HIDDEN_NOTICE_US } from './controllers.svelte';
@@ -1096,7 +1097,7 @@ describe('Controllers, a Gamepad API reading that never changed', () => {
     expect(controllers.heldBack(controllers.devices[1])).toBe(false);
   });
 
-  it('finds a motion only on the pad the motion test watches, never through another reading', () => {
+  it('finds a command only on the pad the fighting-game test watches, never through another reading', () => {
     const controllers = new Controllers();
     for (const id of ['gamepad:0', 'gamepad:1', 'webhid:0']) {
       controllers.connected(reading(id), at(0, 0));
@@ -1115,14 +1116,14 @@ describe('Controllers, a Gamepad API reading that never changed', () => {
         axes: []
       });
     // The WebHID reading waits for a press to link it, its pad shown through the Gamepad API, the
-    // one the motion test was opened for.
+    // one the fighting-game test was opened for.
     expect(controllers.heldBack(controllers.devices[2])).toBe(true);
-    controllers.motionTest.use(MotionInput);
-    controllers.motionTest.start('gamepad:0');
+    controllers.fightingTest.use(MotionInput, FightGame);
+    controllers.fightingTest.start('gamepad:0');
     motion('webhid:0', 1_000_000);
-    expect(controllers.motionTest.found['236']).toBeUndefined();
+    expect(controllers.fightingTest.found['236']).toBeUndefined();
     motion('gamepad:0', 1_016_000);
-    expect(controllers.motionTest.found['236']?.count).toBe(1);
+    expect(controllers.fightingTest.found['236']?.count).toBe(1);
   });
 });
 

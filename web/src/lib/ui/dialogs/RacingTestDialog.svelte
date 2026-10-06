@@ -27,9 +27,9 @@
   import { getLocale } from '$lib/paraglide/runtime';
   import ControlLabel from '../ControlLabel.svelte';
   import Icon from '../Icon.svelte';
-  import { PadActions } from '../games/3d/actions';
-  import GameView from '../games/3d/GameView.svelte';
-  import { runLoop } from '../games/3d/loop';
+  import { PadActions } from '../games/actions';
+  import GameView from '../games/GameView.svelte';
+  import { runLoop } from '../games/loop';
   import { View } from '../games/3d/view';
   import { eachFrame } from '../games/frames';
   import Hud from '../games/racing/Hud.svelte';
@@ -490,7 +490,7 @@
             {/if}
           {/each}
         </ul>
-        <GameView {run} fullscreen={() => area}>
+        <GameView {run} unable={m.game_no_webgl()} fullscreen={() => area}>
           {#snippet over()}
             <Hud
               {speed}

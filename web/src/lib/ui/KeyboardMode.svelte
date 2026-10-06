@@ -15,8 +15,8 @@
   import KeyboardArea from './KeyboardArea.svelte';
   import { getKeyboardMode } from './keyboard-mode.svelte';
 
-  /** Whether the test area is here: the SOCD check has it while it runs, and the motion test while
-   * it watches the keyboard. */
+  /** Whether the test area is here: the SOCD check has it while it runs, and the fighting-game and
+   * shoot 'em up tests while they watch the keyboard. */
   let { area = true }: { area?: boolean } = $props();
 
   const mode = getKeyboardMode();

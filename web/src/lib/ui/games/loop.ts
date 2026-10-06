@@ -1,12 +1,13 @@
-// The 3D games' loop (docs/plan.md, The first-person shooter test): a game is stepped STEP_US at a
-// time, 120 times a second whatever the screen's refresh, so it plays the same at 60 Hz and at
-// 240, and drawn once a frame between its last two steps. Nothing steps while the page is hidden,
-// and coming back steps nothing for the time away; a frame after a long stall steps a tenth of a
-// second at most, so nothing jumps.
+// The games' loop (docs/plan.md, The first-person shooter test): a game drawn on a canvas is stepped
+// a fixed time at a time whatever the screen's refresh, so it plays the same at 60 Hz and at 240,
+// and drawn once a frame between its last two steps: STEP_US, 120 times a second, for the 3D
+// games, and a frame at 60 a second for the fighting-game test, which counts frames as fighting
+// games do. Nothing steps while the page is hidden, and coming back steps nothing for the time
+// away; a frame after a long stall steps a tenth of a second at most, so nothing jumps.
 
 import type { Micros } from '$lib/input/contract';
 
-/** A step of the game. */
+/** A step of a 3D game. */
 export const STEP_US = 1_000_000 / 120;
 /** The most one frame steps the game by. */
 export const LONGEST_FRAME_US = 100_000;
@@ -45,10 +46,10 @@ export interface Looped {
   draw(between: number, ms: number): void;
 }
 
-/** Runs `looped` until the returned function is called: its steps, and its drawing once a frame,
- * while the page shows. */
-export function runLoop(looped: Looped): () => void {
-  const fixed = new FixedStep();
+/** Runs `looped` until the returned function is called: its steps, each `step` long, and its
+ * drawing once a frame, while the page shows. */
+export function runLoop(looped: Looped, step: Micros = STEP_US): () => void {
+  const fixed = new FixedStep(step);
   let last: number | undefined;
   let frame: number | undefined;
 

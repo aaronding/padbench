@@ -1,9 +1,10 @@
-// What the motion test knows of fighting games, apart from its matcher (motions.ts): the motions
-// it finds, and which buttons punch and kick. The input layer needs these from the page's start,
-// for the SOCD check's marker and the test's count, while the matcher loads with the test's dialog
-// (docs/plan.md, Performance).
+// What the fighting-game test knows of fighting games, apart from its matcher (motions.ts): the
+// commands it finds, and which buttons punch and kick. The input layer needs these from the page's
+// start, for the SOCD check's marker and the test's count, while the matcher loads with the test's
+// dialog (docs/plan.md, Performance).
 
-/** The motions, by their notation, in the order the test lists them. */
+/** The commands, by their notation, in the order the test lists them: the twelve motions an
+ * attack ends, then the dashes, which need none. */
 export const MOTIONS = [
   '236',
   '214',
@@ -16,7 +17,9 @@ export const MOTIONS = [
   '360',
   '22',
   '[4]6',
-  '[2]8'
+  '[2]8',
+  '66',
+  '44'
 ] as const;
 export type Motion = (typeof MOTIONS)[number];
 

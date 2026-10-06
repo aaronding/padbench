@@ -8,8 +8,8 @@ import { HELP } from './help-words';
 // Until a recording of a real pad playing it is in shared/fixtures/recordings/ (docs/plan.md,
 // Recordings), the pad is a Gamepad API one faked in the page, playing a fixed sequence:
 // A B X Y Y B A, which shows the debugging details, then every button in turn, both sticks going
-// round and the triggers pulled and let go, over and over, which the motion test reads as tries
-// while it is open.
+// round and the triggers pulled and let go, over and over, which the fighting-game test reads as
+// inputs while it is open.
 
 type Player = { connect(): void; play(): void };
 
@@ -146,13 +146,13 @@ test('nothing goes anywhere but the page itself, and nothing is posted or rememb
 
   // The dialogs, the mode and High contrast.
   await page.getByRole('button', { name: 'Tests', exact: true }).click();
-  await page.getByRole('button', { name: 'Fighting-game motions' }).click();
-  const motionTest = page.getByRole('dialog', { name: 'Motion test' });
-  await expect(motionTest).toBeVisible();
-  await motionTest.getByRole('button', { name: 'Facing left' }).click();
-  await motionTest.getByRole('button', { name: 'Facing right' }).click();
+  await page.getByRole('button', { name: /^Fighting game/ }).click();
+  const fightingTest = page.getByRole('dialog', { name: 'Fighting-game test' });
+  await expect(fightingTest).toBeVisible();
+  await fightingTest.getByRole('button', { name: 'Crouch' }).click();
+  await fightingTest.getByRole('button', { name: 'After first hit' }).click();
   await page.keyboard.press('Escape');
-  await expect(motionTest).toBeHidden();
+  await expect(fightingTest).toBeHidden();
   const bar = page.getByRole('contentinfo');
   for (const mode of ['Dark', 'Light', 'Auto'])
     await bar.getByRole('button', { name: mode }).click();

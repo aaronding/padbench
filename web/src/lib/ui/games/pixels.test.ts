@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MOST_PIXEL_RATIO, MOST_PIXELS, pixelRatio } from './view';
+import { MOST_PIXEL_RATIO, MOST_PIXELS, pixelRatio } from './pixels';
 
 describe('the pixel ratio a view draws at', () => {
   it("is the screen's, up to two device pixels to each of the page's", () => {

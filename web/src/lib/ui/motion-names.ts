@@ -1,7 +1,7 @@
-// Each motion's common name and its arrows, and each attack's name, as the motion test shows them
-// (docs/plan.md, The motion test). The notation itself is never translated. A motion's digits are
-// read for the way the player faces, so for a player facing left its arrows turn: forward, 6,
-// points left.
+// Each motion's common name and its arrows, and each attack's name, as the fighting-game test shows
+// them (docs/plan.md, The fighting-game test), and the shoot 'em up test its diagonals' arrows. The
+// notation itself is never translated. A motion's digits are read for the side the fighter is on,
+// so on the 2P side, facing left, its arrows turn: forward, 6, points left.
 
 import { MIRROR, type Motion, type Role } from '$lib/model/motions';
 import { m } from '$lib/paraglide/messages.js';
@@ -18,7 +18,9 @@ export const MOTION_NAMES: Record<Motion, () => string> = {
   '360': m.motion_name_360,
   '22': m.motion_name_22,
   '[4]6': m.motion_name_charge_back,
-  '[2]8': m.motion_name_charge_down
+  '[2]8': m.motion_name_charge_down,
+  '66': m.motion_name_66,
+  '44': m.motion_name_44
 };
 
 export const ROLE_NAMES: Record<Role, () => string> = {
@@ -56,7 +58,9 @@ const PATHS: Record<Motion, (number | [held: number])[]> = {
   '360': [6, 3, 2, 1, 4, 7, 8],
   '22': [2, 5, 2],
   '[4]6': [[4], 6],
-  '[2]8': [[2], 8]
+  '[2]8': [[2], 8],
+  '66': [6, 5, 6],
+  '44': [4, 5, 4]
 };
 
 /** A digit's arrow, turned for a player facing left. */
