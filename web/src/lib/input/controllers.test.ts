@@ -1044,16 +1044,27 @@ describe('Controllers, a Gamepad API reading that never changed', () => {
     expect(controllers.heldBack(kept)).toBe(true);
     expect(controllers.heldBack(cabled)).toBe(false);
     expect(controllers.heldBack(controllers.devices[0])).toBe(true);
+  });
 
-    // A pad listed holding the press, and still holding it once the press's link is decided, is
-    // as unchanged as the device Windows keeps, so that press links nothing either.
-    const again = new Controllers();
-    again.connected(reading('webhid:0'), at(0, 0));
-    change(again, 'webhid:0', 1_000_000, SOUTH);
-    list(again, 'gamepad:0', 1_016_000, [GUIDE]);
-    list(again, 'gamepad:1', 1_016_000, [SOUTH]);
+  it('links a pad by the press that listed it once the pad lets it go, however long it is held', () => {
+    const controllers = new Controllers();
+    controllers.connected(reading('webhid:0'), at(0, 0));
+    // ✕ held on the pad: WebHID sees it at once, and the Gamepad API lists the Bluetooth device
+    // holding PS and the pad holding ✕.
+    change(controllers, 'webhid:0', 1_000_000, SOUTH);
+    const kept = list(controllers, 'gamepad:0', 1_016_000, [GUIDE]);
+    const cabled = list(controllers, 'gamepad:1', 1_016_000, [SOUTH]);
+    // Still held once the press's link is decided, the pad is as unchanged as the device Windows
+    // keeps, so the press links nothing yet.
     vi.runAllTimers();
-    expect(again.links).toEqual({});
+    expect(controllers.links).toEqual({});
+    // ✕ let go two seconds on: the press links the pad, which shows once, and the Bluetooth
+    // device not at all.
+    change(controllers, 'webhid:0', 3_000_000, SOUTH, false);
+    change(controllers, 'gamepad:1', 3_016_000, SOUTH, false);
+    expect(controllers.linkOf(cabled)?.info.id).toBe('webhid:0');
+    expect(controllers.heldBack(controllers.devices[0])).toBe(false);
+    expect(controllers.heldBack(kept)).toBe(true);
   });
 
   it('numbers a pad by the readings of its name shown before it', () => {
