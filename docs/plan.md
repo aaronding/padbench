@@ -3292,11 +3292,11 @@ until its dialog is open, and it watches only the pad it was opened for.
   launcher, a sweep, a slam or a throw knocks it down, to get up a moment later. Its health, a bar
   over the view, refills once it has stood free for a second, so it is never knocked out, and
   nothing counts its knockdowns, since that would be a score.
-- **The commands, the test's readings:** a line saying to perform any command, such as 623P, 236K or
-  360P; which of the pad's buttons punch, which kick and which two throw, by its own labels; and the
-  fourteen commands, each shown first as players know it, by its arrows, turned for the side the
-  fighter is on, and a common name with the button it is known by, such as "Quarter-circle forward +
-  Punch", with its notation smaller beside it ("236P"), and the move's name. The motions' common
+- **The commands, the test's readings:** which of the pad's buttons punch, which kick and which two
+  throw, by its own labels, over the view; and beside it the fourteen commands, each shown first as
+  players know it, by its arrows, turned for the side the fighter is on, and a common name with the
+  button it is known by, such as "Quarter-circle forward + Punch", with its notation smaller beside
+  it ("236P"), and the move's name. The motions' common
   names are never a game's own name for a move: 236 quarter-circle forward, 214 quarter-circle back,
   623 dragon punch, 421 reverse dragon punch, 41236 and 63214 the half-circles, 236236 and 214214
   the doubles, 360 the full circle, 22 down, down, the charges [4]6 and [2]8, and the dashes 66

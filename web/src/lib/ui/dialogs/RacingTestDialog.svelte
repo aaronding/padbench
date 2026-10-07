@@ -506,7 +506,6 @@
             />
           {/snippet}
         </GameView>
-        <p class="how">{m.racing_how()}</p>
       </div>
       <div class="side">
         <dl class="readings">
@@ -614,8 +613,7 @@
       max-inline-size: 72ch;
     }
 
-    .note,
-    .how {
+    .note {
       font-size: 13px;
       color: var(--text-muted);
     }
@@ -736,10 +734,6 @@
       overflow: auto;
       background: var(--bg);
       color: var(--text);
-    }
-
-    .game:fullscreen .how {
-      display: none;
     }
 
     .game:fullscreen :global([data-view]) {
