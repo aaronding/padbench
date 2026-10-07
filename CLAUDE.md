@@ -67,8 +67,9 @@ most end-to-end tests, so a change to it runs them all.
   its own tools. Nothing JavaScript lives outside `web/` and `worker/`; the Tauri CLI is
   `cargo tauri`.
 - **A minimal root:** the justfile, the README, the licence, this file, the git, editor and Claude
-  Code settings, GitHub's workflows in `.github/`, and `shared/` once it has real files. No root
-  `package.json` or other tool config, and no placeholder folders or files.
+  Code settings, GitHub's workflows and pull request template in `.github/`, and `shared/` once it
+  has real files. No root `package.json` or other tool config, and no placeholder folders or
+  files.
 - **Shared things have one home:** `shared/` when no project owns them, otherwise their owner. A
   just recipe writes each project's copy, which is committed. Test data in `shared/` is read in
   place.
@@ -96,8 +97,8 @@ most end-to-end tests, so a change to it runs them all.
   - `git config user.email 1701125+aaronding@users.noreply.github.com`
   - `git config commit.gpgsign false`
 - Push feature branches whenever useful, and open a pull request into `main` once a branch is
-  ready; never push `main` itself. The repository stays private
-  until the first release.
+  ready, its description in the sections of `.github/pull_request_template.md`; never push `main`
+  itself. The repository stays private until the first release.
 - Secrets never go in the repository.
 
 ## Sessions
