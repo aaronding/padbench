@@ -1,7 +1,8 @@
 <!--
-  The fighting-game test's dummy's settings (docs/plan.md, The fighting-game test): how it stands,
-  Stand, Crouch or Jump, on the spot again and again, and what it blocks, None, All, or After first
-  hit. They hold for the visit, and nothing of them is kept on the device.
+  The fighting-game test's dummy's settings (docs/plan.md, The fighting-game test), on one line
+  above the game: how it stands, Stand, Crouch or Jump, on the spot again and again, and what it
+  blocks, None, All, or After first hit. They hold for the visit, and nothing of them is kept on
+  the device.
 -->
 <script lang="ts">
   import type { DummyBlock, DummySettings, DummyStance } from '$lib/model/fight/dummy';
@@ -68,12 +69,11 @@
     .settings {
       display: flex;
       flex-wrap: wrap;
-      align-items: end;
-      gap: 10px 24px;
+      align-items: center;
+      gap: 6px 20px;
     }
 
     h3 {
-      flex-basis: 100%;
       margin: 0;
       font-size: 11px;
       font-weight: 650;
@@ -83,8 +83,9 @@
     }
 
     .setting {
-      display: grid;
-      gap: 4px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
     }
 
     .name {

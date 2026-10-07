@@ -3206,11 +3206,14 @@ until its dialog is open, and it watches only the pad it was opened for.
   they were played on, and start over for another pad; none of it is kept on the device.
 - **The view is still, as every 2D test's is** (see The shoot 'em up test): one stage the width of
   the view, walled at both ends, with no camera to follow the fighters, no zoom and no shake. The
-  dialog is laid out as the first-person shooter test's is: as wide, the view at 16:9 with the
-  input history and the commands beside it, or under it on a narrow screen, and a Fullscreen
-  button, which puts the view, the history and the commands on the whole screen until Escape. Over
-  the view, the dummy's health, and the name of each special as it comes out, with its command;
-  under it, the dummy's settings.
+  dialog is laid out as Street Fighter 6's training mode is, and as wide as the first-person
+  shooter test's: the dummy's settings on one line at its top, then the controls, then the view at
+  16:9, as large as lets the dialog show everything without scrolling, with the commands beside it
+  in a list as tall as the view that scrolls by itself, or under it on a narrow screen. Over the
+  view, the dummy's health, the name of each special as it comes out, with its command, and down
+  its left side the input history. A Fullscreen button puts the controls, the view with its
+  history, and the commands on the whole screen until Escape. The dialog says what the test is in
+  one line; how the commands are read, the buttons and the dummy are explained in Help.
 - **Drawn in detailed 2D,** on a canvas, all in code, with no image files. The fighter is padbench's
   own: a martial artist with a modern look, in a navy baseball cap worn backwards, a sleeveless
   jacket in padbench's teal hanging loose and unbelted over a dark undershirt, wrapped hands, cuffed
@@ -3303,7 +3306,8 @@ until its dialog is open, and it watches only the pad it was opened for.
   forward, forward and 44 back, back. A command performed is marked Performed, with the latest
   command and its frames ("236K, 4 frames"), and the heading counts how many of the fourteen are.
   Screen readers hear each one performed from the dialog's own live region.
-- **The input history,** one row per input, newest at the top: how many frames it was held, as
+- **The input history,** down the view's left side, one row per input on a dark strip, newest at
+  the top, as many as the view has room for, the oldest fading out: how many frames it was held, as
   games count them, at least 1 and never past 99, the newest counting up while it is held; the
   direction as it was pushed, N for neutral; the punches and kicks held, each a P or a K coloured
   by strength as the games colour them, light blue, medium yellow and heavy red, bright on the
@@ -3343,8 +3347,8 @@ until its dialog is open, and it watches only the pad it was opened for.
 - **The source,** named in the dialog: through the Gamepad API a quick motion can fall between two
   readings, so the test can miss one there, never invent one, and the dialog says so; WebHID and
   the app read every report.
-- **On a phone** the dialog is one column: the view, then the history, so it stays in view while
-  the player plays, then the commands by notation, name and Performed, and the dummy's settings.
+- **On a phone** the dialog is one column: the dummy's settings and the controls, the view with
+  its history, then the commands by notation, name and Performed.
 - **Its parts:** the game in plain TypeScript in `model/fight/`, the moves and their frame data, the
   move list, the fighter, the dummy and the game each a file of its own, with unit tests; the
   matcher in `model/motions.ts`, which the input check builds on too (see Later), and once it

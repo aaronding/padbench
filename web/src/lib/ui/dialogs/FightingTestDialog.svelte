@@ -1,14 +1,16 @@
 <!--
   The fighting-game test (docs/plan.md, The fighting-game test), which Tests in the pad tools opens
   for one pad: a small fighting game drawn in 2D, the player's fighter against a training dummy,
-  where every command performed comes out as one of the fighter's moves. Beside its view, or under
-  it on a narrow screen, the input history fighting games draw and the commands, the test's
-  readings, each marked Performed with its latest command and frames; screen readers hear each one
-  performed from the dialog's own live region. Under the view, which buttons punch and kick, by the
-  pad's own labels, and the dummy's settings. No score: nothing counts hits, combos or knockdowns.
-  The view can fill the screen, with the history and the commands. It watches the pad only while
-  open, and the game stops while the page is hidden and from the pad's Options. On the keyboard
-  read as a controller in a browser, the test area is here, since keys are read only inside it.
+  where every command performed comes out as one of the fighter's moves, laid out as Street Fighter
+  6's training mode is. Above the view, the dummy's settings, and which buttons punch and kick, by
+  the pad's own labels; down the view's left side, the input history; beside it, or under it on a
+  narrow screen, the commands, the test's readings, each marked Performed with its latest command
+  and frames, in a list as tall as the view that scrolls by itself, so the dialog need not; screen
+  readers hear each one performed from the dialog's own live region. No score: nothing counts hits,
+  combos or knockdowns. The view can fill the screen, with the history and the commands. It watches
+  the pad only while open, and the game stops while the page is hidden and from the pad's Options.
+  On the keyboard read as a controller in a browser, the test area is here, since keys are read
+  only inside it.
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
@@ -221,55 +223,56 @@
     {#if readsKeys(pad.info)}
       <KeyboardArea />
     {/if}
+    <DummySettings settings={test.dummy} onchange={(settings) => test.set(settings)} />
     <div class="game" bind:this={area} data-game>
-      <div class="play">
-        <ul class="legend" data-legend>
-          {#each LEGEND as row (row.kind)}
-            {@const controls = row.controls.filter(has)}
-            <li data-action={row.kind === 'P' ? 'punch' : 'kick'}>
-              <span class="action">{row.name()}</span>
-              {#each controls as id (id)}
-                <span class="key"
-                  ><ControlLabel
-                    {id}
-                    text={controlLabel(pad.info, id, labelling)}
-                    labels={labelling.labels}
-                  /></span
-                >
-              {/each}
-            </li>
-          {/each}
-          {#if THROW.every(has)}
-            <li data-action="throw">
-              <span class="action">{m.fight_throw()}</span>
-              {#each THROW as id, i (id)}
-                {#if i > 0}{m.fight_plus()}{/if}
-                <span class="key"
-                  ><ControlLabel
-                    {id}
-                    text={controlLabel(pad.info, id, labelling)}
-                    labels={labelling.labels}
-                  /></span
-                >
-              {/each}
+      <ul class="legend" data-legend>
+        {#each LEGEND as row (row.kind)}
+          {@const controls = row.controls.filter(has)}
+          <li data-action={row.kind === 'P' ? 'punch' : 'kick'}>
+            <span class="action">{row.name()}</span>
+            {#each controls as id (id)}
+              <span class="key"
+                ><ControlLabel
+                  {id}
+                  text={controlLabel(pad.info, id, labelling)}
+                  labels={labelling.labels}
+                /></span
+              >
+            {/each}
+          </li>
+        {/each}
+        {#if THROW.every(has)}
+          <li data-action="throw">
+            <span class="action">{m.fight_throw()}</span>
+            {#each THROW as id, i (id)}
+              {#if i > 0}{m.fight_plus()}{/if}
+              <span class="key"
+                ><ControlLabel
+                  {id}
+                  text={controlLabel(pad.info, id, labelling)}
+                  labels={labelling.labels}
+                /></span
+              >
+            {/each}
+          </li>
+        {/if}
+        <li data-action="move">
+          <span class="action">{m.fight_move()}</span>
+          {m.fight_dpad_stick()}
+        </li>
+        {#each OTHERS as other (other.action)}
+          {@const id = bound[other.action]}
+          {#if id}
+            <li data-action={other.action}>
+              <span class="action">{other.name()}</span>
+              <span class="key"
+                ><ControlLabel {id} text={label(id)} labels={labelling.labels} /></span
+              >
             </li>
           {/if}
-          <li data-action="move">
-            <span class="action">{m.fight_move()}</span>
-            {m.fight_dpad_stick()}
-          </li>
-          {#each OTHERS as other (other.action)}
-            {@const id = bound[other.action]}
-            {#if id}
-              <li data-action={other.action}>
-                <span class="action">{other.name()}</span>
-                <span class="key"
-                  ><ControlLabel {id} text={label(id)} labels={labelling.labels} /></span
-                >
-              </li>
-            {/if}
-          {/each}
-        </ul>
+        {/each}
+      </ul>
+      <div class="stage">
         <GameView {run} unable={m.fight_no_canvas()} fullscreen={() => area}>
           {#snippet over()}
             <Hud
@@ -285,10 +288,9 @@
             />
           {/snippet}
         </GameView>
-        <DummySettings settings={test.dummy} onchange={(settings) => test.set(settings)} />
+        <InputHistory history={test.history} />
       </div>
       <div class="side">
-        <InputHistory history={test.history} />
         <CommandList found={test.found} count={test.count} facingLeft={side === -1} />
       </div>
     </div>
@@ -331,24 +333,39 @@
       color: var(--warn);
     }
 
-    /* The view, as large as the dialog allows, and the history and the commands beside it, or
-       under it on a narrow screen. */
+    /* The legend over the view, and beside it the commands, as tall as the view and scrolling by
+       themselves, the view only as large as lets the dialog show it all unscrolled; under it on a
+       narrow screen. */
     .game {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(16rem, 21rem);
-      gap: 16px;
-      align-items: start;
+      grid-template-columns: minmax(0, calc((100dvh - 21rem) * 16 / 9)) minmax(21rem, 1fr);
+      grid-template-areas:
+        'legend legend'
+        'stage side';
+      gap: 10px 16px;
     }
 
-    .play {
-      display: grid;
-      gap: 10px;
+    .legend {
+      grid-area: legend;
+    }
+
+    /* The view, and the history over its left side, sized with it. */
+    .stage {
+      grid-area: stage;
+      position: relative;
+      container-type: inline-size;
       min-inline-size: 0;
     }
 
+    /* Where the game cannot be drawn, what the view says keeps clear of the history. */
+    .stage :global([data-unable]) {
+      padding-inline-start: max(16px, 24%);
+    }
+
+    /* As tall as the view, whatever the commands hold. */
     .side {
-      display: grid;
-      gap: 14px;
+      grid-area: side;
+      contain: size;
       min-inline-size: 0;
     }
 
@@ -385,35 +402,34 @@
     @media (max-width: 59.99em) {
       .game {
         grid-template-columns: minmax(0, 1fr);
+        grid-template-areas:
+          'legend'
+          'stage'
+          'side';
       }
 
       .side {
-        grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
-      }
-
-      .side :global([data-history]) {
-        --rows: 8;
+        contain: none;
       }
     }
 
-    /* On the whole screen: the view as large as fits beside the history and the commands. */
+    /* On the whole screen: the view as large as fits beside the commands. */
     .game:fullscreen {
       box-sizing: border-box;
-      grid-template-columns: minmax(0, 1fr) 21rem;
-      align-items: center;
+      grid-template-columns: minmax(0, calc((100dvh - 32px - 3rem) * 16 / 9)) 21rem;
+      grid-template-areas:
+        'legend legend'
+        'stage side';
+      align-content: center;
+      justify-content: center;
       padding: 16px;
-      overflow: auto;
+      overflow: hidden;
       background: var(--bg);
       color: var(--text);
     }
 
-    .game:fullscreen :global([data-dummy-settings]) {
-      display: none;
-    }
-
-    .game:fullscreen :global([data-view]) {
-      justify-self: center;
-      inline-size: min(100%, calc((100dvh - 32px - 3rem) * 16 / 9));
+    .game:fullscreen .side {
+      contain: size;
     }
   }
 </style>
