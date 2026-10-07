@@ -169,8 +169,9 @@ through a digest of them it keeps.
 
 The Worker behind padbench.com, a pnpm project of its own. For now it runs no code of its own:
 wrangler deploys `web/build` as its static assets, at padbench.com only, and `check-deploy.ts`
-checks the result. The feedback and report endpoints join later, as plain TypeScript with
-Cloudflare's bindings behind one thin adapter.
+checks the result, and that the zone's own redirect sends www.padbench.com there. The feedback and
+report endpoints join later, as plain TypeScript with Cloudflare's bindings behind one thin
+adapter.
 
 ```
 worker/
@@ -182,7 +183,8 @@ worker/
   wrangler.jsonc        the Worker: its name, web/build as its assets, padbench.com as its only
                         address
   check-deploy.ts       run after every deploy: fails if the live pages carry an injected script,
-                        a cookie or a script from another origin
+                        a cookie or a script from another origin, or if www.padbench.com does not
+                        redirect to padbench.com
   tsconfig.json         type-checks the Worker's TypeScript, which Node runs without compiling
   .prettierignore       what its formatter skips: wrangler's local state, the lockfile
   node_modules/         installed dependencies (ignored)
