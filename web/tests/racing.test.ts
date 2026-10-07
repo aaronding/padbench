@@ -361,6 +361,8 @@ test('through the Gamepad API the racing test steers by the left stick, and says
   await expect(reading('dead-zone')).toHaveText('none');
   await expect(reading('reach')).toHaveText('100%');
   await expect(dialog).toContainText('a quick pull or let-go of a trigger can pass');
+  // Each reading is its name and its value; what it means is in Help.
+  await expect(dialog.locator('[data-reading="reach"] .about')).toHaveCount(0);
 });
 
 test('the racing test keeps its settings in this browser once changed @games', async ({ page }) => {

@@ -37,7 +37,33 @@
     m.help_games_shooter_points
   ];
 
-  const racing = [m.help_games_racing_turn, m.help_games_racing_stick, m.help_games_racing_pedals];
+  /** The racing test's readings, in the three groups the test shows them in. */
+  const racing = [
+    {
+      intro: m.help_games_racing_turn,
+      readings: [
+        m.help_games_racing_rows,
+        m.help_games_racing_drift,
+        m.help_games_racing_noise,
+        m.help_games_racing_angle_step,
+        m.help_games_racing_steady
+      ]
+    },
+    {
+      intro: m.help_games_racing_stick,
+      readings: [m.help_games_racing_dead_zone, m.help_games_racing_reach]
+    },
+    {
+      intro: m.help_games_racing_pedals,
+      readings: [
+        m.help_games_racing_range,
+        m.help_games_racing_levels,
+        m.help_games_racing_press,
+        m.help_games_racing_release,
+        m.help_games_racing_wander
+      ]
+    }
+  ];
 </script>
 
 <Article id="games">
@@ -106,11 +132,14 @@
   <h4>{m.help_games_racing_settings()}</h4>
   <p>{m.help_games_racing_settings_1()}</p>
   <h4>{m.help_games_racing_readings()}</h4>
-  <ul>
-    {#each racing as reading, i (i)}
-      <li>{reading()}</li>
-    {/each}
-  </ul>
+  {#each racing as { intro, readings }, i (i)}
+    <p>{intro()}</p>
+    <ul>
+      {#each readings as reading, j (j)}
+        <li>{reading()}</li>
+      {/each}
+    </ul>
+  {/each}
   <p>{m.help_games_racing_readings_1()}</p>
   <h4>{m.help_games_racing_feedback()}</h4>
   <p>{m.help_games_racing_feedback_1()}</p>

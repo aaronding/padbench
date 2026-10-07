@@ -367,37 +367,12 @@
       </div>
       <div class="side">
         <dl class="readings">
-          <Reading
-            name="dead-zone"
-            label={m.shooter_dead_zone()}
-            value={shown.deadZone}
-            about={m.shooter_dead_zone_about()}
-          />
-          <Reading
-            name="reach"
-            label={m.shooter_reach()}
-            value={shown.reach}
-            about={m.shooter_reach_about()}
-          />
-          <Reading
-            name="step"
-            label={m.shooter_step()}
-            value={shown.step}
-            about={m.shooter_step_about()}
-          />
+          <Reading name="dead-zone" label={m.shooter_dead_zone()} value={shown.deadZone} />
+          <Reading name="reach" label={m.shooter_reach()} value={shown.reach} />
+          <Reading name="step" label={m.shooter_step()} value={shown.step} />
           {#if triggers.length > 0}
-            <Reading
-              name="press"
-              label={m.shooter_press()}
-              value={shown.press}
-              about={m.shooter_press_about()}
-            />
-            <Reading
-              name="release"
-              label={m.shooter_release()}
-              value={shown.release}
-              about={m.shooter_release_about()}
-            />
+            <Reading name="press" label={m.shooter_press()} value={shown.press} />
+            <Reading name="release" label={m.shooter_release()} value={shown.release} />
           {/if}
         </dl>
         <LookSettings
