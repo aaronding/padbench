@@ -135,6 +135,18 @@ DigitalOcean, Fly.io, Render and Railway.
   no secondary indexes on the insert-only feedback and report tables.
 - **Deploys** with `wrangler deploy`, from GitHub Actions as each release runs (see Releases), or
   from the developer's machine with `just deploy-web`.
+- **One address,** https://padbench.com. `www.padbench.com`, in http and in https, answers with a
+  301 to the same path and query on it. That is a Redirect Rule in the zone, not code in the Worker,
+  so it costs nothing and the static pages still run no code: a Single Redirect (the Free plan
+  allows ten) for the host `www.padbench.com`, to the dynamic address
+  `concat("https://padbench.com", http.request.uri.path)` with the query string kept, behind a
+  `www` DNS record that is proxied, as an AAAA record for `100::`, which nothing ever reaches.
+  The rule matches by a custom filter expression, `(http.host eq "www.padbench.com")`, with the
+  redirect's type set to Dynamic. Cloudflare's "Redirect from WWW to root" template does not do:
+  its wildcard pattern, `https://www.*`, matches only https, and its target is a plain address,
+  which a pasted expression would not be read as. Since the zone holds the rule,
+  `worker/check-deploy.ts` fetches both schemes after each deploy and fails when the redirect is
+  gone.
 
 **Portability,** so moving away stays easy:
 
@@ -4778,6 +4790,8 @@ layer (engine, pipe, host, Channel, UI) so the contract is real before features 
       its own `tsconfig.json` and checks its formatting with its own Prettier, in
       `just verify-web` as well, since it needs only Node.
 - [ ] The padbench.com zone gets the settings under Privacy, before the first release (#10).
+- [x] The padbench.com zone redirects www.padbench.com to padbench.com: the proxied `www` record
+      and the Redirect Rule under Hosting, which the check after each deploy tests.
 - [x] A short /privacy page, deployed before the first release (#11).
 - [x] **Done when:** one pad's presses show in the same component from Chrome and from the app; one
       `shared/protocol/` sample passes both a Vitest and a C# test; and `just build-app` produces an
