@@ -92,6 +92,12 @@ export class Orientation {
     return this.#drift;
   }
 
+  /** The latest motion row's time, which the pad's turn is as of, or undefined before the
+   * first. */
+  get t(): Micros | undefined {
+    return this.#t;
+  }
+
   /** Takes a motion row: the gyroscope in degrees a second and the accelerometer in g, at page
    * time `t`, with the sensors' own clock where the pad reports one. */
   update(gyro: Vector, accel: Vector, t: Micros, clock?: SensorClock): void {

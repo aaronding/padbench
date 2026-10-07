@@ -100,6 +100,8 @@ export class RacingReadings {
   readonly motion = new MotionReadings();
   /** How steadily the steering angle holds through a corner, in degrees. */
   readonly steady = new HeldWander(STEADY_BAND, STEADY_FROM);
+  /** The time of the motion row the steering angle was last taken from. */
+  #steeredAt: Micros | undefined;
 
   /** Takes a row's left stick and triggers, normalised, where the pad has them: R2 the throttle,
    * L2 the brake. */
@@ -120,8 +122,12 @@ export class RacingReadings {
     this.motion.sample(gyro, accel, t, still);
   }
 
-  /** Takes the steering angle as the game read it, in degrees, at `t`. */
+  /** Takes the steering angle as the game read it, in degrees, from the motion row at `t`: once a
+   * row, at the row's time, so a frame that read no new row adds nothing, and the angle holds for
+   * as long as the pad held it, however unevenly its rows reach the page. */
   steer(angle: number, t: Micros): void {
+    if (t === this.#steeredAt) return;
+    this.#steeredAt = t;
     this.steady.sample(angle, t);
   }
 }

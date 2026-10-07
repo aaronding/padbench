@@ -3606,15 +3606,20 @@ and no position, so nothing to score. It is opt-in, and watches only the pad it 
     angle** it reports, the accelerometer's smallest step across the pad as an angle of gravity,
     since gravity holds the angle; and **how steadily the angle holds** while a corner is held:
     each stretch of a second or more in which it stays within 3° of where the stretch began, at
-    least 5° from straight ahead, gives its standard deviation, and the median of them shows;
+    least 5° from straight ahead, gives its standard deviation, leaving out its first quarter of a
+    second and its last eighth, which may be the turn into the corner or the turn out of it, and
+    the median of them shows. The angle is taken as the game reads it, once for each motion row
+    it reads, at that row's time, so a page that draws slowly, or takes the motion in lumps, reads
+    a hold as a fast one does;
   - **steering by the stick:** the left stick's dead zone and how far it reaches, as the
     first-person shooter test reads its right stick;
   - **the throttle and the brake,** each by its label: its **range**, the lowest and highest it
     reads; its **levels**, how many readings its travel has, by its smallest step; its **press and
     release points**, as the first-person shooter test reads them; and how much it **wanders while
     held**: each stretch of a second or more in which it stays within 3% of its travel of where the
-    stretch began, between 5% and 95% of it, gives its standard deviation, and the median of them
-    shows.
+    stretch began, between 5% and 95% of it, gives its standard deviation, leaving out its first
+    quarter of a second and its last eighth, which may be the pull into the hold or the let-go out
+    of it, and the median of them shows.
 - **Pausing:** the game stops while the page is hidden, while the dialog is closed and from
   Options, and goes on from where it was.
 - **The source,** named in the dialog: through the Gamepad API the page reads once a frame, so a

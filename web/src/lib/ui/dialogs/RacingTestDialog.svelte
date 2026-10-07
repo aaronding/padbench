@@ -378,13 +378,13 @@
         if (actions.pressed('recentre')) recentre();
         controls.reset ||= actions.pressed('reset');
         // The pad's turn steers where its motion is read, once a step's worth; otherwise its left
-        // stick.
+        // stick. The readings take the turn at its motion row's time, not the frame's.
         const { settings } = test;
         if (controller.info.motion !== undefined && controller.orientation.up(up)) {
           const angle = game.wheel.angle(up);
           controls.steer = steerByTurn(angle, settings);
           turned = Math.max(-settings.lock, Math.min(settings.lock, angle));
-          test.readings!.steer(angle, ms * 1000);
+          test.readings!.steer(angle, controller.orientation.t!);
         } else {
           actions.stick(controller, 'left', stick);
           controls.steer = steerByStick(stick.x, settings.curve);
