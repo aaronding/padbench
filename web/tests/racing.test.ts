@@ -5,8 +5,9 @@ import { changed, colours, row, shot } from './images';
 // The racing test (docs/plan.md, The racing test), opened from Tests: its circuit drawn in 3D, a
 // DualSense in the app turned like a wheel to steer, its motion sent by a fake engine, and its
 // triggers' effects written back to it and put back as the game closes; and through the Gamepad
-// API, which passes on no motion, steered by the left stick, with Use WebHID at the top, which
-// moves the test to WebHID's reading of the pad, whose motion steers.
+// API, which passes on no motion, steered by the left stick, with Use WebHID in the card at the top,
+// which moves the test to WebHID's reading of the pad, whose motion steers. And the card every
+// game has at its top, which names the pad and its source, with Use WebHID there too.
 
 // The speed starts in km/h or mph by the browser's language, so the tests set it: Canadian
 // English, in km/h.
@@ -210,7 +211,10 @@ test('the racing test draws its circuit, steers by the pad turned like a wheel, 
   await expect(dialog.locator('[data-action="steer"]')).toHaveText('Steer Turn the controller');
   await expect(dialog.locator('[data-action="throttle"]')).toHaveText('Throttle R2');
   await expect(dialog.locator('[data-action="recentre"]')).toHaveText('Recentre R3');
-  await expect(dialog.locator('[data-stick-note]')).toHaveCount(0);
+  // The card at the top names the pad and its source, and offers nothing.
+  const note = dialog.locator('[data-source-note]');
+  await expect(note.locator('p')).toHaveText('Reading Sony DualSense through the PadBench engine.');
+  await expect(note.getByRole('button')).toHaveCount(0);
 
   // It draws the circuit under a sky, in many colours.
   await expect.poll(async () => colours(await shot(view)), { timeout: 15_000 }).toBeGreaterThan(60);
@@ -331,19 +335,19 @@ test('through the Gamepad API the racing test steers by the left stick, and says
   await page.getByRole('button', { name: 'Racing', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Racing test' });
   await expect(dialog.locator('[data-action="steer"]')).toHaveText('Steer Left stick');
-  // Where this browser has WebHID, which would read the pad's turn, the top offers it; where it
-  // has none, the top says where a pad's motion is read.
-  const note = dialog.locator('[data-stick-note]');
+  // The card at the top says that WebHID would read the pad's turn, and offers it: where this
+  // browser has WebHID, it chooses it on the pad; where it has none, it opens the dialog that says
+  // where WebHID runs.
+  const note = dialog.locator('[data-source-note]');
+  await expect(note.locator('p')).toHaveText(
+    "Reading Sony DualSense through the Gamepad API, which reads it once a frame, so a quick input can be missed. WebHID reads every input and the controller's motion, so you can steer by turning it."
+  );
+  const useWebHid = note.getByRole('button', { name: 'Use WebHID' });
+  await expect(useWebHid).toBeVisible();
   if (await page.evaluate(() => 'hid' in navigator)) {
-    await expect(note.locator('p')).toHaveText(
-      'The Gamepad API passes on no motion, so the left stick steers. Read through WebHID, the controller steers as you turn it, as a wheel does.'
-    );
-    await expect(note.getByRole('button', { name: 'Use WebHID' })).toBeVisible();
+    await expect(useWebHid).not.toHaveAttribute('aria-haspopup');
   } else {
-    await expect(note.locator('p')).toHaveText(
-      'The Gamepad API passes on no motion, so the left stick steers. Turning the controller steers where its motion sensors are read: through WebHID, in Chrome or Edge, or in the Windows app.'
-    );
-    await expect(note.getByRole('button')).toHaveCount(0);
+    await expect(useWebHid).toHaveAttribute('aria-haspopup', 'dialog');
   }
   const settings = dialog.locator('[data-racing-settings]');
   await expect(settings.getByRole('slider', { name: 'Full lock' })).toBeDisabled();
@@ -360,7 +364,6 @@ test('through the Gamepad API the racing test steers by the left stick, and says
   const reading = (name: string) => dialog.locator(`[data-reading="${name}"] .value`);
   await expect(reading('dead-zone')).toHaveText('none');
   await expect(reading('reach')).toHaveText('100%');
-  await expect(dialog).toContainText('a quick pull or let-go of a trigger can pass');
   // Each reading is its name and its value; what it means is in Help.
   await expect(dialog.locator('[data-reading="reach"] .about')).toHaveCount(0);
 });
@@ -545,20 +548,87 @@ test('through the Gamepad API, Use WebHID moves the racing test to WebHID, where
   await page.getByRole('button', { name: 'Tests', exact: true }).click();
   await page.getByRole('button', { name: 'Racing', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Racing test' });
-  const line = dialog.locator('[data-reading="gamepad"], [data-reading="webhid"]');
-  await expect(line).toHaveText(/ through the Gamepad API\.$/);
+  const note = dialog.locator('[data-source-note]');
+  const line = note.locator('[data-reading="gamepad"], [data-reading="webhid"]');
+  await expect(line).toHaveText(/ through the Gamepad API, /);
   await expect(dialog.locator('[data-action="steer"]')).toHaveText('Steer Left stick');
 
   // The picker approves the pad, which WebHID reads from its first report: the test follows it
-  // there, where its turn steers, and focus, which was on Use WebHID, moves to the line, which
-  // now names WebHID.
-  await dialog.getByRole('button', { name: 'Use WebHID' }).click();
-  await expect(line).toHaveText(/ through WebHID\.$/);
+  // there, where its turn steers, and focus, which was on Use WebHID, moves to the card's words,
+  // which now name WebHID alone.
+  await note.getByRole('button', { name: 'Use WebHID' }).click();
+  await expect(line).toHaveText('Reading Sony DualSense through WebHID.');
   await expect(dialog.locator('[data-action="steer"]')).toHaveText('Steer Turn the controller');
-  await expect(dialog.locator('[data-stick-note]')).toHaveCount(0);
+  await expect(note.getByRole('button')).toHaveCount(0);
   await expect(line).toBeFocused();
   await expect(dialog.locator('[data-racing-settings] [data-lock]')).toBeEnabled();
   // Lying flat, it steers straight ahead.
   await expect(dialog.locator('[data-hud] [data-steer]')).toHaveAttribute('data-steer', '0.00');
   await expect(dialog.locator('[data-hud] [data-wheel]')).toHaveAttribute('data-wheel', '0');
+});
+
+for (const [game, title] of [
+  ['Fighting game', 'Fighting-game test'],
+  ["Shoot 'em up", "Shoot 'em up test"]
+]) {
+  test(`through the Gamepad API, the ${title.toLowerCase()} offers WebHID at its top, and follows the pad there @games`, async ({
+    page
+  }) => {
+    await fakeWebHid(page);
+    await page.goto('/');
+    await expect(page.locator('footer.status')).toHaveAttribute('data-webhid', 'live');
+    await page.evaluate(() =>
+      (window as unknown as { gamepad: { connect(): void } }).gamepad.connect()
+    );
+    await expect(page.locator('.live-pad')).toBeVisible();
+    await page.getByRole('button', { name: 'Tests', exact: true }).click();
+    await page.getByRole('button', { name: game, exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: title });
+    const note = dialog.locator('[data-source-note]');
+    const line = note.locator('[data-reading="gamepad"], [data-reading="webhid"]');
+    await expect(line).toHaveText(
+      'Reading Sony DualSense through the Gamepad API, which reads it once a frame, so a quick input can be missed. WebHID reads every input.'
+    );
+
+    // The picker approves the pad: the game follows it to WebHID's reading, Use WebHID goes, and
+    // focus, which was on it, moves to the card's words, which now name WebHID alone.
+    await note.getByRole('button', { name: 'Use WebHID' }).click();
+    await expect(line).toHaveText('Reading Sony DualSense through WebHID.');
+    await expect(note.getByRole('button')).toHaveCount(0);
+    await expect(line).toBeFocused();
+  });
+}
+
+test('where the browser has no WebHID, Use WebHID in a game says where it runs, and goes back to the game @games', async ({
+  page
+}) => {
+  await fakeWebHid(page);
+  await page.addInitScript(() => {
+    delete (Navigator.prototype as { hid?: unknown }).hid;
+  });
+  await page.goto('/');
+  await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
+  await page.evaluate(() =>
+    (window as unknown as { gamepad: { connect(): void } }).gamepad.connect()
+  );
+  await expect(page.locator('.live-pad')).toBeVisible();
+  await page.getByRole('button', { name: 'Tests', exact: true }).click();
+  await page.getByRole('button', { name: 'First-person shooter', exact: true }).click();
+  const game = page.getByRole('dialog', { name: 'First-person shooter test' });
+  const note = game.locator('[data-source-note]');
+  await expect(note.locator('p')).toHaveText(
+    'Reading Sony DualSense through the Gamepad API, which reads it once a frame, so a quick input can be missed. WebHID reads every input.'
+  );
+
+  // As the pad's WebHID segment does here, Use WebHID opens the dialog that says where WebHID
+  // runs, and closing it goes back to the game, still through the Gamepad API.
+  const useWebHid = note.getByRole('button', { name: 'Use WebHID' });
+  await expect(useWebHid).toHaveAttribute('aria-haspopup', 'dialog');
+  await useWebHid.click();
+  const webhid = page.getByRole('dialog', { name: 'WebHID' });
+  await expect(webhid).toContainText('Open PadBench in Chrome or Edge on a computer');
+  await webhid.getByRole('button', { name: 'Close' }).click();
+  await expect(webhid).toBeHidden();
+  await expect(game).toBeVisible();
+  await expect(note.locator('[data-reading="gamepad"]')).toBeVisible();
 });

@@ -7,15 +7,17 @@
   flashes; where the system asks for less motion, the enemies come slower and less often. On the
   keyboard read as a controller in a browser, the test area is here, since keys are read only
   inside it. It watches the pad only while open.
+  At its top, beside what it is, a card names the pad and the source reading it, and through the
+  Gamepad API, what that source can miss, with Use WebHID where WebHID would read the pad; the
+  test follows the pad there, starting over, as the stage does.
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
-  import type { DeviceId, DeviceInfo, SourceKind } from '$lib/input/contract';
+  import type { DeviceId, DeviceInfo } from '$lib/input/contract';
   import { getControllers } from '$lib/input/controllers.svelte';
   import { hasDpad, hasLeftStick, hasRightStick } from '$lib/input/dodge-test.svelte';
   import { NumberPace, percentFormat } from '$lib/model/axes';
   import { DIAGONALS, DodgeGame, DodgeReadings, type Steering } from '$lib/model/dodge';
-  import { modelName } from '$lib/model/models';
   import { ANGLE_SECTORS } from '$lib/model/stick-readings';
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale } from '$lib/paraglide/runtime';
@@ -24,30 +26,32 @@
   import { eachFrame, reducedMotion } from '../games/frames';
   import Reading from '../games/Reading.svelte';
   import GameLayout from '../games/GameLayout.svelte';
+  import GameTop from '../games/GameTop.svelte';
+  import { chosenReading, sourceNote } from '../games/source-note';
   import KeyboardArea from '../KeyboardArea.svelte';
   import { arrow } from '../motion-names';
-  import { nameOf } from '../names';
+  import type { WebHidOffer } from '../pad-source';
   import { getScreen } from '../screen/screen-state.svelte';
   import Dialog from './Dialog.svelte';
 
   let {
     open,
     onclose,
-    device
-  }: { open: boolean; onclose: () => void; device: DeviceId | undefined } = $props();
+    device,
+    toWebHid
+  }: {
+    open: boolean;
+    onclose: () => void;
+    device: DeviceId | undefined;
+    /** Where WebHID would read a pad the Gamepad API reads, and Use WebHID: the screen's. */
+    toWebHid: WebHidOffer;
+  } = $props();
 
   const controllers = getControllers();
   const screen = getScreen();
   const test = controllers.dodgeTest;
   test.use(DodgeReadings, DodgeGame);
   const percent = percentFormat(getLocale());
-
-  const SOURCE_NAMES: Record<SourceKind, () => string> = {
-    gamepad: m.source_name_gamepad,
-    webhid: m.source_name_webhid,
-    keyboard: m.source_name_keyboard,
-    engine: m.source_name_engine
-  };
 
   /** Whether the keyboard is read in the dialog's test area: in a browser, and not where it plays
    * from a recording, from which nothing is read. */
@@ -60,22 +64,22 @@
     right: m.dodge_steering_right
   };
 
-  /** The pad the test was opened for, while it is connected. */
-  const pad = $derived(controllers.devices.find((c) => c.info.id === device));
-  /** Its name, as the stage's heading gives it: its model's once one is recognised. */
-  const padName = $derived.by(() => {
-    if (!pad) return '';
-    const known = screen.recognise(pad.info);
-    return known.model ? modelName(known.model) : nameOf(pad, controllers);
-  });
+  /** The pad the test was opened for, while it is connected, through the source the screen reads
+   * it by. */
+  const pad = $derived(chosenReading(controllers, screen, device));
+  /** The reading the test watches. */
+  const watched = $derived(pad?.info.id);
+  /** What the card at the top says of the pad and the source reading it. */
+  const note = $derived(pad && sourceNote(pad, { controllers, screen }, toWebHid));
   const dpad = $derived(pad !== undefined && hasDpad(pad.info));
   const left = $derived(pad !== undefined && hasLeftStick(pad.info));
   const right = $derived(pad !== undefined && hasRightStick(pad.info));
 
   // The test watches the pad only while the dialog is open.
   $effect(() => {
-    if (!open || device === undefined) return;
-    untrack(() => test.start(device));
+    if (!open || watched === undefined) return;
+    const reading = watched;
+    untrack(() => test.start(reading));
     return () => untrack(() => test.stop());
   });
 
@@ -149,13 +153,8 @@
 </script>
 
 <Dialog {open} {onclose} name="dodge-test" title={m.dodge_title()} wider>
-  <p class="lead">{m.dodge_lead()}</p>
+  <GameTop lead={m.dodge_lead()} {note} onchoose={() => pad && toWebHid.choose(pad.info)} />
   {#if pad}
-    <p class="note" data-reading={pad.info.source}>
-      {readsKeys(pad.info)
-        ? m.dodge_reading_keyboard()
-        : m.dodge_reading({ name: padName, source: SOURCE_NAMES[pad.info.source]() })}
-    </p>
     {#if readsKeys(pad.info)}
       <KeyboardArea />
     {/if}
@@ -206,9 +205,6 @@
         {/if}
       {/snippet}
     </GameLayout>
-    {#if pad.info.source === 'gamepad'}
-      <p class="note">{m.dodge_gamepad_note()}</p>
-    {/if}
   {:else}
     <p class="note gone">{m.dodge_gone()}</p>
   {/if}

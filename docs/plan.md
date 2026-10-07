@@ -3207,13 +3207,14 @@ until its dialog is open, and it watches only the pad it was opened for.
 - **The view is still, as every 2D test's is** (see The shoot 'em up test): one stage the width of
   the view, walled at both ends, with no camera to follow the fighters, no zoom and no shake. The
   dialog is laid out as Street Fighter 6's training mode is, and as wide as the first-person
-  shooter test's: the dummy's settings on one line at its top, then the controls, then the view at
-  16:9, as large as lets the dialog show everything without scrolling, with the commands beside it
-  in a list as tall as the view that scrolls by itself, or under it on a narrow screen. Over the
-  view, the dummy's health, the name of each special as it comes out, with its command, and down
-  its left side the input history. A Fullscreen button puts the controls, the view with its
-  history, and the commands on the whole screen until Escape. The dialog says what the test is in
-  one line; how the commands are read, the buttons and the dummy are explained in Help.
+  shooter test's: at its top, what the test is in one line, with the card every game has there
+  beside it (see The first-person shooter test); then the dummy's settings on one line, then the
+  controls, then the view at 16:9, as large as lets the dialog show everything without scrolling,
+  with the commands beside it in a list as tall as the view that scrolls by itself, or under it on
+  a narrow screen. Over the view, the dummy's health, the name of each special as it comes out,
+  with its command, and down its left side the input history. A Fullscreen button puts the
+  controls, the view with its history, and the commands on the whole screen until Escape. How the
+  commands are read, the buttons and the dummy are explained in Help.
 - **Drawn in detailed 2D,** on a canvas, all in code, with no image files. The fighter is padbench's
   own: a martial artist with a modern look, in a navy baseball cap worn backwards, a sleeveless
   jacket in padbench's teal hanging loose and unbelted over a dark undershirt, wrapped hands, cuffed
@@ -3344,9 +3345,9 @@ until its dialog is open, and it watches only the pad it was opened for.
   back in the middle.
 - **Pausing:** the game stops while the page is hidden, while the dialog is closed and from
   Options, and goes on from where it was.
-- **The source,** named in the dialog: through the Gamepad API a quick motion can fall between two
-  readings, so the test can miss one there, never invent one, and the dialog says so; WebHID and
-  the app read every report.
+- **The source,** named in the card every game has at its top (see The first-person shooter
+  test): through the Gamepad API a quick motion can fall between two readings, so the test can miss
+  one there, never invent one; WebHID and the app read every report.
 - **On a phone** the dialog is one column: the dummy's settings and the controls, the view with
   its history, then the commands by notation, name and Performed.
 - **Its parts:** the game in plain TypeScript in `model/fight/`, the moves and their frame data, the
@@ -3427,8 +3428,9 @@ it was opened for.
   - the **dead zone** of each stick, the smallest push it reports past centre, under which the
     plane does not move at all; one within two of the stick's smallest steps between readings is
     none, since the stick then reports as fine a push as it reads at all.
-- **The source,** named in the dialog: through the Gamepad API the page reads once a frame, so a
-  quick roll across a diagonal can fall between two readings; WebHID and the app read every report.
+- **The source,** named in the card every game has at its top (see The first-person shooter
+  test): through the Gamepad API a quick roll across a diagonal can fall between two readings;
+  WebHID and the app read every report.
 
 ### The first-person shooter test
 
@@ -3506,9 +3508,9 @@ opened for.
   `model/orientation.ts` adds them up from the gyroscope and gravity, its drift taken out.
 - **Pausing:** the game stops while the page is hidden, while the dialog is closed and from
   Options, and goes on from where it was.
-- **The source,** named in the dialog: through the Gamepad API the page reads once a frame, so a
-  quick pull or let-go of a trigger can pass where it first or last reads between two readings,
-  and only a slow one shows it; WebHID and the app read every report.
+- **The source,** named in the card every game has at its top (see below): through the Gamepad
+  API a quick pull or let-go of a trigger can pass where it first or last reads between two
+  readings, and only a slow one shows it; WebHID and the app read every report.
 - **On the games' groundwork,** which the racing test builds on too (see The racing test). In
   `ui/games/`, what every game drawn on a canvas shares, the fighting-game test's 2D one among them
   (see The fighting-game test): its view, the canvas resized with it, at most two device pixels to
@@ -3523,6 +3525,24 @@ opened for.
   keeps of every pad, once a step; only its readings take every row, while it watches the pad,
   with nothing allocated, as the shoot 'em up's do, and a pad no game watches costs nothing more.
   Where the browser cannot draw in WebGL, the dialog says so, and the readings still read.
+- **What every game says of its source,** in one card at its top, at the end of the line that
+  says what the game is, or under it where the dialog is too narrow for both, so it takes no rows
+  of its own: the pad, named as the stage's heading names it, and the source reading it, in a
+  sentence or two, the same in every game. Through the Gamepad API, which the page reads once a
+  frame, it says that a quick input can be missed, and that WebHID reads every input. Where WebHID
+  would read the pad, the card stands out, tinted with the accent as the stage's tiles that WebHID
+  would measure are, never as a warning, with Use WebHID, a standing accent button, which does what
+  the pad's WebHID segment does (see Pad tools): where this browser has WebHID and it would read
+  the pad, it chooses WebHID there, the game follows the pad to that reading, as the stage does,
+  starting over there, and focus that was on the button moves to the card's words, which now name
+  WebHID alone; where the browser has none, as Safari, Firefox and phones have none, for a pad
+  padbench decodes that the segment offers WebHID on, it opens the dialog that says where WebHID
+  runs, and closing that goes back to the game. Otherwise, as for a pad only the generic decoder
+  would read, which no game can play, the card is plain and says that the Windows app reads every
+  input. Through any other source, or played from a recording, it is plain and names the source
+  alone. The racing test's card says too why the stick steers where it does (see The racing
+  test). Each reading beside a view is only its name and its value; what each means is in Help's
+  article on the games (see Help center).
 
 ### The racing test
 
@@ -3555,14 +3575,14 @@ and no position, so nothing to score. It is opt-in, and watches only the pad it 
   flat, tilted towards the player or upright, and right round, past a quarter turn too; turned
   anticlockwise, as a wheel turned left, it steers left. Through the Gamepad API, which passes on no
   motion, and for a pad without motion sensors, such as an Xbox pad, the left stick steers instead,
-  its push across the steering, and the dialog says why at its top. Where turning the pad could
-  steer, that stands out, tinted with the accent as the tiles' links to WebHID are (see The
-  screen): through the Gamepad API where this browser's WebHID would read the pad, with Use WebHID,
-  a standing accent button, which chooses WebHID on the pad as its tools do (see Pad tools), and
-  the test follows the pad to that reading, which its turn steers, starting over there; where the
-  browser has no WebHID, saying that WebHID, in Chrome or Edge, or the Windows app reads a pad's
-  motion; and for a Bluetooth Sony pad in its reduced report, that its motion comes once it is
-  switched to its full report, from its Controller tab.
+  its push across the steering, and the card every game has at its top says why, after naming the
+  source (see The first-person shooter test). Through the Gamepad API, where WebHID would read the
+  pad, here or in Chrome or Edge, it says that WebHID reads every input and the pad's motion, so
+  the pad can steer as it is turned, with Use WebHID, and the test follows the pad to that reading,
+  which its turn steers, starting over there; on a pad with no motion sensors, that it has none;
+  where the sensors are not read, that they are not; and for a Bluetooth Sony pad in its reduced
+  report, standing out, that its motion comes once it is switched to its full report, from its
+  Controller tab.
 - **Settings,** with the readings, remembered in this browser once changed (see Privacy): full lock,
   how far the pad turns for the most the front wheels turn, from 30° to 180° in steps of 10°, 90°
   the default; the response curve, as the first-person shooter test's look settings have it, Linear,
@@ -3644,9 +3664,10 @@ and no position, so nothing to score. It is opt-in, and watches only the pad it 
     of it, and the median of them shows.
 - **Pausing:** the game stops while the page is hidden, while the dialog is closed and from
   Options, and goes on from where it was.
-- **The source,** named in the dialog: through the Gamepad API the page reads once a frame, so a
-  quick pull or let-go of a trigger can pass where it first or last reads between two readings, and
-  only a slow one shows it; WebHID and the app read every report.
+- **The source,** named in the card every game has at its top, which says too why the stick
+  steers where it does (see The first-person shooter test): through the Gamepad API a quick pull or
+  let-go of a trigger can pass where it first or last reads between two readings, and only a slow
+  one shows it; WebHID and the app read every report.
 - **Its parts:** the game in plain TypeScript in `model/racing/`, the circuit, the car, the
   steering, the game and the readings each a file of its own, with unit tests; the triggers'
   readings it shares with the first-person shooter test in `model/trigger-readings.ts`, beside the

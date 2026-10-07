@@ -6,14 +6,16 @@
   report as it is played, and the look settings. No score: nothing counts bots downed or says
   which wave it is. The view can fill the screen, with its readings. It watches the pad only while
   open, and the game stops while the page is hidden and from the pad's Options.
+  At its top, beside what it is, a card names the pad and the source reading it, and through the
+  Gamepad API, what that source can miss, with Use WebHID where WebHID would read the pad; the
+  test follows the pad there, starting over, as the stage does.
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
-  import type { DeviceId, SourceKind } from '$lib/input/contract';
+  import type { DeviceId } from '$lib/input/contract';
   import { getControllers } from '$lib/input/controllers.svelte';
   import { ShooterTest } from '$lib/input/shooter-test.svelte';
   import { NumberPace, percentFormat } from '$lib/model/axes';
-  import { modelName } from '$lib/model/models';
   import { noControls, ShooterGame, type Phase } from '$lib/model/shooter/game';
   import { ShooterReadings } from '$lib/model/shooter/readings';
   import type { TriggerPoints } from '$lib/model/trigger-readings';
@@ -22,6 +24,7 @@
   import { getLocale } from '$lib/paraglide/runtime';
   import ControlLabel from '../ControlLabel.svelte';
   import { PadActions, PadTurn } from '../games/actions';
+  import GameTop from '../games/GameTop.svelte';
   import GameView from '../games/GameView.svelte';
   import { runLoop } from '../games/loop';
   import { View } from '../games/3d/view';
@@ -30,15 +33,24 @@
   import Hud from '../games/shooter/Hud.svelte';
   import LookSettings from '../games/shooter/LookSettings.svelte';
   import { fovAt, HIP_FOV, ShooterScene, type Pose } from '../games/shooter/scene';
-  import { controlLabel, nameOf } from '../names';
+  import { chosenReading, sourceNote } from '../games/source-note';
+  import { controlLabel } from '../names';
+  import type { WebHidOffer } from '../pad-source';
   import { getScreen } from '../screen/screen-state.svelte';
   import Dialog from './Dialog.svelte';
 
   let {
     open,
     onclose,
-    device
-  }: { open: boolean; onclose: () => void; device: DeviceId | undefined } = $props();
+    device,
+    toWebHid
+  }: {
+    open: boolean;
+    onclose: () => void;
+    device: DeviceId | undefined;
+    /** Where WebHID would read a pad the Gamepad API reads, and Use WebHID: the screen's. */
+    toWebHid: WebHidOffer;
+  } = $props();
 
   const controllers = getControllers();
   const screen = getScreen();
@@ -51,13 +63,6 @@
     style: 'percent',
     maximumSignificantDigits: 2
   });
-
-  const SOURCE_NAMES: Record<SourceKind, () => string> = {
-    gamepad: m.source_name_gamepad,
-    webhid: m.source_name_webhid,
-    keyboard: m.source_name_keyboard,
-    engine: m.source_name_engine
-  };
 
   /** The controls console shooters use, each action's first the pad has: a pad without
    * triggers fires and aims with its shoulders. */
@@ -83,14 +88,13 @@
 
   const RADIANS = Math.PI / 180;
 
-  /** The pad the test was opened for, while it is connected. */
-  const pad = $derived(controllers.devices.find((c) => c.info.id === device));
-  /** Its name, as the stage's heading gives it: its model's once one is recognised. */
-  const padName = $derived.by(() => {
-    if (!pad) return '';
-    const known = screen.recognise(pad.info);
-    return known.model ? modelName(known.model) : nameOf(pad, controllers);
-  });
+  /** The pad the test was opened for, while it is connected, through the source the screen reads
+   * it by. */
+  const pad = $derived(chosenReading(controllers, screen, device));
+  /** The reading the test watches. */
+  const watched = $derived(pad?.info.id);
+  /** What the card at the top says of the pad and the source reading it. */
+  const note = $derived(pad && sourceNote(pad, { controllers, screen }, toWebHid));
   /** How the pad's controls are labelled, for the legend and the readings. */
   const labelling = $derived.by(() => {
     if (!pad) return undefined;
@@ -118,8 +122,9 @@
 
   // The test watches the pad only while the dialog is open.
   $effect(() => {
-    if (!open || device === undefined) return;
-    untrack(() => test.start(device));
+    if (!open || watched === undefined) return;
+    const reading = watched;
+    untrack(() => test.start(reading));
     return () => untrack(() => test.stop());
   });
 
@@ -321,11 +326,8 @@
 </script>
 
 <Dialog {open} {onclose} name="shooter-test" title={m.shooter_title()} widest>
-  <p class="lead">{m.shooter_lead()}</p>
+  <GameTop lead={m.shooter_lead()} {note} onchoose={() => pad && toWebHid.choose(pad.info)} />
   {#if pad && labelling}
-    <p class="note" data-reading={pad.info.source}>
-      {m.shooter_reading({ name: padName, source: SOURCE_NAMES[pad.info.source]() })}
-    </p>
     <div class="game" bind:this={area} data-game>
       <div class="play">
         <ul class="legend" data-legend>
@@ -384,9 +386,6 @@
         />
       </div>
     </div>
-    {#if pad.info.source === 'gamepad'}
-      <p class="note">{m.shooter_gamepad_note()}</p>
-    {/if}
   {:else}
     <p class="note gone">{m.shooter_gone()}</p>
   {/if}

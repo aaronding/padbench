@@ -6,9 +6,9 @@
   they are in opens as they arrive. Each game is a chunk of its own, loaded as its dialog first
   opens, which opens once it is in, and kept from then on, so it closes as it opened. A game
   writes to its pad through the screen's writes, and offers WebHID on it through the screen's
-  sources, each handed to it here rather than imported, so its chunk shares nothing more with the
-  page's own than it must, which keeps the page's first paint as it was (docs/plan.md,
-  Performance).
+  sources, or where the browser has none, through the dialog that says where it runs, each handed
+  to it here rather than imported, so its chunk shares nothing more with the page's own than it
+  must, which keeps the page's first paint as it was (docs/plan.md, Performance).
 -->
 <script lang="ts">
   import type { Component } from 'svelte';
@@ -22,18 +22,17 @@
   import { getPadWrites, type PadWrites } from '../pad-writes.svelte';
   import { getScreen } from '../screen/screen-state.svelte';
   import AboutDialog from './AboutDialog.svelte';
-  import { ROUTED, closeDialog, openDialogOf, type ShallowDialog } from './dialogs';
+  import { ROUTED, closeDialog, openDialog, openDialogOf, type ShallowDialog } from './dialogs';
   import PrivacyDialog from './PrivacyDialog.svelte';
 
   const open = $derived(openDialogOf(page));
   const close = () => closeDialog(page);
   const parts = $derived(laterParts());
   const writes = getPadWrites();
-  const toWebHid = webHidOffer({
-    webhid: getWebHid(),
-    screen: getScreen(),
-    controllers: getControllers()
-  });
+  const toWebHid = webHidOffer(
+    { webhid: getWebHid(), screen: getScreen(), controllers: getControllers() },
+    () => openDialog('webhid')
+  );
 
   type GameProps = {
     open: boolean;
