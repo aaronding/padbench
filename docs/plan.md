@@ -1603,14 +1603,15 @@ DualSense read through WebHID sit side by side.
     second either way, links neither. It takes the same control, not just any input at once, so a
     stick resting at the edge of its travel on the other pad cannot spoil it. The link is decided
     once that quarter second and a poll have passed, so a press through two pads at once links
-    neither, whichever the browser reads first. What the listing held links nothing: a Gamepad API
-    pad whose only press of the control in the window is the one its listing delivered, and that has
-    not changed since, leaves the press linking neither, since it may be the PS button the Bluetooth
-    device Windows keeps was listed holding; the press that listed a pad links it once the pad has
-    let it go. A press records its link even where the ids already link the two, and the link lasts
-    while both readings stay connected: no later press moves it, whatever other pads of the model
-    come. A wrong one is undone by "Forget in WebHID", which drops the WebHID reading and so its
-    link.
+    neither, whichever the browser reads first. What the listing held links nothing until the pad
+    changes: a Gamepad API pad whose only press of the control in the window is the one its listing
+    delivered, and that has not changed since, leaves the press undecided, since it may be the PS
+    button the Bluetooth device Windows keeps was listed holding, which never changes. The press is
+    decided again as the pad first changes, so the press that listed a pad links it once the pad
+    has let it go, however long it was held. A press records its link even where the ids already
+    link the two, and the link lasts while both readings stay connected: no later press moves it,
+    whatever other pads of the model come. A wrong one is undone by "Forget in WebHID", which drops
+    the WebHID reading and so its link.
   - **What Chrome lists:** no pad until a button on one is pressed on the page, and then every
     connected pad at once, the Bluetooth device Windows keeps for a pad among them (see Known
     limits). So a WebHID device approved on an earlier visit, which WebHID opens as the page loads,

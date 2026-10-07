@@ -173,6 +173,10 @@ export class Controller {
   /** Whether the pad has changed since its source listed it: a button change or an axis row
    * after what the listing held (see Controllers.heldBack). */
   changed = $state(false);
+  /** The presses whose link waits for the pad to change, since all it pressed near them is what
+   * its listing held (see Controllers.#decideLink): each by the reading it came through, with
+   * its control and its time, decided again as the pad first changes. Not reactive. */
+  readonly undecided: { by: Controller; control: string; t: Micros }[] = [];
   /** The latest report rate, once a second from a source that counts it. */
   rate: RateMeasurement | undefined = $state.raw();
   /** The highest rate the pad kept for two readings in a row since it connected, in Hz (see
@@ -843,10 +847,13 @@ export class Controllers implements InputSink {
    * still links.
    *
    * What the listing delivered, on a Gamepad API reading that has not changed since, is no press
-   * of its own: it may be the PS button the Bluetooth device Windows keeps was listed holding, so
-   * the press links nothing. A press records its link even where the ids link the two already,
-   * and the link lasts while both stay connected: a later press never moves it, whatever other
-   * pads of the model come, so a press one reading missed cannot take it to another pad. */
+   * of its own yet: it may be the PS button the Bluetooth device Windows keeps was listed holding,
+   * which never changes. So the press waits on that reading, and is decided again as it first
+   * changes (see input): the press that listed a pad links it once the pad has let it go, however
+   * long it was held, and the device Windows keeps links nothing. A press records its link even
+   * where the ids link the two already, and the link lasts while both stay connected: a later
+   * press never moves it, whatever other pads of the model come, so a press one reading missed
+   * cannot take it to another pad. */
   #decideLink(controller: Controller, control: string, t: Micros): void {
     if (this.#byId.get(controller.info.id) !== controller) return;
     const same = this.#sameIds(controller);
@@ -869,8 +876,11 @@ export class Controllers implements InputSink {
     const hid = same.hid.filter((c) => pressesNear(c).length > 0);
     if (polled.length !== 1 || hid.length !== 1) return;
     const [a, b] = [polled[0], hid[0]];
-    if (!a.changed && pressesNear(a).every((at) => at <= a.listedAt + 1)) return;
     if (this.links[a.info.id] !== undefined || this.links[b.info.id] !== undefined) return;
+    if (!a.changed && pressesNear(a).every((at) => at <= a.listedAt + 1)) {
+      a.undecided.push({ by: controller, control, t });
+      return;
+    }
     this.links[a.info.id] = b.info.id;
     this.links[b.info.id] = a.info.id;
   }
@@ -1030,6 +1040,10 @@ export class Controllers implements InputSink {
     // listing held a microsecond later, as changes, so only what comes after that is a change.
     if (!controller.changed && changesAfter(batch, controller.listedAt + 1)) {
       controller.changed = true;
+      // The presses its listing left undecided, whose windows have passed, are decided now.
+      for (const { by, control, t } of controller.undecided.splice(0)) {
+        this.#decideLink(by, control, t);
+      }
     }
     controller.takeRows(batch.axes);
     // A press is input too, the latest of it or the rows'.
