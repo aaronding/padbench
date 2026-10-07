@@ -1868,7 +1868,10 @@ test('the Motion tile tilts with a DualSense read by the engine, and says why it
   const tile = page.locator('[data-tile="motion"]');
   await expect(tile).toContainText('Pitch');
   // Laid flat, gravity straight down its y, from where the capture held it: gravity pulls the
-  // tilt back true within a second or two of lying still. Its gyroscope drifts a little.
+  // tilt back true within a second or two of lying still. Its gyroscope drifts a little, and the
+  // drift measured settles on what it reads only slowly, from wherever the recent readings stood
+  // as the pad began to lie still, which turns on how long the page took to get this far: ten
+  // seconds bring it to the hundredth the Motion tab shows, however long that was.
   await page.evaluate(() =>
     (window as unknown as Fakes).fakeEngine.extras(
       [-1, 0, 0, -1, 0, 0],
@@ -1878,7 +1881,7 @@ test('the Motion tile tilts with a DualSense read by the engine, and says why it
     )
   );
   await page.evaluate(() =>
-    (window as unknown as Fakes).fakeEngine.lie([8, -16, 4, 0, 8192, 0, 12_001], 3)
+    (window as unknown as Fakes).fakeEngine.lie([8, -16, 4, 0, 8192, 0, 12_001], 10)
   );
   await expect(tile).toContainText(/Pitch\s*0\.0°\s*Roll\s*0\.0°/);
   const inked = (selector: string) =>
