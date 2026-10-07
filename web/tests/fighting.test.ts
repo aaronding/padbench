@@ -122,9 +122,7 @@ function tap(index: number): [number, boolean][][] {
 
 async function open(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Tests', exact: true }).click();
-  await page
-    .getByRole('button', { name: 'Fighting game: special moves on a training dummy' })
-    .click();
+  await page.getByRole('button', { name: 'Fighting game', exact: true }).click();
 }
 
 test('the fighting-game test marks each command performed, beside the input history @games', async ({

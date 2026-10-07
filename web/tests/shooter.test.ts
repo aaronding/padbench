@@ -87,7 +87,7 @@ test('the first-person shooter test draws its arena, turns with the right stick,
   await expect(page.locator('.live-pad')).toBeVisible();
 
   await page.getByRole('button', { name: 'Tests', exact: true }).click();
-  await page.getByRole('button', { name: 'First-person shooter: bots in an arena' }).click();
+  await page.getByRole('button', { name: 'First-person shooter', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'First-person shooter test' });
   await expect(dialog).toBeVisible();
   const view = dialog.locator('[data-view]');
@@ -181,7 +181,7 @@ test('where WebGL cannot draw, the first-person shooter test says so, and still 
   await page.evaluate(() => (window as unknown as Fakes).fakePad.connect());
   await expect(page.locator('.live-pad')).toBeVisible();
   await page.getByRole('button', { name: 'Tests', exact: true }).click();
-  await page.getByRole('button', { name: 'First-person shooter: bots in an arena' }).click();
+  await page.getByRole('button', { name: 'First-person shooter', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'First-person shooter test' });
   await expect(dialog.locator('[data-unable]')).toHaveText(
     'This browser cannot draw in 3D here, so the game cannot show. The readings still read the controller.'
@@ -213,7 +213,7 @@ test('the first-person shooter test keeps its look settings in this browser once
   await expect(page.locator('.live-pad')).toBeVisible();
   const open = async () => {
     await page.getByRole('button', { name: 'Tests', exact: true }).click();
-    await page.getByRole('button', { name: 'First-person shooter: bots in an arena' }).click();
+    await page.getByRole('button', { name: 'First-person shooter', exact: true }).click();
   };
   await open();
   const dialog = page.getByRole('dialog', { name: 'First-person shooter test' });

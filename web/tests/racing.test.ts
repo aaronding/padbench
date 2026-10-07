@@ -195,7 +195,7 @@ test('the racing test draws its circuit, steers by the pad turned like a wheel, 
   await expect(page.getByRole('heading', { name: 'DualSense Wireless Controller' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Tests', exact: true }).click();
-  await page.getByRole('button', { name: 'Racing: a circuit of real corners' }).click();
+  await page.getByRole('button', { name: 'Racing', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Racing test' });
   await expect(dialog).toBeVisible();
   const view = dialog.locator('[data-view]');
@@ -328,7 +328,7 @@ test('through the Gamepad API the racing test steers by the left stick, and says
   await page.evaluate(() => (window as unknown as { gamepad: Gamepad }).gamepad.connect());
   await expect(page.locator('.live-pad')).toBeVisible();
   await page.getByRole('button', { name: 'Tests', exact: true }).click();
-  await page.getByRole('button', { name: 'Racing: a circuit of real corners' }).click();
+  await page.getByRole('button', { name: 'Racing', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Racing test' });
   await expect(dialog.locator('[data-action="steer"]')).toHaveText('Steer Left stick');
   // Where this browser has WebHID, which would read the pad's turn, the top offers it; where it
@@ -369,7 +369,7 @@ test('the racing test keeps its settings in this browser once changed @games', a
   await expect(page.getByRole('heading', { name: 'DualSense Wireless Controller' })).toBeVisible();
   const open = async () => {
     await page.getByRole('button', { name: 'Tests', exact: true }).click();
-    await page.getByRole('button', { name: 'Racing: a circuit of real corners' }).click();
+    await page.getByRole('button', { name: 'Racing', exact: true }).click();
   };
   await open();
   const dialog = page.getByRole('dialog', { name: 'Racing test' });
@@ -422,7 +422,7 @@ test.describe('in a browser speaking US English', () => {
       page.getByRole('heading', { name: 'DualSense Wireless Controller' })
     ).toBeVisible();
     await page.getByRole('button', { name: 'Tests', exact: true }).click();
-    await page.getByRole('button', { name: 'Racing: a circuit of real corners' }).click();
+    await page.getByRole('button', { name: 'Racing', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Racing test' });
     const settings = dialog.locator('[data-racing-settings]');
     const unit = dialog.locator('[data-hud] [data-speed] .unit');
@@ -541,7 +541,7 @@ test('through the Gamepad API, Use WebHID moves the racing test to WebHID, where
   );
   await expect(page.locator('.live-pad')).toBeVisible();
   await page.getByRole('button', { name: 'Tests', exact: true }).click();
-  await page.getByRole('button', { name: 'Racing: a circuit of real corners' }).click();
+  await page.getByRole('button', { name: 'Racing', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Racing test' });
   const line = dialog.locator('[data-reading="gamepad"], [data-reading="webhid"]');
   await expect(line).toHaveText(/ through the Gamepad API\.$/);
