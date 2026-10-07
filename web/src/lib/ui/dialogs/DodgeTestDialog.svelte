@@ -67,11 +67,25 @@
     right: m.dodge_steering_right
   };
 
-  /** The player's plane, nose up, and an enemy's, smaller and nose down, about their middles. */
+  /** The player's plane, nose up, and an enemy's, smaller and nose down, about their middles;
+   * each one's right half, which the sun in the north-west leaves in shade; the player's wings and
+   * tailplanes, and each one's canopy. */
   const PLANE =
     'M0 -7 L1.4 -3 L1.6 -1 L6.5 2 L6.5 3.4 L1.6 2.2 L1.2 4.6 L3.4 6 L3.4 7 L0 6.2 L-3.4 7 L-3.4 6 L-1.2 4.6 L-1.6 2.2 L-6.5 3.4 L-6.5 2 L-1.6 -1 L-1.4 -3 Z';
+  const PLANE_SHADE =
+    'M0 -7 L1.4 -3 L1.6 -1 L6.5 2 L6.5 3.4 L1.6 2.2 L1.2 4.6 L3.4 6 L3.4 7 L0 6.2 Z';
+  const WINGS =
+    'M1.6 -1 L6.5 2 L6.5 3.4 L1.6 2.2 Z M-1.6 -1 L-6.5 2 L-6.5 3.4 L-1.6 2.2 Z M1.2 4.6 L3.4 6 L3.4 7 L0.9 6.4 Z M-1.2 4.6 L-3.4 6 L-3.4 7 L-0.9 6.4 Z';
+  const CANOPY = 'M0 -5.6 C0.75 -4.8 0.8 -3.3 0 -2.4 C-0.8 -3.3 -0.75 -4.8 0 -5.6 Z';
   const ENEMY =
     'M0 4.5 L1 1.5 L4 -0.5 L4 -1.6 L1 -0.8 L0.7 -3 L2 -4 L-2 -4 L-0.7 -3 L-1 -0.8 L-4 -1.6 L-4 -0.5 L-1 1.5 Z';
+  const ENEMY_SHADE = 'M0 4.5 L1 1.5 L4 -0.5 L4 -1.6 L1 -0.8 L0.7 -3 L2 -4 L0 -4 Z';
+  const ENEMY_CANOPY = 'M0 3.1 C0.5 2.5 0.5 1.4 0 0.9 C-0.5 1.4 -0.5 2.5 0 3.1 Z';
+  /** How far below each plane its shadow falls on the sea, to the south-east. */
+  const PLANE_SHADOW = { x: 2.6, y: 3.4 } as const;
+  const ENEMY_SHADOW = { x: 1.8, y: 2.4 } as const;
+
+  const id = $props.id();
 
   /** The pad the test was opened for, while it is connected. */
   const pad = $derived(controllers.devices.find((c) => c.info.id === device));
@@ -168,21 +182,49 @@
     <GameLayout how={m.dodge_how()}>
       {#snippet field()}
         <Field>
+          <defs>
+            <!-- A bullet: white hot in its middle, pink about it, with a dark rim. -->
+            <radialGradient id="{id}-bullet">
+              <stop offset="0" stop-color="#fff" />
+              <stop offset="0.36" stop-color="#fff" />
+              <stop offset="0.56" stop-color="#ff8cc3" />
+              <stop offset="0.82" stop-color="#ff2e88" />
+              <stop offset="1" stop-color="#7d0b3e" />
+            </radialGradient>
+          </defs>
           {#if drawn.hit}
             <circle class="hit" cx={drawn.hit.x} cy={drawn.hit.y} r="6" data-hit />
           {/if}
+          <!-- Every shadow on the sea first, under all that flies. -->
           {#each drawn.enemies as enemy (enemy.id)}
             <path
-              class="enemy"
+              class="shadow"
               d={ENEMY}
-              transform="translate({enemy.x} {enemy.y}) rotate({enemy.turn})"
+              transform="translate({enemy.x + ENEMY_SHADOW.x} {enemy.y +
+                ENEMY_SHADOW.y}) rotate({enemy.turn}) scale(0.9)"
             />
           {/each}
+          <path
+            class="shadow"
+            d={PLANE}
+            transform="translate({drawn.x + PLANE_SHADOW.x} {drawn.y + PLANE_SHADOW.y}) scale(0.9)"
+          />
+          {#each drawn.enemies as enemy (enemy.id)}
+            <g class="enemy" transform="translate({enemy.x} {enemy.y}) rotate({enemy.turn})">
+              <path class="body" d={ENEMY} />
+              <path class="shade" d={ENEMY_SHADE} />
+              <path class="canopy" d={ENEMY_CANOPY} />
+            </g>
+          {/each}
           {#each drawn.bullets as bullet (bullet.id)}
-            <circle class="bullet" cx={bullet.x} cy={bullet.y} r={BULLET_R} />
+            <circle cx={bullet.x} cy={bullet.y} r={BULLET_R} fill="url(#{id}-bullet)" />
           {/each}
           <g class="plane" transform="translate({drawn.x} {drawn.y})" data-plane>
-            <path d={PLANE} />
+            <path class="body" d={PLANE} />
+            <path class="wings" d={WINGS} />
+            <path class="shade" d={PLANE_SHADE} />
+            <path class="outline" d={PLANE} />
+            <path class="canopy" d={CANOPY} />
             <circle class="core" r={PLANE_HIT} />
           </g>
           {#if !drawn.started}
@@ -256,39 +298,70 @@
       color: var(--warn);
     }
 
-    .plane path {
-      fill: var(--accent);
+    /* The planes' and the bullets' own colours, which stand out over the sea in either mode. */
+    .shadow {
+      fill: #04182b;
+      opacity: 0.3;
+    }
+
+    .plane .body {
+      fill: #f3f6f8;
+    }
+
+    .plane .wings {
+      fill: #17a898;
+    }
+
+    .shade {
+      fill: #0a2233;
+      opacity: 0.16;
+    }
+
+    .plane .outline {
+      fill: none;
+      stroke: #0f2d43;
+      stroke-width: 0.4;
+      stroke-linejoin: round;
+    }
+
+    .plane .canopy {
+      fill: #173f5d;
     }
 
     /* What a bullet must miss, a dot in the plane's middle. */
     .core {
-      fill: var(--surface);
-      stroke: var(--text);
-      stroke-width: 0.5;
+      fill: #fff;
+      stroke: #0f2d43;
+      stroke-width: 0.55;
     }
 
-    .enemy {
-      fill: color-mix(in oklab, var(--text), transparent 25%);
+    .enemy .body {
+      fill: #e9572f;
+      stroke: #4d1709;
+      stroke-width: 0.35;
+      stroke-linejoin: round;
     }
 
-    .bullet {
-      fill: var(--warn);
-      stroke: var(--surface);
-      stroke-width: 0.3;
+    .enemy .canopy {
+      fill: #2a0d06;
     }
 
     /* Where the plane was hit, still, until the next enemy comes. */
     .hit {
       fill: none;
-      stroke: var(--warn);
-      stroke-width: 0.5;
+      stroke: #ff5aa0;
+      stroke-width: 0.6;
       stroke-dasharray: 1.5 1.5;
     }
 
     .begin {
       font-size: 6px;
       font-weight: 650;
-      fill: var(--text-muted);
+      fill: #fff;
+      stroke: #04182b;
+      stroke-opacity: 0.55;
+      stroke-width: 0.9px;
+      paint-order: stroke;
     }
   }
 </style>
