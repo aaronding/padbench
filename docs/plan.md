@@ -3377,14 +3377,18 @@ it was opened for.
   camera, zoom, explosions, flashes, shake or sound, and never more than 32 bullets at once at
   first, nor 60 at the hardest. Where the system asks for less motion, the enemy planes and their
   bullets come at two thirds of their pace, less often, and never more than 24 at once.
-- **Drawn in colour, as the other games are,** in SVG: the sea is made once, in the field's own
+- **Drawn in colour, as the other games are:** the sea in SVG, made once, in the field's own
   units, from seeded curves, as the dojo's mountains are, with the sun in the north-west, so every
   shadow falls to the south-east, the planes' on the water beneath them among them. It is a layer
-  of its own, which the browser draws once and keeps, so the planes moving over it never have it
-  drawn again. Its colours are its own in either mode and in forced colours, as the other games'
-  views are, and picked so that what moves stands out over all of it: the water deep and calm
-  where the planes fly, the player's plane white with teal wings, the enemy planes red, and the
-  bullets pink about a white middle, with a dark rim.
+  of its own, which the browser draws once and keeps. What moves is drawn over it on a 2D canvas,
+  each frame straight from the game's state, as the fighting-game test draws its fighters, so none
+  of it goes through the page's reactivity, and a busy stage costs the page no more than a quiet
+  one; only the readings, and where the plane is for the page's tests, reach the page, ten times a
+  second. Its colours are its own in either mode and in forced colours, as the other games' views
+  are, and picked so that what moves stands out over all of it: the water deep and calm where the
+  planes fly, the player's plane white with teal wings, the enemy planes red, and the bullets pink
+  about a white middle, with a dark rim. Where the browser gives no 2D canvas, the field says so,
+  and the readings still read the pad.
 - **The game:** the player's plane starts at the foot of the field, larger than the enemy planes,
   with a dot in its middle that is all a bullet must miss. A second after it first moves, small
   enemy planes come in from the top, one every 1.6 seconds and at most four at once at first, each

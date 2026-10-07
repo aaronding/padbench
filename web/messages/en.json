@@ -570,6 +570,7 @@
   "dodge_reading": "Reading {name} through {source}.",
   "dodge_reading_keyboard": "Reading the keyboard as a controller, in its test area below.",
   "dodge_begin": "Move to begin",
+  "dodge_no_canvas": "This browser cannot draw the game here. The readings still read the controller.",
   "dodge_steering": "Steering",
   "dodge_steering_dpad": "D-pad",
   "dodge_steering_left": "Left stick",
