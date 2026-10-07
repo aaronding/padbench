@@ -510,81 +510,21 @@
       <div class="side">
         <dl class="readings">
           {#if motion}
-            <Reading
-              name="rows"
-              label={m.racing_rows()}
-              value={shown.rows}
-              about={m.racing_rows_about()}
-            />
-            <Reading
-              name="drift"
-              label={m.racing_drift()}
-              value={shown.drift}
-              about={m.racing_drift_about()}
-            />
-            <Reading
-              name="noise"
-              label={m.racing_noise()}
-              value={shown.noise}
-              about={m.racing_noise_about()}
-            />
-            <Reading
-              name="angle-step"
-              label={m.racing_angle_step()}
-              value={shown.angleStep}
-              about={m.racing_angle_step_about()}
-            />
-            <Reading
-              name="steady"
-              label={m.racing_steady()}
-              value={shown.steady}
-              about={m.racing_steady_about()}
-            />
+            <Reading name="rows" label={m.racing_rows()} value={shown.rows} />
+            <Reading name="drift" label={m.racing_drift()} value={shown.drift} />
+            <Reading name="noise" label={m.racing_noise()} value={shown.noise} />
+            <Reading name="angle-step" label={m.racing_angle_step()} value={shown.angleStep} />
+            <Reading name="steady" label={m.racing_steady()} value={shown.steady} />
           {:else}
-            <Reading
-              name="dead-zone"
-              label={m.racing_dead_zone()}
-              value={shown.deadZone}
-              about={m.racing_dead_zone_about()}
-            />
-            <Reading
-              name="reach"
-              label={m.racing_reach()}
-              value={shown.reach}
-              about={m.racing_reach_about()}
-            />
+            <Reading name="dead-zone" label={m.racing_dead_zone()} value={shown.deadZone} />
+            <Reading name="reach" label={m.racing_reach()} value={shown.reach} />
           {/if}
           {#if pedals.length > 0}
-            <Reading
-              name="range"
-              label={m.racing_range()}
-              value={shown.range}
-              about={m.racing_range_about()}
-            />
-            <Reading
-              name="levels"
-              label={m.racing_levels()}
-              value={shown.levels}
-              about={m.racing_levels_about()}
-            />
-            <Reading
-              name="press"
-              label={m.racing_press()}
-              value={shown.press}
-              about={m.racing_press_about()}
-            />
-            <Reading
-              name="release"
-              label={m.racing_release()}
-              value={shown.release}
-              about={m.racing_release_about()}
-            />
-            <Reading
-              name="wander"
-              label={m.racing_wander()}
-              value={shown.wander}
-              about={m.racing_wander_about()}
-            />
+            <Reading name="range" label={m.racing_range()} value={shown.range} />
+            <Reading name="levels" label={m.racing_levels()} value={shown.levels} />
+            <Reading name="press" label={m.racing_press()} value={shown.press} />
+            <Reading name="release" label={m.racing_release()} value={shown.release} />
+            <Reading name="wander" label={m.racing_wander()} value={shown.wander} />
           {/if}
         </dl>
         <RacingSettings

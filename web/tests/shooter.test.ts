@@ -154,6 +154,8 @@ test('the first-person shooter test draws its arena, turns with the right stick,
   await expect(reading('press')).toHaveText('L2 30% · R2 none');
   await expect(reading('release')).toHaveText('L2 30% · R2 none');
   await expect(dialog).toContainText('a quick pull or let-go of a trigger can pass where it');
+  // Each reading is its name and its value; what it means is in Help.
+  await expect(dialog.locator('[data-reading="press"] .about')).toHaveCount(0);
 
   // Closed, the view goes, and with it the game's drawing.
   await page.keyboard.press('Escape');
