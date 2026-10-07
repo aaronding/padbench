@@ -605,6 +605,7 @@ padbench/
   CLAUDE.md             the working rules Claude reads at the start of every session
   .claude/              Claude Code's settings, and the hook that sets up its cloud sessions
   .github/workflows/    release-web.yml, the workflow that releases the website (see Releases)
+  .github/pull_request_template.md    the sections a pull request's description has
   web/                  the UI: the website, and the page the Windows app shows (SvelteKit)
     package.json        the website's version, its dependencies, and its Prettier settings
     pnpm-lock.yaml      the exact version of every dependency
