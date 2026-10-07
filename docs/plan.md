@@ -3367,14 +3367,24 @@ it was opened for.
   readings stay while the page is open, for the pad they were taken on, and start over for another;
   none of them is kept on the device.
 - **The view never moves, as no 2D test's does, so no one is made motion sick:** a flat, fixed
-  field inside the dialog, never the whole screen, with a faint grid that stays still. It never
-  scrolls, as the arcade games' does; the plane, the enemy planes and their bullets are the only
-  things that move, small against the field, and none of them is ever as fast as the plane at full
-  speed, which crosses the field's width in two seconds, even at the hardest, whose fastest bullet
-  goes 75 field units a second to the plane's 80. No camera, zoom, explosions, flashes, shake or
-  sound, and never more than 32 bullets at once at first, nor 60 at the hardest. Where the system
-  asks for less motion, the enemy planes and their bullets come at two thirds of their pace, less
-  often, and never more than 24 at once.
+  field inside the dialog, never the whole screen, over a sea in the sun seen from straight above,
+  which stays still: islands ringed by their shallows, their surf and their beaches, and wooded,
+  one with a hill and a village on its bay, an atoll, rocks, a sailing boat, and two clouds with
+  their shadows on the water. It never scrolls, as the arcade games' does; the plane, the enemy
+  planes and their bullets are the only things that move, small against the field, and none of
+  them is ever as fast as the plane at full speed, which crosses the field's width in two seconds,
+  even at the hardest, whose fastest bullet goes 75 field units a second to the plane's 80. No
+  camera, zoom, explosions, flashes, shake or sound, and never more than 32 bullets at once at
+  first, nor 60 at the hardest. Where the system asks for less motion, the enemy planes and their
+  bullets come at two thirds of their pace, less often, and never more than 24 at once.
+- **Drawn in colour, as the other games are,** in SVG: the sea is made once, in the field's own
+  units, from seeded curves, as the dojo's mountains are, with the sun in the north-west, so every
+  shadow falls to the south-east, the planes' on the water beneath them among them. It is a layer
+  of its own, which the browser draws once and keeps, so the planes moving over it never have it
+  drawn again. Its colours are its own in either mode and in forced colours, as the other games'
+  views are, and picked so that what moves stands out over all of it: the water deep and calm
+  where the planes fly, the player's plane white with teal wings, the enemy planes red, and the
+  bullets pink about a white middle, with a dark rim.
 - **The game:** the player's plane starts at the foot of the field, larger than the enemy planes,
   with a dot in its middle that is all a bullet must miss. A second after it first moves, small
   enemy planes come in from the top, one every 1.6 seconds and at most four at once at first, each
