@@ -3,20 +3,21 @@
   a car on a circuit of real corners drawn in 3D, steered by turning the pad like a wheel where
   its motion sensors are read, or by its left stick, with R2 the throttle and L2 the brake, named
   by the pad's own labels. Beside its view, or under it on a narrow screen, what the pad reports as
-  it is driven, and the settings. Where the stick steers, the top says why, and offers Use WebHID
-  where WebHID would read the pad's turn. No lap times and no laps: nothing here is a score. On a
-  pad that can take them, the triggers push back and buzz and the motors rumble as the car goes,
-  all of it put back as the game stops. The view can fill the screen, with its readings. It watches
-  the pad only while open, and the game stops while the page is hidden and from the pad's Options.
+  it is driven, and the settings. At its top, beside what it is, a card names the pad and the
+  source reading it, and where the stick steers, says why, with what the Gamepad API misses, and
+  offers Use WebHID where WebHID would read every input and the pad's turn. No lap times and no
+  laps: nothing here is a score. On a pad that can take them, the triggers push back and buzz and
+  the motors rumble as the car goes, all of it put back as the game stops. The view can fill the
+  screen, with its readings. It watches the pad only while open, and the game stops while the page
+  is hidden and from the pad's Options.
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
-  import type { DeviceId, DeviceInfo, SourceKind } from '$lib/input/contract';
+  import type { DeviceId, DeviceInfo } from '$lib/input/contract';
   import { getControllers } from '$lib/input/controllers.svelte';
   import { RacingTest } from '$lib/input/racing-test.svelte';
   import { NumberPace, percentFormat } from '$lib/model/axes';
   import { hasNoMotion } from '$lib/model/motion';
-  import { modelName } from '$lib/model/models';
   import { noControls, RacingGame } from '$lib/model/racing/game';
   import { RacingReadings } from '$lib/model/racing/readings';
   import { browserSpeedUnit, speedIn } from '$lib/model/racing/speed';
@@ -26,8 +27,8 @@
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale } from '$lib/paraglide/runtime';
   import ControlLabel from '../ControlLabel.svelte';
-  import Icon from '../Icon.svelte';
   import { PadActions } from '../games/actions';
+  import GameTop from '../games/GameTop.svelte';
   import GameView from '../games/GameView.svelte';
   import { runLoop } from '../games/loop';
   import { View } from '../games/3d/view';
@@ -36,7 +37,8 @@
   import RacingSettings from '../games/racing/RacingSettings.svelte';
   import { FAR, FOV, pose, poseBetween, poseOf, RacingScene } from '../games/racing/scene';
   import Reading from '../games/Reading.svelte';
-  import { controlLabel, nameOf } from '../names';
+  import { chosenReading, sourceNote, type SourceNote } from '../games/source-note';
+  import { controlLabel } from '../names';
   import type { WebHidOffer } from '../pad-source';
   import type { PadWrites } from '../pad-writes.svelte';
   import { getScreen } from '../screen/screen-state.svelte';
@@ -54,7 +56,7 @@
     device: DeviceId | undefined;
     /** What sets the pad's trigger effects and rumbles it: the screen's. */
     writes: PadWrites;
-    /** Whether WebHID would read a pad the Gamepad API reads, and choosing it: the screen's. */
+    /** Where WebHID would read a pad the Gamepad API reads, and Use WebHID: the screen's. */
     toWebHid: WebHidOffer;
   } = $props();
 
@@ -67,13 +69,6 @@
   /** Small numbers, to two significant digits. */
   const fine = new Intl.NumberFormat(getLocale(), { maximumSignificantDigits: 2 });
   const whole = new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 0 });
-
-  const SOURCE_NAMES: Record<SourceKind, () => string> = {
-    gamepad: m.source_name_gamepad,
-    webhid: m.source_name_webhid,
-    keyboard: m.source_name_keyboard,
-    engine: m.source_name_engine
-  };
 
   /** The controls racing games use, each action's first the pad has: a pad without triggers
    * drives and brakes with its shoulders. */
@@ -105,22 +100,10 @@
   const RECENTRED_MS = 1500;
 
   /** The pad the test was opened for, while it is connected, through the source the screen reads
-   * it by: where both sources read it and their readings are linked, the one chosen for it, so
-   * Use WebHID moves the test to WebHID's reading as it moves the stage. */
-  const pad = $derived.by(() => {
-    const opened = controllers.devices.find((c) => c.info.id === device);
-    const twin = opened && controllers.linkOf(opened);
-    if (!opened || !twin) return opened;
-    return screen.sourceOf(opened.info, twin.info.id) === twin.info.source ? twin : opened;
-  });
+   * it by. */
+  const pad = $derived(chosenReading(controllers, screen, device));
   /** The reading the test watches. */
   const watched = $derived(pad?.info.id);
-  /** Its name, as the stage's heading gives it: its model's once one is recognised. */
-  const padName = $derived.by(() => {
-    if (!pad) return '';
-    const known = screen.recognise(pad.info);
-    return known.model ? modelName(known.model) : nameOf(pad, controllers);
-  });
   /** How the pad's controls are labelled, for the legend and the readings. */
   const labelling = $derived.by(() => {
     if (!pad) return undefined;
@@ -147,23 +130,23 @@
   );
   /** Whether the pad's turn steers: its motion sensors are read. */
   const motion = $derived(pad?.info.motion !== undefined);
-  /** Why the stick steers, where it does: standing out, as the tiles' links to WebHID do, where
-   * the pad's turn could steer, with Use WebHID where this browser could read it so. */
-  const stickNote = $derived.by(() => {
-    if (!pad || motion) return undefined;
+  /** What the card at the top says of the pad and the source reading it, and where the stick
+   * steers, why, after the line naming the source: where WebHID would read the pad, standing out,
+   * that it reads the pad's turn too, with Use WebHID; for a Bluetooth Sony pad in its reduced
+   * report, standing out, that its full report would. */
+  const note = $derived.by((): SourceNote | undefined => {
+    if (!pad) return undefined;
+    const card = sourceNote(pad, { controllers, screen }, toWebHid);
+    if (motion) return card;
     const { info } = pad;
+    const [reading, ...rest] = card.lines;
     if (info.capabilities.motion === 'after_switch') {
-      return { text: m.racing_stick_switch(), offer: true, webhid: false };
+      return { ...card, lines: [reading, m.racing_stick_switch()], offer: true, icon: 'motion' };
     }
-    if (hasNoMotion(info)) {
-      return { text: m.racing_stick_no_sensors(), offer: false, webhid: false };
-    }
-    if (info.source !== 'gamepad') {
-      return { text: m.racing_stick_unread(), offer: false, webhid: false };
-    }
-    return toWebHid.offered(info)
-      ? { text: m.racing_stick_use_webhid(), offer: true, webhid: true }
-      : { text: m.racing_stick_webhid(), offer: true, webhid: false };
+    if (hasNoMotion(info))
+      return { ...card, lines: [reading, m.racing_stick_no_sensors(), ...rest] };
+    if (card.webhid) return { ...card, lines: [reading, m.racing_webhid_reads()], icon: 'motion' };
+    return { ...card, lines: [reading, m.racing_stick_unread(), ...rest] };
   });
   /** What the game may write to the pad: its triggers' effects, and its rumble. Nothing that
    * would switch a Bluetooth Sony pad in its reduced report. */
@@ -185,17 +168,6 @@
         writes.putBackTriggers(reading);
         writes.stopRumble(reading);
       });
-  });
-
-  /** The line that names how the pad is read, which focus moves to as Use WebHID goes. */
-  let readingLine: HTMLParagraphElement | undefined = $state();
-  /** Whether Use WebHID was offered: once WebHID reads the pad's motion, the offer goes, and focus
-   * that was on it, which would be lost, moves to the line, which now names WebHID. */
-  let offered = false;
-  $effect(() => {
-    const now = stickNote?.webhid === true;
-    if (offered && !now && document.activeElement === document.body) readingLine?.focus();
-    offered = now;
   });
 
   /** The game and what is drawn over its view, which the loop sets each frame; each changes only
@@ -451,22 +423,8 @@
 </script>
 
 <Dialog {open} {onclose} name="racing-test" title={m.racing_title()} widest>
-  <p class="lead">{m.racing_lead()}</p>
+  <GameTop lead={m.racing_lead()} {note} onchoose={() => pad && toWebHid.choose(pad.info)} />
   {#if pad && labelling}
-    <p class="note" tabindex="-1" bind:this={readingLine} data-reading={pad.info.source}>
-      {m.racing_reading({ name: padName, source: SOURCE_NAMES[pad.info.source]() })}
-    </p>
-    {#if stickNote}
-      <div class="stick-note" class:cut={stickNote.offer} data-stick-note>
-        {#if stickNote.offer}<Icon name="motion" />{/if}
-        <p>{stickNote.text}</p>
-        {#if stickNote.webhid}
-          <button type="button" class="use-webhid" onclick={() => toWebHid.choose(pad.info)}>
-            <Icon name="hid" />{m.racing_use_webhid()}
-          </button>
-        {/if}
-      </div>
-    {/if}
     <div class="game" bind:this={area} data-game>
       <div class="play">
         <ul class="legend" data-legend>
@@ -538,9 +496,6 @@
         />
       </div>
     </div>
-    {#if pad.info.source === 'gamepad'}
-      <p class="note">{m.racing_gamepad_note()}</p>
-    {/if}
   {:else}
     <p class="note gone">{m.racing_gone()}</p>
   {/if}
@@ -560,53 +515,6 @@
 
     .gone {
       color: var(--warn);
-    }
-
-    /* Why the stick steers, at the top: where turning the pad could steer, tinted with the accent
-       as the tiles' links to WebHID are, with Use WebHID a standing accent button, as Get the
-       Windows app is. */
-    .stick-note {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px 12px;
-      font-size: 13px;
-      color: var(--text-muted);
-    }
-
-    .stick-note.cut {
-      --cut-fill: color-mix(in oklab, var(--surface), var(--accent-soft) 70%);
-      --cut-line: var(--accent);
-      padding: 10px 14px;
-      color: var(--text);
-    }
-
-    .stick-note p {
-      flex: 1 1 28ch;
-    }
-
-    .stick-note > :global(.icon) {
-      flex: none;
-      inline-size: 20px;
-      block-size: 20px;
-      color: var(--accent-text);
-    }
-
-    .use-webhid {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      min-block-size: 32px;
-      padding-inline: 12px;
-      border-color: var(--accent);
-      background: var(--accent-fill);
-      color: var(--on-accent);
-      font-weight: 600;
-      white-space: nowrap;
-    }
-
-    .use-webhid:hover {
-      background: color-mix(in oklab, var(--accent-fill), var(--accent) 25%);
     }
 
     /* The view, as large as the dialog allows, and its readings beside it, or under it on a

@@ -2,9 +2,10 @@
 // API | WebHID" segments in the pad tools; the links to WebHID where a pad the Gamepad API reads
 // could be measured there, on the Polling rate and Motion tiles and in the details; Light and
 // Triggers on the PlayStation stage, which choose WebHID on a pad the Gamepad API reads, since it
-// sets neither (docs/plan.md, Pad tools); and "+", which adds a controller the Gamepad API does
-// not list. The browser's picker opens only from a click, so each opens it before anything else
-// the click does.
+// sets neither (docs/plan.md, Pad tools); Use WebHID at each game's top, which the games are
+// handed (see Dialogs.svelte); and "+", which adds a controller the Gamepad API does not list.
+// The browser's picker opens only from a click, so each opens it before anything else the click
+// does.
 
 import { tick } from 'svelte';
 import { deviceKey, type DeviceInfo } from '$lib/input/contract';
@@ -104,6 +105,26 @@ export function webHidOffered(
   return controllers.sources.webhid === 'live' && info.recording === undefined;
 }
 
+/** Where WebHID would read a pad the Gamepad API reads for a game, which needs its controls
+ * decoded: here, or in Chrome or Edge, where this browser has none. */
+export type WebHidReach = 'here' | 'elsewhere';
+
+/**
+ * Where WebHID would read a pad the Gamepad API reads, for a game: here, where this browser's
+ * WebHID would (see webHidOffered); elsewhere, where this browser has none, for a pad padbench
+ * decodes that its WebHID segment offers WebHID on there (see sourceChoice), as WebHID in Chrome
+ * or Edge would read it; otherwise nowhere.
+ */
+export function webHidReach(
+  info: DeviceInfo,
+  controllers: Controllers,
+  screen: Pick<Screen, 'recognise'>
+): WebHidReach | undefined {
+  if (hasWebHid()) return webHidOffered(info, controllers, screen) ? 'here' : undefined;
+  const decoded = sourceChoice(info, controllers) && decodersOf(info, screen).length > 0;
+  return decoded ? 'elsewhere' : undefined;
+}
+
 /** Opens the browser's picker, listing what `filters` allow, and resolves with how many
  * controllers it approved: none when it was cancelled or failed. */
 export function pickInWebHid(
@@ -166,19 +187,24 @@ function filtersOf(pad: DeviceInfo, screen: Pick<Screen, 'recognise'>): HIDDevic
   return models.map((model) => ({ vendorId: model.vendor, productId: model.product }));
 }
 
-/** WebHID on a pad the Gamepad API reads, as a game offers it (see Dialogs.svelte): whether WebHID
- * would read the pad (see webHidOffered), and choosing it on the pad, from a click (see
- * chooseWebHid). */
+/** WebHID on a pad the Gamepad API reads, as a game offers it (see Dialogs.svelte): where WebHID
+ * would read the pad (see webHidReach), and Use WebHID, from a click, which does what the pad's
+ * WebHID segment does: chooses WebHID on the pad (see chooseWebHid), or where this browser has
+ * none, opens the dialog that says where it runs. */
 export interface WebHidOffer {
-  offered(info: DeviceInfo): boolean;
-  choose(info: DeviceInfo): Promise<boolean>;
+  reach(info: DeviceInfo): WebHidReach | undefined;
+  choose(info: DeviceInfo): void;
 }
 
-/** The offer of WebHID through `ways`, for the games, which are handed it. */
-export function webHidOffer(ways: SourceWays): WebHidOffer {
+/** The offer of WebHID through `ways`, for the games, which are handed it; `where` opens the
+ * dialog that says where WebHID runs. */
+export function webHidOffer(ways: SourceWays, where: () => void): WebHidOffer {
   return {
-    offered: (info) => webHidOffered(info, ways.controllers, ways.screen),
-    choose: (info) => chooseWebHid(ways, info)
+    reach: (info) => webHidReach(info, ways.controllers, ways.screen),
+    choose: (info) => {
+      if (hasWebHid()) void chooseWebHid(ways, info);
+      else where();
+    }
   };
 }
 

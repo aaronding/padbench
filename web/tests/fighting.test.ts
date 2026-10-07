@@ -198,11 +198,23 @@ test('the fighting-game test is laid out as a training mode, and fits the dialog
   await play(page, [...quarter(SQUARE), ...DASH]);
   await expect(dialog.locator('.history .found')).toHaveText(['66', '236P']);
   const box = async (selector: string) => (await dialog.locator(selector).boundingBox())!;
-  const [settings, view, history, commands] = await Promise.all(
-    ['[data-dummy-settings]', '[data-view]', '[data-history]', '[data-commands]'].map(box)
+  const [lead, card, settings, view, history, commands] = await Promise.all(
+    [
+      '.game-top .lead',
+      '[data-source-note]',
+      '[data-dummy-settings]',
+      '[data-view]',
+      '[data-history]',
+      '[data-commands]'
+    ].map(box)
   );
-  // The dummy's settings above the view, the history down its left side, inside it, and the
-  // commands beside it, as tall as it.
+  // The card naming the source in the top's end corner, beside the lead rather than under it;
+  // under them the dummy's settings, then the view, the history down its left side, inside it,
+  // and the commands beside it, as tall as it.
+  expect(card.x).toBeGreaterThan(lead.x + lead.width);
+  expect(card.y).toBeLessThan(lead.y + lead.height);
+  expect(Math.abs(card.x + card.width - (commands.x + commands.width))).toBeLessThanOrEqual(1);
+  expect(card.y + card.height).toBeLessThanOrEqual(settings.y);
   expect(settings.y + settings.height).toBeLessThanOrEqual(view.y);
   expect(history.x).toBeCloseTo(view.x, 0);
   expect(history.y).toBeGreaterThan(view.y);

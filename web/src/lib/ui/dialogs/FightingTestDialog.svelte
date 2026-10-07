@@ -11,17 +11,19 @@
   the pad only while open, and the game stops while the page is hidden and from the pad's Options.
   On the keyboard read as a controller in a browser, the test area is here, since keys are read
   only inside it.
+  At its top, beside what it is, a card names the pad and the source reading it, and through the
+  Gamepad API, what that source can miss, with Use WebHID where WebHID would read the pad; the
+  test follows the pad there, starting over, as the stage does.
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
-  import type { DeviceId, DeviceInfo, SourceKind } from '$lib/input/contract';
+  import type { DeviceId, DeviceInfo } from '$lib/input/contract';
   import { getControllers } from '$lib/input/controllers.svelte';
   import type { Facing } from '$lib/model/fight/boxes';
   import { MAX_HEALTH } from '$lib/model/fight/dummy';
   import { CALLOUT_FRAMES, FightGame, noControls } from '$lib/model/fight/game';
   import { THROW_ROLES } from '$lib/model/fight/move-list';
   import { ROLES } from '$lib/model/fighting';
-  import { modelName } from '$lib/model/models';
   import { FRAME_US, MotionInput, commandOf, type Press } from '$lib/model/motions';
   import { m } from '$lib/paraglide/messages.js';
   import ControlLabel from '../ControlLabel.svelte';
@@ -35,29 +37,32 @@
   import { FightScene } from '../games/fight/scene';
   import { FightView } from '../games/fight/view';
   import { reducedMotion } from '../games/frames';
+  import GameTop from '../games/GameTop.svelte';
   import GameView from '../games/GameView.svelte';
   import { runLoop } from '../games/loop';
-  import { controlLabel, nameOf } from '../names';
+  import { chosenReading, sourceNote } from '../games/source-note';
+  import { controlLabel } from '../names';
+  import type { WebHidOffer } from '../pad-source';
   import { getScreen } from '../screen/screen-state.svelte';
   import Dialog from './Dialog.svelte';
 
   let {
     open,
     onclose,
-    device
-  }: { open: boolean; onclose: () => void; device: DeviceId | undefined } = $props();
+    device,
+    toWebHid
+  }: {
+    open: boolean;
+    onclose: () => void;
+    device: DeviceId | undefined;
+    /** Where WebHID would read a pad the Gamepad API reads, and Use WebHID: the screen's. */
+    toWebHid: WebHidOffer;
+  } = $props();
 
   const controllers = getControllers();
   const screen = getScreen();
   const test = controllers.fightingTest;
   test.use(MotionInput, FightGame);
-
-  const SOURCE_NAMES: Record<SourceKind, () => string> = {
-    gamepad: m.source_name_gamepad,
-    webhid: m.source_name_webhid,
-    keyboard: m.source_name_keyboard,
-    engine: m.source_name_engine
-  };
 
   /** The controls besides the attacks: Options pauses, and the pad's Back puts both in the
    * middle. */
@@ -87,14 +92,13 @@
   const readsKeys = (info: DeviceInfo) =>
     info.source === 'keyboard' && info.recording === undefined;
 
-  /** The pad the test was opened for, while it is connected. */
-  const pad = $derived(controllers.devices.find((c) => c.info.id === device));
-  /** Its name, as the stage's heading gives it: its model's once one is recognised. */
-  const padName = $derived.by(() => {
-    if (!pad) return '';
-    const known = screen.recognise(pad.info);
-    return known.model ? modelName(known.model) : nameOf(pad, controllers);
-  });
+  /** The pad the test was opened for, while it is connected, through the source the screen reads
+   * it by. */
+  const pad = $derived(chosenReading(controllers, screen, device));
+  /** The reading the test watches. */
+  const watched = $derived(pad?.info.id);
+  /** What the card at the top says of the pad and the source reading it. */
+  const note = $derived(pad && sourceNote(pad, { controllers, screen }, toWebHid));
   /** How the pad's controls are labelled, for the legend. */
   const labelling = $derived.by(() => {
     if (!pad) return undefined;
@@ -114,8 +118,9 @@
 
   // The test watches the pad only while the dialog is open.
   $effect(() => {
-    if (!open || device === undefined) return;
-    untrack(() => test.start(device));
+    if (!open || watched === undefined) return;
+    const reading = watched;
+    untrack(() => test.start(reading));
     return () => untrack(() => test.stop());
   });
 
@@ -213,13 +218,8 @@
 </script>
 
 <Dialog {open} {onclose} name="fighting-test" title={m.fight_title()} widest>
-  <p class="lead">{m.fight_lead()}</p>
+  <GameTop lead={m.fight_lead()} {note} onchoose={() => pad && toWebHid.choose(pad.info)} />
   {#if pad && labelling}
-    <p class="note" data-reading={pad.info.source}>
-      {readsKeys(pad.info)
-        ? m.fight_reading_keyboard()
-        : m.fight_reading({ name: padName, source: SOURCE_NAMES[pad.info.source]() })}
-    </p>
     {#if readsKeys(pad.info)}
       <KeyboardArea />
     {/if}
@@ -294,9 +294,6 @@
         <CommandList found={test.found} count={test.count} facingLeft={side === -1} />
       </div>
     </div>
-    {#if pad.info.source === 'gamepad'}
-      <p class="note">{m.fight_gamepad_note()}</p>
-    {/if}
   {:else}
     <p class="note gone">{m.fight_gone()}</p>
   {/if}
@@ -338,7 +335,7 @@
        narrow screen. */
     .game {
       display: grid;
-      grid-template-columns: minmax(0, calc((100dvh - 21rem) * 16 / 9)) minmax(21rem, 1fr);
+      grid-template-columns: minmax(0, calc((100dvh - 19rem) * 16 / 9)) minmax(21rem, 1fr);
       grid-template-areas:
         'legend legend'
         'stage side';

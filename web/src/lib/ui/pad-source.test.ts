@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DeviceInfo } from '$lib/input/contract';
 import type { Controllers } from '$lib/input/controllers.svelte';
 import { ModelList } from '$lib/model/models';
-import { decodersOf, sourceChoice, webHidOffered } from './pad-source';
+import { decodersOf, sourceChoice, webHidOffered, webHidReach } from './pad-source';
 
 /** Sony's pads as their records list them: a DualShock 4 by its two ids and its USB adaptor's,
  * and a DualSense Edge, which padbench has no decoder of its own for. */
@@ -169,5 +169,46 @@ describe('a pad’s source to choose', () => {
     // Never for an Xbox pad with its own ids, nor one the Gamepad API names, whatever the browser.
     expect(sourceChoice(pad({ vendor: 0x045e, product: 0x0b13 }), none)).toBe(false);
     expect(sourceChoice({ ...xinput, name: 'Xbox Wireless Controller' }, none)).toBe(false);
+  });
+});
+
+describe('where WebHID would read a pad for a game', () => {
+  const controllers = (webhid: string) =>
+    ({ sources: { webhid }, devices: [] }) as unknown as Controllers;
+  const dualsense = pad({ vendor: 0x054c, product: 0x0ce6, name: 'DualSense Wireless Controller' });
+  /** A pad padbench has no decoder of its own for, which only the generic decoder would read. */
+  const other = pad({ vendor: 0x1234, product: 0x5678, name: 'Some Pad' });
+  const xinput = pad({
+    key: 'unknown',
+    reported: {
+      id: 'Xbox 360 Controller (XInput STANDARD GAMEPAD)',
+      mapping: 'standard',
+      buttons: 17,
+      axes: 4,
+      xinput: true
+    }
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('is here where this browser’s WebHID would read the pad', () => {
+    vi.stubGlobal('navigator', { hid: {} });
+    expect(webHidReach(dualsense, controllers('live'), screen)).toBe('here');
+    expect(webHidReach(xinput, controllers('live'), screen)).toBe('here');
+    // Not while WebHID is not running, nor for a pad no game could play through it.
+    expect(webHidReach(dualsense, controllers('failed'), screen)).toBeUndefined();
+    expect(webHidReach(other, controllers('live'), screen)).toBeUndefined();
+  });
+
+  it('is elsewhere where this browser has none, for a pad padbench decodes', () => {
+    vi.stubGlobal('navigator', {});
+    expect(webHidReach(dualsense, controllers('unavailable'), screen)).toBe('elsewhere');
+    // Not a pad only the generic decoder would read, an XInput pad, as the stage offers WebHID on
+    // none there, nor a pad played from a recording.
+    expect(webHidReach(other, controllers('unavailable'), screen)).toBeUndefined();
+    expect(webHidReach(xinput, controllers('unavailable'), screen)).toBeUndefined();
+    const played = { ...dualsense, recording: 'dualsense.padbench' };
+    expect(webHidReach(played, controllers('unavailable'), screen)).toBeUndefined();
   });
 });

@@ -2017,9 +2017,7 @@ test("the shoot 'em up test flies the plane with the d-pad or either stick, whic
   await act('tilt', 2, 0);
   await expect(reading('angles')).toHaveText('Left 1 of 72 · right 1 of 72');
   await expect(reading('dead-zone')).toContainText('Left');
-  await expect(dialog).toContainText(
-    'a quick roll across a diagonal can fall between two readings'
-  );
+  await expect(dialog.locator('[data-source-note]')).toContainText('a quick input can be missed');
 });
 
 test("where the browser gives no 2D canvas, the shoot 'em up test says so, and still reads the pad @games", async ({
