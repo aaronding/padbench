@@ -3,7 +3,8 @@
   fourteen commands, each shown first as players know it, by its arrows, turned for the side the
   fighter is on, and its motion's common name with the button it is known by, then its notation,
   smaller, and the name of the move it does; once performed, marked Performed, with the latest
-  command and its frames. The heading counts how many are.
+  command and its frames. The heading counts how many are. Given a height, as beside the view, the
+  heading stays and the list scrolls by itself, from the keyboard too.
 -->
 <script lang="ts">
   import type { MotionRecord } from '$lib/input/fighting-test.svelte';
@@ -32,7 +33,9 @@
       >{m.fight_count({ count: String(count), total: String(MOTIONS.length) })}</span
     >
   </h3>
-  <ul class="list">
+  <!-- It scrolls by itself, so it takes focus, for the keyboard to scroll it. -->
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+  <ul class="list" tabindex="0">
     {#each MOTIONS as motion (motion)}
       {@const record = found[motion]}
       <li data-motion={motion} data-performed={record !== undefined}>
@@ -65,8 +68,9 @@
   @layer components {
     .commands {
       display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
       gap: 8px;
-      align-content: start;
+      block-size: 100%;
     }
 
     h3 {
@@ -84,9 +88,13 @@
 
     .list {
       display: grid;
+      align-content: start;
       gap: 6px;
       margin: 0;
       padding: 0;
+      padding-inline-end: 6px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
       list-style: none;
       font-size: 13px;
     }

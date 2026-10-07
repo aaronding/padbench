@@ -1,10 +1,12 @@
 <!--
-  The fighting-game test's input history (docs/plan.md, The fighting-game test), as fighting games
-  draw it: one row per input, newest at the top, with how many frames it was held, as games count
-  them, at least 1 and never past 99, the newest counting up while it is held; the direction as it
-  was pushed, N for neutral; the punches and kicks held, each coloured by strength, bright on the
-  input that pressed it and faint while it is only held; and the command it performed. It shows as
-  many rows as `rows` allows.
+  The fighting-game test's input history (docs/plan.md, The fighting-game test), down the left side
+  of the view, as Street Fighter 6's training mode draws it: one row per input, newest at the top,
+  with how many frames it was held, as games count them, at least 1 and never past 99, the newest
+  counting up while it is held; the direction as it was pushed, N for neutral; the punches and
+  kicks held, each coloured by strength, bright on the input that pressed it and faint while it is
+  only held; and the command it performed. It shows as many rows as the view has room for, the
+  oldest fading out at its foot, in the view's own colours over the stage, which is its container.
+  Screen readers read it as a list under its heading, which shows only to them.
 -->
 <script lang="ts">
   import { FRAME_US, ROLES, commandOf, type HistoryEntry, type Role } from '$lib/model/motions';
@@ -51,10 +53,10 @@
   }
 </script>
 
-<section class="history-panel cut" aria-labelledby="{id}-heading" data-history>
-  <h3 id="{id}-heading">{m.fight_history()}</h3>
+<section class="input-history" aria-labelledby="{id}-heading" data-history>
+  <h3 class="visually-hidden" id="{id}-heading">{m.fight_history()}</h3>
   {#if rows.length === 0}
-    <p class="note">{m.fight_history_empty()}</p>
+    <p class="visually-hidden">{m.fight_history_empty()}</p>
   {:else}
     <ol class="history">
       {#each rows as { entry, frames, live } (entry.t)}
@@ -89,75 +91,65 @@
 
 <style>
   @layer components {
-    h3 {
-      margin: 0;
-      font-size: 13px;
-    }
-
-    .note {
-      margin: 0;
-      font-size: 13px;
-      color: var(--text-muted);
-    }
-
-    /* As fighting games draw it: frames, direction, buttons, newest at the top. */
-    .history-panel {
-      --c: 10px;
-      --cut-fill: var(--surface);
-      display: grid;
-      gap: 8px;
-      align-content: start;
-      padding: 12px;
+    /* Down the view's left side, under the special's name at its top, its rows scaled with the
+       view, and the oldest fading out at its foot. */
+    .input-history {
+      position: absolute;
+      inset-block: max(15%, 2.4rem) 3%;
+      inset-inline-start: 0;
+      overflow: hidden;
+      font-size: clamp(9px, 1.5cqi, 14px);
+      mask-image: linear-gradient(to bottom, #000 80%, transparent);
     }
 
     .history {
       display: grid;
+      justify-items: start;
       gap: 2px;
-      /* Whole rows only, 24 pixels each with 2 between. */
-      max-block-size: calc(var(--rows, 12) * 24px + (var(--rows, 12) - 1) * 2px);
       margin: 0;
       padding: 0;
-      overflow: hidden;
       list-style: none;
     }
 
+    /* As fighting games draw it: frames, direction, buttons, each row on a dark strip from the
+       view's edge, white on it to read over any of the stage. */
     .history li {
       display: grid;
-      grid-template-columns: 2.2em 1.6em minmax(0, 1fr) auto;
+      grid-template-columns: 2em 1.3em auto auto;
       align-items: center;
-      gap: 8px;
-      min-block-size: 24px;
-      padding-inline: 6px;
-      font-size: 13px;
+      gap: 0.45em;
+      min-block-size: 1.75em;
+      padding-inline: 0.5em 0.7em;
+      color: var(--view-ink);
+      background: var(--view-shade);
+      font-weight: 650;
+      text-shadow: 0 1px 2px var(--view-shade);
     }
 
     .history li.live {
-      background: var(--accent-soft);
+      background: color-mix(in oklab, var(--view-shade), var(--view-ink) 20%);
     }
 
     .frames {
       text-align: end;
-      font-weight: 650;
-      color: var(--text-muted);
+      opacity: 0.85;
     }
 
     .dir {
-      font-size: 17px;
+      font-size: 1.3em;
       line-height: 1;
       text-align: center;
     }
 
     .dir em {
-      font-size: 12px;
+      font-size: 0.7em;
       font-style: normal;
-      font-weight: 650;
-      color: var(--text-muted);
+      opacity: 0.85;
     }
 
     .btns {
       display: flex;
-      flex-wrap: wrap;
-      gap: 3px;
+      gap: 0.2em;
     }
 
     /* A punch or a kick: its letter, coloured by strength as the games colour it, light blue,
@@ -165,13 +157,14 @@
     .btn {
       display: inline-grid;
       place-items: center;
-      inline-size: 18px;
-      block-size: 18px;
+      inline-size: 1.35em;
+      block-size: 1.35em;
       border-radius: 50%;
-      font-size: 11px;
+      font-size: 0.85em;
       font-weight: 800;
       color: #111;
-      background: var(--text-muted);
+      text-shadow: none;
+      background: var(--view-ink);
     }
 
     .btn.light {
@@ -187,13 +180,13 @@
     }
 
     .btn:not(.fresh) {
-      opacity: 0.4;
+      opacity: 0.45;
     }
 
     .found {
       font-weight: 800;
       letter-spacing: 0.04em;
-      color: var(--accent-text);
+      color: var(--view-mark);
     }
 
     @media (forced-colors: active) {

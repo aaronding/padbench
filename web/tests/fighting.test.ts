@@ -188,6 +188,35 @@ test('the fighting-game test marks each command performed, beside the input hist
   await expect(dialog).toContainText('0 of 14 performed');
 });
 
+test('the fighting-game test is laid out as a training mode, and fits the dialog unscrolled @games', async ({
+  page
+}) => {
+  await fakeGamepad(page);
+  await plugIn(page);
+  await open(page);
+  const dialog = page.getByRole('dialog', { name: 'Fighting-game test' });
+  await play(page, [...quarter(SQUARE), ...DASH]);
+  await expect(dialog.locator('.history .found')).toHaveText(['66', '236P']);
+  const box = async (selector: string) => (await dialog.locator(selector).boundingBox())!;
+  const [settings, view, history, commands] = await Promise.all(
+    ['[data-dummy-settings]', '[data-view]', '[data-history]', '[data-commands]'].map(box)
+  );
+  // The dummy's settings above the view, the history down its left side, inside it, and the
+  // commands beside it, as tall as it.
+  expect(settings.y + settings.height).toBeLessThanOrEqual(view.y);
+  expect(history.x).toBeCloseTo(view.x, 0);
+  expect(history.y).toBeGreaterThan(view.y);
+  expect(history.y + history.height).toBeLessThanOrEqual(view.y + view.height + 1);
+  expect(history.width).toBeLessThan(view.width / 3);
+  expect(commands.x).toBeGreaterThanOrEqual(view.x + view.width);
+  expect(Math.abs(commands.height - view.height)).toBeLessThanOrEqual(1);
+  // The commands scroll by themselves, and the dialog does not.
+  const scrolls = (selector: string) =>
+    dialog.locator(selector).evaluate((e) => e.scrollHeight > e.clientHeight);
+  expect(await scrolls('[data-commands] .list')).toBe(true);
+  expect(await scrolls('.body')).toBe(false);
+});
+
 test('in the fighting-game test, a command performed comes out as its move, and strikes the dummy @games', async ({
   page
 }) => {
