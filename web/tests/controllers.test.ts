@@ -1974,12 +1974,23 @@ test("the shoot 'em up test flies the plane with the d-pad or either stick, whic
   await page.getByRole('button', { name: "Shoot 'em up", exact: true }).click();
   const dialog = page.getByRole('dialog', { name: "Shoot 'em up test" });
   const reading = (name: string) => dialog.locator(`[data-reading="${name}"] .value`);
-  const plane = dialog.locator('[data-plane]');
+  // The field says where the plane is, ten times a second, and its canvas draws it.
+  const field = dialog.locator('[data-field]');
   const planeAt = async () => {
-    const [x, y] = ((await plane.getAttribute('transform')) ?? '').match(/[\d.]+/g)!.map(Number);
+    const [x, y] = ((await field.getAttribute('data-plane')) ?? '').split(' ').map(Number);
     return { x, y };
   };
-  await expect(plane).toBeVisible();
+  const inked = () =>
+    page.evaluate(() => {
+      const canvas = document.querySelector<HTMLCanvasElement>('[data-field] canvas');
+      if (!canvas || canvas.width === 0) return 0;
+      const pixels = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data;
+      let count = 0;
+      for (let i = 3; i < pixels.length; i += 4) if (pixels[i] > 0) count++;
+      return count;
+    });
+  await expect(field).toBeVisible();
+  await expect.poll(inked).toBeGreaterThan(100);
   await expect(dialog).toContainText('Move to begin');
   await expect(reading('steering')).toHaveText('Not yet');
   await expect(reading('diagonals')).toHaveText('0 of 4');
@@ -1994,9 +2005,8 @@ test("the shoot 'em up test flies the plane with the d-pad or either stick, whic
   await expect(reading('diagonals')).toHaveText('1 of 4');
   await expect(dialog.locator('[data-reading="diagonals"] .about')).toContainText('↗ ↙ ↘');
   await expect(dialog).not.toContainText('Move to begin');
-  const moved = await planeAt();
-  expect(moved.x).toBeLessThan(start.x);
-  expect(moved.y).toBeLessThan(start.y);
+  await expect.poll(async () => (await planeAt()).x).toBeLessThan(start.x);
+  await expect.poll(async () => (await planeAt()).y).toBeLessThan(start.y);
 
   // The left stick pushed takes over, and then the right.
   await act('tilt', 0, 1);
@@ -2010,6 +2020,35 @@ test("the shoot 'em up test flies the plane with the d-pad or either stick, whic
   await expect(dialog).toContainText(
     'a quick roll across a diagonal can fall between two readings'
   );
+});
+
+test("where the browser gives no 2D canvas, the shoot 'em up test says so, and still reads the pad @games", async ({
+  page
+}) => {
+  // A browser that will not make a 2D context gives the field's canvas none.
+  await page.addInitScript(() => {
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (
+      this: HTMLCanvasElement,
+      kind: string,
+      ...rest: unknown[]
+    ) {
+      return kind === '2d' && this.closest('[data-field]')
+        ? null
+        : getContext.call(this, kind, ...rest);
+    } as typeof getContext;
+  });
+  await fakeGamepads(page);
+  await connectGamepad(page);
+  await expect(page.locator('.live-pad')).toBeVisible();
+  await page.getByRole('button', { name: 'Tests', exact: true }).click();
+  await page.getByRole('button', { name: "Shoot 'em up", exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: "Shoot 'em up test" });
+  await expect(dialog.locator('[data-unable]')).toHaveText(
+    'This browser cannot draw the game here. The readings still read the controller.'
+  );
+  await page.evaluate(() => (window as unknown as Fakes).fakePad.press(14, true));
+  await expect(dialog.locator('[data-reading="steering"] .value')).toHaveText('D-pad');
 });
 
 test("the Timing tab asks the engine for a pad's full stream, and shows the time between reports", async ({

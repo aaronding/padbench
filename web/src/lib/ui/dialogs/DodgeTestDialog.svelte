@@ -1,12 +1,12 @@
 <!--
   The shoot 'em up test (docs/plan.md, The shoot 'em up test), which Tests in the pad tools opens
-  for one pad: a plane to fly between enemy planes' bullets on a field that never scrolls, with the
-  d-pad or either stick, whichever moved last, harder the longer it goes unhit and starting over
-  when it touches one. Beside it, what the d-pad and the sticks report: which steers, the d-pad's
-  diagonals, and each stick's angles and dead zone. No score, and nothing flashes; where the system
-  asks for less motion, the enemies come slower and less often. On the keyboard read as a
-  controller in a browser, the test area is here, since keys are read only inside it. It watches
-  the pad only while open.
+  for one pad: a plane to fly between the bullets enemy planes fire as they fly, on a field that
+  never scrolls, with the d-pad or either stick, whichever moved last, harder the longer it goes
+  unhit and starting over when it touches one. Beside it, what the d-pad and the sticks report:
+  which steers, the d-pad's diagonals, and each stick's angles and dead zone. No score, and nothing
+  flashes; where the system asks for less motion, the enemies come slower and less often. On the
+  keyboard read as a controller in a browser, the test area is here, since keys are read only
+  inside it. It watches the pad only while open.
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
@@ -14,19 +14,12 @@
   import { getControllers } from '$lib/input/controllers.svelte';
   import { hasDpad, hasLeftStick, hasRightStick } from '$lib/input/dodge-test.svelte';
   import { NumberPace, percentFormat } from '$lib/model/axes';
-  import {
-    BULLET_R,
-    DIAGONALS,
-    DodgeGame,
-    DodgeReadings,
-    PLANE_HIT,
-    type Steering
-  } from '$lib/model/dodge';
-  import { FIELD } from '$lib/model/field';
+  import { DIAGONALS, DodgeGame, DodgeReadings, type Steering } from '$lib/model/dodge';
   import { modelName } from '$lib/model/models';
   import { ANGLE_SECTORS } from '$lib/model/stick-readings';
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale } from '$lib/paraglide/runtime';
+  import { DodgeView } from '../games/dodge/view';
   import Field from '../games/Field.svelte';
   import { eachFrame, reducedMotion } from '../games/frames';
   import Reading from '../games/Reading.svelte';
@@ -67,26 +60,6 @@
     right: m.dodge_steering_right
   };
 
-  /** The player's plane, nose up, and an enemy's, smaller and nose down, about their middles;
-   * each one's right half, which the sun in the north-west leaves in shade; the player's wings and
-   * tailplanes, and each one's canopy. */
-  const PLANE =
-    'M0 -7 L1.4 -3 L1.6 -1 L6.5 2 L6.5 3.4 L1.6 2.2 L1.2 4.6 L3.4 6 L3.4 7 L0 6.2 L-3.4 7 L-3.4 6 L-1.2 4.6 L-1.6 2.2 L-6.5 3.4 L-6.5 2 L-1.6 -1 L-1.4 -3 Z';
-  const PLANE_SHADE =
-    'M0 -7 L1.4 -3 L1.6 -1 L6.5 2 L6.5 3.4 L1.6 2.2 L1.2 4.6 L3.4 6 L3.4 7 L0 6.2 Z';
-  const WINGS =
-    'M1.6 -1 L6.5 2 L6.5 3.4 L1.6 2.2 Z M-1.6 -1 L-6.5 2 L-6.5 3.4 L-1.6 2.2 Z M1.2 4.6 L3.4 6 L3.4 7 L0.9 6.4 Z M-1.2 4.6 L-3.4 6 L-3.4 7 L-0.9 6.4 Z';
-  const CANOPY = 'M0 -5.6 C0.75 -4.8 0.8 -3.3 0 -2.4 C-0.8 -3.3 -0.75 -4.8 0 -5.6 Z';
-  const ENEMY =
-    'M0 4.5 L1 1.5 L4 -0.5 L4 -1.6 L1 -0.8 L0.7 -3 L2 -4 L-2 -4 L-0.7 -3 L-1 -0.8 L-4 -1.6 L-4 -0.5 L-1 1.5 Z';
-  const ENEMY_SHADE = 'M0 4.5 L1 1.5 L4 -0.5 L4 -1.6 L1 -0.8 L0.7 -3 L2 -4 L0 -4 Z';
-  const ENEMY_CANOPY = 'M0 3.1 C0.5 2.5 0.5 1.4 0 0.9 C-0.5 1.4 -0.5 2.5 0 3.1 Z';
-  /** How far below each plane its shadow falls on the sea, to the south-east. */
-  const PLANE_SHADOW = { x: 2.6, y: 3.4 } as const;
-  const ENEMY_SHADOW = { x: 1.8, y: 2.4 } as const;
-
-  const id = $props.id();
-
   /** The pad the test was opened for, while it is connected. */
   const pad = $derived(controllers.devices.find((c) => c.info.id === device));
   /** Its name, as the stage's heading gives it: its model's once one is recognised. */
@@ -106,24 +79,6 @@
     return () => untrack(() => test.stop());
   });
 
-  function view() {
-    const { plane, enemies, bullets, hit, started } = test.game!;
-    return {
-      x: plane.x,
-      y: plane.y,
-      // An enemy drawn nose down turns to face where it flies, as a diver does.
-      enemies: enemies.map(({ id, x, y, vx, vy }) => ({
-        id,
-        x,
-        y,
-        turn: vx === 0 ? 0 : (Math.atan2(vy, vx) * 180) / Math.PI - 90
-      })),
-      bullets: bullets.map(({ id, x, y }) => ({ id, x, y })),
-      hit: hit && { x: hit.x, y: hit.y },
-      started
-    };
-  }
-
   function readings() {
     const r = test.readings!;
     return {
@@ -134,18 +89,43 @@
     };
   }
 
-  let drawn = $state.raw(view());
-  let shown = $state.raw(readings());
+  /** Where the plane is, in field units, as the page's tests read it. */
+  const at = ({ x, y }: { x: number; y: number }) => `${x.toFixed(1)} ${y.toFixed(1)}`;
 
+  let shown = $state.raw(readings());
+  let plane = $state(at(test.game!.plane));
+  let started = $state(test.game!.started);
+
+  /** What draws the game on the field's canvas, while the field has made one. */
+  let view: DodgeView | undefined;
+
+  /** Draws the game on the field's canvas until the field goes; throws where the browser gives
+   * no 2D canvas, which the field says. */
+  function run(canvas: HTMLCanvasElement): () => void {
+    const made = new DodgeView(canvas);
+    view = made;
+    return () => {
+      made.dispose();
+      if (view === made) view = undefined;
+    };
+  }
+
+  // While the dialog is open, each frame steps the game by the time since the last and draws it,
+  // and ten times a second shows the readings, which go on where the game cannot be drawn. Nothing
+  // of it goes through the page but the readings and whether the game began.
   $effect(() => {
     if (!open) return;
     const pace = new NumberPace();
     const calm = reducedMotion();
     return eachFrame((dt, ms) => {
+      const game = test.game!;
       const { x, y } = test.readings!.push();
-      test.game!.step(x, y, dt, calm);
-      drawn = view();
-      if (pace.due(ms)) shown = readings();
+      game.step(x, y, dt, calm);
+      view?.draw(game);
+      started = game.started;
+      if (!pace.due(ms)) return;
+      shown = readings();
+      plane = at(game.plane);
     });
   });
 
@@ -181,56 +161,9 @@
     {/if}
     <GameLayout>
       {#snippet field()}
-        <Field>
-          <defs>
-            <!-- A bullet: white hot in its middle, pink about it, with a dark rim. -->
-            <radialGradient id="{id}-bullet">
-              <stop offset="0" stop-color="#fff" />
-              <stop offset="0.36" stop-color="#fff" />
-              <stop offset="0.56" stop-color="#ff8cc3" />
-              <stop offset="0.82" stop-color="#ff2e88" />
-              <stop offset="1" stop-color="#7d0b3e" />
-            </radialGradient>
-          </defs>
-          {#if drawn.hit}
-            <circle class="hit" cx={drawn.hit.x} cy={drawn.hit.y} r="6" data-hit />
-          {/if}
-          <!-- Every shadow on the sea first, under all that flies. -->
-          {#each drawn.enemies as enemy (enemy.id)}
-            <path
-              class="shadow"
-              d={ENEMY}
-              transform="translate({enemy.x + ENEMY_SHADOW.x} {enemy.y +
-                ENEMY_SHADOW.y}) rotate({enemy.turn}) scale(0.9)"
-            />
-          {/each}
-          <path
-            class="shadow"
-            d={PLANE}
-            transform="translate({drawn.x + PLANE_SHADOW.x} {drawn.y + PLANE_SHADOW.y}) scale(0.9)"
-          />
-          {#each drawn.enemies as enemy (enemy.id)}
-            <g class="enemy" transform="translate({enemy.x} {enemy.y}) rotate({enemy.turn})">
-              <path class="body" d={ENEMY} />
-              <path class="shade" d={ENEMY_SHADE} />
-              <path class="canopy" d={ENEMY_CANOPY} />
-            </g>
-          {/each}
-          {#each drawn.bullets as bullet (bullet.id)}
-            <circle cx={bullet.x} cy={bullet.y} r={BULLET_R} fill="url(#{id}-bullet)" />
-          {/each}
-          <g class="plane" transform="translate({drawn.x} {drawn.y})" data-plane>
-            <path class="body" d={PLANE} />
-            <path class="wings" d={WINGS} />
-            <path class="shade" d={PLANE_SHADE} />
-            <path class="outline" d={PLANE} />
-            <path class="canopy" d={CANOPY} />
-            <circle class="core" r={PLANE_HIT} />
-          </g>
-          {#if !drawn.started}
-            <text class="begin" x={FIELD.width / 2} y={FIELD.height / 2} text-anchor="middle"
-              >{m.dodge_begin()}</text
-            >
+        <Field {run} unable={m.dodge_no_canvas()} data-plane={plane}>
+          {#if !started}
+            <p class="begin" aria-hidden="true">{m.dodge_begin()}</p>
           {/if}
         </Field>
       {/snippet}
@@ -297,70 +230,21 @@
       color: var(--warn);
     }
 
-    /* The planes' and the bullets' own colours, which stand out over the sea in either mode. */
-    .shadow {
-      fill: #04182b;
-      opacity: 0.3;
-    }
-
-    .plane .body {
-      fill: #f3f6f8;
-    }
-
-    .plane .wings {
-      fill: #17a898;
-    }
-
-    .shade {
-      fill: #0a2233;
-      opacity: 0.16;
-    }
-
-    .plane .outline {
-      fill: none;
-      stroke: #0f2d43;
-      stroke-width: 0.4;
-      stroke-linejoin: round;
-    }
-
-    .plane .canopy {
-      fill: #173f5d;
-    }
-
-    /* What a bullet must miss, a dot in the plane's middle. */
-    .core {
-      fill: #fff;
-      stroke: #0f2d43;
-      stroke-width: 0.55;
-    }
-
-    .enemy .body {
-      fill: #e9572f;
-      stroke: #4d1709;
-      stroke-width: 0.35;
-      stroke-linejoin: round;
-    }
-
-    .enemy .canopy {
-      fill: #2a0d06;
-    }
-
-    /* Where the plane was hit, still, until the next enemy comes. */
-    .hit {
-      fill: none;
-      stroke: #ff5aa0;
-      stroke-width: 0.6;
-      stroke-dasharray: 1.5 1.5;
-    }
-
+    /* Over the sea, in the middle, sized with the field, as its words were drawn on it. */
     .begin {
-      font-size: 6px;
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      margin: 0;
+      max-inline-size: none;
+      font-size: 3.75cqi;
       font-weight: 650;
-      fill: #fff;
-      stroke: #04182b;
-      stroke-opacity: 0.55;
-      stroke-width: 0.9px;
-      paint-order: stroke;
+      color: #fff;
+      text-shadow:
+        0 0 0.25em rgb(4 24 43 / 0.9),
+        0 0.05em 0.1em rgb(4 24 43 / 0.9);
+      pointer-events: none;
     }
   }
 </style>
