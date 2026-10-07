@@ -285,7 +285,6 @@
             />
           {/snippet}
         </GameView>
-        <p class="how">{m.fight_how()} {m.fight_buttons_note()}</p>
         <DummySettings settings={test.dummy} onchange={(settings) => test.set(settings)} />
       </div>
       <div class="side">
@@ -323,8 +322,7 @@
       max-inline-size: 72ch;
     }
 
-    .note,
-    .how {
+    .note {
       font-size: 13px;
       color: var(--text-muted);
     }
@@ -409,7 +407,6 @@
       color: var(--text);
     }
 
-    .game:fullscreen .how,
     .game:fullscreen :global([data-dummy-settings]) {
       display: none;
     }
