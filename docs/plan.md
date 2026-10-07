@@ -895,12 +895,18 @@ report no ids. The patterns match the whole name, compared with runs of spaces a
 for what browsers add, such as the USB maker's name Chrome on Linux puts first, which a name is
 also compared with the common ones without. A record that lists one id in several modes, as
 GP2040-CE lists its Generic HID id for its PS3 mode too, gives each mode's own name patterns. What
-fits and is not settled is offered (below). The layout proposed is the model's; failing a model,
-its ids' in the lists, which also place a pad whose listed name says what it is, such as "Hori
-Fighting Commander Octa"; a name that says so; or, for ids not copied, a pad for a family of pads,
-unless SDL lists it as a wheel, a guitar or the like. A model that goes into any case, such as a
-GP2040-CE board, proposes none. The label set is the model's, or the family's of its mode or its
-ids. Where nothing proposes a layout, the pad is drawn as a pad and a notice says it may be drawn
+fits and is not settled is offered (below). A pad with no ids that nothing settles takes what every
+model it could be shares, their family, label set and layout, and where its name could be only one
+model, it presents as that one, as a copy presents as the pad whose ids it borrows: Apple's Game
+Controller framework, which Safari and Chrome on a Mac read pads through, gives no ids, and names a
+DualShock 4 only "Wireless Controller" and a Switch Pro Controller only "Pro Controller", names
+their copies report too. The layout proposed is the model's; failing a model, its ids' in the
+lists, which also place a pad whose listed name says what it is, such as "Hori Fighting Commander
+Octa"; the one every model a pad with no ids could be shares; a name that says so; or, for ids not
+copied, a pad for a family of pads, unless SDL lists it as a wheel, a guitar or the like. A model
+that goes into any case, such as a GP2040-CE board, proposes none. The label set is the model's,
+the one every model a pad with no ids could be shares, or the family's of its mode or its ids.
+Where nothing proposes a layout, the pad is drawn as a pad and a notice says it may be drawn
 wrong (see The stage). Until `models.json` is read, and if it cannot be, a pad is drawn with its
 vendor's labels (see Controller drawings), and the notice waits until the file is read or fails
 to be.
@@ -910,7 +916,8 @@ ids that other makers' pads present as their own, such as Microsoft's `045e:028e
 SDL_GameControllerDB alone gives 11 names, the ids multi-mode boards borrow, and chips several
 makers use. A copied id never names a model by itself, though a pad's name can settle which pad it
 is (see Multi-mode boards). Either way the UI says what the pad presents as: the product whose
-record lists the id as its own, or failing one the lists' name for it. When models fit a pad and
+record lists the id as its own, or failing one the lists' name for it; and for a pad with no ids,
+the only model its name could be. When models fit a pad and
 none is settled, the Controller tab asks **"Which pad is this?"** in What it is (see The stage),
 with up to five of them and "None of these", narrowed by what the tester has seen the
 pad do: of the models that fit, only those with every control beyond a standard pad's it has
@@ -2680,17 +2687,17 @@ screen readers, so the bar stays small beside the pad's name.
   contract): it lights on the drawing as a button does, the Sticks tab leaves it out, and the
   Controller tab times its presses as a button's.
 - **A family of pads can have a stage of its own,** laid out around what those pads do that others
-  do not, in place of the shared one. The PlayStation stage is the first: for a pad that presents
-  as a DualSense or a DualShock 4, by its ids, `054c:0ce6`, and `054c:05c4` or `054c:09cc`,
-  whatever its maker, or failing ids by the model it is recognised as, since it is what the pad's
-  reports carry and its output report takes that the stage is built on, so GameSir's Tarantula Pro
-  in its PS4 mode gets it too. The stage follows what the pad presents as; the drawing follows
-  what it is (see Controller drawings), so a DualSense or a DualShock 4 is drawn as itself, as is
-  the Tarantula Pro until its answer to "Which pad is this?" says what it is, when it gets its own
-  drawing and Layout back. It keeps what every stage has, the heading and its tools, the stick
-  circles (save while the trigger test or the motor test takes their place), connection and
-  battery, the notices and the tiles under it, and arranges the rest itself, with Light, Triggers
-  and Vibrate in its tools opening its panels (see Pad tools):
+  do not, in place of the shared one. The PlayStation stage is the first: for a pad that presents as
+  a DualSense or a DualShock 4, by its ids, `054c:0ce6`, and `054c:05c4` or `054c:09cc`, whatever
+  its maker, or failing ids by the model it is recognised as or its name presents it as, since it is
+  what the pad's reports carry and its output report takes that the stage is built on, so GameSir's
+  Tarantula Pro in its PS4 mode gets it too. The stage follows what the pad presents as; the drawing
+  follows what it is (see Controller drawings), so a DualSense or a DualShock 4 is drawn as itself,
+  as is the Tarantula Pro until its answer to "Which pad is this?" says what it is, when it gets its
+  own drawing and Layout back. It keeps what every stage has, the heading and its tools, the stick
+  circles (save while the trigger test or the motor test takes their place), connection and battery,
+  the notices and the tiles under it, and arranges the rest itself, with Light, Triggers and Vibrate
+  in its tools opening its panels (see Pad tools):
   - **On a wide stage,** the drawing, with its trigger meters beside it as on every stage, and the
     stick circles in the row under it, with the light panel between them while Light shows it, or
     under them where the row has no room for it. On a DualSense, the effect the trigger test set
@@ -2737,14 +2744,14 @@ screen readers, so the bar stays small beside the pad's name.
   - **In All, and while Compare draws a pad's two readings,** such a pad keeps its drawing but has
     no meters or panels: the stage is for one pad, read one way.
 - **Nintendo's stage** is the second, for a pad that presents as a Switch Pro Controller, by its
-  ids, `057e:2009`, whoever made it, or failing ids by the model it is recognised as, since its
-  reports and subcommands are what the stage is built on, so GameSir's G7 Pro 8K and GP2040-CE in
-  their Switch modes get it too. The Switch 2 Pro Controller joins once padbench reads it (see The
-  Switch 2 Pro Controller). As on the PlayStation stage, the stage follows what the pad presents as
-  and the drawing what it is, so a copy answered for keeps the stage and gets its own drawing and
-  Layout back. It keeps what every stage has, and arranges the rest as the PlayStation stage does,
-  with no trigger meters, since ZL and ZR only click, and with Light and Vibrate in its tools
-  opening its panels (see Pad tools):
+  ids, `057e:2009`, whoever made it, or failing ids by the model it is recognised as or its name
+  presents it as, as Safari's "Pro Controller", since its reports and subcommands are what the stage
+  is built on, so GameSir's G7 Pro 8K and GP2040-CE in their Switch modes get it too. The Switch 2
+  Pro Controller joins once padbench reads it (see The Switch 2 Pro Controller). As on the
+  PlayStation stage, the stage follows what the pad presents as and the drawing what it is, so a
+  copy answered for keeps the stage and gets its own drawing and Layout back. It keeps what every
+  stage has, and arranges the rest as the PlayStation stage does, with no trigger meters, since ZL
+  and ZR only click, and with Light and Vibrate in its tools opening its panels (see Pad tools):
   - **On a wide stage,** the drawing, as large as the stage allows, though never too short to keep
     the connection and battery readable between its shoulders, and the stick circles in the row
     under it, with the light panel between them while Light shows it, or under them where the row
@@ -2776,16 +2783,17 @@ screen readers, so the bar stays small beside the pad's name.
   motors: the Xbox One Wireless Controller, the Elite and the Elite Series 2, and the Xbox Wireless
   Controller. It goes by the ids Chrome offers `trigger-rumble` to, every connection's (`045e:02d1`,
   `02dd`, `02e3`, `02ea`, `02e0`, `02fd`, `0b06`, `0b20`, `0b00`, `0b05`, `0b22`, `0b12` and
-  `0b13`), whoever made the pad; failing ids, by the model it is recognised as; and where the
-  browser gives no ids, by the pad's actuator listing `trigger-rumble`: Chrome on Windows reads a
-  wired one as an XInput pad with no name or ids, as it reads a wired Xbox 360 pad, which has no
-  trigger motors and lists only the dual rumble, and Chrome on a Mac names one by its maker alone.
-  WebHID's reading of a wired one, the device Windows makes for every pad on its Xbox driver,
-  `045e:02ff`, which presents as the One (see WebHID: opt-in, pad by pad), takes it too. Each has
-  four motors: one in each grip, as every Xbox pad has, and one in each trigger, the impulse
-  triggers, all of them spinning motors, which take a strength alone. It keeps what every stage
-  has, and arranges the rest as Nintendo's stage does, with Vibrate in its tools opening its motor
-  test (see Pad tools), and no light panel, since Windows runs the guide light (see Light test).
+  `0b13`), whoever made the pad; failing ids, by the model it is recognised as or its name presents
+  it as; and where the browser gives no ids, by the pad's actuator listing `trigger-rumble`: Chrome
+  on Windows reads a wired one as an XInput pad with no name or ids, as it reads a wired Xbox 360
+  pad, which has no trigger motors and lists only the dual rumble, and Chrome on a Mac names one by
+  its maker alone. WebHID's reading of a wired one, the device Windows makes for every pad on its
+  Xbox driver, `045e:02ff`, which presents as the One (see WebHID: opt-in, pad by pad), takes it
+  too. Each has four motors: one in each grip, as every Xbox pad has, and one in each trigger, the
+  impulse triggers, all of them spinning motors, which take a strength alone. It keeps what every
+  stage has, and arranges the rest as Nintendo's stage does, with Vibrate in its tools opening its
+  motor test (see Pad tools), and no light panel, since Windows runs the guide light (see Light
+  test).
   - **On a wide stage,** the drawing, the pad drawn as itself where it is known, or a pad with Xbox
     labels (see Controller drawings), with its trigger meters beside it as on every stage, and the
     stick circles in the row under it.
@@ -3829,25 +3837,26 @@ Elite Series 2 (below).
 
   A pad is drawn as one when it is recognised as one of them, or presents as one by its ids,
   `054c:0ce6`, `054c:05c4` or `054c:09cc`, `057e:2009`, and Microsoft's for the Xbox pads (see the
-  table), whoever made it, since a pad that reports those ids sends those reports, and is most
-  often the pad itself. The exception is a pad padbench knows is another model: by its answer to
-  "Which pad is this?", as a Tarantula Pro's in its PS4 mode would be, by a name that settles it, as
-  GP2040-CE's PS4 mode does, or by "None of these", which says it is none of the models offered, the
-  DualShock 4 among them. That pad gets the drawing of what it is, and Layout back. The One S's
-  first Bluetooth id, `045e:02e0`, is not among the ids: genuine pads have moved off it with their
-  firmware, and 8BitDo's pads present it. Chrome on Windows gives a wired Xbox pad no ids, naming
-  it "Xbox 360 Controller (XInput STANDARD GAMEPAD)", so there it is drawn as a pad with Xbox
-  labels until WebHID reads the device Windows makes for it, `045e:02ff`, which presents as the
-  One: the pad is then drawn as the One through both readings until the player says which pad it
-  is, as "Which pad is this?" offers the three, which share that device's id, and the answer holds
-  for both readings (see Model matching). Without WebHID, a search answers it for this visit alone.
-  Over Bluetooth, in other browsers and in the app, its ids tell. A pad drawn as itself has no
-  Layout (see Pad tools), and a layout or label set chosen for its key waits, unused, until it is
-  drawn otherwise. The two Sony pads are one component fed from one table, as the label
-  sets' pads are, the Switch Pro Controller a component of its own, fed from a table of its own,
-  which the Switch 2 Pro Controller joins once padbench reads it, and the three Xbox pads one
-  component fed from a third. The Sony and Xbox pads share the part that draws their shoulders and
-  analog triggers behind the body.
+  table), whoever made it, since a pad that reports those ids sends those reports, and is most often
+  the pad itself; or, where the browser gives no ids, by a name only that model could be, as Safari
+  names a DualShock 4 "Wireless Controller" (see Model matching). The exception is a pad padbench
+  knows is another model: by its answer to "Which pad is this?", as a Tarantula Pro's in its PS4
+  mode would be, by a name that settles it, as GP2040-CE's PS4 mode does, or by "None of these",
+  which says it is none of the models offered, the DualShock 4 among them. That pad gets the drawing
+  of what it is, and Layout back. The One S's first Bluetooth id, `045e:02e0`, is not among the ids:
+  genuine pads have moved off it with their firmware, and 8BitDo's pads present it. Chrome on
+  Windows gives a wired Xbox pad no ids, naming it "Xbox 360 Controller (XInput STANDARD GAMEPAD)",
+  so there it is drawn as a pad with Xbox labels until WebHID reads the device Windows makes for it,
+  `045e:02ff`, which presents as the One: the pad is then drawn as the One through both readings
+  until the player says which pad it is, as "Which pad is this?" offers the three, which share that
+  device's id, and the answer holds for both readings (see Model matching). Without WebHID, a search
+  answers it for this visit alone. Over Bluetooth, in other browsers and in the app, its ids tell. A
+  pad drawn as itself has no Layout (see Pad tools), and a layout or label set chosen for its key
+  waits, unused, until it is drawn otherwise. The two Sony pads are one component fed from one
+  table, as the label sets' pads are, the Switch Pro Controller a component of its own, fed from a
+  table of its own, which the Switch 2 Pro Controller joins once padbench reads it, and the three
+  Xbox pads one component fed from a third. The Sony and Xbox pads share the part that draws their
+  shoulders and analog triggers behind the body.
 - **The Switch Pro Controller's lights.** It is drawn in outlines, as the DualSense is, though it
   stores its body's, buttons' and grips' colours, which the Controller tab shows instead (see
   Details panel). Its player lights are drawn as the pad reports them, lit in their own green with
@@ -4573,7 +4582,9 @@ tester never asks for it.
 - **Safari** reports at most 17 buttons and about 120 updates a second, and hands them only to the
   page in the window in front. On the Mac as on iPhone and iPad it sees only the controllers
   Apple's GameController supports, less any Safari leaves out by a list its open source does not
-  show, so most arcade sticks and generic pads are not seen.
+  show, so most arcade sticks and generic pads are not seen. The first Xbox One controller, which
+  has no Bluetooth, is seen on the Mac only by Chrome, which drives it over USB itself: Safari and
+  Firefox do not list it.
 - **Firefox** on Windows stops reading a pad that is not XInput, with nothing to tell the page,
   while another app that reads controllers itself is in front, such as Chrome, Steam or a game.
   With resist fingerprinting on, as in Tor Browser and LibreWolf, it shows no pads at all.

@@ -9,7 +9,8 @@ import type { PadWrites } from '../pad-writes.svelte';
 import type { Screen } from '../screen/screen-state.svelte';
 import { inApp } from '../screen/window';
 
-/** A pad's details as Copy details puts them on the clipboard. */
+/** A pad's details as Copy details puts them on the clipboard: its test details, and what its
+ * source measures, but for a polling rate it cannot measure, which the test details say already. */
 export function detailsText(
   controller: Controller,
   controllers: Controllers,
@@ -17,6 +18,7 @@ export function detailsText(
   writes: PadWrites
 ): string {
   const { info } = controller;
+  const [changes, rate] = measuresOf(info);
   return [
     testDetails(controller, screen.drawn(info), {
       app: inApp(),
@@ -27,7 +29,8 @@ export function detailsText(
       sweeps: writes.sweeps(info.id),
       switched: writes.switched(info.id)
     }),
-    ...measuresOf(info)
+    changes,
+    ...(info.capabilities.reportRate === 'none' ? [] : [rate])
   ].join('\n');
 }
 

@@ -58,17 +58,18 @@ const BY_IDS: Readonly<Record<string, Skin>> = {
 
 /**
  * The pad a device is drawn as, if it is drawn as itself: the model it is recognised as, when that
- * is one of these; failing a model, what its ids present it as. A pad padbench knows is another
- * model, by the answer to "Which pad is this?" or by a name that settles it, is drawn as what it
- * is, and so is one answered "None of these", which says it is none of the models its ids
- * offered, the pad they belong to among them.
+ * is one of these; failing a model, what its ids present it as, or with no ids, the model its
+ * name presents it as. A pad padbench knows is another model, by the answer to "Which pad is
+ * this?" or by a name that settles it, is drawn as what it is, and so is one answered "None of
+ * these", which says it is none of the models its ids offered, the pad they belong to among them.
  */
 export function skinOf(
   { vendor, product }: Pick<DeviceInfo, 'vendor' | 'product'>,
-  known: Pick<Recognition, 'model'>,
+  known: Pick<Recognition, 'model' | 'presenting'>,
   answer: string | undefined
 ): Skin | undefined {
-  if (known.model) return BY_MODEL[known.model.id];
+  const model = known.model ?? known.presenting;
+  if (model) return BY_MODEL[model.id];
   if (answer === NONE || vendor === undefined || product === undefined) return undefined;
   return BY_IDS[deviceKey(vendor, product)];
 }

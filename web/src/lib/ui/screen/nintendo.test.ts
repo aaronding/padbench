@@ -26,4 +26,12 @@ describe("Nintendo's stage", () => {
     expect(presentsAsSwitch({}, known('sony-dualsense'))).toBeUndefined();
     expect(presentsAsSwitch({}, known())).toBeUndefined();
   });
+
+  it('is, for a pad that reports no ids, for the model its name presents it as', () => {
+    // Safari's "Pro Controller", which only the Switch Pro Controller could be.
+    const presenting = {
+      presenting: { id: 'nintendo-switch-pro-controller' } as Recognition['model']
+    };
+    expect(presentsAsSwitch({}, presenting)).toBe('switch-pro');
+  });
 });

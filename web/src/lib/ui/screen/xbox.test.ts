@@ -41,6 +41,10 @@ describe("Xbox's stage", () => {
     expect(presentsAsXbox({}, known('microsoft-xbox-360-controller'), true)).toBe(true);
     expect(presentsAsXbox({}, known('microsoft-xbox-360-controller'), false)).toBe(false);
     expect(presentsAsXbox({}, known(), false)).toBe(false);
+    const presenting = {
+      presenting: { id: 'microsoft-xbox-one-controller' } as Recognition['model']
+    };
+    expect(presentsAsXbox({}, presenting, false)).toBe(true);
   });
 });
 

@@ -4,7 +4,8 @@ import { expect, test, type Page } from '@playwright/test';
 // one get (docs/plan.md, Controller drawings, The stage and Pad tools), through the Gamepad API:
 // no Layout, ZL and ZR as buttons with no meter, Light and Vibrate in its tools, Light never
 // pressed there, which sets no lights, and Vibrate opening the motor test only where the browser
-// rumbles the pad, by strengths alone. What Light and Vibrate open through WebHID is in
+// rumbles the pad, by strengths alone; and a pad Safari names only "Pro Controller", which only
+// the Switch Pro Controller could be. What Light and Vibrate open through WebHID is in
 // webhid.test.ts.
 
 interface FakePads {
@@ -16,6 +17,9 @@ interface FakePads {
 type Fakes = { fakePads: FakePads };
 
 const PRO = 'Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)';
+/** A Switch Pro Controller as Safari lists it, through Apple's Game Controller framework: by a
+ * name its copies report too, with no ids. */
+const SAFARI_PRO = 'Pro Controller Extended Gamepad';
 
 /** Fakes the Gamepad API in the page, with four slots of standard pads with 17 buttons. */
 async function fakeGamepads(page: Page): Promise<void> {
@@ -182,6 +186,27 @@ test("a pad presenting as a Switch Pro Controller keeps Nintendo's stage when an
   await expect(drawing(page)).not.toHaveAttribute('data-skin');
   await expect(tool(page, 'Layout')).toBeVisible();
   await expect(tool(page, 'Vibrate')).toBeVisible();
+});
+
+test("a pad Safari names only Pro Controller presents as a Switch Pro Controller, with Nintendo's stage", async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await fakeGamepads(page);
+  await connect(page, SAFARI_PRO);
+  // The only model its name could be: drawn as one, in Nintendo's labels, with Nintendo's stage,
+  // while the Controller tab says what it presents as and still asks which pad it is.
+  await expect(drawing(page)).toHaveAttribute('data-skin', 'switch-pro');
+  await expect(tool(page, 'Layout')).toHaveCount(0);
+  await expect(tool(page, 'Vibrate')).toBeVisible();
+  await expect(page.locator('ul.buttons li[data-control="south"] .name')).toHaveText('B');
+  await page.getByRole('tab', { name: 'Controller', exact: true }).click();
+  await expect(page.locator('article.controller [data-presents-as]')).toHaveText(
+    'Nintendo Switch Pro Controller'
+  );
+  await expect(
+    page.locator('[data-question="which-pad"] button[data-model="nintendo-switch-pro-controller"]')
+  ).toBeVisible();
 });
 
 test('a Switch Pro Controller fits a phone, with its tools as icons', async ({ page }) => {

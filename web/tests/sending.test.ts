@@ -133,8 +133,9 @@ test('the Controller tab copies a pad’s details, naming the controls not seen 
   expect(text).toMatch(/^Controls seen: 1 of \d+ · chatter: /m);
   expect(text).toMatch(/^Not seen yet: .*○ \(east\)/m);
   expect(text).not.toContain('(south)');
-  // What the source measures, as the Debug tab copies it, with no check yet.
-  expect(text).toContain('Polling rate: ');
+  // What the source measures, as the Debug tab copies it, with no check yet: the polling rate
+  // once, though the Gamepad API cannot measure it.
+  expect(text.match(/^Polling rate: /gm)).toHaveLength(1);
   expect(text).not.toContain('Check of every control');
 });
 

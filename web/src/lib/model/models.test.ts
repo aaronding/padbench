@@ -190,6 +190,51 @@ describe('ModelList.recognise, by ids and name', () => {
     expect(known.candidates.map((m) => m.id)).toEqual(['sony-dualshock-4']);
   });
 
+  it('presents a pad with no ids as the only model its name could be, still unsettled', () => {
+    // As Apple's Game Controller framework names a DualShock 4, in Safari and Chrome on a Mac.
+    const known = list.recognise({ name: 'Wireless Controller' });
+    expect(known.presenting?.id).toBe('sony-dualshock-4');
+    expect(known).toMatchObject({
+      presentsAs: 'Sony DualShock 4',
+      labels: 'playstation',
+      layout: 'pad',
+      layoutFrom: 'name'
+    });
+    expect(known.model).toBeUndefined();
+    expect(known.settled).toBeUndefined();
+    // "None of these" says it is none of them, and ids say what a pad presents as by themselves.
+    expect(list.recognise({ name: 'Wireless Controller' }, NONE).presenting).toBeUndefined();
+    expect(list.recognise(ids(0x0f0d, 0x0084, 'Wireless Controller')).presenting).toBeUndefined();
+  });
+
+  it('gives a pad with no ids what every model its name could be shares, and nothing else', () => {
+    const pad = (name: string, labels: 'xbox' | 'playstation', layout: 'pad' | 'fight-pad') => ({
+      brand: 'Maker',
+      name,
+      layout,
+      labels,
+      family: 'xinput' as const,
+      names: ['^Twin Pad$']
+    });
+    const twins = (second: ReturnType<typeof pad>) =>
+      new ModelList({ ...file, models: { one: pad('One', 'xbox', 'pad'), two: second } }).recognise(
+        { name: 'Twin Pad' }
+      );
+    const alike = twins(pad('Two', 'xbox', 'pad'));
+    expect(alike.candidates.map((m) => m.id)).toEqual(['one', 'two']);
+    expect(alike.presenting).toBeUndefined();
+    expect(alike.presentsAs).toBeUndefined();
+    expect(alike).toMatchObject({
+      family: 'xinput',
+      labels: 'xbox',
+      layout: 'pad',
+      layoutFrom: 'name'
+    });
+    // Where they differ, neither; the family they share gives its own labels and a pad.
+    const apart = twins(pad('Two', 'playstation', 'fight-pad'));
+    expect(apart).toMatchObject({ family: 'xinput', labels: 'xbox', layoutFrom: 'family' });
+  });
+
   it('takes the family and layout of ids no record lists from the lists', () => {
     expect(list.recognise(ids(0x0f0d, 0x0084, 'Wireless Controller'))).toMatchObject({
       family: 'ps4',
