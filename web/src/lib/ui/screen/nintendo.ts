@@ -23,15 +23,16 @@ const BY_MODEL: Readonly<Record<string, NintendoPad>> = {
  * The pad a device presents as, for Nintendo's stage: by its ids, whoever made it, since a pad with
  * those ids sends that pad's reports and takes its subcommands, so GameSir's G7 Pro 8K and
  * GP2040-CE in their Switch modes are among them; or, for a pad that reports no ids, as in Safari,
- * the model it is recognised as.
+ * the model it is recognised as, or its name presents it as.
  */
 export function presentsAsSwitch(
   device: Pick<DeviceInfo, 'vendor' | 'product'>,
-  known: Pick<Recognition, 'model'>
+  known: Pick<Recognition, 'model' | 'presenting'>
 ): NintendoPad | undefined {
   const { vendor, product } = device;
   if (vendor !== undefined && product !== undefined) return BY_IDS[deviceKey(vendor, product)];
-  return known.model ? BY_MODEL[known.model.id] : undefined;
+  const model = known.model ?? known.presenting;
+  return model ? BY_MODEL[model.id] : undefined;
 }
 
 /** Nintendo's stage the chosen pad gets, as what it presents as: only while one pad is drawn,

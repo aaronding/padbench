@@ -25,16 +25,18 @@ export const SONY_IDS: Readonly<Record<string, SonySkin>> = {
 /**
  * The pad a device presents as, for the PlayStation stage (docs/plan.md, The stage): by its ids,
  * whoever made it, since a pad with those ids sends their reports and takes their output report;
- * or, for a pad that reports no ids, as in Safari, the model it is recognised as. Only Sony's
- * pads: a Switch Pro Controller is drawn as itself too, but gets Nintendo's stage.
+ * or, for a pad that reports no ids, as in Safari, the model it is recognised as, or its name
+ * presents it as. Only Sony's pads: a Switch Pro Controller is drawn as itself too, but gets
+ * Nintendo's stage.
  */
 export function presentsAs(
   { vendor, product }: Pick<DeviceInfo, 'vendor' | 'product'>,
-  known: Pick<Recognition, 'model'>
+  known: Pick<Recognition, 'model' | 'presenting'>
 ): SonySkin | undefined {
   const byIds =
     vendor === undefined || product === undefined
       ? undefined
       : SONY_IDS[deviceKey(vendor, product)];
-  return byIds ?? (known.model ? SONY_MODELS[known.model.id] : undefined);
+  const model = known.model ?? known.presenting;
+  return byIds ?? (model ? SONY_MODELS[model.id] : undefined);
 }

@@ -327,6 +327,13 @@ describe('which pads are drawn as themselves', () => {
     );
   });
 
+  it('draws a pad with no ids as the model its name presents it as, as for "Wireless Controller"', () => {
+    const presenting = { presenting: model('sony-dualshock-4') as Model };
+    expect(skinOf({ vendor: undefined, product: undefined }, presenting, undefined)).toBe(
+      'dualshock-4'
+    );
+  });
+
   it('draws a pad known as another model as that model, by its answer or its name', () => {
     const tarantula = { model: model('gamesir-tarantula-pro') as Model };
     expect(skinOf(ids(0x054c, 0x09cc), tarantula, 'gamesir-tarantula-pro')).toBeUndefined();
@@ -356,6 +363,8 @@ describe('which pads get the PlayStation stage', () => {
   it('follows the model a pad with no ids is recognised as', () => {
     const recognised = { model: model('sony-dualshock-4') as Model };
     expect(presentsAs({ vendor: undefined, product: undefined }, recognised)).toBe('dualshock-4');
+    const presenting = { presenting: model('sony-dualshock-4') as Model };
+    expect(presentsAs({ vendor: undefined, product: undefined }, presenting)).toBe('dualshock-4');
     expect(presentsAs({ vendor: undefined, product: undefined }, unknown)).toBeUndefined();
   });
 

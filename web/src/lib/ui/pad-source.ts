@@ -53,10 +53,10 @@ export function sourceChoice(info: DeviceInfo, controllers: Controllers): boolea
 
 /**
  * The decoders of its own WebHID would read a pad with: its ids' one, where the Gamepad API gives
- * them; failing ids, those of the model its name settles, for the model's own ids, not those it
- * copies in another mode, and only where WebHID would name the pad as the Gamepad API does, so
- * the two readings link, as for a DualSense Chrome on a Mac lists by its name alone. None for a
- * pad only the generic decoder would read.
+ * them; failing ids, those of the model its name settles or presents it as, for the model's own
+ * ids, not those it copies in another mode, and only where WebHID would name the pad as the
+ * Gamepad API does, so the two readings link, as for a DualSense Chrome on a Mac lists by its name
+ * alone. None for a pad only the generic decoder would read.
  */
 export function decodersOf(info: DeviceInfo, screen: Pick<Screen, 'recognise'>): PadModel[] {
   const { vendor, product } = info;
@@ -66,7 +66,8 @@ export function decodersOf(info: DeviceInfo, screen: Pick<Screen, 'recognise'>):
   }
   const name = info.name?.trim().toLowerCase();
   if (!name) return [];
-  const ids = screen.recognise(info).model?.ids ?? [];
+  const known = screen.recognise(info);
+  const ids = (known.model ?? known.presenting)?.ids ?? [];
   return DECODED.filter(
     (d) =>
       d.productName?.toLowerCase() === name &&

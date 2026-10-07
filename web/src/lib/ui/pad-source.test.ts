@@ -74,9 +74,16 @@ describe('the decoders WebHID would read a pad the Gamepad API reads with', () =
   });
 
   it('are none where WebHID would name the pad otherwise, so its two readings could not link', () => {
-    // Apple's name for a DualShock 4 settles its model, but WebHID reads it as "Wireless
-    // Controller".
+    // A name that settles a DualShock 4, which WebHID reads as "Wireless Controller".
     expect(ids(pad({ name: 'DUALSHOCK 4 Wireless Controller' }))).toEqual([]);
+  });
+
+  it('are those of the model a common name presents a pad with no ids as, as on a Mac', () => {
+    // Apple's Game Controller framework names a DualShock 4 "Wireless Controller", as WebHID does.
+    expect(ids(pad({ name: 'Wireless Controller' }))).toEqual([
+      [0x054c, 0x05c4],
+      [0x054c, 0x09cc]
+    ]);
   });
 
   it('are none for ids a model copies in another mode, rather than its own', () => {
@@ -101,8 +108,7 @@ describe('the decoders WebHID would read a pad the Gamepad API reads with', () =
     const named = pad({ name: 'Wireless Controller' });
     expect(board.recognise(named).model?.id).toBe('board');
     expect(decodersOf(named, { recognise: (info) => board.recognise(info) })).toEqual([]);
-    // A common name settles nothing, and neither does an unknown one.
-    expect(ids(pad({ name: 'Wireless Controller' }))).toEqual([]);
+    // An unknown name settles nothing.
     expect(ids(pad({ name: 'Some Pad' }))).toEqual([]);
   });
 });

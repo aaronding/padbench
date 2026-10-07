@@ -44,13 +44,13 @@ const MODELS: ReadonlySet<string> = new Set([
  * Whether a device presents as an Xbox pad with trigger motors, for Xbox's stage: by its ids,
  * whoever made the pad, since the browser offers the trigger motors to every pad with them, and by
  * the device Windows makes for a wired one, as WebHID reads it; and where the browser gives no ids,
- * by the model it is recognised as, or by its actuator listing `trigger-rumble`, as Chrome on
- * Windows reads a wired one, with no name or ids, as it reads an Xbox 360 pad, whose actuator lists
- * only the dual rumble.
+ * by the model it is recognised as, or its name presents it as, or by its actuator listing
+ * `trigger-rumble`, as Chrome on Windows reads a wired one, with no name or ids, as it reads an
+ * Xbox 360 pad, whose actuator lists only the dual rumble.
  */
 export function presentsAsXbox(
   device: Pick<DeviceInfo, 'vendor' | 'product'>,
-  known: Pick<Recognition, 'model'>,
+  known: Pick<Recognition, 'model' | 'presenting'>,
   listsTriggers: boolean
 ): boolean {
   const { vendor, product } = device;
@@ -58,7 +58,8 @@ export function presentsAsXbox(
     const key = deviceKey(vendor, product);
     return TRIGGER_IDS.has(key) || key === ON_WINDOWS;
   }
-  return (known.model !== undefined && MODELS.has(known.model.id)) || listsTriggers;
+  const model = known.model ?? known.presenting;
+  return (model !== undefined && MODELS.has(model.id)) || listsTriggers;
 }
 
 /** Xbox's stage, where the chosen pad gets it: only while one pad is drawn, read one way, so not

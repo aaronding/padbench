@@ -196,8 +196,13 @@ export interface Recognition {
   /** The family whose words the pad prints on the buttons its label set names otherwise: the
    * model's own, or failing one the family it presents as, so a PS4 pad prints Share. */
   printed?: Family;
-  /** The product a copied id belongs to, which the pad presents as. */
+  /** The product a copied id belongs to, which the pad presents as, or the model in `presenting`. */
   presentsAs?: string;
+  /** For a pad with no ids that nothing settles, the model it presents as: the only one its name
+   * could be, as for a DualShock 4 Apple's Game Controller framework names only "Wireless
+   * Controller". It is drawn and read as that model, as a copy is as the pad whose ids it
+   * borrows, while "Which pad is this?" still asks. */
+  presenting?: Model;
   /** The layout to propose, and what says so; none when nothing does, and then a pad is drawn
    * and a notice says it may be drawn wrong. A model with no layout of its own, such as a board
    * that goes into any case, proposes none, whatever its ids or name suggest. */
@@ -342,9 +347,11 @@ export class ModelList {
    * copied; a name settles which of the records that list its ids it is, unless the ids are copied
    * and the name is a common one, which their copies report too; and a name names a model by
    * itself when only one record's patterns match it and it is not a common one. What fits and is
-   * not settled is offered as the candidates. The player's answer to "Which pad is this?",
-   * remembered for its device key, overrides all of it, and "None of these" leaves it unnamed,
-   * asking no more. The keyboard is no model.
+   * not settled is offered as the candidates. A pad with no ids that nothing settles takes what
+   * every candidate shares, its family, label set and layout, and presents as the only one where
+   * there is one. The player's answer to "Which pad is this?", remembered for its device key,
+   * overrides all of it, and "None of these" leaves it unnamed, asking no more. The keyboard is no
+   * model.
    */
   recognise(
     device: Pick<DeviceInfo, 'vendor' | 'product' | 'name' | 'keyboard'>,
@@ -391,21 +398,38 @@ export class ModelList {
     );
     const bus = buses.length === 1 ? buses[0] : undefined;
 
-    const family = identity?.mode ?? listed?.family ?? model?.family;
+    // A pad with no ids that nothing settles takes what every model it could be shares, and
+    // presents as the only one where there is one: Apple's Game Controller framework, which Safari
+    // and Chrome on a Mac read pads through, gives no ids, and names a DualShock 4 only "Wireless
+    // Controller" and a Switch Pro Controller only "Pro Controller", names their copies report too.
+    const unsettled = key === undefined && !model ? candidates : [];
+    const presenting = unsettled.length === 1 ? unsettled[0] : undefined;
+    const shared = <T>(of: (candidate: Model) => T | undefined): T | undefined => {
+      const values = unique(unsettled.map(of));
+      return values.length === 1 ? values[0] : undefined;
+    };
+
+    const family = identity?.mode ?? listed?.family ?? model?.family ?? shared((m) => m.family);
     const labels =
-      identity?.labels ?? model?.labels ?? (family ? FAMILY_LABELS[family] : undefined);
+      identity?.labels ??
+      model?.labels ??
+      shared((m) => m.labels) ??
+      (family ? FAMILY_LABELS[family] : undefined);
 
     // A model's record says how it is laid out, or that nothing can say, as for a board that goes
-    // into any case; failing a model, the ids' list, a name that says so, or a family whose pads
-    // are pads. A copied id's family says what it presents as, not what the pad is, and a wheel's
-    // or a guitar's is no pad's.
+    // into any case; failing a model, the ids' list, the models a name could be, a name that says
+    // so, or a family whose pads are pads. A copied id's family says what it presents as, not what
+    // the pad is, and a wheel's or a guitar's is no pad's.
     const hinted = name ? this.#hints.find(({ pattern }) => pattern.test(name))?.layout : undefined;
+    const named = shared((m) => m.layout);
     let layout: Layout | undefined;
     let layoutFrom: Recognition['layoutFrom'];
     if (model) {
       if (model.layout) [layout, layoutFrom] = [model.layout, 'model'];
     } else if (listed?.layout) {
       [layout, layoutFrom] = [listed.layout, 'ids'];
+    } else if (named) {
+      [layout, layoutFrom] = [named, 'name'];
     } else if (hinted) {
       [layout, layoutFrom] = [hinted, 'name'];
     } else if (family && !copied && !listed?.kind) {
@@ -417,7 +441,7 @@ export class ModelList {
     const presentsAs =
       copied && (!identity || identity.copied)
         ? ((owner && owner !== model ? modelName(owner) : undefined) ?? listed?.name)
-        : undefined;
+        : presenting && modelName(presenting);
 
     return {
       model,
@@ -428,6 +452,7 @@ export class ModelList {
       family,
       printed: model?.family ?? family,
       presentsAs,
+      presenting,
       layout,
       layoutFrom,
       labels,
