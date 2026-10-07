@@ -2543,13 +2543,14 @@ its own letters, its label sets as a row of segments. A pad drawn as itself, a D
 DualShock 4, a Switch Pro Controller or one of the three Xbox pads (see Controller drawings), has no
 Layout, since its drawing is the pad.
 
-Then Tests, a button with its icon, which opens the tests the pad can take, each of which opens in
-a dialog of its own: Fighting game (see The fighting-game test), on a controller with a d-pad or a
-left stick, and Shoot 'em up (see The shoot 'em up test), on one with a d-pad or a stick, the
-keyboard read as a controller included for both; First-person shooter (see The first-person
-shooter test), on one with both sticks; and Racing (see The racing test), on one with a left stick,
-and triggers or shoulders. More join the list as they are built (see Later).
-Unlike Layout, it shows on a pad drawn as itself too.
+Then Tests, a button with its icon, which opens the tests the pad can take, each named by its game
+alone, beside an icon of its own, and each opening in a dialog of its own: Fighting game, by a
+fighter's high kick (see The fighting-game test), on a controller with a d-pad or a left stick, and
+Shoot 'em up, by a plane seen from above (see The shoot 'em up test), on one with a d-pad or a
+stick, the keyboard read as a controller included for both; First-person shooter, by a crosshair
+(see The first-person shooter test), on one with both sticks; and Racing, by a steering wheel (see
+The racing test), on one with a left stick, and triggers or shoulders. More join the list as they
+are built (see Later). Unlike Layout, it shows on a pad drawn as itself too.
 
 Then Vibrate, only where it can run, as the pad's Controller tab lists it (see Details panel). One
 press plays the vibration test, each motor on its own and

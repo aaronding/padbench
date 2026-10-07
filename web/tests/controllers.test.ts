@@ -1971,7 +1971,7 @@ test("the shoot 'em up test flies the plane with the d-pad or either stick, whic
     );
 
   await page.getByRole('button', { name: 'Tests', exact: true }).click();
-  await page.getByRole('button', { name: "Shoot 'em up: dodging bullets" }).click();
+  await page.getByRole('button', { name: "Shoot 'em up", exact: true }).click();
   const dialog = page.getByRole('dialog', { name: "Shoot 'em up test" });
   const reading = (name: string) => dialog.locator(`[data-reading="${name}"] .value`);
   const plane = dialog.locator('[data-plane]');

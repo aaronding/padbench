@@ -151,7 +151,7 @@ test('each game loads only as its dialog first opens @games', async ({ page }) =
   await expect(page.getByRole('dialog', { name: 'Fighting-game test' })).toBeHidden();
 
   await page.getByRole('button', { name: 'Tests', exact: true }).click();
-  await page.getByRole('button', { name: "Shoot 'em up: dodging bullets" }).click();
+  await page.getByRole('button', { name: "Shoot 'em up", exact: true }).click();
   await expect(page.getByRole('dialog', { name: "Shoot 'em up test" })).toBeVisible();
   expect(asked('DodgeTestDialog')).toBe(true);
   // The first-person shooter, which brings Three.js with it, has still not loaded.
@@ -160,7 +160,7 @@ test('each game loads only as its dialog first opens @games', async ({ page }) =
   await expect(page.getByRole('dialog', { name: "Shoot 'em up test" })).toBeHidden();
 
   await page.getByRole('button', { name: 'Tests', exact: true }).click();
-  await page.getByRole('button', { name: 'First-person shooter: bots in an arena' }).click();
+  await page.getByRole('button', { name: 'First-person shooter', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'First-person shooter test' })).toBeVisible();
   expect(asked('ShooterTestDialog')).toBe(true);
   // The racing test shares Three.js with it, and is a chunk of its own all the same.
@@ -169,7 +169,7 @@ test('each game loads only as its dialog first opens @games', async ({ page }) =
   await expect(page.getByRole('dialog', { name: 'First-person shooter test' })).toBeHidden();
 
   await page.getByRole('button', { name: 'Tests', exact: true }).click();
-  await page.getByRole('button', { name: 'Racing: a circuit of real corners' }).click();
+  await page.getByRole('button', { name: 'Racing', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Racing test' })).toBeVisible();
   expect(asked('RacingTestDialog')).toBe(true);
 });
