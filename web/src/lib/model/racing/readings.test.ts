@@ -84,4 +84,17 @@ describe('the readings', () => {
     for (let k = 0; k < 300; k++) readings.steer(25 + (k % 2 === 0 ? 0.5 : -0.5), (t += 8333));
     expect(readings.steady.wander).toBeCloseTo(0.5, 2);
   });
+
+  it('take the steering angle once a motion row, however many frames read it', () => {
+    const readings = new RacingReadings();
+    let t = 0;
+    // Held 25° left through a corner, its rows wobbling half a degree either way, each read by a
+    // frame or more: those to the left by three, as when frames come faster than the rows.
+    for (let k = 0; k < 300; k++) {
+      t += 8000;
+      const left = k % 2 === 0;
+      for (let frame = 0; frame < (left ? 3 : 1); frame++) readings.steer(left ? 25.5 : 24.5, t);
+    }
+    expect(readings.steady.wander).toBeCloseTo(0.5, 2);
+  });
 });
