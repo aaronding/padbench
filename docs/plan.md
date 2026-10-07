@@ -3388,19 +3388,22 @@ it was opened for.
 - **The game:** the player's plane starts at the foot of the field, larger than the enemy planes,
   with a dot in its middle that is all a bullet must miss. A second after it first moves, small
   enemy planes come in from the top, one every 1.6 seconds and at most four at once at first, each
-  hovering while it fires, then flying on down and out: shots aimed at the plane, fans spread
-  downwards, or rings every way. Touching a bullet or an enemy plane starts it over at once: the
-  field clears, the plane goes back to its start, a still ring marks where it was hit until the
-  next enemy comes, and the enemies begin again a moment later.
+  firing as it flies, never stopping: a gunship straight down, drifting a little towards the
+  middle, firing shots aimed at the plane; a sweeper across the field from near one side, sloping
+  down, firing fans downwards; or a weaver down, swaying from side to side, firing rings every way.
+  Each fires a few volleys at most, and none once past the middle of the field, so no shot comes
+  from close by the plane, then flies on and out. Touching a bullet or an enemy plane starts it
+  over at once: the field clears, the plane goes back to its start, a still ring marks where it
+  was hit until the next enemy comes, and the enemies begin again a moment later.
 - **Busy from the start and harder quickly,** as an arcade game's later stages are, so a run is
   short and keeps asking the plane, and the pad with it, to be flown quicker and finer: a stage
   every 10 seconds unhit, up to the eighth, each bringing the enemies sooner, down to one every 0.6
   seconds, one more at once every other stage, up to seven, firing more often, up to twice as
   often, their bullets a tenth faster each, up to 70% faster, and their volleys fuller, fans of up
   to eleven, rings of up to twenty-six, aimed shots in threes from the third stage and in fives
-  from the sixth. From the fourth, divers come too, small planes that fire nothing but, after a
-  moment's hover, fly straight at where the plane was. A hit starts it over from the first stage,
-  and nothing says which stage it is at, since that would be a score.
+  from the sixth. From the fourth, divers come too, small planes that fire nothing but, at a line
+  of their own, turn and fly straight at where the plane was then. A hit starts it over from the
+  first stage, and nothing says which stage it is at, since that would be a score.
 - **The controls, all three at once:** the d-pad and both sticks fly the plane, and whichever moved
   last steers it, so there is nothing to choose: a d-pad press steers, and so does a stick pushed
   past a quarter of its travel, as padbench counts input. The d-pad flies at full speed in its four

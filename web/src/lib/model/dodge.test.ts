@@ -7,6 +7,7 @@ import {
   CALM_SPAWN_US,
   DodgeGame,
   DodgeReadings,
+  FIRE_LINE,
   FIRST_US,
   MOST_BULLETS,
   MOST_ENEMIES,
@@ -158,8 +159,10 @@ describe('game', () => {
     const enemies = new Array<number>(STAGES).fill(0);
     const bullets = new Array<number>(STAGES).fill(0);
     let fastest = 0;
+    let slowest = Infinity;
+    let lowestVolley = -Infinity;
     const kinds = new Set<string>();
-    const seen = new Map<number, { x: number; y: number }>();
+    const seen = new Map<number, { x: number; y: number; fired: number }>();
     for (let t = 0; t < (STAGES + 1) * STAGE_US; t += FRAME_US) {
       fly(game, FRAME_US);
       const { level } = game;
@@ -169,8 +172,13 @@ describe('game', () => {
       for (const e of game.enemies) {
         kinds.add(e.kind);
         const last = seen.get(e.id);
-        if (last) fastest = Math.max(fastest, Math.hypot(e.x - last.x, e.y - last.y) * 60);
-        seen.set(e.id, { x: e.x, y: e.y });
+        if (last) {
+          const speed = Math.hypot(e.x - last.x, e.y - last.y) * 60;
+          fastest = Math.max(fastest, speed);
+          slowest = Math.min(slowest, speed);
+          if (e.fired > last.fired) lowestVolley = Math.max(lowestVolley, e.y);
+        }
+        seen.set(e.id, { x: e.x, y: e.y, fired: e.fired });
       }
     }
     expect(game.resets).toBe(0);
@@ -186,7 +194,36 @@ describe('game', () => {
     expect(bullets[STAGES - 1]).toBeGreaterThan(MOST_BULLETS);
     expect(fastest).toBeGreaterThan(PLANE_SPEED / 2);
     expect(fastest).toBeLessThan(PLANE_SPEED);
+    // Every enemy keeps flying, firing as it goes, and none fires from close by the plane.
+    expect(slowest).toBeGreaterThan(10);
+    expect(lowestVolley).toBeGreaterThan(0);
+    expect(lowestVolley).toBeLessThanOrEqual(FIRE_LINE + 1);
     expect([...kinds].sort()).toEqual(['aimed', 'diver', 'fan', 'ring']);
+  });
+
+  it('fires as it flies, every volley a step on from the last, never stopping to fire', () => {
+    const game = new DodgeGame();
+    game.step(0.0001, 0, FRAME_US);
+    let gunship: DodgeGame['enemies'][number] | undefined;
+    const volleys: number[] = [];
+    let last = -Infinity;
+    for (let t = 0; t < 30_000_000 && (!gunship || game.enemies.includes(gunship)); t += FRAME_US) {
+      gunship ??= game.enemies.find((e) => e.kind === 'aimed');
+      game.enemies = gunship ? [gunship] : [];
+      const fired = gunship?.fired ?? 0;
+      game.bullets = [];
+      game.step(0, 0, FRAME_US);
+      if (!gunship) continue;
+      expect(gunship.y).toBeGreaterThan(last);
+      last = gunship.y;
+      if (gunship.fired > fired) volleys.push(gunship.y);
+    }
+    expect(volleys.length).toBeGreaterThanOrEqual(3);
+    for (let i = 1; i < volleys.length; i++) {
+      expect(volleys[i] - volleys[i - 1]).toBeGreaterThan(10);
+    }
+    // It flies on down and out of the field once it has fired.
+    expect(last).toBeGreaterThan(FIELD.height);
   });
 
   /** Steps `game` until an aimed enemy of its stage fires its first volley at the plane, which
@@ -235,12 +272,15 @@ describe('game', () => {
     fly(game, 3 * STAGE_US);
     game.bullets = [];
     let diver: DodgeGame['enemies'][number] | undefined;
-    for (let t = 0; t < 60_000_000 && diver?.phase !== 'out'; t += FRAME_US) {
+    for (let t = 0; t < 60_000_000 && !diver?.diving; t += FRAME_US) {
       diver = game.enemies.find((e) => e.kind === 'diver');
       game.enemies = diver ? [diver] : [];
+      const before = diver && { ...diver };
       game.step(0, 0, FRAME_US);
+      // It never stops on its way in.
+      if (diver && before) expect(diver.y).toBeGreaterThan(before.y);
     }
-    expect(diver?.phase).toBe('out');
+    expect(diver?.diving).toBe(true);
     expect(game.bullets).toEqual([]);
     const { x, y, vx, vy } = diver!;
     expect(Math.atan2(vy, vx)).toBeCloseTo(Math.atan2(game.plane.y - y, game.plane.x - x), 1);
@@ -313,7 +353,6 @@ describe('game', () => {
     const game = new DodgeGame();
     fly(game, FIRST_US + FRAME_US, 0.0001, 0);
     const [enemy] = game.enemies;
-    enemy.phase = 'out';
     enemy.x = game.plane.x;
     enemy.y = game.plane.y - 4;
     expect(game.step(0, 0, FRAME_US)).toBe(true);

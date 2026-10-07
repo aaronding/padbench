@@ -2,8 +2,9 @@
 // between bullets by the d-pad or either stick, whichever moved last, and what they report as they
 // fly it. There is no score: the readings are of the pad. The game is plain state stepped once a
 // frame, on a field that never scrolls, so it can be drawn by any component and tested without
-// one; only the plane, the enemy planes and their bullets move, all slower than the plane. It grows
-// harder, stage by stage, the longer the plane goes unhit.
+// one; only the plane, the enemy planes and their bullets move, all slower than the plane, and the
+// enemies fire as they fly, never stopping. It grows harder, stage by stage, the longer the plane
+// goes unhit.
 
 import type { Micros } from '$lib/input/contract';
 import { FIELD } from './field';
@@ -173,23 +174,30 @@ export function stage(level: number, calm = false): Stage {
   };
 }
 
-/** Speeds, in field units a second: an enemy coming in, leaving and diving. With each kind's
- * bullets, all are slower than the plane at the last stage's pace, the fastest, an aimed shot, at
- * 44 × 1.7 = 75 to the plane's 80. */
-const ENTER_SPEED = 24;
-const LEAVE_SPEED = 26;
+/** How each kind of enemy flies, in field units a second at the first stage's pace, none as fast
+ * as the plane even at the last stage's: a gunship straight down, drifting a little towards the
+ * field's middle; a sweeper across the field from one side, sloping down; a weaver down, swaying
+ * from side to side; and a diver down to its line, then straight at where the plane was then. */
+const GUNSHIP_SPEED = 15;
+const GUNSHIP_DRIFT = 0.04;
+const SWEEP = { x: 20, y: 10 } as const;
+const WEAVE = { speed: 13, width: 14, period: 4 } as const;
+const DIVER_SPEED = 26;
 const DIVE_SPEED = 40;
+
+/** Below this line enemies fire no more, so no shot is ever fired from close by the plane. */
+export const FIRE_LINE = FIELD.height / 2;
 
 export type EnemyKind = 'aimed' | 'fan' | 'ring' | 'diver';
 
-/** What each kind of enemy does while it hovers: how long it stays, when it first fires and how
- * often after, at the first stage, and how fast its bullets go. A diver fires nothing, and dives
- * at the plane once its hover is up. */
-const KINDS: Record<EnemyKind, { hover: Micros; first: Micros; every: Micros; speed: number }> = {
-  aimed: { hover: 3_600_000, first: 500_000, every: 1_000_000, speed: 44 },
-  fan: { hover: 3_000_000, first: 600_000, every: 1_200_000, speed: 34 },
-  ring: { hover: 2_600_000, first: 600_000, every: 1_000_000, speed: 30 },
-  diver: { hover: 700_000, first: Infinity, every: 1, speed: 0 }
+/** What each kind of enemy fires as it flies, at the first stage: when it first fires after it
+ * comes in, how often after, how many volleys at most, and how fast its bullets go. A diver fires
+ * nothing. */
+const KINDS: Record<EnemyKind, { first: Micros; every: Micros; volleys: number; speed: number }> = {
+  aimed: { first: 900_000, every: 1_000_000, volleys: 4, speed: 44 },
+  fan: { first: 600_000, every: 1_200_000, volleys: 3, speed: 34 },
+  ring: { first: 600_000, every: 1_000_000, volleys: 3, speed: 30 },
+  diver: { first: Infinity, every: 1, volleys: 0, speed: 0 }
 };
 
 /** How far a fan spreads, either side of straight down, and the gap between the shots of an
@@ -206,16 +214,21 @@ export interface Enemy {
   kind: EnemyKind;
   x: number;
   y: number;
-  /** Where it stops coming in, and hovers. */
-  line: number;
-  phase: 'in' | 'hover' | 'out';
-  /** How long it has hovered. */
-  hovered: Micros;
-  /** The volleys it has fired. */
-  fired: number;
-  /** How it leaves, in field units a second: down and out, or a diver at the plane. */
+  /** Where it flies, in field units a second, which it faces. */
   vx: number;
   vy: number;
+  /** Where it came in, which a gunship drifts from towards the middle. */
+  from: number;
+  /** Which way a sweeper crosses the field: 1 to the east, -1 to the west. */
+  across: 1 | -1;
+  /** Where a diver turns at the plane. */
+  line: number;
+  /** Whether a diver has turned at the plane. */
+  diving: boolean;
+  /** How long it has flown. */
+  flown: Micros;
+  /** The volleys it has fired. */
+  fired: number;
   /** The stage it came at, which sets its pace and its volleys. */
   stage: Stage;
 }
@@ -229,8 +242,8 @@ export interface Bullet {
   vy: number;
 }
 
-/** The game: the plane flown by a push, enemy planes coming in from the top, firing as they
- * hover, and the plane starting over when it touches one or a bullet. */
+/** The game: the plane flown by a push, enemy planes coming in from the top and firing as they
+ * fly across, and the plane starting over when it touches one or a bullet. */
 export class DodgeGame {
   readonly plane = { x: PLANE_START.x, y: PLANE_START.y };
   enemies: Enemy[] = [];
@@ -276,7 +289,8 @@ export class DodgeGame {
     return false;
   }
 
-  /** Moves everything on by `dt`; says whether the plane touched anything. */
+  /** Moves everything on by `dt`; says whether the plane touched anything. It runs many times a
+   * frame, so it makes nothing: what leaves the field is let go of in place. */
   #advance(sx: number, sy: number, dt: Micros, calm: boolean): boolean {
     const seconds = dt / 1_000_000;
     const plane = this.plane;
@@ -294,108 +308,143 @@ export class DodgeGame {
       if (this.enemies.length < now.enemies) this.#spawn(now);
     }
 
-    for (const enemy of this.enemies) this.#fly(enemy, dt, seconds);
-    this.enemies = this.enemies.filter(
-      (e) => e.y < FIELD.height + 8 && e.y > -10 && e.x > -8 && e.x < FIELD.width + 8
-    );
-    for (const bullet of this.bullets) {
+    const { enemies, bullets } = this;
+    let kept = 0;
+    for (const enemy of enemies) {
+      this.#fly(enemy, dt, seconds);
+      const { x, y } = enemy;
+      if (y < FIELD.height + 8 && y > -10 && x > -8 && x < FIELD.width + 8) enemies[kept++] = enemy;
+    }
+    enemies.length = kept;
+    kept = 0;
+    for (const bullet of bullets) {
       bullet.x += bullet.vx * seconds;
       bullet.y += bullet.vy * seconds;
+      const { x, y } = bullet;
+      if (x > -4 && x < FIELD.width + 4 && y > -4 && y < FIELD.height + 4) bullets[kept++] = bullet;
     }
-    this.bullets = this.bullets.filter(
-      (b) => b.x > -4 && b.x < FIELD.width + 4 && b.y > -4 && b.y < FIELD.height + 4
-    );
+    bullets.length = kept;
 
-    const near = (x: number, y: number, reach: number) =>
-      (x - plane.x) ** 2 + (y - plane.y) ** 2 < reach * reach;
-    return (
-      this.bullets.some((b) => near(b.x, b.y, PLANE_HIT + BULLET_R)) ||
-      this.enemies.some((e) => near(e.x, e.y, PLANE_HIT + ENEMY_HIT))
-    );
+    for (const bullet of bullets) {
+      if (near(plane, bullet, PLANE_HIT + BULLET_R)) return true;
+    }
+    for (const enemy of enemies) {
+      if (near(plane, enemy, PLANE_HIT + ENEMY_HIT)) return true;
+    }
+    return false;
   }
 
   /** An enemy of a kind chosen at random, divers among them once the stage brings them, comes in
-   * from the top, somewhere along it. */
+   * from the top: a sweeper near one side, to cross to the other, and the rest anywhere along it,
+   * a weaver far enough in to sway. */
   #spawn(stage: Stage): void {
-    const pick = this.#random() * (stage.divers ? 1 : 0.75);
+    const random = this.#random;
+    const pick = random() * (stage.divers ? 1 : 0.75);
     const kind: EnemyKind =
       pick < 0.3 ? 'aimed' : pick < 0.55 ? 'fan' : pick < 0.75 ? 'ring' : 'diver';
+    const across = random() < 0.5 ? 1 : -1;
+    const x =
+      kind === 'fan'
+        ? FIELD.width / 2 - across * (FIELD.width / 2 - 8 - random() * 32)
+        : kind === 'ring'
+          ? WEAVE.width + 16 + random() * (FIELD.width - 2 * WEAVE.width - 32)
+          : 14 + random() * (FIELD.width - 28);
     this.enemies.push({
       id: this.#ids++,
       kind,
-      x: 14 + this.#random() * (FIELD.width - 28),
+      x,
       y: -6,
-      line: 12 + this.#random() * 22,
-      phase: 'in',
-      hovered: 0,
-      fired: 0,
       vx: 0,
       vy: 0,
+      from: x,
+      across,
+      line: 12 + random() * 22,
+      diving: false,
+      flown: 0,
+      fired: 0,
       stage
     });
     this.hit = undefined;
   }
 
-  /** Moves an enemy on by `dt`: in to its line, hovering while it fires, then down and out, or,
-   * for a diver, straight at where the plane was as its hover ended. */
+  /** Moves an enemy on by `dt` along its kind's way, at its stage's pace, firing as it goes, until
+   * it has fired all its volleys or flown past the fire line. A diver turns at the plane once it
+   * reaches its line, at where the plane was then. */
   #fly(enemy: Enemy, dt: Micros, seconds: number): void {
     const { pace, fire } = enemy.stage;
-    if (enemy.phase === 'in') {
-      enemy.y = Math.min(enemy.line, enemy.y + ENTER_SPEED * pace * seconds);
-      if (enemy.y >= enemy.line) enemy.phase = 'hover';
-      return;
+    enemy.flown += dt;
+    switch (enemy.kind) {
+      case 'aimed':
+        enemy.vx = (FIELD.width / 2 - enemy.from) * GUNSHIP_DRIFT * pace;
+        enemy.vy = GUNSHIP_SPEED * pace;
+        break;
+      case 'fan':
+        enemy.vx = enemy.across * SWEEP.x * pace;
+        enemy.vy = SWEEP.y * pace;
+        break;
+      case 'ring': {
+        // Its sway, WEAVE.width either side of where it came in, as it goes.
+        const rate = (2 * Math.PI) / WEAVE.period;
+        const along = (enemy.flown / 1_000_000) * pace;
+        enemy.vx = WEAVE.width * rate * Math.cos(rate * along) * pace;
+        enemy.vy = WEAVE.speed * pace;
+        break;
+      }
+      case 'diver':
+        if (!enemy.diving && enemy.y >= enemy.line) {
+          enemy.diving = true;
+          const at = Math.atan2(this.plane.y - enemy.y, this.plane.x - enemy.x);
+          enemy.vx = DIVE_SPEED * pace * Math.cos(at);
+          enemy.vy = DIVE_SPEED * pace * Math.sin(at);
+        } else if (!enemy.diving) {
+          enemy.vx = 0;
+          enemy.vy = DIVER_SPEED * pace;
+        }
+        break;
     }
-    if (enemy.phase === 'out') {
-      enemy.x += enemy.vx * seconds;
-      enemy.y += enemy.vy * seconds;
-      return;
-    }
+    enemy.x += enemy.vx * seconds;
+    enemy.y += enemy.vy * seconds;
     const kind = KINDS[enemy.kind];
-    enemy.hovered += dt;
     for (
       let shot = kind.first + (enemy.fired * kind.every) / fire;
-      shot <= enemy.hovered && shot < kind.hover;
+      shot <= enemy.flown && enemy.fired < kind.volleys;
       shot += kind.every / fire
     ) {
+      if (enemy.y < 0 || enemy.y > FIRE_LINE) return;
       enemy.fired++;
       this.#fire(enemy, kind.speed * pace);
     }
-    if (enemy.hovered < kind.hover) return;
-    enemy.phase = 'out';
-    if (enemy.kind !== 'diver') {
-      enemy.vy = LEAVE_SPEED * pace;
-      return;
-    }
-    const at = Math.atan2(this.plane.y - enemy.y, this.plane.x - enemy.x);
-    enemy.vx = DIVE_SPEED * pace * Math.cos(at);
-    enemy.vy = DIVE_SPEED * pace * Math.sin(at);
   }
 
   /** An enemy's volley, as full as its stage makes it: shots aimed at the plane, the middle one
    * straight at it, a fan downwards, or a ring every way, each ring turned half a gap from the
    * last. */
   #fire(enemy: Enemy, speed: number): void {
-    const { aimed, fan, ring, bullets } = enemy.stage;
-    const angles: number[] = [];
+    const { aimed, fan, ring } = enemy.stage;
     if (enemy.kind === 'aimed') {
       const at = Math.atan2(this.plane.y - enemy.y, this.plane.x - enemy.x);
-      for (let i = 0; i < aimed; i++) angles.push(at + AIMED_GAP * (i - (aimed - 1) / 2));
+      for (let i = 0; i < aimed; i++)
+        this.#shoot(enemy, speed, at + AIMED_GAP * (i - (aimed - 1) / 2));
     } else if (enemy.kind === 'fan') {
-      for (let i = 0; i < fan; i++) angles.push(Math.PI / 2 + FAN_SPREAD * (i / (fan - 1) - 0.5));
+      for (let i = 0; i < fan; i++) {
+        this.#shoot(enemy, speed, Math.PI / 2 + FAN_SPREAD * (i / (fan - 1) - 0.5));
+      }
     } else {
       const turn = (enemy.fired % 2) * (Math.PI / ring);
-      for (let i = 0; i < ring; i++) angles.push(turn + (2 * Math.PI * i) / ring);
+      for (let i = 0; i < ring; i++) this.#shoot(enemy, speed, turn + (2 * Math.PI * i) / ring);
     }
-    for (const angle of angles) {
-      if (this.bullets.length >= bullets) return;
-      this.bullets.push({
-        id: this.#ids++,
-        x: enemy.x,
-        y: enemy.y,
-        vx: speed * Math.cos(angle),
-        vy: speed * Math.sin(angle)
-      });
-    }
+  }
+
+  /** A bullet from an enemy at `speed` towards `angle`, unless its stage holds as many already. */
+  #shoot(enemy: Enemy, speed: number, angle: number): void {
+    if (this.bullets.length >= enemy.stage.bullets) return;
+    this.bullets.push({
+      id: this.#ids++,
+      x: enemy.x,
+      y: enemy.y,
+      vx: speed * Math.cos(angle),
+      vy: speed * Math.sin(angle)
+    });
   }
 
   /** Starts over at the first stage: the field clears, the plane goes back to its start, and the
@@ -410,4 +459,11 @@ export class DodgeGame {
     this.#next = FIRST_US;
     this.resets++;
   }
+}
+
+/** Whether `thing` is within `reach` of the plane's middle. */
+function near(plane: { x: number; y: number }, thing: { x: number; y: number }, reach: number) {
+  const dx = thing.x - plane.x;
+  const dy = thing.y - plane.y;
+  return dx * dx + dy * dy < reach * reach;
 }
