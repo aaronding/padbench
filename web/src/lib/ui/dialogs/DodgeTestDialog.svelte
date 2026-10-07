@@ -179,7 +179,7 @@
     {#if readsKeys(pad.info)}
       <KeyboardArea />
     {/if}
-    <GameLayout how={m.dodge_how()}>
+    <GameLayout>
       {#snippet field()}
         <Field>
           <defs>
@@ -239,7 +239,6 @@
           name="steering"
           label={m.dodge_steering()}
           value={shown.steering ? STEERING_NAMES[shown.steering]() : m.dodge_not_yet()}
-          about={m.dodge_steering_about()}
         />
         {#if dpad}
           <Reading

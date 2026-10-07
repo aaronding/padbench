@@ -1,16 +1,15 @@
 <!--
-  A test's game (docs/plan.md, The shoot 'em up test): what to do over the field, and the readings
-  beside it, or under it where there is no room.
+  A test's game (docs/plan.md, The shoot 'em up test): its field, and the readings beside it, or
+  under it where there is no room.
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
 
-  let { how, field, readings }: { how: string; field: Snippet; readings: Snippet } = $props();
+  let { field, readings }: { field: Snippet; readings: Snippet } = $props();
 </script>
 
 <div class="game">
   <div class="play">
-    <p class="how">{how}</p>
     {@render field()}
   </div>
   <dl class="readings">
@@ -28,15 +27,7 @@
     }
 
     .play {
-      display: grid;
-      gap: 8px;
       min-inline-size: 0;
-    }
-
-    p {
-      margin: 0;
-      max-inline-size: 62ch;
-      font-size: 13px;
     }
 
     .readings {
