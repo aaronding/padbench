@@ -147,9 +147,10 @@
       min-block-size: 30px;
       padding-block: 3px;
       padding-inline: 12px;
-      background: var(--surface);
+      background: var(--bar);
       border-block-start: 1px solid var(--border-subtle);
-      font-size: 12px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
       color: var(--text-muted);
       user-select: none;
     }
@@ -170,11 +171,17 @@
       color: var(--text-muted);
       font-size: inherit;
       text-decoration: underline;
-      text-underline-offset: 2px;
+      text-decoration-color: var(--border);
+      text-underline-offset: 3px;
     }
 
     .plain:hover {
       color: var(--text);
+    }
+
+    /* The promise, in the accent, since it is what the bar says first. */
+    .private {
+      color: var(--accent-text);
     }
 
     .plain :global(.icon) {

@@ -73,12 +73,15 @@
   /* Cut corners: a box's outline and fill drawn on its pseudo-elements, behind its content, so
      focus rings inside are never clipped. --c is the cut, --cut-line the outline, --cut-width
      its thickness and --cut-fill the fill. The cuts are at the start of the top and the end of
-     the bottom, mirrored in a right-to-left page. */
+     the bottom, mirrored in a right-to-left page. --cut-notch draws the top cut's edge in a
+     colour of its own and a little heavier, as a card marks its corner in the accent, or in the
+     violet for what WebHID and the app add. */
   .cut {
     --c: 8px;
     --cut-width: 1px;
     --cut-fill: var(--surface);
     --cut-line: var(--border-subtle);
+    --cut-notch: var(--cut-line);
     position: relative;
     isolation: isolate;
   }
@@ -105,7 +108,9 @@
     --w: var(--cut-width);
     --d: calc(var(--c) + 0.414 * var(--w));
     inset: 0;
-    background: var(--cut-line);
+    background:
+      linear-gradient(var(--cut-notch), var(--cut-notch)) 0 0 / var(--c) var(--c) no-repeat,
+      var(--cut-line);
     clip-path: polygon(
       evenodd,
       var(--c) 0,
@@ -125,9 +130,13 @@
     );
   }
 
+  /* Inside the outline, the notch runs on a pixel and a little more along the cut. */
   .cut::after {
     inset: var(--cut-width);
-    background: var(--cut-fill);
+    background:
+      linear-gradient(to bottom right, var(--cut-notch) calc(50% + 1.2px), transparent 0) 0 0 /
+        var(--c) var(--c) no-repeat,
+      var(--cut-fill);
   }
 
   /* Forced colours drop the accent's fill, so what is chosen or on takes the system's own

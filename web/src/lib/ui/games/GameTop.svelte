@@ -89,8 +89,9 @@
     }
 
     .source-note.offer {
-      --cut-fill: color-mix(in oklab, var(--surface), var(--accent-soft) 70%);
-      --cut-line: color-mix(in oklab, var(--accent), var(--border-subtle) 45%);
+      --cut-fill: color-mix(in oklab, var(--surface), var(--extra-soft) 70%);
+      --cut-line: color-mix(in oklab, var(--extra), var(--border-subtle) 55%);
+      --cut-notch: var(--extra);
       color: var(--text);
     }
 

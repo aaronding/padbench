@@ -11,8 +11,8 @@
       the intervals between reports and their histogram (RateCard.svelte);
     - Motion, where the source reads the motion sensors: the 3D pad with the sensors' arrows, and
       their traces beside it or under it (MotionCard.svelte).
-  Polling rate and Motion are what WebHID and the app add, so they are tinted with the accent,
-  since they show what most testers cannot. Each card links to Help's article on what it shows, and
+  Polling rate and Motion are what WebHID and the app add, so they are marked in the violet that
+  marks those, since they show what most testers cannot. Each card links to Help's article on what it shows, and
   none opens a tab.
 
   On a stage wider than a phone's, a pad's cards are the stage's own, each placed in its area there
@@ -418,9 +418,10 @@
 
     /* Cut corners, drawn behind the card (see components.css). */
     .tile {
-      --c: 10px;
+      --c: 12px;
       --cut-fill: var(--surface);
       --cut-line: var(--border-subtle);
+      --cut-notch: var(--accent);
       position: relative;
       display: grid;
       align-content: start;
@@ -435,7 +436,8 @@
     .title {
       font-size: 11px;
       font-weight: 650;
-      letter-spacing: 0.06em;
+      font-family: var(--font-mono);
+      letter-spacing: 0.12em;
       text-transform: uppercase;
       color: var(--text-muted);
     }

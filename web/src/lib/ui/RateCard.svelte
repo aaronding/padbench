@@ -180,7 +180,8 @@
     /* Cut corners, drawn behind the card (see components.css). */
     .rate-card {
       container-type: inline-size;
-      --c: 10px;
+      --c: 12px;
+      --cut-notch: var(--accent);
       position: relative;
       display: grid;
       align-content: start;
@@ -190,10 +191,12 @@
       padding-inline: 12px;
     }
 
-    /* What WebHID and the app add, which most testers cannot show: tinted with the accent. */
+    /* What WebHID and the app add, which most testers cannot show: in the violet that marks
+       them, its corner notched in it. */
     .featured {
-      --cut-fill: color-mix(in oklab, var(--surface), var(--accent-soft) 70%);
-      --cut-line: color-mix(in oklab, var(--accent), var(--border-subtle) 45%);
+      --cut-fill: color-mix(in oklab, var(--surface), var(--extra-soft) 70%);
+      --cut-line: color-mix(in oklab, var(--extra), var(--border-subtle) 55%);
+      --cut-notch: var(--extra);
     }
 
     .head {
@@ -208,7 +211,8 @@
       margin: 0;
       font-size: 11px;
       font-weight: 650;
-      letter-spacing: 0.06em;
+      font-family: var(--font-mono);
+      letter-spacing: 0.12em;
       text-transform: uppercase;
       color: var(--text-muted);
     }

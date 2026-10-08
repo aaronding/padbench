@@ -286,7 +286,8 @@
       background: var(--surface);
     }
 
-    /* Layout's and Tests' buttons, which their menus draw, and Vibrate. */
+    /* Layout's and Tests' buttons, which their menus draw, and Vibrate: unboxed in the bar's
+       one box, as the source's segment not chosen is, so only what is chosen or on is boxed. */
     .pad-tools :global(.tool) {
       display: inline-flex;
       flex: none;
@@ -294,6 +295,23 @@
       gap: 6px;
       min-block-size: 32px;
       padding-inline: 10px;
+      border-color: transparent;
+      background: none;
+    }
+
+    .pad-tools :global(.tool:hover) {
+      background: var(--accent-soft);
+    }
+
+    .pad-tools :global(.source > button:not([aria-pressed='true'])) {
+      border-color: transparent;
+      background: none;
+    }
+
+    /* The source stands apart from the tools, which act on the pad it reads. */
+    .pad-tools :global(.source) {
+      padding-inline-end: 6px;
+      border-inline-end: 1px solid var(--border-subtle);
     }
 
     /* On a narrow stage, as on a phone or beside the docked details panel on a small screen, each

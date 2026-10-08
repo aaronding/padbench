@@ -116,7 +116,7 @@
       /* The bar's side margin, which the window's buttons reach past to sit at its very edge. */
       --gutter: 12px;
       padding-inline: var(--gutter);
-      background: var(--surface);
+      background: var(--bar);
       border-block-end: 1px solid var(--border-subtle);
       user-select: none;
     }
@@ -136,22 +136,23 @@
       background: var(--accent-soft);
     }
 
-    /* Get the Windows app: a standing accent button, as the notice's action is. */
+    /* Get the Windows app: the bar's one main button, filled from the accent to the violet. */
     .get-app {
       display: inline-flex;
       align-items: center;
       gap: 6px;
       min-block-size: 32px;
       padding-inline: 12px;
-      border-color: var(--accent);
-      background: var(--accent-fill);
+      border-color: transparent;
+      background: linear-gradient(100deg, var(--fill-start), var(--fill-middle), var(--fill-end));
+      box-shadow: 0 0 18px var(--accent-glow);
       color: var(--on-accent);
       font-weight: 600;
       white-space: nowrap;
     }
 
     .get-app:hover {
-      background: color-mix(in oklab, var(--accent-fill), var(--accent) 25%);
+      background: linear-gradient(100deg, var(--fill-start), var(--fill-start), var(--fill-end));
     }
 
     .get-app .short {
