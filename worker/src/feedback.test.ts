@@ -37,30 +37,25 @@ describe('POST /api/feedback', () => {
   it('keeps what was sent, with when it arrived', async () => {
     const { services, kept } = fake();
     const response = await handleFeedback(
-      post({
-        about: ['bug', 'idea'],
-        message: 'The left stick drifts.',
-        details: 'PadBench 0.1.0'
-      }),
+      post({ message: 'The left stick drifts.', details: 'PadBench 0.1.0' }),
       services
     );
     assert.equal(response.status, 204);
     assert.deepEqual(kept, [
       {
         received: '2026-10-08T12:00:00.000Z',
-        about: ['bug', 'idea'],
         message: 'The left stick drifts.',
         details: 'PadBench 0.1.0'
       }
     ]);
   });
 
-  it('keeps a message without the test details, or without saying what it is about', async () => {
+  it('keeps a message without the test details, and nothing it does not know', async () => {
     const { services, kept } = fake();
-    const response = await handleFeedback(post({ message: 'Thanks!' }), services);
+    const response = await handleFeedback(post({ message: 'Thanks!', mood: 'happy' }), services);
     assert.equal(response.status, 204);
     assert.deepEqual(kept, [
-      { received: '2026-10-08T12:00:00.000Z', about: [], message: 'Thanks!', details: null }
+      { received: '2026-10-08T12:00:00.000Z', message: 'Thanks!', details: null }
     ]);
   });
 
@@ -74,9 +69,6 @@ describe('POST /api/feedback', () => {
       { message: '   ' },
       { message: 42 },
       { message: 'x'.repeat(LIMITS.message + 1) },
-      { message: 'Hi', about: 'bug' },
-      { message: 'Hi', about: ['bug', 'bug'] },
-      { message: 'Hi', about: ['praise'] },
       { message: 'Hi', details: 42 },
       { message: 'Hi', details: 'x'.repeat(LIMITS.details + 1) },
       { message: 'Hi', website: 42 }

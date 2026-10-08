@@ -1,9 +1,9 @@
 <!--
-  Send feedback (docs/plan.md, Feedback): what it is about, any of the four; what happened, with an
-  email in it for anyone who wants a reply, as its placeholder says, since there is no field for
-  one; and "Include the test details", which shows exactly what they are; or the address and the
-  details to email by hand. Send posts exactly that to padbench.com, from the website and the app
-  alike, where the Worker keeps it for the developer to read (worker/src/feedback.ts); nothing
+  Feedback (docs/plan.md, Feedback): what someone wants to tell PadBench, with an email in it for
+  anyone who wants a reply, as its placeholder says, since there is no field for one; "Include the
+  test details", whose words "test details" show exactly what they are; and the address, for
+  anyone who would rather email. Send posts exactly that to padbench.com, from the website and the
+  app alike, where the Worker keeps it for the developer to read (worker/src/feedback.ts); nothing
   leaves before it. The only other field is the honeypot, hidden from people and from screen
   readers, which a bot fills in, and which goes only when it is filled.
 -->
@@ -11,7 +11,6 @@
   import { tick } from 'svelte';
   import { getControllers } from '$lib/input/controllers.svelte';
   import { m } from '$lib/paraglide/messages.js';
-  import Icon from '../Icon.svelte';
   import { nameOf } from '../names';
   import { getPadWrites } from '../pad-writes.svelte';
   import { getScreen } from '../screen/screen-state.svelte';
@@ -25,21 +24,26 @@
   const screen = getScreen();
   const writes = getPadWrites();
   const CONTACT = 'contact@padbench.com';
-  /** The most the Worker takes of what happened (LIMITS in worker/src/feedback.ts). */
+  /** The most the Worker takes of a message (LIMITS in worker/src/feedback.ts). */
   const LONGEST = 10_000;
   const id = $props.id();
 
-  const CATEGORIES = [
-    ['bug', m.feedback_bug],
-    ['controller', m.feedback_controller],
-    ['idea', m.feedback_idea],
-    ['translation', m.feedback_translation]
-  ] as const;
-  type Category = (typeof CATEGORIES)[number][0];
+  /**
+   * A sentence's words before and after the link in it, which its message is given as a
+   * character no translation holds, so each language puts the link where its words need it.
+   */
+  function around(sentence: (mark: string) => string): [string, string] {
+    const text = sentence('\uE000');
+    const at = text.indexOf('\uE000');
+    return [text.slice(0, at), text.slice(at + 1)];
+  }
+  const including = around((details) => m.feedback_include({ details }));
+  const emailing = around((address) => m.feedback_email_us({ address }));
 
-  let categories: Category[] = $state([]);
   let message = $state('');
   let include = $state(true);
+  /** Whether the test details are shown, by their words in "Include the test details". */
+  let shown = $state(false);
   /** The honeypot's value: empty unless a bot filled it in. */
   let website = $state('');
   /** How the latest Send went, until the dialog next opens. */
@@ -63,8 +67,8 @@
   });
 
   /**
-   * Posts what the dialog shows, and nothing else, once what happened is written: the browser
-   * itself says so when it is not, as it does for any required field, spaces alone included.
+   * Posts what the dialog shows, and nothing else, once something is written: the browser itself
+   * says so when it is not, as it does for any required field, spaces alone included.
    */
   async function send(event: SubmitEvent): Promise<void> {
     event.preventDefault();
@@ -78,7 +82,6 @@
     }
     sending = 'sending';
     const body = {
-      about: CATEGORIES.filter(([key]) => categories.includes(key)).map(([key]) => key),
       message: message.trim(),
       ...(include && { details }),
       ...(website && { website })
@@ -95,82 +98,53 @@
     } catch {
       sending = 'failed';
     }
-    if (sending === 'sent') {
-      categories = [];
-      message = '';
-    }
-  }
-
-  /** Which button last copied, for a moment. */
-  let copied: 'address' | 'details' | undefined = $state();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-
-  async function copy(what: 'address' | 'details'): Promise<void> {
-    try {
-      await navigator.clipboard.writeText(what === 'address' ? CONTACT : details);
-    } catch {
-      return;
-    }
-    copied = what;
-    clearTimeout(timer);
-    timer = setTimeout(() => (copied = undefined), 2000);
+    if (sending === 'sent') message = '';
   }
 </script>
 
 <Dialog {open} {onclose} name="feedback" title={m.feedback_title()} wide>
   <!-- Its parts sit in the dialog's own grid; Send, at the dialog's foot, submits it. -->
   <form id="{id}-form" onsubmit={send}>
-    <fieldset class="section">
-      <legend>{m.feedback_about()}</legend>
-      <div class="choice">
-        {#each CATEGORIES as [key, text] (key)}
-          <label class:on={categories.includes(key)}>
-            <input type="checkbox" value={key} bind:group={categories} />
-            {text()}
-          </label>
-        {/each}
-      </div>
-    </fieldset>
-    <div class="section">
-      <label class="field">
-        {m.feedback_happened()}
-        <textarea
-          bind:value={message}
-          placeholder={m.feedback_happened_hint()}
-          required
-          maxlength={LONGEST}></textarea>
+    <label class="field">
+      {m.feedback_message()}
+      <textarea
+        bind:value={message}
+        placeholder={m.feedback_message_hint()}
+        required
+        maxlength={LONGEST}></textarea>
+    </label>
+    <div class="honeypot" aria-hidden="true">
+      <label>
+        {m.feedback_leave_empty()}
+        <input name="website" bind:value={website} tabindex="-1" autocomplete="off" />
       </label>
-      <div class="honeypot" aria-hidden="true">
-        <label>
-          {m.feedback_leave_empty()}
-          <input name="website" bind:value={website} tabindex="-1" autocomplete="off" />
-        </label>
-      </div>
-      <label class="check">
-        <input type="checkbox" bind:checked={include} />
-        {m.feedback_include()}
-      </label>
-      <details>
-        <summary>{m.feedback_details_what()}</summary>
-        <pre data-test-details>{details}</pre>
-      </details>
-      <p class="note">{m.feedback_send_note()}</p>
     </div>
+    <div class="include">
+      <!-- The checkbox is named by the whole sentence, the button's words among it, which a
+           label cannot hold, since a button inside one would be a second control. -->
+      <input
+        type="checkbox"
+        id="{id}-include"
+        bind:checked={include}
+        aria-labelledby="{id}-before {id}-show {id}-after"
+      />
+      <span>
+        <label for="{id}-include" id="{id}-before">{including[0]}</label><button
+          type="button"
+          class="link"
+          id="{id}-show"
+          aria-expanded={shown}
+          aria-controls="{id}-details"
+          onclick={() => (shown = !shown)}>{m.feedback_details()}</button
+        ><label for="{id}-include" id="{id}-after">{including[1]}</label>
+      </span>
+    </div>
+    <pre id="{id}-details" data-test-details hidden={!shown}>{details}</pre>
+    <p class="email">
+      <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- an email, not a page -->
+      {emailing[0]}<a href="mailto:{CONTACT}">{CONTACT}</a>{emailing[1]}
+    </p>
   </form>
-  <div class="or">{m.feedback_or()}</div>
-  <div class="section">
-    <h3>{m.feedback_yourself()}</h3>
-    <p class="note">{m.feedback_yourself_note()}</p>
-    <div class="mailbox">
-      <a class="address" href="mailto:{CONTACT}">{CONTACT}</a>
-      <button type="button" class="small" onclick={() => copy('address')}>
-        <Icon name="copy" />{copied === 'address' ? m.feedback_copied() : m.feedback_copy_address()}
-      </button>
-      <button type="button" class="small" onclick={() => copy('details')}>
-        <Icon name="copy" />{copied === 'details' ? m.feedback_copied() : m.feedback_copy_details()}
-      </button>
-    </div>
-  </div>
   {#snippet foot()}
     <p class="said" class:failed={sending === 'failed'} role="status">
       {#if sending === 'sending'}
@@ -199,49 +173,6 @@
       display: contents;
     }
 
-    .section {
-      display: grid;
-      gap: 10px;
-      margin: 0;
-      padding: 0;
-      border: 0;
-    }
-
-    legend,
-    h3 {
-      margin: 0;
-      padding: 0;
-      font-size: 13px;
-      font-weight: 700;
-    }
-
-    legend {
-      margin-block-end: 8px;
-    }
-
-    .choice {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
-
-    .choice label {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding-block: 6px;
-      padding-inline: 10px;
-      border: 1px solid var(--border);
-      cursor: pointer;
-      font-size: 13px;
-    }
-
-    .choice label.on {
-      border-color: var(--accent);
-      background: var(--accent-soft);
-      font-weight: 600;
-    }
-
     input[type='checkbox'] {
       accent-color: var(--accent);
     }
@@ -253,7 +184,7 @@
     }
 
     textarea {
-      min-block-size: 5.5em;
+      min-block-size: 12em;
       padding-block: 7px;
       padding-inline: 9px;
       border: 1px solid var(--border);
@@ -263,83 +194,44 @@
       resize: vertical;
     }
 
-    .note {
-      font-size: 12px;
-      color: var(--text-muted);
-    }
-
-    .check {
+    .include {
       display: flex;
       gap: 8px;
       align-items: center;
       font-size: 13px;
     }
 
-    details {
-      font-size: 13px;
+    /* "test details", in the sentence, as the link it reads as. */
+    .link {
+      --cut-control: 0px;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--accent-text);
+      font: inherit;
+      text-decoration: underline;
+      text-underline-offset: 2px;
     }
 
-    summary {
-      cursor: pointer;
-      color: var(--text-muted);
+    .link:hover {
+      background: none;
+      text-decoration-thickness: 2px;
     }
 
     pre {
-      margin-block: 6px 0;
-      margin-inline: 0;
+      margin: 0;
       padding: 10px;
       border: 1px solid var(--border-subtle);
       background: var(--bg);
+      font-family: var(--font-mono);
       font-size: 12px;
       white-space: pre-wrap;
       overflow-wrap: anywhere;
     }
 
-    .or {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-size: 12px;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
+    .email {
+      font-size: 13px;
       color: var(--text-muted);
-    }
-
-    .or::before,
-    .or::after {
-      content: '';
-      flex: 1;
-      border-block-start: 1px solid var(--border-subtle);
-    }
-
-    .mailbox {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .address {
-      padding-block: 4px;
-      padding-inline: 8px;
-      border: 1px solid var(--border-subtle);
-      background: var(--bg);
-      font-family: var(--font-mono);
-      font-size: 14px;
-    }
-
-    .small {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      min-block-size: 28px;
-      padding-inline: 8px;
-      font-size: 12px;
-    }
-
-    .small :global(.icon) {
-      inline-size: 13px;
-      block-size: 13px;
     }
 
     /* Out of sight and out of reach: only a bot, which fills in every field, finds it. */
@@ -351,9 +243,10 @@
       overflow: hidden;
     }
 
-    /* How the latest Send went, beside it. */
+    /* How the latest Send went, beside it, from the foot's start however wide the foot is. */
     .said {
       flex: 1;
+      max-inline-size: none;
       align-self: center;
       font-size: 13px;
       color: var(--text-muted);

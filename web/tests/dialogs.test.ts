@@ -111,7 +111,7 @@ test('Feedback opens on a shallow route: the address stays, and Back closes it',
   const open = () =>
     page.getByRole('contentinfo').getByRole('button', { name: 'Feedback' }).click();
   await open();
-  const feedback = page.getByRole('dialog', { name: 'Send feedback' });
+  const feedback = page.getByRole('dialog', { name: 'Feedback' });
   await expect(feedback).toBeVisible();
   await expect(page).toHaveURL(/\/$/);
   await page.goBack();
@@ -138,42 +138,52 @@ test('Feedback posts exactly what it shows, and only when Send is pressed', asyn
   await page.goto('/');
   await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
   await page.getByRole('contentinfo').getByRole('button', { name: 'Feedback' }).click();
-  const feedback = page.getByRole('dialog', { name: 'Send feedback' });
-  const happened = feedback.getByRole('textbox', { name: 'What happened' });
-  await happened.fill('Show the dead zone.');
-  // No field for an address: what happened says to include one for a reply. The honeypot is
+  const feedback = page.getByRole('dialog', { name: 'Feedback' });
+  const message = feedback.getByRole('textbox', { name: 'What would you like to tell us?' });
+  await message.fill('Show the dead zone.');
+  // No field for an address: the message says to include one for a reply. The honeypot is
   // hidden from everyone but bots.
   await expect(feedback.getByRole('textbox')).toHaveCount(1);
-  await expect(happened).toHaveAttribute(
+  await expect(message).toHaveAttribute(
     'placeholder',
     /Include your email if you'd like a reply\.$/
   );
-  await feedback.getByText('What the test details are').click();
+
+  // "test details", in "Include the test details", shows them and hides them again, and leaves
+  // the checkbox as it was.
+  const include = feedback.getByRole('checkbox', { name: 'Include the test details' });
+  const show = feedback.getByRole('button', { name: 'test details' });
   const shown = feedback.locator('[data-test-details]');
+  await expect(shown).toBeHidden();
+  await expect(show).toHaveAttribute('aria-expanded', 'false');
+  await show.click();
+  await expect(show).toHaveAttribute('aria-expanded', 'true');
   await expect(shown).toContainText('PadBench 0.1.0');
   await expect(shown).toContainText('No controller connected.');
+  await expect(include).toBeChecked();
   const details = await shown.textContent();
 
-  // It can be about more than one thing.
-  await feedback.getByRole('checkbox', { name: 'An idea' }).check();
-  await feedback.getByRole('checkbox', { name: "Something's wrong" }).check();
   expect(posts).toEqual([]);
-  await feedback.getByRole('button', { name: 'Send feedback' }).click();
+  await feedback.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(feedback.getByRole('status')).toHaveText('Sent. Thank you!');
-  expect(sent).toEqual([{ about: ['bug', 'idea'], message: 'Show the dead zone.', details }]);
+  expect(sent).toEqual([{ message: 'Show the dead zone.', details }]);
   // Sent, so the form is ready for the next.
-  await expect(happened).toHaveValue('');
-  await expect(feedback.getByRole('checkbox', { name: 'An idea' })).not.toBeChecked();
+  await expect(message).toHaveValue('');
 
-  // Without the test details, only what was written.
-  await happened.fill('  The trigger meters lag.  ');
-  await feedback.getByRole('checkbox', { name: 'Include the test details' }).uncheck();
-  await feedback.getByRole('button', { name: 'Send feedback' }).click();
+  // Without the test details, only what was written. The sentence's other words tick the
+  // checkbox, as a label does.
+  await message.fill('  The trigger meters lag.  ');
+  await feedback.locator('label', { hasText: 'Include the' }).click();
+  await expect(include).not.toBeChecked();
+  await show.click();
+  await expect(shown).toBeHidden();
+  await feedback.getByRole('button', { name: 'Send', exact: true }).click();
   await expect.poll(() => sent.length).toBe(2);
-  expect(sent[1]).toEqual({ about: [], message: 'The trigger meters lag.' });
+  expect(sent[1]).toEqual({ message: 'The trigger meters lag.' });
   expect(posts).toHaveLength(2);
 
-  // Or by hand: the address.
+  // Or by email: the address, in a sentence of its own under the form.
+  await expect(feedback.getByText('Or email us at contact@padbench.com')).toBeVisible();
   await expect(feedback.getByRole('link', { name: 'contact@padbench.com' })).toHaveAttribute(
     'href',
     'mailto:contact@padbench.com'
@@ -199,9 +209,11 @@ test('in the app, Feedback posts to padbench.com, which allows the app to', asyn
   await page.goto('/');
   await expect(page.locator('footer.status')).toHaveAttribute('data-engine', 'starting');
   await page.getByRole('contentinfo').getByRole('button', { name: 'Feedback' }).click();
-  const feedback = page.getByRole('dialog', { name: 'Send feedback' });
-  await feedback.getByRole('textbox', { name: 'What happened' }).fill('The app works.');
-  await feedback.getByRole('button', { name: 'Send feedback' }).click();
+  const feedback = page.getByRole('dialog', { name: 'Feedback' });
+  await feedback
+    .getByRole('textbox', { name: 'What would you like to tell us?' })
+    .fill('The app works.');
+  await feedback.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(feedback.getByRole('status')).toHaveText('Sent. Thank you!');
   expect(sent).toEqual(['https://padbench.com/api/feedback']);
 });
@@ -218,28 +230,28 @@ test('Feedback sends nothing until something is written, and keeps it when it fa
   await page.goto('/');
   await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
   await page.getByRole('contentinfo').getByRole('button', { name: 'Feedback' }).click();
-  const feedback = page.getByRole('dialog', { name: 'Send feedback' });
-  const happened = feedback.getByRole('textbox', { name: 'What happened' });
-  const send = feedback.getByRole('button', { name: 'Send feedback' });
+  const feedback = page.getByRole('dialog', { name: 'Feedback' });
+  const message = feedback.getByRole('textbox', { name: 'What would you like to tell us?' });
+  const send = feedback.getByRole('button', { name: 'Send', exact: true });
 
   // Nothing written, or only spaces: the browser asks for it, and nothing goes.
   await send.click();
-  await happened.fill('   ');
+  await message.fill('   ');
   await send.click();
-  await expect(happened).toHaveValue('');
-  expect(await happened.evaluate((box: HTMLTextAreaElement) => box.validity.valueMissing)).toBe(
+  await expect(message).toHaveValue('');
+  expect(await message.evaluate((box: HTMLTextAreaElement) => box.validity.valueMissing)).toBe(
     true
   );
   expect(sent).toEqual([]);
 
   // Refused, or too many at once: it says so, and what was written stays to try again.
-  await happened.fill('The left stick drifts.');
+  await message.fill('The left stick drifts.');
   await send.click();
   const said = feedback.getByRole('status');
   await expect(said).toHaveText(
     "It couldn't be sent. Try again in a minute, or email it to contact@padbench.com."
   );
-  await expect(happened).toHaveValue('The left stick drifts.');
+  await expect(message).toHaveValue('The left stick drifts.');
   status = 429;
   await send.click();
   await expect.poll(() => sent.length).toBe(2);

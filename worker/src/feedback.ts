@@ -2,9 +2,6 @@
 // the developer to read. Plain TypeScript on the standard Request and Response: what it needs from
 // the platform comes in as `Services`, which src/index.ts makes from Cloudflare's bindings.
 
-/** What the dialog can say a message is about: the keys its checkboxes send. */
-export const ABOUT = ['bug', 'controller', 'idea', 'translation'] as const;
-
 /** The most each part may hold. The dialog's text box stops at `message`. */
 export const LIMITS = { body: 128 * 1024, message: 10_000, details: 30_000 };
 
@@ -18,7 +15,6 @@ export const APP_ORIGINS = ['http://tauri.localhost'];
 export type Message = {
   /** When it arrived, in UTC, as 2026-10-08T12:34:56.789Z. */
   received: string;
-  about: string[];
   message: string;
   /** The test details, when the sender included them. */
   details: string | null;
@@ -32,7 +28,7 @@ export type Services = {
 };
 
 /** What the dialog posts. `website` is the honeypot, hidden from people, so only a bot fills it. */
-type Sent = { about: string[]; message: string; details: string | null; website: string };
+type Sent = { message: string; details: string | null; website: string };
 
 export async function handleFeedback(request: Request, services: Services): Promise<Response> {
   const origin = request.headers.get('origin');
@@ -70,7 +66,6 @@ export async function handleFeedback(request: Request, services: Services): Prom
   try {
     await services.keep({
       received: services.now().toISOString(),
-      about: sent.about,
       message: sent.message,
       details: sent.details
     });
@@ -123,15 +118,7 @@ function parse(text: string): Sent | undefined {
     return undefined;
   }
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
-  const { about = [], message, details = null, website = '' } = value as Record<string, unknown>;
-  const known: readonly unknown[] = ABOUT;
-  if (
-    !Array.isArray(about) ||
-    !about.every((key) => known.includes(key)) ||
-    new Set(about).size !== about.length
-  ) {
-    return undefined;
-  }
+  const { message, details = null, website = '' } = value as Record<string, unknown>;
   if (typeof message !== 'string' || message.trim() === '' || message.length > LIMITS.message) {
     return undefined;
   }
@@ -139,5 +126,5 @@ function parse(text: string): Sent | undefined {
     return undefined;
   }
   if (typeof website !== 'string') return undefined;
-  return { about, message, details, website };
+  return { message, details, website };
 }

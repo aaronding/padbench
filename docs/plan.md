@@ -238,8 +238,8 @@ retrofitting translations means touching every string, so the plumbing goes in f
     since a short string such as "Rest" or "Off" means little alone. A second pass translates the
     result back into English and flags any change of meaning, and the checks above run on it.
   - **Marked until reviewed:** a language no native speaker has read says "Machine-translated"
-    where the language is chosen, with a link that opens Feedback with "A translation" chosen, so
-    readers who speak it can correct it. A native speaker's review, once there is one, removes the
+    where the language is chosen, with a link that opens Feedback, so readers who speak it can
+    correct it. A native speaker's review, once there is one, removes the
     mark.
   - **Indexed like any other language.** Google's spam policy is aimed at translating others'
     content at scale to game the rankings, not at a tool translated for the people who use it. A
@@ -3251,8 +3251,7 @@ leave it, the icons alone, each named in its tooltip and for screen readers:
     WebHID and the app's engine, and for an XInput pad in the app its state changes a second; its
     battery, lights, and the colours a Switch Pro Controller stores, in hexadecimal, which a copy
     may not; "Which pad is this?" or "Not this pad?" (see Model matching); its spec sheet, with Load
-    specs (see Spec sheets), or "No specs yet · Tell us", which opens Feedback with its controller
-    category ticked; and what padbench can play or set on the pad, by what it presents as, each
+    specs (see Spec sheets), or "No specs yet · Tell us", which opens Feedback; and what padbench can play or set on the pad, by what it presents as, each
     under its pad tool's name with what it is on that pad (see Pad tools): on a DualSense, Vibrate,
     "A voice coil in each grip", Light, "Light bar and player lights", and Triggers, "Adaptive L2
     and R2"; on a DualShock 4, Vibrate, "A motor in each grip", and Light, "Light bar"; on a Switch
@@ -4488,8 +4487,8 @@ claims beside its measurements of the pad in the player's hands.
   Box's fight pads, arcade sticks and leverless boards. A pad with no record says "No specs yet ·
   Tell us". More come from reports, and
   from pull requests once the repo is public.
-- **Reports make it grow.** "Report this controller", which is Feedback's controller category (see
-  The screen), shows exactly what it will send before it sends it: the same report as Feedback's
+- **Reports make it grow.** "Report this controller", a form of its own beside Feedback, shows
+  exactly what it will send before it sends it: the same report as Feedback's
   test details (see Feedback), with the answer to "Which pad is this?" or a name the user types. It
   posts to `/api/report` on the Worker, with the abuse protection under Hosting, into a review queue
   in D1. A report is a suggestion, never a record: nothing reaches `specs.json` without the review
@@ -4776,36 +4775,36 @@ Not chosen:
 Built ahead of the rest of milestone 13, whose controller reports will share the Worker's code,
 its abuse protection and D1.
 
-- **A first-party form,** the Feedback dialog (see The screen): what it is about, any of
-  something's wrong, controller not recognised, an idea and a translation; what happened; and
-  **"Include the test details"**, which shows exactly what would be attached: the versions, the
+- **A first-party form,** the Feedback dialog (see The screen), as short as it can be: one large
+  box, "What would you like to tell us?", for a bug, an idea, a controller padbench missed or a
+  translation alike; and **"Include the test details"**, ticked, whose words "test details" are a
+  link that shows exactly what would be attached under it, and hides it again: the versions, the
   browser or app, the source and what it can measure, the controller's id, mapping and key, what
   was detected, and the measurements. The same report format as "Report this controller" (see Spec
-  sheets). There is no field for an address: what happened has a placeholder that asks for an
-  email there, for anyone who wants a reply. What happened is required, and the browser says so as
-  it does for any required field; spaces alone count as nothing written.
-- **Two ways to send it:** Send, which posts it to padbench.com, or copy the details and email them
-  to contact@padbench.com, the public address. It is an iCloud+ custom email domain: its MX, SPF and
-  DKIM records in padbench.com's DNS point at iCloud Mail, so mail to it arrives in the developer's
-  iCloud mailbox, and replies go out from the same address. The dialog offers both ways, split by
-  "or". Send posts exactly what the dialog shows, as JSON: `about`, the keys of what it is about;
-  `message`; and `details`, only when they are included. Beside Send, a status line says it is
-  sending, that it was sent, which empties the form for the next, or that it could not be, which
-  keeps what was written and says to try again in a minute or to email it.
+  sheets). There is no field for an address: the box has a placeholder that asks for an email
+  there, for anyone who wants a reply. The message is required, and the browser says so as it does
+  for any required field; spaces alone count as nothing written.
+- **Two ways to send it:** Send, at the dialog's foot, which posts it to padbench.com, or email, by
+  the line under the form, "Or email us at contact@padbench.com", the public address, a link that
+  opens the person's own email app. It is an iCloud+ custom email domain: its MX, SPF and DKIM
+  records in padbench.com's DNS point at iCloud Mail, so mail to it arrives in the developer's
+  iCloud mailbox, and replies go out from the same address. Send posts exactly what the dialog
+  shows, as JSON: `message`, and `details` only when they are included. Beside Send, a status line
+  says it is sending, that it was sent, which empties the box for the next, or that it could not
+  be, which keeps what was written and says to try again in a minute or to email it.
 - **A small Cloudflare Worker** at `/api/feedback` receives it: `worker/src/feedback.ts`, with
   Cloudflare's bindings in `worker/src/index.ts` (see Hosting). It and, later, `/api/report` are
   the site's only server code, and they stay on padbench.com, so no third-party form service sees
   what they receive. It keeps each message in D1, Cloudflare's database, in the `feedback` table
-  `worker/migrations/` creates: when it arrived, what it is about, the message and the details, and
-  nothing else. The developer reads them with `just feedback`, which prints the latest, or in the
+  `worker/migrations/` creates: when it arrived, the message and the details, and nothing else. The developer reads them with `just feedback`, which prints the latest, or in the
   Cloudflare dashboard's D1 console, and from milestone 14 on the admin page. Whether the Worker
   also forwards each to the developer's email is open (see Open decisions); its address would be a
   Worker secret, never in `wrangler.jsonc` or source. Once the repo is public it could also open a
   GitHub issue.
 - **What it takes:** POST, as JSON, from padbench.com's own pages or the app's, and nothing else.
   A request from any other origin is refused, so no other site's page can post. It refuses a body
-  over 128 KB, an empty message or one over 10,000 characters, test details over 30,000, and a
-  key it does not know, and answers 204 to what it keeps.
+  over 128 KB, an empty message or one over 10,000 characters, and test details over 30,000, keeps
+  nothing it does not know of what it is sent, and answers 204 to what it keeps.
 - **Spam:** per-address rate limiting first, three messages a minute, through Cloudflare's rate
   limiting binding, which counts at each of its locations, before the body is even read; then a
   hidden honeypot field, `website`, out of sight and hidden from screen readers, which only a bot

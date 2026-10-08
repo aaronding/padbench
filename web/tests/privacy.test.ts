@@ -164,9 +164,11 @@ test('nothing goes anywhere but the page itself, and nothing is posted or rememb
   await expect(page.getByRole('dialog', { name: 'Privacy' })).toBeVisible();
   await page.keyboard.press('Escape');
   await bar.getByRole('button', { name: 'Feedback' }).click();
-  const feedback = page.getByRole('dialog', { name: 'Send feedback' });
-  await feedback.getByRole('textbox', { name: 'What happened' }).fill('The left stick drifts.');
-  await feedback.getByText('What the test details are').click();
+  const feedback = page.getByRole('dialog', { name: 'Feedback' });
+  await feedback
+    .getByRole('textbox', { name: 'What would you like to tell us?' })
+    .fill('The left stick drifts.');
+  await feedback.getByRole('button', { name: 'test details' }).click();
   await expect(feedback).toContainText('Wireless Controller');
   await page.keyboard.press('Escape');
   await expect(feedback).toBeHidden();
