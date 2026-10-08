@@ -7,7 +7,9 @@
 # it has already passed on a machine on the same commit.
 #
 # It needs two secrets, in the repository or its padbench.com environment: CLOUDFLARE_API_TOKEN,
-# a token from Cloudflare's "Edit Cloudflare Workers" template, and CLOUDFLARE_ACCOUNT_ID.
+# a token from Cloudflare's "Edit Cloudflare Workers" template with Account > D1 > Edit added, since
+# the deploy creates the Worker's database the first time and applies its migrations, and
+# CLOUDFLARE_ACCOUNT_ID.
 
 name: Release the website
 

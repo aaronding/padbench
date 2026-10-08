@@ -18,6 +18,8 @@ just runs everything from the root, and `just` on its own lists the recipes.
 - `just test` and `just test-e2e` run every unit and end-to-end test, and names narrow them, as
   `just test shooter` or `just test-e2e recordings`. `just test-e2e-all` adds WebKit and Firefox.
 - `just build-app` builds the Windows exe and its installer.
+- `just feedback` prints the latest feedback people sent from padbench.com, and `just worker-dev`
+  serves the built site with the Worker's endpoints locally, on a database of its own.
 - The website is released from GitHub, by the "Release the website" workflow in the Actions tab:
   it runs `just verify-web`, sets the version, deploys, tags and publishes the release notes.
 
@@ -33,7 +35,7 @@ A branch that reaches the engine or the host therefore waits for a machine with 
 | What the commit changes | What it runs |
 |---|---|
 | Only `docs/`, `README.md` or `CLAUDE.md` | Nothing |
-| `worker/` | `just worker-check` |
+| `worker/` | `just worker-check worker-test` |
 | `engine/` | `just engine-check engine-test engine-build` |
 | `desktop/` | `just host-check host-test`, once `just build-web engine-build` has run on the machine |
 | `web/scripts/`, but not the files they write | `just lint check test` |

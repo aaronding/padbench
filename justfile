@@ -15,6 +15,11 @@ default:
 dev:
     pnpm --dir web run dev
 
+# Serve the built website and its endpoints at http://localhost:8787, with a local database.
+[group('run')]
+worker-dev: build-web
+    pnpm --dir worker run dev
+
 # Run the Windows app in development, with the engine beside it.
 [group('run')]
 [working-directory('desktop')]
@@ -28,7 +33,7 @@ verify: verify-web engine-check engine-test engine-build host-check host-test
 
 # The website's and the Worker's checks alone, for a machine without .NET or Rust, such as a Mac.
 [group('check')]
-verify-web: lint-full check test test-e2e worker-check
+verify-web: lint-full check test test-e2e worker-check worker-test
     @echo Website and Worker checks passed.
 
 # Check the website's formatting, and lint it, rechecking only the files that changed.
@@ -89,7 +94,7 @@ host-format:
 build-web:
     pnpm --dir web run build
 
-# Deploy the website to padbench.com with wrangler, then check nothing was injected into it.
+# Deploy the site and the Worker, add the database's new tables, then check nothing was injected.
 [group('build')]
 deploy-web: build-web
     pnpm --dir worker run deploy
@@ -143,6 +148,16 @@ gen:
 worker-check:
     pnpm --dir worker run check
     pnpm --dir worker run lint
+
+# The Worker's tests (Node's own runner).
+[group('worker')]
+worker-test:
+    pnpm --dir worker run test
+
+# Print the latest feedback, newest first, as `just feedback 50`; `--local` for just worker-dev's.
+[group('worker')]
+feedback *args:
+    node worker/read-feedback.ts {{ args }}
 
 # Check the engine's formatting without changing anything.
 [group('engine')]

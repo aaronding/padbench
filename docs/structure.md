@@ -7,7 +7,7 @@ it. The repository has one folder per part:
 |---|---|---|---|
 | [`web/`](../web) | The UI: every page, for the website and the app alike | Svelte, TypeScript | Both |
 | [`desktop/`](../desktop) | The desktop app's host: the window, the tray, starting the engine | Rust (Tauri) | The app |
-| [`worker/`](../worker) | The Cloudflare Worker behind padbench.com: for now only the configuration that serves `web/build` as the website, and the check run after each deploy; later the feedback and report endpoints | wrangler config, TypeScript | The website |
+| [`worker/`](../worker) | The Cloudflare Worker behind padbench.com: the configuration that serves `web/build` as the website, the check run after each deploy, and `/api/feedback`, which keeps what the Feedback dialog sends in D1; later the report endpoint | wrangler config, TypeScript | The website |
 | [`engine/`](../engine) | The program that reads controllers natively, `padengine.exe`, and the step that builds it for the app | C# (.NET) | The app |
 | [`docs/`](.) | The plan, the setup guide, and this page | Markdown | People |
 
@@ -168,26 +168,42 @@ through a digest of them it keeps.
 
 ## `worker/`: the Cloudflare Worker
 
-The Worker behind padbench.com, a pnpm project of its own. For now it runs no code of its own:
-wrangler deploys `web/build` as its static assets, at padbench.com only, and `check-deploy.ts`
-checks the result, and that the zone's own redirect sends www.padbench.com there. The feedback and
-report endpoints join later, as plain TypeScript with Cloudflare's bindings behind one thin
-adapter.
+The Worker behind padbench.com, a pnpm project of its own. wrangler deploys `web/build` as its
+static assets, at padbench.com only, which are served without running any code, and
+`check-deploy.ts` checks the result, and that the zone's own redirect sends www.padbench.com there.
+Only `/api/*` runs the Worker's code: for now `/api/feedback`, which keeps what the Feedback dialog
+sends in D1, Cloudflare's database, for a year, and `just feedback` prints it. The report endpoint
+joins in milestone 13. The endpoints are plain TypeScript on the standard `Request` and
+`Response`, with Cloudflare's bindings behind one thin adapter, `src/index.ts`.
 
 ```
 worker/
-  package.json          wrangler, TypeScript and Prettier, with Prettier's settings; the deploy
-                        script `just deploy-web` runs, and the checks `just worker-check` runs
+  package.json          wrangler, TypeScript, Prettier and ESLint, with Prettier's settings; the
+                        scripts `just worker-dev`, `just worker-test`, `just worker-check` and
+                        `just deploy-web` run, the deploy's applying the database's migrations
   pnpm-lock.yaml        the exact version of every dependency, written by pnpm
   pnpm-workspace.yaml   pnpm's settings: the one-day hold on new releases, and the only
                         dependencies allowed to run install scripts
-  wrangler.jsonc        the Worker: its name, web/build as its assets, padbench.com as its only
-                        address
+  wrangler.jsonc        the Worker: its name, web/build as its assets with /api/* run first,
+                        padbench.com as its only address, and its bindings: the D1 database by
+                        name, the rate limiter, the daily purge's Cron Trigger and its logs
+  src/
+    index.ts            the adapter: Cloudflare's bindings made into what each endpoint needs,
+                        the routes, and the daily purge
+    feedback.ts         POST /api/feedback: who may post, the rate limit, the checks on what is
+                        sent, the honeypot, and keeping it
+    feedback.test.ts    its tests, on plain Requests with the platform faked, run by Node's own
+                        runner
+  migrations/           the database's tables, in plain SQL, numbered in the order D1 applies them
+  read-feedback.ts      `just feedback`: the latest messages, read through wrangler
   check-deploy.ts       run after every deploy: fails if the live pages carry an injected script,
                         a cookie or a script from another origin, or if www.padbench.com does not
                         redirect to padbench.com
   tsconfig.json         type-checks the Worker's TypeScript, which Node runs without compiling
+                        and wrangler bundles as it deploys
+  eslint.config.js      its lint rules, the recommended ones the website's start from
   .prettierignore       what its formatter skips: wrangler's local state, the lockfile
+  .wrangler/            wrangler's local state, `just worker-dev`'s database among it (ignored)
   node_modules/         installed dependencies (ignored)
 ```
 
