@@ -342,6 +342,7 @@ Each part formats itself, with its own tool and settings:
 | Coming | What | When |
 |---|---|---|
 | `shared/fixtures/recordings/` | Recordings of real pads through each source, made with Record, beside `hid/`, with a README saying what each one holds | Milestone 5, once they are recorded |
+| `web/src/routes/(tester)/demo/`, `web/static/demo.jsonl` and `web/tests/demo.test.ts` | The demo (see the plan's The demo): the tester's screen at /demo, playing the website's own recording of a genuine DualSense through WebHID, and its end-to-end test | Milestone 8, once the DualSense is recorded |
 
 ## Where does it go?
 

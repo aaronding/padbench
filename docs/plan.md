@@ -46,9 +46,9 @@ and GameSir's, in the modes they present as. The order of work is under Mileston
 - **Why Svelte:** it compiles components to plain JavaScript that updates only the elements that
   changed, with no virtual DOM and a runtime of a few KB. That suits a page updating 60 times a
   second, and keeps the app's web view small.
-- **Why SvelteKit over plain Svelte:** padbench will have more than one page: the tester, the SF6
-  input check, privacy and about, and Help, with a page for each controller. SvelteKit gives
-  routing, shared layouts and per-page HTML.
+- **Why SvelteKit over plain Svelte:** padbench will have more than one page: the tester and its
+  demo, the SF6 input check, privacy and about, and Help, with a page for each controller.
+  SvelteKit gives routing, shared layouts and per-page HTML.
 - **One build for the website and the app.** The same output runs on padbench.com and inside Tauri.
   A small script in `<head>` marks `<html>` with `data-app` inside the app before the first paint,
   so website-only parts never flash in the app (see Mode and skins). `@tauri-apps/api` is loaded by
@@ -635,8 +635,8 @@ padbench/
                         preview for just link-preview, and the version and release notes for
                         just version-web
     src/
-      routes/           pages: / (tester), /input-check, /privacy, /about, /help/... (Help);
-                        and sitemap.xml, built from them
+      routes/           pages: / (tester), /demo, /input-check, /privacy, /about, /help/...
+                        (Help); and sitemap.xml, built from them
       lib/
         input/          sources behind one contract (contract.ts): Gamepad API, WebHID (its
                         report decoders and worker in hid/), keyboard, engine (Tauri), and
@@ -648,8 +648,8 @@ padbench/
         styles/         tokens, skins, base, components
         paraglide/      compiled messages, written by just gen and ignored
     static/             favicons, the link preview, robots.txt, _headers, models.json,
-                        specs.json, anything served as it is; just gen writes version.json here
-                        (ignored)
+                        specs.json, the demo's recording, anything served as it is; just gen
+                        writes version.json here (ignored)
     tests/              Playwright (unit tests sit next to the code they test)
   desktop/              the Windows app's host (Tauri, Rust): Cargo.toml, tauri.conf.json with
                         the app's version, src/, capabilities/, icons/, rust-toolchain.toml;
@@ -693,7 +693,7 @@ The UI receives input only through **sources**, and every source implements the 
 | **WebHID** | Chromium desktop only: Chrome and Edge on Windows, macOS, Linux and ChromeOS | Opt-in, chosen pad by pad, below |
 | **Keyboard** | Every browser and the app | For leverless boards and hitboxes set to keyboard mode, and keyboard players. In a browser, only inside the keyboard's focused test area |
 | **Engine** | Desktop app only | Reads while a game has focus: true report rates for HID pads, state-change counts for XInput |
-| **Recorded** | "Open recording", and the tests | Plays back a recording of a pad, made through any of the others, so tests need no controller (see Recordings) |
+| **Recorded** | "Open recording", the demo, and the tests | Plays back a recording of a pad, made through any of the others, so tests need no controller, and the demo shows a pad to a visitor with none (see Recordings and The demo) |
 
 Every source also reports **what it can measure**, and the UI labels each number from that. For
 example, the report rate is a true report count (HID reads, WebHID, hidraw), state changes only
@@ -1467,8 +1467,8 @@ Privacy: the engine is capturing keys system-wide, which is exactly what a keylo
 
 A recording is what one source delivered about one pad, saved as a file, and played back later
 through the recorded source as though the pad were read again. With recordings the tests run each
-source's input through the screen with no controller, and a tester can attach how a pad behaved to
-a report.
+source's input through the screen with no controller, a tester can attach how a pad behaved to a
+report, and the demo shows the tester at work on a pad the visitor need not have (see The demo).
 
 - **The format: a header line, then the engine's lines.** A recording is a UTF-8 JSON-lines file,
   `.jsonl`, whose first line is its header, such as
@@ -1552,8 +1552,9 @@ a report.
   Playwright also records a faked pad from each source through "Record", and plays the saved file
   back through "Open recording", checking the screen shows it as it showed the pad, so a change to
   a source or to the serializer that breaks its recordings fails at once. No test reaches the
-  recorded source another way. The engine's tests read no recordings: the page writes them all,
-  the engine's included, and the engine never reads one.
+  recorded source another way than a visitor does: through "Open recording", or through /demo,
+  which plays the website's own recording (see The demo). The engine's tests read no recordings:
+  the page writes them all, the engine's included, and the engine never reads one.
 - **Which tests move to recordings:** the end-to-end tests fake their sources in the page. Those
   that test a source itself keep their fakes: the fake engines in `controllers.test.ts` and
   `keyboard.test.ts` answer the engine's commands (attach, clock, `stream`, rumble, the lights,
@@ -2655,7 +2656,8 @@ screen readers, so the bar stays small beside the pad's name.
   since its players have chosen it already. Where the browser has WebHID, the prompt also says that
   a pad the browser does not list can be added through it, with "+" (see Top bar). On the website,
   "Don't see your controller?" under that line opens Help's article on a controller not detected
-  (see Help center).
+  (see Help center), and "No controller to hand? See the demo" after it opens /demo (see The
+  demo).
 - **The chosen pad's name heads the stage:** its model's once recognising it names one (see Model
   matching), or the name it reports, and under it only what warns of something: what a copied id
   presents it as, and that it plays from a recording. Nothing else is said twice: its connection
@@ -2953,17 +2955,18 @@ screen readers, so the bar stays small beside the pad's name.
   records, with the pad it records, how long it has run and "Stop and save", and once it stopped by
   itself, why, with "Save" and "Discard"; the recording open, whether it plays, has ended or
   stopped at a damaged line, with "Close recording", and a file refused as no recording this
-  padbench can play, until its X dismisses it; how long the browser passed on no input from a pad shown while its tab
-  was hidden, minimised or covered for a second or more, or in WebKit its window was not in front,
-  so nothing pressed then is counted, with the advice to keep the tab in view, until its X dismisses
-  it; a pad whose buttons are only numbered, since no map names them (see Model matching), with
-  the way to the guided capture that names them, which it opens in the pad's Raw tab; a layout
-  that may be drawn wrong ("Drawn as a pad with Xbox labels. Not right?"); then the Windows app,
-  where the browser falls short for this very pad: an Xbox pad, or any pad in a browser without
-  WebHID. "+n more" says others wait, and "Not now" hides any but the first, remembered in local
-  storage. "Not now" is an X at the far end of the message's line, named "Not now" for screen
-  readers; the action to take sits under the message, at its start, so one is never pressed for the
-  other.
+  padbench can play, until its X dismisses it; the demo's, which says what the demo is, with "Play
+  again" and "Leave the demo" (see The demo); how long the browser passed on no input from a pad
+  shown while its tab was hidden, minimised or covered for a second or more, or in WebKit its window
+  was not in front, so nothing pressed then is counted, with the advice to keep the tab in view,
+  until its X dismisses it; a pad whose buttons are only numbered, since no map names them (see
+  Model matching), with the way to the guided capture that names them, which it opens in the pad's
+  Raw tab; a layout that may be drawn wrong ("Drawn as a pad with Xbox labels. Not right?"); then
+  the Windows app, where the browser falls short for this very pad: an Xbox pad, or any pad in a
+  browser without WebHID. "+n more" says others wait, and "Not now" hides any but the first,
+  remembered in local storage. "Not now" is an X at the far end of the message's line, named "Not
+  now" for screen readers; the action to take sits under the message, at its start, so one is never
+  pressed for the other.
 - **Cut corners** mark the stage's cards and the notices, as they do the dialogs: the
   top's start and the bottom's end are cut, drawn on the card's pseudo-elements. Controls take
   them too, smaller: buttons and dropdowns a 6-pixel cut, and the bottom bar's small controls a
@@ -3367,6 +3370,64 @@ recording plays it back; what it adds is the guide, the sharing, and the pad's d
   started, with the reason, for a pad whose drawing shows nothing to ask for; and waiting, with the
   reason, while a recording is being made of another pad or of this one from its Raw tab, since
   one pad is recorded at a time.
+
+### The demo
+
+padbench.com/demo is the tester with a pad already on its stage, for a visitor with no controller to
+hand, and for whoever works on the screen without one. The pad is a genuine DualSense over USB, read
+through WebHID and played back from a recording of it (see Recordings), so the screen shows what it
+shows of a DualSense read now, from the pad's own reports: the pad drawn as itself, with its
+connection and battery, the Sticks card's drift and gates, every tile in Buttons, Polling rate at
+250 Hz, Motion turning the 3D pad, and in the Raw tab the reports themselves.
+
+- **Its page:** the tester's own screen at an address of its own, with its own title and
+  description, "Demo · PadBench" and a line saying it shows padbench testing a DualSense,
+  prerendered, listed in the sitemap and open to search engines (see Search engines and link
+  previews). Until the demo plays, it shows the landing, as / does, and its first paint waits on
+  nothing more than the home page's (see Performance).
+- **What it plays:** `web/static/demo.jsonl`, the website's own recording, made with Record in the
+  Raw tab of a genuine DualSense over USB in Chrome, and committed. About half a minute, so that
+  every card has something to show: a few seconds at rest, then each button pressed in turn, each
+  stick pushed and let go in each of its four directions and turned slowly round its edge, each
+  trigger pulled slowly all the way, a finger and then two across the touchpad, and the pad tilted
+  and turned. A recording keeps each WebHID report with its bytes, about 70 KB a second at the
+  DualSense's 250 reports a second, so the file comes to about 2 MB, which compresses to about a
+  fifth of that. It is recorded again when the screen comes to show what it lacks.
+- **How it plays:** once the page has painted and its later parts are in, the page fetches the
+  recording and hands it to the recorded source, as Open recording hands it the file chosen, so it
+  passes every check any recording passes, and plays at the pace it was recorded, on the page's
+  clock. Until then the stage says the demo is getting ready, over the empty pad's outline, and a
+  fetch that fails goes to the error notice (see Feedback), as a load of the later parts does. At
+  its end the pad stays as it ended, every card holding what it measured, to be looked at. It plays
+  in every browser, Safari, Firefox and phones included: nothing is read through WebHID, and a pad
+  played back shows every panel its source's pad would, wherever the page runs.
+- **What marks it:** what marks any pad played back, the chip on its tab included, but with "Demo"
+  under its name in place of "Recording", and in its Controller tab "Recorded through WebHID, for
+  the demo" in place of a file's name. The stage's notice for it says that this is a DualSense
+  recorded through WebHID, and that a controller of one's own is tested by connecting it, with
+  "Play again", which plays the recording from its start, every measurement afresh, and "Leave the
+  demo", which takes its pad away and goes to the tester at /. The notice has no X, and stays as
+  long as the demo does, since the demo's pad is what it explains.
+- **What it cannot show:** a recording takes no writes (see Recordings), so the demo's pad has no
+  Vibrate, Light or Triggers, and its notice names vibration, the lights and the trigger effects as
+  what a controller of one's own adds.
+- **While it stays:** the demo plays while the page is at /demo, or at the address of a dialog over
+  it, About and Privacy included, and goes once the page goes to the tester at / by any way, as
+  Leave the demo takes it. A controller connected meanwhile shows beside the demo's pad, as beside
+  any recording, never linked to it, and input on it chooses it as input chooses any pad (see Top
+  bar). Open recording replaces the demo, as it replaces any recording open.
+- **Where it is linked:** on the website, the landing's "No controller to hand? See the demo",
+  after "Don't see your controller?" (see The stage). The app links to it nowhere: its players have
+  their pads, and the page is the website's.
+- **For whoever works on the screen:** `just dev`, then /demo, puts a pad on the stage with no
+  controller to hand, to look at the screen in each mode, skin, width and language.
+- **Tested** by `tests/demo.test.ts`: the pad comes once the page has painted, with its marks and
+  its notice, its cards show what it measured, Play again plays it afresh, and Leave the demo takes
+  it away; `tests/head.test.ts` reads its head and finds it in the sitemap; the privacy test loads
+  it afresh and checks that it sends nothing (see Privacy); `tests/loading.test.ts` checks that its
+  first paint waits on none of the recording; and a unit test plays `demo.jsonl` through the
+  recorded source to its end, so a change to the format, or to the line parser, that would refuse
+  it fails at once.
 
 ### The fighting-game test
 
@@ -4780,22 +4841,24 @@ tester never asks for it.
   files, the same for every visitor, which it loads as the game first opens, nor Help's pages and
   articles, the same for every visitor too (see Help center). A recording, like a guided capture, is
   a file saved on the device only when asked, and opening one reads it in the page: neither sends
-  anything (see Recordings). The microphone, which Chrome asks for before it names a DualSense's
-  audio output, is asked for only when the player asks the motor test for the pad's frequencies,
-  after the card says why: padbench opens it for a moment to learn the devices' names, closes it at
-  once, and records nothing (see The DualSense's haptics). Developer tools show no requests to
-  anyone but padbench.com. That covers padbench's own code; the WebView2 runtime the app runs in is
-  Microsoft's, updates itself through Edge Update, and the installer fetches it from Microsoft when
-  it is missing. /privacy says so.
+  anything (see Recordings); nor does the demo, whose recording /demo fetches from padbench.com, the
+  same file for every visitor (see The demo). The microphone, which Chrome asks for before it names
+  a DualSense's audio output, is asked for only when the player asks the motor test for the pad's
+  frequencies, after the card says why: padbench opens it for a moment to learn the devices' names,
+  closes it at once, and records nothing (see The DualSense's haptics). Developer tools show no
+  requests to anyone but padbench.com. That covers padbench's own code; the WebView2 runtime the app
+  runs in is Microsoft's, updates itself through Edge Update, and the installer fetches it from
+  Microsoft when it is missing. /privacy says so.
 - Fonts and scripts are served from padbench.com itself, so there are no third-party requests at
   all. A Playwright test enforces it against the built site: every request goes to the page's own
   origin, none is a POST or carries a body, no cookie is set or sent, and any
   `securitypolicyviolation` fails the test, all while a pad plays through every part of the page:
-  each tab of the details, the debugging details, the dialogs, the mode, /about and /privacy loaded
-  afresh, and Help's home, its questions and an article. The pad is a Gamepad API one faked in the
-  page, playing a fixed sequence that shows the debugging details, then goes round every button,
-  stick and trigger, until a recording of a real pad playing it is in `shared/fixtures/recordings/`;
-  the test then opens that through "Open recording", which it checks too (see Recordings).
+  each tab of the details, the debugging details, the dialogs, the mode, /about, /privacy and
+  /demo loaded afresh, and Help's home, its questions and an article. The pad is a Gamepad API one
+  faked in the page, playing a fixed sequence that shows the debugging details, then goes round
+  every button, stick and trigger, until a recording of a real pad playing it is in
+  `shared/fixtures/recordings/`; the test then opens that through "Open recording", which it checks
+  too (see Recordings).
   A second test, with "Report this controller" (milestone 13), sends a controller report and checks
   that nothing goes before its confirmation, and that what goes after it is exactly what it showed.
 - **Cloudflare features that inject scripts or requests are off** on the padbench.com zone: Email
@@ -5483,6 +5546,11 @@ keeps up with every step, tested locally and not released.
       read, so it can be tried with real pads before beta 1.
 - [x] Releases from GitHub Actions: the "Release the website" workflow, which checks, versions,
       deploys, tags and publishes each release with its notes (see Releases).
+- [ ] The demo (see The demo): a genuine DualSense recorded over USB through WebHID in Chrome, as
+      `web/static/demo.jsonl`; the tester's screen at /demo playing it once the page has painted,
+      with its marks, its notice, Play again and Leave the demo; the landing's link to it; its head
+      and its place in the sitemap; and its tests, the privacy test's and the loading test's among
+      them.
 - [ ] **Done when** a checklist of Playwright tests covering everything sf6-input-check's tester
       does passes on every source, and beta 1 is deployed and tagged.
 
