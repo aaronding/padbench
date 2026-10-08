@@ -5,9 +5,6 @@ CREATE TABLE feedback (
   id INTEGER PRIMARY KEY,
   -- When it arrived, in UTC, as 2026-10-08T12:34:56.789Z.
   received TEXT NOT NULL,
-  -- What it is about: the dialog's keys (bug, controller, idea, translation) joined by commas, or
-  -- nothing.
-  about TEXT NOT NULL,
   message TEXT NOT NULL,
   -- The test details, when the sender included them.
   details TEXT

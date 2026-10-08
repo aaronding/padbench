@@ -2211,8 +2211,8 @@ test('a Bluetooth DualSense switches to its full report from its Controller tab,
 
   // And the test details say what switched it, for the hardware check.
   await page.getByRole('contentinfo').getByRole('button', { name: 'Feedback' }).click();
-  const feedback = page.getByRole('dialog', { name: 'Send feedback' });
-  await feedback.getByText('What the test details are').click();
+  const feedback = page.getByRole('dialog', { name: 'Feedback' });
+  await feedback.getByRole('button', { name: 'test details' }).click();
   await expect(feedback.locator('[data-test-details]')).toContainText(
     'Switch to the full report: after reading feature report 0x05'
   );

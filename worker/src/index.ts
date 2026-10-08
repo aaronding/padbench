@@ -41,10 +41,8 @@ export default {
   }
 };
 
-async function keep(env: Env, { received, about, message, details }: Message): Promise<void> {
-  await env.DB.prepare(
-    'INSERT INTO feedback (received, about, message, details) VALUES (?, ?, ?, ?)'
-  )
-    .bind(received, about.join(','), message, details)
+async function keep(env: Env, { received, message, details }: Message): Promise<void> {
+  await env.DB.prepare('INSERT INTO feedback (received, message, details) VALUES (?, ?, ?)')
+    .bind(received, message, details)
     .run();
 }
