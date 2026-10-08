@@ -5,7 +5,7 @@
 // control went, with the map it made of a pad whose controls are only numbered, and how a switch
 // to the pad's full report went; and, for the Controller and Raw tabs' Copy details, what the
 // source can measure.
-// Built only when shown, never sent by PadBench itself.
+// Built only when shown, and sent only with feedback, as its sender presses Send.
 
 import { version } from '../../../../package.json';
 import type { AxisInfo, ButtonInfo, DeviceInfo, SourceKind } from '$lib/input/contract';

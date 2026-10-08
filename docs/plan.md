@@ -132,10 +132,16 @@ DigitalOcean, Fly.io, Render and Railway.
   Cloudflare account, so to the developer's other sites too, and removes the cap, so it waits for
   a real need.
 - **Abuse protection** from the endpoints' first version, since they are the only things that cost
-  anything: rate limiting before any database write, a honeypot field, log sampling kept low, and
-  no secondary indexes on the insert-only feedback and report tables.
+  anything: rate limiting before any database write, a honeypot field, logs that hold only the
+  Worker's own errors rather than a record of every request, and no secondary indexes on the
+  feedback and report tables, whose rows are only ever added and deleted.
 - **Deploys** with `wrangler deploy`, from GitHub Actions as each release runs (see Releases), or
-  from the developer's machine with `just deploy-web`.
+  from the developer's machine with `just deploy-web`. `wrangler.jsonc` names the D1 database
+  without its id: the first deploy creates it, and later ones find it by name. Each deploy then
+  applies the database's new migrations, from `worker/migrations/`, so a migration only ever adds
+  what the code just deployed needs, and an endpoint that needs it fails for those seconds. The
+  Workers token the release workflow deploys with needs D1's Edit permission besides its
+  template's.
 - **One address,** https://padbench.com. `www.padbench.com`, in http and in https, answers with a
   301 to the same path and query on it. That is a Redirect Rule in the zone, not code in the Worker,
   so it costs nothing and the static pages still run no code: a Single Redirect (the Free plan
@@ -312,9 +318,9 @@ The project can be developed and built from Windows, macOS or Linux.
 - **Each part formats itself with its own tool,** and nothing is global: Prettier for `web/`
   (with its Svelte plugin) and for `worker/`, each with its settings in its own `package.json`;
   rustfmt for `desktop/`; `dotnet format` for `engine/`, following `.editorconfig`. **ESLint**,
-  with its official Svelte plugin, checks the UI and lives in `web/`; the Worker gets its own
-  with its first code of its own (see Feedback). The Worker's TypeScript is type-checked by its
-  own `tsc` and `tsconfig.json`.
+  with its official Svelte plugin, checks the UI and lives in `web/`; the Worker has its own, in
+  `worker/`, with the same recommended rules. The Worker's TypeScript is type-checked by its own
+  `tsc` and `tsconfig.json`, and its tests run on Node's own runner, which needs no dependency.
 - **No PowerShell or shell scripts in the build.** Every recipe line is one plain command (pnpm,
   cargo or `dotnet`), so cmd.exe and a Unix shell run it alike, and anything longer is a program in
   the part it serves. All of them run the same on every OS. The one shell script, the cloud
@@ -341,12 +347,14 @@ The commands, run from the repository root:
 | `just engine-build` / `just engine-test` | Publish the C# engine for Tauri, through `engine/build.cs` / run its tests |
 | `just engine-format` / `just engine-check` | `dotnet format`, with the whitespace rules for `engine/build.cs` / the same, checking only |
 | `just host-format` / `just host-check` / `just host-test` | `cargo fmt` / `cargo fmt --check` and `clippy` / `cargo test`, for the Tauri host |
-| `just worker-format` / `just worker-check` | The Worker's Prettier / its type check (`tsc`) and format check |
+| `just worker-format` / `just worker-check` / `just worker-test` | The Worker's Prettier / its type check (`tsc`), format check and lint / its tests, on Node's own runner |
+| `just worker-dev` | The built site with the Worker's endpoints at http://localhost:8787, through `wrangler dev`, with a D1 database of its own on the machine |
+| `just feedback` | The latest feedback in padbench.com's D1, newest first: 10, or as many as given; `--local` reads `just worker-dev`'s database |
 | `just verify` | Every check and every test above: the website's and the Worker's, then the engine's and the host's. A branch that reaches the engine or the host passes it before its pull request, and one that changes only the website or the Worker passes `just verify-web`; each commit runs only the checks of what it changes. It stands in for CI; the website's release workflow runs `just verify-web` (see Releases) |
 | `just verify-web` | The website's and the Worker's checks alone, for a machine without .NET or Rust, and before each release of the website |
 | `just check-links` | Checks that every maker's link in `web/static/specs.json` still answers. It needs the network, so `just verify` does not run it |
 | `just build-web` | The site, into `web/build/`: Tauri's `frontendDist`, and what wrangler deploys |
-| `just deploy-web` | `wrangler deploy`: the static assets in `web/build/` and the Worker, together |
+| `just deploy-web` | `wrangler deploy`: the static assets in `web/build/` and the Worker, together; then the database's new migrations, and the check that nothing was injected into the pages |
 | `just version-web` | Sets the website's version in `web/package.json` to the next after it, or to the one given, and writes its release notes to `dist/` (see Releases) |
 | `just app` | The Tauri app against the dev server, through `cargo tauri dev` |
 | `just build-app` | The Tauri app for the OS it runs on, through `cargo tauri build`: the exe in `desktop/target/release/`, with the engine beside it, and the installer in `desktop/target/release/bundle/nsis/`. A build for another target, such as ARM64, goes under `desktop/target/<triple>/` instead |
@@ -658,10 +666,11 @@ padbench/
   engine/               the C# input engine: Engine.Core, Engine.Windows, Engine.Cli (the
                         padengine exe) and Engine.Tests, in Padbench.Engine.slnx; global.json;
                         build.cs, which publishes padengine for Tauri
-  worker/               the Cloudflare Worker, its own pnpm project like web/: only /api/feedback
-                        and /api/report, its logic in plain TypeScript and Cloudflare's bindings
-                        in one thin adapter; its wrangler.jsonc also serves web/build as static
-                        assets, with run_worker_first for /api/*
+  worker/               the Cloudflare Worker, its own pnpm project like web/: only /api/feedback,
+                        and /api/report from milestone 13, its logic in plain TypeScript in src/
+                        and Cloudflare's bindings in one thin adapter, src/index.ts; migrations/,
+                        D1's tables; its wrangler.jsonc also serves web/build as static assets,
+                        with run_worker_first for /api/*
   shared/               files more than one project uses, which none of them owns
     brand/              the logo, drawn once, its plain version for 16 pixels, and the name;
                         just icons makes the app's icons, the website's favicons and the top
@@ -4764,47 +4773,62 @@ Not chosen:
   measures and why, and the "?" explains a part where it stands.
 ## Feedback
 
-Wanted, at **lower priority**: built after the core tester works, in milestone 13 with controller
-reports, since both are Worker endpoints that share its code, its abuse protection and D1. The
-design is below; the Worker's destination address is chosen when it is built.
+Built ahead of the rest of milestone 13, whose controller reports will share the Worker's code,
+its abuse protection and D1.
 
 - **A first-party form,** the Feedback dialog (see The screen): what it is about, any of
-  something's wrong, controller not recognised, an idea and a translation, each named in the
-  email's subject; what happened; and **"Include the test details"**, which shows exactly what
-  would be attached: the versions, the browser or app, the source and what it can measure, the
-  controller's id, mapping and key, what was detected, and the measurements. The same report
-  format as "Report this controller" (see Spec sheets). There is no field for an address: what
-  happened has a placeholder that asks for an email there, for anyone who wants a reply.
+  something's wrong, controller not recognised, an idea and a translation; what happened; and
+  **"Include the test details"**, which shows exactly what would be attached: the versions, the
+  browser or app, the source and what it can measure, the controller's id, mapping and key, what
+  was detected, and the measurements. The same report format as "Report this controller" (see Spec
+  sheets). There is no field for an address: what happened has a placeholder that asks for an
+  email there, for anyone who wants a reply. What happened is required, and the browser says so as
+  it does for any required field; spaces alone count as nothing written.
 - **Two ways to send it:** Send, which posts it to padbench.com, or copy the details and email them
   to contact@padbench.com, the public address. It is an iCloud+ custom email domain: its MX, SPF and
   DKIM records in padbench.com's DNS point at iCloud Mail, so mail to it arrives in the developer's
   iCloud mailbox, and replies go out from the same address. The dialog offers both ways, split by
-  "or". Until the endpoint exists, Send opens the person's own email app with the form filled in,
-  addressed to contact@padbench.com, so nothing leaves until they send that email.
-- **A small Cloudflare Worker** at `/api/feedback` receives it. That endpoint and `/api/report` are
+  "or". Send posts exactly what the dialog shows, as JSON: `about`, the keys of what it is about;
+  `message`; and `details`, only when they are included. Beside Send, a status line says it is
+  sending, that it was sent, which empties the form for the next, or that it could not be, which
+  keeps what was written and says to try again in a minute or to email it.
+- **A small Cloudflare Worker** at `/api/feedback` receives it: `worker/src/feedback.ts`, with
+  Cloudflare's bindings in `worker/src/index.ts` (see Hosting). It and, later, `/api/report` are
   the site's only server code, and they stay on padbench.com, so no third-party form service sees
-  what they receive. The Worker sends each message on to the developer's email (so that mailbox's
-  provider, Apple, does see it), and can store it in D1, Cloudflare's database; how it sends is
-  still to settle, since padbench.com's mail is iCloud's (see Open decisions). The destination
-  address is a Worker secret, never in `wrangler.jsonc` or source. Once the repo is public it could
-  also open a GitHub issue.
-- **Spam:** a hidden honeypot field and per-address rate limiting in the Worker first. Turnstile,
-  Cloudflare's CAPTCHA alternative, only if spam gets through, since it loads a script from a
-  Cloudflare domain.
+  what they receive. It keeps each message in D1, Cloudflare's database, in the `feedback` table
+  `worker/migrations/` creates: when it arrived, what it is about, the message and the details, and
+  nothing else. The developer reads them with `just feedback`, which prints the latest, or in the
+  Cloudflare dashboard's D1 console, and from milestone 14 on the admin page. Whether the Worker
+  also forwards each to the developer's email is open (see Open decisions); its address would be a
+  Worker secret, never in `wrangler.jsonc` or source. Once the repo is public it could also open a
+  GitHub issue.
+- **What it takes:** POST, as JSON, from padbench.com's own pages or the app's, and nothing else.
+  A request from any other origin is refused, so no other site's page can post. It refuses a body
+  over 128 KB, an empty message or one over 10,000 characters, test details over 30,000, and a
+  key it does not know, and answers 204 to what it keeps.
+- **Spam:** per-address rate limiting first, three messages a minute, through Cloudflare's rate
+  limiting binding, which counts at each of its locations, before the body is even read; then a
+  hidden honeypot field, `website`, out of sight and hidden from screen readers, which only a bot
+  fills in, and which is sent only when it is filled. The Worker answers a filled one as if it had
+  kept the message, and keeps nothing. Turnstile, Cloudflare's CAPTCHA alternative, only if spam
+  gets through, since it loads a script from a Cloudflare domain.
 - **Privacy:** nothing is sent unless the user presses Send. padbench never stores the IP address;
   Cloudflare holds it briefly for rate limiting and sees it as the host of every request, so the
-  honeypot carries most of the spam load. Feedback and report rows are kept for a fixed period (see
-  Open decisions) and purged by a Cron Trigger. The privacy page says what is kept and for how
-  long.
-- **In the desktop app** the same form posts to the same endpoint. That is an outbound connection,
-  but only when the user sends, in keeping with "nothing unless you ask". Both security policies
-  (`kit.csp` and `tauri.conf.json`) allow `https://padbench.com` in `connect-src`, and the Worker
-  answers CORS.
+  honeypot carries most of the spam load. The Worker's logs hold only its own errors, never what
+  was sent, and no record of each request, whose headers carry the address. Each message is kept
+  for a year, then deleted by the Worker's daily Cron Trigger, and anyone can ask by email for
+  theirs to be deleted sooner. The privacy page says so, and that Cloudflare counts a sender's
+  messages by their address for a minute.
+- **In the desktop app** the same form posts to the same endpoint, by its full address, since the
+  app's pages are not on padbench.com. That is an outbound connection, but only when the user
+  sends, in keeping with "nothing unless you ask". Both security policies (`kit.csp` and
+  `tauri.conf.json`) allow `https://padbench.com` in `connect-src`, and the Worker answers CORS for
+  the app's origin, `http://tauri.localhost`, alone.
 - **Also:** a link to GitHub Issues for people who prefer it, once the repo is public.
 
-Until then, bugs are reported without telemetry. A global error handler takes every error nothing
-else caught: what a page threw as SvelteKit loaded or drew it, and what reached the window, thrown
-or rejected and never handled. A notice over whatever page is open says something went wrong, with
+Errors are reported without telemetry. A global error handler takes every error nothing else
+caught: what a page threw as SvelteKit loaded or drew it, and what reached the window, thrown or
+rejected and never handled. A notice over whatever page is open says something went wrong, with
 "Copy details", what the details are (the version, the browser, the page's address, and each error
 with where it was thrown and how often it came), and contact@padbench.com, the contact channel
 About names too. Its X hides it until a new error comes. Nothing is sent.
@@ -5072,13 +5096,14 @@ layer (engine, pipe, host, Channel, UI) so the contract is real before features 
 - [x] x64 only for now.
 - [x] Work out the thinned rows per second and bytes per second for an 8 kHz pad under the
       thinning rule, and write the numbers into Engine messages and Message encoding.
-- [x] The first `just deploy-web`, assets only: `worker/wrangler.jsonc` starts with just `assets`
-      (`main` and `run_worker_first` join with Feedback), with padbench.com as its custom domain
+- [x] The first `just deploy-web`, assets only: `worker/wrangler.jsonc` started with just `assets`
+      (`main` and `run_worker_first` joined with Feedback), with padbench.com as its custom domain
       and `workers_dev` and `preview_urls` off from the first deploy, so no `*.workers.dev`
       address ever serves it. `worker/check-deploy.ts` runs after every deploy (see Privacy).
 - [x] `just verify` checks the Worker too: `just worker-check` type-checks its TypeScript with
-      its own `tsconfig.json` and checks its formatting with its own Prettier, in
-      `just verify-web` as well, since it needs only Node.
+      its own `tsconfig.json`, checks its formatting with its own Prettier and lints it with its
+      own ESLint, and `just worker-test` runs its tests, in `just verify-web` as well, since they
+      need only Node.
 - [ ] The padbench.com zone gets the settings under Privacy, before the first release (#10).
 - [x] The padbench.com zone redirects www.padbench.com to padbench.com: the proxied `www` record
       and the Redirect Rule under Hosting, which the check after each deploy tests.
@@ -5735,8 +5760,8 @@ there is one.
 
 ### 13. Spec sheets, reports and feedback
 
-The maker's claims beside padbench's measurements, and the Worker's first code, which controller
-reports and feedback share. See Spec sheets and Feedback.
+The maker's claims beside padbench's measurements, and controller reports, which share the
+Worker's code with feedback, built ahead of them. See Spec sheets and Feedback.
 
 - [ ] Spec sheets for the first curated pads, the test hardware and about 20 of the most popular
       pads, arcade sticks and leverless boards: each drafted by a research agent from the maker's
@@ -5746,12 +5771,16 @@ reports and feedback share. See Spec sheets and Feedback.
 - [ ] The spec sheet on the tester: the maker's claims beside padbench's measurements, the maker's
       links and the date they were checked, beside "Not this pad?". A pad with no record shows its
       brand and family, the DuckDuckGo link and "Report this controller".
-- [ ] `/api/report` and `/api/feedback` on the Worker, with `main` and `run_worker_first` in
-      `wrangler.jsonc`, the abuse protection under Hosting and the review queue in D1. Each form
-      shows exactly what it will send before it sends it, and the Playwright test checks that
-      nothing goes before its confirmation (see Privacy).
-- [ ] The Feedback dialog, with Send and with copying the details for contact@padbench.com, and
-      the Worker's forwarding to the developer's email (see Feedback).
+- [x] `/api/feedback` on the Worker, with `main` and `run_worker_first` in `wrangler.jsonc`, the
+      abuse protection under Hosting, D1 and its daily purge, and `just feedback` to read it; and
+      the Feedback dialog's Send, beside copying the details for contact@padbench.com. Playwright
+      tests check that nothing goes before Send, and that what goes is exactly what the dialog
+      shows (see Feedback).
+- [ ] `/api/report` on the Worker beside it, with the same abuse protection, into the review
+      queue in D1. Its form shows exactly what it will send before it sends it, and the
+      Playwright test checks that nothing goes before its confirmation (see Privacy).
+- [ ] The Worker's forwarding of feedback to the developer's email, if Open decisions settles on
+      it (see Feedback).
 - [ ] Controller pages in Help (see Help center): each curated pad's page from its record and its
       spec sheet, the index, and the table of what each source reads of each family, checked against
       the engine's sample messages.
@@ -5855,19 +5884,20 @@ any other.
   account), Ko-fi, or both, as two links side by side in About.
 - **Results history:** whether v1 keeps past results at all. Keyboard maps, SF6 profiles and any
   history would sit behind one async store.
-- **Feedback and report retention:** how long feedback and report rows stay in D1 before a Cron
-  Trigger purges them, and how a sender asks for theirs to be erased.
+- **Report retention:** how long controller report rows stay in D1 before the daily purge deletes
+  them, as feedback's go after a year, and how a sender asks for theirs to be erased.
 - **What's new:** a dated line on the website's landing naming padbench's latest change, such as a
   controller it newly recognises, linking to release notes; perhaps fed by the date each record
   joined `models.json`, so a short list of recently added controllers keeps itself current. Not
   general gamepad news, which goes stale without upkeep, and which fetched from other sites would
   break the privacy promise.
-- **How the feedback Worker sends mail** (milestone 13): Cloudflare's email binding for Workers
-  sends free only to addresses verified in Email Routing, which needs its own MX records, and
-  padbench.com's are iCloud's. Either Email Routing on a subdomain alone, with the developer's
-  address verified there, if Cloudflare allows it beside another provider's MX at the root; Email
-  Sending onboarded on a subdomain, which sends to any address but needs the Workers Paid plan; or
-  no email, the messages kept in D1 and read on the admin page.
+- **Whether the feedback Worker also emails each message** (milestone 13), which D1 keeps and
+  `just feedback` reads either way: Cloudflare's email binding for Workers sends free only to
+  addresses verified in Email Routing, which needs its own MX records, and padbench.com's are
+  iCloud's. Either Email Routing on a subdomain alone, with the developer's address verified there,
+  if Cloudflare allows it beside another provider's MX at the root; Email Sending onboarded on a
+  subdomain, which sends to any address but needs the Workers Paid plan; or no email, the messages
+  read with `just feedback` and on the admin page.
 - **What the debugging details hide:** for now only Open recording's chip in the status bar, Open
   recording in a phone's More, and keyboard mode's toggle; everything in the Raw tab shows for
   every pad, the comparison of two readings included. What else, if anything, goes back behind A B X
