@@ -32,6 +32,10 @@ interface FakeHid {
   /** Has the fake device of that product name refuse every output report from now on, as a pad
    * whose link fails does. */
   refuse(name: string): void;
+  /** Takes the fake device of that product name away, or brings it back, as a Bluetooth pad whose
+   * link drops for a moment goes and comes. */
+  unplug(name: string): void;
+  plug(name: string): void;
 }
 
 type Fakes = {
@@ -342,6 +346,11 @@ async function fakeWebHid(page: Page): Promise<void> {
     Object.defineProperty(window, 'Worker', { configurable: true, value: undefined });
 
     const byName = (name: string) => available.find((d) => d.productName === name)!;
+    const withDevice = (type: string, device: FakeDevice) => {
+      const event = new Event(type);
+      Object.defineProperty(event, 'device', { value: device });
+      return event;
+    };
     (window as unknown as Fakes).fakeHid = {
       filters,
       cancel: false,
@@ -367,6 +376,8 @@ async function fakeWebHid(page: Page): Promise<void> {
       sent: (name) => byName(name).sent,
       featureReads: (name) => byName(name).featureReads,
       refuse: (name) => void (byName(name).refusing = true),
+      unplug: (name) => hid.dispatchEvent(withDevice('disconnect', byName(name))),
+      plug: (name) => hid.dispatchEvent(withDevice('connect', byName(name))),
       switchOn(name, feature, id, bytes) {
         byName(name).onFeature = (read) => {
           if (read === feature) (window as unknown as Fakes).fakeHid.report(name, id, bytes);
@@ -452,6 +463,10 @@ function fakeHid(page: Page) {
       ),
     refuse: (name: string) =>
       page.evaluate((name) => (window as unknown as Fakes).fakeHid.refuse(name), name),
+    unplug: (name: string) =>
+      page.evaluate((name) => (window as unknown as Fakes).fakeHid.unplug(name), name),
+    plug: (name: string) =>
+      page.evaluate((name) => (window as unknown as Fakes).fakeHid.plug(name), name),
     cancelNext: () =>
       page.evaluate(() => {
         (window as unknown as Fakes).fakeHid.cancel = true;
@@ -1765,6 +1780,34 @@ test('Triggers set a DualSense’s effects through WebHID, drawn over the zones,
   [, bytes] = (await hid.sent(DUALSENSE))[4];
   expect([bytes[0], bytes[10], bytes[21]]).toEqual([0x0c, 0x05, 0x05]);
   await expect(page.locator('[data-effect]')).toHaveCount(0);
+});
+
+test('a pad whose WebHID reading drops and comes back stays on the stage, its trigger test open', async ({
+  page
+}) => {
+  await fakeWebHid(page);
+  const hid = fakeHid(page);
+  await page.goto('/');
+  await dualSenseThroughWebHid(page);
+  await tool(page, 'Triggers').click();
+  await page
+    .getByRole('group', { name: 'L2', exact: true })
+    .getByLabel('Effect')
+    .selectOption('weapon');
+  await expect.poll(async () => (await hid.sent(DUALSENSE)).length).toBe(1);
+
+  // Its link drops: the stage shows the pad through the Gamepad API, and the trigger test closes
+  // with the WebHID reading.
+  await hid.unplug(DUALSENSE);
+  await expect(reading(page, 'Gamepad API')).toBeVisible();
+  await expect(page.locator('#stage .live-pad')).toBeVisible();
+  // It comes back as a new reading, and the stage shows the pad through WebHID again, as the
+  // details do, rather than the empty pad it once showed.
+  await hid.plug(DUALSENSE);
+  await expect(reading(page, 'WebHID')).toBeVisible();
+  await expect(page.locator('#stage .live-pad')).toBeVisible();
+  await expect(page.locator('#stage [data-empty-pad]')).toHaveCount(0);
+  await expect(source(page, 'WebHID')).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('Triggers puts the trigger test’s card under the drawing, and closing it takes it away', async ({

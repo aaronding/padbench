@@ -194,6 +194,54 @@ describe('Screen, each pad’s source', () => {
     screen.sync(controllers.devices, screen.shownOf(controllers), linkOf);
     expect(screen.chosen).toBe('webhid:0');
   });
+
+  // Chrome on a Mac gives the Gamepad API's reading of a PlayStation pad its name alone, which
+  // links it to WebHID's, with the pad's ids.
+  const name = 'DualSense Wireless Controller';
+  const polled = { name, key: `name:${name}` };
+  const hid = {
+    name,
+    key: '054c:0ce6',
+    vendor: 0x054c,
+    product: 0x0ce6,
+    source: 'webhid' as const
+  };
+
+  it('shows a Mac’s pad once, by its ids, whatever its name’s key remembers', () => {
+    for (const [remembered, shown] of [
+      ['gamepad', 'gamepad:0'],
+      ['webhid', 'webhid:0']
+    ] as const) {
+      const controllers = new Controllers();
+      controllers.connected(device('gamepad:0', polled).info, state);
+      controllers.connected(device('webhid:0', hid).info, state);
+      const screen = new Screen(controllers);
+      // Each source remembered under one of its keys, as choosing on each reading in turn kept
+      // them: by their own keys, both readings went unseen, or both showed.
+      const other = remembered === 'gamepad' ? 'webhid' : 'gamepad';
+      const storage = memory({
+        [SOURCES_KEY]: JSON.stringify({ '054c:0ce6': remembered, [polled.key]: other })
+      });
+      screen.restore(storage);
+      expect(ids(screen.shownOf(controllers))).toEqual([shown]);
+      // A choice on either reading is kept by the ids.
+      screen.setSource(controllers.devices[0].info, other, controllers, storage);
+      expect(JSON.parse(storage.map.get(SOURCES_KEY)!)['054c:0ce6']).toBe(other);
+    }
+  });
+
+  it('takes the later choice for a pad whose readings were each chosen on before they linked', () => {
+    // A second Gamepad API reading with the name leaves WebHID's unlinked until it goes.
+    const controllers = new Controllers();
+    controllers.connected(device('gamepad:0', polled).info, state);
+    controllers.connected(device('gamepad:1', polled).info, state);
+    controllers.connected(device('webhid:0', hid).info, state);
+    const screen = new Screen(controllers);
+    screen.setSource(controllers.devices[2].info, 'gamepad', controllers, memory());
+    screen.setSource(controllers.devices[0].info, 'webhid', controllers, memory());
+    controllers.disconnected('gamepad:1', 0);
+    expect(ids(screen.shownOf(controllers))).toEqual(['webhid:0']);
+  });
 });
 
 // Two pads of one model, as two DualSenses, each read through both sources once a press links

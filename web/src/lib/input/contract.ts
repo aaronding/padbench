@@ -389,6 +389,12 @@ export function deviceKey(vendor?: number, product?: number, name?: string): str
   return trimmed ? `name:${trimmed}` : UNKNOWN_KEY;
 }
 
+/** Whether a device key is made of the pad's ids, rather than of its name or of nothing (see
+ * deviceKey). */
+export function keyOfIds(key: string): boolean {
+  return key !== UNKNOWN_KEY && !key.startsWith('name:');
+}
+
 /**
  * A device's state at time `t`, which includes every change up to and including `t`: the
  * indices of the buttons held, every axis's raw value in `DeviceInfo.axes` order, and how many

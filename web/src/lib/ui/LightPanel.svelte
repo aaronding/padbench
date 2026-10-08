@@ -15,7 +15,7 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
   import type { Pathname } from '$app/types';
-  import { onDestroy } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
   import type { Controller } from '$lib/input/controllers.svelte';
   import { LIGHT_HELP } from '$lib/help/entries';
   import { PLAYER_GROUPS, PLAYER_STEPS, type PlayerGroup } from '$lib/model/player-lights';
@@ -35,6 +35,10 @@
   const helpHref = resolve(localizeHref(LIGHT_HELP) as Pathname);
 
   const info = $derived(controller.info);
+  /** The pad the card is open for, which the stage keys it by, so it never changes: the card puts
+   * back what it set by this as it closes, without reading the pad as the stage takes it away
+   * (see Controllers.disconnected). */
+  const device = untrack(() => controller.info.id);
   const set = $derived(writes.of(info.id));
   const light = $derived(writes.support(info, 'light'));
   const players = $derived(pad === 'dualsense' ? writes.support(info, 'players') : 'none');
@@ -95,8 +99,8 @@
    * magnified. */
   function running(which: 'light' | 'players' | undefined): void {
     testing = which;
-    if (which === 'players') writes.counting = info.id;
-    else if (writes.counting === info.id) writes.counting = undefined;
+    if (which === 'players') writes.counting = device;
+    else if (writes.counting === device) writes.counting = undefined;
   }
 
   /** Starts a light's test, or stops it where it runs. */
@@ -153,7 +157,7 @@
   onDestroy(() => {
     run++;
     running(undefined);
-    writes.putBackLights(info.id);
+    writes.putBackLights(device);
   });
 </script>
 

@@ -9,7 +9,13 @@
 // it is connected.
 
 import { createContext } from 'svelte';
-import { UNKNOWN_KEY, type DeviceId, type DeviceInfo, type Micros } from '$lib/input/contract';
+import {
+  keyOfIds,
+  UNKNOWN_KEY,
+  type DeviceId,
+  type DeviceInfo,
+  type Micros
+} from '$lib/input/contract';
 import type { Controller, Controllers } from '$lib/input/controllers.svelte';
 import { LABEL_SETS, type LabelSet } from '$lib/model/controls';
 import { labelSetOf, type Labelling } from '$lib/model/labels';
@@ -219,8 +225,12 @@ export class Screen {
    * sync() reads it. */
   #known: readonly DeviceId[] = [];
   /** The source chosen for each pad this visit, by its readings' ids, both of a linked pad's, so
-   * two pads of one model each keep their own whatever the key remembers. */
-  #chosen: Record<DeviceId, PadSource> = $state({});
+   * two pads of one model each keep their own whatever the key remembers; and when, by the count
+   * of choices made, so a pad whose readings were each chosen on before they were linked takes
+   * the later choice through both. */
+  #chosen: Record<DeviceId, { source: PadSource; order: number }> = $state({});
+  /** How many sources have been chosen this visit. Not reactive: only setSource reads it. */
+  #choicesMade = 0;
   /** Whether the pad asked for a press has had a WebHID reading to link to since it was asked,
    * which the picker's approval may still be bringing. Not reactive: only sync() reads it. */
   #linkable = false;
@@ -271,16 +281,18 @@ export class Screen {
     this.modelsFailed = true;
   }
 
-  /** What a reading is known by: itself; or where it reports neither ids nor a name, as the
-   * Gamepad API's reading of an XInput pad, the reading it is linked to, where that one has ids,
-   * as the device Windows makes for every Xbox pad does (see Controllers.#sameIds). So the
-   * answer to "Which pad is this?", the layout chosen and the source remembered hold for both of
-   * a pad's readings, by that one's key. */
+  /** What a reading is known by: itself; or where it reports no ids, the reading it is linked to,
+   * where that one has them, as the Gamepad API's reading of an XInput pad, which reports no name
+   * either, is linked to the device Windows makes for every Xbox pad, and Chrome's reading of a
+   * PlayStation pad on a Mac, which reports only its name, to WebHID's (see
+   * Controllers.#sameIds). So the answer to "Which pad is this?", the layout chosen and the source
+   * remembered hold for both of a pad's readings, by that one's key: kept by each reading's own,
+   * a Mac's two readings of a DualSense could each remember the other source, and neither show. */
   knownBy<T extends Keyed>(info: T): T | DeviceInfo {
-    if (info.key !== UNKNOWN_KEY || info.name !== undefined || info.id === undefined) return info;
+    if (keyOfIds(info.key) || info.id === undefined) return info;
     const reading = this.#links?.devices.find((c) => c.info.id === info.id);
     const twin = reading && this.#links?.linkOf(reading);
-    return twin && twin.info.key !== UNKNOWN_KEY ? twin.info : info;
+    return twin && keyOfIds(twin.info.key) ? twin.info : info;
   }
 
   /** What a device is recognised as, with the player's answer to "Which pad is this?" (see
@@ -390,16 +402,15 @@ export class Screen {
     }
   }
 
-  /** The source a pad is read through, by either of its readings: the one chosen for it this
-   * visit, through that reading or its linked `twin`; failing that, the one its model's key
-   * remembers; and failing that, WebHID once it is approved. */
+  /** The source a pad is read through, the same by either of its readings: the one chosen for it
+   * last this visit, through that reading or its linked `twin`; failing that, the one its model's
+   * key remembers, which both readings are known by (see knownBy); and failing that, WebHID once
+   * it is approved. */
   sourceOf(info: Keyed & Pick<DeviceInfo, 'id'>, twin?: DeviceId): PadSource {
-    return (
-      this.#chosen[info.id] ??
-      (twin === undefined ? undefined : this.#chosen[twin]) ??
-      this.sources[this.knownBy(info).key] ??
-      'webhid'
-    );
+    const own = this.#chosen[info.id];
+    const its = twin === undefined ? undefined : this.#chosen[twin];
+    const last = own && its && its.order > own.order ? its : (own ?? its);
+    return last?.source ?? this.sources[this.knownBy(info).key] ?? 'webhid';
   }
 
   /** Reads a pad through a source from now on: both its readings, found among `readings`, for the
@@ -416,17 +427,21 @@ export class Screen {
     const devices = readings?.devices ?? [];
     const self = devices.find((c) => c.info.id === pad.id);
     const twin = self && readings?.linkOf(self);
+    const { key } = this.knownBy(pad);
+    const order = ++this.#choicesMade;
     for (const c of devices) {
-      if (c === self || c === twin || c.info.key !== pad.key) continue;
+      if (c === self || c === twin || this.knownBy(c.info).key !== key) continue;
       const other = readings?.linkOf(c);
-      if (other) this.#chosen[c.info.id] ??= this.sourceOf(c.info, other.info.id);
+      if (other) {
+        this.#chosen[c.info.id] ??= { source: this.sourceOf(c.info, other.info.id), order };
+      }
     }
-    this.#chosen[pad.id] = source;
-    if (twin) this.#chosen[twin.info.id] = source;
+    this.#chosen[pad.id] = { source, order };
+    if (twin) this.#chosen[twin.info.id] = { source, order };
     if (source === 'gamepad' && (this.linking === pad.id || this.linking === twin?.info.id)) {
       this.linking = undefined;
     }
-    this.sources[this.knownBy(pad).key] = source;
+    this.sources[key] = source;
     try {
       storage.setItem(SOURCES_KEY, JSON.stringify(this.sources));
     } catch {

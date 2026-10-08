@@ -924,8 +924,8 @@ wrong (see The stage). Until `models.json` is read, and if it cannot be, a pad i
 vendor's labels (see Controller drawings), and the notice waits until the file is read or fails
 to be.
 
-**Copied ids** are marked in the override file, and in a record for each mode that borrows one:
-ids that other makers' pads present as their own, such as Microsoft's `045e:028e`, which
+**Copied ids** are marked in the override file, and in a record for each mode that borrows one: ids
+that other makers' pads present as their own, such as Microsoft's `045e:028e`, which
 SDL_GameControllerDB alone gives 11 names, the ids multi-mode boards borrow, and chips several
 makers use. A copied id never names a model by itself, though a pad's name can settle which pad it
 is (see Multi-mode boards). Either way the UI says what the pad presents as: the product whose
@@ -942,12 +942,15 @@ Chrome on Windows, it asks with a search box over every model instead. The answe
 the pad's device key, beside its chosen layout, with the name the pad reports, and names the pad
 from then on, its layout and labels among it, while it reports that name: a board that borrows a
 pad's ids and names itself is not taken for the pad. A pad that reports no ids and no name has no
-key of its own, so its answer holds only while it is connected; linked to a reading that has ids, as
-an XInput pad is to the device Windows makes for it (see WebHID: opt-in, pad by pad), it is asked
+key of its own, so its answer holds only while it is connected. A reading with no ids linked to one
+that has them, as an XInput pad is to the device Windows makes for it, and Chrome's reading of a
+PlayStation pad on a Mac, by its name alone, to WebHID's (see WebHID: opt-in, pad by pad), is asked
 and answered as that reading, and its layout and the source chosen for it are kept by that reading's
-key, so they hold for both. An answer naming a model the file no longer holds counts as none. "None
-of these" stops the asking; a button asks again, with what fits as though unanswered, "Not this
-pad?" for a pad a model was found for, and "Which pad is this?" for one answered with none.
+key, so they hold for both: kept by each reading's own key, a Mac's two readings of a DualSense
+could each remember the other source, and neither show. An answer naming a model the file no longer
+holds counts as none. "None of these" stops the asking; a button asks again, with what fits as
+though unanswered, "Not this pad?" for a pad a model was found for, and "Which pad is this?" for one
+answered with none.
 
 **Numbered controls are named by a map.** A generic HID pad's controls are numbered (see WebHID:
 opt-in, pad by pad), and a map says which numbered button or axis is which control: for each
@@ -1571,13 +1574,16 @@ DualSense read through WebHID sit side by side.
 - **Each pad has its source,** "Gamepad API | WebHID", segments first among its pad tools (see Pad
   tools). Each pad shows once, through the source chosen for it, never once per source. The choice
   is remembered per device key in this browser, as the source a pad of that model starts in; with
-  none remembered, a pad starts in the Gamepad API, and in WebHID once it is approved. While two
-  pads of one model are connected, each keeps the source chosen for it, for the visit, so choosing
-  the Gamepad API on one DualSense leaves the other in WebHID. An XInput pad has the choice where
-  the browser has WebHID, which reaches it on Windows through the device Windows makes for it
-  (below). An Xbox pad the Gamepad API gives its own ids, over Bluetooth or on a Mac, where nothing
-  shows WebHID can reach it, and the keyboard have no choice to make, so no segments. Not in the
-  app, whose engine reads HID itself.
+  none remembered, a pad starts in the Gamepad API, and in WebHID once it is approved. Both of a
+  pad's readings go by one key, that of the one with ids (see Model matching), and a pad whose
+  readings were each chosen on before they linked takes the later choice, so the two always agree on
+  the pad's source, and it never goes unseen through both. While two pads of one model are
+  connected, each keeps the source chosen for it, for the visit, so choosing the Gamepad API on one
+  DualSense leaves the other in WebHID. An XInput pad has the choice where the browser has WebHID,
+  which reaches it on Windows through the device Windows makes for it (below). An Xbox pad the
+  Gamepad API gives its own ids, over Bluetooth or on a Mac, where nothing shows WebHID can reach
+  it, and the keyboard have no choice to make, so no segments. Not in the app, whose engine reads
+  HID itself.
 - **A pad's two readings are linked** before WebHID can be chosen on it, so the screen knows the
   Gamepad API pad and the WebHID device are one pad:
   - **What could be one pad:** a Gamepad API pad and a WebHID device with the same vendor and
