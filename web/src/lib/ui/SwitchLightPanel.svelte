@@ -3,15 +3,15 @@
   pad tools opens, among the stage's cards. Where the pad's source can set them, a part for each
   light, side by side with a line between them where the card is wide, or one over the other: its
   four player lights, each a button that lights or puts out its light, drawn as the row of four,
-  with what the pad says they show in words, which the buttons follow; and its Home ring, Off, Dim
-  or Bright, none of them pressed until padbench has set it, since the pad cannot report it. Each
-  part's Test counts the player lights up from one to four, as a Switch numbers its players, or
-  lights the Home ring brightly, then dimly, then puts it out, a second each, and reads Stop with
-  the seconds left while it runs; pressed again, it stops, and either way the light goes back to
-  what it showed. Nothing is set until the player asks, and the card puts back what it set as it
-  closes, which it also does as another pad is chosen: the player lights as the pad said they were,
-  the Home ring out (pad-writes.svelte.ts). Where the source reading the pad cannot set them yet,
-  it says so.
+  with what the pad says they show in words under them, which the buttons follow; and its Home ring,
+  Off, Dim or Bright, none of them pressed until padbench has set it, since the pad cannot report
+  it. Each part's Test, at the end of its buttons' row, level with them, counts the player lights up
+  from one to four, as a Switch numbers its players, or lights the Home ring brightly, then dimly,
+  then puts it out, a second each, and reads Stop with the seconds left while it runs; pressed
+  again, it stops, and either way the light goes back to what it showed. Nothing is set until the
+  player asks, and the card puts back what it set as it closes, which it also does as another pad is
+  chosen: the player lights as the pad said they were, the Home ring out (pad-writes.svelte.ts).
+  Where the source reading the pad cannot set them yet, it says so.
 -->
 <script lang="ts">
   import { resolve } from '$app/paths';
@@ -178,13 +178,8 @@
   {:else}
     <div class="parts">
       <div class="part" role="group" aria-labelledby="{id}-players">
-        <div class="top">
-          <h4 id="{id}-players">{m.light_players()}</h4>
-          {#if players !== 'none'}
-            {@render tester('players', m.light_test_players())}
-          {/if}
-        </div>
-        <div class="controls">
+        <h4 id="{id}-players">{m.light_players()}</h4>
+        <div class="row">
           <span
             class="players"
             role={players === 'none' ? undefined : 'group'}
@@ -209,20 +204,18 @@
               {/if}
             {/each}
           </span>
-          <span class="reported" data-reported
-            >{m.light_reported()}: {lightsText(reported, lights.length, getLocale())}</span
-          >
+          {#if players !== 'none'}
+            {@render tester('players', m.light_test_players())}
+          {/if}
         </div>
+        <span class="reported" data-reported
+          >{m.light_reported()}: {lightsText(reported, lights.length, getLocale())}</span
+        >
       </div>
       <div class="rule" aria-hidden="true"></div>
       <div class="part" role="group" aria-labelledby="{id}-home">
-        <div class="top">
-          <h4 id="{id}-home">{m.light_home()}</h4>
-          {#if home !== 'none'}
-            {@render tester('home', m.light_test_home())}
-          {/if}
-        </div>
-        <div class="controls">
+        <h4 id="{id}-home">{m.light_home()}</h4>
+        <div class="row">
           {#if home === 'none'}
             <span class="reported">{m.light_unset()}</span>
           {:else}
@@ -237,9 +230,10 @@
                 >
               {/each}
             </span>
+            {@render tester('home', m.light_test_home())}
           {/if}
-          <span class="reported" data-home-reported>{m.light_home_unreported()}</span>
         </div>
+        <span class="reported" data-home-reported>{m.light_home_unreported()}</span>
       </div>
     </div>
     <p class="said" role="status">
@@ -300,7 +294,8 @@
       block-size: 16px;
     }
 
-    /* One part over the other, a line between them, or side by side where the card is wide. */
+    /* One part over the other, a line between them, or side by side where the card is wide
+       enough for each part's buttons and its Test on one line. */
     .parts {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
@@ -312,7 +307,7 @@
       background: var(--border-subtle);
     }
 
-    @container (width >= 28rem) {
+    @container (width >= 33rem) {
       .parts {
         grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr);
         gap: 12px;
@@ -330,25 +325,20 @@
       min-inline-size: 0;
     }
 
-    /* The light's name at the start, its Test at the end. */
-    .top {
+    /* Under the light's name, its buttons at the start and its Test at the end, on one line;
+       under them, what the pad reports of it. */
+    .row {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
+      gap: 6px;
     }
 
     h4 {
       margin: 0;
       font-size: 12px;
       font-weight: 650;
-    }
-
-    .controls {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 6px 10px;
     }
 
     button {

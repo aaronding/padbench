@@ -1805,19 +1805,38 @@ test('where the stage is tall enough, the cards stand at its foot, in one row wh
   expect(Math.abs(pairs.motion.y - pairs.rate.y)).toBeLessThanOrEqual(1);
   expect(pairs.sticks.y).toBeGreaterThanOrEqual(pairs.frame.y + pairs.frame.height);
 
-  // While a panel's card shows, Polling rate and Motion step aside for it, and it stands in their
-  // row, across both columns, the drawing keeping the size it had.
+  // While a panel's card shows, Polling rate and Motion step aside for it, and it stands first,
+  // right under the drawing, across both columns, Sticks and Buttons under it, the drawing keeping
+  // the size it had.
   await page.locator('#stage .pad-tools').getByRole('button', { name: 'Light' }).click();
   await expect(page.locator('[data-light-panel]')).toBeVisible();
   await expect(page.locator('#stage [data-tile="motion"]')).toHaveCount(0);
   await expect(page.locator('#stage [data-tile="rate"]')).toHaveCount(0);
-  const light = (await page.locator('[data-light-panel]').boundingBox())!;
-  expect(Math.abs(light.y - pairs.rate.y)).toBeLessThanOrEqual(1);
+  const at = async (selector: string) => (await page.locator(selector).boundingBox())!;
+  let light = await at('[data-light-panel]');
+  let sticks = await at('#stage [data-tile="sticks"]');
+  expect(Math.abs(light.y - pairs.sticks.y)).toBeLessThanOrEqual(1);
   expect(Math.abs(light.x - pairs.sticks.x)).toBeLessThanOrEqual(1);
   expect(
     Math.abs(light.x + light.width - (pairs.buttons.x + pairs.buttons.width))
   ).toBeLessThanOrEqual(1);
+  expect(Math.round(sticks.y - light.y - light.height)).toBe(10);
+  expect(Math.abs((await at('#stage [data-tile="buttons"]')).y - sticks.y)).toBeLessThanOrEqual(1);
   expect(await page.locator('.stage .frame').boundingBox()).toEqual(pairs.frame);
+
+  // In one row, it stands first, ahead of Sticks and Buttons, as tall as they are.
+  await page.locator('#stage .pad-tools').getByRole('button', { name: 'Light' }).click();
+  await page.setViewportSize({ width: 1910, height: 1314 });
+  await expect
+    .poll(async () => Math.round((await at('#stage [data-tile="sticks"]')).y - row.sticks.y))
+    .toBe(0);
+  await page.locator('#stage .pad-tools').getByRole('button', { name: 'Light' }).click();
+  await expect(page.locator('[data-light-panel]')).toBeVisible();
+  light = await at('[data-light-panel]');
+  sticks = await at('#stage [data-tile="sticks"]');
+  expect(light.x + light.width).toBeLessThanOrEqual(sticks.x);
+  expect(Math.abs(light.y - sticks.y)).toBeLessThanOrEqual(1);
+  expect(Math.abs(light.height - sticks.height)).toBeLessThanOrEqual(1);
 });
 
 test('on a very wide stage, the cards stand in one row under the drawing, all within 100rem', async ({
