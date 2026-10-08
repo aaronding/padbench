@@ -1,6 +1,8 @@
 {
-  // Type-checks the Worker's TypeScript, which nothing compiles: Node runs check-deploy.ts
-  // directly, stripping the types itself.
+  // Type-checks the Worker's TypeScript, which nothing compiles: wrangler bundles src/ as it
+  // deploys, and Node runs the scripts and the tests directly, stripping the types itself. The
+  // Worker's code needs no Cloudflare types, since src/index.ts types the little of each binding
+  // it uses; Request and Response are the standard ones, which Node has too.
   "compilerOptions": {
     "target": "es2024",
     "lib": ["es2024"],
@@ -14,5 +16,5 @@
     "verbatimModuleSyntax": true,
     "allowImportingTsExtensions": true
   },
-  "include": ["*.ts"]
+  "include": ["*.ts", "src/**/*.ts"]
 }
