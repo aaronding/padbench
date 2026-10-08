@@ -66,6 +66,8 @@ test("/privacy says what the website keeps and how to erase it, and nothing of t
   const html = await (await page.request.get('/privacy')).text();
   for (const text of [
     'the same file for every visitor',
+    'Feedback goes to padbench.com only when you press Send',
+    'counts it by that address for a minute',
     'Choosing Auto erases it.',
     'The controllers you allowed through WebHID',
     "Clearing this site's data in your browser erases all of it."
@@ -94,6 +96,7 @@ test("in the app, Privacy says what the app keeps and how to erase it, and nothi
   await page.getByRole('contentinfo').getByRole('link', { name: 'Private by default' }).click();
   const privacy = page.getByRole('dialog', { name: 'Privacy' });
   await expect(privacy).toContainText('only when you press Check for updates');
+  await expect(privacy).toContainText('Feedback goes to padbench.com only when you press Send');
   await expect(privacy).toContainText('Delete the application data');
   await expect(privacy).toContainText("Microsoft's WebView2");
   await expect(privacy).not.toContainText('Cloudflare');
@@ -121,55 +124,136 @@ test('Feedback opens on a shallow route: the address stays, and Back closes it',
   await expect(feedback).toBeHidden();
 });
 
-test('Feedback fills in an email to send, shows the test details, and posts nothing', async ({
-  page
-}) => {
+test('Feedback posts exactly what it shows, and only when Send is pressed', async ({ page }) => {
+  // The Worker's endpoint, played by the test: what reaches it, and every other post.
+  const sent: unknown[] = [];
   const posts: string[] = [];
   page.on('request', (request) => {
     if (request.method() !== 'GET') posts.push(request.url());
+  });
+  await page.route('**/api/feedback', async (route) => {
+    sent.push(route.request().postDataJSON());
+    await route.fulfill({ status: 204 });
   });
   await page.goto('/');
   await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
   await page.getByRole('contentinfo').getByRole('button', { name: 'Feedback' }).click();
   const feedback = page.getByRole('dialog', { name: 'Send feedback' });
-  await feedback.getByRole('textbox', { name: 'What happened' }).fill('Show the dead zone.');
-  // No field for an address: what happened says to include one for a reply.
+  const happened = feedback.getByRole('textbox', { name: 'What happened' });
+  await happened.fill('Show the dead zone.');
+  // No field for an address: what happened says to include one for a reply. The honeypot is
+  // hidden from everyone but bots.
   await expect(feedback.getByRole('textbox')).toHaveCount(1);
-  await expect(feedback.getByRole('textbox', { name: 'What happened' })).toHaveAttribute(
+  await expect(happened).toHaveAttribute(
     'placeholder',
     /Include your email if you'd like a reply\.$/
   );
   await feedback.getByText('What the test details are').click();
-  await expect(feedback.locator('[data-test-details]')).toContainText('PadBench 0.1.0');
-  await expect(feedback.locator('[data-test-details]')).toContainText('No controller connected.');
+  const shown = feedback.locator('[data-test-details]');
+  await expect(shown).toContainText('PadBench 0.1.0');
+  await expect(shown).toContainText('No controller connected.');
+  const details = await shown.textContent();
 
-  const send = feedback.getByRole('link', { name: 'Send feedback' });
-  const body = async () => {
-    const href = (await send.getAttribute('href'))!;
-    expect(href.startsWith('mailto:contact@padbench.com?')).toBe(true);
-    const query = new URLSearchParams(href.slice(href.indexOf('?') + 1));
-    return [query.get('subject'), query.get('body')];
-  };
-  let [subject, text] = await body();
-  expect(subject).toBe('PadBench feedback');
-  expect(text).toContain('Show the dead zone.');
-  expect(text).toContain('No controller connected.');
-  // It can be about more than one thing, and its subject names each.
-  await feedback.getByRole('checkbox', { name: "Something's wrong" }).check();
+  // It can be about more than one thing.
   await feedback.getByRole('checkbox', { name: 'An idea' }).check();
-  [subject] = await body();
-  expect(subject).toBe("PadBench feedback: Something's wrong, An idea");
+  await feedback.getByRole('checkbox', { name: "Something's wrong" }).check();
+  expect(posts).toEqual([]);
+  await feedback.getByRole('button', { name: 'Send feedback' }).click();
+  await expect(feedback.getByRole('status')).toHaveText('Sent. Thank you!');
+  expect(sent).toEqual([{ about: ['bug', 'idea'], message: 'Show the dead zone.', details }]);
+  // Sent, so the form is ready for the next.
+  await expect(happened).toHaveValue('');
+  await expect(feedback.getByRole('checkbox', { name: 'An idea' })).not.toBeChecked();
+
   // Without the test details, only what was written.
+  await happened.fill('  The trigger meters lag.  ');
   await feedback.getByRole('checkbox', { name: 'Include the test details' }).uncheck();
-  [, text] = await body();
-  expect(text).not.toContain('No controller connected.');
+  await feedback.getByRole('button', { name: 'Send feedback' }).click();
+  await expect.poll(() => sent.length).toBe(2);
+  expect(sent[1]).toEqual({ about: [], message: 'The trigger meters lag.' });
+  expect(posts).toHaveLength(2);
 
   // Or by hand: the address.
   await expect(feedback.getByRole('link', { name: 'contact@padbench.com' })).toHaveAttribute(
     'href',
     'mailto:contact@padbench.com'
   );
-  expect(posts).toEqual([]);
+});
+
+test('in the app, Feedback posts to padbench.com, which allows the app to', async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as unknown as { __TAURI_INTERNALS__: unknown }).__TAURI_INTERNALS__ = {
+      transformCallback: () => 1,
+      unregisterCallback: () => {},
+      invoke: () => new Promise(() => {})
+    };
+  });
+  const sent: string[] = [];
+  await page.route('https://padbench.com/api/feedback', async (route) => {
+    sent.push(route.request().url());
+    await route.fulfill({
+      status: 204,
+      headers: { 'access-control-allow-origin': new URL(page.url()).origin }
+    });
+  });
+  await page.goto('/');
+  await expect(page.locator('footer.status')).toHaveAttribute('data-engine', 'starting');
+  await page.getByRole('contentinfo').getByRole('button', { name: 'Feedback' }).click();
+  const feedback = page.getByRole('dialog', { name: 'Send feedback' });
+  await feedback.getByRole('textbox', { name: 'What happened' }).fill('The app works.');
+  await feedback.getByRole('button', { name: 'Send feedback' }).click();
+  await expect(feedback.getByRole('status')).toHaveText('Sent. Thank you!');
+  expect(sent).toEqual(['https://padbench.com/api/feedback']);
+});
+
+test('Feedback sends nothing until something is written, and keeps it when it fails', async ({
+  page
+}) => {
+  const sent: unknown[] = [];
+  let status = 500;
+  await page.route('**/api/feedback', async (route) => {
+    sent.push(route.request().postDataJSON());
+    await route.fulfill({ status });
+  });
+  await page.goto('/');
+  await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
+  await page.getByRole('contentinfo').getByRole('button', { name: 'Feedback' }).click();
+  const feedback = page.getByRole('dialog', { name: 'Send feedback' });
+  const happened = feedback.getByRole('textbox', { name: 'What happened' });
+  const send = feedback.getByRole('button', { name: 'Send feedback' });
+
+  // Nothing written, or only spaces: the browser asks for it, and nothing goes.
+  await send.click();
+  await happened.fill('   ');
+  await send.click();
+  await expect(happened).toHaveValue('');
+  expect(await happened.evaluate((box: HTMLTextAreaElement) => box.validity.valueMissing)).toBe(
+    true
+  );
+  expect(sent).toEqual([]);
+
+  // Refused, or too many at once: it says so, and what was written stays to try again.
+  await happened.fill('The left stick drifts.');
+  await send.click();
+  const said = feedback.getByRole('status');
+  await expect(said).toHaveText(
+    "It couldn't be sent. Try again in a minute, or email it to contact@padbench.com."
+  );
+  await expect(happened).toHaveValue('The left stick drifts.');
+  status = 429;
+  await send.click();
+  await expect.poll(() => sent.length).toBe(2);
+  await expect(said).toContainText("It couldn't be sent.");
+
+  // Closed and opened again, the dialog starts afresh.
+  await page.keyboard.press('Escape');
+  await expect(feedback).toBeHidden();
+  await page.getByRole('contentinfo').getByRole('button', { name: 'Feedback' }).click();
+  await expect(said).toHaveText('');
+  status = 204;
+  await send.click();
+  await expect(said).toHaveText('Sent. Thank you!');
+  expect(sent).toHaveLength(3);
 });
 
 test("on a phone, the tabs' More holds the mode and the language, and opens the dialogs", async ({
