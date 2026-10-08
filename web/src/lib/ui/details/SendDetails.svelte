@@ -44,7 +44,7 @@
   });
 
   /** Why no check can start now: a recording is being made, or waits to be saved, of another pad,
-   * or of this one from its Debug tab; this pad's own check under way says nothing here. */
+   * or of this one from its Raw tab; this pad's own check under way says nothing here. */
   const busy = $derived.by(() => {
     const recording = recorder.recording;
     if (info.recording || !recording) return undefined;

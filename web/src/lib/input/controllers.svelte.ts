@@ -188,8 +188,8 @@ export class Controller {
   /** The same for motion rows, from a device that declares motion. */
   motionSamples: number | undefined = $state.raw();
   /** The latest touch and motion values, a row's without its time, and the battery's reading,
-   * from a device that declares them. Set once a batch, for the debugging details until their
-   * panels come (milestone 6). */
+   * from a device that declares them. Set once a batch, for the Raw tab until their panels come
+   * (milestone 6). */
   touch: readonly number[] | undefined = $state.raw();
   motion: readonly number[] | undefined = $state.raw();
   battery: BatteryState | undefined = $state.raw();
@@ -211,16 +211,15 @@ export class Controller {
   readonly secret = new SecretSequence();
   /** What padbench measures of the pad as it is used: presses, chatter, the sticks' reach and
    * drift, and the axes' ranges. Not reactive; `version` moves on when a press or a bounce
-   * changes what the tiles show. */
+   * changes what the cards show. */
   readonly stats = new PadStats();
-  /** How the pad is turned in space, from its motion sensors, for the 3D pads and the angles
-   * beside them. Not reactive: the 3D pads read it on their own frame, and the angles as the
-   * motion moves on. */
+  /** How the pad is turned in space, from its motion sensors, for the 3D pad and the angles. Not
+   * reactive: the 3D pad reads it on its own frame, and the angles as the motion moves on. */
   readonly orientation = new Orientation();
   /** The time between reports, from a source that passes on every report's time: WebHID, and
-   * the engine while it sends the full stream. Not reactive; the Timing tab reads it. */
+   * the engine while it sends the full stream. Not reactive; the Polling rate card reads it. */
   readonly intervals = new ReportIntervals();
-  /** The last few seconds of the motion sensors, in their units, for the Motion tab's traces.
+  /** The last few seconds of the motion sensors, in their units, for the Motion card's traces.
    * Not reactive; the traces read it on their own frame. */
   readonly motionHistory = new MotionHistory();
   /** Follows the directions and attacks for the fighting-game test, once its code has loaded with
@@ -405,7 +404,7 @@ export class Controller {
   }
 
   /** Counts a control's press or release at `t`; a release changes what is shown only when it
-   * makes the control's shortest press. */
+   * times the control's press. */
   count(control: string, down: boolean, t: Micros): void {
     if (!down) {
       this.motions?.release(control, t);
@@ -615,8 +614,9 @@ export class Controllers implements InputSink {
   sources: Partial<Record<SourceKind, SourceStatus>> = $state({});
   /** The latest announcements, oldest first. */
   announcements: Announcement[] = $state([]);
-  /** Whether the debugging details, such as what each source reported, are shown. Off until a
-   * pad presses A B X Y Y B A (see SecretSequence), then remembered in this browser. */
+  /** Whether the debugging details, Open recording in the status bar and keyboard mode's toggle,
+   * are shown. Off until a pad presses A B X Y Y B A (see SecretSequence), then remembered in
+   * this browser. */
   details = $state(false);
   /** The latest input on any controller (see `Controller.lastInput`): which, and when. A new
    * object each time, so whatever follows input, such as choosing the controller it came from,

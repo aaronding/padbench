@@ -2,11 +2,11 @@
   The tester's one screen (docs/plan.md, The screen), laid out like an app's window rather than a
   long page: the top bar, the stage, the details panel and the status bar, in a grid that fills
   the window with no page scroll, where only the details panel and dialogs scroll inside
-  themselves. From 45em the panel is docked beside the stage, narrower below 75em, and the top
-  bar's button hides it; below 45em is the phone layout, one column with tabs along the bottom. A
-  window
-  too short for that, as at 400% zoom, gets the same parts in a page that scrolls, as WCAG's
-  reflow rule asks.
+  themselves. From 45em the panel is docked beside the stage, at its end or, moved there, at its
+  start, its width its own, narrower below 75em, or as its edge was dragged (PanelEdge.svelte), and
+  the top bar's button hides it; below 45em is the phone layout, one column with tabs along the
+  bottom. A window too short for that, as at 400% zoom, gets the same parts in a page that scrolls,
+  as WCAG's reflow rule asks.
 -->
 <script lang="ts">
   import { onMount, tick, untrack } from 'svelte';
@@ -27,6 +27,7 @@
   import { PadNames, setPadNames } from '../pad-names.svelte';
   import { PadWrites, setPadWrites } from '../pad-writes.svelte';
   import DetailsPanel from './DetailsPanel.svelte';
+  import PanelEdge from './PanelEdge.svelte';
   import PhoneTabs from './PhoneTabs.svelte';
   import { Screen, setScreen } from './screen-state.svelte';
   import Stage from './Stage.svelte';
@@ -110,12 +111,18 @@
 <div
   class="screen"
   class:panel-closed={!screen.panelShown}
+  class:panel-start={screen.panelSide === 'start'}
+  class:panel-sized={screen.panelWidth !== undefined}
+  style:--panel={screen.panelWidth === undefined ? undefined : `${screen.panelWidth}px`}
   data-section={screen.section}
   data-models={screen.models ? 'read' : undefined}
 >
   <TopBar />
   <Stage />
   <DetailsPanel />
+  {#if screen.panelShown}
+    <PanelEdge start={screen.panelSide === 'start'} />
+  {/if}
   <StatusBar />
   <PhoneTabs />
 </div>
@@ -125,9 +132,13 @@
 
 <style>
   @layer components {
+    /* The panel's own width follows the window; dragged, it keeps its width, though never so wide
+       that the stage keeps less than 30rem, nor narrower than 16rem. */
     .screen {
+      --panel-own: clamp(20rem, 28vw, 26rem);
+      --panel-width: var(--panel-own);
       display: grid;
-      grid-template-columns: minmax(0, 1fr) clamp(20rem, 28vw, 26rem);
+      grid-template-columns: minmax(0, 1fr) var(--panel-width);
       grid-template-rows: auto minmax(0, 1fr) auto;
       grid-template-areas:
         'top top'
@@ -147,7 +158,22 @@
     /* Narrower, the panel stays docked beside the stage, only narrower too. */
     @media (max-width: 74.99em) {
       .screen {
-        grid-template-columns: minmax(0, 1fr) clamp(17rem, 34vw, 22rem);
+        --panel-own: clamp(17rem, 34vw, 22rem);
+      }
+    }
+
+    .screen.panel-sized {
+      --panel-width: clamp(16rem, var(--panel), calc(100vw - 30rem));
+    }
+
+    /* Moved to the stage's start, as an IDE's side panel can be; the phone has no side. */
+    @media (min-width: 45em) {
+      .screen.panel-start {
+        grid-template-columns: var(--panel-width) minmax(0, 1fr);
+        grid-template-areas:
+          'top top'
+          'panel stage'
+          'status status';
       }
     }
 

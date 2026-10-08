@@ -15,6 +15,7 @@
   import { onMount } from 'svelte';
   import { getControllers } from '$lib/input/controllers.svelte';
   import { m } from '$lib/paraglide/messages.js';
+  import { getLocale, getTextDirection } from '$lib/paraglide/runtime';
   import Brand from '../Brand.svelte';
   import AddController from './AddController.svelte';
   import { openDialog } from '../dialogs/dialogs';
@@ -25,6 +26,10 @@
   import { inApp, menuOnTitleBar, pressOnTitleBar, windowControl } from './window';
 
   const screen = getScreen();
+  /** Whether the details panel stands at the window's left, which the panel's button shows. */
+  const panelLeft = $derived(
+    (screen.panelSide === 'start') !== (getTextDirection(getLocale()) === 'rtl')
+  );
   const controllers = getControllers();
 
   /** Inside the app, where this bar is the window's title bar. Known once the page runs, since
@@ -92,7 +97,7 @@
       aria-controls="details"
       onclick={() => (screen.panelOpen = !screen.panelOpen)}
     >
-      <Icon name="panel" />
+      <Icon name={panelLeft ? 'panel-left' : 'panel'} />
     </button>
   {/if}
   {#if app}

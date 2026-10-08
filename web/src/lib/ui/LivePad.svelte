@@ -54,19 +54,13 @@
      * shows in its grips while it plays; or the motor test's, an Xbox pad's trigger motors
      * among them. */
     motors?: Motor | TriggerMotor | 'still';
-    /** The control the check of every control asks for, by its id, or a stick to roll round, as
-     * `stick:left` or `stick:right`, which the drawing rings (see docs/plan.md, Sending a pad's
-     * details). */
+    /** The control the drawing rings, by its id: the one the check of every control asks for, or
+     * a stick to roll round, as `stick:left` or `stick:right` (see docs/plan.md, Sending a pad's
+     * details); or on the stage, one a tile in the Buttons card was chosen for, for a moment. */
     asked?: string;
   } = $props();
 
   let root: HTMLDivElement;
-
-  /** How far from centre, of the stick's travel, before its gate ring lights: enough that a
-   * stick resting slightly off centre, as worn ones do, does not look moved. A stick that drifts
-   * further lights only where it stops reading as at rest: past its drift and three times its
-   * typical wander. */
-  const MOVED = 0.1;
 
   /** The device's back buttons or paddles, which a pad or a fight pad draws. */
   const paddles = $derived(
@@ -120,8 +114,8 @@
 
   /** The touchpad's box in the drawing, how far it narrows towards the bottom, how much lower its
    * top edge's ends are than its middle, the radius of its top corners and its bottom ones,
-   * between which its sides run straight, its drawn shape, the touch surface's range, and its
-   * fingers. */
+   * between which its sides run straight, its drawn shape's outline, the touch surface's range,
+   * and its fingers. */
   interface Touch {
     x: number;
     y: number;
@@ -131,7 +125,7 @@
     crown: number;
     radius: number;
     foot: number;
-    shape: SVGGeometryElement | undefined;
+    outline: DOMPoint[] | undefined;
     rangeX: number;
     rangeY: number;
     fingers: Finger[];
@@ -139,6 +133,8 @@
 
   /** How long a finger's trail lasts, in milliseconds. */
   const TRAIL_MS = 150;
+  /** How many points along the touchpad's drawn shape stand for its outline. */
+  const OUTLINE_POINTS = 240;
 
   function touchOf(info: DeviceInfo): Touch | undefined {
     const group = root.querySelector<SVGGElement>('[data-fingers]');
@@ -153,7 +149,7 @@
       crown: n('crown') || 0,
       radius: n('radius') || 0,
       foot: n('foot') || 0,
-      shape: root.querySelector<SVGGeometryElement>('[data-control="touchpad"] .cap') ?? undefined,
+      outline: outlineOf(root.querySelector<SVGGeometryElement>('[data-control="touchpad"] .cap')),
       rangeX: Math.max(1, info.touch.width - 1),
       rangeY: Math.max(1, info.touch.height - 1),
       fingers: [...group.querySelectorAll<SVGGElement>('[data-finger]')].map((el) => ({
@@ -165,6 +161,30 @@
         path: []
       }))
     };
+  }
+
+  /** The drawn shape's outline, as points along it, taken once as the drawing is set up. A point
+   * is tested against it in script: the shape's own test would have the browser bring the page's
+   * styles up to date in the middle of a frame, as often as a finger moves. */
+  function outlineOf(shape: SVGGeometryElement | null): DOMPoint[] | undefined {
+    if (!shape?.getTotalLength) return undefined;
+    const length = shape.getTotalLength();
+    return Array.from({ length: OUTLINE_POINTS }, (_, i) =>
+      shape.getPointAtLength((i / OUTLINE_POINTS) * length)
+    );
+  }
+
+  /** Whether a point is inside an outline: whether a line from it to the right crosses the
+   * outline's edges an odd number of times. */
+  function inside(outline: DOMPoint[], x: number, y: number): boolean {
+    let crossed = false;
+    for (let i = 0, j = outline.length - 1; i < outline.length; j = i++) {
+      const [a, b] = [outline[i], outline[j]];
+      if (a.y > y !== b.y > y && x < a.x + ((b.x - a.x) * (y - a.y)) / (b.y - a.y)) {
+        crossed = !crossed;
+      }
+    }
+    return crossed;
   }
 
   /** Where a contact is drawn on the touchpad, from how far across and down the surface it is
@@ -179,15 +199,14 @@
     const [from, to] = [touch.y + touch.crown + touch.radius, bottom - touch.foot];
     const inset = touch.narrow * Math.min(1, Math.max(0, (y - from) / (to - from)));
     const x = touch.x + inset + across * (touch.width - 2 * inset);
-    const shape = touch.shape;
-    const on = (x: number, y: number) => shape!.isPointInFill(new DOMPoint(x, y));
-    if (!shape?.isPointInFill || on(x, y)) return [x, y];
+    const outline = touch.outline;
+    if (!outline || inside(outline, x, y)) return [x, y];
     // Halving the way in from the pad's middle, which is on it, to the contact, which is not.
     const [cx, cy] = [touch.x + touch.width / 2, touch.y + touch.height / 2];
     let [inner, outer] = [0, 1];
     for (let step = 0; step < 12; step++) {
       const half = (inner + outer) / 2;
-      if (on(cx + (x - cx) * half, cy + (y - cy) * half)) inner = half;
+      if (inside(outline, cx + (x - cx) * half, cy + (y - cy) * half)) inner = half;
       else outer = half;
     }
     return [cx + (x - cx) * inner, cy + (y - cy) * inner];
@@ -331,7 +350,7 @@
           part.el.style.setProperty('--y', String(atY / 1000));
         }
         const trace = part.side === 'left' ? controller.stats.left : controller.stats.right;
-        const moved = Math.hypot(x, y) > MOVED && !trace.atRest(x, y, now * 1000);
+        const moved = trace.moved(x, y, now * 1000);
         if (moved === part.moved) continue;
         part.moved = moved;
         part.el.classList.toggle('moved', moved);

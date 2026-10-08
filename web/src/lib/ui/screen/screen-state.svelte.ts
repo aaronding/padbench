@@ -31,13 +31,12 @@ export interface Drawn extends Labelling {
 /** The phone layout's sections, one at a time above its tabs: the drawing, or the details. */
 export type Section = 'overview' | 'details';
 
-/** The details panel's tabs, in order; Debug only once A B X Y Y B A shows it. */
-export const TABS = ['controller', 'timing', 'sticks', 'motion', 'debug'] as const;
+/** The details panel's tabs, in order. */
+export const TABS = ['controller', 'raw'] as const;
 export type Tab = (typeof TABS)[number];
 
-/** The parts of a tab a press elsewhere opens it at: the Controller tab's what the pad is and its
- * buttons, and the Timing tab's chatter. */
-export type Part = 'identity' | 'buttons' | 'chatter';
+/** The parts of a tab a press elsewhere opens it at: the Controller tab's what the pad is. */
+export type Part = 'identity';
 
 /** The notices a player can hide with "Not now", kept hidden in this browser. */
 export const NOTICES_KEY = 'padbench.notices';
@@ -50,6 +49,11 @@ export type PadSource = 'gamepad' | 'webhid';
 
 /** Where the source last chosen for a pad of each model is kept, by device key, in this browser. */
 export const SOURCES_KEY = 'padbench.sources';
+/** Where the details panel's width, as dragged, and its side are kept: `{width, side}`. */
+export const PANEL_KEY = 'padbench.panel';
+
+/** The stage's side the details panel is docked on: its end, as it starts, or its start. */
+export type PanelSide = 'start' | 'end';
 
 /** Where an older version kept its Standard or Advanced view, which the source chosen per pad
  * replaced; removed, so nothing is kept that /privacy does not list. */
@@ -134,6 +138,10 @@ export const QUIET_US = 2_000_000;
  * has sent nothing by then is not coming, as the Bluetooth device Windows keeps never does. */
 const PRESS_WAIT_MS = 2000;
 
+/** How long the drawing rings a control a tile in the Buttons card was chosen for, in
+ * milliseconds. */
+const LOCATED_MS = 2000;
+
 export class Screen {
   /** The controllers, by which a reading that reports neither ids nor a name is known by the one
    * it is linked to (see knownBy); with none, as in tests, every reading is known by itself. */
@@ -159,8 +167,6 @@ export class Screen {
   chosen: DeviceId | undefined = $state();
   /** Every controller drawn at once, with the details panel hidden. */
   all = $state(false);
-  /** Whether the chosen pad's other reading is drawn beside it (docs/plan.md, Comparison view). */
-  compare = $state(false);
   /** Whether the PlayStation stage has its light panel open, and the trigger test in the stick
    * circles' place (on a phone, in one panel under the trigger columns), as Light and Triggers in
    * the pad tools set them: for the visit, from one pad on that stage to the next. They show only
@@ -179,8 +185,16 @@ export class Screen {
   /** The vibration test playing, and its step, which the words beside Vibrate and the drawing's
    * motors show (see vibrate.ts). */
   vibrating: Vibrating | undefined = $state.raw();
+  /** The control a tile in the Buttons card was chosen for, by its controller's id and its own,
+   * which the drawing rings for LOCATED_MS (see locate). */
+  located: { id: DeviceId; control: string } | undefined = $state.raw();
+  #locating: ReturnType<typeof setTimeout> | undefined;
   /** Whether the details panel is open, at the widths where it opens over the stage. */
   panelOpen = $state(true);
+  /** The details panel's width in pixels as its edge was dragged, or none for its own, which
+   * follows the window; and the stage's side it is docked on. Kept in this browser. */
+  panelWidth: number | undefined = $state();
+  panelSide: PanelSide = $state('end');
   /** The phone layout's section. */
   section: Section = $state('overview');
   /** The details panel's tab. */
@@ -227,6 +241,14 @@ export class Screen {
         this.dismissed = hidden.filter((n): n is Notice =>
           (NOTICES as readonly unknown[]).includes(n)
         );
+      }
+      const panel: unknown = JSON.parse(storage.getItem(PANEL_KEY) ?? '{}');
+      if (panel !== null && typeof panel === 'object') {
+        const { width, side } = panel as { width?: unknown; side?: unknown };
+        if (typeof width === 'number' && Number.isFinite(width) && width > 0) {
+          this.panelWidth = width;
+        }
+        if (side === 'start' || side === 'end') this.panelSide = side;
       }
     } catch {
       // Storage can be blocked, or hold something else; the defaults stand.
@@ -447,6 +469,14 @@ export class Screen {
     this.#waiting = setTimeout(() => (this.#waited = true), PRESS_WAIT_MS);
   }
 
+  /** Rings a control on its controller's drawing for a moment, again from the start if it was
+   * already, so a tile in the Buttons card shows where on the pad its control is. */
+  locate(id: DeviceId, control: string): void {
+    clearTimeout(this.#locating);
+    this.located = { id, control };
+    this.#locating = setTimeout(() => (this.located = undefined), LOCATED_MS);
+  }
+
   /** Shows one controller. */
   choose(id: DeviceId): void {
     this.chosen = id;
@@ -458,6 +488,21 @@ export class Screen {
   showAll(): void {
     this.all = true;
     this.section = 'overview';
+  }
+
+  /** Moves the details panel to the stage's other side, and keeps it there. */
+  movePanel(storage: Pick<Storage, 'setItem'> = localStorage): void {
+    this.panelSide = this.panelSide === 'end' ? 'start' : 'end';
+    this.keepPanel(storage);
+  }
+
+  /** Keeps the details panel's width, as dragged, and its side, in this browser. */
+  keepPanel(storage: Pick<Storage, 'setItem'> = localStorage): void {
+    try {
+      storage.setItem(PANEL_KEY, JSON.stringify({ width: this.panelWidth, side: this.panelSide }));
+    } catch {
+      // Storage can be blocked; the panel stays as it is for the visit.
+    }
   }
 
   /** Whether the details panel shows, at the widths where it is docked: hidden by its button,

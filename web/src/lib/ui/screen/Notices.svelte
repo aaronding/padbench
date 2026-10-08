@@ -174,9 +174,10 @@
   const first = $derived(queue[0]);
   const more = $derived(queue.length - 1);
 
-  /** Goes to the guided capture, in the Controller tab's raw reports, which it opens. */
+  /** Goes to the guided capture, at the end of the raw reports in the pad's Raw tab, which it
+   * opens. */
   async function toCapture(): Promise<void> {
-    screen.open('controller');
+    screen.open('raw');
     await tick();
     const views = document.querySelectorAll<HTMLDetailsElement>('details.raw-reports');
     const view = [...views].find((details) => details.offsetParent !== null);

@@ -29,8 +29,9 @@ interface FakeEngine {
   rate(hz: number, kind: string): void;
   /** Sends a raw input report, in hexadecimal, as the HID reader passes it on. */
   report(id: number, data: string): void;
-  /** Sends `count` rows of the pad at rest, `stepUs` apart, in one batch. */
-  still(count: number, stepUs: number): void;
+  /** Sends `count` rows of the pad at rest, or held where `values` say, `stepUs` apart, in one
+   * batch. */
+  still(count: number, stepUs: number, values?: number[]): void;
   /** Sends a touch row's and a motion row's values, now, and a battery reading. */
   extras(touch: number[], motion: number[], level: number, status: string): void;
   /** Sends `seconds` of a pad lying as a motion row's values say, a row every 4 ms with the
@@ -122,11 +123,20 @@ async function afterPoll(page: Page): Promise<void> {
   );
 }
 
+/** Checks a control's tile in the Buttons card says it is held, or that it is not, to the eye and
+ * to screen readers. */
 async function expectPressed(page: Page, control: string, pressed: boolean): Promise<void> {
-  const chip = page.locator(`ul.buttons li[data-control="${control}"]`);
-  await expect(chip).toHaveAttribute('data-pressed', String(pressed));
-  if (pressed) await expect(chip).toContainText('pressed');
-  else await expect(chip).not.toContainText('pressed');
+  const tile = page.locator(`#stage ul.buttons li[data-control="${control}"]`);
+  await expect(tile).toHaveAttribute('data-pressed', String(pressed));
+  const said = tile.locator('[data-said]');
+  if (pressed) await expect(said).toHaveText(/, pressed\b/);
+  else await expect(said).not.toHaveText(/, pressed\b/);
+}
+
+/** The labels of the controls the Buttons card's tiles show as not pressed yet, in the screen's
+ * order. */
+function notYet(on: Page) {
+  return on.locator('#stage ul.buttons li[data-seen="false"] .control-label');
 }
 
 /** Fakes the Gamepad API in the page, with every pad one that `Gamepad.id` names `id` and that
@@ -314,11 +324,11 @@ async function fakeEngine(page: Page, declaration = xinputDevice()): Promise<voi
       move(values) {
         send({ type: 'batch', id: 1, n: changes, b: [], a: [[rowTime(), ...values]] });
       },
-      still(count, stepUs) {
-        // A pad at rest, a row every stepUs from now on, after any row sent before.
+      still(count, stepUs, values = axes) {
+        // A pad at rest, or held, a row every stepUs from now on, after any row sent before.
         const now = Math.max(engineNow(), lastRow + 1);
         lastRow = now + (count - 1) * stepUs;
-        const rows = Array.from({ length: count }, (_, i) => [now + i * stepUs, ...axes]);
+        const rows = Array.from({ length: count }, (_, i) => [now + i * stepUs, ...values]);
         send({ type: 'batch', id: 1, n: changes, b: [], a: rows });
       },
       rate(hz, kind) {
@@ -378,18 +388,25 @@ async function fakeEngine(page: Page, declaration = xinputDevice()): Promise<voi
   }, declaration);
 }
 
-/** Where a stick's dot is from the centre of its square, in pixels: right and down are positive. */
-async function dotOffset(page: Page, side: 'left' | 'right'): Promise<{ x: number; y: number }> {
-  return page.locator(`.readout [data-stick="${side}"] .gate`).evaluate((gate) => {
-    const square = gate.getBoundingClientRect();
-    const dot = gate.querySelector('.dot')!.getBoundingClientRect();
-    // Whole pixels, and + 0 so that a hair left of centre reads as 0 rather than -0.
-    const px = (n: number) => Math.round(n) + 0;
-    return {
-      x: px(dot.x + dot.width / 2 - (square.x + square.width / 2)),
-      y: px(dot.y + dot.height / 2 - (square.y + square.height / 2))
-    };
-  });
+/** A stick's figure in the Sticks card: its drift, edge or average error. */
+function figure(page: Page, side: 'left' | 'right', name: string) {
+  return page.locator(`#stage [data-tile="sticks"] [data-figure="${name}"][data-side="${side}"]`);
+}
+
+/** The line under a stick's circle in the Sticks card: its X and Y, shown while it is moved. */
+function stickAt(page: Page, side: 'left' | 'right') {
+  const line = page.locator(`#stage [data-tile="sticks"] [data-reading="${side}"]`);
+  return {
+    line,
+    values: line.locator('[data-values]'),
+    x: line.locator('[data-x]'),
+    y: line.locator('[data-y]')
+  };
+}
+
+/** A stick's drift in the Sticks card, without the High after it. */
+function drift(page: Page, side: 'left' | 'right') {
+  return figure(page, side, 'drift').locator('[data-drift]');
 }
 
 /** An axis's value as the readout shows it: a percentage, then the raw value in brackets. */
@@ -493,11 +510,7 @@ test('a press read through the Gamepad API shows as pressed', async ({ page }) =
 test('a trigger pulled through the Gamepad API shows as pressed', async ({ page }) => {
   await fakeGamepads(page);
   await connectGamepad(page);
-  // A Sony pad, by its vendor id, so its trigger is L2; where it sits in the report shows only
-  // with the debugging details.
-  const lt = page.locator('ul.buttons li[data-control="left_trigger"]');
-  await expect(lt.locator('.name')).toHaveText('L2');
-  await expect(lt.locator('.raw')).toHaveCount(0);
+  const lt = page.locator('#stage ul.buttons li[data-control="left_trigger"]');
   await expectPressed(page, 'left_trigger', false);
 
   // Between the release and press points, from rest: not yet pressed.
@@ -506,6 +519,10 @@ test('a trigger pulled through the Gamepad API shows as pressed', async ({ page 
   await expectPressed(page, 'left_trigger', false);
   await page.evaluate(() => (window as unknown as Fakes).fakePad.pull(6, 0.5));
   await expectPressed(page, 'left_trigger', true);
+  // A Sony pad, by its vendor id, so its trigger is L2 on its card; where it sits in the report
+  // shows only in the Raw tab.
+  await expect(lt.locator('.name')).toHaveText('L2');
+  await expect(lt.locator('.raw')).toHaveCount(0);
   // Back between them: still pressed, until it falls below the release point.
   await page.evaluate(() => (window as unknown as Fakes).fakePad.pull(6, 0.12));
   await afterPoll(page);
@@ -583,13 +600,13 @@ test('a press read through the engine shows as pressed', async ({ page }) => {
 test('a trigger pulled through the engine shows as pressed', async ({ page }) => {
   await fakeEngine(page);
   await waitForEngine(page);
-  const lt = page.locator('ul.buttons li[data-control="left_trigger"]');
-  await expect(lt.locator('.name')).toHaveText('LT');
-  await expect(lt.locator('.raw')).toHaveCount(0);
+  const lt = page.locator('#stage ul.buttons li[data-control="left_trigger"]');
   await expectPressed(page, 'left_trigger', false);
 
   await page.evaluate(() => (window as unknown as Fakes).fakeEngine.pullLeft(200));
   await expectPressed(page, 'left_trigger', true);
+  await expect(lt.locator('.name')).toHaveText('LT');
+  await expect(lt.locator('.raw')).toHaveCount(0);
   await page.evaluate(() => (window as unknown as Fakes).fakeEngine.pullLeft(0));
   await expectPressed(page, 'left_trigger', false);
 });
@@ -597,20 +614,28 @@ test('a trigger pulled through the engine shows as pressed', async ({ page }) =>
 test('an XInput pad read through the engine shows its rate as state changes', async ({ page }) => {
   await fakeEngine(page);
   await waitForEngine(page);
-  // The Polling rate tile says what XInput counts: state changes, not reports.
+  // The Polling rate card asks for a stick to be rotated, since XInput counts only state changes,
+  // and a moving stick changes in every report.
   const tile = page.locator('[data-tile="rate"]');
   await expect(tile).toContainText('Counting…');
+  // What it is says so too, under the connection, and that the engine reads it.
   await openTab(page, 'Controller');
   const card = page.locator('article.controller');
-  await expect(card.locator('[data-rate]')).toHaveText('State changes: counting…');
+  const rate = card.locator('[data-rate]');
+  await expect(
+    card.locator('dt', { has: page.getByText('State changes', { exact: true }) })
+  ).toBeVisible();
+  await expect(rate).toHaveText('Counting…');
   await page.evaluate(() => (window as unknown as Fakes).fakeEngine.rate(212, 'state_changes'));
-  await expect(card.locator('[data-rate]')).toHaveText('State changes: 212 a second');
+  await expect(rate).toHaveText('212 a second');
   await expect(tile).toContainText('212 Hz');
   await expect(tile).toContainText('Highest 212 Hz');
-  await expect(tile).toContainText('State changes, not reports');
-  // XInput passes on no raw reports, and the engine's pads are not WebHID's to stop.
+  await expect(tile).toContainText('Rotate a stick to measure');
+  await expect(card.locator('[data-source="engine"]')).toHaveText('the PadBench engine');
+  // The engine's pads are not WebHID's to stop, and XInput passes on no raw reports.
+  await expect(card.getByRole('button', { name: 'Forget' })).toHaveCount(0);
+  await openTab(page, 'Raw');
   await expect(card.getByText('Raw reports')).toHaveCount(0);
-  await expect(card.getByRole('button', { name: 'Forget in WebHID' })).toHaveCount(0);
 });
 
 test("a DualSense read by the engine's HID reader shows its bus, rate and raw reports", async ({
@@ -626,12 +651,16 @@ test("a DualSense read by the engine's HID reader shows its bus, rate and raw re
     .locator('article.controller')
     .filter({ has: page.getByRole('heading', { name: 'DualSense Wireless Controller' }) });
   await expect(card).toContainText('USB');
-  await expect(card.locator('[data-rate]')).toHaveText('Report rate: counting…');
+  await expect(
+    card.locator('dt', { has: page.getByText('Report rate', { exact: true }) })
+  ).toBeVisible();
+  await expect(card.locator('[data-rate]')).toHaveText('Counting…');
   await page.evaluate(() => (window as unknown as Fakes).fakeEngine.rate(250, 'reports'));
-  await expect(card.locator('[data-rate]')).toHaveText('Report rate: 250 Hz');
+  await expect(card.locator('[data-rate]')).toHaveText('250 Hz');
   await expect(page.locator('[data-tile="rate"]')).toContainText('250 Hz');
 
-  // The raw report view, fed by the reports the engine passes on.
+  // The raw report view, in its Raw tab, fed by the reports the engine passes on.
+  await openTab(page, 'Raw');
   await card.getByText('Raw reports').click();
   await page.evaluate(() =>
     (window as unknown as Fakes).fakeEngine.report(1, 'ab' + '00'.repeat(62))
@@ -639,16 +668,15 @@ test("a DualSense read by the engine's HID reader shows its bus, rate and raw re
   const table = card.locator('.raw-reports table');
   await expect(table.locator('caption')).toHaveText('Report 0x01: 63 bytes');
   await expect(table.locator('td').first()).toHaveText('ab');
-  await expect(card.getByRole('button', { name: 'Forget in WebHID' })).toHaveCount(0);
+  await openTab(page, 'Controller');
+  await expect(card.locator('[data-source="engine"]')).toHaveText('the PadBench engine');
+  await expect(card.getByRole('button', { name: 'Forget' })).toHaveCount(0);
 });
 
-test("the debugging details count an engine pad's samples and turn its thinning off", async ({
-  page
-}) => {
-  await page.addInitScript(() => localStorage.setItem('padbench.details', '1'));
+test("the Raw tab counts an engine pad's samples and turns its thinning off", async ({ page }) => {
   await fakeEngine(page);
   await waitForEngine(page);
-  await openTab(page, 'Debug');
+  await openTab(page, 'Raw');
   const card = page.locator('article.controller');
   const samples = card.locator('[data-samples]');
   const full = card.getByRole('checkbox', { name: 'Send every sample (no thinning)' });
@@ -677,10 +705,9 @@ test("the debugging details count an engine pad's samples and turn its thinning 
 });
 
 test('a pad read through the Gamepad API has no thinning to turn off', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('padbench.details', '1'));
   await fakeGamepads(page);
   await connectGamepad(page);
-  await openTab(page, 'Debug');
+  await openTab(page, 'Raw');
   await expect(page.getByText('What the source reported')).toBeVisible();
   await expect(page.getByRole('checkbox')).toHaveCount(0);
   await expect(page.getByText('Samples received')).toHaveCount(0);
@@ -690,13 +717,10 @@ test('a pad read through the Gamepad API has no thinning to turn off', async ({ 
   }
 });
 
-test("the debugging details show an engine DualSense's touchpad, motion and battery", async ({
-  page
-}) => {
-  await page.addInitScript(() => localStorage.setItem('padbench.details', '1'));
+test("the Raw tab shows an engine DualSense's touchpad, motion and battery", async ({ page }) => {
   await fakeEngine(page, hidDevice());
   await page.goto('/');
-  await openTab(page, 'Debug');
+  await openTab(page, 'Raw');
   const card = page.locator('article.controller');
   // The state the sample gives, from the USB capture's pad at rest: no finger down, lying still
   // near 1 g, and the battery full, at 10 of 10 whatever its level bits say.
@@ -727,17 +751,16 @@ test('an Xbox pad lists the same controls in the same order from both sources', 
   page,
   context
 }) => {
-  const labels = (on: Page) => on.locator('ul.buttons li[data-control] .name');
-
+  // Before any press, the Buttons card lists every one as not pressed yet, in the screen's order.
   await fakeGamepads(page, XBOX_360);
   await connectGamepad(page);
-  await expect(labels(page)).toHaveText(XBOX_LABELS);
+  await expect(notYet(page)).toHaveText(XBOX_LABELS);
 
   // The app's page beside it, with the engine's declaration of the same pad.
   const app = await context.newPage();
   await fakeEngine(app);
   await waitForEngine(app);
-  await expect(labels(app)).toHaveText(XBOX_LABELS);
+  await expect(notYet(app)).toHaveText(XBOX_LABELS);
 });
 
 test('a Sony pad is labelled as a PlayStation pad, in its list, its readout and its drawing', async ({
@@ -745,12 +768,13 @@ test('a Sony pad is labelled as a PlayStation pad, in its list, its readout and 
 }) => {
   await fakeGamepads(page);
   await connectGamepad(page);
-  const labels = page.locator('ul.buttons li[data-control] .name');
-  await expect(labels.first()).toHaveText('✕');
-  await expect(page.locator('ul.buttons li[data-control="left_shoulder"] .name')).toHaveText('L1');
-  await openTab(page, 'Sticks');
+  await expect(notYet(page).first()).toHaveText('✕');
+  await expect(notYet(page).nth(4)).toHaveText('L1');
+  // Its trigger meters are named so for screen readers, and its readout in the Raw tab, where
+  // where it sits in the report shows in the live view alone.
+  await expect(page.getByRole('meter', { name: 'R2' })).toBeAttached();
+  await openTab(page, 'Raw');
   await expect(page.locator('[data-axis="right_trigger"] .label')).toHaveText('R2');
-  // Where it sits in the report is for the debugging details alone.
   await expect(page.locator('[data-axis="right_trigger"] .raw')).toHaveCount(0);
   // PlayStation's pad has a touchpad; Xbox's does not.
   await expect(page.locator('.pad-drawing [data-control="touchpad"]')).toHaveCount(1);
@@ -759,62 +783,47 @@ test('a Sony pad is labelled as a PlayStation pad, in its list, its readout and 
 test('a stick moved through the Gamepad API shows how far, with its raw values, and up is up', async ({
   page
 }) => {
-  // Where each axis sits in the report shows with the debugging details.
-  await page.addInitScript(() => localStorage.setItem('padbench.details', '1'));
   await fakeGamepads(page);
   await connectGamepad(page);
-  await openTab(page, 'Sticks');
+  // Where each axis sits in the report shows in the Raw tab, beside its name.
+  await openTab(page, 'Raw');
+  const leftx = page.locator('[data-raw-axes] [data-control="leftx"]');
+  await expect(leftx.locator('.name')).toHaveText('Left stick X');
+  await expect(leftx.locator('[data-raw]')).toHaveText('A0');
+  await expect(page.locator('[data-raw-axes] [data-control="lefty"] [data-raw]')).toHaveText('A1');
+  const south = page.locator('[data-raw-buttons] [data-control="south"]');
+  await expect(south.locator('[data-raw]')).toHaveText('B0');
+  // A trigger sits in its button's value, from 0 to 1.
+  await expect(page.locator('[data-raw-axes] [data-control="left_trigger"] [data-raw]')).toHaveText(
+    'B6'
+  );
+  // Each axis as read, in the same tab.
   const left = page.locator('.readout [data-stick="left"]');
   await expect(left.locator('figcaption')).toHaveText('Left stick');
-  await expect(left.locator('[data-axis="leftx"] .raw')).toHaveText('A0');
-  await expect(left.locator('[data-axis="lefty"] .raw')).toHaveText('A1');
+  await expect(left.locator('.raw')).toHaveCount(0);
   await expect(axisValue(page, 'leftx')).toHaveText('0% (0)');
   await expect(axisValue(page, 'lefty')).toHaveText('0% (0)');
-  expect(await dotOffset(page, 'left')).toEqual({ x: 0, y: 0 });
 
-  // The Gamepad API's up is negative: the dot goes up, and the percentage counts up as positive,
-  // as it does for the same pad read through the engine.
+  // The Gamepad API's up is negative: the percentage counts up as positive, as it does for the
+  // same pad read through the engine, and so does Y under the stick's circle in the Sticks card.
+  const leftAt = stickAt(page, 'left');
+  await expect(leftAt.values).toBeHidden();
   await page.evaluate(() => (window as unknown as Fakes).fakePad.tilt(1, -1));
   await expect(axisValue(page, 'lefty')).toHaveText('100% (-1)');
-  await expect.poll(async () => (await dotOffset(page, 'left')).y).toBeLessThan(-20);
-  expect((await dotOffset(page, 'left')).x).toBe(0);
+  await expect(leftAt.values).toBeVisible();
+  await expect(leftAt.x).toHaveText('0.00');
+  await expect(leftAt.y).toHaveText('+1.00');
 
   // Right, by the float the API gives, shown raw to four places.
   await page.evaluate(() => (window as unknown as Fakes).fakePad.tilt(0, 0.123456789));
   await expect(axisValue(page, 'leftx')).toHaveText('12.3% (0.1235)');
-  await expect.poll(async () => (await dotOffset(page, 'left')).x).toBeGreaterThan(0);
-
-  // At full travel on one axis the dot sits on the circle that marks full travel in any
-  // direction, which is round, and a diagonal carries it past the circle, into the corner.
-  const circle = await left.locator('.full').evaluate((element) => {
-    const { width, height } = element.getBoundingClientRect();
-    return { width, height };
-  });
-  expect(circle.width).toBeCloseTo(circle.height, 1);
-  // Whole pixels, as dotOffset measures.
-  const radius = Math.round(circle.width / 2);
-  const tilt = (x: number, y: number) =>
-    page.evaluate(
-      ([x, y]) => {
-        (window as unknown as Fakes).fakePad.tilt(0, x);
-        (window as unknown as Fakes).fakePad.tilt(1, y);
-      },
-      [x, y]
-    );
-  await tilt(1, 0);
-  await expect.poll(() => dotOffset(page, 'left')).toEqual({ x: radius, y: 0 });
-  await tilt(0, 1);
-  await expect.poll(() => dotOffset(page, 'left')).toEqual({ x: 0, y: radius });
-  await tilt(1, 1);
-  await expect.poll(() => dotOffset(page, 'left')).toEqual({ x: radius, y: radius });
-  await tilt(0.123456789, -1);
+  await expect(leftAt.x).toHaveText('+0.12');
 
   // The other stick has not moved.
-  expect(await dotOffset(page, 'right')).toEqual({ x: 0, y: 0 });
   await expect(axisValue(page, 'rightx')).toHaveText('0% (0)');
+  await expect(stickAt(page, 'right').values).toBeHidden();
 
   // A trigger's raw value is its button's, from 0 to 1.
-  await expect(page.locator('[data-axis="left_trigger"] .raw')).toHaveText('B6');
   await page.evaluate(() => (window as unknown as Fakes).fakePad.pull(6, 0.5));
   await expect(axisValue(page, 'left_trigger')).toHaveText('50% (0.5)');
 
@@ -822,50 +831,61 @@ test('a stick moved through the Gamepad API shows how far, with its raw values, 
   await expect(page.locator('.readout [aria-live]')).toHaveCount(0);
 });
 
-test('the Sticks tab marks the lowest and highest each axis reached', async ({ page }) => {
+test('the Raw tab says the lowest and highest each axis reached, as the trigger meters do', async ({
+  page
+}) => {
   await fakeGamepads(page);
   await connectGamepad(page);
-  await openTab(page, 'Sticks');
-  const gate = page.locator('.readout [data-stick="left"] .gate');
-  // Nothing is marked before the axis has moved.
-  await expect(gate.locator('.tick')).toHaveCount(4);
-  for (const tick of await gate.locator('.tick').all()) await expect(tick).toBeHidden();
+  await openTab(page, 'Raw');
+  const range = page.locator('[data-axis="leftx"] .range');
+  // Nothing before the axis has moved.
+  await expect(range).toBeHidden();
 
-  // Left to half its travel, then right to three quarters: the ticks sit where the dot went.
+  // Left to half its travel, then right to three quarters.
   await page.evaluate(() => (window as unknown as Fakes).fakePad.tilt(0, -0.5));
   await afterPoll(page);
   await page.evaluate(() => (window as unknown as Fakes).fakePad.tilt(0, 0.75));
-  await expect(gate.locator('.tick.x[data-low]')).toHaveCSS('--at', '-0.5');
-  await expect(gate.locator('.tick.x[data-high]')).toHaveCSS('--at', '0.75');
-  await expect(gate.locator('.tick.x[data-high]')).toBeVisible();
-  await expect(gate.locator('.tick.y[data-low]')).toHaveCSS('--at', '0');
-  await expect(page.locator('[data-axis="leftx"] .range')).toHaveText('Lowest -50%, highest 75%');
+  await expect(range).toHaveText('Lowest -50%, highest 75%');
 
-  // A trigger's lowest and highest, in words for screen readers, whom the stage's meters leave
-  // out; it has no bar here, since its meter stands beside it on the stage.
-  const trigger = page.locator('[data-axis="left_trigger"]');
+  // A trigger's lowest and highest, here and in words on its meter beside it on the stage, for
+  // screen readers, which the drawing says nothing to.
   await page.evaluate(() => (window as unknown as Fakes).fakePad.pull(6, 0.6));
   await afterPoll(page);
   await page.evaluate(() => (window as unknown as Fakes).fakePad.pull(6, 0));
-  await expect(trigger.locator('.range')).toHaveText('Lowest 0%, highest 60%');
-  await expect(trigger.locator('.bar, .tick')).toHaveCount(0);
+  await expect(page.locator('[data-axis="left_trigger"] .range')).toHaveText(
+    'Lowest 0%, highest 60%'
+  );
+  const meter = page.getByRole('meter', { name: 'L2' });
+  await expect(meter).toHaveAttribute('aria-valuetext', '0%, lowest 0%, highest 60%');
+  await expect(meter).toHaveAttribute('aria-valuenow', '0');
+
+  // Reset, in the Sticks card, forgets them, to be measured again.
+  await page
+    .locator('#stage [data-tile="sticks"]')
+    .getByRole('button', { name: 'Reset', exact: true })
+    .click();
+  await expect(range).toBeHidden();
+  await expect(meter).toHaveAttribute('aria-valuetext', '0%');
 });
 
 test('an axis row from the engine shows how far, with its raw integers, and up is up', async ({
   page
 }) => {
-  await page.addInitScript(() => localStorage.setItem('padbench.details', '1'));
   await fakeEngine(page);
   await waitForEngine(page);
-  await openTab(page, 'Sticks');
-  const left = page.locator('.readout [data-stick="left"]');
-  await expect(left.locator('[data-axis="leftx"] .raw')).toHaveText('sThumbLX');
-  await expect(left.locator('[data-axis="lefty"] .raw')).toHaveText('sThumbLY');
+  // Where each axis sits in XInput's state, in the Raw tab, beside its name.
+  await openTab(page, 'Raw');
+  const raw = (id: string) => page.locator(`[data-raw-axes] [data-control="${id}"] [data-raw]`);
+  await expect(raw('leftx')).toHaveText('sThumbLX');
+  await expect(raw('lefty')).toHaveText('sThumbLY');
+  await expect(page.locator('[data-raw-axes] [data-control="left_trigger"] .name')).toHaveText(
+    'LT'
+  );
+  await expect(raw('left_trigger')).toHaveText('bLeftTrigger');
   await expect(page.locator('[data-axis="left_trigger"] .label')).toHaveText('LT');
-  await expect(page.locator('[data-axis="left_trigger"] .raw')).toHaveText('bLeftTrigger');
 
-  // XInput's up is positive, which the engine declares inverted: the dot still goes up, and the
-  // percentage reads as it does for the same pad in the browser.
+  // XInput's up is positive, which the engine declares inverted: the percentage reads as it does
+  // for the same pad in the browser, up as positive, and so does Y in the Sticks card.
   await page.evaluate(() =>
     (window as unknown as Fakes).fakeEngine.move([-12000, 32767, 0, 0, 128, 0])
   );
@@ -873,42 +893,40 @@ test('an axis row from the engine shows how far, with its raw integers, and up i
   await expect(axisValue(page, 'lefty')).toHaveText('100% (32767)');
   await expect(axisValue(page, 'left_trigger')).toHaveText('50.2% (128)');
   await expect(axisValue(page, 'right_trigger')).toHaveText('0% (0)');
-  const offset = await dotOffset(page, 'left');
-  expect(offset.y).toBeLessThan(-20);
-  expect(offset.x).toBeLessThan(0);
-  expect(await dotOffset(page, 'right')).toEqual({ x: 0, y: 0 });
+  await expect(stickAt(page, 'left').x).toHaveText('-0.37');
+  await expect(stickAt(page, 'left').y).toHaveText('+1.00');
+  await expect(stickAt(page, 'right').values).toBeHidden();
 });
 
 test('a stick pushed all the way does not make the page scroll sideways', async ({ page }) => {
-  // A narrow window with large text, as on a phone, puts the right stick's square by the edge.
+  // A narrow window with large text, as on a phone, puts the Sticks card's values by the edge.
   await page.setViewportSize({ width: 320, height: 800 });
   await fakeGamepads(page);
   await connectGamepad(page);
-  // On a phone the readout is in the Sticks tab, along the bottom.
-  await page
-    .getByRole('navigation', { name: 'Sections' })
-    .getByRole('button', { name: 'Sticks' })
-    .click();
   await page.evaluate(() => (document.documentElement.style.fontSize = '20px'));
   const overflow = () =>
     page.evaluate(() => {
       const root = document.documentElement;
       return root.scrollWidth - root.clientWidth;
     });
-  await expect(axisValue(page, 'rightx')).toHaveText('0% (0)');
+  const rightAt = stickAt(page, 'right');
+  await expect(figure(page, 'right', 'edge')).toHaveText('Rotate slowly');
+  await expect(rightAt.values).toBeHidden();
   const atRest = await overflow();
 
-  await page.evaluate(() => (window as unknown as Fakes).fakePad.tilt(0, 1));
-  await page.evaluate(() => (window as unknown as Fakes).fakePad.tilt(2, 1));
-  await expect(axisValue(page, 'rightx')).toHaveText('100% (1)');
-  await expect.poll(async () => (await dotOffset(page, 'right')).x).toBeGreaterThan(20);
+  await page.evaluate(() => (window as unknown as Fakes).fakePad.tilt(0, -1));
+  await page.evaluate(() => (window as unknown as Fakes).fakePad.tilt(2, -1));
+  await page.evaluate(() => (window as unknown as Fakes).fakePad.tilt(3, -1));
+  await expect(rightAt.x).toHaveText('-1.00');
+  await expect(rightAt.y).toHaveText('+1.00');
+  await expect(rightAt.values).toBeVisible();
   expect(await overflow()).toBe(atRest);
 });
 
 test('a pad the browser cannot map names its axes for what they are', async ({ page }) => {
   await fakeGamepads(page, 'Generic USB Joystick', { mapping: '', axes: 3 });
   await connectGamepad(page);
-  await openTab(page, 'Sticks');
+  await openTab(page, 'Raw');
 
   const group = page.getByRole('group', { name: 'Axes of Generic USB Joystick' });
   await expect(group).toBeVisible();
@@ -923,8 +941,10 @@ test('A B X Y Y B A on the pad shows the debugging details, and again hides them
 }) => {
   await fakeGamepads(page);
   await connectGamepad(page);
-  // The details are the Debug tab, there only once the sequence shows it.
-  const debug = page.getByRole('tab', { name: 'Debug' });
+  // The Raw tab is there for every pad; the debugging details are the status bar's chip, with
+  // Open recording, there only once the sequence shows it.
+  await expect(page.getByRole('tab', { name: 'Raw' })).toBeVisible();
+  const debug = status(page).getByText('Debugging details on');
   await expect(debug).toHaveCount(0);
 
   // Standard buttons 0 to 3 are A, B, X and Y; each press and release waits for the page to see it.
@@ -940,11 +960,7 @@ test('A B X Y Y B A on the pad shows the debugging details, and again hides them
   await sequence();
   await expect(debug).toBeVisible();
   await expect(page.getByText('Debugging details shown.')).toBeAttached();
-  await debug.click();
-  await expect(page.getByText('What the source reported')).toBeVisible();
-  await expect(page.getByText('"standard"')).toBeVisible();
-  // The status bar says so, with a button that hides them.
-  await expect(status(page)).toContainText('Debugging details on');
+  await expect(status(page).getByRole('button', { name: 'Open recording' })).toBeVisible();
 
   // Remembered in this browser: a reload keeps them shown.
   await page.reload();
@@ -1114,20 +1130,22 @@ test('a finger on a DualSense read by the engine moves on the drawn touchpad, tr
   await expect(finger).toHaveAttribute('visibility', 'hidden');
 });
 
-test('the stage traces a stick round its edge, and meters a trigger beside it', async ({
+test('the Sticks card traces a stick round its edge, and the stage meters a trigger beside it', async ({
   page
 }) => {
   await fakeEngine(page);
   await waitForEngine(page);
-  const circle = page.locator('[data-stick-circle="left"]');
-  await expect(circle.locator('[data-edge]')).toHaveText('Rotate slowly along the edge');
+  await expect(page.locator('#stage [data-stick-circle="left"]')).toBeVisible();
+  await expect(figure(page, 'left', 'edge')).toHaveText('Rotate slowly');
+  await expect(figure(page, 'left', 'error')).toHaveText('—');
   // A stick that has only read centre may not be reading at all, so it has no drift yet.
-  await expect(circle.locator('[data-drift]')).toHaveText('—');
+  await expect(drift(page, 'left')).toHaveText('—');
   await page.evaluate(() => (window as unknown as Fakes).fakeEngine.circle());
-  // Round a round gate at full travel: reached 100% all the way.
-  await expect(circle.locator('[data-edge]')).toHaveText('100%–100%');
+  // Round a round gate at full travel: reached 100% all the way, 0% off it on average.
+  await expect(figure(page, 'left', 'edge')).toHaveText('100%–100%');
+  await expect(figure(page, 'left', 'error')).toHaveText('0%');
   await page.evaluate(() => (window as unknown as Fakes).fakeEngine.still(3, 1000));
-  await expect(circle.locator('[data-drift]')).toHaveText('0%');
+  await expect(drift(page, 'left')).toHaveText('0%');
 
   // The trigger's pull now, and the highest it reached.
   const meter = page.locator('[data-meter="left_trigger"]');
@@ -1144,50 +1162,64 @@ test("a stick's drift is measured once it is let go, as a number of its own", as
   await waitForEngine(page);
   const move = (values: number[]) =>
     page.evaluate((values) => (window as unknown as Fakes).fakeEngine.move(values), values);
+  // Held where it is for a second, in rows sent at once, so a release there counts now.
+  const hold = (values: number[]) =>
+    page.evaluate(
+      (values) => (window as unknown as Fakes).fakeEngine.still(101, 10_000, values),
+      values
+    );
   // Pushed all the way, then let go to rest a little off centre.
   await move([32767, 0, 0, 0, 0, 0]);
   await move([1300, -900, 0, 0, 0, 0]);
-  await expect(page.locator('[data-stick-circle="left"] [data-drift]')).toHaveText('4.8%');
+  await expect(drift(page, 'left')).toHaveText('4.8%');
 
   // Pushed out through every point on the way, as a thumb pushes: the way out is not rest.
   for (const x of [2000, 4000, 6000, 8000, 12000, 20000, 32767]) await move([x, -900, 0, 0, 0, 0]);
-  // Let go nearer centre, it keeps the furthest, in the Sticks tab too, where Rest is the latest.
+  // Let go nearer centre, it keeps the furthest.
   await move([300, 0, 0, 0, 0, 0]);
-  await openTab(page, 'Sticks');
-  const drift = page.locator('[data-stick-numbers="left"] [data-drift]');
-  await expect(page.locator('[data-stick-numbers="left"] [data-rest]')).toHaveText('0.9% ±0%');
-  await expect(drift).toHaveText('4.8%');
-  await expect(page.locator('[data-stick-numbers="right"] [data-drift]')).toHaveText('—');
+  await hold([300, 0, 0, 0, 0, 0]);
+  await expect(drift(page, 'left')).toHaveText('4.8%');
+  await expect(drift(page, 'right')).toHaveText('—');
+  // A third release leaves the furthest out, as one onto a resting thumb may have been, and the
+  // drift is the second furthest: so the release before was measured where it rested, and nothing
+  // on the way out was.
+  await move([0, 32767, 0, 0, 0, 0]);
+  await move([600, 0, 0, 0, 0, 0]);
+  await hold([600, 0, 0, 0, 0, 0]);
+  await expect(drift(page, 'left')).toHaveText('1.8%');
 
-  // Reset traces measures it again, from where the stick rests now.
-  await page.getByRole('button', { name: 'Reset traces' }).click();
-  await expect(drift).toHaveText('0.9%');
+  // Reset measures it again, from where the stick rests now, let go nearer centre once more.
+  await move([0, 32767, 0, 0, 0, 0]);
+  await move([300, 0, 0, 0, 0, 0]);
+  await hold([300, 0, 0, 0, 0, 0]);
+  await page
+    .locator('#stage [data-tile="sticks"]')
+    .getByRole('button', { name: 'Reset', exact: true })
+    .click();
+  await expect(drift(page, 'left')).toHaveText('0.9%');
 });
 
-test('a drift past 10% reads High in the Sticks tab, once two releases agree on it', async ({
+test('a drift past 10% reads High in the Sticks card, once two releases agree on it', async ({
   page
 }) => {
   await fakeEngine(page);
   await waitForEngine(page);
   const move = (values: number[]) =>
     page.evaluate((values) => (window as unknown as Fakes).fakeEngine.move(values), values);
-  await openTab(page, 'Sticks');
-  const drift = page.locator('[data-stick-numbers="left"] [data-drift]');
-  const high = page.locator('[data-stick-numbers="left"] [data-drift-high]');
+  const high = figure(page, 'left', 'drift').locator('[data-drift-high]');
 
   // One release far off centre is a figure, not yet a fault: it may have been a thumb.
   await move([32767, 0, 0, 0, 0, 0]);
   await move([4000, -3000, 0, 0, 0, 0]);
-  await expect(drift).toHaveText('15.3%');
-  await expect(high).toHaveCount(0);
+  await expect(drift(page, 'left')).toHaveText('15.3%');
+  await expect(high).toBeHidden();
 
   // A second that rests near it agrees, and the drift reads High, in words.
   await move([0, 32767, 0, 0, 0, 0]);
   await move([4100, -3000, 0, 0, 0, 0]);
-  await expect(drift).toHaveText('15.5%');
+  await expect(drift(page, 'left')).toHaveText('15.5%');
+  await expect(high).toBeVisible();
   await expect(high).toHaveText('High');
-  // The stick circle on the stage keeps its figure alone.
-  await expect(page.locator('[data-stick-circle="left"] [data-drift]')).toHaveText('15.5%');
 });
 
 test('Vibrate rumbles a pad the engine can, and warns before switching a Bluetooth Sony pad', async ({
@@ -1387,14 +1419,15 @@ test("Xbox's stage plays each grip's motor and each trigger's through the engine
   await fakeEngine(page, waiting);
   await page.goto('/');
   await expect(status(page)).toHaveAttribute('data-engine', 'live');
-  // Xbox's stage has no light panel, and Vibrate opens its motor test in the circles' place: a
-  // card under each side, with the grip's motor and the trigger's, named by the pad's label.
+  // Xbox's stage has no light panel, and Vibrate opens its motor test under the drawing, the
+  // stick circles staying in the Sticks card: a card under each side, with the grip's motor and
+  // the trigger's, named by the pad's label.
   await expect(
     page.locator('#stage .pad-tools').getByRole('button', { name: 'Light' })
   ).toHaveCount(0);
   await vibrate(page).click();
   await expect(vibrate(page)).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('#stage [data-stick-circle]')).toHaveCount(0);
+  await expect(page.locator('#stage [data-stick-circle]')).toHaveCount(2);
   const left = page.locator('[data-motor-card="left"]');
   const right = page.locator('[data-motor-card="right"]');
   const grip = left.locator('[data-motor-part="grip"]');
@@ -1548,54 +1581,59 @@ test('Light and Triggers set a DualSense the engine reads through the engine, an
     .toEqual([{ type: 'trigger', req, id: 1, side: 'both', effect: '0500000000000000000000' }]);
 });
 
-test('a stick within its drift and wander of centre reads as at rest, on the stage, the drawing and the Sticks tab', async ({
+test('a stick within its drift and wander of centre reads as at rest, in the Sticks card, the drawing and the Raw tab', async ({
   page
 }) => {
   await fakeEngine(page);
   await waitForEngine(page);
   const move = (values: number[]) =>
     page.evaluate((values) => (window as unknown as Fakes).fakeEngine.move(values), values);
-  const live = page.locator('[data-stick-circle="left"] [data-live]');
-  await openTab(page, 'Sticks');
+  const leftAt = stickAt(page, 'left');
+  await openTab(page, 'Raw');
 
   // Pushed and let go, it rests a little off centre, and reads as at rest once its drift is known.
   await move([32767, 0, 0, 0, 0, 0]);
   await move([1300, -900, 0, 0, 0, 0]);
-  await expect(page.locator('[data-stick-circle="left"] [data-drift]')).toHaveText('4.8%');
-  await expect(live).toHaveText('At rest');
+  await expect(drift(page, 'left')).toHaveText('4.8%');
+  await expect(leftAt.values).toBeHidden();
+  await expect(leftAt.line).toMatchAriaSnapshot('- text: Left stick At rest');
   await expect(axisValue(page, 'leftx')).toHaveText('At rest');
   await expect(axisValue(page, 'lefty')).toHaveText('At rest');
 
   // Let go again further off centre, past where the drawing's stick would light as moved: its
-  // drift grows to take it in, and the drawing keeps it unlit.
+  // drift grows to take it in, the drawing keeps it unlit, and the Sticks card its values hidden.
   const drawn = page.locator('.live-pad [data-stick="left"]');
   await move([0, 32767, 0, 0, 0, 0]);
   await expect(drawn).toHaveClass(/moved/);
   await move([4000, -3000, 0, 0, 0, 0]);
-  await expect(page.locator('[data-stick-circle="left"] [data-drift]')).toHaveText('15.3%');
+  await expect(drift(page, 'left')).toHaveText('15.3%');
   await expect(axisValue(page, 'leftx')).toHaveText('At rest');
   await expect(drawn).not.toHaveClass(/moved/);
+  await expect(leftAt.values).toBeHidden();
 
   // Pushed past where it reads as at rest, it reads its values again, and lights.
   await move([8000, 0, 0, 0, 0, 0]);
   await expect(axisValue(page, 'leftx')).toHaveText('24.4% (8000)');
   await expect(axisValue(page, 'lefty')).toHaveText('0% (0)');
-  await expect(live).toHaveText('x 24.4% y 0%');
+  await expect(leftAt.values).toBeVisible();
+  await expect(leftAt.x).toHaveText('+0.24');
+  await expect(leftAt.y).toHaveText('0.00');
+  await expect(leftAt.line).toMatchAriaSnapshot('- text: Left stick X +0.24 Y 0.00');
   await expect(drawn).toHaveClass(/moved/);
   // The right stick has only read centre, so it has no drift to rest within.
   await expect(axisValue(page, 'rightx')).toHaveText('0% (0)');
 });
 
-test("the readout's numbers change at most ten times a second, while the dot follows the stick", async ({
+test("the readouts' numbers change at most ten times a second, while the drawing follows the stick", async ({
   page
 }) => {
   await fakeGamepads(page);
   await connectGamepad(page);
-  await openTab(page, 'Sticks');
+  await openTab(page, 'Raw');
   await expect(axisValue(page, 'leftx')).toHaveText('0% (0)');
 
   // The stick moves every frame for a second, as a drifting one does, and the page counts how
-  // often the readout's number, the stick circle's and the dot change.
+  // often the Raw tab's number, the Sticks card's and the drawn stick change.
   const counts = await page.evaluate(async () => {
     const count = (selector: string, options: MutationObserverInit) => {
       const counted = { n: 0 };
@@ -1606,8 +1644,8 @@ test("the readout's numbers change at most ten times a second, while the dot fol
     const text = { characterData: true, childList: true, subtree: true };
     const watched = [
       count('[data-axis="leftx"] .value', text),
-      count('[data-stick-circle="left"] [data-live]', text),
-      count('.readout [data-stick="left"] .across', { attributeFilter: ['style'] })
+      count('#stage [data-reading="left"] [data-x]', text),
+      count('.live-pad [data-stick="left"]', { attributeFilter: ['style'] })
     ];
     const start = performance.now();
     for (let k = 0; performance.now() - start < 1000; k++) {
@@ -1620,11 +1658,11 @@ test("the readout's numbers change at most ten times a second, while the dot fol
       return counted.n;
     });
   });
-  const [value, circle, dot] = counts;
+  const [value, card, drawn] = counts;
   expect(value).toBeGreaterThan(0);
   expect(value).toBeLessThanOrEqual(11);
-  expect(circle).toBeLessThanOrEqual(11);
-  expect(dot).toBeGreaterThan(value);
+  expect(card).toBeLessThanOrEqual(11);
+  expect(drawn).toBeGreaterThan(value);
 });
 
 test('the drawing keeps its size and place while the readouts around it change', async ({
@@ -1639,104 +1677,287 @@ test('the drawing keeps its size and place while the readouts around it change',
   };
   const before = await box();
 
-  // The stick circles' readouts, the tiles' text and the meters all change, and nothing moves.
+  // The Sticks card's figures, the cards' text and the meters all change, and nothing moves.
   await page.evaluate(() => (window as unknown as Fakes).fakeEngine.circle());
-  await expect(page.locator('[data-stick-circle="left"] [data-edge]')).toHaveText('100%–100%');
+  await expect(figure(page, 'left', 'edge')).toHaveText('100%–100%');
   await page.evaluate(() => (window as unknown as Fakes).fakeEngine.bounce());
-  await expect(page.locator('[data-tile="buttons"] [data-chatter]')).toHaveText('Chatter: A');
+  await expect(page.locator('[data-tile="buttons"] li.chattered')).toHaveCount(1);
   await page.evaluate(() => (window as unknown as Fakes).fakeEngine.pullLeft(255));
   await expect(page.locator('[data-meter="left_trigger"] .value')).toHaveText('100%');
   expect(await box()).toEqual(before);
 });
 
-test('the Buttons tile counts the controls seen and names any that chattered, which the grid marks', async ({
+/** The drawing's box and each of a pad's cards', on the stage. */
+async function cardBoxes(page: Page) {
+  const tiles = ['sticks', 'buttons', 'rate', 'motion'] as const;
+  const [frame, ...cards] = await Promise.all([
+    page.locator('.stage .frame').boundingBox(),
+    ...tiles.map((tile) => page.locator(`#stage [data-tile="${tile}"]`).boundingBox())
+  ]);
+  const [sticks, buttons, rate, motion] = cards.map((card) => card!);
+  return { frame: frame!, sticks, buttons, rate, motion };
+}
+
+test('where the stage is too short for the cards at its foot, they stand together beside the drawing, in its middle', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await fakeEngine(page, hidDevice());
+  await page.goto('/');
+  await expect(page.locator('#stage [data-tile="motion"]')).toBeVisible();
+  const { frame, sticks, buttons, rate, motion } = await cardBoxes(page);
+  // In a column at the drawing's end, from its top: Sticks, its circles over its figures, Buttons
+  // and Polling rate, one under another with only the gap between them, whatever the drawing's
+  // height; and Motion right under the drawing, as wide as it with its meters.
+  expect(sticks.x).toBeGreaterThanOrEqual(frame.x + frame.width - 1);
+  expect(Math.abs(sticks.y - frame.y)).toBeLessThanOrEqual(1);
+  for (const [above, below] of [
+    [sticks, buttons],
+    [buttons, rate]
+  ]) {
+    expect(Math.abs(below.x - above.x)).toBeLessThanOrEqual(1);
+    expect(Math.round(below.y - above.y - above.height)).toBe(10);
+  }
+  expect(Math.round(motion.y - frame.y - frame.height)).toBe(10);
+  expect(motion.x).toBeLessThanOrEqual(frame.x + 1);
+  expect(motion.x + motion.width).toBeGreaterThanOrEqual(frame.x + frame.width - 1);
+  const card = page.locator('#stage [data-tile="sticks"]');
+  const figures = (await card.locator('.figures').boundingBox())!;
+  const circles = await Promise.all(
+    (await card.locator('.stick-circle').all()).map((circle) => circle.boundingBox())
+  );
+  expect(circles).toHaveLength(2);
+  for (const circle of circles) {
+    expect(circle!.y + circle!.height).toBeLessThanOrEqual(figures.y + 1);
+  }
+
+  // While the light panel shows, in Motion's place under the drawing, Polling rate and Motion step
+  // aside, and the drawing keeps its size; closing it brings them back.
+  const light = page.locator('#stage .pad-tools').getByRole('button', { name: 'Light' });
+  await light.click();
+  await expect(page.locator('[data-light-panel]')).toBeVisible();
+  await expect(page.locator('#stage [data-tile="rate"]')).toHaveCount(0);
+  await expect(page.locator('#stage [data-tile="motion"]')).toHaveCount(0);
+  expect(await page.locator('.stage .frame').boundingBox()).toEqual(frame);
+  await light.click();
+  await expect(page.locator('#stage [data-tile="motion"]')).toBeVisible();
+
+  // Where the stage is wider than the drawing and the column need, the two stand together in its
+  // middle rather than at its ends.
+  await page.setViewportSize({ width: 1680, height: 950 });
+  await expect
+    .poll(async () => {
+      const boxes = await cardBoxes(page);
+      const stage = (await page.locator('#stage').boundingBox())!;
+      const start = boxes.motion.x - stage.x;
+      const end = stage.x + stage.width - (boxes.rate.x + boxes.rate.width);
+      return Math.round(Math.abs(start - end));
+    })
+    .toBeLessThanOrEqual(2);
+  const wider = await cardBoxes(page);
+  expect(wider.sticks.x - (wider.motion.x + wider.motion.width)).toBeLessThanOrEqual(15);
+});
+
+test('where the stage is tall enough, the cards stand at its foot, in one row where they fit, or else two to a row', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 1910, height: 1314 });
+  await fakeEngine(page, hidDevice());
+  await page.goto('/');
+  await expect(page.locator('#stage [data-tile="motion"]')).toBeVisible();
+  // In one row under the drawing, each card a little under 19rem where the row needs it.
+  const row = await cardBoxes(page);
+  const cards = [row.sticks, row.buttons, row.rate, row.motion];
+  for (const card of cards) {
+    expect(Math.abs(card.y - row.sticks.y)).toBeLessThanOrEqual(1);
+    expect(card.y).toBeGreaterThanOrEqual(row.frame.y + row.frame.height);
+  }
+  expect(Math.round(row.sticks.width)).toBeGreaterThanOrEqual(288);
+
+  // Narrower but as tall, two to a row: Sticks beside Buttons, and Polling rate beside Motion under
+  // them, all under the drawing.
+  await page.setViewportSize({ width: 1300, height: 1300 });
+  await expect
+    .poll(async () => {
+      const { sticks, rate } = await cardBoxes(page);
+      return Math.round(rate.y - sticks.y);
+    })
+    .toBeGreaterThan(0);
+  const pairs = await cardBoxes(page);
+  expect(Math.abs(pairs.buttons.y - pairs.sticks.y)).toBeLessThanOrEqual(1);
+  expect(Math.abs(pairs.motion.y - pairs.rate.y)).toBeLessThanOrEqual(1);
+  expect(pairs.sticks.y).toBeGreaterThanOrEqual(pairs.frame.y + pairs.frame.height);
+
+  // While a panel shows under the drawing, Polling rate and Motion step aside for it, and the
+  // drawing keeps the size it had.
+  await page.locator('#stage .pad-tools').getByRole('button', { name: 'Light' }).click();
+  await expect(page.locator('[data-light-panel]')).toBeVisible();
+  await expect(page.locator('#stage [data-tile="motion"]')).toHaveCount(0);
+  await expect(page.locator('#stage [data-tile="rate"]')).toHaveCount(0);
+  expect(await page.locator('.stage .frame').boundingBox()).toEqual(pairs.frame);
+});
+
+test('on a very wide stage, the cards stand in one row under the drawing, all within 100rem', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 2560, height: 1300 });
+  await fakeEngine(page, hidDevice());
+  await page.goto('/');
+  await expect(page.locator('#stage [data-tile="motion"]')).toBeVisible();
+  const tiles = ['sticks', 'buttons', 'rate', 'motion'].map((tile) =>
+    page.locator(`#stage [data-tile="${tile}"]`).boundingBox()
+  );
+  const [drawing, head, ...cards] = await Promise.all([
+    page.locator('.stage .live-pad').boundingBox(),
+    page.locator('#stage > .head').boundingBox(),
+    ...tiles
+  ]);
+  // Sticks, Buttons, Polling rate and Motion, in that order, side by side and one height, under the
+  // drawing, their row in the middle under it.
+  for (const [before, card] of cards.slice(0, -1).map((card, i) => [card!, cards[i + 1]!])) {
+    expect(Math.abs(card.y - before.y)).toBeLessThanOrEqual(1);
+    expect(Math.abs(card.height - before.height)).toBeLessThanOrEqual(1);
+    expect(card.x).toBeGreaterThanOrEqual(before.x + before.width);
+  }
+  expect(cards[0]!.y).toBeGreaterThanOrEqual(drawing!.y + drawing!.height);
+  const first = cards[0]!;
+  const last = cards.at(-1)!;
+  const middle = (first.x + last.x + last.width) / 2;
+  expect(Math.abs(middle - (drawing!.x + drawing!.width / 2))).toBeLessThanOrEqual(2);
+  // Each 19rem wide, but Motion, which keeps its traces beside its pad.
+  expect(cards.slice(0, 3).map((card) => Math.round(card!.width))).toEqual([304, 304, 304]);
+  expect(Math.round(last.width)).toBe(512);
+  // The heading, the drawing and the cards span 100rem at most, in the stage's middle.
+  expect(Math.round(head!.width)).toBe(1600);
+  expect(Math.abs(head!.x + head!.width / 2 - middle)).toBeLessThanOrEqual(2);
+});
+
+test('the Buttons card has a tile for every control, solid once pressed and ringed where it chattered, and each press is timed by the drawing', async ({
   page
 }) => {
   await fakeEngine(page);
   await waitForEngine(page);
-  const tile = page.locator('[data-tile="buttons"]');
-  const chatter = tile.locator('[data-chatter]');
-  await expect(tile).toContainText(/0 of \d+/);
-  await expect(chatter).toHaveText('No chatter');
+  const card = page.locator('#stage [data-tile="buttons"]');
+  const tiles = card.locator('ul.buttons li');
+  // Nothing pressed yet: every control's tile dashed, in the screen's order, and nothing counted.
+  await expect(tiles.first()).toHaveAttribute('data-control', 'south');
+  await expect(card.locator('ul.buttons li[data-seen="true"]')).toHaveCount(0);
+  await expect(notYet(page).first()).toHaveText('A');
+  await expect(tiles.first().locator('[data-said]')).toHaveText('A, not yet pressed');
+  await expect(card).not.toContainText(/\d+ of \d+/);
+  await expect(card.getByRole('button', { name: 'Reset counts' })).toHaveCount(0);
+  const count = await tiles.count();
+  // The drawing above it, whose size and place no press changes.
+  const frame = page.locator('.stage .frame');
+  const drawn = async () => {
+    const { x, y, width, height } = (await frame.boundingBox())!;
+    return [x, y, width, height].map(Math.round);
+  };
+  const before = await drawn();
 
+  // A bounces: its tile turns solid and is ringed in the bad colour, and says so to screen readers.
   await page.evaluate(() => (window as unknown as Fakes).fakeEngine.bounce());
-  await expect(tile).toContainText(/1 of \d+/);
-  await expect(chatter).toHaveText('Chatter: A');
-  await expect(chatter).toHaveClass(/\bbad\b/);
+  const south = card.locator('ul.buttons li[data-control="south"]');
+  await expect(south).toHaveAttribute('data-seen', 'true');
+  // Its label in the accent too, as its border is.
+  const accentText = await page.evaluate(() => {
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--accent-text)';
+    document.body.append(probe);
+    const colour = getComputedStyle(probe).color;
+    probe.remove();
+    return colour;
+  });
+  await expect(south).toHaveCSS('color', accentText);
+  await expect(card.locator('ul.buttons li.chattered')).toHaveCount(1);
+  await expect(south.locator('[data-said]')).toContainText('A, chattered');
+  await expect(notYet(page).first()).toHaveText('B');
+  // No tile comes or goes, and the drawing keeps its size and place.
+  await expect(tiles).toHaveCount(count);
+  expect(await drawn()).toEqual(before);
 
-  // The tile opens the Controller tab at the buttons, where A is ringed, its bounce in words.
-  await tile.getByRole('button', { name: 'Buttons' }).click();
-  await expect(page.getByRole('tab', { name: 'Controller' })).toHaveAttribute(
-    'aria-selected',
-    'true'
+  // Every bounce, in the Raw tab, lists it.
+  await openTab(page, 'Raw');
+  const every = page.locator('#details [data-bounces]');
+  await every.getByText('Every bounce').click();
+  await expect(every.locator('li')).toHaveCount(1);
+  await expect(every.locator('li')).toContainText('A released for 3 ms');
+
+  // A press and its release: how long it was held shows by A on the drawing, to a tenth of a
+  // millisecond, read every millisecond, newest last, and its tile says it to screen readers.
+  await page.evaluate(() => (window as unknown as Fakes).fakeEngine.press(true));
+  await page.evaluate(() => (window as unknown as Fakes).fakeEngine.press(false));
+  const times = page.locator('#stage [data-press-times="south"] .time');
+  await expect(times.last()).toHaveText(/^\d+(\.\d)?\sms$/);
+  await expect(south.locator('[data-said]')).toHaveText(
+    /^A, chattered, latest press \d+(\.\d)? ms$/
   );
-  const south = page.locator('ul.buttons li[data-control="south"]');
-  await expect(south.locator('[data-presses]')).toHaveText('2');
-  await expect(south.locator('.bounces')).toHaveText('1 bounce');
-  await expect(page.locator('ul.buttons li.chattered')).toHaveCount(1);
-  // Held 40 ms, then 37 ms: the shortest, read every millisecond, to a tenth.
-  await expect(south.locator('[data-shortest]')).toHaveText('37 ms');
-  // One not pressed yet shows a dash, which a screen reader hears as not seen, and no shortest
-  // press; a trigger has none either.
-  const east = page.locator('ul.buttons li[data-control="east"]');
-  await expect(east.locator('[data-presses] [aria-hidden="true"]')).toHaveText('—');
-  await expect(east.locator('[data-presses]')).toContainText('Not seen');
-  await expect(east.locator('[data-shortest]')).toHaveText('');
-  await expect(
-    page.locator('ul.buttons li[data-control="left_trigger"] [data-shortest]')
-  ).toHaveText('');
-
-  // The line under the grid names A, and opens the Timing tab at its list of bounces.
-  const line = page.locator('#details [data-chatter]');
-  await expect(line).toContainText('Chatter on A.');
-  await line.getByRole('button', { name: 'Every bounce, in Timing' }).click();
-  await expect(page.getByRole('tab', { name: 'Timing' })).toHaveAttribute('aria-selected', 'true');
-  await expect(page.locator('#chatter')).toBeInViewport();
-  await expect(page.locator('#chatter li')).toHaveCount(1);
-  await expect(page.locator('#chatter li')).toContainText('A released for 3 ms');
-  await page.locator('#chatter').getByRole('button', { name: 'Reset counts' }).click();
-  await expect(chatter).toHaveText('No chatter');
+  // A trigger pulled says how far in its tile, as its meter does, though not 0% at rest, and has
+  // no press time, since its press is only how fast it is pulled.
+  const trigger = card.locator('ul.buttons li[data-control="left_trigger"]');
+  await expect(trigger.locator('.value')).toBeHidden();
+  await page.evaluate(() => (window as unknown as Fakes).fakeEngine.pullLeft(128));
+  await expect(trigger.locator('.value')).toHaveText('50%');
+  await expect(trigger.locator('.value')).toBeVisible();
+  await page.evaluate(() => (window as unknown as Fakes).fakeEngine.pullLeft(0));
+  await expect(trigger).toHaveAttribute('data-seen', 'true');
+  await expect(trigger.locator('.value')).toBeHidden();
+  await expect(page.locator('#stage [data-press-times="left_trigger"]')).toHaveCount(0);
+  // The press times fade out over a second and a half.
+  await expect(times.last()).toHaveCSS('opacity', '0', { timeout: 5000 });
+  expect(await drawn()).toEqual(before);
 });
 
-test('through the Gamepad API, chatter is not counted, and the Timing tab says where it can be', async ({
-  page,
-  context
+test('a tile in the Buttons card rings its control on the drawing for a moment, from a click or the keys', async ({
+  page
 }) => {
-  // Read once a frame, a bounce falls between readings, so there is no figure, not even 0, and
-  // the Buttons tile leaves WebHID to the tiles beside it.
   await fakeGamepads(page);
   await connectGamepad(page);
-  const tile = page.locator('[data-tile="buttons"]');
-  await expect(tile.locator('[data-chatter]')).toHaveText('Chatter not measurable here');
-  await expect(tile.getByRole('button', { name: 'Use WebHID' })).toHaveCount(0);
-  // The Controller tab's buttons say nothing of chatter. Its note says a press between two of the
-  // page's readings is missed, and the Timing tab says why chatter is not counted.
-  await openTab(page, 'Controller');
-  await expect(page.locator('ul.buttons li[data-control="south"]')).toBeVisible();
-  await expect(page.locator('ul.buttons .bounces')).toHaveCount(0);
-  await expect(page.locator('#details [data-chatter]')).toHaveCount(0);
-  await expect(page.locator('#details .note')).toContainText('one reading per screen refresh');
-  await openTab(page, 'Timing');
-  await expect(page.locator('#chatter')).toContainText("chatter isn't counted here");
-  await expect(page.locator('#chatter').getByRole('button', { name: 'Reset counts' })).toHaveCount(
-    0
-  );
+  const tile = (control: string) =>
+    page.locator(`#stage ul.buttons li[data-control="${control}"] button`);
+  const ringed = page.locator('#stage .frame .asked');
+  await expect(ringed).toHaveCount(0);
+  await tile('north').click();
+  await expect(ringed).toHaveAttribute('data-control', 'north');
+  // The tiles are one stop for Tab, the one last chosen; the arrow keys move between them, and
+  // Enter rings the one moved to.
+  await expect(tile('north')).toHaveAttribute('tabindex', '0');
+  await expect(tile('south')).toHaveAttribute('tabindex', '-1');
+  await page.keyboard.press('ArrowLeft');
+  await expect(tile('west')).toBeFocused();
+  await page.keyboard.press('Home');
+  await expect(tile('south')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(ringed).toHaveAttribute('data-control', 'south');
+  // A moment on, the ring goes.
+  await expect(ringed).toHaveCount(0, { timeout: 4000 });
+});
 
-  // An Xbox pad, which WebHID cannot read, is not measurable here in every browser.
-  const xbox = await context.newPage();
-  await fakeGamepads(xbox, XBOX_360);
-  await connectGamepad(xbox);
-  await expect(xbox.locator('[data-tile="buttons"] [data-chatter]')).toHaveText(
-    'Chatter not measurable here'
+test('through the Gamepad API, chatter is not counted, and the Buttons card says nothing of it', async ({
+  page
+}) => {
+  // Read once a frame, a bounce falls between readings, so no tile is ever ringed for one, and
+  // the card has no line on it.
+  await fakeGamepads(page);
+  await connectGamepad(page);
+  const card = page.locator('#stage [data-tile="buttons"]');
+  await expect(card).not.toContainText('Chatter');
+  await expect(card.getByRole('button', { name: 'Use WebHID' })).toHaveCount(0);
+  await page.evaluate(() => (window as unknown as Fakes).fakePad.press(0, true));
+  await expect(card.locator('ul.buttons li[data-control="south"]')).toHaveAttribute(
+    'data-pressed',
+    'true'
   );
+  await expect(card.locator('ul.buttons li.chattered')).toHaveCount(0);
+  await expect(card.locator('[data-bounces]')).toHaveCount(0);
 });
 
 test('the SOCD check reads a board that cleans a pair to neither, and play that reports both', async ({
   page
 }) => {
-  // A GP2040-CE board in XInput mode looks like an Xbox pad, so the check is reached from a line
-  // of what is known. The test is the board: set to Neutral, it reports neither of a pair held
-  // together.
+  // A GP2040-CE board in XInput mode looks like an Xbox pad, so the check is reached from Tests,
+  // and the Controller tab says nothing of it until something is known. The test is the board:
+  // set to Neutral, it reports neither of a pair held together.
   await fakeEngine(page);
   await waitForEngine(page);
   const ids = (xinputDevice().buttons as { id: string }[]).map((button) => button.id);
@@ -1752,12 +1973,16 @@ test('the SOCD check reads a board that cleans a pair to neither, and play that 
     await set('south', false);
     await expect(step).not.toHaveText(before!);
   };
+  const dialog = page.locator('[data-dialog="socd"]');
+  const open = async () => {
+    await page.getByRole('button', { name: 'Tests', exact: true }).click();
+    await page.getByRole('button', { name: 'Opposite directions (SOCD)' }).click();
+    await expect(dialog).toBeVisible();
+  };
 
   await openTab(page, 'Controller');
-  await expect(page.locator('#socd')).toHaveCount(0);
-  await expect(page.locator('[data-socd-summary]')).toHaveText(
-    'Left + right: Not checked · Up + down: Not checked'
-  );
+  await expect(page.locator('[data-socd-results]')).toHaveCount(0);
+  await expect(page.locator('#stage [data-tile="socd"]')).toHaveCount(0);
   // What the live region holds, each time it changes: a screen reader says a change, never what
   // a region already held when it was added.
   await page.evaluate(() => {
@@ -1769,30 +1994,26 @@ test('the SOCD check reads a board that cleans a pair to neither, and play that 
     }).observe(document.body, { subtree: true, childList: true, characterData: true });
   });
   const held = () => page.evaluate(() => (window as unknown as { held: string[] }).held);
-  await page
-    .getByRole('region', { name: 'Opposite directions (SOCD)' })
-    .getByRole('button', { name: 'Check', exact: true })
-    .click();
+  // The check starts as its dialog opens, and its first step is said: the region comes empty, then
+  // holds it.
+  await open();
   await expect(step).toContainText('Hold left, add right');
-  // The line turns into the check's block. Focus comes to the check, and its first step is said:
-  // the region comes empty, then holds it.
-  await expect(page.getByRole('heading', { name: 'Opposite directions (SOCD)' })).toBeFocused();
   const live = page.locator('#socd [aria-live="polite"]');
   await expect(live).toContainText('Step 1 of 8 Hold left, add right');
   expect((await held()).slice(0, 2)).toEqual(['', expect.stringContaining('Step 1 of 8')]);
 
-  // The check stops when its tab is left, and when the panel is hidden, and the one button keeps
+  // The check stops as its dialog closes, and starts afresh as it opens again; the one button keeps
   // focus as it turns.
-  await openTab(page, 'Timing');
-  await openTab(page, 'Controller');
-  await expect(step).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('[data-socd-results]')).toHaveCount(0);
+  await open();
   const toggle = page.locator('#socd button');
-  await toggle.click();
   await expect(toggle).toHaveText('Stop checking');
-  const panel = page.getByRole('button', { name: 'Details panel' });
-  await panel.click();
-  await panel.click();
+  await toggle.click();
   await expect(step).toHaveCount(0);
+  await expect(toggle).toHaveText('Check again');
+  await expect(toggle).toBeFocused();
   await toggle.click();
   await expect(toggle).toHaveText('Stop checking');
   await expect(toggle).toBeFocused();
@@ -1832,16 +2053,21 @@ test('the SOCD check reads a board that cleans a pair to neither, and play that 
   await set('south', true);
   await set('south', false);
 
-  const results = page.locator('#socd');
-  await expect(results.locator('[data-socd="horizontal"]')).toHaveText('Neutral: neither');
-  await expect(results.locator('[data-socd="vertical"]')).toHaveText('Neutral: neither');
-  await expect(results).toContainText('neither is what a game here receives too');
+  const socd = page.locator('#socd');
+  await expect(socd.locator('[data-socd="horizontal"]')).toHaveText('Neutral: neither');
+  await expect(socd.locator('[data-socd="vertical"]')).toHaveText('Neutral: neither');
+  await expect(socd).toContainText('neither is what a game here receives too');
   await expect(toggle).toHaveText('Check again');
   await expect(toggle).toBeFocused();
   await expect(live).toHaveText(
     'Checked. Left + right: Neutral: neither. Up + down: Neutral: neither.'
   );
 
+  // The Controller tab shows what is known from then on, with Check again.
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  const results = page.locator('[data-socd-results]');
+  await expect(results.locator('[data-socd="horizontal"]')).toHaveText('Neutral: neither');
+  await expect(results.getByRole('button', { name: 'Check again' })).toBeVisible();
   // Switched to Off by a hotkey, a dash reports both: what the board does now.
   await set('dpad_up', false);
   await set('dpad_left', true);
@@ -1850,28 +2076,27 @@ test('the SOCD check reads a board that cleans a pair to neither, and play that 
     'Both reported while you played (1)'
   );
   await expect(results.locator('[data-socd="vertical"]')).toHaveText('Neutral: neither');
-  // The block stays once the check was started, in place of the line it turned from.
-  await openTab(page, 'Timing');
+  // Kept as the tab is left and opened again.
+  await openTab(page, 'Raw');
   await openTab(page, 'Controller');
   await expect(results.locator('[data-socd="horizontal"]')).toHaveText(
     'Both reported while you played (1)'
   );
-  await expect(page.locator('[data-socd-summary]')).toHaveCount(0);
 });
 
-test('the Motion tile tilts with a DualSense read by the engine, and says why it cannot elsewhere', async ({
+test('the Motion card turns its pad with a DualSense read by the engine, and shows only where the sensors are read', async ({
   page,
   context
 }) => {
   await fakeEngine(page, hidDevice());
   await page.goto('/');
-  const tile = page.locator('[data-tile="motion"]');
-  await expect(tile).toContainText('Pitch');
+  const card = page.locator('[data-tile="motion"]');
+  await expect(card).toContainText('Pitch');
   // Laid flat, gravity straight down its y, from where the capture held it: gravity pulls the
   // tilt back true within a second or two of lying still. Its gyroscope drifts a little, and the
   // drift measured settles on what it reads only slowly, from wherever the recent readings stood
   // as the pad began to lie still, which turns on how long the page took to get this far: ten
-  // seconds bring it to the hundredth the Motion tab shows, however long that was.
+  // seconds bring it to the hundredth the Raw tab shows, however long that was.
   await page.evaluate(() =>
     (window as unknown as Fakes).fakeEngine.extras(
       [-1, 0, 0, -1, 0, 0],
@@ -1883,7 +2108,7 @@ test('the Motion tile tilts with a DualSense read by the engine, and says why it
   await page.evaluate(() =>
     (window as unknown as Fakes).fakeEngine.lie([8, -16, 4, 0, 8192, 0, 12_001], 10)
   );
-  await expect(tile).toContainText(/Pitch\s*0\.0°\s*Roll\s*0\.0°/);
+  await expect(card).toContainText(/Pitch\s*0\.0°\s*Roll\s*0\.0°/);
   const inked = (selector: string) =>
     page.evaluate((selector) => {
       const canvas = document.querySelector<HTMLCanvasElement>(selector);
@@ -1893,31 +2118,45 @@ test('the Motion tile tilts with a DualSense read by the engine, and says why it
       for (let i = 3; i < pixels.length; i += 4) if (pixels[i] > 0) count++;
       return count;
     }, selector);
-  // The pad alone, drawn inside the tile at every width, its angles for screen readers only.
-  const angles = tile.locator('.angles');
-  const pad = tile.locator('[data-pad3d]');
+  // The pad, large, drawn inside the card at every width, with the sensors' traces beside it or
+  // under it, never over it, and its angles for screen readers only.
+  const angles = card.locator('.angles');
+  const pad = card.locator('[data-pad3d]');
+  const plots = card.locator('[data-motion-traces]');
   for (const width of [1366, 1280, 1024]) {
     await page.setViewportSize({ width, height: 768 });
-    const [inside, box] = await Promise.all([tile.boundingBox(), pad.boundingBox()]);
+    const [inside, box, traces] = await Promise.all([
+      card.boundingBox(),
+      pad.boundingBox(),
+      plots.boundingBox()
+    ]);
     expect(box!.x + box!.width).toBeLessThanOrEqual(inside!.x + inside!.width);
-    await expect.poll(() => inked('[data-tile="motion"] [data-pad3d]')).toBeGreaterThan(200);
+    expect(traces!.x + traces!.width).toBeLessThanOrEqual(inside!.x + inside!.width);
+    expect(traces!.x >= box!.x + box!.width - 1 || traces!.y >= box!.y + box!.height - 1).toBe(
+      true
+    );
+    await expect.poll(() => inked('[data-tile="motion"] [data-pad3d]')).toBeGreaterThan(2000);
     expect((await angles.boundingBox())!.width).toBeLessThanOrEqual(1);
   }
   await expect(angles).toContainText(/Pitch\s*0\.0°/);
 
-  // A larger 3D pad in the Motion tab, drawn too, and the gyroscope's drift, measured while the
-  // pad lay still: 8, -16 and 4 raw units.
-  await tile.getByRole('button', { name: 'Motion' }).click();
-  await expect.poll(() => inked('#details-tab [data-pad3d]')).toBeGreaterThan(2000);
+  // Its figures are in the Raw tab: the tilt, and the gyroscope's drift, measured while the pad
+  // lay still: 8, -16 and 4 raw units.
+  await openTab(page, 'Raw');
+  await expect(page.locator('[data-motion-tilt]')).toContainText(/Pitch\s*0\.0°/);
   await expect(page.locator('[data-gyro-drift]')).toHaveText(
     'At rest it reads X 0.49, Y -0.98, Z 0.24 °/s: its drift, which the turning pad leaves out.'
   );
 
-  // What the sensors read: the traces draw, and the gyroscope's range grows as the pad turns fast.
-  const traces = page.locator('[data-motion-traces]');
+  // What the sensors read, as traces in the card alone, not in the Raw tab: they draw, and the
+  // gyroscope's range grows as the pad turns fast.
+  await expect(page.locator('#details [data-motion-traces]')).toHaveCount(0);
+  await expect
+    .poll(() => inked('[data-tile="motion"] [data-motion-traces] canvas'))
+    .toBeGreaterThan(50);
+  const traces = page.locator('[data-tile="motion"] [data-motion-traces]');
   await expect(traces.locator('[data-gyro-range]')).toHaveText('±90');
   await expect(traces.locator('[data-accel-range]')).toHaveText('±2');
-  await expect.poll(() => inked('[data-motion-traces] canvas')).toBeGreaterThan(50);
   await page.evaluate(() =>
     (window as unknown as Fakes).fakeEngine.extras(
       [-1, 0, 0, -1, 0, 0],
@@ -1928,27 +2167,21 @@ test('the Motion tile tilts with a DualSense read by the engine, and says why it
   );
   await expect(traces.locator('[data-gyro-range]')).not.toHaveText('±90');
 
-  // Through the Gamepad API, a pad's sensors go unread: where the browser has WebHID, the tiles
-  // offer WebHID instead; elsewhere they say so. An Xbox pad has none.
+  // Through the Gamepad API, a pad's sensors go unread and its reports uncounted, so neither card
+  // shows, and the Raw tab has no motion readout. An Xbox pad has no sensors at all.
   const browser = await context.newPage();
   await fakeGamepads(browser);
   await connectGamepad(browser);
-  if (await browser.evaluate(() => 'hid' in navigator)) {
-    for (const tile of ['motion', 'rate']) {
-      await expect(
-        browser.locator(`[data-tile="${tile}"]`).getByRole('button', { name: 'Use WebHID' })
-      ).toBeVisible();
-    }
-  } else {
-    await expect(browser.locator('[data-tile="motion"]')).toContainText('Not readable here');
-    await expect(browser.locator('[data-tile="rate"]')).toContainText('Not measurable here');
-  }
+  await expect(browser.locator('#stage [data-tile="buttons"]')).toBeVisible();
+  await expect(browser.locator('[data-tile="motion"]')).toHaveCount(0);
+  await expect(browser.locator('[data-tile="rate"]')).toHaveCount(0);
+  await openTab(browser, 'Raw');
+  await expect(browser.locator('[data-motion-tilt]')).toHaveCount(0);
   const xbox = await context.newPage();
   await fakeGamepads(xbox, XBOX_360);
   await connectGamepad(xbox);
-  await expect(xbox.locator('[data-tile="motion"]')).toContainText(
-    'This pad has no motion sensors'
-  );
+  await expect(xbox.locator('#stage [data-tile="buttons"]')).toBeVisible();
+  await expect(xbox.locator('[data-tile="motion"]')).toHaveCount(0);
 });
 
 test("the shoot 'em up test flies the plane with the d-pad or either stick, whichever moved last @games", async ({
@@ -2049,26 +2282,36 @@ test("where the browser gives no 2D canvas, the shoot 'em up test says so, and s
   await expect(dialog.locator('[data-reading="steering"] .value')).toHaveText('D-pad');
 });
 
-test("the Timing tab asks the engine for a pad's full stream, and shows the time between reports", async ({
+test("the Polling rate card asks the engine for a pad's full stream, and shows the time between reports", async ({
   page
 }) => {
   await fakeEngine(page, hidDevice());
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'DualSense Wireless Controller' })).toBeVisible();
   const asked = () => page.evaluate(() => (window as unknown as Fakes).fakeEngine.asked);
-  await openTab(page, 'Timing');
-  // While the tab is open, the engine sends a row for every report.
+  // While the card shows, the engine sends a row for every report.
   await expect.poll(asked).toEqual(['full']);
   await page.evaluate(() => new Promise((resolve) => setTimeout(resolve)));
   await page.evaluate(() => (window as unknown as Fakes).fakeEngine.still(200, 4000));
-  const spread = page.locator('[data-timing-spread]');
+  const card = page.locator('[data-tile="rate"]');
+  const spread = card.locator('[data-timing-spread]');
+  await expect(spread.locator('dt')).toHaveText([
+    'Median interval',
+    'Jitter (p99 − median)',
+    'Longest gap'
+  ]);
   await expect(spread).toContainText(/Median interval\s*4 ms/);
   await expect(spread.locator('[data-jitter]')).toHaveText('0 ms');
   await expect(
-    page.getByRole('img', { name: /histogram of the latest \d+ intervals/ })
+    card.getByRole('img', { name: /histogram of the latest \d+ intervals/ })
   ).toBeVisible();
 
-  // Another tab gives the thinned stream back.
-  await openTab(page, 'Controller');
+  // Thinned again by the Raw tab's box, the card keeps its rate and leaves out what only every
+  // report's time can tell.
+  await openTab(page, 'Raw');
+  await page.getByRole('checkbox', { name: 'Send every sample (no thinning)' }).uncheck();
   await expect.poll(asked).toEqual(['full', 'thinned']);
+  await expect(spread).toHaveCount(0);
+  await page.evaluate(() => (window as unknown as Fakes).fakeEngine.rate(250, 'reports'));
+  await expect(card).toContainText('250 Hz');
 });

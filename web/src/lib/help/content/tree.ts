@@ -16,7 +16,7 @@ export const ARTICLES = {
     pageDescription: m.help_buttons_page_description,
     anchors: {
       seen: m.help_buttons_seen,
-      'shortest-press': m.help_buttons_shortest,
+      'press-times': m.help_buttons_press_times,
       chatter: m.help_buttons_chatter,
       readings: m.help_buttons_readings,
       debounce: m.help_buttons_debounce

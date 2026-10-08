@@ -1,5 +1,5 @@
 <!--
-  A control's label in the details and on the tiles: PlayStation's symbols, the d-pad's arrows,
+  A control's label in the details and on the cards: PlayStation's symbols, the d-pad's arrows,
   the function buttons' icons and the touchpad's outline drawn as shapes, in place of the text,
   rather than left to the system font (see control-glyph.ts); a label with no shape, such as L1 or
   Select, as text. The text stays in the page for screen readers and for copying.

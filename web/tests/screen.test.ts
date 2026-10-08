@@ -79,6 +79,12 @@ async function connect(page: Page, ids: string[]): Promise<void> {
   await expect(page.locator('#stage [data-empty-pad]')).toHaveCount(0);
 }
 
+/** The label the Buttons card gives its first control not pressed yet: the bottom face button's,
+ * before anything is pressed. */
+function firstLabel(page: Page) {
+  return page.locator('#stage ul.buttons li[data-seen="false"] .control-label').first();
+}
+
 function tilt(page: Page, slot: number, axis: number, value: number) {
   return page.evaluate(
     ([slot, axis, value]) => (window as unknown as Fakes).fakePads.tilt(slot, axis, value),
@@ -300,7 +306,7 @@ test('the layout and labels chosen for a pad draw it so, and are kept for it', a
   await connect(page, [EDGE]);
   const drawing = page.locator('.stage .pad-drawing');
   await expect(drawing).toHaveAttribute('data-layout', 'pad');
-  await expect(page.locator('ul.buttons li[data-control="south"] .name')).toHaveText('✕');
+  await expect(firstLabel(page)).toHaveText('✕');
 
   // Layout names the choice in its tooltip, and opens the layouts, with the label sets under
   // them. An arcade stick: the d-pad moves the lever, whose ball reads the direction in numpad
@@ -320,7 +326,7 @@ test('the layout and labels chosen for a pad draw it so, and are kept for it', a
   // Xbox's labels, in the drawing and the list alike.
   await pickLayout(page, 'Arcade stick', 'Xbox');
   await expect(layout(page)).toHaveAttribute('title', 'Arcade stick · Xbox');
-  await expect(page.locator('ul.buttons li[data-control="south"] .name')).toHaveText('A');
+  await expect(firstLabel(page)).toHaveText('A');
 
   // Every layout keeps the label set chosen, the fight pad as the arcade stick.
   await pickLayout(page, 'Fight pad');
@@ -333,7 +339,7 @@ test('the layout and labels chosen for a pad draw it so, and are kept for it', a
   await page.reload();
   await connect(page, [EDGE]);
   await expect(drawing).toHaveAttribute('data-layout', 'arcade');
-  await expect(page.locator('ul.buttons li[data-control="south"] .name')).toHaveText('A');
+  await expect(firstLabel(page)).toHaveText('A');
 });
 
 for (const [name, width, height] of [
@@ -355,30 +361,68 @@ for (const [name, width, height] of [
   });
 }
 
-test('the stick circles flank a wide stage, and sit below the drawing on a tall one', async ({
+test('the stick circles are in the Sticks card, under the drawing, never one at each side', async ({
   page
 }) => {
   await fakeGamepads(page);
-  const boxes = async () => {
-    const drawing = (await page.locator('.stage .live-pad').boundingBox())!;
-    const circle = (await page.locator('.stick-circle').first().boundingBox())!;
-    return { drawing, circle };
-  };
-
-  await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('/');
-  await connect(page, [XBOX]);
-  await expect(page.locator('.stick-circle')).toHaveCount(2);
-  let { drawing, circle } = await boxes();
-  expect(circle.x + circle.width).toBeLessThanOrEqual(drawing.x + 1);
-
-  // Taller than it is wide: the circles move under the drawing, which grows.
-  const wide = drawing.width;
-  await page.setViewportSize({ width: 1024, height: 1300 });
-  await expect(page.locator('#stage')).toHaveClass(/\bbelow\b/);
-  ({ drawing, circle } = await boxes());
-  expect(circle.y).toBeGreaterThanOrEqual(drawing.y + drawing.height - 1);
-  expect(drawing.width).toBeGreaterThan(wide);
+  // A pad with only Sticks and Buttons, as the Gamepad API reads every pad, has them under the
+  // drawing: two to a row where two fit side by side, Sticks beside Buttons and as tall, its circles
+  // over its figures; one under another, at the figures' sides. Beside the drawing is for a pad
+  // with Polling rate or Motion too (controllers.test.ts).
+  for (const [viewport, place] of [
+    [{ width: 1366, height: 768 }, 'paired'],
+    [{ width: 1024, height: 1300 }, 'paired'],
+    [{ width: 900, height: 1000 }, 'under']
+  ] as const) {
+    await page.setViewportSize(viewport);
+    await page.goto('/');
+    await connect(page, [XBOX]);
+    const card = page.locator('#stage [data-tile="sticks"]');
+    const circles = card.locator('.stick-circle');
+    await expect(circles).toHaveCount(2);
+    const [drawing, figures, sticks, buttons] = await Promise.all([
+      page.locator('.stage .live-pad').boundingBox(),
+      card.locator('.figures').boundingBox(),
+      card.boundingBox(),
+      page.locator('#stage [data-tile="buttons"]').boundingBox()
+    ]);
+    const [left, right] = await Promise.all((await circles.all()).map((c) => c.boundingBox()));
+    for (const circle of [left!, right!]) {
+      expect(circle.y).toBeGreaterThanOrEqual(drawing!.y + drawing!.height - 1);
+      if (place !== 'under') expect(circle.y + circle.height).toBeLessThanOrEqual(figures!.y + 1);
+    }
+    if (place === 'paired') {
+      expect(sticks!.x + sticks!.width).toBeLessThanOrEqual(buttons!.x);
+      expect(Math.abs(sticks!.y - buttons!.y)).toBeLessThanOrEqual(1);
+      expect(Math.abs(sticks!.height - buttons!.height)).toBeLessThanOrEqual(1);
+      // At the stage's foot and in its middle, each card 19rem wide rather than stretched to its
+      // ends, and the drawing's room reaching down to them, the gap between the stage's rows
+      // apart, so it is as large as the height they leave.
+      const room = (await page.locator('.stage .drawing').boundingBox())!;
+      expect(sticks!.y - (room.y + room.height)).toBeCloseTo(10, 0);
+      const stage = await page.locator('#stage').evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        const style = getComputedStyle(element);
+        return {
+          middle: box.x + box.width / 2,
+          foot: box.bottom - parseFloat(style.paddingBlockEnd),
+          scrolls: element.scrollHeight > element.clientHeight
+        };
+      });
+      expect(stage.scrolls).toBe(false);
+      expect(Math.abs(sticks!.y + sticks!.height - stage.foot)).toBeLessThanOrEqual(1);
+      expect(sticks!.width).toBeCloseTo(19 * 16, 0);
+      expect(buttons!.width).toBeCloseTo(19 * 16, 0);
+      expect(Math.abs((sticks!.x + buttons!.x + buttons!.width) / 2 - stage.middle)).toBeLessThan(
+        2
+      );
+    } else if (place === 'under') {
+      expect(left!.x + left!.width).toBeLessThanOrEqual(figures!.x + 1);
+      expect(right!.x).toBeGreaterThanOrEqual(figures!.x + figures!.width - 1);
+    }
+    // The left stick's on the left, as on the pad.
+    expect(left!.x).toBeLessThan(right!.x);
+  }
 });
 
 test.describe('at 150% scaling', () => {
@@ -387,12 +431,18 @@ test.describe('at 150% scaling', () => {
   test('a stick circle is drawn round and whole when it needs a new canvas’s own width', async ({
     page
   }) => {
-    // At its largest, 200 pixels, a circle needs 300 device pixels here, the width a new canvas
-    // starts at, beside a height of 150.
+    // A circle 200 pixels across needs 300 device pixels here, the width a new canvas starts at,
+    // beside a height of 150.
     await fakeGamepads(page);
     await page.goto('/');
     await connect(page, [DUALSENSE]);
-    const canvas = page.locator('[data-stick-circle="left"] canvas');
+    // Through the CSSOM, which the page's security policy allows, unlike a tag.
+    await page.evaluate(() => {
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync('#stage [data-tile="sticks"] .circle { inline-size: 200px !important; }');
+      document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+    });
+    const canvas = page.locator('canvas[data-stick-circle="left"]');
     await expect
       .poll(() => canvas.evaluate((c: HTMLCanvasElement) => [c.clientWidth, c.width, c.height]))
       .toEqual([200, 300, 300]);
@@ -422,9 +472,7 @@ test('the drawing and the controls are not selected with the text around them', 
   expect(await selectable(page.locator('.stage [data-meter]').first())).toBe(false);
   expect(await selectable(page.locator('footer.status'))).toBe(false);
   // What is read stays selectable, to be copied.
-  expect(await selectable(page.locator('ul.buttons li[data-control="south"] .name').first())).toBe(
-    true
-  );
+  expect(await selectable(page.locator('#stage ul.buttons'))).toBe(true);
 });
 
 test("from 45em the details panel is docked beside the stage, headed by the pad's name and tools", async ({
@@ -452,17 +500,11 @@ test("from 45em the details panel is docked beside the stage, headed by the pad'
   expect(tools.x).toBeGreaterThan(name.x + name.width);
   expect(Math.abs(tools.x + tools.width - (stage.x + stage.width))).toBeLessThan(24);
   expect(tools.width).toBeLessThan(stage.width * 0.6);
-  // The Buttons tile opens the Controller tab at the pad's buttons, and the name at what it is, at
-  // the tab's top.
+  // The name opens the Controller tab at what the pad is, at the tab's top.
   const controller = page.getByRole('tab', { name: 'Controller' });
   const body = panel.locator('#details-tab');
   const scrolled = () => body.evaluate((element) => element.scrollTop);
-  await page.getByRole('tab', { name: 'Timing' }).click();
-  await page.locator('[data-tile="buttons"] .title').click();
-  await expect(controller).toHaveAttribute('aria-selected', 'true');
-  await expect.poll(scrolled).toBeGreaterThan(0);
-  const buttons = (await panel.getByRole('heading', { name: 'Buttons' }).boundingBox())!;
-  expect(buttons.y - (await body.boundingBox())!.y).toBeCloseTo(12, -1);
+  await page.getByRole('tab', { name: 'Raw' }).click();
   await heading(page).getByRole('button', { name: 'Sony DualSense' }).click();
   await expect(controller).toHaveAttribute('aria-selected', 'true');
   await expect.poll(scrolled).toBe(0);
@@ -474,13 +516,12 @@ test("the details' tabs show their names, or where those have no room, their ico
   page
 }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
-  await page.addInitScript(() => localStorage.setItem('padbench.details', '1'));
   await fakeGamepads(page);
   await page.goto('/');
   await connect(page, [DUALSENSE]);
   const tabs = page.getByRole('tablist', { name: 'Details' }).getByRole('tab');
-  const names = ['Controller', 'Timing', 'Sticks', 'Motion', 'Debug'];
-  // All five, Debug among them, have room for their names, each under its icon.
+  const names = ['Controller', 'Raw'];
+  // Both have room for their names, each under its icon.
   await expect(tabs).toHaveText(names);
   for (const tab of await tabs.all()) await expect(tab.locator('svg')).toHaveCount(1);
 
@@ -488,10 +529,10 @@ test("the details' tabs show their names, or where those have no room, their ico
   // The rule goes in through the CSSOM, which the page's security policy allows, unlike a tag.
   await page.evaluate(() => {
     const sheet = new CSSStyleSheet();
-    sheet.replaceSync('#details .tab, #details [role="tab"] { font-size: 24px }');
+    sheet.replaceSync('#details .tab, #details [role="tab"] { font-size: 72px }');
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
   });
-  await expect(tabs).toHaveText(['', '', '', '', '']);
+  await expect(tabs).toHaveText(names.map(() => ''));
   for (const [i, name] of names.entries()) {
     await expect(tabs.nth(i)).toHaveAccessibleName(name);
     await expect(tabs.nth(i)).toHaveAttribute('title', name);
@@ -499,8 +540,8 @@ test("the details' tabs show their names, or where those have no room, their ico
   const row = (await page.locator('#details .tabs').boundingBox())!;
   const last = (await tabs.last().boundingBox())!;
   expect(last.x + last.width).toBeLessThanOrEqual(row.x + row.width);
-  await page.getByRole('tab', { name: 'Timing' }).click();
-  await expect(page.getByRole('tab', { name: 'Timing' })).toHaveAttribute('aria-selected', 'true');
+  await page.getByRole('tab', { name: 'Raw' }).click();
+  await expect(page.getByRole('tab', { name: 'Raw' })).toHaveAttribute('aria-selected', 'true');
 });
 
 test('a phone shows the drawing or the details, by the tabs along the bottom', async ({ page }) => {
@@ -743,9 +784,10 @@ test('a pad whose ids padbench knows is drawn as they say, with their labels', a
   await connect(page, ['Wireless Controller (STANDARD GAMEPAD Vendor: 0f0d Product: 0084)']);
   await expect(page.locator('.stage .pad-drawing')).toHaveAttribute('data-layout', 'fight-pad');
   await expect(layout(page)).toHaveAttribute('title', 'Fight pad · PlayStation');
-  await expect(page.locator('ul.buttons li[data-control="south"] .name')).toHaveText('✕');
+  await expect(firstLabel(page)).toHaveText('✕');
   // A PS4 pad prints Share where the DualSense prints Create.
-  await expect(page.locator('ul.buttons li[data-control="back"] .name')).toHaveText('Share');
+  await expect(page.locator('#stage ul.buttons')).toContainText('Share');
+  await expect(page.locator('#stage ul.buttons')).not.toContainText('Create');
   await expect(page.locator('[data-notice="layout"]')).toHaveCount(0);
 
   // HORI's pad for the Switch: its family is a Switch pad's, so it is drawn as a pad with
@@ -758,7 +800,7 @@ test('a pad whose ids padbench knows is drawn as they say, with their labels', a
   );
   await tabs(page).nth(1).click();
   await expect(layout(page)).toHaveAttribute('title', 'Pad · Nintendo');
-  await expect(page.locator('ul.buttons li[data-control="south"] .name')).toHaveText('B');
+  await expect(firstLabel(page)).toHaveText('B');
 });
 
 test('a pad is drawn as a guess, and says so, when the models cannot be read', async ({ page }) => {
@@ -781,12 +823,12 @@ test('Vibrate is offered where it can run, and the Controller tab lists what pad
   const vibrate = toolbar.getByRole('button', { name: 'Vibrate' });
   const tab = page.locator('article.controller');
   const feature = (name: string) => tab.locator(`[data-feature="${name}"]`);
-  const useWebHid = tab.locator('[data-features-webhid]');
+  const useWebHid = tab.locator('[data-source]').getByRole('button', { name: 'Use WebHID' });
   await page.getByRole('tab', { name: 'Controller', exact: true }).click();
   // The fakes have no actuator, as a browser without one. On the PlayStation stage, where the
   // browser has WebHID, which could rumble a DualSense and set its lights and triggers, Vibrate is
-  // there to choose it, as Light is, and the tab lists all three through WebHID, with Use WebHID;
-  // where the browser has no WebHID, it lists none of them.
+  // there to choose it, as Light is, and the tab lists all three through WebHID, which Use WebHID,
+  // beside the source, reaches; where the browser has no WebHID, it lists none of them.
   const hid = await page.evaluate(() => 'hid' in navigator);
   await expect(toolbar.getByRole('button', { name: 'Light', exact: true })).toBeVisible();
   if (hid) {
@@ -814,7 +856,6 @@ test('Vibrate is offered where it can run, and the Controller tab lists what pad
   );
   await expect(toolbar.getByRole('button', { name: 'Light' })).toHaveCount(0);
   await expect(tab.locator('[data-feature]')).toHaveCount(0);
-  await expect(useWebHid).toHaveCount(0);
 
   // The Xbox pad gets an actuator that lists the rumble among its effects, as Chrome gives one.
   const actuator = (effects: string[], result: string) =>
@@ -897,7 +938,7 @@ test('on the PlayStation stage, the motor test plays through the browser where i
   // Read now through the Gamepad API, which can rumble it: Vibrate opens the motor test there,
   // with no switch to WebHID.
   await page.getByRole('tab', { name: 'Controller', exact: true }).click();
-  await page.getByRole('tab', { name: 'Timing', exact: true }).click();
+  await page.getByRole('tab', { name: 'Raw', exact: true }).click();
   await vibrate.click();
   await expect(vibrate).toHaveAttribute('aria-pressed', 'true');
   const left = page.locator('[data-motor-card="left"]');
@@ -1117,6 +1158,95 @@ test("the details panel's button hides and shows it at every width", async ({ pa
   await expect(panel).toBeVisible();
 });
 
+test('a pad drawn as a leverless board has the Opposite directions card, whose Check opens the SOCD check', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await fakeGamepads(page);
+  await page.goto('/');
+  await connect(page, [EDGE]);
+  const card = page.locator('#stage [data-tile="socd"]');
+  // Drawn as a pad, it has none: Tests has the check.
+  await expect(page.locator('#stage [data-tile="buttons"]')).toBeVisible();
+  await expect(card).toHaveCount(0);
+  await page.locator('#stage').getByRole('button', { name: 'Tests', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Opposite directions (SOCD)' })).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // Drawn as a leverless board, the card says what is known, under Buttons, since this pad has
+  // sticks too, and its Check opens the check, which starts at once.
+  await pickLayout(page, 'Leverless');
+  await expect(card.locator('[data-socd="horizontal"]')).toHaveText('Not checked');
+  await expect(card.locator('[data-socd="vertical"]')).toHaveText('Not checked');
+  const [buttons, below] = await Promise.all([
+    page.locator('#stage [data-tile="buttons"]').boundingBox(),
+    card.boundingBox()
+  ]);
+  expect(below!.y).toBeGreaterThanOrEqual(buttons!.y + buttons!.height);
+  await card.getByRole('button', { name: 'Check', exact: true }).click();
+  const dialog = page.locator('[data-dialog="socd"]');
+  await expect(dialog.locator('[data-socd-step]')).toContainText('Hold left, add right');
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await expect(dialog).toBeHidden();
+  // Stopped unfinished, nothing is known yet.
+  await expect(card.locator('[data-socd="horizontal"]')).toHaveText('Not checked');
+});
+
+test("the details panel's edge sets its width, and its button moves it to the stage's other side, both kept", async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await fakeGamepads(page);
+  await page.goto('/');
+  await connect(page, [DUALSENSE]);
+  const panel = page.locator('aside.panel');
+  const stage = page.locator('#stage');
+  const edge = page.getByRole('separator', { name: 'Resize the details panel' });
+  const width = async () => Math.round((await panel.boundingBox())!.width);
+  const own = await width();
+  /** Drags the edge across by `by` pixels, to the right where positive. */
+  async function drag(by: number): Promise<void> {
+    const at = (await edge.boundingBox())!;
+    const [x, y] = [at.x + at.width / 2, at.y + 300];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + by, y, { steps: 4 });
+    await page.mouse.up();
+  }
+  // At the stage's end, its edge beside the stage: dragged towards the stage, it widens.
+  await drag(-100);
+  await expect.poll(width).toBe(own + 100);
+  // The arrow keys move the edge a step, and Home takes the panel to its narrowest, 16rem.
+  await edge.focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect.poll(width).toBe(own + 116);
+  await expect(edge).toHaveAttribute('aria-valuenow', String(own + 116));
+  await page.keyboard.press('Home');
+  await expect.poll(width).toBe(256);
+  // Kept in this browser.
+  await page.reload();
+  await connect(page, [DUALSENSE]);
+  await expect.poll(width).toBe(256);
+  // A double-click gives it back its own width.
+  await edge.dblclick();
+  await expect.poll(width).toBe(own);
+  // Moved to the stage's start, its edge beside the stage again: dragged to the right, it widens.
+  await page.getByRole('button', { name: 'Move the panel to the left' }).click();
+  const [moved, beside] = await Promise.all([panel.boundingBox(), stage.boundingBox()]);
+  expect(moved!.x + moved!.width).toBeLessThanOrEqual(beside!.x + 1);
+  await drag(60);
+  await expect.poll(width).toBe(own + 60);
+  // Kept too, its button now moving it back.
+  await page.reload();
+  await connect(page, [DUALSENSE]);
+  await expect(page.getByRole('button', { name: 'Move the panel to the right' })).toBeVisible();
+  expect((await panel.boundingBox())!.x).toBeLessThan((await stage.boundingBox())!.x);
+  expect(await width()).toBe(own + 60);
+  // On a phone, the details are a section of their own, with no edge or side.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(edge).toBeHidden();
+});
+
 test('Get the Windows app waits for its download, even on Windows', async ({ browser }) => {
   const windows = await browser.newPage({
     userAgent:
@@ -1152,23 +1282,24 @@ test('with no controller, the website says what padbench is over an empty pad', 
   const prompt = (await page.locator('#stage .prompt').boundingBox())!;
   expect(prompt.y).toBeLessThan((await empty.boundingBox())!.y);
   const waiting = page.locator('[data-tiles-waiting] .tile');
-  await expect(waiting).toHaveCount(3);
+  await expect(waiting).toHaveCount(4);
   await expect(waiting.first()).toContainText('any that registered twice from one press');
   await expect(waiting.first()).not.toContainText('—');
   await expect(heading(page)).toHaveCount(0);
   // The panel says what each tab will show, the open one marked.
   const about = page.getByRole('region', { name: 'What each tab shows' });
-  await expect(about.locator('dt')).toHaveText(['Controller', 'Timing', 'Sticks', 'Motion']);
+  await expect(about.locator('dt')).toHaveText(['Controller', 'Raw']);
   await expect(about.locator('.current dt')).toHaveText('Controller');
   await expect(about).toContainText('WebHID reads a pad report by report');
-  // It goes as a pad comes, named at the stage's head, and the tiles fill in.
+  // It goes as a pad comes, named at the stage's head, and the cards fill in: Buttons and Sticks,
+  // since the Gamepad API counts no rate and reads no motion.
   await connect(page, [DUALSENSE]);
   await expect(empty).toHaveCount(0);
   await expect(landing).toHaveCount(0);
   await expect(about).toHaveCount(0);
   await expect(page.locator('[data-tiles-waiting]')).toHaveCount(0);
   await expect(heading(page)).toBeVisible();
-  await expect(page.locator('#stage [data-tile]')).toHaveCount(3);
+  await expect(page.locator('#stage [data-tile]')).toHaveCount(2);
   // One pad: no All.
   await expect(page.getByRole('button', { name: /^All/ })).toHaveCount(0);
 });

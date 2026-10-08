@@ -1,47 +1,92 @@
 import { describe, expect, it } from 'vitest';
-import { MotionHistory } from './motion-history';
+import { MotionHistory, TraceColumns } from './motion-history';
 
-/** The history's columns, as arrays of [low, high] for one value, NaN where none. */
-function column(history: MotionHistory, from: number, span: number, count: number, value: number) {
-  const low = new Float64Array(count * 6);
-  const high = new Float64Array(count * 6);
-  history.columns(from, span, count, low, high);
-  return Array.from({ length: count }, (_, c) => [low[c * 6 + value], high[c * 6 + value]]);
+/** A trace's columns, oldest first, as [low, high] for one value, NaN where none. */
+function columns(trace: TraceColumns, value: number) {
+  const first = trace.newest! - trace.count + 1;
+  return Array.from({ length: trace.count }, (_, i) => {
+    const at = trace.slotOf(first + i) * 6 + value;
+    return [trace.low[at], trace.high[at]];
+  });
 }
 
 describe('the motion history', () => {
-  it('gathers the readings from a time on into columns, lowest and highest', () => {
+  it('gathers the readings into columns of time, lowest and highest, the newest holding the latest', () => {
     const history = new MotionHistory();
     for (let i = 0; i < 10; i++) history.add(i * 1000, [i, 0, 0], [0, 1, -i]);
-    // From 4000 over 6000 in three columns: 4000 and 5000, 6000 and 7000, 8000 and 9000.
-    expect(column(history, 4000, 6000, 3, 0)).toEqual([
+    // Three columns of 2000 each, the newest holding 9000: 4000 and 5000, 6000 and 7000, 8000 and
+    // 9000.
+    const trace = new TraceColumns(3, 6000);
+    history.update(trace);
+    expect(columns(trace, 0)).toEqual([
       [4, 5],
       [6, 7],
       [8, 9]
     ]);
-    expect(column(history, 4000, 6000, 3, 5)).toEqual([
+    expect(columns(trace, 5)).toEqual([
       [-5, -4],
       [-7, -6],
       [-9, -8]
     ]);
-    // A column no reading fell in is empty.
-    expect(column(history, 4000, 6000, 12, 0)[1]).toEqual([NaN, NaN]);
+    // A column no reading fell in is empty: of twelve, from 3500, the one from 4500.
+    const fine = new TraceColumns(12, 6000);
+    history.update(fine);
+    expect(columns(fine, 0).slice(0, 3)).toEqual([
+      [NaN, NaN],
+      [4, 4],
+      [NaN, NaN]
+    ]);
     expect(history.latest).toBe(9000);
+  });
+
+  it('takes in only the readings that came since, as its columns move on', () => {
+    const history = new MotionHistory();
+    for (let i = 0; i < 10; i++) history.add(i * 1000, [i, 0, 0], [0, 0, 0]);
+    const trace = new TraceColumns(3, 6000);
+    history.update(trace);
+    // Two more: the oldest column leaves, and a new one takes them in.
+    history.add(10_000, [10, 0, 0], [0, 0, 0]);
+    history.add(11_000, [11, 0, 0], [0, 0, 0]);
+    history.update(trace);
+    expect(columns(trace, 0)).toEqual([
+      [6, 7],
+      [8, 9],
+      [10, 11]
+    ]);
+    expect(trace.taken).toBe(12);
+    // Nothing new, nothing changes.
+    history.update(trace);
+    expect(columns(trace, 0)[2]).toEqual([10, 11]);
+    // A reading long after: every column before its own is emptied.
+    history.add(100_000, [100, 0, 0], [0, 0, 0]);
+    history.update(trace);
+    expect(columns(trace, 0)).toEqual([
+      [NaN, NaN],
+      [NaN, NaN],
+      [100, 100]
+    ]);
   });
 
   it('keeps only the latest readings once full', () => {
     const history = new MotionHistory();
     for (let i = 0; i < 10_000; i++) history.add(i, [i, 0, 0], [0, 0, 0]);
-    const [[low, high]] = column(history, 0, 10_000, 1, 0);
-    expect(low).toBe(10_000 - 8192);
-    expect(high).toBe(9999);
+    const trace = new TraceColumns(1, 10_000);
+    history.update(trace);
+    expect(columns(trace, 0)).toEqual([[10_000 - 8192, 9999]]);
   });
 
-  it('forgets everything when cleared', () => {
+  it('forgets everything when cleared, and so do the columns that took from it', () => {
     const history = new MotionHistory();
-    history.add(1, [0, 0, 0], [0, 0, 0]);
+    history.add(1, [5, 0, 0], [0, 0, 0]);
+    const trace = new TraceColumns(1, 10);
+    history.update(trace);
+    expect(columns(trace, 0)).toEqual([[5, 5]]);
     history.clear();
     expect(history.latest).toBeUndefined();
-    expect(column(history, 0, 10, 1, 0)).toEqual([[NaN, NaN]]);
+    history.update(trace);
+    expect(trace.newest).toBeUndefined();
+    history.add(2, [7, 0, 0], [0, 0, 0]);
+    history.update(trace);
+    expect(columns(trace, 0)).toEqual([[7, 7]]);
   });
 });

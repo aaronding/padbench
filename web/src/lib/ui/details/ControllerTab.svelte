@@ -1,56 +1,45 @@
 <!--
-  The Controller tab (docs/plan.md, Details panel), in order: what the pad is (Identity.svelte);
-  for the keyboard, its test area and key mapping, unless it plays from a recording; its details,
-  to send (SendDetails.svelte); its buttons (ButtonsGrid.svelte); what it does
-  with opposite directions held together; and what its source measures (SourceCard.svelte). The
-  pad's name on the stage opens it at what the pad is, and the Buttons tile at its buttons.
+  The Controller tab (docs/plan.md, Details panel), in order: what the pad is, with its report
+  rate and the source reading it (Identity.svelte); for the keyboard, its test area and key
+  mapping, unless it plays from a recording; its details, to send (SendDetails.svelte); and what it
+  does with opposite directions held together. The pad's name on the stage opens it at what the
+  pad is.
 
-  Opposite directions: a pad whose directions are buttons pressed apart, as a leverless board's
-  and a keyboard's are, gets the SOCD check's block, and so does any other once it reported a pair
-  together or the check was started for it. Any other pad with a d-pad gets a line of what is
-  known, with the way to the check, since a board that presents as an Xbox pad looks like one
-  until it is checked; a lever or a rocker d-pad cannot press both.
+  Opposite directions: once something is known of what the pad does with them held together, from
+  the SOCD check or from both reported while it was used, the results (SocdResults.svelte), with
+  Check again, which opens the check's dialog; until then nothing, since Tests has the check, and a
+  leverless layout or the keyboard the Opposite directions card beside the drawing (Cards.svelte).
 -->
 <script lang="ts">
   import { tick } from 'svelte';
   import { getControllers, type Controller } from '$lib/input/controllers.svelte';
-  import type { LabelSet } from '$lib/model/controls';
   import { m } from '$lib/paraglide/messages.js';
-  import SourceCard from '../SourceCard.svelte';
   import KeyboardMode from '../KeyboardMode.svelte';
   import { getScreen } from '../screen/screen-state.svelte';
-  import { outcomeText } from '../socd-text';
-  import ButtonsGrid from './ButtonsGrid.svelte';
+  import { openDialog } from '../dialogs/dialogs';
+  import SocdResults from '../SocdResults.svelte';
   import Identity from './Identity.svelte';
-  import OppositeDirections from './OppositeDirections.svelte';
   import SendDetails from './SendDetails.svelte';
 
-  let {
-    controller,
-    labels,
-    name,
-    heading
-  }: { controller: Controller; labels: LabelSet; name: string; heading: string } = $props();
+  let { controller, heading }: { controller: Controller; heading: string } = $props();
 
   const screen = getScreen();
   const controllers = getControllers();
   const info = $derived(controller.info);
 
-  /** Whether the SOCD check's block shows, rather than a line of what is known. */
+  /** Whether anything is known of what the pad does with opposite directions held together: a
+   * check's result, or both reported while it was used; and whether a check was ever run. */
   const opposite = $derived.by(() => {
     void controller.version;
-    if (!controller.hasDpad) return false;
-    const { layout } = screen.drawn(info);
     const { socd } = controller;
-    return (
-      layout === 'leverless' ||
-      layout === 'leverless-keys' ||
-      info.keyboard === true ||
-      socd.started ||
-      socd.pairs.horizontal.together + socd.pairs.vertical.together > 0
-    );
+    return {
+      known: (['horizontal', 'vertical'] as const).some(
+        (pair) => socd.pairs[pair].outcome !== undefined || socd.pairs[pair].together > 0
+      ),
+      checked: socd.started
+    };
   });
-  /** Whether the keyboard's test area is elsewhere: in the SOCD check's block, beside its steps,
+  /** Whether the keyboard's test area is elsewhere: in the SOCD check's dialog, beside its steps,
    * while the check runs, and in the motion or shoot 'em up test's dialog while it watches the
    * keyboard. */
   const areaElsewhere = $derived.by(() => {
@@ -61,30 +50,17 @@
       controllers.dodgeTest.device === info.id
     );
   });
-  const socd = $derived.by(() => {
-    void controller.version;
-    return m.socd_summary({
-      horizontal: outcomeText(controller.socd, 'horizontal'),
-      vertical: outcomeText(controller.socd, 'vertical')
-    });
-  });
-
-  let buttons: HTMLElement | undefined = $state();
-
-  // A press on the stage that opened the tab at a part of it brings that part into view: what the
-  // pad is, at the tab's top, or its buttons.
+  // The pad's name on the stage opens the tab at what the pad is, at its top.
   $effect(() => {
-    const part = screen.part;
-    if (part !== 'identity' && part !== 'buttons') return;
+    if (screen.part !== 'identity') return;
     void tick().then(() => {
-      if (part === 'buttons') buttons?.scrollIntoView({ block: 'start' });
-      else document.getElementById('details-tab')?.scrollTo({ top: 0 });
+      document.getElementById('details-tab')?.scrollTo({ top: 0 });
       screen.part = undefined;
     });
   });
 </script>
 
-<Identity {controller} />
+<Identity {controller} {heading} />
 
 {#if info.keyboard && !info.recording}
   <KeyboardMode area={!areaElsewhere} />
@@ -92,33 +68,23 @@
 
 <SendDetails {controller} />
 
-<section class="buttons" aria-labelledby="details-buttons-title" bind:this={buttons}>
-  <h3 id="details-buttons-title">{m.details_buttons()}</h3>
-  <ButtonsGrid {controller} {labels} {name} />
-</section>
-
-{#if opposite}
-  <OppositeDirections {controller} />
-{:else if controller.hasDpad}
-  <section aria-labelledby="socd-title">
+{#if opposite.known}
+  <section aria-labelledby="socd-title" data-socd-results>
     <h3 id="socd-title">{m.socd_title()}</h3>
-    <p data-socd-summary>{socd}</p>
-    <p><button type="button" onclick={() => controller.checkSocd()}>{m.socd_check()}</button></p>
+    <SocdResults {controller} />
+    <p>
+      <button type="button" aria-haspopup="dialog" onclick={() => openDialog('socd', info.id)}>
+        {opposite.checked ? m.socd_check_again() : m.socd_check()}
+      </button>
+    </p>
   </section>
 {/if}
-
-<SourceCard {controller} describedBy={heading} />
 
 <style>
   @layer components {
     section {
       display: grid;
       gap: 8px;
-    }
-
-    /* Brought into view below the panel's padding, not flush with its edge. */
-    .buttons {
-      scroll-margin-block-start: 12px;
     }
 
     h3 {

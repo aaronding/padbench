@@ -166,10 +166,6 @@
 
 <style>
   @layer components {
-    .raw-reports {
-      margin-block-start: 1rem;
-    }
-
     .raw-reports p {
       margin-block: 0.5rem 0;
     }

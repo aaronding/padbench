@@ -313,7 +313,7 @@ export interface DeviceInfo {
    * it plays back from, or SDL_GameControllerDB. Never from a source itself. */
   named?: 'record' | 'ids' | 'capture' | 'sdl' | 'recording';
   /** From a source that thins its axis rows, the engine: whether it sends them `thinned` or, as
-   * the debugging details can ask, in `full`. Absent from a source that thins nothing. */
+   * the Raw tab can ask, in `full`. Absent from a source that thins nothing. */
   stream?: (typeof STREAMS)[number];
   /** The keyboard read as a controller (see Keyboard below), from the browser's keyboard source
    * or the engine's. It has no name, ids or raw control names, and its key is `keyboard`. */

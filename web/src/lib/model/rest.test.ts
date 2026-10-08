@@ -221,7 +221,7 @@ describe('RestTrace', () => {
     expect(trace.measure(t)!.releases).toBe(1);
   });
 
-  it('counts a push held across Reset traces as a release', () => {
+  it('counts a push held across a reset as a release', () => {
     const trace = new RestTrace();
     trace.sample(1, 0, 0);
     trace.measure(100_000);

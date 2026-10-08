@@ -1,7 +1,7 @@
-// The 3D pad's shape and how it is seen (docs/plan.md, Tiles and Details panel): a pad's outline
-// given thickness, turned as the controller is (model/orientation.ts), and seen from where the
-// player sits, looking down at it on a table. The outline and the controls' places are the label
-// set's pad's, as its drawing has them (outlines.ts and pads.ts): an Xbox, PlayStation or Nintendo pad.
+// The 3D pad's shape and how it is seen (docs/plan.md, The cards): a pad's outline given
+// thickness, turned as the controller is (model/orientation.ts), and seen from where the player
+// sits, looking down at it on a table. The outline and the controls' places are the label set's
+// pad's, as its drawing has them (outlines.ts and pads.ts): an Xbox, PlayStation or Nintendo pad.
 
 import type { LabelSet } from '$lib/model/controls';
 import type { Vector } from '$lib/model/orientation';

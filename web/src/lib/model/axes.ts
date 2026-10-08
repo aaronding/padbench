@@ -1,8 +1,7 @@
-// Axes as the readout shows them: the sticks, each an x and a y axis drawn together, the triggers,
-// and whatever else a pad has, each listed on its own. A stick is only drawn when the device has
-// both of its axes; half a stick is listed as a plain value, since a dot that can only move one way
-// would look like a stick that is stuck. Every value reads as a percentage, the same whichever
-// source reads the pad, with the source's raw value beside it.
+// Axes as the Raw tab's readout lists them: the sticks, each an x and a y axis together, the
+// triggers, and whatever else a pad has, each listed on its own. A stick is only a stick when the
+// device has both of its axes; half a stick is listed as a plain value. Every value reads as a
+// percentage, the same whichever source reads the pad, with the source's raw value beside it.
 
 import { normalizeAxis, type AxisInfo, type StandardAxisId } from '$lib/input/contract';
 import { TRIGGERS, isTrigger } from './triggers';
@@ -55,40 +54,12 @@ export function axisGroups(axes: readonly AxisInfo[]): AxisGroups {
 }
 
 /**
- * Positions are drawn in steps of 1/POSITION_STEPS of an axis's normalized range on either side
- * of zero: finer than a pixel at the readout's size, and few enough that each step's text is made
- * once, so drawing a moving stick allocates nothing.
- */
-export const POSITION_STEPS = 200;
-
-/** Every step's text, from −POSITION_STEPS at index 0 to POSITION_STEPS at the end, as CSS reads
- * a number. */
-const POSITION_TEXT: readonly string[] = Array.from({ length: 2 * POSITION_STEPS + 1 }, (_, i) =>
-  String((i - POSITION_STEPS) / POSITION_STEPS)
-);
-
-/**
- * A normalized axis value as a whole number of steps, from −POSITION_STEPS to POSITION_STEPS.
- * A value past its range, which real pads report, is drawn at the edge; so is one below `lowest`,
- * which a trigger's bar passes as 0 so that it never fills backwards. NaN is drawn at rest.
- */
-export function positionStep(value: number, lowest: -1 | 0 = -1): number {
-  if (Number.isNaN(value)) return 0;
-  const clamped = Math.min(1, Math.max(lowest, value));
-  return Math.round(clamped * POSITION_STEPS);
-}
-
-/** A step's text, for a CSS custom property. */
-export function positionText(step: number): string {
-  return POSITION_TEXT[step + POSITION_STEPS];
-}
-
-/**
  * An axis's value as the readout's percentage shows it, as a fraction: the same for a pad
  * whichever source reads it, since it comes from `normalizeAxis`. A stick's y (`stickY`) is
- * flipped so that up is positive, as it is for the dot, because a person reads a stick pushed up
- * as a positive amount. SDL and the Gamepad API count down as positive and XInput counts up as
- * positive, so the raw value beside it, which keeps its source's own sign, can disagree with it.
+ * flipped so that up is positive, as it is on the stick circles, because a person reads a stick
+ * pushed up as a positive amount. SDL and the Gamepad API count down as positive and XInput
+ * counts up as positive, so the raw value beside it, which keeps its source's own sign, can
+ * disagree with it.
  * A stick's x, a trigger and any other axis are as `normalizeAxis` gives them.
  */
 export function readoutFraction(axis: AxisInfo, value: number, stickY: boolean): number {
@@ -111,7 +82,7 @@ export function percentFormat(locale: string): Intl.NumberFormat {
 
 /** The live numbers change at most once in each of these, in milliseconds: about ten times a
  * second, since a value that changes every frame flickers rather than reads. What is drawn, such
- * as a stick's dot, follows every sample. */
+ * as a stick's diamond on its circle, follows every sample. */
 export const NUMBERS_EVERY_MS = 100;
 
 /** Says, frame by frame, when the live numbers may change: once in each NUMBERS_EVERY_MS of the

@@ -417,10 +417,10 @@ test('a DualSense the Gamepad API lists with no ids is offered WebHID by its mod
   await open(page, { id: MAC_ID, pads: [{ name: 'A', slots: [0] }] });
   await tap(page, ['A']);
   await expect(through(page, 'Gamepad API')).toBeVisible();
-  // Its name settles its model, so it links to WebHID as a pad with ids does.
+  // Its name settles its model, so What it is links to WebHID as for a pad with ids.
   await expect(
-    page.locator('#stage .tiles').getByRole('button', { name: 'Use WebHID' })
-  ).not.toHaveCount(0);
+    page.locator('#details [data-source="gamepad"]').getByRole('button', { name: 'Use WebHID' })
+  ).toBeVisible();
 
   // Light opens the picker for that model alone, and the light panel once WebHID reads the pad.
   const light = page

@@ -5,19 +5,17 @@
 // it, and whether its panels and its motor test can show.
 
 import type { DeviceInfo } from '$lib/input/contract';
-import type { Controller, Controllers } from '$lib/input/controllers.svelte';
+import type { Controller } from '$lib/input/controllers.svelte';
 import { presentsAs, type SonySkin } from '../pad/sony';
 import type { Screen } from './screen-state.svelte';
 
 /** The PlayStation stage the chosen pad gets, as what it presents as: only while one pad is
- * drawn, read one way, so not in All, nor while Compare draws its two readings. */
+ * drawn, so not in All. */
 export function playstationStage(
   chosen: Controller | undefined,
-  screen: Pick<Screen, 'all' | 'compare' | 'recognise'>,
-  controllers: Pick<Controllers, 'details' | 'twinOf'>
+  screen: Pick<Screen, 'all' | 'recognise'>
 ): SonySkin | undefined {
   if (!chosen || screen.all || chosen.info.keyboard) return undefined;
-  if (screen.compare && controllers.details && controllers.twinOf(chosen)) return undefined;
   return presentsAs(chosen.info, screen.recognise(chosen.info));
 }
 

@@ -40,7 +40,7 @@
   // Made here so the pages' picker buttons can reach it; started only where WebHID exists.
   const webhid = new WebHidSource();
   setWebHid(webhid);
-  // And so the debugging details can reach this; started only inside the app.
+  // And so the Raw tab can reach this; started only inside the app.
   const engine = new EngineSource();
   setEngine(engine);
   // And so Vibrate can reach the Gamepad API's pads; started only where the browser has it.

@@ -1,4 +1,4 @@
-// Copy details, in the Controller tab and the Debug tab (docs/plan.md, Sending a pad's details):
+// Copy details, in the Controller tab and the Raw tab (docs/plan.md, Sending a pad's details):
 // a pad's test details, as Feedback attaches them, and what its source can measure, as plain text
 // for the clipboard. Nothing is sent: where the text goes is the person's to choose.
 

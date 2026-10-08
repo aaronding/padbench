@@ -72,6 +72,14 @@ test('a pad its ids settle is named by its model, with no question', async ({ pa
   await expect(device(page).locator('dd[data-model="sony-dualsense"]')).toHaveText(
     'Sony DualSense'
   );
+  // Its ids say whose they are, and the source reading it follows them.
+  await expect(device(page).locator('dd[data-ids]')).toHaveText('054c:0ce6 (Sony DualSense)');
+  const rows = await device(page).locator('section').first().locator('dt').allInnerTexts();
+  expect(rows.slice(rows.indexOf('IDs'), rows.indexOf('IDs') + 3)).toEqual([
+    'IDs',
+    'Read through',
+    'Connection'
+  ]);
   await expect(question(page)).toHaveCount(0);
   await expect(device(page).getByRole('button', { name: 'Not this pad?' })).toBeVisible();
 });
@@ -92,6 +100,9 @@ test('a copied id says what the pad presents as, and asks which pad it is', asyn
   );
   // Microsoft's ids say whose they are, not who made this pad.
   await expect(device(page).locator('dt', { hasText: 'Maker' })).toHaveCount(0);
+  await expect(device(page).locator('dd[data-ids]')).toHaveText(
+    '045e:028e (Microsoft Xbox 360 Controller)'
+  );
   await expect(question(page)).toBeVisible();
   const offered = question(page).locator('.models button');
   await expect(offered.first()).toBeVisible();

@@ -3,14 +3,14 @@
 // thumb holding it still near centre or from the way out of a push.
 //
 // The stick is judged every hundredth of a second, over the quarter of a second before. It counts
-// as still while, over that window, it has stayed within a quarter of its travel of centre,
-// within 6% of its travel on each axis, and without creeping: the window's two halves rest within
-// 1.2% of each other, and its latest half within 1.2% of where the still stretch began. A still
-// stretch is a release when it began within a fifth of a second of the stick being past 30% of
-// its travel, as a stick that springs back is, and before any release, a still stretch of a stick
-// that has not been pushed since it connected, or since Reset traces, counts too. A stretch
-// leaves out its latest eighth of a second, since the stick may already have begun to move
-// without leaving the tests, and counts only once it keeps 150 ms after that.
+// as still while, over that window, it has stayed within a quarter of its travel of centre, within
+// 6% of its travel on each axis, and without creeping: the window's two halves rest within 1.2% of
+// each other, and its latest half within 1.2% of where the still stretch began. A still stretch is
+// a release when it began within a fifth of a second of the stick being past 30% of its travel, as
+// a stick that springs back is, and before any release, a still stretch of a stick that has not
+// been pushed since it connected, or since the Sticks card's Reset, counts too. A stretch leaves
+// out its latest eighth of a second, since the stick may already have begun to move without leaving
+// the tests, and counts only once it keeps 150 ms after that.
 //
 // Each release gives where the stick rested, the length of its average position, and how much it
 // wandered there, the standard deviation of both axes together; one push makes one release, even

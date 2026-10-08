@@ -1,11 +1,10 @@
-// Each pad's source, chosen on the pad (docs/plan.md, WebHID: opt-in, pad by pad): its "Gamepad
-// API | WebHID" segments in the pad tools; the links to WebHID where a pad the Gamepad API reads
-// could be measured there, on the Polling rate and Motion tiles and in the details; Light and
-// Triggers on the PlayStation stage, which choose WebHID on a pad the Gamepad API reads, since it
-// sets neither (docs/plan.md, Pad tools); Use WebHID at each game's top, which the games are
-// handed (see Dialogs.svelte); and "+", which adds a controller the Gamepad API does not list.
-// The browser's picker opens only from a click, so each opens it before anything else the click
-// does.
+// Each pad's source, chosen on the pad (docs/plan.md, WebHID: opt-in, pad by pad): its
+// "Gamepad API | WebHID" segments in the pad tools; the link to WebHID where a pad the Gamepad API
+// reads could be measured there, in the details; Light and Triggers on the PlayStation stage, which
+// choose WebHID on a pad the Gamepad API reads, since it sets neither (docs/plan.md, Pad tools); Use
+// WebHID at each game's top, which the games are handed (see Dialogs.svelte); and "+", which adds a
+// controller the Gamepad API does not list. The browser's picker opens only from a click, so each
+// opens it before anything else the click does.
 
 import { tick } from 'svelte';
 import { deviceKey, type DeviceInfo } from '$lib/input/contract';

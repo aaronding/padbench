@@ -65,6 +65,11 @@ export const DPAD_IDS: Record<Direction, string> = {
   right: 'dpad_right'
 };
 
+/** Whether a pad has all four of a d-pad's directions, which the check reads. */
+export function takesSocdCheck(info: DeviceInfo): boolean {
+  return Object.values(DPAD_IDS).every((id) => info.buttons.some((button) => button.id === id));
+}
+
 const PAIRS: Record<Pair, [Direction, Direction]> = {
   horizontal: ['left', 'right'],
   vertical: ['up', 'down']
@@ -229,3 +234,5 @@ export class SocdCheck {
     return step !== undefined && readingOf(step.pair, held) === step.first;
   }
 }
+
+import type { DeviceInfo } from '$lib/input/contract';

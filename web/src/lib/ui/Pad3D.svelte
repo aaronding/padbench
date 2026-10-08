@@ -1,16 +1,17 @@
 <!--
-  The 3D pad (docs/plan.md, Tiles and Details panel): the controller's shape given thickness,
+  The 3D pad, in the Motion card (docs/plan.md, The cards): the controller's shape given thickness,
   turned as the controller is, by the turn its sensors add up (model/orientation.ts), and seen from
-  where the player sits. Its sticks, d-pad, face buttons and touchpad light as
-  they are pressed, as the drawing's do. Small in the Motion tile, larger in the Motion tab. It is
-  a canvas, redrawn each frame outside Svelte's reactivity, and hidden from screen readers, who
-  get the angles beside it.
+  where the player sits, with what the sensors read over it: the gyroscope's turning arrows round
+  its axes and the accelerometer's arrow from its centre. Its sticks, d-pad, face buttons and
+  touchpad light as they are pressed, as the drawing's do. It is a canvas, redrawn each frame
+  outside Svelte's reactivity, and hidden from screen readers, who get the angles beside it.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
   import type { Controller } from '$lib/input/controllers.svelte';
   import type { LabelSet } from '$lib/model/controls';
   import { motionUnits } from '$lib/model/motion';
+  import { canvasBox } from './canvas-box';
   import { onColoursChange, resolveColours } from './colours';
   import {
     faceOf,
@@ -25,11 +26,7 @@
     type Point3
   } from './pad3d';
 
-  let {
-    controller,
-    labels,
-    big = false
-  }: { controller: Controller; labels: LabelSet; big?: boolean } = $props();
+  let { controller, labels }: { controller: Controller; labels: LabelSet } = $props();
 
   let canvas: HTMLCanvasElement;
 
@@ -51,12 +48,12 @@
   onMount(() => {
     let colours = resolveColours(canvas, TOKENS);
     const stop = onColoursChange(() => (colours = resolveColours(canvas, TOKENS)));
+    const box = canvasBox(canvas);
 
     let frame = requestAnimationFrame(function draw() {
       frame = requestAnimationFrame(draw);
       const { info, motion, pressed } = controller;
-      const w = canvas.clientWidth;
-      const h = canvas.clientHeight;
+      const { width: w, height: h } = box;
       if (!info.motion || !motion || w === 0 || h === 0) return;
       const dpr = devicePixelRatio || 1;
       if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
@@ -74,9 +71,11 @@
         return index >= 0 && pressed[index] === true;
       };
 
-      // A little perspective, so the near edge reads as near.
-      // The larger pad leaves room round it for the sensors' arrows.
-      const scale = big ? Math.min(w / 3, h / 1.75) : Math.min(w / 2.45, h / 1.3);
+      // A little perspective, so the near edge reads as near. The pad as large as its box lets
+      // it be, with room round it for the sensors' arrows: a pad lying flat, as it mostly does,
+      // fits with all of them in a box of any shape, and only one stood on its edge can reach
+      // past the box's top and bottom.
+      const scale = Math.min(w / 2.5, h / 1.6);
       const project = ([a, b, c]: Point3): [number, number] => {
         const k = 5 / (5 - c);
         return [w / 2 + a * scale * k, h / 2 - b * scale * k];
@@ -89,7 +88,7 @@
         g.fillStyle = fill;
         g.fill();
         g.strokeStyle = colours['--border'];
-        g.lineWidth = big ? 1.2 : 0.9;
+        g.lineWidth = 1.2;
         g.lineJoin = 'miter';
         g.stroke();
       };
@@ -123,12 +122,11 @@
       g.fillStyle = colours['--border-subtle'];
       g.fill(band);
       g.strokeStyle = colours['--border'];
-      g.lineWidth = big ? 1.2 : 0.9;
+      g.lineWidth = 1.2;
       g.stroke(edges);
-      /** What the sensors read, over the pad, on the larger one only: the gyroscope's turning
-       * arrows round the pad's axes, and the accelerometer's arrow from its centre. */
+      /** What the sensors read, over the pad: the gyroscope's turning arrows round the pad's axes,
+       * and the accelerometer's arrow from its centre. */
       const sensors = () => {
-        if (!big) return;
         g.lineCap = 'round';
         GYRO_AXES.forEach(({ axis, radius }, i) => {
           const rate = gyro[i];
@@ -235,26 +233,23 @@
     return () => {
       cancelAnimationFrame(frame);
       stop();
+      box.stop();
     };
   });
 </script>
 
-<canvas class="pad3d" class:big bind:this={canvas} aria-hidden="true" data-pad3d></canvas>
+<canvas class="pad3d" bind:this={canvas} aria-hidden="true" data-pad3d></canvas>
 
 <style>
   @layer components {
-    /* Left to right in every language, as the drawing is. */
+    /* Left to right in every language, as the drawing is. It fills the box it is put in, which
+       sets its size, so the canvas, resized to draw sharply, never resizes what holds it. */
     .pad3d {
+      position: absolute;
+      inset: 0;
       display: block;
-      inline-size: 100px;
-      block-size: 56px;
-      flex: none;
-    }
-
-    .pad3d.big {
-      inline-size: min(100%, 22rem);
-      block-size: auto;
-      aspect-ratio: 3 / 2;
+      inline-size: 100%;
+      block-size: 100%;
     }
   }
 </style>

@@ -2,15 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { type AxisInfo, type DeviceMessage } from '$lib/input/contract';
 import { gamepadLayout } from '$lib/input/gamepad';
-import {
-  NumberPace,
-  POSITION_STEPS,
-  axisGroups,
-  percentFormat,
-  positionStep,
-  positionText,
-  readoutFraction
-} from './axes';
+import { NumberPace, axisGroups, percentFormat, readoutFraction } from './axes';
 
 // The engine's declarations, from the samples every side's tests read.
 const devices = new URL('../../../../shared/protocol/messages/devices.jsonl', import.meta.url);
@@ -110,47 +102,6 @@ describe('axisGroups', () => {
     });
     const axes = [trigger('right_trigger'), trigger('left_trigger')];
     expect(axisGroups(axes).triggers).toEqual([1, 0]);
-  });
-});
-
-describe('positionStep', () => {
-  it.each([
-    [0, 0],
-    [1, POSITION_STEPS],
-    [-1, -POSITION_STEPS],
-    [0.5, POSITION_STEPS / 2],
-    [-0.25, -POSITION_STEPS / 4],
-    // Past the range, as a worn stick reports: drawn at the edge.
-    [1.2, POSITION_STEPS],
-    [-3, -POSITION_STEPS],
-    [NaN, 0]
-  ])('draws %s at step %s', (value, step) => {
-    expect(positionStep(value)).toBe(step);
-  });
-
-  it('rounds to the nearest step', () => {
-    expect(positionStep(1 / (4 * POSITION_STEPS))).toBe(0);
-    expect(positionStep(3 / (4 * POSITION_STEPS))).toBe(1);
-  });
-
-  it('keeps a trigger from filling backwards', () => {
-    expect(positionStep(-0.1, 0)).toBe(0);
-    expect(positionStep(0.5, 0)).toBe(POSITION_STEPS / 2);
-    expect(positionStep(2, 0)).toBe(POSITION_STEPS);
-  });
-});
-
-describe('positionText', () => {
-  it('names every step as CSS reads a number, the same text each time', () => {
-    expect(positionText(-POSITION_STEPS)).toBe('-1');
-    expect(positionText(0)).toBe('0');
-    expect(positionText(-0)).toBe('0');
-    expect(positionText(POSITION_STEPS / 2)).toBe('0.5');
-    expect(positionText(POSITION_STEPS)).toBe('1');
-    expect(positionText(7)).toBe(positionText(7));
-    for (let step = -POSITION_STEPS; step <= POSITION_STEPS; step++) {
-      expect(Number(positionText(step))).toBeCloseTo(step / POSITION_STEPS, 10);
-    }
   });
 });
 

@@ -79,7 +79,7 @@ describe('Controllers, the latest axis values', () => {
   });
 });
 
-// The debugging details show how many rows arrive, to compare the thinned stream with the full one.
+// The Raw tab shows how many rows arrive, to compare the thinned stream with the full one.
 describe('Controllers, samples received', () => {
   const still = (from: number, count: number, step: number): number[][] =>
     Array.from({ length: count }, (_, i) => [from + i * step, 0]);
@@ -399,9 +399,9 @@ describe('Controllers, what is measured as the pad is used', () => {
     expect(controller.stats.presses.get('south')).toBe(2);
     expect(controller.stats.presses.get('left_trigger')).toBe(1);
     expect(controller.stats.chatter).toEqual([{ control: 'south', gapUs: 4_000, t: 54_000 }]);
-    expect(controller.stats.shortest.get('south')).toBe(49_000);
-    expect(controller.stats.shortest.get('left_trigger')).toBe(10_000);
-    // Three presses, and two releases that each made a shortest press.
+    expect(controller.stats.timed.get('south')?.map(({ us }) => us)).toEqual([49_000]);
+    expect(controller.stats.timed.get('left_trigger')?.map(({ us }) => us)).toEqual([10_000]);
+    // Three presses, and two releases that each timed a press.
     expect(controller.version).toBe(5);
   });
 

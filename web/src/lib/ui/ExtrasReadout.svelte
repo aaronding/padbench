@@ -1,13 +1,16 @@
 <!--
-  A pad's touchpad, motion sensors and battery as its source reads them, in the debugging details,
-  so they can be checked on hardware until their panels come (milestone 6). It renders terms and
-  descriptions for the details' list. Motion is in the sensors' nominal units, calibrated where
+  A pad's touchpad, motion sensors and battery as its source reads them, in its Raw tab, so they
+  can be checked on hardware until their panels come (milestone 6). It renders terms and
+  descriptions for the tab's list. Motion is in the sensors' nominal units, calibrated where
   the source read the pad's own calibration, and approximate where it did not: at rest the
-  accelerometer reads about 1 g either way.
+  accelerometer reads about 1 g either way. A finger and the sensors move with every report, so
+  what they read is taken at most ten times a second, and reads rather than flickers.
 -->
 <script lang="ts">
+  import { onMount } from 'svelte';
   import type { BatteryStatus, ExtraSupport } from '$lib/input/contract';
   import type { Controller } from '$lib/input/controllers.svelte';
+  import { NumberPace } from '$lib/model/axes';
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale } from '$lib/paraglide/runtime';
 
@@ -44,9 +47,23 @@
 
   const info = $derived(controller.info);
 
+  /** The touchpad's contacts and the sensors' values, as last taken. */
+  let touched: readonly number[] | undefined = $state.raw();
+  let moved: readonly number[] | undefined = $state.raw();
+  onMount(() => {
+    const pace = new NumberPace();
+    let frame = requestAnimationFrame(function take(time) {
+      frame = requestAnimationFrame(take);
+      if (!pace.due(time)) return;
+      touched = controller.touch;
+      moved = controller.motion;
+    });
+    return () => cancelAnimationFrame(frame);
+  });
+
   /** The fingers on the touchpad: each contact whose id says one is down. */
   const fingers = $derived.by(() => {
-    const touch = controller.touch ?? [];
+    const touch = touched ?? [];
     const down: { id: number; x: number; y: number }[] = [];
     for (let i = 0; i + 2 < touch.length; i += 3) {
       if (touch[i] >= 0) down.push({ id: touch[i], x: touch[i + 1], y: touch[i + 2] });
@@ -55,7 +72,7 @@
   });
 
   const motionText = $derived.by(() => {
-    const motion = controller.motion;
+    const motion = moved;
     if (!info.motion || !motion) return unread(info.capabilities.motion);
     const gyro = (i: number) =>
       gyroFormat.format((motion[i] * info.motion!.gyroRange) / FULL_SCALE);
@@ -74,7 +91,7 @@
 
 <dt>{m.details_touch()}</dt>
 <dd data-touch>
-  {#if info.touch && controller.touch}
+  {#if info.touch && touched}
     {#each fingers as { id, x, y }, i (i)}
       <span class="contact">
         {m.details_touch_contact({ id: whole.format(id), x: whole.format(x), y: whole.format(y) })}

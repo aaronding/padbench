@@ -118,7 +118,7 @@ test('a DualSense is drawn as itself, with no Layout, and Light and Triggers in 
   await expect(drawing(page).locator('[data-control="left_trigger"]')).toHaveCSS('--value', '0.5');
 
   // Through the Gamepad API, which sets neither, Light and Triggers are not pressed, and no panel
-  // shows: the stick circles keep their row.
+  // shows; the stick circles are in the Sticks card.
   for (const name of ['Light', 'Triggers']) {
     await expect(tool(page, name)).toHaveAttribute('aria-pressed', 'false');
   }
@@ -289,7 +289,10 @@ test("a DualSense Chrome on a Mac gives no ids lights its touchpad, named by its
   await expect(touchpad).not.toHaveClass(/pressed/);
   await page.evaluate(() => (window as unknown as Fakes).fakePads.pull(17, 1));
   await expect(touchpad).toHaveClass(/pressed/);
-  await expect(page.locator('ul.buttons li[data-control="touchpad"]')).toHaveCount(1);
+  await expect(page.locator('ul.buttons li[data-control="touchpad"]')).toHaveAttribute(
+    'data-pressed',
+    'true'
+  );
   await expect(page.locator('ul.buttons li[data-control="button17"]')).toHaveCount(0);
   await page.evaluate(() => (window as unknown as Fakes).fakePads.pull(17, 0));
   await expect(touchpad).not.toHaveClass(/pressed/);

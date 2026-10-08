@@ -3,7 +3,7 @@
   what the game is, in a line, and at its end, beside it, the card that names the pad and the
   source reading it (see source-note.ts), which goes under it where the dialog is too narrow for
   both. Where WebHID would read the pad, here or in Chrome or Edge, the card stands out, tinted
-  with the accent as the stage's tiles that WebHID would measure are, with Use WebHID, a standing
+  with the accent as the stage's Polling rate and Motion cards are, with Use WebHID, a standing
   accent button, which does what the pad's WebHID segment does: chooses WebHID on the pad, or
   where the browser has none, opens the dialog that says where it runs. Focus that was on Use
   WebHID as it goes, once WebHID reads the pad, moves to the card's words, which now name WebHID.

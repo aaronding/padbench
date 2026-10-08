@@ -6,7 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 /** A control on the drawing, which lights while it is pressed. */
 function drawn(page: Page, control: string) {
-  return page.locator(`.stage [data-control="${control}"]`);
+  return page.locator(`#stage .live-pad [data-control="${control}"]`);
 }
 
 test('a keyboard is read as a controller inside its test area', async ({ page }) => {
@@ -204,8 +204,7 @@ test('a key for a trigger is timed like a button, and one never seen let go of i
   await page.goto('/');
   await page.getByRole('button', { name: 'Use a keyboard as a controller' }).click();
   const area = page.getByRole('application', { name: 'Keyboard test area' });
-  const shortest = (control: string) =>
-    page.locator(`ul.buttons li[data-control="${control}"] [data-shortest]`);
+  const timed = (control: string) => page.locator(`#stage [data-press-times="${control}"] .time`);
 
   // Held over a second, it reads in seconds; the keyboard's triggers are keys, so no note says a
   // trigger has none.
@@ -213,7 +212,7 @@ test('a key for a trigger is timed like a button, and one never seen let go of i
   await page.keyboard.down('KeyV');
   await page.waitForTimeout(1_100);
   await page.keyboard.up('KeyV');
-  await expect(shortest('left_trigger')).toHaveText(/^1\.\d s$/);
+  await expect(timed('left_trigger')).toHaveText(/^1\.\d\ss$/);
   await expect(page.getByText('how fast it is pulled')).toHaveCount(0);
 
   // Escape lets go of a held key the area then never sees let go of, which times nothing.
@@ -221,26 +220,29 @@ test('a key for a trigger is timed like a button, and one never seen let go of i
   await page.keyboard.down('ArrowUp');
   await page.keyboard.press('Escape');
   await page.keyboard.up('ArrowUp');
-  await expect(page.locator('ul.buttons li[data-control="dpad_up"] [data-presses]')).toHaveText(
-    '1'
+  await expect(page.locator('#stage ul.buttons li[data-control="dpad_up"]')).toHaveAttribute(
+    'data-seen',
+    'true'
   );
-  await expect(shortest('dpad_up')).toHaveText('—');
+  await expect(timed('dpad_up')).toHaveCount(0);
 });
 
-test('the keyboard plays the SOCD check beside its steps, its one test area moved there', async ({
+test('the keyboard plays the SOCD check from its card, its one test area moved into the dialog', async ({
   page
 }) => {
   await page.addInitScript(() => localStorage.setItem('padbench.details', '1'));
   await page.goto('/');
   await page.getByRole('button', { name: 'Use a keyboard as a controller' }).click();
   const areas = page.getByRole('application', { name: 'Keyboard test area' });
+  const card = page.locator('#stage [data-tile="socd"]');
   const socd = page.locator('#socd');
   await expect(areas).toHaveCount(1);
-  await expect(socd.getByRole('application')).toHaveCount(0);
+  // A keyboard's directions are keys pressed apart, so it has the card, saying nothing is known.
+  await expect(card.locator('[data-socd="horizontal"]')).toHaveText('Not checked');
 
-  // Check moves the test area into the block and gives it focus, so the keys are read straight
-  // away.
-  await socd.getByRole('button', { name: 'Check', exact: true }).click();
+  // Check opens the check in its dialog, which moves the test area there and gives it focus, so
+  // the keys are read straight away.
+  await card.getByRole('button', { name: 'Check', exact: true }).click();
   const area = socd.getByRole('application', { name: 'Keyboard test area' });
   await expect(area).toBeFocused();
   await expect(areas).toHaveCount(1);
@@ -280,6 +282,10 @@ test('the keyboard plays the SOCD check beside its steps, its one test area move
   await expect(socd.getByRole('button', { name: 'Check again' })).toBeFocused();
   await expect(areas).toHaveCount(1);
   await expect(socd.getByRole('application')).toHaveCount(0);
+  // The card says so too, once the dialog is closed.
+  await page.locator('[data-dialog="socd"]').getByRole('button', { name: 'Close' }).click();
+  await expect(card.locator('[data-socd="horizontal"]')).toHaveText('Both reported');
+  await expect(card.getByRole('button', { name: 'Check again' })).toBeVisible();
 });
 
 test('in the app, the engine captures the mapped keys while a notice says so', async ({ page }) => {

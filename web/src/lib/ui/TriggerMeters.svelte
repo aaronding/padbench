@@ -5,17 +5,20 @@
   the bottom, with its percentage over it, the dashed line where it counts as released and the solid
   one where it counts as pressed, both reaching past the track, and the highest it reached, in the
   accent. The percentage is bold while the trigger counts as pressed. They carry no label, since
-  each stands by the trigger it measures. A trigger that only clicks, as a Switch pad's ZL and ZR,
-  has none: it lights on the drawing as a button does. On a DualSense the effect the trigger test
-  set is drawn over the track in its ten zones, as each zone's strength, striped where it buzzes,
-  under a fill light enough to show it. Redrawn each frame outside Svelte's reactivity (meters.ts),
-  the percentage at most ten times a second, and hidden from screen readers, who get the Sticks tab.
-  The drawing never mirrors, so neither do these.
+  each stands by the trigger it measures; to screen readers, which the drawing says nothing to,
+  each is a meter named by its trigger's label, its value the pull now, with the lowest and highest
+  it reached in words. A trigger that only clicks, as a Switch pad's ZL and ZR, has none: it lights
+  on the drawing as a button does. On a DualSense the effect the trigger test set is drawn over the
+  track in its ten zones, as each zone's strength, striped where it buzzes, under a fill light
+  enough to show it. Redrawn each frame outside Svelte's reactivity (meters.ts), the percentage and
+  what screen readers hear at most ten times a second. The drawing never mirrors, so neither do
+  these.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
   import { TRIGGER_PRESS, TRIGGER_RELEASE } from '$lib/input/contract';
   import type { Controller } from '$lib/input/controllers.svelte';
+  import { deviceLabel } from '$lib/model/labels';
   import { vibrates, zoneStrengths, type TriggerEffect } from '$lib/model/trigger-effects';
   import { meteredTriggers } from '$lib/model/triggers';
   import { getLocale } from '$lib/paraglide/runtime';
@@ -51,12 +54,19 @@
   onMount(() => driveMeters(root, () => controller, percent));
 </script>
 
-<div class="meters" bind:this={root} aria-hidden="true">
+<div class="meters" bind:this={root}>
   {#each meters as { id, index } (id)}
     {@const side = id === 'left_trigger' ? 'left' : 'right'}
     {@const effect = effects[side]}
+    <!-- What it shows, for screen readers, is written with its percentage (meters.ts). -->
     <div
       class="meter {side}"
+      role="meter"
+      aria-label={deviceLabel(controller.info.axes[index], screen.drawn(controller.info))}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={0}
+      aria-valuetext={percent.format(0)}
       data-meter={id}
       data-index={index}
       style:--release={TRIGGER_RELEASE}

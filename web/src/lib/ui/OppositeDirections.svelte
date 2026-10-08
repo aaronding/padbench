@@ -1,52 +1,36 @@
 <!--
-  The SOCD check's block in the Controller tab (docs/plan.md, Details panel): what the pad does
-  with left and right, and with up and down, held together, from a guided check or from both
-  reported while the pad was used; the check itself, a step at a time; and what the results cannot
-  tell, in words. Shown for leverless layouts and the keyboard, and for any pad once it reported a
-  pair together or the check was started for it (ControllerTab.svelte). A check runs only while
-  the block shows. A screen reader hears each step, why a press did not count, and the results,
-  from one live region that is always there; the one button keeps focus as it turns from Check to
-  Stop checking and back. In a browser the keyboard's test area is in the block while the check
-  runs, so it is played where it is read, and focus in it goes to the button when it ends.
+  The SOCD check, in its dialog (SocdDialog.svelte; docs/plan.md, Details panel): what the pad does
+  with left and right, and with up and down, held together, checked a step at a time from the moment
+  the dialog opens, then the results, as the Opposite directions card and the Controller tab show
+  them (SocdResults.svelte), with Check again. A check runs only while the dialog is open: it stops
+  as the dialog closes and this goes. A screen reader hears each step, why a press did not count,
+  and the results, from one live region that is always there; the one button keeps focus as it turns
+  from Stop checking to Check again and back. In a browser the keyboard's test area is here while
+  the check runs, so it is played where it is read, and focus in it goes to the button when it ends.
 -->
 <script lang="ts">
   import { onMount, tick, untrack } from 'svelte';
-  import { MediaQuery } from 'svelte/reactivity';
   import type { Controller } from '$lib/input/controllers.svelte';
-  import { STEPS, type Pair } from '$lib/model/socd';
+  import { STEPS } from '$lib/model/socd';
   import { m } from '$lib/paraglide/messages.js';
-  import KeyboardArea from '../KeyboardArea.svelte';
-  import { getScreen } from '../screen/screen-state.svelte';
-  import { outcomeText, readingText, resultText, stepText } from '../socd-text';
+  import KeyboardArea from './KeyboardArea.svelte';
+  import SocdResults from './SocdResults.svelte';
+  import { readingText, resultText, stepText } from './socd-text';
 
   let { controller }: { controller: Controller } = $props();
 
-  const screen = getScreen();
-  /** The phone's layout, where the details are a section in place of the overview. */
-  const phone = new MediaQuery('max-width: 44.99em');
-  /** Whether the details panel, and so the block, is on screen: the top bar's button hides it,
-   * as All does, and on a phone the overview takes its place. */
-  const onScreen = $derived(phone.current ? screen.section !== 'overview' : screen.panelShown);
-
-  const pairs: { pair: Pair; name: () => string }[] = [
-    { pair: 'horizontal', name: m.socd_horizontal },
-    { pair: 'vertical', name: m.socd_vertical }
-  ];
-
-  /** Whether the keyboard is read in this block's test area: in a browser, not in the app, and
+  /** Whether the keyboard is read in this check's test area: in a browser, not in the app, and
    * not where it plays from a recording, from which nothing is read. */
   const keys = $derived(
     controller.info.source === 'keyboard' && controller.info.recording === undefined
   );
   let area: KeyboardArea | undefined = $state();
-  let heading: HTMLElement | undefined = $state();
   let button: HTMLButtonElement | undefined = $state();
 
-  /** What the block shows, afresh whenever the check or the pad's presses move on. */
+  /** What the check shows, afresh whenever it or the pad's presses move on. */
   const shown = $derived.by(() => {
     void controller.version;
     const check = controller.socd;
-    const kinds = pairs.map(({ pair }) => check.shown(pair)?.kind);
     const step = check.step;
     const retry = check.retry;
     const current = step === undefined ? undefined : STEPS[step];
@@ -58,21 +42,10 @@
       running: step !== undefined,
       done: check.done,
       misses: check.misses,
-      results: pairs.map(({ pair, name }) => ({
-        pair,
-        name: name(),
-        text: outcomeText(check, pair)
-      })),
       outcomes: {
         horizontal: resultText(check.pairs.horizontal.outcome),
         vertical: resultText(check.pairs.vertical.outcome)
       },
-      neutral: pairs.some(
-        ({ pair }, i) => kinds[i] === 'neutral' && check.pairs[pair].together === 0
-      ),
-      // Any result but both reported and neutral turns on the order the directions were held.
-      order: kinds.some((kind) => kind !== undefined && kind !== 'both' && kind !== 'neutral'),
-      checked: pairs.some(({ pair }) => check.pairs[pair].outcome !== undefined),
       step:
         step === undefined
           ? ''
@@ -90,10 +63,10 @@
   });
 
   /** Whether the live region is held empty for a moment, so what comes next is a change a
-   * screen reader says: the first step, when the block opens with the check running, and the
-   * same reason a marker did not count, when it is given again. A region added already holding
-   * its words is not said. */
-  let paused = $state(untrack(() => controller.socd.step !== undefined));
+   * screen reader says: the first step, as the check starts with the dialog, and the same reason
+   * a marker did not count, when it is given again. A region added already holding its words is
+   * not said. */
+  let paused = $state(true);
   let unpause: ReturnType<typeof setTimeout> | undefined;
   function pause(): void {
     paused = true;
@@ -120,16 +93,13 @@
     misses = now;
   });
 
-  // A check left running unseen would read the next presses as its steps: it stops when its
-  // block goes, or is hidden with the panel.
+  // A check left running unseen would read the next presses as its steps: it stops when this
+  // goes, as the dialog closes.
   $effect(() => {
     const pad = controller;
     return () => {
       if (pad.socd.step !== undefined) pad.cancelSocd();
     };
-  });
-  $effect(() => {
-    if (!onScreen && untrack(() => controller.socd.step !== undefined)) controller.cancelSocd();
   });
 
   // The test area goes with the steps: focus in it, when the check ends, goes to the button, by
@@ -139,14 +109,12 @@
     if (untrack(() => area?.focused())) void tick().then(() => button?.focus());
   });
 
-  // A check started from the line that stood for this block opens it running: focus goes where it
-  // is played, and the first step is said once the live region is there.
+  // The check starts as the dialog opens, and its first step is said once the live region is
+  // there; the keyboard's presses are read from its test area, which takes focus.
   onMount(() => {
-    if (controller.socd.step !== undefined) {
-      pause();
-      if (keys) area?.focus();
-      else heading?.focus();
-    }
+    if (controller.socd.step === undefined) controller.checkSocd();
+    pause();
+    if (keys) void tick().then(() => area?.focus());
     return () => clearTimeout(unpause);
   });
 
@@ -162,8 +130,7 @@
   }
 </script>
 
-<section class="socd" id="socd" aria-labelledby="socd-title">
-  <h3 id="socd-title" tabindex="-1" bind:this={heading}>{m.socd_title()}</h3>
+<div class="socd" id="socd">
   <p class="note">{m.socd_lead()}</p>
   {#if keys && shown.running}
     <KeyboardArea bind:this={area} />
@@ -178,40 +145,20 @@
       {/if}
     </div>
   {:else}
-    <dl>
-      {#each shown.results as result (result.pair)}
-        <dt>{result.name}</dt>
-        <dd data-socd={result.pair}>{result.text}</dd>
-      {/each}
-    </dl>
-    {#if shown.neutral}
-      <p class="note">{m.socd_neutral_note()}</p>
-    {/if}
-    {#if shown.order}
-      <p class="note">{m.socd_order_note()}</p>
-    {/if}
+    <SocdResults {controller} />
   {/if}
   <p>
     <button type="button" onclick={toggle} bind:this={button}>
-      {shown.running ? m.socd_cancel() : shown.checked ? m.socd_check_again() : m.socd_check()}
+      {shown.running ? m.socd_cancel() : m.socd_check_again()}
     </button>
   </p>
-</section>
+</div>
 
 <style>
   @layer components {
     .socd {
       display: grid;
       gap: 8px;
-    }
-
-    h3 {
-      margin: 0;
-      font-size: 11px;
-      font-weight: 650;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      color: var(--text-muted);
     }
 
     p {
@@ -221,23 +168,6 @@
     .note {
       font-size: 12px;
       color: var(--text-muted);
-    }
-
-    dl {
-      display: grid;
-      grid-template-columns: minmax(7rem, auto) 1fr;
-      gap: 5px 12px;
-      margin: 0;
-      font-size: 13px;
-    }
-
-    dt {
-      color: var(--text-muted);
-    }
-
-    dd {
-      margin: 0;
-      font-weight: 600;
     }
 
     .steps {

@@ -4,6 +4,7 @@ import { Controller, Controllers } from '$lib/input/controllers.svelte';
 import { ModelList, NONE } from '$lib/model/models';
 import {
   DRAWN_KEY,
+  PANEL_KEY,
   QUIET_US,
   SOURCES_KEY,
   Screen,
@@ -809,5 +810,29 @@ describe('Screen, how a device is drawn', () => {
       layout: 'pad',
       labels: 'xbox'
     });
+  });
+});
+
+describe('Screen, the details panel', () => {
+  it('keeps its width as dragged and its side, and reads them back, past what it cannot use', () => {
+    const storage = memory();
+    const screen = new Screen();
+    expect([screen.panelWidth, screen.panelSide]).toEqual([undefined, 'end']);
+    screen.panelWidth = 420;
+    screen.movePanel(storage);
+    expect(JSON.parse(storage.map.get(PANEL_KEY)!)).toEqual({ width: 420, side: 'start' });
+    const again = new Screen();
+    again.restore(storage);
+    expect([again.panelWidth, again.panelSide]).toEqual([420, 'start']);
+    // Its own width again, and back at the end.
+    again.panelWidth = undefined;
+    again.movePanel(storage);
+    const third = new Screen();
+    third.restore(storage);
+    expect([third.panelWidth, third.panelSide]).toEqual([undefined, 'end']);
+    // Anything else stored there is passed over.
+    const odd = new Screen();
+    odd.restore(memory({ [PANEL_KEY]: JSON.stringify({ width: 'wide', side: 'left' }) }));
+    expect([odd.panelWidth, odd.panelSide]).toEqual([undefined, 'end']);
   });
 });

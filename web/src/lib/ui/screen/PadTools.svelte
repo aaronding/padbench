@@ -71,14 +71,13 @@
   );
   /** The PlayStation stage the chosen pad gets, whose panels Light and Triggers open, or
    * Nintendo's, whose panels Light and Vibrate open, or Xbox's, whose motor test Vibrate opens. */
-  const playstation = $derived(drawing && playstationStage(chosen, screen, controllers));
-  const nintendo = $derived(drawing && nintendoStage(chosen, screen, controllers));
+  const playstation = $derived(drawing && playstationStage(chosen, screen));
+  const nintendo = $derived(drawing && nintendoStage(chosen, screen));
   const xbox = $derived(
     !!drawing &&
       xboxStage(
         chosen,
         screen,
-        controllers,
         (info) => info.source === 'gamepad' && rumblers.gamepad.listsTriggerRumble(info.id)
       )
   );

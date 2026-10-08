@@ -1,6 +1,6 @@
 <!--
   The phone layout's tabs, along the bottom (docs/plan.md, Layout): the Overview, which is the
-  drawing, its stick circles and the tiles, then each of the details panel's tabs, which All
+  drawing and the cards under it, then each of the details panel's tabs, which All
   leaves out, since it shows no details; and More, since a phone has no bottom bar, with the mode,
   the language, Open recording while the debugging details are shown, Help, Feedback, About and
   Privacy. Help opens Help's home as the status bar's does: in a new tab on the website, and in
@@ -21,8 +21,8 @@
   import { playChosen, RECORDING_TYPES } from '../recording';
   import SkinToggle from '../SkinToggle.svelte';
   import Menu from './Menu.svelte';
-  import { getScreen, type Tab } from './screen-state.svelte';
-  import { TAB_ICONS, TAB_NAMES, shownTabs } from './tabs';
+  import { getScreen, TABS, type Tab } from './screen-state.svelte';
+  import { TAB_ICONS, TAB_NAMES } from './tabs';
   import { openHelp } from './window';
 
   const controllers = getControllers();
@@ -30,7 +30,7 @@
   const recorded = getRecorded();
   let file: HTMLInputElement;
 
-  const tabs = $derived(screen.all ? [] : shownTabs(controllers.details));
+  const tabs = $derived(screen.all ? [] : TABS);
   /** A device whose main pointer is a finger: More holds Settings, and every row is a finger's
    * height. A narrow window on a computer keeps the small controls in More itself. */
   const touch = new MediaQuery('pointer: coarse');
@@ -53,12 +53,7 @@
     <span class="bold-width" data-text={m.section_overview()}>{m.section_overview()}</span>
   </button>
   {#each tabs as tab (tab)}
-    <button
-      type="button"
-      class:debug={tab === 'debug'}
-      aria-pressed={current(tab)}
-      onclick={() => screen.open(tab)}
-    >
+    <button type="button" aria-pressed={current(tab)} onclick={() => screen.open(tab)}>
       <Icon name={TAB_ICONS[tab]} />
       <span class="bold-width" data-text={TAB_NAMES[tab]()}>{TAB_NAMES[tab]()}</span>
     </button>
@@ -176,10 +171,6 @@
       align-items: center;
       gap: 8px;
       padding: 6px;
-    }
-
-    .phone-tabs > button.debug {
-      color: var(--warn);
     }
 
     @media (max-width: 44.99em) {

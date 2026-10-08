@@ -120,7 +120,7 @@ test('the Controller tab copies a pad’s details, naming the controls not seen 
   const pad = fake(page);
   await pad.press(0, true);
   const section = await sendSection(page);
-  await expect(page.locator('ul.buttons li[data-control="south"]')).toHaveAttribute(
+  await expect(page.locator('#stage ul.buttons li[data-control="south"]')).toHaveAttribute(
     'data-pressed',
     'true'
   );
@@ -133,7 +133,7 @@ test('the Controller tab copies a pad’s details, naming the controls not seen 
   expect(text).toMatch(/^Controls seen: 1 of \d+ · chatter: /m);
   expect(text).toMatch(/^Not seen yet: .*○ \(east\)/m);
   expect(text).not.toContain('(south)');
-  // What the source measures, as the Debug tab copies it, with no check yet: the polling rate
+  // What the source measures, as the Raw tab copies it, with no check yet: the polling rate
   // once, though the Gamepad API cannot measure it.
   expect(text.match(/^Polling rate: /gm)).toHaveLength(1);
   expect(text).not.toContain('Check of every control');
@@ -327,10 +327,11 @@ test('closing the guide ends the check, whose recording the Controller tab offer
 test('a recording saved from Record carries the pad’s details, which its playback shows', async ({
   page
 }, info) => {
+  // The debugging details shown, for Open recording in the status bar of the page it plays in.
   await page.addInitScript(() => localStorage.setItem('padbench.details', '1'));
   await connectPad(page);
-  await page.getByRole('tab', { name: 'Debug', exact: true }).click();
-  // The Debug tab opens recordings too, beside Record.
+  await page.getByRole('tab', { name: 'Raw', exact: true }).click();
+  // The Raw tab opens recordings too, beside Record.
   await expect(
     page.locator('article.controller').getByRole('button', { name: 'Open recording' })
   ).toBeVisible();
@@ -364,15 +365,14 @@ test('a recording saved from Record carries the pad’s details, which its playb
 });
 
 test('a check waits while the pad is being recorded already', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('padbench.details', '1'));
   await connectPad(page);
-  await page.getByRole('tab', { name: 'Debug', exact: true }).click();
+  await page.getByRole('tab', { name: 'Raw', exact: true }).click();
   await page
     .locator('article.controller')
     .getByRole('button', { name: 'Record', exact: true })
     .click();
   const section = await sendSection(page);
-  // The same pad, recorded from its Debug tab: one pad is recorded at a time.
+  // The same pad, recorded from its Raw tab: one pad is recorded at a time.
   await expect(section.getByRole('button', { name: 'Check every control' })).toBeDisabled();
 });
 
@@ -417,8 +417,9 @@ test('a pad the browser gives no standard layout is mapped by the check, which n
   await page.evaluate(() => (window as unknown as { fakePad: Pad }).fakePad.connect());
   const pad = fake(page);
   const section = await sendSection(page);
-  const grid = page.locator('article.controller ul.buttons');
-  await expect(grid.locator('li[data-control="button0"]')).toBeVisible();
+  // Its controls only numbered, as the Buttons card lists them before any press.
+  const grid = page.locator('#stage ul.buttons');
+  await expect(grid).toContainText('B0');
 
   await section.getByRole('button', { name: 'Check every control' }).click();
   const dialog = page.getByRole('dialog', { name: 'Check every control' });
@@ -527,7 +528,6 @@ test('a pad the browser gives no standard layout is mapped by the check, which n
   await expect(dialog).toBeHidden();
 
   // This browser now names the pad's controls by the map: button 1 is the bottom face button.
-  await expect(grid.locator('li[data-control="south"]')).toBeVisible();
   await pad.press(1, true);
   await expect(grid.locator('li[data-control="south"]')).toHaveAttribute('data-pressed', 'true');
   await pad.press(1, false);

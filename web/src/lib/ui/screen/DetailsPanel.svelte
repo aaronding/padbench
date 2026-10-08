@@ -1,41 +1,43 @@
 <!--
   The details panel (docs/plan.md, Details panel), beside the stage from 45em, where the top bar's
   button shows and hides it, and below 45em the phone's details, under the drawing. Its tabs, in
-  order: Controller, Timing, Sticks, Motion, and once A B X Y Y B A has shown it, Debug, each an
-  icon over its name, as the phone's are; where the row has no room for the names, which a
-  language's long words can take, the icons alone, the names in their tooltips and for screen
-  readers. The tab shows the chosen controller's details, its tools among them, and scrolls inside
-  itself. With no controller, on the website, it says what each tab will show. On a phone the tabs
-  are along the bottom (PhoneTabs.svelte).
+  order: Controller and Raw, each an icon over its name, as the phone's are; where the row has no
+  room for the names, which a language's long words can take, the icons alone, the names in their
+  tooltips and for screen readers. The tab shows the chosen controller's details, its tools among
+  them, and scrolls inside itself. With no controller, on the website, it says what each tab will
+  show. On a phone the tabs are along the bottom (PhoneTabs.svelte).
 -->
 <script lang="ts">
   import { tick } from 'svelte';
   import { getControllers } from '$lib/input/controllers.svelte';
   import { m } from '$lib/paraglide/messages.js';
+  import { getLocale, getTextDirection } from '$lib/paraglide/runtime';
   import Icon from '../Icon.svelte';
   import { laterParts } from '../later.svelte';
-  import { getScreen, type Tab } from './screen-state.svelte';
-  import { TAB_ICONS, TAB_NAMES, shownTabs } from './tabs';
+  import { getScreen, TABS, type Tab } from './screen-state.svelte';
+  import { TAB_ICONS, TAB_NAMES } from './tabs';
   import { inApp } from './window';
 
   const controllers = getControllers();
   const screen = getScreen();
+  /** Whether the panel stands at the window's left, so its button says which way it moves. */
+  const left = $derived(
+    (screen.panelSide === 'start') !== (getTextDirection(getLocale()) === 'rtl')
+  );
+  const moveText = $derived(left ? m.details_move_right() : m.details_move_left());
 
   const chosen = $derived(controllers.devices.find((c) => c.info.id === screen.chosen));
   const parts = $derived(laterParts());
-  const tabs = $derived(shownTabs(controllers.details));
+  const tabs = TABS;
   /** What each tab shows, said before any pad on the website. */
   const ABOUT = [
     ['controller', m.tab_controller_about],
-    ['timing', m.tab_timing_about],
-    ['sticks', m.tab_sticks_about],
-    ['motion', m.tab_motion_about]
+    ['raw', m.tab_raw_about]
   ] as const;
   /** Whether, with no controller, the panel is part of the website's landing (Landing.svelte). */
   const landing = $derived(!inApp());
 
-  /** The open tab, or Controller once Debug is hidden again. */
-  const tab = $derived(tabs.includes(screen.tab) ? screen.tab : 'controller');
+  const tab = $derived(screen.tab);
 
   /** The row's width, and the width the tabs need with their names, measured from a copy laid
    * out unseen. */
@@ -77,6 +79,7 @@
 <aside
   class="panel"
   class:open={screen.panelShown}
+  class:start={screen.panelSide === 'start'}
   data-section={screen.section}
   id="details"
   aria-label={m.details_label()}
@@ -95,7 +98,6 @@
           type="button"
           role="tab"
           id="tab-{each}"
-          class:debug={each === 'debug'}
           aria-selected={each === tab}
           aria-controls="details-tab"
           tabindex={each === tab ? 0 : -1}
@@ -107,6 +109,17 @@
         </button>
       {/each}
     </div>
+    <!-- Moves the panel to the stage's other side, where it is docked. -->
+    <button
+      type="button"
+      class="icon-button move"
+      aria-label={moveText}
+      title={moveText}
+      onclick={() => screen.movePanel()}
+      data-move-panel
+    >
+      <Icon name="swap" />
+    </button>
     <!-- The tabs with their names, laid out unseen to measure what they need. -->
     <div class="measure" aria-hidden="true" inert>
       <div class="row" bind:offsetWidth={needs}>
@@ -159,6 +172,18 @@
       min-block-size: 0;
       background: var(--surface);
       border-inline-start: 1px solid var(--border-subtle);
+    }
+
+    .panel.start {
+      border-inline-start: 0;
+      border-inline-end: 1px solid var(--border-subtle);
+    }
+
+    /* At the tabs' end. */
+    .move {
+      align-self: center;
+      margin-inline-start: auto;
+      color: var(--text-muted);
     }
 
     /* The tabs, in a row along the panel's top. */
@@ -233,10 +258,6 @@
       border-block-end-color: var(--accent);
       color: var(--text);
       font-weight: 700;
-    }
-
-    [role='tab'].debug {
-      color: var(--warn);
     }
 
     [role='tab']:focus-visible {
