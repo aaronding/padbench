@@ -1110,7 +1110,11 @@ export class Controllers implements InputSink {
     // Named as the screen names it up to now, before it goes.
     this.#announce('disconnected', controller);
     this.#byId.delete(device);
-    this.devices = this.devices.filter((c) => c !== controller);
+    // Taken out of the list in place, rather than by a new list: a teardown that reads what is
+    // derived from the list, as a test card closing with its pad reads the pad, has Svelte run it
+    // again against the list as it was, and what is derived then follows only what that run read.
+    // A new list here would leave the stage's pads following the old one, missing the next to come.
+    this.devices.splice(this.devices.indexOf(controller), 1);
     this.#unlink(device);
   }
 

@@ -16,7 +16,7 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
   import type { Pathname } from '$app/types';
-  import { onDestroy } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
   import type { Controller } from '$lib/input/controllers.svelte';
   import { LIGHT_HELP } from '$lib/help/entries';
   import { m } from '$lib/paraglide/messages.js';
@@ -34,6 +34,10 @@
   const helpHref = resolve(localizeHref(LIGHT_HELP) as Pathname);
 
   const info = $derived(controller.info);
+  /** The pad the card is open for, which the stage keys it by, so it never changes: the card puts
+   * back what it set by this as it closes, without reading the pad as the stage takes it away
+   * (see Controllers.disconnected). */
+  const device = untrack(() => controller.info.id);
   const set = $derived(writes.of(info.id));
   const players = $derived(writes.support(info, 'players'));
   const home = $derived(writes.support(info, 'home'));
@@ -133,7 +137,7 @@
   // stage keys the card by pad, so it puts back the pad it was open for.
   onDestroy(() => {
     run++;
-    writes.putBackLights(info.id);
+    writes.putBackLights(device);
   });
 </script>
 

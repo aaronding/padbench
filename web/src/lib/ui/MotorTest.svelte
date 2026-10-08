@@ -21,7 +21,7 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
   import type { Pathname } from '$app/types';
-  import { onDestroy } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
   import type { Controller } from '$lib/input/controllers.svelte';
   import { toneSteps } from '$lib/input/haptics';
   import { FREQUENCIES } from '$lib/input/hid/switchpro-rumble';
@@ -51,6 +51,10 @@
   const helpHref = resolve(localizeHref(MOTORS_HELP) as Pathname);
 
   const info = $derived(controller.info);
+  /** The pad the card is open for, which the stage keys it by, so it never changes: the card stops
+   * what it plays by this as it closes, without reading the pad as the stage takes it away (see
+   * Controllers.disconnected). */
+  const device = untrack(() => controller.info.id);
   /** Whether its source plays the grips' motors as tones, at a frequency, or by their strength
    * alone, and whether it can play them at all; and an Xbox pad's trigger motors'. */
   const tones = $derived(writes.motors(info).tones);
@@ -277,7 +281,12 @@
     return () => document.removeEventListener('visibilitychange', hidden);
   });
 
-  onDestroy(stop);
+  // Closed, or another pad chosen, which closes it for this one: what it plays stops, and a sweep
+  // with it.
+  onDestroy(() => {
+    run++;
+    writes.stop(device);
+  });
 
   /** What the pad did not take: a tone or a rumble. */
   const failed = $derived(

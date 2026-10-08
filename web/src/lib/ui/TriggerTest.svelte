@@ -16,7 +16,7 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
   import type { Pathname } from '$app/types';
-  import { onDestroy } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
   import type { Controller } from '$lib/input/controllers.svelte';
   import { TRIGGERS_HELP } from '$lib/help/entries';
   import {
@@ -52,6 +52,10 @@
   const helpHref = resolve(localizeHref(TRIGGERS_HELP) as Pathname);
 
   const info = $derived(controller.info);
+  /** The pad the card is open for, which the stage keys it by, so it never changes: the card puts
+   * back what it set by this as it closes, without reading the pad as the stage takes it away
+   * (see Controllers.disconnected). */
+  const device = untrack(() => controller.info.id);
   const support = $derived(writes.support(info, 'triggers'));
   const same = $derived(writes.same(info.id));
   const SIDES: readonly Side[] = ['left', 'right'];
@@ -139,7 +143,7 @@
   const failed = $derived(writes.failedOn(info.id, 'triggers') ? m.effect_failed() : '');
 
   // Closed, or another pad chosen, which closes it for this one: its triggers go back to off.
-  onDestroy(() => writes.putBackTriggers(info.id));
+  onDestroy(() => writes.putBackTriggers(device));
 </script>
 
 {#snippet part(side: Side)}
