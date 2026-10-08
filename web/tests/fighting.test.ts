@@ -120,9 +120,16 @@ function tap(index: number): [number, boolean][][] {
   return [[[index, true]], [[index, false]]];
 }
 
+/** Opens the test from Tests, and waits for its input history, there once the test reads the pad:
+ * the test's code comes with its dialog, a chunk of its own loaded as it first opens, and what the
+ * pad does before that is in goes unread, so a motion played sooner would be read from partway
+ * through, or not at all. */
 async function open(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Tests', exact: true }).click();
   await page.getByRole('button', { name: 'Fighting game', exact: true }).click();
+  await expect(
+    page.getByRole('dialog', { name: 'Fighting-game test' }).locator('[data-history]')
+  ).toBeAttached();
 }
 
 test('the fighting-game test marks each command performed, beside the input history @games', async ({
