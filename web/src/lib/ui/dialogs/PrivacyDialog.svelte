@@ -26,6 +26,7 @@
     m.privacy_kept_layouts,
     m.privacy_kept_controls,
     m.privacy_kept_notices,
+    m.privacy_kept_panel,
     m.privacy_kept_keyboard,
     m.privacy_kept_details,
     m.privacy_kept_shooter,

@@ -30,6 +30,7 @@ const file: ModelsFile = {
   makers: { '045e': 'Microsoft', '054c': 'Sony', '0f0d': 'HORI', '1532': 'Razer' },
   ids: {
     '045e:028e': { family: 'xinput', name: 'Xbox 360 Controller', copied: true },
+    '045e:0b13': { family: 'xbox-one', name: 'Xbox Series X Controller' },
     '054c:0ce6': { family: 'ps5', name: 'PS5 Controller' },
     '054c:09cc': { family: 'ps4', copied: true },
     '057e:2006': { family: 'joy-con', name: 'Nintendo Switch Joy-Con (L)' },
@@ -271,6 +272,21 @@ describe('ModelList.recognise, by ids and name', () => {
   it('knows the connection when the model’s entries for its ids name one', () => {
     expect(list.recognise(ids(0x3537, 0x103e), 'gamesir-super-nova').bus).toBe('dongle');
     expect(list.recognise(ids(0x045e, 0x028e), 'microsoft-xbox-360-controller').bus).toBe('usb');
+  });
+
+  it('names whose ids a device reports: the one pad that owns them, the lists, or the maker', () => {
+    expect(list.recognise(ids(0x054c, 0x0ce6)).idsName).toBe('Sony DualSense');
+    // A copy's ids name the pad it copies them from.
+    expect(list.recognise(ids(0x054c, 0x09cc, 'GP2040-CE (PS4)')).idsName).toBe('Sony DualShock 4');
+    // Ids no record owns, or two records do, go by the lists' name, after the maker where the name
+    // leaves it out.
+    expect(list.recognise(ids(0x045e, 0x0b13)).idsName).toBe('Microsoft Xbox Series X Controller');
+    expect(list.recognise(ids(0x1532, 0x0401)).idsName).toBe('Razer Panthera');
+    expect(list.recognise(ids(0x3537, 0x103e)).idsName).toBe('Gamesir Xbox Controller');
+    // Failing a name, the maker; failing that, nothing, as for a pad with no ids.
+    expect(list.recognise(ids(0x0f0d, 0x0084)).idsName).toBe('HORI');
+    expect(list.recognise(ids(0x1234, 0x5678)).idsName).toBeUndefined();
+    expect(list.recognise({ name: 'DualSense Wireless Controller' }).idsName).toBeUndefined();
   });
 
   it('recognises no keyboard', () => {

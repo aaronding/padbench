@@ -23,9 +23,10 @@ sources and their contract, the desktop app's engine, and the milestones. The Wi
 with it, tested locally and not yet released.
 
 The tester fills one screen: a tab for each controller, its drawing lit as it is pressed, with its
-sticks and triggers, labelled as Xbox, PlayStation or Switch pads label them; tiles that count the
-controls seen and any bounce; and a details panel for what it is and its buttons, its timing,
-sticks and motion. On a phone, tabs along the bottom take the panel's place. It recognises
+sticks and triggers, labelled as Xbox, PlayStation or Switch pads label them; cards under it that
+count each control's presses and any bounce, and trace each stick's gate beside its drift and
+reach; and a details panel for what the pad is, its timing and motion, and the pad as its source
+reports it. On a phone, tabs along the bottom take the panel's place. It recognises
 controllers by their ids and names, measures where each stick rests and so its drift, each
 button's shortest press and what a board does with opposite directions, vibrates a pad where it
 can, and turns a 3D pad as a DualSense is turned. Its Tests are four short games that read the pad
@@ -39,8 +40,8 @@ controller, for leverless boards in keyboard mode. In Chrome and Edge, each pad 
 through WebHID once you approve it, report by report: its true report rate and its raw reports,
 with the DualSense, the DualShock 4 and the Switch Pro Controller decoded, other pads read through
 their report descriptors, and a pad read both ways shown once, its two readings compared in the
-Debug tab, where any pad can also be recorded to a file, to play back later with Open recording,
-as the tests do to run without a controller. In the Windows app, the same page is fed by the app's
+Raw tab, where any pad can also be recorded to a file, to play back later with Open recording, as
+the tests do to run without a controller. In the Windows app, the same page is fed by the app's
 own engine, which reads XInput controllers natively, Sony's and Nintendo's pads report by report
 through HID, and the keyboard even while a game has focus. The tester is ported from the gamepad
 test page of sf6-input-check, an earlier fighting-game tool by the same author (private for now).

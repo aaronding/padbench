@@ -5,7 +5,7 @@
 // `panelsShow`). Here: which pad gets it.
 
 import { deviceKey, type DeviceInfo } from '$lib/input/contract';
-import type { Controller, Controllers } from '$lib/input/controllers.svelte';
+import type { Controller } from '$lib/input/controllers.svelte';
 import type { Recognition } from '$lib/model/models';
 import type { Screen } from './screen-state.svelte';
 
@@ -35,14 +35,12 @@ export function presentsAsSwitch(
   return model ? BY_MODEL[model.id] : undefined;
 }
 
-/** Nintendo's stage the chosen pad gets, as what it presents as: only while one pad is drawn,
- * read one way, so not in All, nor while Compare draws its two readings. */
+/** Nintendo's stage the chosen pad gets, as what it presents as: only while one pad is drawn, so
+ * not in All. */
 export function nintendoStage(
   chosen: Controller | undefined,
-  screen: Pick<Screen, 'all' | 'compare' | 'recognise'>,
-  controllers: Pick<Controllers, 'details' | 'twinOf'>
+  screen: Pick<Screen, 'all' | 'recognise'>
 ): NintendoPad | undefined {
   if (!chosen || screen.all || chosen.info.keyboard) return undefined;
-  if (screen.compare && controllers.details && controllers.twinOf(chosen)) return undefined;
   return presentsAsSwitch(chosen.info, screen.recognise(chosen.info));
 }

@@ -694,8 +694,8 @@ test('Light and Triggers on a pad the Gamepad API reads choose WebHID on it, the
   await expect(light).toHaveAttribute('aria-pressed', 'true');
   await expect(panel).toBeVisible();
 
-  // Back to the Gamepad API with both open: both panels go, the stick circles come back, and
-  // neither is pressed.
+  // Back to the Gamepad API with both open: both panels go, and neither is pressed; the stick
+  // circles stay in the Sticks card.
   await gamepad.click();
   await expect(reading(page, 'Gamepad API')).toBeAttached();
   await expect(triggers).toHaveAttribute('aria-pressed', 'false');
@@ -740,7 +740,7 @@ test('"+" adds a controller the Gamepad API does not list, as the empty stage sa
   await expect(hint).toHaveCount(0);
 });
 
-test('the Polling rate and Motion tiles link to WebHID, and stand out where it can read', async ({
+test('Polling rate and Motion show where WebHID reads the pad, and the drawing makes room for them', async ({
   page
 }) => {
   await fakeWebHid(page);
@@ -749,40 +749,45 @@ test('the Polling rate and Motion tiles link to WebHID, and stand out where it c
   await expect(status(page)).toHaveAttribute('data-gamepad', 'live');
   await page.evaluate(() => (window as unknown as Fakes).fakePad.connect());
 
-  // Through the Gamepad API, each links to WebHID rather than saying why it cannot, while the
-  // Buttons tile says chatter, which a frame's readings cannot count, is not measurable here. No
-  // notice on the stage says it.
+  // Through the Gamepad API, which counts no rate and reads no motion, neither card shows, and the
+  // Buttons card says nothing of what WebHID would add. No notice on the stage says it.
   const rate = page.locator('[data-tile="rate"]');
   const motion = page.locator('[data-tile="motion"]');
   const buttons = page.locator('[data-tile="buttons"]');
-  const chatter = buttons.locator('[data-chatter]');
-  for (const tile of [rate, motion]) {
-    await expect(tile).toHaveClass(/\bfeatured\b/);
-    await expect(tile.getByRole('button', { name: 'Use WebHID' })).toBeVisible();
-  }
-  await expect(chatter).toHaveText('Chatter not measurable here');
-  await expect(buttons.getByRole('button', { name: 'Use WebHID' })).toHaveCount(0);
-  await expect(rate).not.toContainText('Not measurable here');
-  await expect(motion).not.toContainText('Not readable here');
+  await expect(buttons).toBeVisible();
+  await expect(buttons).not.toContainText('WebHID');
+  await expect(rate).toHaveCount(0);
+  await expect(motion).toHaveCount(0);
   await expect(page.locator('[data-notice]')).toHaveCount(0);
-  // Nothing approved yet, so the picker opens, for this pad's model alone.
-  await rate.getByRole('button', { name: 'Use WebHID' }).click();
+  const frame = page.locator('.stage .frame');
+  const box = async () => {
+    const { x, y, width, height } = (await frame.boundingBox())!;
+    return [x, y, width, height].map(Math.round);
+  };
+  const before = await box();
+  // Nothing approved yet, so WebHID's segment in the pad tools opens the picker, for this pad's
+  // model alone.
+  await source(page, 'WebHID').click();
   expect(await hid.filters()).toEqual([MODEL]);
 
-  // Read through WebHID, they measure, and still stand out; the others do not.
+  // Read through WebHID, both show, and stand out. The drawing makes room for them under it, and
+  // grows no larger.
   await hid.report(DUALSENSE, 1, usbReport());
   await expect(reading(page, 'WebHID')).toBeAttached();
   await expect(source(page, 'WebHID')).toHaveAttribute('aria-pressed', 'true');
   await expect(rate).toContainText(/Hz/);
   await expect(rate).toHaveClass(/\bfeatured\b/);
   await expect(motion).toHaveClass(/\bfeatured\b/);
-  // Chatter counts there, from every report.
-  await expect(chatter).toHaveText('No chatter');
   await expect(buttons).not.toHaveClass(/\bfeatured\b/);
+  await expect.poll(async () => (await box())[3]).toBeLessThan(before[3]);
 
-  // Back with the Gamepad API the link stays, and now only switches.
+  // Back with the Gamepad API they go, the drawing as it was, and WebHID's segment now only
+  // switches.
   await source(page, 'Gamepad API').click();
-  await rate.getByRole('button', { name: 'Use WebHID' }).click();
+  await expect(rate).toHaveCount(0);
+  await expect(motion).toHaveCount(0);
+  await expect.poll(box).toEqual(before);
+  await source(page, 'WebHID').click();
   await expect(reading(page, 'WebHID')).toBeAttached();
   expect(await hid.filters()).toHaveLength(1);
 });
@@ -805,13 +810,15 @@ test('a DualSense read through WebHID shows its presses, its rate and its report
   // The pad the Gamepad API shows can be read through WebHID, whose picker lists that pad alone.
   // The button goes once WebHID reads it, and a keyboard user is taken to that reading's heading
   // rather than to the page's start.
-  const offer = card(page).locator('.source-card').getByRole('button', { name: 'Use WebHID' });
+  const offer = card(page).locator('[data-source="gamepad"]').getByRole('button', {
+    name: 'Use WebHID'
+  });
   await offer.focus();
   await page.keyboard.press('Enter');
   expect(await hid.filters()).toEqual([MODEL]);
 
-  // It is declared on its first report, read through WebHID as its tools' toggle alone says, and
-  // chosen in place of the Gamepad API's reading.
+  // It is declared on its first report, read through WebHID as its tools' toggle and What it is
+  // say, never its name, and chosen in place of the Gamepad API's reading.
   const webhid = reading(page, 'WebHID');
   const polled = reading(page, 'Gamepad API');
   await expect(webhid).toHaveCount(0);
@@ -821,28 +828,27 @@ test('a DualSense read through WebHID shows its presses, its rate and its report
   await expect(polled).toHaveCount(0);
   await expect(source(page, 'WebHID')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#stage [data-pad-name]')).not.toContainText('WebHID');
-  await expect(card(page).locator('[data-source]')).toHaveCount(0);
+  await expect(card(page).locator('[data-source="webhid"]')).toHaveText(/^WebHID\s*Forget$/);
   await expect(page.getByText(`${DUALSENSE} connected through WebHID.`)).toBeAttached();
   await expect(card(page)).toContainText('USB');
 
   // ✕ and Mute, which the Gamepad API does not report.
   await openTab(page, 'Controller');
   await hid.report(DUALSENSE, 1, usbReport({ 7: 0x28, 9: 0x04 }));
-  await expect(card(page).locator('ul.buttons li[data-control="south"]')).toHaveAttribute(
+  await expect(page.locator('#stage ul.buttons li[data-control="south"]')).toHaveAttribute(
     'data-pressed',
     'true'
   );
-  await expect(card(page).locator('ul.buttons li[data-control="misc1"]')).toHaveAttribute(
+  await expect(page.locator('#stage ul.buttons li[data-control="misc1"]')).toHaveAttribute(
     'data-pressed',
     'true'
   );
-  // Mute has its own name, and so does the touchpad's click, which has nothing printed on it.
-  await expect(card(page).locator('ul.buttons li[data-control="misc1"] .name')).toHaveText('Mute');
-  await expect(card(page).locator('ul.buttons li[data-control="touchpad"] .name')).toHaveText(
-    'Touchpad'
-  );
+  // Mute has its own name, and so does the touchpad's click, which has nothing printed on it, among
+  // the controls not pressed yet.
+  await expect(page.locator('#stage ul.buttons li[data-control="misc1"] .name')).toHaveText('Mute');
+  await expect(page.locator('#stage ul.buttons')).toContainText('Touchpad');
   await hid.report(DUALSENSE, 1, usbReport());
-  await expect(card(page).locator('ul.buttons li[data-control="south"]')).toHaveAttribute(
+  await expect(page.locator('#stage ul.buttons li[data-control="south"]')).toHaveAttribute(
     'data-pressed',
     'false'
   );
@@ -850,9 +856,15 @@ test('a DualSense read through WebHID shows its presses, its rate and its report
   // The report rate, counted once a second.
   await openTab(page, 'Controller');
   for (let i = 0; i < 20; i++) await hid.report(DUALSENSE, 1, usbReport({ 0: 100 + i }));
-  await expect(card(page)).toContainText(/Report rate: \d+ Hz/, { timeout: 3000 });
+  await expect(card(page).locator('[data-rate]')).toHaveText(/^\d+ Hz$/, { timeout: 3000 });
+  // The Polling rate card shows it with its highest and no words on what it counts: counting every
+  // report, it is the pad's polling rate.
+  await expect(page.locator('#stage [data-tile="rate"] .line')).toHaveText(
+    /^\d+ Hz\s*Highest \d+ Hz\s*$/
+  );
 
-  // The latest report, byte by byte.
+  // The latest report, byte by byte, in its Raw tab.
+  await openTab(page, 'Raw');
   await card(page).getByText('Raw reports').click();
   const table = card(page).locator('.raw-reports table');
   await expect(table.locator('caption')).toHaveText('Report 0x01: 63 bytes');
@@ -863,7 +875,8 @@ test('a DualSense read through WebHID shows its presses, its rate and its report
 
   // Forgetting it drops the approval, and the same pad's Gamepad API reading is chosen again,
   // with a keyboard user taken to its name.
-  await card(page).getByRole('button', { name: 'Forget in WebHID' }).focus();
+  await openTab(page, 'Controller');
+  await card(page).getByRole('button', { name: 'Forget', exact: true }).focus();
   await page.keyboard.press('Enter');
   await expect(webhid).toHaveCount(0);
   await expect(source(page, 'Gamepad API')).toHaveAttribute('aria-pressed', 'true');
@@ -872,7 +885,7 @@ test('a DualSense read through WebHID shows its presses, its rate and its report
   expect(await hid.forgotten(DUALSENSE)).toBe(true);
   await expect(page.getByText(`${DUALSENSE} disconnected from WebHID.`)).toBeAttached();
   await expect(
-    card(page).locator('.source-card').getByRole('button', { name: 'Use WebHID' })
+    card(page).locator('[data-source="gamepad"]').getByRole('button', { name: 'Use WebHID' })
   ).toBeVisible();
 
   // Nothing approved any more, so WebHID asks again.
@@ -915,15 +928,15 @@ test('on the PlayStation stage, Vibrate opens the motor test, choosing WebHID on
   // Through WebHID, the tab lists all three as reached, with no Use WebHID.
   await expect(feature).toHaveText('A voice coil in each grip');
   await expect(card(page).locator('[data-reach="here"]')).toHaveCount(3);
-  await expect(card(page).locator('[data-features-webhid]')).toHaveCount(0);
+  await expect(card(page).getByRole('button', { name: 'Use WebHID' })).toHaveCount(0);
 
-  // A card for each grip's motor in the stick circles' place, by its strength alone; nothing is
-  // written until the player asks.
+  // A card for each grip's motor under the drawing, by its strength alone, the stick circles
+  // staying in the Sticks card; nothing is written until the player asks.
   const left = page.locator('[data-motor-card="left"]');
   const right = page.locator('[data-motor-card="right"]');
   await expect(left).toBeVisible();
   await expect(right).toBeVisible();
-  await expect(page.locator('#stage [data-stick-circle]')).toHaveCount(0);
+  await expect(page.locator('#stage [data-stick-circle]')).toHaveCount(2);
   await expect(page.locator('#stage [data-frequency]')).toHaveCount(0);
   expect(await hid.sent(DUALSENSE)).toEqual([]);
 
@@ -952,10 +965,9 @@ test('on the PlayStation stage, Vibrate opens the motor test, choosing WebHID on
   await expect(right.locator('[data-play]')).toHaveAttribute('aria-pressed', 'false');
   await expect(drawing).toHaveAttribute('data-motors', 'left');
 
-  // Closing the test stops it, and brings the stick circles back.
+  // Closing the test stops it, and takes its cards away.
   await vibrate.click();
   await expect.poll(async () => (await dualSenseMotors(hid)).at(-1)).toBe('2,0,0,0');
-  await expect(page.locator('#stage [data-stick-circle]')).toHaveCount(2);
   await expect(page.locator('[data-motor-card]')).toHaveCount(0);
 });
 
@@ -1032,7 +1044,7 @@ test("the motor test plays a DualShock 4's motors by its own report, each alone"
   await expect(tool(page, 'Triggers')).toHaveCount(0);
 });
 
-test("Triggers and Vibrate take the stick circles' place in turn, each closing the other", async ({
+test('Triggers and Vibrate take the row under the drawing in turn, each closing the other', async ({
   page
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -1768,7 +1780,7 @@ test('Triggers set a DualSense’s effects through WebHID, drawn over the zones,
   await expect(page.locator('[data-effect]')).toHaveCount(0);
 });
 
-test('Triggers puts the trigger test in the stick circles’ place under the drawing, and closing it brings them back', async ({
+test('Triggers puts the trigger test under the drawing, and closing it takes it away', async ({
   page
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -1779,9 +1791,10 @@ test('Triggers puts the trigger test in the stick circles’ place under the dra
   await expect(circles).toHaveCount(2);
   await tool(page, 'Triggers').click();
 
-  // The circles go, and a card for each trigger takes their place, under its own half of the
-  // drawing, with the meters beside the triggers, a third of the drawing's height.
-  await expect(circles).toHaveCount(0);
+  // A card for each trigger, on its own side of the drawing, in the row under it, beside the cards,
+  // with the meters beside the triggers, a third of the drawing's height; the stick circles stay
+  // in the Sticks card.
+  await expect(circles).toHaveCount(2);
   const [pad, left, right, meter] = await Promise.all(
     [
       page.locator('#stage .frame'),
@@ -1800,16 +1813,16 @@ test('Triggers puts the trigger test in the stick circles’ place under the dra
   expect(meter.x + meter.width).toBeLessThanOrEqual(pad.x + 0.08 * pad.width + 1);
   expect(Math.abs(meter.height - pad.height / 3)).toBeLessThan(2);
 
-  // Closing it brings the circles back.
+  // Closing it takes the cards away.
   await tool(page, 'Triggers').click();
-  await expect(circles).toHaveCount(2);
   await expect(page.getByRole('group', { name: 'L2', exact: true })).toHaveCount(0);
+  await expect(circles).toHaveCount(2);
 });
 
 test('the trigger test’s cards and the light panel are reached in the order they stand in', async ({
   page
 }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize({ width: 1300, height: 1300 });
   await fakeWebHid(page);
   await page.goto('/');
   await dualSenseThroughWebHid(page);
@@ -1838,24 +1851,31 @@ test('the trigger test’s cards and the light panel are reached in the order th
     return reached;
   };
 
-  // L2's card, then the light panel between the two, then R2's, as the circles stand round it;
-  // and Tab goes through them in that order, as a screen reader reads them.
+  // Across the stage, over the cards at its foot: L2's card, then the light panel between the two,
+  // then R2's; and Tab goes through them in that order, as a screen reader reads them.
   let [left, light, right] = await boxes();
   expect(left.x + left.width).toBeLessThanOrEqual(light.x);
   expect(light.x + light.width).toBeLessThanOrEqual(right.x);
   expect(await tabbed()).toEqual(['L2', 'light panel', 'R2']);
 
-  // Where the panel goes under the cards, Tab follows the rows: L2, R2, then the panel.
-  await page.setViewportSize({ width: 1100, height: 900 });
-  await expect
-    .poll(async () => {
-      [left, light, right] = await boxes();
-      return light.y >= left.y + left.height;
-    })
-    .toBe(true);
-  expect(left.x + left.width).toBeLessThanOrEqual(right.x);
-  expect(light.y).toBeGreaterThanOrEqual(Math.max(left.y + left.height, right.y + right.height));
-  expect(await tabbed()).toEqual(['L2', 'R2', 'light panel']);
+  // Where the panel goes under the cards, Tab follows the rows: L2, R2, then the panel. So it does
+  // under a drawing the cards stand beside, whose column has no room for it between them, and on
+  // a stage too narrow for that.
+  for (const viewport of [
+    { width: 1440, height: 900 },
+    { width: 1100, height: 900 }
+  ]) {
+    await page.setViewportSize(viewport);
+    await expect
+      .poll(async () => {
+        [left, light, right] = await boxes();
+        return light.y >= left.y + left.height;
+      })
+      .toBe(true);
+    expect(left.x + left.width).toBeLessThanOrEqual(right.x);
+    expect(light.y).toBeGreaterThanOrEqual(Math.max(left.y + left.height, right.y + right.height));
+    expect(await tabbed()).toEqual(['L2', 'R2', 'light panel']);
+  }
 });
 
 test('on a phone, Both gives both triggers the shown one’s effect, Off too where the other had one', async ({
@@ -2031,9 +2051,10 @@ const STAGE_PARTS = {
   'L2 test': '#stage [data-trigger-test="left"]',
   'R2 test': '#stage [data-trigger-test="right"]',
   'light panel': '#stage [data-light-panel]',
-  'left stick': '#stage [data-stick-circle="left"]',
-  'right stick': '#stage [data-stick-circle="right"]',
-  tiles: '#stage .tiles'
+  'Buttons card': '#stage [data-tile="buttons"]',
+  'Sticks card': '#stage [data-tile="sticks"]',
+  'Polling rate card': '#stage [data-tile="rate"]',
+  'Motion card': '#stage [data-tile="motion"]'
 };
 
 /** The parts of the stage, of STAGE_PARTS, whose boxes cross, and the controls in the trigger
@@ -2092,8 +2113,8 @@ for (const { width, height, scale } of [
       const l2 = page.getByRole('group', { name: 'L2', exact: true });
       const r2 = page.getByRole('group', { name: 'R2', exact: true });
 
-      // The light panel with the stick circles, then the trigger test in their place, at Off and
-      // then at two of its longest effects.
+      // The light panel, then the trigger test with it, at Off and then at two of its longest
+      // effects, the stick circles in the Sticks card all the while.
       await tool(page, 'Light').click();
       await expect(page.locator('#stage [data-stick-circle]')).toHaveCount(2);
       expect(await covered(page)).toEqual({ crossing: [], under: [] });
@@ -2137,7 +2158,6 @@ test('a Bluetooth DualSense in its reduced mode gets the warning before Light wr
 test('a Bluetooth DualSense switches to its full report from its Controller tab, after the warning', async ({
   page
 }) => {
-  await page.addInitScript(() => localStorage.setItem('padbench.details', '1'));
   await fakeWebHid(page);
   const hid = fakeHid(page);
   await page.goto('/');
@@ -2166,8 +2186,8 @@ test('a Bluetooth DualSense switches to its full report from its Controller tab,
   await hid.report(DUALSENSE, 0x31, fullReport({ 52: 0x00 }));
   await expect(page.locator('.stage .pad-status')).toHaveText(/Bluetooth\s*<10%/);
 
-  // Compare says whether the Gamepad API still follows it, from the switch on.
-  await openTab(page, 'Debug');
+  // The comparison says whether the Gamepad API still follows it, from the switch on.
+  await openTab(page, 'Raw');
   const following = card(page).locator('[data-compare] [data-following]');
   await expect(following).toContainText('Press a few buttons to see whether');
   await hid.report(DUALSENSE, 0x31, fullReport({ 7: 0x28, 52: 0x07 }));
@@ -2257,7 +2277,7 @@ test('two pads of one model are linked by a press through both, and Forget goes 
   await expect(tab(page, DUALSENSE, 'WebHID')).toHaveCount(1);
 
   // Forgetting it goes back to the same pad's Gamepad API reading, which the link knows.
-  await card(page).getByRole('button', { name: 'Forget in WebHID' }).focus();
+  await card(page).getByRole('button', { name: 'Forget', exact: true }).focus();
   await page.keyboard.press('Enter');
   await expect(pads).toHaveCount(2);
   await expect(page.getByRole('heading', { name: /through the Gamepad API$/ })).toBeAttached();
@@ -2279,11 +2299,16 @@ test('a controller with nothing padbench can read shows its rate and raw reports
   // the first to connect, so it is chosen.
   const pad = card(page).filter({ hasText: VENDOR });
   await openTab(page, 'Controller');
-  await expect(pad).toContainText("PadBench finds no control it can read in this controller's");
-  await expect(pad.locator('ul.buttons li[data-control]')).toHaveCount(0);
+  await expect(page.locator('#stage .message')).toHaveText(
+    /^PadBench finds no control it can read in this controller's reports/
+  );
+  await expect(pad.locator('[data-rate]')).toBeVisible();
+  await expect(page.locator('#stage ul.buttons li[data-control]')).toHaveCount(0);
   await expect(pad.locator('.live-pad')).toHaveCount(0);
 
+  // Its bytes, in its Raw tab.
   await hid.report(VENDOR, 0, [1, 2, 3, 4, 5, 6, 7, 8]);
+  await openTab(page, 'Raw');
   await pad.getByText('Raw reports').click();
   await expect(pad.locator('.raw-reports caption')).toHaveText('Report 0x00: 8 bytes');
   await expect(pad.locator('.raw-reports td')).toHaveText([
@@ -2335,7 +2360,7 @@ test('a generic pad is read through its descriptor, and named and drawn as its r
   // Its record says Button 2 is GP2040-CE's B1, the bottom face button.
   await openTab(page, 'Controller');
   await hid.report(BOARD, 0, board([1]));
-  await expect(card(page).locator('ul.buttons li[data-control="south"]')).toHaveAttribute(
+  await expect(page.locator('#stage ul.buttons li[data-control="south"]')).toHaveAttribute(
     'data-pressed',
     'true'
   );
@@ -2344,22 +2369,20 @@ test('a generic pad is read through its descriptor, and named and drawn as its r
   // Button 17, which repeats it, is left out; the left stick, X, pushed right.
   await hid.report(BOARD, 0, board([6, 16], 0, [255, 128, 128, 128]));
   await expect(drawn('[data-control="left_trigger"]')).toHaveClass(/pressed/);
-  await expect(card(page).locator('ul.buttons li[data-control="dpad_up"]')).toHaveAttribute(
+  await expect(page.locator('#stage ul.buttons li[data-control="dpad_up"]')).toHaveAttribute(
     'data-pressed',
     'true'
   );
-  await expect(card(page).locator('ul.buttons li[data-control="button16"]')).toHaveCount(0);
+  await expect(page.locator('#stage ul.buttons li[data-control="button16"]')).toHaveCount(0);
   await expect(drawn('[data-stick="left"]')).toHaveClass(/moved/);
   // A button its record leaves numbered keeps its number, as Chrome numbers it.
-  await expect(card(page).locator('ul.buttons li[data-control="button14"] .name')).toHaveText(
-    'B14'
-  );
+  await expect(page.locator('#stage ul.buttons')).toContainText('B14');
   await expect(page.locator('[data-notice="unnamed"]')).toHaveCount(0);
 
   // Its guided capture keeps the descriptor's items, and the connection its record gives, which
   // the descriptor cannot.
   await hid.report(BOARD, 0, board());
-  await openTab(page, 'Controller');
+  await openTab(page, 'Raw');
   await card(page).getByText('Raw reports').click();
   await card(page).getByRole('button', { name: 'Start a guided capture' }).click();
   await expect(card(page).locator('.capture .prompt')).toHaveText(/^Hold the bottom face button/, {
@@ -2479,7 +2502,7 @@ test('an XInput pad is read through the device Windows makes for it, linked, and
   await hid.report(XBOX, 0, xbox([0]));
   await expect(drawn('[data-control="south"]')).toHaveClass(/pressed/);
   await hid.report(XBOX, 0, xbox());
-  await openTab(page, 'Sticks');
+  await openTab(page, 'Raw');
   const pulled = (trigger: string) => page.locator(`[data-axis="${trigger}"] .value`);
   await expect(pulled('left_trigger')).toHaveText('0% (128)');
   await expect(pulled('right_trigger')).toHaveText('0% (128)');
@@ -2557,7 +2580,7 @@ test('a generic pad its record does not name is named by SDL_GameControllerDB', 
   await addThroughPlus(page, MAYFLASH, generic(2));
   await openTab(page, 'Controller');
   await hid.report(MAYFLASH, 0, generic(2, [2], 8, [128, 128, 128, 0]));
-  await expect(card(page).locator('ul.buttons li[data-control="south"]')).toHaveAttribute(
+  await expect(page.locator('#stage ul.buttons li[data-control="south"]')).toHaveAttribute(
     'data-pressed',
     'true'
   );
@@ -2568,7 +2591,6 @@ test('a generic pad its record does not name is named by SDL_GameControllerDB', 
 test('a DualShock 4 is read by its own decoder, with its touchpad, motion and battery', async ({
   page
 }) => {
-  await page.addInitScript(() => localStorage.setItem('padbench.details', '1'));
   await fakeWebHid(page);
   const hid = fakeHid(page);
   await page.goto('/');
@@ -2580,7 +2602,7 @@ test('a DualShock 4 is read by its own decoder, with its touchpad, motion and ba
   await expect(card(page)).toContainText('USB');
   await hid.report(DS4, 1, ds4([1, 13]));
   for (const control of ['south', 'touchpad']) {
-    await expect(card(page).locator(`ul.buttons li[data-control="${control}"]`)).toHaveAttribute(
+    await expect(page.locator(`#stage ul.buttons li[data-control="${control}"]`)).toHaveAttribute(
       'data-pressed',
       'true'
     );
@@ -2591,12 +2613,11 @@ test('a DualShock 4 is read by its own decoder, with its touchpad, motion and ba
   await expect(page.locator('.stage .live-pad [data-control="left_trigger"]')).toHaveClass(
     /pressed/
   );
-  await expect(card(page).locator('ul.buttons li[data-control^="button"]')).toHaveCount(0);
+  await expect(page.locator('#stage ul.buttons li[data-control^="button"]')).toHaveCount(0);
   await expect(page.locator('[data-notice="unnamed"]')).toHaveCount(0);
 
-  // Its touchpad, motion sensors and battery, in the debugging details: finger 5 down at 960,
-  // 540.
-  await openTab(page, 'Debug');
+  // Its touchpad, motion sensors and battery, in its Raw tab: finger 5 down at 960, 540.
+  await openTab(page, 'Raw');
   const pad = card(page);
   await expect(pad.locator('[data-touch]')).toHaveText('No finger');
   await expect(pad.locator('[data-battery]')).toHaveText('Level 6 of 10, discharging');
@@ -2608,7 +2629,6 @@ test('a DualShock 4 is read by its own decoder, with its touchpad, motion and ba
 test('a Switch Pro Controller is shaken hands with, then read with its motion and battery', async ({
   page
 }) => {
-  await page.addInitScript(() => localStorage.setItem('padbench.details', '1'));
   await fakeWebHid(page);
   const hid = fakeHid(page);
   await page.goto('/');
@@ -2644,7 +2664,7 @@ test('a Switch Pro Controller is shaken hands with, then read with its motion an
   await expect(card(page)).toContainText('USB');
   // B, its bottom face button, and ZR, a trigger fully pulled.
   await hid.report(PRO, 0x30, pro([0x04 | 0x80, 0, 0]));
-  await expect(card(page).locator('ul.buttons li[data-control="south"]')).toHaveAttribute(
+  await expect(page.locator('#stage ul.buttons li[data-control="south"]')).toHaveAttribute(
     'data-pressed',
     'true'
   );
@@ -2664,7 +2684,7 @@ test('a Switch Pro Controller is shaken hands with, then read with its motion an
     'false'
   );
 
-  await openTab(page, 'Debug');
+  await openTab(page, 'Raw');
   const pad = card(page);
   await expect(pad.locator('[data-battery]')).toHaveText('Level 4 of 4, charging');
   await expect(pad.locator('[data-motion]')).toContainText('accelerometer 0.00, 1.00, 0.00 g');
@@ -2760,11 +2780,11 @@ test("Nintendo's motor test plays a tone on one actuator, the other resting, and
     .locator('#stage .pad-tools')
     .getByRole('button', { name: 'Vibrate', exact: true })
     .click();
-  // A card for each actuator in the stick circles' place.
+  // A card for each actuator under the drawing, the stick circles staying in the Sticks card.
   const left = page.locator('[data-motor-card="left"]');
   await expect(left).toBeVisible();
   await expect(page.locator('[data-motor-card="right"]')).toBeVisible();
-  await expect(page.locator('#stage [data-stick-circle]')).toHaveCount(0);
+  await expect(page.locator('#stage [data-stick-circle]')).toHaveCount(2);
   await expect(left.locator('[data-frequency]')).toHaveText('160 Hz');
 
   // Play: 160 Hz on the left's low band at half the most, the right at rest.
@@ -2793,7 +2813,7 @@ test("on a phone, Nintendo's motor test is one panel, whose Both plays the two a
     .locator('#stage .pad-tools')
     .getByRole('button', { name: 'Vibrate', exact: true })
     .click();
-  // One panel under the drawing, the stick circles kept under it.
+  // One panel under the drawing, the stick circles in the Sticks card under it.
   const panel = page.locator('[data-motor-test-panel]');
   await expect(panel).toBeVisible();
   await expect(page.locator('[data-motor-card]')).toHaveCount(0);
@@ -2831,7 +2851,7 @@ test("a pad presenting the Razer Panthera's ids is named by them, whichever pad 
   // Cross, Button 2, is the bottom face button, and the touchpad's click is Button 14.
   await hid.report(PANTHERA, 1, ds4([1, 13]));
   for (const control of ['south', 'touchpad']) {
-    await expect(card(page).locator(`ul.buttons li[data-control="${control}"]`)).toHaveAttribute(
+    await expect(page.locator(`#stage ul.buttons li[data-control="${control}"]`)).toHaveAttribute(
       'data-pressed',
       'true'
     );
@@ -2841,7 +2861,7 @@ test("a pad presenting the Razer Panthera's ids is named by them, whichever pad 
   await expect(page.locator('.stage .live-pad [data-control="left_trigger"]')).toHaveClass(
     /pressed/
   );
-  await expect(card(page).locator('ul.buttons li[data-control="button6"]')).toHaveCount(0);
+  await expect(page.locator('#stage ul.buttons li[data-control="button6"]')).toHaveCount(0);
   await expect(page.locator('[data-notice="unnamed"]')).toHaveCount(0);
 });
 
@@ -2856,11 +2876,11 @@ test('a generic pad nothing names keeps its numbers, until its guided capture na
   // Its buttons are numbered as Chrome numbers them, and a notice says why.
   await openTab(page, 'Controller');
   await hid.report(GENERIC, 0, generic(1, [2], 8, [128, 128]));
-  await expect(card(page).locator('ul.buttons li[data-control="button2"]')).toHaveAttribute(
+  await expect(page.locator('#stage ul.buttons li[data-control="button2"]')).toHaveAttribute(
     'data-pressed',
     'true'
   );
-  await expect(card(page).locator('ul.buttons li[data-control="button2"] .name')).toHaveText('B2');
+  await expect(page.locator('#stage ul.buttons li[data-control="button2"] .name')).toHaveText('B2');
   await hid.report(GENERIC, 0, generic(1, [], 8, [128, 128]));
   const notice = page.locator('[data-notice="unnamed"]');
   await expect(notice).toContainText('does not know which of its buttons is which');
@@ -2888,11 +2908,11 @@ test('a generic pad nothing names keeps its numbers, until its guided capture na
   // Named in this browser: Button 3 is its bottom face button, and the notice has gone.
   await openTab(page, 'Controller');
   await hid.report(GENERIC, 0, generic(1, [2], 8, [128, 128]));
-  await expect(card(page).locator('ul.buttons li[data-control="south"]')).toHaveAttribute(
+  await expect(page.locator('#stage ul.buttons li[data-control="south"]')).toHaveAttribute(
     'data-pressed',
     'true'
   );
-  await expect(card(page).locator('ul.buttons li[data-control="button2"]')).toHaveCount(0);
+  await expect(page.locator('#stage ul.buttons li[data-control="button2"]')).toHaveCount(0);
   await expect(notice).toHaveCount(0);
 });
 
@@ -2906,7 +2926,7 @@ test('the guided capture records what each step asks, and saves it as a file', a
   // The pad with nothing to read connected first, as it opened, so the DualSense waits in its
   // tab.
   await tab(page, DUALSENSE, 'WebHID').click();
-  await openTab(page, 'Controller');
+  await openTab(page, 'Raw');
   const pad = card(page).filter({ has: page.getByRole('heading', { name: DUALSENSE }) });
   await pad.getByText('Raw reports').click();
   await pad.getByRole('button', { name: 'Start a guided capture' }).click();
@@ -2996,13 +3016,10 @@ test('a DualSense read in the worker shows its presses and its report rate', asy
 }) => {
   test.skip(browserName !== 'chromium', "Needs Chromium's WebHID in a dedicated worker.");
   // The worker gets a fake WebHID with one approved DualSense that sends a report every 4 ms,
-  // then runs the real worker's code: the page is not faked at all. The debugging details show
-  // what the worker passes on of its touchpad, motion and battery, and the reports it writes
-  // come back to the page on a broadcast channel. The Gamepad API reads no pad, so WebHID's
-  // reading shows on its own.
-  await page.addInitScript(() => {
-    localStorage.setItem('padbench.details', '1');
-  });
+  // then runs the real worker's code: the page is not faked at all. The Raw tab shows what the
+  // worker passes on of its touchpad, motion and battery, and the reports it writes come back to
+  // the page on a broadcast channel. The Gamepad API reads no pad, so WebHID's reading shows on
+  // its own.
   const fake = `
       class FakeDevice extends EventTarget {
         opened = false;
@@ -3080,7 +3097,7 @@ test('a DualSense read in the worker shows its presses and its report rate', asy
   await page.goto('/');
   const pad = card(page);
   await expect(pad.getByRole('heading', { name: DUALSENSE })).toBeVisible();
-  await expect(pad.locator('ul.buttons li[data-control="south"]')).toHaveAttribute(
+  await expect(page.locator('#stage ul.buttons li[data-control="south"]')).toHaveAttribute(
     'data-pressed',
     'true',
     {
@@ -3088,8 +3105,8 @@ test('a DualSense read in the worker shows its presses and its report rate', asy
     }
   );
   await openTab(page, 'Controller');
-  await expect(pad).toContainText(/Report rate: \d+ Hz/, { timeout: 3000 });
-  await openTab(page, 'Debug');
+  await expect(pad.locator('[data-rate]')).toHaveText(/^\d+ Hz$/, { timeout: 3000 });
+  await openTab(page, 'Raw');
   await expect(pad.locator('[data-touch]')).toHaveText('No finger');
   await expect(pad.locator('[data-battery]')).toHaveText('Level 8 of 10, discharging');
   await expect(pad.locator('[data-motion]')).toContainText('accelerometer 0.00, 1.00, 0.00 g');
@@ -3116,10 +3133,9 @@ test('a DualSense read in the worker shows its presses and its report rate', asy
   expect(heard).toContain('wrote');
 });
 
-test("the Debug tab says what the source measures, and Compare draws a pad's two readings", async ({
+test("the Raw tab says what the source measures, and how a pad's two readings compare", async ({
   page
 }) => {
-  await page.addInitScript(() => localStorage.setItem('padbench.details', '1'));
   await fakeWebHid(page);
   const hid = fakeHid(page);
   await page.goto('/');
@@ -3127,35 +3143,27 @@ test("the Debug tab says what the source measures, and Compare draws a pad's two
   await page.evaluate(() => (window as unknown as Fakes).fakePad.connect());
 
   // Through the Gamepad API alone, nothing to compare.
-  await openTab(page, 'Debug');
+  await openTab(page, 'Raw');
   await expect(card(page)).toContainText('Button changes: sampled every');
   await expect(card(page).locator('[data-raw-buttons] [data-index]')).toHaveCount(16);
   await expect(card(page).locator('[data-compare]')).toHaveCount(0);
 
   await openTab(page, 'Controller');
-  await card(page).locator('.source-card').getByRole('button', { name: 'Use WebHID' }).click();
+  await card(page)
+    .locator('[data-source="gamepad"]')
+    .getByRole('button', { name: 'Use WebHID' })
+    .click();
   await hid.report(DUALSENSE, 1, usbReport());
   await expect(reading(page, 'WebHID')).toBeVisible();
 
-  await openTab(page, 'Debug');
-  await expect(page.getByRole('tab', { name: 'Debug' })).toHaveAttribute('aria-selected', 'true');
+  await openTab(page, 'Raw');
+  await expect(page.getByRole('tab', { name: 'Raw' })).toHaveAttribute('aria-selected', 'true');
   await expect(card(page)).toContainText('Button changes: every one');
   const compare = card(page).locator('[data-compare]');
   await expect(compare).toContainText('Only WebHID reports: Mute');
-  await compare.getByRole('button', { name: 'Compare' }).click();
-  const readings = page.locator('[data-comparing] figure');
-  await expect(readings).toHaveCount(2);
-  await expect(readings.nth(0)).toHaveAttribute('data-source', 'webhid');
-  await expect(readings.nth(1)).toHaveAttribute('data-source', 'gamepad');
-  await expect(readings.nth(1)).toContainText('rate not measurable');
-
-  // Vibrate rumbles the reading chosen, WebHID's, whose drawing shows its motors as the test
-  // plays; the Gamepad API's, which it does not rumble, shows none.
-  await page.locator('#stage .pad-tools').getByRole('button', { name: 'Vibrate' }).click();
-  const drawings = readings.locator('.pad-drawing');
-  await expect(drawings.nth(0)).toHaveAttribute('data-motors', /^(left|right|both|still)$/);
-  await expect(drawings.nth(1)).not.toHaveAttribute('data-motors');
-  await expect(drawings.nth(0)).not.toHaveAttribute('data-motors');
+  // The comparison is words alone: the stage keeps one drawing, the reading chosen.
+  await expect(compare.getByRole('button')).toHaveCount(0);
+  await expect(page.locator('#stage .pad-drawing')).toHaveCount(1);
 
   // ✕ through WebHID, then through the Gamepad API: how much later the Gamepad API saw it.
   await hid.report(DUALSENSE, 1, usbReport({ 7: 0x28 }));
@@ -3163,7 +3171,7 @@ test("the Debug tab says what the source measures, and Compare draws a pad's two
   await expect(compare.locator('[data-delay]')).toContainText(/ms later than WebHID/);
   // The live raw view follows the press.
   await expect(card(page).locator('[data-raw-buttons] .held')).not.toHaveCount(0);
-  // However wide the Debug tab's lines, the screen never scrolls sideways.
+  // However wide the Raw tab's lines, the screen never scrolls sideways.
   expect(
     await page.evaluate(() => {
       const screen = document.querySelector('.screen')!;
@@ -3172,7 +3180,7 @@ test("the Debug tab says what the source measures, and Compare draws a pad's two
   ).toBe(0);
 });
 
-test('a pad read through WebHID shows the time between its reports in the Timing tab', async ({
+test('a pad read through WebHID shows the time between its reports in the Polling rate card', async ({
   page
 }) => {
   await fakeWebHid(page);
@@ -3181,11 +3189,14 @@ test('a pad read through WebHID shows the time between its reports in the Timing
   await expect(status(page)).toHaveAttribute('data-gamepad', 'live');
   await page.evaluate(() => (window as unknown as Fakes).fakePad.connect());
   await openTab(page, 'Controller');
-  await card(page).locator('.source-card').getByRole('button', { name: 'Use WebHID' }).click();
+  await card(page)
+    .locator('[data-source="gamepad"]')
+    .getByRole('button', { name: 'Use WebHID' })
+    .click();
   // The fake DualSense sends its latest report again every 4 ms while it is open.
   await hid.report(DUALSENSE, 1, usbReport());
   await expect(reading(page, 'WebHID')).toBeVisible();
-  await openTab(page, 'Timing');
-  await expect(card(page).locator('[data-timing-spread]')).toContainText('Median interval');
-  await expect(card(page).getByRole('img', { name: /histogram of the latest/ })).toBeVisible();
+  const rate = page.locator('[data-tile="rate"]');
+  await expect(rate.locator('[data-timing-spread]')).toContainText('Median interval');
+  await expect(rate.getByRole('img', { name: /histogram of the latest/ })).toBeVisible();
 });

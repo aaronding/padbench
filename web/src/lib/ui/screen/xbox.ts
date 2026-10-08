@@ -7,7 +7,7 @@
 // (trigger-motors.ts), so it loads only with the test.
 
 import { deviceKey, type DeviceInfo } from '$lib/input/contract';
-import { XBOX_ON_WINDOWS, type Controller, type Controllers } from '$lib/input/controllers.svelte';
+import { XBOX_ON_WINDOWS, type Controller } from '$lib/input/controllers.svelte';
 import type { Recognition } from '$lib/model/models';
 import type { Screen } from './screen-state.svelte';
 
@@ -62,17 +62,14 @@ export function presentsAsXbox(
   return (model !== undefined && MODELS.has(model.id)) || listsTriggers;
 }
 
-/** Xbox's stage, where the chosen pad gets it: only while one pad is drawn, read one way, so not
- * in All, nor while Compare draws its two readings. `listsTriggers` says whether a pad's actuator
- * lists `trigger-rumble`. */
+/** Xbox's stage, where the chosen pad gets it: only while one pad is drawn, so not in All.
+ * `listsTriggers` says whether a pad's actuator lists `trigger-rumble`. */
 export function xboxStage(
   chosen: Controller | undefined,
-  screen: Pick<Screen, 'all' | 'compare' | 'recognise'>,
-  controllers: Pick<Controllers, 'details' | 'twinOf'>,
+  screen: Pick<Screen, 'all' | 'recognise'>,
   listsTriggers: (info: DeviceInfo) => boolean
 ): boolean {
   if (!chosen || screen.all || chosen.info.keyboard) return false;
-  if (screen.compare && controllers.details && controllers.twinOf(chosen)) return false;
   const { info } = chosen;
   return presentsAsXbox(info, screen.recognise(info), listsTriggers(info));
 }

@@ -1,7 +1,8 @@
 <!--
-  Help's article on buttons (docs/plan.md, Help center): the controls seen, each one's shortest
-  press, chatter, a switch that bounces, which sources read every change and which take readings,
-  and debounce, as the tester counts them (model/stats.ts) and in the words its tiles and tabs use.
+  Help's article on buttons (docs/plan.md, Help center): the controls seen, how long each press was
+  held, chatter, a switch that bounces, which sources read every change and which take readings,
+  and debounce, as the tester measures them (model/stats.ts) and in the words its cards and tabs
+  use.
 -->
 <script lang="ts">
   import { m } from '$lib/paraglide/messages.js';
@@ -18,10 +19,10 @@
   <p>{m.help_buttons_seen_1()}</p>
   <p>{m.help_buttons_seen_2()}</p>
 
-  <h3 id="shortest-press">{anchors['shortest-press']()}</h3>
-  <p>{m.help_buttons_shortest_1()}</p>
-  <p>{m.help_buttons_shortest_2()}</p>
-  <p>{m.help_buttons_shortest_3()}</p>
+  <h3 id="press-times">{anchors['press-times']()}</h3>
+  <p>{m.help_buttons_press_times_1()}</p>
+  <p>{m.help_buttons_press_times_2()}</p>
+  <p>{m.help_buttons_press_times_3()}</p>
 
   <h3 id="chatter">{anchors.chatter()}</h3>
   <p>{m.help_buttons_chatter_1()}</p>

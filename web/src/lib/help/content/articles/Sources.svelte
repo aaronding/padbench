@@ -2,8 +2,8 @@
   Help's article on the input sources (docs/plan.md, Help center, and Input sources): the one place
   Help names the technologies, the browser's Gamepad API and WebHID, the app's engine and the
   keyboard, with what each reads; the touch surface's, the motion sensors' and the battery's
-  `read`, `after_switch` and `none`; and the debugging details, where the source's own report
-  shows. The steps only a browser has are left out in the app.
+  `read`, `after_switch` and `none`; and the Raw tab, where the source's own report shows, with
+  what the debugging details add. The steps only a browser has are left out in the app.
 -->
 <script lang="ts">
   import { m } from '$lib/paraglide/messages.js';

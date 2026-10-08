@@ -61,11 +61,11 @@ test('in forced colours, pressed and chosen things are highlighted, and cards ke
   const highlight = await system(page, 'Highlight');
 
   await page.evaluate(() => (window as unknown as { press(down: boolean): void }).press(true));
-  // The Buttons grid: the card in Highlight, and "pressed" in words.
-  const card = page.locator('ul.buttons li[data-control="south"]');
-  await expect(card).toHaveAttribute('data-pressed', 'true');
-  await expect(card).toHaveCSS('background-color', highlight);
-  await expect(card).toContainText(/pressed/i);
+  // The Buttons card: the tile in Highlight, and "pressed" in words.
+  const tile = page.locator('#stage ul.buttons li[data-control="south"]');
+  await expect(tile).toHaveAttribute('data-pressed', 'true');
+  await expect(tile).toHaveCSS('background-color', highlight);
+  await expect(tile).toContainText(/pressed/i);
   // The drawing: the pressed button filled in Highlight.
   const cap = page.locator('.stage .live-pad [data-control="south"].pressed .cap').first();
   await expect(cap).toHaveCSS('fill', highlight);
@@ -75,9 +75,9 @@ test('in forced colours, pressed and chosen things are highlighted, and cards ke
   await expect(auto).toHaveAttribute('aria-pressed', 'true');
   await expect(auto).toHaveCSS('background-color', highlight);
 
-  // A tile keeps an edge, its drawn outline dropped with the backgrounds: one not selected, as
+  // A card keeps an edge, its drawn outline dropped with the backgrounds: one never selected, as
   // the selected one's edge is thicker.
-  const tile = page.locator('[data-tile="rate"]');
-  await expect(tile).toHaveCSS('border-top-width', '1px');
-  await expect(tile).toHaveCSS('border-top-style', 'solid');
+  const buttons = page.locator('[data-tile="buttons"]');
+  await expect(buttons).toHaveCSS('border-top-width', '1px');
+  await expect(buttons).toHaveCSS('border-top-style', 'solid');
 });

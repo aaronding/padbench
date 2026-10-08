@@ -1,5 +1,5 @@
 // Which of the drawings' shapes stands for a control's label where the label is shown as text,
-// in the details and on the tiles, drawn alone in place of the text, which stays for screen
+// in the details and on the cards, drawn alone in place of the text, which stays for screen
 // readers: the symbols a system font draws its own way (✕ ○ □ △, the d-pad's arrows, Nintendo's −
 // and +), the small function buttons' icons as the drawing has them (Create's rays, Options'
 // lines, Mute's microphone, PS), Share's arrow wherever a pad prints Share (a DualShock 4's, where

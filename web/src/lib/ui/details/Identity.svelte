@@ -1,32 +1,47 @@
 <!--
   What the pad is, at the top of the Controller tab (docs/plan.md, Details panel), as recognising it
   and its source say: its model, or failing one its maker, where its ids are its own, and its
-  family; what a copied id presents it as, and in which mode; its name, ids, connection, battery,
-  what its player lights show, where the pad says, the colours it stores, where it stores them, and
-  for a recording, which source it was recorded through and from which file, since the pad's tools
-  say which source reads a live pad; what padbench can play or set on it, Vibrate, Light and
-  Triggers, as the pad has them (pad-features.ts), each with what it is on this pad, and "through
-  WebHID", with Use WebHID, where only WebHID reaches it, leaving out what nothing reaches and
-  everything for a recording, which takes nothing; under them, a link to Help's table of which tests
-  and tools work where, so what is left out can be looked up, in a new tab on the website and in
-  Help's own window in the app; and "Which pad is this?" where that is not settled. Its spec sheet
-  joins it with spec sheets.
+  family; what a copied id presents it as, and in which mode; its name; its ids, with whose they are
+  (models.ts, idsName); then the source reading it, "Read through": WebHID, with Forget, the Gamepad
+  API, with Use WebHID where WebHID could read it, or the engine; or for a recording, which source
+  it was recorded through and from which file. Under the source, "Switch to its full report" for a
+  Bluetooth Sony pad WebHID reads in its reduced report, and a line naming the controls the Gamepad
+  API leaves out, with where WebHID reads them, since nothing is drawn as dead, which would look
+  like a broken pad. Then its connection; its report rate, where its source counts one, or an XInput
+  pad's state changes a second; its battery, what its player lights show, where the pad says, and
+  the colours it stores, where it stores them; what padbench can play or set on it, Vibrate, Light
+  and Triggers, as the pad has them (pad-features.ts), each with what it is on this pad, and
+  "through WebHID" where only WebHID reaches it, which the source's Use WebHID reaches, leaving out
+  what nothing reaches and everything for a recording, which takes nothing; under them, a link to
+  Help's table of which tests and tools work where, so what is left out can be looked up, in a new
+  tab on the website and in Help's own window in the app; and "Which pad is this?" where that is not
+  settled. Its spec sheet joins it with spec sheets. Its rows read as a table, each label muted and
+  smaller than its value, which is heavier.
+
+  Forget and Use WebHID take themselves away, with the reading they are for, so each moves focus to
+  a heading that stays rather than to the page's start (see chooseWebHid). Use WebHID's picker
+  opens only from a click, so the link asks for it before anything else.
 -->
 <script lang="ts">
+  import { tick } from 'svelte';
   import type { Bus, DeviceInfo, Rgb, SourceKind } from '$lib/input/contract';
   import { getControllers, type Controller } from '$lib/input/controllers.svelte';
   import { getEngine } from '$lib/input/engine';
   import { getGamepad } from '$lib/input/gamepad';
   import { getWebHid } from '$lib/input/webhid';
   import { WHERE_TOOLS_WORK } from '$lib/help/entries';
+  import { deviceLabel } from '$lib/model/labels';
   import { modelName } from '$lib/model/models';
+  import { decodedBuses, unreported, webHidReadsOn } from '$lib/model/unreported';
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale, localizeHref } from '$lib/paraglide/runtime';
   import { resolve } from '$app/paths';
   import type { Pathname } from '$app/types';
   import { hasLevel, levelText } from '../battery';
+  import { openDialog } from '../dialogs/dialogs';
+  import { CONTROLLERS_HEADING, focusHeading, headingId } from '../headings';
   import { lightsText } from '../lights';
-  import { chooseWebHid, webHidDecodes } from '../pad-source';
+  import { chooseWebHid, webHidDecodes, webHidOffered } from '../pad-source';
   import { familyName } from '../names';
   import {
     listedFeatures,
@@ -44,7 +59,7 @@
   import { webHidRumbles } from '../vibrate';
   import WhichPad from '../WhichPad.svelte';
 
-  let { controller }: { controller: Controller } = $props();
+  let { controller, heading }: { controller: Controller; heading: string } = $props();
 
   /** Where Help says which tests and tools work where. */
   const whereHref = resolve(localizeHref(WHERE_TOOLS_WORK) as Pathname);
@@ -67,6 +82,7 @@
     style: 'percent',
     maximumFractionDigits: 0
   });
+  const rateFormat = new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 0 });
   const hex = (n: number) => n.toString(16).padStart(4, '0');
 
   const featureName: Record<Feature, () => string> = {
@@ -79,6 +95,7 @@
   const controllers = getControllers();
   const rumblers = { gamepad: getGamepad(), webhid: getWebHid(), engine: getEngine() };
   const writes = getPadWrites();
+  const id = $props.id();
 
   const info = $derived(controller.info);
   const known = $derived(screen.recognise(info));
@@ -93,6 +110,75 @@
     const level = levelText(state, max, percent);
     return state.status === 'charging' ? m.pad_battery_charging({ level }) : level;
   });
+  /** What its source counts, once a second: every report, which is the pad's true rate, or, for
+   * an XInput pad in the app, state changes, all XInput can count, since its packet number moves
+   * only when the pad's state does. */
+  const changes = $derived(info.capabilities.reportRate === 'state_changes');
+  const rate = $derived.by(() => {
+    const rate = controller.rate;
+    if (!rate) return m.device_rate_counting();
+    const hz = rateFormat.format(rate.hz);
+    return rate.kind === 'state_changes'
+      ? m.device_state_changes_value({ hz })
+      : m.device_report_rate_value({ hz });
+  });
+
+  /** Whether Use WebHID shows beside the Gamepad API, where WebHID could read the pad. */
+  const offered = $derived(webHidOffered(info, controllers, screen));
+
+  /** Whether WebHID reads the pad in a reduced report it can switch out of, and how a switch
+   * under way or the latest one went, which the line under the source says. */
+  const switchable = $derived(writes.support(info, 'full') === 'after_switch');
+  const switchText = $derived.by(() => {
+    if (writes.switching === info.id) return m.switch_switching();
+    return writes.switched(info.id)?.full === false ? m.switch_not_taken() : '';
+  });
+
+  /** Switching changes what a running game sees, so the warning asks first, and switches. */
+  function switchToFull(): void {
+    if (writes.switching === info.id) return;
+    writes.askSwitch(info);
+    openDialog('switch', info.id);
+  }
+
+  /** Forgets the pad in WebHID, after which the Gamepad API reads it again where the browser
+   * lists it. */
+  function forget(): void {
+    // Read before anything changes: once another controller is chosen, this component is handed
+    // that one. The same pad through the Gamepad API is chosen, where the browser lists it;
+    // otherwise the controllers' heading takes the focus.
+    const twin = controllers.linkOf(controller);
+    rumblers.webhid.forget(info.id);
+    if (twin) {
+      const same = twin.info.id;
+      screen.choose(same);
+      tick().then(() => focusHeading(headingId(same)));
+    } else {
+      focusHeading(CONTROLLERS_HEADING);
+    }
+  }
+
+  /**
+   * The pad's buttons the Gamepad API leaves out, such as a DualSense's Mute, by name, as a list
+   * in the page's language; and where WebHID reads them instead: on every connection padbench
+   * decodes the pad on, on some of them, or on none, since a report may not carry them.
+   */
+  const note = $derived.by(() => {
+    if (info.source === 'webhid') return undefined;
+    const ids = unreported(info, (known.model ?? known.presenting)?.extras);
+    if (ids.length === 0) return undefined;
+    const locale = getLocale();
+    const controls = new Intl.ListFormat(locale, { type: 'conjunction' }).format(
+      ids.map((id) => deviceLabel({ id }, screen.drawn(info)))
+    );
+    const readable = webHidReadsOn(info, ids);
+    const everywhere = decodedBuses(info).every((bus) => readable.includes(bus));
+    const buses = new Intl.ListFormat(locale, { type: 'disjunction' }).format(
+      readable.filter((bus) => bus !== 'unknown').map((bus) => busText[bus]())
+    );
+    return { controls, readable: readable.length > 0, everywhere, buses };
+  });
+
   /** What its player lights show, as the pad says, where its source reads them. */
   const lights = $derived(
     info.playerLights && lightsText(controller.playerLights, info.playerLights.count, getLocale())
@@ -195,13 +281,72 @@
     <dt>{m.device_name()}</dt>
     <dd>{info.name ?? '—'}</dd>
     <dt>{m.device_ids()}</dt>
-    <dd class="num">
-      {info.vendor !== undefined && info.product !== undefined
-        ? `${hex(info.vendor)}:${hex(info.product)}`
-        : '—'}
+    <dd data-ids>
+      {#if info.vendor !== undefined && info.product !== undefined}
+        <span class="num">{hex(info.vendor)}:{hex(info.product)}</span>
+        {#if known.idsName}
+          <span class="whose">{m.device_ids_whose({ name: known.idsName })}</span>
+        {/if}
+      {:else}
+        —
+      {/if}
     </dd>
+    {#if info.recording !== undefined}
+      <dt>{m.device_source()}</dt>
+      <dd data-source={info.source}>
+        {m.via_recording({ source: sourceName[info.source](), file: info.recording })}
+      </dd>
+    {:else if !info.keyboard}
+      <dt>{m.device_source()}</dt>
+      <dd data-source={info.source}>
+        <span>{sourceName[info.source]()}</span>
+        {#if info.source === 'webhid'}
+          <button type="button" class="link" aria-describedby={heading} onclick={forget}
+            >{m.source_forget()}</button
+          >
+        {:else if offered}
+          <button
+            type="button"
+            class="link"
+            aria-describedby={heading}
+            onclick={() => chooseWebHid({ webhid: rumblers.webhid, screen, controllers }, info)}
+            >{m.tile_use_webhid()}</button
+          >
+        {/if}
+      </dd>
+    {/if}
+    {#if switchable}
+      <dd class="under" data-switch>
+        <p id="{id}-offer">{m.switch_offer()}</p>
+        <button
+          type="button"
+          aria-describedby="{heading} {id}-offer {id}-switch"
+          onclick={switchToFull}
+        >
+          {m.switch_to_full()}
+        </button>
+        <!-- Said aloud as it changes, and shown. -->
+        <span id="{id}-switch" role="status">{switchText}</span>
+      </dd>
+    {/if}
+    {#if note}
+      <dd class="under" data-unreported>
+        {m.unreported({ controls: note.controls })}
+        {#if note.readable && controllers.sources.webhid === 'live'}
+          {note.everywhere ? m.unreported_webhid() : m.unreported_webhid_on({ buses: note.buses })}
+        {:else if note.readable}
+          {note.everywhere
+            ? m.unreported_elsewhere()
+            : m.unreported_elsewhere_on({ buses: note.buses })}
+        {/if}
+      </dd>
+    {/if}
     <dt>{m.device_connection()}</dt>
     <dd>{busText[info.bus === 'unknown' ? (known.bus ?? 'unknown') : info.bus]()}</dd>
+    {#if info.capabilities.reportRate !== 'none'}
+      <dt>{changes ? m.device_state_changes() : m.device_report_rate()}</dt>
+      <dd class="num" data-rate>{rate}</dd>
+    {/if}
     <dt>{m.details_battery()}</dt>
     <dd>{battery}</dd>
     {#if lights}
@@ -212,12 +357,6 @@
       <dt>{m.device_colours()}</dt>
       <dd class="num" data-colours>{colours}</dd>
     {/if}
-    {#if info.recording !== undefined}
-      <dt>{m.device_source()}</dt>
-      <dd data-source={info.source}>
-        {m.via_recording({ source: sourceName[info.source](), file: info.recording })}
-      </dd>
-    {/if}
     {#each features as { feature, reach } (feature)}
       <dt>{featureName[feature]()}</dt>
       <dd data-feature={feature} data-reach={reach}>
@@ -227,16 +366,6 @@
       </dd>
     {/each}
   </dl>
-  {#if features.some((f) => f.reach === 'webhid')}
-    <p>
-      <button
-        type="button"
-        data-features-webhid
-        onclick={() => chooseWebHid({ webhid: rumblers.webhid, screen, controllers }, info)}
-        >{m.tile_use_webhid()}</button
-      >
-    </p>
-  {/if}
   <!-- What nothing here reaches is left out, so where it would work is a link away. Nothing can be
        sent to a recording, which is no question of where. -->
   {#if !info.keyboard && info.recording === undefined}
@@ -263,19 +392,84 @@
 
     dl {
       display: grid;
-      grid-template-columns: minmax(7rem, auto) 1fr;
-      gap: 5px 12px;
+      grid-template-columns: minmax(6rem, auto) 1fr;
+      column-gap: 12px;
       margin: 0;
       font-size: 13px;
+      line-height: 18px;
+    }
+
+    /* Each row over a faint line, its label muted and smaller, its value in the text's colour and
+       heavier, so the two read apart at a glance. */
+    dt,
+    dd {
+      padding-block: 5px;
+      border-block-start: 1px solid var(--border-faint);
+    }
+
+    dt:first-child,
+    dt:first-child + dd {
+      padding-block-start: 0;
+      border-block-start: 0;
     }
 
     dt {
       color: var(--text-muted);
+      font-size: 12px;
     }
 
     dd {
       margin: 0;
+      font-weight: 600;
       overflow-wrap: anywhere;
+    }
+
+    /* Whose the ids are, after them. */
+    .whose {
+      color: var(--text-muted);
+      font-weight: normal;
+    }
+
+    /* What the source says of the pad, under the source in its column, in the source's row. */
+    .under {
+      grid-column: 2;
+      padding-block-start: 0;
+      border-block-start: 0;
+      font-weight: normal;
+    }
+
+    [data-switch] {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 12px;
+    }
+
+    [data-switch] p {
+      flex-basis: 100%;
+    }
+
+    /* Forget and Use WebHID, after the source's name on its line, which they leave a line high: as
+       tall as a finger needs, over the row's padding, so the source's name stays level with its
+       label. */
+    .link {
+      --cut-control: 0px;
+      min-block-size: 24px;
+      margin-block: -3px;
+      margin-inline-start: 0.6em;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--accent-text);
+      font-size: inherit;
+      font-weight: 700;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    .link:hover {
+      background: none;
+      text-decoration-thickness: 2px;
     }
 
     p {

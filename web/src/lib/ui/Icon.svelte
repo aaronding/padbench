@@ -12,10 +12,11 @@
     keyboard: 'M1.5 4.5h13v7h-13zM4 7h1M7 7h2M11 7h1M5 9.5h6',
     overview: 'M2 2h5v5H2zM9 2h5v5H9zM2 9h5v5H2zM9 9h5v5H9z',
     panel: 'M1.5 2.5h13v11h-13zM10 2.5v11',
+    'panel-left': 'M1.5 2.5h13v11h-13zM6 2.5v11',
+    swap: 'M2 5.5h11M10.5 3 13 5.5 10.5 8M14 10.5H3M5.5 8 3 10.5 5.5 13',
     details: 'M2 3.5h2M6 3.5h8M2 8h2M6 8h8M2 12.5h2M6 12.5h8',
-    debug: 'M5.5 2.5 2 8l3.5 5.5M10.5 2.5 14 8l-3.5 5.5',
     timing: 'M1 8h3l2-5 3 10 2-5h4',
-    sticks: 'M8 1.5 14.5 8 8 14.5 1.5 8zM9.5 6.5h1v1h-1z',
+    debug: 'M5.5 2.5 2 8l3.5 5.5M10.5 2.5 14 8l-3.5 5.5',
     motion: 'M1.5 9.5 8 6l6.5 3.5M8 1.5v4.5M5 14.5h6M2 12a8 8 0 0 1 12 0',
     device: 'M3 4.5h10l2 7-3 1-2-2.5H6L4 12.5l-3-1z',
     menu: 'M2 4h12M2 8h12M2 12h12',
@@ -36,13 +37,14 @@
     sun: 'M8 5a3 3 0 1 0 0 6 3 3 0 1 0 0-6M8 1v2M8 13v2M1 8h2M13 8h2M3 3l1.4 1.4M11.6 11.6 13 13M3 13l1.4-1.4M11.6 4.4 13 3',
     moon: 'M13 10A5.5 5.5 0 0 1 6 3a5.5 5.5 0 1 0 7 7z',
     tests: 'M1.5 4 3 5.5 6 2.5M8.5 4h6M1.5 10.5 3 12 6 9M8.5 10.5h6',
-    // The games Tests lists: a fighter's high kick, a plane seen from above, a crosshair and a
-    // steering wheel.
+    // The tests Tests lists: a fighter's high kick, a plane seen from above, a crosshair, a
+    // steering wheel, and for the SOCD check two directions pressed against each other.
     kick: 'M12 1.5h2v2h-2zM12.5 5.5 10 9.5l2 2.5-1 2.5M10 9.5 1.5 6M12.5 5.5l2 3M12.5 5.5 9 5',
     plane: 'M8 1.5 9.5 6l5 3.5V11l-5-1-.5 2.5 2 1.5v1L8 14.2 5 15v-1l2-1.5-.5-2.5-5 1V9.5l5-3.5z',
     crosshair: 'M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 1 0 0-11zM8 1v3M8 12v3M1 8h3M12 8h3M8 8h.01',
     wheel:
       'M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 1 0 0-13zM1.5 8.5h4.5M10 8.5h4.5M8 10v4.5M6 7h4v3H6z',
+    opposite: 'M1.5 8h5M4.5 5.5 7 8l-2.5 2.5M14.5 8h-5M11.5 5.5 9 8l2.5 2.5',
     fullscreen: 'M1.5 5.5v-4h4M10.5 1.5h4v4M14.5 10.5v4h-4M5.5 14.5h-4v-4',
     windowed: 'M5.5 1.5v4h-4M14.5 5.5h-4v-4M10.5 14.5v-4h4M1.5 10.5h4v4',
     lock: 'M4 7.5h8v6.5H4zM5.5 7.5V5.5a2.5 2.5 0 0 1 5 0v2',

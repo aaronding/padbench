@@ -192,6 +192,10 @@ export interface Recognition {
   /** What the lists say of its ids. */
   listed?: Listed;
   maker?: string;
+  /** Whose its ids are, by name: the one pad whose record lists them as its own, or else the
+   * lists' name for them, after the maker behind the vendor id where the name leaves it out, or
+   * else that maker alone. A copy's ids name the pad it copies them from. */
+  idsName?: string;
   family?: Family;
   /** The family whose words the pad prints on the buttons its label set names otherwise: the
    * model's own, or failing one the family it presents as, so a PS4 pad prints Share. */
@@ -443,12 +447,25 @@ export class ModelList {
         ? ((owner && owner !== model ? modelName(owner) : undefined) ?? listed?.name)
         : presenting && modelName(presenting);
 
+    // Whose the ids are: one pad's, where only its record lists them as its own, since ids two
+    // records list could be either pad's; failing that, the lists' name, or the maker.
+    const maker = this.maker(device.vendor);
+    const owners = unique(byIds.filter((entry) => !entry.identity.copied).map((e) => e.model));
+    let idsName: string | undefined;
+    if (key !== undefined) {
+      if (owners.length === 1) idsName = modelName(owners[0]);
+      else if (listed?.name)
+        idsName = maker ? modelName({ brand: maker, name: listed.name }) : listed.name;
+      else idsName = maker;
+    }
+
     return {
       model,
       settled,
       identity,
       listed,
-      maker: this.maker(device.vendor),
+      maker,
+      idsName,
       family,
       printed: model?.family ?? family,
       presentsAs,

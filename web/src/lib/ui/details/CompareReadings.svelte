@@ -1,10 +1,10 @@
 <!--
-  Compare, in the Debug tab of a pad read through both the Gamepad API and WebHID (docs/plan.md,
-  Comparison view): the button that draws the Gamepad API's reading beside the WebHID reading on
-  the stage, and what the two show apart: the controls only one reports, the sticks' resolution,
-  the polling rate WebHID counts and the Gamepad API cannot, how much later the Gamepad API saw
-  each press both saw, and, once WebHID switches a Bluetooth Sony pad to its full report, whether
-  the Gamepad API keeps following it, which Chrome may not for a report it cannot parse.
+  The comparison, in the Raw tab of a pad read through both the Gamepad API and WebHID
+  (docs/plan.md, Comparison view): what the two readings show apart: the controls only one reports,
+  the sticks' resolution, the polling rate WebHID counts and the Gamepad API cannot, how much later
+  the Gamepad API saw each press both saw, and, once WebHID switches a Bluetooth Sony pad to its
+  full report, whether the Gamepad API keeps following it, which Chrome may not for a report it
+  cannot parse.
 -->
 <script lang="ts">
   import type { Controller } from '$lib/input/controllers.svelte';
@@ -57,15 +57,6 @@
 <section class="compare" data-compare>
   <h3>{m.compare_heading()}</h3>
   <p>{m.compare_lead()}</p>
-  <div>
-    <button
-      type="button"
-      aria-pressed={screen.compare}
-      onclick={() => (screen.compare = !screen.compare)}
-    >
-      {m.compare()}
-    </button>
-  </div>
   <ul>
     {#if onlyHid.length > 0}
       <li>
@@ -151,12 +142,6 @@
       gap: 4px;
       margin: 0;
       padding-inline-start: 1.2em;
-    }
-
-    button[aria-pressed='true'] {
-      border-color: var(--accent);
-      background: var(--accent-soft);
-      font-weight: 700;
     }
   }
 </style>

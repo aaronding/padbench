@@ -486,7 +486,7 @@ describe('EngineSource', () => {
       productName: 'DualSense Wireless Controller',
       collections: [{ usagePage: 1, usage: 5, inputReports: [[1, 63]] }]
     });
-    // Which stream the device is on, for the debugging details' box.
+    // Which stream the device is on, for the Raw tab's box.
     expect(infos[0].stream).toBe('thinned');
 
     lines.slice(4, 6).forEach((line) => host.replay(line));

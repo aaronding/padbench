@@ -1,7 +1,7 @@
 <!--
   Help's article on opposite directions (docs/plan.md, Help center): the results the SOCD check
   gives (model/socd.ts), how the check goes, what GP2040-CE's settings read as, and tournaments'
-  rules, in the words the Controller tab's block uses.
+  rules, in the words the check uses.
 -->
 <script lang="ts">
   import { m } from '$lib/paraglide/messages.js';

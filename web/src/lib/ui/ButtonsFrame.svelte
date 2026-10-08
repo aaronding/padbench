@@ -1,0 +1,122 @@
+<!--
+  The Buttons card's frame (docs/plan.md, The cards): its head, the title then what the card links
+  to, and under it a tile for each control, as many to a row as fit, all of one size whatever they
+  say, so they line up and a press never moves them. A tile is dashed until its control is first
+  pressed and solid in the accent, its label too, from then on. The same whether it shows a pad's
+  buttons (ButtonsCard.svelte) or waits for one (Cards.svelte), with a standard pad's controls, all
+  dashed.
+-->
+<script lang="ts">
+  import type { Snippet } from 'svelte';
+  import { m } from '$lib/paraglide/messages.js';
+
+  let {
+    head,
+    shown,
+    waiting = false
+  }: {
+    /** What the head holds after the title. */
+    head?: Snippet;
+    /** The tiles. */
+    shown: Snippet;
+    /** Whether it waits for a pad, with no pad's buttons to show. */
+    waiting?: boolean;
+  } = $props();
+
+  const id = $props.id();
+</script>
+
+<section
+  class="buttons-card cut"
+  aria-labelledby="{id}-title"
+  data-tile={waiting ? undefined : 'buttons'}
+>
+  <div class="head">
+    <h3 id="{id}-title">{m.tile_buttons()}</h3>
+    {@render head?.()}
+  </div>
+  {@render shown()}
+</section>
+
+<style>
+  @layer components {
+    /* Cut corners, drawn behind the card (see components.css). */
+    .buttons-card {
+      container-type: inline-size;
+      --c: 10px;
+      --cut-fill: var(--surface);
+      --cut-line: var(--border-subtle);
+      position: relative;
+      display: grid;
+      align-content: start;
+      gap: 6px;
+      min-inline-size: 0;
+      padding-block: 8px 10px;
+      padding-inline: 12px;
+    }
+
+    .head {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-block-size: 24px;
+      min-inline-size: 0;
+    }
+
+    h3 {
+      margin: 0;
+      font-size: 11px;
+      font-weight: 650;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    /* The tiles, as many to a row as fit, each of one size whatever it says. */
+    .buttons-card :global(.tiles) {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(2.75rem, 1fr));
+      gap: 4px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    /* Dashed, as what is still to come; a label too long for its tile is cut short, and said in
+       full in its tooltip and to screen readers. */
+    .buttons-card :global(.tile) {
+      position: relative;
+      isolation: isolate;
+      display: grid;
+      place-content: center;
+      justify-items: center;
+      block-size: 2.375rem;
+      min-inline-size: 0;
+      overflow: hidden;
+      border: 1px dashed var(--border);
+      font-size: 13px;
+      font-weight: 650;
+      line-height: 1.15;
+      white-space: nowrap;
+      color: var(--text-muted);
+    }
+
+    /* Solid, in the accent, its label too, once its control has been pressed. */
+    .buttons-card :global(.tile[data-seen='true']) {
+      border-style: solid;
+      border-color: var(--accent);
+      color: var(--accent-text);
+    }
+
+    .buttons-card :global(.tile .name) {
+      max-inline-size: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .buttons-card :global(.tile svg) {
+      inline-size: 16px;
+      block-size: 16px;
+    }
+  }
+</style>

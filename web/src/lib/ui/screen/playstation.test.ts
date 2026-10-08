@@ -25,25 +25,17 @@ const recognise = (): Recognition => ({ candidates: [] });
 
 describe('the PlayStation stage', () => {
   const dualsense = pad(0x054c, 0x0ce6);
-  const controllers = { details: false, twinOf: () => undefined };
 
   it('is for one pad that presents as a DualSense or a DualShock 4', () => {
-    const screen = { all: false, compare: false, recognise };
-    expect(playstationStage(dualsense, screen, controllers)).toBe('dualsense');
-    expect(playstationStage(pad(0x054c, 0x09cc), screen, controllers)).toBe('dualshock-4');
-    expect(playstationStage(pad(0x045e, 0x028e), screen, controllers)).toBeUndefined();
-    expect(playstationStage(undefined, screen, controllers)).toBeUndefined();
+    const screen = { all: false, recognise };
+    expect(playstationStage(dualsense, screen)).toBe('dualsense');
+    expect(playstationStage(pad(0x054c, 0x09cc), screen)).toBe('dualshock-4');
+    expect(playstationStage(pad(0x045e, 0x028e), screen)).toBeUndefined();
+    expect(playstationStage(undefined, screen)).toBeUndefined();
   });
 
-  it('is not in All, nor while Compare draws a pad’s two readings', () => {
-    expect(
-      playstationStage(dualsense, { all: true, compare: false, recognise }, controllers)
-    ).toBeUndefined();
-    const linked = { details: true, twinOf: () => pad(0x054c, 0x0ce6) };
-    const comparing = { all: false, compare: true, recognise };
-    expect(playstationStage(dualsense, comparing, linked)).toBeUndefined();
-    // Compare asked for, but no other reading to draw: the stage stays.
-    expect(playstationStage(dualsense, comparing, controllers)).toBe('dualsense');
+  it('is not in All', () => {
+    expect(playstationStage(dualsense, { all: true, recognise })).toBeUndefined();
   });
 });
 

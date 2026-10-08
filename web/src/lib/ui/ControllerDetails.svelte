@@ -1,10 +1,10 @@
 <!--
   The chosen controller's details, in the details panel (docs/plan.md, Details panel): its name,
   for screen readers alone, since the stage heads it already, and with several sources, which one
-  this reading came through, as the pad's tools show it; and the open tab: Controller, Timing, Sticks,
-  Motion, or once A B X Y Y B A has shown it, Debug. The same details show a pad read
-  through the Gamepad API or WebHID in a browser and through the engine in the app, with its
-  controls in the same order and in the label set it is drawn with.
+  this reading came through, as the pad's tools show it; and the open tab: Controller or Raw. The
+  same details show a pad read through the Gamepad API or WebHID in a
+  browser and through the engine in the app, with its controls in the same order and in the label
+  set it is drawn with.
 -->
 <script lang="ts">
   import { SOURCE_KINDS, type SourceKind } from '$lib/input/contract';
@@ -12,10 +12,7 @@
   import type { LabelSet } from '$lib/model/controls';
   import { m } from '$lib/paraglide/messages.js';
   import ControllerTab from './details/ControllerTab.svelte';
-  import DebugTab from './details/DebugTab.svelte';
-  import MotionTab from './details/MotionTab.svelte';
-  import SticksTab from './details/SticksTab.svelte';
-  import TimingTab from './details/TimingTab.svelte';
+  import RawTab from './details/RawTab.svelte';
   import { nameOf } from './names';
   import type { Tab } from './screen/screen-state.svelte';
 
@@ -55,15 +52,9 @@
 <article class="controller">
   <h2 id={heading} class="visually-hidden" aria-label={several ? label : undefined}>{name}</h2>
   {#if tab === 'controller'}
-    <ControllerTab {controller} {labels} name={label} {heading} />
-  {:else if tab === 'timing'}
-    <TimingTab {controller} {labels} />
-  {:else if tab === 'sticks'}
-    <SticksTab {controller} {labels} name={label} />
-  {:else if tab === 'motion'}
-    <MotionTab {controller} {labels} />
+    <ControllerTab {controller} {heading} />
   {:else}
-    <DebugTab {controller} {labels} />
+    <RawTab {controller} {labels} name={label} />
   {/if}
 </article>
 

@@ -86,14 +86,14 @@ test('a Switch Pro Controller is drawn as itself, with no Layout, and Light and 
   await page.evaluate(() => (window as unknown as Fakes).fakePads.pull(6, 1));
   await expect(drawing(page).locator('[data-control="left_trigger"]')).toHaveClass(/pressed/);
   // Through the Gamepad API, which sets no lights, and here cannot rumble the pad, Light and
-  // Vibrate are not pressed, and no panel shows: the stick circles keep their row.
+  // Vibrate are not pressed, and no panel shows; the stick circles are in the Sticks card.
   for (const name of ['Light', 'Vibrate']) {
     await expect(tool(page, name)).toHaveAttribute('aria-pressed', 'false');
   }
   await expect(page.locator('[data-light-panel], [data-motor-card]')).toHaveCount(0);
   await expect(page.locator('#stage [data-stick-circle]')).toHaveCount(2);
-  // The Controller tab lists the lights WebHID can set, where the browser has it, times ZL's press
-  // as a button's, and shows no bar for it in the Sticks tab.
+  // The Controller tab lists the lights WebHID can set, where the browser has it; the stage times
+  // ZL's press as a button's, and the Raw tab reads it as no axis.
   await page.getByRole('tab', { name: 'Controller', exact: true }).click();
   const tab = page.locator('article.controller');
   if (await page.evaluate(() => 'hid' in navigator)) {
@@ -104,8 +104,8 @@ test('a Switch Pro Controller is drawn as itself, with no Layout, and Light and 
     await expect(tab.locator('[data-feature]')).toHaveCount(0);
   }
   await page.evaluate(() => (window as unknown as Fakes).fakePads.pull(6, 0));
-  await expect(tab.locator('li[data-control="left_trigger"] [data-shortest]')).not.toHaveText('');
-  await page.getByRole('tab', { name: 'Sticks', exact: true }).click();
+  await expect(page.locator('#stage [data-press-times="left_trigger"] .time')).toHaveText(/ ms$/);
+  await page.getByRole('tab', { name: 'Raw', exact: true }).click();
   await expect(tab.locator('[data-axis="left_trigger"]')).toHaveCount(0);
 });
 
@@ -199,7 +199,9 @@ test("a pad Safari names only Pro Controller presents as a Switch Pro Controller
   await expect(drawing(page)).toHaveAttribute('data-skin', 'switch-pro');
   await expect(tool(page, 'Layout')).toHaveCount(0);
   await expect(tool(page, 'Vibrate')).toBeVisible();
-  await expect(page.locator('ul.buttons li[data-control="south"] .name')).toHaveText('B');
+  await expect(
+    page.locator('#stage ul.buttons li[data-seen="false"] .control-label').first()
+  ).toHaveText('B');
   await page.getByRole('tab', { name: 'Controller', exact: true }).click();
   await expect(page.locator('article.controller [data-presents-as]')).toHaveText(
     'Nintendo Switch Pro Controller'

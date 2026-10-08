@@ -708,6 +708,6 @@ export class EngineSource implements InputSource {
   }
 }
 
-/** The root layout makes one EngineSource, started only inside the app, and the debugging details
- * read it from here to ask for a pad's full stream. */
+/** The root layout makes one EngineSource, started only inside the app, and the Raw tab reads it
+ * from here to ask for a pad's full stream. */
 export const [getEngine, setEngine] = createContext<EngineSource>();

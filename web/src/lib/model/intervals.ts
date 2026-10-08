@@ -1,4 +1,4 @@
-// The time between a pad's reports, for the Timing tab (docs/plan.md, Details panel): from the
+// The time between a pad's reports, for the Polling rate card (docs/plan.md, The cards): from the
 // report times a source passes on, where it passes on every one, the latest intervals give the
 // median, the jitter (p99 − median), the longest gap and a histogram. A gap in the input breaks
 // the chain, so the time across it is not taken for an interval.

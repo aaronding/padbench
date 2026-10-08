@@ -2,11 +2,12 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 
 // Recordings (docs/plan.md, Recordings): a pad from each source, faked in the page, is recorded
-// through Record in its Debug tab and saved, then played back in a fresh page through Open
+// through Record in its Raw tab and saved, then played back in a fresh page through Open
 // recording, the only way the page plays one, among the debugging details, and the screen must
 // show it as it showed the pad.
 
-/** The debugging details are shown, as A B X Y Y B A would show them, so Record is there. */
+/** The debugging details are shown, as A B X Y Y B A would show them, so Open recording is in the
+ * status bar. */
 async function showDetails(page: Page): Promise<void> {
   await page.addInitScript(() => localStorage.setItem('padbench.details', '1'));
 }
@@ -20,29 +21,28 @@ async function openTab(page: Page, name: string): Promise<void> {
   await page.getByRole('tab', { name, exact: true }).click();
 }
 
-/** The Controller tab's buttons, as the screen shows them: each control, whether it is pressed,
- * and how many presses it counted. */
+/** The Buttons card's tiles, as the screen shows them: each control, whether it is held, and
+ * whether it has been pressed. */
 async function buttons(page: Page): Promise<string[][]> {
-  await openTab(page, 'Controller');
-  return card(page)
-    .locator('ul.buttons li[data-control]')
+  return page
+    .locator('#stage ul.buttons li[data-control]')
     .evaluateAll((items) =>
       items.map((item) => [
         (item as HTMLElement).dataset.control!,
         (item as HTMLElement).dataset.pressed!,
-        item.querySelector('[data-presses]')?.textContent?.trim() ?? ''
+        (item as HTMLElement).dataset.seen!
       ])
     );
 }
 
-/** Records the chosen controller through Record in its Debug tab while `play` plays it, then
+/** Records the chosen controller through Record in its Raw tab while `play` plays it, then
  * stops and saves it from the stage's notice, and gives the saved file's path and name. */
 async function record(
   page: Page,
   info: TestInfo,
   play: () => Promise<void>
 ): Promise<{ path: string; name: string }> {
-  await openTab(page, 'Debug');
+  await openTab(page, 'Raw');
   await card(page).getByRole('button', { name: 'Record', exact: true }).click();
   const notice = page.locator('[data-notice="recording"]');
   await expect(notice.locator('.message')).toHaveText(/^Recording .+: 0:\d\d\./);
@@ -141,7 +141,7 @@ test('a pad read through the Gamepad API plays back from its recording as it was
   await expect(page.getByRole('heading', { name: 'Wireless Controller' })).toBeVisible();
 
   const { path, name } = await record(page, info, async () => {
-    const south = card(page).locator('ul.buttons li[data-control="south"]');
+    const south = page.locator('#stage ul.buttons li[data-control="south"]');
     for (const down of [true, false, true, false]) {
       await press(0, down);
       await openTab(page, 'Controller');
@@ -149,7 +149,7 @@ test('a pad read through the Gamepad API plays back from its recording as it was
     }
     await press(1, true);
     await tilt(0, -0.5);
-    await expect(card(page).locator('ul.buttons li[data-control="east"]')).toHaveAttribute(
+    await expect(page.locator('#stage ul.buttons li[data-control="east"]')).toHaveAttribute(
       'data-pressed',
       'true'
     );
@@ -170,7 +170,7 @@ test('a pad read through the Gamepad API plays back from its recording as it was
   await expect(
     page.locator('#stage .pad-tools').getByRole('group', { name: 'Read through' })
   ).toHaveCount(0);
-  await openTab(page, 'Debug');
+  await openTab(page, 'Raw');
   await expect(card(page).locator('[data-record]')).toHaveCount(0);
   await close(page);
 });
@@ -240,14 +240,14 @@ test('a DualSense read through WebHID plays back with its reports and its rate',
   await expect(page.getByRole('heading', { name: 'DualSense Wireless Controller' })).toBeVisible();
 
   const { path, name } = await record(page, info, async () => {
-    const south = card(page).locator('ul.buttons li[data-control="south"]');
+    const south = page.locator('#stage ul.buttons li[data-control="south"]');
     await openTab(page, 'Controller');
     for (const down of [true, false, true, false]) {
       await press(down);
       await expect(south).toHaveAttribute('data-pressed', String(down));
     }
     // Long enough for a rate, counted once a second.
-    await expect(card(page).locator('[data-rate]')).toHaveText(/^Report rate: \d+ Hz$/);
+    await expect(card(page).locator('[data-rate]')).toHaveText(/^\d+ Hz$/);
     await page.waitForTimeout(1200);
   });
   const lines = readFileSync(path, 'utf8')
@@ -267,13 +267,15 @@ test('a DualSense read through WebHID plays back with its reports and its rate',
   await playBack(page, path, name);
   await expect(page.getByRole('heading', { name: 'DualSense Wireless Controller' })).toBeVisible();
   expect(await buttons(page)).toEqual(live);
-  await expect(card(page).locator('[data-rate]')).toHaveText(/^Report rate: \d+ Hz$/);
+  await expect(card(page).locator('[data-rate]')).toHaveText(/^\d+ Hz$/);
+  // Nothing of WebHID's own: no Forget, and no guided capture, with nobody holding the pad.
+  await expect(card(page).locator('[data-source="webhid"]')).toHaveText(/^Recorded through WebHID/);
+  await expect(card(page).getByRole('button', { name: 'Forget' })).toHaveCount(0);
+  await openTab(page, 'Raw');
   await card(page).getByText('Raw reports').click();
   await expect(card(page).locator('.raw-reports table caption')).toHaveText(
     'Report 0x01: 63 bytes'
   );
-  // Nothing of WebHID's own: no Forget, and no guided capture, with nobody holding the pad.
-  await expect(card(page).getByRole('button', { name: 'Forget in WebHID' })).toHaveCount(0);
   await expect(card(page).getByRole('button', { name: 'Start a guided capture' })).toHaveCount(0);
   // No light test or trigger effects for a recording, though it is drawn as a DualSense.
   await expect(page.locator('#stage [data-tool="light"]')).toHaveCount(0);
@@ -296,9 +298,10 @@ test('a keyboard read in its test area plays back by its controls', async ({ pag
     }
     await page.keyboard.down('KeyV');
     await page.keyboard.up('KeyV');
-    await expect(
-      card(page).locator('ul.buttons li[data-control="dpad_up"] [data-presses]')
-    ).toHaveText('1');
+    await expect(page.locator('#stage ul.buttons li[data-control="dpad_up"]')).toHaveAttribute(
+      'data-seen',
+      'true'
+    );
     await page.keyboard.press('Escape');
   });
   const text = readFileSync(path, 'utf8');
@@ -419,13 +422,13 @@ test('a DualSense the app reads plays back on the website as the app showed it',
 
   const { path, name } = await record(page, info, async () => {
     await openTab(page, 'Controller');
-    const south = card(page).locator('ul.buttons li[data-control="south"]');
+    const south = page.locator('#stage ul.buttons li[data-control="south"]');
     // The HID reader's order, from the pad's report: south is its second button.
     for (const down of [true, false, true]) {
       await press(1, down);
       await expect(south).toHaveAttribute('data-pressed', String(down));
     }
-    await expect(card(page).locator('[data-rate]')).toHaveText('Report rate: 250 Hz');
+    await expect(card(page).locator('[data-rate]')).toHaveText('250 Hz');
   });
   expect(JSON.parse(readFileSync(path, 'utf8').split('\n')[0])).toMatchObject({ source: 'engine' });
   const live = await buttons(page);
@@ -434,16 +437,16 @@ test('a DualSense the app reads plays back on the website as the app showed it',
   const website = await page.context().newPage();
   await playBack(website, path, name);
   expect(await buttons(website)).toEqual(live);
-  await expect(card(website).locator('[data-rate]')).toHaveText('Report rate: 250 Hz');
+  await expect(card(website).locator('[data-rate]')).toHaveText('250 Hz');
   await expect(card(website).locator('[data-source="engine"]')).toHaveText(
     `Recorded through the PadBench engine, from ${name}`
   );
   // Its south is still held, as it was when the recording stopped.
-  await expect(card(website).locator('ul.buttons li[data-control="south"]')).toHaveAttribute(
+  await expect(website.locator('#stage ul.buttons li[data-control="south"]')).toHaveAttribute(
     'data-pressed',
     'true'
   );
-  await openTab(website, 'Debug');
+  await openTab(website, 'Raw');
   await expect(card(website).getByText('Send every sample (no thinning)')).toHaveCount(0);
 });
 

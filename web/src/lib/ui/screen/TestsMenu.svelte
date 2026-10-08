@@ -1,11 +1,12 @@
 <!--
   Tests, in the pad tools (docs/plan.md, Pad tools): a button that opens the tests the chosen pad
-  can take, each in a dialog of its own about that pad, and each named by its game beside an icon
-  of its own: Fighting game (FightingTestDialog.svelte), for a pad with a d-pad or a left stick,
-  Shoot 'em up (DodgeTestDialog.svelte), for one with a d-pad or a stick, First-person shooter
-  (ShooterTestDialog.svelte), for one with both sticks, and Racing (RacingTestDialog.svelte), for
-  one with a left stick, and triggers or shoulders. On a narrow stage the button keeps only its
-  icon, its name in its tooltip and for screen readers.
+  can take, each in a dialog of its own about that pad, and each named by its game, or the SOCD
+  check by what it checks, beside an icon of its own: Fighting game (FightingTestDialog.svelte), for
+  a pad with a d-pad or a left stick, Shoot 'em up (DodgeTestDialog.svelte), for one with a d-pad or
+  a stick, First-person shooter (ShooterTestDialog.svelte), for one with both sticks, Racing
+  (RacingTestDialog.svelte), for one with a left stick, and triggers or shoulders, and Opposite
+  directions (SocdDialog.svelte), the SOCD check, for one with a d-pad. On a narrow stage the button
+  keeps only its icon, its name in its tooltip and for screen readers.
 -->
 <script lang="ts">
   import type { DeviceInfo } from '$lib/input/contract';
@@ -13,6 +14,7 @@
   import { takesFightingTest } from '$lib/input/fighting-test.svelte';
   import { takesRacingTest } from '$lib/input/racing-test.svelte';
   import { takesShooterTest } from '$lib/input/shooter-test.svelte';
+  import { takesSocdCheck } from '$lib/model/socd';
   import { m } from '$lib/paraglide/messages.js';
   import Icon from '../Icon.svelte';
   import { openDialog } from '../dialogs/dialogs';
@@ -25,7 +27,8 @@
     ['fighting-test', takesFightingTest, 'kick', m.tests_fighting],
     ['dodge-test', takesDodgeTest, 'plane', m.tests_dodge],
     ['shooter-test', takesShooterTest, 'crosshair', m.tests_shooter],
-    ['racing-test', takesRacingTest, 'wheel', m.tests_racing]
+    ['racing-test', takesRacingTest, 'wheel', m.tests_racing],
+    ['socd', takesSocdCheck, 'opposite', m.tests_socd]
   ] as const;
 
   function test(name: (typeof TESTS)[number][0], done: () => void): void {

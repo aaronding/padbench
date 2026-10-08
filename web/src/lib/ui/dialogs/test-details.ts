@@ -3,7 +3,7 @@
 // where it does, the controller's reported id, mapping and key, the model it was recognised as and
 // what it presents as, what was measured, the controls not seen yet and how the check of every
 // control went, with the map it made of a pad whose controls are only numbered, how the player answered the light test and the motor test's sweeps, and how a
-// switch to the pad's full report went; and, for the Controller and Debug tabs' Copy details, what
+// switch to the pad's full report went; and, for the Controller and Raw tabs' Copy details, what
 // the source can measure.
 // Built only when shown, never sent by PadBench itself.
 
@@ -181,7 +181,7 @@ export function testDetails(
   return lines.join('\n');
 }
 
-/** What the source can measure of the pad, as the Debug tab lists it: whether it sees every button
+/** What the source can measure of the pad, as the Raw tab lists it: whether it sees every button
  * change, and what its polling rate counts. */
 export function measuresOf(info: Pick<DeviceInfo, 'capabilities'>): string[] {
   const { buttonChanges, reportRate } = info.capabilities;

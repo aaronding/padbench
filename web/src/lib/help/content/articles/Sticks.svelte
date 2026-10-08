@@ -1,8 +1,8 @@
 <!--
   Help's article on sticks (docs/plan.md, Help center): where a stick rests once let go and its
   drift, the dead zone a game leaves it, how far and how round it reaches along its edge, and each
-  axis in the Sticks tab, as the tester measures them (model/rest.ts and model/stats.ts) and in
-  the words its notes use.
+  axis in the Raw tab, as the tester measures them (model/rest.ts and model/stats.ts) and in the
+  words the Sticks card uses.
 -->
 <script lang="ts">
   import { m } from '$lib/paraglide/messages.js';

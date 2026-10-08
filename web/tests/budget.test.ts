@@ -3,20 +3,20 @@ import { expect, test, type Page } from '@playwright/test';
 
 // The budget (docs/plan.md, Performance): no long task over 50 ms, and padbench's own work on the
 // main thread, its script, style and layout, under 4 ms a frame at 60 fps, while a fast pad
-// streams into the screen, as each details tab that draws as it goes is opened and kept open.
-// Painting is logged beside it but not judged: how long it holds the main thread depends on
+// streams into the screen, its four cards drawing under it, as each details tab is opened and kept
+// open. Painting is logged beside it but not judged: how long it holds the main thread depends on
 // whether the browser has a GPU to draw canvases on, which a test machine may lack. The work is
 // what padbench does once running, so the page warms up first, and each tab is judged by the
 // best of three windows that each open it, since a busy machine only ever adds time.
 //
 // A fake engine sends the stream, through the same line parser recordings pass, rather than a
-// recording, since it streams for as long as the test measures and answers the Timing tab's
-// request for every row (docs/plan.md, Recordings): a DualSense read at 1,000 reports a second,
-// its sticks going round, its triggers pulled and let go, its gyroscope turning, a finger on its
-// touchpad and a button that changes every 100 ms, in batches every 4 ms. Like the engine, it thins each batch to its first
-// and last axis rows and its last motion and touch rows until a tab asks for every row, as the
-// Timing tab does. The time it takes to make its lines, which a real engine spends in its own
-// process, is left out.
+// recording, since it streams for as long as the test measures and answers the Polling rate card's
+// request for every row (docs/plan.md, Recordings): a DualSense read at 1,000 reports a second, its
+// sticks going round, its triggers pulled and let go, its gyroscope turning, a finger on its
+// touchpad and a button that changes every 100 ms, in batches every 4 ms. Like the engine, it
+// thins each batch to its first and last axis rows and its last motion and touch rows until asked
+// for every row, as the Polling rate card asks. The time it takes to make its lines, which a real
+// engine spends in its own process, is left out.
 
 /** The engine's declaration of a DualSense read through its HID reader, from the samples. */
 function hidDevice(): Record<string, unknown> {
@@ -140,7 +140,7 @@ async function fakeStreamingEngine(page: Page): Promise<void> {
           last = t;
         }
         if (a.length === 0) return;
-        // Thinned, as the engine's stream is unless a tab asks for every row.
+        // Thinned, as the engine's stream is unless the Polling rate card asks for every row.
         const rows =
           stream === 'full'
             ? { a, m, c }
@@ -189,7 +189,7 @@ async function measure(
   };
 }
 
-test('a fast pad streams into the screen within the budget, with each tab that draws open', async ({
+test('a fast pad streams into the screen within the budget, its cards drawing, with each tab open', async ({
   page
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -198,7 +198,7 @@ test('a fast pad streams into the screen within the budget, with each tab that d
   await expect(page.locator('footer.status')).toHaveAttribute('data-engine', 'live');
   await expect(page.getByRole('heading', { name: 'DualSense Wireless Controller' })).toBeVisible();
   await page.evaluate(() => (window as unknown as { stream: () => void }).stream());
-  const tabs = ['Controller', 'Sticks', 'Motion', 'Timing'];
+  const tabs = ['Controller', 'Raw'];
   const open = (tab: string) => page.getByRole('tab', { name: tab, exact: true }).click();
 
   // Warmed up: the stream started, and every tab opened once.

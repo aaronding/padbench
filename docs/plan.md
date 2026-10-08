@@ -819,8 +819,8 @@ Three layers, each for a different reader:
 2. **Label** (LB, L1 or L), what is printed on the controller, from the detected layout or the
    chosen skin. This is what the UI shows. Arcade layouts label buttons by position, not by any
    one game's attack names.
-3. **Raw number** (`B4`), what the device or the Gamepad API calls it, shown small beside the label
-   as a debug detail, as hardwaretester.com's gamepad tester shows it. For engine devices it is the
+3. **Raw number** (`B4`), what the device or the Gamepad API calls it, shown beside the label in
+   the Raw tab, as hardwaretester.com's gamepad tester shows it. For engine devices it is the
    HID usage or the XInput bit. For unknown pads that do not follow the standard layout it is the
    only honest name, so they get `B0`, `B1` and so on.
 
@@ -930,22 +930,24 @@ SDL_GameControllerDB alone gives 11 names, the ids multi-mode boards borrow, and
 makers use. A copied id never names a model by itself, though a pad's name can settle which pad it
 is (see Multi-mode boards). Either way the UI says what the pad presents as: the product whose
 record lists the id as its own, or failing one the lists' name for it; and for a pad with no ids,
-the only model its name could be. When models fit a pad and
-none is settled, the Controller tab asks **"Which pad is this?"** in What it is (see The stage),
-with up to five of them and "None of these", narrowed by what the tester has seen the
-pad do: of the models that fit, only those with every control beyond a standard pad's it has
-pressed, such as a touchpad's click or a back button. Where more than five fit, and for a pad that
-reports no name and no ids, such as an XInput pad in Chrome on Windows, it asks with a search box
-over every model instead. The answer is remembered for the pad's device key, beside its chosen
-layout, with the name the pad reports, and names the pad from then on, its layout and labels among
-it, while it reports that name: a board that borrows a pad's ids and names itself is not taken for
-the pad. A pad that reports no ids and no name has no key of its own, so its answer holds only while
-it is connected; linked to a reading that has ids, as an XInput pad is to the device Windows makes
-for it (see WebHID: opt-in, pad by pad), it is asked and answered as that reading, and its layout
-and the source chosen for it are kept by that reading's key, so they hold for both. An answer
-naming a model the file no longer holds counts as none. "None of these" stops the asking; a button
-asks again, with what fits as though unanswered, "Not this pad?" for a pad a model was found for,
-and "Which pad is this?" for one answered with none.
+the only model its name could be. Beside any pad's ids it says whose they are: the one pad whose
+record lists them as its own, so a copy's name the pad it copies them from, since ids two records
+list could be either pad's; failing that, the lists' name for them, after the maker where the name
+leaves it out; or the maker alone. When models fit a pad and none is settled, the Controller tab
+asks **"Which pad is this?"** in What it is (see The stage), with up to five of them and "None of
+these", narrowed by what the tester has seen the pad do: of the models that fit, only those with
+every control beyond a standard pad's it has pressed, such as a touchpad's click or a back button.
+Where more than five fit, and for a pad that reports no name and no ids, such as an XInput pad in
+Chrome on Windows, it asks with a search box over every model instead. The answer is remembered for
+the pad's device key, beside its chosen layout, with the name the pad reports, and names the pad
+from then on, its layout and labels among it, while it reports that name: a board that borrows a
+pad's ids and names itself is not taken for the pad. A pad that reports no ids and no name has no
+key of its own, so its answer holds only while it is connected; linked to a reading that has ids, as
+an XInput pad is to the device Windows makes for it (see WebHID: opt-in, pad by pad), it is asked
+and answered as that reading, and its layout and the source chosen for it are kept by that reading's
+key, so they hold for both. An answer naming a model the file no longer holds counts as none. "None
+of these" stops the asking; a button asks again, with what fits as though unanswered, "Not this
+pad?" for a pad a model was found for, and "Which pad is this?" for one answered with none.
 
 **Numbered controls are named by a map.** A generic HID pad's controls are numbered (see WebHID:
 opt-in, pad by pad), and a map says which numbered button or axis is which control: for each
@@ -988,7 +990,7 @@ its number. Maps come from four places, the first that has one for the pad namin
 A pad none of them names is drawn as a pad, its hat as the d-pad, and its tabs list its numbered
 buttons and axes as `B0`, `A0` and so on, while a notice offers the guided capture that names it
 (see The stage). Names are given in one layer between the sources and the screen, so the drawing,
-the tiles, the comparison view and the debugging details see named controls, as from any other
+the stage's cards, the comparison view and the Raw tab see named controls, as from any other
 source, and a map found later, from a capture or once `models.json` is read, declares the pad anew.
 Raw reports and captures stay as the pad sent them, so a map can be checked against them, or
 corrected, later.
@@ -1001,7 +1003,7 @@ of the pad, or from the map a check of every control made in that browser, which
 carries (see Sending a pad's details), and the pad is named and drawn there with nothing asked of
 the player. Recognition
 says which pad it is, and the record which raw button is which, since that differs by browser and
-OS. A pad no record covers keeps its numbered buttons, pressed and counted in the Controller tab as
+OS. A pad no record covers keeps its numbered buttons, pressed and counted in the Buttons card as
 they are, with a notice that the browser does not say which button is which, and that Chrome or
 Edge on a computer does.
 
@@ -1068,7 +1070,7 @@ same TypeScript objects directly.
   generic decoder reads a pad by, so the guided capture keeps them, and finds a generic pad's
   controls and works out its map by them, in the app as in the browser.
 - **Raw integers:** axis values are sent as the device reports them, and the UI converts them. The
-  raw-axes panel shows true device values and nothing is rounded on the way.
+  Raw tab shows true device values and nothing is rounded on the way.
 - **`batch`, one per controller,** about 60 a second, and at once on any button change, so button
   presses do not wait up to ~17 ms behind the Gamepad API in the comparison view (stick samples
   can still trail by up to one batch): `b` holds button changes as
@@ -1143,9 +1145,9 @@ same TypeScript objects directly.
   into 4 ms windows, and when a controller reports faster, each window keeps, per stick, the
   samples furthest from and closest to centre, and per trigger the highest and lowest, plus its
   last row and any row where a trigger crosses its pressed or released threshold, so no trigger
-  press is thinned away; they are sent as whole rows with duplicates removed. Panels that need
-  every sample (the SF6 input check, timing views) ask for the **full stream**, per device; it
-  resets to thinned on every attach. So does the debugging details' "Send every sample (no
+  press is thinned away; they are sent as whole rows with duplicates removed. What needs every
+  sample (the SF6 input check, the Polling rate card) asks for the **full stream**, per device; it
+  resets to thinned on every attach. So does the Raw tab's "Send every sample (no
   thinning)" box on each engine pad, beside the samples the page receives a second, to compare
   the two streams and the work thinning saves (the engine's and WebView2's CPU in Task Manager).
   The box shows the device line's stream, so after an attach it is clear again. A thinning fixture in `shared/protocol/` pins the
@@ -1157,8 +1159,8 @@ same TypeScript objects directly.
   last touch row with every row where a contact's `id` changes, so no tap is thinned away. A
   DualSense reports every 4 ms over USB, so none of its rows are thinned; a pad whose motion runs
   at 1 kHz sends one motion row in four, 250 a second, which a motion panel drawing at 60 frames a
-  second has to spare, and every one on the full stream. The debugging details count the motion
-  rows received too. The battery's reading is never thinned: a batch carries only its latest.
+  second has to spare, and every one on the full stream. The Raw tab counts the motion rows
+  received too. The battery's reading is never thinned: a batch carries only its latest.
   Thinning fixtures for touch and motion pin those rules too.
 - **`rate`** once a second per controller, counted by the engine before thinning.
 - **`removed`**, **`log`** and **`gap`** (sent when a bounded queue had to drop thinned rows).
@@ -1321,10 +1323,10 @@ What follows for the design:
   decoder reads their reports); XInput mode gets XInput's state-change counts; keyboard mode goes
   through the keyboard source.
 - **The SOCD check** (what a board does when opposite directions are held together; see Details
-  panel) is especially useful here, since these boards clean SOCD in firmware, by a setting that
-  varies by mode and changes by hotkey. GP2040-CE's default mode, XInput, presents as an Xbox
-  pad, so the check is offered for any pad with a d-pad, not only for the boards padbench can
-  name.
+  panel), in Tests and on a leverless layout's card, is especially useful here, since these boards
+  clean SOCD in firmware, by a setting that varies by mode and changes by hotkey. GP2040-CE's
+  default mode, XInput, presents as an Xbox pad, so the check is offered for any pad with a d-pad,
+  not only for the boards padbench can name.
 - **To test with real boards,** since everything above comes from reading GP2040-CE's source. The
   developer owns a GP2040-CE board, tested through WebHID in its Generic HID, PS4 and Switch Pro
   modes in milestone 6, and through the engine mode by mode in milestone 12. It is
@@ -1333,15 +1335,14 @@ What follows for the design:
 
 ### Comparison view
 
-The same controller through two sources side by side: the Gamepad API against WebHID in Chrome,
-or what Chrome sees against the engine in the desktop app. It shows directly what the standard API
-hides, rounds or delays. It comes almost free once every source speaks the same contract.
+The same controller through two sources, compared: the Gamepad API against WebHID in Chrome, or
+what Chrome sees against the engine in the desktop app. It says what the standard API hides, rounds
+or delays. It comes almost free once every source speaks the same contract.
 
-- **Where:** in the Debug tab of a pad whose two readings are linked (see WebHID: opt-in, pad by
-  pad, and Hidden things, under The screen), whichever source is chosen for it. The screen shows
-  the chosen reading, and "Compare" draws the other beside it on the stage: each drawing headed by
-  its source and what that source can measure. Two columns, stacked into one where two drawings
-  do not fit side by side.
+- **Where:** in the Raw tab of a pad whose two readings are linked (see WebHID: opt-in, pad by
+  pad, and Details panel, under The screen), whichever source is chosen for it, in words alone.
+  The stage draws only the chosen reading: a second drawing of the same pad would show little the
+  words do not, and take the room the cards need.
 - **What it points out:** the controls one source does not report, each axis's resolution (the
   pad's 0 to 255 against the Gamepad API's fractions), the report rate one side counts and the
   other cannot, and the delay: for each press both sources saw, how much later the Gamepad API
@@ -1350,7 +1351,7 @@ hides, rounds or delays. It comes almost free once every source speaks the same 
   while WebHID reads it, whether the Gamepad API keeps following it: of the presses WebHID saw
   since, how many the Gamepad API saw too within the quarter of a second it pairs presses in, and
   where it saw none, that it stopped following, as it may for a report Chrome cannot parse.
-- **In the app** the same view compares the engine with the web view's Gamepad API (milestone 12).
+- **In the app** it compares the engine with the web view's Gamepad API (milestone 12).
 
 ### Keyboard source
 
@@ -1406,14 +1407,14 @@ In a browser:
 - **The source kind is `keyboard`,** beside `gamepad` and `webhid`: `keydown` and `keyup`, each
   timed by its event's `timeStamp`, which is on the page's clock. Key repeats are ignored.
 - **Only inside a focused test area,** so it never fights keyboard navigation: a box in the
-  keyboard's Controller tab, under what it is, which moves beside the SOCD check's steps while the
-  check runs, and into the fighting-game test's or the shoot 'em up test's dialog while either
-  watches the keyboard, so each is played where it is read; there is one at a time. A click or Tab
-  focuses it, and the check's Check focuses it beside the steps; where it has focus when the check
-  ends, focus goes to the check's button, by the results. Inside it, a mapped key is the
-  controller's, with `preventDefault`, and every other key does what it always does, so Tab leaves
-  unless it is mapped. **Escape is the exit key:** it takes focus off the area, whatever is mapped.
-  The area says whether it is reading, and how to leave.
+  keyboard's Controller tab, under what it is, which moves into the SOCD check's dialog, beside its
+  steps, while the check runs, and into the fighting-game test's or the shoot 'em up test's dialog
+  while either watches the keyboard, so each is played where it is read; there is one at a time. A
+  click or Tab focuses it, and the check, as its dialog opens, focuses it beside the steps; where it
+  has focus when the check ends, focus goes to the check's button, by the results. Inside it, a
+  mapped key is the controller's, with `preventDefault`, and every other key does what it always
+  does, so Tab leaves unless it is mapped. **Escape is the exit key:** it takes focus off the area,
+  whatever is mapped. The area says whether it is reading, and how to leave.
 - **Leaving the area releases every held key** at that time, since their `keyup` will not come
   to it. A gap from that time comes first, so none of those releases times a press, and the time
   until focus comes back is a gap too (`lost: 'all'`): the keys may have moved unseen.
@@ -1499,10 +1500,10 @@ a report.
   holds: a pad declared again with other controls, extras or details, as WebHID declares a
   Bluetooth Sony pad switched to its full report, is `removed` and declared under a new id, as the
   engine does; a WebHID batch, which carries every report, is split so that each batch line
-  carries at most one report of each id, so a recording keeps every report's time, for the Timing
-  tab; a rate is rounded to whole hertz; and a browser source's device says `full` for its
-  stream, since it thins nothing.
-- **Recording a pad:** "Record" in the pad's Debug tab (see Hidden things), or Check every control
+  carries at most one report of each id, so a recording keeps every report's time, for the
+  Polling rate card; a rate is rounded to whole hertz; and a browser source's device says `full` for
+  its stream, since it thins nothing.
+- **Recording a pad:** "Record" in the pad's Raw tab (see Details panel), or Check every control
   in its Controller tab (see Sending a pad's details), records that pad through the source that
   reads it: first its declaration and its state as of the latest input
   the page has had from it, then whatever its source delivers, until "Stop and save" in the
@@ -1517,12 +1518,12 @@ a report.
   needed: with the budget test's pad, at 1,000 reports a second, recorded while each tab was
   judged, padbench's own work stayed as it was without, 2.7 to 3.0 ms a frame at best, with no
   long task, and the recording grew by about 50 KB a second.
-- **Playing one back:** "Open recording", one of the debugging details (see Hidden things), in
-  the pad's Debug tab, beside their chip in the status bar and in a phone's More while they are
-  shown, opens the system's file picker, for a `.jsonl` file or one shared as `.txt` (see Sending
-  a pad's details), and the recorded source reads the chosen file in the page. A header's `map`
-  names the pad's numbered controls as it plays, after its record or its ids where they name them,
-  and no map of this browser's does.
+- **Playing one back:** "Open recording", in any pad's Raw tab, and before any pad with the
+  debugging details (see Hidden things), beside their chip in the status bar and in a phone's More
+  while they are shown, opens the system's file picker, for a `.jsonl` file or one shared as
+  `.txt` (see Sending a pad's details), and the recorded source reads the chosen file in the page.
+  A header's `map` names the pad's numbered controls as it plays, after its record or its ids
+  where they name them, and no map of this browser's does.
   Lines before the header's `t` play at once, so the pad starts as it was when the recording
   began, and the rest at the pace they were recorded, every time moved onto the page's clock, so
   each panel measures the pad as it did when it was read. Each line passes the same line parser
@@ -1539,7 +1540,7 @@ a report.
 - **What a recording cannot do:** it takes no writes, so its pads say `none` for every write in
   their capabilities, and have no Vibrate, Light, Triggers or switch to the full report; it is never
   linked to a pad read now, which it shows beside as a pad of its own; and it has no source to
-  choose, no Forget in WebHID, no guided capture, no stream to change and, for the keyboard, no test
+  choose, no Forget, no guided capture, no stream to change and, for the keyboard, no test
   area or mapping, since nothing is read from it.
 - **In the tests:** recordings of real pads go in `shared/fixtures/recordings/`, beside the
   captures, since they hold what each part that reads pads saw, the engine's included, so no one
@@ -1554,8 +1555,8 @@ a report.
   that test a source itself keep their fakes: the fake engines in `controllers.test.ts` and
   `keyboard.test.ts` answer the engine's commands (attach, clock, `stream`, rumble, the lights,
   trigger effects, tones and keyboard capture), which a recording cannot; the budget test needs an
-  engine that streams for as long as it measures, and answers the Timing tab's `stream`; and the
-  Gamepad API's, WebHID's and the keyboard's tests test how their sources read. The privacy test
+  engine that streams for as long as it measures, and answers the Polling rate card's `stream`; and
+  the Gamepad API's, WebHID's and the keyboard's tests test how their sources read. The privacy test
   needs only a pad played through every part of the page, so it moves to a recording once one of a
   real pad through the Gamepad API, playing the sequence its fake plays now, is in
   `shared/fixtures/recordings/`; "Open recording" is then among what it checks sends nothing.
@@ -1610,8 +1611,8 @@ DualSense read through WebHID sit side by side.
     decided again as the pad first changes, so the press that listed a pad links it once the pad
     has let it go, however long it was held. A press records its link even where the ids already
     link the two, and the link lasts while both readings stay connected: no later press moves it,
-    whatever other pads of the model come. A wrong one is undone by "Forget in WebHID", which drops
-    the WebHID reading and so its link.
+    whatever other pads of the model come. A wrong one is undone by Forget, beside WebHID in the
+    pad's What it is (see Details panel), which drops the WebHID reading and so its link.
   - **What Chrome lists:** no pad until a button on one is pressed on the page, and then every
     connected pad at once, the Bluetooth device Windows keeps for a pad among them (see Known
     limits). So a WebHID device approved on an earlier visit, which WebHID opens as the page loads,
@@ -1644,8 +1645,8 @@ DualSense read through WebHID sit side by side.
     watches only the pad shown that it was opened for.
     Screen readers still hear each reading come and go, by its source and by the name the screen
     gives it at that moment, since nothing says which will wait as the browser lists them.
-  - **While WebHID is chosen,** the pad's Gamepad API reading goes on unseen, for Compare (see
-    Comparison view).
+  - **While WebHID is chosen,** the pad's Gamepad API reading goes on unseen, for the comparison in
+    its Raw tab (see Comparison view).
 - **The user must approve it.** `navigator.hid.requestDevice()` works only on the page itself, from
   a click or key press (a gamepad button does not count), and opens the browser's own device picker.
   **Where `navigator.hid` exists,** choosing WebHID on a pad not yet approved opens the picker from
@@ -1666,21 +1667,20 @@ DualSense read through WebHID sit side by side.
   name.
 - **Links to it:** a pad read through the Gamepad API, with a decoder of its own, by its ids or,
   where the Gamepad API gives none, by the model its name settles, as for the picker, links to
-  WebHID where it would measure what the Gamepad API cannot: "Use WebHID" on the Polling rate and
-  Motion tiles, and in the Timing, Motion and Controller tabs (see The screen), which chooses WebHID
-  on that pad, as its segment does. A pad only the generic decoder would read gets no link: from the
-  Gamepad API nothing says whether WebHID can reach it, and where it can, the generic reading adds
-  the true report rate and every button change, but no control; its segment reaches it. An XInput
-  pad is the exception: WebHID reaches it through the device Windows makes for it, which the
-  generic decoder reads, and the report rate is what it would add to a pad the Gamepad API counts
-  none for, so it gets the links, which open the picker on that device alone. On the
-  PlayStation stage, Light and Triggers choose WebHID on the pad whatever would read it, since the
-  Gamepad API sets nothing their panels set (see Pad tools).
+  WebHID where it would measure what the Gamepad API cannot: "Use WebHID" beside the source in What
+  it is (see The screen), which chooses WebHID on that pad, as its segment does. A pad only the
+  generic decoder would read gets no link: from the Gamepad API nothing says whether WebHID can
+  reach it, and where it can, the generic reading adds the true report rate and every button change,
+  but no control; its segment reaches it. An XInput pad is the exception: WebHID reaches it through
+  the device Windows makes for it, which the generic decoder reads, and the report rate is what it
+  would add to a pad the Gamepad API counts none for, so it gets the links, which open the picker on
+  that device alone. On the PlayStation stage, Light and Triggers choose WebHID on the pad whatever
+  would read it, since the Gamepad API sets nothing their panels set (see Pad tools).
 - **Remembered afterwards.** On every visit the WebHID source opens the pads
   `navigator.hid.getDevices()` returns, with no picker, and follows `connect` and `disconnect` for
   them. The page keeps count of the approved controllers, asking again as approvals change, so a
   click knows at once whether it must open the picker. For some devices Chrome forgets the
-  approval when they are unplugged. "Forget in WebHID" in a pad's Controller tab calls
+  approval when they are unplugged. Forget, beside WebHID in a pad's What it is, calls
   `HIDDevice.forget()`, so undoing it needs no trip to site settings, and the pad goes back to the
   Gamepad API where the browser lists it.
 - **What it adds:** every report, so button changes are complete and the report rate is a true
@@ -1708,7 +1708,8 @@ DualSense read through WebHID sit side by side.
 - **Every approved controller is opened,** decoded or not: what the pickers could have listed,
   since Chrome's approval can also cover a device's other interfaces, such as a keyboard's. A
   controller whose reports carry no control padbench can read, as one whose descriptor declares
-  only vendor-defined data, shows its report rate and its raw reports, with no controls.
+  only vendor-defined data, shows its report rate, in What it is, and its raw reports, in its Raw
+  tab, with no controls, and the stage says where each is in place of its drawing.
 - **Decoders:** a model's own, which knows its reports byte by byte, and failing one the generic
   decoder its report descriptor makes. In this order:
   1. **The DualSense,** over USB and Bluetooth: the developer has one, and it has every extra. Its
@@ -1840,33 +1841,33 @@ DualSense read through WebHID sit side by side.
     latest of each report id, and the guided capture keeps them all.
   - **Touch, motion and battery** ride in the batches as rows of their own, declared on the device
     like its axes, in the same form as the engine's (see Engine messages), every row kept. Until
-    their panels come (milestone 6), the debugging details show their latest values, so they can
-    be checked on hardware.
+    their panels come (milestone 6), the Raw tab shows their latest values, so they can be
+    checked on hardware.
 - **Read in a dedicated worker.** Chromium exposes `navigator.hid` to dedicated workers, and a
   worker's `getDevices()` returns the devices the page approved. An event's `timeStamp` is taken
   when its thread handles it, so a worker keeps the times honest while the page is busy drawing.
   The page keeps only what must be on the page: `requestDevice()` on a click, after which it tells
   the worker to look again. Chrome keeps a device forgotten in the context that forgot it, and
   clears that only for the page's own objects, when its picker returns the device; so when the
-  picker returns a model the worker forgot through "Forget in WebHID", the page starts a new
+  picker returns a model the worker forgot through Forget, the page starts a new
   worker instead, which reads every approved pad afresh, under new ids, while the source stays
   live. The worker converts its times to page time through the two time origins. A browser whose workers lack `navigator.hid` reads on the page instead, with the same
   code. The end-to-end tests cover both: most fake WebHID in the page and take workers away, one
   runs Chromium's own WebHID in the built site's worker, and one gives the real worker a fake
   WebHID with a pad in it.
 - **One pad, two sources.** Once approved, a pad is read through both the Gamepad API and WebHID,
-  whichever its segments show, so switching is instant and Compare, in the Debug tab, shows both
-  readings of a linked pad (see Comparison view). The fighting-game test reads only the one its
-  dialog was opened for (see The fighting-game test).
+  whichever its segments show, so switching is instant and the Raw tab compares both readings of a
+  linked pad (see Comparison view). The fighting-game test reads only the one its dialog was opened
+  for (see The fighting-game test).
 - **Shared decoders:** `shared/fixtures/hid/<vid-pid>-<bus>/` holds reports captured from real
   pads, each labelled with the control held while it was captured. The guided capture, at the end
-  of the raw report view, records them for any pad WebHID reads, decoded or not: the pad at
-  rest first, then every control a gamepad has and the buttons its model adds, one at a time. The
-  person holds what each step asks, with both hands on the pad: the capture notices the hold,
-  records a second of it, keeping four reports of each report id from its second half, once the
-  control has settled (the hold is noticed as a stick or trigger passes a quarter of its travel,
-  still on its way to the end), and moves on once the pad is let go. The labels come from the
-  person holding the pad, never from the decoder under test: the capture notices only that a
+  of the raw report view in the pad's Raw tab, records them for any pad WebHID reads, decoded or
+  not: the pad at rest first, then every control a gamepad has and the buttons its model adds, one
+  at a time. The person holds what each step asks, with both hands on the pad: the capture notices
+  the hold, records a second of it, keeping four reports of each report id from its second half,
+  once the control has settled (the hold is noticed as a stick or trigger passes a quarter of its
+  travel, still on its way to the end), and moves on once the pad is let go. The labels come from
+  the person holding the pad, never from the decoder under test: the capture notices only that a
   report differs from the rest step in a bit that stayed still at rest, never which control it
   is. For a decoded pad, generic ones included, it watches only the bits its decoder reads
   controls from, so the motion sensors, counters and clocks that move whenever the pad is handled
@@ -2020,9 +2021,9 @@ nobody asked it to write to, sends this. From Linux's hid-nintendo, SDL's Switch
   rumble alone after its handshake, in report 0x10, which no reply answers, and sets the first
   player light, so where Chrome reads the pad its player lights read so.
   In the app, WebView2's Gamepad API does the same wherever the page reads gamepads. The hardware
-  check sees whether Compare keeps both readings going through padbench's handshake, and whether
-  Chrome's own ends on a copy or starts again every three seconds, as on one that never answers
-  0x33 or 0x41.
+  check sees, in the Raw tab's comparison, whether both readings keep going through padbench's
+  handshake, and whether Chrome's own ends on a copy or starts again every three seconds, as on one
+  that never answers 0x33 or 0x41.
 - **Copies** answer in their own ways. GP2040-CE answers 0x80 0x04 with a short 0x30, serves only
   its own memory, reading 0xFF elsewhere, fills its motion with zeros, and sends its full report
   only on a change; 8BitDo's pads leave 0x80 0x03 unanswered, as SDL notes. What the copies at hand
@@ -2242,11 +2243,11 @@ shows it.
   where only the other had one.
 - **Where:** in WebHID and the app, for a DualSense, whose report padbench knows, on the PlayStation
   stage (see The stage): while Triggers in the pad tools shows the test, a card for each trigger
-  under the drawing, in the stick circles' place, and on a phone one panel for both. The Gamepad API
-  cannot: Chrome's `trigger-rumble` is the Xbox pads' impulse triggers, not these. Through it the
-  stage keeps a DualSense's trigger meters live, and Triggers chooses WebHID, the test opening once
-  WebHID reads the pad (see Pad tools). Where the source reading the pad cannot set them yet, the
-  test is one note across the row in place of the two cards, saying so.
+  in the row under the drawing, and on a phone one panel for both. The Gamepad API cannot: Chrome's
+  `trigger-rumble` is the Xbox pads' impulse triggers, not these. Through it the stage keeps a
+  DualSense's trigger meters live, and Triggers chooses WebHID, the test opening once WebHID reads
+  the pad (see Pad tools). Where the source reading the pad cannot set them yet, the test is one
+  note across the row in place of the two cards, saying so.
 - **Bluetooth Sony pads** get the same warning as rumble, since the write switches a DualSense in
   its reduced mode to its full report until it is turned off.
 
@@ -2447,52 +2448,67 @@ widths, and with each source; this section is what it settled.
 ### Layout
 
 - **No page scroll.** The screen is a grid: the top bar, the stage (its heading, with the chosen
-  pad's name and its tools, the drawing, its stick circles and a row of tiles), the details panel
-  beside the stage, and the status bar. Only the details panel and dialogs scroll, inside
-  themselves, and as a last resort the PlayStation stage, on a window too short for its drawing
-  beside what its panels show (see The stage). A very small window, or zoom up to 400%, falls back
-  to scrolling the page, as WCAG's reflow rule requires. Nothing bounces past the page's edges, in a
-  browser or the app.
-- **Still while it reads.** The drawing's size comes from the window and from what the player opens
-  or sets in the stage's panels, never from what the pad sends: the stick circles have a fixed width
-  and the tiles a fixed height, whatever their numbers say, so a press or a moving stick never
-  resizes or moves the drawing. Nor do the numbers flicker: a resting stick that drifts, as a
+  pad's name and its tools, the drawing and the cards beside it and under it), the details panel
+  beside the stage, and the status bar. Only the details panel, dialogs and the stage scroll, inside
+  themselves: the stage when the cards, with any panel open under the drawing, need more room than
+  the window leaves, as WebHID's four cards can one under another on a small laptop (see The cards).
+  A very small window, or zoom up to 400%, falls back to scrolling the page, as WCAG's reflow rule
+  requires. Nothing bounces past the page's edges, in a browser or the app.
+- **What the stage holds spans 100rem at most,** in its middle: on a very wide screen, such as a
+  27-inch monitor's, its heading, the drawing and the cards stay together rather than spread to its
+  ends, and the cards stand in one row under the drawing (see The cards). The top bar, the details
+  panel and the status bar keep the window's width.
+- **Still while it reads.** The drawing's size comes from the stage's size and the cards the pad
+  has, never from what the pad sends or which panels open under it: about 55% of the stage's height
+  where the cards stand beside it, the height they leave where they stand under it two to a row or
+  in one, at the stage's foot, and a third where they stand one under another, so the cards, what
+  the tester is for, have the rest (see The stage). A press or a moving stick never resizes or moves
+  it. The cards are as tall as what they show, and a press never changes that: the Buttons card has
+  a tile for every control from the start, and its tiles, the cards' cells and the stick circles
+  keep their size whatever they say. Nor do the numbers flicker: a resting stick that drifts, as a
   DualSense's does, moves a little every frame, and numbers changing sixty times a second cannot be
-  read. So the numbers that follow the sticks and triggers, in the stick circles, the trigger meters
-  and the Sticks tab, change at most ten times a second, while the dots and fills follow every
-  sample; and a stick within its drift and three times its typical wander of centre reads "At rest",
-  and its gate ring on the drawing stays unlit (see The stage).
-- **Three widths.** From 45em the details panel is docked beside the stage, level with it; below
-  75em it is narrower. The panel's button, at the top bar's end, hides it, giving the stage its
-  column, and shows it again; the panel has no close button of its own. All, which draws every
-  controller and so no one pad's details, hides the panel and its button. Below 45em is the phone
-  layout: one column, with the stage (its heading, the drawing, the stick circles and the tiles) as
-  an Overview, and tabs along the bottom for the Overview, each of the details panel's tabs, and
-  More, whose menu holds what the hidden status bar would: the mode, High contrast, the language,
-  Open recording while the debugging details are shown, Help, Feedback, About and Privacy; in All,
-  only the Overview and More. The top bar
-  keeps the logo and the controller tabs.
+  read. So the numbers that follow the sticks and triggers, in the Sticks card, the trigger meters
+  and the Raw tab, and the touchpad's and the motion sensors' in the Motion card and the Raw tab,
+  change at most ten times a second, while the dots, fills and traces follow every sample; and a
+  stick within its drift and three times its typical wander of centre reads "At rest" in the Raw
+  tab, its values in the Sticks card fade out, and its gate ring on the drawing stays unlit (see The
+  stage).
+- **Three widths.** From 45em the details panel is docked beside the stage, level with it, at the
+  stage's end, or at its start once the button at the end of the panel's tabs moves it there, as an
+  IDE's side panel can be moved, and back. Its own width follows the window, narrower below 75em;
+  dragging its edge beside the stage sets another, from 16rem to as wide as leaves the stage 30rem,
+  as the arrow keys do on the edge, in larger steps with Shift, with Home and End at either bound,
+  and a double-click gives it back its own. Its side, and a width set so, are kept in this browser.
+  The panel's button, at the top bar's end, hides it, giving the stage its column, and shows it
+  again, its icon drawn with the panel on its side; the panel has no close button of its own. All,
+  which draws every controller and so no one pad's details, hides the panel and its button. Below
+  45em is the phone layout: one column, with the stage (its heading, the drawing and the cards) as
+  an Overview, which scrolls, and tabs along the bottom for the Overview, each of the details
+  panel's tabs, and More, whose menu holds what the hidden status bar would: the mode, High
+  contrast, the language, Open recording while the debugging details are shown, Help, Feedback,
+  About and Privacy; in All, only the Overview and More. The top bar keeps the logo and the
+  controller tabs.
 - **The top bar is the controllers', the bottom bar padbench's.** Everything about the pads (the
   view, their tabs, All, keyboard mode) is at the top; the mode, the language, About, Feedback and
   Privacy are at the bottom.
 - **Each setting sits where it applies:** the mode and the language in the bottom bar, with High
   contrast beside the mode; the dummy's settings in the fighting-game test; the look settings in
-  the first-person shooter test; the settings in the racing test; Open recording with the
-  debugging details.
+  the first-person shooter test; the settings in the racing test; Open recording in a pad's Raw
+  tab, and with the debugging details.
   The one Settings dialog is for touch: on a device whose main pointer is a finger (`pointer:
   coarse`), a phone or a tablet, More holds Settings, which draws the mode, High contrast and the
   language at a finger's size, and every row of More is 48 pixels high. A narrow window on a
   computer keeps them as small controls in More itself.
 - **Right to left:** every margin, padding and position is a logical property, so Arabic and
   Hebrew mirror the screen. The drawing and the stick circles stay left to right (see Controller
-  drawings).
+  drawings), and so does the Sticks card, its left stick on the left in every language.
 - **Controls are not selected as text.** Buttons, dropdowns, tabs, the top and bottom bars and
   the drawing with what is drawn on it are left out of a drag or Select All, so selecting never
-  paints the pad's labels or the controls; the tables, the tiles' values and the readouts stay
+  paints the pad's labels or the controls; the tables, the cards' figures and the readouts stay
   selectable, to be copied.
 - **Choosing never moves the rest.** A label that turns bold when chosen (a tab, a segment, a menu
-  item) is laid out at its bold width from the start, and the cards of the Buttons grid keep their
-  size, so a pressed control never shifts the others.
+  item) is laid out at its bold width from the start, and the Buttons card's tiles keep their size,
+  so a held control never shifts the others.
 
 ### Top bar
 
@@ -2538,9 +2554,9 @@ widths, and with each source; this section is what it settled.
   bar's end, since the app reads the pads better still, that opens a dialog with what the app
   adds, the Microsoft Store and the installer. Not in the app, and not on other systems or on
   phones.
-- **The details panel's button** follows, showing and hiding the panel at every width; docked,
-  the stage takes its column. Not on a phone, where the tabs along the bottom open the details,
-  nor in All, which hides the panel.
+- **The details panel's button** follows, showing and hiding the panel at every width, its icon
+  drawn with the panel on the side it is docked on; docked, the stage takes its column. Not on a
+  phone, where the tabs along the bottom open the details, nor in All, which hides the panel.
 - **In the app, the window's buttons** end the bar, which is the window's title bar (see Desktop).
 
 ### Pad tools
@@ -2557,13 +2573,16 @@ DualShock 4, a Switch Pro Controller or one of the three Xbox pads (see Controll
 Layout, since its drawing is the pad.
 
 Then Tests, a button with its icon, which opens the tests the pad can take, each named by its game
-alone, beside an icon of its own, and each opening in a dialog of its own: Fighting game, by a
-fighter's high kick (see The fighting-game test), on a controller with a d-pad or a left stick, and
-Shoot 'em up, by a plane seen from above (see The shoot 'em up test), on one with a d-pad or a
-stick, the keyboard read as a controller included for both; First-person shooter, by a crosshair
-(see The first-person shooter test), on one with both sticks; and Racing, by a steering wheel (see
-The racing test), on one with a left stick, and triggers or shoulders. More join the list as they
-are built (see Later). Unlike Layout, it shows on a pad drawn as itself too.
+alone, or the SOCD check by what it checks, beside an icon of its own, and each opening in a dialog
+of its own: Fighting game, by a fighter's high kick (see The fighting-game test), on a controller
+with a d-pad or a left stick, and Shoot 'em up, by a plane seen from above (see The shoot 'em up
+test), on one with a d-pad or a stick, the keyboard read as a controller included for both;
+First-person shooter, by a crosshair (see The first-person shooter test), on one with both sticks;
+Racing, by a steering wheel (see The racing test), on one with a left stick, and triggers or
+shoulders; and Opposite directions (SOCD), by two arrows pressed against each other (see Details
+panel), on one with a d-pad's four directions, since a board that presents as an Xbox pad looks like
+one until it is checked, though a lever or a rocker d-pad cannot press both. More join the list as
+they are built (see Later). Unlike Layout, it shows on a pad drawn as itself too.
 
 Then Vibrate, only where it can run, as the pad's Controller tab lists it (see Details panel). One
 press plays the vibration test, each motor on its own and
@@ -2590,11 +2609,11 @@ DualSense, since a DualShock 4's triggers have no motors; on Nintendo's stage, L
 two stages and Xbox's, Vibrate opening the stage's motor test in place of the vibration test, which
 plays each motor as that test would, at any strength, and on a pad that takes it at any frequency
 besides. Each is a toggle, pressed while its panel shows: Light opens and closes the stage's light
-panel, Triggers the trigger test and Vibrate the motor test, the last two taking the stick circles'
-place under the drawing in turn, each closing the other, or on a phone opening in one panel under
-the drawing. They open the stage's own panels rather than a popover over it:
-the panels sit beside what they act on, so the drawing, the meters and the effect stay in view
-while the player presses the pad, and nothing closes when a click lands elsewhere. They show
+panel, Triggers the trigger test and Vibrate the motor test, the last two taking the row under the
+drawing in turn, each closing the other, or on a phone opening in one panel under the drawing.
+They open the stage's own panels rather than a popover over it: the panels sit beside what they
+act on, so the drawing, the meters, the effect and the stick circles stay in view while the player
+presses the pad, and nothing closes when a click lands elsewhere. They show
 wherever their stage does, whatever reads the pad, and stay open from one pad on that stage to the
 next, for the visit. The Gamepad API sets neither the lights nor the effects, so on a pad it reads,
 Light and Triggers are never pressed and open nothing there: each
@@ -2619,13 +2638,13 @@ screen readers, so the bar stays small beside the pad's name.
 ### The stage
 
 - **With no controller,** what to do, then an empty pad's outline, dashed and faint, where one will
-  be drawn, and the tiles under it, each waiting with a dash, so the screen keeps its shape when a
+  be drawn, and the cards under it, each waiting with a dash, so the screen keeps its shape when a
   pad comes. On the website this is the page a first visit lands on, so it says what padbench is
   too, in as few words as it can: a heading ("Test and measure everything in your browser"), a line
   naming what it tests and on which pads (buttons, sticks, triggers, lights and vibration on
   PlayStation, Xbox and Nintendo controllers, the brands visitors search by), and one line that
   brings a pad onto the screen ("Connect a controller by USB or Bluetooth, then press any button"),
-  a lamp before it pulsing while the page waits, over a smaller outline; each tile says what it will
+  a lamp before it pulsing while the page waits, over a smaller outline; each card says what it will
   show in place of its dash, and the details panel what each tab will. On a phone the Overview scrolls through them. The app keeps the plain prompt,
   since its players have chosen it already. Where the browser has WebHID, the prompt also says that
   a pad the browser does not list can be added through it, with "+" (see Top bar). On the website,
@@ -2641,54 +2660,65 @@ screen readers, so the bar stays small beside the pad's name.
   where they do not, as always on a phone, so a long name is not cut short beside them. In All, each
   drawing has a heading of its own, its number and its name, which chooses that pad and brings the
   details panel back, and the stage has none.
-- **The drawing** (see Controller drawings), as large as the stage allows, with a **stick
-  circle** for each stick of a pad with sticks: on each side of the drawing, or in a row under it,
-  each centred under its half with its readouts beside it and the drawing standing on the row,
-  wherever that leaves the drawing larger. A wide stage has them at
-  the sides; one with room above and below the drawing, under it; a phone always under it. The
-  stage decides from its own size, never from the readouts. One circle per stick shows both axes
-  at once: the gate as the stick is rotated along its edge, traced in 72 sectors, where it reads as
-  at rest as a disc at the centre, and the live dot, with the drift and the live values beneath
-  it, or beside it in the row. Each axis's lowest and highest are in the Sticks tab, not on the main
-  screen.
+- **The drawing** (see Controller drawings), its trigger meters just outside it, stands at the start
+  of the cards for a pad with Polling rate or Motion where the stage is too short for them at its
+  foot, Sticks, Buttons and Polling rate at its end, and over them elsewhere (see The cards): about
+  55% of the stage's height beside them, at their top, never more than 30rem, or less where its
+  column is narrower than that would need; over them two to a row or in one, the height they and the
+  heading leave, so the cards stand at the stage's foot and the drawing is as large as the stage
+  allows, and never less than 45% of the stage's height, up to 30rem, where the cards need more and
+  the stage scrolls to them; and a third where they stand one under another, never more than 22rem,
+  since the cards are what the tester is for; never less than a meter's readable height, 12rem, or
+  on Nintendo's and Xbox's stages what keeps the connection and battery readable between the
+  shoulders, 17rem; and never wider than its room. A panel that opens under it moves the cards under
+  it down rather than shrink it, and while it shows, the light panel, the trigger test or the motor
+  test, Polling rate and Motion step aside, so it has their room, and the drawing keeps the size it
+  had. A **stick circle** for each stick of a pad with sticks is in the Sticks card, beside the
+  figures it draws, never one at each side of the drawing or in a row of its own, so the circles
+  stay in view whichever of the stage's panels shows. One circle per stick shows both axes at once:
+  the gate as the stick is rotated along its edge, traced in 32 sectors of 11.25° centred on the
+  axes, as other testers trace it, each coloured by how far it reached from full travel, either way,
+  blue on the circle through green and yellow to red at 40% off, as joypad.ai colours its own; where
+  it reads as at rest as a disc at the centre; and the live dot. Each axis's lowest and highest are
+  in the Raw tab, not on the main screen.
 - **A stick's rest and drift** are measured from its releases: the moments it springs back from a
   push and comes to rest, never a thumb holding it still near centre, or the way out of a push.
   Every hundredth of a second, the stick is judged over the quarter of a second before: it is still
-  while it stays within a quarter of its travel of centre and within 6% of its travel on each
-  axis, and does not creep, its latest eighth of a second resting within 1.2% of where it came to
-  rest. Judged on that grid, the answer is the same however often the screen asks. A still
-  stretch is a release when it began within a fifth of a second of the stick being past 30% of
-  its travel, a reading counting as held until the next row, so a push held without a row still
-  counts; one push makes one release, even if its stretch breaks and opens again. A release
-  leaves out its latest eighth of a second, since the stick may already have begun to move, and
-  counts once it keeps 150 ms after that, the one still going on included, so a number shown is
-  never withdrawn. A spring slower than about a tenth of a second from 30% to rest counts only
-  sometimes; waiting longer would count a thumb that catches the stick as it comes back. Each
-  release gives where the stick rested, the length of its average position, and how much it
-  wandered there, the standard deviation of both axes, each reading counting for as long as it
-  held, since every source sends a row only on a change. **Rest** is the latest release, "2.4%
-  ±0.6%"; **Drift** is the furthest, or the second furthest once there are three releases, so
-  that one release onto a resting thumb stops deciding it once two others disagree. So it can
-  fall: when a first release takes over from an untouched stick, when a third sets the furthest
-  aside, and while the release going on settles. Within its drift and three times its typical
-  wander, the median over its releases, the stick reads as at rest, and never past the quarter of
-  its travel a still stick keeps within. The drawing, the stick circles and the Sticks tab ask one
-  test, so they agree, and it counts a stick resting exactly at its drift, as a perfectly still one
-  does, as within it, whatever the last bits of the sums the drift comes from. Once two releases
-  agree on the drift, resting within 2% of it or past it, a drift past 10% of travel reads **High**
-  in the Sticks tab, in words, judged on the figure shown to a tenth of a percent, so one that reads
-  10% never does: a stick resting there reaches past the dead zone many games leave it (Microsoft's
-  sample uses 10%, DS4Windows 8%). A browser or the pad itself may apply a dead zone of its own and
-  hide drift, so a low figure is what reaches padbench, not a promise. Nothing is graded good, and
-  besides chatter, where it is counted, no other figure is graded: not the reach, the gate's
-  roundness, the polling rate or the Buttons tile's count, since testers disagree on every line and
-  a squarish gate is often meant. Until its first release, a stick untouched since it connected, or
-  since Reset traces, which measures both again, stands in for one; and a stick that has only read
-  centre has neither, since one that is not reading reads centre too: a dead axis, or one a browser
-  declares and never fills. Readings are summed in 10 ms buckets, so a fast pad costs no more than a
-  slow one, and rows that arrive late, after a stall, count from the latest time already judged. The
-  engine's thinned stream keeps each 4 ms window's extremes, so above 250 Hz the wander reads
-  somewhat larger than it is.
+  while it stays within a quarter of its travel of centre and within 6% of its travel on each axis,
+  and does not creep, its latest eighth of a second resting within 1.2% of where it came to rest.
+  Judged on that grid, the answer is the same however often the screen asks. A still stretch is a
+  release when it began within a fifth of a second of the stick being past 30% of its travel, a
+  reading counting as held until the next row, so a push held without a row still counts; one push
+  makes one release, even if its stretch breaks and opens again. A release leaves out its latest
+  eighth of a second, since the stick may already have begun to move, and counts once it keeps 150
+  ms after that, the one still going on included, so a number shown is never withdrawn. A spring
+  slower than about a tenth of a second from 30% to rest counts only sometimes; waiting longer would
+  count a thumb that catches the stick as it comes back. Each release gives where the stick rested,
+  the length of its average position, and how much it wandered there, the standard deviation of both
+  axes, each reading counting for as long as it held, since every source sends a row only on a
+  change. **Drift** is the furthest release, or the second furthest once there are three, so that
+  one release onto a resting thumb stops deciding it once two others disagree. So it can fall: when
+  a first release takes over from an untouched stick, when a third sets the furthest aside, and
+  while the release going on settles. Within its drift and three times its typical wander, the
+  median over its releases, the stick reads as at rest, and never past the quarter of its travel a
+  still stick keeps within. The drawing, the Sticks card, its circles and its values, and the Raw
+  tab ask one test, so they agree, and it counts a stick resting exactly at its drift, as a
+  perfectly still one does, as within it, whatever the last bits of the sums the drift comes from.
+  Once two releases agree on the drift, resting within 2% of it or past it, a drift past 10% of
+  travel reads **High** in the Sticks card, in words, judged on the figure shown to a tenth of a
+  percent, so one that reads 10% never does: a stick resting there reaches past the dead zone many
+  games leave it (Microsoft's sample uses 10%, DS4Windows 8%). A browser or the pad itself may apply
+  a dead zone of its own and hide drift, so a low figure is what reaches padbench, not a promise.
+  Nothing is graded good, and besides chatter, where it is counted, no other figure is graded: not
+  the reach, the gate's roundness or the polling rate, since testers disagree on every line and a
+  squarish gate is often meant; the gate's colours say only how far each direction is from full
+  travel, never which way that is. Until its first release, a stick untouched since it connected, or
+  since the Sticks card's Reset, which measures both again, stands in for one; and a stick that has
+  only read centre has neither, since one that is not reading reads centre too: a dead axis, or one
+  a browser declares and never fills. Readings are summed in 10 ms buckets, so a fast pad costs no
+  more than a slow one, and rows that arrive late, after a stall, count from the latest time already
+  judged. The engine's thinned stream keeps each 4 ms window's extremes, so above 250 Hz the wander
+  reads somewhat larger than it is.
 - **A trigger meter beside each trigger,** standing just off the pad's edge, from the top of its
   drawing's box down a third of its height, on every pad's stage but Nintendo's: in the margin the
   box leaves empty beside the pad there, which each drawing says, so the meters stand as close to
@@ -2698,9 +2728,26 @@ screen readers, so the bar stays small beside the pad's name.
   line where it counts as released and a solid one where it counts as pressed, both 2px and reaching
   past the track on each side, so the two thresholds stand out; and the highest it reached, in the
   accent, so it is never taken for one. They carry no label, since each stands by the trigger it
-  measures. A trigger that only clicks, as a Switch pad's ZL and ZR, has none (see The source
-  contract): it lights on the drawing as a button does, the Sticks tab leaves it out, and the
-  Controller tab times its presses as a button's.
+  measures; to screen readers, which the drawing says nothing to, each is a meter named by its
+  trigger's label, its value the pull now, with the lowest and highest it reached in words. A
+  trigger that only clicks, as a Switch pad's ZL and ZR, has none (see The source contract): it
+  lights on the drawing as a button does, and its presses are timed by it as a button's are.
+- **Press times,** by each control on the drawing: how long each of its latest three presses was
+  held, from a press to its release, both seen, stacked beside it with the newest nearest it and
+  bold, each fading out over a second and a half from when it was let go, so a tap or a hold reads
+  at a glance while the pad is used, and nothing is kept to clear. A stack stands above its control,
+  or below it or at its side where that covers less of the drawing's other controls and its meters,
+  worked out once for each drawing. A press time carries no verdict, since a turbo pulse, a
+  direction cut short by SOCD cleaning or a short hop make short presses on purpose, and a short
+  press is not counted as chatter either: every bounce already holds a release under 10 ms, so it
+  would be counted twice. Through the Gamepad API, read once a frame, a press that starts and ends
+  between two readings is missed, and the rest are timed by the browser's own clock, to the whole
+  millisecond, which Chrome on Windows sets at its latest reading rather than at the press; WebHID
+  and the engine time them to the tenth. An analog trigger has none, since its press is only how
+  fast it is pulled; one that only clicks (see The source contract), as the keyboard's, a Switch
+  pad's and those of the fight pad, arcade and leverless layouts are, is timed like the rest. From a
+  second up they are in seconds. Only the single drawing has them, not All's. To screen readers,
+  which the drawing says nothing to, the Buttons card says each control's latest press.
 - **A family of pads can have a stage of its own,** laid out around what those pads do that others
   do not, in place of the shared one. The PlayStation stage is the first: for a pad that presents as
   a DualSense or a DualShock 4, by its ids, `054c:0ce6`, and `054c:05c4` or `054c:09cc`, whatever
@@ -2709,28 +2756,26 @@ screen readers, so the bar stays small beside the pad's name.
   Tarantula Pro in its PS4 mode gets it too. The stage follows what the pad presents as; the drawing
   follows what it is (see Controller drawings), so a DualSense or a DualShock 4 is drawn as itself,
   as is the Tarantula Pro until its answer to "Which pad is this?" says what it is, when it gets its
-  own drawing and Layout back. It keeps what every stage has, the heading and its tools, the stick
-  circles (save while the trigger test or the motor test takes their place), connection and battery,
-  the notices and the tiles under it, and arranges the rest itself, with Light, Triggers and Vibrate
-  in its tools opening its panels (see Pad tools):
-  - **On a wide stage,** the drawing, with its trigger meters beside it as on every stage, and the
-    stick circles in the row under it, with the light panel between them while Light shows it, or
-    under them where the row has no room for it. On a DualSense, the effect the trigger test set
-    is drawn over each meter's track in its ten zones, as each zone's strength, striped where it
-    buzzes, under a fill light enough to show it where the finger is, with what the pad says of
-    its effect.
-  - **The trigger test,** which Triggers opens on a DualSense (see Trigger test), takes the stick
-    circles' place in the row under the drawing: a card under each side, cut as the stage's cards
-    are, headed by its trigger's label, L2 or R2 as the pad's labels name it, with the light panel
-    between the two or under them, as it is between the circles. Each has the effect, a dropdown,
-    and its settings as sliders that write as they move, in as many columns as the card has room
-    for; R2's has "Same as L2". The meters beside the triggers stay, so the effect stays in view
-    while the player presses. Closing the test brings the circles back, their traces kept
-    meanwhile. A DualShock 4's triggers have no motors, so it has no test.
+  own drawing and Layout back. It keeps what every stage has, the heading and its tools, connection
+  and battery, the notices and the cards, and arranges the rest itself, with Light, Triggers and
+  Vibrate in its tools opening its panels (see Pad tools):
+  - **On a wide stage,** the drawing, with its trigger meters beside it as on every stage, and under
+    it and the cards beside it, over the cards under them, the row the panels open in: the light
+    panel while Light shows it, and the trigger test or the motor test while Triggers or Vibrate
+    shows it. On a DualSense, the effect the trigger test set is drawn over each meter's track in
+    its ten zones, as each zone's strength, striped where it buzzes, under a fill light enough to
+    show it where the finger is, with what the pad says of its effect.
+  - **The trigger test,** which Triggers opens on a DualSense (see Trigger test), in that row: a
+    card under each side, cut as the stage's cards are, headed by its trigger's label, L2 or R2 as
+    the pad's labels name it, with the light panel between the two, or under them where the row
+    has no room for it. Each has the effect, a dropdown, and its settings as sliders that write as
+    they move, in as many columns as the card has room for; R2's has "Same as L2". The meters
+    beside the triggers stay, so the effect stays in view while the player presses, and so do the
+    stick circles, in the Sticks card. A DualShock 4's triggers have no motors, so it has no test.
   - **The motor test,** which Vibrate opens (see The motor test, under Stages share their parts),
-    takes the stick circles' place as the trigger test does, the two in turn: a card under each
-    side for that side's motor, with the light panel between the two or under them, as between the
-    circles. A DualShock 4's are spinning motors, the left heavy and the right light, whose pitch
+    takes that row as the trigger test does, the two in turn: a card under each side for that
+    side's motor, with the light panel between the two or under them, as between the trigger
+    test's. A DualShock 4's are spinning motors, the left heavy and the right light, whose pitch
     rises with their strength, so each takes a strength alone, and its Sweep climbs that. A
     DualSense's are voice coils, which its output report drives as those two motors, one strength a
     side, in its older rumble or its newer, so through the report they take a strength alone too;
@@ -2741,23 +2786,21 @@ screen readers, so the bar stays small beside the pad's name.
   - **The light panel,** which Light opens: the light bar's colour, a swatch and a picker, the
     player lights where the pad has them, a button for each group a DualSense lights together,
     and the light test (see Light test).
-  - **Where the window is too short** for the drawing to keep 12rem with what is under it, as with
-    both panels open, the stage scrolls inside itself rather than shrink the drawing further, and
-    its meters with it, or let its parts overlap.
+  - **Where the window is too short** for what opens under the drawing and the cards, the stage
+    scrolls inside itself, rather than shrink the drawing, and its meters with it, or let its parts
+    overlap.
   - **On a phone,** Triggers opens one trigger panel under the drawing, with the two triggers,
     named by the pad's labels as the cards are, and Both as segments, or Vibrate one motor panel in
-    its place, as on Nintendo's stage, and Light the light panel under that, over the stick
-    circles.
-  - **What needs a report the Gamepad API does not give** (the battery and motion in the tiles)
-    keeps its place while the Gamepad API reads the pad, saying that WebHID can, with the button
-    that turns it on, so the stage keeps its shape when it does. What needs a write, the light
-    panel and the trigger test, does not show then, since Light and Triggers choose WebHID instead
-    (see Pad tools); the motor test does, where the browser rumbles the pad, and Vibrate chooses
-    WebHID where it does not. Where the source reading the pad cannot set what a panel sets yet,
-    the panel says so, the trigger test and the motor test once, across the row, rather than in
-    each card.
-  - **In All, and while Compare draws a pad's two readings,** such a pad keeps its drawing but has
-    no meters or panels: the stage is for one pad, read one way.
+    its place, as on Nintendo's stage, and Light the light panel under that, over the cards.
+  - **What needs a report the Gamepad API does not give,** the polling rate and motion, has no card
+    while the Gamepad API reads the pad, and comes under the drawing when WebHID reads it, the
+    drawing keeping its size; the pad tools' source segment offers WebHID then (see Pad tools). What
+    needs a write, the light panel and the trigger test, does not show then, since Light and
+    Triggers choose WebHID instead (see Pad tools); the motor test does, where the browser rumbles
+    the pad, and Vibrate chooses WebHID where it does not. Where the source reading the pad cannot
+    set what a panel sets yet, the panel says so, the trigger test and the motor test once, across
+    the row, rather than in each card.
+  - **In All,** such a pad keeps its drawing but has no meters or panels: the stage is for one pad.
 - **Nintendo's stage** is the second, for a pad that presents as a Switch Pro Controller, by its
   ids, `057e:2009`, whoever made it, or failing ids by the model it is recognised as or its name
   presents it as, as Safari's "Pro Controller", since its reports and subcommands are what the stage
@@ -2767,33 +2810,32 @@ screen readers, so the bar stays small beside the pad's name.
   copy answered for keeps the stage and gets its own drawing and Layout back. It keeps what every
   stage has, and arranges the rest as the PlayStation stage does, with no trigger meters, since ZL
   and ZR only click, and with Light and Vibrate in its tools opening its panels (see Pad tools):
-  - **On a wide stage,** the drawing, as large as the stage allows, though never too short to keep
-    the connection and battery readable between its shoulders, and the stick circles in the row
-    under it, with the light panel between them while Light shows it, or under them where the row
-    has no room for it. On a window too short for the drawing and both panels, the stage scrolls.
+  - **On a wide stage,** the drawing, as every stage sizes it, never too short to keep the
+    connection and battery readable between its shoulders, and under it the row its panels open
+    in, as on the PlayStation stage: the light panel while Light shows it, between the motor
+    test's cards while Vibrate shows them, or under them where the row has no room for it. On a
+    window too short for both panels and the cards, the stage scrolls.
   - **The motor test,** which Vibrate opens there (see The motor test, under Stages share their
-    parts), takes the stick circles' place: a card under each side for that side's actuator, each
-    with its frequency, from 41 to 1253 Hz along the steps the pad takes, beside its strength, so
-    its Sweep climbs the frequency. Through the Gamepad API, where the browser rumbles the pad, the
-    cards play strengths alone, by its dual rumble, which Chrome plays on the left actuator at 141
-    Hz and on the right at 182 Hz, there at no more than a tenth of its strength, as its Nintendo
-    driver stands the actuators in for a pad's strong and weak motors; each card says so in its
-    frequency's place, and that WebHID plays any, and its Sweep climbs the strength.
+    parts), in that row: a card under each side for that side's actuator, each with its frequency,
+    from 41 to 1253 Hz along the steps the pad takes, beside its strength, so its Sweep climbs the
+    frequency. Through the Gamepad API, where the browser rumbles the pad, the cards play strengths
+    alone, by its dual rumble, which Chrome plays on the left actuator at 141 Hz and on the right at
+    182 Hz, there at no more than a tenth of its strength, as its Nintendo driver stands the
+    actuators in for a pad's strong and weak motors; each card says so in its frequency's place, and
+    that WebHID plays any, and its Sweep climbs the strength.
   - **The light panel,** which Light opens: the four player lights, each a button that lights or
     puts out its light, drawn as the row of four; what the pad reports of them, in words; the Home
     ring, Off, Dim or Bright, none pressed until padbench has set it, beside a line saying the pad
     cannot report it; and the light test (see Light test).
   - **The pad drawn as itself,** in outlines as the DualSense is (see Controller drawings), and
-    motion as on the PlayStation stage, in the tiles and the Motion tab.
+    motion as on the PlayStation stage, in the Motion card.
   - **On a phone,** Vibrate opens one motor panel under the drawing, with Left, Right and Both as
-    segments, Both playing the two at once, and Light the light panel under that, over the stick
-    circles.
+    segments, Both playing the two at once, and Light the light panel under that, over the cards.
   - **What needs a write,** the light panel, does not show while the Gamepad API reads the pad,
     since Light chooses WebHID instead, and the motor test shows there only where the browser
     rumbles the pad, Vibrate choosing WebHID where it cannot (see Pad tools). Where the source
     reading the pad cannot set what a panel sets, the panel says so, the motor test once, across the
-    row. In All, and while Compare draws a pad's two readings, such a pad keeps its drawing but has
-    no panels.
+    row. In All, such a pad keeps its drawing but has no panels.
 - **Xbox's stage** is the third, for a pad that presents as one of Microsoft's pads with trigger
   motors: the Xbox One Wireless Controller, the Elite and the Elite Series 2, and the Xbox Wireless
   Controller. It goes by the ids Chrome offers `trigger-rumble` to, every connection's (`045e:02d1`,
@@ -2810,10 +2852,9 @@ screen readers, so the bar stays small beside the pad's name.
   motor test (see Pad tools), and no light panel, since Windows runs the guide light (see Light
   test).
   - **On a wide stage,** the drawing, the pad drawn as itself where it is known, or a pad with Xbox
-    labels (see Controller drawings), with its trigger meters beside it as on every stage, and the
-    stick circles in the row under it.
+    labels (see Controller drawings), with its trigger meters beside it as on every stage.
   - **The motor test,** which Vibrate opens there (see The motor test, under Stages share their
-    parts), takes the stick circles' place: a card under each side for that side's grip motor and
+    parts), in the row under the drawing: a card under each side for that side's grip motor and
     its trigger's, the trigger named by the pad's label, LT or RT, each with its own strength,
     Play and Sweep.
   - **Over Bluetooth on Windows** the trigger motors do not run: Windows drives them only over USB
@@ -2845,13 +2886,13 @@ screen readers, so the bar stays small beside the pad's name.
     a test with one to find. In All, such a pad keeps its drawing but has no motor test.
 - **Stages share their parts.** Each part of a family's stage is a panel there because the pad has
   what it tests: the light panel for lights padbench can set, and a test of what the triggers or the
-  motors can do, in the stick circles' place. So Nintendo's stage reuses the PlayStation stage's
+  motors can do, in the row under the drawing. So Nintendo's stage reuses the PlayStation stage's
   arrangement, and Xbox's reuses Nintendo's, each adding a panel only for what is theirs alone, and
   the three share one motor test:
   - **The motor test,** which Vibrate opens on the PlayStation, Nintendo and Xbox stages in place of
     the vibration test, since it plays each motor on its own as that test does, at any strength,
-    and on a pad that takes it at any frequency too (see Vibration test). It takes the stick
-    circles' place: a card under each side, cut as the stage's cards are, headed Left or Right, with
+    and on a pad that takes it at any frequency too (see Vibration test). It takes the row under
+    the drawing: a card under each side, cut as the stage's cards are, headed Left or Right, with
     that side's motors, its grip's and on an Xbox pad its trigger's. Each motor has its strength,
     from nothing to full in twentieths, and where its source plays it at a frequency, its
     frequency, along the steps it takes, as sliders that play as they move while its Play is
@@ -2907,13 +2948,14 @@ screen readers, so the bar stays small beside the pad's name.
   was hidden, minimised or covered for a second or more, or in WebKit its window was not in front,
   so nothing pressed then is counted, with the advice to keep the tab in view, until its X dismisses
   it; a pad whose buttons are only numbered, since no map names them (see Model matching), with
-  the guided capture that names them; a layout that may be drawn wrong ("Drawn as a pad with Xbox
-  labels. Not right?"); then the Windows app, where the browser falls short for this very pad: an
-  Xbox pad, or any pad in a browser without WebHID. "+n more" says others wait, and "Not now" hides
-  any but the first, remembered in local storage. "Not now" is an X at the far end of the message's
-  line, named "Not now" for screen readers; the action to take sits under the message, at its
-  start, so one is never pressed for the other.
-- **Cut corners** mark the stage's cards, the tiles and the notices, as they do the dialogs: the
+  the way to the guided capture that names them, which it opens in the pad's Raw tab; a layout
+  that may be drawn wrong ("Drawn as a pad with Xbox labels. Not right?"); then the Windows app,
+  where the browser falls short for this very pad: an Xbox pad, or any pad in a browser without
+  WebHID. "+n more" says others wait, and "Not now" hides any but the first, remembered in local
+  storage. "Not now" is an X at the far end of the message's line, named "Not now" for screen
+  readers; the action to take sits under the message, at its start, so one is never pressed for the
+  other.
+- **Cut corners** mark the stage's cards and the notices, as they do the dialogs: the
   top's start and the bottom's end are cut, drawn on the card's pseudo-elements. Controls take
   them too, smaller: buttons and dropdowns a 6-pixel cut, and the bottom bar's small controls a
   4-pixel one. A row of segments, such as the mode's, is cut as one group, at its outer corners
@@ -2924,167 +2966,267 @@ screen readers, so the bar stays small beside the pad's name.
   the focus ring follow it; a browser without it, Firefox and Safari for now, keeps their corners
   square rather than rounding them.
 
-### Tiles
+### The cards
 
-Three tiles under the drawing, each opening its tab in the details panel:
+Beside the drawing and under it, the cards, cut as the stage's cards are, show what the pad does as
+it is used, which is what the tester is for, and the details panel what the pad is and how its
+source reports it:
 
-- **Buttons:** how many of the drawn controls have been pressed ("3 of 19"), with two lines under
-  the count. The first names the next few not yet seen, as many whole as fit, and is empty once
-  every one is seen. The second is chatter: "No chatter", or once a control chattered, the controls
-  that did, in the bad colour ("Chatter: ✕ ○"). A bounce is a control released and pressed again
-  within 10 ms. It is counted where the source reads every change, or reads more often than every 4
-  ms, as the engine reads an XInput pad, every millisecond. Through the Gamepad API, read once a
-  frame and never more often than its browser polls, every 4 ms at best, a bounce falls between
-  readings, every time at 60 Hz and often at any refresh rate, so a count there is no result: the
-  line says "Chatter not measurable here", with no figure, not even 0, and Polling rate and Motion
-  beside it offer WebHID where it can read the pad. The tile opens the Controller tab at the
-  buttons, where each control that chattered is marked (see Details panel).
-- **Polling rate,** in Hz, the latest and the highest since the pad connected, labelled by what it
-  counts: every report, through WebHID or the engine; state changes, "not reports", for an
-  Xbox pad in the app, since XInput counts only changes. The highest is a rate the pad kept for two
-  readings in a row, so a count that jumps for one second, as an XInput pad's packet number can, is
-  not taken for one, and it never shows below the latest. Through the Gamepad API, where WebHID can
-  read the pad, a "Use WebHID" link in place of any figure, an XInput pad's included; where it
-  cannot, as in Firefox and Safari or for an Xbox pad the Gamepad API gives its own ids, "Not
-  measurable here", with no figure at all, not even a dash or a ~250 Hz guess, and the Windows app
-  as the way to measure it.
-- **Motion:** where the source reads the sensors, a small 3D pad turned as the controller is, and
-  nothing else, since it shows the motion at a glance and the Motion tab has the figures. Its
-  pitch, roll and yaw stay in the tile for screen readers alone, since the drawing says nothing
-  to them. Where the source does not read the sensors, the same "Use WebHID" link if WebHID can
-  read the pad, or "Not readable here"; "This pad has no motion sensors" for a pad without them.
+- **Buttons,** for every controller: a tile for each control, in the screen's order and the label
+  set it is drawn with, as many to a row as fit, all of one size, so they line up whatever their
+  labels say and a press never moves them; a label too long for its tile is cut short, and said in
+  full in its tooltip and to screen readers. A tile is dashed until its control is first pressed,
+  since the pad connected, and solid, in the accent, its label too, from then on, so the controls
+  still to press stand out without a count; nothing is counted in words, and how long each press was
+  held shows by its control on the drawing (see The stage). A table of a row per control, about 19
+  rows for a pad, could never fit under the drawing, and tiles can stand in a wide card or a tall
+  one. The card is as tall as its tiles, whose number no press changes. A tile is a button: a click,
+  or Enter or Space on it, rings its control on the drawing for two seconds, as the check of every
+  control rings the one it asks for, so a label on the card is found on the pad; the tiles are one
+  stop for Tab, and the arrow keys move between them as they are laid out, a row at a time up and
+  down, with Home and End at either end. Its head holds only its title and a link to Help's Buttons
+  article (see Help center), which says what the tiles and the press times show and what chatter is,
+  and how each source's readings bound what it can see, so the card carries no notes. Where each
+  control sits in the pad's report shows only in the Raw tab (see Details panel).
+  - **A held control's tile** is filled, bold and ringed, so the pressed state has a cue that is not
+    colour, and the Buttons card is the screen reader's view of the drawing (see Accessibility):
+    each tile says its control, whether it is held or not yet pressed, whether it chattered, and how
+    long its latest press was held.
+  - **A trigger the stage draws a meter beside** (see The stage) says how far it is pulled in its
+    tile too, as a fill from the tile's foot and, while it reads above 0%, its percentage there, as
+    its meter shows it, and is dashed until it is first pulled past where it counts as pressed.
+  - **Chatter:** a bounce is a control released and pressed again within 10 ms. It is counted where
+    the source reads every change, or reads more often than every 4 ms, as the engine reads an
+    XInput pad, every millisecond. A control that chattered has its tile ringed in the bad colour,
+    with a mark in its corner, so it is told by more than colour, and the card needs no line of its
+    own on chatter; the Raw tab's "Every bounce" lists them, the latest first, each with its
+    control, how long it was let go and how long ago, up to the latest 50 (see Details panel).
+    Through the Gamepad API, read once a frame and never more often than its browser polls, every 4
+    ms at best, a bounce falls between readings, every time at 60 Hz and often at any refresh rate,
+    so a count there is no result, and no tile is ringed for one. The card says nothing of it, since
+    the pad tools' source segment offers WebHID where it could read the pad (see Pad tools).
+- **Sticks,** for a pad with sticks: the left stick's circle and its figures, the figures' names
+  between them in small capitals, then the right stick's figures and circle, side by side where the
+  cards stand one under another under the drawing; beside the drawing, two to a row under it and on
+  a phone, the two circles stand over the figures, each stick's under its own, a little smaller
+  beside the drawing and two to a row, so a column of cards keeps to a laptop's screen. The traced
+  gate is what Edge and Average error measure, and the disc at its centre is Drift, so the circles
+  and the figures explain each other. Under each circle, its X and Y while the stick is moved, as
+  the drawing lights it (see Controller drawings), signed to two decimals, "+0.73", up counting as
+  positive, as other testers show them; at rest they fade out, keeping their line, so nothing moves
+  as they come and go, and screen readers hear "At rest" there. Each stick's figures are a column
+  beside its circle, as wide as its longest figure and no wider, so the card takes no more room than
+  they need, with a row for each of:
+  - **Drift,** with High after it in words past 10% once two releases agree (see The stage);
+  - **Edge,** the least and the most it reached along its edge, once it has reached into 90% of its
+    sectors, and until then "Rotate slowly";
+  - **Average error,** named "Avg error", how far its reach is from full travel over the sectors it
+    reached, which a round gate and a perfect stick make 0%: the root mean square, as joypad.ai and
+    hardwaretester.com take it over the same 32 sectors, so a pad reads the same here as there,
+    where a plain average would read lower and weigh the sectors furthest off less. Shown only once
+    Edge shows the reach, since before a full turn flicks and part pushes fill sectors only part of
+    the way, and the average would be mostly theirs. Screen readers hear its name in full.
 
-Polling rate and Motion sit last, side by side, since both are what WebHID and the app add. Where
-WebHID reads the pad or could, both are tinted with the accent and the rate is in the accent's
-colour, since they show what most testers cannot. Buttons keeps the plain look, though its chatter
-is theirs too, as chatter is counted from every change the other sources read.
+  A sector that reached less than both its neighbours, by more than 10% of the travel, is left out
+  of both, as one a quick turn skipped, which keeps what a flick or a part push left in it: a worn
+  stick falls short across a run of sectors, never in one alone, and a gate's own shape is lowest
+  where it is flattest, as a square gate's is in the middle of each side, 4% under its neighbours. A
+  squarish gate's corners raise the average, and reach past full travel on the diagonals is normal
+  for one, so neither is graded (see The stage).
+
+  The values and figures change at most ten times a second, in cells that never resize with what
+  they say, and the circles are sized from the stage alone (see Layout). Like the circles, the card
+  keeps the left stick on the left in every language. Reset forgets both sticks' traces and
+  releases, and the axes' lowest and highest, which are measured again, and a link opens Help's
+  Sticks article, which explains every figure, so the card carries no notes. The circles are
+  canvases, hidden from screen readers, so the card's text is the sticks' view for them.
+- **Opposite directions,** for a pad drawn as a leverless board, or the keyboard, with a d-pad: in
+  the Sticks card's place, which these have no sticks for, or under Buttons for one with sticks too,
+  what the pad does with left and right, and with up and down, held together, as the Controller tab
+  shows it (see Details panel), Not checked until the SOCD check or play says, with Check, which
+  opens the check, and a link to Help's article on SOCD.
+- **Polling rate,** where the source counts a rate, through WebHID and in the app, never through the
+  Gamepad API: in Hz, the latest, and on its line, in smaller type, the highest since the pad
+  connected, and where it counts anything but every report, a word on what. Every report, through
+  WebHID or the engine, needs none: the figure is the pad's polling rate. An Xbox pad in the app,
+  whose state XInput passes on only when it changes, says "Rotate a stick to measure", since a
+  moving stick changes in every report, so the rate then reaches the pad's; a count capped by the
+  browser's polling says so. The highest is a rate the pad kept for two readings in a row, so a
+  count that jumps for one second, as an XInput pad's packet number can, is not taken for one, and
+  it never shows below the latest. Where every report's time is known, from the latest 2,000
+  intervals between reports, the last two seconds at 1,000 Hz, the median, the jitter (p99 − median)
+  and the longest gap, and a histogram of those intervals, which says how many were longer than it
+  reaches, and is named for screen readers by how many it counts and their median. Where the card is
+  wide, the figures stand under the rate and the histogram beside them; where it is narrow, the
+  figures beside the rate and the histogram under both, so the card is no taller than it needs to
+  be. The intervals need every report's time: WebHID passes each one on, and the engine's full
+  stream does, so the card asks the engine for it while it shows, and gives the thinned stream back
+  after. An XInput pad's state changes are not reports, so it has its rate alone. Why there is no
+  latency figure is Help's to say (see Known limits).
+- **Motion,** where the source reads the motion sensors, through WebHID and in the app, never
+  through the Gamepad API: what the sensors read rather than only the tilt they imply. A 3D pad,
+  large, turned as the controller is, carries the accelerometer as an arrow from its centre, its
+  direction and its length in g: a pad at rest points it straight down at 1 g, and moving the pad
+  stretches or shrinks it. The gyroscope is three curved arrows round the pad's own axes, each
+  sweeping further and brighter as that axis turns faster, in °/s. The six values scroll as traces
+  over the last five seconds, the gyroscope's and the accelerometer's in a plot each, every axis in
+  the colour of its turning arrow, with no legend, each plot's range growing and shrinking in steps
+  with what it shows (±90 to ±2,000 °/s, ±2 to ±16 g): on the pad's right, one over the other, where
+  the card is wide enough for both, 30rem across, and under it elsewhere, and in the Raw tab too
+  (see Details panel). Under the drawing, beside Polling rate, the card is as wide as the drawing.
+  Beside the traces, the pad's box is in the proportion the pad is drawn to fit with its arrows, as
+  tall as the traces at 17rem across and never wider, so the pad is as large as their height allows
+  and the traces take the rest of the card's width; over them it is wider than tall, as a pad lying
+  flat is. Recentre, at the card's head, turns its yaw back to zero. The tilt and the sensors'
+  values are figures for the Raw tab, so the card keeps to what can be seen at a glance; the pad and
+  the traces are canvases, hidden from screen readers, so the card keeps its pitch, roll and yaw for
+  them alone.
+
+  The 3D pad adds up the gyroscope's turns in all three axes at once, each row's over the time the
+  sensors' own clock gives, or the rows' times for a pad with no clock, so a turn made while the
+  pad is tilted is followed, and a pad put back where it was is drawn where it was. While the pad
+  lies still, the gyroscope's drift is measured, and taken out of what is added up from then on.
+  Gravity pulls the tilt back true whenever the accelerometer reads close to what it reads at rest,
+  gently while the pad moves and within a second while it lies still, so a push or a shake never
+  tips it. Yaw, the turn about gravity, has nothing to hold it, so it can still wander slowly;
+  Recentre turns it back to zero, facing where the pad faces now, and leaves the tilt to gravity.
+  Pitch is the nose's rise, roll the right grip's rise and yaw the turn about gravity, read off the
+  pad as it is turned.
+
+Each card has a link to Help's article on what it shows, and none opens anything else, so the
+cards carry no notes. Polling rate and Motion are tinted with the accent, the rate in the accent's
+colour, since they show what most testers cannot.
+
+For a pad with Polling rate or Motion, the cards stand at the stage's foot, under the drawing,
+wherever the stage is tall enough that the drawing keeps at least the size it would have beside
+them, as on a large monitor or a tall window: in one row where they fit side by side, in the
+stage's middle and of one height, Sticks, its circles over its figures, Buttons and Polling rate,
+each 19rem wide, or as little as 18rem where the row needs it, and Motion, 32rem wide, so its
+traces stand beside its pad, whichever of the four the pad has; or else two to a row (below). The
+drawing stands in the stage's middle over them, as large as the height they leave. Where the
+stage is too short for that, as on a laptop with the details panel docked, but wide enough for
+the drawing, and Motion under it, to keep 30rem beside a column of 26rem, the cards stand beside
+the drawing and under it, together in the stage's middle rather than at its ends: in that column
+at the drawing's end, from its top, Sticks, its circles over its figures, Buttons and Polling
+rate, one under another; and Motion right under the drawing, so at 1440 by 900 the stage needs no
+scrolling. The drawing's column is as wide as the drawing with its meters, or as Motion needs to
+keep its traces beside its pad, and Motion as wide as that column; the drawing keeps its size
+however tall the cards grow beside it, and a panel that opens under it (see The stage) opens in
+Motion's place, as wide as its column, the trigger test's or the motor test's cards side by side
+and the light panel under them, while Motion and Polling rate step aside. Sticks is over Buttons
+there, and comes before it for Tab and screen readers. A pad with nothing in the Sticks card's place
+has Buttons there alone. Elsewhere, for a pad with only Sticks and Buttons, which leave nothing to
+stand under the drawing, or where the stage is narrower, as on a small laptop with the details panel
+docked or a tablet held upright, the cards stand under the drawing, which is larger there: two to a
+row where two fit side by side, in a block of their own at the stage's foot, in its middle, each
+card 19rem wide rather than stretched to the stage's ends, Sticks, its circles over its figures as
+on a phone, beside Buttons, five tiles to a row, and Polling rate beside Motion, a card alone in its
+row, Buttons with nothing in the Sticks card's place or Polling rate without Motion, across both;
+the drawing takes the height they leave. Narrower still, they stand one under another, Buttons
+first, each as wide as the Sticks card, in the stage's middle rather than stretched across it, the
+Polling rate's histogram beside its figures and the Motion card's traces beside its pad, where they
+fit. Cards that share a row are one height. On a phone, where only the Gamepad API reads pads,
+Buttons and Sticks stand one under another in the Overview, which scrolls, each across it. Each card
+is as tall as what it shows, with no room kept for a card or a figure that might come, and the stage
+scrolls when they need more room than the window leaves (see Layout). Choosing a pad's source, which
+brings Polling rate and Motion or takes them away, moves the cards as they then stand.
+
+Before any pad, each card waits with a dash, the Sticks card with its circles empty, Buttons with a
+standard pad's controls as dashed tiles; on the website's landing the four stand side by side
+instead, each saying what it will show, so the landing names what WebHID adds too, and the empty pad
+keeps its room above them.
 
 ### Details panel
 
-Which source reads a pad is said in one place, the toggle in its tools where there is a choice (see
-Pad tools), and nowhere where there is none, never again under its name, at the panel's head or in
-What it is. The panel shows no name either, since the
-stage's heading names the pad: its own heading, the pad's name, with the source where several read
-pads, is for screen readers alone.
+Which source reads a pad is said in its tools, by the segments where there is a choice (see Pad
+tools), and in What it is, in its Controller tab, with what can be done about it: never under its
+name or at the panel's head. The panel shows no name either, since the stage's heading names the
+pad: its own heading, the pad's name, with the source where several read pads, is for screen
+readers alone.
 
 Its tabs, in order, each an icon over its name in small type, as on a phone, so the names fit the
 panel's width in more languages; where the row has no room for them, as a language's long words can
 leave it, the icons alone, each named in its tooltip and for screen readers:
 
 - **Controller:** the pad itself, one part under another, in this order. The pad's name on the stage
-  opens it at the top, and the Buttons tile at the buttons.
+  opens it at the top.
   - **What it is,** under no heading but one for screen readers, since it starts the tab: its
     model, or failing one its maker, where its ids are its own, and its family; what it presents
-    as, and in which mode; its name, ids, connection, battery, lights, the colours a Switch
-    Pro Controller stores, in hexadecimal, which a copy may not, and for a pad played back, which
-    source it was recorded through and from which recording; "Which pad is
-    this?" or "Not this pad?" (see Model matching); its spec sheet, with Load specs (see Spec
-    sheets), or "No specs yet · Tell us", which opens Feedback with its controller category ticked;
-    and what padbench can play or set on the pad, by what it presents as, each under its pad
-    tool's name with what it is on that pad (see Pad tools): on a DualSense, Vibrate, "A voice coil
-    in each grip", Light, "Light bar and player lights", and Triggers, "Adaptive L2 and R2"; on a
-    DualShock 4, Vibrate, "A motor in each grip", and Light, "Light bar"; on a Switch Pro
-    Controller, Vibrate, "A linear actuator in each grip", and Light, "Player lights and Home ring";
-    on an Xbox pad with trigger motors, Vibrate alone, "A motor in each grip and in each trigger",
-    since Windows runs its light (see Light test); and on any other pad, Vibrate alone, "Each motor
-    on its own, then both". Each is listed where the source reading the pad plays or sets it, as
-    the pad tools do, and where the Gamepad API reads the pad and WebHID would, "through WebHID",
-    with one Use WebHID under them all, which chooses WebHID on the pad as its segment does. What
-    neither reaches is left out, with no reason given, and so is everything for a pad played back,
-    since nothing can be sent to a recording.
-    For the keyboard, its test area and key mapping follow (see Keyboard source), unless it plays
-    from a recording.
+    as, and in which mode; its name; its ids, with whose they are by name, as "054c:0ce6 (Sony
+    DualSense)": the one pad whose record lists them as its own, or else the lists' name for them,
+    or else the maker behind the vendor id (see Model matching); under the ids, the source reading
+    a pad, as "Read through": WebHID, with Forget, which forgets the pad in WebHID, after which the
+    Gamepad API reads it again where the browser lists it (see WebHID: opt-in, pad by pad); the
+    Gamepad API, with Use WebHID where WebHID could read the pad, which chooses WebHID on it as its
+    segment does; the engine, in the app; or for a pad played back, "Recorded through" its source,
+    and from which recording. Under the source, for a Bluetooth Sony pad WebHID reads in its reduced
+    report, "Switch to its full report", which says so when the pad did not switch; and where the
+    Gamepad API reads a pad with controls it leaves out, a line naming them and where WebHID reads
+    them instead. Then its connection; its report rate, wherever its source counts one, through
+    WebHID and the app's engine, and for an XInput pad in the app its state changes a second; its
+    battery, lights, and the colours a Switch Pro Controller stores, in hexadecimal, which a copy
+    may not; "Which pad is this?" or "Not this pad?" (see Model matching); its spec sheet, with Load
+    specs (see Spec sheets), or "No specs yet · Tell us", which opens Feedback with its controller
+    category ticked; and what padbench can play or set on the pad, by what it presents as, each
+    under its pad tool's name with what it is on that pad (see Pad tools): on a DualSense, Vibrate,
+    "A voice coil in each grip", Light, "Light bar and player lights", and Triggers, "Adaptive L2
+    and R2"; on a DualShock 4, Vibrate, "A motor in each grip", and Light, "Light bar"; on a Switch
+    Pro Controller, Vibrate, "A linear actuator in each grip", and Light, "Player lights and Home
+    ring"; on an Xbox pad with trigger motors, Vibrate alone, "A motor in each grip and in each
+    trigger", since Windows runs its light (see Light test); and on any other pad, Vibrate alone,
+    "Each motor on its own, then both". Each is listed where the source reading the pad plays or
+    sets it, as the pad tools do, and where the Gamepad API reads the pad and WebHID would, "through
+    WebHID", which the source's Use WebHID reaches, with no button of its own. What neither reaches
+    is left out, with no reason given, and so is everything for a pad played back, since nothing can
+    be sent to a recording. For the keyboard, its test area and key mapping follow (see Keyboard
+    source), unless it plays from a recording. Its rows read as a table: each over a faint line, the
+    label muted and in smaller type, the value heavier, in the text's colour.
   - **Its details, to send:** Copy details, and Check every control, which records the pad while it
     walks through each control in its guide, then shares or saves the file, the pad's details
     inside it (see Sending a pad's details).
-  - **Buttons:** every control as a small card in a grid as wide as the panel, as many to a row as
-    fit, in the screen's order: its label, its presses ("—" until the first, which a screen reader
-    hears as "Not seen"), and under them its shortest press, so the grid takes a third to a half of
-    the height a table of the same controls would. The shortest press runs from a press to its
-    release, both seen, so never one held when the pad connected or across lost input (lost axis
-    rows lose only the triggers'). It carries no verdict, since a turbo pulse, a direction cut short
-    by SOCD cleaning or a short hop make short presses on purpose, and a short press is not counted
-    as chatter either: every bounce already holds a release under 10 ms, so it would be counted
-    twice. Through the Gamepad API, read once a frame, a press that starts and ends between two
-    readings is missed, and the rest are timed by the browser's own clock, which Chrome on Windows
-    sets at its latest reading rather than at the press. An analog trigger has none, since its press
-    is only how fast it is pulled; one that only clicks (see The source contract), as the
-    keyboard's, a Switch pad's and those of the fight pad, arcade and leverless layouts are, is
-    timed like the rest. From a second up it is in seconds, and no figure wraps, so a card never
-    grows with a press. Chatter is rare, so it has no column: a control that chattered has its card
-    ringed in the bad colour, with its bounces in words ("2 bounces"), and a line under the grid
-    names the controls that chattered and opens the Timing tab at its list of bounces; through the
-    Gamepad API, which cannot count it, nothing is said of chatter here. Where a control sits in the
-    pad's report ("[7].5", "B6") shows only with the debugging details (see Hidden things). A held
-    control's card is filled, bold and ringed, and says "Pressed" in place of its shortest press. It
-    is also the screen reader's view of the drawing (see Accessibility).
-  - **Opposite directions (SOCD),** for a leverless layout, the keyboard, and any pad once it
-    reported a pair together or the check was started for it: what the pad does with left and right,
-    and with up and down, held together: both reported, neutral, last or first pressed wins, or one
-    direction that always wins. Watching alone proves only that both were reported, which is counted
-    while the pad is used and stands until a later check. The rest takes a guided check of eight
-    steps, each holding a direction, adding or letting go of its opposite, and pressing an attack
-    button as a marker. The check is handed a report at a time, once all of its changes are in,
-    since a source hands a report's changes over one by one, the attack buttons before the d-pad: a
-    marker is read with the directions its report brought, and one direction swapped for the other
-    in a report is never both. A step counts only if its first direction was pressed alone before
-    it, reported on its own straight after neither or both, and the other not since, and each step
-    that adds is followed by one that lets go of the first and keeps the other, which reads the
-    other alone on every board if the player held it, so a direction never added is caught; both
-    still reported there asks for the first to be let go. One let go too early cannot be caught, so
-    any result but both reported and neutral is said to be read as the player held them. The check
-    runs only while its block shows: leaving the tab or hiding the panel stops it. A screen reader
-    hears each step, why a press did not count, even the same reason again, and the results from one
-    live region that is always there, and the block's one button keeps focus as it turns from Check
-    to Stop checking and back. The keyboard's test area moves into the block while the check runs
-    (see Keyboard source). Neutral comes with a note that where a pad, or the way it is read, cannot
-    report both at once, as a hat cannot (the DualSense's d-pad, Chrome's and Firefox's hat
-    conversion, Apple's GameController), neither is what a game receives too. Results last for the
-    connection. Any other pad with a d-pad has a line of what is known in its place, with Check,
-    which starts the check, turns the line into the block and takes focus there, since a board that
-    presents as an Xbox pad looks like one until it is checked; a lever or a rocker d-pad cannot
-    press both.
-  - **WebHID:** what WebHID and the pad's source measure: the report rate, the raw reports and
-    the guided capture; the controls the Gamepad API leaves out, and where WebHID reads them; for
-    a pad read through WebHID, Forget in WebHID, and for a Bluetooth Sony pad WebHID reads in
-    its reduced mode, "Switch to its full report", which says so when the pad did not switch; and
-    for one the Gamepad API reads that WebHID could, "Use WebHID" (see WebHID).
-- **Timing:** the polling rate, with the average interval, and from the latest 2,000 intervals
-  between reports the median, jitter (p99 − median), the longest gap and a histogram; why padbench
-  shows no latency figure (see Known limits); and every chatter bounce, or through the Gamepad API
-  why chatter is not counted there, and where it can be. The intervals need every report's time:
-  WebHID passes each one on, and the engine's full stream does, so the tab asks the engine for it
-  while open and gives the thinned stream back after. The Gamepad API gives none, and an XInput
-  pad's state changes are not reports.
-- **Sticks:** for each stick, how far its reach along the edge is from round, how far it
-  reached, its rest and its drift, marked High past 10% once two releases agree (see The stage);
-  then each axis live, with ticks at the lowest and highest it reached. The triggers that do not
-  only click are there for screen readers alone, each one's pull and the lowest and highest it
-  reached in words, since the meters beside them on the stage show those and are hidden from
-  screen readers; the meters' press and release points are explained in Help (see Help center). A
-  trigger that clicks is a button, in the Controller tab.
-- **Motion:** the motion view, which shows what the sensors read rather than only the tilt they
-  imply. The larger 3D pad, turned as the controller is, carries the accelerometer as an arrow
-  from its centre, its direction and its length in g: a pad at rest points it straight down at
-  1 g, and moving the pad stretches or shrinks it. The gyroscope is three curved arrows round the
-  pad's own axes, each sweeping further and brighter as that axis turns faster, in °/s. Under the
-  pad, the six values scroll as traces over the last five seconds, the gyroscope's and the
-  accelerometer's in a plot each, every axis in the colour of its turning arrow, each plot's
-  range growing and shrinking in steps with what it shows (±90 to ±2,000 °/s, ±2 to ±16 g);
-  then the tilt with Recentre, the values now, and the gyro's drift at rest. The Motion tile
-  keeps the small 3D pad alone.
-
-  Both 3D pads are turned the same way. The gyroscope's turns are added up in all three axes at
-  once, each row's over the time the sensors' own clock gives, or the rows' times for a pad with
-  no clock, so a turn made while the pad is tilted is followed, and a pad put back where it was is
-  drawn where it was. While the pad lies still, the gyroscope's drift is measured, and taken out of
-  what is added up from then on. Gravity pulls the tilt back true whenever the accelerometer reads
-  close to what it reads at rest, gently while the pad moves and within a second while it lies
-  still, so a push or a shake never tips it. Yaw, the turn about gravity, has nothing to hold it,
-  so it can still wander slowly; Recentre turns it back to zero, facing where the pad faces now,
-  and leaves the tilt to gravity. Pitch is the nose's rise, roll the right grip's rise and yaw the
-  turn about gravity, read off the pad as it is turned.
-- **Debug,** only after A B X Y Y B A (see Hidden things).
+  - **Opposite directions (SOCD),** once something is known of them: what the pad does with left and
+    right, and with up and down, held together: both reported, neutral, last or first pressed wins,
+    or one direction that always wins, with Check again, which opens the check; until then nothing,
+    since Tests has the check, and a leverless layout or the keyboard the Opposite directions card
+    (see The cards). Watching alone proves only that both were reported, which is counted while the
+    pad is used and stands until a later check. The rest takes the SOCD check, in a dialog of its
+    own, which Tests and the card open: a guided check of eight steps, each holding a direction,
+    adding or letting go of its opposite, and pressing an attack button as a marker. The check is
+    handed a report at a time, once all of its changes are in, since a source hands a report's
+    changes over one by one, the attack buttons before the d-pad: a marker is read with the
+    directions its report brought, and one direction swapped for the other in a report is never
+    both. A step counts only if its first direction was pressed alone before it, reported on its own
+    straight after neither or both, and the other not since, and each step that adds is followed by
+    one that lets go of the first and keeps the other, which reads the other alone on every board if
+    the player held it, so a direction never added is caught; both still reported there asks for the
+    first to be let go. One let go too early cannot be caught, so any result but both reported and
+    neutral is said to be read as the player held them. The check starts as its dialog opens and
+    runs only while it is open: closing it stops it. A screen reader hears each step, why a press
+    did not count, even the same reason again, and the results from one live region that is always
+    there, and the dialog's one button keeps focus as it turns from Stop checking to Check again and
+    back. The keyboard's test area moves into the dialog while the check runs (see Keyboard source).
+    Neutral comes with a note that where a pad, or the way it is read, cannot report both at once,
+    as a hat cannot (the DualSense's d-pad, Chrome's and Firefox's hat conversion, Apple's
+    GameController), neither is what a game receives too. Results last for the connection.
+- **Raw,** for every pad, a phone's included: the pad as its source reports it, before padbench
+  reads it. In order: what the source reported (the id, the mapping, the buttons and axes, the
+  device key and the model it is recognised as, whether button changes are complete or sampled, and
+  what the polling rate counts), the pad's touchpad, motion and battery as read, and for an engine
+  pad the samples the page receives a second and "Send every sample (no thinning)" (see Engine
+  messages), with Copy details; Record, which records the pad to a file, unless it plays from a
+  recording, and Open recording, which plays one back (see Recordings); the buttons and axes live,
+  as the source reports them, each control by its label beside where it sits in the pad's report
+  ("B6", "[7].5", "A0", "sThumbLX"), which shows nowhere else, and under them, where the source
+  counts chatter and a control bounced, "Every bounce" (see The cards); each axis live, with the
+  lowest and highest it reached and its raw value, any axis that is no stick's or trigger's among
+  them; where the source reads the motion sensors, the motion as padbench reads it: the tilt, its
+  pitch, roll and yaw, as the Motion card's pad is turned, the gyroscope's three values with its
+  drift at rest once the pad has lain still, and the accelerometer's with the gravity they add up
+  to, as figures alone, since the Motion card draws their traces; for a pad two sources read, how
+  its two readings compare (see Comparison view); and where the source passes on raw reports, the
+  raw report view, with the guided capture at its end (see WebHID: opt-in, pad by pad), which the
+  stage's notice for a pad whose controls are only numbered opens (see The stage). None of it waits
+  for A B X Y Y B A (see Hidden things). A line stands between each two of its sections.
 
 With no controller, on the website, the panel says what each tab will show, one
 line each by its icon, the open one marked, and what WebHID adds in Chrome and Edge (see The
@@ -3148,10 +3290,10 @@ padbench sends nothing itself; the clipboard and the system's share sheet are th
 is built on Recordings: the same recorder records the pad, the same file holds it, and the same Open
 recording plays it back; what it adds is the guide, the sharing, and the pad's details in the file.
 
-- **Under what the pad is,** in its Controller tab, where anyone can find it, not behind the
-  debugging details: Copy details, and Check every control.
+- **Under what the pad is,** in its Controller tab, where anyone can find it: Copy details, and
+  Check every control.
 - **Copy details** copies the test details, as Feedback attaches them (see Feedback), with what the
-  source reported and what it measures, as the Debug tab copies them, and the controls the drawing
+  source reported and what it measures, as the Raw tab copies them, and the controls the drawing
   shows that have not been seen yet, so a button that never reached the page is named. After a
   check, they also say how many steps were done and which controls the friend skipped. The button
   says Copied for a moment.
@@ -3191,14 +3333,14 @@ recording plays it back; what it adds is the guide, the sharing, and the pad's d
   controls in this browser, where one does (see Recordings), from the check, from Record and from
   the stage's notice alike, so the file alone says which pad, browser and system it came from, how
   the check went, and which numbered control is which.
-- **Reading it:** the developer opens the file with Open recording, among the debugging details
-  (see Hidden things), which plays the pad back as it was read, every panel measuring it as the
-  friend's did (see Recordings); a recording saved with a map, from a check or a guided capture,
-  plays back named by it; and the played-back pad's Controller tab shows the details it was saved
-  with, under "Details sent with the recording".
+- **Reading it:** the developer opens the file with Open recording, in a pad's Raw tab or among the
+  debugging details (see Hidden things), which plays the pad back as it was read, every panel
+  measuring it as the friend's did (see Recordings); a recording saved with a map, from a check or a
+  guided capture, plays back named by it; and the played-back pad's Controller tab shows the details
+  it was saved with, under "Details sent with the recording".
 - **Not offered** for a pad played back from a recording, which has nothing new to record; not
   started, with the reason, for a pad whose drawing shows nothing to ask for; and waiting, with the
-  reason, while a recording is being made of another pad or of this one from its Debug tab, since
+  reason, while a recording is being made of another pad or of this one from its Raw tab, since
   one pad is recorded at a time.
 
 ### The fighting-game test
@@ -3543,8 +3685,8 @@ opened for.
   of its own: the pad, named as the stage's heading names it, and the source reading it, in a
   sentence or two, the same in every game. Through the Gamepad API, which the page reads once a
   frame, it says that a quick input can be missed, and that WebHID reads every input. Where WebHID
-  would read the pad, the card stands out, tinted with the accent as the stage's tiles that WebHID
-  would measure are, never as a warning, with Use WebHID, a standing accent button, which does what
+  would read the pad, the card stands out, tinted with the accent as the stage's Polling rate and
+  Motion cards are, never as a warning, with Use WebHID, a standing accent button, which does what
   the pad's WebHID segment does (see Pad tools): where this browser has WebHID and it would read
   the pad, it chooses WebHID there, the game follows the pad to that reading, as the stage does,
   starting over there, and focus that was on the button moves to the card's words, which now name
@@ -3657,7 +3799,7 @@ and no position, so nothing to score. It is opt-in, and watches only the pad it 
 - **Its readings,** each of the pad, never of the player:
   - **steering by the pad's turn:** how many motion rows reach the page a second; the gyroscope's
     **drift and noise at rest**, its mean and its spread on its worst axis while the pad lies still
-    for a second or more, still as the Motion tab judges it; the **smallest change in steering
+    for a second or more, still as the Motion card judges it; the **smallest change in steering
     angle** it reports, the accelerometer's smallest step across the pad as an angle of gravity,
     since gravity holds the angle; and **how steadily the angle holds** while a corner is held:
     each stretch of a second or more in which it stays within 3° of where the stretch began, at
@@ -3690,15 +3832,11 @@ and no position, so nothing to score. It is opt-in, and watches only the pad it 
 ### Hidden things
 
 - **A B X Y Y B A** (by position: south, east, west, north, north, east, south), pressed on the
-  controller within four seconds, shows the debugging details: the Debug tab, and a chip in the
-  status bar, with Open recording, which More holds on a phone. The tab shows what the source
-  reported (the id, the mapping, the buttons and axes, the device key and the model it is recognised
-  as, whether button changes are complete or sampled, and what the polling rate counts), the raw
-  buttons and axes live, Copy details, Record, which records the pad to a file, and Open recording,
-  which plays one back (see Recordings); for a pad both read, Compare (see Comparison view); and
-  beside each control's name in the Controller tab's buttons and the Sticks tab's axes, where it
-  sits in the pad's report ("[7].5", "B6", "sThumbLX"), which is noise to anyone but the one
-  debugging a decoder. The same sequence hides them.
+  controller within four seconds, shows the debugging details: a chip in the status bar, with Open
+  recording, which More holds on a phone, so a recording can be opened before any pad connects
+  (see Recordings), and keyboard mode's toggle (see Top bar). The same sequence hides them. The Raw
+  tab is not among them: it shows for every pad, the comparison of two readings included (see
+  Details panel).
 
 ### Logo and name
 
@@ -3792,7 +3930,7 @@ Details:
   skin and mode; good, warning and bad never rely on colour alone. A Playwright test measures
   the token pairs in each skin and mode.
 - **The accent marks only what is on or chosen:** the chosen tab, pressed controls, primary
-  buttons, focus, traces, and the tile whose tab is open. Card borders stay neutral. The accent is
+  buttons, focus, traces, and the card whose tab is open. Card borders stay neutral. The accent is
   not a setting.
 - **No logos or copied artwork,** in the drawings and the labels alike, as Controller drawings sets
   out: real pads' shapes only in the six pads drawn as themselves.
@@ -3862,8 +4000,8 @@ Elite Series 2 (below).
   themselves. The three are one component fed from two tables, their layouts in `pads.ts` and their
   outlines in `outlines.ts`. Fight pads are in their maker's likeness rather than a family's, HORI's
   Fighting Commander OCTA, the PC one for Xbox's labels and Nintendo's and the PlayStation one for
-  PlayStation's. The 3D pad (see Tiles and Details panel) is the label set's pad's outline, curved
-  as the drawing draws it, given thickness.
+  PlayStation's. The 3D pad (see The cards) is the label set's pad's
+  outline, curved as the drawing draws it, given thickness.
 - **The DualSense, the DualShock 4, the Switch Pro Controller and the three Xbox pads are drawn as
   themselves,** as other pad testers draw them: their own parts are what the tester tests, and the
   PlayStation and Nintendo stages are built around their triggers, lights, touchpads, motors and
@@ -3973,7 +4111,7 @@ Elite Series 2 (below).
   same spirit: Create three rays fanning up, Options three lines, Mute a microphone struck through,
   Share an arrow pointing up. PlayStation's symbols and the small function buttons' icons are drawn
   as shapes, so they look the same in every system font. So are they wherever a label is shown as
-  text, in the details and on the tiles: ✕ ○ □ △, the d-pad's arrows, Nintendo's − and +, the
+  text, in the details and on the cards: ✕ ○ □ △, the d-pad's arrows, Nintendo's − and +, the
   function buttons' icons (Create, Options, Mute, PS), Share's arrow wherever a pad prints Share (a
   DualShock 4's too, where the DualSense has Create), and the touchpad, which has nothing printed on
   it, as its outline, narrowing towards the bottom: each as the shape alone, with the text kept for
@@ -4007,7 +4145,8 @@ Elite Series 2 (below).
   tenth of its travel, or past its drift and three times its typical wander where that is
   further, since within them it reads as at rest (see The stage). It lights a stick's gate ring
   and leaves the knob unlit; a stick click lights the knob itself. Both can show at once. The
-  lever has no click, so moving it lights its ball's border.
+  Sticks card shows a stick's values only while it is moved by this rule (see The cards). The lever
+  has no click, so moving it lights its ball's border.
 - **The lever's directions are four bars around its gate,** each lit on its own, as the stick
   reports them: a diagonal lights two bars, and left and right held together light both, which
   the SOCD check needs to see.
@@ -4034,21 +4173,25 @@ Elite Series 2 (below).
   In forced-colors mode they all become system colours, and a light shows it is lit by its shape
   as well: the light bar is a thin line until it is lit and a full bar once it is, and a player
   light an outline until it is lit and filled once it is.
-- **Outside the accessibility tree** (`aria-hidden`), since the Controller tab's grid of controls
-  serves screen readers, and always left to right.
+- **Outside the accessibility tree** (`aria-hidden`), since the Buttons card serves screen readers,
+  and always left to right.
 - **The named controls and label sets** live in `web/src/lib/model/controls.ts`, which the port of
   sf6-input-check's model code builds on. A test checks that every drawing carries each of its
   controls exactly once.
 
 ### Accessibility
 
-The target is WCAG 2.2 AA. The Controller tab's grid of controls, a list that gives each one's
-name, presses, shortest press and any bounces in words, serves screen readers in place of the
-drawing, the pressed state has a cue that is not colour (a filled, bold, ringed card that says
-"Pressed" in words), and forced-colors mode (Windows' contrast themes) is checked by a Playwright
-test: a pressed control is in the system's Highlight in the drawing and the grid, the chosen mode
-is highlighted, and the cut cards, whose outlines are backgrounds the system drops, get real
-borders.
+The target is WCAG 2.2 AA. The Buttons card, a list that gives each control's name, whether it is
+held or not yet pressed, whether it chattered and how long its latest press was held, in words,
+serves screen readers in place of the drawing and the press times by it, the Sticks card's values
+and figures in place of the stick circles, the Motion card's pitch, roll and yaw in place of its 3D
+pad, the histogram's name, how many intervals it counts and their median, in place of its bars, and
+each trigger meter's value, named by its trigger, in place of its fill; the pressed state has a cue
+that is not colour (a filled, bold, ringed tile, and "pressed" in words), as has a control not yet
+pressed (a dashed tile), and forced-colors mode (Windows' contrast themes) is checked by a
+Playwright test: a pressed control is in the system's Highlight in the drawing and the Buttons card,
+the chosen mode is highlighted, and the cut cards, whose outlines are backgrounds the system drops,
+get real borders.
 
 ## Performance
 
@@ -4081,11 +4224,14 @@ runs next to games.
   sectors and rings, is drawn into a canvas of its own only when the stick reaches further, and
   copied each frame under the rest and the stick now; a motion trace draws each pixel column's
   lowest and highest reading, so a pad reporting a thousand times a second costs no more to draw
-  than one reporting sixty.
+  than one reporting sixty, and keeps its columns from frame to frame, fixed in time, so each frame
+  takes in only the readings that came since the last, not the five seconds it shows. A canvas's
+  size is kept as the page is laid out, by a `ResizeObserver`, and never read in its frame loop,
+  which would lay the page out again mid-frame wherever a figure had just changed.
 - **The first paint waits only on the landing.** The scripts and styles the home page names,
   which its first paint can wait on, are what the website shows before any pad: the top bar, the
   landing over the empty pad's outline, the pad with Xbox labels drawn alone in the frame every
-  drawing shares, with the styles of them all, the tiles waiting, the notices, the details panel's
+  drawing shares, with the styles of them all, the cards waiting, the notices, the details panel's
   list of what its tabs show, the status bar, About and Privacy, and the sources, which start in
   the root layout so no measurement misses its start. So are the box and the connection's place
   of each pad drawn as itself, which the stage lays it out by, but not its drawing's table.
@@ -4128,18 +4274,19 @@ runs next to games.
   `ui/on-demand.svelte.ts`, so it stays out of the server's build too.
 - **Budgets:** no long task over 50 ms while testing, and padbench's own work on the main thread,
   its script, style and layout, under 4 ms a frame at 60 fps. A Playwright test in `just verify`
-  checks both while a fast pad streams in, as each details tab that draws as it goes is opened and
-  kept open (a `PerformanceObserver` for `longtask`, and Chromium's own counts of its main thread).
-  It runs once the other tests are done, so none slows the page it measures, and judges what
-  padbench does once running: the page warms up first, and each tab is judged by the best of three
-  windows that each open it, since a busy machine only ever adds time. Painting is logged beside it
-  but not judged: how long it holds the main thread depends on whether the browser has a GPU to draw
-  canvases on, which a test machine may lack. A fake engine sends the stream, through the same line
-  parser recordings pass: a DualSense at 1,000 reports a second, its sticks, triggers, gyroscope and
-  touchpad moving and a button that changes every 100 ms, thinned as the engine thins it until a
-  tab asks for every row. It stays a fake rather than a recording, since it streams for as long as
-  the test measures and answers the Timing tab's request for every row (see Recordings). The memory targets under Desktop are process
-  numbers, measured in the go/no-go checks and again before each release.
+  checks both while a fast pad streams in, its four cards drawing under it, as each details tab is
+  opened and kept open (a `PerformanceObserver` for `longtask`, and Chromium's own counts of its
+  main thread). It runs once the other tests are done, so none slows the page it measures, and
+  judges what padbench does once running: the page warms up first, and each tab is judged by the
+  best of three windows that each open it, since a busy machine only ever adds time. Painting is
+  logged beside it but not judged: how long it holds the main thread depends on whether the browser
+  has a GPU to draw canvases on, which a test machine may lack. A fake engine sends the stream,
+  through the same line parser recordings pass: a DualSense at 1,000 reports a second, its sticks,
+  triggers, gyroscope and touchpad moving and a button that changes every 100 ms, thinned as the
+  engine thins it until the Polling rate card asks for every row. It stays a fake rather than a
+  recording, since it streams for as long as the test measures and answers that request (see
+  Recordings). The memory targets under Desktop are process numbers, measured in the go/no-go checks
+  and again before each release.
 - **Load budget:** what the home page's first paint can wait on, its HTML and the styles and
   scripts it names, comes to at most 160 KB gzipped, none of it the later parts'. It takes in
   what Help costs every page, about 2.3 KB: SvelteKit's code for running a page's `load`, which
@@ -4264,9 +4411,10 @@ the tester opens it where a number needs explaining.
     the first-person shooter test, its readings of the right stick and the triggers and its look
     settings; and the racing test, steering by turning the pad or by the stick, its settings, its
     readings and the feedback a DualSense gives.
-  - **Measurements and tests:** the polling rate and timing, the median interval, jitter (p99 −
-    median) and the longest gap, the histogram read aloud, and why padbench shows no latency figure;
-    buttons and chatter, a switch bouncing, and debounce; opposite directions, beside the buttons a
+  - **Measurements and tests:** the polling rate and timing, what the median interval, the jitter
+    (p99 − median), the longest gap and the histogram's bars each say, under a heading of its own,
+    the histogram read aloud, and why padbench shows no latency figure; buttons, how long each press
+    is held, chatter, a switch bouncing, and debounce; opposite directions, beside the buttons a
     leverless board's directions are, what a board does with them, the firmware settings behind each
     result (GP2040-CE's Off, Neutral, Last Win, First Win and Up Priority, and that its 4-way mode
     reads as last pressed wins and its d-pad-as-stick modes show the check nothing) and the rules
@@ -4362,15 +4510,16 @@ the tester opens it where a number needs explaining.
   a source; never every label, and once for each term in a view, so the second stick's Drift has
   none. It opens two or three sentences in place, in a popover on a computer and in a sheet from the
   bottom on a phone, the tap-to-read explanation milestone 9 asks for, with Read more. It sits
-  beside a tile's title, never inside it, since the title is a button already. It is drawn at 15
-  pixels and pressed across 24, WCAG's least target, and screen readers hear "What is drift?".
+  beside a card's title, never inside it. It
+  is drawn at 15 pixels and pressed across 24, WCAG's least target, and screen readers hear "What
+  is drift?".
 - **Read more** opens the article at the part it names, as in `/help/sticks#drift`: on the website
   in a new tab, as every link from the tester into Help does, and in the app in Help's window, as
   every link into Help does there (below).
 - **Every link from the tester into Help opens it in a new tab,** on the website: Help in the status
   bar and More, the landing's link for a controller that does not show, the Controller tab's under
-  what it lists, and Read more. Help is read beside the tester, which keeps reading its pads and
-  keeps everything it has measured.
+  what it lists, the cards' links, and Read more. Help is read beside the
+  tester, which keeps reading its pads and keeps everything it has measured.
 - **Help in the status bar,** before About, and in the phone's More, opens Help's home: in a new tab
   on the website, and in Help's window in the app.
 - **"Don't see your controller?"** under the landing's line on connecting a pad (see The stage)
@@ -4381,6 +4530,9 @@ the tester opens it where a number needs explaining.
 - **Under what the Controller tab lists** that padbench can play or set on a pad, a link to Help's
   table of which tests and tools work where, so what the tab leaves out can be looked up; not for
   the keyboard, nor a recording.
+- **In the Buttons and Sticks cards,** a link to Help's Buttons and Sticks articles, which say what
+  each figure means and how it is measured, so the cards carry no notes of their own (see The row
+  of cards).
 - **In the app,** Help opens beside the tester in a window of its own, since the app has no tabs,
   and the tester keeps its window, reading its pads all the while (see Desktop). There is only ever
   one Help window: every link into Help, whichever it is, opens it at the page it names, or, when
@@ -4426,7 +4578,7 @@ the tester opens it where a number needs explaining.
   messages' keys.
 - **Public,** as the tester's pages are: Help's pages are in the sitemap, nothing asks search
   engines to leave them out, and the tester leads to them, from its status bar and More, its
-  landing and its Controller tab (above).
+  landing, its cards and its Controller tab (above).
 
 **Translations** follow the screen's (see Translations from day one). An article's address and
 anchors stay English in every language, as in `/ja/help/sticks#drift`, since links and the "?" name
@@ -4619,11 +4771,12 @@ tester never asks for it.
   where the player let padbench use it for a DualSense's frequencies, in the browser's own
   permissions; and scroll positions and dialogs in the tab's history, or in the app while its window
   is open. Each item is erased by its own control where it has one (Auto, High contrast off, hiding
-  the debugging details, Defaults in the first-person shooter test and in the racing test, Forget
-  in WebHID), and all of it by clearing the site's data, or in
-  the app by deleting the `com.padbench.desktop` folder in `%LOCALAPPDATA%`, which the uninstaller
-  leaves behind unless its "Delete the application data" box is ticked. A unit test fails when the
-  page keeps an item in storage that /privacy does not list.
+  the debugging details, Defaults in the first-person shooter test and in the racing test, a
+  double-click on the details panel's edge for the width it was dragged to, Forget beside a pad's
+  WebHID), and all of it by clearing the site's data, or in the app by deleting the
+  `com.padbench.desktop` folder in `%LOCALAPPDATA%`, which the uninstaller leaves behind unless its
+  "Delete the application data" box is ticked. A unit test fails when the page keeps an item in
+  storage that /privacy does not list.
 - **"Report this controller"** is opt-in and shows exactly what it will send before it sends it
   (see Spec sheets). Collected data is published openly, never sold.
 
@@ -4903,7 +5056,7 @@ DualSense. See WebHID: opt-in, pad by pad.
 - [x] The Bluetooth Sony warning before WebHID switches a pad out of its reduced mode,
       and the panel saying so when the switch did not take.
 - [x] The comparison view, with the two sources linked by vendor and product id.
-- [ ] Touchpad, motion and battery where The screen shows them: the Motion tile and tab with the 3D
+- [ ] Touchpad, motion and battery where The screen shows them: the Motion card and tab with the 3D
       pad, and the connection and battery on the drawing and in the Controller tab; motion
       calibrated from the pad's own calibration report, the DualSense's 0x05 and the DualShock
       4's 0x02 over USB and 0x05 over Bluetooth, read with the switch over Bluetooth and on
@@ -4948,28 +5101,28 @@ DualSense. See WebHID: opt-in, pad by pad.
 - [ ] The Switch Pro Controller drawn as itself (see Controller drawings), in outlines traced from a
       front photograph, its player lights as it reports them and its Home ring, blue, as padbench
       last left it, or unknown before, with no Layout in its pad tools, and the colours it stores in
-      its Controller tab; triggers that only click shown as buttons, with no meter, no bar in the
-      Sticks tab, and their presses timed; and Nintendo's stage (see The stage), with its light
-      panel and motor test at each of the stage's widths, opened by Light and Vibrate in the pad
-      tools, for a genuine pad, `057e:2009`'s ids and a copy answered for, drawn as itself with
-      Layout after; reviewed in light and dark, in High contrast, pressed and at rest.
+      its Controller tab; triggers that only click shown as buttons, with no meter, and their
+      presses timed; and Nintendo's stage (see The stage), with its light panel and motor test at
+      each of the stage's widths, opened by Light and Vibrate in the pad tools, for a genuine pad,
+      `057e:2009`'s ids and a copy answered for, drawn as itself with Layout after; reviewed in
+      light and dark, in High contrast, pressed and at rest.
 - [ ] **With a genuine Switch Pro Controller,** over USB and over Bluetooth, **and the G7 Pro 8K in
       its Switch mode and the GP2040-CE board in its Switch Pro mode,** both `057e:2009` over USB,
       in Chrome through WebHID and in the app: each shaken hands with, its controls, battery and
       motion as its reports carry them, and its sticks declared with the calibration it answered; a
       guided capture of each in `shared/fixtures/hid/057e-2009-usb/`, and the genuine pad's over
       Bluetooth in `057e-2009-bluetooth/`, and a recording of each, whose device lines keep that
-      calibration; Compare keeping the Gamepad API's reading beside WebHID's through the handshake,
-      whether Chrome's own handshake ends or starts again every three seconds, and the motion kept
-      on. On each, the motor test, which Vibrate opens there, felt in the left grip, then the right,
-      then both, at the frequency and strength set, and its Sweep felt to rise; the player lights
-      set from the light panel and the light test, the pad showing them and its read agreeing,
-      flashing after Chrome's handshake included; the Home ring dim, bright and out, blue on the
-      drawing as on the pad; what 0x601B and the colours read, as the Controller tab shows them, and
-      whether 2 there brings the grips'; the drawing laid over a photograph of the pad; and how long
-      one rumble report buzzes with no refresh after it. A genuine pad's Bluetooth simple report,
-      before any handshake, waits for the copies that cannot send one, checked meanwhile against
-      reports built from the sources.
+      calibration; the Raw tab's comparison keeping the Gamepad API's reading beside WebHID's
+      through the handshake, whether Chrome's own handshake ends or starts again every three
+      seconds, and the motion kept on. On each, the motor test, which Vibrate opens there, felt in
+      the left grip, then the right, then both, at the frequency and strength set, and its Sweep
+      felt to rise; the player lights set from the light panel and the light test, the pad showing
+      them and its read agreeing, flashing after Chrome's handshake included; the Home ring dim,
+      bright and out, blue on the drawing as on the pad; what 0x601B and the colours read, as the
+      Controller tab shows them, and whether 2 there brings the grips'; the drawing laid over a
+      photograph of the pad; and how long one rumble report buzzes with no refresh after it. A
+      genuine pad's Bluetooth simple report, before any handshake, waits for the copies that cannot
+      send one, checked meanwhile against reports built from the sources.
 - [x] Xbox pads through WebHID in Chrome and Edge on Windows, by the device Windows makes for
       every pad on its Xbox driver, `045e:02ff`: an XInput pad linked to it, one of each by the ids
       standing in, several by a press, and named by it through both; its controls named by
@@ -5164,9 +5317,9 @@ keeps up with every step, tested locally and not released.
 - [x] Chatter detection, drift and gates, as components, in the tiles and tabs The screen lays
       out: each stick's rest and drift measured from its releases (see The stage), and each
       axis's lowest and highest marked in the Sticks tab.
-- [x] The rest of sf6-input-check's tester: the SOCD check and each button's shortest press (see
-      Details panel). Its count of inputs seen is left out: it counted different things on each
-      source, and the Controller tab's presses and the Buttons tile already show the pad is read.
+- [x] The rest of sf6-input-check's tester: the SOCD check and how long each press is held (see
+      Details panel and The stage). Its count of inputs seen is left out: it counted different
+      things on each source, and the Buttons card's tiles already show the pad is read.
 - [x] The fighting-game test, from Tests in the pad tools: the fighter's moves on a training dummy,
       drawn in 2D, beside the input history and the commands (see The fighting-game test).
 - [x] The shoot 'em up test, from Tests in the pad tools (see The shoot 'em up test).
@@ -5197,7 +5350,7 @@ keeps up with every step, tested locally and not released.
 - [x] One Controller tab for what the pad is, its buttons, opposite directions and advanced mode,
       which the pad's name and the Buttons tile open at their parts; the details' tabs as icons over
       their names, the icons alone where the names have no room; and a Motion tile that shows the
-      turning pad alone (see Details panel and Tiles).
+      turning pad alone (see Details panel and The cards).
 - [x] **The source chosen pad by pad,** in place of the Standard and Advanced views (see WebHID:
       opt-in, pad by pad): "Gamepad API | WebHID" in each pad's tools, kept per pad for the visit
       and remembered per device key; a pad's two readings linked by ids, or by a press of one
@@ -5205,7 +5358,7 @@ keeps up with every step, tested locally and not released.
       pads share them, and a listed pad that never changes held back beside one in use, so each pad
       shows once; the picker from WebHID on a pad, for its model, again where a press was asked
       for, and "+" for a pad the Gamepad API does not list; "Use WebHID" in the tiles and tabs;
-      Forget in WebHID in the Controller tab; and Compare for any linked pad, two identical
+      Forget in WebHID in the Controller tab; and the comparison for any linked pad, two identical
       DualSenses included. Checked with two DualSenses, one over USB and one over Bluetooth, in
       Chrome on Windows.
 - [x] The website's first screen says what padbench is: before any pad, a heading, a line on what
@@ -5216,6 +5369,29 @@ keeps up with every step, tested locally and not released.
 - [x] The first paint waiting only on the landing (see Performance and Mode and skins): the head's
       scripts after the security policy, and the tester's later parts loaded once the page has
       painted, within the load budget.
+- [ ] **The cards in place of the tiles** (see The cards and Details panel): the cards beside the
+      drawing and under it for a pad with Polling rate or Motion where the stage is wide enough,
+      Sticks, its circles over its figures, over Buttons in a column at its end, and under them
+      Motion, as wide as the drawing, beside Polling rate, fitting 1440 by 900, and elsewhere under
+      a larger drawing, two to a row at the stage's foot, each 19rem wide, the Sticks card's circles
+      over its figures, or one under another, each as wide as the Sticks card, cards in one row one
+      height, the stage scrolling when they need more room; the Buttons card, a tile for each
+      control, dashed until it is first pressed, ringed where it chattered, and a metered trigger's
+      pull, with a link to Help, each press's time by its control on the drawing, and every bounce
+      in the Raw tab, in place of the Controller tab's grid; the Sticks card, with the stick circles
+      beside the figures they draw, Reset and a link to Help, in place of the Sticks tab, so the
+      PlayStation, Nintendo and Xbox stages' panels no longer take the circles' place; Polling rate,
+      with the intervals between reports and their histogram, and Motion, with the 3D pad and the
+      sensors' traces, only where the source measures them, in place of the Timing and Motion tabs;
+      the report rate and the source, with Forget or Use WebHID, in What it is; the Debug tab
+      renamed Raw and shown for every pad, with the raw reports and the guided capture, each axis
+      live and where each control sits in its report; the triggers' values on their meters for
+      screen readers; the sticks' average error shown once Edge shows the reach, leaving out the
+      sectors a quick turn skipped; and the SOCD check in Tests, in a dialog of its own, with the
+      Opposite directions card on a leverless layout or the keyboard, and in the Controller tab only
+      once something is known. Looked at in light and dark, at laptop and desktop sizes and a
+      phone's, with a DualSense through the Gamepad API and through WebHID, an Xbox pad and a Switch
+      Pro Controller.
 - [ ] **With pads in hand,** what the tests check only against fakes: in Chrome on Windows, a
       DualSense rumbled through WebHID over USB and Bluetooth, and a DualShock 4 rumbled through the
       Gamepad API over Bluetooth after the warning, and still read by Chrome after; each stick's
@@ -5556,6 +5732,10 @@ any other.
   address verified there, if Cloudflare allows it beside another provider's MX at the root; Email
   Sending onboarded on a subdomain, which sends to any address but needs the Workers Paid plan; or
   no email, the messages kept in D1 and read on the admin page.
+- **What the debugging details hide:** for now only Open recording's chip in the status bar, Open
+  recording in a phone's More, and keyboard mode's toggle; everything in the Raw tab shows for
+  every pad, the comparison of two readings included. What else, if anything, goes back behind A B X
+  Y Y B A is still to decide.
 - **How keyboard mode is offered:** its toggle is hidden with the debugging details for now. A
   keyboard read as a controller suits leverless boards in keyboard mode and people testing their
   bindings, but in the tabs it sits beside the pads as if it were one, and a stray key press on a

@@ -119,7 +119,7 @@ function fake(page: Page) {
   };
 }
 
-test('the press that reveals a pad counts like any other', async ({ page }) => {
+test('the press that reveals a pad is seen like any other', async ({ page }) => {
   await fakeBrowser(
     page,
     'chrome',
@@ -128,13 +128,13 @@ test('the press that reveals a pad counts like any other', async ({ page }) => {
   const pad = fake(page);
   await pad.reveal([0]);
   await page.getByRole('tab', { name: 'Controller', exact: true }).click();
-  const south = page.locator('ul.buttons li[data-control="south"]');
+  const south = page.locator('#stage ul.buttons li[data-control="south"]');
   await expect(south).toHaveAttribute('data-pressed', 'true');
-  await expect(south.locator('[data-presses]')).toHaveText('1');
+  await expect(south).toHaveAttribute('data-seen', 'true');
   await pad.press(0, false);
   await expect(south).toHaveAttribute('data-pressed', 'false');
-  await expect(south.locator('[data-presses]')).toHaveText('1');
-  await expect(page.locator('[data-tile="buttons"]')).toContainText(/^Buttons\s*1 of/);
+  await expect(south).toHaveAttribute('data-seen', 'true');
+  await expect(page.locator('#stage ul.buttons li[data-seen="true"]')).toHaveCount(1);
 });
 
 test.describe('in Safari', () => {
@@ -172,7 +172,7 @@ test.describe('in Safari', () => {
       fake.stampAt(at + 12.3);
     }, pressed);
     await page.getByRole('tab', { name: 'Controller', exact: true }).click();
-    await expect(page.locator('li[data-control="south"] [data-shortest]')).toHaveText('12 ms');
+    await expect(page.locator('#stage [data-press-times="south"] .time')).toHaveText('12 ms');
   });
 
   test('a notice says how long Safari passed on nothing while its window was not in front', async ({

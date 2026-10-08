@@ -133,11 +133,10 @@ test('nothing goes anywhere but the page itself, and nothing is posted or rememb
 
   await openPlaying(page);
   // A B X Y Y B A showed the debugging details.
-  const debug = page.getByRole('tab', { name: 'Debug' });
-  await expect(debug).toBeVisible();
+  await expect(page.getByRole('contentinfo').getByText('Debugging details on')).toBeVisible();
 
   // Every tab of the details, as the pad plays on.
-  for (const name of ['Controller', 'Timing', 'Sticks', 'Motion', 'Debug']) {
+  for (const name of ['Controller', 'Raw']) {
     const tab = page.getByRole('tab', { name, exact: true });
     await tab.click();
     await expect(tab).toHaveAttribute('aria-selected', 'true');
