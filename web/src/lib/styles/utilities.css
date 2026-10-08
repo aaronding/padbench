@@ -16,4 +16,18 @@
   .num {
     font-variant-numeric: tabular-nums;
   }
+
+  /* A figure a frame loop writes, up to ten times a second, in a box of its own: one line high
+     and --figure-width wide, whatever it says, so it is sized for the widest it says, and laid out
+     alone, so writing it lays out nothing around it. Written where a grid's or a flexbox's item
+     or a table's cell holds it, it would have the page laid out again, through every grid on the
+     way. */
+  .live-figure {
+    display: inline-block;
+    contain: size layout;
+    inline-size: var(--figure-width);
+    block-size: 1lh;
+    vertical-align: top;
+    white-space: nowrap;
+  }
 }

@@ -79,22 +79,32 @@
     info: DeviceInfo;
     /** Each button the drawing has, by its index in the device's buttons. */
     buttons: { index: number; el: Element; lit: boolean }[];
-    /** Each trigger the drawing has, by its index in the device's axes. */
-    triggers: { index: number; el: HTMLElement; lit: boolean; value: number }[];
-    /** Each stick the drawing has, by the indices of its two axes. */
+    /** Each trigger the drawing has, by its index in the device's axes, with the fill its pull
+     * moves, where it has one. */
+    triggers: {
+      index: number;
+      el: HTMLElement;
+      fill: HTMLElement | null;
+      lit: boolean;
+      value: number;
+    }[];
+    /** Each stick the drawing has, by the indices of its two axes, with the knob that moves. */
     sticks: {
       side: 'left' | 'right';
       x: number;
       y: number;
       el: HTMLElement;
+      knob: HTMLElement | null;
       atX: number;
       atY: number;
       moved: boolean;
     }[];
     /** The d-pad, where the device has one and the drawing has a lever or a numpad readout. */
     dpad: Directions | undefined;
-    /** The arcade stick's lever, which moves with the d-pad. */
-    lever: { el: HTMLElement; x: number; y: number; moved: boolean } | undefined;
+    /** The arcade stick's lever, which moves with the d-pad, and its knob. */
+    lever:
+      | { el: HTMLElement; knob: HTMLElement | null; x: number; y: number; moved: boolean }
+      | undefined;
     /** Where the direction reads in numpad notation. */
     readouts: { el: Element; digit: number }[];
     /** The touchpad's fingers, where the drawing has a touchpad and the device reads touch. */
@@ -265,7 +275,9 @@
       triggers: [],
       sticks: [],
       dpad: directionsOf(info),
-      lever: lever ? { el: lever, x: 0, y: 0, moved: false } : undefined,
+      lever: lever
+        ? { el: lever, knob: lever.querySelector('.knob'), x: 0, y: 0, moved: false }
+        : undefined,
       readouts: [...root.querySelectorAll('[data-readout="numpad"]')].map((el) => ({
         el,
         digit: 5
@@ -279,14 +291,16 @@
     info.axes.forEach((axis, index) => {
       if (!isTrigger(axis)) return;
       const el = find(`[data-control="${axis.id}"]`);
-      if (el) parts.triggers.push({ index, el, lit: false, value: -1 });
+      if (!el) return;
+      parts.triggers.push({ index, el, fill: el.querySelector('.rise'), lit: false, value: -1 });
     });
     for (const side of ['left', 'right'] as const) {
       const x = info.axes.findIndex((axis) => axis.id === `${side}x`);
       const y = info.axes.findIndex((axis) => axis.id === `${side}y`);
       const el = find(`[data-stick="${side}"]`);
       if (x >= 0 && y >= 0 && el) {
-        parts.sticks.push({ side, x, y, el, atX: NaN, atY: NaN, moved: false });
+        const knob = el.querySelector<HTMLElement>('.knob');
+        parts.sticks.push({ side, x, y, el, knob, atX: NaN, atY: NaN, moved: false });
       }
     }
     return parts;
@@ -335,7 +349,7 @@
         );
         if (travel === part.value) continue;
         part.value = travel;
-        part.el.style.setProperty('--value', String(travel));
+        part.fill?.style.setProperty('--value', String(travel));
       }
       for (const part of parts.sticks) {
         const x = normalizeAxis(info.axes[part.x], axes[part.x]);
@@ -346,8 +360,8 @@
         if (atX !== part.atX || atY !== part.atY) {
           part.atX = atX;
           part.atY = atY;
-          part.el.style.setProperty('--x', String(atX / 1000));
-          part.el.style.setProperty('--y', String(atY / 1000));
+          part.knob?.style.setProperty('--x', String(atX / 1000));
+          part.knob?.style.setProperty('--y', String(atY / 1000));
         }
         const trace = part.side === 'left' ? controller.stats.left : controller.stats.right;
         const moved = trace.moved(x, y, now * 1000);
@@ -371,8 +385,8 @@
         if (x !== lever.x || y !== lever.y) {
           lever.x = x;
           lever.y = y;
-          lever.el.style.setProperty('--x', String(x));
-          lever.el.style.setProperty('--y', String(y));
+          lever.knob?.style.setProperty('--x', String(x));
+          lever.knob?.style.setProperty('--y', String(y));
         }
         const moved = x !== 0 || y !== 0;
         if (moved !== lever.moved) {

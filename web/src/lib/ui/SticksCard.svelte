@@ -123,9 +123,9 @@
   <span class="visually-hidden">{side === 'left' ? m.stick_left() : m.stick_right()}</span>
   <span class="values rest" bind:this={cells[side].values} data-values
     ><span class="axis">{m.stick_x()}</span>
-    <span class="value" data-x bind:this={cells[side].x}>0.00</span>
+    <span class="value live-figure" data-x bind:this={cells[side].x}>0.00</span>
     <span class="axis">{m.stick_y()}</span>
-    <span class="value" data-y bind:this={cells[side].y}>0.00</span></span
+    <span class="value live-figure" data-y bind:this={cells[side].y}>0.00</span></span
   >
   <span class="visually-hidden" bind:this={cells[side].still}>{m.stick_at_rest()}</span>
 {/snippet}
@@ -227,10 +227,10 @@
       margin-inline-start: 0.4em;
     }
 
-    /* Each as wide as the widest it says, "+1.00", so neither moves as its sign comes and goes. */
+    /* Each as wide as the widest it says, "+1.00", so neither moves as its sign comes and goes,
+       and laid out alone. */
     .value {
-      display: inline-block;
-      min-inline-size: 4.5ch;
+      --figure-width: 4.5ch;
       font-weight: 600;
       text-align: end;
     }

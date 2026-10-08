@@ -187,11 +187,12 @@ export class Controller {
   samples: number | undefined = $state.raw();
   /** The same for motion rows, from a device that declares motion. */
   motionSamples: number | undefined = $state.raw();
-  /** The latest touch and motion values, a row's without its time, and the battery's reading,
-   * from a device that declares them. Set once a batch, for the Raw tab until their panels come
-   * (milestone 6). */
-  touch: readonly number[] | undefined = $state.raw();
-  motion: readonly number[] | undefined = $state.raw();
+  /** The latest touch and motion values, a row's without its time, from a device that declares
+   * them. Set once a batch, every few milliseconds, so not reactive, as `axes` is not: what shows
+   * them reads them on its own frame, and a batch leaves Svelte nothing to flush. */
+  touch: readonly number[] | undefined;
+  motion: readonly number[] | undefined;
+  /** The battery's latest reading, from a device that declares it. */
   battery: BatteryState | undefined = $state.raw();
   /** What its player lights show, from a device that declares them, once the pad has said. */
   playerLights: PlayerLightsState | undefined = $state.raw();

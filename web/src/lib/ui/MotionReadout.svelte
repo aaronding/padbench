@@ -84,11 +84,11 @@
         <figcaption>{m.motion_tilt()}</figcaption>
         <dl class="num" data-motion-tilt>
           <dt>{m.motion_pitch()}</dt>
-          <dd bind:this={tilt.pitch}>—</dd>
+          <dd><span class="live-figure" bind:this={tilt.pitch}>—</span></dd>
           <dt>{m.motion_roll()}</dt>
-          <dd bind:this={tilt.roll}>—</dd>
+          <dd><span class="live-figure" bind:this={tilt.roll}>—</span></dd>
           <dt>{m.motion_yaw()}</dt>
-          <dd bind:this={tilt.yaw}>—</dd>
+          <dd><span class="live-figure" bind:this={tilt.yaw}>—</span></dd>
         </dl>
       </figure>
       <figure>
@@ -96,7 +96,7 @@
         <dl class="num" data-motion-gyro>
           {#each AXES as axis, i (axis)}
             <dt>{axis}</dt>
-            <dd bind:this={gyro[i]}>—</dd>
+            <dd><span class="live-figure" bind:this={gyro[i]}>—</span></dd>
           {/each}
         </dl>
       </figure>
@@ -105,7 +105,7 @@
         <dl class="num" data-motion-accel>
           {#each AXES as axis, i (axis)}
             <dt>{axis}</dt>
-            <dd bind:this={accel[i]}>—</dd>
+            <dd><span class="live-figure" bind:this={accel[i]}>—</span></dd>
           {/each}
         </dl>
       </figure>
@@ -160,6 +160,7 @@
     }
 
     dd {
+      --figure-width: 8ch;
       margin: 0;
       font-variant-numeric: tabular-nums;
       text-align: end;

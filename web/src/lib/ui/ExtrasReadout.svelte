@@ -61,12 +61,39 @@
     return () => cancelAnimationFrame(frame);
   });
 
-  /** The fingers on the touchpad: each contact whose id says one is down. */
+  /** Where a contact's x and y go in its message: markers it is split round, so its words stay
+   * text in whatever order the language puts them, and its x and y are figures, each in a box as
+   * wide as the touchpad's widest on that axis, which a finger moving lays out alone and never
+   * resizes, so the words after it never move (utilities.css). */
+  const AT_X = '\uE000';
+  const AT_Y = '\uE001';
+
+  /** How many digits the touchpad's widest x and y have, which their boxes are as wide as. */
+  const digits = $derived({
+    x: whole.format(Math.max(0, (info.touch?.width ?? 1) - 1)).length,
+    y: whole.format(Math.max(0, (info.touch?.height ?? 1) - 1)).length
+  });
+
+  /** The fingers on the touchpad, each contact whose id says one is down, as its message's words
+   * and its place's figures: each figure with its box's width in digits, and whether words follow
+   * it, which it then ends against, so they stand where they would beside its digits alone. */
   const fingers = $derived.by(() => {
     const touch = touched ?? [];
-    const down: { id: number; x: number; y: number }[] = [];
+    const down: { text: string; width?: number; end?: boolean }[][] = [];
     for (let i = 0; i + 2 < touch.length; i += 3) {
-      if (touch[i] >= 0) down.push({ id: touch[i], x: touch[i + 1], y: touch[i + 2] });
+      if (touch[i] < 0) continue;
+      const x = whole.format(touch[i + 1]);
+      const y = whole.format(touch[i + 2]);
+      const said = m.details_touch_contact({ id: whole.format(touch[i]), x: AT_X, y: AT_Y });
+      const parts = said.split(/(\uE000|\uE001)/).filter((part) => part !== '');
+      down.push(
+        parts.map((part, k) => {
+          const end = k < parts.length - 1;
+          if (part === AT_X) return { text: x, width: digits.x, end };
+          if (part === AT_Y) return { text: y, width: digits.y, end };
+          return { text: part };
+        })
+      );
     }
     return down;
   });
@@ -92,10 +119,14 @@
 <dt>{m.details_touch()}</dt>
 <dd data-touch>
   {#if info.touch && touched}
-    {#each fingers as { id, x, y }, i (i)}
-      <span class="contact">
-        {m.details_touch_contact({ id: whole.format(id), x: whole.format(x), y: whole.format(y) })}
-      </span>
+    {#each fingers as parts, i (i)}
+      <span class="contact"
+        >{#each parts as { text, width, end }, k (k)}{#if width}<span
+              class="live-figure"
+              class:end
+              style:--figure-width="{width}ch">{text}</span
+            >{:else}{text}{/if}{/each}</span
+      >
     {:else}
       {m.details_touch_lifted()}
     {/each}
@@ -130,6 +161,16 @@
   @layer components {
     .contact:not(:last-child)::after {
       content: ' · ';
+    }
+
+    /* Tabular, so each digit is one ch and a box as many ch wide as the widest's digits fits any:
+       against the words after it, where some follow, so they stand by its digits. */
+    .contact .live-figure {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .contact .live-figure.end {
+      text-align: end;
     }
   }
 </style>

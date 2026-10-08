@@ -13,7 +13,6 @@
   import type { Attachment } from 'svelte/attachments';
   import type { Controller } from '$lib/input/controllers.svelte';
   import { countsChatter } from '$lib/model/stats';
-  import { stageMeters } from './meters';
   import {
     PRESS_TIME_SHOWN_MS,
     pressTimeFormat,
@@ -22,6 +21,7 @@
     type StackSide
   } from './press-times';
   import { getScreen } from './screen/screen-state.svelte';
+  import { stageMeters } from './stage-meters';
 
   let { controller }: { controller: Controller } = $props();
 
@@ -121,11 +121,14 @@
 
 <style>
   @layer components {
+    /* Laid out on its own, so a time put up or taken down lays out nothing else. Not clipped:
+       a stack can stand past the drawing's edge. */
     .press-times {
       position: absolute;
       inset: 0;
       pointer-events: none;
       direction: ltr;
+      contain: size layout;
     }
 
     /* Oldest first in the markup: above its control the newest is at the stack's foot, nearest

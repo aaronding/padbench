@@ -49,7 +49,7 @@
   import { CONTROLLERS_HEADING } from '../headings';
   import { laterParts, loadLater } from '../later.svelte';
   import { nameOf } from '../names';
-  import { stageMeters } from '../meters';
+  import { stageMeters } from '../stage-meters';
   import { isPad, marginOf, viewBoxOf } from '../pad/layouts';
   import Pad from '../pad/Pad.svelte';
   import PadFrame from '../pad/PadFrame.svelte';

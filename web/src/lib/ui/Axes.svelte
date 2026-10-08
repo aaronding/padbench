@@ -167,12 +167,12 @@
           <dl class="values">
             <div data-axis={x.id}>
               <dt>{m.stick_x()}</dt>
-              <dd class="value" bind:this={values[stick.x]}></dd>
+              <dd class="value"><span class="live-figure" bind:this={values[stick.x]}></span></dd>
               <dd class="range" bind:this={ranges[stick.x]}></dd>
             </div>
             <div data-axis={y.id}>
               <dt>{m.stick_y()}</dt>
-              <dd class="value" bind:this={values[stick.y]}></dd>
+              <dd class="value"><span class="live-figure" bind:this={values[stick.y]}></span></dd>
               <dd class="range" bind:this={ranges[stick.y]}></dd>
             </div>
           </dl>
@@ -187,7 +187,7 @@
               {@const trigger = controller.info.axes[index]}
               <div data-axis={trigger.id}>
                 <dt><span class="label">{deviceLabel(trigger, { labels, printed })}</span></dt>
-                <dd class="value" bind:this={values[index]}></dd>
+                <dd class="value"><span class="live-figure" bind:this={values[index]}></span></dd>
                 <dd class="range" bind:this={ranges[index]}></dd>
               </div>
             {/each}
@@ -205,7 +205,7 @@
               <div data-axis={axis.id}>
                 <!-- A numbered axis by where it sits, which is all that names it. -->
                 <dt class:raw={label === axis.raw}>{label}</dt>
-                <dd class="value" bind:this={values[index]}></dd>
+                <dd class="value"><span class="live-figure" bind:this={values[index]}></span></dd>
                 <dd class="range" bind:this={ranges[index]}></dd>
               </div>
             {/each}
@@ -268,9 +268,10 @@
       font-weight: normal;
     }
 
-    /* Tabular digits and a fixed width, as wide as a percentage and a raw value usually are
-       together, so a moving value does not shake what is beside it. */
+    /* Tabular digits and a fixed width, as wide as a percentage and a raw value are together, so
+       a moving value does not shake what is beside it, and is laid out alone. */
     .value {
+      --figure-width: 16ch;
       margin: 0;
       min-inline-size: 16ch;
       font-family: ui-monospace, monospace;

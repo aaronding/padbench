@@ -318,7 +318,7 @@ test('the layout and labels chosen for a pad draw it so, and are kept for it', a
   await press(page, 0, 14, true);
   const lever = page.locator('.stage [data-stick="dpad"]');
   await expect(lever).toHaveClass(/moved/);
-  await expect(lever).toHaveCSS('--x', '-1');
+  await expect(lever.locator('.knob')).toHaveCSS('--x', '-1');
   await expect(page.locator('.stage [data-readout="numpad"]')).toHaveText('4');
   await press(page, 0, 14, false);
   await expect(page.locator('.stage [data-readout="numpad"]')).toHaveText('5');

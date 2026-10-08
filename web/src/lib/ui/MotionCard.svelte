@@ -84,17 +84,22 @@
     <!-- What the pad shows, for screen readers alone, which it says nothing to. -->
     <dl class="angles visually-hidden">
       <dt>{m.motion_pitch()}</dt>
-      <dd bind:this={cells.pitch}>—</dd>
+      <dd><span class="live-figure" bind:this={cells.pitch}>—</span></dd>
       <dt>{m.motion_roll()}</dt>
-      <dd bind:this={cells.roll}>—</dd>
+      <dd><span class="live-figure" bind:this={cells.roll}>—</span></dd>
       <dt>{m.motion_yaw()}</dt>
-      <dd bind:this={cells.yaw}>—</dd>
+      <dd><span class="live-figure" bind:this={cells.yaw}>—</span></dd>
     </dl>
   </div>
 </section>
 
 <style>
   @layer components {
+    /* Each angle in a box of its own, laid out alone as it changes. */
+    .angles {
+      --figure-width: 8ch;
+    }
+
     /* Cut corners, drawn behind the card (see components.css). */
     .motion-card {
       container-type: inline-size;

@@ -78,9 +78,9 @@ for (const [skin, id] of Object.entries(PADS)) {
     // RT, pulled a quarter, fills a quarter of the way, and all the way, all of it.
     const rt = drawing(page).locator('[data-control="right_trigger"]');
     await page.evaluate(() => (window as unknown as Fakes).fakePads.pull(7, 0.25));
-    await expect(rt).toHaveAttribute('style', /--value: 0\.25/);
+    await expect(rt.locator('.rise')).toHaveAttribute('style', /--value: 0\.25/);
     await page.evaluate(() => (window as unknown as Fakes).fakePads.pull(7, 1));
-    await expect(rt).toHaveAttribute('style', /--value: 1\b/);
+    await expect(rt.locator('.rise')).toHaveAttribute('style', /--value: 1\b/);
     await expect(rt).toHaveClass(/pressed/);
     // Only an Elite has paddles.
     await expect(drawing(page).locator('[data-control$="_paddle1"]')).toHaveCount(

@@ -15,14 +15,13 @@
   these.
 -->
 <script lang="ts">
-  import { onMount } from 'svelte';
   import { TRIGGER_PRESS, TRIGGER_RELEASE } from '$lib/input/contract';
   import type { Controller } from '$lib/input/controllers.svelte';
   import { deviceLabel } from '$lib/model/labels';
   import { vibrates, zoneStrengths, type TriggerEffect } from '$lib/model/trigger-effects';
   import { meteredTriggers } from '$lib/model/triggers';
   import { getLocale } from '$lib/paraglide/runtime';
-  import { driveMeters } from './meters';
+  import { meter } from './meters';
   import type { Side } from './pad-writes.svelte';
   import { getScreen } from './screen/screen-state.svelte';
 
@@ -48,13 +47,9 @@
       family: screen.recognise(controller.info).family
     })
   );
-
-  let root: HTMLDivElement;
-
-  onMount(() => driveMeters(root, () => controller, percent));
 </script>
 
-<div class="meters" bind:this={root}>
+<div class="meters">
   {#each meters as { id, index } (id)}
     {@const side = id === 'left_trigger' ? 'left' : 'right'}
     {@const effect = effects[side]}
@@ -68,11 +63,11 @@
       aria-valuenow={0}
       aria-valuetext={percent.format(0)}
       data-meter={id}
-      data-index={index}
       style:--release={TRIGGER_RELEASE}
       style:--press={TRIGGER_PRESS}
+      {@attach meter(() => controller, index, percent)}
     >
-      <span class="value num">0%</span>
+      <span class="value num"><span class="live-figure">0%</span></span>
       <div class="track">
         {#if effect && effect.kind !== 'off'}
           <span class="effect" class:buzz={vibrates(effect)} data-effect={effect.kind}>
@@ -114,7 +109,7 @@
       gap: 3px;
       font-size: 12px;
       user-select: none;
-      contain: layout style;
+      contain: size layout style;
     }
 
     /* Inside the --inset of the drawing's box that it leaves empty beside its triggers, as close
@@ -127,13 +122,20 @@
       left: calc((1 - var(--inset, 0)) * 100% + 0.5rem);
     }
 
+    /* The percentage, in a box as wide as the widest it says, laid out alone. Bold while the
+       trigger counts as pressed, which only that box lays out again. */
     .value {
+      --figure-width: 4.5ch;
       color: var(--text-muted);
       line-height: 1.2;
+      text-align: center;
     }
 
     .meter:global(.on) .value {
       color: var(--accent-text);
+    }
+
+    .meter:global(.on) .live-figure {
       font-weight: 700;
     }
 
@@ -146,13 +148,14 @@
     }
 
     /* Scaled rather than sized, so a trigger's pull, which changes every frame, needs no
-       layout. */
+       layout; the scale is set on it as its transform (meters.ts), which restyles it alone, and
+       more cheaply than a custom property it reads. */
     .fill {
       position: absolute;
       inset: 0;
       background: var(--accent);
       transform-origin: bottom;
-      transform: scaleY(var(--value, 0));
+      transform: scaleY(0);
     }
 
     /* Over an effect, the fill lets its bands show through, so the effect stays in view where the

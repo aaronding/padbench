@@ -992,13 +992,13 @@ test('the controller drawing follows a press, a stick and a trigger', async ({ p
   // The left stick pushed right: the knob moves right, and the gate ring lights.
   await page.evaluate(() => (window as unknown as Fakes).fakePad.tilt(0, 1));
   await expect(drawn('[data-stick="left"]')).toHaveClass(/moved/);
-  await expect(drawn('[data-stick="left"]')).toHaveCSS('--x', '1');
+  await expect(drawn('[data-stick="left"] .knob')).toHaveCSS('--x', '1');
   await page.evaluate(() => (window as unknown as Fakes).fakePad.tilt(0, 0));
   await expect(drawn('[data-stick="left"]')).not.toHaveClass(/moved/);
 
   // LT half pulled: filled halfway, and pressed, being past the press point.
   await page.evaluate(() => (window as unknown as Fakes).fakePad.pull(6, 0.5));
-  await expect(drawn('[data-control="left_trigger"]')).toHaveCSS('--value', '0.5');
+  await expect(drawn('[data-control="left_trigger"] .rise')).toHaveCSS('--value', '0.5');
   await expect(drawn('[data-control="left_trigger"]')).toHaveClass(/pressed/);
 });
 
@@ -1154,7 +1154,7 @@ test('the Sticks card traces a stick round its edge, and the stage meters a trig
   await expect(meter).toHaveClass(/on/);
   await page.evaluate(() => (window as unknown as Fakes).fakeEngine.pullLeft(0));
   await expect(meter.locator('.value')).toHaveText('0%');
-  await expect(meter).toHaveCSS('--high', /^0\.50/);
+  await expect(meter.locator('.high')).toHaveCSS('--high', /^0\.50/);
 });
 
 test("a stick's drift is measured once it is let go, as a number of its own", async ({ page }) => {
@@ -1645,7 +1645,7 @@ test("the readouts' numbers change at most ten times a second, while the drawing
     const watched = [
       count('[data-axis="leftx"] .value', text),
       count('#stage [data-reading="left"] [data-x]', text),
-      count('.live-pad [data-stick="left"]', { attributeFilter: ['style'] })
+      count('.live-pad [data-stick="left"] .knob', { attributeFilter: ['style'] })
     ];
     const start = performance.now();
     for (let k = 0; performance.now() - start < 1000; k++) {
