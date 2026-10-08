@@ -111,9 +111,10 @@
   @layer components {
     /* Cut corners, drawn behind the card (see components.css). */
     .sticks-card {
-      --c: 10px;
+      --c: 12px;
       --cut-fill: var(--surface);
       --cut-line: var(--border-subtle);
+      --cut-notch: var(--accent);
       position: relative;
       display: grid;
       align-content: start;
@@ -135,7 +136,8 @@
       margin: 0;
       font-size: 11px;
       font-weight: 650;
-      letter-spacing: 0.06em;
+      font-family: var(--font-mono);
+      letter-spacing: 0.12em;
       text-transform: uppercase;
       color: var(--text-muted);
     }

@@ -21,8 +21,8 @@ export interface SourceNote {
   lines: string[];
   /** The source reading the pad, which the words name. */
   source: SourceKind;
-  /** Whether it stands out, tinted with the accent, since another source would read more of the
-   * pad. */
+  /** Whether it stands out, in the violet that marks what WebHID adds, since another source
+   * would read more of the pad. */
   offer: boolean;
   icon: IconName;
   /** Where Use WebHID would read the pad, where the card offers it. */

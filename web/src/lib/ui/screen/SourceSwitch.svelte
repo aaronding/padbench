@@ -106,7 +106,13 @@
     .source :global(.icon) {
       inline-size: 14px;
       block-size: 14px;
-      color: var(--accent-text);
+      color: var(--extra-text);
+    }
+
+    /* WebHID chosen is boxed in the violet that marks what it adds, rather than the accent. */
+    .source > button:last-child[aria-pressed='true'] {
+      border-color: var(--extra);
+      background: var(--extra-soft);
     }
 
     /* A press on this pad links its readings: said in words beside the segments, until it does. */

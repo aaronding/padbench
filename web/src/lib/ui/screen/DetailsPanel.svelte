@@ -295,7 +295,8 @@
       margin: 0;
       font-size: 11px;
       font-weight: 650;
-      letter-spacing: 0.06em;
+      font-family: var(--font-mono);
+      letter-spacing: 0.12em;
       text-transform: uppercase;
       color: var(--text-muted);
     }

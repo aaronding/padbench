@@ -2531,7 +2531,8 @@ widths, and with each source; this section is what it settled.
   own, their maker's, and for a pad with neither, its short name: its name without the generic words
   at its end, "Wireless Controller" and the like, unless too little would be left. Where the tabs
   have no room for those, each shows only its number. Whatever a tab shows, its tooltip has the name
-  the pad reports and screen readers hear its full name, "1 Sony DualSense". The tabs go in the
+  the pad reports and screen readers hear its full name, "1 Sony DualSense". The chosen tab is lit
+  from its top edge in the accent, as a lamp shines down it, and bold. The tabs go in the
   order the pads came, a pad read through both sources in the place of the first of its readings,
   so it keeps its tab and number whichever source reads it. A chip mark says
   WebHID reads it, another that it plays from a recording (see Recordings), and its lamp lights
@@ -2574,7 +2575,10 @@ or under it where the two do not fit on one line, as on a phone, and over the dr
 (see The stage): only as wide as what it holds, never across the stage. First, on the website, the
 pad's source, "Gamepad API | WebHID" as segments, on every pad WebHID could read (see WebHID:
 opt-in, pad by pad); they keep their words at every width, since they name the sources the Sources
-dialog explains. Then Layout, a button with its icon, whose tooltip names how the pad is drawn ("Pad
+dialog explains. The bar is one box, and in it only what is chosen or on is boxed: the chosen
+source's segment, in the accent for the Gamepad API and in violet for WebHID, and a toggle while
+its card shows; the other segment and the tools are plain until pointed at, so the bar reads as one
+group rather than a row of buttons. Then Layout, a button with its icon, whose tooltip names how the pad is drawn ("Pad
 · PlayStation"), opens the choices: each layout, and under them, for a layout that does not print
 its own letters, its label sets as a row of segments. A pad drawn as itself, a DualSense, a
 DualShock 4, a Switch Pro Controller or one of the three Xbox pads (see Controller drawings), has no
@@ -3103,8 +3107,11 @@ source reports it:
   pad as it is turned.
 
 Each card has a link to Help's article on what it shows, and none opens anything else, so the
-cards carry no notes. Polling rate and Motion are tinted with the accent, the rate in the accent's
-colour, since they show what most testers cannot.
+cards carry no notes. Every card is cut at 12 pixels, the cut at its top drawn a little heavier in
+the accent, as a notch, and its name is set in small capitals in JetBrains Mono. Polling rate and
+Motion are marked in violet instead, a faint tint, a violet edge and a violet notch, since they
+show what WebHID and the app add, which most testers cannot; the rate itself stays in the
+accent's colour, as live input does.
 
 For a pad with Polling rate or Motion, the cards stand at the stage's foot, under the drawing,
 wherever the stage is tall enough that the drawing keeps at least the size it would have beside
@@ -3259,12 +3266,15 @@ stage).
 
 ### Status bar
 
-- **On the left,** "Private by default", underlined as a link, which opens Privacy, then chips
-  that show only when they have something to say: the input source when it needs attention (the
-  app's engine starting, restarting or failed; the Gamepad API needs no label), and the debugging
-  details, with Open recording, which opens the system's file picker for a recording to play back
-  (see Recordings), and a button that hides them. The chip stays while they are shown, so a
-  recording can be opened before any pad connects.
+The bar is set in JetBrains Mono, on the shade the top bar has too, a step off the ground, as an
+editor's status bar is.
+
+- **On the left,** "Private by default", in the accent and underlined as a link, which opens
+  Privacy, then chips that show only when they have something to say: the input source when it
+  needs attention (the app's engine starting, restarting or failed; the Gamepad API needs no
+  label), and the debugging details, with Open recording, which opens the system's file picker
+  for a recording to play back (see Recordings), and a button that hides them. The chip stays
+  while they are shown, so a recording can be opened before any pad connects.
 - **On the right,** what is about padbench rather than the pads: the mode as three small icons
   (Auto, Light, Dark) and High contrast's toggle, the language as a dropdown of every language
   padbench is translated into, each named in itself, with no icon beside it, and Help, About and
@@ -3710,7 +3720,7 @@ opened for.
   of its own: the pad, named as the stage's heading names it, and the source reading it, in a
   sentence or two, the same in every game. Through the Gamepad API, which the page reads once a
   frame, it says that a quick input can be missed, and that WebHID reads every input. Where WebHID
-  would read the pad, the card stands out, tinted with the accent as the stage's Polling rate and
+  would read the pad, the card stands out, marked in violet as the stage's Polling rate and
   Motion cards are, never as a warning, with Use WebHID, a standing accent button, which does what
   the pad's WebHID segment does (see Pad tools): where this browser has WebHID and it would read
   the pad, it chooses WebHID there, the game follows the pad to that reading, as the stage does,

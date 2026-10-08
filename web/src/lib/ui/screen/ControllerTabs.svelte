@@ -258,9 +258,11 @@
       background: color-mix(in oklab, var(--accent-soft) 60%, transparent);
     }
 
-    /* The chosen tab: underlined in the accent and bold. */
+    /* The chosen tab: lit from its top edge in the accent, as a lamp shines down it, and
+       bold. */
     .tab[aria-pressed='true'] {
-      border-block-end-color: var(--accent);
+      border-block-start-color: var(--accent);
+      background: linear-gradient(var(--accent-soft), transparent);
       color: var(--text);
       font-weight: 700;
     }
@@ -304,7 +306,7 @@
     .mark {
       display: inline-flex;
       flex: none;
-      color: var(--accent-text);
+      color: var(--extra-text);
     }
 
     .mark :global(.icon) {
