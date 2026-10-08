@@ -113,9 +113,12 @@ test('a DualSense is drawn as itself, with no Layout, and Light and Triggers in 
   }
   // Pulled half way, the meter fills half way, and the trigger on the drawing with it.
   await page.evaluate(() => (window as unknown as Fakes).fakePads.pull(6, 0.5));
-  await expect(l2).toHaveCSS('--value', '0.5');
+  await expect(l2.locator('.fill')).toHaveCSS('transform', 'matrix(1, 0, 0, 0.5, 0, 0)');
   await expect(l2.locator('.value')).toHaveText('50%');
-  await expect(drawing(page).locator('[data-control="left_trigger"]')).toHaveCSS('--value', '0.5');
+  await expect(drawing(page).locator('[data-control="left_trigger"] .rise')).toHaveCSS(
+    '--value',
+    '0.5'
+  );
 
   // Through the Gamepad API, which sets neither, Light and Triggers are not pressed, and no panel
   // shows; the stick circles are in the Sticks card.

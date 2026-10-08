@@ -20,8 +20,8 @@
   // first, behind the body, so only what stands above its top edge shows, as on the pad: the
   // triggers, then the shoulders in front of them. Since a trigger stands behind its shoulder too, its fill rises from behind the
   // shoulder, in the shoulder's shape, so all of the trigger that shows fills from the first pull
-  // (see triggerFill), with --value set on the trigger as on every drawing; a button there, as a
-  // fight pad's R3, only takes the pressed class.
+  // (see triggerFill), with --value set on the fill, the `rise`, as every drawing takes it; a
+  // button there, as a fight pad's R3, only takes the pressed class.
   let {
     shoulder,
     trigger,

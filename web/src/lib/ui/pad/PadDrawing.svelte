@@ -17,10 +17,14 @@
   // The controller drawing, in its frame (PadFrame.svelte). It is built once; live input only
   // changes it through the DOM, never by rebuilding it:
   //   - the class `pressed` on an element with data-control="south" (and so on) lights it;
-  //   - --x and --y (-1 to 1) on an element with data-stick="left", "right" or "dpad" move a
-  //     stick or the lever, and the class `moved` on it, while it is off centre, lights a
-  //     stick's gate ring or the lever's ball, so a moved stick never looks like a clicked one;
-  //   - --value (0 to 1) on a trigger's data-control element fills it;
+  //   - --x and --y (-1 to 1) on the knob (`.knob`) inside an element with data-stick="left",
+  //     "right" or "dpad" move a stick or the lever, and the class `moved` on the element with
+  //     data-stick, while it is off centre, lights a stick's gate ring or the lever's ball, so a
+  //     moved stick never looks like a clicked one;
+  //   - --value (0 to 1) on the fill (`.rise`) inside a trigger's data-control element fills it.
+  //     Each custom property goes on the part it moves rather than on the group around it, since
+  //     custom properties are inherited: one set on a group would restyle every part in it, as
+  //     often as a stick or a trigger moves;
   //   - the text of an element with data-readout="numpad", on the arcade stick's ball and beside
   //     the leverless boards' and the fight pad's directions, shows the direction in numpad
   //     notation (model/notation.ts);

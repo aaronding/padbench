@@ -1,8 +1,8 @@
 <script lang="ts">
-  // A thumbstick. The knob moves with --x and --y (-1 to 1) set on the element carrying
-  // data-stick, and the gate ring lights while that element has the class `moved`. The knob is
-  // also the stick's click, left_stick or right_stick, which lights the knob itself, unless
-  // `click` is false, as on a fight pad, whose stick clicks are shoulder buttons.
+  // A thumbstick. The knob moves with --x and --y (-1 to 1) set on it, and the gate ring lights
+  // while the element carrying data-stick has the class `moved`. The knob is also the stick's
+  // click, left_stick or right_stick, which lights the knob itself, unless `click` is false, as on
+  // a fight pad, whose stick clicks are shoulder buttons.
   let {
     control,
     stick,

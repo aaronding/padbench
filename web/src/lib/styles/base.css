@@ -152,3 +152,33 @@
     }
   }
 }
+
+/* What a frame loop sets on a part of the page as often as a pad moves it, each on the part it
+   moves: on the drawing, a stick's knob's --x and --y (-1 to 1) and a trigger's fill's --value
+   (0 to 1), and the mark at the highest a trigger's meter reached, --high (LivePad.svelte,
+   meters.ts). Numbers that are not inherited, so setting one restyles that part alone, not every
+   part inside it, frame after frame; a browser without @property inherits them, to the same
+   effect. Another part may use these names only for a number set on the element that reads it. */
+@property --x {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --y {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --value {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --high {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}

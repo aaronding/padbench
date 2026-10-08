@@ -17,7 +17,6 @@
   chattered, and how long its latest press was held.
 -->
 <script lang="ts">
-  import { onMount } from 'svelte';
   import { resolve } from '$app/paths';
   import type { Pathname } from '$app/types';
   import type { Controller } from '$lib/input/controllers.svelte';
@@ -30,8 +29,9 @@
   import ButtonsFrame from './ButtonsFrame.svelte';
   import ControlLabel from './ControlLabel.svelte';
   import Icon from './Icon.svelte';
-  import { driveMeters, stageMeters } from './meters';
+  import { meter } from './meters';
   import { pressTimeFormat } from './press-times';
+  import { stageMeters } from './stage-meters';
   import { getScreen } from './screen/screen-state.svelte';
   import { intoHelp } from './screen/window';
 
@@ -71,8 +71,6 @@
     row.kind === 'button' ? controller.pressed[row.index] : controller.triggers[row.index];
 
   let list: HTMLUListElement;
-  // The metered triggers' tiles follow the pull every frame, as the meters do.
-  onMount(() => driveMeters(list, () => controller, percent, '[data-pull]'));
 
   /** The tile Tab stops at, the one last chosen or moved to. */
   let current = $state(0);
@@ -144,8 +142,15 @@
     >
       <span class="name" aria-hidden="true"><ControlLabel id={control.id} {text} {labels} /></span>
       {#if pull}
-        <span class="pull num" aria-hidden="true" data-pull={control.id} data-index={index}
-          ><span class="value">{percent.format(0)}</span></span
+        <!-- It follows the pull every frame, as the meters do. -->
+        <span
+          class="pull num"
+          aria-hidden="true"
+          data-pull={control.id}
+          {@attach meter(() => controller, index, percent)}
+          ><i class="fill"></i><span class="value"
+            ><span class="live-figure">{percent.format(0)}</span></span
+          ></span
         >
       {/if}
       <span class="visually-hidden" data-said
@@ -192,6 +197,14 @@
       block-size: 16px;
     }
 
+    /* A tile is a block here, so the button over the whole of it is laid out on its own: what a
+       press changes in it, its label's bold and what screen readers hear, lays out only the
+       button, not the tiles around it. (Before any pad, a tile with no button keeps ButtonsFrame's
+       grid, which centres its label.) */
+    .buttons .tile {
+      display: block;
+    }
+
     /* The button a tile is, over the whole of it, clear, so the tile and a trigger's pull show
        through; its focus ring inside it, since the tile cuts off what lies past its edge. */
     .tile > button {
@@ -207,6 +220,7 @@
       background: none;
       color: inherit;
       font: inherit;
+      contain: strict;
     }
 
     .tile > button:hover {
@@ -218,11 +232,15 @@
     }
 
     /* A held control's tile: filled and ringed, its label bold, so it is told by more than
-       colour. */
+       colour. The tile only changes its colours, and the bold is its label's, inside the button,
+       so a press lays out nothing but the button. */
     .tile[data-pressed='true'] {
       border-color: var(--accent);
       box-shadow: inset 0 0 0 1px var(--accent);
       background: var(--accent-soft);
+    }
+
+    .tile[data-pressed='true'] .name {
       font-weight: 750;
     }
 
@@ -255,15 +273,27 @@
       align-items: end;
       justify-items: center;
       padding-block-end: 1px;
-      background: linear-gradient(
-        to top,
-        color-mix(in oklab, var(--accent) 22%, transparent) calc(var(--value, 0) * 100%),
-        transparent 0
-      );
       font-size: 9.5px;
       font-weight: 600;
       line-height: 1.2;
       color: var(--text-muted);
+    }
+
+    /* The fill, scaled from the foot as the meters' are, by a transform set on it each frame
+       (meters.ts), behind the percentage. */
+    .pull .fill {
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background: color-mix(in oklab, var(--accent) 22%, transparent);
+      transform-origin: bottom;
+      transform: scaleY(0);
+    }
+
+    /* The percentage, in a box as wide as the widest it says, laid out alone. */
+    .pull .value {
+      --figure-width: 4.5ch;
+      text-align: center;
     }
 
     .pull:not(.pulled) .value {

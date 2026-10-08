@@ -4220,12 +4220,32 @@ runs next to games.
   Chrome, and to 20 µs and 5 µs in a page that is cross-origin isolated.
 - **No allocation in the hot loop.** Per-frame code reuses buffers, so the garbage collector does
   not pause the page mid-test.
+- **A moving part restyles only itself.** What a frame loop sets as often as a pad moves, a
+  stick's knob's place or a trigger's pull, goes on the part it moves, never on a group around it.
+  On the drawing it is a custom property registered with `@property` as a number not inherited:
+  since custom properties are inherited by default, one set on a group would restyle every shape
+  in it, every frame. A meter's fill, and a tile's, is scaled by its own transform, set on it,
+  which restyles it more cheaply than a property it reads through `var()`. A part's other
+  elements are found once, as it is drawn, not looked up each frame.
+- **A number or a press lays out only what it changes.** A change to a grid's or a flexbox's item
+  has Chromium lay the page out again from its root, through every grid on the way, so what changes
+  as a pad is used is laid out on its own, in a box it never resizes: each number a frame loop
+  writes, in a box one line high and as wide as the widest it says (`.live-figure`, in
+  `utilities.css`), a touchpad contact's x and y each as wide as the touchpad's widest; a Raw tab
+  cell's contents and a Buttons card tile's button, over the cell or the tile, with what a press
+  makes bold inside them; the trigger meters; and the press times over the drawing. A box that
+  itself changes still has what holds it laid out again, so a press makes what is in the box bold,
+  never the box. One number left out would have the page laid out from its root, and with it every
+  box written in that frame.
 - **Canvases draw only what changed, at the screen's resolution.** A stick circle's gate, its
   sectors and rings, is drawn into a canvas of its own only when the stick reaches further, and
   copied each frame under the rest and the stick now; a motion trace draws each pixel column's
   lowest and highest reading, so a pad reporting a thousand times a second costs no more to draw
   than one reporting sixty, and keeps its columns from frame to frame, fixed in time, so each frame
-  takes in only the readings that came since the last, not the five seconds it shows. A canvas's
+  takes in only the readings that came since the last, not the five seconds it shows; and the 3D
+  pad is drawn again only once a turn moves it by half a pixel or more, or a control it shows
+  lights or goes out, or the sensors' arrows change, so a pad lying still or turning slowly costs
+  next to nothing, and one turned fast is drawn every frame. A canvas's
   size is kept as the page is laid out, by a `ResizeObserver`, and never read in its frame loop,
   which would lay the page out again mid-frame wherever a figure had just changed.
 - **The first paint waits only on the landing.** The scripts and styles the home page names,

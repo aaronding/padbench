@@ -6,8 +6,8 @@
   import Glyph from './Glyph.svelte';
   import { cutRect } from './shapes';
 
-  // An arcade stick: a lever and eight buttons. The lever is the d-pad; it moves with --x and --y
-  // on the element carrying data-stick="dpad", and its ball's border lights while that element
+  // An arcade stick: a lever and eight buttons. The lever is the d-pad; its knob moves with --x
+  // and --y set on it, and its ball's border lights while the element carrying data-stick="dpad"
   // has the class `moved`. Each side of the frame around the gate is a direction and lights on
   // its own, so a diagonal lights two sides, and left and right held together light both. The
   // ball shows the direction in numpad notation: the input code sets the text of its element

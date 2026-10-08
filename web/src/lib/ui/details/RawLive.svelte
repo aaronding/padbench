@@ -3,8 +3,10 @@
   panel): each control by its label, beside where it sits in the pad's report ("B6", "[7].5",
   "A0", "sThumbLX"), which shows nowhere else, and a button's state or an axis's raw value, before
   padbench makes sense of them. A control only numbered is known by where it sits alone. Written
-  outside Svelte's reactivity: a button's state each frame, so no press is missed, and the axes'
-  values at most ten times a second, so they read rather than flicker.
+  outside Svelte's reactivity, only where something changed: a button's state each frame, so no
+  press is missed, and the axes' values at most ten times a second, so they read rather than
+  flicker. Each cell is one line high whatever it says, its contents laid out on their own over
+  it, so a press, which makes them bold, or a value written lays out nothing around it.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
@@ -37,30 +39,53 @@
     return text === axis.raw ? undefined : text;
   }
 
-  let buttons: HTMLElement;
-  let axes: HTMLElement;
-
   const info = $derived(controller.info);
+
+  // What the frame loop writes to, by each control's index, bound by the markup: each button's
+  // cell and value, and each axis's value; and what each shows, as last written.
+  const buttonCells: (HTMLElement | null)[] = [];
+  const buttonValues: (HTMLElement | null)[] = [];
+  const axisValues: (HTMLElement | null)[] = [];
+  const held: boolean[] = [];
+  const written: string[] = [];
+
+  // The markup built anew for another description starts from nothing written.
+  $effect(() => {
+    void info;
+    held.length = 0;
+    written.length = 0;
+  });
+
+  /** Writes an element's one line of text, keeping its text node. */
+  function write(element: HTMLElement, text: string): void {
+    if (element.firstChild) element.firstChild.nodeValue = text;
+    else element.textContent = text;
+  }
 
   onMount(() => {
     const pace = new NumberPace();
     let frame = requestAnimationFrame(function draw(time) {
       frame = requestAnimationFrame(draw);
       const { pressed, axes: values } = controller;
-      buttons.querySelectorAll<HTMLElement>('[data-index]').forEach((cell) => {
-        const held = pressed[Number(cell.dataset.index)] === true;
-        if (cell.classList.contains('held') !== held) cell.classList.toggle('held', held);
-        const text = held ? '1' : '0';
-        const value = cell.querySelector('.value')!;
-        if (value.textContent !== text) value.textContent = text;
-      });
+      for (let i = 0; i < buttonCells.length; i++) {
+        const cell = buttonCells[i];
+        const value = buttonValues[i];
+        const down = pressed[i] === true;
+        if (!cell || !value || held[i] === down) continue;
+        held[i] = down;
+        cell.classList.toggle('held', down);
+        write(value, down ? '1' : '0');
+      }
       if (!pace.due(time)) return;
-      axes.querySelectorAll<HTMLElement>('[data-index]').forEach((cell) => {
-        const raw = values[Number(cell.dataset.index)];
+      for (let i = 0; i < axisValues.length; i++) {
+        const value = axisValues[i];
+        const raw = values[i];
+        if (!value || raw === undefined) continue;
         const text = Number.isInteger(raw) ? String(raw) : raw.toFixed(4);
-        const value = cell.querySelector('.value')!;
-        if (value.textContent !== text) value.textContent = text;
-      });
+        if (text === written[i]) continue;
+        written[i] = text;
+        write(value, text);
+      }
     });
     return () => cancelAnimationFrame(frame);
   });
@@ -68,7 +93,7 @@
 
 <div class="raw-live">
   <h4>{m.debug_raw_buttons()}</h4>
-  <div class="cells" bind:this={buttons} data-raw-buttons>
+  <div class="cells" data-raw-buttons>
     {#each info.buttons as button, index (index)}
       {@const raw = button.raw ?? `B${index}`}
       {@const text = deviceLabel(button, { labels, printed })}
@@ -77,17 +102,20 @@
         data-index={index}
         data-control={button.id}
         title={text === raw ? raw : `${text} · ${raw}`}
+        bind:this={buttonCells[index]}
       >
-        <span class="name"
-          >{#if text !== raw}<ControlLabel id={button.id} {text} {labels} />{/if}</span
-        >
-        <span class="index" data-raw>{raw}</span>
-        <span class="value num">0</span>
+        <span class="inside">
+          <span class="name"
+            >{#if text !== raw}<ControlLabel id={button.id} {text} {labels} />{/if}</span
+          >
+          <span class="index" data-raw>{raw}</span>
+          <span class="value num" bind:this={buttonValues[index]}>0</span>
+        </span>
       </span>
     {/each}
   </div>
   <h4>{m.debug_raw_axes()}</h4>
-  <div class="cells wide" bind:this={axes} data-raw-axes>
+  <div class="cells wide" data-raw-axes>
     {#each info.axes as axis, index (index)}
       {@const name = axisName(axis)}
       <span
@@ -96,11 +124,13 @@
         data-control={axis.id}
         title={name ? `${name} · ${axis.raw}` : axis.raw}
       >
-        <span class="name"
-          >{#if name}<ControlLabel id={axis.id} text={name} {labels} />{/if}</span
-        >
-        <span class="index" data-raw>{axis.raw}</span>
-        <span class="value num">0</span>
+        <span class="inside">
+          <span class="name"
+            >{#if name}<ControlLabel id={axis.id} text={name} {labels} />{/if}</span
+          >
+          <span class="index" data-raw>{axis.raw}</span>
+          <span class="value num" bind:this={axisValues[index]}>0</span>
+        </span>
       </span>
     {/each}
   </div>
@@ -130,15 +160,25 @@
       grid-template-columns: repeat(auto-fill, minmax(13em, 1fr));
     }
 
-    /* The control's name, where it sits in the report, and its value. */
+    /* One line high whatever it says, with its padding and border, and its contents over it. */
     .cell {
+      position: relative;
+      block-size: calc(1lh + 6px);
+      border: 1px solid var(--border-subtle);
+      min-inline-size: 0;
+    }
+
+    /* The control's name, where it sits in the report, and its value, laid out on their own, so
+       a value written or a press lays out nothing around them. */
+    .inside {
+      position: absolute;
+      inset: 0;
       display: flex;
       align-items: baseline;
       gap: 6px;
       padding-block: 2px;
       padding-inline: 4px;
-      border: 1px solid var(--border-subtle);
-      min-inline-size: 0;
+      contain: strict;
     }
 
     .name {
@@ -172,6 +212,11 @@
     .cell:global(.held) {
       border-color: var(--accent);
       background: var(--accent-soft);
+    }
+
+    /* Bold inside the box laid out alone, rather than the box itself, whose own change would lay
+       out what holds it. */
+    .cell:global(.held) .inside > * {
       font-weight: 700;
     }
   }
