@@ -4,13 +4,13 @@
   light, side by side with a line between them where the card is wide, or one over the other: the
   light bar, a picker that sets its colour as it moves, with Off; and on a DualSense its player
   lights, in the three groups it lights together, the middle, the inner pair and the outer pair,
-  each a button lit or not (model/player-lights.ts). Each part's Test steps its light through its
-  colours or counts it up, a second each, the drawing showing the player lights magnified as they
-  count, and reads Stop with the seconds left while it runs; pressed again, it stops, and either way
-  the light goes back to what the player had set. Nothing is set until the player asks, a Bluetooth
-  pad in its reduced mode only after the warning, and the card puts back what it set as it closes,
-  which it also does as another pad is chosen (pad-writes.svelte.ts). Where the source reading the
-  pad cannot set them yet, it says so.
+  each a button lit or not (model/player-lights.ts). Each part's Test, at the end of the row of what
+  sets its light, level with it, steps its light through its colours or counts it up, a second each,
+  the drawing showing the player lights magnified as they count, and reads Stop with the seconds
+  left while it runs; pressed again, it stops, and either way the light goes back to what the player
+  had set. Nothing is set until the player asks, a Bluetooth pad in its reduced mode only after the
+  warning, and the card puts back what it set as it closes, which it also does as another pad is
+  chosen (pad-writes.svelte.ts). Where the source reading the pad cannot set them yet, it says so.
 -->
 <script lang="ts">
   import { resolve } from '$app/paths';
@@ -198,61 +198,61 @@
   {:else}
     <div class="parts" class:two={pad === 'dualsense'}>
       <div class="part" role="group" aria-labelledby="{id}-bar">
-        <div class="top">
-          <h4 id="{id}-bar">{m.light_bar()}</h4>
+        <h4 id="{id}-bar">{m.light_bar()}</h4>
+        <div class="row">
+          <div class="controls">
+            <input
+              type="color"
+              aria-label={m.light_colour()}
+              value={lit(set.light) ? hex(set.light) : '#3060ff'}
+              disabled={testing !== undefined}
+              oninput={(event) => pick(event.currentTarget.value)}
+            />
+            <button
+              type="button"
+              disabled={!lit(set.light) || testing !== undefined}
+              onclick={() => ask('light', () => writes.setLights(info, { light: [0, 0, 0] }))}
+            >
+              {m.light_off()}
+            </button>
+          </div>
           {@render tester('light', m.light_test_bar())}
-        </div>
-        <div class="controls">
-          <input
-            type="color"
-            aria-label={m.light_colour()}
-            value={lit(set.light) ? hex(set.light) : '#3060ff'}
-            disabled={testing !== undefined}
-            oninput={(event) => pick(event.currentTarget.value)}
-          />
-          <button
-            type="button"
-            disabled={!lit(set.light) || testing !== undefined}
-            onclick={() => ask('light', () => writes.setLights(info, { light: [0, 0, 0] }))}
-          >
-            {m.light_off()}
-          </button>
         </div>
       </div>
       {#if pad === 'dualsense'}
         <div class="rule" aria-hidden="true"></div>
         <div class="part" role="group" aria-labelledby="{id}-players">
-          <div class="top">
-            <h4 id="{id}-players">{m.light_players()}</h4>
+          <h4 id="{id}-players">{m.light_players()}</h4>
+          <div class="row">
+            <div class="controls">
+              {#if players === 'none'}
+                <span class="players" aria-hidden="true">
+                  {#each [0, 1, 2, 3, 4] as light (light)}
+                    <i class:on={(((set.players ?? 0) >> light) & 1) === 1}></i>
+                  {/each}
+                </span>
+                <span class="unset">{m.light_unset()}</span>
+              {:else}
+                <!-- A button for each group the pad lights together, its lights drawn among the
+                     five: pressed while the whole group is lit. -->
+                {#each PLAYER_GROUPS as group (group.name)}
+                  <button
+                    type="button"
+                    class="group"
+                    aria-pressed={((set.players ?? 0) & group.mask) === group.mask}
+                    aria-label={GROUP_NAMES[group.name]()}
+                    disabled={testing !== undefined}
+                    onclick={() => toggle(group.mask)}
+                  >
+                    {#each [0, 1, 2, 3, 4] as light (light)}
+                      <i class:on={((group.mask >> light) & 1) === 1}></i>
+                    {/each}
+                  </button>
+                {/each}
+              {/if}
+            </div>
             {#if players !== 'none'}
               {@render tester('players', m.light_test_players())}
-            {/if}
-          </div>
-          <div class="controls">
-            {#if players === 'none'}
-              <span class="players" aria-hidden="true">
-                {#each [0, 1, 2, 3, 4] as light (light)}
-                  <i class:on={(((set.players ?? 0) >> light) & 1) === 1}></i>
-                {/each}
-              </span>
-              <span class="unset">{m.light_unset()}</span>
-            {:else}
-              <!-- A button for each group the pad lights together, its lights drawn among the
-                   five: pressed while the whole group is lit. -->
-              {#each PLAYER_GROUPS as group (group.name)}
-                <button
-                  type="button"
-                  class="group"
-                  aria-pressed={((set.players ?? 0) & group.mask) === group.mask}
-                  aria-label={GROUP_NAMES[group.name]()}
-                  disabled={testing !== undefined}
-                  onclick={() => toggle(group.mask)}
-                >
-                  {#each [0, 1, 2, 3, 4] as light (light)}
-                    <i class:on={((group.mask >> light) & 1) === 1}></i>
-                  {/each}
-                </button>
-              {/each}
             {/if}
           </div>
         </div>
@@ -316,7 +316,8 @@
       block-size: 16px;
     }
 
-    /* One part over the other, a line between them, or side by side where the card is wide. */
+    /* One part over the other, a line between them, or side by side where the card is wide
+       enough for each part's buttons and its Test on one line. */
     .parts {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
@@ -328,7 +329,7 @@
       background: var(--border-subtle);
     }
 
-    @container (width >= 28rem) {
+    @container (width >= 33rem) {
       .parts.two {
         grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr);
         gap: 12px;
@@ -346,12 +347,13 @@
       min-inline-size: 0;
     }
 
-    /* The light's name at the start, its Test at the end. */
-    .top {
+    /* Under the light's name, what sets it at the start and its Test at the end, on one line with
+       the picker or the buttons, which wrap before the Test leaves it. */
+    .row {
       display: flex;
-      align-items: center;
+      align-items: start;
       justify-content: space-between;
-      gap: 8px;
+      gap: 6px;
     }
 
     h4 {
@@ -365,6 +367,7 @@
       flex-wrap: wrap;
       align-items: center;
       gap: 6px;
+      min-inline-size: 0;
     }
 
     button {
@@ -376,6 +379,7 @@
     /* Test, as wide as the longest it says, so nothing moves as it counts; pressed while it runs,
        bordered and filled, not only coloured, as an icon button that is on. */
     .test {
+      flex: none;
       min-inline-size: 5.5rem;
       white-space: nowrap;
     }

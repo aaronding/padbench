@@ -1343,6 +1343,11 @@ async function dualSenseThroughWebHid(page: Page, first = usbReport()): Promise<
   await expect(reading(page, 'WebHID')).toBeVisible();
 }
 
+/** A box's vertical middle, to say two controls stand level. */
+function middle(box: { y: number; height: number }): number {
+  return box.y + box.height / 2;
+}
+
 /** The pad tools' Light or Triggers. */
 function tool(page: Page, name: 'Light' | 'Triggers') {
   return page.locator('#stage .pad-tools').getByRole('button', { name, exact: true });
@@ -1654,6 +1659,21 @@ test('the light test steps the light bar through its colours, its button countin
   await tool(page, 'Light').click();
   const panel = page.locator('[data-light-panel]');
   const test = panel.getByRole('button', { name: 'Test the light bar' });
+  // Each light's Test stands at the end of the row of what sets it, level with the picker, and
+  // with the player lights' buttons.
+  const [picker, off, bar, group, players] = await Promise.all(
+    [
+      panel.getByLabel('Light bar colour'),
+      panel.getByRole('button', { name: 'Off', exact: true }),
+      test,
+      panel.locator('button.group').first(),
+      panel.getByRole('button', { name: 'Test the player lights' })
+    ].map(async (part) => (await part.boundingBox())!)
+  );
+  expect(Math.abs(middle(bar) - middle(picker))).toBeLessThanOrEqual(1);
+  expect(bar.x).toBeGreaterThan(off.x + off.width);
+  expect(Math.abs(middle(players) - middle(group))).toBeLessThanOrEqual(1);
+  expect(players.x).toBeGreaterThan(group.x + group.width);
   await test.click();
   // While it runs, its button reads Stop with the seconds left, and the other light's waits.
   const running = panel.locator('[data-light-test="light"]');
@@ -2731,6 +2751,22 @@ test("Nintendo's stage sets a Switch Pro Controller's player lights and Home rin
   await tools.getByRole('button', { name: 'Light', exact: true }).click();
   const panel = page.locator('[data-light-panel="switch-pro"]');
   await expect(panel.locator('[data-reported]')).toHaveText('The pad says: 1 lit');
+  // Each light's Test stands at the end of its buttons' row, level with them, what the pad
+  // reports under it.
+  const [light, lights, ring, home, reported] = await Promise.all(
+    [
+      panel.getByRole('button', { name: 'Player 4', exact: true }),
+      panel.getByRole('button', { name: 'Test the player lights' }),
+      panel.getByRole('button', { name: 'Bright', exact: true }),
+      panel.getByRole('button', { name: 'Test the Home ring' }),
+      panel.locator('[data-reported]')
+    ].map(async (part) => (await part.boundingBox())!)
+  );
+  expect(Math.abs(middle(lights) - middle(light))).toBeLessThanOrEqual(1);
+  expect(lights.x).toBeGreaterThan(light.x + light.width);
+  expect(Math.abs(middle(home) - middle(ring))).toBeLessThanOrEqual(1);
+  expect(home.x).toBeGreaterThan(ring.x + ring.width);
+  expect(reported.y).toBeGreaterThanOrEqual(lights.y + lights.height);
   // The pad cannot say how its Home ring is lit, so none of its settings is pressed, and the
   // drawing shows the ring as unknown, until padbench has set it.
   await expect(panel.locator('[data-home-reported]')).toHaveText('The pad cannot report it');
