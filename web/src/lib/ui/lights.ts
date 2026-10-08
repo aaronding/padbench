@@ -1,4 +1,4 @@
-// What a pad's player lights show, in words, for the Controller tab and Nintendo's light panel
+// What a pad's player lights show, in words, for the Controller tab and Nintendo's light card
 // (docs/plan.md, Light test): those lit and those flashing, by their numbers from player 1's, as
 // the pad reports them; all out; or that it does not report them.
 

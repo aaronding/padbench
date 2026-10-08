@@ -2,9 +2,9 @@
 // Feedback): the versions, the browser or the app, the source, and the recording a pad plays from,
 // where it does, the controller's reported id, mapping and key, the model it was recognised as and
 // what it presents as, what was measured, the controls not seen yet and how the check of every
-// control went, with the map it made of a pad whose controls are only numbered, how the player answered the light test and the motor test's sweeps, and how a
-// switch to the pad's full report went; and, for the Controller and Raw tabs' Copy details, what
-// the source can measure.
+// control went, with the map it made of a pad whose controls are only numbered, and how a switch
+// to the pad's full report went; and, for the Controller and Raw tabs' Copy details, what the
+// source can measure.
 // Built only when shown, never sent by PadBench itself.
 
 import { version } from '../../../../package.json';
@@ -16,12 +16,10 @@ import { countsChatter } from '$lib/model/stats';
 import type { Family, Recognition } from '$lib/model/models';
 import type { CheckStep } from '$lib/model/pad-check';
 import { m } from '$lib/paraglide/messages.js';
-import { getLocale } from '$lib/paraglide/runtime';
 import { drawnControls } from '../drawn';
 import type { Layout } from '../pad/layouts';
 import type { Skin } from '../pad/skins';
 import type { SwitchResult } from '$lib/input/hid/reader';
-import type { LightAnswers, MotorKey, SweepAnswers } from '../pad-writes.svelte';
 
 export { version };
 
@@ -40,17 +38,12 @@ export function testDetails(
     agent,
     name,
     known,
-    lights,
-    sweeps,
     switched
   }: {
     app: boolean;
     agent: string;
     name: string;
     known?: Pick<Recognition, 'model' | 'presentsAs'>;
-    /** How the player answered the light test, and the motor test's sweeps, where they did. */
-    lights?: LightAnswers;
-    sweeps?: SweepAnswers;
     /** How the pad's latest switch to its full report went, where there was one. */
     switched?: SwitchResult;
   }
@@ -134,36 +127,6 @@ export function testDetails(
         lines.push(m.details_text_map_axes({ controls: found.join(', ') }));
       }
     }
-  }
-  const result = (saw: boolean) => (saw ? m.light_seen() : m.light_unseen());
-  if (lights?.light !== undefined)
-    lines.push(m.details_text_light({ result: result(lights.light) }));
-  if (lights?.players !== undefined) {
-    lines.push(m.details_text_players({ result: result(lights.players) }));
-  }
-  if (lights?.home !== undefined) lines.push(m.details_text_home({ result: result(lights.home) }));
-  // Each grip's motor, then an Xbox pad's trigger motors.
-  const motors: Record<MotorKey, () => string> = {
-    left: m.motors_left,
-    right: m.motors_right,
-    both: m.motors_both,
-    'left-trigger': m.motors_left_trigger,
-    'right-trigger': m.motors_right_trigger,
-    'both-trigger': m.motors_both_trigger
-  };
-  const percent = new Intl.NumberFormat(getLocale(), { style: 'percent' });
-  for (const [motor, name] of Object.entries(motors) as [MotorKey, () => string][]) {
-    const answer = sweeps?.[motor];
-    if (answer === undefined) continue;
-    const felt =
-      'rose' in answer
-        ? answer.rose
-          ? m.motors_rose()
-          : m.motors_not_rose()
-        : answer.feltAt === null
-          ? m.motors_not_felt()
-          : m.motors_felt_at({ strength: percent.format(answer.feltAt) });
-    lines.push(m.details_text_sweep({ side: name(), result: felt }));
   }
   // What switched it, for the hardware check (docs/plan.md, WebHID: opt-in, pad by pad); nothing
   // where it was switched already.

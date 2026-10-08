@@ -8,12 +8,12 @@
   (TestsMenu.svelte), for a pad with a d-pad or a stick; Vibrate, only where it can run, which plays
   the vibration test, each motor on its own and then both, with the motor playing, or a step the pad
   did not take, said in words beside it; and on the PlayStation stage, Light, and on a pad
-  presenting as a DualSense, Triggers, toggles that open the stage's light panel and the trigger
-  test, which takes the stick circles' place under the drawing, or on a phone opens in one panel
-  under the drawing. On the PlayStation, Nintendo and Xbox stages, Vibrate opens the motor test as
-  Triggers does its, in place of the vibration test, the two taking the circles' place in turn,
-  each closing the other. Through the Gamepad API, which sets none of them, the toggles are never
-  pressed: each chooses WebHID on the pad, as its segment does, and opens its panel once it has, or
+  presenting as a DualSense, Triggers, toggles that open the stage's light card and the trigger
+  test's, which stand among the cards in Motion's place and Polling rate's (Cards.svelte). On the
+  PlayStation, Nintendo and Xbox stages, Vibrate opens the motor test's card as Triggers does its,
+  in place of the vibration test, the two showing in turn, each closing the other. Through the
+  Gamepad API, which sets none of them, the toggles are never pressed: each chooses WebHID on the
+  pad, as its segment does, and opens its card once it has, or
   where the browser has no WebHID, opens the dialog that says where it runs; but the motor test
   plays strengths, which the browser's rumble sets, an Xbox pad's trigger motors' among them, so
   Vibrate opens it through the Gamepad API where the browser rumbles the pad, and chooses WebHID
@@ -126,8 +126,8 @@
     return hid && webHidRumbles(chosen.info, controllers, screen);
   });
 
-  /** Opens or closes a panel; the trigger test and the motor test take the stick circles' place
-   * in turn, so opening one closes the other. */
+  /** Opens or closes a panel's card; the trigger test's and the motor test's show in turn, so
+   * opening one closes the other. */
   function show(panel: 'lightOpen' | 'triggersOpen' | 'motorsOpen', open: boolean): void {
     screen[panel] = open;
     if (open && panel === 'triggersOpen') screen.motorsOpen = false;

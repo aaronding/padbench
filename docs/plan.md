@@ -1230,7 +1230,7 @@ same TypeScript objects directly.
 - **`light`** sets a pad's light bar, `light` as red, green and blue from 0 to 255, its player
   lights, `players` with a bit for each from the left, from 0 to 31 on a pad with five and to 15 on
   one with four, with `flashing` the same way for those that flash, on a pad that flashes them, its
-  Home ring, `home`, a brightness from 0 to 15, or several, as the light panel and the light test
+  Home ring, `home`, a brightness from 0 to 15, or several, as the light card and the light test
   ask (see Light test). It writes the same output report as WebHID, with what the engine set before
   kept as it was, through the report and the writer rumble uses, or a Switch Pro Controller's
   subcommands, its player lights followed by a read of them, and it is acked as `rumble` is, once
@@ -1979,7 +1979,7 @@ nobody asked it to write to, sends this. From Linux's hid-nintendo, SDL's Switch
     as SDL writes it, whose notes say the motors need it to keep running, and the rest bytes are
     written twice to stop it, 50 ms apart.
   - **The player lights** (0x30), in report 0x01, lit in the low four bits and flashing in the high
-    four, followed by a read of them (0x31), so what the light panel and the drawing show is what
+    four, followed by a read of them (0x31), so what the light card and the drawing show is what
     the pad reports, not what padbench asked for. A reply that names 0x30, another program setting
     them, as Chrome's handshake does, has them read again too. The read carries the player lights
     padbench last wrote, or 0 before it wrote any: a genuine pad's read takes nothing, but the
@@ -2124,27 +2124,29 @@ it shows which lights a pad has, and offers an opt-in test that sets them while 
   notes say; the read still says it flashes. Where the pad does not answer the read, the tab says it
   does not report them. Its Home ring has no read, and shows as padbench last left it, and as
   unknown before.
-- **The test:** a button per light, never automatic. The RGB light steps through red, green, blue
-  and white, a second each; a DualSense's player lights count up from one to five as a PS5
+- **The test:** a Test beside each light, never automatic. The RGB light steps through red, green,
+  blue and white, a second each; a DualSense's player lights count up from one to five as a PS5
   numbers its players, from the middle out: the middle light, the inner pair, the outer pair with
   the middle, both pairs, then all five; a Switch Pro Controller's count up from one to four as a
   Switch numbers its players, one light more each time, as SDL and Linux light them; and its Home
-  ring lights fully for a second, then dimly for a second, then goes out. Each then goes back to
-  what padbench knows the pad showed before it: what the player had set, or a Switch Pro
+  ring lights fully for a second, then dimly for a second, then goes out. While it runs, its button
+  reads Stop with the seconds left, and pressed again it stops. Either way the light then goes back
+  to what padbench knows the pad showed before it: what the player had set, or a Switch Pro
   Controller's player lights as the pad reported them; where it knows nothing, the light stays as
-  the test's last step left it, since putting it out would leave dark what may have been lit. Then
-  it asks whether the player saw it, Yes or No, and the answer shows in the panel and with the
-  other results in the test details.
-- **A colour of the player's own:** on the PlayStation stage (see The stage), the light panel, which
+  the test's last step left it, since putting it out would leave dark what may have been lit. The
+  player watches the pad as it runs, which is the test: nothing asks afterwards whether they saw it,
+  so nothing of it goes into the test details.
+- **A colour of the player's own:** on the PlayStation stage (see The stage), the light card, which
   Light in the pad tools opens, also sets the RGB light to a colour the player picks, as the picker
-  moves, and a DualSense's player lights in the three groups it lights together, each on or off: the
-  middle light, the inner pair and the outer pair, each a button that draws its group among the five
-  lights. Each is held until the player sets it again or puts it out, and stays as set when the
-  player leaves, closing the panel, choosing another pad, or hiding or closing the page, and when
-  the pad goes, WebHID stops or the engine exits (see Put back afterwards).
-- **A Switch Pro Controller's own, on Nintendo's stage:** the light panel there sets each of its
-  four player lights on or off, a button for each drawn among the four, and its Home ring Off, Dim
-  or Bright (a brightness of 0, 8 or 15 of 15), none of them pressed until padbench has set it, each
+  moves, the picker itself showing the colour set, and a DualSense's player lights in the three
+  groups it lights together, each on or off: the middle light, the inner pair and the outer pair,
+  each a button that draws its group among the five lights. Each is held until the player sets it
+  again or puts it out, and stays as set when the player leaves, closing the card, choosing another
+  pad, or hiding or closing the page, and when the pad goes, WebHID stops or the engine exits (see
+  Put back afterwards).
+- **A Switch Pro Controller's own, on Nintendo's stage:** the light card there sets each of its four
+  player lights on or off, a button for each drawn among the four, and its Home ring Off, Dim or
+  Bright (a brightness of 0, 8 or 15 of 15), none of them pressed until padbench has set it, each
   held as the light bar is, and put back as Put back afterwards says: its player lights as the pad
   reported them before padbench first set them, and its Home ring kept as padbench left it, since
   nothing says how it was.
@@ -2159,7 +2161,7 @@ it shows which lights a pad has, and offers an opt-in test that sets them while 
 - **The drawing shows what padbench set:** a DualSense's or a DualShock 4's light bar is drawn in
   the colour the test or the player last set, with a glow, and a DualSense's player lights in their
   pattern on the bezel under its touchpad: unlit while padbench has set nothing, since the pad never
-  says what they show, and as padbench left them once it has, the panel closed and the page hidden
+  says what they show, and as padbench left them once it has, the card closed and the page hidden
   included, since that is what the pad then shows, for as long as the page knows it. A DualSense's
   player lights are too small there to read at a glance, so while their test counts, a lens over the
   touchpad shows them larger, in their three groups, as the player compares them with the pad's. A
@@ -2168,13 +2170,13 @@ it shows which lights a pad has, and offers an opt-in test that sets them while 
 - **Pads that present as a DualShock 4, a DualSense or a Switch Pro Controller,** such as GameSir's
   Tarantula Pro in its PS4 mode and its G7 Pro 8K in its Switch mode, take the same writes, and
   whether their own lights follow them is up to their firmware. They are offered the test like the
-  pad they present as, and the player's answer says whether the lights followed; a Switch copy's
-  read says what it claims.
+  pad they present as, and the player sees whether the lights follow; a Switch copy's read says
+  what it claims.
 - **Where:** in the app through the engine's `light` command, and on the website only in WebHID;
   each writes the pad's output report, or a Switch Pro Controller's subcommands, the same bytes (see
   Engine messages). Chrome's Gamepad API has no lights, so on a pad it reads, Light chooses WebHID,
-  and the panel opens once WebHID reads the pad (see Pad tools).
-- **Put back afterwards:** as the player leaves, by closing the panel, choosing another pad, or
+  and the card opens once WebHID reads the pad (see Pad tools).
+- **Put back afterwards:** as the player leaves, by closing the card, choosing another pad, or
   hiding or closing the page, and as the pad goes, WebHID stops or the engine exits, padbench puts
   back what the pad reported before padbench set it, and keeps everything else as it left it, as
   joypad.ai does, since putting out a light nothing reported would leave dark what may have been
@@ -2230,24 +2232,23 @@ shows it.
   what their values mean is confirmed from guided captures with each effect set, and only what a
   capture confirms is shown.
 - **Never automatic:** nothing is written until the player picks an effect. Picking Off sets that
-  trigger back to off, and both while R2 follows L2 or while Both is chosen on a phone. Closing the
-  test with Triggers, choosing another pad, the pad going, WebHID stopping and the page being
-  hidden or closed (`pagehide`, as far as a closing page can still write) each set both triggers
-  back to off, and in the app the engine does the same as it exits (see Known limits to design
-  around).
-- **Same on both:** R2's test has "Same as L2", by the pad's labels. While it is on, R2 follows
-  L2: its settings give way to a line saying so, and L2's write both triggers. Turning it on gives
-  R2 L2's effect at once, or sets both off where only R2 had one; turning it off leaves R2 with
-  that effect, to change on its own. Each pad keeps it for the visit. On a phone, Both among the
-  panel's segments does the same for the trigger the panel shows: both take its effect, or go off
-  where only the other had one.
+  trigger back to off, and both while R2 follows L2. Closing the test with Triggers, choosing
+  another pad, the pad going, WebHID stopping and the page being hidden or closed (`pagehide`, as
+  far as a closing page can still write) each set both triggers back to off, and in the app the
+  engine does the same as it exits (see Known limits to design around).
+- **Same on both:** R2's part of the test has "Same as L2", by the pad's labels. While it is on, R2
+  follows L2: its settings give way to a line saying so, and L2's write both triggers. Turning it on
+  gives R2 L2's effect at once, or sets both off where only R2 had one; turning it off leaves R2
+  with that effect, to change on its own. Each pad keeps it for the visit.
 - **Where:** in WebHID and the app, for a DualSense, whose report padbench knows, on the PlayStation
-  stage (see The stage): while Triggers in the pad tools shows the test, a card for each trigger
-  in the row under the drawing, and on a phone one panel for both. The Gamepad API cannot: Chrome's
-  `trigger-rumble` is the Xbox pads' impulse triggers, not these. Through it the stage keeps a
-  DualSense's trigger meters live, and Triggers chooses WebHID, the test opening once WebHID reads
-  the pad (see Pad tools). Where the source reading the pad cannot set them yet, the test is one
-  note across the row in place of the two cards, saying so.
+  stage (see The stage): while Triggers in the pad tools shows the test, one card among the stage's
+  cards, Triggers, with a part for each trigger, L2 and R2 side by side with a line between them
+  where the card is wide, L2 on the left as on the pad whatever the page's direction, or one over
+  the other where it is narrow, as on a phone. The Gamepad API cannot: Chrome's `trigger-rumble` is
+  the Xbox pads' impulse triggers, not these. Through it the stage keeps a DualSense's trigger
+  meters live, and Triggers chooses WebHID, the test opening once WebHID reads the pad (see Pad
+  tools). Where the source reading the pad cannot set them yet, the card says so in place of the two
+  parts.
 - **Bluetooth Sony pads** get the same warning as rumble, since the write switches a DualSense in
   its reduced mode to its full report until it is turned off.
 
@@ -2459,11 +2460,12 @@ widths, and with each source; this section is what it settled.
   ends, and the cards stand in one row under the drawing (see The cards). The top bar, the details
   panel and the status bar keep the window's width.
 - **Still while it reads.** The drawing's size comes from the stage's size and the cards the pad
-  has, never from what the pad sends or which panels open under it: about 55% of the stage's height
-  where the cards stand beside it, the height they leave where they stand under it two to a row or
-  in one, at the stage's foot, and a third where they stand one under another, so the cards, what
-  the tester is for, have the rest (see The stage). A press or a moving stick never resizes or moves
-  it. The cards are as tall as what they show, and a press never changes that: the Buttons card has
+  has, never from what the pad sends: beside the cards, as tall as Sticks over Buttons where Motion
+  stands under it, or else about 55% of the stage's height; the height they leave where they stand
+  under it two to a row or in one, at the stage's foot, kept while a panel's card stands among them
+  unless they then need more room; and a third where they stand one under another, so the cards,
+  what the tester is for, have the rest (see The stage). A press or a moving stick never resizes or
+  moves it. The cards are as tall as what they show, and a press never changes that: the Buttons card has
   a tile for every control from the start, and its tiles, the cards' cells and the stick circles
   keep their size whatever they say. Nor do the numbers flicker: a resting stick that drifts, as a
   DualSense's does, moves a little every frame, and numbers changing sixty times a second cannot be
@@ -2608,16 +2610,16 @@ Then, on the PlayStation stage (see The stage), Light, and Triggers on a pad pre
 DualSense, since a DualShock 4's triggers have no motors; on Nintendo's stage, Light; and on those
 two stages and Xbox's, Vibrate opening the stage's motor test in place of the vibration test, which
 plays each motor as that test would, at any strength, and on a pad that takes it at any frequency
-besides. Each is a toggle, pressed while its panel shows: Light opens and closes the stage's light
-panel, Triggers the trigger test and Vibrate the motor test, the last two taking the row under the
-drawing in turn, each closing the other, or on a phone opening in one panel under the drawing.
-They open the stage's own panels rather than a popover over it: the panels sit beside what they
-act on, so the drawing, the meters, the effect and the stick circles stay in view while the player
-presses the pad, and nothing closes when a click lands elsewhere. They show
+besides. Each is a toggle, pressed while its card shows: Light opens and closes the stage's light
+card, Triggers the trigger test's and Vibrate the motor test's, the last two showing in turn, each
+closing the other; each card stands among the stage's cards, in Motion's place or Polling rate's
+(see The cards). They open cards on the stage rather than a popover over it: the cards sit by what
+they act on, so the drawing, the meters and the effect stay in view while the player presses the
+pad, and nothing closes when a click lands elsewhere. They show
 wherever their stage does, whatever reads the pad, and stay open from one pad on that stage to the
 next, for the visit. The Gamepad API sets neither the lights nor the effects, so on a pad it reads,
 Light and Triggers are never pressed and open nothing there: each
-chooses WebHID on the pad, as its segment does, and its panel opens once WebHID reads it. Where
+chooses WebHID on the pad, as its segment does, and its card opens once WebHID reads it. Where
 WebHID reads the pad already, that is at once; otherwise the picker opens, or a press is asked for
 (see WebHID: opt-in, pad by pad), and a cancelled picker leaves both as they were. The motor test
 plays strengths, which the Gamepad API rumbles too, so on all three stages Vibrate opens it through
@@ -2628,7 +2630,7 @@ and on an Xbox pad WebHID reads through the device Windows makes for it, which p
 nothing to, it chooses the Gamepad API, where the browser rumbles the pad.
 Where the browser has no WebHID, Light and Triggers open the dialog that says where it runs.
 Choosing the Gamepad API on a pad
-hides the panels it cannot set, which show again once WebHID reads it. A pad on any other stage has
+hides the cards it cannot set, which show again once WebHID reads it. A pad on any other stage has
 no Light, and its Controller tab lists none.
 
 On a narrow stage, as on a phone or beside the docked details panel on a small screen, Layout,
@@ -2662,25 +2664,27 @@ screen readers, so the bar stays small beside the pad's name.
   details panel back, and the stage has none.
 - **The drawing** (see Controller drawings), its trigger meters just outside it, stands at the start
   of the cards for a pad with Polling rate or Motion where the stage is too short for them at its
-  foot, Sticks, Buttons and Polling rate at its end, and over them elsewhere (see The cards): about
-  55% of the stage's height beside them, at their top, never more than 30rem, or less where its
-  column is narrower than that would need; over them two to a row or in one, the height they and the
-  heading leave, so the cards stand at the stage's foot and the drawing is as large as the stage
-  allows, and never less than 45% of the stage's height, up to 30rem, where the cards need more and
-  the stage scrolls to them; and a third where they stand one under another, never more than 22rem,
-  since the cards are what the tester is for; never less than a meter's readable height, 12rem, or
-  on Nintendo's and Xbox's stages what keeps the connection and battery readable between the
-  shoulders, 17rem; and never wider than its room. A panel that opens under it moves the cards under
-  it down rather than shrink it, and while it shows, the light panel, the trigger test or the motor
-  test, Polling rate and Motion step aside, so it has their room, and the drawing keeps the size it
-  had. A **stick circle** for each stick of a pad with sticks is in the Sticks card, beside the
-  figures it draws, never one at each side of the drawing or in a row of its own, so the circles
-  stay in view whichever of the stage's panels shows. One circle per stick shows both axes at once:
-  the gate as the stick is rotated along its edge, traced in 32 sectors of 11.25° centred on the
-  axes, as other testers trace it, each coloured by how far it reached from full travel, either way,
-  blue on the circle through green and yellow to red at 40% off, as joypad.ai colours its own; where
-  it reads as at rest as a disc at the centre; and the live dot. Each axis's lowest and highest are
-  in the Raw tab, not on the main screen.
+  foot, Sticks over Buttons at its end, and over them elsewhere (see The cards): beside them, as
+  tall as Sticks over Buttons for a pad with Motion, which stands under the drawing level with
+  Polling rate under them, so the two rows line up, or else about 55% of the stage's height, never
+  more than 30rem, in either case less where its column is narrower than that would need; over them
+  two to a row or in one, the height they and the heading leave, so the cards stand at the stage's
+  foot and the drawing is as large as the stage allows, and never less than 45% of the stage's
+  height, up to 30rem, where the cards need more and the stage scrolls to them; and a third where
+  they stand one under another, never more than 22rem, since the cards are what the tester is for;
+  never less than a meter's readable height, 12rem, or on Nintendo's and Xbox's stages what keeps
+  the connection and battery readable between the shoulders, 17rem; and never wider than its room. A
+  panel's card that opens stands among the cards, in Motion's place and Polling rate's, the two
+  stepping aside (see The cards), and the drawing keeps the size it had, unless the cards then need
+  more room at the stage's foot, where it grows smaller rather than have the stage scroll. A **stick
+  circle** for each stick of a pad with sticks is in the Sticks card, beside the figures it draws,
+  never one at each side of the drawing or in a row of its own, so the circles stay in view
+  whichever of the stage's panels shows. One circle per stick shows both axes at once: the gate as
+  the stick is rotated along its edge, traced in 32 sectors of 11.25° centred on the axes, as other
+  testers trace it, each coloured by how far it reached from full travel, either way, blue on the
+  circle through green and yellow to red at 40% off, as joypad.ai colours its own; where it reads as
+  at rest as a disc at the centre; and the live dot. Each axis's lowest and highest are in the Raw
+  tab, not on the main screen.
 - **A stick's rest and drift** are measured from its releases: the moments it springs back from a
   push and comes to rest, never a thumb holding it still near centre, or the way out of a push.
   Every hundredth of a second, the stick is judged over the quarter of a second before: it is still
@@ -2758,49 +2762,51 @@ screen readers, so the bar stays small beside the pad's name.
   as is the Tarantula Pro until its answer to "Which pad is this?" says what it is, when it gets its
   own drawing and Layout back. It keeps what every stage has, the heading and its tools, connection
   and battery, the notices and the cards, and arranges the rest itself, with Light, Triggers and
-  Vibrate in its tools opening its panels (see Pad tools):
-  - **On a wide stage,** the drawing, with its trigger meters beside it as on every stage, and under
-    it and the cards beside it, over the cards under them, the row the panels open in: the light
-    panel while Light shows it, and the trigger test or the motor test while Triggers or Vibrate
-    shows it. On a DualSense, the effect the trigger test set is drawn over each meter's track in
-    its ten zones, as each zone's strength, striped where it buzzes, under a fill light enough to
-    show it where the finger is, with what the pad says of its effect.
-  - **The trigger test,** which Triggers opens on a DualSense (see Trigger test), in that row: a
-    card under each side, cut as the stage's cards are, headed by its trigger's label, L2 or R2 as
-    the pad's labels name it, with the light panel between the two, or under them where the row
-    has no room for it. Each has the effect, a dropdown, and its settings as sliders that write as
-    they move, in as many columns as the card has room for; R2's has "Same as L2". The meters
-    beside the triggers stay, so the effect stays in view while the player presses, and so do the
-    stick circles, in the Sticks card. A DualShock 4's triggers have no motors, so it has no test.
-  - **The motor test,** which Vibrate opens (see The motor test, under Stages share their parts),
-    takes that row as the trigger test does, the two in turn: a card under each side for that
-    side's motor, with the light panel between the two or under them, as between the trigger
-    test's. A DualShock 4's are spinning motors, the left heavy and the right light, whose pitch
-    rises with their strength, so each takes a strength alone, and its Sweep climbs that. A
-    DualSense's are voice coils, which its output report drives as those two motors, one strength a
-    side, in its older rumble or its newer, so through the report they take a strength alone too;
-    over USB, where padbench reaches the pad's audio, they take a frequency as well (see The
-    DualSense's haptics), and the Sweep climbs that, as on Nintendo's stage. Where a DualSense plays
-    no frequencies, a line under the cards says why: over Bluetooth, that they need its cable, and
-    in the app over USB, how to set its speakers to Quadraphonic.
-  - **The light panel,** which Light opens: the light bar's colour, a swatch and a picker, the
-    player lights where the pad has them, a button for each group a DualSense lights together,
-    and the light test (see Light test).
-  - **Where the window is too short** for what opens under the drawing and the cards, the stage
-    scrolls inside itself, rather than shrink the drawing, and its meters with it, or let its parts
-    overlap.
-  - **On a phone,** Triggers opens one trigger panel under the drawing, with the two triggers,
-    named by the pad's labels as the cards are, and Both as segments, or Vibrate one motor panel in
-    its place, as on Nintendo's stage, and Light the light panel under that, over the cards.
+  Vibrate in its tools opening its panels' cards (see Pad tools):
+  - **On a wide stage,** the drawing, with its trigger meters beside it as on every stage, and the
+    cards, among which its panels' cards stand: the light test's while Light shows it, and the
+    trigger test's or the motor test's while Triggers or Vibrate shows it, in Motion's place and
+    Polling rate's, the two stepping aside (see The cards). On a DualSense, the effect the trigger
+    test set is drawn over each meter's track in its ten zones, as each zone's strength, striped
+    where it buzzes, under a fill light enough to show it where the finger is, with what the pad
+    says of its effect.
+  - **The trigger test,** which Triggers opens on a DualSense (see Trigger test): one card, cut as
+    the stage's cards are, headed Triggers, with a part for each trigger, headed by its label, L2 or
+    R2 as the pad's labels name it, side by side with a line between them where the card is wide, or
+    one over the other. Each has the effect, a dropdown, and its settings as sliders that write as
+    they move, in as many columns as its part has room for; R2's has "Same as L2". It needs room for
+    its two parts, so it takes Motion's place, or where the cards stand two to a row, both columns.
+    The meters beside the triggers stay, so the effect stays in view while the player presses. A
+    DualShock 4's triggers have no motors, so it has no test.
+  - **The motor test,** which Vibrate opens (see The motor test, under Stages share their parts), is
+    a card in the trigger test's place, the two in turn. A DualShock 4's are spinning motors, the
+    left heavy and the right light, whose pitch rises with their strength, so each takes a strength
+    alone, and its Sweep climbs that. A DualSense's are voice coils, which its output report drives
+    as those two motors, one strength a side, in its older rumble or its newer, so through the
+    report they take a strength alone too; over USB, where padbench reaches the pad's audio, they
+    take a frequency as well (see The DualSense's haptics), and the Sweep climbs that, as on
+    Nintendo's stage. Where a DualSense plays no frequencies, a line at the card's foot says why:
+    over Bluetooth, that they need its cable, and in the app over USB, how to set its speakers to
+    Quadraphonic.
+  - **The light card,** which Light opens: a part for the light bar, its colour, a picker that shows
+    the colour set, and Off, and on a DualSense a part for its player lights, a button for each
+    group it lights together, each part with its Test (see Light test), side by side with a line
+    between them where the card is wide, or one over the other.
+  - **Where the window is too short** for the drawing and the cards, panels' cards among them, the
+    stage scrolls inside itself, rather than shrink the drawing below its least, and its meters with
+    it, or let its parts overlap.
+  - **On a phone,** the panels' cards stand first under the drawing, over the other cards: the
+    trigger test's or the motor test's, then the light test's, each across the Overview, the trigger
+    test's two parts one over the other.
   - **What needs a report the Gamepad API does not give,** the polling rate and motion, has no card
     while the Gamepad API reads the pad, and comes under the drawing when WebHID reads it, the
     drawing keeping its size; the pad tools' source segment offers WebHID then (see Pad tools). What
-    needs a write, the light panel and the trigger test, does not show then, since Light and
-    Triggers choose WebHID instead (see Pad tools); the motor test does, where the browser rumbles
-    the pad, and Vibrate chooses WebHID where it does not. Where the source reading the pad cannot
-    set what a panel sets yet, the panel says so, the trigger test and the motor test once, across
-    the row, rather than in each card.
-  - **In All,** such a pad keeps its drawing but has no meters or panels: the stage is for one pad.
+    needs a write, the light card and the trigger test, does not show then, since Light and Triggers
+    choose WebHID instead (see Pad tools); the motor test does, where the browser rumbles the pad,
+    and Vibrate chooses WebHID where it does not. Where the source reading the pad cannot set what a
+    card sets yet, the card says so in place of its controls.
+  - **In All,** such a pad keeps its drawing but has no meters or panels' cards: the stage is for
+    one pad.
 - **Nintendo's stage** is the second, for a pad that presents as a Switch Pro Controller, by its
   ids, `057e:2009`, whoever made it, or failing ids by the model it is recognised as or its name
   presents it as, as Safari's "Pro Controller", since its reports and subcommands are what the stage
@@ -2809,33 +2815,34 @@ screen readers, so the bar stays small beside the pad's name.
   PlayStation stage, the stage follows what the pad presents as and the drawing what it is, so a
   copy answered for keeps the stage and gets its own drawing and Layout back. It keeps what every
   stage has, and arranges the rest as the PlayStation stage does, with no trigger meters, since ZL
-  and ZR only click, and with Light and Vibrate in its tools opening its panels (see Pad tools):
+  and ZR only click, and with Light and Vibrate in its tools opening its panels' cards (see Pad
+  tools):
   - **On a wide stage,** the drawing, as every stage sizes it, never too short to keep the
-    connection and battery readable between its shoulders, and under it the row its panels open
-    in, as on the PlayStation stage: the light panel while Light shows it, between the motor
-    test's cards while Vibrate shows them, or under them where the row has no room for it. On a
-    window too short for both panels and the cards, the stage scrolls.
+    connection and battery readable between its shoulders, and the cards, among which its panels'
+    cards stand, as on the PlayStation stage: the motor test's while Vibrate shows it, and the light
+    test's while Light shows it, in Motion's place and Polling rate's. On a window too short for the
+    drawing and the cards, the stage scrolls.
   - **The motor test,** which Vibrate opens there (see The motor test, under Stages share their
-    parts), in that row: a card under each side for that side's actuator, each with its frequency,
-    from 41 to 1253 Hz along the steps the pad takes, beside its strength, so its Sweep climbs the
-    frequency. Through the Gamepad API, where the browser rumbles the pad, the cards play strengths
+    parts): one card, with a row for each side's actuator, and a frequency, from 41 to 1253 Hz along
+    the steps the pad takes, beside the strength, both shared by the two, so its Sweep climbs the
+    frequency. Through the Gamepad API, where the browser rumbles the pad, the card plays strengths
     alone, by its dual rumble, which Chrome plays on the left actuator at 141 Hz and on the right at
     182 Hz, there at no more than a tenth of its strength, as its Nintendo driver stands the
-    actuators in for a pad's strong and weak motors; each card says so in its frequency's place, and
+    actuators in for a pad's strong and weak motors; the card says so in the frequency's place, and
     that WebHID plays any, and its Sweep climbs the strength.
-  - **The light panel,** which Light opens: the four player lights, each a button that lights or
-    puts out its light, drawn as the row of four; what the pad reports of them, in words; the Home
-    ring, Off, Dim or Bright, none pressed until padbench has set it, beside a line saying the pad
-    cannot report it; and the light test (see Light test).
+  - **The light card,** which Light opens: a part for the four player lights, each a button that
+    lights or puts out its light, drawn as the row of four, with what the pad reports of them, in
+    words; and a part for the Home ring, Off, Dim or Bright, none pressed until padbench has set it,
+    beside a line saying the pad cannot report it; each part with its Test (see Light test).
   - **The pad drawn as itself,** in outlines as the DualSense is (see Controller drawings), and
     motion as on the PlayStation stage, in the Motion card.
-  - **On a phone,** Vibrate opens one motor panel under the drawing, with Left, Right and Both as
-    segments, Both playing the two at once, and Light the light panel under that, over the cards.
-  - **What needs a write,** the light panel, does not show while the Gamepad API reads the pad,
-    since Light chooses WebHID instead, and the motor test shows there only where the browser
-    rumbles the pad, Vibrate choosing WebHID where it cannot (see Pad tools). Where the source
-    reading the pad cannot set what a panel sets, the panel says so, the motor test once, across the
-    row. In All, such a pad keeps its drawing but has no panels.
+  - **On a phone,** the panels' cards stand first under the drawing, over the other cards, as on the
+    PlayStation stage.
+  - **What needs a write,** the light card, does not show while the Gamepad API reads the pad, since
+    Light chooses WebHID instead, and the motor test shows there only where the browser rumbles the
+    pad, Vibrate choosing WebHID where it cannot (see Pad tools). Where the source reading the pad
+    cannot set what a card sets, the card says so. In All, such a pad keeps its drawing but has no
+    panels' cards.
 - **Xbox's stage** is the third, for a pad that presents as one of Microsoft's pads with trigger
   motors: the Xbox One Wireless Controller, the Elite and the Elite Series 2, and the Xbox Wireless
   Controller. It goes by the ids Chrome offers `trigger-rumble` to, every connection's (`045e:02d1`,
@@ -2849,18 +2856,17 @@ screen readers, so the bar stays small beside the pad's name.
   too. Each has four motors: one in each grip, as every Xbox pad has, and one in each trigger, the
   impulse triggers, all of them spinning motors, which take a strength alone. It keeps what every
   stage has, and arranges the rest as Nintendo's stage does, with Vibrate in its tools opening its
-  motor test (see Pad tools), and no light panel, since Windows runs the guide light (see Light
-  test).
+  motor test's card (see Pad tools), and no light card, since Windows runs the guide light (see
+  Light test).
   - **On a wide stage,** the drawing, the pad drawn as itself where it is known, or a pad with Xbox
     labels (see Controller drawings), with its trigger meters beside it as on every stage.
   - **The motor test,** which Vibrate opens there (see The motor test, under Stages share their
-    parts), in the row under the drawing: a card under each side for that side's grip motor and
-    its trigger's, the trigger named by the pad's label, LT or RT, each with its own strength,
-    Play and Sweep.
+    parts): one card, with a row for each grip's motor and each trigger's, the triggers named by the
+    pad's labels, LT and RT, each with Play and Sweep, all four sharing the strength.
   - **Over Bluetooth on Windows** the trigger motors do not run: Windows drives them only over USB
     and the Xbox Wireless Adapter, though Chrome still offers `trigger-rumble` there, since its list
-    holds the Bluetooth ids. So there each trigger's part of its card says why it cannot run instead
-    of running, and the grips' play as on a cable. The page tells the connection by the ids: Chrome
+    holds the Bluetooth ids. So there the motor test's card says why they cannot run in place of
+    their rows, and the grips' play as on a cable. The page tells the connection by the ids: Chrome
     on Windows reads every Xbox pad through Windows.Gaming.Input, and names a wired one "Xbox 360
     Controller (XInput STANDARD GAMEPAD)", with no ids, and a Bluetooth one by its name and ids,
     `045e:0b13` for the Xbox Wireless Controller, `045e:0b05` or `045e:0b22` for the Elite Series 2,
@@ -2875,52 +2881,49 @@ screen readers, so the bar stays small beside the pad's name.
     it through Windows.Gaming.Input, and on a Mac, from Chrome 148, wherever Apple's framework
     reports actuators in both triggers, which Chromium checked with a Series pad over Bluetooth.
     Safari keeps it behind a setting only its tests turn on, and Firefox has no effects at all, so
-    there the triggers' parts say the browser cannot play them. padbench writes nothing to the
+    there the card says the browser cannot play them, in place of their rows. padbench writes nothing to the
     device Windows makes for a wired pad, so where WebHID reads the pad through it, Vibrate chooses
     the pad's Gamepad API reading, where the browser rumbles it, and opens the test there (see Pad
     tools). In the app, the triggers play through the engine's `rumble`, which sets their motors
     beside the grips' (see Engine messages).
-  - **On a phone,** Vibrate opens one motor panel under the drawing, as on Nintendo's stage, its
-    segments choosing the side and its card both of that side's motors.
+  - **On a phone,** the motor test's card stands first under the drawing, over the other cards, as
+    on Nintendo's stage.
   - What the Elite's trigger locks, which shorten its triggers' travel, do to their readings is for
     a test with one to find. In All, such a pad keeps its drawing but has no motor test.
 - **Stages share their parts.** Each part of a family's stage is a panel there because the pad has
-  what it tests: the light panel for lights padbench can set, and a test of what the triggers or the
-  motors can do, in the row under the drawing. So Nintendo's stage reuses the PlayStation stage's
-  arrangement, and Xbox's reuses Nintendo's, each adding a panel only for what is theirs alone, and
-  the three share one motor test:
+  what it tests: the light card for lights padbench can set, and a test of what the triggers or the
+  motors can do, each a card among the stage's cards. So Nintendo's stage reuses the PlayStation
+  stage's arrangement, and Xbox's reuses Nintendo's, each adding a panel only for what is theirs
+  alone, and the three share one motor test:
   - **The motor test,** which Vibrate opens on the PlayStation, Nintendo and Xbox stages in place of
-    the vibration test, since it plays each motor on its own as that test does, at any strength,
-    and on a pad that takes it at any frequency too (see Vibration test). It takes the row under
-    the drawing: a card under each side, cut as the stage's cards are, headed Left or Right, with
-    that side's motors, its grip's and on an Xbox pad its trigger's. Each motor has its strength,
-    from nothing to full in twentieths, and where its source plays it at a frequency, its
-    frequency, along the steps it takes, as sliders that play as they move while its Play is
-    pressed, which plays it for four seconds, as long as a sweep, counted again from each move of a
-    slider, unless Play is pressed again sooner; and Sweep, which plays it alone and climbs. A motor
-    with a frequency climbs that, from its lowest to its highest in four seconds
-    at the strength set, the frequency shown as it climbs, and then the test asks whether the
-    player felt it rise, Yes or No. One without climbs its strength, from nothing to full in four
-    seconds, the strength shown as it climbs, while the player presses Felt it, or any of the pad's
-    buttons, the moment they first feel it, since a worn spinning motor starts late: the motor stops
-    there, and the strength it had is kept; at full with nothing pressed, the motor was not felt.
-    One motor plays at a time, the others resting, so each is felt alone, and the drawing shows the
-    one playing (see Controller drawings). The answers are kept for the test details. Nothing plays
-    until the player asks, and closing the test, choosing another pad, or hiding or closing the page
-    stops it. While it plays, the page asks for the motor again every half second, for a second
-    each time, so a motor outlives no page that went away: WebHID stops it when that time is up,
-    and the engine at its deadline, at most five seconds on, and as it exits. It plays through the
-    source reading the pad, as the vibration test does (see Pad tools): the Gamepad API's dual
+    the vibration test, since it plays each motor on its own as that test does, at any strength, and
+    on a pad that takes it at any frequency too (see Vibration test). It is one card, Vibrate, cut
+    as the stage's cards are, among them: its strength, from nothing to full in twentieths, and
+    where its source plays the grips' motors at a frequency, their frequency, along the steps they
+    take, as sliders every motor shares; and a row for each motor, each grip's and on an Xbox pad
+    each trigger's, two side by side where the card is wide. Each row has Play, which plays its
+    motor for four seconds, counted again from each move of a slider, the sliders playing as they
+    move while it plays, and reads Stop with the seconds left until it is pressed again or the time
+    is up; and Sweep, which plays it alone and climbs in four seconds: a motor with a frequency
+    climbs that, from its lowest to its highest at the strength set, the frequency slider following
+    it, and one without climbs its strength, from nothing to full, its button showing the frequency
+    or the strength reached, until it ends or is pressed again. A worn spinning motor starts late,
+    so the strength at which a sweep is first felt shows its wear, and the button says it as it
+    climbs; nothing asks the player what they felt. One motor plays at a time, the others resting,
+    so each is felt alone, and the drawing shows the one playing (see Controller drawings). Nothing
+    plays until the player asks, and closing the test, choosing another pad, or hiding or closing
+    the page stops it. While it plays, the page asks for the motor again every half second, for a
+    second each time, so a motor outlives no page that went away: WebHID stops it when that time is
+    up, and the engine at its deadline, at most five seconds on, and as it exits. It plays through
+    the source reading the pad, as the vibration test does (see Pad tools): the Gamepad API's dual
     rumble for the grips and a Switch Pro Controller's actuators, at frequencies the browser sets
     for those (see Nintendo's stage), and `trigger-rumble` for an Xbox pad's triggers, where the
     browser offers them; and WebHID's and the engine's writes, a Switch Pro Controller's tones
-    through its HD
-    rumble (see Nintendo's handshake) and a DualSense's through its audio (see The DualSense's
-    haptics), on a Bluetooth Sony pad in its reduced mode only after the warning (see Dialogs),
-    since the first write switches it. A motor its source cannot play says why in its card; where
-    the source can play none of the pad's, the test is one note across the row. On a phone, one
-    panel under the drawing, with Left, Right and Both as segments, Both playing the two sides at
-    once.
+    through its HD rumble (see Nintendo's handshake) and a DualSense's through its audio (see The
+    DualSense's haptics), on a Bluetooth Sony pad in its reduced mode only after the warning (see
+    Dialogs), since the first write switches it. Motors its source cannot play are said in a line in
+    place of their rows; where the source can play none of the pad's, the card says so in place of
+    the sliders. A phone shows the same card, first under the drawing.
   - **No stage of their own:** the DualSense Edge, which takes the PlayStation stage as it joins
     (milestone 9); arcade sticks and leverless boards, which have nothing to set, and whose own
     checks, the SOCD check and the fighting-game test, padbench has already; third-party pads, which
@@ -3103,33 +3106,49 @@ them, as on a large monitor or a tall window: in one row where they fit side by 
 stage's middle and of one height, Sticks, its circles over its figures, Buttons and Polling rate,
 each 19rem wide, or as little as 18rem where the row needs it, and Motion, 32rem wide, so its
 traces stand beside its pad, whichever of the four the pad has; or else two to a row (below). The
-drawing stands in the stage's middle over them, as large as the height they leave. Where the
-stage is too short for that, as on a laptop with the details panel docked, but wide enough for
-the drawing, and Motion under it, to keep 30rem beside a column of 26rem, the cards stand beside
-the drawing and under it, together in the stage's middle rather than at its ends: in that column
-at the drawing's end, from its top, Sticks, its circles over its figures, Buttons and Polling
-rate, one under another; and Motion right under the drawing, so at 1440 by 900 the stage needs no
-scrolling. The drawing's column is as wide as the drawing with its meters, or as Motion needs to
-keep its traces beside its pad, and Motion as wide as that column; the drawing keeps its size
-however tall the cards grow beside it, and a panel that opens under it (see The stage) opens in
-Motion's place, as wide as its column, the trigger test's or the motor test's cards side by side
-and the light panel under them, while Motion and Polling rate step aside. Sticks is over Buttons
-there, and comes before it for Tab and screen readers. A pad with nothing in the Sticks card's place
-has Buttons there alone. Elsewhere, for a pad with only Sticks and Buttons, which leave nothing to
-stand under the drawing, or where the stage is narrower, as on a small laptop with the details panel
-docked or a tablet held upright, the cards stand under the drawing, which is larger there: two to a
-row where two fit side by side, in a block of their own at the stage's foot, in its middle, each
-card 19rem wide rather than stretched to the stage's ends, Sticks, its circles over its figures as
-on a phone, beside Buttons, five tiles to a row, and Polling rate beside Motion, a card alone in its
-row, Buttons with nothing in the Sticks card's place or Polling rate without Motion, across both;
-the drawing takes the height they leave. Narrower still, they stand one under another, Buttons
-first, each as wide as the Sticks card, in the stage's middle rather than stretched across it, the
-Polling rate's histogram beside its figures and the Motion card's traces beside its pad, where they
-fit. Cards that share a row are one height. On a phone, where only the Gamepad API reads pads,
-Buttons and Sticks stand one under another in the Overview, which scrolls, each across it. Each card
-is as tall as what it shows, with no room kept for a card or a figure that might come, and the stage
-scrolls when they need more room than the window leaves (see Layout). Choosing a pad's source, which
-brings Polling rate and Motion or takes them away, moves the cards as they then stand.
+drawing stands in the stage's middle over them, as large as the height they leave. Where the stage
+is too short for that, as on a laptop with the details panel docked, but wide enough for the
+drawing, and Motion under it, to keep 30rem beside a column of 26rem, the cards stand beside the
+drawing and under it, together in the stage's middle rather than at its ends: in that column at
+the drawing's end, from its top, Sticks, its circles over its figures, over Buttons, and Polling
+rate under them; and Motion right under the drawing, level with Polling rate and as tall, so the
+two rows line up, the drawing as tall as Sticks over Buttons, and smaller where it would be taller,
+so at 1440 by 900 the stage needs no scrolling. For a pad without Motion, Polling rate stands under
+Buttons, and the drawing keeps about 55% of the stage's height, however tall the cards grow beside
+it. The drawing's column is as wide as the drawing with its meters, or as Motion needs to keep its
+traces beside its pad, and Motion as wide as that column. Sticks is over Buttons there, and comes
+before it for Tab and screen readers. A pad with nothing in the Sticks card's place has Buttons
+there alone. Elsewhere, for a pad with only Sticks and Buttons, which leave nothing to stand under
+the drawing, or where the stage is narrower, as on a small laptop with the details panel docked or
+a tablet held upright, the cards stand under the drawing, which is larger there: two to a row where
+two fit side by side, in a block of their own at the stage's foot, in its middle, each card 19rem
+wide rather than stretched to the stage's ends, Sticks, its circles over its figures as on a phone,
+beside Buttons, five tiles to a row, and Polling rate beside Motion, a card alone in its row,
+Buttons with nothing in the Sticks card's place or Polling rate without Motion, across both; the
+drawing takes the height they leave. Narrower still, they stand one under another, Buttons first,
+each as wide as the Sticks card, in the stage's middle rather than stretched across it, the Polling
+rate's histogram beside its figures and the Motion card's traces beside its pad, where they fit.
+Cards that share a row are one height. On a phone, where only the Gamepad API reads pads, Buttons
+and Sticks stand one under another in the Overview, which scrolls, each across it. Each card is as
+tall as what it shows, with no room kept for a card or a figure that might come, and the stage
+scrolls when they need more room than the window leaves (see Layout). Choosing a pad's source,
+which brings Polling rate and Motion or takes them away, moves the cards as they then stand.
+
+The panels the PlayStation, Nintendo and Xbox stages open (see The stage), the light test, the
+trigger test and the motor test, are cards too, cut and headed as the others are, each with a link
+to Help, about as large as the card whose place it takes, so the cards keep their arrangement:
+while one shows, Polling rate and Motion step aside, nothing in them being needed to test lights,
+triggers or motors, and the first panel's card stands in Motion's place, a second in Polling
+rate's. In one row, the first is as wide as Motion and the second as Polling rate, or for a pad
+without Motion, the first as Polling rate unless it needs more. Two to a row, they stand under
+Sticks and Buttons, one across both columns or two side by side; where the first needs both
+columns, as the trigger test's two parts side by side do, and a second comes, the two stand one
+under the other and Sticks and Buttons step aside too, so the block keeps two rows. Beside the
+drawing, the first stands under it in Motion's place and the second under Buttons, the two of one
+height; for a pad without Motion, they stand under Buttons. One under another, and on a phone,
+they come first, under the drawing, the cards the player opened them for. Where the cards at the
+stage's foot then need more room than before, the drawing grows smaller rather than have the stage
+scroll, down to its least.
 
 Before any pad, each card waits with a dash, the Sticks card with its circles empty, Buttons with a
 standard pad's controls as dashed tiles; on the website's landing the four stand side by side
@@ -3271,7 +3290,7 @@ stage).
   fighting-game test, the first-person shooter test and the racing test,
   larger than the rest, their views able to fill the screen (see The fighting-game test, The
   first-person shooter test and The racing test); the light test, for a pad off the PlayStation
-  stage, whose light panel holds it instead (see The stage); the warning before padbench switches a
+  stage, whose light card holds it instead (see The stage); the warning before padbench switches a
   Bluetooth Sony pad to its full report, by the Controller tab's switch or by a write, which names
   the pad, says what changes, until when, and that a running game sees it too, or, for a DualShock 4
   the browser rumbles, that it changes only if the pad is on Bluetooth, which the page cannot tell,
@@ -4257,7 +4276,7 @@ runs next to games.
   of each pad drawn as itself, which the stage lays it out by, but not its drawing's table.
   The tester's later parts, what only a pad shows (its live drawing, with every other controller
   drawing, the pads drawn as themselves and the boards, and their tables; the stick circles, the
-  trigger meters, the trigger test, the light panels, PlayStation's and Nintendo's, the motor test,
+  trigger meters, the trigger test, the light cards, PlayStation's and Nintendo's, the motor test,
   the pad's name and tools, the 3D pad and the details tabs) and every other dialog but the games,
   are a chunk of their own with their styles, named by `ui/later-parts.ts`, which
   `ui/later.svelte.ts` loads:
@@ -5122,7 +5141,7 @@ DualSense. See WebHID: opt-in, pad by pad.
       front photograph, its player lights as it reports them and its Home ring, blue, as padbench
       last left it, or unknown before, with no Layout in its pad tools, and the colours it stores in
       its Controller tab; triggers that only click shown as buttons, with no meter, and their
-      presses timed; and Nintendo's stage (see The stage), with its light panel and motor test at
+      presses timed; and Nintendo's stage (see The stage), with its light card and motor test at
       each of the stage's widths, opened by Light and Vibrate in the pad tools, for a genuine pad,
       `057e:2009`'s ids and a copy answered for, drawn as itself with Layout after; reviewed in
       light and dark, in High contrast, pressed and at rest.
@@ -5135,8 +5154,8 @@ DualSense. See WebHID: opt-in, pad by pad.
       calibration; the Raw tab's comparison keeping the Gamepad API's reading beside WebHID's
       through the handshake, whether Chrome's own handshake ends or starts again every three
       seconds, and the motion kept on. On each, the motor test, which Vibrate opens there, felt in
-      the left grip, then the right, then both, at the frequency and strength set, and its Sweep
-      felt to rise; the player lights set from the light panel and the light test, the pad showing
+      the left grip, then the right, at the frequency and strength set, and its Sweep felt to
+      rise; the player lights set from the light card and the light test, the pad showing
       them and its read agreeing, flashing after Chrome's handshake included; the Home ring dim,
       bright and out, blue on the drawing as on the pad; what 0x601B and the colours read, as the
       Controller tab shows them, and whether 2 there brings the grips'; the drawing laid over a
@@ -5156,7 +5175,7 @@ DualSense. See WebHID: opt-in, pad by pad.
       triggers on Z, no guide button), a guided capture of it in `shared/fixtures/hid/`, the two
       readings linked by a press with a second XInput pad connected, and whether its reports come
       at the pad's own rate.
-- [ ] The light test (see Light test) and the light panel's own colour, written through WebHID, and
+- [ ] The light test (see Light test) and the light card's own colour, written through WebHID, and
       through the engine's `light` command at protocol 0.8, both checked against the same
       `shared/fixtures/hid/` bytes; on every way out, a Switch Pro Controller's player lights put
       back as the pad reported them, and every other light kept as set, the drawing with it; the
@@ -5166,14 +5185,14 @@ DualSense. See WebHID: opt-in, pad by pad.
 - [ ] **With the DualSense, a DualShock 4 and a Switch Pro Controller,** over USB and Bluetooth, in
       Chrome and the app: a DualSense's player lights set alone, its light bar left as it was, on a
       pad padbench set before the page was reloaded and on one just connected, whose lights nothing
-      has set; the lights set from the light panel still lit after closing the panel, choosing
+      has set; the lights set from the light card still lit after closing the card, choosing
       another pad, hiding and closing the tab, letting the pad go and quitting the app, and the
       drawing showing them until the page closes; a Switch Pro Controller's player lights back as
       they were before, and its Home ring kept; and the trigger effects off after each.
 - [ ] The DualSense and the DualShock 4 drawn as themselves (see Controller drawings), the DualShock
       4 in outlines traced from a front photograph and laid over it, reviewed in light and dark, in
       High contrast and forced colours, pressed and at rest, and at phone width, with no Layout in
-      their pad tools; and the PlayStation stage (see The stage), with its light panel and trigger
+      their pad tools; and the PlayStation stage (see The stage), with its light card and trigger
       test at each of the stage's widths, opened by Light and Triggers in the pad tools, for a
       DualSense, a DualShock 4's ids and the Tarantula Pro in its PS4 mode, drawn as a DualShock 4
       until it is answered for and as itself, with Layout, after.
@@ -5287,10 +5306,10 @@ keeps up with every step, tested locally and not released.
       WebHID and on a Mac through the Gamepad API, where each side should buzz alone, and in the
       app; and the G7 Pro 8K in its XInput mode, in Chrome on Windows and in the app.
 - [x] **The motor test on the PlayStation stage** (see The stage), shared with Nintendo's: Vibrate
-      opening it there in place of the vibration test; a card for each grip's motor with its
-      strength and Play, which plays it for four seconds, one motor at a time; and Sweep, from
-      nothing to full in four seconds,
-      keeping the strength at which the player first felt it, by Felt it or a press on the pad.
+      opening it there in place of the vibration test; one card, a row for each grip's motor
+      with Play, which plays it at the strength the card's slider sets for four seconds, counting
+      them down, one motor at a time; and Sweep, from nothing to full in four seconds, showing the
+      strength reached.
       Through WebHID's and the engine's output reports, a DualSense's older and newer rumble among
       them, each motor alone at the test's strengths checked byte for byte in
       `shared/fixtures/hid/`, with WebHID turning a strength into the report's byte as the engine

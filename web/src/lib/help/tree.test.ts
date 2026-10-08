@@ -5,11 +5,14 @@ import { m } from '$lib/paraglide/messages.js';
 import { FIRST, QUESTIONS } from './faq';
 import {
   BUTTONS_HELP,
+  LIGHT_HELP,
   MOTION_HELP,
+  MOTORS_HELP,
   NOT_DETECTED,
   RATE_HELP,
   SOCD_HELP,
   STICKS_HELP,
+  TRIGGERS_HELP,
   WHERE_TOOLS_WORK
 } from './entries';
 import {
@@ -113,7 +116,10 @@ describe("Help's tree", () => {
       STICKS_HELP,
       RATE_HELP,
       MOTION_HELP,
-      SOCD_HELP
+      SOCD_HELP,
+      LIGHT_HELP,
+      TRIGGERS_HELP,
+      MOTORS_HELP
     ]) {
       const [, help, topic] = address.split('/');
       const [article, anchor] = topic.split('#') as [ArticleId, string | undefined];

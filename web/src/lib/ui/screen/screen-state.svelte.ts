@@ -167,14 +167,14 @@ export class Screen {
   chosen: DeviceId | undefined = $state();
   /** Every controller drawn at once, with the details panel hidden. */
   all = $state(false);
-  /** Whether the PlayStation stage has its light panel open, and the trigger test in the stick
-   * circles' place (on a phone, in one panel under the trigger columns), as Light and Triggers in
-   * the pad tools set them: for the visit, from one pad on that stage to the next. They show only
-   * where the Gamepad API does not read the pad (see playstation.ts, panelsShow). */
+  /** Whether the PlayStation stage shows its light card and its trigger test's, among the cards,
+   * as Light and Triggers in the pad tools set them: for the visit, from one pad on that stage to
+   * the next. They show only where the Gamepad API does not read the pad (see playstation.ts,
+   * panelsShow). */
   lightOpen = $state(false);
   triggersOpen = $state(false);
-  /** Whether Nintendo's stage shows its motor test, as Vibrate in the pad tools sets it there, as
-   * Triggers sets the trigger test's (see nintendo.ts). */
+  /** Whether the PlayStation, Nintendo and Xbox stages show the motor test's card, as Vibrate in
+   * the pad tools sets it there, as Triggers sets the trigger test's (see nintendo.ts). */
   motorsOpen = $state(false);
   /** The controller the latest rumble did not take on, from Vibrate or the Bluetooth Sony
    * warning, whose pad tools say so. */

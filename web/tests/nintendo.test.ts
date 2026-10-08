@@ -86,11 +86,11 @@ test('a Switch Pro Controller is drawn as itself, with no Layout, and Light and 
   await page.evaluate(() => (window as unknown as Fakes).fakePads.pull(6, 1));
   await expect(drawing(page).locator('[data-control="left_trigger"]')).toHaveClass(/pressed/);
   // Through the Gamepad API, which sets no lights, and here cannot rumble the pad, Light and
-  // Vibrate are not pressed, and no panel shows; the stick circles are in the Sticks card.
+  // Vibrate are not pressed, and no panel's card shows; the stick circles are in the Sticks card.
   for (const name of ['Light', 'Vibrate']) {
     await expect(tool(page, name)).toHaveAttribute('aria-pressed', 'false');
   }
-  await expect(page.locator('[data-light-panel], [data-motor-card]')).toHaveCount(0);
+  await expect(page.locator('[data-light-panel], [data-motor-test]')).toHaveCount(0);
   await expect(page.locator('#stage [data-stick-circle]')).toHaveCount(2);
   // The Controller tab lists the lights WebHID can set, where the browser has it; the stage times
   // ZL's press as a button's, and the Raw tab reads it as no axis.
@@ -148,15 +148,16 @@ test("where the browser rumbles it, Nintendo's motor test plays each actuator's 
   });
   await connect(page, PRO);
   const played = () => page.evaluate(() => (window as unknown as { played: unknown[] }).played);
-  // Vibrate opens the motor test through the Gamepad API, with no switch to WebHID: a card for
-  // each actuator, its strength alone, each saying what Chrome plays of it.
+  // Vibrate opens the motor test through the Gamepad API, with no switch to WebHID: a row for
+  // each actuator, by strength alone, the card saying what Chrome plays of each.
   await tool(page, 'Vibrate').click();
   await expect(tool(page, 'Vibrate')).toHaveAttribute('aria-pressed', 'true');
-  const left = page.locator('[data-motor-card="left"]');
-  const right = page.locator('[data-motor-card="right"]');
-  await expect(page.locator('[data-motor-card] [data-frequency]')).toHaveCount(0);
-  await expect(left.locator('[data-browser-motor]')).toContainText('141 Hz');
-  await expect(right.locator('[data-browser-motor]')).toContainText('182 Hz');
+  const card = page.locator('[data-motor-test]');
+  const left = card.locator('[data-motor-row="left"]');
+  const right = card.locator('[data-motor-row="right"]');
+  await expect(card.locator('[data-frequency]')).toHaveCount(0);
+  await expect(card.locator('[data-browser-motor]')).toContainText('141 Hz');
+  await expect(card.locator('[data-browser-motor]')).toContainText('182 Hz');
   // The left plays as the strong motor, the right as the weak one, each alone.
   const rumble = { duration: 1000, startDelay: 0 };
   await left.locator('[data-play]').click();

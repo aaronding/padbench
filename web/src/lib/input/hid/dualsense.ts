@@ -199,7 +199,7 @@ const bluetooth: ReportFormat = {
 // - The light bar's red, green and blue at 44 to 46 (valid_flag1 0x04, at 1), and the five player
 //   lights at 43 (flag1 0x10), a bit each from the left, with 0x20 to light them at once rather
 //   than fade them in. A DualSense from its fourth hardware generation lights the bits in mirrored
-//   pairs, the first with the fifth and the second with the fourth, so the light panel sets them
+//   pairs, the first with the fifth and the second with the fourth, so the light card sets them
 //   in the groups every pad shows as written (model/player-lights.ts). Over Bluetooth the pad
 //   plays a show on its light bar as it connects and keeps a colour of its own after, so before
 //   the first colour, a report of its own hands the light bar over by fading it out (flag2 0x02

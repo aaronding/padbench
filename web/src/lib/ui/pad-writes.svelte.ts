@@ -2,9 +2,8 @@
 // (docs/plan.md, Light test, Trigger test and The stage): its light bar and player lights, a Switch
 // Pro Controller's Home ring, its adaptive triggers' effects, and the motor test's motors, by their
 // strength or a Switch Pro Controller's as tones, an Xbox pad's trigger motors among them, with
-// what each pad was last set to, which the drawing and the panels show, and how the player
-// answered the light test and the motor test's sweeps, which the test details carry. Through
-// WebHID in a browser and the engine in the app, each of which writes the pad's output report or
+// what each pad was last set to, which the drawing and the panels show. Through WebHID in a
+// browser and the engine in the app, each of which writes the pad's output report or
 // its subcommands; the Gamepad API sets none of them but a motor's strength, through the browser's
 // rumble, and an Xbox pad's trigger motors through its `trigger-rumble`; and a DualSense's tones
 // over USB, in the app through the engine's audio and in Chrome through Web Audio once its output
@@ -45,14 +44,6 @@ export type Settable =
  * on an Xbox pad its trigger's. */
 export type MotorPart = 'grip' | 'trigger';
 
-/** A motor of the motor test by its side and part, as its sweep's answer is kept: a grip's by its
- * side alone, a trigger's after it. */
-export type MotorKey = ToneSide | `${ToneSide}-trigger`;
-
-export function motorKey(side: ToneSide, part: MotorPart): MotorKey {
-  return part === 'trigger' ? `${side}-trigger` : side;
-}
-
 /** What padbench last set on a pad: each where it set it. */
 export interface PadSet {
   light?: Rgb;
@@ -62,21 +53,6 @@ export interface PadSet {
   left?: TriggerEffect;
   right?: TriggerEffect;
 }
-
-/** How the player answered each light's test: whether they saw it. */
-export interface LightAnswers {
-  light?: boolean;
-  players?: boolean;
-  home?: boolean;
-}
-
-/** How the player answered a sweep of the motor test: for one that climbed the frequency, whether
- * they felt it rise; for one that climbed the strength, the strength at which they first felt it,
- * from 0 to 1, or null where they felt nothing by full strength. */
-export type SweepAnswer = { rose: boolean } | { feltAt: number | null };
-
-/** How the player answered each motor's latest sweep, by its side and part. */
-export type SweepAnswers = Partial<Record<MotorKey, SweepAnswer>>;
 
 /** How long a tone or a motor is asked to play for, after which its source stops it unless asked
  * again, so it outlives no page that went away: the motor test asks again while it plays. */
@@ -108,8 +84,6 @@ export class PadWrites {
   readonly #gamepad: GamepadSource | undefined;
   readonly #audio: HapticAudio | undefined;
   #set = $state<Record<DeviceId, PadSet>>({});
-  #answers = $state<Record<DeviceId, LightAnswers>>({});
-  #sweeps = $state<Record<DeviceId, SweepAnswers>>({});
   /** The Home ring's brightness padbench last wrote to each pad, which the drawing and the light
    * panel show, since the pad cannot report it. */
   #home = $state<Record<DeviceId, number>>({});
@@ -189,22 +163,6 @@ export class PadWrites {
    * before padbench has written it, when nothing here knows how it is lit. */
   home(device: DeviceId): number | undefined {
     return this.#home[device];
-  }
-
-  answers(device: DeviceId): LightAnswers {
-    return this.#answers[device] ?? {};
-  }
-
-  answer(device: DeviceId, light: keyof LightAnswers, saw: boolean): void {
-    this.#answers = { ...this.#answers, [device]: { ...this.answers(device), [light]: saw } };
-  }
-
-  sweeps(device: DeviceId): SweepAnswers {
-    return this.#sweeps[device] ?? {};
-  }
-
-  felt(device: DeviceId, motor: MotorKey, answer: SweepAnswer): void {
-    this.#sweeps = { ...this.#sweeps, [device]: { ...this.sweeps(device), [motor]: answer } };
   }
 
   same(device: DeviceId): boolean {

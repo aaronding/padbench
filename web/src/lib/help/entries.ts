@@ -2,8 +2,8 @@
 // Help's tree, which would bring every article's words with the tester; tree.test.ts checks Help
 // has each. The landing, for a controller that doesn't show, points to the article on one not
 // detected; the Controller tab, under what it lists padbench can play or set on a pad, to the
-// table of which tests and tools work where; and each of the cards under the drawing to the article
-// that explains what it shows.
+// table of which tests and tools work where; and each of the stage's cards, the light, trigger and
+// motor tests' among them, to the article that explains what it shows.
 export const NOT_DETECTED = '/help/not-detected';
 export const WHERE_TOOLS_WORK = '/help/compatibility#features';
 export const BUTTONS_HELP = '/help/buttons';
@@ -11,3 +11,6 @@ export const STICKS_HELP = '/help/sticks';
 export const RATE_HELP = '/help/polling-rate';
 export const MOTION_HELP = '/help/motion';
 export const SOCD_HELP = '/help/socd';
+export const LIGHT_HELP = '/help/vibration#lights';
+export const TRIGGERS_HELP = '/help/trigger-test#effects';
+export const MOTORS_HELP = '/help/trigger-test#motors';
