@@ -2,7 +2,7 @@
 // left, bit 0 the leftmost, as its output report takes them. From its fourth hardware generation
 // the pad lights each bit with its mirror, the first light with the fifth and the second with the
 // fourth, so it shows only patterns that read the same from either side. Every DualSense shows
-// those as written, so they are the only ones padbench sets: the groups the light panel toggles,
+// those as written, so they are the only ones padbench sets: the groups the light card toggles,
 // and the light test's steps.
 
 /** The groups the pad lights together, in the order the light test first lights them: the middle

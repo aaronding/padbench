@@ -241,14 +241,6 @@ describe('PadWrites', () => {
     expect(asked().slice(2)).toEqual([['triggers', info.id, { left: TRIGGER_OFF }]]);
     expect(webhid.asked).toEqual([]);
   });
-
-  it('keeps how the player answered each light’s test', () => {
-    const writes = new PadWrites(fakeWebHid().source);
-    writes.answer('webhid:0', 'light', true);
-    writes.answer('webhid:0', 'players', false);
-    expect(writes.answers('webhid:0')).toEqual({ light: true, players: false });
-    expect(writes.answers('webhid:1')).toEqual({});
-  });
 });
 
 describe('PadWrites, the switch to the full report', () => {
@@ -481,18 +473,9 @@ describe('PadWrites, the switch to the full report', () => {
     expect(none.support(browser, 'triggerRumble')).toBe('none');
   });
 
-  it('plays a Switch Pro Controller by its tones, and keeps how each sweep was answered', () => {
+  it('plays a Switch Pro Controller by its tones', () => {
     const writes = new PadWrites(fakeWebHid().source);
     const pro = { ...pad(), capabilities: { ...pad().capabilities, tones: 'write' as const } };
     expect(writes.motors(pro)).toEqual({ tones: true, support: 'write' });
-    writes.felt(pro.id, 'left', { rose: true });
-    writes.felt(pro.id, 'right', { feltAt: 0.3 });
-    writes.felt(pro.id, 'right', { feltAt: null });
-    writes.felt(pro.id, 'left-trigger', { feltAt: 0.15 });
-    expect(writes.sweeps(pro.id)).toEqual({
-      left: { rose: true },
-      right: { feltAt: null },
-      'left-trigger': { feltAt: 0.15 }
-    });
   });
 });

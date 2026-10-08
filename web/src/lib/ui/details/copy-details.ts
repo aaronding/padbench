@@ -25,8 +25,6 @@ export function detailsText(
       agent: navigator.userAgent,
       name: nameOf(controller, controllers),
       known: screen.recognise(info),
-      lights: writes.answers(info.id),
-      sweeps: writes.sweeps(info.id),
       switched: writes.switched(info.id)
     }),
     changes,

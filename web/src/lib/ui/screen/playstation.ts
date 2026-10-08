@@ -1,8 +1,8 @@
 // The PlayStation stage (docs/plan.md, The stage): for a pad that presents as a DualSense or a
-// DualShock 4, the stage lays itself out round what those pads do, with the stick circles under
-// the drawing and the light panel between them, or the trigger test or the motor test in the
-// circles' place, which Light, Triggers and Vibrate in the pad tools open. Here: which pad gets
-// it, and whether its panels and its motor test can show.
+// DualShock 4, the stage lays itself out round what those pads do, with the light test's card,
+// and the trigger test's or the motor test's, among the cards, which Light, Triggers and Vibrate
+// in the pad tools open. Here: which pad gets it, and whether its panels and its motor test can
+// show.
 
 import type { DeviceInfo } from '$lib/input/contract';
 import type { Controller } from '$lib/input/controllers.svelte';

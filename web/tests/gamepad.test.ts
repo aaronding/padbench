@@ -224,8 +224,8 @@ test.describe('in Chrome on Windows', () => {
     const vibrate = page.locator('#stage .pad-tools').getByRole('button', { name: 'Vibrate' });
     await vibrate.click();
     await expect(vibrate).toHaveAttribute('aria-pressed', 'true');
-    const left = page.locator('[data-motor-card="left"] [data-play]');
-    const right = page.locator('[data-motor-card="right"] [data-play]');
+    const left = page.locator('[data-motor-test] [data-motor-row="left"] [data-play]');
+    const right = page.locator('[data-motor-test] [data-motor-row="right"] [data-play]');
     await left.click();
     const warning = page.getByRole('dialog', { name: /to its full report\?$/ });
     await expect(warning).toContainText('cannot tell whether it is on Bluetooth or USB');

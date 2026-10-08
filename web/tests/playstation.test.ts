@@ -126,7 +126,7 @@ test('a DualSense is drawn as itself, with no Layout, and Light and Triggers in 
     await expect(tool(page, name)).toHaveAttribute('aria-pressed', 'false');
   }
   await expect(page.locator('[data-light-panel]')).toHaveCount(0);
-  await expect(page.locator('#stage [data-trigger-test], #stage [data-trigger-note]')).toHaveCount(
+  await expect(page.locator('#stage [data-trigger-test], #stage [data-trigger-card]')).toHaveCount(
     0
   );
   await expect(page.locator('#stage [data-stick-circle]')).toHaveCount(2);

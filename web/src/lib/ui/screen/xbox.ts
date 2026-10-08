@@ -1,8 +1,8 @@
 // Xbox's stage (docs/plan.md, The stage): for a pad that presents as one of Microsoft's pads with
-// trigger motors, the stage lays itself out as Nintendo's does, with no light panel, since Windows
-// runs the guide light: the drawing with its trigger meters beside it, and under it the stick
-// circles, or the motor test in their place, which Vibrate in the pad tools opens, a card under
-// each side for its grip's motor and its trigger's. Here: which pad gets it, and whether its motor
+// trigger motors, the stage lays itself out as Nintendo's does, with no light card, since Windows
+// runs the guide light: the drawing with its trigger meters beside it, and among the cards the
+// motor test's, which Vibrate in the pad tools opens, a row for each grip's motor and each
+// trigger's. Here: which pad gets it, and whether its motor
 // test can show; why its trigger motors cannot run, where they cannot, is the motor test's own
 // (trigger-motors.ts), so it loads only with the test.
 

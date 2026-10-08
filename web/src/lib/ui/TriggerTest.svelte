@@ -1,20 +1,24 @@
 <!--
-  The trigger test on the PlayStation stage (docs/plan.md, Trigger test, and The stage): a card for
-  one of a DualSense's triggers, in the stick circles' place under the drawing, headed by its
-  label, which screen readers reach as a group named so; or on a phone, one panel for both, with
-  the two triggers, named by the pad's labels, and Both as segments. Sony's effects in a dropdown,
-  the chosen one's settings as sliders that write as they move, in as many columns as the card has
-  room for, positions shown as shares of the travel and strengths as levels over their scale, and
-  ten zone sliders for the multi-position effects. R2's card has "Same as L2": while it is on, R2
-  follows L2, whose settings write both. Nothing is written until the player picks an effect, a
-  Bluetooth pad in its reduced mode only after the warning; the test sets its trigger back to off
-  as it closes, which it also does as another pad is chosen (pad-writes.svelte.ts). The phone's
-  panel says so where the source reading the pad cannot set the effects yet, and that the pad did
-  not take a write; for the cards, the stage says each once for both.
+  The trigger test on the PlayStation stage (docs/plan.md, Trigger test, and The stage): one card,
+  Triggers, among the stage's cards, with a part for each of a DualSense's triggers, headed by its
+  label, which screen readers reach as a group named so: L2 and R2 side by side with a line between
+  them where the card is wide, L2 on the left whatever the page's direction, as on the pad, or one
+  over the other where it is narrow. Each has Sony's effects in a dropdown and the chosen one's
+  settings as sliders that write as they move, in as many columns as its part has room for,
+  positions shown as shares of the travel and strengths as levels over their scale, and ten zone
+  sliders for the multi-position effects. R2's has "Same as L2": while it is on, R2 follows L2,
+  whose settings write both. Nothing is written until the player picks an effect, a Bluetooth pad
+  in its reduced mode only after the warning; the test sets the triggers back to off as it closes,
+  which it also does as another pad is chosen (pad-writes.svelte.ts). Where the source reading the
+  pad cannot set the effects yet, the card says so; under the parts, that the pad did not take a
+  write.
 -->
 <script lang="ts">
+  import { resolve } from '$app/paths';
+  import type { Pathname } from '$app/types';
   import { onDestroy } from 'svelte';
   import type { Controller } from '$lib/input/controllers.svelte';
+  import { TRIGGERS_HELP } from '$lib/help/entries';
   import {
     DEFAULT_EFFECTS,
     EFFECT_SETTINGS,
@@ -26,39 +30,34 @@
     type TriggerEffectKind
   } from '$lib/model/trigger-effects';
   import { m } from '$lib/paraglide/messages.js';
-  import { getLocale } from '$lib/paraglide/runtime';
+  import { getLocale, localizeHref } from '$lib/paraglide/runtime';
   import { openDialog } from './dialogs/dialogs';
+  import Icon from './Icon.svelte';
   import PanelSource from './PanelSource.svelte';
   import { getPadWrites, type Side } from './pad-writes.svelte';
+  import { intoHelp } from './screen/window';
 
   let {
     controller,
-    side: given,
-    labels,
-    choose = false
+    labels
   }: {
     controller: Controller;
-    /** The trigger it sets, or with `choose`, the one it starts on. */
-    side: Side;
-    /** The triggers' labels, as the pad's labels name them: the card's heading, and L2's for
+    /** The triggers' labels, as the pad's labels name them: each part's heading, and L2's for
      * "Same as L2". */
     labels: Record<Side, string>;
-    /** On a phone, one test for both triggers, chosen by segments. */
-    choose?: boolean;
   } = $props();
 
   const writes = getPadWrites();
   const id = $props.id();
+  const helpHref = resolve(localizeHref(TRIGGERS_HELP) as Pathname);
 
   const info = $derived(controller.info);
   const support = $derived(writes.support(info, 'triggers'));
-  /** The trigger the segments chose, on a phone. */
-  let chosen = $state<Side | undefined>();
-  const side = $derived(chosen ?? given);
   const same = $derived(writes.same(info.id));
-  /** R2's card while it follows L2, whose settings write both. */
-  const following = $derived(!choose && side === 'right' && same);
-  const effect = $derived<TriggerEffect>(writes.of(info.id)[side] ?? DEFAULT_EFFECTS.off);
+  const SIDES: readonly Side[] = ['left', 'right'];
+
+  /** A trigger's effect, as the test last set it, or Off. */
+  const effectOf = (side: Side): TriggerEffect => writes.of(info.id)[side] ?? DEFAULT_EFFECTS.off;
 
   const percent = new Intl.NumberFormat(getLocale(), { style: 'percent' });
   const whole = new Intl.NumberFormat(getLocale(), { useGrouping: false });
@@ -110,37 +109,12 @@
     }
   }
 
-  /** Sets an effect on a trigger, this one unless given, after the Bluetooth Sony warning where
-   * the write would switch the pad. */
-  function set(next: TriggerEffect, on: Side = side): void {
-    if (writes.ask(info, 'triggers', () => writes.setEffect(info, on, next))) {
+  /** Sets an effect on a trigger, after the Bluetooth Sony warning where the write would switch
+   * the pad. */
+  function set(side: Side, next: TriggerEffect): void {
+    if (writes.ask(info, 'triggers', () => writes.setEffect(info, side, next))) {
       openDialog('switch', info.id);
     }
-  }
-
-  /** On a phone, the segments: the two triggers, named as the pad's labels name them, then Both. */
-  const segments = $derived([
-    ['left', labels.left || 'L2'],
-    ['right', labels.right || 'R2'],
-    ['both', m.effect_both()]
-  ] as const);
-
-  function pickSide(next: Side | 'both'): void {
-    if (next === 'both') {
-      sameOnBoth(true);
-      return;
-    }
-    if (same) writes.setSame(info.id, false);
-    chosen = next;
-  }
-
-  /** On a phone, Both: the other trigger takes the shown one's effect as it turns on, Off too
-   * where only the other had one; nothing is written where neither has one yet. */
-  function sameOnBoth(on: boolean): void {
-    writes.setSame(info.id, on);
-    if (!on) return;
-    const { left, right } = writes.of(info.id);
-    if (left || right) set(effect);
   }
 
   /** "Same as L2": R2 takes L2's effect at once, or both go off where only R2 had one; nothing is
@@ -149,103 +123,32 @@
     writes.setSame(info.id, on);
     if (!on) return;
     const { left, right } = writes.of(info.id);
-    if (left || right) set(left ?? DEFAULT_EFFECTS.off, 'left');
+    if (left || right) set('left', left ?? DEFAULT_EFFECTS.off);
   }
 
-  const value = (key: string) => (effect as unknown as Record<string, number>)[key];
-  const zones = $derived(
+  const value = (effect: TriggerEffect, key: string) =>
+    (effect as unknown as Record<string, number>)[key];
+  const zonesOf = (effect: TriggerEffect) =>
     effect.kind === 'multi-feedback'
       ? effect.strengths
       : effect.kind === 'multi-vibration'
         ? effect.amplitudes
-        : undefined
-  );
+        : undefined;
 
-  // Closed, or another pad chosen, which closes it for this one: its trigger goes back to off.
+  /** What the pad did not take. */
+  const failed = $derived(writes.failedOn(info.id, 'triggers') ? m.effect_failed() : '');
+
+  // Closed, or another pad chosen, which closes it for this one: its triggers go back to off.
   onDestroy(() => writes.putBackTriggers(info.id));
 </script>
 
-{#snippet effectField()}
-  <label class="field effect">
-    <span>{m.effect()}</span>
-    <select
-      value={effect.kind}
-      onchange={(event) => set(DEFAULT_EFFECTS[event.currentTarget.value as TriggerEffectKind])}
-    >
-      {#each TRIGGER_EFFECTS as kind (kind)}
-        <option value={kind}>{NAMES[kind]()}</option>
-      {/each}
-    </select>
-  </label>
-{/snippet}
-
-{#snippet settings()}
-  {#each EFFECT_SETTINGS[effect.kind] as setting (setting.key)}
-    <label class="field slider">
-      <span class="name">{SETTING_NAMES[setting.key]()}</span>
-      <span class="num">{shown(setting, value(setting.key))}</span>
-      <input
-        type="range"
-        min={setting.min}
-        max={setting.max}
-        step="1"
-        value={value(setting.key)}
-        oninput={(event) =>
-          set(withSetting(effect, setting.key, event.currentTarget.valueAsNumber))}
-      />
-    </label>
-  {/each}
-  {#if zones}
-    <div class="zones" role="group" aria-labelledby="{id}-zones">
-      <span id="{id}-zones" class="name">{m.effect_zones()}</span>
-      {#each zones as level, zone (zone)}
-        <input
-          type="range"
-          min="0"
-          max="8"
-          step="1"
-          value={level}
-          aria-label={m.effect_zone({ from: percent.format(zone / 10) })}
-          oninput={(event) => set(withZone(effect, zone, event.currentTarget.valueAsNumber))}
-        />
-      {/each}
-    </div>
-  {/if}
-{/snippet}
-
-{#if choose}
-  {#if support === 'none'}
-    <PanelSource sets="triggers" />
-  {:else}
-    <div class="trigger-test" data-trigger-test={side}>
-      <div class="segments" role="group" aria-label={m.effect_trigger()}>
-        {#each segments as [key, label] (key)}
-          <button
-            type="button"
-            aria-pressed={key === 'both' ? same : !same && side === key}
-            onclick={() => pickSide(key)}>{label}</button
-          >
-        {/each}
-      </div>
-      {@render effectField()}
-      {@render settings()}
-      <!-- A write the pad did not take, there for screen readers from the start, so it is said as
-           it changes. -->
-      <p class="said" role="status">
-        {writes.failedOn(info.id, 'triggers') ? m.effect_failed() : ''}
-      </p>
-    </div>
-  {/if}
-{:else}
-  <section
-    class="trigger-test card cut"
-    role="group"
-    aria-labelledby="{id}-heading"
-    data-trigger-test={side}
-  >
+{#snippet part(side: Side)}
+  {@const effect = effectOf(side)}
+  {@const zones = zonesOf(effect)}
+  <div class="part" role="group" aria-labelledby="{id}-{side}" data-trigger-test={side}>
     <div class="top">
-      <h3 id="{id}-heading">{labels[side]}</h3>
-      {#if side === 'right' && support !== 'none'}
+      <h4 id="{id}-{side}">{labels[side]}</h4>
+      {#if side === 'right'}
         <label class="same">
           <input
             type="checkbox"
@@ -256,45 +159,114 @@
         </label>
       {/if}
     </div>
-    {#if support === 'none'}
-      <PanelSource sets="triggers" />
-    {:else if following}
+    {#if side === 'right' && same}
       <p class="follows">{m.effect_follows({ trigger: labels.left })}</p>
     {:else}
-      {@render effectField()}
+      <label class="effect">
+        <span>{m.effect()}</span>
+        <select
+          value={effect.kind}
+          onchange={(event) =>
+            set(side, DEFAULT_EFFECTS[event.currentTarget.value as TriggerEffectKind])}
+        >
+          {#each TRIGGER_EFFECTS as kind (kind)}
+            <option value={kind}>{NAMES[kind]()}</option>
+          {/each}
+        </select>
+      </label>
       {#if EFFECT_SETTINGS[effect.kind].length > 0 || zones}
-        <div class="settings">{@render settings()}</div>
+        <div class="settings">
+          {#each EFFECT_SETTINGS[effect.kind] as setting (setting.key)}
+            <label class="slider">
+              <span class="name">{SETTING_NAMES[setting.key]()}</span>
+              <span class="num">{shown(setting, value(effect, setting.key))}</span>
+              <input
+                type="range"
+                min={setting.min}
+                max={setting.max}
+                step="1"
+                value={value(effect, setting.key)}
+                oninput={(event) =>
+                  set(side, withSetting(effect, setting.key, event.currentTarget.valueAsNumber))}
+              />
+            </label>
+          {/each}
+          {#if zones}
+            <div class="zones" role="group" aria-labelledby="{id}-{side}-zones">
+              <span id="{id}-{side}-zones" class="name">{m.effect_zones()}</span>
+              {#each zones as level, zone (zone)}
+                <input
+                  type="range"
+                  min="0"
+                  max="8"
+                  step="1"
+                  value={level}
+                  aria-label={m.effect_zone({ from: percent.format(zone / 10) })}
+                  oninput={(event) =>
+                    set(side, withZone(effect, zone, event.currentTarget.valueAsNumber))}
+                />
+              {/each}
+            </div>
+          {/if}
+        </div>
       {/if}
     {/if}
-  </section>
-{/if}
+  </div>
+{/snippet}
+
+<section class="trigger-test cut" aria-labelledby="{id}-title" data-trigger-card>
+  <div class="head">
+    <h3 id="{id}-title">{m.toolbar_triggers()}</h3>
+    <a
+      class="help"
+      href={helpHref}
+      target="_blank"
+      rel="noopener"
+      onclick={intoHelp}
+      aria-label={m.tile_triggers_help()}
+      title={m.tile_triggers_help()}><Icon name="help" /></a
+    >
+  </div>
+  {#if support === 'none'}
+    <PanelSource sets="triggers" />
+  {:else}
+    <!-- Each trigger's part in the order the pad has them, a line between the two. -->
+    <div class="parts">
+      {#each SIDES as side, i (side)}
+        {#if i > 0}<div class="rule" aria-hidden="true"></div>{/if}
+        {@render part(side)}
+      {/each}
+    </div>
+    <!-- A write the pad did not take, there for screen readers from the start, so it is said as it
+         changes. -->
+    <p class="said" role="status">{failed}</p>
+  {/if}
+</section>
 
 <style>
   @layer components {
+    /* A card as the stage's others are, cut as they are (see components.css). */
     .trigger-test {
+      container-type: inline-size;
+      --c: 10px;
+      --cut-fill: var(--surface);
+      --cut-line: var(--border-subtle);
+      position: relative;
       display: grid;
+      align-content: start;
       gap: 8px;
       min-inline-size: 0;
+      padding-block: 8px 10px;
+      padding-inline: 12px;
       font-size: 12px;
     }
 
-    /* A card in the stage's style, as the light panel is, its settings in as many columns as it
-       has room for. */
-    .card {
-      --c: 9px;
-      --cut-fill: var(--surface);
-      --cut-line: var(--border-subtle);
-      align-content: start;
-      padding: 10px 12px;
-    }
-
-    .top {
+    .head {
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 4px 12px;
-      min-block-size: 20px;
+      gap: 8px;
+      min-block-size: 24px;
     }
 
     h3 {
@@ -306,62 +278,107 @@
       color: var(--text-muted);
     }
 
-    .settings {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
-      align-items: end;
-      gap: 6px 16px;
-    }
-
-    .segments {
-      display: flex;
-    }
-
-    .segments button {
-      flex: 1;
-      min-block-size: 28px;
-      padding-inline: 8px;
-      font-size: 12px;
-    }
-
-    .segments button[aria-pressed='true'] {
-      background: var(--accent-soft);
-      color: var(--accent-text);
-    }
-
-    .field {
-      display: grid;
-      gap: 2px;
-      line-height: 1.25;
-    }
-
-    .field span,
-    .name {
+    .help {
+      display: inline-grid;
+      place-items: center;
+      inline-size: 24px;
+      block-size: 24px;
       color: var(--text-muted);
     }
 
-    select {
-      min-inline-size: 0;
-      min-block-size: 28px;
-      font-size: 12px;
+    .help:hover {
+      color: var(--accent-text);
     }
 
-    /* In a card, the dropdown beside its label, or under it where the card has no room, and as
-       wide as its longest effect, so no name is cut short. */
-    .card .effect {
+    .help :global(.icon) {
+      inline-size: 16px;
+      block-size: 16px;
+    }
+
+    /* One part over the other, a line between them; side by side where the card is wide, L2 on
+       the left whatever the page's direction, as on the pad, each part in the page's direction. */
+    .parts {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 10px;
+    }
+
+    .rule {
+      block-size: 1px;
+      background: var(--border-subtle);
+    }
+
+    @container (width >= 28rem) {
+      .parts {
+        grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr);
+        gap: 12px;
+        direction: ltr;
+      }
+
+      :global([dir='rtl']) .part {
+        direction: rtl;
+      }
+
+      .rule {
+        block-size: auto;
+      }
+    }
+
+    .part {
+      display: grid;
+      align-content: start;
+      gap: 8px;
+      min-inline-size: 0;
+    }
+
+    .top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px 12px;
+      min-block-size: 20px;
+    }
+
+    h4 {
+      margin: 0;
+      font-size: 12px;
+      font-weight: 650;
+    }
+
+    .settings {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+      align-items: end;
+      gap: 6px 12px;
+    }
+
+    .name,
+    .effect span {
+      color: var(--text-muted);
+    }
+
+    /* The dropdown beside its label, or under it where the part has no room, and as wide as its
+       longest effect, so no name is cut short. */
+    .effect {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       gap: 4px 8px;
     }
 
-    .card .effect select {
+    select {
       flex: 0 1 auto;
+      min-inline-size: 0;
+      min-block-size: 28px;
+      font-size: 12px;
     }
 
     .slider {
+      display: grid;
       grid-template-columns: 1fr auto;
-      column-gap: 8px;
+      gap: 2px 8px;
+      line-height: 1.25;
     }
 
     .slider input {
@@ -374,7 +391,7 @@
       color: var(--text);
     }
 
-    /* Ten zone sliders standing side by side, the travel's start on the left, across the card.
+    /* Ten zone sliders standing side by side, the travel's start on the left, across the part.
        Standing, a slider's inline size is its height and its block size its width. */
     .zones {
       display: grid;

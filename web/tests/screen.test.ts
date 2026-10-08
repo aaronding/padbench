@@ -941,7 +941,7 @@ test('on the PlayStation stage, the motor test plays through the browser where i
   await page.getByRole('tab', { name: 'Raw', exact: true }).click();
   await vibrate.click();
   await expect(vibrate).toHaveAttribute('aria-pressed', 'true');
-  const left = page.locator('[data-motor-card="left"]');
+  const left = page.locator('[data-motor-test] [data-motor-row="left"]');
   await expect(left).toBeVisible();
   await left.locator('[data-play]').click();
   await expect
@@ -996,22 +996,27 @@ test('Play plays a motor for four seconds, counted again from each move of its s
   await page.goto('/');
   await connect(page, [DUALSENSE]);
   await page.locator('#stage .pad-tools').getByRole('button', { name: 'Vibrate' }).click();
-  const left = page.locator('[data-motor-card="left"]');
-  const play = left.locator('[data-play]');
+  const card = page.locator('[data-motor-test]');
+  const play = card.locator('[data-motor-row="left"] [data-play]');
   await play.click();
   await expect(play).toHaveAttribute('aria-pressed', 'true');
+  // While it plays, it reads Stop with the seconds left.
+  await expect(play).toHaveText('Stop 4s');
   // Its strength moved partway through, the four seconds count from then, so it plays on past
   // the first four.
   await page.waitForTimeout(2500);
-  await left.locator('[data-strength]').press('ArrowRight');
+  await expect(play).toHaveText(/^Stop [12]s$/);
+  await card.locator('[data-strength]').press('ArrowRight');
+  await expect(play).toHaveText('Stop 4s');
   await page.waitForTimeout(2500);
   await expect(play).toHaveAttribute('aria-pressed', 'true');
   // Then it stops by itself, by the actuator's reset, and the pad still takes the test.
   await expect(play).toHaveAttribute('aria-pressed', 'false', { timeout: 4000 });
+  await expect(play).toHaveText('Play');
   const played = await page.evaluate(() => (window as unknown as { played: unknown[] }).played);
   expect(played.at(-1)).toEqual(['reset']);
-  await expect(left.locator('[data-play]')).toBeEnabled();
-  await expect(page.locator('#stage .row > .said')).toBeEmpty();
+  await expect(play).toBeEnabled();
+  await expect(card.locator('.said')).toBeEmpty();
 });
 
 test("Xbox's stage plays each grip's motor and each trigger's through the browser's trigger-rumble", async ({
@@ -1043,17 +1048,17 @@ test("Xbox's stage plays each grip's motor and each trigger's through the browse
   const tools = page.locator('#stage .pad-tools');
   const vibrate = tools.getByRole('button', { name: 'Vibrate' });
   const played = () => page.evaluate(() => (window as unknown as { played: unknown[] }).played);
-  // No light panel, since Windows runs the guide light.
+  // No light card, since Windows runs the guide light.
   await expect(tools.getByRole('button', { name: 'Light' })).toHaveCount(0);
   await vibrate.click();
   await expect(vibrate).toHaveAttribute('aria-pressed', 'true');
-  const left = page.locator('[data-motor-card="left"]');
-  const grip = left.locator('[data-motor-part="grip"]');
-  const trigger = left.locator('[data-motor-part="trigger"]');
-  await expect(trigger.getByRole('heading')).toHaveText('LT');
-  await expect(
-    page.locator('[data-motor-card="right"] [data-motor-part="trigger"]').getByRole('heading')
-  ).toHaveText('RT');
+  // One card, a row for each grip's motor and each trigger's, the triggers named by the pad's
+  // labels.
+  const card = page.locator('[data-motor-test]');
+  const grip = card.getByRole('group', { name: 'Left grip', exact: true });
+  const trigger = card.getByRole('group', { name: 'LT', exact: true });
+  await expect(card.getByRole('group', { name: 'Right grip', exact: true })).toBeVisible();
+  await expect(card.getByRole('group', { name: 'RT', exact: true })).toBeVisible();
   await trigger.locator('[data-play]').click();
   const rumble = { duration: 1000, startDelay: 0 };
   await expect
@@ -1074,22 +1079,19 @@ test("Xbox's stage plays each grip's motor and each trigger's through the browse
   await grip.locator('[data-play]').click();
   await expect.poll(async () => (await played()).at(-1)).toEqual(['reset']);
 
-  // On a phone, one panel under the drawing, whose Both plays both triggers at once.
+  // On a phone, the same card, first under the drawing, over the other cards.
   await page.setViewportSize({ width: 390, height: 844 });
-  const panel = page.locator('[data-motor-test-panel]');
-  await expect(panel).toBeVisible();
-  await panel.getByRole('button', { name: 'Both', exact: true }).click();
-  await expect(panel.locator('[data-motor-part="trigger"]').getByRole('heading')).toHaveText(
-    'LT and RT'
-  );
-  await panel.locator('[data-motor-part="trigger"] [data-play]').click();
+  await expect(card).toBeVisible();
+  const top = async (locator: Locator) => (await locator.boundingBox())!.y;
+  expect(await top(card)).toBeLessThan(await top(page.locator('#stage [data-tile="buttons"]')));
+  await card.getByRole('group', { name: 'RT', exact: true }).locator('[data-play]').click();
   await expect
     .poll(async () => (await played()).at(-1))
     .toEqual([
       'trigger-rumble',
-      { ...rumble, strongMagnitude: 0, weakMagnitude: 0, leftTrigger: 0.5, rightTrigger: 0.5 }
+      { ...rumble, strongMagnitude: 0, weakMagnitude: 0, leftTrigger: 0, rightTrigger: 0.5 }
     ]);
-  await expect(page.locator('#stage .pad-drawing')).toHaveAttribute('data-motors', 'both-trigger');
+  await expect(page.locator('#stage .pad-drawing')).toHaveAttribute('data-motors', 'right-trigger');
 });
 
 test("Xbox's trigger motors say why they cannot run: Bluetooth on Windows, or a browser without them", async ({
@@ -1114,11 +1116,13 @@ test("Xbox's trigger motors say why they cannot run: Bluetooth on Windows, or a 
   await connect(page, ['Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)']);
   const vibrate = page.locator('#stage .pad-tools').getByRole('button', { name: 'Vibrate' });
   await vibrate.click();
-  const right = page.locator('[data-motor-card="right"]');
-  await expect(right.locator('[data-no-triggers="bluetooth"]')).toHaveText(
+  // Said once, in the triggers' rows' place, the grips' playing as on a cable.
+  const card = page.locator('[data-motor-test]');
+  await expect(card.locator('[data-no-triggers="bluetooth"]')).toHaveText(
     'Over Bluetooth, Windows leaves the trigger motors still: connect the pad by its cable to feel them.'
   );
-  await expect(right.locator('[data-motor-part="grip"] [data-play]')).toBeVisible();
+  await expect(card.locator('[data-motor-row="right"] [data-play]')).toBeVisible();
+  await expect(card.locator('[data-motor-row$="-trigger"]')).toHaveCount(0);
 
   // A browser whose actuator plays only the dual rumble cannot play them, wherever it runs.
   const other = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -1133,7 +1137,7 @@ test("Xbox's trigger motors say why they cannot run: Bluetooth on Windows, or a 
   await plain.goto('/');
   await connect(plain, ['Xbox One Controller (STANDARD GAMEPAD Vendor: 045e Product: 02ea)']);
   await plain.locator('#stage .pad-tools').getByRole('button', { name: 'Vibrate' }).click();
-  await expect(plain.locator('[data-motor-card="left"] [data-no-triggers="browser"]')).toHaveText(
+  await expect(plain.locator('[data-motor-test] [data-no-triggers="browser"]')).toHaveText(
     'This browser cannot play the trigger motors. Chrome and Edge play them, on Windows and on a Mac.'
   );
   await windows.close();

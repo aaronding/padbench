@@ -1290,7 +1290,7 @@ test('Vibrate rumbles a pad the engine can, and warns before switching a Bluetoo
   await expect(status(sony)).toHaveAttribute('data-engine', 'live');
   await vibrate(sony).click();
   await expect(vibrate(sony)).toHaveAttribute('aria-pressed', 'true');
-  const play = sony.locator('[data-motor-card="left"] [data-play]');
+  const play = sony.locator('[data-motor-test] [data-motor-row="left"] [data-play]');
   await play.click();
   // It names the pad, and says nothing of a browser's reading in the app, where none reads it.
   const warning = sony.getByRole('dialog', { name: /^Switch .*DualSense.* to its full report\?$/ });
@@ -1313,7 +1313,7 @@ test('Vibrate rumbles a pad the engine can, and warns before switching a Bluetoo
   await play.click();
   await expect(play).toHaveAttribute('aria-pressed', 'false');
   await expect.poll(async () => (await rumbles(sony)).at(-1)).toMatchObject({ strong: 0, weak: 0 });
-  // One it does not take is said once, under the cards, rather than beside Vibrate.
+  // One it does not take is said once, in the card, rather than beside Vibrate.
   await refuse(sony, true);
   await play.click();
   await warning.getByRole('button', { name: 'Switch and vibrate' }).click();
@@ -1335,10 +1335,11 @@ test("the motor test plays a DualSense's frequencies through the engine over USB
     .getByRole('button', { name: 'Vibrate', exact: true })
     .click();
 
-  // Each card has a frequency beside its strength, from 160 Hz, as a Switch Pro Controller's
+  // The card has a frequency beside its strength, from 160 Hz, as a Switch Pro Controller's
   // has, and nothing to say of why it would play none.
-  const left = page.locator('[data-motor-card="left"]');
-  await expect(left.locator('[data-frequency]')).toHaveText('160 Hz');
+  const card = page.locator('[data-motor-test]');
+  const left = card.locator('[data-motor-row="left"]');
+  await expect(card.locator('[data-frequency]')).toHaveText('160 Hz');
   await expect(page.locator('#stage [data-motor-hint]')).toHaveCount(0);
 
   // Play: the left actuator alone at half the most, held a second at a time; played again, it
@@ -1351,16 +1352,19 @@ test("the motor test plays a DualSense's frequencies through the engine over USB
   await expect.poll(async () => (await tones()).at(-1)).toMatchObject({ amplitude: 0 });
 
   // Its highest step is the last under 1000 Hz, where its actuators would fold a tone back.
-  await left.getByRole('slider', { name: 'Frequency' }).focus();
+  await card.getByRole('slider', { name: 'Frequency' }).focus();
   await page.keyboard.press('End');
-  await expect(left.locator('[data-frequency]')).toHaveText('987 Hz');
+  await expect(card.locator('[data-frequency]')).toHaveText('987 Hz');
 
-  // Sweep climbs from the lowest to there, then asks whether the player felt it rise.
+  // Sweep climbs from the lowest to there, its button showing the frequency reached, then the
+  // frequency goes back where it was.
   const from = (await tones()).length;
-  await left.locator('[data-sweep]').click();
-  await expect(left.getByRole('button', { name: 'Yes', exact: true })).toBeVisible({
-    timeout: 8000
-  });
+  const sweep = left.locator('[data-sweep]');
+  await sweep.click();
+  await expect(sweep).toHaveAttribute('aria-pressed', 'true');
+  await expect(sweep).toHaveText(/^\d+ Hz$/);
+  await expect(sweep).toHaveText('Sweep', { timeout: 8000 });
+  await expect(card.locator('[data-frequency]')).toHaveText('987 Hz');
   const swept = (await tones()).slice(from).map((tone) => tone.hz as number);
   expect(swept[0]).toBe(41);
   expect(Math.max(...swept)).toBe(987);
@@ -1372,22 +1376,22 @@ test('a DualSense the engine plays no frequencies on says why: Quadraphonic over
 }) => {
   const vibrate = (on: Page) =>
     on.locator('#stage .pad-tools').getByRole('button', { name: 'Vibrate', exact: true });
-  // The sample's DualSense, over USB, which the engine found mixed in two channels: the cards play
-  // strengths, and the row says how to set the pad's speakers.
+  // The sample's DualSense, over USB, which the engine found mixed in two channels: the card plays
+  // strengths, and says how to set the pad's speakers.
   await fakeEngine(page, hidDevice());
   await page.goto('/');
   await expect(status(page)).toHaveAttribute('data-engine', 'live');
   await vibrate(page).click();
-  await expect(page.locator('[data-motor-card="left"] [data-strength]')).toBeVisible();
-  await expect(page.locator('[data-motor-card] [data-frequency]')).toHaveCount(0);
+  await expect(page.locator('[data-motor-test] [data-strength]')).toBeVisible();
+  await expect(page.locator('[data-motor-test] [data-frequency]')).toHaveCount(0);
   const hint = page.locator('#stage [data-motor-hint]');
   await expect(hint).toHaveCount(1);
   await expect(hint).toHaveAttribute('data-motor-hint', 'quadraphonic');
   await expect(hint).toHaveText(/set the pad's speakers to Quadraphonic/);
 
-  // On a phone, the motor panel says the same.
+  // On a phone, the card says the same.
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.locator('[data-motor-test-panel] [data-motor-hint]')).toHaveAttribute(
+  await expect(page.locator('[data-motor-test] [data-motor-hint]')).toHaveAttribute(
     'data-motor-hint',
     'quadraphonic'
   );
@@ -1419,27 +1423,26 @@ test("Xbox's stage plays each grip's motor and each trigger's through the engine
   await fakeEngine(page, waiting);
   await page.goto('/');
   await expect(status(page)).toHaveAttribute('data-engine', 'live');
-  // Xbox's stage has no light panel, and Vibrate opens its motor test under the drawing, the
-  // stick circles staying in the Sticks card: a card under each side, with the grip's motor and
-  // the trigger's, named by the pad's label.
+  // Xbox's stage has no light card, and Vibrate opens its motor test's card among the cards, the
+  // stick circles staying in the Sticks card: a row for each grip's motor and each trigger's, the
+  // triggers named by the pad's labels.
   await expect(
     page.locator('#stage .pad-tools').getByRole('button', { name: 'Light' })
   ).toHaveCount(0);
   await vibrate(page).click();
   await expect(vibrate(page)).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#stage [data-stick-circle]')).toHaveCount(2);
-  const left = page.locator('[data-motor-card="left"]');
-  const right = page.locator('[data-motor-card="right"]');
-  const grip = left.locator('[data-motor-part="grip"]');
-  const trigger = left.locator('[data-motor-part="trigger"]');
-  await expect(grip.getByRole('heading')).toHaveText('Grip');
-  await expect(trigger.getByRole('heading')).toHaveText('LT');
-  await expect(right.locator('[data-motor-part="trigger"]').getByRole('heading')).toHaveText('RT');
-  // Until the engine finds them, the trigger motors wait for a press, and the grips play.
-  await expect(trigger.locator('[data-no-triggers]')).toHaveText(
+  const card = page.locator('[data-motor-test]');
+  const grip = card.getByRole('group', { name: 'Left grip', exact: true });
+  const trigger = card.getByRole('group', { name: 'LT', exact: true });
+  await expect(grip).toBeVisible();
+  await expect(card.getByRole('group', { name: 'Right grip', exact: true })).toBeVisible();
+  // Until the engine finds them, the trigger motors wait for a press, said once in their rows'
+  // place, and the grips play.
+  await expect(card.locator('[data-no-triggers]')).toHaveText(
     "The app has not found these trigger motors yet: press any of this pad's buttons, so it can tell this pad from another Xbox pad."
   );
-  await expect(trigger.locator('[data-play]')).toHaveCount(0);
+  await expect(trigger).toHaveCount(0);
   await grip.locator('[data-play]').click();
   await expect
     .poll(async () => (await rumbles(page))[0])
@@ -1478,13 +1481,15 @@ test("Xbox's stage plays each grip's motor and each trigger's through the engine
   expect((await rumbles(page)).at(-1)).not.toHaveProperty('leftTrigger');
   await expect(page.locator('#stage .pad-drawing')).not.toHaveAttribute('data-motors');
 
-  // The right trigger's sweep climbs until a press of the pad, and keeps where it was felt.
-  const sweep = right.locator('[data-motor-part="trigger"]');
-  await sweep.locator('[data-sweep]').click();
-  await expect(sweep.locator('[data-motor-test="sweep"]')).toContainText('Rising through');
+  // The right trigger's sweep climbs its strength, its button showing how far, and pressed
+  // again, it stops.
+  const sweep = card.getByRole('group', { name: 'RT', exact: true }).locator('[data-sweep]');
+  await sweep.click();
+  await expect(sweep).toHaveText(/^\d+%$/);
   await expect.poll(async () => (await rumbles(page)).at(-1)).toMatchObject({ leftTrigger: 0 });
-  await page.evaluate(() => (window as unknown as Fakes).fakeEngine.press(true));
-  await expect(sweep.locator('[data-answer="sweep"]')).toHaveText(/^First felt at \d+%$/);
+  await sweep.click();
+  await expect(sweep).toHaveText('Sweep');
+  await expect.poll(async () => (await rumbles(page)).at(-1)).toMatchObject({ strong: 0, weak: 0 });
 
   // Over Bluetooth, Windows leaves the trigger motors still, so they say why, and the grips play.
   const remote = await context.newPage();
@@ -1492,14 +1497,14 @@ test("Xbox's stage plays each grip's motor and each trigger's through the engine
   await remote.goto('/');
   await expect(status(remote)).toHaveAttribute('data-engine', 'live');
   await vibrate(remote).click();
-  const far = remote.locator('[data-motor-card="right"]');
+  const far = remote.locator('[data-motor-test]');
   await expect(far.locator('[data-no-triggers="bluetooth"]')).toHaveText(
     'Over Bluetooth, Windows leaves the trigger motors still: connect the pad by its cable to feel them.'
   );
-  await expect(far.locator('[data-motor-part="grip"] [data-play]')).toBeVisible();
+  await expect(far.locator('[data-motor-row="right"] [data-play]')).toBeVisible();
 });
 
-test('Light and Triggers on a DualSense the engine cannot set yet say so, the triggers once across the row', async ({
+test('Light and Triggers on a DualSense the engine cannot set yet say so, each once in its card', async ({
   page
 }) => {
   // The sample declaration sets neither the lights nor the triggers.
@@ -1515,11 +1520,9 @@ test('Light and Triggers on a DualSense the engine cannot set yet say so, the tr
     "PadBench can't set this pad's lights here."
   );
   await tool('Triggers').click();
-  const note = page.locator('#stage section[data-trigger-note]');
+  const note = page.locator('#stage [data-trigger-card] [data-panel-source]');
   await expect(note).toHaveCount(1);
-  await expect(note.locator('[data-panel-source]')).toHaveText(
-    "PadBench can't set this pad's trigger effects here."
-  );
+  await expect(note).toHaveText("PadBench can't set this pad's trigger effects here.");
   for (const name of ['L2', 'R2']) {
     await expect(page.getByRole('group', { name, exact: true })).toHaveCount(0);
   }
@@ -1706,9 +1709,10 @@ test('where the stage is too short for the cards at its foot, they stand togethe
   await page.goto('/');
   await expect(page.locator('#stage [data-tile="motion"]')).toBeVisible();
   const { frame, sticks, buttons, rate, motion } = await cardBoxes(page);
-  // In a column at the drawing's end, from its top: Sticks, its circles over its figures, Buttons
-  // and Polling rate, one under another with only the gap between them, whatever the drawing's
-  // height; and Motion right under the drawing, as wide as it with its meters.
+  // At the drawing's end, from its top: Sticks, its circles over its figures, Buttons and Polling
+  // rate, one under another with only the gap between them; and Motion right under the drawing,
+  // as wide as it with its meters, level with Polling rate and as tall, the drawing as tall as
+  // Sticks over Buttons, so the two rows line up.
   expect(sticks.x).toBeGreaterThanOrEqual(frame.x + frame.width - 1);
   expect(Math.abs(sticks.y - frame.y)).toBeLessThanOrEqual(1);
   for (const [above, below] of [
@@ -1721,6 +1725,8 @@ test('where the stage is too short for the cards at its foot, they stand togethe
   expect(Math.round(motion.y - frame.y - frame.height)).toBe(10);
   expect(motion.x).toBeLessThanOrEqual(frame.x + 1);
   expect(motion.x + motion.width).toBeGreaterThanOrEqual(frame.x + frame.width - 1);
+  expect(Math.abs(motion.y - rate.y)).toBeLessThanOrEqual(1);
+  expect(Math.abs(motion.height - rate.height)).toBeLessThanOrEqual(1);
   const card = page.locator('#stage [data-tile="sticks"]');
   const figures = (await card.locator('.figures').boundingBox())!;
   const circles = await Promise.all(
@@ -1731,15 +1737,26 @@ test('where the stage is too short for the cards at its foot, they stand togethe
     expect(circle!.y + circle!.height).toBeLessThanOrEqual(figures.y + 1);
   }
 
-  // While the light panel shows, in Motion's place under the drawing, Polling rate and Motion step
-  // aside, and the drawing keeps its size; closing it brings them back.
-  const light = page.locator('#stage .pad-tools').getByRole('button', { name: 'Light' });
-  await light.click();
+  // While the light card shows, in Motion's place under the drawing, Polling rate and Motion step
+  // aside, and the drawing keeps its size; with the trigger test's card too, that takes Motion's
+  // place and the light card Polling rate's. Closing them brings the two back.
+  const tools = page.locator('#stage .pad-tools');
+  const at = async (selector: string) => (await page.locator(selector).boundingBox())!;
+  const near = (a: { x: number; y: number }, b: { x: number; y: number }) =>
+    Math.abs(a.x - b.x) <= 1 && Math.abs(a.y - b.y) <= 1;
+  await tools.getByRole('button', { name: 'Light' }).click();
   await expect(page.locator('[data-light-panel]')).toBeVisible();
   await expect(page.locator('#stage [data-tile="rate"]')).toHaveCount(0);
   await expect(page.locator('#stage [data-tile="motion"]')).toHaveCount(0);
+  expect(near(await at('[data-light-panel]'), motion)).toBe(true);
   expect(await page.locator('.stage .frame').boundingBox()).toEqual(frame);
-  await light.click();
+  await tools.getByRole('button', { name: 'Triggers' }).click();
+  await expect(page.locator('[data-trigger-card]')).toBeVisible();
+  expect(near(await at('[data-trigger-card]'), motion)).toBe(true);
+  expect(near(await at('[data-light-panel]'), rate)).toBe(true);
+  expect(await page.locator('.stage .frame').boundingBox()).toEqual(frame);
+  await tools.getByRole('button', { name: 'Triggers' }).click();
+  await tools.getByRole('button', { name: 'Light' }).click();
   await expect(page.locator('#stage [data-tile="motion"]')).toBeVisible();
 
   // Where the stage is wider than the drawing and the column need, the two stand together in its
@@ -1788,12 +1805,18 @@ test('where the stage is tall enough, the cards stand at its foot, in one row wh
   expect(Math.abs(pairs.motion.y - pairs.rate.y)).toBeLessThanOrEqual(1);
   expect(pairs.sticks.y).toBeGreaterThanOrEqual(pairs.frame.y + pairs.frame.height);
 
-  // While a panel shows under the drawing, Polling rate and Motion step aside for it, and the
-  // drawing keeps the size it had.
+  // While a panel's card shows, Polling rate and Motion step aside for it, and it stands in their
+  // row, across both columns, the drawing keeping the size it had.
   await page.locator('#stage .pad-tools').getByRole('button', { name: 'Light' }).click();
   await expect(page.locator('[data-light-panel]')).toBeVisible();
   await expect(page.locator('#stage [data-tile="motion"]')).toHaveCount(0);
   await expect(page.locator('#stage [data-tile="rate"]')).toHaveCount(0);
+  const light = (await page.locator('[data-light-panel]').boundingBox())!;
+  expect(Math.abs(light.y - pairs.rate.y)).toBeLessThanOrEqual(1);
+  expect(Math.abs(light.x - pairs.sticks.x)).toBeLessThanOrEqual(1);
+  expect(
+    Math.abs(light.x + light.width - (pairs.buttons.x + pairs.buttons.width))
+  ).toBeLessThanOrEqual(1);
   expect(await page.locator('.stage .frame').boundingBox()).toEqual(pairs.frame);
 });
 

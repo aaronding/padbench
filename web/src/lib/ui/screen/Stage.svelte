@@ -9,34 +9,32 @@
   they fit or else two to a row, wherever the stage is tall enough for the drawing to keep the size
   it would have beside them; where it is not, they stand beside the drawing and under it, together
   in the stage's middle: at its end, in a column of 26rem, Sticks, its circles over its figures,
-  Buttons and Polling rate one under another, with the drawing about 55% of the stage's height at
-  their top, in a column as wide as it with its meters, and Motion right under it, as wide as that
-  column, any panel's row between them. Elsewhere they stand under the drawing: two to a row where
-  two fit side by side, in a block at the stage's foot, in its middle, each 19rem wide, Sticks, its
-  circles over its figures, beside Buttons, and Polling rate beside Motion, each row's two one
-  height, with the drawing as large as the height they leave, never less than about 45% of the
-  stage's; or one under another, each as wide as the Sticks card, in the stage's middle, with the
-  drawing about a third of its height. A pad that presents as a DualSense or a DualShock 4 gets the
-  PlayStation stage: under the drawing, the row its panels open in: the light panel, which Light in
-  the pad tools opens, and on a DualSense the trigger test's effects drawn on the meters. Triggers
-  opens the trigger test in that row, a card under each side with the light panel between them, or
-  under them where the row has no room, or on a phone in one panel under the drawing, and Vibrate
-  the motor test there in its turn, each moving the cards under it down, while Polling rate and
-  Motion step aside for it (Cards.svelte) and the drawing keeps its size; the stage scrolls when
-  what is under the drawing needs more room than the window leaves. A pad that presents as a Switch
-  Pro Controller gets Nintendo's stage: no trigger meters, since ZL and ZR only click, and the row
-  under the drawing for Nintendo's light panel, which Light opens, and the motor test, a card under
-  each side, or on a phone one panel under the drawing, which Vibrate opens there. A pad that
-  presents as an Xbox pad with trigger motors gets Xbox's stage, arranged as Nintendo's, with no
-  light panel but with a trigger meter beside each trigger, its motor test's cards each holding the
-  side's grip motor and its trigger's (xbox.ts). All draws every controller at once instead, each
-  under a heading of its own that chooses it, and the stage has none. With no controller, it says
-  what to do over an empty pad's outline: to connect one, and on the website what padbench is too
-  (Landing.svelte), with the cards saying what they will show, and where WebHID reads, that "+" adds
-  a controller the browser does not list. On a phone it is the Overview, which scrolls; with the
-  details open there, only the heading and the drawing stay. A pad that comes before what only a pad
-  shows has loaded (later.svelte.ts) gets the empty pad's outline too, saying the stage is getting
-  ready.
+  over Buttons, and Polling rate under them, the drawing in a column as wide as it with its meters,
+  and Motion right under it, as wide as that column, level with Polling rate and as tall, the
+  drawing as tall as Sticks over Buttons so the two rows line up; for a pad without Motion, the
+  drawing about 55% of the stage's height. Elsewhere they stand under the drawing: two to a row
+  where two fit side by side, in a block at the stage's foot, in its middle, each 19rem wide,
+  Sticks, its circles over its figures, beside Buttons, and Polling rate beside Motion, each row's
+  two one height, with the drawing as large as the height they leave, never less than about 45% of
+  the stage's; or one under another, each as wide as the Sticks card, in the stage's middle, with
+  the drawing about a third of its height. A pad that presents as a DualSense or a DualShock 4 gets
+  the PlayStation stage, whose panels' cards stand among the cards, in Motion's place and Polling
+  rate's, the two stepping aside (Cards.svelte): the light card, which Light in the pad tools
+  opens, and on a DualSense the trigger test's, which Triggers opens, its effects drawn on the
+  meters, or the motor test's, which Vibrate opens, the two in turn. The drawing keeps its size as
+  one opens, unless the cards at the stage's foot then need more room, when it grows smaller rather
+  than have the stage scroll. A pad that presents as a Switch Pro Controller gets Nintendo's stage:
+  no trigger meters, since ZL and ZR only click, and Nintendo's light card, which Light opens, and
+  the motor test's, which Vibrate opens. A pad that presents as an Xbox pad with trigger motors gets
+  Xbox's stage, arranged as Nintendo's, with no light card but with a trigger meter beside each
+  trigger, its motor test's card holding each grip's motor and each trigger's (xbox.ts). All draws
+  every controller at once instead, each under a heading of its own that chooses it, and the stage
+  has none. With no controller, it says what to do over an empty pad's outline: to connect one, and
+  on the website what padbench is too (Landing.svelte), with the cards saying what they will show,
+  and where WebHID reads, that "+" adds a controller the browser does not list. On a phone it is the
+  Overview, which scrolls, the panels' cards first under the drawing; with the details open there,
+  only the heading and the drawing stay. A pad that comes before what only a pad shows has loaded
+  (later.svelte.ts) gets the empty pad's outline too, saying the stage is getting ready.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
@@ -56,7 +54,7 @@
   import { PADS } from '../pad/pads';
   import { DRAWINGS } from '../pad/skins';
   import { getPadWrites, type Side } from '../pad-writes.svelte';
-  import Cards from './Cards.svelte';
+  import Cards, { type PanelCard } from './Cards.svelte';
   import Notices from './Notices.svelte';
   import Landing from './Landing.svelte';
   import { nintendoStage } from './nintendo';
@@ -95,8 +93,7 @@
     if (padShown) void loadLater();
   });
 
-  /** Whether the phone's layout is on, where the PlayStation stage lays its trigger test in one
-   * panel under the drawing. */
+  /** Whether the phone's layout is on, where the cards stand one under another. */
   let phone = $state(false);
   onMount(() => {
     const query = matchMedia('(max-width: 44.99em)');
@@ -114,6 +111,8 @@
   let stageWidth = $state(0);
   let stageHeight = $state(0);
   let column = $state(0);
+  /** Beside the drawing, how tall Sticks over Buttons stand, as laid out (Cards.svelte). */
+  let top = $state(0);
   /** The cards' column beside the drawing, the least room the drawing and Motion under it keep
    * beside that column, the width of a card two to a row, the least a card is in one row, and
    * Motion's there and beside, where its traces stand beside its pad (Cards.svelte), and the most
@@ -130,10 +129,12 @@
   const PADDING_BLOCK_PX = 26;
   const GAP_PX = 14;
   const ROW_GAP_PX = 10;
-  /** About how tall the heading is, and the cards at the stage's foot, in one row and two to a row
-   * with Motion, whose traces stand under its pad there, or without it, as a DualSense's are, in
-   * rem: what the stage weighs where the cards go, before they are laid out. */
+  /** About how tall the heading is, Sticks over Buttons beside the drawing, and the cards at the
+   * stage's foot, in one row and two to a row with Motion, whose traces stand under its pad there,
+   * or without it, as a DualSense's are, in rem: what the stage weighs where the cards go, before
+   * they are laid out. */
   const HEAD_REM = 2.625;
+  const TOP_REM = 24;
   const LINED_TALL_REM = 16;
   const PAIRED_TALL_REM = 35.25;
   const PAIRED_SHORT_REM = 27;
@@ -145,11 +146,18 @@
   );
   /** The root's font size, which the rem constants are in. */
   const remPx = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-  /** The drawing's height beside the cards, about 55% of the stage's, as large as the stage keeps
-   * it there, but never under a meter's readable height, or on Nintendo's and Xbox's stages what
-   * keeps the connection and battery readable between the shoulders. */
-  const besideTall = (height: number, rem: number) =>
-    Math.min(Math.max((nintendo || xbox ? 17 : 12) * rem, 0.55 * height), 30 * rem);
+  /** The least height the drawing keeps, in rem: a meter's readable height, or on Nintendo's and
+   * Xbox's stages what keeps the connection and battery readable between the shoulders. */
+  const leastTall = () => (nintendo || xbox ? 17 : 12);
+  /** The drawing's height beside the cards: for a pad with Motion, which stands under the drawing
+   * level with Polling rate under the cards, as tall as Sticks over Buttons, `top` once they are
+   * laid out, or about 24rem before; for any other, about 55% of the stage's, as large as the stage
+   * keeps it there; never under its least. */
+  const besideTall = (height: number, rem: number, top = 0) =>
+    Math.max(
+      leastTall() * rem,
+      chosen?.info.motion !== undefined ? top || TOP_REM * rem : Math.min(0.55 * height, 30 * rem)
+    );
   /**
    * How the cards stand. For a pad with Polling rate or Motion too: at the stage's foot, under the
    * drawing in its middle, all in one row where they fit side by side, or else two to a row,
@@ -188,24 +196,25 @@
   /** Beside the cards, the drawing's column and the drawing's height: the column as wide as the
    * drawing with its meters, or as Motion under it needs for its traces to stay beside its pad,
    * so the drawing and the cards stand together in the stage's middle rather than at its ends;
-   * and the drawing as tall as the stage keeps it there, or as its column's width allows, so
-   * Motion stands right under it. */
+   * and the drawing as tall as Sticks over Buttons where Motion stands under it, level with
+   * Polling rate, or else as tall as the stage keeps it there, or as its column's width allows. */
   const besideBox = $derived.by(() => {
     if (!beside || chosen === undefined) return undefined;
     const rem = remPx();
     const width = Math.min(stageWidth - PADDING_PX, MAX_REM * rem);
     const left = width - GAP_PX - BESIDE_REM * rem;
-    const drawn = drawingWidth(chosen, left, besideTall(stageHeight - PADDING_BLOCK_PX, rem), rem);
+    const tall = besideTall(stageHeight - PADDING_BLOCK_PX, rem, top);
+    const drawn = drawingWidth(chosen, left, tall, rem);
     return {
       left: Math.min(left, Math.max(cellWidth(chosen, drawn, rem), MOTION_REM * rem)),
       tall: drawn / aspect(chosen)
     };
   });
   /** The heading's height, and the cards' two to a row or in one, as laid out: the drawing takes
-   * the stage's height they leave, with the gaps between them, so the cards stand at its foot. A
-   * panel's row is not counted, so one that opens moves the cards down rather than shrink the
-   * drawing; and while it shows, the cards it moves aside (Cards.svelte) are, as last laid out
-   * without it, so the drawing keeps its size. */
+   * the stage's height they leave, with the gaps between them, so the cards stand at its foot.
+   * While a panel's card stands among them, they are counted as last laid out without it, or as
+   * they are where that is taller, so the drawing keeps its size where they need no more room, and
+   * otherwise grows smaller rather than have the stage scroll. */
   let headBox = $state<readonly ResizeObserverSize[]>([]);
   let cardsBox = $state<readonly ResizeObserverSize[]>([]);
   let laidOut = 0;
@@ -213,14 +222,15 @@
     const head = headBox[0]?.blockSize ?? 0;
     const cards = cardsBox[0]?.blockSize ?? 0;
     if (!paired && !lined) return (laidOut = 0);
-    if (!panelled && head > 0 && cards > 0) laidOut = head + cards + 2 * ROW_GAP_PX;
-    return laidOut;
+    const now = head > 0 && cards > 0 ? head + cards + 2 * ROW_GAP_PX : 0;
+    if (!panelled) return (laidOut = now || laidOut);
+    return Math.max(laidOut, now);
   });
 
-  /** Whether the light panel and the trigger test can show for the chosen pad: not while the
+  /** Whether the light card and the trigger test's can show for the chosen pad: not while the
    * Gamepad API reads it, where Light and Triggers choose WebHID on it instead. */
   const panels = $derived(chosen !== undefined && panelsShow(chosen.info));
-  /** Whether the light panel shows, as Light sets it. */
+  /** Whether the light card shows, as Light sets it. */
   const lit = $derived(panels && screen.lightOpen);
   /** Whether the source reading the chosen pad can rumble its trigger motors, on Xbox's
    * stage. */
@@ -239,34 +249,30 @@
           )
         : motorsShow(chosen.info, writes.support(chosen.info, 'rumble') !== 'none'))
   );
-  /** Whether Vibrate shows the motor test on the PlayStation, Nintendo or Xbox stage; whether it
-   * is in the row under the drawing, as on a stage wider than a phone's; whether it is one note
-   * there, where the source reading the pad cannot play its motors yet; and whether it plays
-   * tones. */
+  /** Whether Vibrate shows the motor test on the PlayStation, Nintendo or Xbox stage. */
   const motorTest = $derived(
     (playstation !== undefined || nintendo !== undefined || xbox) &&
       motorPanels &&
       screen.motorsOpen
   );
-  const motoring = $derived(motorTest && !phone);
-  const motors = $derived(chosen && writes.motors(chosen.info));
-  const motorNoted = $derived(motoring && motors?.support === 'none' && !triggerMotors);
-  /** Whether Triggers shows the trigger test on a DualSense's stage, unless the motor test has the
-   * row under the drawing, which the two take in turn. */
+  /** Whether Triggers shows the trigger test on a DualSense's stage, unless the motor test shows,
+   * the two showing in turn. */
   const triggerTest = $derived(
     playstation === 'dualsense' && panels && screen.triggersOpen && !motorTest
   );
-  /** Whether the trigger test is in the row under the drawing, as it is on a stage wider than a
-   * phone's; and whether it is one note there, where the source reading the pad cannot set the
-   * effects yet. */
-  const testing = $derived(triggerTest && !phone);
-  const noted = $derived(
-    testing && chosen !== undefined && writes.support(chosen.info, 'triggers') === 'none'
-  );
-  /** Whether the row under the drawing shows, which the stage's panels open in. */
-  const panelled = $derived(
-    playstation !== undefined ? lit || testing || motoring : (lit && !!nintendo) || motoring
-  );
+  /** The panels' cards that show, which stand among the cards (Cards.svelte): the trigger test's
+   * or the motor test's first, then the light test's, on Nintendo's stage too; Xbox's stage has no
+   * light test, since Windows runs the guide light. */
+  const panelCards = $derived.by((): PanelCard[] => {
+    const shown: PanelCard[] = [];
+    if (motorTest) shown.push({ key: 'motors', wide: false, card: motorCard });
+    else if (triggerTest) shown.push({ key: 'triggers', wide: true, card: triggerCard });
+    if (lit && (playstation !== undefined || nintendo !== undefined)) {
+      shown.push({ key: 'light', wide: false, card: lightCard });
+    }
+    return shown;
+  });
+  const panelled = $derived(panelCards.length > 0);
   /** The motors the vibration test is playing on a pad, or `still` between its steps, which its
    * drawing shows in its grips while the test plays (see vibrate.ts), or the one the motor test
    * plays, an Xbox pad's trigger motors among them. */
@@ -364,59 +370,42 @@
   }
 </script>
 
-<!-- An actuator's card in the motor test, each pad's its own, so one closing stops what it
-     played; on Xbox's stage, with the side's trigger motor under its grip's. -->
-{#snippet motorCard(controller: Controller, side: Side)}
-  {#key controller.info.id}
-    <div class="test {side === 'left' ? 'l2t' : 'r2t'}">
-      {#if parts}
-        <parts.MotorTest
-          {controller}
-          {side}
-          triggers={xbox ? triggerLabels(controller, screen.drawn(controller.info)) : undefined}
-        />
-      {/if}
-    </div>
-  {/key}
-{/snippet}
-
-<!-- The motor test as one note across the row, where the source reading the pad cannot play its
-     motors yet. -->
-{#snippet motorNote()}
-  <section class="note cut" role="group" aria-labelledby="motor-note" data-motor-note>
-    <h3 id="motor-note">{m.vibrate()}</h3>
-    {#if parts}
-      <parts.PanelSource sets="motors" />
-    {/if}
-  </section>
-{/snippet}
-
-<!-- What the pad did not take, a tone or a rumble, said once for the pad, under both motor cards:
-     there for screen readers from the start, so it is said as it changes. -->
-{#snippet motorSaid(controller: Controller)}
-  <p class="said" role="status">
-    {#if motors?.tones}
-      {writes.failedOn(controller.info.id, 'tones') ? m.motors_failed() : ''}
-    {:else}
-      {writes.failedOn(controller.info.id, 'motors') ? m.motors_rumble_failed() : ''}
-    {/if}
-  </p>
-  <!-- Why a DualSense plays no frequencies, where it plays none, once under both cards too. -->
-  {#if parts}
-    <parts.FrequencyNote {controller} />
+<!-- The panels' cards, which stand among the cards (Cards.svelte), each pad's its own, so one
+     closing puts back what it set or stops what it played: the motor test's, on Xbox's stage with
+     each trigger's motor beside the grips'; the trigger test's; and the light test's, Nintendo's
+     on its stage. -->
+{#snippet motorCard()}
+  {#if parts && chosen}
+    {#key chosen.info.id}
+      <parts.MotorTest
+        controller={chosen}
+        triggers={xbox ? triggerLabels(chosen, screen.drawn(chosen.info)) : undefined}
+      />
+    {/key}
   {/if}
 {/snippet}
 
-<!-- A trigger's card in the trigger test, each pad's its own, so one closing puts back what it
-     set. -->
-{#snippet test(controller: Controller, side: Side, labels: Record<Side, string>)}
-  {#key controller.info.id}
-    <div class="test {side === 'left' ? 'l2t' : 'r2t'}">
-      {#if parts}
-        <parts.TriggerTest {controller} {side} {labels} />
+{#snippet triggerCard()}
+  {#if parts && chosen}
+    {#key chosen.info.id}
+      <parts.TriggerTest
+        controller={chosen}
+        labels={triggerLabels(chosen, screen.drawn(chosen.info))}
+      />
+    {/key}
+  {/if}
+{/snippet}
+
+{#snippet lightCard()}
+  {#if parts && chosen}
+    {#key chosen.info.id}
+      {#if playstation}
+        <parts.LightPanel controller={chosen} pad={playstation} />
+      {:else}
+        <parts.SwitchLightPanel controller={chosen} />
       {/if}
-    </div>
-  {/key}
+    {/key}
+  {/if}
 {/snippet}
 
 <main
@@ -431,6 +420,7 @@
   class:ns={nintendo !== undefined}
   class:xs={xbox}
   class:panelled
+  class:motion-place={chosen?.info.motion !== undefined}
   id="stage"
   style:--side="{SIDE_REM}rem"
   style:--column={column > 0 ? `${column}px` : undefined}
@@ -511,125 +501,16 @@
         <p class="message">{m.not_decoded()}</p>
       {/if}
     </div>
-    {#if playstation}
-      <!-- On a phone, the trigger test in one panel under the drawing, or the motor test in its
-           place. -->
-      {#if phone && triggerTest}
-        <div class="trigger-panel cut" role="group" aria-label={m.toolbar_triggers()}>
-          {#key chosen.info.id}
-            <parts.TriggerTest
-              controller={chosen}
-              side="left"
-              labels={triggerLabels(chosen, drawn)}
-              choose
-            />
-          {/key}
-        </div>
-      {:else if phone && motorTest}
-        <div class="motor-panel">
-          {#key chosen.info.id}
-            <parts.MotorTest controller={chosen} side="left" choose />
-          {/key}
-        </div>
-      {/if}
-      <!-- The row the stage's panels open in, under the drawing, while one shows: the light
-           panel, and while Triggers shows the trigger test on a stage wider than a phone's, a card
-           for each trigger with the light panel between them, or one note across the row where
-           the source cannot set the effects yet. Each comes in the order it stands in, so Tab and
-           screen readers go from L2 through the light panel to R2. Where the panel goes under
-           them, Tab follows the rows as they stand instead, by the reading flow set here, which
-           svelte-check does not know as CSS yet. -->
-      {#if panelled}
-        <div
-          class="row"
-          class:lit
-          class:testing={(testing && !noted) || (motoring && !motorNoted)}
-          class:noted={noted || motorNoted}
-          style:reading-flow="grid-rows"
-        >
-          {#if motorNoted}
-            {@render motorNote()}
-          {:else if motoring}
-            {@render motorCard(chosen, 'left')}
-          {:else if noted}
-            <section class="note cut" role="group" aria-labelledby="trigger-note" data-trigger-note>
-              <h3 id="trigger-note">{m.toolbar_triggers()}</h3>
-              <parts.PanelSource sets="triggers" />
-            </section>
-          {:else if testing}
-            {@render test(chosen, 'left', triggerLabels(chosen, drawn))}
-          {/if}
-          {#if lit}
-            <div class="light">
-              {#key chosen.info.id}
-                <parts.LightPanel controller={chosen} pad={playstation} />
-              {/key}
-            </div>
-          {/if}
-          {#if motoring}
-            {#if !motorNoted}
-              {@render motorCard(chosen, 'right')}
-              {@render motorSaid(chosen)}
-            {/if}
-          {:else if testing && !noted}
-            {@render test(chosen, 'right', triggerLabels(chosen, drawn))}
-            <!-- A write the pad did not take, said once for the pad, under both cards: there for
-                 screen readers from the start, so it is said as it changes. -->
-            <p class="said" role="status">
-              {writes.failedOn(chosen.info.id, 'triggers') ? m.effect_failed() : ''}
-            </p>
-          {/if}
-        </div>
-      {/if}
-    {:else if nintendo || xbox}
-      <!-- On a phone, the motor test in one panel under the drawing, a card of its own, on Xbox's
-           stage each side's trigger motor under its grip's. -->
-      {#if phone && motorTest}
-        <div class="motor-panel">
-          {#key chosen.info.id}
-            <parts.MotorTest
-              controller={chosen}
-              side="left"
-              choose
-              triggers={xbox ? triggerLabels(chosen, drawn) : undefined}
-            />
-          {/key}
-        </div>
-      {/if}
-      <!-- The row the stage's panels open in, under the drawing, while one shows: Nintendo's
-           light panel, and while Vibrate shows the motor test on a stage wider than a phone's, a
-           card for each side's motors with the light panel between them, or one note across the
-           row where the source cannot play them yet, as on the PlayStation stage. Xbox's stage
-           has no light panel, since Windows runs the guide light. -->
-      {#if panelled}
-        <div
-          class="row"
-          class:lit={lit && !!nintendo}
-          class:testing={motoring && !motorNoted}
-          class:noted={motorNoted}
-          style:reading-flow="grid-rows"
-        >
-          {#if motorNoted}
-            {@render motorNote()}
-          {:else if motoring}
-            {@render motorCard(chosen, 'left')}
-          {/if}
-          {#if lit && nintendo}
-            <div class="light">
-              {#key chosen.info.id}
-                <parts.SwitchLightPanel controller={chosen} />
-              {/key}
-            </div>
-          {/if}
-          {#if motoring && !motorNoted}
-            {@render motorCard(chosen, 'right')}
-            {@render motorSaid(chosen)}
-          {/if}
-        </div>
-      {/if}
-    {/if}
     <div class="cards placed" bind:borderBoxSize={cardsBox}>
-      <Cards controller={chosen} {lined} {beside} {paired} quiet={panelled} bind:column />
+      <Cards
+        controller={chosen}
+        {lined}
+        {beside}
+        {paired}
+        panels={panelCards}
+        bind:column
+        bind:top
+      />
     </div>
   {:else}
     <div class="empty" class:landing>
@@ -872,43 +753,23 @@
       pointer-events: auto;
     }
 
-    /* The PlayStation stage: the drawing, with its trigger meters beside it, and while a panel
-       shows, the row it opens in between the drawing and the cards: the light panel, or the
-       trigger test or the motor test. The drawing's row keeps at least 12rem, so its meters keep a
-       readable height: where the stage has less, it scrolls (see the last resort below). */
+    /* The PlayStation stage: the drawing, with its trigger meters beside it, its row at least
+       12rem, so its meters keep a readable height: where the stage has less, it scrolls (see the
+       last resort below). Its panels' cards stand among the cards (Cards.svelte). */
     .stage.ps:not(.all) {
       grid-template-rows: auto minmax(12rem, 1fr) auto;
     }
 
-    .stage.ps.panelled:not(.all) {
-      grid-template-rows: auto minmax(12rem, 1fr) auto auto;
-      grid-template-areas:
-        'head'
-        'draw'
-        'row'
-        'cards';
-    }
-
-    /* Nintendo's stage, and Xbox's: the drawing, with Xbox's trigger meters beside it, and while
-       a panel shows, the row it opens in, as on the PlayStation stage. The drawing stays tall
-       enough to keep the connection and battery readable between its shoulders, so on a window
-       too short for both panels the stage scrolls, as the PlayStation stage does. */
+    /* Nintendo's stage, and Xbox's: the drawing, with Xbox's trigger meters beside it, tall enough
+       to keep the connection and battery readable between its shoulders, so on a short window the
+       stage scrolls, as the PlayStation stage does. */
     .stage:is(.ns, .xs):not(.all) {
       grid-template-rows: auto minmax(17rem, 1fr) auto;
     }
 
-    .stage:is(.ns, .xs).panelled:not(.all) {
-      grid-template-rows: auto minmax(17rem, 1fr) auto auto;
-      grid-template-areas:
-        'head'
-        'draw'
-        'row'
-        'cards';
-    }
-
     /* From a tablet's width up, a pad's cards are the stage's own grid items (Cards.svelte): one
-       under another under the drawing and any panel's row, each as wide as the cards' column, the
-       Sticks card's width, in the stage's middle. */
+       under another under the drawing, any panel's cards first, each as wide as the cards' column,
+       the Sticks card's width, in the stage's middle. */
     @media (min-width: 45em) {
       .cards.placed {
         display: contents;
@@ -930,17 +791,15 @@
         grid-template-areas:
           'head head head'
           'draw draw draw'
-          'row row row'
+          '. panels .'
           '. buttons .'
-          '. sticks .'
-          '. rate .'
-          '. motion .';
+          '. sticks .';
       }
 
       /* Two to a row, where two fit side by side, or all in one row, where the four do (see
-         arrangement): the cards in a block of their own under the drawing and any panel's row,
-         Sticks beside Buttons and Polling rate beside Motion, or the four side by side, in the
-         stage's middle (Cards.svelte). */
+         arrangement): the cards in a block of their own under the drawing, Sticks beside Buttons
+         and Polling rate beside Motion, or the four side by side, in the stage's middle, any
+         panel's cards in the last two's places (Cards.svelte). */
       .stage.placed:is(.paired, .lined):not(.all) {
         grid-template-columns: minmax(0, 1fr);
         grid-template-areas:
@@ -949,164 +808,11 @@
           'cards';
       }
 
-      .stage.placed:is(.paired, .lined).panelled:not(.all) {
-        grid-template-areas:
-          'head'
-          'draw'
-          'row'
-          'cards';
-      }
-
       .stage.placed:is(.paired, .lined):not(.all) .cards.placed {
         display: block;
         grid-area: cards;
         min-inline-size: 0;
       }
-    }
-
-    /* The light panel alone, centred under the drawing. */
-    .row {
-      grid-area: row;
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-      grid-template-areas: '. light .';
-      align-items: center;
-      gap: 10px 14px;
-      min-inline-size: 0;
-    }
-
-    .light {
-      grid-area: light;
-      display: grid;
-      justify-items: center;
-      min-inline-size: 0;
-    }
-
-    /* While Triggers shows the trigger test, a card for each trigger, each under its own side, L2
-       on the left whatever the page's direction, with the light panel between them, all as tall
-       as the tallest. */
-    .row.testing {
-      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-      grid-template-areas: 'l2t light r2t';
-      align-items: stretch;
-    }
-
-    .row.testing:not(.lit) {
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-      grid-template-areas: 'l2t r2t';
-    }
-
-    :global([dir='rtl']) .row.testing {
-      grid-template-areas: 'r2t light l2t';
-    }
-
-    :global([dir='rtl']) .row.testing:not(.lit) {
-      grid-template-areas: 'r2t l2t';
-    }
-
-    /* Between the cards, the light panel is a little narrower than its own, so they keep two
-       columns of settings. */
-    .row.testing .light {
-      inline-size: 20rem;
-    }
-
-    /* Where they would keep only one, it goes under them instead. */
-    @container (width < 55rem) {
-      .row.testing.lit {
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-        grid-template-areas:
-          'l2t r2t'
-          'light light';
-      }
-
-      :global([dir='rtl']) .row.testing.lit {
-        grid-template-areas:
-          'r2t l2t'
-          'light light';
-      }
-
-      .row.testing .light {
-        inline-size: auto;
-      }
-    }
-
-    .test {
-      display: grid;
-      min-inline-size: 0;
-    }
-
-    .l2t {
-      grid-area: l2t;
-    }
-
-    .r2t {
-      grid-area: r2t;
-    }
-
-    /* A write the pad did not take, and why a DualSense plays no frequencies, each in a line of its
-       own across the row, under the cards. */
-    .row > :global(.motor-hint) {
-      grid-column: 1 / -1;
-    }
-
-    .row .said {
-      grid-column: 1 / -1;
-      margin: 0;
-      font-size: 12px;
-      color: var(--text-muted);
-    }
-
-    /* With nothing to say, it takes no room and adds no gap, but stays for screen readers, so
-       what it says next is heard. */
-    .row .said:empty {
-      position: absolute;
-      inset-block-start: 0;
-      inline-size: 1px;
-      block-size: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
-    }
-
-    /* Where the source reading the pad cannot set the effects yet, one note across the row says
-       so, over the light panel. */
-    .row.noted {
-      display: flex;
-      flex-direction: column;
-      align-items: stretch;
-    }
-
-    .note {
-      --c: 9px;
-      --cut-fill: var(--surface);
-      --cut-line: var(--border-subtle);
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 6px 12px;
-      padding: 10px 12px;
-    }
-
-    .note h3 {
-      margin: 0;
-      font-size: 11px;
-      font-weight: 650;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      color: var(--text-muted);
-    }
-
-    /* The phone's trigger panel, under the drawing. */
-    .trigger-panel {
-      grid-area: trig;
-      display: grid;
-      gap: 8px;
-      padding: 10px 12px;
-    }
-
-    .motor-panel {
-      grid-area: trig;
-      display: grid;
     }
 
     @media (min-height: 28em) and (min-width: 45em) {
@@ -1134,11 +840,6 @@
         --draw: clamp(17rem, 33%, 22rem);
       }
 
-      .stage.ps.panelled:not(.all),
-      .stage:is(.ns, .xs).panelled:not(.all) {
-        grid-template-rows: auto var(--draw) auto auto;
-      }
-
       /* The empty pad's outline takes the drawing's room, its prompt over it. */
       .stage:not(.landing) .empty {
         min-block-size: 0;
@@ -1163,30 +864,30 @@
 
       /* Where the stage is too short for the cards at its foot (see arrangement), they stand
          beside the drawing and under it, together in the stage's middle: at the drawing's end, in
-         a column of 26rem, Sticks, Buttons and Polling rate one under another, and Motion right
-         under the drawing, their column as wide as the drawing with its meters (--left, which the
-         stage works out), with any panel's row between the drawing and Motion. The drawing keeps
-         about 55% of the stage's height, or what its column's width allows (--tall), from the
-         stage's size alone, however tall the cards grow beside it. */
+         a column of 26rem, Sticks over Buttons, and under them Polling rate; the drawing's column
+         as wide as the drawing with its meters (--left, which the stage works out). For a pad
+         with Motion, Motion stands right under the drawing, level with Polling rate and as tall,
+         and the drawing is as tall as Sticks over Buttons, or what its column's width allows, so
+         the two rows line up; for any other, the drawing keeps about 55% of the stage's height
+         (--tall), from the stage's size alone, however tall the cards grow beside it. A panel's
+         cards stand in Motion's place and Polling rate's. */
       .stage.placed.beside:not(.all) {
         grid-template-columns: var(--left, minmax(0, 1fr)) 26rem;
         grid-template-rows: auto auto auto 1fr;
         grid-template-areas:
           'head head'
-          'draw side'
-          'motion side'
-          '. side';
+          'draw top'
+          'draw rate'
+          'draw .';
         justify-content: center;
       }
 
-      .stage.placed.beside.panelled:not(.all) {
-        grid-template-rows: auto auto auto auto 1fr;
+      .stage.placed.beside.motion-place:not(.all) {
+        grid-template-rows: auto auto auto;
         grid-template-areas:
           'head head'
-          'draw side'
-          'row side'
-          'motion side'
-          '. side';
+          'draw top'
+          'motion rate';
       }
 
       .beside .drawing {
@@ -1198,23 +899,14 @@
         block-size: var(--tall, clamp(17rem, 55cqb, 30rem));
       }
 
-      /* Under the drawing, as wide as its column, the trigger test's or the motor test's cards
-         side by side, and the light panel under them, which has no room between them there. */
-      .beside .row.testing.lit {
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-        grid-template-areas:
-          'l2t r2t'
-          'light light';
+      .beside.motion-place .drawing {
+        align-self: stretch;
+        block-size: auto;
+        min-block-size: 12rem;
       }
 
-      :global([dir='rtl']) .beside .row.testing.lit {
-        grid-template-areas:
-          'r2t l2t'
-          'light light';
-      }
-
-      .beside .row.testing .light {
-        inline-size: auto;
+      .beside.motion-place:is(.ns, .xs) .drawing {
+        min-block-size: 17rem;
       }
 
       /* Two to a row under it, or in one row (see arrangement), the cards stand at the stage's foot
@@ -1296,32 +988,10 @@
         display: none;
       }
 
-      /* The PlayStation stage on a phone, and Nintendo's and Xbox's: under the drawing the trigger
-         panel or the motor panel, then the light panel, then the cards. */
-      .stage:is(.ps, .ns, .xs):not(.all),
-      .stage:is(.ps, .ns, .xs).panelled:not(.all) {
+      /* The PlayStation stage on a phone, and Nintendo's and Xbox's: the drawing, then the cards,
+         any panel's cards first (Cards.svelte). */
+      .stage:is(.ps, .ns, .xs):not(.all) {
         grid-template-rows: auto;
-        grid-template-areas:
-          'head'
-          'draw'
-          'trig'
-          'row'
-          'cards';
-      }
-
-      .row {
-        grid-template-columns: minmax(0, 1fr);
-        grid-template-areas: 'light';
-      }
-
-      .stage:is(.ps, .ns, .xs)[data-section='details'] {
-        grid-template-areas:
-          'head'
-          'draw';
-      }
-
-      .stage[data-section='details'] :is(.row, .trigger-panel, .motor-panel) {
-        display: none;
       }
     }
   }
