@@ -8,11 +8,12 @@
   the centre is where it reads as at rest, its drift, how far from centre it reads once let go,
   and three times its typical wander there, never past the ring; and the diamond is the stick now.
   It takes the size its place gives it, never one its figures would, so a moving stick never
-  resizes what is beside it. It is a canvas, redrawn each frame outside Svelte's reactivity, and
-  hidden from screen readers, who get the Sticks card's figures. Like the drawing, it keeps a
-  stick's left on the left in every language. What only changes as the stick reaches further, the
-  gate's sectors, the rings and the cross, is drawn into a canvas of its own then, and copied each
-  frame under the rest and the stick now.
+  resizes what is beside it. It is a canvas, drawn outside Svelte's reactivity by a frame loop
+  that draws only a frame in which what it shows has changed, so a stick lying still costs no
+  drawing, and hidden from screen readers, who get the Sticks card's figures. Like the drawing, it
+  keeps a stick's left on the left in every language. What only changes as the stick reaches
+  further, the gate's sectors, the rings and the cross, is drawn into a canvas of its own then,
+  and copied under the rest and the stick now each time the circle is drawn.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
@@ -112,6 +113,20 @@
      * canvas's pixels, while its lines and margins follow each. */
     let gateSize = 0;
     let gateDpr = 0;
+    /** What the canvas shows: its size in pixels, and the stick's place and its rest's radius, in
+     * quarters of a pixel, finer than a move shows. A frame that would draw the same draws
+     * nothing, so a stick lying still costs no drawing at all (docs/plan.md, Performance). */
+    let shownPixels = 0;
+    let shownX = NaN;
+    let shownY = NaN;
+    let shownRest = NaN;
+    // A canvas whose pixels the browser lost, as a reset of the graphics card can make it, comes
+    // back empty, so the gate and the circle are drawn again.
+    const restored = () => {
+      shownPixels = 0;
+      gateSize = 0;
+    };
+    canvas.addEventListener('contextrestored', restored);
 
     let frame = requestAnimationFrame(function draw() {
       frame = requestAnimationFrame(draw);
@@ -119,23 +134,42 @@
       const x = info.axes.findIndex((axis) => axis.id === `${side}x`);
       const y = info.axes.findIndex((axis) => axis.id === `${side}y`);
       if (x < 0 || y < 0) return;
-      const at = [normalizeAxis(info.axes[x], axes[x]), normalizeAxis(info.axes[y], axes[y])];
       const trace = side === 'left' ? controller.stats.left : controller.stats.right;
 
       const size = box.width;
       if (size === 0) return;
       const dpr = devicePixelRatio || 1;
       const pixels = Math.round(size * dpr);
-      square(canvas, pixels);
-      const g = canvas.getContext('2d');
-      if (!g) return;
-      if (
+      const c = size / 2;
+      const full = (size / 2 - 3) / OUTER;
+      // Where it reads as at rest once let go, and the stick now.
+      const rest = trace.rest(performance.now() * 1000);
+      const radius = rest && rest.radius > 0 ? rest.radius * full : 0;
+      const px = c + Math.max(-OUTER, Math.min(OUTER, normalizeAxis(info.axes[x], axes[x]))) * full;
+      const py = c + Math.max(-OUTER, Math.min(OUTER, normalizeAxis(info.axes[y], axes[y]))) * full;
+      const atX = Math.round(px * dpr * 4);
+      const atY = Math.round(py * dpr * 4);
+      const atRest = Math.round(radius * dpr * 4);
+      const gateStale =
         gateSize !== size ||
         gateDpr !== dpr ||
         gateTrace !== trace ||
         gateVersion !== trace.reachVersion ||
-        gateColours !== colours
+        gateColours !== colours;
+      if (
+        !gateStale &&
+        pixels === shownPixels &&
+        atX === shownX &&
+        atY === shownY &&
+        atRest === shownRest
       ) {
+        return;
+      }
+
+      square(canvas, pixels);
+      const g = canvas.getContext('2d');
+      if (!g) return;
+      if (gateStale) {
         square(gate, pixels);
         const gg = gate.getContext('2d');
         if (!gg) return;
@@ -151,22 +185,12 @@
       g.clearRect(0, 0, pixels, pixels);
       g.drawImage(gate, 0, 0);
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const c = size / 2;
-      const full = (size / 2 - 3) / OUTER;
-
-      // Where it reads as at rest once let go.
-      const now = performance.now() * 1000;
-      const rest = trace.rest(now);
-      if (rest && rest.radius > 0) {
+      if (radius > 0) {
         g.fillStyle = colours['--border'];
         g.beginPath();
-        g.arc(c, c, rest.radius * full, 0, 2 * Math.PI);
+        g.arc(c, c, radius, 0, 2 * Math.PI);
         g.fill();
       }
-
-      // The stick now.
-      const px = c + Math.max(-OUTER, Math.min(OUTER, at[0])) * full;
-      const py = c + Math.max(-OUTER, Math.min(OUTER, at[1])) * full;
       const d = 4.5;
       g.fillStyle = colours['--accent'];
       g.beginPath();
@@ -176,9 +200,14 @@
       g.lineTo(px - d, py);
       g.closePath();
       g.fill();
+      shownPixels = pixels;
+      shownX = atX;
+      shownY = atY;
+      shownRest = atRest;
     });
     return () => {
       cancelAnimationFrame(frame);
+      canvas.removeEventListener('contextrestored', restored);
       stop();
       box.stop();
     };

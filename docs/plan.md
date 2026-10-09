@@ -4418,7 +4418,8 @@ runs next to games.
   box written in that frame.
 - **Canvases draw only what changed, at the screen's resolution.** A stick circle's gate, its
   sectors and rings, is drawn into a canvas of its own only when the stick reaches further, and
-  copied each frame under the rest and the stick now; a motion trace draws each pixel column's
+  copied under the rest and the stick now only in a frame where one of them moved by a quarter of
+  a pixel or more, so a stick lying still draws nothing; a motion trace draws each pixel column's
   lowest and highest reading, so a pad reporting a thousand times a second costs no more to draw
   than one reporting sixty, and keeps its columns from frame to frame, fixed in time, so each frame
   takes in only the readings that came since the last, not the five seconds it shows; and the 3D
@@ -4435,7 +4436,11 @@ runs next to games.
   and its lamp blinks in steps, on and dim, a frame drawn at each, rather than pulsing a ring of
   shadow, and only while the demo plays. In headless Chromium on a machine without a GPU, the
   landing takes about 60% of a core while its demo plays, and 8% once it rests, the poll's frames;
-  the lamp blinking adds about 1%, where a ring of shadow pulsing every frame adds 13%.
+  the lamp blinking adds about 1%, where a ring of shadow pulsing every frame adds 13%. A pad
+  lying still draws nothing either, since its stick circles draw only a frame in which what they
+  show has moved (see Canvases draw only what changed, above), and the Sticks card writes only
+  what changed: in the same measurement, a DualSense's screen with its sticks still takes 9% of a
+  core, where drawing its circles every frame would take 19%.
 - **The first paint waits only on the landing.** The scripts and styles the home page names,
   which its first paint can wait on, are what the website shows before any pad: the top bar, the
   landing with the empty pad playing its demo, the pad with Xbox labels drawn alone in the frame

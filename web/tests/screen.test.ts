@@ -456,6 +456,52 @@ test.describe('at 150% scaling', () => {
   });
 });
 
+test('a pad lying still draws nothing, and its stick circles draw as the stick moves', async ({
+  page
+}) => {
+  // Counts what is drawn into the stick circles, each clearing its canvas as it draws.
+  await page.addInitScript(() => {
+    const w = window as unknown as { drawn: number };
+    w.drawn = 0;
+    const clearRect = CanvasRenderingContext2D.prototype.clearRect;
+    CanvasRenderingContext2D.prototype.clearRect = function (...args) {
+      if (this.canvas.matches('[data-stick-circle]')) w.drawn++;
+      return clearRect.apply(this, args);
+    };
+  });
+  await fakeGamepads(page);
+  await page.goto('/');
+  await connect(page, [DUALSENSE]);
+  const drawn = () => page.evaluate(() => (window as unknown as { drawn: number }).drawn);
+  /** What a second brings: the circles' draws, and the changes anywhere on the stage. */
+  const second = () =>
+    page.evaluate(
+      () =>
+        new Promise<{ drawn: number; changed: number }>((resolve) => {
+          const w = window as unknown as { drawn: number };
+          const from = w.drawn;
+          let changed = 0;
+          const observer = new MutationObserver((records) => (changed += records.length));
+          observer.observe(document.querySelector('#stage')!, {
+            subtree: true,
+            childList: true,
+            attributes: true,
+            characterData: true
+          });
+          setTimeout(() => {
+            observer.disconnect();
+            resolve({ drawn: w.drawn - from, changed });
+          }, 1000);
+        })
+    );
+  // Once it settles, a second of it lying still draws nothing and writes nothing.
+  await expect.poll(second, { timeout: 15_000 }).toEqual({ drawn: 0, changed: 0 });
+  // Its stick pushed, the circle draws it where it went, and so on as it moves.
+  const before = await drawn();
+  await page.evaluate(() => (window as unknown as Fakes).fakePads.tilt(0, 0, 0.6));
+  await expect.poll(drawn).toBeGreaterThan(before);
+});
+
 test('the drawing and the controls are not selected with the text around them', async ({
   page
 }) => {
