@@ -61,8 +61,12 @@
       min-inline-size: 0;
     }
 
+    /* A line of text rather than an object, so uncut, unclipped, and not what its ::after is
+       placed by. */
     .name {
       --cut-control: 0px;
+      position: static;
+      clip-path: none;
       display: flex;
       align-items: center;
       gap: 6px;
@@ -90,6 +94,10 @@
       content: '';
       position: absolute;
       inset: 0;
+      inline-size: auto;
+      block-size: auto;
+      border: 0;
+      clip-path: none;
     }
 
     .name:hover {

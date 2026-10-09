@@ -146,25 +146,30 @@ test('controls have cut corners, a segment row is cut as one, and tabs stay squa
     });
   });
   await page.goto('/');
+  // Each corner's cut, the start of the top and the end of the bottom, which every browser
+  // draws alike: the control clipped to its shape, its cut edges drawn in its border's line.
   const corners = (locator: import('@playwright/test').Locator) =>
     locator.evaluate((el) => {
       const style = getComputedStyle(el);
-      return [style.borderStartStartRadius, style.borderEndEndRadius];
+      if (style.clipPath === 'none') return ['none'];
+      return ['--cut-start', '--cut-end'].map((name) => style.getPropertyValue(name).trim());
     });
   const bar = page.getByRole('contentinfo');
-  // The Chromium that runs these tests has corner-shape; others keep square corners.
-  expect(await page.evaluate(() => CSS.supports('corner-shape: bevel'))).toBe(true);
   expect(
     await corners(page.getByRole('button', { name: 'Add a controller through WebHID…' }))
   ).toEqual(['6px', '6px']);
   expect(await corners(bar.getByRole('button', { name: 'High contrast' }))).toEqual(['4px', '4px']);
-  // The mode's three segments: cut at the group's outer corners only.
-  expect(await corners(bar.getByRole('button', { name: 'Auto' }))).toEqual(['4px', '0px']);
-  expect(await corners(bar.getByRole('button', { name: 'Light' }))).toEqual(['0px', '0px']);
-  expect(await corners(bar.getByRole('button', { name: 'Dark' }))).toEqual(['0px', '4px']);
   // Lines of text stay square: the bar's links, and once a pad shows, the details' tabs.
   expect(await corners(bar.getByRole('button', { name: 'Feedback' }))).toEqual(['0px', '0px']);
   await expect(bar).toHaveAttribute('data-gamepad', 'live');
   await page.evaluate(() => (window as unknown as { connectPad(): void }).connectPad());
   expect(await corners(page.getByRole('tab', { name: 'Controller' }))).toEqual(['0px', '0px']);
+  // A row of segments, as the pad's source is, is cut as one, at its outer corners. Labels' three
+  // under Layout show a middle one square too.
+  const source = page.getByRole('group', { name: 'Read through' }).getByRole('button');
+  expect(await corners(source.first())).toEqual(['6px', '0px']);
+  expect(await corners(source.last())).toEqual(['0px', '6px']);
+  await page.locator('#stage').getByRole('button', { name: 'Layout' }).first().click();
+  const labels = page.getByRole('group', { name: 'Labels' }).getByRole('button');
+  expect(await corners(labels.nth(1))).toEqual(['0px', '0px']);
 });

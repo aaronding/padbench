@@ -23,14 +23,12 @@
     --cut-control: 0px;
   }
 
-  @supports (corner-shape: bevel) {
-    .segments > button:first-child {
-      border-start-start-radius: var(--cut-group, 6px);
-    }
+  .segments > button:first-child {
+    --cut-start: var(--cut-group, 6px);
+  }
 
-    .segments > button:last-child {
-      border-end-end-radius: var(--cut-group, 6px);
-    }
+  .segments > button:last-child {
+    --cut-end: var(--cut-group, 6px);
   }
 
   .segments > button:hover {
@@ -66,6 +64,7 @@
 
   /* On, or open: bordered and filled, not only coloured. */
   .icon-button:is([aria-pressed='true'], [aria-expanded='true']) {
+    --bw: 2px;
     border: 2px solid var(--accent);
     background: var(--accent-soft);
   }
