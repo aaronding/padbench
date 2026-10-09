@@ -70,6 +70,9 @@ pub fn no_browser_shortcuts(window: &WebviewWindow) {
     }) {
         log::warn!("could not reach the web view to turn its shortcuts off: {e}");
     }
+    // WebView2 alone has the setting, so elsewhere there is nothing to turn off.
+    #[cfg(not(windows))]
+    let _ = window;
 }
 
 /// WebView2's own setting, which Tauri leaves out.
