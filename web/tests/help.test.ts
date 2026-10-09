@@ -673,7 +673,7 @@ test("the landing leads a controller that doesn't show to Help's article on it",
   await page.goto('/');
   const missing = page
     .locator('#stage [data-landing]')
-    .getByRole('link', { name: "Don't see your controller?" });
+    .getByRole('link', { name: 'Not showing up?' });
   await expect(missing).toHaveAttribute('target', '_blank');
   const [help] = await Promise.all([context.waitForEvent('page'), missing.click()]);
   await expect(help).toHaveURL(new RegExp(`${NOT_DETECTED}$`));

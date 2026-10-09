@@ -575,7 +575,6 @@ test('where the browser has no WebHID, WebHID on a pad says what it measures and
   await expect(status(page)).toHaveAttribute('data-gamepad', 'live');
   await expect(status(page)).not.toHaveAttribute('data-webhid');
   await expect(add(page)).toHaveCount(0);
-  await expect(page.locator('[data-add-hint]')).toHaveCount(0);
   await page.evaluate(() => (window as unknown as Fakes).fakePad.connect());
 
   const webhid = source(page, 'WebHID');
@@ -735,24 +734,21 @@ test('Light and Triggers on a pad the Gamepad API reads choose WebHID on it, the
   await expect(reading(page, 'WebHID')).toBeAttached();
 });
 
-test('"+" adds a controller the Gamepad API does not list, as the empty stage says', async ({
+test('"+" adds a controller the Gamepad API does not list, saying so in words before any pad', async ({
   page
 }) => {
   await fakeWebHid(page);
   const hid = fakeHid(page);
   await page.goto('/');
   await expect(status(page)).toHaveAttribute('data-webhid', 'live');
-  const hint = page.locator('[data-add-hint]');
-  await expect(hint).toHaveText(
-    "A controller the browser doesn't list can be added through WebHID, with +."
-  );
+  await expect(add(page)).toHaveText('Add a controller');
   await expect(add(page)).toHaveAttribute('title', 'Add a controller through WebHID…');
   await add(page).click();
   expect(await hid.filters()).toEqual([ANY]);
   // The pad with nothing padbench can read is declared as it opens, and shown on its own, since
-  // the Gamepad API reads no pad with its ids.
+  // the Gamepad API reads no pad with its ids; "+" is an icon alone from then on.
   await expect(card(page)).toContainText(VENDOR);
-  await expect(hint).toHaveCount(0);
+  await expect(add(page)).toHaveText('');
 });
 
 test('Polling rate and Motion show where WebHID reads the pad, and the drawing makes room for them', async ({

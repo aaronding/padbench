@@ -6,33 +6,22 @@
 // changes, and the image is committed.
 //
 // It draws them as the website does, from the built site in Playwright's Chromium: it opens the
-// home page, reads the headline, brings a pad faked through the Gamepad API onto the stage, and
-// lays copies of the top bar's logo and name, the headline and the drawing out over the page
-// before taking the picture. The words are set in Noto Sans, one of the fonts the page asks for,
-// from its package, so the image looks the same whichever machine draws it.
+// home page, brings a pad faked through the Gamepad API onto the stage, and lays copies of the top
+// bar's lockup, the landing's headline and the drawing out over the page before taking the
+// picture. The words are set in Space Grotesk, the page's own font, which the build serves, so the
+// image looks the same whichever machine draws it; with reduced motion, the lockup is drawn lit
+// rather than as it powers on.
 
 import { chromium } from '@playwright/test';
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { preview } from 'vite';
 
 const web = fileURLToPath(new URL('../', import.meta.url));
-const font = readFileSync(
-  new URL(
-    import.meta.resolve('@fontsource-variable/noto-sans/files/noto-sans-latin-wght-normal.woff2')
-  )
-);
 
 // The card laid over the page: the logo and the name, the headline under them, and the drawing
 // beside both, each side centred. The page's own tokens colour it.
 const style = `
-  @font-face {
-    font-family: 'Noto Sans Preview';
-    font-weight: 100 900;
-    src: url(data:font/woff2;base64,${font.toString('base64')}) format('woff2');
-  }
-
   #link-preview {
     position: fixed;
     inset: 0;
@@ -45,20 +34,16 @@ const style = `
     padding-inline: 72px 48px;
     background: var(--bg);
     color: var(--text);
-    font-family: 'Noto Sans Preview';
   }
 
   #link-preview .brand {
     zoom: 2;
   }
 
-  #link-preview .headline {
+  #link-preview .title {
     margin: 0;
-    font-size: 60px;
-    font-weight: 750;
-    line-height: 1.08;
-    letter-spacing: -0.02em;
-    text-wrap: balance;
+    font-size: 62px;
+    text-align: start;
   }
 
   #link-preview .pad-frame {
@@ -67,9 +52,6 @@ const style = `
     align-self: center;
   }
 
-  #link-preview .pad-drawing {
-    font-family: inherit;
-  }
 `;
 
 // SvelteKit takes the working directory as the website's root.
@@ -80,6 +62,7 @@ try {
   const page = await browser.newPage({
     viewport: { width: 1200, height: 630 },
     colorScheme: 'dark',
+    reducedMotion: 'reduce',
     // For the card's style sheet and its font, which the pages' security policy would refuse.
     bypassCSP: true
   });
@@ -117,7 +100,8 @@ try {
   });
 
   await page.goto(server.resolvedUrls!.local[0]);
-  const headline = await page.locator('#landing-title').textContent();
+  // The headline, as the landing sets it, kept before the pad comes and the landing goes.
+  const headline = await page.locator('#landing-title').evaluate((title) => title.outerHTML);
   await page.locator('footer.status[data-gamepad="live"]').waitFor();
   await page.evaluate(() => (window as unknown as { connectPad(): void }).connectPad());
   await page.locator('.pad-drawing [data-control="south"].pressed').waitFor();
@@ -126,16 +110,10 @@ try {
   await page.evaluate(async (headline) => {
     const card = document.createElement('div');
     card.id = 'link-preview';
-    const words = document.createElement('p');
-    words.className = 'headline';
-    words.textContent = headline;
-    card.append(
-      document.querySelector('h1.brand')!.cloneNode(true),
-      words,
-      document.querySelector('.pad-frame')!.cloneNode(true)
-    );
+    card.innerHTML = headline;
+    card.prepend(document.querySelector('h1.brand')!.cloneNode(true));
+    card.append(document.querySelector('.pad-frame')!.cloneNode(true));
     document.body.append(card);
-    await document.fonts.load("750 60px 'Noto Sans Preview'");
     await document.fonts.ready;
   }, headline);
   await page.screenshot({ path: join(web, 'static', 'link-preview.png') });

@@ -76,7 +76,8 @@ in `web/build/`, which is deployed as the website and packed into the Windows ap
 web/
   package.json          the website's version, the UI's own dependencies (SvelteKit, Vite, Vitest,
                         Playwright, Paraglide, ESLint, Prettier, Three.js for the 3D games, and
-                        Noto Sans for the link preview) and its Prettier settings
+                        Space Grotesk and JetBrains Mono, the page's fonts) and its Prettier
+                        settings
   pnpm-lock.yaml        the exact version of every dependency, written by pnpm
   pnpm-workspace.yaml   pnpm's settings, such as the one-day hold on new releases; pnpm reads
                         them only from this file
@@ -151,8 +152,8 @@ usb.ids, which it downloads at the versions it pins and checks against their SHA
 records in `web/models/`; from milestone 13 it writes `specs.json` too. `version.ts` writes
 `static/version.json`, the website's version from `package.json`, which the build serves as it
 is. `link-preview.ts` draws `static/link-preview.png` from the built site in Playwright's
-Chromium: the top bar's logo and name, the landing's headline, set in Noto Sans from its package so
-it looks the same on every machine, and the pad drawing, with a pad faked through the Gamepad API.
+Chromium: the top bar's lockup, the landing's headline, set in the page's own Space Grotesk so it
+looks the same on every machine, and the pad drawing, with a pad faked through the Gamepad API.
 `release.ts` prepares a release of the website (see the plan's Releases): it sets the version in
 `package.json` and writes the release notes to the root's `dist/`, from the commits since the last
 `web-v` tag.

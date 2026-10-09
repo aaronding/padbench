@@ -40,7 +40,9 @@
   Overview, each across it. Before any pad, Buttons shows a standard pad's controls as dashed tiles,
   the Sticks card empty circles and the others a dash, two to a row as for a pad with sticks, as
   most have, where Buttons keeps six tiles a row beside Sticks; on the website's landing, the four
-  stand side by side instead, each saying what it will show.
+  stand side by side instead, each saying in a line what it will show over a small picture of it
+  that plays along with the empty pad's demo (Stage.svelte), and under them what else padbench
+  tests.
 -->
 <script lang="ts" module>
   import type { Snippet } from 'svelte';
@@ -73,6 +75,7 @@
   import { m } from '$lib/paraglide/messages.js';
   import ButtonsFrame from '../ButtonsFrame.svelte';
   import ControlLabel from '../ControlLabel.svelte';
+  import Icon from '../Icon.svelte';
   import { laterParts } from '../later.svelte';
   import SticksFrame, { type Figure, type StickSide } from '../SticksFrame.svelte';
   import { nameOf } from '../names';
@@ -115,6 +118,7 @@
   let {
     controller: given,
     about = false,
+    paused = false,
     lined = false,
     beside = false,
     paired = false,
@@ -124,6 +128,8 @@
   }: {
     controller?: Controller;
     about?: boolean;
+    /** Whether the landing's demo is paused, which its pictures follow. */
+    paused?: boolean;
     /** Whether the stage stands the cards in one row under the drawing, Sticks, its circles over
      * its figures, then Buttons, Polling rate and Motion. */
     lined?: boolean;
@@ -222,12 +228,50 @@
   /** The cards waiting for a pad, but Buttons and Sticks, which wait in their own frames: each
    * one's title. */
   const WAITING = [m.tile_rate, m.tile_motion] as const;
-  /** The cards on the website's landing: each one's title, and what it will show. */
+  /** The cards on the website's landing: each one's title, what it will show, and its picture. */
   const LANDING = [
-    [m.tile_buttons, m.tile_buttons_about],
-    [m.tile_sticks, m.tile_sticks_about],
-    [m.tile_rate, m.tile_rate_about],
-    [m.tile_motion, m.tile_motion_about]
+    [m.tile_buttons, m.tile_buttons_about, 'presses'],
+    [m.tile_sticks, m.tile_sticks_about, 'turns'],
+    [m.tile_rate, m.tile_rate_about, 'bars'],
+    [m.tile_motion, m.tile_motion_about, 'traces']
+  ] as const;
+  /** When, in the demo's loop, each of a standard pad's sixteen buttons is pressed, as the empty
+   * pad presses them, in the Buttons card's order: the face buttons, the shoulders and triggers,
+   * back and start, the stick clicks and the d-pad; those it never presses wait dashed. */
+  const PRESSED = [0.3, 0.65, 1, 1.35, 0, 0, 0, 0, 3.4, 3.6, 0, 0, 1.9, 2.5, 2.8, 2.2];
+  /** A trace in Motion's picture: a wave `period` units long and `height` high, about the line
+   * `at`, begun `shift` units early, across the 200 units its box scrolls through, half of them at
+   * a time, so a period must divide 100. */
+  function wave(period: number, height: number, shift = 0, at = 10): string {
+    const half = period / 2;
+    const x0 = -shift;
+    const r = (n: number) => +n.toFixed(2);
+    let d = `M${x0} ${at}Q${r(x0 + period / 4)} ${at - 2 * height} ${r(x0 + half)} ${at}`;
+    for (let x = x0 + period; x < 200 + half; x += half) d += `T${r(x)} ${at}`;
+    return d;
+  }
+  /** Motion's picture: the gyroscope's and the accelerometer's boxes, each with its three axes in
+   * the colours the card draws them in, mixed as a pad turned in the hand mixes them. */
+  const TRACES = [
+    [
+      ['x', wave(50, 3, 10)],
+      ['y', wave(25, 2, 4)],
+      ['z', wave(100, 6, 30)]
+    ],
+    [
+      ['x', wave(20, 1.5, 3, 9)],
+      ['y', wave(50, 2.5, 20, 11)],
+      ['z', wave(100 / 3, 1.5, 0, 13)]
+    ]
+  ] as const;
+  /** The polling rate's picture: a histogram's bars, by height, in percent. */
+  const BARS = [8, 5, 10, 6, 12, 22, 55, 100, 48, 16, 8, 5, 9, 4, 6, 3];
+  /** What else padbench tests, under the four cards. */
+  const EXTRAS = [
+    ['vibrate', m.landing_extra_vibration],
+    ['light', m.landing_extra_lights],
+    ['trigger', m.landing_extra_triggers],
+    ['kick', m.landing_extra_games]
   ] as const;
 </script>
 
@@ -298,15 +342,39 @@
     {/if}
   </div>
 {:else if about}
-  <!-- On the website's landing, the four side by side, each saying what it will show. -->
-  <div class="cards landing" data-tiles-waiting>
-    {#each LANDING as [text, says], i (i)}
+  <!-- On the website's landing, the four side by side, each saying what it will show over a
+       picture of it that plays along with the empty pad's demo. -->
+  <div class="cards landing" class:paused data-tiles-waiting>
+    {#each LANDING as [text, says, picture], i (i)}
       <section class="tile cut" data-waiting>
         <span class="title">{text()}</span>
+        <div class="picture {picture}" aria-hidden="true">
+          {#if picture === 'presses'}
+            {#each PRESSED as at, i (i)}<i style:--at={at ? `${at}s` : undefined}></i>{/each}
+          {:else if picture === 'turns'}
+            <i><b></b></i><i class="right"><b></b></i>
+          {:else if picture === 'bars'}
+            {#each BARS as height, i (i)}<i style:--h="{height}%" style:--at="{i * 0.05}s"
+              ></i>{/each}
+          {:else}
+            {#each TRACES as lines, i (i)}
+              <i
+                ><svg viewBox="0 0 200 20" preserveAspectRatio="none"
+                  >{#each lines as [axis, d] (axis)}<path class={axis} {d} />{/each}</svg
+                ></i
+              >
+            {/each}
+          {/if}
+        </div>
         <p class="about">{says()}</p>
       </section>
     {/each}
   </div>
+  <ul class="extras" aria-label={m.landing_extras()}>
+    {#each EXTRAS as [icon, text] (icon)}
+      <li data-cut-control><Icon name={icon} />{text()}</li>
+    {/each}
+  </ul>
 {:else}
   <!-- Each waiting with a dash, placed as the cards are for a pad with sticks, as most have. -->
   <div class="cards waiting" class:two={twoToARow} bind:clientWidth={width} data-tiles-waiting>
@@ -410,10 +478,20 @@
       color: var(--text-muted);
     }
 
-    /* On the landing, the four side by side. */
+    /* On the landing, the four side by side, each as tall as the tallest, so a line that runs to
+       two in one of them leaves the row even, and no wider than a picture needs, the row centred
+       under the pad rather than stretched from edge to edge. Their columns keep a card's content
+       from widening them, so the cards need not be containers, which Safari sizes too short when
+       a line wraps. */
     .cards.landing {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-columns: repeat(4, minmax(0, 17rem));
       grid-template-areas: none;
+      align-items: stretch;
+      justify-content: center;
+    }
+
+    .cards.landing .tile {
+      container-type: normal;
     }
 
     /* Cut corners, drawn behind the card (see components.css). */
@@ -456,6 +534,237 @@
       font-size: 13px;
       line-height: 1.35;
       color: var(--text-muted);
+    }
+
+    /* The landing's pictures, each in the parts its card will show, dashed until the demo lights
+       them, as a pad's would be: the Buttons card's tiles, two stick circles, a histogram and two
+       motion traces. With reduced motion they stand still. */
+    .picture {
+      block-size: 56px;
+      margin-block: 8px 4px;
+    }
+
+    .presses {
+      display: grid;
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+      align-content: center;
+      gap: 5px;
+    }
+
+    .presses i,
+    .turns i,
+    .bars i,
+    .traces i {
+      border: 1px dashed var(--border);
+    }
+
+    .presses i {
+      block-size: 22px;
+    }
+
+    .turns {
+      display: flex;
+      justify-content: center;
+      gap: 15%;
+    }
+
+    .turns i {
+      position: relative;
+      aspect-ratio: 1;
+      border-radius: 50%;
+    }
+
+    /* The stick's dot, at its centre while it rests, and round the circle's rim as it turns. */
+    .turns b {
+      position: absolute;
+      inset: 50%;
+    }
+
+    .turns b::after {
+      content: '';
+      position: absolute;
+      inline-size: 8px;
+      block-size: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent-glow);
+      translate: -50% -50%;
+    }
+
+    .bars {
+      display: flex;
+      align-items: flex-end;
+      gap: 4px;
+      border-block-end: 1px dashed var(--border);
+    }
+
+    .bars i {
+      flex: 1;
+      block-size: var(--h);
+      border-block-end: 0;
+    }
+
+    /* The traces' boxes in a solid hairline, as tall as the tiles' two rows. */
+    .traces {
+      display: grid;
+      align-content: center;
+      gap: 5px;
+    }
+
+    .traces i {
+      block-size: 22px;
+      overflow: hidden;
+      border-style: solid;
+      border-color: var(--border-subtle);
+    }
+
+    .traces svg {
+      display: block;
+      inline-size: 200%;
+      block-size: 100%;
+    }
+
+    .traces path {
+      fill: none;
+      stroke-width: 1.5;
+      vector-effect: non-scaling-stroke;
+    }
+
+    /* Three greys rather than the Motion card's colours, so the traces read as a sketch of what
+       the card will show, as the other pictures' dashes do, not as readings. */
+    .traces .x {
+      stroke: color-mix(in oklab, var(--text), var(--surface) 25%);
+    }
+
+    .traces .y {
+      stroke: color-mix(in oklab, var(--text), var(--surface) 50%);
+    }
+
+    .traces .z {
+      stroke: color-mix(in oklab, var(--text), var(--surface) 70%);
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .presses i[style] {
+        animation: demo-tile 6s ease-out infinite both;
+        animation-delay: var(--at);
+      }
+
+      .turns b {
+        inset: 18%;
+        animation: demo-orbit 6s linear infinite both;
+        animation-delay: 0.3s;
+      }
+
+      /* The right turns the other way, at 1.9 seconds in, as the empty pad's right stick does. */
+      .turns .right b {
+        animation-delay: -2.8s;
+        animation-direction: reverse;
+      }
+
+      .bars i {
+        transform-origin: bottom;
+        animation: demo-bar 6s ease-out infinite both;
+        animation-delay: var(--at);
+      }
+
+      /* Both boxes on one clock, as the card's traces are, at an easy pace. */
+      .traces svg {
+        animation: demo-wave 9s linear infinite;
+      }
+
+      /* Important, since each part's animation says it runs. */
+      .paused * {
+        animation-play-state: paused !important;
+      }
+    }
+
+    /* A tile pressed: lit, then marked as pressed so far, in a lighter line, until the loop
+       starts over. */
+    @keyframes demo-tile {
+      0%,
+      100% {
+        border-color: var(--border);
+      }
+
+      2% {
+        border-style: solid;
+        border-color: var(--pad-lit);
+        background: var(--pad-lit);
+      }
+
+      7%,
+      92% {
+        border-style: solid;
+        border-color: color-mix(in oklab, var(--accent), var(--surface) 45%);
+        background: var(--accent-soft);
+      }
+    }
+
+    /* The dot taken once round in 1.3 seconds, then gone until the loop comes round. */
+    @keyframes demo-orbit {
+      0% {
+        opacity: 0;
+      }
+
+      1%,
+      20.5% {
+        opacity: 1;
+      }
+
+      21.7%,
+      100% {
+        rotate: 1turn;
+        opacity: 0;
+      }
+    }
+
+    @keyframes demo-bar {
+      0%,
+      100% {
+        scale: 1 0.04;
+      }
+
+      25%,
+      90% {
+        scale: 1;
+      }
+    }
+
+    @keyframes demo-wave {
+      to {
+        translate: -50%;
+      }
+    }
+
+    /* What else padbench tests, a chip each, under the four. */
+    .extras {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin: 14px 0 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .extras li {
+      --cut-control: 4px;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      min-block-size: 30px;
+      padding-inline: 10px 12px;
+      border: 1px solid var(--border-subtle);
+      background: var(--surface);
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    .extras :global(.icon) {
+      inline-size: 16px;
+      block-size: 16px;
+      color: var(--accent-text);
     }
 
     /* Two lines, as a pad's cards would take, under the dash. */
@@ -669,7 +978,7 @@
       }
 
       .cards.landing {
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        grid-template-columns: repeat(2, minmax(0, 17rem));
       }
 
       .tile {

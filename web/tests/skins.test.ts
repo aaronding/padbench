@@ -120,6 +120,31 @@ test('High contrast turns on from the bottom bar, and is there before the next f
 test('controls have cut corners, a segment row is cut as one, and tabs stay square', async ({
   page
 }) => {
+  // A standard pad, listed once the page asks it to connect, so the details' tabs can show.
+  await page.addInitScript(() => {
+    const slots: unknown[] = [null, null, null, null];
+    Object.defineProperty(Navigator.prototype, 'getGamepads', {
+      configurable: true,
+      value: () => [...slots]
+    });
+    Object.assign(window, {
+      connectPad() {
+        const pad = {
+          id: 'Gamepad (STANDARD GAMEPAD Vendor: abcd Product: 1234)',
+          index: 0,
+          connected: true,
+          mapping: 'standard',
+          timestamp: 0,
+          axes: [0, 0, 0, 0],
+          buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 }))
+        };
+        slots[0] = pad;
+        const event = new Event('gamepadconnected');
+        Object.defineProperty(event, 'gamepad', { value: pad });
+        window.dispatchEvent(event);
+      }
+    });
+  });
   await page.goto('/');
   const corners = (locator: import('@playwright/test').Locator) =>
     locator.evaluate((el) => {
@@ -129,16 +154,17 @@ test('controls have cut corners, a segment row is cut as one, and tabs stay squa
   const bar = page.getByRole('contentinfo');
   // The Chromium that runs these tests has corner-shape; others keep square corners.
   expect(await page.evaluate(() => CSS.supports('corner-shape: bevel'))).toBe(true);
-  expect(await corners(page.getByRole('button', { name: 'Details panel' }))).toEqual([
-    '6px',
-    '6px'
-  ]);
+  expect(
+    await corners(page.getByRole('button', { name: 'Add a controller through WebHID…' }))
+  ).toEqual(['6px', '6px']);
   expect(await corners(bar.getByRole('button', { name: 'High contrast' }))).toEqual(['4px', '4px']);
   // The mode's three segments: cut at the group's outer corners only.
   expect(await corners(bar.getByRole('button', { name: 'Auto' }))).toEqual(['4px', '0px']);
   expect(await corners(bar.getByRole('button', { name: 'Light' }))).toEqual(['0px', '0px']);
   expect(await corners(bar.getByRole('button', { name: 'Dark' }))).toEqual(['0px', '4px']);
-  // Lines of text stay square.
-  expect(await corners(page.getByRole('tab', { name: 'Controller' }))).toEqual(['0px', '0px']);
+  // Lines of text stay square: the bar's links, and once a pad shows, the details' tabs.
   expect(await corners(bar.getByRole('button', { name: 'Feedback' }))).toEqual(['0px', '0px']);
+  await expect(bar).toHaveAttribute('data-gamepad', 'live');
+  await page.evaluate(() => (window as unknown as { connectPad(): void }).connectPad());
+  expect(await corners(page.getByRole('tab', { name: 'Controller' }))).toEqual(['0px', '0px']);
 });

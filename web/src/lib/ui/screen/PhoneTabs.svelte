@@ -30,7 +30,7 @@
   const recorded = getRecorded();
   let file: HTMLInputElement;
 
-  const tabs = $derived(screen.all ? [] : TABS);
+  const tabs = $derived(screen.detailed ? TABS : []);
   /** A device whose main pointer is a finger: More holds Settings, and every row is a finger's
    * height. A narrow window on a computer keeps the small controls in More itself. */
   const touch = new MediaQuery('pointer: coarse');

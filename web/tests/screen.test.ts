@@ -1263,47 +1263,65 @@ test('Get the Windows app waits for its download, even on Windows', async ({ bro
   await windows.close();
 });
 
-test('with no controller, the website says what padbench is over an empty pad', async ({
+test('with no controller, the website says what padbench is, over an empty pad playing a demo', async ({
   page
 }) => {
   await fakeGamepads(page);
   await page.goto('/');
   const empty = page.locator('[data-empty-pad]');
   await expect(empty).toBeVisible();
-  // What padbench is, and how to bring a pad onto the screen.
+  // What padbench is over the empty pad, and how to bring a pad onto the screen under it.
   const landing = page.locator('#stage [data-landing]');
-  await expect(
-    landing.getByRole('heading', { name: 'Test and measure everything in your browser' })
-  ).toBeVisible();
-  await expect(landing).toContainText('on PlayStation, Xbox and Nintendo controllers');
-  await expect(landing).toContainText('Connect a controller by USB or Bluetooth');
-  expect((await empty.boundingBox())!.width).toBeGreaterThan(200);
-  // An outline only: no trigger's fill shows where the shoulders, see-through here, overlap it.
+  const title = landing.getByRole('heading', { name: 'Test everything in your browser' });
+  await expect(title).toBeVisible();
+  await expect(landing).toContainText('For PlayStation, Xbox and Nintendo controllers.');
+  const prompt = landing.getByText('Connect a controller, then press any button');
+  await expect(prompt).toBeVisible();
+  const pad = (await empty.boundingBox())!;
+  expect(pad.width).toBeGreaterThan(200);
+  expect((await title.boundingBox())!.y).toBeLessThan(pad.y);
+  expect((await prompt.boundingBox())!.y).toBeGreaterThan(pad.y + pad.height);
+  // An outline only, with no labels: no trigger's fill shows where the shoulders overlap it.
   const rises = empty.locator('.rise');
   expect(await rises.count()).toBeGreaterThan(0);
   for (const rise of await rises.all()) await expect(rise).toBeHidden();
-  // It is above the outline, and the tiles wait under it, each saying what it will show.
-  const prompt = (await page.locator('#stage .prompt').boundingBox())!;
-  expect(prompt.y).toBeLessThan((await empty.boundingBox())!.y);
+  for (const label of await empty.locator('.label').all()) await expect(label).toBeHidden();
+  // It plays a demo, marked as one, which its button pauses and plays again.
+  const pause = landing.getByRole('button', { name: 'Pause the demo' });
+  await expect(pause).toBeVisible();
+  await expect(landing.getByText('Demo', { exact: true })).toBeVisible();
+  const playing = () =>
+    empty.locator('[data-control="south"] .cap').evaluate((el) => el.getAnimations()[0]?.playState);
+  await expect.poll(playing).toBe('running');
+  await pause.click();
+  await expect.poll(playing).toBe('paused');
+  await landing.getByRole('button', { name: 'Play the demo' }).click();
+  await expect.poll(playing).toBe('running');
+  // The tiles wait under it, each saying what it will show, with what else is tested under them.
   const waiting = page.locator('[data-tiles-waiting] .tile');
   await expect(waiting).toHaveCount(4);
-  await expect(waiting.first()).toContainText('any that registered twice from one press');
+  await expect(waiting.first()).toContainText('Every press, and any that counts twice.');
   await expect(waiting.first()).not.toContainText('—');
+  await expect(page.getByRole('list', { name: 'Also tested' }).getByRole('listitem')).toHaveText([
+    'Vibration',
+    'Lights',
+    'Adaptive triggers',
+    'Game tests'
+  ]);
   await expect(heading(page)).toHaveCount(0);
-  // The panel says what each tab will show, the open one marked.
-  const about = page.getByRole('region', { name: 'What each tab shows' });
-  await expect(about.locator('dt')).toHaveText(['Controller', 'Raw']);
-  await expect(about.locator('.current dt')).toHaveText('Controller');
-  await expect(about).toContainText('WebHID reads a pad report by report');
+  // With no pad there are no details, so neither the panel nor its button shows.
+  await expect(page.locator('#details')).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Details panel' })).toHaveCount(0);
   // It goes as a pad comes, named at the stage's head, and the cards fill in: Buttons and Sticks,
-  // since the Gamepad API counts no rate and reads no motion.
+  // since the Gamepad API counts no rate and reads no motion; the details show beside them.
   await connect(page, [DUALSENSE]);
   await expect(empty).toHaveCount(0);
   await expect(landing).toHaveCount(0);
-  await expect(about).toHaveCount(0);
   await expect(page.locator('[data-tiles-waiting]')).toHaveCount(0);
   await expect(heading(page)).toBeVisible();
   await expect(page.locator('#stage [data-tile]')).toHaveCount(2);
+  await expect(page.locator('#details')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Details panel' })).toBeVisible();
   // One pad: no All.
   await expect(page.getByRole('button', { name: /^All/ })).toHaveCount(0);
 });

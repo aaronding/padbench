@@ -1,82 +1,194 @@
 <!--
   The website's stage before any controller has come (docs/plan.md, The stage): what padbench is,
-  in a heading and a line, how to bring a pad onto the screen, in one line whose lamp says the page
-  is waiting for one, and a link to Help's article on a controller that doesn't show, which opens in
-  a new tab. It stands over the empty pad's outline, and goes once a pad is shown. The app, whose
-  players have chosen it already, keeps the plain prompt.
+  in a heading and a line; the empty pad, which plays a short demo in padbench's own parts until a
+  pad comes, as an arcade cabinet does while it waits for a player, marked as a demo and with a
+  button that pauses it; and under it the one thing to do, in a line whose lamp says the page is
+  waiting for a pad, with a link to Help's article on a controller that doesn't show, which opens in
+  a new tab. It goes once a pad is shown. The app, whose players have chosen it already, keeps the
+  plain prompt.
 -->
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import { resolve } from '$app/paths';
   import type { Pathname } from '$app/types';
   import { NOT_DETECTED } from '$lib/help/entries';
   import { m } from '$lib/paraglide/messages.js';
   import { localizeHref } from '$lib/paraglide/runtime';
+  import Icon from '../Icon.svelte';
+
+  /** The empty pad, which the stage draws, with what this adds at its corner; `paused` stops its
+   * demo, and the cards'. */
+  let { pad, paused = $bindable(false) }: { pad: Snippet<[Snippet]>; paused?: boolean } = $props();
 </script>
 
+<!-- At the pad's corner, where motion is welcome, since with reduced motion the demo stands
+     still: that it is a demo, and the button that pauses it. -->
+{#snippet demoBar()}
+  <div class="demo-bar">
+    <span class="tag" aria-hidden="true">{m.landing_demo()}</span>
+    <button
+      type="button"
+      class="icon-button pause"
+      aria-label={paused ? m.landing_demo_play() : m.landing_demo_pause()}
+      title={paused ? m.landing_demo_play() : m.landing_demo_pause()}
+      onclick={() => (paused = !paused)}
+    >
+      <Icon name={paused ? 'play' : 'pause'} />
+    </button>
+  </div>
+{/snippet}
+
 <section class="landing" aria-labelledby="landing-title" data-landing>
-  <h2 id="landing-title" class="title">{m.landing_title()}</h2>
-  <p class="lead">{m.landing_lead()}</p>
-  <p class="connect"><span class="lamp" aria-hidden="true"></span>{m.landing_connect()}</p>
-  <a
-    class="missing"
-    href={resolve(localizeHref(NOT_DETECTED) as Pathname)}
-    target="_blank"
-    rel="noopener"
-    data-missing
-  >
-    {m.landing_missing()}
-  </a>
+  <div class="hero">
+    <h2 id="landing-title" class="title">
+      {m.landing_title_lead()} <span class="rest">{m.landing_title_rest()}</span>
+    </h2>
+    <p class="lead">{m.landing_lead()}</p>
+  </div>
+  <div class="demo">{@render pad(demoBar)}</div>
+  <p class="connect">
+    <span class="waiting"><span class="lamp" aria-hidden="true"></span>{m.landing_connect()}</span>
+    <a
+      class="missing"
+      href={resolve(localizeHref(NOT_DETECTED) as Pathname)}
+      target="_blank"
+      rel="noopener"
+      data-missing
+    >
+      {m.landing_missing()}
+    </a>
+  </p>
 </section>
 
 <style>
   @layer components {
+    /* The heading and its line, the demo taking the height they and the prompt leave, and the
+       prompt. */
     .landing {
       display: grid;
+      grid-template-rows: auto minmax(0, 22rem) auto;
+      align-content: center;
       justify-items: center;
-      gap: 12px;
-      max-inline-size: 46rem;
+      gap: 18px;
+      inline-size: 100%;
+      block-size: 100%;
       text-align: center;
+    }
+
+    .hero {
+      display: grid;
+      justify-items: center;
+      gap: 10px;
     }
 
     .title {
       margin: 0;
-      font-size: clamp(22px, 2.6vw, 30px);
-      font-weight: 750;
-      line-height: 1.15;
-      letter-spacing: -0.01em;
+      font-size: clamp(30px, 3.4vw, 48px);
+      font-weight: 700;
+      line-height: 1.06;
+      letter-spacing: -0.03em;
       text-wrap: balance;
+    }
+
+    /* "in your browser", from the accent to the violet. */
+    .rest {
+      background: linear-gradient(
+        100deg,
+        var(--headline-start),
+        var(--headline-middle),
+        var(--headline-end)
+      );
+      background-clip: text;
+      color: transparent;
+    }
+
+    @media (forced-colors: active) {
+      .rest {
+        color: CanvasText;
+      }
     }
 
     .lead {
       margin: 0;
-      max-inline-size: 38rem;
-      font-size: 15px;
+      font-size: 17px;
       color: var(--text-muted);
       text-wrap: balance;
     }
 
-    /* What to do, the lamp before it pulsing while the page waits for a pad. */
-    .connect {
-      margin: 8px 0 0;
-      font-size: 15px;
-      font-weight: 600;
-      text-wrap: balance;
+    /* The demo pad, as large as the row allows, up to its own size, with its tag and the pause
+       button just past its top corner. */
+    .demo {
+      display: grid;
+      grid-template-rows: minmax(0, 1fr);
+      inline-size: 100%;
+      min-block-size: 0;
     }
 
+    .demo-bar {
+      position: absolute;
+      inset-block-start: 0;
+      inset-inline-end: -8%;
+      display: none;
+      align-items: center;
+      gap: 4px;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .demo-bar {
+        display: inline-flex;
+      }
+    }
+
+    .tag {
+      padding: 3px 6px;
+      border: 1px solid color-mix(in oklab, var(--accent), transparent 40%);
+      background: var(--accent-soft);
+      color: var(--accent-text);
+      font: 600 10px/1 var(--font-mono);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .pause {
+      color: var(--text-muted);
+    }
+
+    /* What to do, the lamp before it pulsing while the page waits for a pad, as an arcade's
+       "press start" stands under its demo. */
+    .connect {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 8px 18px;
+      margin: 0;
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    .waiting {
+      display: inline-flex;
+      align-items: center;
+      gap: 11px;
+    }
+
+    /* A square lamp, an LED rather than a dot. */
     .lamp {
-      display: inline-block;
+      flex: none;
       inline-size: 8px;
       block-size: 8px;
-      margin-inline-end: 8px;
-      border-radius: 50%;
       background: var(--accent);
-      vertical-align: 0.1em;
-      animation: listen 1.6s ease-in-out infinite;
+      animation: listen 1.8s ease-out infinite;
     }
 
     @keyframes listen {
-      50% {
-        opacity: 0.25;
+      0% {
+        box-shadow: 0 0 0 0 color-mix(in oklab, var(--accent), transparent 35%);
+      }
+
+      70%,
+      100% {
+        box-shadow: 0 0 0 10px transparent;
       }
     }
 
@@ -88,7 +200,39 @@
 
     .missing {
       font-size: 13px;
-      font-weight: 600;
+      font-weight: 500;
+      color: var(--text-muted);
+      text-decoration-color: var(--border);
+      text-underline-offset: 3px;
+    }
+
+    .missing:hover {
+      color: var(--text);
+    }
+
+    /* On a phone the link goes under the line. */
+    @media (max-width: 44.99em) {
+      .title {
+        font-size: 32px;
+        line-height: 1.08;
+      }
+
+      .lead {
+        font-size: 15px;
+      }
+
+      .landing {
+        grid-template-rows: auto;
+      }
+
+      .connect {
+        flex-direction: column;
+        font-size: 14.5px;
+      }
+
+      .demo-bar {
+        inset-inline-end: 0;
+      }
     }
   }
 </style>
