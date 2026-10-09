@@ -84,20 +84,14 @@ describe('the known issues', () => {
     );
   });
 
-  it('hold for every pad one names, and on every connection one names', () => {
+  it('hold for every pad one names, on its connections alone', () => {
     const mac = { system: 'macos', place: 'chromium' } as const;
     for (const model of ['sony-dualsense', 'sony-dualshock-4']) {
       expect(ids(issuesFor(model, at('bluetooth'), mac, 'rate')), model).toEqual([
         'sony-mac-bluetooth-rate'
       ]);
+      expect(issuesFor(model, at('usb'), mac, 'rate'), model).toEqual([]);
     }
-    const safari = { system: 'macos', place: 'safari' } as const;
-    for (const bus of ['usb', 'bluetooth'] as const) {
-      expect(ids(issuesFor('sony-dualshock-4', at(bus), safari, 'buttons')), bus).toEqual([
-        'dualshock-4-safari-touchpad'
-      ]);
-    }
-    expect(issuesFor('sony-dualshock-4', at('dongle'), safari, 'buttons')).toEqual([]);
   });
 
   it('hold through their source alone, where they name one', () => {

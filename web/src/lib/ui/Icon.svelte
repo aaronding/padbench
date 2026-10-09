@@ -50,6 +50,8 @@
     fullscreen: 'M1.5 5.5v-4h4M10.5 1.5h4v4M14.5 10.5v4h-4M5.5 14.5h-4v-4',
     windowed: 'M5.5 1.5v4h-4M14.5 5.5h-4v-4M10.5 14.5v-4h4M1.5 10.5h4v4',
     lock: 'M4 7.5h8v6.5H4zM5.5 7.5V5.5a2.5 2.5 0 0 1 5 0v2',
+    // Something to know, as a button the browser leaves out: a warning triangle.
+    alert: 'M8 1.5 14.5 13.5h-13zM8 6v3.5M8 11.5v.01',
     recording:
       'M1.5 3.5h13v9h-13zM5 5.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 1 0 0-3zM11 5.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 1 0 0-3zM5 8.5h6M4.5 12.5l1-2h5l1 2'
   } as const;

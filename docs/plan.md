@@ -3288,11 +3288,13 @@ source reports it:
   one stop for Tab, and the arrow keys move between them as they are laid out, a row at a time up
   and down, with Home and End at either end. Its head holds only its title and a link to Help's
   Buttons article (see Help center), which says what the tiles and the press times show and what
-  chatter is, and how each source's readings bound what it can see, so the card carries no notes
-  but a known issue's, over the tiles, where one holds for the pad's buttons here, as for a
-  DualShock 4's touchpad click, which Safari never passes on, with a link to it in Help (see Known
-  issues under Help center). Where each control sits in the pad's report shows only in the Raw tab
-  (see Details panel).
+  chatter is, and how each source's readings bound what it can see, so the card carries no notes.
+  Where the source leaves out a control of the pad's model, as Safari leaves out every button past
+  17, or a known issue holds for the pad's buttons here (see Known issues under Help center), a
+  warning sign before that link says so in its tooltip and to screen readers, as "Touchpad not
+  shown here", and opens the Controller tab at what it says of the pad's buttons, so the card keeps
+  its shape. Where each control sits in the pad's report shows only in the Raw tab (see Details
+  panel).
   - **A held control's tile** is filled, bold and ringed, so the pressed state has a cue that is not
     colour, and the Buttons card is the screen reader's view of the drawing (see Accessibility):
     each tile says its control, whether it is held or not yet pressed, whether it chattered, and how
@@ -3531,9 +3533,12 @@ leave it, the icons alone, each named in its tooltip and for screen readers:
     and from which recording. Under the source, a known issue that holds for it here, as where
     WebHID cannot list the pad, with a link to it in Help (see Known issues under Help center); for
     a Bluetooth Sony pad WebHID reads in its reduced report, "Switch to its full report", which says
-    so when the pad did not switch; and where the
-    Gamepad API reads a pad with controls it leaves out, a line naming them and where WebHID reads
-    them instead. Then its connection; its report rate, wherever its source counts one, through
+    so when the pad did not switch. Then a row on its buttons, its label after a warning sign, which
+    the Buttons card's sign opens the tab at, taking focus: where the Gamepad API leaves out controls
+    of the pad's model, their names and why, in Safari that it passes on no more than 17 buttons,
+    by USB and Bluetooth alike, with a link to Help's article on Safari (see Known limits), and
+    elsewhere that the browser's Gamepad API cannot report them, then where WebHID reads them
+    instead; and a known issue with its buttons, where one holds here. Then its connection; its report rate, wherever its source counts one, through
     WebHID and the app's engine, and for an XInput pad in the app its state changes a second; its
     battery, lights, and the colours a Switch Pro Controller stores, in hexadecimal, which a copy
     may not; its Stick calibration, where its stick axes say whose range they are measured against
@@ -5101,8 +5106,9 @@ instead, rather than taking the pad for faulty.
   in, told on the device from what the browser says of itself, as What works where marks them, on
   a phone or tablet its browser too, which those tables leave out, every one on iPhone and iPad
   being Apple's WebKit, or the app. Each says it where the tester shows what it affects, with a link to its pad's part of
-  the article: the motion sensors in the Motion card, a control that never shows, or one that never
-  presses, in the Buttons card, the sticks in the Sticks card, the polling rate in the Polling rate
+  the article: the motion sensors in the Motion card, the pad's buttons in the Controller tab's row
+  on them, which a sign on the Buttons card opens, so the card keeps its shape, the sticks in the
+  Sticks card, the polling rate in the Polling rate
   card, the frequencies in the motor test's line on them, the source reading the pad, as where
   WebHID cannot list it, under that source in its Controller tab (see Details panel), what padbench
   can play or set on it, as where the browser cannot vibrate it, under those in the same tab, and
@@ -5122,9 +5128,8 @@ instead, rather than taking the pad for faulty.
     where Chrome and Edge play them on Windows and on a Mac; and on Android by USB the browser
     numbers its buttons, which Check every control names, though it vibrates.
   - **The DualShock 4:** in Firefox on a Mac by USB it responds slowly, its input arriving late and
-    in bursts; in Safari, by USB and Bluetooth, its touchpad's click never shows, since Safari
-    passes on no more than 17 buttons; and in Firefox on Windows over Bluetooth it shows but sends
-    nothing. On Windows by USB it works in full, in the browsers and the app.
+    in bursts; and in Firefox on Windows over Bluetooth it shows but sends nothing. On Windows by
+    USB it works in full, in the browsers and the app.
   - **The Xbox One controller, by USB:** on a Mac, Chrome reads it through a driver of its own
     rather than as a HID device, so WebHID cannot list it and its polling rate cannot be measured,
     and Safari and Firefox do not list it; on Windows, Firefox reads it as an XInput pad that says
@@ -5134,11 +5139,14 @@ instead, rather than taking the pad for faulty.
   - **The Switch Pro Controller:** on Windows, Firefox passes on no press of its Home or Capture
     over Bluetooth and cannot vibrate it, and by USB Firefox reads its sticks short of their edge
     and Chrome past it, as other testers show too, each browser scaling them its own way; on a Mac,
-    Safari over Bluetooth passes on no press of its Capture, and hands on its face buttons by their
-    labels, which padbench names by where they sit (see Known limits); Firefox by USB misreads it, buttons showing held that are not and its left
+    Safari hands on its face buttons by their labels, which padbench names by where they sit (see
+    Known limits); Firefox by USB misreads it, buttons showing held that are not and its left
     stick off centre, and over Bluetooth does not list it; and Chrome's Gamepad API does not list it
     over Bluetooth, where "+" reads it in full through WebHID. In Chrome by USB on a Mac, and in
     Chrome and the app on Windows over Bluetooth, it works in full.
+  - **Safari's 17 buttons,** which leave out a DualShock 4's touchpad click and a Switch Pro
+    Controller's Capture, by USB and Bluetooth alike, are Safari's, not a pad's, so they are no
+    issue on the list: the Controller tab says them for any pad (see Details panel).
 
 **Controller pages,** at /help/controllers/<model id>, one for each curated pad, generated from its
 record and, from milestone 13, its spec sheet:
@@ -5361,7 +5369,9 @@ tester never asks for it.
   might give per-report timestamps; test it before claiming an Xbox report rate.
 - **Chrome** samples controllers every 4 ms, so the web version cannot tell 250 Hz from 1000 Hz.
   WebHID, in Chromium browsers only, sees every report from Sony, Switch and most generic HID pads.
-- **Safari** reports at most 17 buttons and about 120 updates a second, and hands them only to the
+- **Safari** reports at most 17 buttons, whatever the connection, since its engine binds those 17 of
+  Apple's Game Controller framework and never a touchpad's click, Capture or Mute, and about 120
+  updates a second, and hands them only to the
   page in the window in front. On the Mac as on iPhone and iPad it sees only the controllers
   Apple's GameController supports, less any Safari leaves out by a list its open source does not
   show, so most arcade sticks and generic pads are not seen. The first Xbox One controller, which

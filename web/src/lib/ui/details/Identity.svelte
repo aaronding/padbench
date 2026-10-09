@@ -5,15 +5,19 @@
   (models.ts, idsName); then the source reading it, "Read through": WebHID, with Forget, the Gamepad
   API, with Use WebHID where WebHID could read it, or the engine; or for a recording, which source
   it was recorded through and from which file. Under the source, a known issue that holds for the
-  source here, as where WebHID cannot list the pad (known-issues.ts); "Switch to its full report" for a
-  Bluetooth Sony pad WebHID reads in its reduced report, and a line naming the controls the Gamepad
-  API leaves out, with where WebHID reads them, since nothing is drawn as dead, which would look
-  like a broken pad. Then its connection; its report rate, where its source counts one, or an XInput
-  pad's state changes a second; its battery, what its player lights show, where the pad says, the
-  colours it stores, where it stores them, and its sticks' calibration, where their axes say whose
-  range they are measured against: read from the pad, or none read, which leaves the Sticks card's
-  figures estimates, or read for one stick alone; what padbench can play or set on it, Vibrate,
-  Light and Triggers, as the pad has them (pad-features.ts), each with what it is on this pad, and
+  source here, as where WebHID cannot list the pad (known-issues.ts), and "Switch to its full
+  report" for a Bluetooth Sony pad WebHID reads in its reduced report. Then, marked with a warning
+  sign, what is to know of its buttons, which the Buttons card's mark opens the tab at: the
+  controls the Gamepad API leaves out, by name, why, which in Safari is that it passes on no more
+  than 17 buttons, by USB and Bluetooth alike, with a link to Help's Safari article, and where
+  WebHID reads them, since nothing is drawn as dead, which would look like a broken pad; and a
+  known issue with its buttons, where one holds here. Then its connection; its report rate, where
+  its source counts one, or an XInput pad's state changes a second; its battery, what its player
+  lights show, where the pad says, the colours it stores, where it stores them, and its sticks'
+  calibration, where their axes say whose range they are measured against: read from the pad, or
+  none read, which leaves the Sticks card's figures estimates, or read for one stick alone; what
+  padbench can play or set on it, Vibrate, Light and Triggers, as the pad has them
+  (pad-features.ts), each with what it is on this pad, and
   "through WebHID" where only WebHID reaches it, which the source's Use WebHID reaches, leaving out
   what nothing reaches and everything for a recording, which takes nothing; under them, a known
   issue that says why one is left out, where one holds, and a link to
@@ -33,7 +37,7 @@
   import { getEngine } from '$lib/input/engine';
   import { getGamepad } from '$lib/input/gamepad';
   import { getWebHid } from '$lib/input/webhid';
-  import { WHERE_TOOLS_WORK } from '$lib/help/entries';
+  import { SAFARI_LIMITS, WHERE_TOOLS_WORK } from '$lib/help/entries';
   import { stickCalibration, type StickCalibration } from '$lib/model/axes';
   import { deviceLabel } from '$lib/model/labels';
   import { modelName } from '$lib/model/models';
@@ -43,8 +47,9 @@
   import { resolve } from '$app/paths';
   import type { Pathname } from '$app/types';
   import { hasLevel, levelText } from '../battery';
+  import Icon from '../Icon.svelte';
   import IssueNote from '../IssueNote.svelte';
-  import { issuesOf } from '../known-issues';
+  import { issuesOf, placeHere } from '../known-issues';
   import { openDialog } from '../dialogs/dialogs';
   import { CONTROLLERS_HEADING, focusHeading, headingId } from '../headings';
   import { lightsText } from '../lights';
@@ -70,6 +75,7 @@
 
   /** Where Help says which tests and tools work where. */
   const whereHref = resolve(localizeHref(WHERE_TOOLS_WORK) as Pathname);
+  const safariHref = resolve(localizeHref(SAFARI_LIMITS) as Pathname);
 
   const busText: Record<Bus, () => string> = {
     usb: m.bus_usb,
@@ -115,6 +121,11 @@
   /** Whether a known issue holds here for the source reading the pad, as where WebHID cannot list
    * it, which the line under the source says. */
   const sourceIssue = $derived(issuesOf(info, known, 'source').length > 0);
+  /** Whether a known issue holds here for the pad's buttons, which their row says. */
+  const buttonsIssue = $derived(issuesOf(info, known, 'buttons').length > 0);
+  /** Whether Safari reads the pad, and so its Gamepad API passes on no more than 17 buttons: the
+   * 17 its engine binds from Apple's Game Controller framework, whatever the connection. */
+  const safari = $derived(info.source === 'gamepad' && placeHere() === 'safari');
   /** The mode a multi-mode pad presents in, from its record, when it has more than one. */
   const mode = $derived(known.model && known.identity?.mode);
   const battery = $derived.by(() => {
@@ -356,16 +367,32 @@
         <span id="{id}-switch" role="status">{switchText}</span>
       </dd>
     {/if}
-    {#if note}
-      <dd class="under" data-unreported>
-        {m.unreported({ controls: note.controls })}
-        {#if note.readable && controllers.sources.webhid === 'live'}
-          {note.everywhere ? m.unreported_webhid() : m.unreported_webhid_on({ buses: note.buses })}
-        {:else if note.readable}
-          {note.everywhere
-            ? m.unreported_elsewhere()
-            : m.unreported_elsewhere_on({ buses: note.buses })}
+    {#if note || buttonsIssue}
+      <!-- What is to know of its buttons, marked, which the Buttons card's mark opens. -->
+      <dt class="flagged"><Icon name="alert" />{m.tile_buttons()}</dt>
+      <dd class="flagged" data-buttons-said tabindex="-1">
+        {#if note}
+          <p data-unreported>
+            {safari
+              ? m.unreported_safari({ controls: note.controls })
+              : m.unreported({ controls: note.controls })}
+            {#if note.readable && controllers.sources.webhid === 'live'}
+              {note.everywhere
+                ? m.unreported_webhid()
+                : m.unreported_webhid_on({ buses: note.buses })}
+            {:else if note.readable}
+              {note.everywhere
+                ? m.unreported_elsewhere()
+                : m.unreported_elsewhere_on({ buses: note.buses })}
+            {/if}
+            {#if safari}
+              <a href={safariHref} target="_blank" rel="noopener" onclick={intoHelp}
+                >{m.unreported_safari_help()}</a
+              >
+            {/if}
+          </p>
         {/if}
+        <IssueNote {controller} affects="buttons" />
       </dd>
     {/if}
     <dt>{m.device_connection()}</dt>
@@ -469,6 +496,35 @@
       padding-block-start: 0;
       border-block-start: 0;
       font-weight: normal;
+    }
+
+    /* What is to know of its buttons: its label after a warning sign in the warning colour, and
+       what it says in the text's own weight, a paragraph each. */
+    dt.flagged {
+      display: flex;
+      align-items: start;
+      gap: 4px;
+    }
+
+    dt.flagged :global(.icon) {
+      inline-size: 14px;
+      block-size: 14px;
+      margin-block-start: 2px;
+      color: var(--warn);
+    }
+
+    dd.flagged {
+      display: grid;
+      gap: 6px;
+      font-weight: normal;
+    }
+
+    dd.flagged p {
+      margin: 0;
+    }
+
+    dd.flagged a {
+      color: var(--accent-text);
     }
 
     [data-switch] {

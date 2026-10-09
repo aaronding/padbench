@@ -9,7 +9,7 @@
 import { resolve } from '$app/paths';
 import type { Pathname, ResolvedPathname } from '$app/types';
 import { KNOWN_ISSUES } from '$lib/help/entries';
-import { issuesFor, type Affects, type Here, type Issue } from '$lib/help/issues';
+import { issuesFor, type Affects, type Here, type Issue, type Place } from '$lib/help/issues';
 import { whereRead, type Browser } from '$lib/help/where';
 import type { DeviceInfo } from '$lib/input/contract';
 import type { Recognition } from '$lib/model/models';
@@ -36,6 +36,11 @@ function hereNow(): Here {
         : undefined;
   here = { system, place: inApp() ? 'app' : (browser ?? phone) };
   return here;
+}
+
+/** The browser the page is read in, or the app: on iPhone and iPad, Apple's WebKit, as Safari. */
+export function placeHere(): Place | undefined {
+  return hereNow().place;
 }
 
 /** The id of the pad a device's issues are those of: the model it is recognised as, or failing

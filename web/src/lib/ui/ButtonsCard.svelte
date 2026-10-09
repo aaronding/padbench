@@ -14,9 +14,11 @@
   for a moment, so a label here is found on the pad; the tiles are one stop for Tab, and the arrow
   keys move between them as they are laid out, Home and End to either end. It is the screen reader's
   view of the drawing: each tile says its control, whether it is held or not yet pressed, whether it
-  chattered, and how long its latest press was held. Over the tiles, a known issue's words where
-  one holds for the pad's buttons here, as a control the browser never passes on (known-issues.ts),
-  with a link to it in Help.
+  chattered, and how long its latest press was held. Where the source leaves out a control of the
+  pad's model, as Safari leaves out every button past 17, or a known issue holds for its buttons
+  here (known-issues.ts), a warning sign in the card's head says so in a word for screen readers
+  and its tooltip, and opens the Controller tab at what it says of the pad's buttons, so the card
+  keeps its shape.
 -->
 <script lang="ts">
   import { resolve } from '$app/paths';
@@ -26,11 +28,12 @@
   import type { LabelSet } from '$lib/model/controls';
   import { deviceLabel, shownControls } from '$lib/model/labels';
   import { countsChatter } from '$lib/model/stats';
+  import { unreported } from '$lib/model/unreported';
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale, localizeHref } from '$lib/paraglide/runtime';
   import ButtonsFrame from './ButtonsFrame.svelte';
   import ControlLabel from './ControlLabel.svelte';
-  import IssueNote from './IssueNote.svelte';
+  import { issuesOf } from './known-issues';
   import Icon from './Icon.svelte';
   import { meter } from './meters';
   import { pressTimeFormat } from './press-times';
@@ -51,8 +54,21 @@
   const pressTime = pressTimeFormat();
 
   const info = $derived(controller.info);
+  const known = $derived(screen.recognise(info));
   /** The family whose words the pad prints, for its buttons' names. */
-  const printed = $derived(screen.recognise(info).printed);
+  const printed = $derived(known.printed);
+  /** What the warning sign in the head says, where the source leaves out controls of the pad's
+   * model, by name, or a known issue holds for its buttons; none where neither. */
+  const flag = $derived.by(() => {
+    const missing = unreported(info, (known.model ?? known.presenting)?.extras);
+    if (missing.length > 0) {
+      const controls = new Intl.ListFormat(getLocale(), { type: 'conjunction' }).format(
+        missing.map((id) => deviceLabel({ id }, { labels, printed }))
+      );
+      return m.buttons_flag_missing({ controls });
+    }
+    return issuesOf(info, known, 'buttons').length > 0 ? m.buttons_flag_issue() : undefined;
+  });
   const rows = $derived(shownControls(info));
   /** Whether the source reads often enough for chatter, and to time a press finer than a frame. */
   const chatters = $derived(countsChatter(info.capabilities.buttonChanges));
@@ -108,6 +124,16 @@
 </script>
 
 {#snippet head()}
+  {#if flag}
+    <button
+      type="button"
+      class="flag"
+      aria-label={flag}
+      title={flag}
+      data-buttons-flag
+      onclick={() => screen.open('controller', 'buttons')}><Icon name="alert" /></button
+    >
+  {/if}
   <a
     class="help"
     href={helpHref}
@@ -171,7 +197,6 @@
 {/snippet}
 
 {#snippet shown()}
-  <IssueNote {controller} affects="buttons" />
   <ul class="tiles buttons" aria-label={m.controller_buttons({ name })} bind:this={list}>
     {#each rows as row, at (row.control.id)}
       {@render tile(row, at)}
@@ -194,6 +219,34 @@
 
     .help:hover {
       color: var(--accent-text);
+    }
+
+    /* The warning sign, before the link to Help at the head's end, in the warning colour. */
+    .flag {
+      --cut-control: 0px;
+      display: inline-grid;
+      place-items: center;
+      inline-size: 24px;
+      block-size: 24px;
+      margin-inline-start: auto;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--warn);
+    }
+
+    .flag:hover {
+      background: none;
+      color: var(--text);
+    }
+
+    .flag :global(.icon) {
+      inline-size: 16px;
+      block-size: 16px;
+    }
+
+    .flag + .help {
+      margin-inline-start: 0;
     }
 
     .help :global(.icon) {

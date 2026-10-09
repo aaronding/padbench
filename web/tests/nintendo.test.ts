@@ -248,10 +248,13 @@ test("in Firefox on Windows, a Switch Pro Controller's cards and Controller tab 
   await fakeGamepads(page);
   await connect(page, FIREFOX_PRO);
   // Its Home and Capture, which Firefox never passes on over Bluetooth, and the Gamepad API cannot
-  // tell which connection it is on.
-  const buttons = page.locator('[data-tile="buttons"]');
+  // tell which connection it is on: a sign on the Buttons card, and the words in the Controller
+  // tab, where what it says of the pad's buttons is.
+  await expect(page.locator('[data-tile="buttons"] [data-buttons-flag]')).toBeVisible();
   await expect(
-    buttons.locator('[data-issue="switch-pro-firefox-windows-bluetooth-buttons"]')
+    page.locator(
+      'article.controller [data-buttons-said] [data-issue="switch-pro-firefox-windows-bluetooth-buttons"]'
+    )
   ).toContainText("no press of a Switch Pro Controller's Home or Capture button");
   // Its sticks' edge, which each browser scales its own way.
   await expect(
@@ -272,7 +275,9 @@ test("in Firefox on Windows, a Switch Pro Controller's cards and Controller tab 
   await fakeGamepads(chrome);
   await connect(chrome, PRO);
   await expect(chrome.locator('[data-tile="sticks"] [data-issue]')).toHaveCount(1);
-  await expect(chrome.locator('[data-tile="buttons"] [data-issue]')).toHaveCount(0);
+  await expect(chrome.locator('article.controller [data-buttons-said] [data-issue]')).toHaveCount(
+    0
+  );
   await expect(chrome.locator('article.controller [data-issue]')).toHaveCount(0);
 });
 
@@ -287,16 +292,17 @@ test('in Firefox on a Mac, a Switch Pro Controller says over the stage that Fire
   );
 });
 
-test('in Safari on a Mac, a Switch Pro Controller says over its tiles that Safari passes on no Capture over Bluetooth', async ({
+test("in Safari on a Mac, a Switch Pro Controller's Buttons card marks the Capture Safari leaves out", async ({
   page
 }) => {
   await inBrowser(page, SAFARI_MAC);
   await fakeGamepads(page);
   await connect(page, SAFARI_PRO);
-  // Over Bluetooth, which the Gamepad API cannot tell from USB.
-  const buttons = page.locator('[data-tile="buttons"]');
-  await expect(
-    buttons.locator('[data-issue="switch-pro-safari-mac-bluetooth-capture"]')
-  ).toContainText("no press of a Switch Pro Controller's Capture button");
-  await expect(buttons.locator('[data-issue]')).toHaveCount(1);
+  // Its 18th button, past the 17 Safari passes on, by USB and Bluetooth alike.
+  const flag = page.locator('[data-tile="buttons"] [data-buttons-flag]');
+  await expect(flag).toHaveAttribute('aria-label', /^Capture not shown here/);
+  await flag.click();
+  await expect(page.locator('article.controller [data-buttons-said]')).toContainText(
+    'so it cannot report Capture on this controller'
+  );
 });

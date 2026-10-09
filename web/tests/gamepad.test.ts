@@ -175,20 +175,31 @@ test.describe('in Safari', () => {
     await expect(page.locator('#stage [data-press-times="south"] .time')).toHaveText('12 ms');
   });
 
-  test("a DualShock 4 says over its tiles that Safari never passes on its touchpad's click", async ({
+  test("a DualShock 4's Buttons card marks the touchpad Safari leaves out, and its sign says why in the Controller tab", async ({
     page
   }) => {
     // As Apple's Game Controller framework names a DualShock 4, with no ids: it presents as one.
     await fakeBrowser(page, 'safari', 'Wireless Controller Extended Gamepad');
     const pad = fake(page);
     await pad.reveal([]);
-    const issue = page.locator('[data-tile="buttons"] [data-issue="dualshock-4-safari-touchpad"]');
-    await expect(issue).toContainText("a DualShock 4's touchpad click, its 18th, never shows");
-    await expect(issue.getByRole('link', { name: 'Known issues, in Help' })).toHaveAttribute(
-      'href',
-      '/help/known-issues#sony-dualshock-4'
-    );
+    // A sign in the card's head, and no words over its tiles, which keep their place.
+    const buttons = page.locator('[data-tile="buttons"]');
+    const flag = buttons.locator('[data-buttons-flag]');
+    await expect(flag).toHaveAttribute('aria-label', /not shown here/);
+    await expect(buttons.locator('p')).toHaveCount(0);
     await expect(page.locator('#stage ul.buttons li[data-control="touchpad"]')).toHaveCount(0);
+    // It opens the Controller tab at what it says of the pad's buttons: that Safari passes on no
+    // more than 17, whatever the connection, with the way to Help's Safari article.
+    await flag.click();
+    const said = page.locator('article.controller [data-buttons-said]');
+    await expect(said).toBeFocused();
+    await expect(said).toContainText(
+      "Safari passes on no more than 17 of a pad's buttons, by USB and Bluetooth alike, so it cannot report"
+    );
+    await expect(said.getByRole('link', { name: 'Safari, in Help' })).toHaveAttribute(
+      'href',
+      '/help/safari#limits'
+    );
   });
 
   test("a Switch Pro Controller's A, B, X and Y light where they sit, which Safari hands on by label", async ({

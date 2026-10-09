@@ -465,13 +465,16 @@ test('on a phone or tablet, the pad tools offer no source to choose, and keep th
   await expect(tools(page).getByRole('group', { name: 'Read through' })).toBeVisible();
 });
 
-test("on Android, a DualSense's Buttons card says the browser numbers its buttons, and what names them", async ({
+test("on Android, a DualSense's Buttons card is marked, and its sign leads to what names its buttons", async ({
   page
 }) => {
   await onDevice(page, ANDROID, 5);
   await fakeGamepads(page);
   await connect(page, DUALSENSE);
-  const issue = page.locator('[data-tile="buttons"] [data-issue="dualsense-android-usb-buttons"]');
+  await page.locator('[data-tile="buttons"] [data-buttons-flag]').click();
+  const issue = page.locator(
+    'article.controller [data-buttons-said] [data-issue="dualsense-android-usb-buttons"]'
+  );
   await expect(issue).toContainText("doesn't say which of a DualSense's buttons is which");
   await expect(issue).toContainText('Check every control');
 });

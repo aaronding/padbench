@@ -70,16 +70,6 @@ export const ISSUES: readonly Issue[] = [
     checked: '2026-10-09'
   },
   {
-    id: 'dualshock-4-safari-touchpad',
-    models: ['sony-dualshock-4'],
-    system: 'macos',
-    places: ['safari'],
-    buses: ['usb', 'bluetooth'],
-    affects: 'buttons',
-    says: m.issue_dualshock_4_safari_touchpad,
-    checked: '2026-10-09'
-  },
-  {
     id: 'dualshock-4-firefox-windows-bluetooth',
     models: ['sony-dualshock-4'],
     system: 'windows',
@@ -159,16 +149,6 @@ export const ISSUES: readonly Issue[] = [
     source: 'gamepad',
     affects: 'sticks',
     says: m.issue_switch_pro_windows_usb_stick_edge,
-    checked: '2026-10-09'
-  },
-  {
-    id: 'switch-pro-safari-mac-bluetooth-capture',
-    models: ['nintendo-switch-pro-controller'],
-    system: 'macos',
-    places: ['safari'],
-    buses: ['bluetooth'],
-    affects: 'buttons',
-    says: m.issue_switch_pro_safari_mac_bluetooth_capture,
     checked: '2026-10-09'
   },
   {

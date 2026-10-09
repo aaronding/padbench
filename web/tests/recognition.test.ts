@@ -72,13 +72,14 @@ test('a pad its ids settle is named by its model, with no question', async ({ pa
   await expect(device(page).locator('dd[data-model="sony-dualsense"]')).toHaveText(
     'Sony DualSense'
   );
-  // Its ids say whose they are, and the source reading it follows them.
+  // Its ids say whose they are, and the source reading it follows them, then its buttons, since
+  // Chrome's Gamepad API leaves its Mute out.
   await expect(device(page).locator('dd[data-ids]')).toHaveText('054c:0ce6 (Sony DualSense)');
   const rows = await device(page).locator('section').first().locator('dt').allInnerTexts();
   expect(rows.slice(rows.indexOf('IDs'), rows.indexOf('IDs') + 3)).toEqual([
     'IDs',
     'Read through',
-    'Connection'
+    'Buttons'
   ]);
   await expect(question(page)).toHaveCount(0);
   await expect(device(page).getByRole('button', { name: 'Not this pad?' })).toBeVisible();

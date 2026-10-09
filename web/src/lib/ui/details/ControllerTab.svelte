@@ -50,11 +50,22 @@
       controllers.dodgeTest.device === info.id
     );
   });
-  // The pad's name on the stage opens the tab at what the pad is, at its top.
+  // The pad's name on the stage opens the tab at what the pad is, at its top; the Buttons card's
+  // mark, at what it says of the pad's buttons, which takes focus so it is read out.
   $effect(() => {
-    if (screen.part !== 'identity') return;
+    const part = screen.part;
+    if (part === undefined) return;
     void tick().then(() => {
-      document.getElementById('details-tab')?.scrollTo({ top: 0 });
+      if (part === 'identity') {
+        document.getElementById('details-tab')?.scrollTo({ top: 0 });
+      } else {
+        // The one shown: in the panel, or on a phone in its section.
+        const said = [...document.querySelectorAll<HTMLElement>('[data-buttons-said]')].find(
+          (element) => element.offsetParent !== null
+        );
+        said?.scrollIntoView({ block: 'nearest' });
+        said?.focus({ preventScroll: true });
+      }
       screen.part = undefined;
     });
   });

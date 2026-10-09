@@ -7,6 +7,7 @@ import {
   BUTTONS_HELP,
   KNOWN_ISSUES,
   LIGHT_HELP,
+  SAFARI_LIMITS,
   MOTION_HELP,
   MOTORS_HELP,
   NOT_DETECTED,
@@ -121,7 +122,8 @@ describe("Help's tree", () => {
       LIGHT_HELP,
       TRIGGERS_HELP,
       MOTORS_HELP,
-      KNOWN_ISSUES
+      KNOWN_ISSUES,
+      SAFARI_LIMITS
     ]) {
       const [, help, topic] = address.split('/');
       const [article, anchor] = topic.split('#') as [ArticleId, string | undefined];
