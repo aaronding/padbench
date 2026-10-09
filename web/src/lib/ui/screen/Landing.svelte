@@ -194,9 +194,10 @@
     }
 
     /* A square lamp, an LED rather than a dot, with the glow of what is lit. While the demo plays
-       it blinks as an LED does, on and then dim, so the page draws it twice a cycle rather than
-       every frame (docs/plan.md, Performance); while the demo stands still, paused or played, and
-       with reduced motion, it stays lit. */
+       it blinks as an LED does, on and then dim, in opacity alone, which the compositor runs
+       without the main thread, where a ring of shadow would be repainted every frame; while the
+       demo stands still, paused or played, and with reduced motion, it stays lit, so a page left
+       waiting draws nothing for it (docs/plan.md, Performance). */
     .lamp {
       flex: none;
       inline-size: 8px;
