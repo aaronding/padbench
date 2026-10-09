@@ -68,6 +68,12 @@
     if (element && element.textContent !== text) element.textContent = text;
   }
 
+  /** Hides an element or shows it, only where that changes: `hidden` set again to what it is
+   * still rewrites the attribute, which the browser takes as a change, and styles the page anew. */
+  function hide(element: HTMLElement | undefined, hidden: boolean): void {
+    if (element && element.hidden !== hidden) element.hidden = hidden;
+  }
+
   /** Writes where a stick is, and its figures: its drift, edge and average error. */
   function figures(side: StickSide, now: number): void {
     const { info, axes } = controller;
@@ -85,10 +91,10 @@
       write(own.y, signed.format(-at[1]));
     }
     own.values?.classList.toggle('rest', !moved);
-    if (own.still) own.still.hidden = moved;
+    hide(own.still, moved);
     const rest = trace.rest(now);
     write(own.drift, rest ? percent.format(rest.drift) : '—');
-    if (own.high) own.high.hidden = !(rest && driftHigh(rest));
+    hide(own.high, !(rest && driftHigh(rest)));
     // Both wait for the stick to go round its edge: before that, flicks and part pushes have
     // filled its sectors only part of the way.
     const edge = trace.round() ? trace.edge() : undefined;
