@@ -544,7 +544,9 @@
 
     /* The landing's pictures, each in the parts its card will show, dashed until the demo lights
        them, as a pad's would be: the Buttons card's tiles, two stick circles, a histogram and two
-       motion traces. With reduced motion they stand still. */
+       motion traces. They play the demo's three rounds with the empty pad (Stage.svelte) and rest
+       with it, on what it showed them: the tiles it pressed marked, and the histogram's bars up.
+       With reduced motion they stand still. */
     .picture {
       block-size: 56px;
       margin-block: 8px 4px;
@@ -661,14 +663,16 @@
         --demo-marked: var(--accent-soft);
       }
 
+      /* The tiles' and the bars' third round stops a tenth short of its end, before the loop
+         would clear the marks and lower the bars. */
       .presses i[style] {
-        animation: demo-tile 6s ease-out infinite both;
+        animation: demo-tile 6s ease-out 2.9 both;
         animation-delay: var(--at);
       }
 
       .turns b {
         inset: 18%;
-        animation: demo-orbit 6s linear infinite both;
+        animation: demo-orbit 6s linear 3 both;
         animation-delay: 0.3s;
       }
 
@@ -680,13 +684,14 @@
 
       .bars i {
         transform-origin: bottom;
-        animation: demo-bar 6s ease-out infinite both;
+        animation: demo-bar 6s ease-out 2.9 both;
         animation-delay: var(--at);
       }
 
-      /* Both boxes on one clock, as the card's traces are, at an easy pace. */
+      /* Both boxes on one clock, as the card's traces are, at an easy pace: twice across, in the
+         time the demo's three rounds take. */
       .traces svg {
-        animation: demo-wave 9s linear infinite;
+        animation: demo-wave 9s linear 2;
       }
 
       /* Important, since each part's animation says it runs. */

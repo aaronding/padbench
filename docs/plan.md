@@ -2687,18 +2687,21 @@ screen readers, so the bar stays small beside the pad's name.
   a player: both thumbs at once, each doing one thing at a time, as hands on a pad do, the left
   turning its stick once round its gate and then pressing the d-pad round, while the right presses
   the four face buttons and then turns its stick the other way; the middle buttons follow, then a
-  rest, on a six-second loop, which the cards play along with (see The cards). A "Demo" tag and a
-  button that pauses it and plays it again stand at its corner, since it moves for longer than five
-  seconds (WCAG 2.2.2); with reduced motion it stands still, and they are not shown. It is drawn by
-  CSS on the page's own drawing, the presses as fills and the sticks through the knobs' `--x` and
-  `--y`, as a real pad's are, so it costs no image and no script. Under it, as an arcade's "press
-  start", one line brings a pad onto the screen, "Connect a controller, then press any button", a
-  lamp before it saying the page waits: an LED, blinking on and dim while the demo plays and lit
-  while it is paused, so the demo's button stills the whole landing (see Performance). Beside the
-  line, "Not showing up?" opens Help's article on a controller not detected (see Help center).
-  Where the browser has WebHID, "+" in the top bar says "Add a controller" in words until a pad
-  comes (see Top bar). There is no details panel, as with no controller anywhere. On a phone the
-  Overview scrolls through the landing and the cards.
+  rest, on a six-second loop played three times, about twenty seconds, after which the pad stands
+  at the loop's rest, so a page left waiting draws nothing (see Performance); the cards play along
+  with it, and rest on what it showed them (see The cards). A "Demo" tag and a button that pauses it
+  and plays it again stand at its corner, since it moves for longer than five seconds (WCAG 2.2.2),
+  the button playing the three rounds over once they are done; with reduced motion it stands still,
+  and they are not shown. It is drawn by CSS on the page's own drawing, the presses as fills and the
+  sticks through the knobs' `--x` and `--y`, as a real pad's are, so it costs no image, and script
+  only to see its rounds end and start them over. Under it, as an arcade's "press start", one line
+  brings a pad onto the screen, "Connect a controller, then press any button", a lamp before it
+  saying the page waits: an LED, blinking on and dim while the demo plays and lit while it stands
+  still, so the demo's button stills the whole landing (see Performance). Beside the line, "Not
+  showing up?" opens Help's article on a controller not detected (see Help center). Where the
+  browser has WebHID, "+" in the top bar says "Add a controller" in words until a pad comes (see
+  Top bar). There is no details panel, as with no controller anywhere. On a phone the Overview
+  scrolls through the landing and the cards.
 - **The chosen pad's name heads the stage:** its model's once recognising it names one (see Model
   matching), or the name it reports, and under it only what warns of something: what a copied id
   presents it as, and that it plays from a recording. Nothing else is said twice: its connection
@@ -3226,9 +3229,11 @@ pressed so far; a dot going round each stick's dashed circle as it turns; a hist
 and two boxes of a solid hairline, as tall as the tiles' two rows, each with three traces in three
 greys, mixed as a real pad's are and drifting slowly, a sketch of the Motion card's traces rather
 than readings. The four are as tall as the tallest, so a line that runs to two in one leaves the row
-even. The demo's button pauses them with it, and with reduced motion they stand still. Under the
-four, chips name what else padbench tests once a pad comes: Vibration, Lights, Adaptive triggers and
-Game tests.
+even. They play the demo's three rounds with it and rest with it, on what it showed them: the tiles
+it pressed marked and the histogram's bars up, their third round stopping a tenth short of its end,
+before the loop would clear the marks and lower the bars. The demo's button pauses them with it, and
+with reduced motion they stand still. Under the four, chips name what else padbench tests once a pad
+comes: Vibration, Lights, Adaptive triggers and Game tests.
 
 ### Details panel
 
@@ -4389,10 +4394,11 @@ runs next to games.
   runs: one of a colour, a shadow, a border or a custom property has the main thread restyle and
   repaint it each frame, since only transforms and opacity run on the compositor alone, and the
   Gamepad API's poll, which runs every frame, has the main thread restyle even those. So nothing
-  waiting for a pad moves every frame for long: the landing's lamp blinks in steps, on and dim, a
-  frame drawn at each, rather than pulsing a ring of shadow. In headless Chromium on a machine
-  without a GPU, the landing with nothing moving takes about 8% of a core, the poll's frames; with
-  the lamp blinking, 9.5%, where a ring of shadow pulsing every frame takes 21%.
+  waiting for a pad moves every frame for long: the landing's demo plays three rounds and rests,
+  and its lamp blinks in steps, on and dim, a frame drawn at each, rather than pulsing a ring of
+  shadow, and only while the demo plays. In headless Chromium on a machine without a GPU, the
+  landing takes about 60% of a core while its demo plays, and 8% once it rests, the poll's frames;
+  the lamp blinking adds about 1%, where a ring of shadow pulsing every frame adds 13%.
 - **The first paint waits only on the landing.** The scripts and styles the home page names,
   which its first paint can wait on, are what the website shows before any pad: the top bar, the
   landing with the empty pad playing its demo, the pad with Xbox labels drawn alone in the frame

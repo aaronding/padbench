@@ -3,10 +3,11 @@
   alike: what padbench is, in a heading and a line, the heading's last words, "in your browser",
   left out in the app, by the mark static/mode.js puts on <html> before the first paint; the empty
   pad, which plays a short demo in padbench's own parts until a pad comes, as an arcade cabinet
-  does while it waits for a player, marked as a demo and with a button that pauses it; and under it
-  the one thing to do, in a line whose lamp says the page is waiting for a pad, blinking while the
-  demo plays and lit while it is paused, with a link to Help's article on a controller that doesn't
-  show, which opens in a new tab, or in the app in Help's window. It goes once a pad is shown.
+  does while it waits for a player, three rounds and then a rest, marked as a demo and with a button
+  that pauses it, or once it rests plays it again; and under it the one thing to do, in a line whose
+  lamp says the page is waiting for a pad, blinking while the demo plays and lit while it stands
+  still, with a link to Help's article on a controller that doesn't show, which opens in a new tab,
+  or in the app in Help's window. It goes once a pad is shown.
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
@@ -19,8 +20,21 @@
   import { intoHelp } from './window';
 
   /** The empty pad, which the stage draws, with what this adds at its corner; `paused` stops its
-   * demo, and the cards'. */
-  let { pad, paused = $bindable(false) }: { pad: Snippet<[Snippet]>; paused?: boolean } = $props();
+   * demo, and the cards'; `ended` says it has played its rounds and rests, and `onreplay` plays
+   * them over. */
+  let {
+    pad,
+    paused = $bindable(false),
+    ended = false,
+    onreplay
+  }: {
+    pad: Snippet<[Snippet]>;
+    paused?: boolean;
+    ended?: boolean;
+    onreplay?: () => void;
+  } = $props();
+  /** Whether the demo stands still, paused or played: its button plays it, and the lamp is lit. */
+  const resting = $derived(paused || ended);
 </script>
 
 <!-- At the pad's corner, where motion is welcome, since with reduced motion the demo stands
@@ -31,11 +45,11 @@
     <button
       type="button"
       class="icon-button pause"
-      aria-label={paused ? m.landing_demo_play() : m.landing_demo_pause()}
-      title={paused ? m.landing_demo_play() : m.landing_demo_pause()}
-      onclick={() => (paused = !paused)}
+      aria-label={resting ? m.landing_demo_play() : m.landing_demo_pause()}
+      title={resting ? m.landing_demo_play() : m.landing_demo_pause()}
+      onclick={() => (ended ? onreplay?.() : (paused = !paused))}
     >
-      <Icon name={paused ? 'play' : 'pause'} />
+      <Icon name={resting ? 'play' : 'pause'} />
     </button>
   </div>
 {/snippet}
@@ -48,7 +62,7 @@
     <p class="lead">{m.landing_lead()}</p>
   </div>
   <div class="demo">{@render pad(demoBar)}</div>
-  <p class="connect" class:resting={paused}>
+  <p class="connect" class:resting>
     <span class="waiting"><span class="lamp" aria-hidden="true"></span>{m.landing_connect()}</span>
     <a
       class="missing"
@@ -181,8 +195,8 @@
 
     /* A square lamp, an LED rather than a dot, with the glow of what is lit. While the demo plays
        it blinks as an LED does, on and then dim, so the page draws it twice a cycle rather than
-       every frame (docs/plan.md, Performance); while the demo is paused, and with reduced motion,
-       it stays lit. */
+       every frame (docs/plan.md, Performance); while the demo stands still, paused or played, and
+       with reduced motion, it stays lit. */
     .lamp {
       flex: none;
       inline-size: 8px;
