@@ -43,8 +43,9 @@
   /** On the website on Windows, where Get the Windows app is offered. */
   let windows = $state(false);
 
-  /** Whether the controllers have tabs, as they do with more than one. */
-  const tabbed = $derived(screen.shownOf(controllers).length > 1);
+  /** How many controllers are shown, each once; they have tabs with more than one. */
+  const shown = $derived(screen.shownOf(controllers).length);
+  const tabbed = $derived(shown > 1);
   /** Whether anything of the controllers' follows the name: their tabs, keyboard mode's toggle,
    * which shows with the debugging details, or "+", where WebHID reads. */
   const divided = $derived(
@@ -71,14 +72,14 @@
      buttons are reached by Tab. -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <header class="top" onmousedown={press} oncontextmenu={menuOnTitleBar}>
-  <Brand short={tabbed} on={screen.shownOf(controllers).length > 0} />
+  <Brand short={tabbed} on={shown > 0} />
   {#if divided}
     <span class="divider" aria-hidden="true"></span>
   {/if}
   <!-- The tabs take the bar's free width, with keyboard mode's toggle at their end; then "+". -->
   <ControllerTabs />
   {#if !app}
-    <AddController />
+    <AddController labelled={shown === 0} />
   {/if}
   {#if windows}
     <button type="button" class="get-app" aria-haspopup="dialog" onclick={() => openDialog('app')}>
@@ -87,7 +88,7 @@
       <span class="short">{m.get_app_short()}</span>
     </button>
   {/if}
-  {#if !screen.all}
+  {#if screen.detailed}
     <button
       type="button"
       class="icon-button panel-button"

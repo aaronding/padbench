@@ -29,15 +29,16 @@
   Xbox's stage, arranged as Nintendo's, with no light card but with a trigger meter beside each
   trigger, its motor test's card holding each grip's motor and each trigger's (xbox.ts). All draws
   every controller at once instead, each under a heading of its own that chooses it, and the stage
-  has none. With no controller, it says what to do over an empty pad's outline: to connect one, and
-  on the website what padbench is too (Landing.svelte), with the cards saying what they will show,
-  and where WebHID reads, that "+" adds a controller the browser does not list. On a phone it is the
+  has none. With no controller, it says what to do over an empty pad, its outline only, where one
+  will be drawn: to connect one, and on the website what padbench is too (Landing.svelte), the pad
+  playing a short demo in padbench's own parts, its face buttons, its d-pad and its sticks, which the
+  cards play along with, each saying what it will show. On a phone it is the
   Overview, which scrolls, the panels' cards first under the drawing; with the details open there,
   only the heading and the drawing stay. A pad that comes before what only a pad shows has loaded
   (later.svelte.ts) gets the empty pad's outline too, saying the stage is getting ready.
 -->
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, type Snippet } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import { getControllers, type Controller } from '$lib/input/controllers.svelte';
   import { getGamepad } from '$lib/input/gamepad';
@@ -319,8 +320,8 @@
 
   /** Whether the stage is the website's landing: no pad yet, where a source is reading. */
   const landing = $derived(!inApp() && reading && !unavailable && !padShown);
-  /** Whether "+" can add a controller the browser does not list, which the prompt says. */
-  const addable = $derived(!inApp() && controllers.sources.webhid === 'live');
+  /** Whether the landing's demo is paused, by its button, which stops the cards' too. */
+  let paused = $state(false);
 
   const decoded = (c: Controller) => c.info.buttons.length > 0 || c.info.axes.length > 0;
 
@@ -513,33 +514,40 @@
       />
     </div>
   {:else}
-    <div class="empty" class:landing>
-      <!-- What to do, over an empty pad, only its outline, where one will be drawn. -->
-      <div class="prompt">
-        {#if padShown}
-          <p class="message">{m.stage_loading()}</p>
-        {:else if unavailable}
-          <p class="message">{m.status_unavailable()}</p>
-        {:else if landing}
-          <Landing />
-        {:else if reading}
-          <p class="message">{m.connect_prompt()}</p>
-        {/if}
-        {#if addable && !unavailable && !padShown}
-          <p class="add-hint" data-add-hint>{m.stage_add_webhid()}</p>
-        {/if}
-      </div>
-      <div class="ghost-box">
-        <div class="ghost" aria-hidden="true" data-empty-pad style:--aspect={GHOST_ASPECT}>
-          <!-- The pad with Xbox labels, in its frame alone, so the page paints it without
-               loading every other drawing, which come with what only a pad shows. -->
-          <PadFrame layout="pad"><Pad pad={PADS.xbox} labels="xbox" /></PadFrame>
+    <!-- The empty pad, its outline only, where one will be drawn: the pad with Xbox labels, in its
+         frame alone, so the page paints it without loading every other drawing, which come with
+         what only a pad shows. On the landing it plays the demo, and `extra` stands at its
+         corner. -->
+    {#snippet ghost(extra?: Snippet)}
+      <div class="ghost-box" style:--aspect={GHOST_ASPECT}>
+        <div class="ghost-frame">
+          <div class="ghost" class:demo={landing} class:paused aria-hidden="true" data-empty-pad>
+            <PadFrame layout="pad"><Pad pad={PADS.xbox} labels="xbox" /></PadFrame>
+          </div>
+          {@render extra?.()}
         </div>
       </div>
+    {/snippet}
+    <div class="empty" class:landing>
+      {#if landing}
+        <Landing pad={ghost} bind:paused />
+      {:else}
+        <!-- What to do, over the empty pad. -->
+        <div class="prompt">
+          {#if padShown}
+            <p class="message">{m.stage_loading()}</p>
+          {:else if unavailable}
+            <p class="message">{m.status_unavailable()}</p>
+          {:else if reading}
+            <p class="message">{m.connect_prompt()}</p>
+          {/if}
+        </div>
+        {@render ghost()}
+      {/if}
     </div>
     <!-- The cards, waiting, so the screen keeps its shape before and after a pad connects. -->
     <div class="cards">
-      <Cards about={landing} />
+      <Cards about={landing} {paused} />
     </div>
   {/if}
 
@@ -674,6 +682,11 @@
       min-block-size: 22rem;
     }
 
+    /* The landing holds its words, the pad and what to do itself (Landing.svelte). */
+    .empty.landing {
+      grid-template-rows: minmax(0, 1fr);
+    }
+
     .ghost-box {
       display: grid;
       place-items: start center;
@@ -682,24 +695,234 @@
       container-type: size;
     }
 
-    .ghost {
+    .ghost-frame {
+      position: relative;
       inline-size: min(100cqi, calc(100cqb * var(--aspect)), 40rem);
-      opacity: 0.55;
+    }
+
+    /* The empty pad is drawn as the cards are: its outline solid, its controls dashed, on the
+       cards' own surface, so the shapes in front hide the lines behind, and with no labels or
+       printed icons, but the home button's mark and the d-pad's arrows. */
+    .ghost {
       pointer-events: none;
-      --pad-body: transparent;
-      --pad-button: transparent;
-      --pad-label: color-mix(in oklab, var(--text-muted), transparent 50%);
+      --pad-body: var(--surface);
+      --pad-button: var(--surface);
+      --pad-label: var(--text-muted);
       --pad-edge: var(--border);
     }
 
     /* No shadow or printed icons, and no trigger's fill, which rests behind its shoulder, where
        only a solid shoulder hides it. */
-    .ghost :global(:is(.shadow, .print, .rise)) {
+    .ghost :global(:is(.shadow, .print, .rise, .label)) {
       display: none;
     }
 
-    .ghost :global(:is(.body, .cap, .outline, .ball, .hub, .rim, .plate)) {
+    .ghost :global(.glyph) {
+      display: none;
+    }
+
+    .ghost :global(:is([data-control='guide'], .arm) .glyph) {
+      display: inline;
+      opacity: 0.6;
+    }
+
+    .ghost :global(:is(.cap, .outline, .ball, .hub, .rim, .plate)) {
       stroke-dasharray: 6 5;
+    }
+
+    .ghost :global(:is(.bar, .trigger) :is(.cap, .outline)) {
+      stroke-dasharray: none;
+    }
+
+    /* The website's landing: a smaller pad, playing its demo. Both thumbs work at once, each on
+       one thing at a time: the left turns its stick, then works the d-pad, while the right presses
+       the four face buttons, then turns its stick; the middle buttons follow, then a rest, on one
+       six-second loop the cards play along with (Cards.svelte). With reduced motion it stands
+       still, and its button pauses it. */
+    .empty.landing .ghost-frame {
+      inline-size: min(100cqi, calc(100cqb * var(--aspect)), 30rem);
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .demo :global(:is(.round, .arm, .slim) > .cap),
+      .demo :global(:is(.round, .slim) > .face > .cap) {
+        animation: demo-press 6s ease-out infinite both;
+        animation-delay: var(--at, 0s);
+      }
+
+      .demo :global([data-control='south']) {
+        --at: 0.3s;
+      }
+
+      .demo :global([data-control='east']) {
+        --at: 0.65s;
+      }
+
+      .demo :global([data-control='west']) {
+        --at: 1s;
+      }
+
+      .demo :global([data-control='north']) {
+        --at: 1.35s;
+      }
+
+      .demo :global([data-control='dpad_up']) {
+        --at: 1.9s;
+      }
+
+      .demo :global([data-control='dpad_right']) {
+        --at: 2.2s;
+      }
+
+      .demo :global([data-control='dpad_down']) {
+        --at: 2.5s;
+      }
+
+      .demo :global([data-control='dpad_left']) {
+        --at: 2.8s;
+      }
+
+      .demo :global([data-control='back']) {
+        --at: 3.4s;
+      }
+
+      .demo :global([data-control='start']) {
+        --at: 3.6s;
+      }
+
+      .demo :global([data-control='guide']) {
+        --at: 4s;
+      }
+
+      .demo :global(.stick .knob) {
+        animation: demo-turn 6s linear infinite both;
+      }
+
+      .demo :global(.stick > .gate) {
+        animation: demo-gate 6s linear infinite both;
+      }
+
+      .demo :global(.stick[data-stick='left'] :is(.knob, .gate)) {
+        animation-delay: 0.3s;
+      }
+
+      /* The right turns the other way, played in reverse: its turn, the loop's last 1.3 seconds
+         that way round, is brought to 1.9 seconds in. */
+      .demo :global(.stick[data-stick='right'] :is(.knob, .gate)) {
+        animation-delay: -2.8s;
+        animation-direction: reverse;
+      }
+
+      /* Important, since each part's animation says it runs. */
+      .demo.paused,
+      .demo.paused :global(*) {
+        animation-play-state: paused !important;
+      }
+    }
+
+    /* A press: lit for a third of a second, then out. */
+    @keyframes demo-press {
+      0%,
+      9% {
+        fill: var(--button);
+      }
+
+      2%,
+      6% {
+        fill: var(--lit);
+      }
+    }
+
+    /* A stick pushed up and taken once round its gate in 1.3 seconds, then let go: its knob's
+       --x and --y, as a moving stick sets them. */
+    @keyframes demo-turn {
+      0%,
+      21.7%,
+      100% {
+        --x: 0;
+        --y: 0;
+      }
+
+      2% {
+        --x: 0;
+        --y: -1;
+      }
+
+      3.5% {
+        --x: 0.5;
+        --y: -0.87;
+      }
+
+      5% {
+        --x: 0.87;
+        --y: -0.5;
+      }
+
+      6.5% {
+        --x: 1;
+        --y: 0;
+      }
+
+      8% {
+        --x: 0.87;
+        --y: 0.5;
+      }
+
+      9.5% {
+        --x: 0.5;
+        --y: 0.87;
+      }
+
+      11% {
+        --x: 0;
+        --y: 1;
+      }
+
+      12.5% {
+        --x: -0.5;
+        --y: 0.87;
+      }
+
+      14% {
+        --x: -0.87;
+        --y: 0.5;
+      }
+
+      15.5% {
+        --x: -1;
+        --y: 0;
+      }
+
+      17% {
+        --x: -0.87;
+        --y: -0.5;
+      }
+
+      18.5% {
+        --x: -0.5;
+        --y: -0.87;
+      }
+
+      20% {
+        --x: 0;
+        --y: -1;
+      }
+    }
+
+    /* While it turns, its gate lights, as a moving stick's does. */
+    @keyframes demo-gate {
+      0%,
+      21.7%,
+      100% {
+        stroke: var(--edge);
+        opacity: 0.6;
+      }
+
+      1%,
+      20.5% {
+        stroke: var(--lit);
+        opacity: 1;
+      }
     }
 
     .prompt {
@@ -716,19 +939,6 @@
       margin: 0;
       font-size: 16px;
       font-weight: 600;
-    }
-
-    /* That "+" adds a controller the browser does not list, under what to do. */
-    .add-hint {
-      margin: 0.5rem 0 0;
-      font-size: 13px;
-      color: var(--text-muted);
-      text-wrap: balance;
-    }
-
-    /* The website's landing is wider, so its heading keeps to one line where the stage allows. */
-    .landing .prompt {
-      max-inline-size: 50rem;
     }
 
     /* Where the stage keeps to one screen and the landing is taller still, it scrolls rather than
@@ -958,11 +1168,17 @@
         container-type: size;
       }
 
-      /* Where the landing is taller than the screen, the outline under it keeps its own height,
-         and the page scrolls to the cards. */
+      /* The landing is taller than the screen, so its pad takes a height of its own, as a pad's
+         drawing does, and the page scrolls to the cards. */
       .empty.landing {
-        grid-template-rows: auto 11rem;
+        grid-template-rows: auto;
         min-block-size: auto;
+      }
+
+      /* As tall as the pad drawn in it, which stops growing at its widest, so no room is left
+         under it. */
+      .empty.landing .ghost-box {
+        block-size: calc(min(100vw - 20px, 30rem) / var(--aspect));
       }
 
       .frame {

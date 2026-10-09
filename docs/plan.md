@@ -90,8 +90,9 @@ script runs, and its words come from `web/messages/` like every other string.
   logo and the name, the landing's headline, and the pad drawing with a button, a trigger and a
   stick in use, on dark mode's ground. It is opaque, so it reads alike in light and dark feeds.
   `just link-preview` draws it from the built site in Playwright's Chromium, so the logo, the
-  words and the drawing are the website's own; the headline is set in Noto Sans, one of the fonts
-  the page asks for, from its npm package, so the image looks the same whichever machine draws it.
+  words and the drawing are the website's own; the lockup is drawn lit, and the headline is set as
+  the landing sets it, in Space Grotesk, the page's own font, which the build serves, so the image
+  looks the same whichever machine draws it.
   The image is committed, and drawn again when the logo, the headline or the drawing changes. With
   the first translation, each language's pages get an image of their own, drawn from that
   language's landing.
@@ -2489,13 +2490,14 @@ widths, and with each source; this section is what it settled.
   and a double-click gives it back its own. Its side, and a width set so, are kept in this browser.
   The panel's button, at the top bar's end, hides it, giving the stage its column, and shows it
   again, its icon drawn with the panel on its side; the panel has no close button of its own. All,
-  which draws every controller and so no one pad's details, hides the panel and its button. Below
+  which draws every controller and so no one pad's details, hides the panel and its button, and so
+  does a screen with no controller, which has no details to show. Below
   45em is the phone layout: one column, with the stage (its heading, the drawing and the cards) as
   an Overview, which scrolls, and tabs along the bottom for the Overview, each of the details
   panel's tabs, and More, whose menu holds what the hidden status bar would: the mode, High
   contrast, the language, Open recording while the debugging details are shown, Help, Feedback,
-  About and Privacy; in All, only the Overview and More. The top bar keeps the logo and the
-  controller tabs.
+  About and Privacy; in All, and with no controller, only the Overview and More. The top bar keeps
+  the logo and the controller tabs.
 - **The top bar is the controllers', the bottom bar padbench's.** Everything about the pads (the
   view, their tabs, All, keyboard mode) is at the top; the mode, the language, About, Feedback and
   Privacy are at the bottom.
@@ -2557,15 +2559,18 @@ widths, and with each source; this section is what it settled.
 - **"+",** on the website where the browser has WebHID, after the tabs: adds a controller the
   Gamepad API does not list, through the browser's picker straight from the click (see WebHID:
   opt-in, pad by pad), named "Add a controller through WebHID…" in its tooltip and for screen
-  readers. Each pad's own source is chosen in its pad tools (see Pad tools). Not in the app.
+  readers. Until a pad shows, as on the landing, it says so in words, "+ Add a controller", since a
+  first visit has no other way to learn it; from then on it is "+" alone. Each pad's own source is
+  chosen in its pad tools (see Pad tools). Not in the app.
 - **Get the Windows app,** once the app's download exists (milestone 12), and hidden until then,
-  though its dialog is built: on the website on Windows only, a standing accent button at the
-  bar's end, since the app reads the pads better still, that opens a dialog with what the app
-  adds, the Microsoft Store and the installer. Not in the app, and not on other systems or on
-  phones.
+  though its dialog is built: on the website on Windows only, the bar's one main button, filled
+  from the accent to the violet, at its end, since the app reads the pads better still, that opens
+  a dialog with what the app adds, the Microsoft Store and the installer. Not in the app, and not
+  on other systems or on phones.
 - **The details panel's button** follows, showing and hiding the panel at every width, its icon
   drawn with the panel on the side it is docked on; docked, the stage takes its column. Not on a
-  phone, where the tabs along the bottom open the details, nor in All, which hides the panel.
+  phone, where the tabs along the bottom open the details, nor in All, nor with no controller,
+  which hide the panel.
 - **In the app, the window's buttons** end the bar, which is the window's title bar (see Desktop).
 
 ### Pad tools
@@ -2647,19 +2652,33 @@ screen readers, so the bar stays small beside the pad's name.
 
 ### The stage
 
-- **With no controller,** what to do, then an empty pad's outline, dashed and faint, where one will
-  be drawn, and the cards under it, each waiting with a dash, so the screen keeps its shape when a
-  pad comes. On the website this is the page a first visit lands on, so it says what padbench is
-  too, in as few words as it can: a heading ("Test and measure everything in your browser"), a line
-  naming what it tests and on which pads (buttons, sticks, triggers, lights and vibration on
-  PlayStation, Xbox and Nintendo controllers, the brands visitors search by), and one line that
-  brings a pad onto the screen ("Connect a controller by USB or Bluetooth, then press any button"),
-  a lamp before it pulsing while the page waits, over a smaller outline; each card says what it will
-  show in place of its dash, and the details panel what each tab will. On a phone the Overview scrolls through them. The app keeps the plain prompt,
-  since its players have chosen it already. Where the browser has WebHID, the prompt also says that
-  a pad the browser does not list can be added through it, with "+" (see Top bar). On the website,
-  "Don't see your controller?" under that line opens Help's article on a controller not detected
-  (see Help center).
+- **With no controller,** what to do, over an empty pad where one will be drawn, and the cards
+  under it, each waiting with a dash, so the screen keeps its shape when a pad comes. The empty pad
+  is the pad with Xbox labels drawn as the cards are: its outline solid and its controls dashed, on
+  the cards' surface, with no labels or printed marks but the home button's and the d-pad's arrows,
+  so it stands for any pad rather than one maker's. The app keeps the plain prompt, since its
+  players have chosen it already.
+- **The website's landing** is the page a first visit lands on, so it says what padbench is too,
+  in as few words as it can, and shows rather than tells the rest, with no screenshots, which go
+  stale with every change and cost the first paint, and no carousel, which turns by itself and is
+  seldom looked past. A heading, "Test everything in your browser", its last words running from the
+  accent to the violet, and a line naming the pads, "For PlayStation, Xbox and Nintendo
+  controllers.", the brands visitors search by. Under them the empty pad, smaller, plays a short
+  demo in padbench's own parts, as an arcade cabinet does while it waits for a player: both thumbs
+  at once, each doing one thing at a time, as hands on a pad do, the left turning its stick once
+  round its gate and then pressing the d-pad round, while the right presses the four face buttons
+  and then turns its stick the other way; the middle buttons follow, then a rest, on a six-second
+  loop, which the cards play along with (see The cards). A "Demo" tag and a button that pauses it
+  and plays it again stand at its corner, since it moves for longer than five seconds (WCAG
+  2.2.2); with reduced motion it stands still, and they are not shown. It is drawn by CSS on the
+  page's own drawing, the presses as fills and the sticks through the knobs' `--x` and `--y`, as a
+  real pad's are, so it costs no image and no script. Under it, as an arcade's "press start", one
+  line brings a pad onto the screen, "Connect a controller, then press any button", a lamp before
+  it pulsing while the page waits, and beside it "Not showing up?", which opens Help's article on
+  a controller not detected (see Help center). Where the browser has WebHID, "+" in the top bar
+  says "Add a controller" in words until a pad comes (see Top bar). There is no details panel, as
+  with no controller anywhere. On a phone the Overview scrolls through the landing and the
+  cards.
 - **The chosen pad's name heads the stage:** its model's once recognising it names one (see Model
   matching), or the name it reports, and under it only what warns of something: what a copied id
   presents it as, and that it plays from a recording. Nothing else is said twice: its connection
@@ -3165,8 +3184,19 @@ smaller rather than have the stage scroll, down to its least.
 
 Before any pad, each card waits with a dash, the Sticks card with its circles empty, Buttons with a
 standard pad's controls as dashed tiles; on the website's landing the four stand side by side
-instead, each saying what it will show, so the landing names what WebHID adds too, and the empty pad
-keeps its room above them.
+instead, two to a row on a phone, each up to 17rem, wide enough for its line, and the row centred
+under the pad, so the landing names what WebHID adds too, and the empty pad keeps its room above
+them. Each says in a line what it will show ("Every press, and any that counts twice.", "Drift,
+reach and roundness.", "How often, and how evenly, it reports.", "A 3D pad that moves with yours."),
+over a small picture of it in its own parts, played in step with the empty pad's demo: the Buttons
+card's tiles, dashed until the pad's buttons are pressed, then lit, then marked in a lighter line as
+pressed so far; a dot going round each stick's dashed circle as it turns; a histogram's bars rising;
+and two boxes of a solid hairline, as tall as the tiles' two rows, each with three traces in three
+greys, mixed as a real pad's are and drifting slowly, a sketch of the Motion card's traces rather
+than readings. The four are as tall as the tallest, so a line that runs to two in one leaves the row
+even. The demo's button pauses them with it, and with reduced motion they stand still. Under the
+four, chips name what else padbench tests once a pad comes: Vibration, Lights, Adaptive triggers and
+Game tests.
 
 ### Details panel
 
@@ -3259,10 +3289,6 @@ leave it, the icons alone, each named in its tooltip and for screen readers:
   raw report view, with the guided capture at its end (see WebHID: opt-in, pad by pad), which the
   stage's notice for a pad whose controls are only numbered opens (see The stage). None of it waits
   for A B X Y Y B A (see Hidden things). A line stands between each two of its sections.
-
-With no controller, on the website, the panel says what each tab will show, one
-line each by its icon, the open one marked, and what WebHID adds in Chrome and Edge (see The
-stage).
 
 ### Status bar
 
@@ -3929,11 +3955,13 @@ Our own small CSS framework, a design system rather than a library.
   Fontsource packages, under the SIL Open Font License, and fall back to the system's own fonts for
   scripts they lack. Space Grotesk's Latin file is preloaded, since the landing's headline, which
   Lighthouse times the first paint by, is set in it; a language in another script will skip the
-  preload, its letters coming from the system. JetBrains Mono comes with the tester's later parts
-  (see Performance), since its figures are a pad's: the landing's few labels in it take the
-  system's monospace for the moment it takes to arrive. Measured on the built site, this keeps
-  Lighthouse's scores where they were; preloading both fonts cost the phone's score a point or
-  two.
+  preload, its letters coming from the system. JetBrains Mono comes once the browser is idle after
+  the page has painted, whatever pads connect, since its figures are a pad's: so it is never among
+  what the landing's largest paint waits on, and the landing's few labels in it take the system's
+  monospace for the moment it takes to arrive. Measured on the built site, Space Grotesk costs the
+  phone's Lighthouse score about a point (99 rather than 99 to 100 over HTTP/2, as padbench.com is
+  served), desktop's stays at 100, and no layout shifts; preloading both fonts, or JetBrains Mono
+  coming with the later parts, cost another, and not preloading Space Grotesk cost more.
 - **A still ground:** two soft washes of the two colours behind the screen, fixed in place, and a
   faint grid of dots behind the drawing. Nothing behind the pad moves, so a moving pad repaints
   only itself.
@@ -4317,9 +4345,9 @@ runs next to games.
   which would lay the page out again mid-frame wherever a figure had just changed.
 - **The first paint waits only on the landing.** The scripts and styles the home page names,
   which its first paint can wait on, are what the website shows before any pad: the top bar, the
-  landing over the empty pad's outline, the pad with Xbox labels drawn alone in the frame every
-  drawing shares, with the styles of them all, the cards waiting, the notices, the details panel's
-  list of what its tabs show, the status bar, About and Privacy, and the sources, which start in
+  landing with the empty pad playing its demo, the pad with Xbox labels drawn alone in the frame
+  every drawing shares, with the styles of them all, the cards waiting with their pictures, the
+  notices, the status bar, About and Privacy, and the sources, which start in
   the root layout so no measurement misses its start. So are the box and the connection's place
   of each pad drawn as itself, which the stage lays it out by, but not its drawing's table.
   The tester's later parts, what only a pad shows (its live drawing, with every other controller
@@ -4613,7 +4641,7 @@ the tester opens it where a number needs explaining.
   tester, which keeps reading its pads and keeps everything it has measured.
 - **Help in the status bar,** before About, and in the phone's More, opens Help's home: in a new tab
   on the website, and in Help's window in the app.
-- **"Don't see your controller?"** under the landing's line on connecting a pad (see The stage)
+- **"Not showing up?"** beside the landing's line on connecting a pad (see The stage)
   opens Help's article on a controller not detected, which goes through what to try in order: a
   press, the cable or the pairing, apps that remap controllers, the browser, and "+" for a pad the
   browser does not list. The landing carries only the link, so nothing of Help comes with the first

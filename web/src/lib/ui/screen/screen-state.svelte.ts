@@ -521,9 +521,15 @@ export class Screen {
   }
 
   /** Whether the details panel shows, at the widths where it is docked: hidden by its button,
-   * and while every controller is drawn. */
+   * while every controller is drawn, and with no controller, which has no details. */
   get panelShown(): boolean {
-    return this.panelOpen && !this.all;
+    return this.panelOpen && this.detailed;
+  }
+
+  /** Whether the chosen controller's details can show, in the panel or a phone's tabs: there is
+   * one chosen, and not every controller is drawn at once. */
+  get detailed(): boolean {
+    return !this.all && this.chosen !== undefined;
   }
 
   /** Input on a controller at `t` (see `Controller.lastInput`): one shown is chosen, unless the
@@ -577,6 +583,8 @@ export class Screen {
       if (!linking || linkOf(linking) || nothing) this.linking = undefined;
     }
     if (shown.length < 2) this.all = false;
+    // With no controller there are no details, so a phone goes back to its Overview.
+    if (shown.length === 0) this.section = 'overview';
   }
 }
 
