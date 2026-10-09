@@ -91,7 +91,10 @@ export default defineConfig({
     // The first-person shooter's chunk carries Three.js, about 580 kB before compression, which
     // loads only as that game opens (docs/plan.md, Performance); the page's own chunks stay far
     // under it, and tests/loading.test.ts holds what the home page loads to its budget.
-    chunkSizeWarningLimit: 640
+    chunkSizeWarningLimit: 640,
+    // Fonts stay files of their own, however small: the security policy takes fonts from the
+    // site alone, never from a data: address, and a file is cached across pages.
+    assetsInlineLimit: (file) => (file.endsWith('.woff2') ? false : undefined)
   },
 
   test: {

@@ -236,7 +236,7 @@
 
     .address {
       margin-inline-start: auto;
-      font-family: ui-monospace, monospace;
+      font-family: var(--font-mono);
       font-size: 11px;
       color: var(--text-muted);
     }

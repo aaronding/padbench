@@ -263,7 +263,7 @@
     }
 
     .raw {
-      font-family: ui-monospace, monospace;
+      font-family: var(--font-mono);
       font-size: 0.85em;
       font-weight: normal;
     }
@@ -274,7 +274,7 @@
       --figure-width: 16ch;
       margin: 0;
       min-inline-size: 16ch;
-      font-family: ui-monospace, monospace;
+      font-family: var(--font-mono);
       font-variant-numeric: tabular-nums;
       text-align: end;
     }

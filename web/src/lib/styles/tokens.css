@@ -8,17 +8,24 @@
   :root {
     --black: #000000;
     --white: #ffffff;
-    --purple: #baa4ff;
-    /* Light mode's accent, teal, in two tones: a line tone for underlines, borders and traces,
-       and a much lighter fill for buttons and pressed controls, which carry dark text. */
-    --light-line: #0e9788;
-    --light-fill: #62ddcf;
-    --dark-ground: color-mix(in oklab, #0b0b0b, var(--purple) 4%);
-    --dark-ink: color-mix(in oklab, #f2f2f2, var(--purple) 4%);
-    --light-ground: var(--white);
-    --light-ink: color-mix(in oklab, #141414, var(--light-line) 5%);
+    /* The two colours padbench works in, each with its own job in both modes: cyan for live input
+       and what is on or chosen, violet for what WebHID and the app add. Dark mode takes them
+       bright; light mode deeper, cyan in two tones: a line tone for underlines, borders and
+       traces, and a much lighter fill for buttons and pressed controls, which carry dark text. */
+    --cyan: #4df3ff;
+    --violet: #9d7bff;
+    --light-line: #0a9a95;
+    --light-fill: #3fdcea;
+    --light-violet: #6a4fe0;
+    /* The grounds and inks, both a little blue, and the blue the dark mode's edges are mixed
+       from. */
+    --dark-ground: #05060a;
+    --dark-ink: #e8edff;
+    --dark-blue: #7aa2ff;
+    --light-ground: #f3f5fa;
+    --light-ink: #0b1020;
     --dark-good: #74e8b8;
-    --dark-warn: #f2b53a;
+    --dark-warn: #ffb547;
     --dark-bad: #f0607a;
     --light-good: #3150c4;
     --light-warn: #704600;
@@ -40,73 +47,124 @@
     --switch-home: #45a8ff;
     --switch-home-glow: #1166ff;
 
-    --bg: light-dark(
-      color-mix(in oklab, var(--light-ground), var(--light-ink) 3%),
-      var(--dark-ground)
-    );
+    --bg: light-dark(var(--light-ground), var(--dark-ground));
+    /* The top and bottom bars, a step off the ground. */
+    --bar: light-dark(var(--white), color-mix(in oklab, var(--dark-ground), var(--dark-blue) 3%));
     --surface: light-dark(
-      var(--light-ground),
-      color-mix(in oklab, var(--dark-ground), var(--dark-ink) 6%)
+      var(--white),
+      color-mix(in oklab, var(--dark-ground), var(--dark-blue) 6%)
     );
     --surface-raised: light-dark(
-      var(--light-ground),
-      color-mix(in oklab, var(--dark-ground), var(--dark-ink) 11%)
+      var(--white),
+      color-mix(in oklab, var(--dark-ground), var(--dark-blue) 12%)
     );
-    /* Light mode's edges and secondary text are dark enough that nothing reads as disabled. */
+    /* Edges and secondary text dark enough, in light mode, and bright enough, in dark mode, that
+       nothing reads as disabled and a card's outline shows on the ground. */
     --border: light-dark(
-      color-mix(in oklab, var(--light-ground), var(--light-ink) 64%),
-      color-mix(in oklab, var(--dark-ground), var(--dark-ink) 50%)
+      color-mix(in oklab, var(--light-ground), var(--light-ink) 52%),
+      color-mix(in oklab, var(--dark-ground), var(--dark-blue) 72%)
     );
     --border-subtle: light-dark(
-      color-mix(in oklab, var(--light-ground), var(--light-ink) 24%),
-      color-mix(in oklab, var(--dark-ground), var(--dark-ink) 16%)
+      color-mix(in oklab, var(--white), var(--light-ink) 14%),
+      color-mix(in oklab, var(--dark-ground), var(--dark-blue) 34%)
     );
     /* Fainter still, for a rule that only sets one part of a page apart from the next. */
     --border-faint: light-dark(
-      color-mix(in oklab, var(--light-ground), var(--light-ink) 13%),
-      color-mix(in oklab, var(--dark-ground), var(--dark-ink) 10%)
+      color-mix(in oklab, var(--white), var(--light-ink) 8%),
+      color-mix(in oklab, var(--dark-ground), var(--dark-blue) 20%)
     );
     --text: light-dark(var(--light-ink), var(--dark-ink));
     --text-muted: light-dark(
-      color-mix(in oklab, var(--light-ink), var(--light-ground) 20%),
+      color-mix(in oklab, var(--light-ink), var(--light-ground) 25%),
       color-mix(in oklab, var(--dark-ink), var(--dark-ground) 30%)
     );
-    --accent: light-dark(var(--light-line), var(--purple));
-    --accent-fill: light-dark(var(--light-fill), var(--purple));
-    --on-accent: light-dark(var(--light-ink), var(--dark-ground));
+    --accent: light-dark(var(--light-line), var(--cyan));
+    --accent-fill: light-dark(var(--light-fill), var(--cyan));
+    --on-accent: var(--dark-ground);
     /* The accent as text: light mode's line tone, darkened just enough for small text on white. */
     --accent-text: light-dark(
-      color-mix(in oklab, var(--light-line), var(--light-ink) 30%),
-      var(--purple)
+      color-mix(in oklab, var(--light-line), var(--light-ink) 22%),
+      var(--cyan)
     );
     --accent-soft: light-dark(
-      color-mix(in oklab, var(--light-ground), var(--light-fill) 30%),
-      color-mix(in oklab, var(--dark-ground), var(--purple) 20%)
+      color-mix(in oklab, var(--white), var(--light-fill) 22%),
+      color-mix(in oklab, var(--dark-ground), var(--cyan) 14%)
     );
+    /* A glow around what is lit, in dark mode alone, where light would give off one. */
+    --accent-glow: light-dark(transparent, color-mix(in oklab, var(--cyan), transparent 65%));
     --focus: light-dark(
       color-mix(in oklab, var(--light-line), var(--light-ink) 35%),
-      color-mix(in oklab, var(--purple), var(--dark-ink) 45%)
+      color-mix(in oklab, var(--cyan), var(--dark-ink) 40%)
+    );
+    /* What WebHID and the app add: their marks, the cards only they fill and the source's segment.
+       Never what is chosen, which is the accent's. */
+    --extra: light-dark(var(--light-violet), var(--violet));
+    --extra-text: light-dark(
+      color-mix(in oklab, var(--light-violet), var(--light-ink) 12%),
+      color-mix(in oklab, var(--violet), var(--dark-ink) 30%)
+    );
+    --extra-soft: light-dark(
+      color-mix(in oklab, var(--white), var(--light-violet) 8%),
+      color-mix(in oklab, var(--dark-ground), var(--violet) 14%)
+    );
+    --extra-line: light-dark(
+      color-mix(in oklab, var(--white), var(--light-violet) 50%),
+      color-mix(in oklab, var(--dark-ground), var(--violet) 55%)
+    );
+    /* padbench's own marks, the logo and the name, run from the accent to the violet. The
+       gradient of the one main button, and of the landing's headline, runs the same way, the
+       button's in fill tones, under dark text, and the headline's in text tones. */
+    --brand-start: light-dark(var(--light-line), var(--cyan));
+    --brand-end: light-dark(var(--light-violet), var(--violet));
+    --fill-start: light-dark(var(--light-fill), var(--cyan));
+    --fill-end: light-dark(
+      color-mix(in oklab, var(--light-violet), var(--white) 45%),
+      var(--violet)
+    );
+    --fill-middle: color-mix(in oklab, var(--fill-start), var(--fill-end));
+    --headline-start: light-dark(
+      color-mix(in oklab, var(--light-line), var(--light-ink) 22%),
+      color-mix(in oklab, var(--cyan), var(--white) 60%)
+    );
+    --headline-end: light-dark(
+      color-mix(in oklab, var(--light-violet), var(--light-ink) 12%),
+      var(--violet)
+    );
+    --headline-middle: color-mix(in oklab, var(--headline-start), var(--headline-end));
+    /* Two soft washes of colour behind the screen, which never move, and a faint grid of dots
+       behind the drawing, as on a workbench's mat. */
+    --wash-start: light-dark(
+      color-mix(in oklab, var(--light-line), transparent 92%),
+      color-mix(in oklab, var(--cyan), transparent 92%)
+    );
+    --wash-end: light-dark(
+      color-mix(in oklab, var(--light-violet), transparent 91%),
+      color-mix(in oklab, var(--violet), transparent 85%)
+    );
+    --dot: light-dark(
+      color-mix(in oklab, var(--light-ink), transparent 92%),
+      color-mix(in oklab, var(--dark-blue), transparent 91%)
     );
     --good: light-dark(var(--light-good), var(--dark-good));
     --warn: light-dark(var(--light-warn), var(--dark-warn));
     --bad: light-dark(var(--light-bad), var(--dark-bad));
     --pad-body: light-dark(
-      var(--light-ground),
-      color-mix(in oklab, var(--dark-ground), var(--dark-ink) 14%)
+      var(--white),
+      color-mix(in oklab, var(--dark-ground), var(--dark-blue) 14%)
     );
     --pad-edge: light-dark(
-      color-mix(in oklab, var(--light-ground), var(--light-ink) 62%),
+      color-mix(in oklab, var(--white), var(--light-ink) 62%),
       color-mix(in oklab, var(--dark-ground), var(--black) 45%)
     );
     --pad-button: light-dark(
-      color-mix(in oklab, var(--light-ground), var(--light-ink) 6%),
-      color-mix(in oklab, var(--dark-ground), var(--dark-ink) 24%)
+      color-mix(in oklab, var(--light-ground), var(--light-ink) 3%),
+      color-mix(in oklab, var(--dark-ground), var(--dark-blue) 22%)
     );
     --pad-label: light-dark(var(--light-ink), var(--dark-ink));
-    --pad-lit: light-dark(var(--light-fill), var(--purple));
-    --pad-lit-label: light-dark(var(--black), var(--dark-ground));
+    --pad-lit: light-dark(var(--light-fill), var(--cyan));
+    --pad-lit-label: var(--dark-ground);
     --pad-direction: light-dark(var(--light-direction), var(--dark-direction));
-    --pad-direction-label: light-dark(var(--light-ground), var(--dark-ink));
+    --pad-direction-label: light-dark(var(--white), var(--dark-ink));
     --scrim: light-dark(
       color-mix(in oklab, var(--light-ink), transparent 78%),
       color-mix(in oklab, var(--black), transparent 55%)
@@ -131,6 +189,17 @@
     --view-brake: var(--dark-bad);
     --view-mark: var(--dark-warn);
     --view-health: var(--dark-warn);
+  }
+  /* The two typefaces (docs/plan.md, Styling): Space Grotesk for the interface and headings, and
+     JetBrains Mono for figures, ids and small labels, each falling back to the system's own for
+     scripts it lacks and until it has loaded. */
+  :root {
+    --font-sans:
+      'Space Grotesk Variable', system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans',
+      sans-serif;
+    --font-mono:
+      'JetBrains Mono Variable', ui-monospace, 'SF Mono', Menlo, Consolas, 'Noto Sans Mono',
+      monospace;
   }
   :root {
     color-scheme: light dark;

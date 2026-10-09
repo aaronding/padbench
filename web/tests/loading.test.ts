@@ -13,6 +13,10 @@ const BUILD = fileURLToPath(new URL('../build/', import.meta.url));
 /** The most the home page's HTML and the styles and scripts it names may come to, gzipped. */
 const BUDGET = 160 * 1024;
 
+/** The most the fonts it preloads may come to: Space Grotesk's Latin letters, a compressed file
+ * already, which the headline is set in. */
+const FONT_BUDGET = 24 * 1024;
+
 /** Every file under /_app/immutable/ the home page names: the styles its first paint waits on,
  * and the scripts it preloads and starts with. */
 function named(html: string): Set<string> {
@@ -23,10 +27,14 @@ function named(html: string): Set<string> {
 
 test('what the home page loads before it paints stays within its budget', () => {
   const html = readFileSync(`${BUILD}index.html`);
+  const fonts = [...named(html.toString())].filter((file) => file.endsWith('.woff2'));
   const files = [
-    ...named(html.toString()),
+    ...[...named(html.toString())].filter((file) => !fonts.includes(file)),
     ...[...html.toString().matchAll(/<script src="\.\/([^"]+)"/g)].map(([, file]) => file)
   ];
+  const fontSizes = fonts.map((file) => readFileSync(`${BUILD}${file}`).length);
+  expect(fonts).toHaveLength(1);
+  expect(fontSizes.reduce((a, b) => a + b)).toBeLessThanOrEqual(FONT_BUDGET);
   const sizes = Object.fromEntries(
     files.map((file) => [file, gzipSync(readFileSync(`${BUILD}${file}`), { level: 9 }).length])
   );

@@ -3,6 +3,9 @@
    components wrap their scoped styles in @layer components. */
 @layer reset, tokens, base, components, utilities;
 
+/* Space Grotesk, which the first paint sets the landing's headline in, so the root layout
+   preloads its Latin file; JetBrains Mono comes with the later parts (later-parts.ts). */
+@import '@fontsource-variable/space-grotesk/wght.css';
 @import './reset.css';
 @import './tokens.css';
 @import './skin-contrast.css';
