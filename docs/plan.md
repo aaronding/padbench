@@ -5118,35 +5118,11 @@ instead, rather than taking the pad for faulty.
   alone says those. None for the keyboard or a recording, read elsewhere. The
   list and its words come with the tester's later parts, since only a pad shows one, and they are
   the screen's messages, since the tester shows them.
-- **The issues found so far,** with a DualSense, a DualShock 4, an Xbox One controller and a Switch
-  Pro Controller, checked on 9 October 2026:
-  - **Both:** through WebHID on a Mac over Bluetooth, each reports about 67 times a second, where
-    Windows reads it 300 to 400 times.
-  - **The DualSense:** in Firefox on a Mac over Bluetooth it shows but sends nothing, where Firefox
-    on Windows reads it; on Windows over Bluetooth its motion is not read, in Chrome and Edge or in
-    the app, where a Mac's Chrome reads it; in the Windows app it plays no frequencies over USB,
-    where Chrome and Edge play them on Windows and on a Mac; and on Android by USB the browser
-    numbers its buttons, which Check every control names, though it vibrates.
-  - **The DualShock 4:** in Firefox on a Mac by USB it responds slowly, its input arriving late and
-    in bursts; and in Firefox on Windows over Bluetooth it shows but sends nothing. On Windows by
-    USB it works in full, in the browsers and the app.
-  - **The Xbox One controller, by USB:** on a Mac, Chrome reads it through a driver of its own
-    rather than as a HID device, so WebHID cannot list it and its polling rate cannot be measured,
-    and Safari and Firefox do not list it; on Windows, Firefox reads it as an XInput pad that says
-    nothing of which pad it is, so it is not drawn as itself, and through WebHID in Chrome the
-    device Windows makes for every Xbox pad lists five buttons more than the pad has, B11 to B15,
-    which never press.
-  - **The Switch Pro Controller:** on Windows, Firefox passes on no press of its Home or Capture
-    over Bluetooth and cannot vibrate it, and by USB Firefox reads its sticks short of their edge
-    and Chrome past it, as other testers show too, each browser scaling them its own way; on a Mac,
-    Safari hands on its face buttons by their labels, which padbench names by where they sit (see
-    Known limits); Firefox by USB misreads it, buttons showing held that are not and its left
-    stick off centre, and over Bluetooth does not list it; and Chrome's Gamepad API does not list it
-    over Bluetooth, where "+" reads it in full through WebHID. In Chrome by USB on a Mac, and in
-    Chrome and the app on Windows over Bluetooth, it works in full.
-  - **Safari's 17 buttons,** which leave out a DualShock 4's touchpad click and a Switch Pro
-    Controller's Capture, by USB and Bluetooth alike, are Safari's, not a pad's, so they are no
-    issue on the list: the Controller tab says them for any pad (see Details panel).
+- **The issues themselves are in `web/src/lib/help/content/issues.ts` alone,** which Help's article
+  and the tester both read, each with the date it was last checked, so this plan names none of
+  them. What holds for every pad in a browser is no pad's issue and stays off the list, said where
+  it applies instead: Safari's 17 buttons, by USB and Bluetooth alike, in the Controller tab for any
+  pad (see Details panel), and what each browser can measure, in What works where.
 
 **Controller pages,** at /help/controllers/<model id>, one for each curated pad, generated from its
 record and, from milestone 13, its spec sheet:
@@ -6003,8 +5979,7 @@ released as the first beta. The app keeps up with every step, tested locally and
 - [x] Help published: listed in the sitemap, open to search engines, and linked from the tester.
 - [x] Known issues (see Help center): the list, the article with a part for each pad, and the
       tester saying each where it holds, for a pad or what presents as it, in the card it affects
-      or a notice on the stage, with what the checks of a DualSense and a DualShock 4 on Windows
-      and a Mac found.
+      or a notice on the stage, with the issues the first checks of real pads found.
 - [x] The Motion card for a Bluetooth Sony pad in its reduced report, through WebHID, with the
       switch to its full report, which brings its motion.
 - [ ] The "?" beside the tester's measurements, results and sources, with Read more, which opens
