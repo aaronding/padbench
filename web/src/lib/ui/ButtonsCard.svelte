@@ -231,13 +231,14 @@
       outline-offset: -3px;
     }
 
-    /* A held control's tile: filled and ringed, its label bold, so it is told by more than
+    /* A held control's tile: lit as its control is on the drawing, filled in the drawing's lit
+       colour with its label in the drawing's dark lit label, and bold, so it is told by more than
        colour. The tile only changes its colours, and the bold is its label's, inside the button,
        so a press lays out nothing but the button. */
-    .tile[data-pressed='true'] {
-      border-color: var(--accent);
-      box-shadow: inset 0 0 0 1px var(--accent);
-      background: var(--accent-soft);
+    .buttons .tile[data-pressed='true'] {
+      border-color: var(--pad-lit);
+      background: var(--pad-lit);
+      color: var(--pad-lit-label);
     }
 
     .tile[data-pressed='true'] .name {
@@ -301,7 +302,7 @@
     }
 
     @media (forced-colors: active) {
-      .tile[data-pressed='true'] {
+      .buttons .tile[data-pressed='true'] {
         forced-color-adjust: none;
         border-color: Highlight;
         background: Highlight;

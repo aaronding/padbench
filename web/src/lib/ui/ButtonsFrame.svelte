@@ -2,7 +2,8 @@
   The Buttons card's frame (docs/plan.md, The cards): its head, the title then what the card links
   to, and under it a tile for each control, as many to a row as fit, all of one size whatever they
   say, so they line up and a press never moves them. A tile is dashed until its control is first
-  pressed and solid in the accent, its label too, from then on. The same whether it shows a pad's
+  pressed and solid in a lighter line of the accent, its label in the accent, from then on; held,
+  it is lit as on the drawing (ButtonsCard.svelte). The same whether it shows a pad's
   buttons (ButtonsCard.svelte) or waits for one (Cards.svelte), with a standard pad's controls, all
   dashed.
 -->
@@ -103,10 +104,11 @@
       color: var(--text-muted);
     }
 
-    /* Solid, in the accent, its label too, once its control has been pressed. */
+    /* Solid, in a lighter line of the accent, its label in the accent, once its control has been
+       pressed, so a held one, lit as on the drawing, stands out from those pressed so far. */
     .buttons-card :global(.tile[data-seen='true']) {
       border-style: solid;
-      border-color: var(--accent);
+      border-color: color-mix(in oklab, var(--accent), var(--surface) 45%);
       color: var(--accent-text);
     }
 
