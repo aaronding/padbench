@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 
 // The dialogs (docs/plan.md, Dialogs): About and Privacy at their own addresses, prerendered, and
@@ -5,6 +6,12 @@ import { expect, test } from '@playwright/test';
 // the backdrop all closing them. A test clicks on the tester once the page has run, as the status
 // bar says: until then a link is the browser's to follow, loading its address afresh, and a button
 // does nothing.
+
+// The website's version, which About and the test details show, read from web/package.json as the
+// build reads it, so the tests hold when a release sets a new one.
+const { version } = JSON.parse(
+  readFileSync(new URL('../package.json', import.meta.url), 'utf8')
+) as { version: string };
 
 test('About opens over the tester at its own address, and Back closes it', async ({ page }) => {
   await page.goto('/');
@@ -14,7 +21,7 @@ test('About opens over the tester at its own address, and Back closes it', async
   await expect(about).toBeVisible();
   await expect(page).toHaveURL(/\/about$/);
   await expect(page).toHaveTitle('About · PadBench');
-  await expect(about).toContainText('0.1.0');
+  await expect(about).toContainText(version);
   // The tester stays under it.
   await expect(page.locator('#stage')).toBeAttached();
 
@@ -158,7 +165,7 @@ test('Feedback posts exactly what it shows, and only when Send is pressed', asyn
   await expect(show).toHaveAttribute('aria-expanded', 'false');
   await show.click();
   await expect(show).toHaveAttribute('aria-expanded', 'true');
-  await expect(shown).toContainText('PadBench 0.1.0');
+  await expect(shown).toContainText(`PadBench ${version}`);
   await expect(shown).toContainText('No controller connected.');
   await expect(include).toBeChecked();
   const details = await shown.textContent();
