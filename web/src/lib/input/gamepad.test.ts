@@ -12,7 +12,7 @@ import {
 } from './gamepad';
 
 // The Gamepad API faked in Node: navigator.getGamepads() returns snapshots the test controls,
-// animation frames run when the test says so, and performance.now() is the test's clock.
+// animation frames and timers run when the test says so, and performance.now() is the test's clock.
 
 interface FakeButton {
   pressed: boolean;
@@ -46,6 +46,8 @@ function pad(index: number, fields: Partial<FakePad> = {}): FakePad {
 
 let slots: (FakePad | null)[];
 let frames: FrameRequestCallback[];
+/** The timers set and still to run, by handle, in the order they were set. */
+let timers: Map<number, { callback: () => void; ms: number }>;
 let clock: number;
 let win: EventTarget;
 let doc: EventTarget & { visibilityState: string };
@@ -67,6 +69,19 @@ function frame(ms = 10): void {
   frames.shift()!(clock);
 }
 
+/** Runs the first timer still to run, `ms` after the last frame or timer. */
+function look(ms = 100): void {
+  clock += ms;
+  const [[handle, { callback }]] = timers;
+  timers.delete(handle);
+  callback();
+}
+
+/** Runs the frames a source measures their interval over, with no pad, so it looks by a timer. */
+function measureFrames(): void {
+  for (let i = 0; i < 34; i++) frame(16);
+}
+
 function gamepadEvent(type: string, gamepad: FakePad): void {
   // GamepadEvent needs a real Gamepad, so the event is a plain one carrying the fake.
   const event = new Event(type);
@@ -81,6 +96,7 @@ function of(kind: string) {
 beforeEach(() => {
   slots = [];
   frames = [];
+  timers = new Map();
   clock = 1000;
   calls = [];
   win = new EventTarget();
@@ -94,6 +110,12 @@ beforeEach(() => {
     return frames.length;
   });
   vi.stubGlobal('cancelAnimationFrame', () => {});
+  let handles = 0;
+  vi.stubGlobal('setTimeout', (callback: () => void, ms: number) => {
+    timers.set(++handles, { callback, ms });
+    return handles;
+  });
+  vi.stubGlobal('clearTimeout', (handle: number) => timers.delete(handle));
   vi.spyOn(performance, 'now').mockImplementation(() => clock);
 });
 
@@ -247,6 +269,68 @@ describe('GamepadSource', () => {
     slots[0] = null;
     frame();
     expect(of('disconnected')).toEqual([['disconnected', 'gamepad:0', 1_020_000]]);
+    source.stop();
+  });
+
+  it('reads every frame while it measures them, then looks for a pad ten times a second', () => {
+    const source = new GamepadSource();
+    source.start(sink);
+    // The 33rd frame completes the measure, and the one after looks by a timer.
+    for (let i = 0; i < 33; i++) frame(16);
+    expect(frames).toHaveLength(1);
+    frame(16);
+    expect(frames).toHaveLength(0);
+    expect([...timers.values()].map(({ ms }) => ms)).toEqual([100]);
+    // A pad shown before its event, as Chrome shows one, is found by the next look, and read
+    // every frame from then on.
+    slots[0] = pad(0);
+    look();
+    expect(of('connected')).toHaveLength(1);
+    expect(frames).toHaveLength(1);
+    expect(timers.size).toBe(0);
+    // Once the last pad is gone, it looks by a timer again.
+    slots[0] = null;
+    frame();
+    frame();
+    expect(of('disconnected')).toHaveLength(1);
+    expect(frames).toHaveLength(0);
+    expect(timers.size).toBe(1);
+    source.stop();
+    expect(timers.size).toBe(0);
+  });
+
+  it('reads every frame as soon as a pad connects between looks', () => {
+    const source = new GamepadSource();
+    source.start(sink);
+    measureFrames();
+    expect(frames).toHaveLength(0);
+    slots[0] = pad(0);
+    gamepadEvent('gamepadconnected', slots[0]);
+    expect(timers.size).toBe(0);
+    expect(frames).toHaveLength(1);
+    slots[0].buttons[0] = { pressed: true, value: 1 };
+    frame();
+    expect(of('input')).toEqual([
+      ['input', { device: 'gamepad:0', firstChange: 0, buttons: [[1_554_000, 0, 1]], axes: [] }]
+    ]);
+    source.stop();
+  });
+
+  it('looks for no pad while the page is hidden, as frames stop then', () => {
+    const source = new GamepadSource();
+    source.start(sink);
+    measureFrames();
+    doc.visibilityState = 'hidden';
+    doc.dispatchEvent(new Event('visibilitychange'));
+    slots[0] = pad(0);
+    look(1000);
+    expect(of('connected')).toHaveLength(0);
+    expect(timers.size).toBe(1);
+    doc.visibilityState = 'visible';
+    doc.dispatchEvent(new Event('visibilitychange'));
+    look();
+    expect(of('connected')).toHaveLength(1);
+    expect(of('gap')).toEqual([]);
     source.stop();
   });
 

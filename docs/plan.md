@@ -772,19 +772,24 @@ Chrome after a press or a push of a stick on any pad, Firefox after input from t
 after a press. So the source declares a pad at rest, and what its first snapshot holds comes as its
 first changes: the press that revealed it counts like any other. Each animation frame the source
 calls `getGamepads()` once and compares each pad's snapshot with the last, reading its buttons and
-axes once, since Safari builds them afresh each time they are read. A slot whose pad has another
-mapping, or another count of buttons or axes, than the one declared holds another pad, though its id
-is the same and no event came, as Chrome can swap one in. An axis that reads as no number, which
-Safari passes on unchecked, keeps its last value. What the page asks of a pad between frames, such
-as whether it can rumble, is answered from the latest read, a frame's or a `gamepadconnected`
-event's, since Chrome can fire that event inside `getGamepads()`, which must not happen inside a
-reactive read; only a rumble itself asks the browser afresh. Safari fires `gamepadconnected` again
-for a pad a page already reads when another of its windows first sees it, with the very object the
-page reads, which is the same connection. Chrome and Firefox keep reading a page whose window is not
-in front. WebKit, Safari's and WebKitGTK's alike, hands input only to the page in the window in
-front, so there the time out of front is lost as a hidden page's is, and counted as a gap once the
-page is back. WebKit resends nothing then, so its pads read as they were until their next input,
-which the gap keeps from being timed against what came before.
+axes once, since Safari builds them afresh each time they are read. With no pad to read, once it has
+measured the frames' interval, about half a second at 60 Hz, it looks for one ten times a second
+instead, by a timer, and reads every frame again from the moment one comes, at once on
+`gamepadconnected`: a page waiting for a pad asks the browser for no frames, and a pad Chrome shows
+before its event waits a tenth of a second at most. A hidden page reads nothing, as frames stop
+while it is hidden. A slot whose pad has another mapping, or another count of buttons or axes, than
+the one declared holds another pad, though its id is the same and no event came, as Chrome can swap
+one in. An axis that reads as no number, which Safari passes on unchecked, keeps its last value.
+What the page asks of a pad between frames, such as whether it can rumble, is answered from the
+latest read, a frame's or a `gamepadconnected` event's, since Chrome can fire that event inside
+`getGamepads()`, which must not happen inside a reactive read; only a rumble itself asks the browser
+afresh. Safari fires `gamepadconnected` again for a pad a page already reads when another of its
+windows first sees it, with the very object the page reads, which is the same connection. Chrome and
+Firefox keep reading a page whose window is not in front. WebKit, Safari's and WebKitGTK's alike,
+hands input only to the page in the window in front, so there the time out of front is lost as a
+hidden page's is, and counted as a gap once the page is back. WebKit resends nothing then, so its
+pads read as they were until their next input, which the gap keeps from being timed against what
+came before.
 
 Each browser writes `Gamepad.id` its own way, and the source reads the name and ids from every form.
 Chrome writes `Name (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)`, cut to 127 characters, which can
@@ -4430,17 +4435,19 @@ runs next to games.
   which would lay the page out again mid-frame wherever a figure had just changed.
 - **A page left waiting draws next to nothing.** An animation costs a frame for every frame it
   runs: one of a colour, a shadow, a border or a custom property has the main thread restyle and
-  repaint it each frame, since only transforms and opacity run on the compositor alone, and the
-  Gamepad API's poll, which runs every frame, has the main thread restyle even those. So nothing
-  waiting for a pad moves every frame for long: the landing's demo plays three rounds and rests,
-  and its lamp blinks in steps, on and dim, a frame drawn at each, rather than pulsing a ring of
-  shadow, and only while the demo plays. In headless Chromium on a machine without a GPU, the
-  landing takes about 60% of a core while its demo plays, and 8% once it rests, the poll's frames;
-  the lamp blinking adds about 1%, where a ring of shadow pulsing every frame adds 13%. A pad
-  lying still draws nothing either, since its stick circles draw only a frame in which what they
-  show has moved (see Canvases draw only what changed, above), and the Sticks card writes only
-  what changed: in the same measurement, a DualSense's screen with its sticks still takes 9% of a
-  core, where drawing its circles every frame would take 19%.
+  repaint it each frame, since only transforms and opacity run on the compositor alone, and anything
+  that asks for the page's frames, as the Gamepad API's poll does while it reads a pad, has the main
+  thread restyle even those. So nothing waiting for a pad moves every frame for long: the landing's
+  demo plays three rounds and rests, and its lamp blinks in steps, on and dim, a frame drawn at
+  each, rather than pulsing a ring of shadow, and only while the demo plays; and the poll, with no
+  pad to read, looks for one ten times a second by a timer, rather than every frame (see Reading the
+  Gamepad API). In headless Chromium on a machine without a GPU, the landing takes about 56% of a
+  core while its demo plays, and 3% once it rests, where the poll reading every frame would take 9%;
+  the lamp blinking adds about 1%, where a ring of shadow pulsing every frame adds 13%. A pad lying
+  still draws nothing either, since its stick circles draw only a frame in which what they show has
+  moved (see Canvases draw only what changed, above), and the Sticks card writes only what changed:
+  in the same measurement, a DualSense's screen with its sticks still takes 9% of a core, the poll's
+  frames, where drawing its circles every frame would take 19%.
 - **Nothing over the stage casts a filter's shadow.** The browser may draw a filter again whenever
   anything near it is drawn: in headless Chromium, which composites without a GPU, a notice's
   `drop-shadow` took an Xbox pad's screen, a stick going round under it, from 52% of a core to 86%.
