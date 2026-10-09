@@ -142,12 +142,15 @@ function extras(offset: number): Pick<ReportFormat, 'touch' | 'motion' | 'batter
   };
 }
 
+// Each report comes every 4 ms over USB and more often over Bluetooth, whether or not anything
+// moves.
 const usb: ReportFormat = {
   id: 0x01,
   length: BODY,
   bus: 'usb',
   reduced: false,
   afterSwitch: false,
+  continuous: true,
   ...declare(FULL, 0),
   read(data, buttons, axes) {
     readLayout(FULL, data, 0, buttons, axes);
@@ -162,6 +165,7 @@ const bluetoothReduced: ReportFormat = {
   bus: 'bluetooth',
   reduced: true,
   afterSwitch: false,
+  continuous: true,
   ...declare(REDUCED, 0),
   read(data, buttons, axes) {
     readLayout(REDUCED, data, 0, buttons, axes);
@@ -175,6 +179,7 @@ const bluetooth: ReportFormat = {
   bus: 'bluetooth',
   reduced: false,
   afterSwitch: true,
+  continuous: true,
   ...declare(FULL, 1),
   read(data, buttons, axes) {
     if (!sonyCrcMatches(0x31, data, BLUETOOTH_LENGTH)) return false;
@@ -287,8 +292,6 @@ export const DUALSENSE_MODEL: PadModel = {
   formats: [usb, bluetoothReduced, bluetooth],
   // Only the Bluetooth descriptor declares the full report 0x31; over USB, 0x01 is the full one.
   busOf: (declared) => (declared.has(0x31) ? 'bluetooth' : declared.size > 0 ? 'usb' : undefined),
-  // It reports every 4 ms over USB and more often over Bluetooth, whether or not anything moves.
-  continuous: true,
   output: DUALSENSE_OUTPUT,
   calibration: (bus) => (bus === 'usb' || bus === 'bluetooth' ? CALIBRATION : undefined),
   // SDL notes that reading the firmware report switches a Bluetooth DualSense to its full report.

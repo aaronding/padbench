@@ -214,14 +214,15 @@ public sealed class HidPad
     }
 
     /// <summary>
-    /// Removes a pad that reports continuously but has sent nothing for <see cref="SilentUs"/> by
-    /// <paramref name="now"/>, which releases whatever it held, such as the PS button held to turn
-    /// it off. Its reader keeps reading, so a pad turned on again comes back under a new id.
-    /// Returns whether it removed the pad.
+    /// Removes a pad whose reports are in a format it sends all the time
+    /// (<see cref="ReportFormat.Continuous"/>) but that has sent nothing for
+    /// <see cref="SilentUs"/> by <paramref name="now"/>, which releases whatever it held, such as
+    /// the PS button held to turn it off. Its reader keeps reading, so a pad turned on again comes
+    /// back under a new id. Returns whether it removed the pad.
     /// </summary>
     public bool RemoveIfSilent(IBackendSink sink, long now)
     {
-        if (Id == 0 || !_model.Continuous || now - _lastAt < SilentUs)
+        if (Id == 0 || _format is not { Continuous: true } || now - _lastAt < SilentUs)
         {
             return false;
         }

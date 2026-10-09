@@ -1840,15 +1840,19 @@ DualSense read through WebHID sit side by side.
     A Switch Pro Controller is declared on its first report after its handshake ends, its sticks
     and motion calibrated by what the handshake read. A generic pad's bus is `unknown`, since a
     descriptor that declares no model's reports says nothing of it.
-  - **Gone when it goes silent.** A Bluetooth DualSense turned off sends nothing more, but
+  - **Gone when it goes silent.** A Bluetooth Sony pad turned off sends nothing more, but
     Windows keeps its device, so Chrome sends no `disconnect` and the engine's read never fails:
-    the pad would stay, holding the PS button held to turn it off. A model that reports all the
-    time, even at rest, as the DualSense does, is taken as disconnected after a second without a
-    report, in WebHID and in the engine alike, which releases what it held; its device stays
-    open, and its next report declares it anew, under a new id. The DualShock 4 is not, though
-    Sony's own reports all the time: pads presenting its ids may report only on a change, as
-    SDL's PS4 driver says 8BitDo's Zero 2 does, so a silent one stays. Nor is the Switch Pro
-    Controller, whose copies may send their full report only on a change, as GP2040-CE does. The
+    the pad would stay, holding the PS button held to turn it off. Each report format says
+    whether a pad sends it all the time, even at rest, and a pad in such a format is taken as
+    disconnected after a second without a report, in WebHID and in the engine alike, which
+    releases what it held; its device stays open, and its next report declares it anew, under a
+    new id. Every report of the DualSense is one. Of the DualShock 4's, only the full Bluetooth
+    report is, which Sony's own sends all the time, as SDL's PS4 driver and DS4Windows count on to
+    notice one turned off: pads presenting its ids may send the reduced report only on a change,
+    as SDL says 8BitDo's Zero 2 does, so a pad silent in it stays, and over USB unplugging a pad
+    disconnects it. A DualShock 4 turned off in its reduced report therefore stays until padbench
+    opens it afresh: in WebHID on a reload, in the app once it starts again. Nor is the Switch Pro
+    Controller's full report one, which copies may send only on a change, as GP2040-CE does. The
     Gamepad API cannot do the same (see Known limits).
   - **Batches** go at once on a button change, otherwise when a batch spans 16 ms, checked on each
     report, with a timer for a pad that stops reporting. Every row is kept: nothing crosses a pipe,
@@ -4992,9 +4996,10 @@ tester never asks for it.
   also drops the pad without a reload is not yet checked. Its `Gamepad.timestamp` stops, but it also
   stops while a pad lies perfectly still, since Chrome moves it only when an input changes (checked
   with a DualSense on Windows; other testers show the same), so nothing in the API tells the two
-  apart. WebHID and the engine see every report and drop such a pad, where its model reports all
-  the time, as the DualSense does (see WebHID: opt-in, pad by pad), so it goes through WebHID; one
-  read through the Gamepad API stays, held as it was, until the browser lets it go. Chrome also
+  apart. WebHID and the engine see every report and drop such a pad, where its report is one it
+  sends all the time, as each of the DualSense's is and the DualShock 4's full Bluetooth report is
+  (see WebHID: opt-in, pad by pad), so it goes through WebHID; one read through the Gamepad API
+  stays, held as it was, until the browser lets it go. Chrome also
   lists that Bluetooth device beside the same pad plugged in by cable, as a second pad with its
   ids that never changes, which padbench holds back once the pad is used (see WebHID: opt-in, pad
   by pad).

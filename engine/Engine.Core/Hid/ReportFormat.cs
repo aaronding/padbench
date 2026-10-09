@@ -134,6 +134,13 @@ public sealed class ReportFormat
     /// pad's full report.</summary>
     public bool AfterSwitch { get; init; }
 
+    /// <summary>
+    /// Whether a pad sends this report all the time, even at rest, as a DualSense sends each of
+    /// its reports. A pad in such a format that goes silent is taken as gone: turned off over
+    /// Bluetooth, Windows may keep its device, whose reads then simply wait, never failing.
+    /// </summary>
+    public bool Continuous { get; init; }
+
     /// <summary>The touch surface, motion sensors and battery its reports carry, if
     /// any.</summary>
     public IReportExtras? Extras { get; init; }
@@ -307,13 +314,6 @@ public sealed record PadModel
     /// Windows may pad a short report to the length of the device's longest.
     /// </summary>
     public required Func<IReadOnlyDictionary<byte, int>, Bus?> BusOf { get; init; }
-
-    /// <summary>
-    /// Whether it sends reports all the time, even at rest, as a DualSense does. Such a pad that
-    /// goes silent is taken as gone: turned off over Bluetooth, Windows may keep its device, whose
-    /// reads then simply wait, never failing.
-    /// </summary>
-    public bool Continuous { get; init; }
 
     /// <summary>How the engine writes to its pads, to rumble them and set their lights and
     /// triggers, or null when it cannot.</summary>

@@ -288,6 +288,39 @@ public sealed class HidPadTests
         Assert.AreEqual(0, again.N);
     }
 
+    /// <summary>A Bluetooth DualShock 4 in its full report, which Sony's own sends all the time,
+    /// is gone once silent for a second, as a DualSense is; in its reduced report, which a pad
+    /// presenting its ids may send only on a change, a silent one stays, and so does one over
+    /// USB, whose read fails once it is unplugged.</summary>
+    [TestMethod]
+    public void ADualShock4IsGoneWhenSilentOnlyInItsFullBluetoothReport()
+    {
+        HidPad Sony(params int[][] reports) => new(
+            DualShock4.SecondModel,
+            "Wireless Controller",
+            new HidDescription { ProductName = "Wireless Controller", Collections = [new HidTopLevel { UsagePage = 1, Usage = 5, InputReports = reports }] });
+
+        HidPad usb = Sony([0x01, 63]);
+        _clock.Now = 1000;
+        usb.Take(_session, _clock.Now, 0x01, DualShock4Tests.Body());
+        Assert.IsFalse(usb.RemoveIfSilent(_session, 10 * HidPad.SilentUs), "over USB");
+
+        HidPad bluetooth = Sony([0x01, 546], [0x11, 546]);
+        bluetooth.Take(_session, _clock.Now, 0x01, DualShock4Tests.Body().AsSpan(0, 9));
+        Assert.IsFalse(bluetooth.RemoveIfSilent(_session, 10 * HidPad.SilentUs), "in its reduced report");
+        Assert.HasCount(2, _output.Take().OfType<DeviceMessage>());
+
+        // Switched to its full report, which declares it again, then turned off.
+        _clock.Now = 20 * HidPad.SilentUs;
+        bluetooth.Take(_session, _clock.Now, 0x11, DualShock4Tests.BluetoothReport(DualShock4Tests.Body(), 546));
+        long full = _output.Take().OfType<DeviceMessage>().Single().Id;
+        Assert.AreEqual(full, bluetooth.Id);
+        Assert.IsFalse(bluetooth.RemoveIfSilent(_session, _clock.Now + HidPad.SilentUs - 1), "not yet silent for a second");
+        Assert.IsTrue(bluetooth.RemoveIfSilent(_session, _clock.Now + HidPad.SilentUs));
+        Assert.AreEqual(full, _output.Take().OfType<RemovedMessage>().Single().Id);
+        Assert.IsFalse(usb.RemoveIfSilent(_session, 30 * HidPad.SilentUs), "the USB pad stays");
+    }
+
     /// <summary>A DualSense over USB whose reader finds its audio plays tones on its actuators, as
     /// its device line says: told before its first report, it is declared with them; told after,
     /// its caps change under the same id, holding what it held; and told the same again, or

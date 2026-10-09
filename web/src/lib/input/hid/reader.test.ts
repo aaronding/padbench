@@ -1566,6 +1566,29 @@ describe('HidReader, switching and calibration', () => {
     }
   }
 
+  const dualShock4Bluetooth = () =>
+    new FakeDevice(
+      0x054c,
+      0x05c4,
+      'Wireless Controller',
+      withOutputs(
+        [
+          [0x01, 9],
+          [0x11, 77]
+        ],
+        [[0x11, 77]]
+      )
+    );
+  /** A DualShock 4's full Bluetooth report at rest: its flags, the body, its checksum. */
+  const fullDualShock4 = () => {
+    const bytes = new Uint8Array(77);
+    bytes[0] = 0xc0;
+    bytes.set(reducedReport(), 2);
+    const view = new DataView(bytes.buffer);
+    view.setUint32(73, sonyCrc(INPUT_SEED, 0x11, view, 73), true);
+    return bytes;
+  };
+
   it('reads a USB DualSense’s calibration as it opens, and declares its motion calibrated', async () => {
     const pad = dualSenseUsb();
     pad.features.set(0x05, calibrationReport(0x05, WORDS, false));
@@ -1641,37 +1664,16 @@ describe('HidReader, switching and calibration', () => {
   });
 
   it('switches a Bluetooth DualShock 4 by its USB calibration report, or last by its output report', async () => {
-    const ds4 = () =>
-      new FakeDevice(
-        0x054c,
-        0x05c4,
-        'Wireless Controller',
-        withOutputs(
-          [
-            [0x01, 9],
-            [0x11, 77]
-          ],
-          [[0x11, 77]]
-        )
-      );
-    const full = () => {
-      const bytes = new Uint8Array(77);
-      bytes[0] = 0xc0;
-      bytes.set(reducedReport(), 2);
-      const view = new DataView(bytes.buffer);
-      view.setUint32(73, sonyCrc(INPUT_SEED, 0x11, view, 73), true);
-      return bytes;
-    };
-    const byRead = ds4();
-    const byWrite = ds4();
+    const byRead = dualShock4Bluetooth();
+    const byWrite = dualShock4Bluetooth();
     const reader = await started(byRead, byWrite);
     byRead.report(0x01, reducedReport(), 1000);
     byWrite.report(0x01, reducedReport(), 1000);
     byRead.onFeatureRead = (id) => {
-      if (id === 0x02) byRead.report(0x11, full(), 2000);
+      if (id === 0x02) byRead.report(0x11, fullDualShock4(), 2000);
     };
     byWrite.onSend = (id) => {
-      if (id === 0x11) byWrite.report(0x11, full(), 3000);
+      if (id === 0x11) byWrite.report(0x11, fullDualShock4(), 3000);
     };
     const [read, written] = [reader.enhance('webhid:0'), reader.enhance('webhid:1')];
     await wait(2000);
@@ -1683,6 +1685,22 @@ describe('HidReader, switching and calibration', () => {
     const [[, bytes]] = byWrite.sent;
     expect(bytes[0]).toBe(0xc4);
     expect(bytes.slice(1, 73).every((byte) => byte === 0)).toBe(true);
+  });
+
+  it('takes a Bluetooth DualShock 4 silent in its full report as gone, but not in its reduced one', async () => {
+    // Sony's own sends its full report all the time; a pad presenting its ids may send its
+    // reduced one only on a change, as 8BitDo's Zero 2 does.
+    const reduced = dualShock4Bluetooth();
+    const full = dualShock4Bluetooth();
+    await started(reduced, full);
+    reduced.report(0x01, reducedReport(), 1000);
+    // Switched by something else before padbench opened it, then turned off.
+    full.report(0x11, fullDualShock4(), 1000);
+    await wait(1000);
+    expect(of('disconnected')).toEqual([['disconnected', 'webhid:1', 2_000_000]]);
+    await wait(1000);
+    await wait(1000);
+    expect(of('disconnected')).toHaveLength(1);
   });
 
   it('reads the calibration of a pad something else switched, and declares it again calibrated', async () => {

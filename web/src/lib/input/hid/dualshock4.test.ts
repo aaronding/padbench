@@ -252,8 +252,10 @@ describe('the DualShock 4’s two ids', () => {
     expect(DUALSHOCK_4_SECOND_MODEL.formats).toEqual(DUALSHOCK_4_MODEL.formats);
   });
 
-  it('keeps a pad that goes silent', () => {
-    expect(DUALSHOCK_4_MODEL.continuous).toBe(false);
+  it('takes a silent pad as gone only in the full Bluetooth report, which Sony’s sends all the time', () => {
+    expect(bluetooth.continuous).toBe(true);
+    expect(reduced.continuous).toBe(false);
+    expect(usb.continuous).toBe(false);
   });
 });
 

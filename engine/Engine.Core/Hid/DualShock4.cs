@@ -66,9 +66,14 @@ public static class DualShock4
 
     public static ReportFormat BluetoothReduced { get; } = new(0x01, 9, Bus.Bluetooth, Body, 0) { Reduced = true };
 
+    /// <summary>The full Bluetooth report, which Sony's own sends all the time, as SDL's PS4
+    /// driver and DS4Windows count on to notice one turned off; pads presenting its ids may send
+    /// their reduced report only on a change, as SDL says 8BitDo's Zero 2 does, so only this one is
+    /// <see cref="ReportFormat.Continuous"/>. Over USB, a pad unplugged fails its read.</summary>
     public static ReportFormat Bluetooth { get; } = new(0x11, 77, Bus.Bluetooth, Body, 2, sonyChecksum: true)
     {
         AfterSwitch = true,
+        Continuous = true,
         Flag = (0, 0x80),
         Extras = new Extras(2),
     };
@@ -153,10 +158,6 @@ public static class DualShock4
         // Only the Bluetooth descriptor declares the full report 0x11; over USB, 0x01 is the full
         // one.
         BusOf = declared => declared.ContainsKey(0x11) ? Bus.Bluetooth : declared.Count > 0 ? Bus.Usb : null,
-
-        // A pad presenting its ids may report only when something changes, as SDL's PS4 driver
-        // says 8BitDo's Zero 2 does, so one that goes silent is kept rather than taken as gone.
-        Continuous = false,
 
         Output = new OutputReport(),
     };

@@ -127,10 +127,6 @@ public static class SwitchPro
         // Only the Bluetooth descriptor declares the simple report; anything else is taken as USB.
         BusOf = declared => declared.ContainsKey(0x3f) ? Bus.Bluetooth : declared.Count > 0 ? Bus.Usb : null,
 
-        // A copy may send its full report only on a change, as GP2040-CE does, so one that goes
-        // silent is kept rather than taken as gone.
-        Continuous = false,
-
         // Each output report at the length its descriptor declares: 63 bytes over USB and 48 over
         // Bluetooth, as Chrome writes them where a copy's descriptor declares none.
         Link = (bus, outputs) => new SwitchProLink(bus, outputs),
@@ -173,6 +169,10 @@ public static class SwitchPro
             : $"[{at >> 3}].{at & 7}-[{last >> 3}].{last & 7}";
     }
 
+    /// <summary>The full report on <paramref name="bus"/>, its sticks' ranges from
+    /// <paramref name="sticks"/>. A copy may send it only on a change, as GP2040-CE does, so it is
+    /// not <see cref="ReportFormat.Continuous"/>: one that goes silent is kept rather than taken
+    /// as gone.</summary>
     private static ReportFormat FullFormat(Bus bus, IReadOnlyList<AxisRange> sticks) => new(
         0x30,
         FullLength,

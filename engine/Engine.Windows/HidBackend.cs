@@ -18,10 +18,10 @@ namespace Engine.Windows;
 /// report is timestamped as it arrives, however busy the session is. The thread queues the report
 /// and wakes the session loop, which hands it to the pad's <see cref="HidPad"/> on the session's
 /// own thread; the decoding, and everything the session is told, is platform-free and tested with
-/// real captures. A pad whose read fails is gone, and so is one that reports continuously but went
-/// silent, as a Bluetooth DualSense turned off does while Windows keeps its device; its read goes
-/// on, so it comes back when it reports again. The list is scanned again every two seconds for
-/// pads plugged in or paired since.
+/// real captures. A pad whose read fails is gone, and so is one whose reports come all the time but
+/// went silent, as a Bluetooth DualSense, or a DualShock 4 in its full report, turned off does
+/// while Windows keeps its device; its read goes on, so it comes back when it reports again. The
+/// list is scanned again every two seconds for pads plugged in or paired since.
 ///
 /// A pad is written to through its reader, to rumble it and set its lights and triggers: the
 /// reader stays the same while the pad is declared again under new ids, and opens a second handle
