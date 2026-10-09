@@ -76,7 +76,7 @@
           <div class="choices">
             <ModePicker compact />
             <SkinToggle />
-            <LanguagePicker />
+            <LanguagePicker compact />
           </div>
         </li>
       {/if}
@@ -165,11 +165,14 @@
       font-size: 16px;
     }
 
+    /* One row, the menu widening to hold it, wrapping only past the menu's widest. */
     .choices {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       gap: 8px;
+      inline-size: max-content;
+      max-inline-size: 100%;
       padding: 6px;
     }
 

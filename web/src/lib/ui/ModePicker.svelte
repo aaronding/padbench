@@ -2,8 +2,9 @@
   The mode: Auto, which follows the system, Light or Dark, saved for the next visit, and followed
   at once by padbench's other pages open beside this one, such as the app's other window
   (docs/plan.md, Mode and skins). In the bottom bar and the phone's More it is `compact`, three
-  small icons named for what they choose; in a top bar, `bar`, three of the top bar's icon buttons,
-  the one chosen pressed; otherwise, three labelled segments.
+  small icons named for what they choose, as slim segments, the one chosen filled; in a top bar,
+  `bar`, three of the top bar's icon buttons, the one chosen pressed; otherwise, three labelled
+  segments.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
@@ -74,7 +75,8 @@
 
 <style>
   @layer components {
-    /* Small, so a smaller cut, at the group's outer corners. */
+    /* Slim segments, drawn as every row of segments is, the group cut at its outer corners
+       only, a little less than a full-size row's. */
     .compact {
       --cut-group: 4px;
     }
@@ -83,10 +85,28 @@
     .compact > button {
       display: inline-grid;
       place-items: center;
-      min-block-size: 24px;
-      block-size: 24px;
+      min-block-size: 22px;
+      block-size: 22px;
       inline-size: 28px;
       padding: 0;
+      color: var(--text-muted);
+    }
+
+    .compact > button:hover {
+      color: var(--text);
+    }
+
+    .compact > button[aria-pressed='true'] {
+      color: var(--accent-text);
+    }
+
+    @media (forced-colors: active) {
+      .compact > button[aria-pressed='true'] {
+        forced-color-adjust: none;
+        border-color: Highlight;
+        background: Highlight;
+        color: HighlightText;
+      }
     }
 
     .compact :global(.icon) {
