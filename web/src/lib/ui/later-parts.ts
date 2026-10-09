@@ -4,6 +4,11 @@
 // what the landing shows. Nothing imports this file but later.svelte.ts, by import(), since a
 // static import of any part here would bring it back into the page's own files.
 
+// JetBrains Mono, for figures, ids and small labels: needed in full only once a pad shows, so it
+// comes after the first paint, which the landing's few labels in it take in the system's own
+// monospace until it arrives.
+import '@fontsource-variable/jetbrains-mono/wght.css';
+
 export { default as ButtonsCard } from './ButtonsCard.svelte';
 export { default as ControllerDetails } from './ControllerDetails.svelte';
 export { default as FrequencyNote } from './FrequencyNote.svelte';

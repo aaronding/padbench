@@ -260,7 +260,7 @@
       padding-inline: 8px;
       border: 1px solid var(--border-subtle);
       background: var(--bg);
-      font-family: ui-monospace, monospace;
+      font-family: var(--font-mono);
       font-size: 14px;
     }
 

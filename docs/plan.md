@@ -3880,12 +3880,14 @@ and no position, so nothing to score. It is opt-in, and watches only the pad it 
 
 Our own small CSS framework, a design system rather than a library.
 
-- **Two layers of tokens.** Seed tokens are a few raw colours per mode (`--purple`, `--light-line`,
-  `--light-fill`, the grounds and inks, and good, warning and bad). Meaning tokens are what
-  components use, each mixed from the seeds with `light-dark()` and `color-mix(in oklab, ...)`, so
-  changing a seed recolours its whole mode: `--bg`, `--surface`, `--text`, `--text-muted`,
-  `--border`, `--accent`, `--accent-fill`, `--accent-text`, `--good`, `--warn`, `--bad`, and for the
-  controller drawing `--pad-body`, `--pad-edge`, `--pad-button`, `--pad-label`, `--pad-lit`,
+- **Two layers of tokens.** Seed tokens are a few raw colours per mode (`--cyan`, `--violet`,
+  `--light-line`, `--light-fill`, `--light-violet`, the grounds and inks, the blue dark mode's edges
+  are mixed from, and good, warning and bad). Meaning tokens are what components use, each mixed
+  from the seeds with `light-dark()` and `color-mix(in oklab, ...)`, so changing a seed recolours
+  its whole mode: `--bg`, `--bar`, `--surface`, `--text`, `--text-muted`, `--border`, `--accent`,
+  `--accent-fill`, `--accent-text`, `--accent-glow`, `--extra` and its `-text`, `-soft` and `-line`,
+  the brand's and the gradients' ends, the washes and the dots, `--good`, `--warn`, `--bad`, and for
+  the controller drawing `--pad-body`, `--pad-edge`, `--pad-button`, `--pad-label`, `--pad-lit`,
   `--pad-lit-label`, `--pad-direction` and `--pad-direction-label`. Components use only meaning
   tokens, so no component knows skins exist.
 - **Cascade layers** make precedence explicit: `@layer reset, tokens, base, components, utilities`.
@@ -3898,8 +3900,20 @@ Our own small CSS framework, a design system rather than a library.
 - **A handful of primitives:** panel, button, chip, stat row, table, notice, toggle. A few layout
   utilities: stack, cluster, grid, visually-hidden. Probably 300–500 lines. Most styling lives
   inside Svelte components, scoped automatically.
-- **System fonts.** If a web font is ever added, it is served from padbench.com, never from
-  Google Fonts.
+- **Two typefaces, served from padbench.com,** never from a font service: Space Grotesk for the
+  interface and headings, and JetBrains Mono for figures, ids and the small labels, such as the
+  cards' names, so the numbers read as an instrument's. Both are variable fonts from their
+  Fontsource packages, under the SIL Open Font License, and fall back to the system's own fonts for
+  scripts they lack. Space Grotesk's Latin file is preloaded, since the landing's headline, which
+  Lighthouse times the first paint by, is set in it; a language in another script will skip the
+  preload, its letters coming from the system. JetBrains Mono comes with the tester's later parts
+  (see Performance), since its figures are a pad's: the landing's few labels in it take the
+  system's monospace for the moment it takes to arrive. Measured on the built site, this keeps
+  Lighthouse's scores where they were; preloading both fonts cost the phone's score a point or
+  two.
+- **A still ground:** two soft washes of the two colours behind the screen, fixed in place, and a
+  faint grid of dots behind the drawing. Nothing behind the pad moves, so a moving pad repaints
+  only itself.
 - **Scroll bars in padbench's look on Windows,** the app's and the website's, where the system's
   are wide and grey, with arrows, unlike anything else on the page. They are the browser's own,
   which scroll as they always do, styled in `base.css` rather than drawn by a script, which would
@@ -3954,18 +3968,23 @@ Details:
 - **Readable in every skin:** text needs 4.5:1 against what it sits on and other UI 3:1, in each
   skin and mode; good, warning and bad never rely on colour alone. A Playwright test measures
   the token pairs in each skin and mode.
-- **The accent marks only what is on or chosen:** the chosen tab, pressed controls, primary
-  buttons, focus, traces, and the card whose tab is open. Card borders stay neutral. The accent is
-  not a setting.
+- **Each colour has one job.** The accent, cyan, marks live input and what is on or chosen: the
+  chosen tab, pressed controls, primary buttons, focus, traces, and the card whose tab is open.
+  Violet marks what WebHID and the app add: the source's segment, the chip mark on a tab, the
+  cards only they fill, and their tags. Card borders stay neutral, and links are underlined in the
+  text's colour or the accent's. Neither colour is a setting.
 - **No logos or copied artwork,** in the drawings and the labels alike, as Controller drawings sets
   out: real pads' shapes only in the six pads drawn as themselves.
 
 Starting set: **Default** and **High contrast**, which doubles as an accessibility feature.
-Default's dark mode is black and purple (`#baa4ff`). Its light mode is white and teal in two
-tones: a line tone (`#0e9788`) for underlines, borders and traces, and a much lighter fill
-(`#62ddcf`) for buttons and pressed controls, which carry dark text; small accent text uses the
-line tone darkened just enough for 4.5:1 on white. More skins later; the system costs the same
-with two or ten.
+Default's dark mode is a blue-black ground (`#05060a`) with cyan (`#4df3ff`) and violet
+(`#9d7bff`), the edges mixed from a soft blue, bright enough that a card's outline shows on the
+ground. Its light mode is a cool white with the two deeper: teal in two tones, a line tone
+(`#0a9a95`) for underlines, borders and traces and a much lighter fill (`#3fdcea`) for buttons and
+pressed controls, which carry dark text, and violet (`#6a4fe0`); small accent text uses the line
+tone darkened just enough for 4.5:1 on the ground. The one main button, and the landing's
+headline, run from the one colour to the other. More skins later; the system costs the same with
+two or ten.
 
 ### Controller drawings
 
@@ -4333,7 +4352,8 @@ runs next to games.
   Recordings). The memory targets under Desktop are process numbers, measured in the go/no-go checks
   and again before each release.
 - **Load budget:** what the home page's first paint can wait on, its HTML and the styles and
-  scripts it names, comes to at most 160 KB gzipped, none of it the later parts'. It takes in
+  scripts it names, comes to at most 160 KB gzipped, none of it the later parts', and the one font
+  it preloads, Space Grotesk's Latin letters, to at most 24 KB more (see Styling). It takes in
   what Help costs every page, about 2.3 KB: SvelteKit's code for running a page's `load`, which
   every page carries once one route has one, as Help's articles do, and the chunks the bundler
   splits off from the tester's own for the logo and the pickers Help's pages share with it (see

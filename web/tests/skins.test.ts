@@ -46,7 +46,12 @@ const TEXT: [string, string][] = [
   ['--text-muted', '--surface'],
   ['--text-muted', '--bg'],
   ['--accent-text', '--surface'],
+  ['--accent-text', '--bg'],
+  ['--extra-text', '--surface'],
+  ['--extra-text', '--extra-soft'],
   ['--on-accent', '--accent-fill'],
+  ['--on-accent', '--fill-start'],
+  ['--on-accent', '--fill-end'],
   ['--good', '--surface'],
   ['--warn', '--surface'],
   ['--bad', '--surface'],
@@ -60,6 +65,8 @@ const UI: [string, string][] = [
   ['--border', '--bg'],
   ['--accent', '--surface'],
   ['--accent', '--bg'],
+  ['--extra', '--surface'],
+  ['--extra', '--bg'],
   ['--focus', '--surface']
 ];
 

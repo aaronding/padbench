@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import type { Pathname } from '$app/types';
-  import { resolve } from '$app/paths';
+  import { assets, resolve } from '$app/paths';
   import { page } from '$app/state';
   import type { InputSource } from '$lib/input/contract';
   import { NamedControls, setNamedControls } from '$lib/input/control-map';
@@ -17,6 +17,7 @@
   import { caughtErrors } from '$lib/ui/errors.svelte';
   import { inHelpWindow, noBrowserMenu } from '$lib/ui/screen/window';
   import '$lib/styles/index.css';
+  import spaceGrotesk from '@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2?url';
 
   let { children } = $props();
 
@@ -76,6 +77,17 @@
 </script>
 
 <svelte:head>
+  <!-- Space Grotesk's Latin letters, fetched beside the page's styles rather than once they have
+       been read, since the landing's headline, which the first paint is timed by, is set in it.
+       Its address is relative, as the build writes the page's other files', so the page works
+       wherever it is served from. -->
+  <link
+    rel="preload"
+    href="{assets}{spaceGrotesk}"
+    as="font"
+    type="font/woff2"
+    crossorigin="anonymous"
+  />
   <!-- The page's own address on padbench.com, whatever address served it, so search engines
        index that one: a preview address, the app's pages and a link with a query all name it. -->
   <link rel="canonical" href={address} />

@@ -172,7 +172,7 @@
 
     .raw-reports table {
       border-collapse: collapse;
-      font-family: ui-monospace, monospace;
+      font-family: var(--font-mono);
       font-size: 0.85em;
       margin-block-start: 0.5rem;
     }
@@ -180,7 +180,7 @@
     .raw-reports caption {
       caption-side: top;
       text-align: start;
-      font-family: system-ui, sans-serif;
+      font-family: var(--font-sans);
       padding-block-end: 0.3rem;
     }
 
