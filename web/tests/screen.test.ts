@@ -1306,6 +1306,33 @@ test('with no controller, the website says what padbench is, over an empty pad p
   await landing.getByRole('button', { name: 'Play the demo' }).click();
   await expect.poll(playing).toBe('running');
   await expect.poll(blinking).toBe(true);
+  // Three rounds of it, after which it rests, the lamp lit and the cards on what it showed them,
+  // the tiles it pressed marked and the histogram's bars up, and its button plays the rounds over,
+  // as often as it is pressed.
+  const rounds = () =>
+    empty
+      .locator('[data-control="south"] .cap')
+      .evaluate((el) => el.getAnimations()[0]?.effect?.getComputedTiming().iterations);
+  expect(await rounds()).toBe(3);
+  const tile = page.locator('[data-tiles-waiting] .presses i').first();
+  const bar = page.locator('[data-tiles-waiting] .bars i').first();
+  for (let replay = 0; replay < 2; replay++) {
+    await page.evaluate(() => {
+      for (const part of document.getAnimations()) {
+        if (part.effect?.getComputedTiming().endTime !== Infinity) part.finish();
+      }
+    });
+    await expect.poll(playing).toBe('finished');
+    await expect.poll(blinking).toBe(false);
+    await expect
+      .poll(() => tile.evaluate((el) => getComputedStyle(el).borderTopStyle))
+      .toBe('solid');
+    await expect.poll(() => bar.evaluate((el) => getComputedStyle(el).scale)).toBe('1');
+    await landing.getByRole('button', { name: 'Play the demo' }).click();
+    await expect.poll(playing).toBe('running');
+    await expect.poll(blinking).toBe(true);
+    await expect(pause).toBeVisible();
+  }
   // The tiles wait under it, each saying what it will show, with what else is tested under them.
   const waiting = page.locator('[data-tiles-waiting] .tile');
   await expect(waiting).toHaveCount(4);

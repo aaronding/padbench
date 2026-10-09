@@ -33,10 +33,11 @@
   has none. With no controller, it says what to do over an empty pad, its outline only, where one
   will be drawn: what padbench is and to connect one (Landing.svelte), on the website and in the
   app alike, the pad playing a short demo in padbench's own parts, its face buttons, its d-pad and
-  its sticks, which the cards play along with, each saying what it will show. On a phone it is the
-  Overview, which scrolls, the panels' cards first under the drawing; with the details open there,
-  only the heading and the drawing stay. A pad that comes before what only a pad shows has loaded
-  (later.svelte.ts) gets the empty pad's outline too, saying the stage is getting ready.
+  its sticks, three rounds of it and then a rest, which the cards play along with, each saying what
+  it will show. On a phone it is the Overview, which scrolls, the panels' cards first under the
+  drawing; with the details open there, only the heading and the drawing stay. A pad that comes
+  before what only a pad shows has loaded (later.svelte.ts) gets the empty pad's outline too,
+  saying the stage is getting ready.
 -->
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte';
@@ -331,8 +332,32 @@
 
   /** Whether the stage is the landing: no pad yet, where a source is reading. */
   const landing = $derived(reading && !unavailable && !padShown);
-  /** Whether the landing's demo is paused, by its button, which stops the cards' too. */
+  /** Whether the landing's demo is paused, by its button, which stops the cards' too; whether it
+   * has played its rounds and rests; and how often its button has played them over, which starts
+   * the pad's parts and the cards' again. */
   let paused = $state(false);
+  let ended = $state(false);
+  let replays = $state(0);
+  /** The empty pad, and the cards under it, whose parts the demo plays. */
+  let demoPad = $state<HTMLElement>();
+  let demoCards = $state<HTMLElement>();
+  /** As a part ends its rounds: once every part has, the pad's and the cards', the demo rests. */
+  function played(): void {
+    const parts = [demoPad, demoCards].flatMap(
+      (box) => box?.getAnimations({ subtree: true }) ?? []
+    );
+    if (parts.every((part) => part.playState === 'finished')) ended = true;
+  }
+  /** Its button, once it rests: the rounds over again, from the start. */
+  function replay(): void {
+    ended = false;
+    paused = false;
+    replays++;
+  }
+  // The landing that comes back once every pad has gone plays the demo afresh.
+  $effect(() => {
+    if (!landing) ended = false;
+  });
 
   const decoded = (c: Controller) => c.info.buttons.length > 0 || c.info.axes.length > 0;
 
@@ -533,16 +558,26 @@
     {#snippet ghost(extra?: Snippet)}
       <div class="ghost-box" style:--aspect={GHOST_ASPECT}>
         <div class="ghost-frame">
-          <div class="ghost" class:demo={landing} class:paused aria-hidden="true" data-empty-pad>
-            <PadFrame layout="pad"><Pad pad={PADS.xbox} labels="xbox" /></PadFrame>
-          </div>
+          {#key replays}
+            <div
+              class="ghost"
+              class:demo={landing}
+              class:paused
+              aria-hidden="true"
+              data-empty-pad
+              bind:this={demoPad}
+              onanimationend={played}
+            >
+              <PadFrame layout="pad"><Pad pad={PADS.xbox} labels="xbox" /></PadFrame>
+            </div>
+          {/key}
           {@render extra?.()}
         </div>
       </div>
     {/snippet}
     <div class="empty" class:landing>
       {#if landing}
-        <Landing pad={ghost} bind:paused />
+        <Landing pad={ghost} bind:paused {ended} onreplay={replay} />
       {:else}
         <!-- Why there is no landing, over the empty pad. -->
         <div class="prompt">
@@ -555,9 +590,12 @@
         {@render ghost()}
       {/if}
     </div>
-    <!-- The cards, waiting, so the screen keeps its shape before and after a pad connects. -->
-    <div class="cards">
-      <Cards about={landing} {paused} />
+    <!-- The cards, waiting, so the screen keeps its shape before and after a pad connects; on the
+         landing they play the demo with the pad, and start it over with it. -->
+    <div class="cards" bind:this={demoCards} onanimationend={played}>
+      {#key replays}
+        <Cards about={landing} {paused} />
+      {/key}
     </div>
   {/if}
 
@@ -744,11 +782,13 @@
       stroke-dasharray: none;
     }
 
-    /* The website's landing: a smaller pad, playing its demo. Both thumbs work at once, each on
-       one thing at a time: the left turns its stick, then works the d-pad, while the right presses
-       the four face buttons, then turns its stick; the middle buttons follow, then a rest, on one
-       six-second loop the cards play along with (Cards.svelte). With reduced motion it stands
-       still, and its button pauses it. */
+    /* The landing: a smaller pad, playing its demo. Both thumbs work at once, each on one thing at
+       a time: the left turns its stick, then works the d-pad, while the right presses the four
+       face buttons, then turns its stick; the middle buttons follow, then a rest, on one
+       six-second loop the cards play along with (Cards.svelte), three times, after which the pad
+       stands at the loop's rest and the cards on what it showed them, so a page left open draws
+       nothing. With reduced motion it stands still, and its button pauses it, or once it rests
+       plays it again. */
     .empty.landing .ghost-frame {
       inline-size: min(100cqi, calc(100cqb * var(--aspect)), 30rem);
     }
@@ -765,7 +805,7 @@
 
       .demo :global(:is(.round, .arm, .slim) > .cap),
       .demo :global(:is(.round, .slim) > .face > .cap) {
-        animation: demo-press 6s ease-out infinite both;
+        animation: demo-press 6s ease-out 3 both;
         animation-delay: var(--at, 0s);
       }
 
@@ -814,11 +854,11 @@
       }
 
       .demo :global(.stick .knob) {
-        animation: demo-turn 6s linear infinite both;
+        animation: demo-turn 6s linear 3 both;
       }
 
       .demo :global(.stick > .gate) {
-        animation: demo-gate 6s linear infinite both;
+        animation: demo-gate 6s linear 3 both;
       }
 
       .demo :global(.stick[data-stick='left'] :is(.knob, .gate)) {
