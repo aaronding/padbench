@@ -345,3 +345,49 @@ test('every other pad keeps the shared stage, with Layout and no Light', async (
   await expect(page.locator('#stage [data-trigger-column]')).toHaveCount(0);
   await expect(page.locator('#stage .meters')).toHaveCount(1);
 });
+
+/** Says the page runs on a phone or tablet: the agent its browser gives, and how many touch points
+ * its screen has, which tells an iPad, whose browser says it is a Mac, from one. */
+async function onDevice(page: Page, agent: string, touchPoints: number): Promise<void> {
+  await page.addInitScript(
+    ([agent, touchPoints]) => {
+      Object.defineProperty(navigator, 'userAgent', { get: () => agent });
+      Object.defineProperty(navigator, 'maxTouchPoints', { get: () => touchPoints });
+    },
+    [agent, touchPoints] as const
+  );
+}
+
+const ANDROID =
+  'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Mobile Safari/537.36';
+
+test('on a phone or tablet, the pad tools offer no source to choose, and keep the rest', async ({
+  page,
+  context
+}) => {
+  const devices = [
+    [ANDROID, 5],
+    [
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1',
+      5
+    ],
+    // An iPad's browser says it is a Mac, which has no touch screen.
+    [
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15',
+      5
+    ]
+  ] as const;
+  for (const [agent, touchPoints] of devices) {
+    const on = await context.newPage();
+    await onDevice(on, agent, touchPoints);
+    await fakeGamepads(on);
+    await connect(on, DUALSENSE);
+    await expect(tool(on, 'Light')).toBeVisible();
+    await expect(tools(on).getByRole('group', { name: 'Read through' })).toHaveCount(0);
+    await on.close();
+  }
+  // On a computer, the choice stays.
+  await fakeGamepads(page);
+  await connect(page, DUALSENSE);
+  await expect(tools(page).getByRole('group', { name: 'Read through' })).toBeVisible();
+});
