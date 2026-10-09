@@ -2667,32 +2667,36 @@ screen readers, so the bar stays small beside the pad's name.
 
 ### The stage
 
-- **With no controller,** what to do, over an empty pad where one will be drawn, and the cards
-  under it, each waiting with a dash, so the screen keeps its shape when a pad comes. The empty pad
-  is the pad with Xbox labels drawn as the cards are: its outline solid and its controls dashed, on
-  the cards' surface, with no labels or printed marks but the home button's and the d-pad's arrows,
-  so it stands for any pad rather than one maker's. The app keeps the plain prompt, since its
-  players have chosen it already.
-- **The website's landing** is the page a first visit lands on, so it says what padbench is too,
-  in as few words as it can, and shows rather than tells the rest, with no screenshots, which go
-  stale with every change and cost the first paint, and no carousel, which turns by itself and is
+- **With no controller,** the landing (below), on the website and in the app alike, so the two
+  look the same. Where no source can read controllers, the stage says so instead, over an empty
+  pad where one will be drawn, and the cards under it, each waiting with a dash, so the screen
+  keeps its shape when a pad comes; a pad that comes before what only a pad shows has loaded gets
+  the same, saying the stage is getting ready. The empty pad is the pad with Xbox labels drawn as
+  the cards are: its outline solid and its controls dashed, on the cards' surface, with no labels
+  or printed marks but the home button's and the d-pad's arrows, so it stands for any pad rather
+  than one maker's.
+- **The landing** is the page a first visit to the website lands on, so it says what padbench is
+  too, in as few words as it can, and shows rather than tells the rest, with no screenshots, which
+  go stale with every change and cost the first paint, and no carousel, which turns by itself and is
   seldom looked past. A heading, "Test everything in your browser", its last words running from the
   accent to the violet, and a line naming the pads, "For PlayStation, Xbox and Nintendo
-  controllers.", the brands visitors search by. Under them the empty pad, smaller, plays a short
-  demo in padbench's own parts, as an arcade cabinet does while it waits for a player: both thumbs
-  at once, each doing one thing at a time, as hands on a pad do, the left turning its stick once
-  round its gate and then pressing the d-pad round, while the right presses the four face buttons
-  and then turns its stick the other way; the middle buttons follow, then a rest, on a six-second
-  loop, which the cards play along with (see The cards). A "Demo" tag and a button that pauses it
-  and plays it again stand at its corner, since it moves for longer than five seconds (WCAG
-  2.2.2); with reduced motion it stands still, and they are not shown. It is drawn by CSS on the
-  page's own drawing, the presses as fills and the sticks through the knobs' `--x` and `--y`, as a
-  real pad's are, so it costs no image and no script. Under it, as an arcade's "press start", one
-  line brings a pad onto the screen, "Connect a controller, then press any button", a lamp before
-  it pulsing while the page waits, and beside it "Not showing up?", which opens Help's article on
-  a controller not detected (see Help center). Where the browser has WebHID, "+" in the top bar
-  says "Add a controller" in words until a pad comes (see Top bar). There is no details panel, as
-  with no controller anywhere. On a phone the Overview scrolls through the landing and the
+  controllers.", the brands visitors search by. The app shows the landing too, its heading "Test
+  everything" alone, since it runs in no browser; the mark the page's first script puts on the app's
+  page leaves those words out before the first paint (see Mode and skins). Under them the empty pad,
+  smaller, plays a short demo in padbench's own parts, as an arcade cabinet does while it waits for
+  a player: both thumbs at once, each doing one thing at a time, as hands on a pad do, the left
+  turning its stick once round its gate and then pressing the d-pad round, while the right presses
+  the four face buttons and then turns its stick the other way; the middle buttons follow, then a
+  rest, on a six-second loop, which the cards play along with (see The cards). A "Demo" tag and a
+  button that pauses it and plays it again stand at its corner, since it moves for longer than five
+  seconds (WCAG 2.2.2); with reduced motion it stands still, and they are not shown. It is drawn by
+  CSS on the page's own drawing, the presses as fills and the sticks through the knobs' `--x` and
+  `--y`, as a real pad's are, so it costs no image and no script. Under it, as an arcade's "press
+  start", one line brings a pad onto the screen, "Connect a controller, then press any button", a
+  lamp before it pulsing while the page waits, and beside it "Not showing up?", which opens Help's
+  article on a controller not detected (see Help center). Where the browser has WebHID, "+" in the
+  top bar says "Add a controller" in words until a pad comes (see Top bar). There is no details
+  panel, as with no controller anywhere. On a phone the Overview scrolls through the landing and the
   cards.
 - **The chosen pad's name heads the stage:** its model's once recognising it names one (see Model
   matching), or the name it reports, and under it only what warns of something: what a copied id
@@ -3210,7 +3214,7 @@ drawing. Where the cards at the stage's foot then need more room than before, th
 smaller rather than have the stage scroll, down to its least.
 
 Before any pad, each card waits with a dash, the Sticks card with its circles empty, Buttons with a
-standard pad's controls as dashed tiles; on the website's landing the four stand side by side
+standard pad's controls as dashed tiles; on the landing the four stand side by side
 instead, two to a row on a phone, each up to 17rem, wide enough for its line, and the row centred
 under the pad, so the landing names what WebHID adds too, and the empty pad keeps its room above
 them. Each says in a line what it will show ("Every press, and any that counts twice.", "Drift,

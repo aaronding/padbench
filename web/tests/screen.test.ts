@@ -687,9 +687,13 @@ test("in the app, the top bar is the window's title bar", async ({ page }) => {
   });
   await page.goto('/');
   const asked = () => page.evaluate(() => (window as unknown as { asked: unknown[] }).asked);
-  // Its players have chosen it already, so the stage asks for a pad, with no landing.
-  await expect(page.locator('#stage')).toContainText('Connect a controller and press any button.');
-  await expect(page.locator('[data-landing]')).toHaveCount(0);
+  // The landing, as on the website, but for the heading's browser.
+  const landing = page.locator('#stage [data-landing]');
+  await expect(
+    landing.getByRole('heading', { name: 'Test everything', exact: true })
+  ).toBeVisible();
+  await expect(landing).toContainText('Connect a controller, then press any button');
+  await expect(landing.getByText('in your browser')).toBeHidden();
   await expect(page.getByRole('region', { name: 'What each tab shows' })).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Minimise' }).click();

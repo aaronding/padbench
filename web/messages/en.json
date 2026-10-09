@@ -183,7 +183,6 @@
   "status_failed": "Stopped with an error.",
   "status_incompatible": "This version of PadBench cannot read its engine. Reinstall PadBench to fix it.",
   "status_unavailable": "Controllers cannot be read here.",
-  "connect_prompt": "Connect a controller and press any button.",
   "landing_title": "Test everything in your browser",
   "landing_title_lead": "Test everything",
   "landing_title_rest": "in your browser",

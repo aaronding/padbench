@@ -40,7 +40,7 @@
   under another and on a phone, over the other cards. On a phone they stand one under another in the
   Overview, each across it. Before any pad, Buttons shows a standard pad's controls as dashed tiles,
   the Sticks card empty circles and the others a dash, two to a row as for a pad with sticks, as
-  most have, where Buttons keeps six tiles a row beside Sticks; on the website's landing, the four
+  most have, where Buttons keeps six tiles a row beside Sticks; on the landing, the four
   stand side by side instead, each saying in a line what it will show over a small picture of it
   that plays along with the empty pad's demo (Stage.svelte), and under them what else padbench
   tests.
@@ -114,7 +114,7 @@
   ];
 
   /** The chosen controller; with none, the cards wait, each with a dash, or where `about` is set,
-   * as on the website's landing, saying what it will show. What follows reads the controller only
+   * as on the landing, saying what it will show. What follows reads the controller only
    * while there is one, since a derived value is worked out only when read. */
   let {
     controller: given,
@@ -233,7 +233,7 @@
   /** The cards waiting for a pad, but Buttons and Sticks, which wait in their own frames: each
    * one's title. */
   const WAITING = [m.tile_rate, m.tile_motion] as const;
-  /** The cards on the website's landing: each one's title, what it will show, and its picture. */
+  /** The cards on the landing: each one's title, what it will show, and its picture. */
   const LANDING = [
     [m.tile_buttons, m.tile_buttons_about, 'presses'],
     [m.tile_sticks, m.tile_sticks_about, 'turns'],
