@@ -3015,18 +3015,20 @@ source reports it:
   set it is drawn with, as many to a row as fit, all of one size, so they line up whatever their
   labels say and a press never moves them; a label too long for its tile is cut short, and said in
   full in its tooltip and to screen readers. A tile is dashed until its control is first pressed,
-  since the pad connected, and solid, in the accent, its label too, from then on, so the controls
-  still to press stand out without a count; nothing is counted in words, and how long each press was
-  held shows by its control on the drawing (see The stage). A table of a row per control, about 19
-  rows for a pad, could never fit under the drawing, and tiles can stand in a wide card or a tall
-  one. The card is as tall as its tiles, whose number no press changes. A tile is a button: a click,
-  or Enter or Space on it, rings its control on the drawing for two seconds, as the check of every
-  control rings the one it asks for, so a label on the card is found on the pad; the tiles are one
-  stop for Tab, and the arrow keys move between them as they are laid out, a row at a time up and
-  down, with Home and End at either end. Its head holds only its title and a link to Help's Buttons
-  article (see Help center), which says what the tiles and the press times show and what chatter is,
-  and how each source's readings bound what it can see, so the card carries no notes. Where each
-  control sits in the pad's report shows only in the Raw tab (see Details panel).
+  since the pad connected, and solid, in a lighter line of the accent with its label in the accent,
+  from then on, so the controls still to press stand out without a count; while its control is
+  held it is lit as the control is on the drawing, filled in the drawing's lit colour, its label
+  dark. The tiles are square, as cells are, uncut. Nothing is counted in words, and how long each
+  press was held shows by its control on the drawing (see The stage). A table of a row per control,
+  about 19 rows for a pad, could never fit under the drawing, and tiles can stand in a wide card or
+  a tall one. The card is as tall as its tiles, whose number no press changes. A tile is a button: a
+  click, or Enter or Space on it, rings its control on the drawing for two seconds, as the check of
+  every control rings the one it asks for, so a label on the card is found on the pad; the tiles are
+  one stop for Tab, and the arrow keys move between them as they are laid out, a row at a time up
+  and down, with Home and End at either end. Its head holds only its title and a link to Help's
+  Buttons article (see Help center), which says what the tiles and the press times show and what
+  chatter is, and how each source's readings bound what it can see, so the card carries no notes.
+  Where each control sits in the pad's report shows only in the Raw tab (see Details panel).
   - **A held control's tile** is filled, bold and ringed, so the pressed state has a cue that is not
     colour, and the Buttons card is the screen reader's view of the drawing (see Accessibility):
     each tile says its control, whether it is held or not yet pressed, whether it chattered, and how
