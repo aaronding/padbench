@@ -1758,8 +1758,20 @@ describe('HidReader, switching and calibration', () => {
 
 describe('HidReader, setting up a Switch 2 Pro Controller', () => {
   /** A Switch 2 Pro Controller's HID interface, as WebHID on Windows names it, its descriptor's
-   * reports 0x05 and 0x09. */
-  const switch2 = () => new FakeDevice(0x057e, 0x2069, 'If_Hid', reports([0x05, 63], [0x09, 63]));
+   * reports 0x05 and 0x09, and its output report 0x02, which rumbles it. */
+  const switch2 = () =>
+    new FakeDevice(
+      0x057e,
+      0x2069,
+      'If_Hid',
+      withOutputs(
+        [
+          [0x05, 63],
+          [0x09, 63]
+        ],
+        [[0x02, 63]]
+      )
+    );
   /** A WebUSB with no pad approved, which counts how often it is asked. */
   const noneApproved = () =>
     Object.assign(new EventTarget(), {
@@ -1818,6 +1830,39 @@ describe('HidReader, setting up a Switch 2 Pro Controller', () => {
     expect(info.buttons.map(({ id }) => id)).toContain('south');
     expect(info.axes[0]).toMatchObject({ id: 'leftx', min: 615, center: 2048, max: 3481 });
     expect(batches().flatMap((batch) => batch.reports ?? [])).toHaveLength(1);
+  });
+
+  it('rumbles it through its link once it reports, again every 12 ms, and its rest twice', async () => {
+    const pad = switch2();
+    hid.devices.push(pad);
+    const reader = new HidReader(hid as unknown as HID, sink, {
+      usb: noneApproved() as unknown as USB
+    });
+    reader.start();
+    await settle();
+    // Declared with no controls as it opens, nothing rumbles it before it reports.
+    expect(await reader.rumble('webhid:0', 0.8, 0, 30)).toBe(false);
+    pad.report(0x09, new Uint8Array(63), 1001);
+    await settle();
+    const [[, info]] = of('changed') as [string, DeviceInfo][];
+    expect(info.capabilities.rumble).toBe('write');
+    const taken = reader.rumble('webhid:0', 0.8, 0, 30);
+    await settle();
+    expect(await taken).toBe(true);
+    await waitInSteps(60, 1);
+    /** Report 0x02 as the link writes it: each actuator's header, with the count, and its five
+     * bytes, the left's at 0 and the right's at 0x10, in 63 bytes. */
+    const report = (count: number, left: string, right: string) =>
+      `5${count}${left}${'00'.repeat(10)}5${count}${right}`.padEnd(126, '0');
+    // The left actuator at 0.8 as SDL scales it, the right at rest; then both at rest.
+    const [moving, resting] = ['87a925915a', '8701201100'];
+    expect(pad.sent.map(([id, data]) => [id, toHex(new DataView(data.buffer))])).toEqual([
+      [0x02, report(0, moving, resting)],
+      [0x02, report(1, moving, resting)],
+      [0x02, report(2, moving, resting)],
+      [0x02, report(3, resting, resting)],
+      [0x02, report(4, resting, resting)]
+    ]);
   });
 
   /** A WebUSB with the pad approved, which answers its setup as a genuine pad does, its memory

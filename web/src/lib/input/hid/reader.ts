@@ -971,9 +971,11 @@ export class HidReader {
     if (model?.link) {
       pad.link = model.link(pad.bus ?? 'unknown', declaredReports(device.collections, true));
       this.#drive(pad);
-    } else if (!model || pad.setUp) {
+    }
+    if (!model || pad.setUp) {
       // One that sends nothing until it is set up, decoded or not, so its stage can offer the
-      // setup; its first report declares its controls.
+      // setup; its first report declares its controls. Its link, where it has one, has no
+      // handshake to wait for: the setup stands in for one.
       this.#declare(pad, undefined, this.#now());
     }
     // Set up once it has stayed silent a moment.
