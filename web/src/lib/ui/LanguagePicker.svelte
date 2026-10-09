@@ -2,14 +2,15 @@
   The language, in the bottom bar (docs/plan.md, Translations from day one): every language
   padbench is translated into, each named in itself. Choosing one goes to the same page at that
   language's address, such as /ja/, so a shared link opens in the language it was shared in. In a
-  top bar, `bar`, it is as tall as the top bar's icon buttons, with a globe before the name.
+  top bar, `bar`, it is as tall as the top bar's icon buttons, with a globe before the name; in the
+  bottom bar and the phone's More, `compact`, it is that small, unboxed, with the globe too.
 -->
 <script lang="ts">
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale, locales, setLocale, type Locale } from '$lib/paraglide/runtime';
   import Icon from './Icon.svelte';
 
-  let { bar = false }: { bar?: boolean } = $props();
+  let { bar = false, compact = false }: { bar?: boolean; compact?: boolean } = $props();
 
   const id = $props.id();
 
@@ -21,8 +22,8 @@
 </script>
 
 <label class="visually-hidden" for={id}>{m.language()}</label>
-<span class="language" class:bar>
-  {#if bar}<Icon name="globe" />{/if}
+<span class="language" class:bar class:compact>
+  {#if bar || compact}<Icon name="globe" />{/if}
   <select
     {id}
     value={getLocale()}
@@ -89,6 +90,35 @@
 
     .bar select:hover {
       background-color: var(--accent-soft);
+    }
+
+    /* In the bottom bar: as small as the mode's box, unboxed, with the globe before the name. */
+    .compact :global(.icon) {
+      position: absolute;
+      inset-block-start: 50%;
+      inset-inline-start: 6px;
+      inline-size: 14px;
+      block-size: 14px;
+      translate: 0 -50%;
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    .compact select {
+      padding-inline: 25px 20px;
+      border-color: transparent;
+      background-color: transparent;
+      color: var(--text-muted);
+      font: inherit;
+    }
+
+    .compact select:hover {
+      background-color: var(--accent-soft);
+      color: var(--text);
+    }
+
+    :global([dir='rtl']) .compact select {
+      padding-inline: 25px 20px;
     }
 
     /* The arrow sits at the end the text runs to. */

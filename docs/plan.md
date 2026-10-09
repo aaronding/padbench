@@ -3302,16 +3302,19 @@ leave it, the icons alone, each named in its tooltip and for screen readers:
 The bar is set in JetBrains Mono, on the shade the top bar has too, a step off the ground, as an
 editor's status bar is.
 
-- **On the left,** "Private by default", in the accent and underlined as a link, which opens
+- **On the left,** "Private by default", in the accent, a link as the others are, which opens
   Privacy, then chips that show only when they have something to say: the input source when it
   needs attention (the app's engine starting, restarting or failed; the Gamepad API needs no
   label), and the debugging details, with Open recording, which opens the system's file picker
   for a recording to play back (see Recordings), and a button that hides them. The chip stays
   while they are shown, so a recording can be opened before any pad connects.
-- **On the right,** what is about padbench rather than the pads: the mode as three small icons
-  (Auto, Light, Dark) and High contrast's toggle, the language as a dropdown of every language
-  padbench is translated into, each named in itself, with no icon beside it, and Help, About and
-  Feedback, underlined as links. The version is in About.
+- **On the right,** what is about padbench rather than the pads, in three groups set apart by
+  hairlines: the mode as three small icons (Auto, Light, Dark) in a row of slim segments, cut as one
+  group as every row of segments is, the one chosen filled and ringed in the accent, and High
+  contrast's toggle beside it, unboxed until on; the language, a globe and its name with an arrow,
+  unboxed until pointed at, a dropdown of every language padbench is translated into, each named in
+  itself; and Help, About and Feedback, plain words that light and take an accent underline under
+  the pointer, as an editor's status bar has them. The version is in About.
 
 ### Dialogs
 

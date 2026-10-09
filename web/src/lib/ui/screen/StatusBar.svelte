@@ -118,7 +118,9 @@
   <span class="spacer"></span>
   <ModePicker compact />
   <SkinToggle />
-  <LanguagePicker />
+  <span class="rule" aria-hidden="true"></span>
+  <LanguagePicker compact />
+  <span class="rule" aria-hidden="true"></span>
   <a
     class="plain"
     href={resolve(localizeHref('/help') as Pathname)}
@@ -159,6 +161,16 @@
       flex: 1;
     }
 
+    /* A hairline between the bar's groups: the mode and High contrast, the language, and the
+       links. */
+    .rule {
+      inline-size: 1px;
+      block-size: 14px;
+      background: var(--border-subtle);
+    }
+
+    /* The links: plain words, as an editor's status bar has them, lit and underlined under the
+       pointer. */
     .plain {
       --cut-control: 0px;
       display: inline-flex;
@@ -170,13 +182,16 @@
       background: none;
       color: var(--text-muted);
       font-size: inherit;
-      text-decoration: underline;
-      text-decoration-color: var(--border);
-      text-underline-offset: 3px;
+      text-decoration: underline transparent;
+      text-underline-offset: 4px;
+      transition:
+        color 120ms,
+        text-decoration-color 120ms;
     }
 
     .plain:hover {
       color: var(--text);
+      text-decoration-color: var(--accent);
     }
 
     /* The promise, in the accent, since it is what the bar says first. */

@@ -158,7 +158,12 @@ test('controls have cut corners, a segment row is cut as one, and tabs stay squa
   expect(
     await corners(page.getByRole('button', { name: 'Add a controller through WebHID…' }))
   ).toEqual(['6px', '6px']);
-  expect(await corners(bar.getByRole('button', { name: 'High contrast' }))).toEqual(['4px', '4px']);
+  expect(await corners(bar.getByRole('button', { name: 'High contrast' }))).toEqual(['3px', '3px']);
+  // The mode: slim segments, cut as one group at its outer corners, as every row of segments is.
+  const mode = bar.getByRole('group', { name: 'Mode' }).getByRole('button');
+  expect(await corners(mode.first())).toEqual(['4px', '0px']);
+  expect(await corners(mode.nth(1))).toEqual(['0px', '0px']);
+  expect(await corners(mode.last())).toEqual(['0px', '4px']);
   // Lines of text stay square: the bar's links, and once a pad shows, the details' tabs.
   expect(await corners(bar.getByRole('button', { name: 'Feedback' }))).toEqual(['0px', '0px']);
   await expect(bar).toHaveAttribute('data-gamepad', 'live');

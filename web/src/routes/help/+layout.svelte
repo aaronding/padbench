@@ -235,7 +235,7 @@
     <span class="spacer"></span>
     <ModePicker compact />
     <SkinToggle />
-    <LanguagePicker />
+    <LanguagePicker compact />
     <a class="plain" href={about} onclick={(event) => over(event, 'about')}>{m.about()}</a>
   </footer>
 </div>

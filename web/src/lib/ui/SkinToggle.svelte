@@ -50,33 +50,51 @@
 
 <style>
   @layer components {
+    /* Beside the mode's box, unboxed as its icons are, and filled while on. */
     .skin {
-      --cut-control: 4px;
+      --cut-control: 3px;
       display: inline-grid;
       place-items: center;
       min-block-size: 24px;
       block-size: 24px;
       inline-size: 28px;
       padding: 0;
-      border: 1px solid var(--border);
-      background: var(--surface-raised);
+      border: 1px solid transparent;
+      background: none;
+      color: var(--text-muted);
+    }
+
+    .skin:hover {
+      background: var(--accent-soft);
       color: var(--text);
     }
 
+    /* Ringed as well as filled, so it reads without colour. */
+    .skin[aria-pressed='true'] {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent-text);
+    }
+
+    /* In Settings, at a finger's size, a button with its name. */
     .skin.labelled {
       --cut-control: 6px;
       grid-auto-flow: column;
       gap: 8px;
       justify-content: center;
+      border-color: var(--border);
+      background: var(--surface-raised);
+      color: var(--text);
     }
 
-    .skin[aria-pressed='true'] {
+    .skin.labelled[aria-pressed='true'] {
       border-color: var(--accent);
       background: var(--accent-soft);
     }
 
     @media (forced-colors: active) {
-      .skin[aria-pressed='true'] {
+      .skin[aria-pressed='true'],
+      .skin.labelled[aria-pressed='true'] {
         forced-color-adjust: none;
         border-color: Highlight;
         background: Highlight;
