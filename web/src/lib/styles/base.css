@@ -272,3 +272,54 @@
   inherits: false;
   initial-value: 0;
 }
+
+/* The colours keyframes name (docs/plan.md, Mode and skins), each set from the tokens on the part
+   that animates: the landing's demo's, a button at rest and lit, a stick's gate at rest, and a
+   Buttons tile's line at rest and marked as pressed so far, with its fill; and a player light
+   unlit, which a Switch Pro Controller's flashing light blinks to. A browser works out a colour a
+   keyframe names once and keeps it, so one naming light-dark(), itself or through a token, would
+   keep the mode it was first worked out in once the mode changes, and Chromium mixes that with
+   the new mode's into colours out of any gamut. Registered, each is a plain colour once computed,
+   which changes as the mode does, and the browser works the keyframes out again. A browser
+   without @property reads the tokens through them, as the keyframes would directly. */
+@property --demo-button {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+
+@property --demo-lit {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+
+@property --demo-edge {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+
+@property --demo-line {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+
+@property --demo-marked-line {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+
+@property --demo-marked {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+
+@property --player-off {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}

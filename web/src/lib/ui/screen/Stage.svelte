@@ -754,6 +754,15 @@
     }
 
     @media (prefers-reduced-motion: no-preference) {
+      /* The colours the demo's keyframes name, from the drawing's own, as registered colours that
+         follow the mode as it changes (see base.css): a button at rest and lit, and a stick's
+         gate at rest. */
+      .demo :global(.pad-drawing) {
+        --demo-button: var(--button);
+        --demo-lit: var(--lit);
+        --demo-edge: var(--edge);
+      }
+
       .demo :global(:is(.round, .arm, .slim) > .cap),
       .demo :global(:is(.round, .slim) > .face > .cap) {
         animation: demo-press 6s ease-out infinite both;
@@ -834,12 +843,12 @@
     @keyframes demo-press {
       0%,
       9% {
-        fill: var(--button);
+        fill: var(--demo-button);
       }
 
       2%,
       6% {
-        fill: var(--lit);
+        fill: var(--demo-lit);
       }
     }
 
@@ -924,13 +933,13 @@
       0%,
       21.7%,
       100% {
-        stroke: var(--edge);
+        stroke: var(--demo-edge);
         opacity: 0.6;
       }
 
       1%,
       20.5% {
-        stroke: var(--lit);
+        stroke: var(--demo-lit);
         opacity: 1;
       }
     }
