@@ -384,9 +384,10 @@
     }
 
     /* A player light as a button, as tall as a finger can press, its light drawn inside: lit,
-       faint otherwise. Pressed, it is bordered in the accent and filled, as the pad tools'
-       toggles are, at its size, so nothing moves. */
+       faint otherwise, and square, one of a row of four as the pad's are. Pressed, it is bordered
+       in the accent and filled, as the pad tools' toggles are, at its size, so nothing moves. */
     .light {
+      --cut-control: 0px;
       display: inline-flex;
       align-items: center;
       justify-content: center;

@@ -193,7 +193,7 @@
 </script>
 
 {#if chosen && (drawing || choice)}
-  <div class="pad-tools">
+  <div class="pad-tools cut">
     {#if choice}
       <SourceSwitch info={chosen.info} />
     {/if}
@@ -275,26 +275,41 @@
 
 <style>
   @layer components {
-    /* A small bar, as wide as what it holds, never across the stage. */
+    /* A small bar, as wide as what it holds, never across the stage, cut at its outer corners as
+       a row of segments is, as it floats on the stage as the cards do. With its padding, its cut
+       runs parallel to the cut of the first or last of what it holds, while that is chosen or on.
+       Its outline and fill are drawn behind it as a card's are (see components.css), not clipped
+       as a control's, since Layout's and Tests' menus open out of it; and over what follows on
+       the stage, the notices and the details panel's edge among them, so the menus open over the
+       drawing, but under the top bar's menus, which open over it. */
     .pad-tools {
+      --c: 10px;
+      --cut-fill: var(--surface);
+      --cut-line: var(--border-subtle);
+      --cut-notch: var(--cut-line);
+      z-index: 5;
       display: inline-flex;
       align-items: center;
       gap: 6px;
       max-inline-size: 100%;
-      padding: 4px;
-      border: 1px solid var(--border-subtle);
-      background: var(--surface);
+      padding: 5px;
+    }
+
+    /* Its cut edge is as heavy as its others, without the mark a card's takes. */
+    .pad-tools::after {
+      background: var(--cut-fill);
     }
 
     /* Layout's and Tests' buttons, which their menus draw, and Vibrate: unboxed in the bar's
        one box, as the source's segment not chosen is, so only what is chosen or on is boxed. */
     .pad-tools :global(.tool) {
+      --tool-padding: 10px;
       display: inline-flex;
       flex: none;
       align-items: center;
       gap: 6px;
       min-block-size: 32px;
-      padding-inline: 10px;
+      padding-inline: calc(var(--tool-padding) + 1px - var(--bw));
       border-color: transparent;
       background: none;
     }
@@ -319,7 +334,7 @@
        beside the pad's name. The stage is the container. */
     @container (max-width: 55.99rem) {
       .pad-tools :global(.tool) {
-        padding-inline: 8px;
+        --tool-padding: 8px;
       }
 
       .pad-tools :global(.tool .label) {
@@ -363,10 +378,11 @@
     }
 
     /* Light and Triggers, while their panels show: bordered and filled, not only coloured, as an
-       icon button that is on, and bold, laid out at its bold width from the start. */
+       icon button that is on, its border as heavy, cut edges and all, and its padding a pixel
+       less, so nothing moves; and bold, laid out at its bold width from the start. */
     .tool[aria-pressed='true'] {
-      border-color: var(--accent);
-      box-shadow: inset 0 0 0 1px var(--accent);
+      --bw: 2px;
+      border: 2px solid var(--accent);
       background: var(--accent-soft);
       font-weight: 700;
     }

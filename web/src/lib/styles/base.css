@@ -24,20 +24,98 @@
     background: var(--accent-soft);
   }
 
-  /* Cut corners on controls (docs/plan.md, The stage): the start of the top and the end of the
-     bottom bevelled, 6 pixels unless a control says otherwise with --cut-control. The border
-     itself is bevelled, so the outline and the focus ring follow it. A browser without
-     corner-shape keeps square corners rather than rounded ones. Tabs, menu items, links and
-     the like set --cut-control to 0: they are lines of text rather than objects. A link drawn as
-     a button takes the cut with data-cut-control. */
-  @supports (corner-shape: bevel) {
-    button,
-    select,
-    [data-cut-control] {
-      corner-shape: bevel;
-      border-start-start-radius: var(--cut-control, 6px);
-      border-end-end-radius: var(--cut-control, 6px);
-    }
+  /* Cut corners on controls (docs/plan.md, Styling): the start of the top and the end of the
+     bottom cut at 45 degrees, 6 pixels unless a control says otherwise with --cut-control, or
+     each corner with --cut-start and --cut-end, drawn the same way in every browser and at every
+     pixel ratio. The control is clipped to its shape, with room left round its straight edges for
+     a glow or a focus ring, and each cut edge is drawn by a pseudo-element: a square over the
+     corner, filled by its top border, which takes the control's border's style and colour, and
+     clipped to a triangle reaching --bw past the cut, so whatever recolours the control's border
+     recolours it, and the control's own clip trims it to a band. Both of the band's edges are
+     clipped edges, never a thin line turned on its side, which a screen at 1.5 times draws broken.
+     --bw is the border's width, where a control's is wider than a pixel. Tabs, menu items, links
+     and the like set --cut-control to 0: they are lines of text rather than objects. A link drawn
+     as a button takes the cut with data-cut-control. A dropdown is square, since it has no
+     ::before. */
+  :where(button, [data-cut-control]) {
+    --cut-start: var(--cut-control, 6px);
+    --cut-end: var(--cut-control, 6px);
+    --bw: 1px;
+    position: relative;
+    clip-path: polygon(
+      calc(var(--cut-start) + 24px) -24px,
+      calc(100% + 24px) -24px,
+      calc(100% + 24px) calc(100% - var(--cut-end) - 24px),
+      calc(100% - var(--cut-end) - 24px) calc(100% + 24px),
+      -24px calc(100% + 24px),
+      -24px calc(var(--cut-start) + 24px)
+    );
+  }
+
+  /* --reach is how far from the corner, along each edge, the band's inner edge meets it: none
+     where the corner is not cut. */
+  :where(button, [data-cut-control])::before,
+  :where(button, [data-cut-control])::after {
+    --reach: calc(var(--cut) + min(var(--cut) * 100, var(--bw) * 1.4142));
+    content: '';
+    position: absolute;
+    inline-size: calc(var(--cut) + 2 * var(--bw));
+    block-size: 0;
+    border-block-start: calc(var(--cut) + 2 * var(--bw)) solid;
+    border-block-start-style: inherit;
+    border-block-start-color: inherit;
+    pointer-events: none;
+  }
+
+  :where(button, [data-cut-control])::before {
+    --cut: var(--cut-start);
+    inset-block-start: calc(-1 * var(--bw));
+    inset-inline-start: calc(-1 * var(--bw));
+    clip-path: polygon(0 0, var(--reach) 0, 0 var(--reach));
+  }
+
+  :where(button, [data-cut-control])::after {
+    --cut: var(--cut-end);
+    inset-block-end: calc(-1 * var(--bw));
+    inset-inline-end: calc(-1 * var(--bw));
+    clip-path: polygon(100% 100%, calc(100% - var(--reach)) 100%, 100% calc(100% - var(--reach)));
+  }
+
+  /* Mirrored in a right-to-left page: the end of the top and the start of the bottom. */
+  :where(button, [data-cut-control]):dir(rtl) {
+    clip-path: polygon(
+      -24px -24px,
+      calc(100% - var(--cut-start) - 24px) -24px,
+      calc(100% + 24px) calc(var(--cut-start) + 24px),
+      calc(100% + 24px) calc(100% + 24px),
+      calc(var(--cut-end) + 24px) calc(100% + 24px),
+      -24px calc(100% - var(--cut-end) - 24px)
+    );
+  }
+
+  :where(button, [data-cut-control]):dir(rtl)::before {
+    clip-path: polygon(100% 0, calc(100% - var(--reach)) 0, 100% var(--reach));
+  }
+
+  :where(button, [data-cut-control]):dir(rtl)::after {
+    clip-path: polygon(0 100%, var(--reach) 100%, 0 calc(100% - var(--reach)));
+  }
+
+  /* A dashed border would fill the square in blocks, so a dashed control's cut edges are solid
+     and masked into dashes across the band. */
+  :where(button:disabled, [aria-disabled='true'])::before,
+  :where(button:disabled, [aria-disabled='true'])::after {
+    border-block-start-style: solid;
+    mask-image: repeating-linear-gradient(45deg, #000 0 3px, transparent 3px 6px);
+  }
+
+  :where(button:disabled, [aria-disabled='true']):dir(rtl)::before,
+  :where(button:disabled, [aria-disabled='true']):dir(rtl)::after {
+    mask-image: repeating-linear-gradient(-45deg, #000 0 3px, transparent 3px 6px);
+  }
+
+  select {
+    border-radius: 0;
   }
 
   /* Controls are for pressing and drawings for watching, not for copying: a drag or Select All
@@ -64,6 +142,20 @@
   :focus-visible {
     outline: 2px solid var(--focus);
     outline-offset: 2px;
+  }
+
+  /* A control's focus ring lies over its edge, inside the shape it is clipped to, and its cut
+     edges take the ring's colour and width, so the ring follows the cut. */
+  :where(button, [data-cut-control]):focus-visible {
+    outline-offset: -2px;
+  }
+
+  :where(button, [data-cut-control]):focus-visible::before,
+  :where(button, [data-cut-control]):focus-visible::after {
+    --reach: calc(var(--cut) + min(var(--cut) * 100, 2px * 1.4142));
+    border-block-start-style: solid;
+    border-block-start-color: var(--focus);
+    mask-image: none;
   }
 
   /* Scroll bars on Windows (docs/plan.md, Styling), the app's and the website's, which

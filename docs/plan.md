@@ -2580,14 +2580,16 @@ or under it where the two do not fit on one line, as on a phone, and over the dr
 (see The stage): only as wide as what it holds, never across the stage. First, on the website, the
 pad's source, "Gamepad API | WebHID" as segments, on every pad WebHID could read (see WebHID:
 opt-in, pad by pad); they keep their words at every width, since they name the sources the Sources
-dialog explains. The bar is one box, and in it only what is chosen or on is boxed: the chosen
-source's segment, in the accent for the Gamepad API and in violet for WebHID, and a toggle while
-its card shows; the other segment and the tools are plain until pointed at, so the bar reads as one
-group rather than a row of buttons. Then Layout, a button with its icon, whose tooltip names how the pad is drawn ("Pad
-· PlayStation"), opens the choices: each layout, and under them, for a layout that does not print
-its own letters, its label sets as a row of segments. A pad drawn as itself, a DualSense, a
-DualShock 4, a Switch Pro Controller or one of the three Xbox pads (see Controller drawings), has no
-Layout, since its drawing is the pad.
+dialog explains. The bar is one box, cut at its outer corners as a row of segments is, 10 pixels, so
+with its padding the cut runs parallel to that of the first or last segment or toggle while it is
+chosen or on; in it only what is chosen or on is boxed: the chosen source's segment, in the accent
+for the Gamepad API and in violet for WebHID, and a toggle while its card shows; the other segment
+and the tools are plain until pointed at, so the bar reads as one group rather than a row of
+buttons. Then Layout, a button with its icon, whose tooltip names how the pad is drawn ("Pad ·
+PlayStation"), opens the choices: each layout, and under them, for a layout that does not print its
+own letters, its label sets as a row of segments. A pad drawn as itself, a DualSense, a DualShock 4,
+a Switch Pro Controller or one of the three Xbox pads (see Controller drawings), has no Layout,
+since its drawing is the pad.
 
 Then Tests, a button with its icon, which opens the tests the pad can take, each named by its game
 alone, or the SOCD check by what it checks, beside an icon of its own, and each opening in a dialog
@@ -2989,14 +2991,19 @@ screen readers, so the bar stays small beside the pad's name.
   other.
 - **Cut corners** mark the stage's cards and the notices, as they do the dialogs: the
   top's start and the bottom's end are cut, drawn on the card's pseudo-elements. Controls take
-  them too, smaller: buttons and dropdowns a 6-pixel cut, and the bottom bar's small controls a
-  4-pixel one. A row of segments, such as the mode's, is cut as one group, at its outer corners
-  only, never segment by segment. Tabs, table rows, menu items, links, checkboxes and radio
-  buttons stay square: they are lines of text rather than objects. The cards' outline is a ring on
-  their pseudo-elements, so focus rings are never clipped, and forced colours swap it for a square
-  border. The controls' cut is CSS's `corner-shape: bevel` on their own border, so the outline and
-  the focus ring follow it; a browser without it, Firefox and Safari for now, keeps their corners
-  square rather than rounding them.
+  them too, smaller: buttons a 6-pixel cut, and the bottom bar's small controls 2 to 4 pixels. A
+  row of segments, such as the pad's source, is cut as one group, at its outer corners only, never
+  segment by segment. Tabs, table rows, menu items, links, checkboxes, radio buttons, dropdowns
+  and the player lights stay square: they are lines of text or cells rather than objects, and a
+  dropdown can draw nothing past its box. The cards' outline is a ring on their pseudo-elements,
+  so focus rings are never clipped, and forced colours swap it for a square border. Every browser
+  draws them alike, Chrome, Safari and Firefox, at every pixel ratio, with nothing only one of
+  them has: a control is clipped to its cut shape, with room left round its straight edges for a
+  glow, and each cut edge is a band whose two sides are both clipped edges, never a thin line
+  turned on its side, which a screen at 1.5 times draws broken. Its pseudo-elements fill the band
+  in its border's colour and style, so whatever recolours its border, being chosen or disabled,
+  recolours them too, a dashed border's band masked into dashes. Its focus ring lies over its
+  edge, inside the shape, its cut edges taking the ring's colour, so the ring follows the cut.
 
 ### The cards
 
@@ -5334,8 +5341,8 @@ DualSense. See WebHID: opt-in, pad by pad.
 - [x] The Timing tab's jitter, longest gap and histogram, from the report times the sources pass
       on: every report through WebHID, and the engine's full stream, which the tab asks for
       while it is open.
-- [x] Cut corners on the controls (see The stage): buttons, dropdowns, the bottom bar's small
-      controls, and segment groups cut as one.
+- [x] Cut corners on the controls (see The stage): buttons, the bottom bar's small controls, and
+      segment groups cut as one, drawn alike in every browser.
 - [x] The motion view in the Motion tab (see Details panel): the accelerometer's arrow and the
       gyroscope's turning arrows on the 3D pad, and five seconds of traces.
 - [x] The dialogs, with About and Privacy at their own addresses and the others closed by Back;
