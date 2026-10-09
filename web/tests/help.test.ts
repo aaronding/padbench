@@ -681,6 +681,23 @@ test("the landing leads a controller that doesn't show to Help's article on it",
   await expect(page).toHaveURL(/\/$/);
 });
 
+test("in the app, the landing's link opens Help's window at the article, and the tester stays", async ({
+  page
+}) => {
+  await fakeHost(page);
+  await page.goto('/');
+  await ran(page);
+  await page
+    .locator('#stage [data-landing]')
+    .getByRole('link', { name: 'Not showing up?' })
+    .click();
+  await expect
+    .poll(async () => (await invoked(page)).filter((command) => command.startsWith('help_open')))
+    .toEqual([`help_open ${NOT_DETECTED}`]);
+  await expect(page).toHaveURL(/\/$/);
+  expect(page.context().pages()).toHaveLength(1);
+});
+
 test("What works where marks the reader's own system and browser, and in the app none", async ({
   page
 }) => {

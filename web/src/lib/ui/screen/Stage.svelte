@@ -31,9 +31,9 @@
   trigger, its motor test's card holding each grip's motor and each trigger's (xbox.ts). All draws
   every controller at once instead, each under a heading of its own that chooses it, and the stage
   has none. With no controller, it says what to do over an empty pad, its outline only, where one
-  will be drawn: to connect one, and on the website what padbench is too (Landing.svelte), the pad
-  playing a short demo in padbench's own parts, its face buttons, its d-pad and its sticks, which the
-  cards play along with, each saying what it will show. On a phone it is the
+  will be drawn: what padbench is and to connect one (Landing.svelte), on the website and in the
+  app alike, the pad playing a short demo in padbench's own parts, its face buttons, its d-pad and
+  its sticks, which the cards play along with, each saying what it will show. On a phone it is the
   Overview, which scrolls, the panels' cards first under the drawing; with the details open there,
   only the heading and the drawing stay. A pad that comes before what only a pad shows has loaded
   (later.svelte.ts) gets the empty pad's outline too, saying the stage is getting ready.
@@ -63,7 +63,6 @@
   import { motorsShow, panelsShow, playstationStage } from './playstation';
   import { getScreen } from './screen-state.svelte';
   import type { Motor, TriggerMotor } from '../vibrate';
-  import { inApp } from './window';
   import { xboxMotorsShow, xboxStage } from './xbox';
 
   const controllers = getControllers();
@@ -330,8 +329,8 @@
       statuses.some(([, s]) => s === 'starting' || s === 'live' || s === 'restarting')
   );
 
-  /** Whether the stage is the website's landing: no pad yet, where a source is reading. */
-  const landing = $derived(!inApp() && reading && !unavailable && !padShown);
+  /** Whether the stage is the landing: no pad yet, where a source is reading. */
+  const landing = $derived(reading && !unavailable && !padShown);
   /** Whether the landing's demo is paused, by its button, which stops the cards' too. */
   let paused = $state(false);
 
@@ -545,14 +544,12 @@
       {#if landing}
         <Landing pad={ghost} bind:paused />
       {:else}
-        <!-- What to do, over the empty pad. -->
+        <!-- Why there is no landing, over the empty pad. -->
         <div class="prompt">
           {#if padShown}
             <p class="message">{m.stage_loading()}</p>
           {:else if unavailable}
             <p class="message">{m.status_unavailable()}</p>
-          {:else if reading}
-            <p class="message">{m.connect_prompt()}</p>
           {/if}
         </div>
         {@render ghost()}

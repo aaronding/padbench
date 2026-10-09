@@ -1,11 +1,12 @@
 <!--
-  The website's stage before any controller has come (docs/plan.md, The stage): what padbench is,
-  in a heading and a line; the empty pad, which plays a short demo in padbench's own parts until a
-  pad comes, as an arcade cabinet does while it waits for a player, marked as a demo and with a
-  button that pauses it; and under it the one thing to do, in a line whose lamp says the page is
-  waiting for a pad, with a link to Help's article on a controller that doesn't show, which opens in
-  a new tab. It goes once a pad is shown. The app, whose players have chosen it already, keeps the
-  plain prompt.
+  The stage before any controller has come (docs/plan.md, The stage), on the website and in the app
+  alike: what padbench is, in a heading and a line, the heading's last words, "in your browser",
+  left out in the app, by the mark static/mode.js puts on <html> before the first paint; the empty
+  pad, which plays a short demo in padbench's own parts until a pad comes, as an arcade cabinet
+  does while it waits for a player, marked as a demo and with a button that pauses it; and under it
+  the one thing to do, in a line whose lamp says the page is waiting for a pad, with a link to
+  Help's article on a controller that doesn't show, which opens in a new tab, or in the app in
+  Help's window. It goes once a pad is shown.
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
@@ -15,6 +16,7 @@
   import { m } from '$lib/paraglide/messages.js';
   import { localizeHref } from '$lib/paraglide/runtime';
   import Icon from '../Icon.svelte';
+  import { intoHelp } from './window';
 
   /** The empty pad, which the stage draws, with what this adds at its corner; `paused` stops its
    * demo, and the cards'. */
@@ -53,6 +55,7 @@
       href={resolve(localizeHref(NOT_DETECTED) as Pathname)}
       target="_blank"
       rel="noopener"
+      onclick={intoHelp}
       data-missing
     >
       {m.landing_missing()}
@@ -90,7 +93,11 @@
       text-wrap: balance;
     }
 
-    /* "in your browser", from the accent to the violet. */
+    /* "in your browser", from the accent to the violet; the app's heading leaves it out. */
+    :global(:root[data-app]) .rest {
+      display: none;
+    }
+
     .rest {
       background: linear-gradient(
         100deg,
