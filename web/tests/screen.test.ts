@@ -1290,17 +1290,22 @@ test('with no controller, the website says what padbench is, over an empty pad p
   expect(await rises.count()).toBeGreaterThan(0);
   for (const rise of await rises.all()) await expect(rise).toBeHidden();
   for (const label of await empty.locator('.label').all()) await expect(label).toBeHidden();
-  // It plays a demo, marked as one, which its button pauses and plays again.
+  // It plays a demo, marked as one, which its button pauses and plays again, the lamp before the
+  // line under it blinking while the demo plays and lit while it is paused.
   const pause = landing.getByRole('button', { name: 'Pause the demo' });
   await expect(pause).toBeVisible();
   await expect(landing.getByText('Demo', { exact: true })).toBeVisible();
   const playing = () =>
     empty.locator('[data-control="south"] .cap').evaluate((el) => el.getAnimations()[0]?.playState);
+  const blinking = () => landing.locator('.lamp').evaluate((el) => el.getAnimations().length > 0);
   await expect.poll(playing).toBe('running');
+  await expect.poll(blinking).toBe(true);
   await pause.click();
   await expect.poll(playing).toBe('paused');
+  await expect.poll(blinking).toBe(false);
   await landing.getByRole('button', { name: 'Play the demo' }).click();
   await expect.poll(playing).toBe('running');
+  await expect.poll(blinking).toBe(true);
   // The tiles wait under it, each saying what it will show, with what else is tested under them.
   const waiting = page.locator('[data-tiles-waiting] .tile');
   await expect(waiting).toHaveCount(4);
