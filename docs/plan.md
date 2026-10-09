@@ -2592,8 +2592,10 @@ The chosen pad's own tools, in a small bar at the end of the stage's heading, be
 or under it where the two do not fit on one line, as on a phone, and over the drawing they change
 (see The stage): only as wide as what it holds, never across the stage. First, on the website, the
 pad's source, "Gamepad API | WebHID" as segments, on every pad WebHID could read (see WebHID:
-opt-in, pad by pad); they keep their words at every width, since they name the sources the Sources
-dialog explains. The bar is one box, cut at its outer corners as a row of segments is, 10 pixels, so
+opt-in, pad by pad), but never on a phone or tablet, Android, iPhone or iPad, told from what the
+browser says of itself rather than the window's width, since none of their browsers has WebHID;
+the tools after them stay there. The segments keep their words at every width, since they name the
+sources the Sources dialog explains. The bar is one box, cut at its outer corners as a row of segments is, 10 pixels, so
 with its padding the cut runs parallel to that of the first or last segment or toggle while it is
 chosen or on; in it only what is chosen or on is boxed: the chosen source's segment, in the accent
 for the Gamepad API and in violet for WebHID, and a toggle while its card shows; the other segment

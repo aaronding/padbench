@@ -13,6 +13,7 @@ import { controllerFilters, DECODED, decoderFor } from '$lib/input/hid/decoders'
 import type { PadModel } from '$lib/input/hid/formats';
 import type { HIDDeviceFilter } from '$lib/input/hid/webhid-types';
 import type { WebHidSource } from '$lib/input/webhid';
+import { whereRead } from '$lib/help/where';
 import { CONTROLLERS_HEADING, focusHeading, headingId } from './headings';
 import type { Screen } from './screen/screen-state.svelte';
 import { inApp } from './screen/window';
@@ -28,6 +29,15 @@ export interface SourceWays {
  * otherwise than through Windows' Xbox driver, over Bluetooth or on a Mac, where nothing shows
  * WebHID can open it. */
 const MICROSOFT = 0x045e;
+
+/** Whether the page runs on a phone or tablet, Android or iPhone and iPad, told from what the
+ * browser says of itself, whatever the window's width: none of their browsers has WebHID, so a
+ * pad there is read through the Gamepad API alone, and its tools offer no other. */
+export function onPhoneOrTablet(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const { system } = whereRead(navigator.userAgent, navigator.maxTouchPoints);
+  return system === 'android' || system === 'ios';
+}
 
 /** Whether this browser has WebHID, so choosing it on a pad opens its picker rather than saying
  * where it runs. Decided by the feature, never by the browser's name; the app's engine reads HID

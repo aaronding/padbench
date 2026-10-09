@@ -2,7 +2,7 @@
   The chosen controller's tools, a small bar at the end of the stage's heading (docs/plan.md, Pad
   tools): on the website, the source it is read through, "Gamepad API | WebHID", on a pad that has
   the choice (SourceSwitch.svelte), even one with no drawing, so a pad WebHID cannot decode can go
-  back; Layout, which opens how it is drawn, its layout and, for a layout that does not print its
+  back, but never on a phone or tablet, whose browsers have no WebHID; Layout, which opens how it is drawn, its layout and, for a layout that does not print its
   own letters, the label set (LayoutPicker.svelte), but not for a pad drawn as itself, a DualSense,
   a DualShock 4 or a Switch Pro Controller; Tests, which opens the tests the pad can take
   (TestsMenu.svelte), for a pad with a d-pad or a stick; Vibrate, only where it can run, which plays
@@ -39,7 +39,13 @@
   import { m } from '$lib/paraglide/messages.js';
   import Icon from '../Icon.svelte';
   import { openDialog } from '../dialogs/dialogs';
-  import { chooseGamepad, chooseWebHid, hasWebHid, sourceChoice } from '../pad-source';
+  import {
+    chooseGamepad,
+    chooseWebHid,
+    hasWebHid,
+    onPhoneOrTablet,
+    sourceChoice
+  } from '../pad-source';
   import { getPadWrites } from '../pad-writes.svelte';
   import { rumbleSupport, vibrationTest, webHidRumbles, type Motor } from '../vibrate';
   import LayoutPicker from './LayoutPicker.svelte';
@@ -65,9 +71,12 @@
     if (info.buttons.length === 0 && info.axes.length === 0) return undefined;
     return { info, drawn: screen.drawn(info) };
   });
-  /** Whether the chosen controller has a source to choose. */
+  /** Whether the chosen controller has a source to choose, which a phone or tablet never offers. */
   const choice = $derived(
-    chosen !== undefined && !screen.all && sourceChoice(chosen.info, controllers)
+    chosen !== undefined &&
+      !screen.all &&
+      !onPhoneOrTablet() &&
+      sourceChoice(chosen.info, controllers)
   );
   /** The PlayStation stage the chosen pad gets, whose panels Light and Triggers open, or
    * Nintendo's, whose panels Light and Vibrate open, or Xbox's, whose motor test Vibrate opens. */
