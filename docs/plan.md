@@ -896,11 +896,11 @@ sources, each with its licence notice, and records each one's version:
   so they name no maker.
 - **padbench's own records** in `web/models/`, whose README gives their fields: an override file
   that corrects the lists (copied ids and their names, the layout of models SDL only calls a pad,
-  such as fight pads and many arcade sticks, the makers usb.ids lacks or misnames and the vendor
-  ids that name none, names that propose a layout, such as "leverless", names too common to say
-  which pad reports them, such as "Controller", the makers' names browsers put before a pad's own,
-  and the maps of ids every pad presenting them reports alike), and a record for each curated pad
-  with its ids per mode and connection, its name patterns and its modes' maps (see Spec sheets).
+  such as fight pads and many arcade sticks, the makers usb.ids lacks or misnames and the vendor ids
+  that name none, names that propose a layout, such as "leverless" and GP2040-CE's, names too common
+  to say which pad reports them, such as "Controller", the makers' names browsers put before a pad's
+  own, and the maps of ids every pad presenting them reports alike), and a record for each curated
+  pad with its ids per mode and connection, its name patterns and its modes' maps (see Spec sheets).
 
 A **family** is what a pad presents itself as: an Xbox 360 or Xbox One controller, a PS3, PS4 or
 PS5 controller, a Switch pad, a Pro Controller, a Switch 2 pad, a lone Joy-Con or a Steam
@@ -911,28 +911,28 @@ pad printed with PlayStation's or Nintendo's labels, as the PC modes of HORI's P
 that console's family, for its labels.
 
 **Matching** runs for each device. Ids name a model when one record lists them and they are not
-copied. A name settles which of the records that list its ids the pad is, unless the ids are
-copied and the name is a common one, which their copies report too; and it names a model by itself
-when only one record's patterns match it and it is not a common one, as for Safari, whose pads
-report no ids. The patterns match the whole name, compared with runs of spaces as one, and allow
-for what browsers add, such as the USB maker's name Chrome on Linux puts first, which a name is
-also compared with the common ones without. A record that lists one id in several modes, as
-GP2040-CE lists its Generic HID id for its PS3 mode too, gives each mode's own name patterns. What
-fits and is not settled is offered (below). A pad with no ids that nothing settles takes what every
-model it could be shares, their family, label set and layout, and where its name could be only one
-model, it presents as that one, as a copy presents as the pad whose ids it borrows: Apple's Game
-Controller framework, which Safari and Chrome on a Mac read pads through, gives no ids, and names a
-DualShock 4 only "Wireless Controller" and a Switch Pro Controller only "Pro Controller", names
-their copies report too. The layout proposed is the model's; failing a model, its ids' in the
-lists, which also place a pad whose listed name says what it is, such as "Hori Fighting Commander
-Octa"; the one every model a pad with no ids could be shares; a name that says so; or, for ids not
-copied, a pad for a family of pads, unless SDL lists it as a wheel, a guitar or the like. A model
-that goes into any case, such as a GP2040-CE board, proposes none. The label set is the model's,
-the one every model a pad with no ids could be shares, or the family's of its mode or its ids.
-Where nothing proposes a layout, the pad is drawn as a pad and a notice says it may be drawn
-wrong (see The stage). Until `models.json` is read, and if it cannot be, a pad is drawn with its
-vendor's labels (see Controller drawings), and the notice waits until the file is read or fails
-to be.
+copied. A name settles which of the records that list its ids the pad is, unless the ids are copied
+and the name is a common one, which their copies report too; and it names a model by itself when
+only one record's patterns match it and it is not a common one, as for Safari, whose pads report no
+ids. The patterns match the whole name, compared with runs of spaces as one, and allow for what
+browsers add, such as the USB maker's name Chrome on Linux puts first, which a name is also compared
+with the common ones without. A record that lists one id in several modes, as GP2040-CE lists its
+Generic HID id for its PS3 mode too, gives each mode's own name patterns. What fits and is not
+settled is offered (below). A pad with no ids that nothing settles takes what every model it could
+be shares, their family, label set and layout, and where its name could be only one model, it
+presents as that one, as a copy presents as the pad whose ids it borrows: Apple's Game Controller
+framework, which Safari and Chrome on a Mac read pads through, gives no ids, and names a DualShock 4
+only "Wireless Controller" and a Switch Pro Controller only "Pro Controller", names their copies
+report too. The layout proposed is the model's; failing a model, its ids' in the lists, which also
+place a pad whose listed name says what it is, such as "Hori Fighting Commander Octa"; the one every
+model a pad with no ids could be shares; a name that says so; or, for ids not copied, a pad for a
+family of pads, unless SDL lists it as a wheel, a guitar or the like. A model that goes into any
+case, such as a board, proposes none, except that a name saying it is a GP2040-CE proposes the
+leverless layout, since most of its boards are all-button ones. The label set is the model's, the
+one every model a pad with no ids could be shares, or the family's of its mode or its ids. Where
+nothing proposes a layout, the pad is drawn as a pad and a notice says it may be drawn wrong (see
+The stage). Until `models.json` is read, and if it cannot be, a pad is drawn with its vendor's
+labels (see Controller drawings), and the notice waits until the file is read or fails to be.
 
 **Copied ids** are marked in the override file, and in a record for each mode that borrows one: ids
 that other makers' pads present as their own, such as Microsoft's `045e:028e`, which
@@ -1348,9 +1348,13 @@ What follows for the design:
 - **"Presents as", not "is".** The Controller tab says, for example, that a board presents as a
   Razer Panthera, in PlayStation 4 mode, and that it is a GP2040-CE when the name gives it away. The
   engine can read the USB name; in Chrome it is usually in `Gamepad.id`.
-- **Layout by hand, remembered per device.** Nothing in a PS4-mode id says the board is leverless,
-  so the layout picker (see Controller drawings) matters, and the choice is kept for that
-  device.
+- **Leverless unless the person says otherwise, remembered per device.** Nothing in a PS4-mode id
+  says the board is leverless, but a board whose name says it is a GP2040-CE is drawn as the common
+  all-button board, and the layout picker (see Controller drawings) offers the arcade stick, the
+  fight pad and the pad for the rest. A board in XInput or Switch mode gives no such name, so it is
+  drawn as a pad until the person chooses, and in XInput mode, GP2040-CE's default, What it is asks
+  for the choice (see Details panel). The stage keeps its Layout and its notice as they are, and
+  What it is always offers Change. The choice is kept for that device.
 - **Missing buttons are "not seen yet", never "broken"** for a board presenting as a controller
   with more buttons than it has, such as a PS4-mode board with no touchpad.
 - **Each mode gets the source that fits it:** HID modes get true report rates in the engine and in
@@ -3288,7 +3292,13 @@ leave it, the icons alone, each named in its tooltip and for screen readers:
     them instead. Then its connection; its report rate, wherever its source counts one, through
     WebHID and the app's engine, and for an XInput pad in the app its state changes a second; its
     battery, lights, and the colours a Switch Pro Controller stores, in hexadecimal, which a copy
-    may not; "Which pad is this?" or "Not this pad?" (see Model matching); its spec sheet, with Load
+    may not; "Which pad is this?" or "Not this pad?" (see Model matching); its layout, on a pad that
+    has a Layout (see Pad tools), as "Pad · Xbox" with Change, which opens the choices the stage's
+    Layout does, whatever proposed the layout and whether or not the stage has a notice about it;
+    for an XInput pad (`045e:028e`, or no ids and Chrome's name for an XInput pad) whose layout
+    nobody has chosen, a line under it asks "A stick or a leverless board? Choose its layout.",
+    which goes once one is chosen, Pad too, since a GP2040-CE board in its default mode
+    says nothing of what it is; its spec sheet, with Load
     specs (see Spec sheets), or "No specs yet · Tell us", which opens Feedback; and what padbench can play or set on the pad, by what it presents as, each
     under its pad tool's name with what it is on that pad (see Pad tools): on a DualSense, Vibrate,
     "A voice coil in each grip", Light, "Light bar and player lights", and Triggers, "Adaptive L2
@@ -4141,18 +4151,18 @@ Elite Series 2 (below).
   layout picker (pad, fight pad, arcade stick, leverless, leverless with keyboard keys), remembered
   per device. A known model gives its own; failing one, its ids do where the model list places them:
   SDL's list of arcade sticks, and the override file's fight pads and arcade sticks, which SDL calls
-  only a pad; or a name that says so, such as one with "leverless" in it; or a family of pads, a pad
-  (see Model matching). Others are picked by hand. Nothing a keyboard-key board reports sets it
-  apart from other leverless boards, so only the picker chooses that layout, and the UI names it by
-  its keys, not by any product. The labels come from the label set, Xbox, PlayStation or Nintendo,
-  taken from the model or from the family the pad or its mode presents as. A leverless board in PS4
-  mode shows □ △ R1 L1 on its buttons. Until the model list is read, and for a pad nothing in it
-  knows, the vendor id chooses the set, the same from every source: Sony's pads get PlayStation's,
-  Nintendo's get Nintendo's, and every other pad Xbox's; a lone Joy-Con, which Chrome turns
-  sideways, keeps Xbox's labels, since Nintendo's would name every button wrongly. The PlayStation
-  set's words are the DualSense's, so a pad of the PS4's family keeps its Share, and one of the
-  PS3's its Select and Start, whoever made it; a model's own family decides for a pad its record
-  names, so a PS5 pad in PS4 mode keeps its Create.
+  only a pad; or a name that says so, such as one with "leverless" in it, which proposes leverless,
+  as a GP2040-CE's does; or a family of pads, a pad (see Model matching). Others are picked by hand.
+  Nothing a keyboard-key board reports sets it apart from other leverless boards, so only the picker
+  chooses that layout, and the UI names it by its keys, not by any product. The labels come from the
+  label set, Xbox, PlayStation or Nintendo, taken from the model or from the family the pad or its
+  mode presents as. A leverless board in PS4 mode shows □ △ R1 L1 on its buttons. Until the model
+  list is read, and for a pad nothing in it knows, the vendor id chooses the set, the same from
+  every source: Sony's pads get PlayStation's, Nintendo's get Nintendo's, and every other pad
+  Xbox's; a lone Joy-Con, which Chrome turns sideways, keeps Xbox's labels, since Nintendo's would
+  name every button wrongly. The PlayStation set's words are the DualSense's, so a pad of the PS4's
+  family keeps its Share, and one of the PS3's its Select and Start, whoever made it; a model's own
+  family decides for a pad its record names, so a PS5 pad in PS4 mode keeps its Create.
 - **A pad is drawn for its labels,** in its family's likeness, so a player tells an Xbox,
   PlayStation or Nintendo pad at a glance. Each label set's pad has its family's layout, where the
   sticks, d-pad and small buttons sit and the kind of d-pad, and an outline in its family's
@@ -4239,11 +4249,12 @@ Elite Series 2 (below).
   the shade of the Switch Pro Controller's unlit player lights, since padbench cannot read the
   profile. Its d-pad is drawn as the faceted dish in its photograph, a cross on a round plate, with
   the marks printed round it.
-- **The player chooses the layout,** on the website and in the app alike: the picker is part of
-  the shared UI, so both have it. Recognition only proposes a layout, from the model list, and
-  from the device type where the engine reports it (see Model matching); the player can always
-  change it. For layouts drawn in more than one label set, the picker offers the label set too.
-  The choice is remembered per device key, in local storage in both.
+- **The player chooses the layout,** on the website and in the app alike: the picker is part of the
+  shared UI, so both have it, in the stage's Layout and in the pad's What it is (see Details panel).
+  Recognition only proposes a layout, from the model list, and from the device type where the engine
+  reports it (see Model matching); the player can always change it. For layouts drawn in more than
+  one label set, the picker offers the label set too. The choice is remembered per device key, in
+  local storage in both.
 - **Back buttons and paddles** show on a pad or a fight pad only when the device has them: the
   Elite's paddles, the DualSense Edge's back buttons, the Switch 2 Pro Controller's GL and GR.
   They are tabs below the grips along their inner edge, the upper above the lower, labelled P1 to
@@ -5405,7 +5416,8 @@ DualSense. See WebHID: opt-in, pad by pad.
 - [x] The label set chosen by vendor until milestone 8 matches models (see Controller drawings),
       in the list of controls, the axes readout and the drawing.
 - [ ] The drawings driven by live input on the tester page, with the layout picker (see Controller
-      drawings) on the website and in the app alike, remembered per device.
+      drawings) on the website and in the app alike, remembered per device, in the stage's Layout
+      and in What it is, which asks an XInput pad whose layout nobody chose for it.
       Reviewed in light and dark, pressed and at rest, and at phone width, where the stick labels
       and the small buttons grow.
 - [ ] The Xbox One controller, the Series X|S's Xbox Wireless Controller and the Elite Series 2
