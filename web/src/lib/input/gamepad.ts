@@ -4,7 +4,9 @@
 // between two frames is never seen, which the capabilities say, with the frames' interval as
 // measured: a 120 Hz screen reads twice as often as a 60 Hz one. A change is timed by
 // `Gamepad.timestamp`, once its unit is told, which is when the browser had it, at best a frame
-// before the page read it (gamepad-clock.ts).
+// before the page read it (gamepad-clock.ts). With no pad to read, once it has measured the frames,
+// it looks for one ten times a second instead, and at once when the browser says one came, so a
+// page waiting for a pad asks the browser for no frames.
 
 import { createContext } from 'svelte';
 import type { ControlMap } from './control-map';
@@ -120,6 +122,11 @@ function browserReadsUs(webkit?: 'apple' | 'gtk'): Micros {
 }
 /** A measured interval this far from the one declared, as a share, is declared anew. */
 const INTERVAL_CHANGE = 0.2;
+
+/** How often, in milliseconds, the source looks for a pad while it reads none. A pad comes with
+ * `gamepadconnected`, which wakes the source at once, so this bounds only the wait for a pad the
+ * browser shows before its event, as Chrome does. */
+const LOOK_MS = 100;
 
 /** What `Gamepad.id` says about the pad, with the browser's decoration removed. */
 export interface GamepadIdentity {
@@ -390,6 +397,11 @@ export class GamepadSource implements InputSource {
   #pads = new Map<number, Pad>();
   #counter = 0;
   #frame = 0;
+  /** The next look for a pad, by a timer, while the source reads none. */
+  #look: ReturnType<typeof setTimeout> | undefined;
+  /** Whether the frames' interval is still to be measured: until it is, the source reads every
+   * frame, pad or none, so the first pad is declared with it. */
+  #learning = true;
   /** The pads the browser refused to rumble, those whose trigger motors it refused to, and those
    * it rumbled. */
   readonly #refused = new Set<DeviceId>();
@@ -442,6 +454,7 @@ export class GamepadSource implements InputSource {
     if (this.#stopped || !this.#sink) return;
     this.#stopped = true;
     cancelAnimationFrame(this.#frame);
+    clearTimeout(this.#look);
     window.removeEventListener('gamepadconnected', this.#onConnected);
     window.removeEventListener('gamepaddisconnected', this.#onDisconnected);
     document.removeEventListener('visibilitychange', this.#onVisibility);
@@ -526,7 +539,15 @@ export class GamepadSource implements InputSource {
 
   #poll = (time?: number): void => {
     if (this.#stopped) return;
-    this.#frame = requestAnimationFrame(this.#poll);
+    this.#look = undefined;
+    if (this.#pads.size > 0 || this.#learning) {
+      this.#frame = requestAnimationFrame(this.#poll);
+    } else {
+      // With no pad, the next look is by a timer, and a pad that connects before it is read every
+      // frame from then on (see #wake). A hidden page reads nothing, as frames stop while it is.
+      this.#look = setTimeout(this.#poll, LOOK_MS);
+      if (document.visibilityState === 'hidden') return;
+    }
     const gamepads = navigator.getGamepads();
     this.#latest = gamepads;
     const ms = performance.now();
@@ -553,6 +574,7 @@ export class GamepadSource implements InputSource {
   /** Declares every pad anew when the frames' measured interval, or the browser's own, if
    * longer, moved far from the one declared. */
   #measured(frameUs: Micros): void {
+    this.#learning = false;
     const intervalUs = Math.max(frameUs, this.#browserUs);
     if (Math.abs(intervalUs - this.#intervalUs) <= this.#intervalUs * INTERVAL_CHANGE) return;
     this.#intervalUs = intervalUs;
@@ -565,6 +587,14 @@ export class GamepadSource implements InputSource {
       const state = { t: pad.t, held, axes: Array.from(pad.values) };
       this.#sink!.changed(pad.info, { ...state, changeCount: pad.changeCount });
     }
+  }
+
+  /** Reads every frame from the next on, where the source was looking for a pad by a timer. */
+  #wake(): void {
+    if (this.#look === undefined) return;
+    clearTimeout(this.#look);
+    this.#look = undefined;
+    this.#frame = requestAnimationFrame(this.#poll);
   }
 
   /** The browser's own object for a pad this source reads, from the latest poll, or `fresh`
@@ -744,6 +774,7 @@ export class GamepadSource implements InputSource {
     const state = { t: t - 1, held: [], axes: Array.from(pad.values), changeCount: 0 };
     this.#sink!.connected(info, state);
     this.#read(pad, gamepad, t, t / 1000);
+    this.#wake();
   }
 
   #disconnect(pad: Pad, t: Micros): void {

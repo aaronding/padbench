@@ -15,6 +15,8 @@ interface FakePad {
   pull(index: number, value: number): void;
   /** Moves an axis of the pad in slot 0, from -1 to 1, as a stick does; up is negative. */
   tilt(index: number, value: number): void;
+  /** How many times the page has read the pads, by `navigator.getGamepads()`. */
+  reads: number;
 }
 
 interface FakeEngine {
@@ -163,7 +165,10 @@ async function fakeGamepads(
       Object.defineProperty(Navigator.prototype, 'getGamepads', {
         configurable: true,
         // A new array each call, as every browser gives.
-        value: () => [...slots]
+        value: () => {
+          (window as unknown as Fakes).fakePad.reads++;
+          return [...slots];
+        }
       });
       const set = (index: number, pressed: boolean, value: number, at = performance.now()) => {
         const pad = slots[0]!;
@@ -190,7 +195,8 @@ async function fakeGamepads(
           const pad = slots[0]!;
           pad.axes[index] = value;
           pad.timestamp = performance.now();
-        }
+        },
+        reads: 0
       };
     },
     { id, mapping, axes }
@@ -505,6 +511,36 @@ test('a press read through the Gamepad API shows as pressed', async ({ page }) =
   await expectPressed(page, 'south', true);
   await page.evaluate(() => (window as unknown as Fakes).fakePad.press(0, false));
   await expectPressed(page, 'south', false);
+});
+
+test('a page waiting for a pad looks for one ten times a second, and reads one every frame', async ({
+  page
+}) => {
+  // Once it has measured its frames, a page with no pad looks for one by a timer, asking the browser
+  // for no frames, and a pad's event has it read every frame from then on (docs/plan.md, Reading
+  // the Gamepad API).
+  await fakeGamepads(page);
+  await page.goto('/');
+  await expect(status(page)).toHaveAttribute('data-gamepad', 'live');
+  /** How many times the page reads the pads in a second. */
+  const reads = () =>
+    page.evaluate(
+      () =>
+        new Promise<number>((done) => {
+          const fake = (window as unknown as Fakes).fakePad;
+          const from = fake.reads;
+          setTimeout(() => done(fake.reads - from), 1000);
+        })
+    );
+  await expect.poll(reads, { timeout: 15_000 }).toBeLessThanOrEqual(12);
+  const waiting = await reads();
+  expect(waiting).toBeGreaterThan(0);
+
+  await page.evaluate(() => (window as unknown as Fakes).fakePad.connect());
+  await expect(page.getByRole('heading', { name: 'Wireless Controller' })).toBeVisible();
+  expect(await reads()).toBeGreaterThan(2 * waiting);
+  await page.evaluate(() => (window as unknown as Fakes).fakePad.press(0, true));
+  await expectPressed(page, 'south', true);
 });
 
 test('a trigger pulled through the Gamepad API shows as pressed', async ({ page }) => {
