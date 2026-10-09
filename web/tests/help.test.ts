@@ -698,6 +698,20 @@ test("in the app, the landing's link opens Help's window at the article, and the
   expect(page.context().pages()).toHaveLength(1);
 });
 
+test("Known issues lists each pad's issues under its name, each with where it holds", async ({
+  page
+}) => {
+  await page.goto('/help/known-issues');
+  const pad = page.locator('main h3[id="sony-dualsense"]');
+  await expect(pad).toHaveText(HELP.help_known_issues_sony_dualsense);
+  const issues = page.locator('main [data-issue]');
+  expect(await issues.count()).toBeGreaterThan(0);
+  for (const issue of await issues.all()) {
+    await expect(issue.locator('p').first()).not.toBeEmpty();
+    await expect(issue.locator('p.where')).toHaveText(/^On .+, in .+, over .+\. .+\.$/);
+  }
+});
+
 test("What works where marks the reader's own system and browser, and in the app none", async ({
   page
 }) => {

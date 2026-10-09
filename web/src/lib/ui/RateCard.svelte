@@ -13,7 +13,8 @@
   of a pad whose reports it counts, and gives the thinned one back after. An XInput pad's state
   changes are not reports, so it has its rate alone. Tinted with the accent, since it shows what
   most testers cannot; a link opens Help's Polling rate article, which says what the figures are and
-  why there is no latency figure, so the card carries no notes.
+  why there is no latency figure, so the card carries no notes but a known issue's, under its title
+  where one holds for the pad here (known-issues.ts), with a link to it in Help.
 -->
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
@@ -27,6 +28,7 @@
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale, localizeHref } from '$lib/paraglide/runtime';
   import Icon from './Icon.svelte';
+  import IssueNote from './IssueNote.svelte';
   import { intoHelp } from './screen/window';
 
   let { controller }: { controller: Controller } = $props();
@@ -104,6 +106,7 @@
       title={m.tile_rate_help()}><Icon name="help" /></a
     >
   </div>
+  <IssueNote {controller} affects="rate" />
   <div class="body">
     <div class="now">
       <div class="reading">

@@ -175,6 +175,22 @@ test.describe('in Safari', () => {
     await expect(page.locator('#stage [data-press-times="south"] .time')).toHaveText('12 ms');
   });
 
+  test("a DualShock 4 says over its tiles that Safari never passes on its touchpad's click", async ({
+    page
+  }) => {
+    // As Apple's Game Controller framework names a DualShock 4, with no ids: it presents as one.
+    await fakeBrowser(page, 'safari', 'Wireless Controller Extended Gamepad');
+    const pad = fake(page);
+    await pad.reveal([]);
+    const issue = page.locator('[data-tile="buttons"] [data-issue="dualshock-4-safari-touchpad"]');
+    await expect(issue).toContainText("a DualShock 4's touchpad click, its 18th, never shows");
+    await expect(issue.getByRole('link', { name: 'Known issues, in Help' })).toHaveAttribute(
+      'href',
+      '/help/known-issues#sony-dualshock-4'
+    );
+    await expect(page.locator('#stage ul.buttons li[data-control="touchpad"]')).toHaveCount(0);
+  });
+
   test("a Switch Pro Controller's A, B, X and Y light where they sit, which Safari hands on by label", async ({
     page
   }) => {

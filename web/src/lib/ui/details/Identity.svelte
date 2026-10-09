@@ -4,7 +4,8 @@
   family; what a copied id presents it as, and in which mode; its name; its ids, with whose they are
   (models.ts, idsName); then the source reading it, "Read through": WebHID, with Forget, the Gamepad
   API, with Use WebHID where WebHID could read it, or the engine; or for a recording, which source
-  it was recorded through and from which file. Under the source, "Switch to its full report" for a
+  it was recorded through and from which file. Under the source, a known issue that holds for the
+  source here, as where WebHID cannot list the pad (known-issues.ts); "Switch to its full report" for a
   Bluetooth Sony pad WebHID reads in its reduced report, and a line naming the controls the Gamepad
   API leaves out, with where WebHID reads them, since nothing is drawn as dead, which would look
   like a broken pad. Then its connection; its report rate, where its source counts one, or an XInput
@@ -14,7 +15,8 @@
   figures estimates, or read for one stick alone; what padbench can play or set on it, Vibrate,
   Light and Triggers, as the pad has them (pad-features.ts), each with what it is on this pad, and
   "through WebHID" where only WebHID reaches it, which the source's Use WebHID reaches, leaving out
-  what nothing reaches and everything for a recording, which takes nothing; under them, a link to
+  what nothing reaches and everything for a recording, which takes nothing; under them, a known
+  issue that says why one is left out, where one holds, and a link to
   Help's table of which tests and tools work where, so what is left out can be looked up, in a new
   tab on the website and in Help's own window in the app; and "Which pad is this?" where that is not
   settled. Its spec sheet joins it with spec sheets. Its rows read as a table, each label muted and
@@ -41,6 +43,8 @@
   import { resolve } from '$app/paths';
   import type { Pathname } from '$app/types';
   import { hasLevel, levelText } from '../battery';
+  import IssueNote from '../IssueNote.svelte';
+  import { issuesOf } from '../known-issues';
   import { openDialog } from '../dialogs/dialogs';
   import { CONTROLLERS_HEADING, focusHeading, headingId } from '../headings';
   import { lightsText } from '../lights';
@@ -108,6 +112,9 @@
 
   const info = $derived(controller.info);
   const known = $derived(screen.recognise(info));
+  /** Whether a known issue holds here for the source reading the pad, as where WebHID cannot list
+   * it, which the line under the source says. */
+  const sourceIssue = $derived(issuesOf(info, known, 'source').length > 0);
   /** The mode a multi-mode pad presents in, from its record, when it has more than one. */
   const mode = $derived(known.model && known.identity?.mode);
   const battery = $derived.by(() => {
@@ -329,6 +336,11 @@
           >
         {/if}
       </dd>
+      {#if sourceIssue}
+        <dd class="under" data-source-issue>
+          <IssueNote {controller} affects="source" />
+        </dd>
+      {/if}
     {/if}
     {#if switchable}
       <dd class="under" data-switch>
@@ -385,9 +397,11 @@
       </dd>
     {/each}
   </dl>
-  <!-- What nothing here reaches is left out, so where it would work is a link away. Nothing can be
-       sent to a recording, which is no question of where. -->
+  <!-- What nothing here reaches is left out, so where it would work is a link away, after a known
+       issue that says why, where one holds. Nothing can be sent to a recording, which is no
+       question of where. -->
   {#if !info.keyboard && info.recording === undefined}
+    <IssueNote {controller} affects="features" />
     <p>
       <a href={whereHref} target="_blank" rel="noopener" onclick={intoHelp} data-what-works-where
         >{m.device_what_works_where()}</a

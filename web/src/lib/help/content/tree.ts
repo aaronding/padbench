@@ -223,6 +223,20 @@ export const ARTICLES = {
       ghost: m.help_not_detected_ghost
     }
   },
+  'known-issues': {
+    title: m.help_known_issues_title,
+    about: m.help_known_issues_about,
+    pageTitle: m.help_known_issues_page_title,
+    pageDescription: m.help_known_issues_page_description,
+    // A part for each pad the known issues name (content/issues.ts), by its record's id, named as
+    // its record names it.
+    anchors: {
+      'sony-dualsense': m.help_known_issues_sony_dualsense,
+      'sony-dualshock-4': m.help_known_issues_sony_dualshock_4,
+      'microsoft-xbox-one-controller': m.help_known_issues_microsoft_xbox_one_controller,
+      'nintendo-switch-pro-controller': m.help_known_issues_nintendo_switch_pro_controller
+    }
+  },
   'not-measurable': {
     title: m.help_not_measurable_title,
     about: m.help_not_measurable_about,
@@ -306,6 +320,6 @@ export const SECTIONS: readonly Section[] = [
     id: 'troubleshooting',
     title: m.help_section_troubleshooting,
     about: m.help_section_troubleshooting_about,
-    articles: ['not-detected', 'not-measurable', 'safari', 'firefox', 'full-report']
+    articles: ['not-detected', 'known-issues', 'not-measurable', 'safari', 'firefox', 'full-report']
   }
 ];

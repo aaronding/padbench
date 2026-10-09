@@ -3071,7 +3071,8 @@ screen readers, so the bar stays small beside the pad's name.
     take a frequency as well (see The DualSense's haptics), and the Sweep climbs that, as on
     Nintendo's stage. Where a DualSense plays no frequencies, a line at the card's foot says why:
     over Bluetooth, that they need its cable, and in the app over USB, how to set its speakers to
-    Quadraphonic.
+    Quadraphonic; where a known issue says they don't play here, as in the Windows app, the issue
+    in its place, with a link to it in Help (see Known issues under Help center).
   - **The light card,** which Light opens: a part for the light bar, its colour, a picker that shows
     the colour set, and Off, and on a DualSense a part for its player lights, a button for each
     group it lights together, each part with its Test at the end of the row of what sets it, level
@@ -3241,7 +3242,9 @@ screen readers, so the bar stays small beside the pad's name.
   so nothing pressed then is counted, with the advice to keep the tab in view, until its X dismisses
   it; a pad whose buttons are only numbered, since no map names them (see Model matching), with
   the way to the guided capture that names them, which it opens in the pad's Raw tab; a layout
-  that may be drawn wrong ("Drawn as a pad with Xbox labels. Not right?"); then the Windows app,
+  that may be drawn wrong ("Drawn as a pad with Xbox labels. Not right?"); a known issue that says
+  the pad shows here but sends nothing, as a DualSense over Bluetooth in Firefox on a Mac, which no
+  card can say, with a link to it in Help (see Known issues under Help center); then the Windows app,
   where the browser falls short for this very pad: an Xbox pad, or any pad in a browser without
   WebHID. "+n more" says others wait, and "Not now" hides any but the first, remembered in local
   storage. "Not now" is an X at the far end of the message's line, named "Not now" for screen
@@ -3285,8 +3288,11 @@ source reports it:
   one stop for Tab, and the arrow keys move between them as they are laid out, a row at a time up
   and down, with Home and End at either end. Its head holds only its title and a link to Help's
   Buttons article (see Help center), which says what the tiles and the press times show and what
-  chatter is, and how each source's readings bound what it can see, so the card carries no notes.
-  Where each control sits in the pad's report shows only in the Raw tab (see Details panel).
+  chatter is, and how each source's readings bound what it can see, so the card carries no notes
+  but a known issue's, over the tiles, where one holds for the pad's buttons here, as for a
+  DualShock 4's touchpad click, which Safari never passes on, with a link to it in Help (see Known
+  issues under Help center). Where each control sits in the pad's report shows only in the Raw tab
+  (see Details panel).
   - **A held control's tile** is filled, bold and ringed, so the pressed state has a cue that is not
     colour, and the Buttons card is the screen reader's view of the drawing (see Accessibility):
     each tile says its control, whether it is held or not yet pressed, whether it chattered, and how
@@ -3352,8 +3358,11 @@ source reports it:
   they say, and the circles are sized from the stage alone (see Layout). Like the circles, the card
   keeps the left stick on the left in every language. Reset forgets both sticks' traces and
   releases, and the axes' lowest and highest, which are measured again, and a link opens Help's
-  Sticks article, which explains every figure, so the card carries no other note. The circles are
-  canvases, hidden from screen readers, so the card's text is the sticks' view for them.
+  Sticks article, which explains every figure, so the card carries no other note but a known
+  issue's, under its head, where one holds for the pad's sticks here, as for a Switch Pro
+  Controller's edge, which each browser scales its own way, with a link to it in Help (see Known
+  issues under Help center); that note never makes the card wider than its circles and figures do.
+  The circles are canvases, hidden from screen readers, so the card's text is the sticks' view for them.
 - **Opposite directions,** for a pad drawn as a leverless board, or the keyboard, with a d-pad: in
   the Sticks card's place, which these have no sticks for, or under Buttons for one with sticks too,
   what the pad does with left and right, and with up and down, held together, as the Controller tab
@@ -3377,7 +3386,9 @@ source reports it:
   be. The intervals need every report's time: WebHID passes each one on, and the engine's full
   stream does, so the card asks the engine for it while it shows, and gives the thinned stream back
   after. An XInput pad's state changes are not reports, so it has its rate alone. Why there is no
-  latency figure is Help's to say (see Known limits).
+  latency figure is Help's to say (see Known limits). Where a known issue holds for the pad's rate
+  here, as a DualSense's over Bluetooth on a Mac, its words stand under the card's title, with a
+  link to it in Help (see Known issues under Help center).
 - **Motion,** where the source reads the motion sensors, through WebHID and in the app, never
   through the Gamepad API: what the sensors read rather than only the tilt they imply. A 3D pad,
   large, turned as the controller is, carries the accelerometer as an arrow from its centre, its
@@ -3395,7 +3406,15 @@ source reports it:
   flat is. Recentre, at the card's head, turns its yaw back to zero. The tilt and the sensors'
   values are figures for the Raw tab, so the card keeps to what can be seen at a glance; the pad and
   the traces are canvases, hidden from screen readers, so the card keeps its pitch, roll and yaw for
-  them alone.
+  them alone. The card shows too for a pad whose source reads its sensors only once it is switched
+  to its full report, as a Bluetooth Sony pad's in its reduced report, where padbench can switch it,
+  through WebHID: until the sensors are read, rather than a pad and traces that stand still, it says
+  that its motion comes only with its full report, with "Switch to its full report", which warns
+  first as the Controller tab's does (see WebHID: opt-in, pad by pad). Where a known issue says
+  motion can't be tested here, as a DualSense's over Bluetooth on Windows, in Chrome and Edge and
+  in the app, its words stand under the card's title in the switch's place, with a link to it in
+  Help (see Known issues under Help center), and the card shows for them even where padbench
+  cannot switch the pad, as in the app.
 
   The 3D pad adds up the gyroscope's turns in all three axes at once, each row's over the time the
   sensors' own clock gives, or the rows' times for a pad with no clock, so a turn made while the
@@ -3509,8 +3528,10 @@ leave it, the icons alone, each named in its tooltip and for screen readers:
     Gamepad API reads it again where the browser lists it (see WebHID: opt-in, pad by pad); the
     Gamepad API, with Use WebHID where WebHID could read the pad, which chooses WebHID on it as its
     segment does; the engine, in the app; or for a pad played back, "Recorded through" its source,
-    and from which recording. Under the source, for a Bluetooth Sony pad WebHID reads in its reduced
-    report, "Switch to its full report", which says so when the pad did not switch; and where the
+    and from which recording. Under the source, a known issue that holds for it here, as where
+    WebHID cannot list the pad, with a link to it in Help (see Known issues under Help center); for
+    a Bluetooth Sony pad WebHID reads in its reduced report, "Switch to its full report", which says
+    so when the pad did not switch; and where the
     Gamepad API reads a pad with controls it leaves out, a line naming them and where WebHID reads
     them instead. Then its connection; its report rate, wherever its source counts one, through
     WebHID and the app's engine, and for an XInput pad in the app its state changes a second; its
@@ -4894,9 +4915,9 @@ the tester opens it where a number needs explaining.
     XInput, and why the same pad can report differently on each connection; the input sources, the
     browser's Gamepad API, WebHID and the Windows app's engine, and what each can and cannot
     measure, as the Input sources dialog says in short; recognising controllers; and recordings.
-  - **Troubleshooting:** a controller that is not detected, first; "Not measurable here"; Safari,
-    iPhone and iPad; Firefox stopping reading a pad; and Sony pads on Bluetooth, whose report a
-    write switches.
+  - **Troubleshooting:** a controller that is not detected, first; known issues (below); "Not
+    measurable here"; Safari, iPhone and iPad; Firefox stopping reading a pad; and Sony pads on
+    Bluetooth, whose report a write switches.
   - **Controllers:** a page for each curated pad (below).
   - **Privacy,** in a line, linking to /privacy, which stays the one full account.
 - **Frequently asked questions:** the questions people ask first, each answered in two or three
@@ -4993,8 +5014,9 @@ the tester opens it where a number needs explaining.
   browser does not list, with Set it up after it for a Switch 2 Pro Controller. The landing carries
   only the link, so nothing of Help comes with the first paint.
 - **Under what the Controller tab lists** that padbench can play or set on a pad, a link to Help's
-  table of which tests and tools work where, so what the tab leaves out can be looked up; not for
-  the keyboard, nor a recording.
+  table of which tests and tools work where, so what the tab leaves out can be looked up, after a
+  known issue that says why one is left out, where one holds (below); not for the keyboard, nor a
+  recording.
 - **In the Buttons and Sticks cards,** a link to Help's Buttons and Sticks articles, which say what
   each figure means and how it is measured, so the cards carry no notes of their own but the
   Sticks card's on estimates (see The cards).
@@ -5052,6 +5074,71 @@ it is translated; until then it shows in English, with a line saying so, says `n
 out of that language's sitemap. Search matches parts of words, so Japanese and Chinese need no word
 splitting, and each article has search words of its own in each language, from its glossary. Help is
 translated after the screen, the articles the "?" open first.
+
+**Known issues,** at /help/known-issues: what padbench's own tests on real pads found wrong with a
+particular pad in a particular place, so a player who meets it learns it is known, and what to do
+instead, rather than taking the pad for faulty.
+
+- **One list,** `web/src/lib/help/content/issues.ts`, holds every issue: the pads it was seen with,
+  by their records' ids in `web/models/`; the system; the browsers, by the kinds What works where
+  tells apart, Chromium's, Firefox and Safari, or the Windows app; the browser's source, where it
+  holds through one alone; the connections; what it affects;
+  its words, what happens and what to do instead, in a sentence or two; and the date it was last
+  checked. Its shape and how it is matched are beside `content/`, in `issues.ts`. Finding, rewording
+  or retiring an issue changes the list and its words, and none of the code that shows them; a unit
+  test holds each issue to a pad with a record, and the article to a part for each pad the list
+  names.
+- **The article** has a part for each pad, named as its record names it, by the record's id, as in
+  `/help/known-issues#sony-dualsense`, with each of its issues, its words, then where it holds and
+  when it was last checked, in a line of its own. The article is also where a reader finds a pad a
+  browser never lists, which "Controller not detected" points to. No issue means the pad is faulty, and it says so.
+- **The tester says it where it holds,** for the pad it reads: by the model recognising it settles,
+  or failing one the pad it presents as, as every pad presenting a DualShock 4's ids, which never
+  settle a model by themselves, presents as one (see Model matching), so an issue seen with a pad
+  holds for what presents as it; the connection its source tells, or any connection where the
+  source cannot tell, as through the
+  Gamepad API, so an issue's words name its connection, and the system and browser the page is read
+  in, told on the device from what the browser says of itself, as What works where marks them, on
+  a phone or tablet its browser too, which those tables leave out, every one on iPhone and iPad
+  being Apple's WebKit, or the app. Each says it where the tester shows what it affects, with a link to its pad's part of
+  the article: the motion sensors in the Motion card, a control that never shows, or one that never
+  presses, in the Buttons card, the sticks in the Sticks card, the polling rate in the Polling rate
+  card, the frequencies in the motor test's line on them, the source reading the pad, as where
+  WebHID cannot list it, under that source in its Controller tab (see Details panel), what padbench
+  can play or set on it, as where the browser cannot vibrate it, under those in the same tab, and
+  the pad's input as a whole, as when it
+  shows but sends nothing, or sends it late, in a notice on the stage (see The screen). A pad the
+  browser never lists, or lists without saying which it is, the tester cannot tell apart, so Help
+  alone says those. None for the keyboard or a recording, read elsewhere. The
+  list and its words come with the tester's later parts, since only a pad shows one, and they are
+  the screen's messages, since the tester shows them.
+- **The issues found so far,** with a DualSense, a DualShock 4, an Xbox One controller and a Switch
+  Pro Controller, checked on 9 October 2026:
+  - **Both:** through WebHID on a Mac over Bluetooth, each reports about 67 times a second, where
+    Windows reads it 300 to 400 times.
+  - **The DualSense:** in Firefox on a Mac over Bluetooth it shows but sends nothing, where Firefox
+    on Windows reads it; on Windows over Bluetooth its motion is not read, in Chrome and Edge or in
+    the app, where a Mac's Chrome reads it; in the Windows app it plays no frequencies over USB,
+    where Chrome and Edge play them on Windows and on a Mac; and on Android by USB the browser
+    numbers its buttons, which Check every control names, though it vibrates.
+  - **The DualShock 4:** in Firefox on a Mac by USB it responds slowly, its input arriving late and
+    in bursts; in Safari, by USB and Bluetooth, its touchpad's click never shows, since Safari
+    passes on no more than 17 buttons; and in Firefox on Windows over Bluetooth it shows but sends
+    nothing. On Windows by USB it works in full, in the browsers and the app.
+  - **The Xbox One controller, by USB:** on a Mac, Chrome reads it through a driver of its own
+    rather than as a HID device, so WebHID cannot list it and its polling rate cannot be measured,
+    and Safari and Firefox do not list it; on Windows, Firefox reads it as an XInput pad that says
+    nothing of which pad it is, so it is not drawn as itself, and through WebHID in Chrome the
+    device Windows makes for every Xbox pad lists five buttons more than the pad has, B11 to B15,
+    which never press.
+  - **The Switch Pro Controller:** on Windows, Firefox passes on no press of its Home or Capture
+    over Bluetooth and cannot vibrate it, and by USB Firefox reads its sticks short of their edge
+    and Chrome past it, as other testers show too, each browser scaling them its own way; on a Mac,
+    Safari over Bluetooth passes on no press of its Capture, and hands on its face buttons by their
+    labels, which padbench names by where they sit (see Known limits); Firefox by USB misreads it, buttons showing held that are not and its left
+    stick off centre, and over Bluetooth does not list it; and Chrome's Gamepad API does not list it
+    over Bluetooth, where "+" reads it in full through WebHID. In Chrome by USB on a Mac, and in
+    Chrome and the app on Windows over Bluetooth, it works in full.
 
 **Controller pages,** at /help/controllers/<model id>, one for each curated pad, generated from its
 record and, from milestone 13, its spec sheet:
@@ -5904,6 +5991,12 @@ released as the first beta. The app keeps up with every step, tested locally and
 - [x] Help's content apart from its code, in `content/` and its messages, with the tests finding
       Help's pages and words from its messages.
 - [x] Help published: listed in the sitemap, open to search engines, and linked from the tester.
+- [x] Known issues (see Help center): the list, the article with a part for each pad, and the
+      tester saying each where it holds, for a pad or what presents as it, in the card it affects
+      or a notice on the stage, with what the checks of a DualSense and a DualShock 4 on Windows
+      and a Mac found.
+- [x] The Motion card for a Bluetooth Sony pad in its reduced report, through WebHID, with the
+      switch to its full report, which brings its motion.
 - [ ] The "?" beside the tester's measurements, results and sources, with Read more, which opens
       the article in a new tab on the website and in Help's window in the app.
 - [ ] Help's search, over an index written per language.

@@ -80,6 +80,7 @@
   import { laterParts } from '../later.svelte';
   import SticksFrame, { type Figure, type StickSide } from '../SticksFrame.svelte';
   import { nameOf } from '../names';
+  import { getPadWrites } from '../pad-writes.svelte';
   import { getScreen } from './screen-state.svelte';
 
   /** A standard pad's controls, by their Xbox labels, as the empty pad is drawn: what the Buttons
@@ -158,6 +159,7 @@
 
   const controllers = getControllers();
   const screen = getScreen();
+  const writes = getPadWrites();
   /** The cards come with what only a pad shows, which a controller here has already loaded. */
   const parts = $derived(laterParts());
 
@@ -172,11 +174,20 @@
   const panelled = $derived(panels.length > 0);
   const aside = $derived(paired && panels.length === 2 && panels[0].wide);
   /** Whether the pad has Motion's place, where the first panel's card stands beside the drawing
-   * rather than in Polling rate's. */
-  const motionPlace = $derived(info.motion !== undefined);
+   * rather than in Polling rate's: where the source reads its motion sensors, or would once it is
+   * switched to its full report, where padbench can switch it, which the card offers, or a known
+   * issue says motion can't be tested here, which the card then says (known-issues.ts). */
+  const motionPlace = $derived(
+    parts?.hasMotionCard(
+      info,
+      screen.recognise(info),
+      writes.support(info, 'full') === 'after_switch'
+    ) ?? info.motion !== undefined
+  );
   /** Whether Polling rate and Motion show: where the source counts the pad's rate, and reads its
    * motion sensors, as WebHID and the app's engine do, for the pads they can, and the Gamepad API
-   * never; and not while a panel's card has their room. */
+   * never, or Motion before the switch that brings the sensors, or where a known issue says they
+   * can't be tested here; and not while a panel's card has their room. */
   const rated = $derived(info.capabilities.reportRate !== 'none' && !panelled);
   const moved = $derived(motionPlace && !panelled);
   /** Whether the pad gets the Opposite directions card: drawn as a leverless board, or the

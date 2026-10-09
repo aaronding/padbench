@@ -2241,6 +2241,72 @@ test('the Controller tab says so when a Bluetooth DualSense did not switch', asy
   expect([id, bytes.length, bytes[1], ...bytes.slice(2, 5)]).toEqual([0x31, 77, 0x10, 0, 0, 0]);
 });
 
+/** Says the page runs on another system: Windows or a Mac, in Chrome. */
+async function onSystem(page: Page, system: 'windows' | 'macos'): Promise<void> {
+  const agent =
+    system === 'windows'
+      ? 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36'
+      : 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36';
+  await page.addInitScript((agent) => {
+    Object.defineProperty(navigator, 'userAgent', { get: () => agent });
+  }, agent);
+}
+
+test('on Windows, a Bluetooth DualSense gets the Motion card, which says motion cannot be tested there', async ({
+  page
+}) => {
+  await onSystem(page, 'windows');
+  await fakeWebHid(page);
+  const hid = fakeHid(page);
+  await page.goto('/');
+  await hid.bluetooth();
+  await dualSenseThroughWebHid(page, REDUCED);
+  // In its reduced report, which carries no motion, the card shows for the known issue alone: its
+  // words and the way to them in Help, and no pad or traces, which would stand still.
+  const motion = page.locator('[data-tile="motion"]');
+  const issue = motion.locator('[data-issue="dualsense-windows-bluetooth-motion"]');
+  await expect(issue).toContainText("Motion can't be tested over Bluetooth on Windows.");
+  await expect(issue.getByRole('link', { name: 'Known issues, in Help' })).toHaveAttribute(
+    'href',
+    '/help/known-issues#sony-dualsense'
+  );
+  await expect(motion.locator('canvas')).toHaveCount(0);
+  await expect(motion.getByRole('button', { name: 'Recentre' })).toHaveCount(0);
+  // The issue stands in the switch's place, which the Controller tab still offers.
+  await expect(motion.locator('[data-switch]')).toHaveCount(0);
+  // Nothing of it on the Polling rate card, which the issue does not affect.
+  await expect(page.locator('[data-tile="rate"] [data-issue]')).toHaveCount(0);
+});
+
+test('a Bluetooth DualSense in its reduced report gets the Motion card, which offers the switch that brings motion', async ({
+  page
+}) => {
+  await onSystem(page, 'macos');
+  await fakeWebHid(page);
+  const hid = fakeHid(page);
+  await page.goto('/');
+  await hid.bluetooth();
+  await dualSenseThroughWebHid(page, REDUCED);
+  // On a Mac, its rate says how it compares with Windows'.
+  const rate = page.locator('[data-tile="rate"]');
+  await expect(rate.locator('[data-issue="sony-mac-bluetooth-rate"]')).toContainText(
+    'about 67 times a second over Bluetooth'
+  );
+  // Its reduced report carries no motion, so the card says what brings it, and offers it, after
+  // the warning, as the Controller tab does.
+  const motion = page.locator('[data-tile="motion"]');
+  const offer = motion.locator('[data-switch]');
+  await expect(offer).toContainText('its motion comes only with its full one');
+  await expect(motion.locator('canvas')).toHaveCount(0);
+  await hid.switchOn(DUALSENSE, 0x05, 0x31, fullReport());
+  await offer.getByRole('button', { name: 'Switch to its full report' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Switch', exact: true }).click();
+  // Once switched, the pad and its traces, and no offer.
+  await expect(motion.locator('canvas').first()).toBeVisible();
+  await expect(offer).toHaveCount(0);
+  await expect(motion.getByRole('button', { name: 'Recentre' })).toBeVisible();
+});
+
 test('two pads of one model are linked by a press through both, and Forget goes back', async ({
   page
 }) => {

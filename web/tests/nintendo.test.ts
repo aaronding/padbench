@@ -223,3 +223,80 @@ test('a Switch Pro Controller fits a phone, with its tools as icons', async ({ p
   expect(overflow).toBeLessThanOrEqual(0);
   await expect(tool(page, 'Vibrate')).toBeVisible();
 });
+
+/** Says the page runs in the browser `agent` names, before it loads. */
+async function inBrowser(page: Page, agent: string): Promise<void> {
+  await page.addInitScript((agent) => {
+    Object.defineProperty(navigator, 'userAgent', { get: () => agent });
+  }, agent);
+}
+
+const FIREFOX_WINDOWS =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:144.0) Gecko/20100101 Firefox/144.0';
+const FIREFOX_MAC =
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:144.0) Gecko/20100101 Firefox/144.0';
+const SAFARI_MAC =
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15';
+/** A Switch Pro Controller as Firefox names it, by its ids and the name it reports. */
+const FIREFOX_PRO = '57e-2009-Pro Controller';
+
+test("in Firefox on Windows, a Switch Pro Controller's cards and Controller tab say what Firefox misses", async ({
+  page,
+  context
+}) => {
+  await inBrowser(page, FIREFOX_WINDOWS);
+  await fakeGamepads(page);
+  await connect(page, FIREFOX_PRO);
+  // Its Home and Capture, which Firefox never passes on over Bluetooth, and the Gamepad API cannot
+  // tell which connection it is on.
+  const buttons = page.locator('[data-tile="buttons"]');
+  await expect(
+    buttons.locator('[data-issue="switch-pro-firefox-windows-bluetooth-buttons"]')
+  ).toContainText("no press of a Switch Pro Controller's Home or Capture button");
+  // Its sticks' edge, which each browser scales its own way.
+  await expect(
+    page.locator('[data-tile="sticks"] [data-issue="switch-pro-windows-usb-stick-edge"]')
+  ).toContainText('each browser scales them its own way');
+  // And why Vibrate is not offered, under what padbench can play or set on it.
+  const vibrate = page.locator(
+    'article.controller [data-issue="switch-pro-firefox-windows-vibrate"]'
+  );
+  await expect(vibrate).toContainText("Firefox can't make a Switch Pro Controller vibrate");
+  await expect(vibrate.getByRole('link', { name: 'Known issues, in Help' })).toHaveAttribute(
+    'href',
+    '/help/known-issues#nintendo-switch-pro-controller'
+  );
+
+  // In Chrome, only the sticks' edge.
+  const chrome = await context.newPage();
+  await fakeGamepads(chrome);
+  await connect(chrome, PRO);
+  await expect(chrome.locator('[data-tile="sticks"] [data-issue]')).toHaveCount(1);
+  await expect(chrome.locator('[data-tile="buttons"] [data-issue]')).toHaveCount(0);
+  await expect(chrome.locator('article.controller [data-issue]')).toHaveCount(0);
+});
+
+test('in Firefox on a Mac, a Switch Pro Controller says over the stage that Firefox misreads it', async ({
+  page
+}) => {
+  await inBrowser(page, FIREFOX_MAC);
+  await fakeGamepads(page);
+  await connect(page, FIREFOX_PRO);
+  await expect(page.locator('[data-notice="issue"]')).toContainText(
+    'Firefox on a Mac misreads a Switch Pro Controller connected by USB'
+  );
+});
+
+test('in Safari on a Mac, a Switch Pro Controller says over its tiles that Safari passes on no Capture over Bluetooth', async ({
+  page
+}) => {
+  await inBrowser(page, SAFARI_MAC);
+  await fakeGamepads(page);
+  await connect(page, SAFARI_PRO);
+  // Over Bluetooth, which the Gamepad API cannot tell from USB.
+  const buttons = page.locator('[data-tile="buttons"]');
+  await expect(
+    buttons.locator('[data-issue="switch-pro-safari-mac-bluetooth-capture"]')
+  ).toContainText("no press of a Switch Pro Controller's Capture button");
+  await expect(buttons.locator('[data-issue]')).toHaveCount(1);
+});

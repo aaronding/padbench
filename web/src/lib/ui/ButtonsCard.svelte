@@ -14,7 +14,9 @@
   for a moment, so a label here is found on the pad; the tiles are one stop for Tab, and the arrow
   keys move between them as they are laid out, Home and End to either end. It is the screen reader's
   view of the drawing: each tile says its control, whether it is held or not yet pressed, whether it
-  chattered, and how long its latest press was held.
+  chattered, and how long its latest press was held. Over the tiles, a known issue's words where
+  one holds for the pad's buttons here, as a control the browser never passes on (known-issues.ts),
+  with a link to it in Help.
 -->
 <script lang="ts">
   import { resolve } from '$app/paths';
@@ -28,6 +30,7 @@
   import { getLocale, localizeHref } from '$lib/paraglide/runtime';
   import ButtonsFrame from './ButtonsFrame.svelte';
   import ControlLabel from './ControlLabel.svelte';
+  import IssueNote from './IssueNote.svelte';
   import Icon from './Icon.svelte';
   import { meter } from './meters';
   import { pressTimeFormat } from './press-times';
@@ -168,6 +171,7 @@
 {/snippet}
 
 {#snippet shown()}
+  <IssueNote {controller} affects="buttons" />
   <ul class="tiles buttons" aria-label={m.controller_buttons({ name })} bind:this={list}>
     {#each rows as row, at (row.control.id)}
       {@render tile(row, at)}

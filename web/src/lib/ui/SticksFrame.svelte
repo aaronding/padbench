@@ -5,10 +5,11 @@
   right stick's figures and circle, each column no wider than its longest figure, or on a phone, and
   two to a row under the drawing (Cards.svelte), the two circles over the figures, each stick's
   under its own; and under them all, where the figures need it, a note across the card, in the
-  page's own direction. The same whether it shows a pad's sticks (SticksCard.svelte) or waits for
-  one, in the row before any pad (Cards.svelte), the lines under its circles empty, so the row
-  keeps its shape when a pad comes. Left to right in every language, as the pad is, its words in
-  the page's own direction.
+  page's own direction. Between the head and the body, a known issue that holds for the pad's
+  sticks here, where one does, which never widens the card. The same whether it shows a pad's
+  sticks (SticksCard.svelte) or waits for one, in the row before any pad (Cards.svelte), the lines
+  under its circles empty, so the row keeps its shape when a pad comes. Left to right in every
+  language, as the pad is, its words in the page's own direction.
 -->
 <script lang="ts" module>
   export type StickSide = 'left' | 'right';
@@ -29,6 +30,7 @@
     figure,
     actions,
     note,
+    issue,
     waiting = false,
     stacked = false
   }: {
@@ -44,6 +46,8 @@
     actions?: Snippet;
     /** What the note under the sticks says, where their figures need one. */
     note?: Snippet;
+    /** A known issue that holds for the pad's sticks here, under its head. */
+    issue?: Snippet;
     /** Whether it waits for a pad, with no pad's sticks to show. */
     waiting?: boolean;
     /** Whether its circles stand over its figures, as two to a row under the drawing. */
@@ -76,6 +80,7 @@
     <h3 id="{id}-title">{m.tile_sticks()}</h3>
     {#if actions}<span class="actions">{@render actions()}</span>{/if}
   </div>
+  {#if issue}<div class="issue">{@render issue()}</div>{/if}
   <!-- Left to right whatever the page's direction, as the pad is. -->
   <div class="body" dir="ltr">
     {#if sides.includes('left')}{@render stick('left')}{/if}
@@ -135,6 +140,12 @@
       justify-content: space-between;
       gap: 8px;
       min-block-size: 24px;
+    }
+
+    /* As wide as the circles and figures make the card, never wider, since the card is as wide as
+       they need and the stage is told that width (Cards.svelte). */
+    .issue {
+      contain: inline-size;
     }
 
     h3 {

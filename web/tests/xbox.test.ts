@@ -100,3 +100,29 @@ test('an Xbox pad with no ids, as Chrome on Windows names every XInput pad, is d
     page.locator('#stage .pad-tools').getByRole('button', { name: 'Layout', exact: true })
   ).toHaveCount(1);
 });
+
+test('on a Mac, an Xbox One controller says under its source why WebHID cannot list it', async ({
+  page,
+  context
+}) => {
+  await page.addInitScript(() => {
+    const agent =
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36';
+    Object.defineProperty(navigator, 'userAgent', { get: () => agent });
+  });
+  await fakeGamepads(page);
+  await connect(page, PADS['xbox-one']);
+  const note = page.locator('article.controller [data-source-issue]');
+  await expect(note).toContainText("so WebHID can't list it");
+  await expect(note.getByRole('link', { name: 'Known issues, in Help' })).toHaveAttribute(
+    'href',
+    '/help/known-issues#microsoft-xbox-one-controller'
+  );
+
+  // On Windows, where WebHID reads it through the device Windows makes for it, nothing is said.
+  const windows = await context.newPage();
+  await fakeGamepads(windows);
+  await connect(windows, PADS['xbox-one']);
+  await expect(windows.locator('article.controller [data-source]')).toBeVisible();
+  await expect(windows.locator('article.controller [data-source-issue]')).toHaveCount(0);
+});

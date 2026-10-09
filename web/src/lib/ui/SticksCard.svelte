@@ -16,9 +16,10 @@
   figures change at most ten times a second, written outside Svelte's reactivity, in cells that
   never resize with what they say, and the circles take the size the stage alone gives them. Reset
   forgets both sticks' traces and releases, and the axes' lowest and highest; and a link opens
-  Help's Sticks article, which explains every figure, so the card carries no other note. The
-  circles are hidden from screen readers, so the card's values and figures are the sticks' view for
-  them.
+  Help's Sticks article, which explains every figure, so the card carries no other note but a known
+  issue's, under its head, where one holds for the pad's sticks here, as for a browser that scales
+  them (known-issues.ts). The circles are hidden from screen readers, so the card's values and
+  figures are the sticks' view for them.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
@@ -33,7 +34,10 @@
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale, localizeHref } from '$lib/paraglide/runtime';
   import Icon from './Icon.svelte';
+  import IssueNote from './IssueNote.svelte';
+  import { issuesOf } from './known-issues';
   import { getPadWrites } from './pad-writes.svelte';
+  import { getScreen } from './screen/screen-state.svelte';
   import { intoHelp } from './screen/window';
   import StickCircle from './StickCircle.svelte';
   import SticksFrame, { type Figure, type StickSide } from './SticksFrame.svelte';
@@ -41,6 +45,12 @@
   import { usbReach } from './usb-reach';
 
   let { controller, stacked = false }: { controller: Controller; stacked?: boolean } = $props();
+
+  const screen = getScreen();
+  /** Whether a known issue holds for the pad's sticks here, which the card says under its head. */
+  const noted = $derived(
+    issuesOf(controller.info, screen.recognise(controller.info), 'sticks').length > 0
+  );
 
   const helpHref = resolve(localizeHref(STICKS_HELP) as Pathname);
   const writes = getPadWrites();
@@ -219,6 +229,10 @@
   >
 {/snippet}
 
+{#snippet issue()}
+  <IssueNote {controller} affects="sticks" />
+{/snippet}
+
 <SticksFrame
   {sides}
   {circle}
@@ -226,6 +240,7 @@
   {figure}
   {actions}
   note={estimate === undefined ? undefined : note}
+  issue={noted ? issue : undefined}
   {stacked}
 />
 

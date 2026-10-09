@@ -16,7 +16,10 @@
       guided capture, which names them, unless it plays from a recording, which has none;
     - a layout that may be drawn wrong: a pad nobody chose a drawing for, which padbench cannot
       place from its model, its ids, its name or its family, with the button that goes to the
-      layout picker.
+      layout picker;
+    - a known issue that says the pad shows here but sends nothing, which no card can say, with a
+      link to it in Help (known-issues.ts), which comes with the later parts, as only a pad shows
+      one.
   "+n more" says others wait, and its X, named "Not now", hides any but the first, remembered in
   this browser.
   The Windows app's notice joins them once there is an app to get.
@@ -35,9 +38,11 @@
   import { getLocale } from '$lib/paraglide/runtime';
   import Icon from '../Icon.svelte';
   import { getKeyboardMode } from '../keyboard-mode.svelte';
+  import { laterParts } from '../later.svelte';
   import { nameOf } from '../names';
   import { clock, saveRecording } from '../recording';
   import { getScreen, type Notice } from './screen-state.svelte';
+  import { intoHelp } from './window';
 
   const controllers = getControllers();
   const screen = getScreen();
@@ -114,6 +119,12 @@
 
   const chosen = $derived(controllers.devices.find((c) => c.info.id === screen.chosen));
 
+  /** The chosen pad's model, and the known issue that says it shows here but sends nothing. */
+  const parts = $derived(laterParts());
+  const known = $derived(chosen && screen.recognise(chosen.info));
+  const model = $derived(known && parts?.issueModel(known));
+  const issue = $derived(chosen && known && parts?.issuesOf(chosen.info, known, 'input')[0]);
+
   /** The latest time the page was hidden, or out of focus, while the browser stopped reporting a
    * pad shown. */
   const hidden = $derived.by(() => {
@@ -168,6 +179,7 @@
       !screen.recognise(info).layoutFrom &&
       !screen.drawn(info).skin;
     if (guessed && !screen.dismissed.includes('layout')) shown.push('layout');
+    if (issue && !screen.dismissed.includes('issue')) shown.push('issue');
     return shown;
   });
 
@@ -209,7 +221,8 @@
     class:warn={first === 'capture' ||
       first === 'failed' ||
       first === 'recording' ||
-      first === 'hidden'}
+      first === 'hidden' ||
+      first === 'issue'}
     role="status"
     data-notice={first}
   >
@@ -307,6 +320,22 @@
         aria-label={m.notice_not_now()}
         title={m.notice_not_now()}
         onclick={() => screen.dismiss('layout')}
+      >
+        <Icon name="close" />
+      </button>
+    {:else if first === 'issue' && issue && model && parts}
+      <p class="message" data-issue={issue.id}>{issue.says()}</p>
+      <span class="actions">
+        <a href={parts.issuesHref(model)} target="_blank" rel="noopener" onclick={intoHelp}
+          >{m.issue_help()}</a
+        >
+      </span>
+      <button
+        type="button"
+        class="icon-button not-now"
+        aria-label={m.notice_not_now()}
+        title={m.notice_not_now()}
+        onclick={() => screen.dismiss('issue')}
       >
         <Icon name="close" />
       </button>

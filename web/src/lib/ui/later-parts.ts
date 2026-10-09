@@ -1,5 +1,6 @@
 // The tester's later parts (docs/plan.md, Performance): what only a pad shows, and every dialog but
-// About, Privacy and the games, each of which loads as its dialog first opens (Dialogs.svelte).
+// About, Privacy and the games, each of which loads as its dialog first opens (Dialogs.svelte),
+// and the known issues that hold for a pad here (known-issues.ts).
 // The build puts them in a chunk of their own, with their styles, so the first paint waits only on
 // what the landing shows. Nothing imports this file but later.svelte.ts, by import(), since a
 // static import of any part here would bring it back into the page's own files.
@@ -34,3 +35,5 @@ export { default as WebHidDialog } from './dialogs/WebHidDialog.svelte';
 
 export { default as PadName } from './screen/PadName.svelte';
 export { default as PadTools } from './screen/PadTools.svelte';
+
+export { hasMotionCard, issueModel, issuesOf, issuesHref } from './known-issues';

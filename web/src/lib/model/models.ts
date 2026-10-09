@@ -200,6 +200,9 @@ export interface Recognition {
   printed?: Family;
   /** The product a copied id belongs to, which the pad presents as, or the model in `presenting`. */
   presentsAs?: string;
+  /** The curated pad a copied id belongs to, where `presentsAs` names one: the pad whose record
+   * lists the ids as its own, as a DualShock 4's lists those every pad presenting as one copies. */
+  copiedFrom?: Model;
   /** For a pad with no ids that nothing settles, the model it presents as: the only one its name
    * could be, as for a DualShock 4 Apple's Game Controller framework names only "Wireless
    * Controller". It is drawn and read as that model, as a copy is as the pad whose ids it
@@ -440,9 +443,11 @@ export class ModelList {
 
     // What a copied id presents as: the pad whose record lists it as its own, or the lists' name.
     const owner = byIds.find((entry) => !entry.identity.copied)?.model;
+    const copiedFrom =
+      copied && (!identity || identity.copied) && owner !== model ? owner : undefined;
     const presentsAs =
       copied && (!identity || identity.copied)
-        ? ((owner && owner !== model ? modelName(owner) : undefined) ?? listed?.name)
+        ? ((copiedFrom && modelName(copiedFrom)) ?? listed?.name)
         : presenting && modelName(presenting);
 
     // Whose the ids are: one pad's, where only its record lists them as its own, since ids two
@@ -467,6 +472,7 @@ export class ModelList {
       family,
       printed: model?.family ?? family,
       presentsAs,
+      copiedFrom,
       presenting,
       layout,
       layoutFrom,

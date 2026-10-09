@@ -158,6 +158,7 @@ describe('ModelList.recognise, by ids and name', () => {
     expect(pad.model).toBeUndefined();
     expect(pad.candidates.map((m) => m.id).sort()).toEqual(['gp2040-ce', 'sony-dualshock-4']);
     expect(pad.presentsAs).toBe('Sony DualShock 4');
+    expect(pad.copiedFrom?.id).toBe('sony-dualshock-4');
     // Nor with the maker's name Chrome on Linux puts first.
     const linux = list.recognise(
       ids(0x054c, 0x09cc, 'Sony Interactive Entertainment Wireless Controller')

@@ -30,6 +30,7 @@
   <p>{m.help_not_detected_browser_1()}</p>
   <SeeAlso topic="safari" />
   <SeeAlso topic="firefox#stops" />
+  <SeeAlso topic="known-issues" />
 
   <h3 id="webhid">{anchors.webhid()}</h3>
   <p>{m.help_not_detected_webhid_1()}</p>

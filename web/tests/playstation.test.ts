@@ -336,6 +336,79 @@ test('a DualShock 4 Chrome on a Mac gives no ids presents as one, until answered
   await expect(tool(page, 'Layout')).toBeVisible();
 });
 
+test('in Firefox on a Mac, a DualSense says over the stage that it sends nothing by Bluetooth, until Not now', async ({
+  page
+}) => {
+  await page.addInitScript(() => {
+    const agent =
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:144.0) Gecko/20100101 Firefox/144.0';
+    Object.defineProperty(navigator, 'userAgent', { get: () => agent });
+  });
+  await fakeGamepads(page);
+  // Firefox's id, which says nothing of the connection, so the notice names it.
+  await connect(page, '54c-ce6-DualSense Wireless Controller');
+  const notice = page.locator('[data-notice="issue"]');
+  await expect(notice).toContainText(
+    'Firefox on a Mac shows a DualSense connected by Bluetooth, but reads nothing from it'
+  );
+  await expect(notice.getByRole('link', { name: 'Known issues, in Help' })).toHaveAttribute(
+    'href',
+    '/help/known-issues#sony-dualsense'
+  );
+  await notice.getByRole('button', { name: 'Not now' }).click();
+  await expect(notice).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator('.screen')).toHaveAttribute('data-models', 'read');
+  await page.evaluate(() =>
+    (window as unknown as Fakes).fakePads.connect(0, '54c-ce6-DualSense Wireless Controller', 17)
+  );
+  await expect(page.locator('#stage .pad-drawing')).toBeVisible();
+  await expect(notice).toHaveCount(0);
+});
+
+test('in Firefox, a DualShock 4 says over the stage what Firefox does with it, on Windows and on a Mac', async ({
+  page,
+  context
+}) => {
+  /** Opens the tester in Firefox on `system`, with a pad at a DualShock 4's ids, which every pad
+   * presenting as one copies, in Firefox's own words. */
+  async function inFirefox(on: Page, system: string): Promise<void> {
+    await on.addInitScript((system) => {
+      const agent = `Mozilla/5.0 (${system}; rv:144.0) Gecko/20100101 Firefox/144.0`;
+      Object.defineProperty(navigator, 'userAgent', { get: () => agent });
+    }, system);
+    await fakeGamepads(on);
+    await connect(on, '54c-9cc-Wireless Controller');
+  }
+
+  // On Windows, over Bluetooth, which the Gamepad API cannot tell, it sends nothing.
+  await inFirefox(page, 'Windows NT 10.0; Win64; x64');
+  const notice = page.locator('[data-notice="issue"]');
+  await expect(notice).toContainText(
+    'Firefox on Windows shows a DualShock 4 connected by Bluetooth, but reads nothing from it'
+  );
+  await expect(notice.getByRole('link', { name: 'Known issues, in Help' })).toHaveAttribute(
+    'href',
+    '/help/known-issues#sony-dualshock-4'
+  );
+
+  // On a Mac, by USB, it is slow.
+  const mac = await context.newPage();
+  await inFirefox(mac, 'Macintosh; Intel Mac OS X 10.15');
+  await expect(mac.locator('[data-notice="issue"]')).toContainText(
+    'In Firefox on a Mac, a DualShock 4 connected by USB responds slowly'
+  );
+});
+
+test('in Chrome, a DualSense gets no notice of the issue Firefox on a Mac has', async ({
+  page
+}) => {
+  await fakeGamepads(page);
+  await connect(page, DUALSENSE);
+  await expect(drawing(page)).toBeVisible();
+  await expect(page.locator('[data-notice]')).toHaveCount(0);
+});
+
 test('every other pad keeps the shared stage, with Layout and no Light', async ({ page }) => {
   await fakeGamepads(page);
   await connect(page, XBOX);
@@ -390,4 +463,15 @@ test('on a phone or tablet, the pad tools offer no source to choose, and keep th
   await fakeGamepads(page);
   await connect(page, DUALSENSE);
   await expect(tools(page).getByRole('group', { name: 'Read through' })).toBeVisible();
+});
+
+test("on Android, a DualSense's Buttons card says the browser numbers its buttons, and what names them", async ({
+  page
+}) => {
+  await onDevice(page, ANDROID, 5);
+  await fakeGamepads(page);
+  await connect(page, DUALSENSE);
+  const issue = page.locator('[data-tile="buttons"] [data-issue="dualsense-android-usb-buttons"]');
+  await expect(issue).toContainText("doesn't say which of a DualSense's buttons is which");
+  await expect(issue).toContainText('Check every control');
 });

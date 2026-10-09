@@ -1462,31 +1462,51 @@ test("the motor test plays a DualSense's frequencies through the engine over USB
   expect(Math.max(...swept)).toBe(987);
 });
 
-test('a DualSense the engine plays no frequencies on says why: Quadraphonic over USB, the cable over Bluetooth', async ({
+test('a DualSense the engine plays no frequencies on says why: the known issue, Quadraphonic over USB, the cable over Bluetooth', async ({
   page,
   context
 }) => {
   const vibrate = (on: Page) =>
     on.locator('#stage .pad-tools').getByRole('button', { name: 'Vibrate', exact: true });
   // The sample's DualSense, over USB, which the engine found mixed in two channels: the card plays
-  // strengths, and says how to set the pad's speakers.
+  // strengths, and in the app on Windows, as the test's browser says it is, the known issue says
+  // its frequencies don't play there, in the hint's place, with the way to it in Help.
   await fakeEngine(page, hidDevice());
   await page.goto('/');
   await expect(status(page)).toHaveAttribute('data-engine', 'live');
   await vibrate(page).click();
   await expect(page.locator('[data-motor-test] [data-strength]')).toBeVisible();
   await expect(page.locator('[data-motor-test] [data-frequency]')).toHaveCount(0);
-  const hint = page.locator('#stage [data-motor-hint]');
-  await expect(hint).toHaveCount(1);
-  await expect(hint).toHaveAttribute('data-motor-hint', 'quadraphonic');
-  await expect(hint).toHaveText(/set the pad's speakers to Quadraphonic/);
+  const issue = page.locator('#stage [data-issue="dualsense-app-frequencies"]');
+  await expect(issue).toContainText('In the Windows app, a DualSense plays no frequencies.');
+  await expect(issue.getByRole('link', { name: 'Known issues, in Help' })).toHaveAttribute(
+    'href',
+    '/help/known-issues#sony-dualsense'
+  );
+  await expect(page.locator('#stage [data-motor-hint]')).toHaveCount(0);
 
   // On a phone, the card says the same.
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.locator('[data-motor-test] [data-motor-hint]')).toHaveAttribute(
-    'data-motor-hint',
-    'quadraphonic'
-  );
+  await expect(
+    page.locator('[data-motor-test] [data-issue="dualsense-app-frequencies"]')
+  ).toBeVisible();
+
+  // Where no known issue holds, as for an app on another system, the card says how to set the
+  // pad's speakers.
+  const elsewhere = await context.newPage();
+  await elsewhere.addInitScript(() => {
+    const agent =
+      'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36';
+    Object.defineProperty(navigator, 'userAgent', { get: () => agent });
+  });
+  await fakeEngine(elsewhere, hidDevice());
+  await elsewhere.goto('/');
+  await expect(status(elsewhere)).toHaveAttribute('data-engine', 'live');
+  await vibrate(elsewhere).click();
+  const hint = elsewhere.locator('#stage [data-motor-hint]');
+  await expect(hint).toHaveCount(1);
+  await expect(hint).toHaveAttribute('data-motor-hint', 'quadraphonic');
+  await expect(hint).toHaveText(/set the pad's speakers to Quadraphonic/);
 
   // Over Bluetooth there is no audio, so its frequencies need its cable.
   const bluetooth = await context.newPage();

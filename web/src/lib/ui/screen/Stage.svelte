@@ -93,6 +93,18 @@
   /** What only a pad shows, which loads once the page has painted (see later.svelte.ts). Until it
    * is in, the stage says it is getting ready over the empty pad. */
   const parts = $derived(laterParts());
+  /** Whether the chosen pad gets the Motion card: where its source reads the motion sensors, or
+   * would once padbench switches the pad to its full report, or a known issue says motion can't
+   * be tested here (known-issues.ts), which comes with the later parts, as the card does. */
+  const motion = $derived(
+    chosen !== undefined &&
+      (parts?.hasMotionCard(
+        chosen.info,
+        screen.recognise(chosen.info),
+        writes.support(chosen.info, 'full') === 'after_switch'
+      ) ??
+        chosen.info.motion !== undefined)
+  );
   // Should that load have failed, a pad shown tries it again.
   $effect(() => {
     if (padShown) void loadLater();
@@ -146,8 +158,7 @@
   /** Whether the chosen pad has cards past Sticks and Buttons, Polling rate or Motion, which the
    * source shows where it measures them (Cards.svelte). */
   const more = $derived(
-    chosen !== undefined &&
-      (chosen.info.capabilities.reportRate !== 'none' || chosen.info.motion !== undefined)
+    chosen !== undefined && (chosen.info.capabilities.reportRate !== 'none' || motion)
   );
   /** The root's font size, which the rem constants are in. */
   const remPx = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
@@ -159,10 +170,7 @@
    * laid out, or about 24rem before; for any other, about 55% of the stage's, as large as the stage
    * keeps it there; never under its least. */
   const besideTall = (height: number, rem: number, top = 0) =>
-    Math.max(
-      leastTall() * rem,
-      chosen?.info.motion !== undefined ? top || TOP_REM * rem : Math.min(0.55 * height, 30 * rem)
-    );
+    Math.max(leastTall() * rem, motion ? top || TOP_REM * rem : Math.min(0.55 * height, 30 * rem));
   /**
    * How the cards stand. For a pad with Polling rate or Motion too: at the stage's foot, under the
    * drawing in its middle, all in one row where they fit side by side, or else two to a row,
@@ -183,14 +191,13 @@
     // least, and Motion.
     const { info } = chosen;
     const narrow = 2 + (info.capabilities.reportRate !== 'none' ? 1 : 0);
-    const moved = info.motion !== undefined;
-    const cards = narrow + (moved ? 1 : 0);
-    const row = (narrow * LINED_REM + (moved ? MOTION_REM : 0)) * rem + (cards - 1) * GAP_PX;
+    const cards = narrow + (motion ? 1 : 0);
+    const row = (narrow * LINED_REM + (motion ? MOTION_REM : 0)) * rem + (cards - 1) * GAP_PX;
     const foot = width >= row ? 'lined' : pairs ? 'paired' : 'column';
     const left = width - GAP_PX - BESIDE_REM * rem;
     if (!roomy.current || left < LEFT_REM * rem) return foot;
     const height = stageHeight - PADDING_BLOCK_PX;
-    const tall = foot === 'lined' ? LINED_TALL_REM : moved ? PAIRED_TALL_REM : PAIRED_SHORT_REM;
+    const tall = foot === 'lined' ? LINED_TALL_REM : motion ? PAIRED_TALL_REM : PAIRED_SHORT_REM;
     const under = height - (HEAD_REM + tall) * rem - 2 * ROW_GAP_PX;
     const atFoot = drawingWidth(chosen, width, under, rem);
     return atFoot >= drawingWidth(chosen, left, besideTall(height, rem), rem) ? foot : 'beside';
@@ -461,7 +468,7 @@
   class:ns={nintendo !== undefined}
   class:xs={xbox}
   class:panelled
-  class:motion-place={chosen?.info.motion !== undefined}
+  class:motion-place={motion}
   id="stage"
   style:--side="{SIDE_REM}rem"
   style:--column={column > 0 && !squeezed ? `${column}px` : undefined}
