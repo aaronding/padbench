@@ -17,7 +17,8 @@
   Sticks, its circles over its figures, beside Buttons, and Polling rate beside Motion, each row's
   two one height, with the drawing as large as the height they leave, never less than about 45% of
   the stage's; or one under another, each as wide as the Sticks card, in the stage's middle, with
-  the drawing about a third of its height. A pad that presents as a DualSense or a DualShock 4 gets
+  the drawing about a third of its height, and where the stage is narrower than that card, Sticks
+  with its circles over its figures, across the stage. A pad that presents as a DualSense or a DualShock 4 gets
   the PlayStation stage, whose panels' cards stand among the cards, in Motion's place and Polling
   rate's, the two stepping aside (Cards.svelte): the light card, which Light in the pad tools
   opens, and on a DualSense the trigger test's, which Triggers opens, its effects drawn on the
@@ -190,6 +191,17 @@
     const under = height - (HEAD_REM + tall) * rem - 2 * ROW_GAP_PX;
     const atFoot = drawingWidth(chosen, width, under, rem);
     return atFoot >= drawingWidth(chosen, left, besideTall(height, rem), rem) ? foot : 'beside';
+  });
+  /** The Sticks card's width with its circles beside its figures, as last laid out so one under
+   * another; and whether the stage is narrower than that, where the card stands its circles over
+   * its figures, as two to a row, across the stage, so it never runs past the stage's edge. Only
+   * the width laid out that way counts, so the card standing the other way never changes it. */
+  let wideColumn = $state(0);
+  const squeezed = $derived(
+    arrangement === 'column' && !phone && wideColumn > 0 && stageWidth - PADDING_PX < wideColumn
+  );
+  $effect(() => {
+    if (arrangement === 'column' && !phone && !squeezed && column > 0) wideColumn = column;
   });
   const lined = $derived(arrangement === 'lined');
   const beside = $derived(arrangement === 'beside');
@@ -424,7 +436,7 @@
   class:motion-place={chosen?.info.motion !== undefined}
   id="stage"
   style:--side="{SIDE_REM}rem"
-  style:--column={column > 0 ? `${column}px` : undefined}
+  style:--column={column > 0 && !squeezed ? `${column}px` : undefined}
   style:--left={besideBox && `${besideBox.left}px`}
   style:--tall={besideBox && `${besideBox.tall}px`}
   style:--around={around > 0 ? `${around}px` : undefined}
@@ -508,6 +520,7 @@
         {lined}
         {beside}
         {paired}
+        {squeezed}
         panels={panelCards}
         bind:column
         bind:top
@@ -979,7 +992,9 @@
 
     /* From a tablet's width up, a pad's cards are the stage's own grid items (Cards.svelte): one
        under another under the drawing, any panel's cards first, each as wide as the cards' column,
-       the Sticks card's width, in the stage's middle. */
+       the Sticks card's width, in the stage's middle, or the stage's whole width where it has
+       less: the column grows to its width before the sides take what is left, so with the gaps
+       beside it, it never runs past the stage's edge. */
     @media (min-width: 45em) {
       .cards.placed {
         display: contents;
@@ -987,7 +1002,7 @@
 
       .stage.placed:not(.all) {
         --column: 36rem;
-        grid-template-columns: minmax(0, 1fr) min(100%, var(--column)) minmax(0, 1fr);
+        grid-template-columns: minmax(0, 1fr) minmax(0, var(--column)) minmax(0, 1fr);
         grid-template-areas:
           'head head head'
           'draw draw draw'
