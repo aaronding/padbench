@@ -1,9 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="3.5 3.5 60 60" width="240" height="240" role="img">
   <title>PadBench</title>
-  <style>
-    svg { color: #0e9788; }
-    @media (prefers-color-scheme: dark) { svg { color: #baa4ff; } }
-  </style>
+  <!-- One gradient from the accent to the violet, as the top bar's logo has, in colours halfway
+       between light mode's and dark mode's, so one image reads on a light tab or taskbar and on a
+       dark one. -->
+  <linearGradient id="paint" gradientUnits="userSpaceOnUse" x1="4" y1="17" x2="60" y2="47">
+    <stop offset="0" stop-color="#1fbcbc"/>
+    <stop offset="1" stop-color="#8366f2"/>
+  </linearGradient>
   <mask id="cut" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">
     <rect width="64" height="64" fill="white"/>
     <path d="M16.3 24H21.7V29.3H27V34.7H21.7V40H16.3V34.7H11V29.3H16.3Z" fill="black"/>
@@ -14,7 +17,7 @@
     <circle cx="45" cy="32" r="12" fill="none" stroke="black" stroke-width="7"/>
     <path d="M53.49 40.49L62 49" stroke="black" stroke-width="7.8"/>
   </mask>
-  <path d="M15 17H49L60 28V37L50 47H14L4 37V28Z" fill="currentColor" mask="url(#cut)"/>
-  <circle cx="45" cy="32" r="12" fill="none" stroke="currentColor" stroke-width="3.4"/>
-  <path d="M53.49 40.49L60 47" stroke="currentColor" stroke-width="4.2" stroke-linecap="square"/>
+  <path d="M15 17H49L60 28V37L50 47H14L4 37V28Z" fill="url(#paint)" mask="url(#cut)"/>
+  <circle cx="45" cy="32" r="12" fill="none" stroke="url(#paint)" stroke-width="3.4"/>
+  <path d="M53.49 40.49L60 47" stroke="url(#paint)" stroke-width="4.2" stroke-linecap="square"/>
 </svg>

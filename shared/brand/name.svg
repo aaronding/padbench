@@ -1,20 +1,32 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 148 26" width="148" height="26" role="img">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -43.5 204.2 60" width="204.2" height="60" role="img">
   <title>PadBench</title>
+  <!-- "padbench" in one stroke, cut at 45 degrees as padbench's corners are: "pad" in the text
+       colour, "bench" a colour per letter from the accent to the violet. The box is as tall as
+       the logo's, and stands on the same line, so the two set side by side at one scale make the
+       lockup: the letters' tops level with the top of the pad and their foot with its foot. -->
   <style>
-    path { fill: none; stroke-width: 2.0; stroke-linejoin: miter; stroke-linecap: square; }
-    .ink { stroke: #161a19; }
-    .accent { stroke: #0e9788; }
+    path { fill: none; stroke-width: 5; stroke-linejoin: miter; stroke-linecap: square; }
+    .ink { stroke: #0b1020; }
+    .b1 { stroke: #0a9a95; }
+    .b2 { stroke: #398baa; }
+    .b3 { stroke: #4e7bbd; }
+    .b4 { stroke: #5e68cf; }
+    .b5 { stroke: #6a4fe0; }
     @media (prefers-color-scheme: dark) {
-      .ink { stroke: #f0eff3; }
-      .accent { stroke: #baa4ff; }
+      .ink { stroke: #e8edff; }
+      .b1 { stroke: #4df3ff; }
+      .b2 { stroke: #73d7ff; }
+      .b3 { stroke: #88baff; }
+      .b4 { stroke: #959cff; }
+      .b5 { stroke: #9d7bff; }
     }
   </style>
-  <path class="ink" transform="translate(3 3) scale(2)" d="M0 10V0H5L7 2V4L5 6H0"/>
-  <path class="ink" transform="translate(23 3) scale(2)" d="M6 3V10M6 6V5L4 3H2L0 5V8L2 10H4L6 8V7"/>
-  <path class="ink" transform="translate(41 3) scale(2)" d="M6 0V10M6 6V5L4 3H2L0 5V8L2 10H4L6 8V7"/>
-  <path class="accent" transform="translate(59 3) scale(2)" d="M0 10V0H4L6 2V3L4 5H0M4 5H5L7 7V8L5 10H0"/>
-  <path class="accent" transform="translate(79 3) scale(2)" d="M0 6.5H6V5L4 3H2L0 5V8L2 10H6"/>
-  <path class="accent" transform="translate(97 3) scale(2)" d="M0 10V3M0 6V5L2 3H4L6 5V10"/>
-  <path class="accent" transform="translate(115 3) scale(2)" d="M6 3H2L0 5V8L2 10H6"/>
-  <path class="accent" transform="translate(133 3) scale(2)" d="M0 0V10M0 6V5L2 3H4L6 5V10"/>
+  <path class="ink" d="M2.5 -19.5V5.5M2.5 -19.5H15.5L19.5 -15.5V-6.5L15.5 -2.5H2.5"/>
+  <path class="ink" d="M29.7 -19.5H41.7L45.7 -15.5V-2.5M45.7 -12H31.7L28.7 -9V-5.5L31.7 -2.5H45.7"/>
+  <path class="ink" d="M71.9 -19.5H58.9L54.9 -15.5V-6.5L58.9 -2.5H71.9M71.9 -27.5V-2.5"/>
+  <path class="b1" d="M81.1 -27.5V-2.5M81.1 -19.5H94.1L98.1 -15.5V-6.5L94.1 -2.5H81.1"/>
+  <path class="b2" d="M107.3 -10.6H124.3V-16.5L121.3 -19.5H110.3L107.3 -16.5V-5.5L110.3 -2.5H123.3"/>
+  <path class="b3" d="M133.5 -19.5V-2.5M133.5 -19.5H146.5L150.5 -15.5V-2.5"/>
+  <path class="b4" d="M175.7 -19.5H162.7L159.7 -16.5V-5.5L162.7 -2.5H175.7"/>
+  <path class="b5" d="M184.7 -27.5V-2.5M184.7 -19.5H197.7L201.7 -15.5V-2.5"/>
 </svg>

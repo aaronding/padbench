@@ -3865,16 +3865,29 @@ and no position, so nothing to score. It is opt-in, and watches only the pad it 
 
 ### Logo and name
 
-- **The logo:** a classic pad, one solid shape in the accent colour, with the d-pad cut out and a
-  lens over its four round buttons, which show larger through it; the lens's handle runs out past
-  the grip. At 16 pixels the lens cannot be read, so there the favicon is the plain pad with its
-  four round buttons. `shared/brand/logo.svg` and `logo-16.svg` are the sources, teal in light
-  mode and purple in dark. The app's icons and the website's PNG favicons are teal, which reads
-  on light and dark backgrounds alike.
-- **The name:** "PadBench" in padbench's own angular letters, drawn on a pixel grid (a unit of 2
-  pixels and a stroke of 4) so it stays sharp, with "Pad" in the text colour, never the accent, and
-  "Bench" in the accent. `shared/brand/name.svg` is the source. The top bar shows the logo, then the
-  name, or on a phone beside the controllers' tabs the logo alone (see Top bar).
+- **The logo:** a classic pad, one solid shape, with the d-pad cut out and a lens over its four
+  round buttons, which show larger through it; the lens's handle runs out past the grip. In the top
+  bar it is filled from the accent to the violet, top left to bottom right. At 16 pixels the lens
+  cannot be read, so there the favicon is the plain pad with its four round buttons.
+  `shared/brand/logo.svg` and `logo-16.svg` are the sources, filled with the same gradient in a
+  pair of colours halfway between light mode's and dark mode's, `#1fbcbc` to `#8366f2`. The app's
+  icons and the website's PNG favicons are drawn from them, so they carry the gradient too, in
+  colours that read on a light tab or taskbar and on a dark one alike.
+- **The name:** "padbench" in lower case, in padbench's own letters: one stroke, 5 units wide,
+  ending square, every corner cut at 45 degrees as the screen's are, the a with two storeys so it
+  never reads as an o, and the a and the e mirroring each other as the d and the b do where the
+  two words meet. Lower case keeps the name no taller than the logo, and colour tells the words
+  apart: "pad" in the text colour, and "bench" a colour per letter, in five steps from the accent
+  to the violet, which leaves room to light them one by one. `shared/brand/name.svg` is the source.
+- **The lockup:** the logo, then the name, at one scale, the name's tall letters level with the
+  top of the pad and its foot with the pad's foot, 8.5 units apart. The two sources have boxes of
+  the same height on the same line, so set side by side they stand so. The top bar shows the
+  lockup, smaller on a phone and in the app's title bar, or on a phone beside the controllers'
+  tabs the logo alone (see Top bar).
+- **It powers on** as a pad's player lights do: the logo fills in under half a second, then each
+  letter of "bench" flares and settles a tenth of a second after the one before. It plays as the
+  page loads and again as the first pad comes to a screen that had none, never on a loop, which
+  would hold the eye from the pad, and with reduced motion it stays still and lit.
 
 ## Styling
 
@@ -4352,8 +4365,11 @@ runs next to games.
   Recordings). The memory targets under Desktop are process numbers, measured in the go/no-go checks
   and again before each release.
 - **Load budget:** what the home page's first paint can wait on, its HTML and the styles and
-  scripts it names, comes to at most 160 KB gzipped, none of it the later parts', and the one font
-  it preloads, Space Grotesk's Latin letters, to at most 24 KB more (see Styling). It takes in
+  scripts it names, comes to at most 168 KB gzipped, none of it the later parts', and the one font
+  it preloads, Space Grotesk's Latin letters, to at most 24 KB more (see Styling). The lockup, its
+  power-on and the landing's demo, all drawn in CSS and the page's own drawing, take it past the
+  160 KB it held before; Lighthouse's scores, measured on the built site, are the check that the
+  page still paints as fast. It takes in
   what Help costs every page, about 2.3 KB: SvelteKit's code for running a page's `load`, which
   every page carries once one route has one, as Help's articles do, and the chunks the bundler
   splits off from the tester's own for the logo and the pickers Help's pages share with it (see

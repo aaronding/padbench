@@ -71,7 +71,7 @@
      buttons are reached by Tab. -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <header class="top" onmousedown={press} oncontextmenu={menuOnTitleBar}>
-  <Brand short={tabbed} />
+  <Brand short={tabbed} on={screen.shownOf(controllers).length > 0} />
   {#if divided}
     <span class="divider" aria-hidden="true"></span>
   {/if}
