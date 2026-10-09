@@ -4438,16 +4438,17 @@ runs next to games.
   repaint it each frame, since only transforms and opacity run on the compositor alone, and anything
   that asks for the page's frames, as the Gamepad API's poll does while it reads a pad, has the main
   thread restyle even those. So nothing waiting for a pad moves every frame for long: the landing's
-  demo plays three rounds and rests, and its lamp blinks in steps, on and dim, a frame drawn at
-  each, rather than pulsing a ring of shadow, and only while the demo plays; and the poll, with no
-  pad to read, looks for one ten times a second by a timer, rather than every frame (see Reading the
-  Gamepad API). In headless Chromium on a machine without a GPU, the landing takes about 56% of a
-  core while its demo plays, and 3% once it rests, where the poll reading every frame would take 9%;
-  the lamp blinking adds about 1%, where a ring of shadow pulsing every frame adds 13%. A pad lying
-  still draws nothing either, since its stick circles draw only a frame in which what they show has
-  moved (see Canvases draw only what changed, above), and the Sticks card writes only what changed:
-  in the same measurement, a DualSense's screen with its sticks still takes 9% of a core, the poll's
-  frames, where drawing its circles every frame would take 19%.
+  demo plays three rounds and rests, and its lamp blinks in steps, on and dim, in opacity, rather
+  than pulsing a ring of shadow, which the main thread repaints every frame, and only while the demo
+  plays, whose frames are drawn anyway; and the poll, with no pad to read, looks for one ten times a
+  second by a timer, rather than every frame (see Reading the Gamepad API). In headless Chromium on
+  a machine without a GPU, the landing takes about 56% of a core while its demo plays, and 3% once
+  it rests, where the poll reading every frame would take 9%; made to blink once the demo rests, the
+  lamp would add about 4%, and a ring of shadow pulsing every frame 15%. A pad lying still draws
+  nothing either, since its stick circles draw only a frame in which what they show has moved (see
+  Canvases draw only what changed, above), and the Sticks card writes only what changed: in the same
+  measurement, a DualSense's screen with its sticks still takes 9% of a core, the poll's frames,
+  where drawing its circles every frame would take 19%.
 - **Nothing over the stage casts a filter's shadow.** The browser may draw a filter again whenever
   anything near it is drawn: in headless Chromium, which composites without a GPU, a notice's
   `drop-shadow` took an Xbox pad's screen, a stick going round under it, from 52% of a core to 86%.
