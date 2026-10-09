@@ -164,7 +164,7 @@ cd padbench
 just install
 ```
 
-That installs the website's dependencies with pnpm. Then:
+That installs the website's and the Worker's dependencies with pnpm. Then:
 
 ```bash
 just browsers
@@ -212,3 +212,30 @@ just verify-web
 ```
 
 `just` on its own lists every command, and [plan.md](plan.md) describes them under Tooling.
+
+## Reading feedback
+
+What people send from the Feedback dialog is kept in padbench.com's database at Cloudflare, and
+`just feedback` prints it. It reads the database through wrangler, so sign wrangler in to the
+Cloudflare account, once on each machine:
+
+```bash
+pnpm --dir worker exec wrangler login
+```
+
+It opens the browser to let wrangler into the account, and stays signed in from then on. wrangler
+is the Worker's own dependency, so run the command as written, from the repository's root, or as
+`pnpm exec wrangler login` inside `worker/`; a plain `pnpm exec wrangler login` at the root finds
+no wrangler. Then:
+
+```bash
+just feedback
+```
+
+It prints the latest 10 messages, newest first, each with the test details when they were
+included; `just feedback 50` prints 50.
+
+To try the dialog and the Worker together without touching padbench.com, `just worker-dev` serves
+the built site at <http://localhost:8787/> with a database of its own on the machine, which needs
+no sign-in, and `just feedback --local` reads it. The first `just worker-dev` asks before it creates
+that database's table: answer yes.
