@@ -3170,7 +3170,10 @@ beside Buttons, five tiles to a row, and Polling rate beside Motion, a card alon
 Buttons with nothing in the Sticks card's place or Polling rate without Motion, across both; the
 drawing takes the height they leave. Narrower still, they stand one under another, Buttons first,
 each as wide as the Sticks card, in the stage's middle rather than stretched across it, the Polling
-rate's histogram beside its figures and the Motion card's traces beside its pad, where they fit.
+rate's histogram beside its figures and the Motion card's traces beside its pad, where they fit;
+where the stage is narrower than the Sticks card, as beside the docked details panel in a small
+window, that card stands its circles over its figures across the stage, as on a phone, rather than
+run past the stage's edge.
 Cards that share a row are one height. On a phone, where only the Gamepad API reads pads, Buttons
 and Sticks stand one under another in the Overview, which scrolls, each across it. Each card is as
 tall as what it shows, with no room kept for a card or a figure that might come, and the stage

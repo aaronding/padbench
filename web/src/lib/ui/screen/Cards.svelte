@@ -25,7 +25,8 @@
   tall; elsewhere under it, two to a row where two fit side by side, in a block of their own at the
   stage's foot, in its middle, each 19rem wide, Sticks, its circles over its figures, beside
   Buttons, and Polling rate beside Motion, each row's two one height, a card alone in its row across
-  both, or one under another, Buttons first, each as wide as the Sticks card. That width, which its
+  both, or one under another, Buttons first, each as wide as the Sticks card, or where the stage is
+  narrower than that card, across it, Sticks with its circles over its figures. That width, which its
   circles and figures set, is what the stage is told, and beside the drawing, how tall Sticks over
   Buttons stand. Each card is as tall as what it shows, and the stage scrolls when they need more
   room than the window leaves; the drawing's size follows them only two to a row or in one, where it
@@ -122,6 +123,7 @@
     lined = false,
     beside = false,
     paired = false,
+    squeezed = false,
     panels = [],
     column = $bindable(0),
     top = $bindable(0)
@@ -138,6 +140,9 @@
     /** Whether it stands them under the drawing two to a row, Sticks beside Buttons, its circles
      * over its figures. */
     paired?: boolean;
+    /** Whether they stand one under another on a stage narrower than the Sticks card with its
+     * circles beside its figures, which then stands them over its figures, across the stage. */
+    squeezed?: boolean;
     /** The cards of the stage's panels that show, the light test's, the trigger test's or the
      * motor test's, the first and any second, which stand in Motion's place and Polling rate's,
      * those two stepping aside. */
@@ -280,6 +285,7 @@
     class:lined
     class:beside
     class:paired
+    class:squeezed
     class:rated
     class:moved
     class:panelled
@@ -324,7 +330,7 @@
             <!-- As wide as its circles and figures, never squeezed, so its width is what they
                  need. -->
             <div class="sticks" bind:offsetWidth={sticksWidth}>
-              <parts.SticksCard {controller} stacked={paired || beside || lined} />
+              <parts.SticksCard {controller} stacked={paired || beside || lined || squeezed} />
             </div>
           {/if}
         {/each}
@@ -944,10 +950,11 @@
         align-self: stretch;
       }
 
-      /* Beside the drawing and two to a row, the Sticks card is as wide as its column, its circles
-         over its figures; two to a row, a card alone in its row, Buttons with nothing in the Sticks
+      /* Beside the drawing and two to a row, and one under another on a stage narrower than its
+         circles beside its figures, the Sticks card is as wide as its column, its circles over its
+         figures; two to a row, a card alone in its row, Buttons with nothing in the Sticks
          card's place or Polling rate without Motion, is across both columns. */
-      .placed:is(.paired, .beside) .sticks {
+      .placed:is(.paired, .beside, .squeezed) .sticks {
         justify-self: stretch;
         inline-size: auto;
       }
