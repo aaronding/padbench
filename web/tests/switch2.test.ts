@@ -24,6 +24,8 @@ interface FakeSwitch2 {
   refuseClaim: boolean;
   /** The button bytes its reports carry, 4 to 7 of report 0x05. */
   buttons: number[];
+  /** The output reports written to it through WebHID, each its id and bytes in hexadecimal. */
+  sent: [number, string][];
 }
 
 type Fakes = { fakeSwitch2: FakeSwitch2; approvedBefore?: boolean };
@@ -42,7 +44,8 @@ async function fakeSwitch2(page: Page): Promise<void> {
       written: [],
       cancel: false,
       refuseClaim: false,
-      buttons: [0, 0, 0, 0]
+      buttons: [0, 0, 0, 0],
+      sent: []
     };
     fakes.fakeSwitch2 = state;
 
@@ -71,7 +74,15 @@ async function fakeSwitch2(page: Page): Promise<void> {
       async receiveFeatureReport() {
         return new DataView(new ArrayBuffer(0));
       }
-      async sendReport() {}
+      async sendReport(reportId: number, data: BufferSource) {
+        const bytes = ArrayBuffer.isView(data)
+          ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
+          : new Uint8Array(data);
+        state.sent.push([
+          reportId,
+          Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
+        ]);
+      }
       /** Reports from now on, as a pad set up does: report 0x05, its counter first, then its
        * buttons, and from byte 10 each stick at 2048 either way, two 12-bit values in three
        * bytes. */
@@ -205,6 +216,7 @@ async function fakeSwitch2(page: Page): Promise<void> {
 const fake = (page: Page) => ({
   usbFilters: () => page.evaluate(() => (window as unknown as Fakes).fakeSwitch2.usbFilters),
   written: () => page.evaluate(() => (window as unknown as Fakes).fakeSwitch2.written),
+  sent: () => page.evaluate(() => (window as unknown as Fakes).fakeSwitch2.sent),
   set: (change: Partial<Pick<FakeSwitch2, 'cancel' | 'refuseClaim' | 'buttons'>>) =>
     page.evaluate(
       (change) => Object.assign((window as unknown as Fakes).fakeSwitch2, change),
@@ -334,4 +346,37 @@ test('a Switch 2 Pro Controller approved on an earlier visit is set up by itself
   await expect(drawn(page, '[data-control="south"]')).toBeVisible();
   expect(await pad.usbFilters()).toEqual([]);
   expect(await pad.written()).toEqual(requests);
+});
+
+test('Vibrate plays the vibration test on its actuators through report 0x02, as SDL rumbles it', async ({
+  page
+}) => {
+  await page.addInitScript(() => ((window as unknown as Fakes).approvedBefore = true));
+  await fakeSwitch2(page);
+  const pad = fake(page);
+  await open(page);
+  await expect(drawn(page, '[data-control="south"]')).toBeVisible();
+  await page
+    .locator('#stage .pad-tools')
+    .getByRole('button', { name: 'Vibrate', exact: true })
+    .click();
+  // Each actuator's five bytes, the left's after the report's first byte and the right's after its
+  // seventeenth: the left alone at 0.8, then the right alone, then both, at rest between and after.
+  const steps = async () => {
+    const actuators = (await pad.sent())
+      .filter(([id]) => id === 0x02)
+      .map(([, hex]) => `${hex.slice(2, 12)} ${hex.slice(34, 44)}`);
+    return actuators.filter((step, i) => step !== actuators[i - 1]);
+  };
+  const [moving, resting] = ['87a925915a', '8701201100'];
+  await expect
+    .poll(steps)
+    .toEqual([
+      `${moving} ${resting}`,
+      `${resting} ${resting}`,
+      `${resting} ${moving}`,
+      `${resting} ${resting}`,
+      `${moving} ${moving}`,
+      `${resting} ${resting}`
+    ]);
 });

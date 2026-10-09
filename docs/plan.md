@@ -2100,12 +2100,12 @@ nobody asked it to write to, sends this. From Linux's hid-nintendo, SDL's Switch
 
 ### The Switch 2 Pro Controller
 
-WebHID and the app's engine each set it up and decode its reports, its battery and motion among
-them (below); its lights and its stage come in milestone 9. On a PC it works over USB only: over
-Bluetooth it uses Bluetooth LE, which Windows does not read as a pad, and SDL leaves Bluetooth
+WebHID and the app's engine each set it up, decode its reports, its battery and motion among them,
+and rumble it (below); its lights and its stage come in milestone 9. On a PC it works over USB only:
+over Bluetooth it uses Bluetooth LE, which Windows does not read as a pad, and SDL leaves Bluetooth
 out. From SDL's `SDL_hidapi_switch2.c` (added in SDL's pull request 13327), ndeadly's
-switch2_controller_research, Chromium's WebHID and WebUSB code, and projects that drive the pad
-from Windows and from Chrome:
+switch2_controller_research, Chromium's WebHID and WebUSB code, and projects that drive the pad from
+Windows and from Chrome:
 
 - **What it is over USB,** at `057e:2069`: USB 2.0 with no BOS descriptor, and so no Microsoft OS
   2.0 descriptors; interface 0, HID, with interrupt endpoints 0x81 and 0x01; interface 1, a vendor
@@ -2152,27 +2152,39 @@ from Windows and from Chrome:
   on most pads but not on all; the gyroscope's biases, which the setup reads at 0x13040 and SDL
   takes off, wait for milestone 9. 0x09's motion stays undecoded, so a pad sending 0x09 shows its
   battery and no motion, and one sending 0x05 its motion and no battery.
-- **Rumble** goes in HID output report 0x02 on interface 0, an HD rumble frame for each actuator,
-  which SDL writes again every 12 ms while it plays and holds under 29000 of 65535, since full
-  strength can harm the actuators.
-- **What the browser can reach.** WebHID alone opens interface 0, but the pad sends nothing until
-  it is set up, and the setup is no HID report. Chrome's Gamepad API has no code for the pad, and
-  lists it only once something has set it up, as a pad with no standard mapping in report 0x09,
-  its 21 buttons and four axes numbered as the descriptor gives them, which its record's `hid` map
-  names on Windows and macOS (see Model matching). WebUSB can claim interface
-  1: Chrome protects HID, audio and a few other classes from it,
-  not a vendor class, and neither Chrome's WebUSB nor its WebHID blocklist names the pad. On
-  Windows, Chrome claims an interface of a composite device only through WinUSB, and Windows most
-  likely binds WinUSB to interface 1 by itself, by the pad's Microsoft OS 1.0 descriptors: three
-  unrelated projects find it under one interface GUID, which a driver installed by hand would make
-  different on each machine, and one shows WinUSB on interface 1 beside Windows' HID driver on
-  interface 0; one project still has users install WinUSB with Zadig. On the Mac, others have
-  claimed it from Chrome and set the pad up; on Linux, WebUSB needs a udev rule, and a kernel
-  driver claiming interface 1 would stop it. With both, WebUSB sets the pad up and WebHID reads
-  interface 0 and writes its rumble: on Windows they open separate devices, which should let both
-  hold the pad at once, though nobody has shown it. So in Chrome the pad needs two approvals, each
-  from a click of its own: WebHID's, through "+", since the Gamepad API does not list the pad
-  before it is set up, then WebUSB's, through Set it up on its stage.
+- **Rumble** goes in HID output report 0x02 on interface 0, which the features the setup turns on
+  include: each actuator's 16 bytes, the left's at 0 and the right's at 0x10 after the id (ndeadly's
+  notes), each a header, 0x50 and a count of the reports from 0 to 15, then its two bands' five
+  bytes as SDL's `EncodeHDRumble` packs them, a frequency of ten bits and the top ten bits of a
+  16-bit amplitude for each. SDL plays the high band at 0x187 and the low at 0x112, in units of its
+  own, writes the report again every 12 ms while it plays, and holds the amplitude under 29000 of
+  65535, since full strength can harm the actuators. The pad's link (`switch2pro-link.ts`, and the
+  engine's `Switch2ProLink.cs`) plays Vibrate so: the strong motor on the left actuator and the weak
+  on the right, as on every pad padbench rumbles, each with both bands at the motor's share of
+  29000; no write sooner than 12 ms after the one before, and its rest twice to stop it, as the
+  Switch Pro Controller's link stops its own. The setup stands in for a handshake, so the link
+  writes only what is asked of it. Both are checked against
+  `shared/fixtures/hid/switch2-output.json`, written from SDL's source. A genuine pad plays it so in
+  Chrome on Windows and on a Mac, and in the app. Until Nintendo's stage comes, Vibrate plays the
+  vibration test, and the motor test's tones wait for SDL's units to be tied to hertz.
+- **What the browser can reach.** WebHID alone opens interface 0, but the pad sends nothing until it
+  is set up, and the setup is no HID report. Chrome's Gamepad API has no code for the pad, so gives
+  it no vibration actuator, and lists it only once something has set it up, as a pad with no
+  standard mapping in report 0x09, its 21 buttons and four axes numbered as the descriptor gives
+  them, which its record's `hid` map names on Windows and macOS (see Model matching). WebUSB can
+  claim interface 1: Chrome protects HID, audio and a few other classes from it, not a vendor class,
+  and neither Chrome's WebUSB nor its WebHID blocklist names the pad. On Windows, Chrome claims an
+  interface of a composite device only through WinUSB, and Windows most likely binds WinUSB to
+  interface 1 by itself, by the pad's Microsoft OS 1.0 descriptors: three unrelated projects find it
+  under one interface GUID, which a driver installed by hand would make different on each machine,
+  and one shows WinUSB on interface 1 beside Windows' HID driver on interface 0; one project still
+  has users install WinUSB with Zadig. On the Mac, others have claimed it from Chrome and set the
+  pad up; on Linux, WebUSB needs a udev rule, and a kernel driver claiming interface 1 would stop
+  it. With both, WebUSB sets the pad up and WebHID reads interface 0 and writes its rumble: on
+  Windows they open separate devices, and both hold the pad at once: a genuine pad is set up, read
+  and rumbled in Chrome on Windows and on a Mac. So in Chrome the pad needs two approvals, each from
+  a click of its own: WebHID's, through "+", since the Gamepad API does not list the pad before it
+  is set up, then WebUSB's, through Set it up on its stage.
 - **The setup through WebUSB.** WebHID's reader sets the pad up, in its worker, which has WebUSB
   from Chrome 70, or on the page where it reads there. As it opens a pad of the model, it watches it
   for a tenth of a second: one that reports is set up already, by an earlier visit or another
@@ -2238,17 +2250,16 @@ from Windows and from Chrome:
   until the pad is unplugged.
 - **To check first,** with the pad: whether Windows binds WinUSB to interface 1 on a clean PC, its
   interface GUID, and the Microsoft OS descriptors behind it; whether any report comes before the
-  setup, with Steam closed; whether the memory reads are answered before the command that starts
-  the reports, and the fewest commands that start them; whether the pad padbench sets up sends
-  0x05, as SDL's does, since the pad captured sent 0x09, and how often; whether the setup outlasts
-  a reload of the page and a restart of the app, and goes when the pad is unplugged; whether
-  WebUSB and WebHID hold the pad at once in Chrome on Windows and on a Mac, and whether Steam
-  running keeps either out; what Chrome's Gamepad API shows of the pad in 0x05; whether 0x09's
-  power byte gives a cable's power and charging where ndeadly's notes put them, and its level as
-  the pad charges; whether 0x05's clock counts microseconds on the pad, which decides its
-  gyroscope's full scale, SDL taking some 2290 degrees a second where it does not; and, on a pad
-  calibrated on a Switch 2, where the user's calibration of the right stick is. What the setup
-  says in Copy details answers most of them in Chrome.
+  setup, with Steam closed; whether the memory reads are answered before the command that starts the
+  reports, and the fewest commands that start them; whether the pad padbench sets up sends 0x05, as
+  SDL's does, since the pad captured sent 0x09, and how often; whether the setup outlasts a reload
+  of the page and a restart of the app, and goes when the pad is unplugged; whether Steam running
+  keeps WebUSB or WebHID out; what Chrome's Gamepad API shows of the pad in 0x05; whether 0x09's
+  power byte gives a cable's power and charging where ndeadly's notes put them, and its level as the
+  pad charges; whether 0x05's clock counts microseconds on the pad, which decides its gyroscope's
+  full scale, SDL taking some 2290 degrees a second where it does not; and, on a pad calibrated on a
+  Switch 2, where the user's calibration of the right stick is. What the setup says in Copy details
+  answers most of them in Chrome.
 - **Its lights** are four player lights, set by a command of the setup's own, 0x09, on interface 1's
   bulk endpoints: a player's light alone, all on or all off, a pattern of the four, which SDL sends,
   or a flash (ndeadly's notes). It has no light bar, and no command is known for any other light.
@@ -5865,6 +5876,10 @@ and checked once one is on hand.
       through `winusb.dll` in the engine, the same steps as WebHID's, checked against the same
       played pads, and its decoder there, its battery and motion with it, checked against the same
       capture.
+- [x] **The Switch 2 Pro Controller's rumble** (see The Switch 2 Pro Controller): Vibrate plays the
+      vibration test on its actuators through WebHID and the app, as SDL rumbles the pad, checked
+      against `shared/fixtures/hid/switch2-output.json`, end to end with a faked pad, and with a
+      genuine pad in Chrome on Windows and on a Mac, and in the app.
 - [ ] **The rest of the Switch 2 Pro Controller** (see The Switch 2 Pro Controller): first the
       checks that section lists, with the pad, in Chrome and in the app, and a capture of 0x05;
       its gyroscope's biases, from its memory; its player lights; and Nintendo's stage for it.

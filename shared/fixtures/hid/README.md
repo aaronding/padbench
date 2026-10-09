@@ -185,3 +185,14 @@ it `reported`, and the request written last before its first report, `after`, wh
 What it read must give each stick axis's minimum, centre and maximum, leftx, lefty, rightx and
 righty, as `sticks` gives them, or none where it is null. The factory calibrations in `memory` are
 a pad's from ndeadly's switch2_controller_research, and the user's own are made up in their layout.
+
+`switch2-output.json` holds its rumble, from SDL's `SDL_hidapi_switch2.c`, by a script written
+from SDL's source, not from padbench's code: the `encodings`, an actuator's two bands, each a
+frequency and an amplitude in SDL's own units, and the five bytes `EncodeHDRumble` packs them in;
+Vibrate's `motors`, a level from 0 to 255 and its five bytes, both bands at SDL's frequencies at
+the level's share of SDL's most; and the link's `plays`, each the `asks` of the link at their times
+(Vibrate's motors, strong then weak, or putting back what was set) and every report it must write
+until `until`, each with its time, its id and bytes in hexadecimal, the zeros after its last byte
+left out, for a pad whose descriptor declares output report 0x02 at 63 bytes. The website's tests
+(`web/src/lib/input/hid/switch2pro-link.test.ts`) and the engine's
+(`engine/Engine.Tests/Switch2ProLinkTests.cs`) read it in place.

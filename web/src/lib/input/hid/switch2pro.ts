@@ -44,6 +44,7 @@ import {
   type ReportFormat,
   type Spots
 } from './formats';
+import { Switch2ProLink } from './switch2pro-link';
 import { NINTENDO } from './switchpro';
 import { DEFAULT_RANGE } from './switchpro-link';
 
@@ -218,6 +219,8 @@ function model(sticks: readonly AxisRange[]): PadModel {
     formats: [format(PLAIN, sticks), format(CHOSEN, sticks)],
     // Over USB alone: over Bluetooth it speaks Bluetooth LE through services of its own, not HID.
     busOf: (declared) => (declared.size > 0 ? 'usb' : undefined),
+    // What rumbles it, as SDL does, through output report 0x02.
+    link: (_bus, outputs) => new Switch2ProLink(outputs),
     calibrate: (calibrated) => model(calibrated)
   };
 }

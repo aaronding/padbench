@@ -102,6 +102,9 @@ public static class Switch2Pro
         // Over USB alone: over Bluetooth it speaks Bluetooth LE through services of its own, not
         // HID.
         BusOf = declared => declared.Count > 0 ? Bus.Usb : null,
+
+        // What rumbles it, as SDL does, through output report 0x02.
+        Link = (_, outputs) => new Switch2ProLink(outputs),
         Calibrate = ModelOf,
     };
 
