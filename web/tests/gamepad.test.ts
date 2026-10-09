@@ -175,6 +175,31 @@ test.describe('in Safari', () => {
     await expect(page.locator('#stage [data-press-times="south"] .time')).toHaveText('12 ms');
   });
 
+  test("a Switch Pro Controller's A, B, X and Y light where they sit, which Safari hands on by label", async ({
+    page
+  }) => {
+    await fakeBrowser(page, 'safari', 'Pro Controller Extended Gamepad');
+    const pad = fake(page);
+    await pad.reveal([]);
+    const tile = (control: string) =>
+      page.locator(`#stage ul.buttons li[data-control="${control}"]`);
+    // Safari's first button is the one labelled A, which sits east; its second, B, south; its
+    // third, X, north; and its fourth, Y, west.
+    for (const [index, control] of [
+      [0, 'east'],
+      [1, 'south'],
+      [2, 'north'],
+      [3, 'west']
+    ] as const) {
+      await pad.press(index, true);
+      await expect(tile(control)).toHaveAttribute('data-pressed', 'true');
+      await expect(page.locator('#stage ul.buttons li[data-pressed="true"]')).toHaveCount(1);
+      await pad.press(index, false);
+      await expect(tile(control)).toHaveAttribute('data-pressed', 'false');
+    }
+    await expect(tile('east')).toContainText('A');
+  });
+
   test('a notice says how long Safari passed on nothing while its window was not in front', async ({
     page
   }) => {

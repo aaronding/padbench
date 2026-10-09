@@ -205,6 +205,24 @@ function webKitOf(gamepad: Pick<Gamepad, 'buttons'>): 'apple' | 'gtk' | undefine
   return /Macintosh|iPhone|iPad/.test(navigator.userAgent ?? '') ? 'apple' : 'gtk';
 }
 
+/** What Apple's Game Controller framework, which Safari and every browser on iPhone and iPad read
+ * pads through, names a Switch Pro Controller and every pad presenting as one: a pad whose face
+ * buttons it hands on by their labels, A first, rather than by where they sit, as the standard
+ * layout has them, so a page reading them by place takes A for B and X for Y. */
+const NAMED_BY_LABEL = /^Pro Controller$/i;
+
+/** The standard layout's first four buttons for such a pad: A, which sits east, then B, south, X,
+ * north, and Y, west. */
+const FACE_BY_LABEL: readonly ButtonId[] = ['east', 'south', 'north', 'west'];
+
+/** Whether Apple's WebKit hands on a pad's face buttons by their labels, by the name it gives it. */
+export function faceByLabel(
+  webkit: 'apple' | 'gtk' | undefined,
+  name: string | undefined
+): boolean {
+  return webkit === 'apple' && name !== undefined && NAMED_BY_LABEL.test(name);
+}
+
 /** Where each of a device's controls comes from in the Gamepad object. */
 interface Layout {
   buttons: ButtonInfo[];
@@ -223,21 +241,28 @@ function twoSided(id: AxisInfo['id'], raw: string): AxisInfo {
 /**
  * The controls of a pad. A standard layout gets SDL's names: sticks from axes 0 to 3 (the W3C's
  * up is negative, as SDL's is, so nothing is inverted) and triggers from buttons 6 and 7, whose
- * values run from 0 to 1. Button 17 is named by the pad's `vendor` where Chrome's use of it is
- * known, and on a pad with no ids by the page (see `button17ByMaker`). Anything else past the
- * standard layout, and every control of a pad without it, is numbered by its index. The raw names
- * are the API's own: `B4`, `A0`.
+ * values run from 0 to 1; where `byLabel` says the browser hands on the face buttons by their
+ * labels (see `faceByLabel`), the first four are named by where those labels sit. Button 17 is
+ * named by the pad's `vendor` where Chrome's use of it is known, and on a pad with no ids by the
+ * page (see `button17ByMaker`). Anything else past the standard layout, and every control of a pad
+ * without it, is numbered by its index. The raw names are the API's own: `B4`, `A0`.
  */
 export function gamepadLayout(
   pad: Pick<Gamepad, 'mapping' | 'buttons' | 'axes'>,
-  vendor?: number
+  vendor?: number,
+  byLabel = false
 ): Layout {
   const layout: Layout = { buttons: [], axes: [], buttonSources: [], axisSources: [] };
   const standard = pad.mapping === 'standard';
   const button17 = button17Of(vendor, pad.buttons.length);
   for (let i = 0; i < pad.buttons.length; i++) {
     if (standard && (i === LEFT_TRIGGER || i === RIGHT_TRIGGER)) continue;
-    const named = i === BUTTON_17 ? button17 : STANDARD_LAYOUT[i];
+    const named =
+      i === BUTTON_17
+        ? button17
+        : byLabel && i < FACE_BY_LABEL.length
+          ? FACE_BY_LABEL[i]
+          : STANDARD_LAYOUT[i];
     const id = (standard && named) || (`button${i}` as const);
     layout.buttons.push({ id, raw: `B${i}` });
     layout.buttonSources.push(i);
@@ -671,7 +696,11 @@ export class GamepadSource implements InputSource {
       this.#browserUs = browserReadsUs(webkit);
       this.#intervalUs = Math.max(this.#intervalUs, this.#browserUs);
     }
-    const layout = gamepadLayout({ mapping, buttons, axes }, identity.vendor);
+    const layout = gamepadLayout(
+      { mapping, buttons, axes },
+      identity.vendor,
+      faceByLabel(webkit, identity.name)
+    );
     const id: DeviceId = `gamepad:${this.#counter++}`;
     const info: DeviceInfo = {
       id,
