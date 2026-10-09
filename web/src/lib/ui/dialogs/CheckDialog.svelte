@@ -161,6 +161,7 @@
         {controller}
         layout={drawn.layout}
         labels={drawn.labels}
+        printed={drawn.printed}
         skin={drawn.skin}
         asked={ringOf(asked)}
       />

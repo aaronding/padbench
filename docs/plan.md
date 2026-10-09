@@ -554,7 +554,7 @@ such as `web-v0.1.0-alpha.1` (see Milestones).
 
 | Artifact | Contents | Built by | Published |
 |---|---|---|---|
-| **Website** | The SvelteKit static build in `web/build/`, including generated `version.json`, `sitemap.xml`, `models.json` and `specs.json` (from SDL's lists, SDL_GameControllerDB, usb.ids and padbench's own records), the committed `link-preview.png` (see Search engines and link previews) and `_headers` (frame-ancestors, Permissions-Policy allowing gamepad and hid for self, Referrer-Policy, caching; see below). The security policy is a per-page `<meta>` from `kit.csp`, which the app's pages carry too; `tauri.conf.json` adds the app's own | `just build-web` | Cloudflare, by the release workflow's `just deploy-web` (see Releases). Zipped as `padbench-web-<version>.zip` only as a release asset on GitHub |
+| **Website** | The SvelteKit static build in `web/build/`, including generated `version.json`, `sitemap.xml`, `models.json` and `specs.json` (from SDL's lists, SDL_GameControllerDB, usb.ids and padbench's own records), the committed `link-preview.png` (see Search engines and link previews) and `_headers` (frame-ancestors, Permissions-Policy allowing the gamepad, WebHID, WebUSB, the microphone and the choice of output for self, Referrer-Policy, caching; see below). The security policy is a per-page `<meta>` from `kit.csp`, which the app's pages carry too; `tauri.conf.json` adds the app's own | `just build-web` | Cloudflare, by the release workflow's `just deploy-web` (see Releases). Zipped as `padbench-web-<version>.zip` only as a release asset on GitHub |
 | **Windows app, x64 and ARM64** | The Tauri app with the engine bundled in: a per-user NSIS installer per architecture (not a portable build, which Tauri's updater cannot update); later an MSIX bundle carrying both architectures for the Microsoft Store, which signs it for free | `just build-app` on Windows; `just release` gathers everything into `dist/` | A download on padbench.com, linked from the website; later the Microsoft Store |
 
 **The security policy** is a `<meta>` in every prerendered page, from `kit.csp` in hash mode, so
@@ -567,9 +567,10 @@ https://padbench.com ipc: http://ipc.localhost`, for the app's feedback and Taur
 `object-src 'none'`, `base-uri 'none'` and `form-action 'self'`. Under `just dev`, SvelteKit sends
 it as a header and allows the inline styles Vite injects. A `<meta>` policy cannot refuse framing,
 so `_headers` does, with `frame-ancestors 'none'`, beside `Permissions-Policy: gamepad=(self),
-hid=(self)`, `Referrer-Policy: no-referrer`, so no address is passed on to another site, and a
-year's immutable caching for `/_app/immutable/`, whose files are named by their contents. Every
-other file keeps Cloudflare's default, revalidated on each load.
+hid=(self), usb=(self), microphone=(self), speaker-selection=(self)`, for the pads, a Switch 2 Pro
+Controller's setup and a DualSense's frequencies, `Referrer-Policy: no-referrer`, so no address is
+passed on to another site, and a year's immutable caching for `/_app/immutable/`, whose files are
+named by their contents. Every other file keeps Cloudflare's default, revalidated on each load.
 
 **Windows on ARM64** (Snapdragon laptops) ships with the first download, beside x64. Every layer
 supports it: Tauri (`aarch64-pc-windows-msvc`), .NET NativeAOT (`win-arm64`), ppy.SDL3-CS (ships
@@ -981,9 +982,15 @@ its number. Maps come from four places, the first that has one for the pad namin
    decoder's, the same in WebHID and the engine), taken from a guided capture or the maker's
    source, and checked by every capture of the pad in `shared/fixtures/hid/`. A multi-mode
    board's modes that share ids take one each, told apart by name, as GP2040-CE's Generic HID
-   and PS3 modes are. Through the Gamepad API, the record's maker, or the one every record the
-   pad could be shares, names a standard pad's button 17 where the browser gives no ids, as for
-   Chrome on a Mac (see The source contract), whether the pad is read now or played back.
+   and PS3 modes are. Chrome, and every browser built on Chromium, numbers a pad it gives no
+   standard layout the same way on Windows and macOS, where it reads HID itself, so there the
+   record's map, or its ids' (below), names the pad read through the Gamepad API too, and a
+   recording of it carries the map, since another browser numbers it otherwise. A pad with a
+   decoder of its own can have one for that alone, as the Switch 2 Pro Controller does, checked
+   against its decoder by its captures. Through the Gamepad API, the record's maker, or the one
+   every record the pad could be shares, names a standard pad's button 17 where the browser gives
+   no ids, as for Chrome on a Mac (see The source contract), whether the pad is read now or played
+   back.
 2. **The pad's ids,** in the override file, for ids whose report every pad presenting them
    sends, as a PS4 reads a DualShock 4's report from whatever presents a licensed pad's ids, such
    as the Razer Panthera's, which GP2040-CE's PS4 mode presents under the DualShock 4's own
@@ -1016,7 +1023,8 @@ corrected, later.
 **Browsers with no standard layout** give a pad only numbered buttons and axes, in an order of
 their own: Firefox on the Mac and Chrome on Android did, in alpha 1. The order is the same for a
 given pad in a given browser, so it is worked out once, not by each player: a pad's record gives a
-map for each such browser's numbering, beside its `hid` one, taken from reports, from a capture
+map for each such browser's numbering, beside its `hid` one, which is Chrome's on Windows and
+macOS (above), taken from reports, from a capture
 of the pad, or from the map a check of every control made in that browser, which its recording
 carries (see Sending a pad's details), and the pad is named and drawn there with nothing asked of
 the player. Recognition
@@ -1756,7 +1764,9 @@ DualSense read through WebHID sit side by side.
   since Chrome's approval can also cover a device's other interfaces, such as a keyboard's. A
   controller whose reports carry no control padbench can read, as one whose descriptor declares
   only vendor-defined data, shows its report rate, in What it is, and its raw reports, in its Raw
-  tab, with no controls, and the stage says where each is in place of its drawing.
+  tab, with no controls, and the stage says where each is in place of its drawing. A Switch 2 Pro
+  Controller not yet set up, which sends nothing, has its stage say so instead, with Set it up (see
+  The Switch 2 Pro Controller).
 - **Decoders:** a model's own, which knows its reports byte by byte, and failing one the generic
   decoder its report descriptor makes. In this order:
   1. **The DualSense,** over USB and Bluetooth: the developer has one, and it has every extra. Its
@@ -1824,8 +1834,9 @@ DualSense read through WebHID sit side by side.
      something writes to the pad, so they are passed on raw. Over Bluetooth, until a handshake
      switches it, it sends the simple report: two button bytes, a hat and four 16-bit sticks,
      centred at 0x8000 and growing downward, with no extras.
-  5. **The Switch 2 Pro Controller,** in milestone 9, whose HID reports flow only once a second
-     interface, which WebUSB reaches, sets it up (see The Switch 2 Pro Controller).
+  5. **The Switch 2 Pro Controller,** whose HID reports flow only once a second interface, which
+     WebUSB reaches, sets it up, as WebHID's reader does: its report 0x09, checked against a
+     genuine pad's capture, and 0x05, as SDL reads it (see The Switch 2 Pro Controller).
 
   The DualSense Edge shares the DualSense's reports, with two function buttons and two back
   paddles in the high bits of its third button byte, and joins in milestone 9, checked against
@@ -1896,16 +1907,17 @@ DualSense read through WebHID sit side by side.
     checked on hardware.
 - **Read in a dedicated worker.** Chromium exposes `navigator.hid` to dedicated workers, and a
   worker's `getDevices()` returns the devices the page approved. An event's `timeStamp` is taken
-  when its thread handles it, so a worker keeps the times honest while the page is busy drawing.
-  The page keeps only what must be on the page: `requestDevice()` on a click, after which it tells
-  the worker to look again. Chrome keeps a device forgotten in the context that forgot it, and
-  clears that only for the page's own objects, when its picker returns the device; so when the
-  picker returns a model the worker forgot through Forget, the page starts a new
-  worker instead, which reads every approved pad afresh, under new ids, while the source stays
-  live. The worker converts its times to page time through the two time origins. A browser whose workers lack `navigator.hid` reads on the page instead, with the same
-  code. The end-to-end tests cover both: most fake WebHID in the page and take workers away, one
-  runs Chromium's own WebHID in the built site's worker, and one gives the real worker a fake
-  WebHID with a pad in it.
+  when its thread handles it, so a worker keeps the times honest while the page is busy drawing. The
+  page keeps only what must be on the page: `requestDevice()` on a click, WebHID's, and WebUSB's for
+  a Switch 2 Pro Controller's setup, after which it tells the worker to look again; the worker runs
+  that setup through its own WebUSB. Chrome keeps a device forgotten in the context that forgot it,
+  and clears that only for the page's own objects, when its picker returns the device; so when the
+  picker returns a model the worker forgot through Forget, the page starts a new worker instead,
+  which reads every approved pad afresh, under new ids, while the source stays live. The worker
+  converts its times to page time through the two time origins. A browser whose workers lack
+  `navigator.hid` reads on the page instead, with the same code. The end-to-end tests cover both:
+  most fake WebHID in the page and take workers away, one runs Chromium's own WebHID in the built
+  site's worker, and one gives the real worker a fake WebHID with a pad in it.
 - **One pad, two sources.** Once approved, a pad is read through both the Gamepad API and WebHID,
   whichever its segments show, so switching is instant and the Raw tab compares both readings of a
   linked pad (see Comparison view). The fighting-game test reads only the one its dialog was opened
@@ -1923,8 +1935,14 @@ DualSense read through WebHID sit side by side.
   is. For a decoded pad, generic ones included, it watches only the bits its decoder reads
   controls from, so the motion sensors, counters and clocks that move whenever the pad is handled
   start nothing, and a stick or trigger counts only once it has moved a quarter of its travel,
-  which no drifting stick does. "Record now" takes a second by hand, for a pad or a control it
-  does not notice, and turns down one that did not change from rest. It saves a file on the
+  which no drifting stick does. A pad padbench decodes nothing of, such as a Nintendo pad with no
+  decoder of its own, is watched where its descriptor declares controls, read as the generic
+  decoder would read them, and in every bit only of a report that declares none, such as the
+  vendor-defined 0x05 of the Switch 2's GameCube controller. Watched in every bit, a stick that
+  comes to rest a few counts from where it rested at the start can flip bits that stayed still
+  then, across a byte's boundary, and the pad at rest would read as held. "Record now" takes a
+  second by hand, for a pad or a control it does not notice, and turns down one that did not
+  change from rest. It saves a file on the
   device, which nothing sends; a person attaches it to an issue. The file keeps what the
   descriptor declares, each report's items among it, so a generic pad's capture is decoded as the
   pad was read; and the bus, which a generic pad's descriptor does not give, from the pad's
@@ -2082,34 +2100,67 @@ nobody asked it to write to, sends this. From Linux's hid-nintendo, SDL's Switch
 
 ### The Switch 2 Pro Controller
 
-Planned for milestone 9, with the pad on hand. On a PC it works over USB only: over Bluetooth it uses
-Bluetooth LE, which Windows does not read as a pad, and SDL leaves Bluetooth out. From SDL's
-`SDL_hidapi_switch2.c` (added in SDL's pull request 13327), ndeadly's switch2_controller_research,
-Chromium's WebHID and WebUSB code, and projects that drive the pad from Windows and from Chrome:
+WebHID and the app's engine each set it up and decode its reports, its battery and motion among
+them (below); its lights and its stage come in milestone 9. On a PC it works over USB only: over
+Bluetooth it uses Bluetooth LE, which Windows does not read as a pad, and SDL leaves Bluetooth
+out. From SDL's `SDL_hidapi_switch2.c` (added in SDL's pull request 13327), ndeadly's
+switch2_controller_research, Chromium's WebHID and WebUSB code, and projects that drive the pad
+from Windows and from Chrome:
 
 - **What it is over USB,** at `057e:2069`: USB 2.0 with no BOS descriptor, and so no Microsoft OS
   2.0 descriptors; interface 0, HID, with interrupt endpoints 0x81 and 0x01; interface 1, a vendor
-  class (0xFF), with bulk endpoints 0x02 and 0x82; and audio interfaces after them.
-- **It sends nothing until it is set up,** through interface 1's bulk endpoints, in commands of
-  their own, not HID reports, each answered on 0x82. SDL first reads its memory: each stick's
-  factory calibration (the left's at 0x130A8, the right's at 0x130E8), the user's own (0x1FC040 and
-  0x1FC080, behind B2 A1), and the motion sensors' biases (0x13040, 0x13100). Then it sets the
+  class (0xFF), with bulk endpoints 0x02 and 0x82, each of 64 bytes; and audio interfaces after
+  them. It names itself "Switch 2 Pro Controller", though WebHID on Windows names it "If_Hid", its
+  HID interface's own string; its record finds it by its ids.
+- **It sends nothing until it is set up,** through interface 1's bulk endpoints, in requests of
+  their own, not HID reports, each answered on 0x82. A request is an 8-byte header, then its data:
+  the command, 0x91, 0x00 for USB, the subcommand, a 0, the data's length and two 0s; its reply
+  has the same header with 0x01 in place of 0x91 (ndeadly's notes). SDL first reads its memory, 64
+  bytes at an address, each reply giving the address at 12 to 15 and the bytes from 16: its serial
+  number (0x13000), the motion sensors' biases (0x13040, 0x13100), each stick's factory calibration
+  (the left's at 0x130A8, the right's at 0x130E8, in the blocks at 0x13080 and 0x130C0), and the
+  user's own (0x1FC040 and 0x1FC080, behind B2 A1; ndeadly's notes put the right stick's at
+  0x1FC060, inside the first block, which a pad calibrated on a Switch 2 settles). Then it sets the
   features it wants (buttons, sticks, motion and rumble), the charging grip's buttons, input report
   0x05, and last a command that starts the reports, given a host's Bluetooth address, which can be
   any (ff ff ff ff ff ff, so nothing pairs).
-- **Its reports** come about every 4 ms. Report 0x09, which it sends where nothing chose another,
-  its descriptor describes: 21 buttons and 12-bit sticks, with its motion in a packed form nobody
-  has decoded. Report 0x05, which SDL chooses, is 63 vendor-defined bytes: a counter, four button
-  bytes with GL, GR and the C button among them, the 12-bit sticks, the battery in millivolts and
-  its charging, and motion with a microsecond clock. ZL and ZR are buttons, as on the Switch Pro
-  Controller.
+- **Its reports** come every 4 ms. Report 0x09, which it sends where nothing chose another, its
+  descriptor describes: 21 buttons and 12-bit sticks, with its motion in a packed form nobody has
+  decoded, and before them its power, whose bits 2 to 5 give the battery's level from 0 to 9
+  (ndeadly's notes), though a pad on a cable read neither its power nor its charging in the bits
+  the notes give them. Report 0x05, which SDL chooses, is 63 vendor-defined bytes: a counter, four
+  button bytes with GL, GR and the C button among them, the 12-bit sticks, the battery in
+  millivolts and its charging, and from 0x2A its motion: a clock, the temperature, then the
+  accelerometer's x, y and z and the gyroscope's, each 16 bits signed, at 8 g and 2000 degrees a
+  second full scale. ZL and ZR are buttons, as on the Switch Pro Controller. A genuine pad
+  padbench captured, in `shared/fixtures/hid/057e-2069-usb/`, sent 0x09 every 4 ms, each control
+  where ndeadly's notes put it.
+- **Its decoder,** WebHID's (`switch2pro.ts`), reads both reports, with the same controls: the
+  face buttons, the d-pad, L and R, ZL and ZR as triggers of one bit, − and +, Home and Capture
+  (`misc1`), the stick clicks, GR and GL as the right and left paddles, C (`misc2`), and each
+  stick's two 12-bit values, up growing. 0x09 is checked against the capture, and 0x05 against
+  reports built from SDL's reading of it until one is captured. Each stick is declared with the
+  calibration the setup reads from its memory, and failing one with a Switch Pro Controller's
+  default, 615 to 3481 round 2048: SDL's own, the whole 12 bits, takes a full push of the pad
+  captured, some 1500 to 1700 from rest, three quarters of the way. Its battery is 0x09's power
+  byte, read as ndeadly's notes give it, the level from 0 to 9 in bits 2 to 5 and charging in bit
+  1, and full where it is not charging: every pad read here is on a cable, though bit 0, a cable's
+  power in the notes, was clear on the pad captured on one. 0x05's battery is left unread: over
+  USB the pad is always on its charge, which lifts its voltage, so no level follows from it. Its
+  motion is 0x05's, turned into the DualSense's axes as SDL turns them, x the sensors' x, y their
+  z and z their −y, and timed by its reports rather than by its clock, which counts microseconds
+  on most pads but not on all; the gyroscope's biases, which the setup reads at 0x13040 and SDL
+  takes off, wait for milestone 9. 0x09's motion stays undecoded, so a pad sending 0x09 shows its
+  battery and no motion, and one sending 0x05 its motion and no battery.
 - **Rumble** goes in HID output report 0x02 on interface 0, an HD rumble frame for each actuator,
   which SDL writes again every 12 ms while it plays and holds under 29000 of 65535, since full
   strength can harm the actuators.
 - **What the browser can reach.** WebHID alone opens interface 0, but the pad sends nothing until
   it is set up, and the setup is no HID report. Chrome's Gamepad API has no code for the pad, and
-  lists it only once something else has set it up, as a pad with no standard mapping in report
-  0x09. WebUSB can claim interface 1: Chrome protects HID, audio and a few other classes from it,
+  lists it only once something has set it up, as a pad with no standard mapping in report 0x09,
+  its 21 buttons and four axes numbered as the descriptor gives them, which its record's `hid` map
+  names on Windows and macOS (see Model matching). WebUSB can claim interface
+  1: Chrome protects HID, audio and a few other classes from it,
   not a vendor class, and neither Chrome's WebUSB nor its WebHID blocklist names the pad. On
   Windows, Chrome claims an interface of a composite device only through WinUSB, and Windows most
   likely binds WinUSB to interface 1 by itself, by the pad's Microsoft OS 1.0 descriptors: three
@@ -2120,25 +2171,84 @@ Chromium's WebHID and WebUSB code, and projects that drive the pad from Windows 
   driver claiming interface 1 would stop it. With both, WebUSB sets the pad up and WebHID reads
   interface 0 and writes its rumble: on Windows they open separate devices, which should let both
   hold the pad at once, though nobody has shown it. So in Chrome the pad needs two approvals, each
-  from a click of its own: WebUSB's picker, then WebHID's.
+  from a click of its own: WebHID's, through "+", since the Gamepad API does not list the pad
+  before it is set up, then WebUSB's, through Set it up on its stage.
+- **The setup through WebUSB.** WebHID's reader sets the pad up, in its worker, which has WebUSB
+  from Chrome 70, or on the page where it reads there. As it opens a pad of the model, it watches it
+  for a tenth of a second: one that reports is set up already, by an earlier visit or another
+  program, and gets nothing. One that stays silent is set up through the first pad of the model
+  WebUSB has approved that the reader has not set up or tried since it started, one setup at a time:
+  opened, given its configuration where it has none, interface 1 claimed and its bulk endpoints
+  found. Then SDL's seven reads and its ten commands, in SDL's order and with SDL's bytes, each
+  written once and given a tenth of a second for its reply, as SDL gives it; the setup goes on
+  whether or not one comes, as SDL's does, and a transfer that fails ends it. A reply answers a
+  request by its command at 0, 0x01 at 1 and its subcommand at 3, and a read's by the address at 12
+  too, its 80 bytes taken 64 at a time, as the endpoint gives them. Last, the pad is closed, which
+  releases interface 1, so Steam or the app can reach it, and the setup stays with the pad until it
+  is unplugged. The pad's first report through WebHID, while the setup runs or within a second of
+  its last request, says the setup took, and after which request; none says it did not. The reads
+  give each stick's calibration: the factory's, nine bytes 0x28 into each stick's block, or the
+  user's own behind its magic, B2 A1, the left's at 0x1FC040 and the right's at 0x1FC060, where
+  ndeadly's notes put it, or failing one there at 0x1FC080, where SDL reads it; each taken where its
+  centre is not blank and its ends fall either side of it within 12 bits, as a Switch Pro
+  Controller's are. The pad that reports is declared with it from its first report, which comes
+  after the reads. The setup is a step machine the reader drives, as the Switch Pro Controller's
+  link is, so the engine's takes the same steps, both checked against
+  `shared/fixtures/hid/switch2-setup.json`, whose pads hold calibrations too. Its code loads as
+  the reader opens the first pad of the model (see Performance).
+- **What shows meanwhile.** WebHID declares the pad as it opens it, with no controls, and with
+  its controls by its first report. Until it reports, its stage says in place of its
+  drawing that it sends nothing until it is set up through WebUSB, with Set it up, which opens
+  WebUSB's picker for the model from the click and sets the pad up as soon as the picker approves
+  it; WebUSB keeps the approval, so on later visits the pad is set up by itself. While the setup
+  runs, the stage says so; where it failed, that padbench could not reach the pad through WebUSB,
+  which on Windows needs the WinUSB driver on interface 1 and fails while another program, such as
+  Steam, holds it, or that the pad stopped answering; and where no report followed, that it was set
+  up and still sends nothing; each with Try again, which sets up again the pads WebUSB has
+  approved, with no picker. Where the browser has no WebUSB, or forbids it in the page, the stage
+  says the pad cannot be set up there. With two of the model waiting, the setup under way shows on
+  both, and its outcome stays with the one that reports, the other waiting for another approved
+  pad. Once the pad reports, its stage draws it as itself (below), and it is read as any decoded
+  pad is. Copy details and Feedback carry how the setup went, for the checks below: none needed,
+  waiting for approval, under way, which call failed with the browser's own error, or how many
+  requests the pad answered, which it did not, and after which request its reports came, or that
+  none came.
 - **What the app can reach.** Through `hid.dll` alone, nothing, unless something set the pad up
   since it was plugged in. Through `winusb.dll` on interface 1 as well, everything SDL does: the
   setup and the memory reads over bulk, its reports through `hid.dll`, and rumble through report
-  0x02, with no libusb. The engine finds interface 1's device path as Chrome does, from the
-  interface GUID Windows keeps for it, and says so where no WinUSB is bound. WinUSB lets one
-  program hold an interface at a time, so Steam, Chrome's WebUSB or the app holding it keeps out
-  the others.
-- **Report 0x05** is the one padbench sets the pad to: 0x09's motion is undecoded, and 0x05 carries
-  motion and the battery. It changes what other programs reading interface 0 see, as SDL and Steam
-  do, until the pad is unplugged.
+  0x02, with no libusb. WinUSB lets one program hold an interface at a time, so Steam, Chrome's
+  WebUSB or the app holding it keeps out the others.
+- **The setup through WinUSB.** The engine's HID reader opens the pad as any it decodes, and one
+  that sends nothing for a tenth of a second is set up through `winusb.dll`, with no approval to
+  wait for: its interface 1 found as Chrome finds it, the device node `USB\VID_057E&PID_2069&MI_01`
+  in the container the pad's HID interface is in, the interface GUIDs Windows keeps in that node's
+  Device Parameters once WinUSB is bound, and the device path SetupAPI gives the node under one of
+  them, looked for again at every scan for ten seconds, since a pad plugged in for the first time
+  may get its WinUSB driver after its HID one. The same step machine as WebHID's
+  (`Switch2Setup.cs` beside `switch2-setup.ts`), checked against the same played pads, takes it
+  through SDL's requests on a thread of its own, each read of a reply waiting 10 ms at a time;
+  interface 1 is let go once every request is answered or given up on, and the pad is declared from
+  its first report with the sticks' calibration its reads gave. A pad that reports was set up
+  already, by another program, and is read as it is. The log says how the setup went, in the words
+  Copy details uses, or that no WinUSB is bound to interface 1, or that another program holds it.
+  The engine's decoder (`Switch2Pro.cs`) reads both reports as WebHID's does, its battery and
+  motion among them, checked against the same capture.
+- **Report 0x05** is the one padbench sets the pad to, for its motion, which 0x09 packs in a form
+  nobody has decoded. It changes what other programs reading interface 0 see, as SDL and Steam do,
+  until the pad is unplugged.
 - **To check first,** with the pad: whether Windows binds WinUSB to interface 1 on a clean PC, its
   interface GUID, and the Microsoft OS descriptors behind it; whether any report comes before the
   setup, with Steam closed; whether the memory reads are answered before the command that starts
-  the reports, and the fewest commands that start them; the report rate of 0x05 and 0x09; whether
-  the setup outlasts a reload of the page and a restart of the app, and goes when the pad is
-  unplugged; whether WebUSB and WebHID hold the pad at once in Chrome on Windows and on a Mac, and
-  whether Steam running keeps either out; and what Chrome's Gamepad API shows of the pad set up in
-  each report.
+  the reports, and the fewest commands that start them; whether the pad padbench sets up sends
+  0x05, as SDL's does, since the pad captured sent 0x09, and how often; whether the setup outlasts
+  a reload of the page and a restart of the app, and goes when the pad is unplugged; whether
+  WebUSB and WebHID hold the pad at once in Chrome on Windows and on a Mac, and whether Steam
+  running keeps either out; what Chrome's Gamepad API shows of the pad in 0x05; whether 0x09's
+  power byte gives a cable's power and charging where ndeadly's notes put them, and its level as
+  the pad charges; whether 0x05's clock counts microseconds on the pad, which decides its
+  gyroscope's full scale, SDL taking some 2290 degrees a second where it does not; and, on a pad
+  calibrated on a Switch 2, where the user's calibration of the right stick is. What the setup
+  says in Copy details answers most of them in Chrome.
 - **Its lights** are four player lights, set by a command of the setup's own, 0x09, on interface 1's
   bulk endpoints: a player's light alone, all on or all off, a pattern of the four, which SDL sends,
   or a flash (ndeadly's notes). It has no light bar, and no command is known for any other light.
@@ -2146,9 +2256,11 @@ Chromium's WebHID and WebUSB code, and projects that drive the pad from Windows 
   panel sets them as it sets a Switch Pro Controller's, through WebUSB in the browser and WinUSB in
   the app, as the setup goes, and keeps them as padbench left them, as it keeps every light no pad
   reports (see Light test).
-- **Its stage** is Nintendo's (see The stage), and it is drawn as itself, as the Switch Pro
-  Controller is, its GL and GR as tabs below the grips, as back buttons are (see Controller
-  drawings); its record names it by its ids.
+- **It is drawn as itself,** as the Switch Pro Controller is, from the same component and table
+  (see Controller drawings), by its record or its ids, through every source: C low in the middle,
+  GL and GR as tabs below the grips, as back buttons are, each labelled as the pad prints it, and
+  no player lights or Home ring, which a front view does not show or the pad lacks. **Its stage**
+  is Nintendo's (see The stage), with its lights and rumble, in milestone 9.
 
 ### Light test
 
@@ -2895,7 +3007,7 @@ screen readers, so the bar stays small beside the pad's name.
   ids, `057e:2009`, whoever made it, or failing ids by the model it is recognised as or its name
   presents it as, as Safari's "Pro Controller", since its reports and subcommands are what the stage
   is built on, so GameSir's G7 Pro 8K and GP2040-CE in their Switch modes get it too. The Switch 2
-  Pro Controller joins once padbench reads it (see The Switch 2 Pro Controller). As on the
+  Pro Controller joins in milestone 9 (see The Switch 2 Pro Controller). As on the
   PlayStation stage, the stage follows what the pad presents as and the drawing what it is, so a
   copy answered for keeps the stage and gets its own drawing and Layout back. It keeps what every
   stage has, and arranges the rest as the PlayStation stage does, with no trigger meters, since ZL
@@ -4111,7 +4223,7 @@ Details:
   cards only they fill, and their tags. Card borders stay neutral, and links are underlined in the
   text's colour or the accent's. Neither colour is a setting.
 - **No logos or copied artwork,** in the drawings and the labels alike, as Controller drawings sets
-  out: real pads' shapes only in the six pads drawn as themselves.
+  out: real pads' shapes only in the seven pads drawn as themselves.
 
 Starting set: **Default** and **High contrast**, which doubles as an accessibility feature.
 Default's dark mode is a blue-black ground (`#05060a`) with cyan (`#4df3ff`) and violet
@@ -4131,10 +4243,10 @@ sf6-input-check. A pad in the hands is curved, as a pad is, its shoulder buttons
 standing behind its body; the boards keep straight edges and small cut corners
 on their rectangles, to match the sharp corners of the rest of the UI. Buttons, sticks and the
 lever's ball stay round, as the real parts are. They depend on nothing but the named controls, so
-they are built ahead of the rest of the tester (see Milestones). Six pads are drawn as themselves
-instead, in their own shapes: the DualSense, the DualShock 4, the Switch Pro Controller, and three
-of Microsoft's, the Xbox One controller, the Xbox Wireless Controller of the Series X|S and the
-Elite Series 2 (below).
+they are built ahead of the rest of the tester (see Milestones). Seven pads are drawn as
+themselves instead, in their own shapes: the DualSense, the DualShock 4, the Switch Pro
+Controller, the Switch 2 Pro Controller, and three of Microsoft's, the Xbox One controller, the
+Xbox Wireless Controller of the Series X|S and the Elite Series 2 (below).
 
 | Drawing | For | Shows |
 |---|---|---|
@@ -4143,6 +4255,7 @@ Elite Series 2 (below).
 | **DualSense** | A pad recognised as a DualSense, or presenting as one by its ids, `054c:0ce6` | The real pad's shape, measured from it: the long grips, flaring out to their widest near their tips, with the wide, nearly flat edge between them; the seams where its shell's parts meet, from beside the light bar down to each grip's tip; L1 and R1 as humps above the top edge, with L2 and R2 behind them as the deeper triggers whose travel the trigger test sets; the large touchpad, narrowing towards the bottom, its top arching a little above the body's top edge, in a bezel of one width round its sides and bottom that holds the light bar along each side, fading out round the lower corners into the clear lip, and the five player lights on that lip, as measured from photographs of the pad: the middle one, the inner pair close beside it and the outer pair far out; a d-pad of four separate buttons, the face buttons, Create and Options beside the touchpad's top corners with their icons, the speaker grille as a row of five holes over a row of four, the sticks, and a plain PS button between them with Mute as a slim bar under it |
 | **DualShock 4** | A pad recognised as a DualShock 4, or presenting as one by its ids, `054c:05c4` or `054c:09cc` | The real pad's shape, traced from a front photograph of it: the shell rising under L1 and R1, which stand only a little above it, with the shorter triggers behind them; the shorter grips, and the bottom edge bulging under each stick; the d-pad and the face buttons each in a round well, the wide flat touchpad with the light bar's strip across its top, where the second model shows it, Share and Options upright beside the touchpad, the speaker grille under it, its holes in rows of five, four and three, the sticks, and a plain PS button level with them |
 | **Switch Pro Controller** | A pad recognised as a Switch Pro Controller, or presenting as one by its ids, `057e:2009` | The real pad's shape, traced from a front photograph of it: the wide body with the near-flat top edge, the grips flaring out as they reach down, and the nearly flat edge between them, turning sharply into each grip; L and R as humps above the top edge, with ZL and ZR behind them, which only click and so have no fill; the left stick high on the left and the d-pad, a plain cross, below it and inward; the face buttons high on the right and the right stick below them and inward; − and + near the top, Capture, a square, under −, and Home under + in its ring; the four player lights in a row on the bottom edge between the grips; in outlines, as the DualSense |
+| **Switch 2 Pro Controller** | A pad recognised as a Switch 2 Pro Controller, or presenting as one by its ids, `057e:2069` | The real pad's shape, traced from a front photograph of it at its published 148 × 105 mm: a body much like the Switch Pro Controller's, its grips running nearly straight down to rounder tips, and the face a plate of its own, its seam down each side and round under the face; L and R above the top edge, with ZL and ZR behind them, which only click; the sticks, d-pad and face buttons placed as on the Switch Pro Controller, the right stick right under +; − and +, Capture, a square, and Home, with no ring, as it has none that lights; C, a square, low in the middle between the d-pad and the right stick; GL and GR as tabs below the grips, as back buttons are; no player lights, which are on its top edge, out of a front view; each labelled as it prints them; in outlines, as the DualSense |
 | **Xbox One controller** | A pad recognised as an Xbox One controller, the first model or the One S, or presenting as one by its ids, `045e:02d1`, `045e:02dd` or `045e:02ea` over USB, or `045e:02fd` or `045e:0b20` over Bluetooth | The real pad's shape, traced from a front photograph of the One S: large LB and RB standing above the top edge and wrapping over its corners, with LT and RT behind them; the grips flaring out low down; the face's top edge dipping under the large guide button; the left stick high on the left and the d-pad, a cross in a round well, below it and inward; the face buttons high on the right, and the right stick below them and inward; View and Menu between; in outlines, as the DualSense |
 | **Xbox Wireless Controller** | A pad recognised as the Series X\|S's Xbox Wireless Controller, or presenting as one by its ids, `045e:0b12` or `045e:0b13` | The real pad's shape, traced from a front photograph of it: the One's layout under smaller bumpers, the face running flat up to the top edge with the guide button on it, Share under the guide button, and the d-pad a cross on a round plate; in outlines, as the DualSense |
 | **Xbox Elite Series 2** | A pad recognised as one, or presenting as one by its ids, `045e:0b00`, `045e:0b05` or `045e:0b22` | The real pad's shape, traced from a front photograph of it: an outline and bumpers close to the One's, the edges of its rubber grips down each grip's outer side and across its handle, the face dipping under the guide button, the d-pad a dish on its plate with sixteen marks round it, the three profile lights beside it, the profile button under the guide button, and its four paddles, P1 to P4, as tabs below the grips; in outlines, as the DualSense |
@@ -4166,8 +4279,10 @@ Elite Series 2 (below).
   every source: Sony's pads get PlayStation's, Nintendo's get Nintendo's, and every other pad
   Xbox's; a lone Joy-Con, which Chrome turns sideways, keeps Xbox's labels, since Nintendo's would
   name every button wrongly. The PlayStation set's words are the DualSense's, so a pad of the PS4's
-  family keeps its Share, and one of the PS3's its Select and Start, whoever made it; a model's own
-  family decides for a pad its record names, so a PS5 pad in PS4 mode keeps its Create.
+  family keeps its Share, and one of the PS3's its Select and Start, whoever made it; a pad of the
+  Switch 2's family keeps its GL and GR, where every set numbers back buttons as the Elite does, and
+  its C, which no set names; a model's own family decides for a pad its record names, so a PS5 pad
+  in PS4 mode keeps its Create.
 - **A pad is drawn for its labels,** in its family's likeness, so a player tells an Xbox,
   PlayStation or Nintendo pad at a glance. Each label set's pad has its family's layout, where the
   sticks, d-pad and small buttons sit and the kind of d-pad, and an outline in its family's
@@ -4183,14 +4298,15 @@ Elite Series 2 (below).
   Fighting Commander OCTA, the PC one for Xbox's labels and Nintendo's and the PlayStation one for
   PlayStation's. The 3D pad (see The cards) is the label set's pad's
   outline, curved as the drawing draws it, given thickness.
-- **The DualSense, the DualShock 4, the Switch Pro Controller and the three Xbox pads are drawn as
-  themselves,** as other pad testers draw them: their own parts are what the tester tests, and the
-  PlayStation and Nintendo stages are built around their triggers, lights, touchpads, motors and
-  motion, as Xbox's will be around its impulse triggers (see The stage). Each has the real pad's
-  outline and parts. The DualSense's proportions are measured from the pad, and its outline runs
-  through landmarks placed by hand; the others are traced from front photographs of the pads, each
-  checked by laying the drawing over its photograph, and their outlines match the published sizes:
-  the Switch Pro Controller's 152 by 106 mm, L and R included, the DualShock 4's 162 by 98 mm, its
+- **The DualSense, the DualShock 4, the two Switch Pro Controllers and the three Xbox pads are
+  drawn as themselves,** as other pad testers draw them: their own parts are what the tester
+  tests, and the PlayStation and Nintendo stages are built around their triggers, lights,
+  touchpads, motors and motion, as Xbox's will be around its impulse triggers (see The stage).
+  Each has the real pad's outline and parts. The DualSense's proportions are measured from the
+  pad, and its outline runs through landmarks placed by hand; the others are traced from front
+  photographs of the pads, each checked by laying the drawing over its photograph, and their
+  outlines match the published sizes: the Switch Pro Controller's 152 by 106 mm, L and R included,
+  the Switch 2 Pro Controller's 148 by 105 mm, so too, the DualShock 4's 162 by 98 mm, its
   body's, which L1 and R1 stand about 3 mm above, and the Xbox pads' 153 mm wide, the Series' body
   its published 102 mm deep, which the bumpers stand about 3 mm above. The Elite's width is taken
   as the others', which its face buttons' spacing in its photograph, the same as theirs, bears out.
@@ -4235,7 +4351,7 @@ Elite Series 2 (below).
   pad drawn as itself has no Layout (see Pad tools), and a layout or label set chosen for its key
   waits, unused, until it is drawn otherwise. The two Sony pads are one component fed from one
   table, as the label sets' pads are, the Switch Pro Controller a component of its own, fed from a
-  table of its own, which the Switch 2 Pro Controller joins once padbench reads it, and the three
+  table of its own, which the Switch 2 Pro Controller shares, and the three
   Xbox pads one component fed from a third. The Sony and Xbox pads share the part that draws their
   shoulders and analog triggers behind the body.
 - **The Switch Pro Controller's lights.** It is drawn in outlines, as the DualSense is, though it
@@ -4263,9 +4379,13 @@ Elite Series 2 (below).
 - **Back buttons and paddles** show on a pad or a fight pad only when the device has them: the
   Elite's paddles, the DualSense Edge's back buttons, the Switch 2 Pro Controller's GL and GR.
   They are tabs below the grips along their inner edge, the upper above the lower, labelled P1 to
-  P4 as the Elite prints them, as the list of controls labels them too. The Elite drawn as itself
-  always shows its four so, behind its body, as they are on the pad's back; where its source does
-  not report them, they never light.
+  P4 as the Elite prints them, or as the pad's family prints them, as the Switch 2's GL and GR,
+  as the list of controls labels them too. The Elite drawn as itself always shows its four so,
+  behind its body, as they are on the pad's back; where its source does not report them, they
+  never light. C, the button the Switch 2's pads add, shows likewise only when the device has it,
+  on Nintendo's pad, low in the middle between the d-pad and the right stick, as on the Switch 2
+  Pro Controller, and labelled as its family prints it, or blank; the other drawings have no place
+  for it, and leave it to the list of controls.
 - **Not every device gets a drawing.** Wheels, flight sticks, throttles, guitars, drum kits and
   dance pads get only the list of controls, never a pad drawing. A pad with no sticks takes the pad,
   or the fight pad where it has six face buttons, as 8BitDo's M30 does, whose X Y Z over A B C are a
@@ -4285,7 +4405,7 @@ Elite Series 2 (below).
   R2 on the right shoulder, which the drawing shows on the face.)
 - **No logos or copied artwork.** Every drawing and every label is padbench's own SVG, never traced
   from Sony's, Nintendo's or Microsoft's artwork or from another tester's, and none carries a
-  maker's logo or wordmark. Only the six pads drawn as themselves (above) keep their real shapes;
+  maker's logo or wordmark. Only the seven pads drawn as themselves (above) keep their real shapes;
   every other drawing stands for the many pads that carry a family's labels in a body of their own,
   so it keeps padbench's own outline. Every drawing's labels are in one neutral colour, never the
   coloured symbols or letters some pads print. The guide button carries a house, or PlayStation's
@@ -4498,6 +4618,11 @@ runs next to games.
   splits into a file of its own, which the first paint then waits on too. A new game joins the table
   in `ui/dialogs/Dialogs.svelte`, its import written as the later parts' is, through
   `ui/on-demand.svelte.ts`, so it stays out of the server's build too.
+- **A Switch 2 Pro Controller's setup loads as the pad opens.** The setup's step machine and what
+  drives it through WebUSB (see The Switch 2 Pro Controller), which only that pad needs, are a chunk
+  of their own, which WebHID's reader loads as it opens the first pad of the model, where it reads
+  on the page; in the worker they come in the worker's own file, which no first paint waits on. A
+  load that failed goes to the error notice, and the next such pad to open tries it again.
 - **Budgets:** no long task over 50 ms while testing, and padbench's own work on the main thread,
   its script, style and layout, under 4 ms a frame at 60 fps. A Playwright test in `just verify`
   checks both while a fast pad streams in, its four cards drawing under it, as each details tab is
@@ -4755,8 +4880,8 @@ the tester opens it where a number needs explaining.
 - **"Not showing up?"** beside the landing's line on connecting a pad (see The stage)
   opens Help's article on a controller not detected, which goes through what to try in order: a
   press, the cable or the pairing, apps that remap controllers, the browser, and "+" for a pad the
-  browser does not list. The landing carries only the link, so nothing of Help comes with the first
-  paint.
+  browser does not list, with Set it up after it for a Switch 2 Pro Controller. The landing carries
+  only the link, so nothing of Help comes with the first paint.
 - **Under what the Controller tab lists** that padbench can play or set on a pad, a link to Help's
   table of which tests and tools work where, so what the tab leaves out can be looked up; not for
   the keyboard, nor a recording.
@@ -5499,7 +5624,8 @@ keeps up with every step, tested locally and not released.
       reports no name or ids (see Model matching).
 - [ ] Pads a browser gives no standard layout (Firefox on the Mac and Chrome on Android did, in
       alpha 1): their records give each such browser's order of numbered buttons and axes, as
-      maps like a generic HID pad's, taken from reports, a capture or a check's map, so the pad is
+      maps like a generic HID pad's, beside the `hid` one, which names such a pad in Chrome on
+      Windows and macOS already, taken from reports, a capture or a check's map, so the pad is
       named and drawn there with nothing asked of the player; a pad no record covers keeps its
       numbered buttons, with a notice that the browser does not say which is which (see Model
       matching). With them, what such pads report beside their controls: a hat switch given as
@@ -5720,10 +5846,28 @@ and checked once one is on hand.
       among the debugging details. Tested end to end with faked pads, a standard one and one with
       no standard layout, the file opened again through Open recording, its details shown and its
       pad named.
-- [ ] **The Switch 2 Pro Controller** (see The Switch 2 Pro Controller): first the checks that
-      section lists, with the pad; then its setup through WebUSB and through `winusb.dll` in the
-      engine, its report 0x05 decoded by WebHID and the engine against captures of it, its stick
-      calibration from its memory, its player lights, and Nintendo's stage for it, drawn as itself.
+- [x] **The Switch 2 Pro Controller's setup through WebUSB** (see The Switch 2 Pro Controller):
+      WebHID's reader sets the pad up once WebUSB's picker approves it, and on later visits by
+      itself, its stage and Copy details saying how it went, so its reports reach the tester and
+      the checks below can be made with it. Tested against the pads played in
+      `shared/fixtures/hid/switch2-setup.json`, and end to end with a faked pad.
+- [x] **The Switch 2 Pro Controller's decoder in WebHID** (see The Switch 2 Pro Controller): its
+      reports 0x09 and 0x05, each stick declared with the calibration its setup reads, its battery
+      from 0x09 and its motion from 0x05, so the pad is drawn and read once it reports, its GL, GR
+      and C drawn and labelled as it prints them. Tested against a genuine pad's capture of 0x09
+      in `shared/fixtures/hid/057e-2069-usb/`, reports built from SDL's reading of 0x05, the
+      calibrations in `switch2-setup.json`, and end to end with a faked pad.
+- [x] **The Switch 2 Pro Controller drawn as itself** (see Controller drawings), traced from a
+      front photograph at its published size, for its ids and its model, with C, GL and GR as it
+      prints them; tested against the rules the Switch Pro Controller's drawing keeps, and end to
+      end with a faked pad.
+- [x] **The Switch 2 Pro Controller in the app** (see The Switch 2 Pro Controller): its setup
+      through `winusb.dll` in the engine, the same steps as WebHID's, checked against the same
+      played pads, and its decoder there, its battery and motion with it, checked against the same
+      capture.
+- [ ] **The rest of the Switch 2 Pro Controller** (see The Switch 2 Pro Controller): first the
+      checks that section lists, with the pad, in Chrome and in the app, and a capture of 0x05;
+      its gyroscope's biases, from its memory; its player lights; and Nintendo's stage for it.
 - [ ] **The DualSense Edge** in WebHID and the engine, at `054c:0df2`: the DualSense's decoders
       with its function buttons and back paddles, its haptics' audio under its own name, and the
       PlayStation stage, checked against reports built from its layout, and with a pad once one is

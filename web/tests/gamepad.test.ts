@@ -25,10 +25,10 @@ async function fakeBrowser(
   page: Page,
   engine: Engine,
   id: string,
-  { rumbles = false } = {}
+  { rumbles = false, mapping = 'standard', buttons = 17, axes = 4 } = {}
 ): Promise<void> {
   await page.addInitScript(
-    ({ engine, id, rumbles }) => {
+    ({ engine, id, rumbles, mapping, buttons, axes }) => {
       // Safari counts from the system's start, which here was 500 s before the page's.
       const stamp = (ms: number) => (engine === 'safari' ? (ms + 500_000) / 1000 : ms);
       const button = () =>
@@ -39,10 +39,10 @@ async function fakeBrowser(
         id,
         index: 0,
         connected: true,
-        mapping: 'standard',
+        mapping,
         timestamp: 0,
-        axes: [0, 0, 0, 0],
-        buttons: Array.from({ length: 17 }, button)
+        axes: Array.from({ length: axes }, () => 0),
+        buttons: Array.from({ length: buttons }, button)
       };
       // An actuator that plays every rumble, and counts them.
       const played = { count: 0 };
@@ -89,7 +89,7 @@ async function fakeBrowser(
       };
       (window as unknown as { fakeBrowser: FakeBrowser }).fakeBrowser = fake;
     },
-    { engine, id, rumbles }
+    { engine, id, rumbles, mapping, buttons, axes }
   );
   await page.goto('/');
   await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
@@ -230,6 +230,28 @@ test.describe('in Chrome on Windows', () => {
   test.use({
     userAgent:
       'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36'
+  });
+
+  test('a pad Chrome gives no standard layout is named by the map its record gives', async ({
+    page
+  }) => {
+    // A Switch 2 Pro Controller, which Chrome numbers by its descriptor, as padbench does a HID
+    // pad, so its record's map names it: its 21 buttons, and its sticks on axes 0, 1, 3 and 5.
+    await fakeBrowser(page, 'chrome', 'If_Hid (Vendor: 057e Product: 2069)', {
+      mapping: '',
+      buttons: 21,
+      axes: 6
+    });
+    const pad = fake(page);
+    await pad.reveal([0]);
+    await page.getByRole('tab', { name: 'Controller', exact: true }).click();
+    const button = (control: string) =>
+      page.locator(`#stage ul.buttons li[data-control="${control}"]`);
+    await expect(button('south')).toHaveAttribute('data-pressed', 'true');
+    // Its C, button 21, which SDL_GameControllerDB's mapping leaves out.
+    await pad.press(20, true);
+    await expect(button('misc2')).toHaveAttribute('data-pressed', 'true');
+    await expect(page.locator('#stage ul.buttons li[data-control^="button"]')).toHaveCount(0);
   });
 
   test('the motor test warns once that a DualShock 4 on Bluetooth would be switched', async ({

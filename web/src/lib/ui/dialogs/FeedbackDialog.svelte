@@ -62,7 +62,8 @@
       agent: navigator.userAgent,
       name: chosen ? nameOf(chosen, controllers) : '',
       known: chosen && screen.recognise(chosen.info),
-      switched: chosen && writes.switched(chosen.info.id)
+      switched: chosen && writes.switched(chosen.info.id),
+      setup: chosen && writes.setup(chosen.info.id)
     });
   });
 

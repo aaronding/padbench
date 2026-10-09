@@ -1,9 +1,10 @@
 <!--
   Has every recording saved with its pad's details, as Copy details gives them, so whoever it is
   sent to reads them beside it, and with the map that names its numbered controls in this browser,
-  from a guided capture or a check of every control, so it plays back named (docs/plan.md, Sending a
-  pad's details): Record, the stage's notice and the check of every control alike. It draws nothing, and comes with the tester's later parts,
-  since the details are written by code the first paint does without.
+  from a guided capture or a check of every control, or from its record where the browser numbers
+  it as padbench does, so it plays back named (docs/plan.md, Sending a pad's details): Record, the
+  stage's notice and the check of every control alike. It draws nothing, and comes with the
+  tester's later parts, since the details are written by code the first paint does without.
 -->
 <script lang="ts">
   import { getControllers } from '$lib/input/controllers.svelte';
@@ -25,7 +26,7 @@
       if (!controller) return undefined;
       return {
         details: detailsText(controller, controllers, screen, writes),
-        map: names.taught(controller.info)
+        map: names.carried(screen, controller.info)
       };
     };
     return () => (recorder.describe = undefined);

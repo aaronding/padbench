@@ -21,6 +21,14 @@
 // stick and motion calibration, the colours and the player lights it read, and one that sent
 // nothing through it is declared with no controls. Every write after goes through the link too,
 // which paces them. See docs/plan.md, Nintendo's handshake.
+//
+// A Switch 2 Pro Controller sends nothing at all until requests written through WebUSB set it up,
+// which the reader makes through its own scope's WebUSB once the pad is approved there
+// (switch2-usb.ts): it is declared as it opens, with no controls, and with its controls by its
+// first report, its sticks with the calibration its setup read, where it read one; and the reader
+// says how its setup stands to whoever started it, since a setup is no part of the source
+// contract. The setup's code loads as the first such pad opens, so no page waits on it otherwise.
+// See docs/plan.md, The Switch 2 Pro Controller.
 
 import {
   BATTERY_STATUSES,
@@ -61,12 +69,16 @@ import {
   type LinkWrites,
   type OutputPart,
   type OutputState,
+  type AxisRange,
   type OutputWrite,
   type PadLink,
   type PadModel,
   type ReportFormat,
   type ToneSide
 } from './formats';
+import type { SetupState } from './switch2-setup';
+import type { SetupHooks, Switch2Usb } from './switch2-usb';
+import { isSwitch2Pro } from './switch2pro';
 import type {
   HID,
   HIDCollectionInfo,
@@ -74,6 +86,7 @@ import type {
   HIDDevice,
   HIDInputReportEvent
 } from './webhid-types';
+import type { USB } from './webusb-types';
 
 /** What the reader measures for a pad in `format`: every change and every report, the extras
  * the format carries, or will once the pad is switched out of a reduced report, and the player
@@ -156,6 +169,10 @@ export interface ReaderOptions {
   /** The number of the first device id, `webhid:<n>`, so that a reader started after another,
    * in a new worker or on the page, never reuses an id. */
   firstId?: number;
+  /** WebUSB in the reader's own scope, where it has it, through which it sets up a Switch 2 Pro
+   * Controller; and what it tells how each one's setup stands, or that the pad went. */
+  usb?: USB;
+  onSetup?: (device: DeviceId, state: SetupState | undefined) => void;
 }
 
 interface Pending {
@@ -235,6 +252,8 @@ interface Pad {
   carrying: Map<LinkPart, ((ok: boolean) => void)[]>;
   readsLights: boolean;
   lights: PlayerLightsState | undefined;
+  /** Whether it is a pad that sends nothing until it is set up, as a Switch 2 Pro Controller. */
+  setUp: boolean;
 }
 
 /** Each input report a descriptor declares, by id (0 for a device that numbers none), with its
@@ -300,6 +319,12 @@ export class HidReader {
   readonly #sink: InputSink;
   readonly #offsetMs: number;
   readonly #pads = new Map<HIDDevice, Pad>();
+  /** What sets up the pads that send nothing until they are, once it is loaded; its load, which
+   * the first such pad starts; and what it is made with. */
+  #setups: Switch2Usb | undefined;
+  #setupsLoad: Promise<Switch2Usb> | undefined;
+  readonly #usb: USB | undefined;
+  readonly #setupHooks: SetupHooks;
   #counter = 0;
   #stopped = false;
   #rateTimer: ReturnType<typeof setInterval> | undefined;
@@ -309,6 +334,12 @@ export class HidReader {
     this.#sink = sink;
     this.#offsetMs = options.offsetMs ?? 0;
     this.#counter = options.firstId ?? 0;
+    this.#usb = options.usb;
+    this.#setupHooks = {
+      now: () => this.#now(),
+      tell: options.onSetup ?? (() => {}),
+      calibrate: (id, sticks) => this.#calibrateSticks(id, sticks)
+    };
   }
 
   start(): void {
@@ -334,6 +365,12 @@ export class HidReader {
       (devices) => devices.forEach((device) => void this.#open(device)),
       () => {}
     );
+  }
+
+  /** Sets up again the pads that wait for a setup, through every pad WebUSB has approved for it,
+   * as the page asks once WebUSB's picker approves one, or the player asks to try again. */
+  setUp(): void {
+    if (!this.#stopped) this.#setups?.retry();
   }
 
   /**
@@ -796,7 +833,7 @@ export class HidReader {
   }
 
   /** Stops reading, and resolves once every pad is closed, after any write, those that put back
-   * what padbench set among them. */
+   * what padbench set among them, and a pad a setup had open through WebUSB. */
   stop(): Promise<void> {
     if (this.#stopped) return Promise.resolve();
     this.#stopped = true;
@@ -808,7 +845,36 @@ export class HidReader {
       this.#remove(pad, t);
       return pad.writing.then(() => pad.device.close()).catch(() => {});
     });
-    return Promise.all(closed).then(() => {});
+    const setups = this.#setupsLoad?.then(
+      (setups) => setups.stop(),
+      () => {}
+    );
+    return Promise.all([...closed, setups]).then(() => {});
+  }
+
+  /** Has `call` made with what sets up the pads that send nothing until they are: at once where it
+   * is loaded, and otherwise once it is, after the calls made before it, unless the reader has
+   * stopped by then. The first call loads it. A load that fails is tried again at the next call,
+   * its error never handled here, so it goes where uncaught errors go. */
+  #setUpWith(call: (setups: Switch2Usb) => void): void {
+    if (this.#setups) {
+      call(this.#setups);
+      return;
+    }
+    this.#setupsLoad ??= import('./switch2-usb').then(
+      ({ Switch2Usb }) => {
+        this.#setups = new Switch2Usb(this.#usb, this.#setupHooks);
+        if (!this.#stopped) this.#setups.start();
+        return this.#setups;
+      },
+      (error: unknown) => {
+        this.#setupsLoad = undefined;
+        throw error;
+      }
+    );
+    void this.#setupsLoad.then((setups) => {
+      if (!this.#stopped) call(setups);
+    });
   }
 
   #now(): Micros {
@@ -818,6 +884,15 @@ export class HidReader {
   #byId(id: DeviceId): Pad | undefined {
     for (const pad of this.#pads.values()) if (pad.id === id) return pad;
     return undefined;
+  }
+
+  /** Declares a pad's sticks with the calibration its setup read: its first report is declared
+   * with it, or, where one was declared already, its next. */
+  #calibrateSticks(id: DeviceId, sticks: readonly AxisRange[]): void {
+    const pad = this.#byId(id);
+    if (!pad?.model?.calibrate) return;
+    pad.model = pad.model.calibrate(sticks);
+    if (pad.format) pad.redeclare = true;
   }
 
   #onConnect = (event: Event): void => {
@@ -872,7 +947,8 @@ export class HidReader {
       heard: false,
       carrying: new Map(),
       readsLights: false,
-      lights: undefined
+      lights: undefined,
+      setUp: isSwitch2Pro(device.vendorId, device.productId)
     };
     // Taken before the open, so a second call for the same device, from a connect event and a
     // rescan at once, finds it.
@@ -895,7 +971,13 @@ export class HidReader {
     if (model?.link) {
       pad.link = model.link(pad.bus ?? 'unknown', declaredReports(device.collections, true));
       this.#drive(pad);
-    } else if (!model) this.#declare(pad, undefined, this.#now());
+    } else if (!model || pad.setUp) {
+      // One that sends nothing until it is set up, decoded or not, so its stage can offer the
+      // setup; its first report declares its controls.
+      this.#declare(pad, undefined, this.#now());
+    }
+    // Set up once it has stayed silent a moment.
+    if (pad.setUp) this.#setUpWith((setups) => setups.opened(pad.id));
   }
 
   /** Declares a pad to the sink in `format`, or with no controls, as its state at `t`: what was
@@ -975,6 +1057,8 @@ export class HidReader {
     // can share the time of the state the one before it declared; input after a state is later.
     let t = Math.round((event.timeStamp + this.#offsetMs) * 1000);
     if (t <= pad.stateT) t = pad.stateT + 1;
+    // A pad's first report says it needs no setup, or that the one under way took.
+    if (pad.setUp) this.#setUpWith((setups) => setups.heard(pad.id, t));
     // While its handshake runs, every report is its link's alone; after, a report may still ask
     // it to write, as motion turned off again does.
     const link = pad.link;
@@ -1154,6 +1238,8 @@ export class HidReader {
     this.#pads.delete(pad.device);
     for (const done of [...pad.waiting]) done(false);
     pad.device.removeEventListener('inputreport', this.#onReport);
+    // After its opening, should that still wait for the setup's code.
+    if (pad.setUp && this.#setupsLoad) this.#setUpWith((setups) => setups.closed(pad.id));
     if (!pad.connected) return;
     this.#flush(pad);
     this.#sink.disconnected(pad.id, t);

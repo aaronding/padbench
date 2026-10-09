@@ -201,6 +201,22 @@ public sealed class HidPad
         }
     }
 
+    /// <summary>
+    /// Declares the pad's sticks from now on by a calibration read apart from its reports, as a
+    /// Switch 2 Pro Controller's setup reads it from its memory (see <see cref="Switch2Setup"/>):
+    /// each stick axis's range, in the order its model declares them. A pad declared already is
+    /// declared again by its next report, under a new id, as for any change of its controls.
+    /// </summary>
+    public void Calibrate(IReadOnlyList<AxisRange> sticks)
+    {
+        ArgumentNullException.ThrowIfNull(sticks);
+        if (_model.Calibrate is { } calibrate)
+        {
+            _model = calibrate(sticks);
+            _calibrated = true;
+        }
+    }
+
     /// <summary>The pad is gone. A report after this declares it anew, under a new id.</summary>
     public void Remove(IBackendSink sink, long t)
     {

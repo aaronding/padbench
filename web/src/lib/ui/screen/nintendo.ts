@@ -9,7 +9,7 @@ import type { Recognition } from '$lib/model/models';
 import type { Screen } from './screen-state.svelte';
 
 /** The pads Nintendo's stage is for: the Switch Pro Controller, and the Switch 2 Pro Controller
- * once padbench reads it. */
+ * in milestone 9. */
 export type NintendoPad = 'switch-pro';
 
 /** Each pad by the ids it reports, and by the model it is recognised as. */

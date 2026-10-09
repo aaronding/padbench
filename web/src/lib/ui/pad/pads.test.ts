@@ -43,6 +43,7 @@ function parts(pad: Pad): Part[] {
     const r = 'r' in small ? small.r : Math.hypot(small.width, small.height) / 2;
     out.push({ name, at: [small.x, small.y], r });
   }
+  if (pad.misc2) out.push({ name: 'misc2', at: [pad.misc2.x, pad.misc2.y], r: pad.misc2.r });
   // A PC fight pad's plate, a capsule round its d-pad and stick (Pad.svelte), held by its ends.
   if (pad.plate) {
     out.push({ name: 'plate round the d-pad', at: [pad.dpad.x, pad.dpad.y], r: 62 });

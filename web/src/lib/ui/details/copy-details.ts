@@ -25,7 +25,8 @@ export function detailsText(
       agent: navigator.userAgent,
       name: nameOf(controller, controllers),
       known: screen.recognise(info),
-      switched: writes.switched(info.id)
+      switched: writes.switched(info.id),
+      setup: writes.setup(info.id)
     }),
     changes,
     ...(info.capabilities.reportRate === 'none' ? [] : [rate])

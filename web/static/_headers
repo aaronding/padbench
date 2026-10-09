@@ -1,11 +1,12 @@
 # The headers Cloudflare sends with the website's files (docs/plan.md, Build artifacts). The
 # security policy is each page's own <meta>, from kit.csp in vite.config.ts; refusing to be framed
-# needs a header, since a <meta> policy cannot say it. The gamepad, WebHID, and the microphone and
-# the choice of output a DualSense's frequencies need in Chrome, are allowed for padbench itself and
-# nothing it frames, and no address is sent on to another site.
+# needs a header, since a <meta> policy cannot say it. The gamepad, WebHID, WebUSB, which sets a
+# Switch 2 Pro Controller up, and the microphone and the choice of output a DualSense's frequencies
+# need in Chrome, are allowed for padbench itself and nothing it frames, and no address is sent on
+# to another site.
 /*
   Content-Security-Policy: frame-ancestors 'none'
-  Permissions-Policy: gamepad=(self), hid=(self), microphone=(self), speaker-selection=(self)
+  Permissions-Policy: gamepad=(self), hid=(self), usb=(self), microphone=(self), speaker-selection=(self)
   Referrer-Policy: no-referrer
 
 # The built scripts and styles are named by their contents, so a name never changes what it holds.

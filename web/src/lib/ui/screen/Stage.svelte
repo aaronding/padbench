@@ -37,13 +37,16 @@
   it will show. On a phone it is the Overview, which scrolls, the panels' cards first under the
   drawing; with the details open there, only the heading and the drawing stay. A pad that comes
   before what only a pad shows has loaded (later.svelte.ts) gets the empty pad's outline too,
-  saying the stage is getting ready.
+  saying the stage is getting ready. A pad with no control padbench reads says so in place of its
+  drawing, and one that sends nothing until it is set up through WebUSB, a Switch 2 Pro Controller,
+  says what its setup waits for while it has sent nothing (PadSetup.svelte).
 -->
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import { getControllers, type Controller } from '$lib/input/controllers.svelte';
   import { getGamepad } from '$lib/input/gamepad';
+  import { awaitsReports } from '$lib/input/setups.svelte';
   import { deviceLabel, type Labelling } from '$lib/model/labels';
   import type { TriggerId } from '$lib/model/triggers';
   import { m } from '$lib/paraglide/messages.js';
@@ -488,6 +491,7 @@
               {controller}
               layout={drawn.layout}
               labels={drawn.labels}
+              printed={drawn.printed}
               skin={drawn.skin}
               lights={lightsOf(controller)}
             />
@@ -514,6 +518,7 @@
             controller={chosen}
             layout={drawn.layout}
             labels={drawn.labels}
+            printed={drawn.printed}
             skin={drawn.skin}
             lights={lightsOf(chosen)}
             lens={writes.counting === chosen.info.id}
@@ -535,7 +540,15 @@
           />
         </div>
       {:else}
-        <p class="message">{m.not_decoded()}</p>
+        <!-- A pad that sends nothing until it is set up says so while it waits; once it reports,
+             what it reports declares its controls, or where padbench decodes none of it, it says
+             what any pad padbench cannot decode says. -->
+        {@const setup = writes.setup(chosen.info.id)}
+        {#if setup && awaitsReports(setup)}
+          <parts.PadSetup device={chosen.info.id} {setup} />
+        {:else}
+          <p class="message">{m.not_decoded()}</p>
+        {/if}
       {/if}
     </div>
     <div class="cards placed" bind:borderBoxSize={cardsBox}>

@@ -8,6 +8,7 @@ import {
   canRumbleTriggers,
   faceByLabel,
   gamepadLayout,
+  numbersAsHid,
   parseGamepadId
 } from './gamepad';
 
@@ -906,6 +907,48 @@ describe('gamepadLayout', () => {
     expect(faceByLabel(undefined, 'Pro Controller')).toBe(false);
     expect(faceByLabel('apple', 'DualSense Wireless Controller')).toBe(false);
     expect(faceByLabel('apple', undefined)).toBe(false);
+  });
+});
+
+describe('numbersAsHid', () => {
+  const CHROME = '(KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36';
+  const AGENTS = {
+    windows: `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 ${CHROME}`,
+    edge: `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 ${CHROME} Edg/141.0.0.0`,
+    mac: `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 ${CHROME}`,
+    linux: `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 ${CHROME}`,
+    chromeOs: `Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 ${CHROME}`,
+    android: `Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 ${CHROME}`,
+    firefox: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:143.0) Gecko/20100101 Firefox/143.0',
+    safari:
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) ' +
+      'Version/26.0 Safari/605.1.15'
+  };
+  /** A pad the Gamepad API gives `mapping`, as the source reports it. */
+  const read = (mapping: string): Pick<DeviceInfo, 'source' | 'reported'> => ({
+    source: 'gamepad',
+    reported: {
+      id: 'If_Hid (Vendor: 057e Product: 2069)',
+      mapping,
+      buttons: 21,
+      axes: 6,
+      xinput: false
+    }
+  });
+
+  it('holds for a pad with no standard layout in Chromium on Windows and macOS alone', () => {
+    for (const agent of [AGENTS.windows, AGENTS.edge, AGENTS.mac]) {
+      expect(numbersAsHid(read(''), agent), agent).toBe(true);
+    }
+    for (const agent of [AGENTS.linux, AGENTS.chromeOs, AGENTS.android, AGENTS.firefox]) {
+      expect(numbersAsHid(read(''), agent), agent).toBe(false);
+    }
+    expect(numbersAsHid(read(''), AGENTS.safari)).toBe(false);
+  });
+
+  it('leaves a standard pad, and a pad another source reads, to their own names', () => {
+    expect(numbersAsHid(read('standard'), AGENTS.windows)).toBe(false);
+    expect(numbersAsHid({ source: 'webhid' }, AGENTS.windows)).toBe(false);
   });
 });
 

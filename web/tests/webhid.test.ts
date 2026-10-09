@@ -493,6 +493,7 @@ const ANY = [
   { vendorId: 0x054c, productId: 0x05c4 },
   { vendorId: 0x054c, productId: 0x09cc },
   { vendorId: 0x057e, productId: 0x2009 },
+  { vendorId: 0x057e, productId: 0x2069 },
   { usagePage: 1, usage: 4 },
   { usagePage: 1, usage: 5 },
   { usagePage: 1, usage: 8 }

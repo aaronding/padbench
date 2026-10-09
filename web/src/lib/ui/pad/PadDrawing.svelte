@@ -1,7 +1,8 @@
 <script lang="ts">
   import type { LabelSet } from '$lib/model/controls';
+  import type { Family } from '$lib/model/models';
   import ArcadeStick from './ArcadeStick.svelte';
-  import type { Layout, Paddle } from './layouts';
+  import type { ExtraButton, Layout } from './layouts';
   import Leverless from './Leverless.svelte';
   import LeverlessKeys from './LeverlessKeys.svelte';
   import NintendoPad from './NintendoPad.svelte';
@@ -34,21 +35,23 @@
   // It is hidden from screen readers, who get the Controller tab's grid of controls, and always
   // runs left to right: a controller's left stick is on the left in every language.
   //
-  // `paddles` lists the back buttons or paddles the device has, which a pad or a fight pad draws.
-  // `skin` draws a DualSense, a DualShock 4, a Switch Pro Controller or an Xbox One, Series X|S
-  // or Elite Series 2 controller as itself, in the colours every drawing has, whatever the layout,
-  // with its lights as `lights` says. A Sony pad's light bar and player lights are drawn as
-  // padbench set them; the light bar glows while it is lit (data-lit), and `lens` shows the
-  // player lights magnified while the light test counts them. A Switch Pro Controller's player
-  // lights are drawn as the pad reports them, lit and flashing, and its Home ring as padbench
-  // last set it, or as unknown until then. `motors` shows a drawing's motors in its grips while
-  // Vibrate tests them (data-motors): the one playing, both, or `still` between steps, and an
-  // Xbox pad's trigger motors while the motor test plays one
-  // (Motors.svelte).
+  // `extras` lists the buttons a pad or a fight pad draws only when the device has them: its back
+  // buttons or paddles, and C, the Switch 2's, where the pad has a place for it (layouts.ts).
+  // They carry the words of the family `printed` names where it prints its own. `skin` draws a
+  // DualSense, a DualShock 4, a Switch Pro Controller, a Switch 2 Pro Controller or an Xbox One,
+  // Series X|S or Elite Series 2 controller as itself, in the colours every drawing has, whatever
+  // the layout, with its lights as `lights` says. A Sony pad's light bar and player lights are
+  // drawn as padbench set them; the light bar glows while it is lit (data-lit), and `lens` shows
+  // the player lights magnified while the light test counts them. A Switch Pro Controller's
+  // player lights are drawn as the pad reports them, lit and flashing, and its Home ring as
+  // padbench last set it, or as unknown until then. `motors` shows a drawing's motors in its grips
+  // while Vibrate tests them (data-motors): the one playing, both, or `still` between steps, and
+  // an Xbox pad's trigger motors while the motor test plays one (Motors.svelte).
   let {
     layout,
     labels,
-    paddles = [],
+    printed,
+    extras = [],
     skin,
     lights,
     lens = false,
@@ -56,7 +59,8 @@
   }: {
     layout: Layout;
     labels: LabelSet;
-    paddles?: readonly Paddle[];
+    printed?: Family;
+    extras?: readonly ExtraButton[];
     skin?: Skin;
     /** The light bar's colour; the player lights lit, and on a Switch Pro Controller those
      * flashing, a bit each from player 1's; and a Switch Pro Controller's Home ring, its
@@ -73,16 +77,16 @@
 </script>
 
 <PadFrame {layout} {skin} light={lights?.light} {motors}>
-  {#if skin === 'switch-pro'}
+  {#if skin === 'switch-pro' || skin === 'switch-2-pro'}
     <NintendoPad {skin} players={lights?.players} flashing={lights?.flashing} home={lights?.home} />
   {:else if skin && isXbox(skin)}
     <XboxPad {skin} />
   {:else if skin}
     <SonyPad {skin} players={lights?.players} {lens} />
   {:else if layout === 'pad'}
-    <Pad pad={PADS[labels]} {labels} {paddles} />
+    <Pad pad={PADS[labels]} {labels} {printed} {extras} />
   {:else if layout === 'fight-pad'}
-    <Pad pad={FIGHT_PADS[labels]} {labels} {paddles} />
+    <Pad pad={FIGHT_PADS[labels]} {labels} {printed} {extras} />
   {:else if layout === 'arcade'}
     <ArcadeStick {labels} />
   {:else if layout === 'leverless'}

@@ -1,0 +1,225 @@
+{
+  "about": "The requests that set a Switch 2 Pro Controller up through its second interface's bulk endpoints (docs/plan.md, The Switch 2 Pro Controller), as SDL's SDL_hidapi_switch2.c writes them, taken from its source rather than from padbench's code, and pads played to the setup, each with how it must say the setup went.",
+  "requests": [
+    "02910001000800000000000000300100",
+    "02910001000800000000000040300100",
+    "02910001000800000000000080300100",
+    "029100010008000000000000c0300100",
+    "02910001000800000000000000310100",
+    "02910001000800000000000040c01f00",
+    "02910001000800000000000080c01f00",
+    "0791000100000000",
+    "0c9100020004000027000000",
+    "1191000100000000",
+    "0a9100080014000001ffffffffffffffff3500460000000000000000",
+    "0c9100040004000027000000",
+    "0191000c00000000",
+    "0191000100000000",
+    "089100020004000001000000",
+    "0391000a0004000005000000",
+    "0391000d000800000100ffffffffffff"
+  ],
+  "cases": [
+    {
+      "about": "A genuine pad, silent until it is set up, which answers every request and starts its reports once the command that starts them is written.",
+      "pad": {
+        "memory": {
+          "130a8": "b367832e665e3a065f",
+          "130e8": "2c0884d165632a2662"
+        },
+        "reportsAfter": "0x03 0x0D"
+      },
+      "outcome": {
+        "answered": 17,
+        "requests": 17,
+        "unanswered": [],
+        "reported": true,
+        "after": "0x03 0x0D"
+      },
+      "sticks": [
+        [
+          377,
+          1971,
+          3553
+        ],
+        [
+          582,
+          2102,
+          3612
+        ],
+        [
+          514,
+          2092,
+          3581
+        ],
+        [
+          542,
+          2112,
+          3702
+        ]
+      ]
+    },
+    {
+      "about": "A pad calibrated by its user, each stick's calibration after its magic, the left's at 0x1FC040 and the right's at 0x1FC060, where ndeadly's notes put it: they stand in for the factory's.",
+      "pad": {
+        "memory": {
+          "130a8": "b367832e665e3a065f",
+          "130e8": "2c0884d165632a2662",
+          "1fc040": "b2a1d02789a406649a2667",
+          "1fc060": "b2a1b0f881e665636d466a"
+        },
+        "reportsAfter": "0x03 0x0D"
+      },
+      "outcome": {
+        "answered": 17,
+        "requests": 17,
+        "unanswered": [],
+        "reported": true,
+        "after": "0x03 0x0D"
+      },
+      "sticks": [
+        [
+          310,
+          2000,
+          3700
+        ],
+        [
+          544,
+          2194,
+          3794
+        ],
+        [
+          579,
+          2224,
+          3734
+        ],
+        [
+          379,
+          2079,
+          3669
+        ]
+      ]
+    },
+    {
+      "about": "A pad with no factory calibration of its left stick, and the right's own at 0x1FC080, where SDL reads it: the left takes the default, as for a stick with no calibration.",
+      "pad": {
+        "memory": {
+          "1fc080": "b2a1b0f881e665636d466a"
+        },
+        "reportsAfter": "0x03 0x0D"
+      },
+      "outcome": {
+        "answered": 17,
+        "requests": 17,
+        "unanswered": [],
+        "reported": true,
+        "after": "0x03 0x0D"
+      },
+      "sticks": [
+        [
+          615,
+          2048,
+          3481
+        ],
+        [
+          615,
+          2048,
+          3481
+        ],
+        [
+          579,
+          2224,
+          3734
+        ],
+        [
+          379,
+          2079,
+          3669
+        ]
+      ]
+    },
+    {
+      "about": "A pad whose reports start as soon as its input report is chosen, before the command that starts them.",
+      "pad": {
+        "reportsAfter": "0x03 0x0A"
+      },
+      "outcome": {
+        "answered": 17,
+        "requests": 17,
+        "unanswered": [],
+        "reported": true,
+        "after": "0x03 0x0A"
+      },
+      "sticks": null
+    },
+    {
+      "about": "A pad whose replies never come, which still starts its reports once the command that starts them is written: every request waits its tenth of a second, and the setup goes on.",
+      "pad": {
+        "answers": false,
+        "reportsAfter": "0x03 0x0D"
+      },
+      "outcome": {
+        "answered": 0,
+        "requests": 17,
+        "unanswered": [
+          "0x13000",
+          "0x13040",
+          "0x13080",
+          "0x130C0",
+          "0x13100",
+          "0x1FC040",
+          "0x1FC080",
+          "0x07 0x01",
+          "0x0C 0x02",
+          "0x11 0x01",
+          "0x0A 0x08",
+          "0x0C 0x04",
+          "0x01 0x0C",
+          "0x01 0x01",
+          "0x08 0x02",
+          "0x03 0x0A",
+          "0x03 0x0D"
+        ],
+        "reported": true,
+        "after": "0x03 0x0D"
+      },
+      "sticks": null
+    },
+    {
+      "about": "A pad slow to read its memory, answering each read 150 ms after it, past the tenth of a second a request waits: each late reply comes while the next request waits, and answers none.",
+      "pad": {
+        "readReplyUs": 150000,
+        "reportsAfter": "0x03 0x0D"
+      },
+      "outcome": {
+        "answered": 10,
+        "requests": 17,
+        "unanswered": [
+          "0x13000",
+          "0x13040",
+          "0x13080",
+          "0x130C0",
+          "0x13100",
+          "0x1FC040",
+          "0x1FC080"
+        ],
+        "reported": true,
+        "after": "0x03 0x0D"
+      },
+      "sticks": null
+    },
+    {
+      "about": "A pad that answers every request but never reports: the setup did not take.",
+      "pad": {
+        "reportsAfter": null
+      },
+      "outcome": {
+        "answered": 17,
+        "requests": 17,
+        "unanswered": [],
+        "reported": false
+      },
+      "sticks": null
+    }
+  ]
+}

@@ -5,6 +5,10 @@ import { FEATURE_SEED, INPUT_SEED, OUTPUT_SEED, sonyCrc } from './crc32';
 import type { OutputFixture } from './fixtures';
 import { toHex } from '../hex';
 import { HidReader, declaredReports } from './reader';
+import type { SetupState } from './switch2-setup';
+// Loaded here, so the reader's own load of it, as a Switch 2 Pro Controller opens, settles with
+// its other promises.
+import './switch2-usb';
 import type {
   HID,
   HIDCollectionInfo,
@@ -12,6 +16,7 @@ import type {
   HIDDeviceFilter,
   HIDReportItem
 } from './webhid-types';
+import type { USB } from './webusb-types';
 
 // WebHID faked in Node: devices that open, close and send input reports at page times the test
 // chooses, and a clock and timers the test moves.
@@ -1748,6 +1753,183 @@ describe('HidReader, switching and calibration', () => {
     hid.unplug(pad);
     expect(await switching).toEqual({ full: false });
     expect(pad.sent).toEqual([]);
+  });
+});
+
+describe('HidReader, setting up a Switch 2 Pro Controller', () => {
+  /** A Switch 2 Pro Controller's HID interface, as WebHID on Windows names it, its descriptor's
+   * reports 0x05 and 0x09. */
+  const switch2 = () => new FakeDevice(0x057e, 0x2069, 'If_Hid', reports([0x05, 63], [0x09, 63]));
+  /** A WebUSB with no pad approved, which counts how often it is asked. */
+  const noneApproved = () =>
+    Object.assign(new EventTarget(), {
+      asked: 0,
+      async getDevices() {
+        this.asked++;
+        return [];
+      },
+      async requestDevice(): Promise<never> {
+        throw new DOMException('No device selected.', 'NotFoundError');
+      }
+    });
+
+  it('declares it as it opens, and says its setup waits for WebUSB’s approval', async () => {
+    const pad = switch2();
+    hid.devices.push(pad);
+    const usb = noneApproved();
+    const told: [string, SetupState | undefined][] = [];
+    const reader = new HidReader(hid as unknown as HID, sink, {
+      usb: usb as unknown as USB,
+      onSetup: (device, state) => told.push([device, state])
+    });
+    reader.start();
+    await settle();
+    const [[, info]] = of('connected') as [string, DeviceInfo][];
+    expect(info).toMatchObject({ id: 'webhid:0', key: '057e:2069', buttons: [], axes: [] });
+    expect(told).toEqual([['webhid:0', { phase: 'looking' }]]);
+    await wait(100);
+    expect(told.at(-1)).toEqual(['webhid:0', { phase: 'approval' }]);
+    // The page's picker approved one: the reader looks again.
+    reader.setUp();
+    await settle();
+    expect(usb.asked).toBe(2);
+    // Gone, it is forgotten.
+    hid.unplug(pad);
+    expect(told.at(-1)).toEqual(['webhid:0', undefined]);
+  });
+
+  it('sets up none that reports as it opens, set up already', async () => {
+    const pad = switch2();
+    hid.devices.push(pad);
+    const usb = noneApproved();
+    const told: SetupState[] = [];
+    const reader = new HidReader(hid as unknown as HID, sink, {
+      usb: usb as unknown as USB,
+      onSetup: (_, state) => state && told.push(state)
+    });
+    reader.start();
+    await settle();
+    pad.report(0x05, new Uint8Array(63), 1001);
+    await wait(200);
+    expect(told).toEqual([{ phase: 'looking' }, { phase: 'reporting' }]);
+    expect(usb.asked).toBe(0);
+    // Its first report declares its controls, its sticks with no calibration of its own.
+    const [[, info]] = of('changed') as [string, DeviceInfo][];
+    expect(info.buttons.map(({ id }) => id)).toContain('south');
+    expect(info.axes[0]).toMatchObject({ id: 'leftx', min: 615, center: 2048, max: 3481 });
+    expect(batches().flatMap((batch) => batch.reports ?? [])).toHaveLength(1);
+  });
+
+  /** A WebUSB with the pad approved, which answers its setup as a genuine pad does, its memory
+   * holding the factory's calibrations of its sticks from ndeadly's notes, and has `pad` send
+   * report 0x09 through WebHID, its sticks at their centres, once the command that starts its
+   * reports is written. */
+  function approvedWith(pad: FakeDevice) {
+    const bytes = (hex: string) => hex.match(/../g)!.map((byte) => parseInt(byte, 16));
+    const memory: Record<number, number[]> = {
+      0x13080: [...new Array<number>(0x28).fill(0), ...bytes('b367832e665e3a065f')],
+      0x130c0: [...new Array<number>(0x28).fill(0), ...bytes('2c0884d165632a2662')]
+    };
+    const centred = Uint8Array.from([0, 0, 0, 0, 0, ...bytes('b367832c0884'), ...new Array(52)]);
+    const queue: DataView[] = [];
+    const waiting: { resolve: (result: unknown) => void; reject: (error: unknown) => void }[] = [];
+    const send = (reply: number[]) => {
+      const data = new DataView(Uint8Array.from(reply).buffer);
+      const next = waiting.shift();
+      if (next) next.resolve({ status: 'ok', data });
+      else queue.push(data);
+    };
+    const bulk = (direction: 'in' | 'out') => ({
+      endpointNumber: 2,
+      direction,
+      type: 'bulk',
+      packetSize: 64
+    });
+    const device = {
+      vendorId: 0x057e,
+      productId: 0x2069,
+      opened: false,
+      configuration: {
+        configurationValue: 1,
+        interfaces: [
+          {
+            interfaceNumber: 1,
+            claimed: false,
+            alternate: {
+              alternateSetting: 0,
+              interfaceClass: 0xff,
+              endpoints: [bulk('out'), bulk('in')]
+            }
+          }
+        ]
+      },
+      async open() {
+        device.opened = true;
+      },
+      async close() {
+        device.opened = false;
+        for (const { reject } of waiting.splice(0)) reject(new DOMException('', 'AbortError'));
+      },
+      async selectConfiguration() {},
+      async claimInterface() {},
+      async transferOut(_: number, data: Uint8Array) {
+        const header = [data[0], 0x01, data[2], data[3], 0x00, 0xf8, 0x00, 0x00];
+        const read = (address: number) =>
+          Array.from({ length: 64 }, (_, i) => memory[address]?.[i] ?? 0xff);
+        const reply =
+          data[0] === 0x02
+            ? [
+                ...header,
+                0x40,
+                0,
+                0,
+                0,
+                ...data.subarray(12, 16),
+                ...read(new DataView(data.buffer, data.byteOffset).getUint32(12, true))
+              ]
+            : [...header, 0, 0, 0, 0];
+        setTimeout(() => {
+          for (let i = 0; i < reply.length; i += 64) send(reply.slice(i, i + 64));
+          if (data[0] === 0x03 && data[3] === 0x0d) pad.report(0x09, centred, clock);
+        }, 2);
+        return { status: 'ok', bytesWritten: data.length };
+      },
+      transferIn() {
+        const next = queue.shift();
+        if (next) return Promise.resolve({ status: 'ok', data: next });
+        return new Promise((resolve, reject) => waiting.push({ resolve, reject }));
+      }
+    };
+    return Object.assign(new EventTarget(), {
+      async getDevices() {
+        return [device];
+      },
+      async requestDevice() {
+        return device;
+      }
+    });
+  }
+
+  it('declares its sticks with the calibration its setup read, from its first report', async () => {
+    const pad = switch2();
+    hid.devices.push(pad);
+    const reader = new HidReader(hid as unknown as HID, sink, {
+      usb: approvedWith(pad) as unknown as USB
+    });
+    reader.start();
+    await settle();
+    await waitInSteps(400, 1);
+    // Declared once with its controls, calibrated from the first.
+    const declared = of('changed') as [string, DeviceInfo][];
+    expect(declared).toHaveLength(1);
+    expect(
+      declared[0][1].axes.slice(0, 4).map(({ id, min, center, max }) => [id, min, center, max])
+    ).toEqual([
+      ['leftx', 377, 1971, 3553],
+      ['lefty', 582, 2102, 3612],
+      ['rightx', 514, 2092, 3581],
+      ['righty', 542, 2112, 3702]
+    ]);
   });
 });
 
