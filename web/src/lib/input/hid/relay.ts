@@ -15,10 +15,12 @@ import type {
 } from '../contract';
 import type { ToneSide } from './formats';
 import type { HidReader, SwitchResult } from './reader';
+import type { SetupState } from './switch2-setup';
 
 /** From the worker to the page: a sink call, that its workers have no WebHID, whether the pad
- * took a write the page asked for by `req`, how a switch to its full report went, or that a device
- * the page asked it to forget is forgotten. */
+ * took a write the page asked for by `req`, how a switch to its full report went, that a device
+ * the page asked it to forget is forgotten, or how a pad's setup through WebUSB stands, none once
+ * the pad is gone. */
 export type WorkerMessage =
   | { kind: 'connected' | 'changed'; device: DeviceInfo; state: DeviceState }
   | { kind: 'input'; batch: InputBatch }
@@ -29,14 +31,16 @@ export type WorkerMessage =
   | { kind: 'no_webhid' }
   | { kind: 'wrote'; req: number; ok: boolean }
   | { kind: 'switched'; req: number; result: SwitchResult }
-  | { kind: 'forgotten'; device: DeviceId };
+  | { kind: 'forgotten'; device: DeviceId }
+  | { kind: 'setup'; device: DeviceId; state: SetupState | undefined };
 
 /** From the page to the worker. `start` carries the page's time origin, for converting times,
  * and the first device id the worker may use; each write, and each switch to a full report, a
- * number the answer carries back. */
+ * number the answer carries back. `set-up` sets up again the pads waiting for a setup through
+ * WebUSB, once its picker approved one or the player asks again. */
 export type PageMessage =
   | { kind: 'start'; timeOrigin: number; firstId: number }
-  | { kind: 'rescan' | 'stop' }
+  | { kind: 'rescan' | 'stop' | 'set-up' }
   | { kind: 'forget'; device: DeviceId }
   | { kind: 'enhance'; req: number; device: DeviceId }
   | {
@@ -131,6 +135,7 @@ export function deliver(message: WorkerMessage, sink: InputSink): void {
     case 'wrote':
     case 'switched':
     case 'forgotten':
+    case 'setup':
       return;
   }
 }

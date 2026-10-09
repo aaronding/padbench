@@ -11,6 +11,7 @@ export { default as LightPanel } from './LightPanel.svelte';
 export { default as LivePad } from './LivePad.svelte';
 export { default as MotionCard } from './MotionCard.svelte';
 export { default as MotorTest } from './MotorTest.svelte';
+export { default as PadSetup } from './PadSetup.svelte';
 export { default as PadStatus } from './PadStatus.svelte';
 export { default as PanelSource } from './PanelSource.svelte';
 export { default as PressTimes } from './PressTimes.svelte';

@@ -46,6 +46,54 @@ const BOARD: HidDescription = {
   ]
 };
 
+/** An item of `reportCount` fields of `reportSize` bits in report `reportId`, a plain variable
+ * one where `rest` says nothing else. */
+const item = (
+  reportId: number,
+  reportSize: number,
+  reportCount: number,
+  rest: Partial<HidItem>
+): HidItem => ({
+  reportId,
+  reportSize,
+  reportCount,
+  logicalMinimum: 0,
+  logicalMaximum: 1,
+  isConstant: false,
+  isArray: false,
+  isAbsolute: true,
+  hasNull: false,
+  ...rest
+});
+
+/** The Switch 2's GameCube controller's descriptor over USB, which padbench has no decoder for, as
+ * ndeadly's switch2_controller_research gives it, in WebHID's items: report 0x05, 63
+ * vendor-defined bytes; report 0x0A, two vendor-defined bytes, 21 buttons and their padding, X, Y,
+ * Rx and Rz of 12 bits each, then 52 vendor-defined bytes. */
+const GAMECUBE_2: HidDescription = {
+  productName: 'If_Hid',
+  collections: [
+    {
+      usagePage: 1,
+      usage: 5,
+      inputReports: [
+        [5, 63],
+        [10, 63]
+      ],
+      items: [
+        item(5, 8, 63, { usages: [0xff_0001], logicalMaximum: 255 }),
+        item(10, 8, 2, { usages: [0xff_0001], logicalMaximum: 255 }),
+        item(10, 1, 21, { usageMinimum: 0x9_0001, usageMaximum: 0x9_0015 }),
+        item(10, 3, 1, { isConstant: true, isArray: true, logicalMaximum: 0 }),
+        ...[0x1_0030, 0x1_0031, 0x1_0033, 0x1_0035].map((usage) =>
+          item(10, 12, 1, { usages: [usage], logicalMaximum: 4095 })
+        ),
+        item(10, 8, 52, { usages: [0xff_0002], logicalMaximum: 255 })
+      ]
+    }
+  ]
+};
+
 const report = (id: number, bytes: number[], t = 0): RawReport => ({
   t,
   id,
@@ -181,9 +229,46 @@ describe('controlBits', () => {
     ]);
   });
 
-  it('watches everything for a pad padbench decodes nothing of', () => {
+  it('watches where the descriptor of a pad padbench decodes nothing of puts controls', () => {
+    const watched = controlBits({
+      vendor: 0x057e,
+      product: 0x2073,
+      bus: 'usb',
+      hid: GAMECUBE_2
+    })!;
+    expect([...watched.keys()].sort((a, b) => a - b)).toEqual([5, 10]);
+    // Report 0x0A's 21 buttons, and its sticks as axes, not the bytes around them.
+    const ten = watched.get(10)!;
+    expect([...ten.bits]).toEqual([0, 0, 0xff, 0xff, 0x1f, 0, 0, 0, 0, 0, 0]);
+    expect(ten.axes.map(({ bit, size, travel }) => [bit, size, travel])).toEqual(
+      [40, 52, 64, 76].map((bit) => [bit, 12, 1024])
+    );
+    // Report 0x05 declares no control, so every bit of it.
+    const five = watched.get(5)!;
+    expect([five.bits.length, five.bits.every((byte) => byte === 0xff), five.axes]).toEqual([
+      63,
+      true,
+      []
+    ]);
+  });
+
+  it('watches everything for a pad with no decoder and no control its descriptor declares', () => {
     expect(controlBits({ vendor: 0x10c4, product: 0x82c0, bus: 'usb' })).toBeUndefined();
     expect(controlBits({ bus: 'usb' })).toBeUndefined();
+    const vendorOnly: HidDescription = {
+      productName: 'If_Hid',
+      collections: [
+        {
+          usagePage: 1,
+          usage: 5,
+          inputReports: [[5, 63]],
+          items: [item(5, 8, 63, { usages: [0xff_0001], logicalMaximum: 255 })]
+        }
+      ]
+    };
+    expect(
+      controlBits({ vendor: 0x057e, product: 0x2073, bus: 'usb', hid: vendorOnly })
+    ).toBeUndefined();
   });
 
   it('keeps moving motion bytes and a drifting stick from counting as a held control', () => {
@@ -209,33 +294,34 @@ describe('controlBits', () => {
   });
 });
 
+/** A capture in shared/fixtures/hid/, by its path there. */
+const capture = (name: string): CaptureFile =>
+  JSON.parse(
+    readFileSync(new URL(`../../../../../shared/fixtures/hid/${name}`, import.meta.url), 'utf8')
+  );
+
+/** Whether each step's reports would have been noticed as held, against the capture's rest. */
+function noticed(file: CaptureFile): Record<string, boolean> {
+  const toReport = ({ id, data }: { id: number; data: string }) => ({
+    t: 0,
+    id,
+    data: fromHex(data)
+  });
+  const [rest, ...steps] = file.steps;
+  const held = restTest(
+    rest.reports.map(toReport),
+    controlBits({
+      vendor: parseInt(file.device.vendor, 16),
+      product: parseInt(file.device.product, 16),
+      bus: file.device.bus
+    })
+  );
+  return Object.fromEntries(
+    [rest, ...steps].map((step) => [step.key, step.reports.map(toReport).every(held)])
+  );
+}
+
 describe('noticing a hold on a real DualSense', () => {
-  const capture = (name: string): CaptureFile =>
-    JSON.parse(
-      readFileSync(new URL(`../../../../../shared/fixtures/hid/${name}`, import.meta.url), 'utf8')
-    );
-
-  /** Whether each step's reports would have been noticed as held, against the capture's rest. */
-  function noticed(file: CaptureFile): Record<string, boolean> {
-    const toReport = ({ id, data }: { id: number; data: string }) => ({
-      t: 0,
-      id,
-      data: fromHex(data)
-    });
-    const [rest, ...steps] = file.steps;
-    const held = restTest(
-      rest.reports.map(toReport),
-      controlBits({
-        vendor: parseInt(file.device.vendor, 16),
-        product: parseInt(file.device.product, 16),
-        bus: file.device.bus
-      })
-    );
-    return Object.fromEntries(
-      [rest, ...steps].map((step) => [step.key, step.reports.map(toReport).every(held)])
-    );
-  }
-
   it('notices every step over USB, and not the pad at rest', () => {
     const steps = noticed(capture('054c-0ce6-usb/054c-0ce6-usb-2026-09-27.json'));
     expect(steps.rest).toBe(false);
@@ -249,6 +335,57 @@ describe('noticing a hold on a real DualSense', () => {
         .filter(([, held]) => !held)
         .map(([key]) => key)
     ).toEqual(['rest', 'misc1']);
+  });
+});
+
+describe('noticing a hold on a real Switch 2 Pro Controller', () => {
+  it('notices every step, and not the pad at rest', () => {
+    const steps = noticed(capture('057e-2069-usb/057e-2069-usb-2026-10-09.json'));
+    expect(steps.rest).toBe(false);
+    expect(Object.entries(steps).filter(([key, held]) => key !== 'rest' && !held)).toEqual([]);
+  });
+
+  /** A report 0x09 of the pad's, from an earlier capture of it, whose left stick came to rest a
+   * little off where it rested at first, by its first 12 bytes, the rest all zeros: a counter, its
+   * power, three bytes of buttons, then the left stick's X and Y, 12 bits each, packed in three
+   * bytes, and the right's. */
+  const nine = (head: string): RawReport => ({
+    t: 0,
+    id: 9,
+    data: fromHex(head.padEnd(126, '0'))
+  });
+  const rest = [
+    'e620000000c0278ac9e88130',
+    '3920000000bf178acae88130',
+    '8b20000000bf178ac9e88130',
+    'de20000000c0178acae88130'
+  ].map(nine);
+  // The left stick resting at Y 0x89a to 0x89e, a few counts from the 0x8a1 and 0x8a2 it rested
+  // at first, which flips bits that stayed still then, across a byte's boundary.
+  const off = [
+    '8120000000cbe789cae88130',
+    'f820000000c2a789c9e88130',
+    '2220000000c3b789c9e88130'
+  ].map(nine);
+  const held = [
+    '5320010000c0178acae88130', // B
+    'd420000800cbf789cae88130', // up
+    'e020002000cbf789c9e88130', // ZL
+    '28200000009d97ebc9d88130', // the left stick up
+    'cf20000000814e87c9e88130', // the left stick right
+    'be20000000290722cae88130', // the left stick down
+    '0020000000c0178ac998eb30' // the right stick up, made as the left stick's went up
+  ].map(nine);
+
+  it('notices every control held, and not a stick resting a little off', () => {
+    const isHeld = restTest(rest, controlBits({ vendor: 0x057e, product: 0x2069, bus: 'usb' }));
+    expect(off.map(isHeld)).toEqual(off.map(() => false));
+    expect(held.map(isHeld)).toEqual(held.map(() => true));
+  });
+
+  it('takes the stick resting a little off for a held control, watching every bit', () => {
+    const isHeld = restTest(rest);
+    expect(off.map(isHeld)).toEqual(off.map(() => true));
   });
 });
 

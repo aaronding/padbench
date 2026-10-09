@@ -256,6 +256,38 @@ public sealed class HidPadTests
     }
 
     [TestMethod]
+    public void APadCalibratedApartFromItsReportsIsDeclaredByItAndDeclaredAgainByItsNextReport()
+    {
+        // A Switch 2 Pro Controller, whose setup reads its sticks' calibration from its memory.
+        var pad = new HidPad(
+            Switch2Pro.Model,
+            "If_Hid",
+            new HidDescription
+            {
+                ProductName = "If_Hid",
+                Collections = [new HidTopLevel { UsagePage = 1, Usage = 5, InputReports = [[5, 63], [9, 63]] }],
+            });
+        pad.Calibrate([new(310, 2000, 3700), new(544, 2194, 3794), new(579, 2224, 3734), new(379, 2079, 3669)]);
+        _clock.Now = 1000;
+        pad.Take(_session, _clock.Now, Switch2Pro.Plain, new byte[63]);
+        long first = pad.Id;
+        DeviceMessage declared = _output.Take().OfType<DeviceMessage>().Single();
+        Assert.AreEqual("310 2000 3700", $"{declared.Axes[0].Min} {declared.Axes[0].Center} {declared.Axes[0].Max}");
+        Assert.AreEqual("379 2079 3669", $"{declared.Axes[3].Min} {declared.Axes[3].Center} {declared.Axes[3].Max}");
+
+        // Calibrated anew, as by a setup after the pad was declared: its next report declares it
+        // again, under a new id.
+        pad.Calibrate([SwitchProLink.DefaultRange, SwitchProLink.DefaultRange, SwitchProLink.DefaultRange, SwitchProLink.DefaultRange]);
+        _clock.Now = 2000;
+        pad.Take(_session, _clock.Now, Switch2Pro.Plain, new byte[63]);
+        Assert.AreNotEqual(first, pad.Id);
+        List<EngineMessage> sent = _output.Take();
+        Assert.IsTrue(sent.OfType<RemovedMessage>().Any(removed => removed.Id == first));
+        DeviceMessage again = sent.OfType<DeviceMessage>().Last();
+        Assert.AreEqual("615 2048 3481", $"{again.Axes[0].Min} {again.Axes[0].Center} {again.Axes[0].Max}");
+    }
+
+    [TestMethod]
     public void APadThatStopsReportingIsRemovedAndComesBackUnderANewIdWhenItReportsAgain()
     {
         JsonObject capture = Capture("054c-0ce6-bluetooth/054c-0ce6-bluetooth-2026-09-27.json");

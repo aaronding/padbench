@@ -2,20 +2,22 @@ import type { ComponentProps } from 'svelte';
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
 import { LABEL_SETS } from '$lib/model/controls';
-import { LAYOUTS, PADDLES, shownControls } from './layouts';
+import type { Family } from '$lib/model/models';
+import { EXTRA_BUTTONS, LAYOUTS, PADDLES, shownControls, type ExtraButton } from './layouts';
 import PadDrawing from './PadDrawing.svelte';
 import { DRAWINGS, SKINS, type Skin } from './skins';
 import type { SonySkin } from './sony';
 import { XBOX_SKINS } from './xbox';
 
 function draw(
-  ...[layout, labels, paddles]: [
+  ...[layout, labels, extras, printed]: [
     (typeof LAYOUTS)[number],
     (typeof LABEL_SETS)[number],
-    (typeof PADDLES)[number][]?
+    ExtraButton[]?,
+    Family?
   ]
 ) {
-  return render(PadDrawing, { props: { layout, labels, paddles } }).body;
+  return render(PadDrawing, { props: { layout, labels, extras, printed } }).body;
 }
 
 const drawnControls = (svg: string) =>
@@ -56,6 +58,28 @@ describe('the controller drawings', () => {
       }
     }
     expect(draw('pad', 'xbox', [...PADDLES])).toContain('>P1<');
+  });
+
+  it('draw C where a pad has it and the drawing has a place for it: the Nintendo pad alone', () => {
+    for (const layout of ['pad', 'fight-pad'] as const) {
+      for (const labels of LABEL_SETS) {
+        const drawn = drawnControls(draw(layout, labels, ['misc2']));
+        expect(drawn.toSorted()).toEqual([...shownControls(layout, labels, ['misc2'])].sort());
+        expect(drawn.includes('misc2')).toBe(layout === 'pad' && labels === 'nintendo');
+      }
+    }
+  });
+
+  it('label a Switch 2 pad’s back buttons and C as it prints them', () => {
+    const svg = draw('pad', 'nintendo', [...EXTRA_BUTTONS], 'switch-2');
+    expect(part(svg, 'left_paddle1')).toContain('>GL<');
+    expect(part(svg, 'right_paddle1')).toContain('>GR<');
+    expect(part(svg, 'misc2')).toContain('>C<');
+    // The paddles it has no words for keep the Elite's numbers.
+    expect(part(svg, 'left_paddle2')).toContain('>P4<');
+    // Another pad's C, whose family prints no word for it, is drawn blank.
+    expect(part(draw('pad', 'nintendo', ['misc2']), 'misc2')).not.toContain('<text');
+    expect(part(draw('pad', 'nintendo', [...PADDLES]), 'left_paddle1')).toContain('>P3<');
   });
 
   it('stay out of the accessibility tree, which gets the grid of controls instead', () => {
@@ -255,6 +279,25 @@ describe('the controller drawings', () => {
     const svg = skinned('switch-pro');
     expect(svg.match(/data-motor="(left|right)"/g)).toHaveLength(2);
     expect(svg.match(/<circle class="weight[^"]*" r="7"/g)).toHaveLength(2);
+  });
+
+  it('draw a Switch 2 Pro Controller with C, GL and GR as it prints them, and no lights or word of Nintendo’s', () => {
+    const svg = skinned('switch-2-pro');
+    expect(svg).toContain('data-skin="switch-2-pro"');
+    expect(svg).not.toMatch(/nintendo/i);
+    expect(part(svg, 'misc2')).toContain('>C<');
+    expect(part(svg, 'left_paddle1')).toContain('>GL<');
+    expect(part(svg, 'right_paddle1')).toContain('>GR<');
+    // Behind the body, as GL and GR are on its back.
+    const body = svg.indexOf('class="body"');
+    for (const control of ['left_paddle1', 'right_paddle1']) {
+      expect(svg.indexOf(`data-control="${control}"`)).toBeLessThan(body);
+    }
+    // Its player lights are on its top edge, out of view, and Home has no ring that lights.
+    expect(svg).not.toMatch(/data-player=|data-ring=/);
+    // The seam round its face, a half each side, and its actuators in its grips.
+    expect(svg.match(/class="seam"/g)).toHaveLength(2);
+    expect(svg.match(/data-motor="(left|right)"/g)).toHaveLength(2);
   });
 
   it('draw the Xbox pads with no touchpad or lights, and no word of Microsoft’s', () => {

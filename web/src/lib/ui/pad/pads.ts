@@ -25,6 +25,10 @@ export interface Pad {
   start: Small;
   guide: Small;
   misc1: Small;
+  // C, the button the Switch 2's pads add, round, where the pad has a place for it: the Nintendo
+  // pad draws it low in the middle, between the d-pad and the right stick, as the Switch 2 Pro
+  // Controller has it.
+  misc2?: Point & { r: number };
   // Its bottom edge is `narrow` shorter at each end than its top.
   touchpad?: Point & { width: number; height: number; narrow: number };
   // Where a fight pad shows its direction in numpad notation.
@@ -48,7 +52,7 @@ export const PADS: Record<LabelSet, Pad> = {
   },
 
   // Offset sticks, a cross d-pad, and minus and plus at the top with capture below minus and
-  // home below plus.
+  // home below plus, and C, where the pad has it, low between the d-pad and the right stick.
   nintendo: {
     leftStick: { x: 152, y: 166 },
     rightStick: { x: 372, y: 254 },
@@ -57,7 +61,8 @@ export const PADS: Record<LabelSet, Pad> = {
     back: { x: 250, y: 132, r: 12 },
     start: { x: 350, y: 132, r: 12 },
     misc1: { x: 262, y: 178, r: 11 },
-    guide: { x: 338, y: 178, r: 13 }
+    guide: { x: 338, y: 178, r: 13 },
+    misc2: { x: 300, y: 286, r: 10 }
   },
 
   // Sticks side by side below, a d-pad of four separate buttons, a touchpad narrowing towards

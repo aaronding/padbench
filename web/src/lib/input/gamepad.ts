@@ -92,6 +92,23 @@ export function button17ByMaker(
   return named ? { map: { [named]: numbered } } : undefined;
 }
 
+/**
+ * Whether the Gamepad API numbers a pad as padbench numbers a HID pad (hid/generic.ts), so that the
+ * `hid` map a record gives names it here too: a pad it gives no standard layout, in Chrome or a
+ * browser built on Chromium, on Windows or macOS, where Chromium reads HID itself, as the browser's
+ * `agent`, its `navigator.userAgent`, tells. On Linux, ChromeOS and Android Chromium reads the
+ * system's own input devices, which number a pad otherwise, and other browsers number it their
+ * own way.
+ */
+export function numbersAsHid(
+  device: Pick<DeviceInfo, 'source' | 'reported'>,
+  agent: string
+): boolean {
+  if (device.source !== 'gamepad' || device.reported?.mapping === 'standard') return false;
+  if (/Firefox\//.test(agent) || !/Chrome\/|Chromium\//.test(agent)) return false;
+  return /Windows/.test(agent) || /Macintosh/.test(agent);
+}
+
 /** What the Gamepad API reads, read every `intervalUs`. It gives no touch, motion or battery,
  * whatever the pad has. */
 function capabilities(intervalUs: Micros): Capabilities {

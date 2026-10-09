@@ -2,9 +2,9 @@
 // Feedback): the versions, the browser or the app, the source, and the recording a pad plays from,
 // where it does, the controller's reported id, mapping and key, the model it was recognised as and
 // what it presents as, what was measured, the controls not seen yet and how the check of every
-// control went, with the map it made of a pad whose controls are only numbered, and how a switch
-// to the pad's full report went; and, for the Controller and Raw tabs' Copy details, what the
-// source can measure.
+// control went, with the map it made of a pad whose controls are only numbered, how a switch to
+// the pad's full report went, and how a Switch 2 Pro Controller's setup through WebUSB stands;
+// and, for the Controller and Raw tabs' Copy details, what the source can measure.
 // Built only when shown, and sent only with feedback, as its sender presses Send.
 
 import { version } from '../../../../package.json';
@@ -20,6 +20,7 @@ import { drawnControls } from '../drawn';
 import type { Layout } from '../pad/layouts';
 import type { Skin } from '../pad/skins';
 import type { SwitchResult } from '$lib/input/hid/reader';
+import type { SetupOutcome, SetupState } from '$lib/input/hid/switch2-setup';
 
 export { version };
 
@@ -38,7 +39,8 @@ export function testDetails(
     agent,
     name,
     known,
-    switched
+    switched,
+    setup
   }: {
     app: boolean;
     agent: string;
@@ -46,6 +48,8 @@ export function testDetails(
     known?: Pick<Recognition, 'model' | 'presentsAs'>;
     /** How the pad's latest switch to its full report went, where there was one. */
     switched?: SwitchResult;
+    /** How the pad's setup through WebUSB stands, where it needs one. */
+    setup?: SetupState;
   }
 ): string {
   const lines = [
@@ -141,7 +145,45 @@ export function testDetails(
   } else if (switched && !switched.full) {
     lines.push(m.details_text_switch({ result: m.details_text_switch_failed() }));
   }
+  // How the setup went, for the checks with the pad (docs/plan.md, The Switch 2 Pro Controller).
+  if (setup) lines.push(m.details_text_setup({ result: setupResult(setup) }));
   return lines.join('\n');
+}
+
+/** How a pad's setup through WebUSB stands, in words: the WebUSB call that failed, with the
+ * browser's own error; or how many requests the pad answered, which it did not, and after which
+ * its reports came, where they came. */
+function setupResult(setup: SetupState): string {
+  const answers = ({ answered, requests, unanswered }: SetupOutcome) =>
+    unanswered.length === 0
+      ? m.details_text_setup_answers({ answered: String(answered), requests: String(requests) })
+      : m.details_text_setup_answers_missing({
+          answered: String(answered),
+          requests: String(requests),
+          unanswered: unanswered.join(', ')
+        });
+  switch (setup.phase) {
+    case 'looking':
+    case 'running':
+      return m.details_text_setup_running();
+    case 'approval':
+      return m.details_text_setup_approval();
+    case 'unavailable':
+      return m.details_text_setup_unavailable();
+    case 'reporting':
+      return m.details_text_setup_none();
+    case 'failed':
+      return setup.at === 'endpoints'
+        ? m.details_text_setup_endpoints()
+        : m.details_text_setup_failed({ call: setup.call, error: setup.error });
+    case 'done': {
+      const { outcome } = setup;
+      if (!outcome.reported) return m.details_text_setup_silent({ answers: answers(outcome) });
+      return outcome.after
+        ? m.details_text_setup_after({ request: outcome.after, answers: answers(outcome) })
+        : m.details_text_setup_first({ answers: answers(outcome) });
+    }
+  }
 }
 
 /** What the source can measure of the pad, as the Raw tab lists it: whether it sees every button

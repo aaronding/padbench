@@ -19,7 +19,8 @@ import {
 import type { ControlMap } from '../control-map';
 import { toHex } from '../hex';
 import { decoderFor, decoderOf } from './decoders';
-import { formatOf, readBits, type AxisSpot } from './formats';
+import { formatOf, readBits, type AxisSpot, type Spots } from './formats';
+import { genericModel } from './generic';
 
 /** Which end of its travel an axis is held at: a stick's `min` is left or up, since a stick's
  * raw value grows downward, as SDL's does; a trigger's `max` is pulled all the way. */
@@ -136,13 +137,14 @@ export type Watched = ReadonlyMap<number, { bits: Uint8Array; axes: readonly Axi
  * formats.ts), so the capture notices a held control but not the motion sensors, counters and
  * clocks around it, which move whenever the pad is handled, nor a stick drifting at rest. Which
  * control moved is never asked, only that one did. On an unknown bus, every format's; for a pad
- * padbench decodes nothing of, undefined, and every bit is watched.
+ * padbench decodes nothing of, where its descriptor declares controls (see `declaredBits`); for one
+ * whose descriptor declares none, or that gives none, undefined, and every bit is watched.
  */
 export function controlBits(
   info: Pick<DeviceInfo, 'vendor' | 'product' | 'bus'> & Partial<Pick<DeviceInfo, 'hid'>>
 ): Watched | undefined {
   const model = decoderOf(info);
-  if (!model) return undefined;
+  if (!model) return declaredBits(info);
   const watched = new Map<number, { bits: Uint8Array; axes: AxisSpot[] }>();
   for (const format of model.formats) {
     if (info.bus !== 'unknown' && format.bus !== info.bus) continue;
@@ -156,6 +158,31 @@ export function controlBits(
         axes.push(axis);
     }
     watched.set(format.id, { bits, axes });
+  }
+  return watched;
+}
+
+/**
+ * Where the descriptor of a pad padbench decodes nothing of declares controls, as the generic
+ * decoder would read them, though it decodes none of Nintendo's pads (decoders.ts), such as the
+ * Switch 2's GameCube controller; and every bit of a report that declares none, as that pad's
+ * vendor-defined 0x05. Watched in every bit, a stick that comes to rest a few counts from where it
+ * rested can flip bits that stayed still at rest, across a byte's boundary, as a Switch 2 Pro
+ * Controller's left stick does, and the pad at rest reads as held; watched as an axis, it counts
+ * only once it has moved a quarter of its travel.
+ */
+function declaredBits(
+  info: Pick<DeviceInfo, 'vendor' | 'product'> & Partial<Pick<DeviceInfo, 'hid'>>
+): Watched | undefined {
+  const { vendor, product, hid } = info;
+  if (vendor === undefined || product === undefined || !hid) return undefined;
+  const model = genericModel(vendor, product, hid.collections);
+  if (!model) return undefined;
+  const watched = new Map<number, Spots>(model.formats.map(({ id, spots }) => [id, spots]));
+  for (const { inputReports } of hid.collections) {
+    for (const [id, bytes] of inputReports) {
+      if (!watched.has(id)) watched.set(id, { bits: new Uint8Array(bytes).fill(0xff), axes: [] });
+    }
   }
   return watched;
 }

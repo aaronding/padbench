@@ -8,7 +8,8 @@
 // rumble, and an Xbox pad's trigger motors through its `trigger-rumble`; and a DualSense's tones
 // over USB, in the app through the engine's audio and in Chrome through Web Audio once its output
 // is found (haptic-audio.svelte.ts). With them, the switch of a Bluetooth Sony pad to its full
-// report, which the pad's Controller tab offers through WebHID, and how it went.
+// report, which the pad's Controller tab offers through WebHID, and how it went; and how a Switch 2
+// Pro Controller's setup through WebUSB stands, as WebHID's reader says.
 //
 // What was set is put back as the player leaves it, where padbench knows how it was: a panel puts
 // back what it set as it closes, which it also does as another pad is chosen, and the page puts
@@ -30,6 +31,7 @@ import type { HapticAudio } from '$lib/input/haptic-audio.svelte';
 import { playsAudio } from '$lib/input/haptics';
 import type { OutputState } from '$lib/input/hid/formats';
 import type { Lights, SwitchResult } from '$lib/input/hid/reader';
+import type { SetupState } from '$lib/input/hid/switch2-setup';
 import type { WebHidSource } from '$lib/input/webhid';
 import { triggerEffect, type TriggerEffect } from '$lib/model/trigger-effects';
 
@@ -212,6 +214,11 @@ export class PadWrites {
   /** How a pad's latest switch to its full report went, where there was one. */
   switched(device: DeviceId): SwitchResult | undefined {
     return this.#switched[device];
+  }
+
+  /** How a pad's setup through WebUSB stands, where it needs one (see WebHidSource.setUp). */
+  setup(device: DeviceId): SetupState | undefined {
+    return this.#webhid.setups.of(device);
   }
 
   /** Holds the switch of a pad to its full report for the Bluetooth Sony warning, which the

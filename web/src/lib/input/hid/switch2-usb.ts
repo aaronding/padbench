@@ -1,0 +1,419 @@
+// Sets Switch 2 Pro Controllers up through WebUSB, for WebHID's reader (docs/plan.md, The Switch 2
+// Pro Controller). A pad of the model sends nothing through WebHID until the setup's requests,
+// written to its second interface's bulk endpoints (switch2-setup.ts), set it up; WebUSB reaches
+// them once the player approves the pad in WebUSB's picker, from a click on the page. The reader
+// tells this which pads of the model it opens, when each first reports and when each goes, and
+// this sets up each that stays silent and says how its setup stands, which the page shows, and
+// gives the reader the sticks' calibration the setup read, which the pad is declared with.
+//
+// A pad WebHID opens is watched for a tenth of a second: one that reports needs no setup. One that
+// stays silent is set up through the first approved pad of the model not set up or tried since the
+// reader started, one setup at a time: opened, its configuration chosen where it has none,
+// interface 1 claimed and its bulk endpoints found; then the setup's requests, the replies taken a
+// packet at a time; then the pad closed, which releases interface 1, so another program can reach
+// it. The pad that reports while the setup runs, or within a second of its last request, takes its
+// outcome, and the sticks' calibration its reads gave, as its first report comes and again once the
+// setup ends, should more have been read since; where none does, each pad that waited through it
+// is told it brought no report, and one that failed, where it failed. A setup that brought no
+// report, or failed, is not tried again until the page asks: once WebUSB's picker approves a pad,
+// or the player asks to try again.
+
+import type { DeviceId, Micros } from '../contract';
+import type { AxisRange } from './formats';
+import {
+  PACKET,
+  SETUP_INTERFACE,
+  Switch2Setup,
+  sticksFrom,
+  type SetupFailure,
+  type SetupState
+} from './switch2-setup';
+import { isSwitch2Pro } from './switch2pro';
+import type { USB, USBConnectionEvent, USBDevice, USBInTransferResult } from './webusb-types';
+
+/** How long a pad WebHID opens is watched for its reports before it is set up, in milliseconds. */
+const LOOK_MS = 100;
+
+/** What the setup asks of the reader: the time, in microseconds of page time; where to say how a
+ * pad's setup stands, or that the pad is gone; and where to give a pad the sticks' calibration
+ * its setup read, each axis's range, leftx, lefty, rightx and righty. */
+export interface SetupHooks {
+  now(): Micros;
+  tell(device: DeviceId, state: SetupState | undefined): void;
+  calibrate(device: DeviceId, sticks: readonly AxisRange[]): void;
+}
+
+/** A pad of the model WebHID reads: its look while it is watched, whether it has reported, and
+ * its setup's state as last told. */
+interface Pad {
+  look: ReturnType<typeof setTimeout> | undefined;
+  heard: boolean;
+  state: SetupState;
+}
+
+/** A setup under way: the pad through WebUSB and the step machine; the pads waiting through WebHID
+ * as it ran, and the one that reported, once one has, and how many reads had answered when it was
+ * last given the sticks' calibration; interface 1's bulk endpoints, once it has them, after which
+ * it writes; the writes under way; when it asks to be driven again, and the timer for it; and
+ * whether the pad is closed and the setup over. */
+interface Run {
+  readonly device: USBDevice;
+  readonly setup: Switch2Setup;
+  readonly waiting: Set<DeviceId>;
+  reported: DeviceId | undefined;
+  calibratedFrom: number;
+  in: number;
+  out: number;
+  ready: boolean;
+  writing: Promise<unknown>;
+  wake: number | undefined;
+  timer: ReturnType<typeof setTimeout> | undefined;
+  closed: Promise<void> | undefined;
+  ended: boolean;
+}
+
+/** A step of the setup that failed: where, the WebUSB call, and the browser's error. */
+interface Failure {
+  at: SetupFailure;
+  call: string;
+  error: string;
+}
+
+/** A browser's error as it names it, as "NetworkError: Unable to claim interface.". */
+function describe(error: unknown): string {
+  if (typeof error !== 'object' || error === null || !('name' in error)) return String(error);
+  const { name, message } = error as { name: unknown; message?: unknown };
+  return message ? `${String(name)}: ${String(message)}` : String(name);
+}
+
+/** Runs a WebUSB call of the setup's, and gives how it failed, where it did. */
+async function attempt(
+  at: SetupFailure,
+  name: string,
+  run: () => Promise<void>
+): Promise<Failure | undefined> {
+  try {
+    await run();
+    return undefined;
+  } catch (error) {
+    return { at, call: name, error: describe(error) };
+  }
+}
+
+/** Interface 1's bulk endpoints, in and out, by number, as the pad's configuration gives them. */
+function bulkEndpoints(device: USBDevice): { in: number; out: number } | undefined {
+  const setup = device.configuration?.interfaces.find((i) => i.interfaceNumber === SETUP_INTERFACE);
+  const endpoints = setup?.alternate.endpoints ?? [];
+  const bulk = (direction: 'in' | 'out') =>
+    endpoints.find((e) => e.type === 'bulk' && e.direction === direction)?.endpointNumber;
+  const [input, output] = [bulk('in'), bulk('out')];
+  return input === undefined || output === undefined ? undefined : { in: input, out: output };
+}
+
+export class Switch2Usb {
+  readonly #usb: USB | undefined;
+  readonly #hooks: SetupHooks;
+  readonly #pads = new Map<DeviceId, Pad>();
+  /** The pads through WebUSB whose setup made a pad report, which are not set up again; and those
+   * whose setup failed or brought no report, which are tried again only when the page asks. */
+  readonly #used = new Set<USBDevice>();
+  readonly #tried = new Set<USBDevice>();
+  #run: Run | undefined;
+  /** Whether WebUSB is being asked for its approved pads, and whether to ask again once it
+   * answers, since a pad may have been approved meanwhile. */
+  #finding = false;
+  #again = false;
+  #stopped = false;
+
+  /** `usb` is the reader's own scope's WebUSB, where it has one. */
+  constructor(usb: USB | undefined, hooks: SetupHooks) {
+    this.#usb = usb;
+    this.#hooks = hooks;
+  }
+
+  start(): void {
+    this.#usb?.addEventListener('connect', this.#onConnect);
+    this.#usb?.addEventListener('disconnect', this.#onDisconnect);
+  }
+
+  /** Stops setting pads up, and resolves once a pad a setup had open is closed. */
+  stop(): Promise<void> {
+    this.#stopped = true;
+    this.#usb?.removeEventListener('connect', this.#onConnect);
+    this.#usb?.removeEventListener('disconnect', this.#onDisconnect);
+    for (const pad of this.#pads.values()) clearTimeout(pad.look);
+    const run = this.#run;
+    this.#run = undefined;
+    if (!run) return Promise.resolve();
+    run.ended = true;
+    clearTimeout(run.timer);
+    return this.#close(run);
+  }
+
+  /** A pad of the model WebHID opened: watched for a moment, then set up where it stays silent. */
+  opened(id: DeviceId): void {
+    if (this.#stopped) return;
+    const pad: Pad = { look: undefined, heard: false, state: { phase: 'looking' } };
+    this.#pads.set(id, pad);
+    this.#hooks.tell(id, pad.state);
+    pad.look = setTimeout(() => {
+      pad.look = undefined;
+      if (pad.heard) return;
+      const run = this.#run;
+      // The setup under way may be this pad's own.
+      if (run && !run.ended) {
+        run.waiting.add(id);
+        this.#set(id, pad, { phase: 'running' });
+      } else void this.#next();
+    }, LOOK_MS);
+  }
+
+  /** A pad of the model sent a report at `t`: the first says it needs no setup, or that the one
+   * under way took. */
+  heard(id: DeviceId, t: Micros): void {
+    const pad = this.#pads.get(id);
+    if (!pad || pad.heard) return;
+    pad.heard = true;
+    clearTimeout(pad.look);
+    pad.look = undefined;
+    const run = this.#run;
+    if (run && !run.ended && run.waiting.has(id) && run.reported === undefined) {
+      run.reported = id;
+      run.setup.heard(t);
+      // Before the reader reads the report, so it is declared with them.
+      this.#calibrate(run);
+      this.#drive(run);
+      return;
+    }
+    this.#set(id, pad, { phase: 'reporting' });
+  }
+
+  /** A pad of the model went, or the reader let it go. */
+  closed(id: DeviceId): void {
+    const pad = this.#pads.get(id);
+    if (!pad) return;
+    clearTimeout(pad.look);
+    this.#pads.delete(id);
+    this.#run?.waiting.delete(id);
+    this.#hooks.tell(id, undefined);
+  }
+
+  /** Sets up again the pads waiting, through every pad of the model WebUSB has approved, those
+   * whose setup failed or brought no report among them: as the page asks once its picker approves
+   * a pad, or the player asks to try again. */
+  retry(): void {
+    this.#tried.clear();
+    void this.#next();
+  }
+
+  readonly #onConnect = (): void => void this.#next();
+
+  readonly #onDisconnect = (event: Event): void => {
+    const { device } = event as USBConnectionEvent;
+    this.#used.delete(device);
+    this.#tried.delete(device);
+  };
+
+  /** The pads waiting for a setup: silent past their look. */
+  #waiting(): DeviceId[] {
+    return [...this.#pads].filter(([, pad]) => !pad.heard && !pad.look).map(([id]) => id);
+  }
+
+  #set(id: DeviceId, pad: Pad, state: SetupState): void {
+    pad.state = state;
+    this.#hooks.tell(id, state);
+  }
+
+  /**
+   * Sets the pads waiting up, through the first pad of the model WebUSB has approved that was not
+   * set up or tried; where none is left, each waits for WebUSB's approval, or, where approved pads
+   * were tried, keeps how its latest setup went.
+   */
+  async #next(): Promise<void> {
+    if (this.#stopped || this.#run) return;
+    if (this.#finding) {
+      this.#again = true;
+      return;
+    }
+    if (this.#waiting().length === 0) return;
+    this.#finding = true;
+    let devices: USBDevice[] | undefined;
+    try {
+      devices = await this.#usb?.getDevices();
+    } catch {
+      // A permissions policy can forbid WebUSB where it allows WebHID.
+      devices = undefined;
+    }
+    this.#finding = false;
+    if (this.#stopped || this.#run) return;
+    if (this.#again) {
+      this.#again = false;
+      return this.#next();
+    }
+    const waiting = this.#waiting();
+    if (waiting.length === 0) return;
+    if (!devices) {
+      for (const id of waiting) this.#set(id, this.#pads.get(id)!, { phase: 'unavailable' });
+      return;
+    }
+    const approved = devices.filter((d) => isSwitch2Pro(d.vendorId, d.productId));
+    const device = approved.find((d) => !this.#used.has(d) && !this.#tried.has(d));
+    if (device) return this.#setUp(device, waiting);
+    for (const id of waiting) {
+      const pad = this.#pads.get(id)!;
+      const over = pad.state.phase === 'failed' || pad.state.phase === 'done';
+      if (approved.length === 0 || !over) this.#set(id, pad, { phase: 'approval' });
+    }
+  }
+
+  /** Sets the pads waiting up through `device`: opens it and claims interface 1, then drives the
+   * setup's requests while it takes the replies. */
+  async #setUp(device: USBDevice, waiting: DeviceId[]): Promise<void> {
+    const run: Run = {
+      device,
+      setup: new Switch2Setup(),
+      waiting: new Set(waiting),
+      reported: undefined,
+      calibratedFrom: 0,
+      in: 0,
+      out: 0,
+      ready: false,
+      writing: Promise.resolve(),
+      wake: undefined,
+      timer: undefined,
+      closed: undefined,
+      ended: false
+    };
+    this.#run = run;
+    for (const id of waiting) this.#set(id, this.#pads.get(id)!, { phase: 'running' });
+    let failure = device.opened ? undefined : await attempt('open', 'open()', () => device.open());
+    if (!failure && !device.configuration) {
+      failure = await attempt('configuration', 'selectConfiguration(1)', () =>
+        device.selectConfiguration(1)
+      );
+    }
+    if (!failure) {
+      failure = await attempt('claim', `claimInterface(${SETUP_INTERFACE})`, () =>
+        device.claimInterface(SETUP_INTERFACE)
+      );
+    }
+    const ends = failure ? undefined : bulkEndpoints(device);
+    if (!ends) return this.#end(run, failure ?? { at: 'endpoints', call: '', error: '' });
+    // Stopped while it opened, which closed it.
+    if (run.ended) return;
+    run.in = ends.in;
+    run.out = ends.out;
+    run.ready = true;
+    void this.#receive(run);
+    this.#drive(run);
+  }
+
+  /** Takes what the pad sends on its bulk IN endpoint, a packet at a time, until it is closed. */
+  async #receive(run: Run): Promise<void> {
+    const name = `transferIn(${run.in})`;
+    while (!run.closed) {
+      let result: USBInTransferResult;
+      try {
+        result = await run.device.transferIn(run.in, PACKET);
+      } catch (error) {
+        if (!run.closed) this.#end(run, { at: 'transfer', call: name, error: describe(error) });
+        return;
+      }
+      if (run.closed) return;
+      if (result.status !== 'ok') {
+        return this.#end(run, { at: 'transfer', call: name, error: result.status });
+      }
+      if (result.data) run.setup.take(result.data);
+      this.#drive(run);
+    }
+  }
+
+  /** Takes the setup as far as it goes now: writes each request it asks for, closes the pad once
+   * every request is settled, and asks again when it says. */
+  #drive(run: Run): void {
+    if (run.ended || !run.ready) return;
+    const t = this.#hooks.now();
+    let step = run.setup.advance(t);
+    while (step.write) {
+      this.#write(run, step.write);
+      step = run.setup.advance(t);
+    }
+    if (run.setup.written && !run.closed) void this.#close(run);
+    if (run.setup.over) return this.#end(run);
+    if (step.wake === run.wake) return;
+    clearTimeout(run.timer);
+    run.wake = step.wake;
+    run.timer =
+      step.wake === undefined
+        ? undefined
+        : setTimeout(
+            () => {
+              run.wake = run.timer = undefined;
+              this.#drive(run);
+            },
+            Math.max(0, (step.wake - t) / 1000)
+          );
+  }
+
+  /** Writes a request on the bulk OUT endpoint, after any write under way. */
+  #write(run: Run, data: Uint8Array<ArrayBuffer>): void {
+    const { device, out } = run;
+    const name = `transferOut(${out})`;
+    run.writing = run.writing
+      .then(() => (run.closed ? undefined : device.transferOut(out, data)))
+      .then(
+        (result) => {
+          if (result && result.status !== 'ok' && !run.closed) {
+            this.#end(run, { at: 'transfer', call: name, error: result.status });
+          }
+        },
+        (error) => {
+          if (!run.closed) this.#end(run, { at: 'transfer', call: name, error: describe(error) });
+        }
+      );
+  }
+
+  /** Gives the pad that reported the sticks' calibration the setup's reads gave, where they gave
+   * one, unless it has it already from as many reads. */
+  #calibrate(run: Run): void {
+    const read = run.setup.memory.size;
+    if (run.reported === undefined || read === run.calibratedFrom) return;
+    const sticks = sticksFrom(run.setup.memory);
+    if (!sticks) return;
+    run.calibratedFrom = read;
+    this.#hooks.calibrate(run.reported, sticks);
+  }
+
+  /** Closes the pad, which ends its transfers and releases interface 1; the setup stays with it. */
+  #close(run: Run): Promise<void> {
+    run.closed ??= run.device.close().catch(() => {});
+    return run.closed;
+  }
+
+  /**
+   * Ends a setup: closes the pad, and says how it went to the pads that waited through it. The pad
+   * that reported takes its outcome; where none did, each takes it, or where it failed. A pad
+   * through WebUSB that made one report is not set up again; one that did not is tried again only
+   * when the page asks. Then the next pad waiting, if any, is set up.
+   */
+  #end(run: Run, failure?: Failure): void {
+    if (run.ended) return;
+    run.ended = true;
+    clearTimeout(run.timer);
+    void this.#close(run);
+    if (this.#run === run) this.#run = undefined;
+    (run.reported === undefined ? this.#tried : this.#used).add(run.device);
+    this.#calibrate(run);
+    const outcome: SetupState = { phase: 'done', outcome: run.setup.outcome };
+    for (const id of run.waiting) {
+      const pad = this.#pads.get(id);
+      if (!pad) continue;
+      if (id === run.reported) this.#set(id, pad, outcome);
+      // Another pad reported: this one waits for a setup of its own.
+      else if (run.reported === undefined) {
+        this.#set(id, pad, failure ? { phase: 'failed', ...failure } : outcome);
+      }
+    }
+    void this.#next();
+  }
+}

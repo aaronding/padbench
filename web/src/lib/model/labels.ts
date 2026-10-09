@@ -32,10 +32,12 @@ const SIDEWAYS = new Set(['057e:2006', '057e:2007']);
 
 /** Words a family's pads print where their set has others: the PlayStation set's are the
  * DualSense's, and the pads before it named those buttons differently, the PS4's Share, and the
- * PS3's Select and Start. */
+ * PS3's Select and Start; and the Switch 2's pads print GL and GR on their back buttons, where
+ * every set shares the Elite's numbers, and C on the button they add. */
 const WORDS: Readonly<Partial<Record<Family, Partial<Record<Control, () => string>>>>> = {
   ps4: { back: m.label_share },
-  ps3: { back: m.label_select, start: m.label_start }
+  ps3: { back: m.label_select, start: m.label_start },
+  'switch-2': { left_paddle1: () => 'GL', right_paddle1: () => 'GR', misc2: () => 'C' }
 };
 
 type Ids = Pick<DeviceInfo, 'vendor' | 'product'>;
@@ -57,13 +59,15 @@ export function labelSetOf(device: Ids): LabelSet {
 
 /** The label for a control of a pad, as it is labelled: in its family's own set, the family's
  * word wins where it prints one; otherwise the set's (see controlLabel). */
-export function deviceLabel(
-  control: ButtonInfo | AxisInfo,
-  { labels, printed }: Labelling
-): string {
+export function deviceLabel(control: ButtonInfo | AxisInfo, labelling: Labelling): string {
+  return familyWord(control.id as Control, labelling) ?? controlLabel(control, labelling.labels);
+}
+
+/** The word a pad's family prints on a control where its set has another or none, when the pad is
+ * labelled in the family's own set. */
+export function familyWord(control: Control, { labels, printed }: Labelling): string | undefined {
   const words = printed && FAMILY_LABELS[printed] === labels ? WORDS[printed] : undefined;
-  const word = words?.[control.id as Control];
-  return word ? word() : controlLabel(control, labels);
+  return words?.[control]?.();
 }
 
 /** Labels every set shares: the d-pad's arrows, and the Elite's paddles, numbered as printed on

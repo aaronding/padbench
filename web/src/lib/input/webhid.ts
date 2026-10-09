@@ -2,8 +2,10 @@
 // Gamepad API source, in Chromium browsers only. The reading itself is HidReader's
 // (hid/reader.ts), in a dedicated worker where the browser gives workers WebHID, and on the page
 // where it does not. The page keeps what only it can do: the device picker, which needs a click,
-// and so whether any controller is approved, which a click must know before it opens the picker.
-// See docs/plan.md, WebHID: opt-in, pad by pad.
+// and so whether any controller is approved, which a click must know before it opens the picker;
+// and WebUSB's picker, from which the reader sets up a pad that sends nothing until it is, and how
+// each such setup stands, which the stage shows. See docs/plan.md, WebHID: opt-in, pad by pad, and
+// The Switch 2 Pro Controller.
 
 import { createContext } from 'svelte';
 import type { DeviceId, DeviceInfo, InputSink, InputSource } from './contract';
@@ -11,7 +13,10 @@ import { isController } from './hid/decoders';
 import type { OutputState, ToneSide } from './hid/formats';
 import { HidReader, type Lights, type SwitchResult } from './hid/reader';
 import { carryOut, deliver, type PageMessage, type Write, type WorkerMessage } from './hid/relay';
+import { SWITCH_2_PRO } from './hid/switch2pro';
 import { webHid, type HID, type HIDDevice, type HIDDeviceFilter } from './hid/webhid-types';
+import { webUsb } from './hid/webusb-types';
+import { Setups } from './setups.svelte';
 
 /** What tells one model from another, when a device's own object cannot be compared. */
 type Model = Pick<DeviceInfo, 'vendor' | 'product' | 'name'>;
@@ -53,6 +58,8 @@ export class WebHidSource implements InputSource {
   #nextReq = 0;
   /** How many controllers the browser lists as approved, as the page last asked. */
   #approved = 0;
+  /** How the setup through WebUSB of each pad that needs one stands, as the reader says. */
+  readonly setups = new Setups();
 
   /** Whether the user has approved any controller for WebHID, as far as the page knows:
    * kept up to date as approvals change, since a click that may open the picker cannot wait to
@@ -101,6 +108,7 @@ export class WebHidSource implements InputSource {
       if (data.kind === 'wrote') return this.#writes.get(data.req)?.(data.ok);
       if (data.kind === 'switched') return this.#switches.get(data.req)?.(data.result);
       if (data.kind === 'forgotten') return void this.#countApproved();
+      if (data.kind === 'setup') return this.setups.set(data.device, data.state);
       if (data.kind === 'status' && this.#replacing) {
         if (data.status === 'starting') return;
         this.#replacing = false;
@@ -147,6 +155,30 @@ export class WebHidSource implements InputSource {
       this.#command({ kind: 'rescan' });
     }
     return devices.length;
+  }
+
+  /**
+   * Opens WebUSB's picker for the pads that send nothing until they are set up through it, and
+   * once the user approves one, has the reader set up every pad waiting for it. Call it straight
+   * from a click, as `request`. Resolves with whether the picker approved a pad.
+   */
+  async setUp(): Promise<boolean> {
+    const usb = webUsb();
+    if (!usb || this.#stopped) return false;
+    try {
+      await usb.requestDevice({ filters: [SWITCH_2_PRO] });
+    } catch {
+      // Cancelled, which approves nothing.
+      return false;
+    }
+    this.setUpAgain();
+    return true;
+  }
+
+  /** Has the reader set up again the pads waiting for a setup, through the pads WebUSB has
+   * approved, with no picker: as the player asks once one failed or brought no report. */
+  setUpAgain(): void {
+    if (!this.#stopped) this.#command({ kind: 'set-up' });
   }
 
   /** Stops reading a device through WebHID, and forgets the user's approval for it. The worker
@@ -268,6 +300,8 @@ export class WebHidSource implements InputSource {
     switch (message.kind) {
       case 'rescan':
         return this.#reader?.rescan();
+      case 'set-up':
+        return this.#reader?.setUp();
       case 'stop':
         return void this.#reader?.stop();
     }
@@ -296,10 +330,15 @@ export class WebHidSource implements InputSource {
     const t = Math.round(performance.now() * 1000);
     for (const id of this.#fromWorker.keys()) this.#sink?.disconnected(id, t);
     this.#fromWorker.clear();
+    this.setups.clear();
   }
 
   #readHere(): void {
-    this.#reader = new HidReader(this.#hid!, this.#sink!, { firstId: this.#nextId });
+    this.#reader = new HidReader(this.#hid!, this.#sink!, {
+      firstId: this.#nextId,
+      usb: webUsb(),
+      onSetup: (device, state) => this.setups.set(device, state)
+    });
     this.#reader.start();
   }
 }

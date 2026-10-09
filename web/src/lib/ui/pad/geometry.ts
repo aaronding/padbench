@@ -61,3 +61,44 @@ export function extent(curve: readonly Point[]): [width: number, height: number]
 /** The drawings' units in a millimetre: the DualSense's drawing is measured from the pad, 160 mm
  * wide, and every pad drawn as itself is drawn at its scale. */
 export const PER_MM = extent(along(whole(SONY_PADS.dualsense.outline)))[0] / 160;
+
+/** A part as a line with a radius round it: a round button is a point, and a pill the line along
+ * its middle, between the centres of its rounded ends. */
+export type Part = { name: string; from: Point; to: Point; r: number };
+export const round = (name: string, at: Point, r: number): Part => ({ name, from: at, to: at, r });
+
+/** A pill lying flat, or turned `tilt` degrees clockwise, of a length and a height. */
+export function pill(name: string, [x, y]: Point, length: number, height: number, tilt = 0): Part {
+  const half = (length - height) / 2;
+  const [dx, dy] = [Math.cos((tilt * Math.PI) / 180), Math.sin((tilt * Math.PI) / 180)];
+  return {
+    name,
+    from: [x - dx * half, y - dy * half],
+    to: [x + dx * half, y + dy * half],
+    r: height / 2
+  };
+}
+
+/** How far a point is from a part's line. */
+function toLine([x, y]: Point, { from: [ax, ay], to: [bx, by] }: Part): number {
+  const length = (bx - ax) ** 2 + (by - ay) ** 2;
+  const t =
+    length === 0
+      ? 0
+      : Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / length));
+  return Math.hypot(x - (ax + t * (bx - ax)), y - (ay + t * (by - ay)));
+}
+
+/** How far apart two parts are, from edge to edge, by points along the first. */
+export function gap(a: Part, b: Part): number {
+  let least = Infinity;
+  for (let step = 0; step <= 20; step++) {
+    const t = step / 20;
+    const at: Point = [
+      a.from[0] + t * (a.to[0] - a.from[0]),
+      a.from[1] + t * (a.to[1] - a.from[1])
+    ];
+    least = Math.min(least, toLine(at, b));
+  }
+  return least - a.r - b.r;
+}

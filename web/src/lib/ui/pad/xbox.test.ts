@@ -1,51 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { NONE, type Model } from '$lib/model/models';
-import { along, bottomAt, extent, inside, PER_MM, topAt, type Point } from './geometry';
+import {
+  along,
+  bottomAt,
+  extent,
+  gap,
+  inside,
+  PER_MM,
+  pill,
+  round,
+  topAt,
+  type Part,
+  type Point
+} from './geometry';
 import { mirror, triggerFill, whole } from './shapes';
 import { DRAWINGS, skinOf } from './skins';
 import { XBOX_SKINS } from './xbox';
 import { TRIGGER_MOTOR, XBOX_PADS, type XboxPad } from './xbox-pads';
-
-/** A part as a line with a radius round it: a round button is a point, and a pill the line along
- * its middle, between the centres of its rounded ends. */
-type Part = { name: string; from: Point; to: Point; r: number };
-const round = (name: string, at: Point, r: number): Part => ({ name, from: at, to: at, r });
-
-/** A pill lying flat, or turned `tilt` degrees clockwise, of a length and a height. */
-function pill(name: string, [x, y]: Point, length: number, height: number, tilt = 0): Part {
-  const half = (length - height) / 2;
-  const [dx, dy] = [Math.cos((tilt * Math.PI) / 180), Math.sin((tilt * Math.PI) / 180)];
-  return {
-    name,
-    from: [x - dx * half, y - dy * half],
-    to: [x + dx * half, y + dy * half],
-    r: height / 2
-  };
-}
-
-/** How far a point is from a part's line. */
-function toLine([x, y]: Point, { from: [ax, ay], to: [bx, by] }: Part): number {
-  const length = (bx - ax) ** 2 + (by - ay) ** 2;
-  const t =
-    length === 0
-      ? 0
-      : Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / length));
-  return Math.hypot(x - (ax + t * (bx - ax)), y - (ay + t * (by - ay)));
-}
-
-/** How far apart two parts are, from edge to edge, by points along the first. */
-function gap(a: Part, b: Part): number {
-  let least = Infinity;
-  for (let step = 0; step <= 20; step++) {
-    const t = step / 20;
-    const at: Point = [
-      a.from[0] + t * (a.to[0] - a.from[0]),
-      a.from[1] + t * (a.to[1] - a.from[1])
-    ];
-    least = Math.min(least, toLine(at, b));
-  }
-  return least - a.r - b.r;
-}
 
 /** A stick's well, and the d-pads' reach at their full size, the disc's well and the cross's, as
  * Stick.svelte and Dpad.svelte draw them; and how much the small buttons grow when the drawing is

@@ -17,9 +17,10 @@
   import { normalizeAxis, type DeviceInfo } from '$lib/input/contract';
   import type { Controller } from '$lib/input/controllers.svelte';
   import type { LabelSet } from '$lib/model/controls';
+  import type { Family } from '$lib/model/models';
   import { numpad } from '$lib/model/notation';
   import { isTrigger } from '$lib/model/triggers';
-  import { PADDLES, type Layout } from './pad/layouts';
+  import { EXTRA_BUTTONS, type Layout } from './pad/layouts';
   import PadDrawing from './pad/PadDrawing.svelte';
   import type { Skin } from './pad/skins';
   import type { Motor, TriggerMotor } from './vibrate';
@@ -28,6 +29,7 @@
     controller,
     layout = 'pad',
     labels,
+    printed,
     skin,
     lights,
     lens = false,
@@ -37,6 +39,9 @@
     controller: Controller;
     layout?: Layout;
     labels: LabelSet;
+    /** The family whose words the pad prints, which its back buttons and C carry (see deviceLabel
+     * in model/labels.ts). */
+    printed?: Family;
     skin?: Skin;
     /** The lights a pad drawn as itself shows: the light bar and player lights padbench set on a
      * Sony pad; a Switch Pro Controller's player lights as it reports them, lit and flashing, and
@@ -62,9 +67,9 @@
 
   let root: HTMLDivElement;
 
-  /** The device's back buttons or paddles, which a pad or a fight pad draws. */
-  const paddles = $derived(
-    PADDLES.filter((id) => controller.info.buttons.some((button) => button.id === id))
+  /** The device's back buttons or paddles, and C, which a pad or a fight pad draws. */
+  const extras = $derived(
+    EXTRA_BUTTONS.filter((id) => controller.info.buttons.some((button) => button.id === id))
   );
 
   /** The d-pad's four buttons, by their indices in the device's buttons, where it has them. */
@@ -309,13 +314,13 @@
   /** The parts found, until the device's description or the drawing changes. */
   let parts: Parts | undefined;
 
-  // Another layout, label set, skin or set of paddles is another drawing, whose parts are found
-  // anew; this runs once the new drawing is in place.
+  // Another layout, label set, skin or set of extra buttons is another drawing, whose parts are
+  // found anew; this runs once the new drawing is in place.
   $effect(() => {
     void layout;
     void labels;
     void skin;
-    void paddles;
+    void extras;
     parts = undefined;
   });
 
@@ -420,7 +425,7 @@
 </script>
 
 <div class="live-pad" bind:this={root}>
-  <PadDrawing {layout} {labels} {paddles} {skin} {lights} {lens} {motors} />
+  <PadDrawing {layout} {labels} {printed} {extras} {skin} {lights} {lens} {motors} />
 </div>
 
 <style>

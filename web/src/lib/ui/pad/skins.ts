@@ -1,11 +1,11 @@
 // The pads drawn as themselves (docs/plan.md, Controller drawings): the DualSense, the DualShock 4,
-// the Switch Pro Controller, and the Xbox One controller, the Xbox Wireless Controller of the
-// Series X|S and the Elite Series 2, each in the real pad's shape, in padbench's own SVG, whatever
-// the layout, so none has Layout in its pad tools. SonyPad.svelte draws the two Sony pads from the
-// table in sony-pads.ts, NintendoPad.svelte the Switch Pro Controller from the table in
-// nintendo.ts, and XboxPad.svelte the three Xbox pads from the table in xbox-pads.ts, which only
-// the drawings load. Here: which pads are drawn so, and what the rest of the page needs of each
-// drawing, so it needs none of their tables.
+// the Switch Pro Controller, the Switch 2 Pro Controller, and the Xbox One controller, the Xbox
+// Wireless Controller of the Series X|S and the Elite Series 2, each in the real pad's shape, in
+// padbench's own SVG, whatever the layout, so none has Layout in its pad tools. SonyPad.svelte
+// draws the two Sony pads from the table in sony-pads.ts, NintendoPad.svelte the two Nintendo pads
+// from the table in nintendo.ts, and XboxPad.svelte the three Xbox pads from the table in
+// xbox-pads.ts, which only the drawings load. Here: which pads are drawn so, and what the rest of
+// the page needs of each drawing, so it needs none of their tables.
 
 import { deviceKey, type DeviceInfo } from '$lib/input/contract';
 import type { LabelSet } from '$lib/model/controls';
@@ -14,7 +14,13 @@ import { SONY_IDS, SONY_MODELS } from './sony';
 import { XBOX_IDS, XBOX_MODELS, XBOX_SKINS } from './xbox';
 
 /** The pads drawn as themselves. */
-export const SKINS = ['dualsense', 'dualshock-4', 'switch-pro', ...XBOX_SKINS] as const;
+export const SKINS = [
+  'dualsense',
+  'dualshock-4',
+  'switch-pro',
+  'switch-2-pro',
+  ...XBOX_SKINS
+] as const;
 export type Skin = (typeof SKINS)[number];
 
 /** What the page needs of a pad drawn as itself: the label set its drawing prints, by which the
@@ -36,6 +42,7 @@ export const DRAWINGS: Record<Skin, Drawing> = {
   dualsense: { labels: 'playstation', viewBox: [0, 0, 600, 424], status: 0.057, margin: 0.08 },
   'dualshock-4': { labels: 'playstation', viewBox: [0, 2, 600, 398], status: 0.068, margin: 0.075 },
   'switch-pro': { labels: 'nintendo', viewBox: [0, 0, 600, 440], status: 0.073, margin: 0.11 },
+  'switch-2-pro': { labels: 'nintendo', viewBox: [0, 0, 600, 440], status: 0.073, margin: 0.12 },
   'xbox-one': { labels: 'xbox', viewBox: XBOX_BOX, status: 0.054, margin: 0.13 },
   'xbox-series': { labels: 'xbox', viewBox: XBOX_BOX, status: 0.056, margin: 0.13 },
   'xbox-elite-2': { labels: 'xbox', viewBox: XBOX_BOX, status: 0.054, margin: 0.13 }
@@ -45,14 +52,17 @@ export const DRAWINGS: Record<Skin, Drawing> = {
 const BY_MODEL: Readonly<Record<string, Skin>> = {
   ...SONY_MODELS,
   'nintendo-switch-pro-controller': 'switch-pro',
+  'nintendo-switch-2-pro-controller': 'switch-2-pro',
   ...XBOX_MODELS
 };
 
 /** The ids that present as each: Sony's, the Switch Pro Controller's, which copies present too,
- * such as GameSir's G7 Pro 8K and GP2040-CE in their Switch modes, and Microsoft's. */
+ * such as GameSir's G7 Pro 8K and GP2040-CE in their Switch modes, the Switch 2 Pro Controller's,
+ * and Microsoft's. */
 const BY_IDS: Readonly<Record<string, Skin>> = {
   ...SONY_IDS,
   '057e:2009': 'switch-pro',
+  '057e:2069': 'switch-2-pro',
   ...XBOX_IDS
 };
 

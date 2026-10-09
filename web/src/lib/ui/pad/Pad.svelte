@@ -1,8 +1,9 @@
 <script lang="ts">
   import { labelOf, type LabelSet } from '$lib/model/controls';
-  import { SHARED_LABELS } from '$lib/model/labels';
+  import { familyWord, SHARED_LABELS } from '$lib/model/labels';
+  import type { Family } from '$lib/model/models';
   import Dpad from './Dpad.svelte';
-  import { ATTACK_ROWS, FUNCTION_GLYPHS, type Paddle } from './layouts';
+  import { ATTACK_ROWS, FUNCTION_GLYPHS, PADDLES, type ExtraButton, type Paddle } from './layouts';
   import Motors from './Motors.svelte';
   import { FIGHT_SHAPES, PAD_SHAPES, TRIGGER_MOTOR } from './outlines';
   import type { Pad } from './pads';
@@ -22,12 +23,23 @@
   //
   // Back buttons and paddles show only when the device has them, as tabs below the grips along
   // their inner edge, the upper (paddle1) above the lower (paddle2), labelled P1 to P4 as the Elite
-  // prints them.
+  // prints them, or as the pad's family prints them, as the Switch 2's GL and GR. So does C, the
+  // button the Switch 2's pads add, where the pad has a place for it, labelled as the family
+  // prints it, or not at all.
   let {
     pad,
     labels,
-    paddles = []
-  }: { pad: Pad; labels: LabelSet; paddles?: readonly Paddle[] } = $props();
+    printed,
+    extras = []
+  }: {
+    pad: Pad;
+    labels: LabelSet;
+    /** The family whose words the pad prints (see deviceLabel in model/labels.ts). */
+    printed?: Family;
+    extras?: readonly ExtraButton[];
+  } = $props();
+
+  const paddles = $derived(PADDLES.filter((id) => extras.includes(id)));
 
   const fight = $derived(pad.rightStick === undefined);
   /** Its outline: its family's, or a fight pad's (outlines.ts). */
@@ -204,6 +216,17 @@
   {/if}
 {/each}
 
+{#if pad.misc2 && extras.includes('misc2')}
+  <Round
+    control="misc2"
+    x={pad.misc2.x}
+    y={pad.misc2.y}
+    r={pad.misc2.r}
+    label={familyWord('misc2', { labels, printed })}
+    small
+  />
+{/if}
+
 {#if pad.readout}
   <Readout x={pad.readout.x} y={pad.readout.y} />
 {/if}
@@ -217,6 +240,6 @@
     width={34}
     height={16}
     tilt={at.tilt}
-    label={SHARED_LABELS[control]}
+    label={familyWord(control, { labels, printed }) ?? SHARED_LABELS[control]}
   />
 {/each}

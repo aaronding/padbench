@@ -1,12 +1,14 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import type { HidItem } from '../contract';
-import { fromSdl, type ControlMap } from '../control-map';
+import { normalizeAxis, type AxisInfo, type HidItem } from '../contract';
+import { fromSdl, nameControls, nameState, type ControlMap } from '../control-map';
+import { fromHex } from '../hex';
 import { ModelList, type ModelsFile } from '$lib/model/models';
 import { captureSteps, type CaptureFile, type CaptureStep } from './capture';
 import { decoderFor } from './decoders';
 import { checkCapture, modelOf } from './fixtures';
-import { genericLayout } from './generic';
+import { formatOf } from './formats';
+import { genericLayout, genericModel } from './generic';
 
 // Guided captures from real pads, in shared/fixtures/hid/<vvvv-pppp-bus>/, read in place, so the
 // engine's HID reader is checked against the same bytes later. Captures of pads padbench has no
@@ -66,6 +68,57 @@ it('every capture in shared/fixtures/hid decodes as it was held, in the folder f
     if (found.length > 0) problems[path] = found;
   }
   expect(problems).toEqual({});
+});
+
+it("names a decoded pad's numbered controls by its record's map as its decoder names them", () => {
+  // The numbers the generic decoder gives a pad are the ones Chrome's Gamepad API gives it on
+  // Windows and macOS where it gives no standard layout (../gamepad.ts, numbersAsHid), so a pad
+  // with a decoder of its own can have a map of them too. Read through the generic decoder and that
+  // map, every report its captures hold must hold the buttons its decoder reads, pull the triggers
+  // it pulls, and push each stick the way it does wherever the decoder has it half way out; the
+  // generic decoder takes a stick's whole range, so its ends fall short of the decoder's.
+  const STICKS = new Set(['leftx', 'lefty', 'rightx', 'righty']);
+  let mapped = 0;
+  for (const [path, file] of captures()) {
+    const model = modelOf(file);
+    const map = model && decoderFor(model.vendor, model.product) ? mapOf(file) : undefined;
+    if (!model || !map) continue;
+    mapped++;
+    const generic = genericModel(model.vendor, model.product, file.device.collections)!;
+    for (const step of file.steps) {
+      step.reports.forEach(({ id, data: hex }, n) => {
+        const at = `${path}, ${step.key}, report ${n + 1}`;
+        const data = fromHex(hex);
+        const own = formatOf(model, id, data.byteLength, file.device.bus)!;
+        const numbered = formatOf(generic, id, data.byteLength, 'unknown')!;
+        const naming = nameControls(numbered, map)!;
+        const read = (format: typeof own) => {
+          const held = new Uint8Array(format.buttons.length);
+          const values = Int32Array.from(format.axes, (axis) => axis.center);
+          format.read(data, held, values);
+          return { held: [...held.keys()].filter((i) => held[i]), values: [...values] };
+        };
+        const ours = read(own);
+        const theirs = read(numbered);
+        const named = nameState(naming, { t: 0, ...theirs, axes: theirs.values, changeCount: 0 });
+        const ids = (buttons: readonly { id: string }[], held: readonly number[]) =>
+          held.map((i) => buttons[i].id).sort();
+        expect(ids(naming.buttons, named.held), at).toEqual(ids(own.buttons, ours.held));
+        const value = (axes: readonly AxisInfo[], values: readonly number[], axisId: string) => {
+          const i = axes.findIndex((axis) => axis.id === axisId);
+          return normalizeAxis(axes[i], values[i]);
+        };
+        for (const axis of own.axes) {
+          const want = value(own.axes, ours.values, axis.id);
+          const got = value(naming.axes, named.axes, axis.id);
+          if (!STICKS.has(axis.id)) expect(got, `${at}: ${axis.id}`).toBe(want);
+          else if (Math.abs(want) > 0.5)
+            expect(Math.sign(got), `${at}: ${axis.id}`).toBe(Math.sign(want));
+        }
+      });
+    }
+  }
+  expect(mapped).toBeGreaterThan(0);
 });
 
 it("names a pad presenting the Razer Panthera's ids by their map, from the DualShock 4's descriptor", () => {

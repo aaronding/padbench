@@ -9,6 +9,7 @@ import { DUALSENSE_MODEL } from './dualsense';
 import { DUALSHOCK_4_MODEL, DUALSHOCK_4_SECOND_MODEL } from './dualshock4';
 import type { PadModel } from './formats';
 import { genericModel } from './generic';
+import { SWITCH_2_PRO_MODEL } from './switch2pro';
 import { NINTENDO, SWITCH_PRO_MODEL } from './switchpro';
 import type { HIDDevice, HIDDeviceFilter } from './webhid-types';
 
@@ -16,7 +17,8 @@ export const DECODED: readonly PadModel[] = [
   DUALSENSE_MODEL,
   DUALSHOCK_4_MODEL,
   DUALSHOCK_4_SECOND_MODEL,
-  SWITCH_PRO_MODEL
+  SWITCH_PRO_MODEL,
+  SWITCH_2_PRO_MODEL
 ];
 
 /** The model decoder for a pad's ids, where padbench has one. */
@@ -29,8 +31,8 @@ export function decoderFor(vendor: number, product: number): PadModel | undefine
  * Nintendo's pads, which speak the Joy-Con protocol, whose reports their descriptors do not
  * describe: a Pro Controller's declares a report 0x30 unlike the one it sends once a host has
  * shaken hands with it, as SDL and Steam do. So the generic decoder reads none of them, the boards
- * that borrow their ids included: the Pro Controller has a decoder of its own (switchpro.ts), and
- * the rest wait for theirs.
+ * that borrow their ids included: the Pro Controller and the Switch 2 Pro Controller have decoders
+ * of their own (switchpro.ts, switch2pro.ts), and the rest wait for theirs.
  */
 export function decoderOf(
   device: Pick<DeviceInfo, 'vendor' | 'product' | 'hid'>

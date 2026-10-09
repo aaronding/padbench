@@ -37,6 +37,13 @@ namespace Engine.Windows;
 /// the link puts back what it set, and the writes it still owes reach the pad, spaced as it asks,
 /// before the pad closes. See docs/plan.md, Nintendo's handshake.
 ///
+/// A Switch 2 Pro Controller sends nothing until it is set up through its second interface, which
+/// HID does not reach: one silent for a tenth of a second after its reader starts is set up through
+/// WinUSB (see <see cref="Switch2Usb"/>), on a thread of its own, and declared from its first
+/// report with the sticks' calibration the setup read from its memory; one that reports was set up
+/// already, by another program, and is read as it is. How the setup went is logged. See
+/// docs/plan.md, The Switch 2 Pro Controller.
+///
 /// A DualSense over USB is also a USB audio device, whose third and fourth channels drive its
 /// actuators, and plays its tones there, through <see cref="PadAudio"/>: its interface's container,
 /// which its audio endpoint shares, is watched, and the pad declares tones while Windows mixes that
@@ -48,6 +55,12 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
 {
     private const long RescanIntervalUs = 2_000_000;
     private const int IdleIntervalMs = 16;
+
+    /// <summary>How long a pad that sends nothing until it is set up is watched for a report
+    /// before it is set up, and how long the interface it is set up through is looked for, at
+    /// every scan, while Windows may still be binding its driver, in microseconds.</summary>
+    private const long SetupWatchUs = 100_000;
+    private const long SetupFindUs = 10_000_000;
 
     /// <summary>Joystick, gamepad and multi-axis controller: the top-level collections a pad's
     /// interface has, as WebHID's picker filters by.</summary>
@@ -77,7 +90,7 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
         _wake = wake;
         sink.Log(
             LogLevel.Info,
-            "Reading HID pads the engine decodes: the DualSense, the DualShock 4 and the Switch Pro Controller.",
+            "Reading HID pads the engine decodes: the DualSense, the DualShock 4, the Switch Pro Controller and the Switch 2 Pro Controller.",
             standing: true);
     }
 
@@ -93,11 +106,20 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
         List<string>? gone = null;
         foreach ((string path, Reader reader) in _readers)
         {
+            // A pad that sends nothing until it is set up, before its reports are taken, so they
+            // are declared with the sticks' calibration its setup read.
+            if (reader.SetupContainer is Guid container)
+            {
+                SetUp(sink, reader, container);
+            }
+
             // Read before the queue is drained: the thread queues its last report before it says
             // it is gone, so that report is drained too.
             bool isGone = reader.Gone;
             while (reader.Reports.TryDequeue(out Report report))
             {
+                reader.Reported = true;
+                reader.Setup?.Heard(report.T);
                 // A pad with a link hands it the report, which may answer what it asked or ask for
                 // a write, as motion turned off again does.
                 reader.Pad.Take(sink, report.T, report.Id, report.Data);
@@ -138,6 +160,76 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
             {
                 reader.TellTones(sink, clock.Now);
             }
+        }
+    }
+
+    /// <summary>
+    /// For a Switch 2 Pro Controller: sets it up through WinUSB once it has sent nothing for
+    /// <see cref="SetupWatchUs"/> since its reader started, looking for its second interface again
+    /// at every scan for <see cref="SetupFindUs"/>, as a pad plugged in for the first time may get
+    /// its WinUSB driver after its HID one; declares its sticks by the calibration the setup read,
+    /// once the setup's reads are over; and logs how the setup went as it ends.
+    /// </summary>
+    private void SetUp(IBackendSink sink, Reader reader, Guid container)
+    {
+        const string Pad = "The Switch 2 Pro Controller";
+        if (reader.Setup is not { } setup)
+        {
+            if (reader.Reported
+                || !reader.Reports.IsEmpty
+                || reader.SetupGivenUp
+                || clock.Now < reader.StartedAt + SetupWatchUs
+                || clock.Now < reader.SetupLookAt)
+            {
+                return;
+            }
+
+            if (Switch2Usb.InterfacePath(container) is not string path)
+            {
+                if (clock.Now < reader.StartedAt + SetupFindUs)
+                {
+                    reader.SetupLookAt = clock.Now + RescanIntervalUs;
+                    return;
+                }
+
+                reader.SetupGivenUp = true;
+                sink.Log(
+                    LogLevel.Warn,
+                    $"{Pad} sends nothing until it is set up through its second interface, and Windows has bound no WinUSB driver to that interface, so the engine cannot set it up.");
+                return;
+            }
+
+            sink.Log(LogLevel.Info, $"{Pad} sends nothing until it is set up, so the engine sets it up through WinUSB on its second interface.");
+            reader.Setup = Switch2Usb.Start(path, clock);
+            return;
+        }
+
+        if (!reader.Calibrated && setup.Sticks is { } sticks)
+        {
+            reader.Calibrated = true;
+            reader.Pad.Calibrate(sticks);
+        }
+
+        if (!setup.Over || reader.SetupTold)
+        {
+            return;
+        }
+
+        reader.SetupTold = true;
+        if (setup.Outcome is { } outcome)
+        {
+            sink.Log(outcome.Reported ? LogLevel.Info : LogLevel.Warn, $"{Pad}'s setup through WinUSB: {outcome}.");
+        }
+        else if (setup.Failure == "endpoints")
+        {
+            sink.Log(LogLevel.Warn, $"{Pad} could not be set up: its second interface has no bulk endpoints.");
+        }
+        else
+        {
+            string held = setup.Error is WinUsbNative.ErrorAccessDenied or WinUsbNative.ErrorSharingViolation
+                ? ", as when another program, such as Steam or a browser through WebUSB, holds its second interface"
+                : string.Empty;
+            sink.Log(LogLevel.Warn, $"{Pad} could not be set up through WinUSB: {setup.Failure} failed with error {setup.Error}{held}.");
         }
     }
 
@@ -299,7 +391,12 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
                 name,
                 pad,
                 model.Output,
-                model.HapticAudio && pad.Bus == Bus.Usb ? container : null);
+                model.HapticAudio && pad.Bus == Bus.Usb ? container : null)
+            {
+                // Empty where Windows gives no container, which leaves the setup to the first
+                // Switch 2 Pro Controller it finds.
+                SetupContainer = model == Switch2Pro.Model ? container ?? Guid.Empty : null,
+            };
         }
         finally
         {
@@ -424,7 +521,7 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
 
     /// <summary>The container Windows gives a device node, which every node of one physical device
     /// shares, or null where it gives none.</summary>
-    private static unsafe Guid? ContainerOf(nint set, ref HidNative.DeviceInfoData node)
+    internal static unsafe Guid? ContainerOf(nint set, ref HidNative.DeviceInfoData node)
     {
         Guid container;
         return HidNative.SetupDiGetDevicePropertyW(set, ref node, HidNative.ContainerId, out uint type, &container, (uint)sizeof(Guid), out _, 0)
@@ -486,6 +583,29 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
 
         /// <summary>What plays its tones, once its container is watched.</summary>
         public PadAudio? Audio { get; set; }
+
+        /// <summary>For a pad that sends nothing until it is set up through another of its
+        /// interfaces, as a Switch 2 Pro Controller: the container that interface shares with this
+        /// one, empty where Windows gives none; null for every other pad.</summary>
+        public Guid? SetupContainer { get; init; }
+
+        /// <summary>When its reading started, and whether any report has come since.</summary>
+        public long StartedAt { get; private set; }
+
+        public bool Reported { get; set; }
+
+        /// <summary>Its setup, once one runs; when to look for the interface it runs through
+        /// again, and whether that was given up; whether how it went was logged; and whether the
+        /// pad's sticks were declared by what it read.</summary>
+        public Switch2Usb? Setup { get; set; }
+
+        public long SetupLookAt { get; set; }
+
+        public bool SetupGivenUp { get; set; }
+
+        public bool SetupTold { get; set; }
+
+        public bool Calibrated { get; set; }
 
         public ConcurrentQueue<Report> Reports { get; } = new();
 
@@ -850,6 +970,7 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
 
         public void Start(IEngineClock clock, EventWaitHandle? wake)
         {
+            StartedAt = clock.Now;
             var thread = new Thread(() => Read(clock, wake))
             {
                 IsBackground = true,
@@ -870,6 +991,7 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
             // and the thread, a background one, then stops, or goes with the process.
             _stopping = true;
             device.Dispose();
+            Setup?.Dispose();
 
             // The writer first writes the last report it was handed, such as a rumble's stop, or
             // the triggers set off.

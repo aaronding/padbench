@@ -39,6 +39,11 @@ export function marginOf(layout: Layout, skin?: Skin): number {
 export const PADDLES = ['left_paddle1', 'left_paddle2', 'right_paddle1', 'right_paddle2'] as const;
 export type Paddle = (typeof PADDLES)[number];
 
+// The buttons a pad or a fight pad shows only when the device has them: its paddles, and C, the
+// button the Switch 2's pads add, where the pad has a place for it.
+export const EXTRA_BUTTONS = [...PADDLES, 'misc2'] as const;
+export type ExtraButton = (typeof EXTRA_BUTTONS)[number];
+
 const PAD: readonly Control[] = [
   'south',
   'east',
@@ -83,12 +88,14 @@ const ARCADE: readonly Control[] = [
 
 // The controls of a pad drawn as itself: a pad's, with the touchpad on the Sony pads, Mute on a
 // DualSense alone, Capture on a Switch Pro Controller, whose ZL and ZR are triggers that only
-// click, Share on the Series' Xbox pad, and the four paddles on an Elite.
+// click, and on a Switch 2 Pro Controller C, GL and GR besides, Share on the Series' Xbox pad, and
+// the four paddles on an Elite.
 const NO_MISC1 = PAD.filter((control) => control !== 'misc1');
 const SKINNED: Record<Skin, readonly Control[]> = {
   dualsense: [...PAD, 'touchpad'],
   'dualshock-4': [...NO_MISC1, 'touchpad'],
   'switch-pro': PAD,
+  'switch-2-pro': [...PAD, 'misc2', 'left_paddle1', 'right_paddle1'],
   'xbox-one': NO_MISC1,
   'xbox-series': PAD,
   'xbox-elite-2': [...NO_MISC1, ...PADDLES]
@@ -96,17 +103,19 @@ const SKINNED: Record<Skin, readonly Control[]> = {
 
 // Every control a drawing shows. A control a drawing lacks is never "broken", only unseen. A fight
 // pad shows a pad's controls, some of them moved: R1, R2 and the stick clicks. A pad or a fight
-// pad also shows the paddles the device has. A pad drawn as itself shows its own.
+// pad also shows the extra buttons the device has, where it has a place for them. A pad drawn as
+// itself shows its own.
 export function shownControls(
   layout: Layout,
   labels: LabelSet,
-  paddles: readonly Paddle[] = [],
+  extras: readonly ExtraButton[] = [],
   skin?: Skin
 ): readonly Control[] {
   if (skin) return SKINNED[skin];
   if (layout === 'pad' || layout === 'fight-pad') {
     const pad = (layout === 'pad' ? PADS : FIGHT_PADS)[labels];
-    return [...(pad.touchpad ? [...PAD, 'touchpad' as const] : PAD), ...paddles];
+    const placed = extras.filter((id) => id !== 'misc2' || pad.misc2);
+    return [...(pad.touchpad ? [...PAD, 'touchpad' as const] : PAD), ...placed];
   }
   return ARCADE;
 }

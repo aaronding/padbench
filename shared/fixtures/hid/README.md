@@ -160,3 +160,28 @@ pad played on: the `asks` of the link, each at a time (Vibrate's motors, a tone 
 player lights, the Home ring, or putting back what was set), what `others` set on the pad, its
 player lights, every report the link must write until `until`, each with its time, and what the
 pad's `playerLights` then show.
+
+## The Switch 2 Pro Controller
+
+It sends nothing through HID until requests written to its second interface's bulk endpoints set
+it up (see The Switch 2 Pro Controller in the plan). Its captures, in `057e-2069-usb/`, check its
+decoder as any pad's check theirs, and `switch2-setup.json` checks the setup. The website's tests
+(`web/src/lib/input/hid/switch2-setup.test.ts`) and the engine's
+(`engine/Engine.Tests/Switch2SetupTests.cs`) read it in place.
+
+Its `requests` are the setup's, as SDL's `SDL_hidapi_switch2.c` writes them, taken from its
+source, not from padbench's code: its seven reads of the pad's memory, then its ten commands, each
+in hexadecimal, its 8-byte header first. Every setup must write all of them, in order, whatever
+the pad answers. Its `cases` each play a `pad` to the setup: a played pad answers each request 2
+ms after it is written, or after `readReplyUs` for a read where it is slower, unless `answers` is
+false: its reply is the request's header with 0x01 in place of 0x91, then for a command four 0s,
+and for a read 0x40, three 0s, the address read and 64 bytes of its `memory` from there, given by
+address in hexadecimal and read as 0xFF where none is given, in a transfer of 64 bytes and one of
+16. Its first report through HID comes 1 ms after the request `reportsAfter` names is written, a
+read by its address and a command by its command and subcommand, or never where it is null. The
+setup starts at 0, and must then say how it went as the case's `outcome` gives it: how many
+requests the pad `answered`, of how many `requests`, those it left `unanswered`, by name, whether
+it `reported`, and the request written last before its first report, `after`, where it reported.
+What it read must give each stick axis's minimum, centre and maximum, leftx, lefty, rightx and
+righty, as `sticks` gives them, or none where it is null. The factory calibrations in `memory` are
+a pad's from ndeadly's switch2_controller_research, and the user's own are made up in their layout.

@@ -154,6 +154,16 @@ describe('deviceLabel', () => {
     expect(deviceLabel(start, { labels: 'playstation', printed: 'ps3' })).toBe('Start');
   });
 
+  it('calls a Switch 2 pad’s back buttons GL and GR, and its C button C', () => {
+    const switch2 = { labels: 'nintendo', printed: 'switch-2' } as const;
+    expect(deviceLabel({ id: 'left_paddle1', raw: '[4].3' }, switch2)).toBe('GL');
+    expect(deviceLabel({ id: 'right_paddle1', raw: '[4].2' }, switch2)).toBe('GR');
+    expect(deviceLabel({ id: 'misc2', raw: '[4].4' }, switch2)).toBe('C');
+    expect(deviceLabel({ id: 'misc1', raw: '[4].1' }, switch2)).toBe('Capture');
+    // Another pad keeps the Elite's numbers.
+    expect(deviceLabel({ id: 'left_paddle1', raw: 'B19' }, { labels: 'nintendo' })).toBe('P3');
+  });
+
   it('keeps Xbox’s labels for a lone Joy-Con, which Chrome turns sideways', () => {
     expect(labelSetOf({ vendor: 0x057e, product: 0x2006 })).toBe('xbox');
     expect(labelSetOf({ vendor: 0x057e, product: 0x2007 })).toBe('xbox');
