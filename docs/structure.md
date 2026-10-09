@@ -295,11 +295,13 @@ readers that timestamp every report.
 
 ```
 shared/
-  brand/                    the logo and the name, teal in light mode and purple in dark:
-                            logo.svg, square so icons can be made from it, the pad with a lens
-                            over its buttons; logo-16.svg, the plain pad for 16 pixels, where
-                            the lens cannot be read; name.svg, "PadBench" in padbench's angular
-                            letters on a pixel grid
+  brand/                    the logo and the name: logo.svg, square so icons can be made from
+                            it, the pad with a lens over its buttons, filled from the accent to
+                            the violet in colours between the modes; logo-16.svg, the plain pad
+                            for 16 pixels, where the lens cannot be read; name.svg, "padbench"
+                            in padbench's own one-stroke letters, "bench" stepping from cyan to
+                            violet, its box as tall as the logo's so the two side by side make
+                            the lockup
   protocol/                 sample lines of the engine's protocol, which the TypeScript, C# and
                             host tests read in place; its README says what each folder holds
   fixtures/hid/             reports captured from real pads with the guided capture, one folder
