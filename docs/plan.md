@@ -4033,6 +4033,14 @@ Details:
 - **The canvas does not see CSS.** The main thread reads the token values when the theme changes
   and passes them to whatever draws the traces, since a worker has no computed style. The SVG
   controller follows automatically through its classes.
+- **Keyframes name only registered colours.** A browser works out a colour a keyframe names once
+  and keeps it, so a keyframe naming `light-dark()`, a system colour or a token holding either
+  keeps the mode it was first worked out in once the mode changes, and Chromium mixes that with
+  the new mode's into colours out of any gamut. So a keyframe names a colour that follows the mode
+  only through a custom property registered as `<color>` in `base.css`, set from the tokens on the
+  part that animates: a plain colour once computed, which changes as the mode does, and with it
+  what the keyframe reads. A unit test reads every keyframe and holds it to this, and an
+  end-to-end test changes the mode while the landing's demo plays.
 - **No flash of the wrong theme:** a small script in `<head>` applies the saved choice before the
   first paint, and inside the app marks the page as the app's, so a page laid out and worded as
   the app is, as Help's are in their window, is so from its first paint, never the website's way

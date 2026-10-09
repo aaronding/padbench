@@ -154,7 +154,8 @@
     }
 
     /* A Switch Pro Controller's flashing light blinks twice a second, where the system allows
-       motion, and is half lit where it does not. */
+       motion, and is half lit where it does not. Its unlit colour is a registered one (base.css),
+       so its blink follows the mode as it changes. */
     .pad-drawing :global(.player.flashing) {
       fill: color-mix(in oklab, var(--led), var(--player-off));
       stroke: var(--edge);

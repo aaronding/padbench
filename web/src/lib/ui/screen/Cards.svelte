@@ -651,6 +651,16 @@
     }
 
     @media (prefers-reduced-motion: no-preference) {
+      /* The colours the tiles' keyframes name, as registered colours that follow the mode as it
+         changes (see base.css): a tile's line at rest, lit, and marked as pressed so far, with
+         its fill. */
+      .cards.landing {
+        --demo-line: var(--border);
+        --demo-lit: var(--pad-lit);
+        --demo-marked-line: color-mix(in oklab, var(--accent), var(--surface) 45%);
+        --demo-marked: var(--accent-soft);
+      }
+
       .presses i[style] {
         animation: demo-tile 6s ease-out infinite both;
         animation-delay: var(--at);
@@ -690,20 +700,20 @@
     @keyframes demo-tile {
       0%,
       100% {
-        border-color: var(--border);
+        border-color: var(--demo-line);
       }
 
       2% {
         border-style: solid;
-        border-color: var(--pad-lit);
-        background: var(--pad-lit);
+        border-color: var(--demo-lit);
+        background: var(--demo-lit);
       }
 
       7%,
       92% {
         border-style: solid;
-        border-color: color-mix(in oklab, var(--accent), var(--surface) 45%);
-        background: var(--accent-soft);
+        border-color: var(--demo-marked-line);
+        background: var(--demo-marked);
       }
     }
 
