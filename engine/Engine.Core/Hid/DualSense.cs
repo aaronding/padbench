@@ -93,11 +93,18 @@ public static class DualSense
     /// <summary>The length of the body USB and Bluetooth's full report share.</summary>
     private const int Body = 63;
 
-    public static ReportFormat Usb { get; } = new(0x01, Body, Bus.Usb, Full, 0) { Extras = new Extras(0) };
+    // Each report comes every 4 ms over USB and more often over Bluetooth, whether or not anything
+    // moves.
+    public static ReportFormat Usb { get; } = new(0x01, Body, Bus.Usb, Full, 0) { Continuous = true, Extras = new Extras(0) };
 
-    public static ReportFormat BluetoothReduced { get; } = new(0x01, 9, Bus.Bluetooth, ReducedLayout, 0) { Reduced = true };
+    public static ReportFormat BluetoothReduced { get; } = new(0x01, 9, Bus.Bluetooth, ReducedLayout, 0) { Reduced = true, Continuous = true };
 
-    public static ReportFormat Bluetooth { get; } = new(0x31, 77, Bus.Bluetooth, Full, 1, sonyChecksum: true) { AfterSwitch = true, Extras = new Extras(1) };
+    public static ReportFormat Bluetooth { get; } = new(0x31, 77, Bus.Bluetooth, Full, 1, sonyChecksum: true)
+    {
+        AfterSwitch = true,
+        Continuous = true,
+        Extras = new Extras(1),
+    };
 
     public static PadModel Model { get; } = new()
     {
@@ -108,10 +115,6 @@ public static class DualSense
         // Only the Bluetooth descriptor declares the full report 0x31; over USB, 0x01 is the full
         // one.
         BusOf = declared => declared.ContainsKey(0x31) ? Bus.Bluetooth : declared.Count > 0 ? Bus.Usb : null,
-
-        // It reports every 4 ms over USB and more often over Bluetooth, whether or not anything
-        // moves.
-        Continuous = true,
 
         Output = new OutputReport(),
 

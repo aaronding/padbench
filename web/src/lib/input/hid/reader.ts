@@ -131,8 +131,9 @@ const BATCH_WAIT_MS = 16;
  * one waits for the next unless its window is half of this, so no rate covers a sliver. */
 const RATE_MS = 1000;
 const SHORTEST_RATE_US = (RATE_MS * 1000) / 2;
-/** How long a pad that reports continuously may send nothing before it is taken as gone. Checked
- * with the rates, so it goes within two seconds of its last report. */
+/** How long a pad whose reports come all the time, by their format's `continuous`, may send
+ * nothing before it is taken as gone. Checked with the rates, so it goes within two seconds of its
+ * last report. */
 const SILENT_US = 1_000_000;
 
 /** How long a feature report may take to come before the reader goes on without it, and how long
@@ -198,7 +199,8 @@ interface Pad {
   /** Reports since `since`, for the report rate. */
   reports: number;
   since: Micros;
-  /** The time of its latest report, to notice a pad that reports continuously going silent. */
+  /** The time of its latest report, to notice a pad whose reports come all the time going
+   * silent. */
   lastReport: Micros;
   /** What it has been written: whether its firmware takes the newer way of rumbling, once
    * asked; the output reports written, which a Bluetooth report counts; each write after the one
@@ -1106,7 +1108,7 @@ export class HidReader {
   #sendRates = (): void => {
     const t = this.#now();
     for (const pad of this.#pads.values()) {
-      if (pad.connected && pad.model?.continuous && t - pad.lastReport >= SILENT_US) {
+      if (pad.connected && pad.format?.continuous && t - pad.lastReport >= SILENT_US) {
         this.#silenced(pad, t);
         continue;
       }

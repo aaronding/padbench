@@ -124,6 +124,7 @@ const usb: ReportFormat = {
   bus: 'usb',
   reduced: false,
   afterSwitch: false,
+  continuous: false,
   ...declare(BODY, 0),
   read(data, buttons, axes) {
     readLayout(BODY, data, 0, buttons, axes);
@@ -138,6 +139,7 @@ const bluetoothReduced: ReportFormat = {
   bus: 'bluetooth',
   reduced: true,
   afterSwitch: false,
+  continuous: false,
   ...declare(BODY, 0),
   read(data, buttons, axes) {
     readLayout(BODY, data, 0, buttons, axes);
@@ -145,12 +147,17 @@ const bluetoothReduced: ReportFormat = {
   }
 };
 
+// The full Bluetooth report, which Sony's own sends all the time, as SDL's PS4 driver and
+// DS4Windows count on to notice one turned off. Pads presenting its ids may send their reduced
+// report only on a change, as SDL says 8BitDo's Zero 2 does, so only this one is continuous; over
+// USB, a pad unplugged disconnects.
 const bluetooth: ReportFormat = {
   id: 0x11,
   length: BLUETOOTH_LENGTH,
   bus: 'bluetooth',
   reduced: false,
   afterSwitch: true,
+  continuous: true,
   ...declare(BODY, BLUETOOTH_BODY),
   read(data, buttons, axes) {
     if (!sonyCrcMatches(0x11, data, BLUETOOTH_LENGTH) || !(data.getUint8(0) & 0x80)) return false;
@@ -214,9 +221,6 @@ function model(product: number): PadModel {
     formats: [usb, bluetoothReduced, bluetooth],
     // Only the Bluetooth descriptor declares the full report 0x11; over USB, 0x01 is the full one.
     busOf: (declared) => (declared.has(0x11) ? 'bluetooth' : declared.size > 0 ? 'usb' : undefined),
-    // A pad presenting its ids may report only when something changes, as SDL's PS4 driver says
-    // 8BitDo's Zero 2 does, so one that goes silent is kept rather than taken as gone.
-    continuous: false,
     output: DUALSHOCK_4_OUTPUT,
     calibration: (bus) =>
       bus === 'usb' ? USB_CALIBRATION : bus === 'bluetooth' ? BLUETOOTH_CALIBRATION : undefined,

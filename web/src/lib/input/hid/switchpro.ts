@@ -127,6 +127,9 @@ function full(bus: 'usb' | 'bluetooth', sticks: readonly AxisRange[]): ReportFor
     reduced: false,
     // The handshake that switches it runs as the pad opens, not only when the player asks.
     afterSwitch: false,
+    // A copy may send it only on a change, as GP2040-CE does, so one that goes silent is kept
+    // rather than taken as gone.
+    continuous: false,
     buttons: FULL_BUTTONS.map(([id, byte, bit]) => ({ id, raw: `[${byte}].${bit}` })),
     axes: [
       ...STICKS.map(([id, bit], i) => ({
@@ -206,6 +209,7 @@ const simple: ReportFormat = (() => {
     bus: 'bluetooth',
     reduced: false,
     afterSwitch: false,
+    continuous: false,
     buttons,
     axes: [
       ...SIMPLE_STICKS.map(([id, byte]) => ({
@@ -254,9 +258,6 @@ function model(sticks: readonly AxisRange[]): PadModel {
     // Only the Bluetooth descriptor declares the simple report; over USB it declares 0x81, the
     // replies to the USB handshake, but a copy's may not, so anything else is taken as USB.
     busOf: (declared) => (declared.has(0x3f) ? 'bluetooth' : declared.size > 0 ? 'usb' : undefined),
-    // A copy may send its full report only on a change, as GP2040-CE does, so one that goes
-    // silent is kept rather than taken as gone.
-    continuous: false,
     // Each output report at the length its descriptor declares: 63 bytes over USB and 48 over
     // Bluetooth, as Chrome writes them where a copy's descriptor declares none.
     link: (bus, outputs) => new SwitchProLink(bus, outputs),

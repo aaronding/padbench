@@ -15,7 +15,7 @@ public sealed class DualShock4Tests
     /// <summary>The body USB's report and Bluetooth's full one share, with USB's touch reports
     /// after it, at rest: sticks centred, the hat centred (8), nothing held, no finger on the
     /// touchpad.</summary>
-    private static byte[] Body()
+    internal static byte[] Body()
     {
         var bytes = new byte[63];
         bytes[0] = bytes[1] = bytes[2] = bytes[3] = 128;
@@ -28,7 +28,7 @@ public sealed class DualShock4Tests
     /// <summary>A full Bluetooth report around <paramref name="inner"/>, <paramref name="length"/>
     /// long as Windows may pad it: the two leading bytes, the HID flag set, the body and its touch
     /// reports, and the CRC in bytes 73 to 76.</summary>
-    private static byte[] BluetoothReport(byte[] inner, int length = 77, byte flags = 0xc0)
+    internal static byte[] BluetoothReport(byte[] inner, int length = 77, byte flags = 0xc0)
     {
         var bytes = new byte[length];
         bytes[0] = flags;
@@ -237,15 +237,24 @@ public sealed class DualShock4Tests
         Assert.IsNull(DualShock4.Model.FormatOf(0x05, 63, Bus.Usb));
     }
 
-    /// <summary>Sony's first and second alike, and pads presenting either; a silent one is
-    /// kept.</summary>
+    /// <summary>Sony's first and second alike, and pads presenting either.</summary>
     [TestMethod]
     public void TheDecodersListFindsBothOfSonysIds()
     {
         Assert.AreSame(DualShock4.Model, Decoders.For(0x054c, 0x05c4));
         Assert.AreSame(DualShock4.SecondModel, Decoders.For(0x054c, 0x09cc));
         CollectionAssert.AreEqual(DualShock4.Model.Formats.ToArray(), DualShock4.SecondModel.Formats.ToArray());
-        Assert.IsFalse(DualShock4.Model.Continuous);
+    }
+
+    /// <summary>Only the full Bluetooth report, which Sony's own sends all the time, takes a
+    /// silent pad as gone; a pad presenting its ids may send its reduced report only on a
+    /// change.</summary>
+    [TestMethod]
+    public void OnlyTheFullBluetoothReportIsSentAllTheTime()
+    {
+        Assert.IsTrue(DualShock4.Bluetooth.Continuous);
+        Assert.IsFalse(DualShock4.BluetoothReduced.Continuous);
+        Assert.IsFalse(DualShock4.Usb.Continuous);
     }
 
     /// <summary>The reports in shared/fixtures/hid/dualshock4-output.json, byte for byte, which

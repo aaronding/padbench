@@ -38,6 +38,12 @@ export interface ReportFormat {
   /** A report the pad sends only once it is switched to it, such as a Bluetooth Sony pad's full
    * report, which padbench switches it to only when the player asks (reader.ts, `enhance`). */
   readonly afterSwitch: boolean;
+  /**
+   * Whether a pad sends this report all the time, even at rest, as a DualSense sends each of its
+   * reports. A pad in such a format that goes silent is taken as gone: turned off over Bluetooth,
+   * Windows may keep its device, which then simply stops reporting, with no disconnect.
+   */
+  readonly continuous: boolean;
   readonly buttons: readonly ButtonInfo[];
   readonly axes: readonly AxisInfo[];
   /**
@@ -181,12 +187,6 @@ export interface PadModel {
    * Windows may pad a short report to the length of the device's longest.
    */
   busOf(declared: ReadonlyMap<number, number>): Bus | undefined;
-  /**
-   * Whether it sends reports all the time, even at rest, as a DualSense does. Such a pad that
-   * goes silent is taken as gone: turned off over Bluetooth, Windows may keep its device, which
-   * then simply stops reporting, with no disconnect.
-   */
-  readonly continuous: boolean;
   /** How to write to it, to rumble it and set its lights and triggers, where padbench can. */
   readonly output?: OutputFormat;
   /** The feature report that holds its motion sensors' calibration on `bus`, where it has one

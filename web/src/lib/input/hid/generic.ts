@@ -323,6 +323,7 @@ export function genericModel(
       bus: 'unknown',
       reduced: false,
       afterSwitch: false,
+      continuous: false,
       buttons,
       axes,
       spots: { bits, axes: spotsAxes },
@@ -344,7 +345,6 @@ export function genericModel(
     vendor,
     product,
     formats,
-    busOf: () => 'unknown',
-    continuous: false
+    busOf: () => 'unknown'
   };
 }
