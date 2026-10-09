@@ -1304,8 +1304,9 @@ same TypeScript objects directly.
 
 Custom boards, most running **GP2040-CE** on a Raspberry Pi Pico, can present themselves as many
 kinds of controller. padbench treats each mode as the controller it presents as, and says so.
-Brook and other commercial boards work the same way, with their own ids. From GP2040-CE's own
-descriptors, at its release v0.7.12 and, for the last two, on its main branch:
+Brook and other commercial boards work the same way, with their own ids. GP2040-CE has sixteen
+input modes at its release v0.7.12, and eighteen on its main branch, which adds SInput and
+P5General. Its descriptors give:
 
 | Mode | Presents as (vendor:product) | USB product name | Can padbench tell it is a GP2040-CE? |
 |---|---|---|---|
@@ -1318,8 +1319,29 @@ descriptors, at its release v0.7.12 and, for the last two, on its main branch:
 | PS5 | The same as PS4 mode | "GP2040-CE (PS4)" | Yes, by name, but not from PS4 mode |
 | PS3 | `054c:0268` (Sony), or `10c4:82c0` as its Gamepad Alt | "GP2040-CE (PS3)" | Yes, by name |
 | XInput | `045e:028e` (Microsoft) | "Controller" | No |
-| SInput | `2e8a:10c6` (Handheld Legend's generic SInput id) | "GP2040-CE (SInput)" | Yes, by name |
-| P5General | `2b81:0101` | "P5General" | No |
+| Xbox Original | `045e:0289` (Microsoft) | None | No |
+| Sega Genesis Mini | `0ca3:0024` (Sega) | "MEGA DRIVE mini GAMEPAD" | No: it copies Sega's name |
+| Astro City Mini | `0ca3:0027` (Sega) | "6B Controller" | No: it copies Sega's name |
+| PC Engine Mini | `0f0d:0138` (HORI) | "PCEngine PAD" | No: it copies HORI's name |
+| Egret II Mini | `0ae4:0702` | "TAITO USB Control Pad" | No: it copies Taito's name |
+| Neo Geo Mini | `20bc:5500` | None | No |
+| PlayStation Classic | `054c:0cda` (Sony) | "Controller" | No |
+| SInput (main only) | `2e8a:10c6` (Handheld Legend's generic SInput id) | "GP2040-CE (SInput)" | Yes, by name |
+| P5General (main only) | `2b81:0101` | "P5General" | No |
+
+The six rows from Sega Genesis Mini to PlayStation Classic copy the pads that the classic consoles
+and their mini editions came with, ids and names alike where they have one. Xbox Original mode is no
+HID device but the original Xbox's XID class (interface class `0x58`), so a browser's gamepad list
+may not show it. P5General's source defines its vendor id as `0x28b1`, but its device descriptor,
+which is what a host reads, gives `0x2b81`.
+
+Two modes change their ids with the device type the board is set to. PS3 mode presents as a
+Logitech wheel (`046d:c294`), a guitar (`12ba:0200`) or a drum kit (`12ba:0210`), where its
+gamepad is `054c:0268`; PS4 mode presents as a Logitech wheel (`046d:c260`) and keeps its ids for
+its other device types, and PS5 mode sets the arcade stick type for itself. XInput mode takes any
+vendor and product id its owner enters under the web configurator's Advanced USB Override, and
+`045e:028e` is its default. A configuration mode also exists, in which the board is a network
+device and no pad, so it never reaches the tester.
 
 What follows for the design:
 
