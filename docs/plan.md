@@ -2693,11 +2693,12 @@ screen readers, so the bar stays small beside the pad's name.
   CSS on the page's own drawing, the presses as fills and the sticks through the knobs' `--x` and
   `--y`, as a real pad's are, so it costs no image and no script. Under it, as an arcade's "press
   start", one line brings a pad onto the screen, "Connect a controller, then press any button", a
-  lamp before it pulsing while the page waits, and beside it "Not showing up?", which opens Help's
-  article on a controller not detected (see Help center). Where the browser has WebHID, "+" in the
-  top bar says "Add a controller" in words until a pad comes (see Top bar). There is no details
-  panel, as with no controller anywhere. On a phone the Overview scrolls through the landing and the
-  cards.
+  lamp before it saying the page waits: an LED, blinking on and dim while the demo plays and lit
+  while it is paused, so the demo's button stills the whole landing (see Performance). Beside the
+  line, "Not showing up?" opens Help's article on a controller not detected (see Help center).
+  Where the browser has WebHID, "+" in the top bar says "Add a controller" in words until a pad
+  comes (see Top bar). There is no details panel, as with no controller anywhere. On a phone the
+  Overview scrolls through the landing and the cards.
 - **The chosen pad's name heads the stage:** its model's once recognising it names one (see Model
   matching), or the name it reports, and under it only what warns of something: what a copied id
   presents it as, and that it plays from a recording. Nothing else is said twice: its connection
@@ -4376,6 +4377,14 @@ runs next to games.
   next to nothing, and one turned fast is drawn every frame. A canvas's
   size is kept as the page is laid out, by a `ResizeObserver`, and never read in its frame loop,
   which would lay the page out again mid-frame wherever a figure had just changed.
+- **A page left waiting draws next to nothing.** An animation costs a frame for every frame it
+  runs: one of a colour, a shadow, a border or a custom property has the main thread restyle and
+  repaint it each frame, since only transforms and opacity run on the compositor alone, and the
+  Gamepad API's poll, which runs every frame, has the main thread restyle even those. So nothing
+  waiting for a pad moves every frame for long: the landing's lamp blinks in steps, on and dim, a
+  frame drawn at each, rather than pulsing a ring of shadow. In headless Chromium on a machine
+  without a GPU, the landing with nothing moving takes about 8% of a core, the poll's frames; with
+  the lamp blinking, 9.5%, where a ring of shadow pulsing every frame takes 21%.
 - **The first paint waits only on the landing.** The scripts and styles the home page names,
   which its first paint can wait on, are what the website shows before any pad: the top bar, the
   landing with the empty pad playing its demo, the pad with Xbox labels drawn alone in the frame

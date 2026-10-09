@@ -4,9 +4,9 @@
   left out in the app, by the mark static/mode.js puts on <html> before the first paint; the empty
   pad, which plays a short demo in padbench's own parts until a pad comes, as an arcade cabinet
   does while it waits for a player, marked as a demo and with a button that pauses it; and under it
-  the one thing to do, in a line whose lamp says the page is waiting for a pad, with a link to
-  Help's article on a controller that doesn't show, which opens in a new tab, or in the app in
-  Help's window. It goes once a pad is shown.
+  the one thing to do, in a line whose lamp says the page is waiting for a pad, blinking while the
+  demo plays and lit while it is paused, with a link to Help's article on a controller that doesn't
+  show, which opens in a new tab, or in the app in Help's window. It goes once a pad is shown.
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
@@ -48,7 +48,7 @@
     <p class="lead">{m.landing_lead()}</p>
   </div>
   <div class="demo">{@render pad(demoBar)}</div>
-  <p class="connect">
+  <p class="connect" class:resting={paused}>
     <span class="waiting"><span class="lamp" aria-hidden="true"></span>{m.landing_connect()}</span>
     <a
       class="missing"
@@ -160,7 +160,7 @@
       color: var(--text-muted);
     }
 
-    /* What to do, the lamp before it pulsing while the page waits for a pad, as an arcade's
+    /* What to do, the lamp before it blinking while the page waits for a pad, as an arcade's
        "press start" stands under its demo. */
     .connect {
       display: flex;
@@ -179,29 +179,27 @@
       gap: 11px;
     }
 
-    /* A square lamp, an LED rather than a dot. */
+    /* A square lamp, an LED rather than a dot, with the glow of what is lit. While the demo plays
+       it blinks as an LED does, on and then dim, so the page draws it twice a cycle rather than
+       every frame (docs/plan.md, Performance); while the demo is paused, and with reduced motion,
+       it stays lit. */
     .lamp {
       flex: none;
       inline-size: 8px;
       block-size: 8px;
       background: var(--accent);
-      animation: listen 1.8s ease-out infinite;
+      box-shadow: 0 0 6px var(--accent-glow);
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .connect:not(.resting) .lamp {
+        animation: listen 1.2s step-end infinite;
+      }
     }
 
     @keyframes listen {
-      0% {
-        box-shadow: 0 0 0 0 color-mix(in oklab, var(--accent), transparent 35%);
-      }
-
-      70%,
-      100% {
-        box-shadow: 0 0 0 10px transparent;
-      }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      .lamp {
-        animation: none;
+      50% {
+        opacity: 0.3;
       }
     }
 
