@@ -4403,7 +4403,9 @@ runs next to games.
   since custom properties are inherited by default, one set on a group would restyle every shape
   in it, every frame. A meter's fill, and a tile's, is scaled by its own transform, set on it,
   which restyles it more cheaply than a property it reads through `var()`. A part's other
-  elements are found once, as it is drawn, not looked up each frame.
+  elements are found once, as it is drawn, not looked up each frame. What a frame loop writes,
+  text or an attribute, it writes only when it changes: an attribute set again to what it is, as
+  `hidden` can be, still counts as a change, and the browser restyles the page for it.
 - **A number or a press lays out only what it changes.** A change to a grid's or a flexbox's item
   has Chromium lay the page out again from its root, through every grid on the way, so what changes
   as a pad is used is laid out on its own, in a box it never resizes: each number a frame loop
