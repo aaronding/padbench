@@ -794,6 +794,10 @@ test('a pad drawn by a guess says so, and "Not now" hides it from then on', asyn
   await connect(page, [UNKNOWN]);
   const notice = page.locator('[data-notice="layout"]');
   await expect(notice).toHaveText(/Drawn as a pad with Xbox labels\. Not right\?/);
+  // Its shadow is a box's, not a filter, which the browser would draw again with whatever is
+  // drawn near it, as the stick circles under it are while their sticks move.
+  await expect(notice).toHaveCSS('filter', 'none');
+  await expect(notice).not.toHaveCSS('box-shadow', 'none');
 
   // Change layout opens the layout picker, on the layout it draws now.
   await notice.getByRole('button', { name: 'Change layout' }).click();

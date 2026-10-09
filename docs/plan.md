@@ -4441,6 +4441,11 @@ runs next to games.
   show has moved (see Canvases draw only what changed, above), and the Sticks card writes only
   what changed: in the same measurement, a DualSense's screen with its sticks still takes 9% of a
   core, where drawing its circles every frame would take 19%.
+- **Nothing over the stage casts a filter's shadow.** The browser may draw a filter again whenever
+  anything near it is drawn: in headless Chromium, which composites without a GPU, a notice's
+  `drop-shadow` took an Xbox pad's screen, a stick going round under it, from 52% of a core to 86%.
+  So the notices over the drawing's foot cast a box's shadow instead, clipped at their cut corners
+  along the cuts, a little sharper there than a filter's.
 - **The first paint waits only on the landing.** The scripts and styles the home page names,
   which its first paint can wait on, are what the website shows before any pad: the top bar, the
   landing with the empty pad playing its demo, the pad with Xbox labels drawn alone in the frame

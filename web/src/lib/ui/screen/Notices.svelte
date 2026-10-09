@@ -320,7 +320,11 @@
 <style>
   @layer components {
     /* Cut corners, drawn behind it (see components.css). Its width is set, so "Not now" sits at
-       its far end, away from the action it declines. */
+       its far end, away from the action it declines. Its shadow is a box's, clipped at the cut
+       corners along the cuts, with room left round its straight edges, as a control's glow is
+       (base.css): a drop-shadow filter would follow the cuts itself, but the browser draws a
+       filter again whenever anything near it is drawn, as the stick circles under it are while
+       their sticks move (docs/plan.md, Performance). */
     .notice {
       --c: 9px;
       --cut-fill: var(--surface-raised);
@@ -333,7 +337,35 @@
       padding-block: 7px;
       padding-inline: 12px 8px;
       font-size: 13px;
-      filter: drop-shadow(0 4px 10px var(--shadow));
+      box-shadow: 0 4px 10px var(--shadow);
+      clip-path: polygon(
+        calc(var(--c) + 24px) -24px,
+        calc(100% + 24px) -24px,
+        calc(100% + 24px) calc(100% - var(--c) - 24px),
+        calc(100% - var(--c) - 24px) calc(100% + 24px),
+        -24px calc(100% + 24px),
+        -24px calc(var(--c) + 24px)
+      );
+    }
+
+    /* Mirrored in a right-to-left page, as its cut corners are. */
+    .notice:dir(rtl) {
+      clip-path: polygon(
+        -24px -24px,
+        calc(100% - var(--c) - 24px) -24px,
+        calc(100% + 24px) calc(var(--c) + 24px),
+        calc(100% + 24px) calc(100% + 24px),
+        calc(var(--c) + 24px) calc(100% + 24px),
+        -24px calc(100% - var(--c) - 24px)
+      );
+    }
+
+    /* Forced colours square the corners and drop the shadow, so nothing is clipped. */
+    @media (forced-colors: active) {
+      .notice,
+      .notice:dir(rtl) {
+        clip-path: none;
+      }
     }
 
     /* What the player must know is edged in the warning colour and heavier, so it reads without
