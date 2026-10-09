@@ -4966,7 +4966,10 @@ tester never asks for it.
   Apple's GameController supports, less any Safari leaves out by a list its open source does not
   show, so most arcade sticks and generic pads are not seen. The first Xbox One controller, which
   has no Bluetooth, is seen on the Mac only by Chrome, which drives it over USB itself: Safari and
-  Firefox do not list it.
+  Firefox do not list it. Apple's framework hands on a Switch Pro Controller's face buttons, and
+  those of every pad it names "Pro Controller", by their labels, A first, where the standard
+  layout goes by where they sit, so the Gamepad API source names those four by where their labels
+  sit, A east, B south, X north and Y west, and a press lights the button pressed.
 - **Firefox** on Windows stops reading a pad that is not XInput, with nothing to tell the page,
   while another app that reads controllers itself is in front, such as Chrome, Steam or a game.
   With resist fingerprinting on, as in Tor Browser and LibreWolf, it shows no pads at all.

@@ -6,6 +6,8 @@ import {
   button17ByMaker,
   canRumble,
   canRumbleTriggers,
+  faceByLabel,
+  gamepadLayout,
   parseGamepadId
 } from './gamepad';
 
@@ -795,6 +797,31 @@ describe('button17ByMaker', () => {
     expect(button17ByMaker(declared(DS4), SONY)).toBeUndefined();
     expect(button17ByMaker(declared('DualSense Wireless Controller', 17), SONY)).toBeUndefined();
     expect(button17ByMaker(declared('Some Pad', 18, ''), SONY)).toBeUndefined();
+  });
+});
+
+describe('gamepadLayout', () => {
+  const standard = { mapping: 'standard', buttons: pad(0).buttons, axes: [0, 0, 0, 0] } as const;
+  const face = (byLabel: boolean) =>
+    gamepadLayout(standard as unknown as Gamepad, undefined, byLabel)
+      .buttons.slice(0, 4)
+      .map((button) => button.id);
+
+  it('names the face buttons by where they sit, as the standard layout has them', () => {
+    expect(face(false)).toEqual(['south', 'east', 'west', 'north']);
+  });
+
+  it("names them by their labels' places where the browser hands them on by label", () => {
+    // A, which sits east, comes first, then B, X and Y.
+    expect(face(true)).toEqual(['east', 'south', 'north', 'west']);
+  });
+
+  it("takes the pads Apple's WebKit names Pro Controller as handed on by label, there alone", () => {
+    expect(faceByLabel('apple', 'Pro Controller')).toBe(true);
+    expect(faceByLabel('gtk', 'Pro Controller')).toBe(false);
+    expect(faceByLabel(undefined, 'Pro Controller')).toBe(false);
+    expect(faceByLabel('apple', 'DualSense Wireless Controller')).toBe(false);
+    expect(faceByLabel('apple', undefined)).toBe(false);
   });
 });
 
