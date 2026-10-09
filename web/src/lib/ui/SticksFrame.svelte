@@ -12,7 +12,7 @@
 <script lang="ts" module>
   export type StickSide = 'left' | 'right';
   /** The figures, in order. */
-  export const FIGURES = ['drift', 'edge', 'error'] as const;
+  export const FIGURES = ['drift', 'error', 'edge'] as const;
   export type Figure = (typeof FIGURES)[number];
 </script>
 

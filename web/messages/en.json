@@ -888,7 +888,7 @@
   "skin_contrast": "High contrast",
   "privacy_kept_skin": "High contrast, once you turn it on. Turning it off erases it.",
   "timing_median": "Median interval",
-  "timing_jitter": "Jitter (p99 − median)",
+  "timing_jitter": "Jitter (p99−median)",
   "timing_longest": "Longest gap",
   "timing_histogram": "The latest {count} intervals",
   "timing_histogram_label": "A histogram of the latest {count} intervals between reports, around a median of {median}.",

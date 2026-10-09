@@ -1,12 +1,13 @@
 <!--
   The Polling rate card, among the cards beside the drawing and under it (docs/plan.md, The cards),
-  where the source counts a rate, through WebHID and the app's engine: in Hz, the latest, and on its
-  line the highest since the pad connected, never shown below the latest, and where it counts
+  where the source counts a rate, through WebHID and the app's engine: in Hz, the latest, and under
+  it the highest since the pad connected, never shown below the latest, and where it counts
   anything but every report, which is the pad's polling rate as it stands, a word on what: for an
   XInput pad, whose state changes are all it counts, the hint to rotate a stick, which changes in
   every report as it moves, so the rate then reaches the pad's; or that a browser's polling caps it.
   Where every report's time is known, from the latest intervals between reports the median, the
-  jitter (p99 − median) and the longest gap, beside a histogram of them, named for screen readers by
+  jitter (p99−median) and the longest gap, to two decimals and set right, so their points line up,
+  beside a histogram of them, named for screen readers by
   how many it counts and their median. Those need every report's time: WebHID passes each one on,
   and the engine's full stream does, so while the card shows it asks the engine for the full stream
   of a pad whose reports it counts, and gives the thinned one back after. An XInput pad's state
@@ -37,6 +38,10 @@
 
   const whole = new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 0 });
   const ms = new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 2 });
+  const hundredths = new Intl.NumberFormat(getLocale(), {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  });
 
   /** The latest intervals' summary, read twice a second. */
   let spread: IntervalSummary | undefined = $state.raw();
@@ -72,6 +77,8 @@
 
   /** Microseconds as milliseconds, to a tenth or a hundredth as the size asks. */
   const msOf = (us: number) => m.timing_ms({ ms: ms.format(us / 1000) });
+  /** The figures' microseconds as milliseconds, always to a hundredth, so their points line up. */
+  const figure = (us: number) => m.timing_ms({ ms: hundredths.format(us / 1000) });
   const tallest = $derived(spread ? Math.max(1, ...spread.bins) : 1);
 
   const kind = $derived(controller.info.capabilities.reportRate);
@@ -104,7 +111,7 @@
           <div class="big">…</div>
           <div class="sub">{m.tile_rate_counting()}</div>
         {:else}
-          <!-- Now, and on its line the highest it kept since it connected, never below now, and
+          <!-- Now, and under it the highest it kept since it connected, never below now, and
                what is counted where it is not every report. -->
           <div class="line">
             <span class="big num" data-timing-rate>
@@ -126,11 +133,11 @@
       {#if timed && spread}
         <dl class="figures num" data-timing-spread>
           <dt>{m.timing_median()}</dt>
-          <dd>{msOf(spread.median)}</dd>
+          <dd>{figure(spread.median)}</dd>
           <dt>{m.timing_jitter()}</dt>
-          <dd data-jitter>{msOf(spread.jitter)}</dd>
+          <dd data-jitter>{figure(spread.jitter)}</dd>
           <dt>{m.timing_longest()}</dt>
-          <dd data-longest>{msOf(spread.longest)}</dd>
+          <dd data-longest>{figure(spread.longest)}</dd>
         </dl>
       {/if}
     </div>
@@ -264,13 +271,11 @@
       color: var(--accent-text);
     }
 
-    /* The rate, and on its line the highest and what is counted, wrapping under it where the
-       card is narrow. */
+    /* The rate, and under it the highest and what is counted, whatever the card's width. */
     .line {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: baseline;
-      gap: 2px 10px;
+      display: grid;
+      justify-items: start;
+      gap: 2px;
     }
 
     .aside {
@@ -298,8 +303,10 @@
       color: var(--text-muted);
     }
 
+    /* Set right, each to a hundredth, so their points line up. */
     .figures dd {
       margin: 0;
+      text-align: end;
     }
 
     /* Where the card is narrow, the figures beside the rate rather than under it, from its top, so
