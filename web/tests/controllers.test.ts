@@ -2339,11 +2339,11 @@ test("the Polling rate card asks the engine for a pad's full stream, and shows t
   const spread = card.locator('[data-timing-spread]');
   await expect(spread.locator('dt')).toHaveText([
     'Median interval',
-    'Jitter (p99 − median)',
+    'Jitter (p99−median)',
     'Longest gap'
   ]);
-  await expect(spread).toContainText(/Median interval\s*4 ms/);
-  await expect(spread.locator('[data-jitter]')).toHaveText('0 ms');
+  await expect(spread).toContainText(/Median interval\s*4\.00 ms/);
+  await expect(spread.locator('[data-jitter]')).toHaveText('0.00 ms');
   await expect(
     card.getByRole('img', { name: /histogram of the latest \d+ intervals/ })
   ).toBeVisible();

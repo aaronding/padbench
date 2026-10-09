@@ -3059,14 +3059,15 @@ source reports it:
   beside its circle, as wide as its longest figure and no wider, so the card takes no more room than
   they need, with a row for each of:
   - **Drift,** with High after it in words past 10% once two releases agree (see The stage);
-  - **Edge,** the least and the most it reached along its edge, once it has reached into 90% of its
-    sectors, and until then "Rotate slowly";
   - **Average error,** named "Avg error", how far its reach is from full travel over the sectors it
     reached, which a round gate and a perfect stick make 0%: the root mean square, as joypad.ai and
     hardwaretester.com take it over the same 32 sectors, so a pad reads the same here as there,
     where a plain average would read lower and weigh the sectors furthest off less. Shown only once
-    Edge shows the reach, since before a full turn flicks and part pushes fill sectors only part of
-    the way, and the average would be mostly theirs. Screen readers hear its name in full.
+    Edge, under it, shows the reach, since before a full turn flicks and part pushes fill sectors
+    only part of the way, and the average would be mostly theirs. Screen readers hear its name in
+    full;
+  - **Edge,** the least and the most it reached along its edge, once it has reached into 90% of its
+    sectors, and until then "Rotate slowly", last, since it is the longest.
 
   A sector that reached less than both its neighbours, by more than 10% of the travel, is left out
   of both, as one a quick turn skipped, which keeps what a flick or a part push left in it: a worn
@@ -3087,7 +3088,7 @@ source reports it:
   shows it (see Details panel), Not checked until the SOCD check or play says, with Check, which
   opens the check, and a link to Help's article on SOCD.
 - **Polling rate,** where the source counts a rate, through WebHID and in the app, never through the
-  Gamepad API: in Hz, the latest, and on its line, in smaller type, the highest since the pad
+  Gamepad API: in Hz, the latest, and under it, in smaller type, the highest since the pad
   connected, and where it counts anything but every report, a word on what. Every report, through
   WebHID or the engine, needs none: the figure is the pad's polling rate. An Xbox pad in the app,
   whose state XInput passes on only when it changes, says "Rotate a stick to measure", since a
@@ -3095,8 +3096,9 @@ source reports it:
   browser's polling says so. The highest is a rate the pad kept for two readings in a row, so a
   count that jumps for one second, as an XInput pad's packet number can, is not taken for one, and
   it never shows below the latest. Where every report's time is known, from the latest 2,000
-  intervals between reports, the last two seconds at 1,000 Hz, the median, the jitter (p99 − median)
-  and the longest gap, and a histogram of those intervals, which says how many were longer than it
+  intervals between reports, the last two seconds at 1,000 Hz, the median, the jitter, named
+  "Jitter (p99−median)", and the longest gap, each in milliseconds to a hundredth and set right, so
+  their points line up, and a histogram of those intervals, which says how many were longer than it
   reaches, and is named for screen readers by how many it counts and their median. Where the card is
   wide, the figures stand under the rate and the histogram beside them; where it is narrow, the
   figures beside the rate and the histogram under both, so the card is no taller than it needs to
