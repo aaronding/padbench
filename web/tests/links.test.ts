@@ -36,6 +36,9 @@ interface Fakes {
   press(pad: string, button: number, down: boolean): void;
   /** A pad's L2 pulled to `value`, from 0 to 1. */
   pull(pad: string, value: number): void;
+  /** Whether the page has read every change made so far through the Gamepad API, and the events
+   * of the pads it lists have come. */
+  caughtUp(): boolean;
 }
 
 /** A DualSense as Chrome on a Mac lists it, reading it through Apple's Game Controller framework:
@@ -142,9 +145,12 @@ async function fake(page: Page, config: Config): Promise<void> {
     /** Lists every connected pad at once, in slot order, as Chrome does at the first press of a
      * button on any of them: the page's next poll finds them all, and their events come after. */
     let listed = false;
+    /** Whether the listing's events are still to come. */
+    let announcing = false;
     const list = () => {
       if (listed) return;
       listed = true;
+      announcing = true;
       const announce = () => {
         for (const slot of slots) {
           if (!slot) continue;
@@ -152,23 +158,38 @@ async function fake(page: Page, config: Config): Promise<void> {
           Object.defineProperty(event, 'gamepad', { value: slot });
           window.dispatchEvent(event);
         }
+        announcing = false;
       };
       requestAnimationFrame(() => requestAnimationFrame(announce));
     };
+    /** The changes WebHID saw that the Gamepad API has yet to show, oldest first, each with the
+     * moment it shows from. */
+    const lagging: { from: number; show: () => void }[] = [];
     Object.defineProperty(Navigator.prototype, 'getGamepads', {
       configurable: true,
-      value: () => (listed ? [...slots] : [null, null, null, null])
+      value: () => {
+        const now = performance.now();
+        while (lagging.length > 0 && lagging[0].from <= now) lagging.shift()!.show();
+        return listed ? [...slots] : [null, null, null, null];
+      }
     });
-    /** Sets a control of a pad's Gamepad API slots, a moment after WebHID saw it. */
-    const later = (pad: Pad, index: number, value: number, lists: boolean) =>
-      setTimeout(() => {
-        for (const at of pad.slots) {
-          const slot = slots[at]!;
-          slot.buttons[index] = button(value);
-          slot.timestamp = performance.now();
+    /** Sets a control of a pad's Gamepad API slots a moment after WebHID saw it, stamped with that
+     * moment, for whatever reads the pads from then: Chrome keeps the pads in its own process,
+     * where a busy page holds nothing up. */
+    const later = (pad: Pad, index: number, value: number, lists: boolean) => {
+      const from = performance.now() + LAG;
+      lagging.push({
+        from,
+        show() {
+          for (const at of pad.slots) {
+            const slot = slots[at]!;
+            slot.buttons[index] = button(value);
+            slot.timestamp = from;
+          }
+          if (lists) list();
         }
-        if (lists) list();
-      }, LAG);
+      });
+    };
 
     const fakes: Fakes = {
       pickNext: undefined,
@@ -185,7 +206,8 @@ async function fake(page: Page, config: Config): Promise<void> {
         pad.l2 = value;
         send(pad);
         later(pad, 6, value, false);
-      }
+      },
+      caughtUp: () => lagging.length === 0 && !announcing
     };
     (window as unknown as { fakes: Fakes }).fakes = fakes;
 
@@ -208,15 +230,40 @@ async function fake(page: Page, config: Config): Promise<void> {
   }, config);
 }
 
-/** Opens the tester on the fakes, with WebHID live. */
+/** Opens the tester on the fakes, with WebHID live, once the page has done what it does as it
+ * loads: the last of it is JetBrains Mono, which comes once the browser is first idle
+ * (later.svelte.ts), and setting the page's text in it, after which the browser is idle again, or
+ * in Safari, which has no idle callback, a moment later. Until then, a press can find the page
+ * too busy to poll the Gamepad API soon enough for the press that lists the pads to pair with
+ * WebHID's. */
 async function open(page: Page, config: Config): Promise<void> {
   await fake(page, config);
   await page.goto('/');
   await expect(page.locator('footer.status')).toHaveAttribute('data-webhid', 'live');
+  await page.waitForFunction(() =>
+    [...document.fonts].some((f) => f.family.includes('JetBrains Mono') && f.status === 'loaded')
+  );
+  await page.evaluate(
+    () =>
+      new Promise<void>((done) => {
+        if ('requestIdleCallback' in window) requestIdleCallback(() => done(), { timeout: 2000 });
+        else setTimeout(done, 500);
+      })
+  );
+}
+
+/** Waits until the page has read every change made to the pads through the Gamepad API, and the
+ * events of any pads it lists have come, and then for a frame, in which the page polls them. */
+async function caughtUp(page: Page): Promise<void> {
+  await page.waitForFunction(() => (window as unknown as { fakes: Fakes }).fakes.caughtUp());
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(done)));
 }
 
 /** Presses a button on each pad at once and lets it go, holding it as a player does, then waits
- * for both sources to see it, and for any link the press makes to be decided. */
+ * for both sources to see it, and for any link the press makes to be decided. Each wait lasts at
+ * least until the page has polled the change through the Gamepad API, however busy the page is: a
+ * reading that never sees the press links nothing, and the press that lists the pads shows only
+ * at the page's next poll, which a busy page can put off past a player's hold. */
 async function tap(page: Page, pads: string[], index = CROSS): Promise<void> {
   const press = (down: boolean) =>
     page.evaluate(
@@ -227,9 +274,9 @@ async function tap(page: Page, pads: string[], index = CROSS): Promise<void> {
       [pads, index, down] as const
     );
   await press(true);
-  await page.waitForTimeout(150);
+  await Promise.all([page.waitForTimeout(150), caughtUp(page)]);
   await press(false);
-  await page.waitForTimeout(400);
+  await Promise.all([page.waitForTimeout(400), caughtUp(page)]);
 }
 
 /** The controller tabs, while there are several. */
@@ -238,7 +285,9 @@ function tabs(page: Page) {
 }
 
 /** What a pad's pulled L2 lights: the tabs whose lamps light, by what screen readers hear of
- * them, or with a single pad on the stage, "stage" where its drawing's L2 is pressed. */
+ * them, or with a single pad on the stage, "stage" where its drawing's L2 is pressed. L2 is held,
+ * and let go, at least until the page has polled it through the Gamepad API, as `tap` holds a
+ * button. */
 async function lit(page: Page, pad: string): Promise<string[]> {
   const pull = (value: number) =>
     page.evaluate(
@@ -246,7 +295,7 @@ async function lit(page: Page, pad: string): Promise<string[]> {
       [pad, value] as const
     );
   await pull(1);
-  await page.waitForTimeout(250);
+  await Promise.all([page.waitForTimeout(250), caughtUp(page)]);
   const lit = await page.evaluate(() => {
     const tabs = [...document.querySelectorAll('nav button.tab:not(.all)')];
     if (tabs.length > 0) {
@@ -256,7 +305,7 @@ async function lit(page: Page, pad: string): Promise<string[]> {
     return trigger?.classList.contains('pressed') ? ['stage'] : [];
   });
   await pull(0);
-  await page.waitForTimeout(250);
+  await Promise.all([page.waitForTimeout(250), caughtUp(page)]);
   return lit;
 }
 
