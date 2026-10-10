@@ -95,27 +95,29 @@ test('nothing goes anywhere but the page itself, and nothing is posted or rememb
   baseURL
 }) => {
   const origin = new URL(baseURL!).origin;
-  const requests: { url: string; method: string; body: string | null; cookie?: string }[] = [];
+  type Sent = { url: string; method: string; body: string | null; cookie?: string };
+  const requests: Sent[] = [];
   const cookiesSet: string[] = [];
   const violations: string[] = [];
   const reads: Promise<void>[] = [];
+  // Each request as it starts, and its cookie and each response's once their headers are read. A
+  // request the page starts as the test ends, as for a font its text first needs, may leave none
+  // to read once the context closes.
+  const ending = () => {};
   context.on('request', (request) => {
+    const sent: Sent = { url: request.url(), method: request.method(), body: request.postData() };
+    requests.push(sent);
     reads.push(
       request.allHeaders().then((headers) => {
-        requests.push({
-          url: request.url(),
-          method: request.method(),
-          body: request.postData(),
-          cookie: headers.cookie
-        });
-      })
+        sent.cookie = headers.cookie;
+      }, ending)
     );
   });
   context.on('response', (response) => {
     reads.push(
       response.headerValue('set-cookie').then((value) => {
         if (value !== null) cookiesSet.push(`${response.url()}: ${value}`);
-      })
+      }, ending)
     );
   });
   await page.exposeFunction('violated', (text: string) => violations.push(text));
