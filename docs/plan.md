@@ -355,7 +355,7 @@ The commands, run from the repository root:
 | `just check-links` | Checks that every maker's link in `web/static/specs.json` still answers. It needs the network, so `just verify` does not run it |
 | `just build-web` | The site, into `web/build/`: Tauri's `frontendDist`, and what wrangler deploys |
 | `just deploy-web` | `wrangler deploy`: the static assets in `web/build/` and the Worker, together; then the database's new migrations, and the check that nothing was injected into the pages |
-| `just version-web` | Sets the website's version in `web/package.json` to the next after it, or to the one given, and writes its release notes to `dist/` (see Releases) |
+| `just version-web` | Sets the website's version in `web/package.json` to the next after it, to a bump of it such as `alpha` or `minor`, or to the one given, and writes its release notes to `dist/` (see Releases) |
 | `just app` | The Tauri app against the dev server, through `cargo tauri dev` |
 | `just build-app` | The Tauri app for the OS it runs on, through `cargo tauri build`: the exe in `desktop/target/release/`, with the engine beside it, and the installer in `desktop/target/release/bundle/nsis/`. A build for another target, such as ARM64, goes under `desktop/target/<triple>/` instead |
 | `just release` | Gathers the installers, the MSIX bundle and `padbench-web-<version>.zip` into `dist/` for a GitHub release |
@@ -583,28 +583,44 @@ marked untested on real hardware.
 ### Releases
 
 The website is released from GitHub Actions, by the "Release the website" workflow,
-`.github/workflows/release-web.yml`, started by hand from the Actions tab on `main`. It takes the
-version to release, or nothing for the next after `web/package.json`'s (0.1.0-alpha.6 to
-0.1.0-alpha.7, 0.1.0 to 0.1.1), and in order:
+`.github/workflows/release-web.yml`, started by hand from the Actions tab on `main`.
 
-1. **Runs `just verify-web`,** the website's and the Worker's checks, on Linux. A website release
+The website's versions go through three stages, and never back: alphas, then betas, both 0.x
+versions numbered from 1, as 0.2.0-alpha.1 and 0.4.0-beta.2, then releases, from 1.0.0 on, with no
+alphas or betas after. The form takes a bump of `web/package.json`'s version: `alpha`, the default,
+or `beta`, the next of that stage (0.2.0-alpha.1 to 0.2.0-alpha.2, 0.2.0-alpha.3 to 0.2.0-beta.1);
+`fix` or `minor`, that number raised in the same stage (0.2.0-alpha.1 to 0.2.1-alpha.1 or
+0.3.0-alpha.1, 1.2.3 to 1.2.4 or 1.3.0); or `major`, the next major release (0.4.0-beta.2 to 1.0.0,
+1.2.3 to 2.0.0). A version named in the form overrides the bump. Either way the version must be
+one of the website's, in the latest version's stage or a later one, with 1.0.0 the first release,
+and newer than every one tagged, so an alpha after a beta, a 0.x release or a beta from 1.0.0 on
+stops the run.
+
+In order, the workflow:
+
+1. **Chooses the version** through `just version-web`, which also writes the release notes,
+   `dist/padbench-web-<version>.md`: the subjects of the commits since the last `web-v` tag that
+   change `web/`, `worker/` or `shared/`, newest first, without the commits that set earlier
+   versions, and a link comparing the two tags. The subjects already say what changed, in plain
+   words, so they are the notes; `just version-web` run on a machine shows what a release would
+   say. The run's page shows `web/package.json`'s current version, the one chosen and the notes
+   within a minute, and a version that cannot be released stops the run there, before the checks.
+   The form's "Preview" stops every run there: GitHub fills its form from the workflow's file
+   alone, so a preview is how it shows the current version before a release.
+2. **Runs `just verify-web`,** the website's and the Worker's checks, on Linux. A website release
    reaches nothing else, as a pull request that changes only the website needs nothing else. The
    engine's and the host's checks wait for the app's releases, and for a real Windows PC: the
    engine's tests time its 1 ms poll, which GitHub's shared Windows machines stretch to 2 ms.
    The form's "Skip just verify-web" leaves this step out, when the checks have already passed on
    a machine on the same commit.
-2. **Sets the version** through `just version-web`, which also writes the release notes,
-   `dist/padbench-web-<version>.md`: the subjects of the commits since the last `web-v` tag that
-   change `web/`, `worker/` or `shared/`, newest first, without the commits that set earlier
-   versions, and a link comparing the two tags. The subjects already say what changed, in plain
-   words, so they are the notes; `just version-web` run on a machine shows what a release would say.
-3. **Commits the version and tags it,** as the person who started the run, under their GitHub
+3. **Sets the version** in `web/package.json`, through `just version-web` with the version chosen.
+4. **Commits the version and tags it,** as the person who started the run, under their GitHub
    no-reply address, as every commit is; the tag is `web-v<version>`, annotated "Website
    <version>".
-4. **Deploys** with `just deploy-web`, whose check after the deploy finds nothing injected.
-5. **Pushes the commit and the tag** together, atomically, so neither lands when `main` has moved
+5. **Deploys** with `just deploy-web`, whose check after the deploy finds nothing injected.
+6. **Pushes the commit and the tag** together, atomically, so neither lands when `main` has moved
    on since the run started.
-6. **Publishes a GitHub release** on the tag, with the notes and `padbench-web-<version>.zip`,
+7. **Publishes a GitHub release** on the tag, with the notes and `padbench-web-<version>.zip`,
    marked a pre-release while the version has a pre-release part, as alphas and betas do.
 
 It deploys before it pushes, so a run that fails leaves no tag without its deploy, and the next run
