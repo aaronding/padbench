@@ -70,7 +70,8 @@ export const ARTICLES = {
       sensors: m.help_motion_sensors,
       reading: m.help_motion_reading,
       tilt: m.help_motion_tilt,
-      'gyro-drift': m.help_motion_gyro_drift
+      'gyro-drift': m.help_motion_gyro_drift,
+      calibration: m.help_motion_calibration
     }
   },
   socd: {

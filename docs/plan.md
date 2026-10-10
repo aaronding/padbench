@@ -4890,7 +4890,8 @@ the tester opens it where a number needs explaining.
     lights, what each pad's motors should feel like in the vibration test, alone and together (see
     Vibration test), why padbench cannot tell a dead motor from a pad without one, and the lights it
     sets; the trigger effects and the motor test; and motion sensors, the gyroscope and the
-    accelerometer, tilt, and why yaw drifts.
+    accelerometer, tilt, why yaw drifts, and which pads' calibration padbench applies, and where,
+    the gyroscope's bias always left in.
   - **How it works:** reports and connections: how a pad talks to a computer, reports, the polling
     rate and the report interval, USB, Bluetooth and dongles and what each does to the rate, HID and
     XInput, and why the same pad can report differently on each connection; the input sources, the
