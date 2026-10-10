@@ -1824,7 +1824,8 @@ describe('HidReader, setting up a Switch 2 Pro Controller', () => {
     pad.report(0x05, new Uint8Array(63), 1001);
     await wait(200);
     expect(told).toEqual([{ phase: 'looking' }, { phase: 'reporting' }]);
-    expect(usb.asked).toBe(0);
+    // WebUSB is asked once for a pad to read its memory through, and has none.
+    expect(usb.asked).toBe(1);
     // Its first report declares its controls, its sticks with no calibration of its own, their
     // range assumed.
     const [[, info]] = of('changed') as [string, DeviceInfo][];
@@ -1961,6 +1962,48 @@ describe('HidReader, setting up a Switch 2 Pro Controller', () => {
       }
     });
   }
+
+  it('reads the memory alone of the one that reports as it opens, and declares its sticks by it', async () => {
+    const pad = switch2();
+    hid.devices.push(pad);
+    const told: SetupState[] = [];
+    const reader = new HidReader(hid as unknown as HID, sink, {
+      usb: approvedWith(pad) as unknown as USB,
+      onSetup: (_, state) => state && told.push(state)
+    });
+    reader.start();
+    await settle();
+    pad.report(0x05, new Uint8Array(63), 1001);
+    await waitInSteps(400, 1);
+    // Set up already, it is written the reads alone, which the one pad approved answers.
+    expect(told.slice(1)).toEqual([
+      { phase: 'reporting' },
+      { phase: 'reporting', read: { phase: 'running' } },
+      {
+        phase: 'reporting',
+        read: {
+          phase: 'done',
+          outcome: { answered: 7, requests: 7, unanswered: [], reported: true }
+        }
+      }
+    ]);
+    // Declared by its first report with its sticks assumed, and again by its next with the
+    // calibration the reads gave.
+    pad.report(0x05, new Uint8Array(63), 400_000);
+    await settle();
+    const declared = of('changed') as [string, DeviceInfo][];
+    expect(declared[0][1].axes[0].assumed).toBe(true);
+    const last = declared.at(-1)![1];
+    expect(last.axes.slice(0, 4).map(({ id, min, center, max }) => [id, min, center, max])).toEqual(
+      [
+        ['leftx', 377, 1971, 3553],
+        ['lefty', 582, 2102, 3612],
+        ['rightx', 514, 2092, 3581],
+        ['righty', 542, 2112, 3702]
+      ]
+    );
+    expect(last.axes.some((axis) => axis.assumed)).toBe(false);
+  });
 
   it('declares its sticks with the calibration its setup read, from its first report', async () => {
     const pad = switch2();

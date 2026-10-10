@@ -17,10 +17,13 @@ namespace Engine.Core.Hid;
 /// address, each reply giving the address at 12 to 15 and the bytes from 16, 80 bytes in all, which
 /// come in two transfers of the endpoint's 64 bytes at most; then it sets what the pad sends, and
 /// last starts its reports. Each request is written once and given a tenth of a second for its
-/// reply, as SDL gives it, and the setup goes on whether or not one comes, as SDL's does. The pad's
-/// first input report says the setup took, and after which request it came; none within a second
-/// of the last request says it did not. The reads give each stick's calibration
-/// (<see cref="SticksFrom"/>), which the decoder declares the sticks with (<see cref="Switch2Pro"/>).
+/// reply, as SDL gives it, and the setup goes on whether or not one comes, as SDL's does; a read's
+/// reply part of which is taken by then, as when the reader was held up between its two transfers,
+/// gets another tenth of a second for the rest. The pad's first input report says the setup took,
+/// and after which request it came; none within a second of the last request says it did not. The
+/// reads give each stick's calibration (<see cref="SticksFrom"/>), which the decoder declares the
+/// sticks with (<see cref="Switch2Pro"/>). A pad set up already, by another program, is written the
+/// reads alone (<see cref="Reads"/>), which find its sticks' calibration all the same.
 /// </summary>
 public sealed class Switch2Setup
 {
@@ -91,13 +94,20 @@ public sealed class Switch2Setup
         Request.Command(0x03, 0x0d, [0x01, 0x00, .. Enumerable.Repeat((byte)0xff, 6)]),
     ];
 
+    /// <summary>The setup's reads alone, in its order, for a pad set up already: they set nothing,
+    /// and give its sticks' calibration all the same.</summary>
+    public static IReadOnlyList<Request> Reads { get; } = [.. Requests.Where(request => request.IsRead)];
+
+    // What it writes: SDL's requests, or for a pad set up already its reads alone.
+    private readonly IReadOnlyList<Request> _requests;
+
     // The request it is at; when it was written; and the bytes of a read's reply gathered so far.
     private int _at;
     private long? _sent;
     private List<byte>? _reply;
 
     // Whether the pad answered each request, once each is answered or given up on.
-    private readonly bool?[] _answered = new bool?[Requests.Count];
+    private readonly bool?[] _answered;
 
     // The request written last; when the pad first reported, and the request written last before
     // that, -1 where it was before any; and when its last request was answered or given up on.
@@ -105,6 +115,18 @@ public sealed class Switch2Setup
     private long? _heard;
     private int? _after;
     private long? _ended;
+
+    // When it found part of a read's reply taken past the reply's tenth of a second, from which
+    // the rest gets another.
+    private long? _partSeen;
+
+    /// <summary>A setup that writes <paramref name="requests"/>: SDL's, <see cref="Requests"/>,
+    /// unless given its reads alone, <see cref="Reads"/>.</summary>
+    public Switch2Setup(IReadOnlyList<Request>? requests = null)
+    {
+        _requests = requests ?? Requests;
+        _answered = new bool?[_requests.Count];
+    }
 
     /// <summary>Whether it is over: a report came, or none came for a second after its last
     /// request.</summary>
@@ -117,7 +139,7 @@ public sealed class Switch2Setup
     /// <summary>Whether every read of the pad's memory is answered or given up on, after which
     /// <see cref="Memory"/> holds all it will, and the reports, which come after, can be declared
     /// with what it gives.</summary>
-    public bool MemoryRead => _at >= Requests.Count(request => request.IsRead);
+    public bool MemoryRead => _at >= _requests.Count(request => request.IsRead);
 
     /// <summary>What the reads gave: 64 bytes of the pad's memory, by the address each
     /// read.</summary>
@@ -127,10 +149,10 @@ public sealed class Switch2Setup
     public Switch2SetupOutcome Outcome => new()
     {
         Answered = _answered.Count(answered => answered == true),
-        Requests = Requests.Count,
-        Unanswered = [.. Requests.Where((_, i) => _answered[i] == false).Select(request => request.Name)],
+        Requests = _requests.Count,
+        Unanswered = [.. _requests.Where((_, i) => _answered[i] == false).Select(request => request.Name)],
         Reported = _heard is not null,
-        After = _after is int after && after >= 0 ? Requests[after].Name : null,
+        After = _after is int after && after >= 0 ? _requests[after].Name : null,
     };
 
     /// <summary>A request's bytes, as it is written: its header, then its data.</summary>
@@ -217,12 +239,12 @@ public sealed class Switch2Setup
     /// <summary>Takes a transfer the pad sent on its bulk IN endpoint.</summary>
     public void Take(ReadOnlySpan<byte> data)
     {
-        if (_sent is null || _at >= Requests.Count)
+        if (_sent is null || _at >= _requests.Count)
         {
             return;
         }
 
-        Request request = Requests[_at];
+        Request request = _requests[_at];
         if (!request.IsRead)
         {
             if (RepliesTo(data, request.Code, request.Subcommand))
@@ -284,19 +306,29 @@ public sealed class Switch2Setup
             return (null, null);
         }
 
-        while (_at < Requests.Count)
+        while (_at < _requests.Count)
         {
             if (_sent is not long sent)
             {
                 _sent = t;
                 _wrote = _at;
-                return (BytesOf(Requests[_at]), null);
+                return (BytesOf(_requests[_at]), null);
             }
 
             long due = sent + ReplyUs;
             if (t < due)
             {
                 return (null, due);
+            }
+
+            if (_reply is not null)
+            {
+                _partSeen ??= t;
+                long rest = _partSeen.Value + ReplyUs;
+                if (t < rest)
+                {
+                    return (null, rest);
+                }
             }
 
             Next(answered: false);
@@ -342,6 +374,7 @@ public sealed class Switch2Setup
         _at++;
         _sent = null;
         _reply = null;
+        _partSeen = null;
     }
 
     /// <summary>A request: a read of 64 bytes of the pad's memory at an address, or a command of
@@ -399,7 +432,17 @@ public sealed record Switch2SetupOutcome
         string reports = Reported
             ? (After is null ? "reports came before its first request" : $"reports came after {After}")
             : "no report came";
-        string missed = Unanswered.Count == 0 ? string.Empty : $", not {string.Join(", ", Unanswered)}";
-        return $"{reports}; {Answered} of {Requests} requests answered{missed}";
+        return $"{reports}; {Answers}";
+    }
+
+    /// <summary>How many requests the pad answered, of how many, and which it did not, as Copy
+    /// details words it.</summary>
+    public string Answers
+    {
+        get
+        {
+            string missed = Unanswered.Count == 0 ? string.Empty : $", not {string.Join(", ", Unanswered)}";
+            return $"{Answered} of {Requests} requests answered{missed}";
+        }
     }
 }
