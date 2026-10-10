@@ -4,10 +4,10 @@ using Microsoft.Win32.SafeHandles;
 namespace Engine.Windows;
 
 /// <summary>
-/// HID, SetupAPI and file interop for the HID reader, from sf6-input-check's agent/HidSampler.cs,
-/// with LibraryImport in place of DllImport so the marshalling is generated at compile time for
-/// NativeAOT, and without the struct marshalling NativeAOT cannot generate: HIDP_CAPS has its
-/// reserved words as a fixed buffer, and the button and value caps are read as raw bytes.
+/// HID, SetupAPI and file interop for the HID reader, with LibraryImport rather than DllImport so
+/// the marshalling is generated at compile time for NativeAOT, and without the struct marshalling
+/// NativeAOT cannot generate: HIDP_CAPS has its reserved words as a fixed buffer, and the button
+/// and value caps are read as raw bytes.
 /// </summary>
 internal static partial class HidNative
 {

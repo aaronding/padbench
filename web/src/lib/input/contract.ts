@@ -107,7 +107,7 @@ export function normalizeAxis(axis: AxisInfo, value: number): number {
 
 /** A trigger counts as pressed from this fraction of its travel, and as released again below
  * `TRIGGER_RELEASE`. Two points rather than one, because a trigger resting near a single
- * threshold chatters across it (sf6-input-check measured it on real pads). */
+ * threshold chatters across it. */
 export const TRIGGER_PRESS = 0.18;
 export const TRIGGER_RELEASE = 0.08;
 

@@ -442,11 +442,11 @@ Chosen after comparing C# + WebView2, Electron and fully native UIs.
   closes Help's with it, so the app exits and the engine stops as with the tester's alone. Help's
   window adds a WebView2 renderer process while it is open (see milestone 12's memory check).
 - **Engine:** a separate C# program, compiled ahead of time with .NET NativeAOT, which Tauri
-  launches as a helper ("sidecar"). It reuses sf6-input-check's XInput and HID readers on Windows,
-  for timing, and SDL3 for device discovery and the identity facts (vendor and product id, name,
-  bus) the UI matches models from. It timestamps every report as it arrives, keeps ring buffers,
-  and sends batches to the UI about 60 times a second over stdin and stdout, as JSON lines with
-  sequence numbers so the UI can catch up after a gap.
+  launches as a helper ("sidecar"). It reads pads through its own XInput and HID readers on
+  Windows, for timing, and uses SDL3 for device discovery and the identity facts (vendor and
+  product id, name, bus) the UI matches models from. It timestamps every report as it arrives,
+  keeps ring buffers, and sends batches to the UI about 60 times a second over stdin and stdout,
+  as JSON lines with sequence numbers so the UI can catch up after a gap.
 - **One message format:** the UI talks to every source through the same contract: the Gamepad API
   and WebHID in a browser, the engine in the app. Controls, drawings, axes and measurements read
   what a source can measure, never which source it is. Only what belongs to one source names it:
@@ -690,8 +690,7 @@ around it in the app, and `engine/` reads the controllers. Each builds from its 
 `shared/` holds what several of them use and none owns. Nothing builds from it directly: a just
 recipe writes each project's copy, which is committed. Test data is the exception, read in place,
 because both sides must test against the same bytes. [structure.md](structure.md) explains each
-folder in full. The tester is ported from the `web/` folder of sf6-input-check. Port commits say
-where their code came from.
+folder in full.
 
 ## Input sources
 
@@ -842,9 +841,7 @@ Three layers, each for a different reader:
 
 Triggers are axes, as in SDL (the W3C layout lists them as analog buttons 6 and 7), with a
 "pressed" threshold on top: two in fact, pressed from 18% of the travel and released below 8%,
-because a trigger resting near a single threshold chatters across it (sf6-input-check measured it
-on real pads). Both live in the contract. The port renames sf6-input-check's roles: `l1` becomes
-`left_shoulder`, `select` becomes `back`, `ps` becomes `guide`, and so on.
+because a trigger resting near a single threshold chatters across it. Both live in the contract.
 
 **A trigger that only clicks** reads fully pulled or let go, as a Switch pad's ZL and ZR do, and the
 screen takes it as a button: no meter, percentage or ticks, and its presses timed (see The stage).
@@ -2622,8 +2619,8 @@ only keeps the door open.
   the HID report decoders, no platform calls), `Engine.Windows` (net10.0, `[SupportedOSPlatform("windows")]`), `Engine.Cli`,
   the `padengine` exe (`PublishAot`, with the runtime identifier passed in by the build script),
   and `Engine.Tests` (MSTest on Microsoft.Testing.Platform, which `engine/global.json` selects).
-  The libraries set `IsAotCompatible`, because the reader code ported from sf6-input-check's
-  agent (its native Windows helper) was not written for NativeAOT.
+  The libraries set `IsAotCompatible`, so the build warns of any code NativeAOT cannot compile
+  ahead of time.
 - **Exit and cleanup:** the engine exits when stdin closes, and the host puts it in a Windows Job
   Object with kill-on-close. Otherwise an engine could outlive a crashed host, keep keyboard
   capture running, and lock its own exe during `tauri dev`.
@@ -4263,15 +4260,14 @@ two or ten.
 ### Controller drawings
 
 The tester draws the controller in the player's hands, so every press shows where it happened.
-The drawings are padbench's own, in one flat style with soft depth, rather than the ones in
-sf6-input-check. A pad in the hands is curved, as a pad is, its shoulder buttons and triggers
-standing behind its body; the boards keep straight edges and small cut corners
-on their rectangles, to match the sharp corners of the rest of the UI. Buttons, sticks and the
-lever's ball stay round, as the real parts are. They depend on nothing but the named controls, so
-they are built ahead of the rest of the tester (see Milestones). Seven pads are drawn as
-themselves instead, in their own shapes: the DualSense, the DualShock 4, the Switch Pro
-Controller, the Switch 2 Pro Controller, and three of Microsoft's, the Xbox One controller, the
-Xbox Wireless Controller of the Series X|S and the Elite Series 2 (below).
+The drawings are padbench's own, in one flat style with soft depth. A pad in the hands is curved, as
+a pad is, its shoulder buttons and triggers standing behind its body; the boards keep straight edges
+and small cut corners on their rectangles, to match the sharp corners of the rest of the UI.
+Buttons, sticks and the lever's ball stay round, as the real parts are. They depend on nothing but
+the named controls, so they are built ahead of the rest of the tester (see Milestones). Seven pads
+are drawn as themselves instead, in their own shapes: the DualSense, the DualShock 4, the Switch Pro
+Controller, the Switch 2 Pro Controller, and three of Microsoft's, the Xbox One controller, the Xbox
+Wireless Controller of the Series X|S and the Elite Series 2 (below).
 
 | Drawing | For | Shows |
 |---|---|---|
@@ -4502,8 +4498,8 @@ Xbox Wireless Controller of the Series X|S and the Elite Series 2 (below).
   light an outline until it is lit and filled once it is.
 - **Outside the accessibility tree** (`aria-hidden`), since the Buttons card serves screen readers,
   and always left to right.
-- **The named controls and label sets** live in `web/src/lib/model/controls.ts`, which the port of
-  sf6-input-check's model code builds on. A test checks that every drawing carries each of its
+- **The named controls and label sets** live in `web/src/lib/model/controls.ts`, which the
+  controller models (`models.ts`) build on. A test checks that every drawing carries each of its
   controls exactly once.
 
 ### Accessibility
@@ -5096,9 +5092,9 @@ tester never asks for it.
 
 ## Source code
 
-- **GitHub,** under the `aaronding` account, where sf6-input-check lives. It is where
-  recruiters look, and public repos get free, unlimited CI on the Windows, macOS and Windows ARM64
-  runners the builds need. GitLab's strengths (self-hosting, its own CI) do not matter here.
+- **GitHub,** under the `aaronding` account. It is where recruiters look, and public repos get free,
+  unlimited CI on the Windows, macOS and Windows ARM64 runners the builds need. GitLab's strengths
+  (self-hosting, its own CI) do not matter here.
 - **Open source, MIT.** Open code is the portfolio, it makes the privacy promise and the app's
   keyboard capture checkable by anyone, and it lets people contribute translations and controller
   mappings. MIT fits the dependencies (SDL is zlib, ppy.SDL3-CS is MIT, Tauri is MIT/Apache). Forks,
@@ -5309,7 +5305,7 @@ layer (engine, pipe, host, Channel, UI) so the contract is real before features 
 
 - [x] Contract v0 in `web/src/lib/input/contract.ts`, including connection ids and `attach`.
 - [x] A minimal Gamepad API source feeding it.
-- [x] The engine reads through the ported XInput poll loop, with a fixed table from XInput bit to
+- [x] The engine reads through an XInput poll loop, with a fixed table from XInput bit to
       control id; SDL comes in a later engine step. The loop is paced by a high-resolution
       waitable timer, so it really polls every millisecond, as the pads' capabilities declare.
       It reads through `XInputGetStateEx` (xinput1_4's ordinal 100), as Chrome and SDL do,
@@ -5632,16 +5628,13 @@ DualSense. See WebHID: opt-in, pad by pad.
 
 ### 8. Device recognition and the tester: beta 1
 
-Everything sf6-input-check's tester does, on every source, released as the first beta. The app
-keeps up with every step, tested locally and not released.
+The tester, recognising each pad and measuring it, with its tests and Help, on every source,
+released as the first beta. The app keeps up with every step, tested locally and not released.
 
-- [x] Device recognition: port sf6-input-check's model code into `web/src/lib/model/models.ts`,
-      replacing its XInput bitmask with named controls; `layouts.js`'s detection tables become
-      `models.json` plus the records in `web/models/`, with `just models` and its generator, which
-      also takes names from SDL_GameControllerDB and makers from usb.ids (see Model matching).
-      Until the engine pins ppy.SDL3-CS (milestone 12), the generator pins its SDL commit itself.
-      `store.js`, which served only the input check, and the branches for sf6-input-check's
-      agent (`Store.detect`, `AgentSource`) are not ported.
+- [x] Device recognition in `web/src/lib/model/models.ts`, by named controls: `models.json` and
+      the records in `web/models/`, with `just models` and its generator, which also takes names
+      from SDL_GameControllerDB and makers from usb.ids (see Model matching). Until the engine
+      pins ppy.SDL3-CS (milestone 12), the generator pins its SDL commit itself.
 - [x] The first curated pads' records, with their ids per mode and connection and their name
       patterns; their spec sheets follow in milestone 13 (see Spec sheets).
 - [x] Copied ids shown as what the pad presents as, and "Which pad is this?" when models fit and
@@ -5720,9 +5713,9 @@ keeps up with every step, tested locally and not released.
 - [x] Chatter detection, drift and gates, as components, in the tiles and tabs The screen lays
       out: each stick's rest and drift measured from its releases (see The stage), and each
       axis's lowest and highest marked in the Sticks tab.
-- [x] The rest of sf6-input-check's tester: the SOCD check and how long each press is held (see
-      Details panel and The stage). Its count of inputs seen is left out: it counted different
-      things on each source, and the Buttons card's tiles already show the pad is read.
+- [x] The SOCD check and how long each press is held (see Details panel and The stage). There is
+      no count of inputs seen: it would count different things on each source, and the Buttons
+      card's tiles already show the pad is read.
 - [x] The fighting-game test, from Tests in the pad tools: the fighter's moves on a training dummy,
       drawn in 2D, beside the input history and the commands (see The fighting-game test).
 - [x] The shoot 'em up test, from Tests in the pad tools (see The shoot 'em up test).
@@ -5841,8 +5834,8 @@ keeps up with every step, tested locally and not released.
       read, so it can be tried with real pads before beta 1.
 - [x] Releases from GitHub Actions: the "Release the website" workflow, which checks, versions,
       deploys, tags and publishes each release with its notes (see Releases).
-- [ ] **Done when** a checklist of Playwright tests covering everything sf6-input-check's tester
-      does passes on every source, and beta 1 is deployed and tagged.
+- [ ] **Done when** a checklist of Playwright tests covering everything the tester does passes
+      on every source, and beta 1 is deployed and tagged.
 
 ### 9. Sony, Nintendo and Xbox pads in every browser
 
