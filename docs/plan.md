@@ -1020,18 +1020,20 @@ source, and a map found later, from a capture or once `models.json` is read, dec
 Raw reports and captures stay as the pad sent them, so a map can be checked against them, or
 corrected, later.
 
-**Browsers with no standard layout** give a pad only numbered buttons and axes, in an order of
-their own: Firefox on the Mac and Chrome on Android did, in alpha 1. The order is the same for a
-given pad in a given browser, so it is worked out once, not by each player: a pad's record gives a
-map for each such browser's numbering, beside its `hid` one, which is Chrome's on Windows and
-macOS (above), taken from reports, from a capture
-of the pad, or from the map a check of every control made in that browser, which its recording
-carries (see Sending a pad's details), and the pad is named and drawn there with nothing asked of
-the player. Recognition
-says which pad it is, and the record which raw button is which, since that differs by browser and
-OS. A pad no record covers keeps its numbered buttons, pressed and counted in the Buttons card as
-they are, with a notice that the browser does not say which button is which, and that Chrome or
-Edge on a computer does.
+**Browsers with no standard layout** give a pad only numbered buttons and axes, in an order of their
+own: Firefox on the Mac and Chrome on Android did, in alpha 1. The order is the same for a given pad
+in a given browser, so it is worked out once, not by each player: a pad's record gives a map for
+each such browser's numbering, beside its `hid` one, which is Chrome's and Edge's on Windows and
+macOS (above) and Firefox's on Windows, which reads HID as Chrome does (Firefox's
+WindowsGamepad.cpp). `firefox-mac` is Firefox's on the Mac, which numbers the buttons as `hid` does
+where they run from Button 1 with no gap, but the axes from X to Rz the descriptor declares in turn,
+from 0, whatever their usage (its CocoaGamepad.cpp); the others are for later. Each map is taken
+from reports, from a capture of the pad, or from the map a check of every control made in that
+browser, which its recording carries (see Sending a pad's details), and the pad is named and drawn
+there with nothing asked of the player. Recognition says which pad it is, and the record which raw
+button is which, since that differs by browser and OS. A pad no record covers keeps its numbered
+buttons, pressed and counted in the Buttons card as they are, with a notice that the browser does
+not say which button is which, and that Chrome or Edge on a computer does.
 
 The website owns the file, as `web/static/models.json`, committed, so the website builds from its
 own files and offline, and the page fetches it as it loads, whatever pads connect, so the request
@@ -2171,20 +2173,25 @@ Windows and from Chrome:
   is set up, and the setup is no HID report. Chrome's Gamepad API has no code for the pad, so gives
   it no vibration actuator, and lists it only once something has set it up, as a pad with no
   standard mapping in report 0x09, its 21 buttons and four axes numbered as the descriptor gives
-  them, which its record's `hid` map names on Windows and macOS (see Model matching). WebUSB can
-  claim interface 1: Chrome protects HID, audio and a few other classes from it, not a vendor class,
-  and neither Chrome's WebUSB nor its WebHID blocklist names the pad. On Windows, Chrome claims an
-  interface of a composite device only through WinUSB, and Windows most likely binds WinUSB to
-  interface 1 by itself, by the pad's Microsoft OS 1.0 descriptors: three unrelated projects find it
-  under one interface GUID, which a driver installed by hand would make different on each machine,
-  and one shows WinUSB on interface 1 beside Windows' HID driver on interface 0; one project still
-  has users install WinUSB with Zadig. On the Mac, others have claimed it from Chrome and set the
-  pad up; on Linux, WebUSB needs a udev rule, and a kernel driver claiming interface 1 would stop
-  it. With both, WebUSB sets the pad up and WebHID reads interface 0 and writes its rumble: on
-  Windows they open separate devices, and both hold the pad at once: a genuine pad is set up, read
-  and rumbled in Chrome on Windows and on a Mac. So in Chrome the pad needs two approvals, each from
-  a click of its own: WebHID's, through "+", since the Gamepad API does not list the pad before it
-  is set up, then WebUSB's, through Set it up on its stage.
+  them, which its record's `hid` map names on Windows and macOS (see Model matching). Firefox lists
+  it too once something has set it up, its `hid` map naming it on Windows and its `firefox-mac` one
+  on the Mac, where Firefox numbers the sticks' axes 0 to 3; but Firefox has no WebUSB to set it up,
+  so Chrome, Edge or another program sets it up first. Safari has no WebUSB either, and on a Mac it
+  did not list the pad: WebKit leaves a HID pad to Apple's Game Controller framework where the
+  framework says it handles it, and reads it itself otherwise. WebUSB can claim interface 1: Chrome
+  protects HID, audio and a few other classes from it, not a vendor class, and neither Chrome's
+  WebUSB nor its WebHID blocklist names the pad. On Windows, Chrome claims an interface of a
+  composite device only through WinUSB, and Windows most likely binds WinUSB to interface 1 by
+  itself, by the pad's Microsoft OS 1.0 descriptors: three unrelated projects find it under one
+  interface GUID, which a driver installed by hand would make different on each machine, and one
+  shows WinUSB on interface 1 beside Windows' HID driver on interface 0; one project still has users
+  install WinUSB with Zadig. On the Mac, others have claimed it from Chrome and set the pad up; on
+  Linux, WebUSB needs a udev rule, and a kernel driver claiming interface 1 would stop it. With
+  both, WebUSB sets the pad up and WebHID reads interface 0 and writes its rumble: on Windows they
+  open separate devices, and both hold the pad at once: a genuine pad is set up, read and rumbled in
+  Chrome on Windows and on a Mac. So in Chrome the pad needs two approvals, each from a click of its
+  own: WebHID's, through "+", since the Gamepad API does not list the pad before it is set up, then
+  WebUSB's, through Set it up on its stage.
 - **The setup through WebUSB.** WebHID's reader sets the pad up, in its worker, which has WebUSB
   from Chrome 70, or on the page where it reads there. As it opens a pad of the model, it watches it
   for a tenth of a second: one that reports is set up already, by an earlier visit or another
@@ -2254,12 +2261,13 @@ Windows and from Chrome:
   reports, and the fewest commands that start them; whether the pad padbench sets up sends 0x05, as
   SDL's does, since the pad captured sent 0x09, and how often; whether the setup outlasts a reload
   of the page and a restart of the app, and goes when the pad is unplugged; whether Steam running
-  keeps WebUSB or WebHID out; what Chrome's Gamepad API shows of the pad in 0x05; whether 0x09's
-  power byte gives a cable's power and charging where ndeadly's notes put them, and its level as the
-  pad charges; whether 0x05's clock counts microseconds on the pad, which decides its gyroscope's
-  full scale, SDL taking some 2290 degrees a second where it does not; and, on a pad calibrated on a
-  Switch 2, where the user's calibration of the right stick is. What the setup says in Copy details
-  answers most of them in Chrome.
+  keeps WebUSB or WebHID out; whether Safari lists the pad once something has set it up, and Firefox
+  on Windows names it by its `hid` map; what Chrome's Gamepad API shows of the pad in 0x05; whether
+  0x09's power byte gives a cable's power and charging where ndeadly's notes put them, and its level
+  as the pad charges; whether 0x05's clock counts microseconds on the pad, which decides its
+  gyroscope's full scale, SDL taking some 2290 degrees a second where it does not; and, on a pad
+  calibrated on a Switch 2, where the user's calibration of the right stick is. What the setup says
+  in Copy details answers most of them in Chrome.
 - **Its lights** are four player lights, set by a command of the setup's own, 0x09, on interface 1's
   bulk endpoints: a player's light alone, all on or all off, a pattern of the four, which SDL sends,
   or a flash (ndeadly's notes). It has no light bar, and no command is known for any other light.
@@ -5634,17 +5642,18 @@ keeps up with every step, tested locally and not released.
       none is settled, remembered by device key, with a search box over every model for a pad that
       reports no name or ids (see Model matching).
 - [ ] Pads a browser gives no standard layout (Firefox on the Mac and Chrome on Android did, in
-      alpha 1): their records give each such browser's order of numbered buttons and axes, as
-      maps like a generic HID pad's, beside the `hid` one, which names such a pad in Chrome on
-      Windows and macOS already, taken from reports, a capture or a check's map, so the pad is
-      named and drawn there with nothing asked of the player; a pad no record covers keeps its
+      alpha 1): their records give each such browser's order of numbered buttons and axes, as maps
+      like a generic HID pad's, beside the `hid` one, which names such a pad in Chrome on Windows
+      and macOS and in Firefox on Windows already, as `firefox-mac` names the Switch 2 Pro
+      Controller in Firefox on the Mac, taken from reports, a capture or a check's map, so the pad
+      is named and drawn there with nothing asked of the player; a pad no record covers keeps its
       numbered buttons, with a notice that the browser does not say which is which (see Model
-      matching). With them, what such pads report beside their controls: a hat switch given as
-      one axis resting outside -1..1, or on Linux as two axes of -1, 0 and 1, read as the d-pad's
-      four buttons; slots the browser lists that never move; triggers given as axes resting at
-      -1; and pads a browser calls standard though it scrambles them, as Firefox does Nintendo's
-      pads read from their HID descriptor and generic pads on Linux, or calls not standard though
-      their order is, as Chrome on Android does.
+      matching). With them, what such pads report beside their controls: a hat switch given as one
+      axis resting outside -1..1, or on Linux as two axes of -1, 0 and 1, read as the d-pad's four
+      buttons; slots the browser lists that never move; triggers given as axes resting at -1; and
+      pads a browser calls standard though it scrambles them, as Firefox does Nintendo's pads read
+      from their HID descriptor and generic pads on Linux, or calls not standard though their order
+      is, as Chrome on Android does.
 - [x] Vibration: the Gamepad API's `vibrationActuator`, WebHID's writes, and the engine's
       `rumble`, with the Bluetooth Sony warning (see Pad tools).
 - [ ] **Each motor on its own** (see Vibration test): one press of Vibrate plays the left motor,

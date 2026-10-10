@@ -55,8 +55,11 @@ also the one whose words it prints: a PS4 pad's Share, a PS3 pad's Select and St
 
 A pad read through its report descriptor, as a generic HID pad is, reports numbered buttons and
 axes (see Model matching in the plan). An `ids` entry's `controls` names them, for each numbering
-it applies to: `hid`, the generic decoder's, which WebHID and the engine share, and later the
-orders of browsers with no standard layout. Each map holds:
+it applies to: `hid`, the generic decoder's, which WebHID and the engine share, and which the
+Gamepad API gives a pad with no standard layout in Chrome and Edge on Windows and macOS and in
+Firefox on Windows; and `firefox-mac`, Firefox's on the Mac, its buttons in the same order where
+they run from Button 1 with no gap, and its axes the descriptor's X to Rz in the order it declares
+them, from `axis0`, whatever their usage. Each map holds:
 
 - `map`: for each control it names, by its id in `web/src/lib/input/contract.ts`, the numbered
   button or axis behind it, `button0` for Button 1 and `axis0` for X, with `~` after an axis that

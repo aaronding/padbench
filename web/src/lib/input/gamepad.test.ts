@@ -8,7 +8,7 @@ import {
   canRumbleTriggers,
   faceByLabel,
   gamepadLayout,
-  numbersAsHid,
+  numberingOf,
   parseGamepadId
 } from './gamepad';
 
@@ -910,8 +910,9 @@ describe('gamepadLayout', () => {
   });
 });
 
-describe('numbersAsHid', () => {
+describe('numberingOf', () => {
   const CHROME = '(KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36';
+  const FIREFOX = 'Gecko/20100101 Firefox/143.0';
   const AGENTS = {
     windows: `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 ${CHROME}`,
     edge: `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 ${CHROME} Edg/141.0.0.0`,
@@ -919,7 +920,10 @@ describe('numbersAsHid', () => {
     linux: `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 ${CHROME}`,
     chromeOs: `Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 ${CHROME}`,
     android: `Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 ${CHROME}`,
-    firefox: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:143.0) Gecko/20100101 Firefox/143.0',
+    firefoxWindows: `Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:143.0) ${FIREFOX}`,
+    firefoxMac: `Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:143.0) ${FIREFOX}`,
+    firefoxLinux: `Mozilla/5.0 (X11; Linux x86_64; rv:143.0) ${FIREFOX}`,
+    firefoxAndroid: 'Mozilla/5.0 (Android 14; Mobile; rv:143.0) Gecko/143.0 Firefox/143.0',
     safari:
       'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) ' +
       'Version/26.0 Safari/605.1.15'
@@ -936,19 +940,34 @@ describe('numbersAsHid', () => {
     }
   });
 
-  it('holds for a pad with no standard layout in Chromium on Windows and macOS alone', () => {
+  it("is padbench's own for a pad with no standard layout in Chromium on Windows and macOS", () => {
     for (const agent of [AGENTS.windows, AGENTS.edge, AGENTS.mac]) {
-      expect(numbersAsHid(read(''), agent), agent).toBe(true);
+      expect(numberingOf(read(''), agent), agent).toBe('hid');
     }
-    for (const agent of [AGENTS.linux, AGENTS.chromeOs, AGENTS.android, AGENTS.firefox]) {
-      expect(numbersAsHid(read(''), agent), agent).toBe(false);
+  });
+
+  it("is padbench's own in Firefox on Windows, and Firefox's own on the Mac", () => {
+    expect(numberingOf(read(''), AGENTS.firefoxWindows)).toBe('hid');
+    expect(numberingOf(read(''), AGENTS.firefoxMac)).toBe('firefox-mac');
+  });
+
+  it('is none padbench knows on Linux, ChromeOS and Android, or in Safari', () => {
+    for (const agent of [
+      AGENTS.linux,
+      AGENTS.chromeOs,
+      AGENTS.android,
+      AGENTS.firefoxLinux,
+      AGENTS.firefoxAndroid,
+      AGENTS.safari
+    ]) {
+      expect(numberingOf(read(''), agent), agent).toBeUndefined();
     }
-    expect(numbersAsHid(read(''), AGENTS.safari)).toBe(false);
   });
 
   it('leaves a standard pad, and a pad another source reads, to their own names', () => {
-    expect(numbersAsHid(read('standard'), AGENTS.windows)).toBe(false);
-    expect(numbersAsHid({ source: 'webhid' }, AGENTS.windows)).toBe(false);
+    expect(numberingOf(read('standard'), AGENTS.windows)).toBeUndefined();
+    expect(numberingOf(read('standard'), AGENTS.firefoxMac)).toBeUndefined();
+    expect(numberingOf({ source: 'webhid' }, AGENTS.windows)).toBeUndefined();
   });
 });
 
