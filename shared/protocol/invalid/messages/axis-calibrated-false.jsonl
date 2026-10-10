@@ -1,0 +1,2 @@
+{"type":"hello","seq":1,"req":1,"session":"3e8b5f2a","protocol":"0.11","engine":"0.1.0","t":1000,"keyboard":false}
+{"type":"device","seq":2,"id":1,"t":2000,"name":"Pro Controller","vendor":1406,"product":8201,"bus":"usb","buttons":[{"id":"south","raw":"[3].3"}],"axes":[{"id":"leftx","raw":"[5].0-[6].3","min":615,"max":3481,"center":2048,"inverted":false,"calibrated":false}],"caps":{"buttonChanges":{"kind":"complete"},"reportRate":"reports"},"state":{"held":[],"axes":[2048]},"n":0,"stream":"thinned"}

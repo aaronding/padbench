@@ -39,6 +39,7 @@ import { BATTERY_STATUSES, type AxisInfo, type BatteryStatus, type ButtonId } fr
 import {
   fieldName,
   readBits,
+  stickRange,
   type AxisRange,
   type PadModel,
   type ReportFormat,
@@ -185,7 +186,7 @@ function format(id: Report, sticks: readonly AxisRange[]): ReportFormat {
       ...STICKS.map((axis, i): AxisInfo => ({
         id: axis,
         raw: fieldName(stickBits[i], 12),
-        ...sticks[i],
+        ...stickRange(sticks[i]),
         inverted: axis === 'lefty' || axis === 'righty'
       })),
       ...TRIGGERS.map(([axis], i): AxisInfo => ({

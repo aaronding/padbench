@@ -188,6 +188,7 @@ public static class SwitchPro
                 Center = sticks[i].Center,
                 Inverted = stick.Id is "lefty" or "righty",
                 Assumed = sticks[i].Assumed ? true : null,
+                Calibrated = sticks[i].Assumed ? null : true,
             }),
             .. FullTriggers.Select(trigger => TriggerAxis(trigger.Id, trigger.Bit)),
         ],

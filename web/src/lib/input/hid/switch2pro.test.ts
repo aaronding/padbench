@@ -160,8 +160,18 @@ describe('the Switch 2 Pro Controller’s decoder', () => {
         )
       );
       expect(format.axes.some((axis) => axis.assumed)).toBe(false);
+      // The pad's own, which ZL and ZR, a bit each, have none of.
+      expect(format.axes.map((axis) => axis.calibrated === true)).toEqual([
+        true,
+        true,
+        true,
+        true,
+        false,
+        false
+      ]);
     }
     // Uncalibrated, as a Switch Pro Controller's default, its range assumed.
     expect(plain.axes[0]).toMatchObject({ min: 615, center: 2048, max: 3481, assumed: true });
+    expect(plain.axes[0].calibrated).toBeUndefined();
   });
 });

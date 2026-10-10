@@ -179,6 +179,11 @@ public sealed record AxisInfo
     /// calibration of its own that was not read (see <see cref="AxisRange.Assumed"/>); absent
     /// otherwise, never false.</summary>
     public bool? Assumed { get; init; }
+
+    /// <summary>True where the range is the pad's own calibration, read from it, as a Switch Pro
+    /// Controller's handshake reads it; absent otherwise, as beside <see cref="Assumed"/>, never
+    /// false.</summary>
+    public bool? Calibrated { get; init; }
 }
 
 /// <summary>

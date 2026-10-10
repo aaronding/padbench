@@ -40,6 +40,7 @@ import {
   fieldName,
   readBits,
   readLayout,
+  stickRange,
   type AxisRange,
   type Layout,
   type PadModel,
@@ -135,7 +136,7 @@ function full(bus: 'usb' | 'bluetooth', sticks: readonly AxisRange[]): ReportFor
       ...STICKS.map(([id, bit], i) => ({
         id,
         raw: fieldName(bit, 12),
-        ...sticks[i],
+        ...stickRange(sticks[i]),
         inverted: id === 'lefty' || id === 'righty'
       })),
       ...FULL_TRIGGERS.map(([id, bit]) => triggerAxis(id, bit))

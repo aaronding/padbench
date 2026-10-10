@@ -8,9 +8,11 @@
   Bluetooth Sony pad WebHID reads in its reduced report, and a line naming the controls the Gamepad
   API leaves out, with where WebHID reads them, since nothing is drawn as dead, which would look
   like a broken pad. Then its connection; its report rate, where its source counts one, or an XInput
-  pad's state changes a second; its battery, what its player lights show, where the pad says, and
-  the colours it stores, where it stores them; what padbench can play or set on it, Vibrate, Light
-  and Triggers, as the pad has them (pad-features.ts), each with what it is on this pad, and
+  pad's state changes a second; its battery, what its player lights show, where the pad says, the
+  colours it stores, where it stores them, and its sticks' calibration, where their axes say whose
+  range they are measured against: read from the pad, or none read, which leaves the Sticks card's
+  figures estimates, or read for one stick alone; what padbench can play or set on it, Vibrate,
+  Light and Triggers, as the pad has them (pad-features.ts), each with what it is on this pad, and
   "through WebHID" where only WebHID reaches it, which the source's Use WebHID reaches, leaving out
   what nothing reaches and everything for a recording, which takes nothing; under them, a link to
   Help's table of which tests and tools work where, so what is left out can be looked up, in a new
@@ -30,6 +32,7 @@
   import { getGamepad } from '$lib/input/gamepad';
   import { getWebHid } from '$lib/input/webhid';
   import { WHERE_TOOLS_WORK } from '$lib/help/entries';
+  import { stickCalibration, type StickCalibration } from '$lib/model/axes';
   import { deviceLabel } from '$lib/model/labels';
   import { modelName } from '$lib/model/models';
   import { decodedBuses, unreported, webHidReadsOn } from '$lib/model/unreported';
@@ -89,6 +92,12 @@
     vibrate: m.vibrate,
     light: m.toolbar_light,
     triggers: m.toolbar_triggers
+  };
+
+  const calibrationText: Record<StickCalibration, () => string> = {
+    read: m.device_calibration_read,
+    unread: m.device_calibration_unread,
+    partly: m.device_calibration_partly
   };
 
   const screen = getScreen();
@@ -195,6 +204,10 @@
       ? m.colours_four({ body, buttons, left: hex(stored.grips[0]), right: hex(stored.grips[1]) })
       : m.colours_two({ body, buttons });
   });
+  /** Whose range its sticks are measured against, where their axes say: the pad's own
+   * calibration, read from it, or a range assumed in its place, which the Sticks card marks as
+   * estimates. */
+  const calibration = $derived(stickCalibration(info.axes));
   /** The pad whose features it has, as it presents. */
   const pad = $derived.by((): FeaturePad | undefined => {
     const listsTriggers = info.source === 'gamepad' && rumblers.gamepad.listsTriggerRumble(info.id);
@@ -358,6 +371,10 @@
     {#if colours}
       <dt>{m.device_colours()}</dt>
       <dd class="num" data-colours>{colours}</dd>
+    {/if}
+    {#if calibration}
+      <dt>{m.device_calibration()}</dt>
+      <dd data-calibration={calibration}>{calibrationText[calibration]()}</dd>
     {/if}
     {#each features as { feature, reach } (feature)}
       <dt>{featureName[feature]()}</dt>

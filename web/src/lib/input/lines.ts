@@ -369,6 +369,12 @@ export class LineParser {
       optional(axis, 'assumed', (v) => {
         if (v !== true) reject('bad_field', `axes[${i}].assumed is true when present`);
       });
+      optional(axis, 'calibrated', (v) => {
+        if (v !== true) reject('bad_field', `axes[${i}].calibrated is true when present`);
+      });
+      if ('assumed' in axis && 'calibrated' in axis) {
+        reject('bad_field', `axes[${i}] is not both assumed and calibrated`);
+      }
       if (min >= max) reject('bad_field', `axes[${i}] has min ${min} not below max ${max}`);
       if (center < min || center > max) {
         reject('bad_field', `axes[${i}].center ${center} is outside ${min}..${max}`);
@@ -820,7 +826,8 @@ function sameAxis(a: AxisInfo, b: AxisInfo): boolean {
     a.max === b.max &&
     a.center === b.center &&
     a.inverted === b.inverted &&
-    a.assumed === b.assumed
+    a.assumed === b.assumed &&
+    a.calibrated === b.calibrated
   );
 }
 

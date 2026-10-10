@@ -275,6 +275,7 @@ public sealed class HidPadTests
         Assert.AreEqual("310 2000 3700", $"{declared.Axes[0].Min} {declared.Axes[0].Center} {declared.Axes[0].Max}");
         Assert.AreEqual("379 2079 3669", $"{declared.Axes[3].Min} {declared.Axes[3].Center} {declared.Axes[3].Max}");
         Assert.IsNull(declared.Axes[0].Assumed);
+        Assert.AreEqual(true, declared.Axes[0].Calibrated);
 
         // Calibrated anew, as by a setup after the pad was declared: its next report declares it
         // again, under a new id.
@@ -287,6 +288,7 @@ public sealed class HidPadTests
         DeviceMessage again = sent.OfType<DeviceMessage>().Last();
         Assert.AreEqual("615 2048 3481", $"{again.Axes[0].Min} {again.Axes[0].Center} {again.Axes[0].Max}");
         Assert.AreEqual(true, again.Axes[0].Assumed);
+        Assert.IsNull(again.Axes[0].Calibrated);
     }
 
     /// <summary>A Switch 2 Pro Controller, whose player lights its link cannot set: declared
