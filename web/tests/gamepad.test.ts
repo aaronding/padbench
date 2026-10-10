@@ -294,3 +294,39 @@ test.describe('in Chrome on Windows', () => {
     await expect(warning).toBeHidden();
   });
 });
+
+test.describe('in Firefox on the Mac', () => {
+  test.use({
+    userAgent:
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:143.0) Gecko/20100101 Firefox/143.0'
+  });
+
+  test("a pad Firefox gives no standard layout is named by its record's map for Firefox's order", async ({
+    page
+  }) => {
+    // A Switch 2 Pro Controller, whose 21 buttons Firefox numbers as Chrome does, and its sticks'
+    // axes in turn, 0 to 3, where Chrome numbers them by their usage, 0, 1, 3 and 5.
+    await fakeBrowser(page, 'firefox', '57e-2069-Switch 2 Pro Controller', {
+      mapping: '',
+      buttons: 21,
+      axes: 4
+    });
+    const pad = fake(page);
+    await pad.reveal([0]);
+    await page.getByRole('tab', { name: 'Controller', exact: true }).click();
+    const button = (control: string) =>
+      page.locator(`#stage ul.buttons li[data-control="${control}"]`);
+    await expect(button('south')).toHaveAttribute('data-pressed', 'true');
+    await pad.press(20, true);
+    await expect(button('misc2')).toHaveAttribute('data-pressed', 'true');
+    await expect(page.locator('#stage ul.buttons li[data-control^="button"]')).toHaveCount(0);
+    // Each stick's axes where Firefox puts them.
+    await page.getByRole('tab', { name: 'Raw', exact: true }).click();
+    const raw = (control: string) =>
+      page.locator(`[data-raw-axes] [data-control="${control}"] [data-raw]`);
+    await expect(raw('leftx')).toHaveText('A0');
+    await expect(raw('lefty')).toHaveText('A1');
+    await expect(raw('rightx')).toHaveText('A2');
+    await expect(raw('righty')).toHaveText('A3');
+  });
+});

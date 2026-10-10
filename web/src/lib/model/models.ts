@@ -99,12 +99,14 @@ export interface Identity {
   names?: string[];
   /** Which of the controls a source can only number is which, in this mode, by the way they are
    * numbered: `hid` for padbench's own numbering of a HID pad's descriptor, in WebHID and the
-   * engine alike (see input/control-map.ts). */
+   * engine alike (see input/control-map.ts), and `firefox-mac` for Firefox's on the Mac. */
   controls?: Partial<Record<Numbering, ControlMap>>;
 }
 
-/** The ways a pad's controls are numbered that a record can map: padbench's for HID pads. */
-export const NUMBERINGS = ['hid'] as const;
+/** The ways a pad's controls are numbered that a record can map: padbench's for HID pads, which
+ * the Gamepad API's of Chromium on Windows and macOS and of Firefox on Windows match, and Firefox's
+ * on the Mac (input/gamepad.ts, `numberingOf`). */
+export const NUMBERINGS = ['hid', 'firefox-mac'] as const;
 export type Numbering = (typeof NUMBERINGS)[number];
 
 /** A curated pad's record, as `web/models/<id>.json` holds it. */

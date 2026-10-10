@@ -17,7 +17,7 @@
 import { createContext } from 'svelte';
 import type { DeviceInfo } from '$lib/input/contract';
 import { fromSdl, type ControlMap, type Resolved } from '$lib/input/control-map';
-import { button17ByMaker, numbersAsHid } from '$lib/input/gamepad';
+import { button17ByMaker, numberingOf } from '$lib/input/gamepad';
 import { genericLayout } from '$lib/input/hid/generic';
 import { vendorOf } from '$lib/model/models';
 import type { Screen } from './screen/screen-state.svelte';
@@ -96,8 +96,8 @@ export class PadNames {
 
   /** What names a device's numbered controls, and where it came from: for a HID source, whose
    * numbering is padbench's own; for the Gamepad API, button 17 by its maker, its record's or its
-   * ids' map where the browser numbers it as padbench does, or a map made in this browser; and for
-   * a pad played back, the map its recording was saved with, `recorded`. */
+   * ids' map for the browser's numbering where padbench knows it, or a map made in this browser;
+   * and for a pad played back, the map its recording was saved with, `recorded`. */
   resolve(screen: Screen, info: DeviceInfo, recorded?: ControlMap): Resolved | undefined {
     const played = info.recording !== undefined;
     const own: Resolved | undefined =
@@ -109,7 +109,7 @@ export class PadNames {
       const models = recognised?.model ? [recognised.model] : (recognised?.candidates ?? []);
       const byMaker = button17ByMaker(info, vendorOf(models));
       if (byMaker) return { map: byMaker, from: 'record' };
-      const numbered = this.#numberedAsHid(screen, info);
+      const numbered = this.#numbered(screen, info);
       if (numbered) return numbered;
       if (played) return own;
       const taught = info.source === 'gamepad' ? this.taught(info) : undefined;
@@ -130,20 +130,21 @@ export class PadNames {
   }
 
   /** The map a recording of a pad is saved with, which names it where it plays back: its record's
-   * or its ids', where this browser's Gamepad API numbers it as padbench numbers a HID pad and
-   * another browser's would not; otherwise the one its guided capture or check gave here. */
+   * or its ids' for this browser's numbering of it, which another browser's may not share;
+   * otherwise the one its guided capture or check gave here. */
   carried(screen: Screen, info: DeviceInfo): ControlMap | undefined {
-    return this.#numberedAsHid(screen, info)?.map ?? this.taught(info);
+    return this.#numbered(screen, info)?.map ?? this.taught(info);
   }
 
-  /** The map its record, or failing one its ids, give a pad the Gamepad API numbers here as
-   * padbench numbers a HID pad (input/gamepad.ts, `numbersAsHid`). */
-  #numberedAsHid(screen: Screen, info: DeviceInfo): Resolved | undefined {
-    if (!numbersAsHid(info, navigator.userAgent)) return undefined;
+  /** The map its record, or failing one its ids, give a pad for the numbering the Gamepad API
+   * gives it in this browser (input/gamepad.ts, `numberingOf`). */
+  #numbered(screen: Screen, info: DeviceInfo): Resolved | undefined {
+    const numbering = numberingOf(info, navigator.userAgent);
+    if (!numbering) return undefined;
     const recognised = screen.recognise(info);
-    const record = recognised.identity?.controls?.hid;
+    const record = recognised.identity?.controls?.[numbering];
     if (record) return { map: record, from: 'record' };
-    const ids = recognised.listed?.controls?.hid;
+    const ids = recognised.listed?.controls?.[numbering];
     return ids ? { map: ids, from: 'ids' } : undefined;
   }
 }

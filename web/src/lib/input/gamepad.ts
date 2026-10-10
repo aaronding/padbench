@@ -9,6 +9,7 @@
 // page waiting for a pad asks the browser for no frames.
 
 import { createContext } from 'svelte';
+import type { Numbering } from '$lib/model/models';
 import type { ControlMap } from './control-map';
 import { FrameIntervals, GamepadClock } from './gamepad-clock';
 import {
@@ -93,20 +94,26 @@ export function button17ByMaker(
 }
 
 /**
- * Whether the Gamepad API numbers a pad as padbench numbers a HID pad (hid/generic.ts), so that the
- * `hid` map a record gives names it here too: a pad it gives no standard layout, in Chrome or a
- * browser built on Chromium, on Windows or macOS, where Chromium reads HID itself, as the browser's
- * `agent`, its `navigator.userAgent`, tells. On Linux, ChromeOS and Android Chromium reads the
- * system's own input devices, which number a pad otherwise, and other browsers number it their
- * own way.
+ * How the Gamepad API numbers a pad it gives no standard layout, where padbench knows the order, so
+ * that the map a record gives for that numbering names it here: as the browser's `agent`, its
+ * `navigator.userAgent`, tells. Chrome and the browsers built on Chromium, on Windows and macOS,
+ * read HID themselves, and Firefox on Windows does too, each numbering a pad as padbench numbers a
+ * HID pad (hid/generic.ts): `hid`. Firefox on the Mac numbers its buttons in the descriptor's order
+ * as well, but its axes from X to Rz in turn, the first it finds 0, whatever their usage, as its
+ * CocoaGamepad.cpp does: `firefox-mac`. On Linux, ChromeOS and Android, browsers read the system's
+ * own input devices, which number a pad otherwise, and Safari numbers a pad Apple's Game Controller
+ * framework leaves to it in an order of its own.
  */
-export function numbersAsHid(
+export function numberingOf(
   device: Pick<DeviceInfo, 'source' | 'reported'>,
   agent: string
-): boolean {
-  if (device.source !== 'gamepad' || device.reported?.mapping === 'standard') return false;
-  if (/Firefox\//.test(agent) || !/Chrome\/|Chromium\//.test(agent)) return false;
-  return /Windows/.test(agent) || /Macintosh/.test(agent);
+): Numbering | undefined {
+  if (device.source !== 'gamepad' || device.reported?.mapping === 'standard') return undefined;
+  const windows = /Windows/.test(agent);
+  const mac = /Macintosh/.test(agent);
+  if (/Firefox\//.test(agent)) return windows ? 'hid' : mac ? 'firefox-mac' : undefined;
+  if (!/Chrome\/|Chromium\//.test(agent)) return undefined;
+  return windows || mac ? 'hid' : undefined;
 }
 
 /** What the Gamepad API reads, read every `intervalUs`. It gives no touch, motion or battery,

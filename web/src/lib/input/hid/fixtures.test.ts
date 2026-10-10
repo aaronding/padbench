@@ -31,23 +31,24 @@ function captures(): [string, CaptureFile][] {
 
 /** The map that names a generic pad's controls, as the page finds it in models.json: its record's
  * for the mode its ids and name give, its ids', or failing both SDL_GameControllerDB's. */
-function mapOf(file: CaptureFile): ControlMap | undefined {
+/** What models.json recognises a capture's pad as. */
+function recognised(file: CaptureFile) {
   const models = new ModelList(
     JSON.parse(
       readFileSync(new URL('../../../../static/models.json', import.meta.url), 'utf8')
     ) as ModelsFile
   );
-  const { vendor, product, name, collections } = file.device;
-  const recognised = models.recognise({
-    vendor: parseInt(vendor, 16),
-    product: parseInt(product, 16),
-    name
-  });
-  const layout = genericLayout(collections);
-  const sdl = recognised.listed?.sdl;
+  const { vendor, product, name } = file.device;
+  return models.recognise({ vendor: parseInt(vendor, 16), product: parseInt(product, 16), name });
+}
+
+function mapOf(file: CaptureFile): ControlMap | undefined {
+  const { identity, listed } = recognised(file);
+  const layout = genericLayout(file.device.collections);
+  const sdl = listed?.sdl;
   return (
-    recognised.identity?.controls?.hid ??
-    recognised.listed?.controls?.hid ??
+    identity?.controls?.hid ??
+    listed?.controls?.hid ??
     (sdl && layout ? fromSdl(sdl, layout) : undefined)
   );
 }
@@ -72,7 +73,7 @@ it('every capture in shared/fixtures/hid decodes as it was held, in the folder f
 
 it("names a decoded pad's numbered controls by its record's map as its decoder names them", () => {
   // The numbers the generic decoder gives a pad are the ones Chrome's Gamepad API gives it on
-  // Windows and macOS where it gives no standard layout (../gamepad.ts, numbersAsHid), so a pad
+  // Windows and macOS where it gives no standard layout (../gamepad.ts, numberingOf), so a pad
   // with a decoder of its own can have a map of them too. Read through the generic decoder and that
   // map, every report its captures hold must hold the buttons its decoder reads, pull the triggers
   // it pulls, and push each stick the way it does wherever the decoder has it half way out; the
@@ -117,6 +118,59 @@ it("names a decoded pad's numbered controls by its record's map as its decoder n
         }
       });
     }
+  }
+  expect(mapped).toBeGreaterThan(0);
+});
+
+it("names a pad in Firefox on the Mac by its record's map there as its hid map names it", () => {
+  // Firefox on the Mac numbers a pad it gives no standard layout by the order it finds the
+  // descriptor's controls in (../gamepad.ts, numberingOf), as its CocoaGamepad.cpp walks them:
+  // each field of each item, in the order the descriptor declares them, a Button page usage the
+  // next button and Generic Desktop's X to Rz the next axis, from 0. Read so from each capture's
+  // descriptor, a record's firefox-mac map must name each control by the field its hid map names,
+  // which the test above checks against the capture's reports. Of what else Firefox counts, hats,
+  // a Simulation page's accelerator and brake, and the Consumer page's Home and Back, no pad with
+  // such a map has any.
+  const FIRST_AXIS = 0x0001_0030;
+  const LAST_AXIS = 0x0001_0035;
+  const BUTTON_PAGE = 0x0009;
+  let mapped = 0;
+  for (const [path, file] of captures()) {
+    const { identity } = recognised(file);
+    const firefox = identity?.controls?.['firefox-mac'];
+    const hid = identity?.controls?.hid;
+    if (!firefox || !hid) continue;
+    mapped++;
+    // Each numbered control's usage, in Firefox's order and by padbench's own numbers.
+    const buttons: number[] = [];
+    const axes: number[] = [];
+    for (const { items = [] } of file.device.collections) {
+      for (const item of items) {
+        if (item.isConstant || item.isArray) continue;
+        for (let field = 0; field < item.reportCount; field++) {
+          const usage =
+            item.usageMinimum !== undefined
+              ? Math.min(item.usageMinimum + field, item.usageMaximum!)
+              : item.usages?.[Math.min(field, item.usages.length - 1)];
+          if (usage === undefined) continue;
+          if (usage >>> 16 === BUTTON_PAGE) buttons.push(usage);
+          else if (usage >= FIRST_AXIS && usage <= LAST_AXIS) axes.push(usage);
+        }
+      }
+    }
+    const layout = genericLayout(file.device.collections)!;
+    const hidOf = (numbered: string) => {
+      const [, kind, n, end] = /^(button|axis)(\d+)(.*)$/.exec(numbered)!;
+      const usage = (kind === 'button' ? buttons : axes)[Number(n)];
+      const own = (kind === 'button' ? layout.buttons : layout.axes).find((c) => c.usage === usage);
+      return `${own?.id}${end}`;
+    };
+    const named = Object.entries(firefox.map).map(([control, numbered]) => [
+      control,
+      hidOf(numbered)
+    ]);
+    expect(Object.fromEntries(named), path).toEqual(hid.map);
+    expect(firefox.repeats?.map(hidOf), path).toEqual(hid.repeats);
   }
   expect(mapped).toBeGreaterThan(0);
 });
