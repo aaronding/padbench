@@ -21,9 +21,11 @@ interface FakeSwitch2 {
   /** The requests written to the pad through WebUSB, in hexadecimal. */
   written: string[];
   /** Whether the next WebUSB picker is cancelled, and whether claiming the pad's second interface
-   * fails, as where Windows gave it no WinUSB or Steam holds it. */
+   * fails, as where Windows gave it no WinUSB or Steam holds it; and how many times it was asked
+   * for, refused or not. */
   cancel: boolean;
   refuseClaim: boolean;
+  claims: number;
   /** The button bytes its reports carry, 4 to 7 of report 0x05. */
   buttons: number[];
   /** Its sticks' 12-bit values its reports carry, leftx, lefty, rightx and righty. */
@@ -58,6 +60,7 @@ async function fakeSwitch2(page: Page): Promise<void> {
       written: [],
       cancel: false,
       refuseClaim: false,
+      claims: 0,
       buttons: [0, 0, 0, 0],
       sticks: [2048, 2048, 2048, 2048],
       sent: []
@@ -191,6 +194,7 @@ async function fakeSwitch2(page: Page): Promise<void> {
       }
       async selectConfiguration() {}
       async claimInterface(n: number) {
+        state.claims++;
         if (state.refuseClaim || n !== 1) {
           throw new DOMException('Unable to claim interface.', 'NetworkError');
         }
@@ -253,6 +257,7 @@ async function fakeSwitch2(page: Page): Promise<void> {
 const fake = (page: Page) => ({
   usbFilters: () => page.evaluate(() => (window as unknown as Fakes).fakeSwitch2.usbFilters),
   written: () => page.evaluate(() => (window as unknown as Fakes).fakeSwitch2.written),
+  claims: () => page.evaluate(() => (window as unknown as Fakes).fakeSwitch2.claims),
   sent: () => page.evaluate(() => (window as unknown as Fakes).fakeSwitch2.sent),
   set: (change: Partial<Pick<FakeSwitch2, 'cancel' | 'refuseClaim' | 'buttons' | 'sticks'>>) =>
     page.evaluate(
@@ -448,39 +453,100 @@ test('a Switch 2 Pro Controller set up before it was opened has its memory read 
   );
 });
 
-test('a Switch 2 Pro Controller set up before it was opened, and not approved through WebUSB, has its sticks read as estimates', async ({
+test('a Switch 2 Pro Controller set up before it was opened, and not approved through WebUSB, reads as estimates until WebUSB is allowed', async ({
   page
 }) => {
   // Reporting as WebHID opens it, it needs no setup, and with no pad approved through WebUSB
-  // nothing reads its memory, so its sticks take the default range, assumed.
-  await page.addInitScript(() => {
+  // nothing reads its memory, so its sticks take the default range, assumed, and its lights cannot
+  // be set: the Sticks card and the light card each offer WebUSB's approval.
+  await page.addInitScript((memory) => {
     const fakes = window as unknown as Fakes;
     fakes.approvedBefore = true;
     fakes.usbApprovedBefore = false;
     fakes.reportingBefore = true;
-  });
+    fakes.memoryBefore = memory;
+  }, cases[0].pad.memory!);
   await fakeSwitch2(page);
   const pad = fake(page);
   await open(page);
   await expect(drawn(page, '[data-control="south"]')).toBeVisible();
   await release(page, pad);
   await expect(drift(page, 'left')).toHaveText('≈0%');
-  await expect(sticksNote(page)).toHaveText(
-    '≈ Estimates: PadBench read no calibration from this pad. If it was set up before PadBench ' +
-      'opened it, unplug it and plug it back in.'
+  await expect(sticksNote(page)).toContainText(
+    "≈ Estimates: PadBench reads this pad's calibration through WebUSB, which the browser asks " +
+      'you to allow.'
   );
+  await expect(
+    sticksNote(page).getByRole('button', { name: 'Allow through WebUSB' })
+  ).toBeVisible();
   expect(await pad.written()).toEqual([]);
-  // Nor its player lights, with no pad through WebUSB to set them through.
-  await page
-    .locator('#stage .pad-tools')
-    .getByRole('button', { name: 'Light', exact: true })
-    .click();
-  await expect(page.locator('[data-light-panel] [data-panel-source]')).toHaveText(
-    "PadBench can't set this pad's lights here."
-  );
   expect(await copied(page)).toContain(
     'Setup through WebUSB: none needed, it was sending reports\n'
   );
+  const tools = page.locator('#stage .pad-tools');
+  await tools.getByRole('button', { name: 'Light', exact: true }).click();
+  const panel = page.locator('[data-light-panel="switch-2-pro"]');
+  await expect(panel.locator('[data-light-reach]')).toHaveText(
+    "PadBench sets this pad's lights through WebUSB, which the browser asks you to allow."
+  );
+
+  // Allowed from the light card: WebUSB's picker for the model, then the reads alone, which give
+  // its sticks' calibration and let its lights be set.
+  await panel.getByRole('button', { name: 'Allow through WebUSB' }).click();
+  expect(await pad.usbFilters()).toEqual([[{ vendorId: 0x057e, productId: 0x2069 }]]);
+  await expect.poll(pad.written).toEqual(requests.filter((request) => request.startsWith('02')));
+  await expect(sticksNote(page)).toHaveCount(0);
+  const first = panel.getByRole('button', { name: 'Player 1', exact: true });
+  await first.click();
+  await expect
+    .poll(async () => (await pad.written()).at(-1))
+    .toBe('09910007000800000100000000000000');
+  await expect(first).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('a Switch 2 Pro Controller set up already whose memory cannot be read says so after a second try, and Try again reads it', async ({
+  page
+}) => {
+  // Reporting as WebHID opens it, and approved through WebUSB, but its second interface held by
+  // something else: its reads are refused, written once more a second later, refused again, and
+  // only then is the failure said, in the Sticks card's note and the light card.
+  await page.addInitScript((memory) => {
+    const fakes = window as unknown as Fakes;
+    fakes.approvedBefore = true;
+    fakes.reportingBefore = true;
+    fakes.memoryBefore = memory;
+  }, cases[0].pad.memory!);
+  await fakeSwitch2(page);
+  await page.addInitScript(() => {
+    (window as unknown as Fakes).fakeSwitch2.refuseClaim = true;
+  });
+  const pad = fake(page);
+  await open(page);
+  await expect(drawn(page, '[data-control="south"]')).toBeVisible();
+  await expect(sticksNote(page)).toContainText(
+    "≈ Estimates: PadBench couldn't read this pad's calibration through WebUSB, as while another " +
+      'program, such as Steam, holds it.'
+  );
+  expect(await pad.claims()).toBe(2);
+  expect(await copied(page)).toContain(
+    'Setup through WebUSB: none needed, it was sending reports; reading its memory, ' +
+      'claimInterface(1) failed: NetworkError: Unable to claim interface.'
+  );
+  const tools = page.locator('#stage .pad-tools');
+  await tools.getByRole('button', { name: 'Light', exact: true }).click();
+  const panel = page.locator('[data-light-panel="switch-2-pro"]');
+  await expect(panel.locator('[data-light-reach]')).toHaveText(
+    "PadBench couldn't reach this pad through WebUSB to set its lights, as while another " +
+      'program, such as Steam, holds it.'
+  );
+
+  // Let go, and tried again from the note, with no picker: read, and its lights in reach.
+  await pad.set({ refuseClaim: false });
+  await sticksNote(page).getByRole('button', { name: 'Try again' }).click();
+  await expect.poll(pad.written).toEqual(requests.filter((request) => request.startsWith('02')));
+  await expect(sticksNote(page)).toHaveCount(0);
+  await expect(panel.getByRole('button', { name: 'Player 1', exact: true })).toBeVisible();
+  expect(await pad.usbFilters()).toEqual([]);
 });
 
 test("Nintendo's motor test plays its actuators by strength alone through report 0x02, and says why", async ({

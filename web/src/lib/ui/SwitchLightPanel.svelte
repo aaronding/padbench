@@ -11,17 +11,20 @@
   again, it stops, and either way the light goes back to what it showed. Nothing is set until the
   player asks, and the card puts back what it set as it closes, which it also does as another pad is
   chosen: the player lights as the pad said they were, the Home ring out (pad-writes.svelte.ts).
-  Where the source reading the pad cannot set them yet, it says so. On a Switch 2 Pro Controller,
-  whose Home button has no light and which cannot report its player lights, the player lights'
-  part alone, saying so under them, its buttons following what padbench set; its Test puts back
-  what padbench had set, and where it had set nothing, leaves them as the test left them, as the
-  DualSense's card does, and closing the card leaves them as they are.
+  Where the source reading the pad cannot set them yet, it says so, and where WebHID reads a Switch
+  2 Pro Controller set up already, with no pad through WebUSB known to be it, offers WebUSB's
+  approval, or to try again where reading it through WebUSB failed (usb-reach.ts). On a Switch 2 Pro
+  Controller, whose Home button has no light and which cannot report its player lights, the player
+  lights' part alone, saying so under them, its buttons following what padbench set; its Test puts
+  back what padbench had set, and where it had set nothing, leaves them as the test left them, as
+  the DualSense's card does, and closing the card leaves them as they are.
 -->
 <script lang="ts">
   import { resolve } from '$app/paths';
   import type { Pathname } from '$app/types';
   import { onDestroy, untrack } from 'svelte';
   import type { Controller } from '$lib/input/controllers.svelte';
+  import { webUsb } from '$lib/input/hid/webusb-types';
   import { LIGHT_HELP } from '$lib/help/entries';
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale, localizeHref } from '$lib/paraglide/runtime';
@@ -31,6 +34,8 @@
   import { getPadWrites, type PadSet } from './pad-writes.svelte';
   import type { NintendoPad } from './screen/nintendo';
   import { intoHelp } from './screen/window';
+  import UsbReach from './UsbReach.svelte';
+  import { usbReach } from './usb-reach';
 
   let { controller, pad = 'switch-pro' }: { controller: Controller; pad?: NintendoPad } = $props();
 
@@ -48,6 +53,9 @@
   const home = $derived(writes.support(info, 'home'));
   /** Whether the pad has a Home ring that lights, as the Switch 2 Pro Controller has not. */
   const ring = $derived(pad === 'switch-pro');
+  /** Where WebUSB could still reach a pad set up already, whose lights it sets, what the card
+   * offers. */
+  const reach = $derived(usbReach(writes.setup(info.id), webUsb() !== undefined));
   /** What the pad says its player lights show, which the buttons follow; until it says, what
    * padbench set. */
   const reported = $derived(controller.playerLights);
@@ -183,7 +191,12 @@
       title={m.tile_light_help()}><Icon name="help" /></a
     >
   </div>
-  {#if players === 'none' && home === 'none'}
+  {#if players === 'none' && home === 'none' && reach}
+    <p class="usb-note" data-light-reach={reach}>
+      {reach === 'allow' ? m.light_usb_allow() : m.light_usb_failed()}
+    </p>
+    <UsbReach device={info.id} {reach} />
+  {:else if players === 'none' && home === 'none'}
     <PanelSource sets="light" />
   {:else}
     <div class="parts" class:alone={!ring}>
@@ -310,6 +323,14 @@
     .help :global(.icon) {
       inline-size: 16px;
       block-size: 16px;
+    }
+
+    /* What the card says in place of its parts, as PanelSource.svelte says it. */
+    .usb-note {
+      margin: 0;
+      font-size: 12px;
+      color: var(--text-muted);
+      text-wrap: pretty;
     }
 
     /* One part over the other, a line between them, or side by side where the card is wide
