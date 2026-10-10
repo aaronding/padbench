@@ -1,21 +1,25 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { fromHex, toHex } from '../hex';
-import { Switch2Setup, stickRanges, sticksFrom, type SetupOutcome } from './switch2-setup';
+import { READS, Switch2Setup, stickRanges, sticksFrom, type SetupOutcome } from './switch2-setup';
 
 // The setup against the pads shared/fixtures/hid/switch2-setup.json plays, as the engine's tests
 // play them (engine/Engine.Tests/Switch2SetupTests.cs): each case's pad answers what it is written as
-// the case says, and the setup must write the fixture's requests, in order, and say how it went as
-// the case gives.
+// the case says, and the setup must write the fixture's requests, in order, or their reads alone to
+// a pad reporting already, and say how it went as the case gives.
 
 /** A pad as a case plays it: its memory, by address in hexadecimal, blank where none is given;
- * whether it answers, how long it takes to answer a read where it is slower than the rest, and
- * the request after whose write its reports start, or none. */
+ * whether it answers, how long it takes to answer a read where it is slower than the rest, and to
+ * send a read reply's second transfer after its first where not at once, the request after whose
+ * write its reports start, or none, and whether it reports already, set up before, so it is
+ * written the reads alone. */
 interface PlayedPad {
   memory?: Record<string, string>;
   answers?: boolean;
   readReplyUs?: number;
+  secondTransferUs?: number;
   reportsAfter: string | null;
+  reporting?: boolean;
 }
 
 /** A case: its pad, how the setup must say it went, and each stick axis's minimum, centre and
@@ -54,7 +58,7 @@ function nameOf(bytes: Uint8Array): string {
 /** A pad played to the setup: it answers what the setup writes as the case says, and reports as
  * it would, each at its time, while the setup is driven at every one. */
 class Played {
-  readonly setup = new Switch2Setup();
+  readonly setup: Switch2Setup;
   readonly writes: string[] = [];
   readonly #pad: PlayedPad;
   /** Its memory, byte by byte, by address. */
@@ -64,6 +68,8 @@ class Played {
 
   constructor(pad: PlayedPad) {
     this.#pad = pad;
+    this.setup = new Switch2Setup(pad.reporting ? READS : undefined);
+    if (pad.reporting) this.setup.heard(0);
     for (const [address, hex] of Object.entries(pad.memory ?? {})) {
       const bytes = fromHex(hex);
       for (let i = 0; i < bytes.byteLength; i++) {
@@ -118,7 +124,8 @@ class Played {
     const reply = [...header, 0x40, 0, 0, 0, ...write.subarray(12, 16), ...bytes];
     const at = t + (this.#pad.readReplyUs ?? REPLY_US);
     this.at(at, () => this.setup.take(view(reply.slice(0, 64))));
-    this.at(at, () => this.setup.take(view(reply.slice(64))));
+    const second = at + (this.#pad.secondTransferUs ?? 0);
+    this.at(second, () => this.setup.take(view(reply.slice(64))));
   }
 }
 
@@ -128,7 +135,9 @@ describe('the Switch 2 Pro Controller’s setup', () => {
     played.play();
     expect(played.setup.over).toBe(true);
     expect(played.setup.written).toBe(true);
-    expect(played.writes).toEqual(requests);
+    // To a pad reporting already, the reads alone: the requests whose command is 0x02.
+    const written = c.pad.reporting ? requests.filter((r) => r.startsWith('02')) : requests;
+    expect(played.writes).toEqual(written);
     expect(played.setup.outcome).toEqual(c.outcome);
     const sticks = sticksFrom(played.setup.memory);
     expect(sticks?.map(({ min, center, max }) => [min, center, max]) ?? null).toEqual(c.sticks);

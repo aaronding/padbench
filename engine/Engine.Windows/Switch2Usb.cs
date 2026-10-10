@@ -23,7 +23,9 @@ namespace Engine.Windows;
 /// answered or given up on, the interface is let go, so Steam or a browser can reach it, and the
 /// setup waits for the pad's first report, which the reader says it heard. What its reads of the
 /// pad's memory give of the sticks' calibration is kept as soon as the reads are over, before the
-/// command that starts the reports, so the pad is declared with it from its first report.
+/// command that starts the reports, so the pad is declared with it from its first report. A pad set
+/// up already, by another program, is written the reads alone, which find its sticks' calibration
+/// all the same, its report heard before them.
 /// </summary>
 internal sealed class Switch2Usb : IDisposable
 {
@@ -35,7 +37,7 @@ internal sealed class Switch2Usb : IDisposable
     /// <summary>The start of the instance id of its second interface's device node.</summary>
     private const string SecondInterface = @"USB\VID_057E&PID_2069&MI_01\";
 
-    private readonly Switch2Setup _setup = new();
+    private readonly Switch2Setup _setup;
     private readonly string _path;
     private readonly IEngineClock _clock;
     private long _heard = -1;
@@ -46,11 +48,20 @@ internal sealed class Switch2Usb : IDisposable
     private volatile string? _failure;
     private volatile int _error;
 
-    private Switch2Usb(string path, IEngineClock clock)
+    private Switch2Usb(string path, IEngineClock clock, bool readsAlone)
     {
         _path = path;
         _clock = clock;
+        ReadsAlone = readsAlone;
+        _setup = new Switch2Setup(readsAlone ? Switch2Setup.Reads : null);
+        if (readsAlone)
+        {
+            _heard = clock.Now;
+        }
     }
+
+    /// <summary>Whether it writes the reads alone, to a pad set up already.</summary>
+    public bool ReadsAlone { get; }
 
     /// <summary>What its reads of the pad's memory give of each stick axis's range, once the reads
     /// are over; null before, or where neither stick has a calibration.</summary>
@@ -70,10 +81,11 @@ internal sealed class Switch2Usb : IDisposable
     public bool Over => _outcome is not null || _failure is not null;
 
     /// <summary>Sets up the pad whose second interface is at <paramref name="path"/>, on a thread
-    /// of its own.</summary>
-    public static Switch2Usb Start(string path, IEngineClock clock)
+    /// of its own, or where it was set up already, <paramref name="readsAlone"/>, reads its memory
+    /// alone.</summary>
+    public static Switch2Usb Start(string path, IEngineClock clock, bool readsAlone = false)
     {
-        var usb = new Switch2Usb(path, clock);
+        var usb = new Switch2Usb(path, clock, readsAlone);
         var thread = new Thread(usb.Run)
         {
             IsBackground = true,

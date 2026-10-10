@@ -152,7 +152,8 @@ export function testDetails(
 
 /** How a pad's setup through WebUSB stands, in words: the WebUSB call that failed, with the
  * browser's own error; or how many requests the pad answered, which it did not, and after which
- * its reports came, where they came. */
+ * its reports came, where they came; and for a pad set up already, how the reads of its memory
+ * alone went, where they were written. */
 function setupResult(setup: SetupState): string {
   const answers = ({ answered, requests, unanswered }: SetupOutcome) =>
     unanswered.length === 0
@@ -170,8 +171,16 @@ function setupResult(setup: SetupState): string {
       return m.details_text_setup_approval();
     case 'unavailable':
       return m.details_text_setup_unavailable();
-    case 'reporting':
-      return m.details_text_setup_none();
+    case 'reporting': {
+      const { read } = setup;
+      if (!read) return m.details_text_setup_none();
+      if (read.phase === 'running') return m.details_text_setup_read_running();
+      if (read.phase === 'done')
+        return m.details_text_setup_read({ answers: answers(read.outcome) });
+      return read.at === 'endpoints'
+        ? m.details_text_setup_read_endpoints()
+        : m.details_text_setup_read_failed({ call: read.call, error: read.error });
+    }
     case 'failed':
       return setup.at === 'endpoints'
         ? m.details_text_setup_endpoints()

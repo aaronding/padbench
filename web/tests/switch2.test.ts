@@ -34,12 +34,14 @@ interface FakeSwitch2 {
 type Fakes = {
   fakeSwitch2: FakeSwitch2;
   approvedBefore?: boolean;
+  usbApprovedBefore?: boolean;
   reportingBefore?: boolean;
   memoryBefore?: Record<string, string>;
 };
 
 /** Fakes the pad through WebHID and WebUSB, approved in neither, or in both where a test says so
- * before the page loads, as on a visit after one that approved it. Its HID interface reports 0x05
+ * before the page loads, as on a visit after one that approved it, or through WebHID alone where it
+ * says WebUSB did not. Its HID interface reports 0x05
  * every 4 ms once the command that starts its reports is written through WebUSB, after its other
  * requests, each answered 2 ms after it as a genuine pad answers it, or from the moment WebHID
  * opens it where a test says something set it up before; its sticks at the middle of their 12
@@ -230,7 +232,7 @@ async function fakeSwitch2(page: Page): Promise<void> {
       }
     }
     const usbPad = new UsbPad();
-    const usbApproved: UsbPad[] = fakes.approvedBefore ? [usbPad] : [];
+    const usbApproved: UsbPad[] = (fakes.usbApprovedBefore ?? fakes.approvedBefore) ? [usbPad] : [];
     const usb = Object.assign(new EventTarget(), {
       getDevices: async () => [...usbApproved],
       requestDevice: async ({ filters }: { filters: Record<string, number>[] }) => {
@@ -418,26 +420,57 @@ test("a Switch 2 Pro Controller's sticks are measured against the calibration it
   await expect(sticksNote(page)).toHaveCount(0);
 });
 
-test('a Switch 2 Pro Controller set up before it was opened has its sticks read as estimates', async ({
+test('a Switch 2 Pro Controller set up before it was opened has its memory read alone, for its sticks', async ({
   page
 }) => {
-  // Reporting as WebHID opens it, as after a reload: it needs no setup, so nothing reads its
-  // memory, and its sticks take the default range, assumed.
+  // Reporting as WebHID opens it, as after a reload, it needs no setup; WebUSB approved it on an
+  // earlier visit, and it is the one pad of the model, so it is written the setup's reads alone,
+  // which give its sticks' calibration.
+  await page.addInitScript((memory) => {
+    const fakes = window as unknown as Fakes;
+    fakes.approvedBefore = true;
+    fakes.reportingBefore = true;
+    fakes.memoryBefore = memory;
+  }, cases[0].pad.memory!);
+  await fakeSwitch2(page);
+  const pad = fake(page);
+  await open(page);
+  await expect(drawn(page, '[data-control="south"]')).toBeVisible();
+  await expect.poll(pad.written).toEqual(requests.filter((request) => request.startsWith('02')));
+  // So its sticks are measured against its calibration, with no note, once it has come.
+  await expect(sticksNote(page)).toHaveCount(0);
+  await release(page, pad);
+  await expect(drift(page, 'left')).toHaveText(/^\d+(\.\d)?%$/);
+  expect(await copied(page)).toContain(
+    'Setup through WebUSB: none needed, it was sending reports; its memory read, 7 of 7 requests ' +
+      'answered'
+  );
+});
+
+test('a Switch 2 Pro Controller set up before it was opened, and not approved through WebUSB, has its sticks read as estimates', async ({
+  page
+}) => {
+  // Reporting as WebHID opens it, it needs no setup, and with no pad approved through WebUSB
+  // nothing reads its memory, so its sticks take the default range, assumed.
   await page.addInitScript(() => {
     const fakes = window as unknown as Fakes;
     fakes.approvedBefore = true;
+    fakes.usbApprovedBefore = false;
     fakes.reportingBefore = true;
   });
   await fakeSwitch2(page);
   const pad = fake(page);
   await open(page);
   await expect(drawn(page, '[data-control="south"]')).toBeVisible();
-  expect(await pad.written()).toEqual([]);
   await release(page, pad);
   await expect(drift(page, 'left')).toHaveText('≈0%');
   await expect(sticksNote(page)).toHaveText(
     '≈ Estimates: PadBench read no calibration from this pad. If it was set up before PadBench ' +
       'opened it, unplug it and plug it back in.'
+  );
+  expect(await pad.written()).toEqual([]);
+  expect(await copied(page)).toContain(
+    'Setup through WebUSB: none needed, it was sending reports\n'
   );
 });
 

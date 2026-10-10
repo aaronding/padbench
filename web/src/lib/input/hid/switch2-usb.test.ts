@@ -267,15 +267,97 @@ describe('Switch2Usb', () => {
     expect(calibrated).toEqual([]);
   });
 
-  it('sets up no pad that reports while it is watched', async () => {
+  it('sets up no pad that reports while it is watched, but reads its memory alone', async () => {
     const on = setups();
-    usb.devices.push(new FakeUsbDevice());
+    const device = new FakeUsbDevice();
+    device.put(0x130a8, 'b367832e665e3a065f');
+    device.put(0x130e8, '2c0884d165632a2662');
+    usb.devices.push(device);
+    on.opened('webhid:0');
+    await wait(5);
+    on.heard('webhid:0', clock * 1000);
+    await wait(200);
+    expect(phases('webhid:0')).toEqual(['looking', 'reporting', 'reporting', 'reporting']);
+    expect(latest('webhid:0')).toEqual({
+      phase: 'reporting',
+      read: {
+        phase: 'done',
+        outcome: { answered: 7, requests: 7, unanswered: [], reported: true }
+      }
+    });
+    // The reads alone, the requests whose command is 0x02, which set nothing; then closed.
+    expect(device.written).toEqual(requests.filter((request) => request.startsWith('02')));
+    expect(device.opened).toBe(false);
+    expect(calibrated).toEqual([
+      [
+        'webhid:0',
+        [
+          [377, 1971, 3553],
+          [582, 2102, 3612],
+          [514, 2092, 3581],
+          [542, 2112, 3702]
+        ]
+      ]
+    ]);
+    // Once is enough.
+    on.retry();
+    await wait(50);
+    expect(device.written).toHaveLength(7);
+  });
+
+  it('reads the memory of a pad set up already once WebUSB approves it', async () => {
+    const on = setups();
+    on.opened('webhid:0');
+    await wait(5);
+    on.heard('webhid:0', clock * 1000);
+    await wait(200);
+    expect(latest('webhid:0')).toEqual({ phase: 'reporting' });
+    const device = new FakeUsbDevice();
+    usb.devices.push(device);
+    on.retry();
+    await wait(100);
+    expect(device.written).toHaveLength(7);
+    expect(latest('webhid:0')).toMatchObject({ phase: 'reporting', read: { phase: 'done' } });
+  });
+
+  it('reads no memory where it cannot tell which pad through WebUSB is the one reporting', async () => {
+    // Two approved through WebUSB, and one open through WebHID.
+    const on = setups();
+    usb.devices.push(new FakeUsbDevice(), new FakeUsbDevice());
     on.opened('webhid:0');
     await wait(5);
     on.heard('webhid:0', clock * 1000);
     await wait(200);
     expect(phases('webhid:0')).toEqual(['looking', 'reporting']);
-    expect(usb.asked).toBe(0);
+    // One approved, and two open through WebHID, both reporting.
+    usb.devices.splice(1);
+    on.opened('webhid:1');
+    await wait(5);
+    on.heard('webhid:1', clock * 1000);
+    await wait(200);
+    expect(phases('webhid:1')).toEqual(['looking', 'reporting']);
+    expect(usb.devices.flatMap((device) => device.written)).toEqual([]);
+  });
+
+  it('says where the reads alone failed, and leaves the pad reporting', async () => {
+    const on = setups();
+    const device = new FakeUsbDevice();
+    device.refuseClaim = true;
+    usb.devices.push(device);
+    on.opened('webhid:0');
+    await wait(5);
+    on.heard('webhid:0', clock * 1000);
+    await wait(50);
+    expect(latest('webhid:0')).toEqual({
+      phase: 'reporting',
+      read: {
+        phase: 'failed',
+        at: 'claim',
+        call: 'claimInterface(1)',
+        error: 'NetworkError: Unable to claim interface.'
+      }
+    });
+    expect(calibrated).toEqual([]);
   });
 
   it('waits for WebUSB’s approval, and sets the pad up once the page says one came', async () => {

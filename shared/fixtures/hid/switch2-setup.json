@@ -220,6 +220,86 @@
         "reported": false
       },
       "sticks": null
+    },
+    {
+      "about": "A genuine pad held up between each read reply's two transfers, the first coming within the tenth of a second a request waits and the second after it: the rest of a reply under way is waited for, and answers the read.",
+      "pad": {
+        "memory": {
+          "130a8": "b367832e665e3a065f",
+          "130e8": "2c0884d165632a2662"
+        },
+        "readReplyUs": 90000,
+        "secondTransferUs": 60000,
+        "reportsAfter": "0x03 0x0D"
+      },
+      "outcome": {
+        "answered": 17,
+        "requests": 17,
+        "unanswered": [],
+        "reported": true,
+        "after": "0x03 0x0D"
+      },
+      "sticks": [
+        [
+          377,
+          1971,
+          3553
+        ],
+        [
+          582,
+          2102,
+          3612
+        ],
+        [
+          514,
+          2092,
+          3581
+        ],
+        [
+          542,
+          2112,
+          3702
+        ]
+      ]
+    },
+    {
+      "about": "A genuine pad set up already, by an earlier visit or another program, which reports as the setup starts: it is written the setup's reads alone, which find its sticks' calibration all the same.",
+      "pad": {
+        "memory": {
+          "130a8": "b367832e665e3a065f",
+          "130e8": "2c0884d165632a2662"
+        },
+        "reportsAfter": null,
+        "reporting": true
+      },
+      "outcome": {
+        "answered": 7,
+        "requests": 7,
+        "unanswered": [],
+        "reported": true
+      },
+      "sticks": [
+        [
+          377,
+          1971,
+          3553
+        ],
+        [
+          582,
+          2102,
+          3612
+        ],
+        [
+          514,
+          2092,
+          3581
+        ],
+        [
+          542,
+          2112,
+          3702
+        ]
+      ]
     }
   ]
 }

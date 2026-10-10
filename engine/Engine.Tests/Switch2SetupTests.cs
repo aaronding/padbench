@@ -10,8 +10,8 @@ namespace Engine.Tests;
 /// The Switch 2 Pro Controller's setup against the pads shared/fixtures/hid/switch2-setup.json
 /// plays, read in place, as web/src/lib/input/hid/switch2-setup.test.ts plays them for WebHID: each
 /// case's pad answers what it is written as the case says, and the setup must write the fixture's
-/// requests, in order, say how it went as the case gives, and find the sticks' calibration the
-/// case's memory holds.
+/// requests, in order, or their reads alone to a pad reporting already, say how it went as the case
+/// gives, and find the sticks' calibration the case's memory holds.
 /// </summary>
 [TestClass]
 public sealed class Switch2SetupTests
@@ -34,7 +34,10 @@ public sealed class Switch2SetupTests
         played.Play();
         Assert.IsTrue(played.Setup.Over);
         Assert.IsTrue(played.Setup.Written);
-        CollectionAssert.AreEqual(Requests, played.Writes);
+
+        // To a pad reporting already, the reads alone: the requests whose command is 0x02.
+        List<string> written = played.Reporting ? [.. Requests.Where(r => r.StartsWith("02", StringComparison.Ordinal))] : Requests;
+        CollectionAssert.AreEqual(written, played.Writes);
 
         JsonNode outcome = entry["outcome"]!;
         Switch2SetupOutcome got = played.Setup.Outcome;
@@ -148,8 +151,10 @@ public sealed class Switch2SetupTests
     /// A pad played to the setup, as switch2-setup.test.ts plays it: it answers what the setup
     /// writes as the case says, its header with 0x01 in place of 0x91, then for a read 0x40, three
     /// 0s, the address and 64 bytes of its memory from there, in a transfer of 64 bytes and one of
-    /// 16, and for a command four 0s; and reports once its reports start, each at its time, while
-    /// the setup is driven at every one.
+    /// 16, the second at once unless the case says when, and for a command four 0s; and reports
+    /// once its reports start, each at its time, while the setup is driven at every one. A pad
+    /// reporting already, set up before, is written the reads alone, the setup told of its report
+    /// at 0.
     /// </summary>
     private sealed class Played
     {
@@ -166,6 +171,13 @@ public sealed class Switch2SetupTests
         public Played(JsonNode pad)
         {
             _pad = pad;
+            Reporting = pad["reporting"]?.GetValue<bool>() == true;
+            Setup = new Switch2Setup(Reporting ? Switch2Setup.Reads : null);
+            if (Reporting)
+            {
+                Setup.Heard(0);
+            }
+
             if (pad["memory"] is JsonObject memory)
             {
                 foreach ((string address, JsonNode? hex) in memory)
@@ -182,7 +194,10 @@ public sealed class Switch2SetupTests
             At(0, () => { });
         }
 
-        public Switch2Setup Setup { get; } = new();
+        public Switch2Setup Setup { get; }
+
+        /// <summary>Whether it reports already, set up before.</summary>
+        public bool Reporting { get; }
 
         public List<string> Writes { get; } = [];
 
@@ -265,7 +280,7 @@ public sealed class Switch2SetupTests
             byte[] reply = [.. header, 0x40, 0, 0, 0, .. write.AsSpan(12, 4), .. bytes];
             long at = t + (_pad["readReplyUs"]?.GetValue<long>() ?? ReplyUs);
             At(at, () => Setup.Take(reply.AsSpan(0, 64)));
-            At(at, () => Setup.Take(reply.AsSpan(64)));
+            At(at + (_pad["secondTransferUs"]?.GetValue<long>() ?? 0), () => Setup.Take(reply.AsSpan(64)));
         }
     }
 }

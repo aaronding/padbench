@@ -11,11 +11,15 @@
 // each reply giving the address at 12 to 15 and the bytes from 16, 80 bytes in all, which come in
 // two transfers of the endpoint's 64 bytes at most; then it sets what the pad sends, and last starts
 // its reports. Each request is written once and given a tenth of a second for its reply, as SDL
-// gives it, and the setup goes on whether or not one comes, as SDL's does. The pad's first report
-// through WebHID says the setup took, and after which request it came; none within a second of the
-// last request says it did not. The reads give each stick's calibration (`sticksFrom`), which the
-// decoder declares the sticks with (switch2pro.ts); the rest of what they give, the serial number
-// and the motion sensors' biases, waits for the motion the decoder does not read yet.
+// gives it, and the setup goes on whether or not one comes, as SDL's does; a read's reply part of
+// which is taken by then, as when the page was held up between its two transfers, gets another
+// tenth of a second for the rest. The pad's first report through WebHID says the setup took, and
+// after which request it came; none within a second of the last request says it did not. The reads
+// give each stick's calibration (`sticksFrom`), which the decoder declares the sticks with
+// (switch2pro.ts); the rest of what they give, the serial number and the motion sensors' biases,
+// padbench leaves, the biases staying in, as every pad's do. A pad set up already, by an earlier
+// visit or another program, is written the reads alone (`READS`), which find its sticks'
+// calibration all the same.
 
 import type { AxisRange } from './formats';
 import { DEFAULT_RANGE } from './switchpro-link';
@@ -115,6 +119,10 @@ export const REQUESTS: readonly Request[] = [
   command(0x03, 0x0a, [0x05, 0, 0, 0]),
   command(0x03, 0x0d, [0x01, 0x00, ...Array<number>(6).fill(0xff)])
 ];
+
+/** The setup's reads alone, in its order, for a pad set up already: they set nothing, and give
+ * its sticks' calibration all the same. */
+export const READS: readonly Request[] = REQUESTS.filter((request) => request.kind === 'read');
 
 /** A request's bytes, as it is written: its header, then its data. */
 export function requestBytes(request: Request): Uint8Array<ArrayBuffer> {
@@ -216,23 +224,37 @@ export interface SetupOutcome {
 /** Where a pad's setup stands, as the reader says it to the page: watching for its reports before
  * setting it up; waiting for WebUSB's approval; under way; over, with how it went; failed at a
  * step, `at`, by the WebUSB call that failed, `call`, and the browser's own error; reporting with
- * no setup of padbench's, set up already as it opened or by another program since; or out of
- * reach, where this browser has no WebUSB or does not allow it here. */
+ * no setup of padbench's, set up already as it opened or by another program since, with how the
+ * reads alone went where they were written, which only are while it is the one pad of the model
+ * WebHID reads and WebUSB has approved, so the two are the same pad; or out of reach, where this
+ * browser has no WebUSB or does not allow it here. */
 export type SetupState =
-  | { readonly phase: 'looking' | 'approval' | 'running' | 'reporting' | 'unavailable' }
+  | { readonly phase: 'looking' | 'approval' | 'running' | 'unavailable' }
+  | { readonly phase: 'reporting'; readonly read?: ReadState }
   | { readonly phase: 'done'; readonly outcome: SetupOutcome }
-  | {
-      readonly phase: 'failed';
-      readonly at: SetupFailure;
-      readonly call: string;
-      readonly error: string;
-    };
+  | ({ readonly phase: 'failed' } & FailedAt);
+
+/** A step that failed: where, `at`, the WebUSB call, `call`, and the browser's own error. */
+export interface FailedAt {
+  readonly at: SetupFailure;
+  readonly call: string;
+  readonly error: string;
+}
+
+/** How the reads of a pad set up already went: under way, over with how many the pad answered, or
+ * failed at a step. */
+export type ReadState =
+  | { readonly phase: 'running' }
+  | { readonly phase: 'done'; readonly outcome: SetupOutcome }
+  | ({ readonly phase: 'failed' } & FailedAt);
 
 /** Where a setup can fail: opening the pad, choosing its configuration, claiming its interface,
  * finding that interface's bulk endpoints, or a transfer to or from them. */
 export type SetupFailure = 'open' | 'configuration' | 'claim' | 'endpoints' | 'transfer';
 
 export class Switch2Setup {
+  /** What it writes: SDL's requests, or for a pad set up already its reads alone. */
+  readonly #requests: readonly Request[];
   /** The request it is at; when it was written; and the bytes of a read's reply gathered so far. */
   #at = 0;
   #sent: number | undefined;
@@ -245,12 +267,19 @@ export class Switch2Setup {
   #heard: number | undefined;
   #after: number | undefined;
   #ended: number | undefined;
+  /** When it found part of a read's reply taken past the reply's tenth of a second, from which the
+   * rest gets another. */
+  #partSeen: number | undefined;
 
   /** Whether it is over: a report came, or none came for a second after its last request. */
   over = false;
 
   /** What the reads gave: 64 bytes of the pad's memory, by the address each read. */
   readonly memory = new Map<number, Uint8Array>();
+
+  constructor(requests: readonly Request[] = REQUESTS) {
+    this.#requests = requests;
+  }
 
   /** Whether every request has been written, and answered or given up on, after which its USB
    * connection can close. */
@@ -260,7 +289,7 @@ export class Switch2Setup {
 
   /** Takes a transfer the pad sent on its bulk IN endpoint. */
   take(data: DataView): void {
-    const request = REQUESTS[this.#at];
+    const request = this.#requests[this.#at];
     if (this.#sent === undefined || !request) return;
     if (request.kind === 'command') {
       if (repliesTo(data, request.command, request.subcommand)) this.#next(true);
@@ -297,14 +326,19 @@ export class Switch2Setup {
    * time to ask again by. Nothing once it is over. */
   advance(t: number): { write?: Uint8Array<ArrayBuffer>; wake?: number } {
     if (this.over) return {};
-    while (this.#at < REQUESTS.length) {
+    while (this.#at < this.#requests.length) {
       if (this.#sent === undefined) {
         this.#sent = t;
         this.#wrote = this.#at;
-        return { write: requestBytes(REQUESTS[this.#at]) };
+        return { write: requestBytes(this.#requests[this.#at]) };
       }
       const due = this.#sent + REPLY_US;
       if (t < due) return { wake: due };
+      if (this.#reply !== undefined) {
+        this.#partSeen ??= t;
+        const rest = this.#partSeen + REPLY_US;
+        if (t < rest) return { wake: rest };
+      }
       this.#next(false);
     }
     this.#ended ??= t;
@@ -320,12 +354,13 @@ export class Switch2Setup {
 
   /** How it went, as far as it has. */
   get outcome(): SetupOutcome {
+    const requests = this.#requests;
     const answered = this.#answered.filter(Boolean).length;
-    const unanswered = REQUESTS.filter((_, i) => this.#answered[i] === false).map(requestName);
-    const after = this.#after === undefined || this.#after < 0 ? undefined : REQUESTS[this.#after];
+    const unanswered = requests.filter((_, i) => this.#answered[i] === false).map(requestName);
+    const after = this.#after === undefined || this.#after < 0 ? undefined : requests[this.#after];
     return {
       answered,
-      requests: REQUESTS.length,
+      requests: requests.length,
       unanswered,
       reported: this.#heard !== undefined,
       ...(after && { after: requestName(after) })
@@ -338,5 +373,6 @@ export class Switch2Setup {
     this.#at++;
     this.#sent = undefined;
     this.#reply = undefined;
+    this.#partSeen = undefined;
   }
 }

@@ -166,26 +166,26 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
     /// For a Switch 2 Pro Controller: sets it up through WinUSB once it has sent nothing for
     /// <see cref="SetupWatchUs"/> since its reader started, looking for its second interface again
     /// at every scan for <see cref="SetupFindUs"/>, as a pad plugged in for the first time may get
-    /// its WinUSB driver after its HID one; declares its sticks by the calibration the setup read,
-    /// once the setup's reads are over; and logs how the setup went as it ends.
+    /// its WinUSB driver after its HID one; or, where it reports already, set up by another
+    /// program, reads its memory alone, once; declares its sticks by the calibration the reads
+    /// gave, once they are over; and logs how the setup went as it ends.
     /// </summary>
     private void SetUp(IBackendSink sink, Reader reader, Guid container)
     {
         const string Pad = "The Switch 2 Pro Controller";
         if (reader.Setup is not { } setup)
         {
-            if (reader.Reported
-                || !reader.Reports.IsEmpty
-                || reader.SetupGivenUp
-                || clock.Now < reader.StartedAt + SetupWatchUs
-                || clock.Now < reader.SetupLookAt)
+            bool reporting = reader.Reported || !reader.Reports.IsEmpty;
+            if (reader.SetupGivenUp
+                || clock.Now < reader.SetupLookAt
+                || (!reporting && clock.Now < reader.StartedAt + SetupWatchUs))
             {
                 return;
             }
 
             if (Switch2Usb.InterfacePath(container) is not string path)
             {
-                if (clock.Now < reader.StartedAt + SetupFindUs)
+                if (!reporting && clock.Now < reader.StartedAt + SetupFindUs)
                 {
                     reader.SetupLookAt = clock.Now + RescanIntervalUs;
                     return;
@@ -193,8 +193,17 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
 
                 reader.SetupGivenUp = true;
                 sink.Log(
-                    LogLevel.Warn,
-                    $"{Pad} sends nothing until it is set up through its second interface, and Windows has bound no WinUSB driver to that interface, so the engine cannot set it up.");
+                    reporting ? LogLevel.Info : LogLevel.Warn,
+                    reporting
+                        ? $"{Pad} was set up already, and Windows has bound no WinUSB driver to its second interface, so the engine cannot read its sticks' calibration, and declares them with the default range."
+                        : $"{Pad} sends nothing until it is set up through its second interface, and Windows has bound no WinUSB driver to that interface, so the engine cannot set it up.");
+                return;
+            }
+
+            if (reporting)
+            {
+                sink.Log(LogLevel.Info, $"{Pad} was set up already, by another program, so the engine reads only its memory through WinUSB, for its sticks' calibration.");
+                reader.Setup = Switch2Usb.Start(path, clock, readsAlone: true);
                 return;
             }
 
@@ -217,18 +226,29 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
         reader.SetupTold = true;
         if (setup.Outcome is { } outcome)
         {
-            sink.Log(outcome.Reported ? LogLevel.Info : LogLevel.Warn, $"{Pad}'s setup through WinUSB: {outcome}.");
+            sink.Log(
+                outcome.Reported ? LogLevel.Info : LogLevel.Warn,
+                setup.ReadsAlone ? $"{Pad}'s memory read through WinUSB: {outcome.Answers}." : $"{Pad}'s setup through WinUSB: {outcome}.");
         }
         else if (setup.Failure == "endpoints")
         {
-            sink.Log(LogLevel.Warn, $"{Pad} could not be set up: its second interface has no bulk endpoints.");
+            sink.Log(
+                LogLevel.Warn,
+                setup.ReadsAlone
+                    ? $"{Pad}'s memory could not be read: its second interface has no bulk endpoints."
+                    : $"{Pad} could not be set up: its second interface has no bulk endpoints.");
         }
         else
         {
             string held = setup.Error is WinUsbNative.ErrorAccessDenied or WinUsbNative.ErrorSharingViolation
                 ? ", as when another program, such as Steam or a browser through WebUSB, holds its second interface"
                 : string.Empty;
-            sink.Log(LogLevel.Warn, $"{Pad} could not be set up through WinUSB: {setup.Failure} failed with error {setup.Error}{held}.");
+            string failed = $"{setup.Failure} failed with error {setup.Error}{held}";
+            sink.Log(
+                LogLevel.Warn,
+                setup.ReadsAlone
+                    ? $"{Pad}'s memory could not be read through WinUSB: {failed}."
+                    : $"{Pad} could not be set up through WinUSB: {failed}.");
         }
     }
 
