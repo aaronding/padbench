@@ -50,7 +50,8 @@ export type NamedControl = StandardButtonId | StandardAxisId;
  * covers only part of, as a Switch 2 Pro Controller's sticks cover about three quarters of their
  * 12 bits, where its minimum, rest and maximum fall, as fractions of the numbered axis's range,
  * 0 its minimum and 1 its maximum, before any `~` turns it round: the axis is declared with that
- * range, and still reads past it, so a stick that reaches beyond it reads beyond its edge.
+ * range, as assumed, since it stands in for the pad's own calibration, which the source did not
+ * read, and still reads past it, so a stick that reaches beyond it reads beyond its edge.
  */
 export interface ControlMap {
   map: Partial<Record<NamedControl, string>>;
@@ -215,14 +216,16 @@ export function nameControls(
     const max = range ? at(range[2]) : axis.max;
     const inverted = axis.inverted !== named.inverted;
     const rest = inverted ? max : min;
-    axes.push({
+    const declared: AxisInfo = {
       ...axis,
       id: named.id,
       inverted,
       min,
       max,
       center: TRIGGERS.includes(named.id) ? rest : range ? at(range[1]) : axis.center
-    });
+    };
+    if (range) declared.assumed = true;
+    axes.push(declared);
   });
   for (const [i, id] of clicks) {
     clickOf[i] = axes.length;

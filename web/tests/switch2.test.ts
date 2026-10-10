@@ -4,14 +4,15 @@ import { expect, test, type Page } from '@playwright/test';
 // A Switch 2 Pro Controller, which sends nothing through WebHID until requests written through
 // WebUSB set it up (docs/plan.md, The Switch 2 Pro Controller): added through "+", its stage says
 // so, Set it up opens WebUSB's picker for the model, and WebHID's reader sets it up, after which
-// its reports reach the tester, which draws it and reads its controls, and Copy details says how
-// the setup went. WebHID and WebUSB are faked in the page, and workers taken away, since a worker
+// its reports reach the tester, which draws it and reads its controls, its sticks against the
+// calibration the setup read, or as estimates where it read none, and Copy details says how the
+// setup went. WebHID and WebUSB are faked in the page, and workers taken away, since a worker
 // would see the browser's own: the page then reads with the same code, as it does in a browser
 // whose workers lack WebHID.
 
-const { requests } = JSON.parse(
+const { requests, cases } = JSON.parse(
   readFileSync(new URL('../../shared/fixtures/hid/switch2-setup.json', import.meta.url), 'utf8')
-) as { requests: string[] };
+) as { requests: string[]; cases: { pad: { memory?: Record<string, string> } }[] };
 
 interface FakeSwitch2 {
   /** The filters each WebUSB picker was opened with. */
@@ -24,18 +25,28 @@ interface FakeSwitch2 {
   refuseClaim: boolean;
   /** The button bytes its reports carry, 4 to 7 of report 0x05. */
   buttons: number[];
+  /** Its sticks' 12-bit values its reports carry, leftx, lefty, rightx and righty. */
+  sticks: number[];
   /** The output reports written to it through WebHID, each its id and bytes in hexadecimal. */
   sent: [number, string][];
 }
 
-type Fakes = { fakeSwitch2: FakeSwitch2; approvedBefore?: boolean };
+type Fakes = {
+  fakeSwitch2: FakeSwitch2;
+  approvedBefore?: boolean;
+  reportingBefore?: boolean;
+  memoryBefore?: Record<string, string>;
+};
 
 /** Fakes the pad through WebHID and WebUSB, approved in neither, or in both where a test says so
  * before the page loads, as on a visit after one that approved it. Its HID interface reports 0x05
  * every 4 ms once the command that starts its reports is written through WebUSB, after its other
- * requests, each answered 2 ms after it as a genuine pad answers it, its memory blank: its sticks
- * at their centres, and its buttons as the test holds them. The Gamepad API lists no pad, as
- * Chrome's lists none before the pad is set up. */
+ * requests, each answered 2 ms after it as a genuine pad answers it, or from the moment WebHID
+ * opens it where a test says something set it up before; its sticks at the middle of their 12
+ * bits, and its buttons as the test holds them. Its memory is blank, but for bytes a test gives
+ * before the page loads, each from an address on, both in hexadecimal, as
+ * shared/fixtures/hid/switch2-setup.json gives a pad's. The Gamepad API lists no pad, as Chrome's
+ * lists none before the pad is set up. */
 async function fakeSwitch2(page: Page): Promise<void> {
   await page.addInitScript(() => {
     const fakes = window as unknown as Fakes;
@@ -45,6 +56,7 @@ async function fakeSwitch2(page: Page): Promise<void> {
       cancel: false,
       refuseClaim: false,
       buttons: [0, 0, 0, 0],
+      sticks: [2048, 2048, 2048, 2048],
       sent: []
     };
     fakes.fakeSwitch2 = state;
@@ -66,6 +78,7 @@ async function fakeSwitch2(page: Page): Promise<void> {
       counter = 0;
       async open() {
         this.opened = true;
+        if (fakes.reportingBefore) this.start();
       }
       async close() {
         this.opened = false;
@@ -84,15 +97,23 @@ async function fakeSwitch2(page: Page): Promise<void> {
         ]);
       }
       /** Reports from now on, as a pad set up does: report 0x05, its counter first, then its
-       * buttons, and from byte 10 each stick at 2048 either way, two 12-bit values in three
-       * bytes. */
+       * buttons, and from byte 10 its sticks, each two 12-bit values in three bytes. */
       start() {
         this.reporting ??= setInterval(() => {
           if (!this.opened) return;
           const bytes = new Uint8Array(63);
           new DataView(bytes.buffer).setUint32(0, this.counter++, true);
           bytes.set(state.buttons, 4);
-          bytes.set([0x00, 0x08, 0x80, 0x00, 0x08, 0x80], 10);
+          state.sticks.forEach((value, i) => {
+            const at = 10 + Math.floor(i / 2) * 3;
+            if (i % 2 === 0) {
+              bytes[at] = value & 0xff;
+              bytes[at + 1] |= value >> 8;
+            } else {
+              bytes[at + 1] |= (value & 0x0f) << 4;
+              bytes[at + 2] = value >> 4;
+            }
+          });
           const event = new Event('inputreport');
           Object.defineProperties(event, {
             device: { value: this },
@@ -120,6 +141,14 @@ async function fakeSwitch2(page: Page): Promise<void> {
       configurable: true,
       value: () => [null, null, null, null]
     });
+
+    // Its memory: 0xFF but where a test gives bytes.
+    const memory = new Map<number, number>();
+    for (const [address, bytes] of Object.entries(fakes.memoryBefore ?? {})) {
+      for (let i = 0; i < bytes.length / 2; i++) {
+        memory.set(parseInt(address, 16) + i, parseInt(bytes.slice(2 * i, 2 * i + 2), 16));
+      }
+    }
 
     // Its second interface, a vendor class with two bulk endpoints numbered 2, through WebUSB.
     type Waiting = { resolve: (result: unknown) => void; reject: (error: unknown) => void };
@@ -172,9 +201,14 @@ async function fakeSwitch2(page: Page): Promise<void> {
           throw new DOMException('The device must be opened first.', 'InvalidStateError');
         state.written.push(Array.from(data, (b) => b.toString(16).padStart(2, '0')).join(''));
         const header = [data[0], 0x01, data[2], data[3], 0x00, 0xf8, 0x00, 0x00];
+        /** A read's 64 bytes, from the address at 12 in its request. */
+        const read = () => {
+          const address = new DataView(data.buffer, data.byteOffset).getUint32(12, true);
+          return Array.from({ length: 64 }, (_, i) => memory.get(address + i) ?? 0xff);
+        };
         const reply =
           data[0] === 0x02
-            ? [...header, 0x40, 0, 0, 0, ...data.subarray(12, 16), ...Array(64).fill(0xff)]
+            ? [...header, 0x40, 0, 0, 0, ...data.subarray(12, 16), ...read()]
             : [...header, 0, 0, 0, 0];
         setTimeout(() => {
           for (let i = 0; i < reply.length; i += 64) this.send(reply.slice(i, i + 64));
@@ -217,7 +251,7 @@ const fake = (page: Page) => ({
   usbFilters: () => page.evaluate(() => (window as unknown as Fakes).fakeSwitch2.usbFilters),
   written: () => page.evaluate(() => (window as unknown as Fakes).fakeSwitch2.written),
   sent: () => page.evaluate(() => (window as unknown as Fakes).fakeSwitch2.sent),
-  set: (change: Partial<Pick<FakeSwitch2, 'cancel' | 'refuseClaim' | 'buttons'>>) =>
+  set: (change: Partial<Pick<FakeSwitch2, 'cancel' | 'refuseClaim' | 'buttons' | 'sticks'>>) =>
     page.evaluate(
       (change) => Object.assign((window as unknown as Fakes).fakeSwitch2, change),
       change
@@ -249,6 +283,21 @@ async function copied(page: Page): Promise<string> {
 }
 
 const setup = (page: Page) => page.locator('#stage [data-setup]');
+/** Pushes the left stick to its right end, then once the Sticks card has seen it, lets it go
+ * back to the middle of its 12 bits: a release, where the card measures its drift. */
+async function release(page: Page, pad: ReturnType<typeof fake>): Promise<void> {
+  await pad.set({ sticks: [4000, 2048, 2048, 2048] });
+  const x = page.locator('#stage [data-tile="sticks"] [data-reading="left"] [data-x]');
+  await expect(x).not.toHaveText('0.00');
+  await pad.set({ sticks: [2048, 2048, 2048, 2048] });
+}
+
+/** A stick's drift in the Sticks card, and the note under its sticks. */
+const drift = (page: Page, side: 'left' | 'right') =>
+  page.locator(
+    `#stage [data-tile="sticks"] [data-figure="drift"][data-side="${side}"] [data-drift]`
+  );
+const sticksNote = (page: Page) => page.locator('#stage [data-tile="sticks"] [data-sticks-note]');
 const undecoded = (page: Page) => page.locator('#stage p.message');
 /** The pad's drawing, once it reads controls. */
 const drawn = (page: Page, selector: string) => page.locator(`.live-pad ${selector}`);
@@ -346,6 +395,50 @@ test('a Switch 2 Pro Controller approved on an earlier visit is set up by itself
   await expect(drawn(page, '[data-control="south"]')).toBeVisible();
   expect(await pad.usbFilters()).toEqual([]);
   expect(await pad.written()).toEqual(requests);
+});
+
+test("a Switch 2 Pro Controller's sticks are measured against the calibration its setup reads", async ({
+  page
+}) => {
+  // A genuine pad's factory calibrations, as ndeadly's notes give them, its centres off the
+  // middle of the 12 bits, where the fake rests its sticks.
+  await page.addInitScript((memory) => {
+    const fakes = window as unknown as Fakes;
+    fakes.approvedBefore = true;
+    fakes.memoryBefore = memory;
+  }, cases[0].pad.memory!);
+  await fakeSwitch2(page);
+  const pad = fake(page);
+  await open(page);
+  await expect(drawn(page, '[data-control="south"]')).toBeVisible();
+  // So the left stick's drift, once let go, is measured from its own centre: a figure, with no
+  // note.
+  await release(page, pad);
+  await expect(drift(page, 'left')).toHaveText(/^\d+(\.\d)?%$/);
+  await expect(sticksNote(page)).toHaveCount(0);
+});
+
+test('a Switch 2 Pro Controller set up before it was opened has its sticks read as estimates', async ({
+  page
+}) => {
+  // Reporting as WebHID opens it, as after a reload: it needs no setup, so nothing reads its
+  // memory, and its sticks take the default range, assumed.
+  await page.addInitScript(() => {
+    const fakes = window as unknown as Fakes;
+    fakes.approvedBefore = true;
+    fakes.reportingBefore = true;
+  });
+  await fakeSwitch2(page);
+  const pad = fake(page);
+  await open(page);
+  await expect(drawn(page, '[data-control="south"]')).toBeVisible();
+  expect(await pad.written()).toEqual([]);
+  await release(page, pad);
+  await expect(drift(page, 'left')).toHaveText('≈0%');
+  await expect(sticksNote(page)).toHaveText(
+    '≈ Estimates: PadBench read no calibration from this pad. If it was set up before PadBench ' +
+      'opened it, unplug it and plug it back in.'
+  );
 });
 
 test('Vibrate plays the vibration test on its actuators through report 0x02, as SDL rumbles it', async ({

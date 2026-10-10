@@ -94,6 +94,17 @@ function xinputDevice(): Record<string, unknown> {
     .find((message) => message.type === 'device' && message.id === 4);
 }
 
+/** The engine's declaration of a copy of a Switch Pro Controller, from the samples: its memory
+ * blank, so its sticks are declared with the default range, assumed. */
+function switchProCopy(): Record<string, unknown> {
+  const sample = new URL('../../shared/protocol/messages/switch-pro.jsonl', import.meta.url);
+  return readFileSync(sample, 'utf8')
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => JSON.parse(line))
+    .find((message) => message.type === 'device' && message.id === 2);
+}
+
 /** The engine's declarations of Xbox pads with trigger motors, from the samples: an Xbox Wireless
  * Controller through XInput, before the engine has found the interface its trigger motors are
  * written through and after, and an Xbox One pad over Bluetooth. */
@@ -1256,6 +1267,30 @@ test('a drift past 10% reads High in the Sticks card, once two releases agree on
   await expect(drift(page, 'left')).toHaveText('15.5%');
   await expect(high).toBeVisible();
   await expect(high).toHaveText('High');
+});
+
+test('a stick declared with a range the engine assumed reads as an estimate, its drift never High', async ({
+  page
+}) => {
+  await fakeEngine(page, switchProCopy());
+  await page.goto('/');
+  await expect(status(page)).toHaveAttribute('data-engine', 'live');
+  const move = (values: number[]) =>
+    page.evaluate((values) => (window as unknown as Fakes).fakeEngine.move(values), values);
+  const high = figure(page, 'left', 'drift').locator('[data-drift-high]');
+
+  // Two releases that agree, some 15% off the default centre, each after a push past 30%: as
+  // measured, the drift would read High, but its centre is assumed, so it is an estimate.
+  await move([3481, 2048, 2048, 2048, 0, 0]);
+  await move([2220, 1919, 2048, 2048, 0, 0]);
+  await move([2048, 3481, 2048, 2048, 0, 0]);
+  await move([2230, 1919, 2048, 2048, 0, 0]);
+  await expect(drift(page, 'left')).toHaveText(/^≈1\d(\.\d)?%$/);
+  await expect(high).toBeHidden();
+  await expect(page.locator('#stage [data-tile="sticks"] [data-sticks-note]')).toHaveText(
+    '≈ Estimates: PadBench read no calibration from this pad. If it was set up before PadBench ' +
+      'opened it, unplug it and plug it back in.'
+  );
 });
 
 test('Vibrate rumbles a pad the engine can, and warns before switching a Bluetooth Sony pad', async ({

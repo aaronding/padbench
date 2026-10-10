@@ -4,10 +4,11 @@
   the figures' names between the two sticks' in small capitals, Average error as Avg error, then the
   right stick's figures and circle, each column no wider than its longest figure, or on a phone, and
   two to a row under the drawing (Cards.svelte), the two circles over the figures, each stick's
-  under its own. The same whether it shows a pad's sticks (SticksCard.svelte) or waits for one, in
-  the row before any pad (Cards.svelte), the lines under its circles empty, so the row keeps its
-  shape when a pad comes. Left to right in every language, as the pad is, its words in the page's
-  own direction.
+  under its own; and under them all, where the figures need it, a note across the card, in the
+  page's own direction. The same whether it shows a pad's sticks (SticksCard.svelte) or waits for
+  one, in the row before any pad (Cards.svelte), the lines under its circles empty, so the row
+  keeps its shape when a pad comes. Left to right in every language, as the pad is, its words in
+  the page's own direction.
 -->
 <script lang="ts" module>
   export type StickSide = 'left' | 'right';
@@ -27,6 +28,7 @@
     reading,
     figure,
     actions,
+    note,
     waiting = false,
     stacked = false
   }: {
@@ -40,6 +42,8 @@
     figure: Snippet<[StickSide, Figure]>;
     /** What the card does, at its head's end. */
     actions?: Snippet;
+    /** What the note under the sticks says, where their figures need one. */
+    note?: Snippet;
     /** Whether it waits for a pad, with no pad's sticks to show. */
     waiting?: boolean;
     /** Whether its circles stand over its figures, as two to a row under the drawing. */
@@ -105,6 +109,7 @@
     </table>
     {#if sides.includes('right')}{@render stick('right')}{/if}
   </div>
+  {#if note}<p class="note" data-sticks-note>{@render note()}</p>{/if}
 </section>
 
 <style>
@@ -220,6 +225,13 @@
 
     .figures :global(td.right) {
       text-align: start;
+    }
+
+    /* Why the figures are estimates, where they are, across the card under them. */
+    .note {
+      margin: 0;
+      font-size: 11.5px;
+      color: var(--text-muted);
     }
 
     /* Two to a row under the drawing, the two circles side by side over the figures, each stick's

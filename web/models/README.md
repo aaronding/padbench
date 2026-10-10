@@ -73,9 +73,12 @@ them, from `axis0`, whatever their usage. Each map holds:
   fall, as fractions of the numbered axis's range, 0 its minimum and 1 its maximum, before a `~`
   turns it round: `"leftx": [0.15, 0.5, 0.85]`, as a Switch 2 Pro Controller's sticks cover about
   615 to 3481 of their 12 bits, the Switch Pro Controller's default range. The axis is declared
-  with that range and still reads past it, so the Sticks card measures a stick against what the pad
-  reaches rather than against bits it never uses. A source that reads the pad's own calibration, as
-  its decoder does, has no need of it.
+  with that range, as assumed, and still reads past it, so the Sticks card measures a stick against
+  what such a pad reaches rather than against bits it never uses, and marks what it measures as
+  estimates, since the range stands in for the pad's own calibration. A source that reads that
+  calibration, as its decoder does, has no need of it, so a record gives ranges only to a pad whose
+  calibration padbench reads elsewhere, through WebHID or the app, which the Sticks card's note
+  points to.
 
 What a map leaves out keeps its number. A map comes from a guided capture of the pad, which works it
 out at its end, or from the maker's firmware or documentation; the captures of the pad in

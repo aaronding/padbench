@@ -1,8 +1,8 @@
 <!--
   Help's article on sticks (docs/plan.md, Help center): where a stick rests once let go and its
-  drift, the dead zone a game leaves it, how far and how round it reaches along its edge, and each
-  axis in the Raw tab, as the tester measures them (model/rest.ts and model/stats.ts) and in the
-  words the Sticks card uses.
+  drift, the dead zone a game leaves it, how far and how round it reaches along its edge, what an
+  estimate is, read without the pad's own calibration, and each axis in the Raw tab, as the tester
+  measures them (model/rest.ts and model/stats.ts) and in the words the Sticks card uses.
 -->
 <script lang="ts">
   import { m } from '$lib/paraglide/messages.js';
@@ -33,6 +33,10 @@
   <p>{m.help_sticks_edge_2()}</p>
   <EdgeFigure />
   <p>{m.help_sticks_edge_3()}</p>
+
+  <h3 id="estimates">{anchors.estimates()}</h3>
+  <p>{m.help_sticks_estimates_1()}</p>
+  <p>{m.help_sticks_estimates_2()}</p>
 
   <h3 id="axes">{anchors.axes()}</h3>
   <p>{m.help_sticks_axes_1()}</p>

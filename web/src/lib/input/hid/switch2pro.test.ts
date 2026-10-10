@@ -159,8 +159,9 @@ describe('the Switch 2 Pro Controller’s decoder', () => {
           expect.objectContaining({ id, ...ranges[i], inverted: id.endsWith('y') })
         )
       );
+      expect(format.axes.some((axis) => axis.assumed)).toBe(false);
     }
-    // Uncalibrated, as a Switch Pro Controller's default.
-    expect(plain.axes[0]).toMatchObject({ min: 615, center: 2048, max: 3481 });
+    // Uncalibrated, as a Switch Pro Controller's default, its range assumed.
+    expect(plain.axes[0]).toMatchObject({ min: 615, center: 2048, max: 3481, assumed: true });
   });
 });

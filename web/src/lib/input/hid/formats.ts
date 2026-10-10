@@ -208,11 +208,14 @@ export interface PadModel {
   readonly playerLights?: PlayerLightsInfo;
 }
 
-/** A stick axis's calibration: its raw value at rest, and at its two ends. */
+/** A stick axis's calibration: its raw value at rest, and at its two ends; or, where `assumed`,
+ * a default taken in the place of a calibration the pad keeps and nothing read, which declares its
+ * axis assumed (see AxisInfo), so what the stick measures is an estimate. */
 export interface AxisRange {
   readonly min: number;
   readonly center: number;
   readonly max: number;
+  readonly assumed?: true;
 }
 
 /** An output report to write: its id, and its bytes after the id. */

@@ -1032,8 +1032,9 @@ from reports, from a capture of the pad, or from the map a check of every contro
 browser, which its recording carries (see Sending a pad's details), and the pad is named and drawn
 there with nothing asked of the player. Where a pad's sticks cover only part of their axes, as a
 browser scales each over the bits its descriptor gives it, the map gives each stick its range too,
-where its ends and rest fall as fractions of its axis, which it is declared with and read past, so
-the Sticks card measures it against what the pad reaches. Recognition says which pad it is, and the
+where its ends and rest fall as fractions of its axis, which it is declared with, as assumed, and
+read past, so the Sticks card measures it against what such a pad reaches and marks what it
+measures as estimates (see The cards). Recognition says which pad it is, and the
 record which raw button is which, since that differs by browser and OS. A pad no record covers keeps
 its numbered buttons, pressed and counted in the Buttons card as they are, with a notice that the
 browser does not say which button is which, and that Chrome or Edge on a computer does.
@@ -1089,17 +1090,20 @@ same TypeScript objects directly.
   short. Axes are declared with their raw minimum, maximum and centre, and whether the raw value
   runs the other way from SDL's (XInput's up is positive, SDL's negative); the contract's
   `normalizeAxis` converts them, one-sided for an axis that rests at its minimum, like a trigger.
-  A device line's state is the pad's at the line's time, and everything sent later about the pad
-  is later than that. Only its capabilities and stream mode can change under one id: a pad whose
+  An axis whose range the engine assumed, where the pad keeps a calibration of its own that was not
+  read, says so with `assumed`, true where present, as a Switch Pro Controller's stick does at its
+  default (see Nintendo's handshake): what its stick measures is then an estimate (see The row of
+  cards). A device line's state is the pad's at the line's time, and everything sent later about the
+  pad is later than that. Only its capabilities and stream mode can change under one id: a pad whose
   identity or controls change, or that is unplugged and plugged in again, is `removed` and comes
-  back under a new id. A HID device's line also carries `hid`, what its report descriptor
-  declares, in the same form as WebHID's details, so the raw report view, the guided capture and
-  a decoder's bus read it alike from either source: each top-level collection's usage, its input
-  reports' ids and lengths, and their items, each with its report id, size and count, its usages
-  as a list or a range, its logical range, and whether it is a constant, an array, absolute and
-  has a null state, in the order the descriptor gives them, padding included. They are what the
-  generic decoder reads a pad by, so the guided capture keeps them, and finds a generic pad's
-  controls and works out its map by them, in the app as in the browser.
+  back under a new id. A HID device's line also carries `hid`, what its report descriptor declares,
+  in the same form as WebHID's details, so the raw report view, the guided capture and a decoder's
+  bus read it alike from either source: each top-level collection's usage, its input reports' ids
+  and lengths, and their items, each with its report id, size and count, its usages as a list or a
+  range, its logical range, and whether it is a constant, an array, absolute and has a null state,
+  in the order the descriptor gives them, padding included. They are what the generic decoder reads
+  a pad by, so the guided capture keeps them, and finds a generic pad's controls and works out its
+  map by them, in the app as in the browser.
 - **Raw integers:** axis values are sent as the device reports them, and the UI converts them. The
   Raw tab shows true device values and nothing is rounded on the way.
 - **`batch`, one per controller,** about 60 a second, and at once on any button change, so button
@@ -1306,9 +1310,10 @@ same TypeScript objects directly.
 - **Versions:** within a major version, lines only gain new message types and new optional fields,
   which an older UI skips. Anything else is a new major, including a new value in any closed list,
   such as a reason code or a control id. The UI and the engine ship together in the app, so that
-  costs nothing there. The protocol is at 0.10: the device line gained `triggerRumble`, which a UI
-  that speaks 0.9 skips, and the `rumble` command `leftTrigger` and `rightTrigger`, keys an older
-  engine rejects. At 0.9 the device line gained `colours`, `playerLights`, `home` and `tones`, and
+  costs nothing there. The protocol is at 0.11: the device line's axes gained `assumed`, which a UI
+  that speaks 0.10 skips. At 0.10 the device line gained `triggerRumble`, which a UI that speaks
+  0.9 skips, and the `rumble` command `leftTrigger` and `rightTrigger`, keys an older engine
+  rejects. At 0.9 the device line gained `colours`, `playerLights`, `home` and `tones`, and
   the batch `l`, which a UI that speaks 0.8 skips; the `light` command's `home` and `flashing` are
   keys an older engine rejects, and the `tone` command one it rejects as unknown. At 0.8 the device
   line gained `light`, `players` and `triggers`, and the `light` and
@@ -1526,7 +1531,7 @@ a report.
 
 - **The format: a header line, then the engine's lines.** A recording is a UTF-8 JSON-lines file,
   `.jsonl`, whose first line is its header, such as
-  `{"type":"recording","format":1,"protocol":"0.10","source":"webhid","t":1250}`: the recording
+  `{"type":"recording","format":1,"protocol":"0.11","source":"webhid","t":1250}`: the recording
   format's version, a whole number; the protocol its lines follow, the contract's version when it
   was made; the source kind the pad was read through (`gamepad`, `webhid`, `keyboard` or
   `engine`); and `t`, when the recording began. Every line after it is a line of the engine's
@@ -1999,7 +2004,8 @@ nobody asked it to write to, sends this. From Linux's hid-nintendo, SDL's Switch
   factory's, each stick on its own, as Linux and SDL choose. One whose centre reads 0xFFF, blank
   memory, as SDL takes it, or whose ends do not fall either side of the centre within 12 bits, as
   Linux takes it, is not used, and the stick is declared as SDL treats one without: its centre at
-  2048 and 1433 either way. The sticks are declared with what it gives: each axis's centre, and its
+  2048 and 1433 either way, assumed, so what it measures is an estimate (see The cards). The
+  sticks are declared with what it gives: each axis's centre, and its
   ends at its reach either side. The motion calibration is each sensor's origin and coefficient,
   axis by axis in the sensors' own axes, the user's used where B2 A1 says, otherwise the factory's,
   as Linux chooses. It is applied as SDL applies it: the accelerometer scaled by 4 g over each
@@ -2146,8 +2152,9 @@ Windows and from Chrome:
   stick's two 12-bit values, up growing. 0x09 is checked against the capture, and 0x05 against
   reports built from SDL's reading of it until one is captured. Each stick is declared with the
   calibration the setup reads from its memory, and failing one with a Switch Pro Controller's
-  default, 615 to 3481 round 2048: SDL's own, the whole 12 bits, takes a full push of the pad
-  captured, some 1500 to 1700 from rest, three quarters of the way. Its battery is 0x09's power
+  default, 615 to 3481 round 2048, assumed, so what the sticks measure reads as estimates: SDL's
+  own, the whole 12 bits, takes a full push of the pad captured, some 1500 to 1700 from rest, three
+  quarters of the way. Its battery is 0x09's power
   byte, read as ndeadly's notes give it, the level from 0 to 9 in bits 2 to 5 and charging in bit
   1, and full where it is not charging: every pad read here is on a cable, though bit 0, a cable's
   power in the notes, was clear on the pad captured on one. 0x05's battery is left unread: over
@@ -2180,48 +2187,52 @@ Windows and from Chrome:
   it too once something has set it up, its `hid` map naming it on Windows and its `firefox-mac` one
   on the Mac, where Firefox numbers the sticks' axes 0 to 3; but Firefox has no WebUSB to set it up,
   so Chrome, Edge or another program sets it up first. Both browsers scale each stick over its whole
-  12 bits, which a full push covers about 70% of either way, so both maps give the sticks the Switch
-  Pro Controller's default range, 0.15 to 0.85 of each axis, which the decoder takes failing a
-  calibration; only WebHID reads the pad's own, so through the Gamepad API a stick's drift is how
-  far it rests from the middle of its axis. Safari has no WebUSB either, and on a Mac it did not
-  list the pad: WebKit leaves a HID pad to Apple's Game Controller framework where the framework
-  says it handles it, and reads it itself otherwise. WebUSB can claim interface 1: Chrome protects
-  HID, audio and a few other classes from it, not a vendor class, and neither Chrome's WebUSB nor
-  its WebHID blocklist names the pad. On Windows, Chrome claims an interface of a composite device
-  only through WinUSB, and Windows most likely binds WinUSB to interface 1 by itself, by the pad's
-  Microsoft OS 1.0 descriptors: three unrelated projects find it under one interface GUID, which a
-  driver installed by hand would make different on each machine, and one shows WinUSB on interface 1
-  beside Windows' HID driver on interface 0; one project still has users install WinUSB with Zadig.
-  On the Mac, others have claimed it from Chrome and set the pad up; on Linux, WebUSB needs a udev
-  rule, and a kernel driver claiming interface 1 would stop it. With both, WebUSB sets the pad up
-  and WebHID reads interface 0 and writes its rumble: on Windows they open separate devices, and
-  both hold the pad at once: a genuine pad is set up, read and rumbled in Chrome on Windows and on a
-  Mac. So in Chrome the pad needs two approvals, each from a click of its own: WebHID's, through
-  "+", since the Gamepad API does not list the pad before it is set up, then WebUSB's, through Set
-  it up on its stage.
+  12 bits, of which a full push reaches only 70 to 90% from the middle, so both maps give the sticks
+  the Switch Pro Controller's default range, 0.15 to 0.85 of each axis, which the decoder takes
+  failing a calibration, and a genuine pad so named in Firefox on a Mac reads past 100% at a full
+  push; only WebHID reads the pad's own calibration, so through the Gamepad API the sticks'
+  figures are estimates, marked so in the Sticks card, a stick's drift mostly how far it rests from
+  the middle of its axis. Safari has no WebUSB either, and on a Mac it did not
+  list the pad, nor does joypad.ai reach it there, so padbench leaves it unread in Safari: WebKit
+  leaves a HID pad to Apple's Game Controller framework where the framework says it handles it, and
+  reads it itself otherwise. WebUSB can claim interface 1: Chrome protects HID, audio and a few
+  other classes from it, not a vendor class, and neither Chrome's WebUSB nor its WebHID blocklist
+  names the pad. On Windows, Chrome claims an interface of a composite device only through WinUSB,
+  and Windows most likely binds WinUSB to interface 1 by itself, by the pad's Microsoft OS 1.0
+  descriptors: three unrelated projects find it under one interface GUID, which a driver installed
+  by hand would make different on each machine, and one shows WinUSB on interface 1 beside Windows'
+  HID driver on interface 0; one project still has users install WinUSB with Zadig. On the Mac,
+  others have claimed it from Chrome and set the pad up; on Linux, WebUSB needs a udev rule, and a
+  kernel driver claiming interface 1 would stop it. With both, WebUSB sets the pad up and WebHID
+  reads interface 0 and writes its rumble: on Windows they open separate devices, and both hold the
+  pad at once: a genuine pad is set up, read and rumbled in Chrome on Windows and on a Mac. So in
+  Chrome the pad needs two approvals, each from a click of its own: WebHID's, through "+", since the
+  Gamepad API does not list the pad before it is set up, then WebUSB's, through Set it up on its
+  stage.
 - **The setup through WebUSB.** WebHID's reader sets the pad up, in its worker, which has WebUSB
   from Chrome 70, or on the page where it reads there. As it opens a pad of the model, it watches it
   for a tenth of a second: one that reports is set up already, by an earlier visit or another
-  program, and gets nothing. One that stays silent is set up through the first pad of the model
-  WebUSB has approved that the reader has not set up or tried since it started, one setup at a time:
-  opened, given its configuration where it has none, interface 1 claimed and its bulk endpoints
-  found. Then SDL's seven reads and its ten commands, in SDL's order and with SDL's bytes, each
-  written once and given a tenth of a second for its reply, as SDL gives it; the setup goes on
-  whether or not one comes, as SDL's does, and a transfer that fails ends it. A reply answers a
-  request by its command at 0, 0x01 at 1 and its subcommand at 3, and a read's by the address at 12
-  too, its 80 bytes taken 64 at a time, as the endpoint gives them. Last, the pad is closed, which
-  releases interface 1, so Steam or the app can reach it, and the setup stays with the pad until it
-  is unplugged. The pad's first report through WebHID, while the setup runs or within a second of
-  its last request, says the setup took, and after which request; none says it did not. The reads
-  give each stick's calibration: the factory's, nine bytes 0x28 into each stick's block, or the
-  user's own behind its magic, B2 A1, the left's at 0x1FC040 and the right's at 0x1FC060, where
-  ndeadly's notes put it, or failing one there at 0x1FC080, where SDL reads it; each taken where its
-  centre is not blank and its ends fall either side of it within 12 bits, as a Switch Pro
-  Controller's are. The pad that reports is declared with it from its first report, which comes
-  after the reads. The setup is a step machine the reader drives, as the Switch Pro Controller's
-  link is, so the engine's takes the same steps, both checked against
-  `shared/fixtures/hid/switch2-setup.json`, whose pads hold calibrations too. Its code loads as
-  the reader opens the first pad of the model (see Performance).
+  program, and gets nothing, so nothing reads its memory, and its sticks take the default,
+  assumed, their figures estimates until it is plugged in again and set up here. One that stays
+  silent is set up through the first pad of the model WebUSB has approved that the reader has not
+  set up or tried since it started, one setup at a time: opened, given its configuration where it
+  has none, interface 1 claimed and its bulk endpoints found. Then SDL's seven reads and its ten
+  commands, in SDL's order and with SDL's bytes, each written once and given a tenth of a second for
+  its reply, as SDL gives it; the setup goes on whether or not one comes, as SDL's does, and a
+  transfer that fails ends it. A reply answers a request by its command at 0, 0x01 at 1 and its
+  subcommand at 3, and a read's by the address at 12 too, its 80 bytes taken 64 at a time, as the
+  endpoint gives them. Last, the pad is closed, which releases interface 1, so Steam or the app can
+  reach it, and the setup stays with the pad until it is unplugged. The pad's first report through
+  WebHID, while the setup runs or within a second of its last request, says the setup took, and
+  after which request; none says it did not. The reads give each stick's calibration: the factory's,
+  nine bytes 0x28 into each stick's block, or the user's own behind its magic, B2 A1, the left's at
+  0x1FC040 and the right's at 0x1FC060, where ndeadly's notes put it, or failing one there at
+  0x1FC080, where SDL reads it; each taken where its centre is not blank and its ends fall either
+  side of it within 12 bits, as a Switch Pro Controller's are. The pad that reports is declared with
+  it from its first report, which comes after the reads. The setup is a step machine the reader
+  drives, as the Switch Pro Controller's link is, so the engine's takes the same steps, both checked
+  against `shared/fixtures/hid/switch2-setup.json`, whose pads hold calibrations too. Its code loads
+  as the reader opens the first pad of the model (see Performance).
 - **What shows meanwhile.** WebHID declares the pad as it opens it, with no controls, and with
   its controls by its first report. Until it reports, its stage says in place of its
   drawing that it sends nothing until it is set up through WebUSB, with Set it up, which opens
@@ -2255,10 +2266,10 @@ Windows and from Chrome:
   through SDL's requests on a thread of its own, each read of a reply waiting 10 ms at a time;
   interface 1 is let go once every request is answered or given up on, and the pad is declared from
   its first report with the sticks' calibration its reads gave. A pad that reports was set up
-  already, by another program, and is read as it is. The log says how the setup went, in the words
-  Copy details uses, or that no WinUSB is bound to interface 1, or that another program holds it.
-  The engine's decoder (`Switch2Pro.cs`) reads both reports as WebHID's does, its battery and
-  motion among them, checked against the same capture.
+  already, by another program, and is read as it is, its sticks at the default, assumed. The log
+  says how the setup went, in the words Copy details uses, or that no WinUSB is bound to interface
+  1, or that another program holds it. The engine's decoder (`Switch2Pro.cs`) reads both reports as
+  WebHID's does, its battery and motion among them, checked against the same capture.
 - **Report 0x05** is the one padbench sets the pad to, for its motion, which 0x09 packs in a form
   nobody has decoded. It changes what other programs reading interface 0 see, as SDL and Steam do,
   until the pad is unplugged.
@@ -2268,13 +2279,12 @@ Windows and from Chrome:
   reports, and the fewest commands that start them; whether the pad padbench sets up sends 0x05, as
   SDL's does, since the pad captured sent 0x09, and how often; whether the setup outlasts a reload
   of the page and a restart of the app, and goes when the pad is unplugged; whether Steam running
-  keeps WebUSB or WebHID out; whether Safari lists the pad once something has set it up, and Firefox
-  on Windows names it by its `hid` map; what Chrome's Gamepad API shows of the pad in 0x05; whether
-  0x09's power byte gives a cable's power and charging where ndeadly's notes put them, and its level
-  as the pad charges; whether 0x05's clock counts microseconds on the pad, which decides its
-  gyroscope's full scale, SDL taking some 2290 degrees a second where it does not; and, on a pad
-  calibrated on a Switch 2, where the user's calibration of the right stick is. What the setup says
-  in Copy details answers most of them in Chrome.
+  keeps WebUSB or WebHID out; whether Firefox on Windows names it by its `hid` map; what Chrome's
+  Gamepad API shows of the pad in 0x05; whether 0x09's power byte gives a cable's power and charging
+  where ndeadly's notes put them, and its level as the pad charges; whether 0x05's clock counts
+  microseconds on the pad, which decides its gyroscope's full scale, SDL taking some 2290 degrees a
+  second where it does not; and, on a pad calibrated on a Switch 2, where the user's calibration of
+  the right stick is. What the setup says in Copy details answers most of them in Chrome.
 - **Its lights** are four player lights, set by a command of the setup's own, 0x09, on interface 1's
   bulk endpoints: a player's light alone, all on or all off, a pattern of the four, which SDL sends,
   or a flash (ndeadly's notes). It has no light bar, and no command is known for any other light.
@@ -2934,16 +2944,18 @@ screen readers, so the bar stays small beside the pad's name.
   percent, so one that reads 10% never does: a stick resting there reaches past the dead zone many
   games leave it (Microsoft's sample uses 10%, DS4Windows 8%). A browser or the pad itself may apply
   a dead zone of its own and hide drift, so a low figure is what reaches padbench, not a promise.
-  Nothing is graded good, and besides chatter, where it is counted, no other figure is graded: not
-  the reach, the gate's roundness or the polling rate, since testers disagree on every line and a
-  squarish gate is often meant; the gate's colours say only how far each direction is from full
-  travel, never which way that is. Until its first release, a stick untouched since it connected, or
-  since the Sticks card's Reset, which measures both again, stands in for one; and a stick that has
-  only read centre has neither, since one that is not reading reads centre too: a dead axis, or one
-  a browser declares and never fills. Readings are summed in 10 ms buckets, so a fast pad costs no
-  more than a slow one, and rows that arrive late, after a stall, count from the latest time already
-  judged. The engine's thinned stream keeps each 4 ms window's extremes, so above 250 Hz the wander
-  reads somewhat larger than it is.
+  A stick whose range padbench assumed, the pad's own calibration unread, measures only estimates,
+  and its drift never reads High, much of it being how far the pad's own centre sits from the
+  middle the range assumes (see The cards). Nothing is graded good, and besides chatter,
+  where it is counted, no other figure is graded: not the reach, the gate's roundness or the polling
+  rate, since testers disagree on every line and a squarish gate is often meant; the gate's colours
+  say only how far each direction is from full travel, never which way that is. Until its first
+  release, a stick untouched since it connected, or since the Sticks card's Reset, which measures
+  both again, stands in for one; and a stick that has only read centre has neither, since one that
+  is not reading reads centre too: a dead axis, or one a browser declares and never fills. Readings
+  are summed in 10 ms buckets, so a fast pad costs no more than a slow one, and rows that arrive
+  late, after a stall, count from the latest time already judged. The engine's thinned stream keeps
+  each 4 ms window's extremes, so above 250 Hz the wander reads somewhat larger than it is.
 - **A trigger meter beside each trigger,** standing just off the pad's edge, from the top of its
   drawing's box down a third of its height, on every pad's stage but Nintendo's: in the margin the
   box leaves empty beside the pad there, which each drawing says, so the meters stand as close to
@@ -3250,7 +3262,8 @@ source reports it:
   as they come and go, and screen readers hear "At rest" there. Each stick's figures are a column
   beside its circle, as wide as its longest figure and no wider, so the card takes no more room than
   they need, with a row for each of:
-  - **Drift,** with High after it in words past 10% once two releases agree (see The stage);
+  - **Drift,** with High after it in words past 10% once two releases agree, unless it is an
+    estimate (below; see The stage);
   - **Average error,** named "Avg error", how far its reach is from full travel over the sectors it
     reached, which a round gate and a perfect stick make 0%: the root mean square, as joypad.ai and
     hardwaretester.com take it over the same 32 sectors, so a pad reads the same here as there,
@@ -3268,11 +3281,21 @@ source reports it:
   squarish gate's corners raise the average, and reach past full travel on the diagonals is normal
   for one, so neither is graded (see The stage).
 
+  A stick declared with a range padbench assumed, where the pad keeps a calibration that was not
+  read (see Engine messages), measures only an estimate: each of its figures reads with ≈ before
+  it, as "≈7.7%", and its drift is never High, much of it being how far the pad's own centre sits
+  from the middle the range assumes, which the calibration would take away. A note across the
+  card's foot, its ≈ hidden from screen readers, says why, and where the calibration is read:
+  through WebHID in Chrome or Edge, or in the app, where the browser's Gamepad API gives none, as
+  for a Switch 2 Pro Controller (see The Switch 2 Pro Controller); by plugging the pad in again,
+  where WebHID or the app read none, as from a pad set up before it was opened; and, for a
+  recording, that it was recorded without it.
+
   The values and figures change at most ten times a second, in cells that never resize with what
   they say, and the circles are sized from the stage alone (see Layout). Like the circles, the card
   keeps the left stick on the left in every language. Reset forgets both sticks' traces and
   releases, and the axes' lowest and highest, which are measured again, and a link opens Help's
-  Sticks article, which explains every figure, so the card carries no notes. The circles are
+  Sticks article, which explains every figure, so the card carries no other note. The circles are
   canvases, hidden from screen readers, so the card's text is the sticks' view for them.
 - **Opposite directions,** for a pad drawn as a leverless board, or the keyboard, with a d-pad: in
   the Sticks card's place, which these have no sticks for, or under Buttons for one with sticks too,
@@ -3329,11 +3352,11 @@ source reports it:
   pad as it is turned.
 
 Each card has a link to Help's article on what it shows, and none opens anything else, so the
-cards carry no notes. Every card is cut at 12 pixels, the cut at its top drawn a little heavier in
-the accent, as a notch, and its name is set in small capitals in JetBrains Mono. Polling rate and
-Motion are marked in violet instead, a faint tint, a violet edge and a violet notch, since they
-show what WebHID and the app add, which most testers cannot; the rate itself stays in the
-accent's colour, as live input does.
+cards carry no notes but the Sticks card's on estimates. Every card is cut at 12 pixels, the cut at
+its top drawn a little heavier in the accent, as a notch, and its name is set in small capitals in
+JetBrains Mono. Polling rate and Motion are marked in violet instead, a faint tint, a violet edge
+and a violet notch, since they show what WebHID and the app add, which most testers cannot; the rate
+itself stays in the accent's colour, as live input does.
 
 For a pad with Polling rate or Motion, the cards stand at the stage's foot, under the drawing,
 wherever the stage is tall enough that the drawing keeps at least the size it would have beside
@@ -4799,7 +4822,8 @@ the tester opens it where a number needs explaining.
     leverless board's directions are, what a board does with them, the firmware settings behind each
     result (GP2040-CE's Off, Neutral, Last Win, First Win and Up Priority, and that its 4-way mode
     reads as last pressed wins and its d-pad-as-stick modes show the check nothing) and the rules
-    tournaments set; sticks, their rest, drift and dead zone, and how far and how round they reach;
+    tournaments set; sticks, their rest, drift and dead zone, how far and how round they reach, and
+    the estimates read without a pad's own calibration;
     triggers, their range and the points where they count as pressed and released; vibration and
     lights, what each pad's motors should feel like in the vibration test, alone and together (see
     Vibration test), why padbench cannot tell a dead motor from a pad without one, and the lights it
@@ -4912,8 +4936,8 @@ the tester opens it where a number needs explaining.
   table of which tests and tools work where, so what the tab leaves out can be looked up; not for
   the keyboard, nor a recording.
 - **In the Buttons and Sticks cards,** a link to Help's Buttons and Sticks articles, which say what
-  each figure means and how it is measured, so the cards carry no notes of their own (see The row
-  of cards).
+  each figure means and how it is measured, so the cards carry no notes of their own but the
+  Sticks card's on estimates (see The cards).
 - **In the app,** Help opens beside the tester in a window of its own, since the app has no tabs,
   and the tester keeps its window, reading its pads all the while (see Desktop). There is only ever
   one Help window: every link into Help, whichever it is, opens it at the page it names, or, when
@@ -5896,6 +5920,12 @@ and checked once one is on hand.
       vibration test on its actuators through WebHID and the app, as SDL rumbles the pad, checked
       against `shared/fixtures/hid/switch2-output.json`, end to end with a faked pad, and with a
       genuine pad in Chrome on Windows and on a Mac, and in the app.
+- [x] **Estimates where a pad's calibration went unread** (see The cards): a stick declared
+      with a range padbench assumed, a record's map's or a decoder's default, says so, `assumed` on
+      its axes from the engine at protocol 0.11; the Sticks card marks its figures with ≈, never
+      marks its drift High, and says in a note where the calibration is read. Checked by unit
+      tests, the protocol samples, the engine's tests, and end to end through the Gamepad API in
+      Firefox on the Mac, WebHID with a calibration read and with none, the engine and a recording.
 - [ ] **The rest of the Switch 2 Pro Controller** (see The Switch 2 Pro Controller): first the
       checks that section lists, with the pad, in Chrome and in the app, and a capture of 0x05;
       its gyroscope's biases, from its memory; its player lights; and Nintendo's stage for it.

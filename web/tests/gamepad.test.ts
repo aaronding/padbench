@@ -334,4 +334,30 @@ test.describe('in Firefox on the Mac', () => {
     await pad.tilt(2, 0.84);
     await expect(page.locator('[data-axis="rightx"] .value')).toHaveText('120% (0.84)');
   });
+
+  test("its sticks' figures, read through the range its record assumes, are estimates", async ({
+    page
+  }) => {
+    await fakeBrowser(page, 'firefox', '57e-2069-Switch 2 Pro Controller', {
+      mapping: '',
+      buttons: 21,
+      axes: 4
+    });
+    const pad = fake(page);
+    await pad.reveal([0]);
+    // No browser reads the pad's own calibration, so its sticks' figures are marked as estimates,
+    // and the note under them says where it is read: the left stick pushed right and let go rests
+    // at the middle of its axis, a drift of about 0.
+    const sticks = page.locator('#stage [data-tile="sticks"]');
+    await pad.tilt(0, 0.84);
+    await expect(sticks.locator('[data-reading="left"] [data-x]')).not.toHaveText('0.00');
+    await pad.tilt(0, 0);
+    await expect(sticks.locator('[data-figure="drift"][data-side="left"] [data-drift]')).toHaveText(
+      '≈0%'
+    );
+    await expect(sticks.locator('[data-sticks-note]')).toHaveText(
+      '≈ Estimates: this browser gives no calibration for this pad. WebHID in Chrome or Edge ' +
+        'reads it, as the app does.'
+    );
+  });
 });

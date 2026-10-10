@@ -80,7 +80,11 @@ export interface ButtonInfo {
  * within the range but never at the end SDL calls +1 (`max`, or `min` when inverted). `inverted`
  * is true when the raw value grows toward SDL's negative end, as XInput's does for up on its
  * sticks. Values stay raw all the way to the UI, which converts them with `normalizeAxis`. A
- * value outside the range is not an error.
+ * value outside the range is not an error. `assumed`, true where present, says the range is
+ * padbench's assumption, taken where the pad keeps a calibration of its own that was not read: a
+ * decoder's default, as for a Switch 2 Pro Controller set up before it was opened, or the range a
+ * map gives an axis the browser scales over its whole span (control-map.ts). What a stick so
+ * declared measures is then an estimate (docs/plan.md, The cards).
  */
 export interface AxisInfo {
   id: AxisId;
@@ -89,6 +93,7 @@ export interface AxisInfo {
   max: number;
   center: number;
   inverted: boolean;
+  assumed?: true;
 }
 
 /**
@@ -687,7 +692,7 @@ export interface InputSource {
 // engine ship together in the app, so this costs nothing there.
 
 /** The protocol this UI speaks, as `major.minor`. */
-export const PROTOCOL = '0.10';
+export const PROTOCOL = '0.11';
 export const PROTOCOL_PATTERN = /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/;
 
 /**

@@ -322,6 +322,30 @@ test('a keyboard read in its test area plays back by its controls', async ({ pag
   await close(page);
 });
 
+test("a pad recorded with its sticks' range assumed plays back with their figures as estimates", async ({
+  page
+}, info) => {
+  await showDetails(page);
+  // The engine's declaration of a copy of a Switch Pro Controller, from the samples: its memory
+  // blank, so its sticks are declared with the default range, assumed. A recording of it alone.
+  const sample = new URL('../../shared/protocol/messages/switch-pro.jsonl', import.meta.url);
+  const copy = readFileSync(sample, 'utf8')
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => JSON.parse(line))
+    .find((message) => message.type === 'device' && message.id === 2);
+  const path = info.outputPath('copy.jsonl');
+  const lines = [
+    { type: 'recording', format: 1, protocol: '0.11', source: 'engine', t: 0 },
+    { ...copy, seq: 1, t: 0 }
+  ];
+  writeFileSync(path, lines.map((line) => JSON.stringify(line) + '\n').join(''));
+  await playBack(page, path, 'copy.jsonl');
+  await expect(page.locator('#stage [data-tile="sticks"] [data-sticks-note]')).toHaveText(
+    "≈ Estimates: these sticks were recorded without the pad's own calibration."
+  );
+});
+
 test('a DualSense the app reads plays back on the website as the app showed it', async ({
   page
 }, info) => {

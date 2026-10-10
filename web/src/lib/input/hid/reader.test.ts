@@ -1825,10 +1825,17 @@ describe('HidReader, setting up a Switch 2 Pro Controller', () => {
     await wait(200);
     expect(told).toEqual([{ phase: 'looking' }, { phase: 'reporting' }]);
     expect(usb.asked).toBe(0);
-    // Its first report declares its controls, its sticks with no calibration of its own.
+    // Its first report declares its controls, its sticks with no calibration of its own, their
+    // range assumed.
     const [[, info]] = of('changed') as [string, DeviceInfo][];
     expect(info.buttons.map(({ id }) => id)).toContain('south');
-    expect(info.axes[0]).toMatchObject({ id: 'leftx', min: 615, center: 2048, max: 3481 });
+    expect(info.axes[0]).toMatchObject({
+      id: 'leftx',
+      min: 615,
+      center: 2048,
+      max: 3481,
+      assumed: true
+    });
     expect(batches().flatMap((batch) => batch.reports ?? [])).toHaveLength(1);
   });
 
@@ -1975,6 +1982,8 @@ describe('HidReader, setting up a Switch 2 Pro Controller', () => {
       ['rightx', 514, 2092, 3581],
       ['righty', 542, 2112, 3702]
     ]);
+    // Its own calibration, so no range is assumed.
+    expect(declared[0][1].axes.some((axis) => axis.assumed)).toBe(false);
   });
 });
 

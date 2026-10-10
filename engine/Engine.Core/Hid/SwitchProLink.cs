@@ -100,8 +100,8 @@ public sealed class SwitchProLink : IPadLink
     public static readonly (uint Address, byte Length) ColoursStored = (0x601b, 0x01);
 
     /// <summary>As SDL takes a stick axis with no calibration: centred at 2048, 1433 either
-    /// way.</summary>
-    public static readonly AxisRange DefaultRange = new(615, 2048, 3481);
+    /// way, and assumed, as a range in the place of the pad's own unread.</summary>
+    public static readonly AxisRange DefaultRange = new(615, 2048, 3481, Assumed: true);
 
     /// <summary>Both actuators' bytes at rest, which every report carries while nothing
     /// plays.</summary>

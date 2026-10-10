@@ -2,6 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { STANDARD_AXES, STANDARD_BUTTONS } from '$lib/input/contract';
 import { SDL_FIELD } from '$lib/input/control-map';
+import { decoderFor } from '$lib/input/hid/decoders';
 import { LAYOUTS } from '$lib/ui/pad/layouts';
 import { PINS, readRecords, recordsDigest } from '../../../scripts/models';
 import { LABEL_SETS } from './controls';
@@ -443,6 +444,20 @@ function mapProblems(controls: NonNullable<Identity['controls']>): string[] {
   return problems;
 }
 
+/** Whether a mode's maps give any axis a range, which stands in for the pad's own calibration, so
+ * only a pad whose calibration padbench reads elsewhere may have one: the Sticks card's note on
+ * estimates points there (control-map.ts). */
+function ranged(controls: NonNullable<Identity['controls']>): boolean {
+  return Object.values(controls).some(({ ranges = {} }) => Object.keys(ranges).length > 0);
+}
+
+/** Whether WebHID's decoder for ids, `vvvv:pppp`, reads the pad's own calibration of its sticks,
+ * as the engine's does too. */
+function calibrated(ids: string): boolean {
+  const [vendor, product] = ids.split(':').map((hex) => parseInt(hex, 16));
+  return decoderFor(vendor, product)?.calibrate !== undefined;
+}
+
 // The hand-edited files in web/models/, and models.json, which must be written from them.
 describe('web/models and models.json', () => {
   const { overrides, models } = readRecords();
@@ -481,6 +496,9 @@ describe('web/models and models.json', () => {
           where
         ).toBe(true);
         expect(mapProblems(entry.controls ?? {}), `${where}: ${entry.id}`).toEqual([]);
+        if (ranged(entry.controls ?? {})) {
+          expect(calibrated(entry.id), `${where}: ${entry.id} has ranges`).toBe(true);
+        }
         for (const name of entry.names ?? []) expect(name, where).toMatch(/^\^.*\$$/);
         expect(oneOf(FAMILIES)(entry.mode), where).toBe(true);
         expect(oneOf(['usb', 'bluetooth', 'dongle'])(entry.bus), where).toBe(true);
@@ -516,6 +534,7 @@ describe('web/models and models.json', () => {
       expect(change.layout === null || oneOf(layouts)(change.layout), key).toBe(true);
       expect(change.family === null || oneOf(FAMILIES)(change.family), key).toBe(true);
       expect(mapProblems(change.controls ?? {}), key).toEqual([]);
+      if (ranged(change.controls ?? {})) expect(calibrated(key), `${key} has ranges`).toBe(true);
     }
     for (const hint of overrides.hints) expect(layouts).toContain(hint.layout);
   });
