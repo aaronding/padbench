@@ -2,9 +2,8 @@ namespace Engine.Core;
 
 /// <summary>
 /// How often a device actually reports, in hertz: reports counted over a window, which the
-/// session closes once a second. Adapted from sf6-input-check's agent/ReportRate.cs, which also
-/// explains why the number matters: it depends on the pad and the connection in no fixed way, so
-/// the only way to know it is to measure it.
+/// session closes once a second. It depends on the pad and the connection in no fixed way, so the
+/// only way to know it is to measure it.
 ///
 /// What a report is depends on the backend, and the device's <c>caps.reportRate</c> says which.
 /// A HID read is one report. XInput's packet number only moves when the state changes, so its
@@ -13,9 +12,8 @@ namespace Engine.Core;
 /// poll lands several packets between two polls, and counting polls would cap every reading at
 /// the poll's own speed.
 ///
-/// Unlike the original, it needs no lock, since only the session thread touches it, and an idle
-/// window reads as 0 Hz rather than being forgotten, because every rate line says which window it
-/// covers.
+/// It needs no lock, since only the session thread touches it, and an idle window reads as 0 Hz
+/// rather than being forgotten, because every rate line says which window it covers.
 /// </summary>
 public sealed class RateCounter(long start)
 {

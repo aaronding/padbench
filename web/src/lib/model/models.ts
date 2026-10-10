@@ -5,10 +5,6 @@
 // the family its ids present as, when SDL's list knows them; to the maker behind its vendor id;
 // and so to the layout and the label set the screen proposes, which the player can always change.
 //
-// Ported from sf6-input-check's layouts.js (detect, modelFor, chipsFor and their tables), whose
-// ids, names and per-model controls are data here: its lists of the controls each model has,
-// kept there as XInput's bits, are each record's extras, named as the sources name controls.
-//
 // A copied id, one that other products present as their own, such as Microsoft's 045e:028e, never
 // names a model by itself: a name settles which pad it is, or the player does, through "Which pad
 // is this?", and until then the pad is shown as what it presents as.

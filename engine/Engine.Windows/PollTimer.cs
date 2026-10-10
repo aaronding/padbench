@@ -7,12 +7,12 @@ namespace Engine.Windows;
 /// Paces a poll loop on a fixed schedule, one poll every <see cref="IntervalUs"/>, however long
 /// each poll takes.
 ///
-/// The original slept a millisecond after each poll, which with timeBeginPeriod(1) lasts about
-/// 1.5 to 1.9 ms, so pads were read at 500 to 650 Hz while the caps promised 1 kHz. A
-/// high-resolution waitable timer (Windows 10 1803 and later, so every supported Windows) fires
-/// within a fraction of a millisecond of its due time, and arming it for the next slot of a fixed
-/// schedule, not a millisecond after the last wait, keeps the poll close to 1 kHz. If it cannot
-/// be made, the loop falls back to the old wait and declares the longer interval it really gets.
+/// A millisecond's sleep after each poll lasts about 1.5 to 1.9 ms even with timeBeginPeriod(1),
+/// which would read pads at 500 to 650 Hz while the caps promise 1 kHz. A high-resolution
+/// waitable timer (Windows 10 1803 and later, so every supported Windows) fires within a fraction
+/// of a millisecond of its due time, and arming it for the next slot of a fixed schedule, not a
+/// millisecond after the last wait, keeps the poll close to 1 kHz. If it cannot be made, the loop
+/// falls back to that sleep and declares the longer interval it really gets.
 /// </summary>
 public sealed class PollTimer : IDisposable
 {

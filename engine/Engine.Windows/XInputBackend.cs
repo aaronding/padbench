@@ -4,11 +4,10 @@ using Engine.Core;
 namespace Engine.Windows;
 
 /// <summary>
-/// Reads XInput pads: the poll loop ported from sf6-input-check's agent/PadSampler.cs, which the
-/// session loop now drives once a millisecond, paced by <see cref="PollTimer"/> rather than the
-/// original's Sleep(1). Each of XInput's four slots is read on every poll while it has a pad; an
-/// empty slot only every two seconds, since Microsoft warns that polling an empty slot is
-/// expensive.
+/// Reads XInput pads, polled by the session loop once a millisecond, paced by
+/// <see cref="PollTimer"/> rather than Sleep(1). Each of XInput's four slots is read on every poll
+/// while it has a pad; an empty slot only every two seconds, since Microsoft warns that polling an
+/// empty slot is expensive.
 ///
 /// A pad's input is whatever changed its packet number: one axis row with every raw value, and a
 /// change for each button whose bit flipped. The packet number only moves when the state does,
@@ -218,7 +217,7 @@ public sealed class XInputBackend : IInputBackend, IPadOutputs
     }
 
     /// <summary>xinput1_4.dll ships with every supported Windows; xinput9_1_0.dll is the fallback
-    /// the original kept for stripped-down installs.</summary>
+    /// for stripped-down installs.</summary>
     private static Library Probe()
     {
         XInputNative.State state = default;

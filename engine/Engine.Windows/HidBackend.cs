@@ -9,10 +9,9 @@ namespace Engine.Windows;
 
 /// <summary>
 /// Reads the HID pads the engine decodes (Engine.Core.Hid.Decoders), such as a DualSense over USB
-/// or Bluetooth, report by report. Finding and opening them follows sf6-input-check's
-/// agent/HidSampler.cs: every HID interface SetupAPI lists, skipping XInput devices (their path
-/// carries IG_), which the XInput backend already reads; opened for reading only and shared, so
-/// the engine never takes a pad from a game or a browser.
+/// or Bluetooth, report by report. They are found among every HID interface SetupAPI lists,
+/// skipping XInput devices (their path carries IG_), which the XInput backend already reads, and
+/// opened for reading only and shared, so the engine never takes a pad from a game or a browser.
 ///
 /// Each pad gets a thread of its own that blocks in ReadFile, so the pad sets the pace and every
 /// report is timestamped as it arrives, however busy the session is. The thread queues the report

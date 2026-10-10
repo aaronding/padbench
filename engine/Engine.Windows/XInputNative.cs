@@ -4,9 +4,8 @@ using Microsoft.Win32.SafeHandles;
 namespace Engine.Windows;
 
 /// <summary>
-/// XInput and timer interop, ported from sf6-input-check's agent/Native.cs, with LibraryImport in
-/// place of DllImport so the marshalling is generated at compile time for NativeAOT. The
-/// waitable timer is new here: see PollTimer.
+/// XInput and timer interop, with LibraryImport rather than DllImport so the marshalling is
+/// generated at compile time for NativeAOT. The waitable timer paces the poll: see PollTimer.
 /// </summary>
 internal static partial class XInputNative
 {

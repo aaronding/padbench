@@ -4,7 +4,8 @@ A gamepad tester that measures, not just lights up buttons. Every button, stick 
 diagonal reach and triggers, for Xbox, PlayStation and Switch pads, arcade sticks and leverless
 boards. It runs in the browser, where Chrome and Edge can also read a pad report by report, for its
 real report rate, and a Windows app will add what no browser can see, such as a keyboard read while a
-game has focus.
+game has focus. It was inspired by the gamepad test page of sf6-input-check, an earlier
+fighting-game tool by the same author (private for now).
 
 **Nothing is uploaded.** The page reads your controller locally. After it loads, nothing is sent
 unless you ask for it (the feedback form; in the Windows app, an update check you start yourself).
@@ -43,8 +44,7 @@ their report descriptors, and a pad read both ways shown once, its two readings 
 Raw tab, where any pad can also be recorded to a file, to play back later with Open recording, as
 the tests do to run without a controller. In the Windows app, the same page is fed by the app's
 own engine, which reads XInput controllers natively, Sony's and Nintendo's pads report by report
-through HID, and the keyboard even while a game has focus. The tester is ported from the gamepad
-test page of sf6-input-check, an earlier fighting-game tool by the same author (private for now).
+through HID, and the keyboard even while a game has focus.
 
 ## Running it
 
