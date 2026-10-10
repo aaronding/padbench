@@ -1,10 +1,13 @@
 # Releases the website (docs/plan.md, Releases), started by hand from the Actions tab on main:
-# `just verify-web`, the website's and the Worker's checks, which are all a website release needs;
-# then the next version in web/package.json, a deploy to padbench.com, the web-v tag, and a
-# GitHub release with the notes `just version-web` writes and the build zipped. It deploys before
-# it pushes the version and the tag, so a run that fails before its push leaves nothing behind but
-# the deploy, and the next run releases the same version. Its form can skip `just verify-web`, when
-# it has already passed on a machine on the same commit.
+# first the version, from the bump or the version the form asks for, checked against the website's
+# stages and every tag, and shown with web/package.json's current one and the release notes on the
+# run's page; then `just verify-web`, the website's and the Worker's checks, which are all a
+# website release needs; then the version in web/package.json, a deploy to padbench.com, the web-v
+# tag, and a GitHub release with the notes `just version-web` writes and the build zipped. It
+# deploys before it pushes the version and the tag, so a run that fails before its push leaves
+# nothing behind but the deploy, and the next run releases the same version. Its form can skip
+# `just verify-web`, when it has already passed on a machine on the same commit, or stop after
+# showing the version, as a preview.
 #
 # It needs two secrets, in the repository or its padbench.com environment: CLOUDFLARE_API_TOKEN,
 # a token from Cloudflare's "Edit Cloudflare Workers" template with Account > D1 > Edit added, since
@@ -12,16 +15,26 @@
 # CLOUDFLARE_ACCOUNT_ID.
 
 name: Release the website
+run-name: ${{ inputs.preview && 'Preview' || 'Release' }} the website, ${{ inputs.version || inputs.bump }}
 
 on:
   workflow_dispatch:
     inputs:
+      bump:
+        description: 'Bump: alpha, beta, fix, minor or major (major gives 1.0.0 from 0.x).'
+        type: choice
+        options: [alpha, beta, fix, minor, major]
+        default: alpha
       version:
-        description: The version, such as 0.1.0-beta.1. Empty for the next after web/package.json's.
+        description: Or the version, such as 1.0.0, which overrides the bump.
         required: false
         default: ''
       skip-checks:
         description: Skip just verify-web, already passed on a machine on this commit.
+        type: boolean
+        default: false
+      preview:
+        description: Only show the current version, the one this would release and its notes.
         type: boolean
         default: false
 
@@ -40,9 +53,48 @@ env:
   JUST_VERSION: '1.43.0'
 
 jobs:
+  # Works out the version first, so a run shows it within a minute, and a version that cannot be
+  # released stops the run before the checks. The release job sets the same version again.
+  version:
+    name: Choose the version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.choose.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: just@${{ env.JUST_VERSION }}
+      - name: Choose the version, and show it with its notes
+        id: choose
+        env:
+          ASKED: ${{ inputs.version || inputs.bump }}
+          PREVIEW: ${{ inputs.preview }}
+        run: |
+          current=$(node -p "require('./web/package.json').version")
+          just version-web "$ASKED"
+          version=$(node -p "require('./web/package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ "$PREVIEW" = true ]; then verb='would release'; else verb='releases'; fi
+          {
+            echo "# $current to $version"
+            echo
+            echo "The current version, web/package.json's, is $current. This run $verb $version, asked for as $ASKED."
+            echo
+            sed 's/^## /### /' "dist/padbench-web-$version.md"
+          } >> "$GITHUB_STEP_SUMMARY"
+
   verify-web:
     name: Website and Worker checks
-    if: ${{ !inputs.skip-checks }}
+    needs: version
+    if: ${{ !inputs.skip-checks && !inputs.preview }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -67,10 +119,11 @@ jobs:
 
   release:
     name: Version, deploy, tag and release
-    needs: verify-web
-    # After the checks pass, or when the form skips them, and only on main.
+    needs: [version, verify-web]
+    # After the checks pass, or when the form skips them, and only on main and not as a preview.
     if: >-
-      !cancelled() && github.ref == 'refs/heads/main' &&
+      !cancelled() && !inputs.preview && github.ref == 'refs/heads/main' &&
+      needs.version.result == 'success' &&
       (needs.verify-web.result == 'success' || needs.verify-web.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -79,6 +132,8 @@ jobs:
     environment:
       name: padbench.com
       url: https://padbench.com
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -100,11 +155,7 @@ jobs:
       - run: just install
 
       - name: Set the version, and write the release notes
-        env:
-          ASKED: ${{ inputs.version }}
-        run: |
-          just version-web ${ASKED:+"$ASKED"}
-          echo "VERSION=$(node -p "require('./web/package.json').version")" >> "$GITHUB_ENV"
+        run: just version-web "$VERSION"
 
       # The commit and the tag are made by the person who started the run, under their name and
       # GitHub no-reply address, as every commit in the history is (CLAUDE.md, Commits).

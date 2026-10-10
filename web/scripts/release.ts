@@ -1,9 +1,10 @@
 // Prepares a release of the website (docs/plan.md, Releases): sets its version in
 // web/package.json, and writes its release notes to dist/padbench-web-<version>.md, from the
 // commits since the last web-v tag that reach the website. `just version-web` runs it, with the
-// version to release, or none for the next after web/package.json's, as 0.1.0-alpha.6 to
-// 0.1.0-alpha.7, or 0.1.0 to 0.1.1. The release workflow, .github/workflows/release-web.yml, then
-// commits the version, tags it and deploys; run on its own, it shows what a release would say.
+// bump to make, such as alpha or minor, or the version to release, or neither for the next after
+// web/package.json's, as 0.1.0-alpha.6 to 0.1.0-alpha.7, or 1.0.0 to 1.0.1. The release workflow,
+// .github/workflows/release-web.yml, then commits the version, tags it and deploys; run on its own,
+// it shows what a release would say.
 
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
@@ -69,25 +70,118 @@ export function nextVersion({ core, pre }: Version): Version {
 }
 
 /**
- * The version to release: the one asked for, or the next after web/package.json's. It must be
- * untagged, no older than web/package.json's, and newer than every version already tagged.
+ * The website's stages, in order, which its versions never go back through: alphas, then betas,
+ * both 0.x versions numbered from 1, as 0.2.0-alpha.1 and 0.4.0-beta.2, then releases, from 1.0.0
+ * on, with no alphas or betas after.
+ */
+export const STAGES = ['alpha', 'beta', 'release'] as const;
+export type Stage = (typeof STAGES)[number];
+
+export function stageOf({ pre }: Version): Stage | undefined {
+  if (pre.length === 0) return 'release';
+  return pre[0] === 'alpha' || pre[0] === 'beta' ? pre[0] : undefined;
+}
+
+const named = (stage: Stage) => (stage === 'alpha' ? 'an alpha' : `a ${stage}`);
+
+/** Refuses a version that is none of the website's, as STAGES has them. */
+export function checkShape(version: Version) {
+  const { core, pre } = version;
+  const text = formatVersion(version);
+  const stage = stageOf(version);
+  if (!stage) {
+    throw new Error(
+      `${text} is neither an alpha, a beta nor a release, as 0.2.0-alpha.1, 0.2.0-beta.1 or 1.0.0.`
+    );
+  }
+  if (stage === 'release') {
+    if (core[0] === 0) {
+      throw new Error(`${text} is a 0.x release, but a 0.x version is an alpha or a beta.`);
+    }
+    return;
+  }
+  if (core[0] !== 0) {
+    throw new Error(
+      `${text} is ${named(stage)} from 1.0.0 on, but every version from 1.0.0 is a release.`
+    );
+  }
+  if (pre.length !== 2 || !/^[1-9]\d*$/.test(pre[1])) {
+    const example = formatVersion({ core, pre: [stage, '1'] });
+    throw new Error(`${text} is not numbered as ${named(stage)} is, as ${example}.`);
+  }
+}
+
+/**
+ * The bumps a release can ask for instead of a version: alpha or beta, the next of that stage, as
+ * 0.2.0-alpha.1 to 0.2.0-alpha.2 or 0.2.0-beta.1; fix or minor, that number raised in the same
+ * stage, as 0.2.0-alpha.1 to 0.3.0-alpha.1 for minor; major, the next major release, as
+ * 0.4.0-beta.2 to 1.0.0, or 1.2.3 to 2.0.0.
+ */
+export const BUMPS = ['alpha', 'beta', 'fix', 'minor', 'major'] as const;
+export type Bump = (typeof BUMPS)[number];
+
+export function isBump(text: string): text is Bump {
+  return (BUMPS as readonly string[]).includes(text);
+}
+
+export function bumpVersion(version: Version, bump: Bump): Version {
+  const { core, pre } = version;
+  const stage = pre.length > 0 ? [pre[0], '1'] : [];
+  switch (bump) {
+    case 'fix':
+      return { core: [core[0], core[1], core[2] + 1], pre: stage };
+    case 'minor':
+      return { core: [core[0], core[1] + 1, 0], pre: stage };
+    case 'major':
+      return { core: [core[0] + 1, 0, 0], pre: [] };
+  }
+  return pre[0] === bump ? nextVersion(version) : { core, pre: [bump, '1'] };
+}
+
+/**
+ * The version to release: the bump asked for, or the version, or the next after
+ * web/package.json's. It must be one of the website's versions, in the same stage as the latest,
+ * web/package.json's or the newest tagged, or a later one, with 1.0.0 the first release. It must
+ * also be untagged, no older than web/package.json's, and newer than every version already tagged.
  */
 export function chooseVersion(asked: string | undefined, current: string, tags: string[]): string {
   const now = parseVersion(current);
   if (!now) throw new Error(`web/package.json's version, ${current}, is not a semver version.`);
-  const chosen = asked ? parseVersion(asked) : nextVersion(now);
-  if (!chosen) throw new Error(`${asked} is not a semver version, such as 0.1.0-beta.1.`);
-  const version = formatVersion(chosen);
-  if (tags.includes(TAG_PREFIX + version)) throw new Error(`${version} is already tagged.`);
-  if (compareVersions(chosen, now) < 0) {
-    throw new Error(`${version} is older than web/package.json's version, ${current}.`);
+  const chosen = !asked
+    ? nextVersion(now)
+    : isBump(asked)
+      ? bumpVersion(now, asked)
+      : parseVersion(asked);
+  if (!chosen) {
+    throw new Error(
+      `${asked} is neither a bump (${BUMPS.join(', ')}) nor a semver version, such as 1.0.0.`
+    );
   }
+  const version = formatVersion(chosen);
+  checkShape(chosen);
+
   const newest = tags
     .filter((tag) => tag.startsWith(TAG_PREFIX))
     .map((tag) => parseVersion(tag.slice(TAG_PREFIX.length)))
     .filter((tagged) => tagged !== undefined)
     .sort(compareVersions)
     .at(-1);
+  const latest = newest && compareVersions(newest, now) > 0 ? newest : now;
+  const [from, to] = [stageOf(latest), stageOf(chosen)];
+  if (from && to && STAGES.indexOf(to) < STAGES.indexOf(from)) {
+    throw new Error(
+      `${version} is ${named(to)}, but ${formatVersion(latest)} is ${named(from)} already: the ` +
+        `website goes from alphas to betas to releases, never back.`
+    );
+  }
+  if (to === 'release' && (!newest || stageOf(newest) !== 'release') && version !== '1.0.0') {
+    throw new Error(`${version} would be the website's first release, which is 1.0.0.`);
+  }
+
+  if (tags.includes(TAG_PREFIX + version)) throw new Error(`${version} is already tagged.`);
+  if (compareVersions(chosen, now) < 0) {
+    throw new Error(`${version} is older than web/package.json's version, ${current}.`);
+  }
   if (newest && compareVersions(chosen, newest) <= 0) {
     throw new Error(`${version} is not newer than the last tagged, ${formatVersion(newest)}.`);
   }
@@ -171,7 +265,8 @@ function main() {
   const date = new Date().toISOString().slice(0, 10);
   writeFileSync(notes, releaseNotes(version, previous, commits, date));
   console.log(
-    `The website's version is ${version}, and its notes are in dist/padbench-web-${version}.md.`
+    `The website's version goes from ${current} to ${version}, and its notes are in ` +
+      `dist/padbench-web-${version}.md.`
   );
 }
 
