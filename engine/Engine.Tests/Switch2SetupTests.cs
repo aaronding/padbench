@@ -16,8 +16,10 @@ namespace Engine.Tests;
 [TestClass]
 public sealed class Switch2SetupTests
 {
-    /// <summary>The first request alone, not answered.</summary>
+    /// <summary>The first request alone, not answered; and the command that sets the player
+    /// lights.</summary>
     private static readonly string[] FirstUnanswered = ["0x13000"];
+    private static readonly string[] LightsUnanswered = ["0x09 0x07"];
 
     public static IEnumerable<object[]> Cases =>
         OutputFixtures.Read("switch2-setup.json")["cases"]!.AsArray().Select(c => new object[] { c!["about"]!.GetValue<string>() });
@@ -63,6 +65,33 @@ public sealed class Switch2SetupTests
         Assert.AreEqual((null, 100_000L), setup.Advance(99_999));
         Assert.AreEqual(Requests[1], Convert.ToHexStringLower(setup.Advance(100_000).Write!));
         CollectionAssert.AreEqual(FirstUnanswered, setup.Outcome.Unanswered.ToList());
+    }
+
+    /// <summary>The player lights, their command written alone to a pad that reports already, as
+    /// SDL writes it for each pattern the fixture gives: over once the pad answers, or once the
+    /// tenth of a second its command waits passes with no answer.</summary>
+    [TestMethod]
+    public void WritesThePlayerLightsAsSdlDoesAndIsOverOnceThePadAnswers()
+    {
+        foreach (JsonNode? entry in OutputFixtures.Read("switch2-setup.json")["lights"]!.AsArray())
+        {
+            var setup = new Switch2Setup([Switch2Setup.Lights(entry!["lit"]!.GetValue<byte>())]);
+            setup.Heard(0);
+            string about = entry["about"]!.GetValue<string>();
+            Assert.AreEqual(entry["request"]!.GetValue<string>(), Convert.ToHexStringLower(setup.Advance(0).Write!), about);
+            setup.Take([0x09, 0x01, 0x00, 0x07, 0x00, 0xf8, 0x00, 0x00, 0, 0, 0, 0]);
+            Assert.AreEqual((null, null), setup.Advance(2000), about);
+            Assert.IsTrue(setup.Over, about);
+            Assert.AreEqual(1, setup.Outcome.Answered, about);
+        }
+
+        var silent = new Switch2Setup([Switch2Setup.Lights(0b0001)]);
+        silent.Heard(0);
+        silent.Advance(0);
+        Assert.AreEqual((null, 100_000L), silent.Advance(50_000));
+        Assert.AreEqual((null, null), silent.Advance(100_000));
+        Assert.IsTrue(silent.Over);
+        CollectionAssert.AreEqual(LightsUnanswered, silent.Outcome.Unanswered.ToList());
     }
 
     [TestMethod]

@@ -11,7 +11,11 @@
   again, it stops, and either way the light goes back to what it showed. Nothing is set until the
   player asks, and the card puts back what it set as it closes, which it also does as another pad is
   chosen: the player lights as the pad said they were, the Home ring out (pad-writes.svelte.ts).
-  Where the source reading the pad cannot set them yet, it says so.
+  Where the source reading the pad cannot set them yet, it says so. On a Switch 2 Pro Controller,
+  whose Home button has no light and which cannot report its player lights, the player lights'
+  part alone, saying so under them, its buttons following what padbench set; its Test puts back
+  what padbench had set, and where it had set nothing, leaves them as the test left them, as the
+  DualSense's card does, and closing the card leaves them as they are.
 -->
 <script lang="ts">
   import { resolve } from '$app/paths';
@@ -25,9 +29,10 @@
   import { lightsText } from './lights';
   import PanelSource from './PanelSource.svelte';
   import { getPadWrites, type PadSet } from './pad-writes.svelte';
+  import type { NintendoPad } from './screen/nintendo';
   import { intoHelp } from './screen/window';
 
-  let { controller }: { controller: Controller } = $props();
+  let { controller, pad = 'switch-pro' }: { controller: Controller; pad?: NintendoPad } = $props();
 
   const writes = getPadWrites();
   const id = $props.id();
@@ -41,6 +46,8 @@
   const set = $derived(writes.of(info.id));
   const players = $derived(writes.support(info, 'players'));
   const home = $derived(writes.support(info, 'home'));
+  /** Whether the pad has a Home ring that lights, as the Switch 2 Pro Controller has not. */
+  const ring = $derived(pad === 'switch-pro');
   /** What the pad says its player lights show, which the buttons follow; until it says, what
    * padbench set. */
   const reported = $derived(controller.playerLights);
@@ -76,10 +83,11 @@
     setLights({ players: lit ^ (1 << light) });
   }
 
-  /** The test running, its steps left, and what to put back as it ends. */
+  /** The test running, its steps left, and what to put back as it ends: the player lights as the
+   * pad said they were, or as padbench set them, or nothing where neither is known. */
   let testing = $state<'players' | 'home' | undefined>();
   let left = $state(0);
-  let before = { players: 0, flashing: 0, home: 0 };
+  let before: { players?: number; flashing: number; home: number } = { flashing: 0, home: 0 };
   /** Counts tests started, so one cut short stops where it is. */
   let run = 0;
 
@@ -96,7 +104,7 @@
   async function steps(which: 'players' | 'home'): Promise<void> {
     const mine = ++run;
     before = {
-      players: lit,
+      players: reported?.lit ?? set.players,
       flashing: reported?.flashing ?? 0,
       home: writes.home(info.id) ?? 0
     };
@@ -115,10 +123,12 @@
     end(which);
   }
 
-  /** Back as the player had it: the player lights as the pad said, the Home ring as set. */
+  /** Back as the player had it: the player lights as the pad said, or as set, the Home ring as
+   * set. */
   function end(which: 'players' | 'home'): void {
-    if (which === 'players') setLights({ players: before.players, flashing: before.flashing });
-    else if (before.home > 0) setLights({ home: before.home });
+    if (which === 'players' && before.players !== undefined) {
+      setLights({ players: before.players, flashing: before.flashing });
+    } else if (which === 'home' && before.home > 0) setLights({ home: before.home });
     testing = undefined;
   }
 
@@ -160,7 +170,7 @@
   </button>
 {/snippet}
 
-<section class="light-panel cut" aria-labelledby="{id}-title" data-light-panel="switch-pro">
+<section class="light-panel cut" aria-labelledby="{id}-title" data-light-panel={pad}>
   <div class="head">
     <h3 id="{id}-title">{m.light_panel()}</h3>
     <a
@@ -176,7 +186,7 @@
   {#if players === 'none' && home === 'none'}
     <PanelSource sets="light" />
   {:else}
-    <div class="parts">
+    <div class="parts" class:alone={!ring}>
       <div class="part" role="group" aria-labelledby="{id}-players">
         <h4 id="{id}-players">{m.light_players()}</h4>
         <div class="row">
@@ -208,33 +218,39 @@
             {@render tester('players', m.light_test_players())}
           {/if}
         </div>
-        <span class="reported" data-reported
-          >{m.light_reported()}: {lightsText(reported, lights.length, getLocale())}</span
-        >
+        {#if ring}
+          <span class="reported" data-reported
+            >{m.light_reported()}: {lightsText(reported, lights.length, getLocale())}</span
+          >
+        {:else}
+          <span class="reported" data-reported>{m.light_players_unreported()}</span>
+        {/if}
       </div>
-      <div class="rule" aria-hidden="true"></div>
-      <div class="part" role="group" aria-labelledby="{id}-home">
-        <h4 id="{id}-home">{m.light_home()}</h4>
-        <div class="row">
-          {#if home === 'none'}
-            <span class="reported">{m.light_unset()}</span>
-          {:else}
-            <span class="segments" role="group" aria-label={m.light_home()}>
-              {#each LEVELS as { level, text } (level)}
-                <button
-                  type="button"
-                  aria-pressed={writes.home(info.id) === level}
-                  disabled={testing !== undefined}
-                  data-home={level}
-                  onclick={() => setLights({ home: level })}>{text()}</button
-                >
-              {/each}
-            </span>
-            {@render tester('home', m.light_test_home())}
-          {/if}
+      {#if ring}
+        <div class="rule" aria-hidden="true"></div>
+        <div class="part" role="group" aria-labelledby="{id}-home">
+          <h4 id="{id}-home">{m.light_home()}</h4>
+          <div class="row">
+            {#if home === 'none'}
+              <span class="reported">{m.light_unset()}</span>
+            {:else}
+              <span class="segments" role="group" aria-label={m.light_home()}>
+                {#each LEVELS as { level, text } (level)}
+                  <button
+                    type="button"
+                    aria-pressed={writes.home(info.id) === level}
+                    disabled={testing !== undefined}
+                    data-home={level}
+                    onclick={() => setLights({ home: level })}>{text()}</button
+                  >
+                {/each}
+              </span>
+              {@render tester('home', m.light_test_home())}
+            {/if}
+          </div>
+          <span class="reported" data-home-reported>{m.light_home_unreported()}</span>
         </div>
-        <span class="reported" data-home-reported>{m.light_home_unreported()}</span>
-      </div>
+      {/if}
     </div>
     <p class="said" role="status">
       {writes.failedOn(info.id, 'lights') ? m.light_failed() : ''}
@@ -297,7 +313,8 @@
     }
 
     /* One part over the other, a line between them, or side by side where the card is wide
-       enough for each part's buttons and its Test on one line. */
+       enough for each part's buttons and its Test on one line; or the player lights' part alone,
+       across the card. */
     .parts {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
@@ -310,7 +327,7 @@
     }
 
     @container (width >= 33rem) {
-      .parts {
+      .parts:not(.alone) {
         grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr);
         gap: 12px;
       }

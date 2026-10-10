@@ -1,7 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { fromHex, toHex } from '../hex';
-import { READS, Switch2Setup, stickRanges, sticksFrom, type SetupOutcome } from './switch2-setup';
+import {
+  READS,
+  Switch2Setup,
+  lightsRequest,
+  stickRanges,
+  sticksFrom,
+  type SetupOutcome
+} from './switch2-setup';
 
 // The setup against the pads shared/fixtures/hid/switch2-setup.json plays, as the engine's tests
 // play them (engine/Engine.Tests/Switch2SetupTests.cs): each case's pad answers what it is written as
@@ -31,12 +38,16 @@ interface Case {
   sticks: [number, number, number][] | null;
 }
 
-const { requests, cases } = JSON.parse(
+const { requests, lights, cases } = JSON.parse(
   readFileSync(
     new URL('../../../../../shared/fixtures/hid/switch2-setup.json', import.meta.url),
     'utf8'
   )
-) as { requests: string[]; cases: Case[] };
+) as {
+  requests: string[];
+  lights: { about: string; lit: number; request: string }[];
+  cases: Case[];
+};
 
 /** How long the played pad takes to answer a request, and to send its first report once its
  * reports start, in microseconds. */
@@ -152,6 +163,26 @@ describe('the Switch 2 Pro Controller’s setup', () => {
     const next = setup.advance(100_000).write;
     expect(next && toHex(new DataView(next.buffer))).toBe(requests[1]);
     expect(setup.outcome.unanswered).toEqual(['0x13000']);
+  });
+
+  it('writes the player lights alone as SDL does, over once the pad answers or the wait passes', () => {
+    for (const { about, lit, request } of lights) {
+      const setup = new Switch2Setup([lightsRequest(lit)]);
+      setup.heard(0);
+      const { write } = setup.advance(0);
+      expect(write && toHex(new DataView(write.buffer)), about).toBe(request);
+      setup.take(view([0x09, 0x01, 0x00, 0x07, 0x00, 0xf8, 0x00, 0x00, 0, 0, 0, 0]));
+      expect(setup.advance(2000), about).toEqual({});
+      expect(setup.over, about).toBe(true);
+      expect(setup.outcome.answered, about).toBe(1);
+    }
+    const silent = new Switch2Setup([lightsRequest(0b0001)]);
+    silent.heard(0);
+    silent.advance(0);
+    expect(silent.advance(50_000)).toEqual({ wake: 100_000 });
+    expect(silent.advance(100_000)).toEqual({});
+    expect(silent.over).toBe(true);
+    expect(silent.outcome.unanswered).toEqual(['0x09 0x07']);
   });
 
   it('takes a reply only by its command, 0x01 and its subcommand, and a read’s by its address', () => {

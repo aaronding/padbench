@@ -172,13 +172,15 @@ decoder as any pad's check theirs, and `switch2-setup.json` checks the setup. Th
 Its `requests` are the setup's, as SDL's `SDL_hidapi_switch2.c` writes them, taken from its source,
 not from padbench's code: its seven reads of the pad's memory, then its ten commands, each in
 hexadecimal, its 8-byte header first. Every setup must write all of them, in order, whatever the pad
-answers. Its `cases` each play a `pad` to the setup: a played pad answers each request 2 ms after it
-is written, or after `readReplyUs` for a read where it is slower, unless `answers` is false: its
-reply is the request's header with 0x01 in place of 0x91, then for a command four 0s, and for a read
-0x40, three 0s, the address read and 64 bytes of its `memory` from there, given by address in
-hexadecimal and read as 0xFF where none is given, in a transfer of 64 bytes and one of 16, the
-second `secondTransferUs` after the first where a case gives it, and at once otherwise. Its first
-report through HID comes 1 ms after the request `reportsAfter` names is written, a read by its
+answers. Its `lights` are the command that sets the pad's player lights, as SDL writes it, from the
+same source: for each `lit`, the lights lit, a bit each from the left, the `request` that sets them,
+in hexadecimal. Its `cases` each play a `pad` to the setup: a played pad answers each request 2 ms
+after it is written, or after `readReplyUs` for a read where it is slower, unless `answers` is
+false: its reply is the request's header with 0x01 in place of 0x91, then for a command four 0s, and
+for a read 0x40, three 0s, the address read and 64 bytes of its `memory` from there, given by
+address in hexadecimal and read as 0xFF where none is given, in a transfer of 64 bytes and one of
+16, the second `secondTransferUs` after the first where a case gives it, and at once otherwise. Its
+first report through HID comes 1 ms after the request `reportsAfter` names is written, a read by its
 address and a command by its command and subcommand, or never where it is null. A pad `reporting`
 already reports as the setup starts, set up before, so the setup is told so at 0 and writes its
 reads alone, the requests whose command is 0x02, which still find its sticks' calibration. The setup

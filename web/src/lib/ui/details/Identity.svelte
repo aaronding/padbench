@@ -235,6 +235,7 @@
     if (feature === 'light') {
       if (pad === 'dualsense') return m.device_has_light_bar_players();
       if (pad === 'switch-pro') return m.device_has_switch_lights();
+      if (pad === 'switch-2-pro') return m.device_has_player_lights();
       return m.device_has_light_bar();
     }
     switch (pad) {
@@ -243,6 +244,7 @@
       case 'dualshock-4':
         return m.device_has_motors();
       case 'switch-pro':
+      case 'switch-2-pro':
         return m.device_has_actuators();
       case 'xbox':
         return m.device_has_xbox_motors();

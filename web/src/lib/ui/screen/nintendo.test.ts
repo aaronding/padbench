@@ -13,8 +13,14 @@ describe("Nintendo's stage", () => {
     );
   });
 
+  it('is for the Switch 2 Pro Controller by its ids, or failing them its record', () => {
+    expect(presentsAsSwitch({ vendor: 0x057e, product: 0x2069 }, known())).toBe('switch-2-pro');
+    expect(presentsAsSwitch({}, known('nintendo-switch-2-pro-controller'))).toBe('switch-2-pro');
+  });
+
   it("is for no other pad's ids, whatever it is recognised as", () => {
-    expect(presentsAsSwitch({ vendor: 0x057e, product: 0x2069 }, known())).toBeUndefined();
+    // A Joy-Con, Nintendo's own.
+    expect(presentsAsSwitch({ vendor: 0x057e, product: 0x2006 }, known())).toBeUndefined();
     expect(presentsAsSwitch({ vendor: 0x054c, product: 0x0ce6 }, known())).toBeUndefined();
     expect(
       presentsAsSwitch({ vendor: 0x2dc8, product: 0x6012 }, known('nintendo-switch-pro-controller'))

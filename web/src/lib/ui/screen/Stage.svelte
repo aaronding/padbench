@@ -420,6 +420,7 @@
       <parts.MotorTest
         controller={chosen}
         triggers={xbox ? triggerLabels(chosen, screen.drawn(chosen.info)) : undefined}
+        {nintendo}
       />
     {/key}
   {/if}
@@ -442,7 +443,7 @@
       {#if playstation}
         <parts.LightPanel controller={chosen} pad={playstation} />
       {:else}
-        <parts.SwitchLightPanel controller={chosen} />
+        <parts.SwitchLightPanel controller={chosen} pad={nintendo} />
       {/if}
     {/key}
   {/if}

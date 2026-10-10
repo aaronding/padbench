@@ -1,8 +1,8 @@
 // What padbench can play or set on a pad, as its Controller tab lists them (docs/plan.md, Details
 // panel): Vibrate, Light and Triggers, by what the pad presents as. A DualSense has all three; a
-// DualShock 4 and a Switch Pro Controller have Vibrate and Light; an Xbox pad has Vibrate alone,
-// since Windows runs its light; any other pad, Vibrate. Each is listed only where padbench can
-// reach it: through the source reading the pad, or through WebHID, which choosing it on the pad
+// DualShock 4 and the two Switch Pro Controllers have Vibrate and Light; an Xbox pad has Vibrate
+// alone, since Windows runs its light; any other pad, Vibrate. Each is listed only where padbench
+// can reach it: through the source reading the pad, or through WebHID, which choosing it on the pad
 // would bring. What it cannot reach is not listed.
 
 import type { Settable } from './pad-writes.svelte';
@@ -23,6 +23,7 @@ const FEATURES: Readonly<Record<FeaturePad, readonly Feature[]>> = {
   dualsense: ['vibrate', 'light', 'triggers'],
   'dualshock-4': ['vibrate', 'light'],
   'switch-pro': ['vibrate', 'light'],
+  'switch-2-pro': ['vibrate', 'light'],
   xbox: ['vibrate']
 };
 
@@ -41,6 +42,7 @@ export function settablesOf(feature: Feature, pad: FeaturePad | undefined): read
     case 'light':
       if (pad === 'dualsense') return ['light', 'players'];
       if (pad === 'switch-pro') return ['players', 'home'];
+      if (pad === 'switch-2-pro') return ['players'];
       return ['light'];
   }
 }

@@ -10,12 +10,15 @@ import type { USB, USBConfiguration, USBDevice, USBInTransferResult } from './we
 // claimed and answer the setup's requests as a genuine one does, a clock and timers the test
 // moves, and the reports through WebHID the test says each pad sent.
 
-const { requests } = JSON.parse(
+const { requests, lights } = JSON.parse(
   readFileSync(
     new URL('../../../../../shared/fixtures/hid/switch2-setup.json', import.meta.url),
     'utf8'
   )
-) as { requests: string[] };
+) as { requests: string[]; lights: { lit: number; request: string }[] };
+
+/** The command that sets the player lights `lit`, as the fixture gives it. */
+const lightsOf = (lit: number) => lights.find((entry) => entry.lit === lit)!.request;
 
 /** The pad's configuration as Chrome gives it: interface 0, HID, with its interrupt endpoints, and
  * interface 1, a vendor class, with its bulk endpoints, each numbered 2. */
@@ -160,8 +163,9 @@ let clock: number;
 let usb: FakeUsb;
 let told: [DeviceId, SetupState | undefined][];
 /** The sticks' calibrations given to the reader, each to its pad, as minimum, centre and maximum
- * by axis. */
+ * by axis; and the pads the reader was told it can set the player lights of. */
 let calibrated: [DeviceId, number[][]][];
+let reached: DeviceId[];
 
 /** The latest each pad was told, by id. */
 const latest = (id: DeviceId) => told.filter(([device]) => device === id).at(-1)?.[1];
@@ -174,7 +178,8 @@ function setups({ usb: withUsb }: { usb?: USB } = { usb: usb as unknown as USB }
     now: () => clock * 1000,
     tell: (device, state) => told.push([device, state]),
     calibrate: (device, sticks) =>
-      calibrated.push([device, sticks.map(({ min, center, max }) => [min, center, max])])
+      calibrated.push([device, sticks.map(({ min, center, max }) => [min, center, max])]),
+    reach: (device) => reached.push(device)
   });
   setups.start();
   return setups;
@@ -201,6 +206,7 @@ beforeEach(() => {
   usb = new FakeUsb();
   told = [];
   calibrated = [];
+  reached = [];
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 });
 
@@ -468,6 +474,89 @@ describe('Switch2Usb', () => {
     usb.connect(reporting(on, 'webhid:0'));
     await wait(100);
     expect(latest('webhid:0')).toMatchObject({ phase: 'done', outcome: { reported: true } });
+  });
+
+  it('sets the player lights of a pad it set up through the same pad, by their command alone', async () => {
+    const on = setups();
+    const device = reporting(on, 'webhid:0');
+    usb.devices.push(device);
+    on.opened('webhid:0');
+    // Not known through WebUSB before its setup: nothing sets them.
+    expect(on.reaches('webhid:0')).toBe(false);
+    expect(await on.lights('webhid:0', 0b0001)).toBe(false);
+    await wait(200);
+    expect(latest('webhid:0')).toMatchObject({ phase: 'done' });
+    // Known from its first report, as the reader declares it.
+    expect(reached).toEqual(['webhid:0']);
+    expect(on.reaches('webhid:0')).toBe(true);
+    const took = on.lights('webhid:0', 0b1010);
+    await wait(10);
+    expect(await took).toBe(true);
+    expect(device.written.slice(requests.length)).toEqual([lightsOf(0b1010)]);
+    // Closed again, so another program can reach it; and its setup's state left as it was.
+    expect(device.opened).toBe(false);
+    expect(latest('webhid:0')).toMatchObject({ phase: 'done' });
+  });
+
+  it('sets the lights of a pad whose memory it read alone, and of none it cannot tell apart', async () => {
+    const on = setups();
+    const device = new FakeUsbDevice();
+    usb.devices.push(device);
+    on.opened('webhid:0');
+    await wait(5);
+    on.heard('webhid:0', clock * 1000);
+    await wait(200);
+    expect(reached).toEqual(['webhid:0']);
+    const took = on.lights('webhid:0', 0b1111);
+    await wait(10);
+    expect(await took).toBe(true);
+    expect(device.written.at(-1)).toBe(lightsOf(0b1111));
+    // A second pad of the model, which no reads were written to, since the two cannot be told
+    // apart through WebHID.
+    on.opened('webhid:1');
+    await wait(5);
+    on.heard('webhid:1', clock * 1000);
+    await wait(200);
+    expect(on.reaches('webhid:1')).toBe(false);
+    expect(await on.lights('webhid:1', 0b0001)).toBe(false);
+    expect(device.written).toHaveLength(8);
+  });
+
+  it('writes the latest lights asked while a write is under way, after it, and says so to each ask', async () => {
+    const on = setups();
+    const device = reporting(on, 'webhid:0');
+    usb.devices.push(device);
+    on.opened('webhid:0');
+    await wait(200);
+    const first = on.lights('webhid:0', 0b0001);
+    await wait(1);
+    const [second, third] = [on.lights('webhid:0', 0b1010), on.lights('webhid:0', 0)];
+    await wait(20);
+    expect(await Promise.all([first, second, third])).toEqual([true, true, true]);
+    expect(device.written.slice(requests.length)).toEqual([lightsOf(0b0001), lightsOf(0)]);
+  });
+
+  it('says a pad that did not answer, or could not be reached, did not take its lights', async () => {
+    const on = setups();
+    const device = reporting(on, 'webhid:0');
+    usb.devices.push(device);
+    on.opened('webhid:0');
+    await wait(200);
+    device.answers = false;
+    const unanswered = on.lights('webhid:0', 0b0001);
+    await wait(99);
+    expect(device.opened).toBe(true);
+    await wait(2);
+    expect(await unanswered).toBe(false);
+    expect(device.opened).toBe(false);
+    device.refuseClaim = true;
+    const refused = on.lights('webhid:0', 0b0001);
+    await wait(10);
+    expect(await refused).toBe(false);
+    // Gone, it is forgotten.
+    on.closed('webhid:0');
+    expect(on.reaches('webhid:0')).toBe(false);
+    expect(await on.lights('webhid:0', 0b0001)).toBe(false);
   });
 
   it('forgets a pad that goes, and stops with the pad its setup had open closed', async () => {

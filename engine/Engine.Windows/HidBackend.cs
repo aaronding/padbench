@@ -40,8 +40,9 @@ namespace Engine.Windows;
 /// HID does not reach: one silent for a tenth of a second after its reader starts is set up through
 /// WinUSB (see <see cref="Switch2Usb"/>), on a thread of its own, and declared from its first
 /// report with the sticks' calibration the setup read from its memory; one that reports was set up
-/// already, by another program, and is read as it is. How the setup went is logged. See
-/// docs/plan.md, The Switch 2 Pro Controller.
+/// already, by another program, and is read as it is. How the setup went is logged. Once its setup
+/// or its reads reached it through WinUSB, its player lights are set the same way, by their command
+/// alone. See docs/plan.md, The Switch 2 Pro Controller.
 ///
 /// A DualSense over USB is also a USB audio device, whose third and fourth channels drive its
 /// actuators, and plays its tones there, through <see cref="PadAudio"/>: its interface's container,
@@ -110,6 +111,7 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
             if (reader.SetupContainer is Guid container)
             {
                 SetUp(sink, reader, container);
+                WriteLights(sink, reader);
             }
 
             // Read before the queue is drained: the thread queues its last report before it says
@@ -200,6 +202,7 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
                 return;
             }
 
+            reader.SetupPath = path;
             if (reporting)
             {
                 sink.Log(LogLevel.Info, $"{Pad} was set up already, by another program, so the engine reads only its memory through WinUSB, for its sticks' calibration.");
@@ -229,6 +232,10 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
             sink.Log(
                 outcome.Reported ? LogLevel.Info : LogLevel.Warn,
                 setup.ReadsAlone ? $"{Pad}'s memory read through WinUSB: {outcome.Answers}." : $"{Pad}'s setup through WinUSB: {outcome}.");
+
+            // Reached through its second interface, so its player lights can be set through it.
+            reader.Reached = true;
+            reader.Pad.SetPlayers(sink, WriteSupport.Write, clock.Now);
         }
         else if (setup.Failure == "endpoints")
         {
@@ -240,16 +247,61 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
         }
         else
         {
-            string held = setup.Error is WinUsbNative.ErrorAccessDenied or WinUsbNative.ErrorSharingViolation
-                ? ", as when another program, such as Steam or a browser through WebUSB, holds its second interface"
-                : string.Empty;
-            string failed = $"{setup.Failure} failed with error {setup.Error}{held}";
+            string failed = Failed(setup);
             sink.Log(
                 LogLevel.Warn,
                 setup.ReadsAlone
                     ? $"{Pad}'s memory could not be read through WinUSB: {failed}."
                     : $"{Pad} could not be set up through WinUSB: {failed}.");
         }
+    }
+
+    /// <summary>
+    /// For a Switch 2 Pro Controller its setup or its reads reached through WinUSB: writes the
+    /// player lights last asked for through its second interface, by their command alone, once the
+    /// setup or the write before has let the interface go, the latest only; and logs a write that
+    /// failed, or that the pad did not answer.
+    /// </summary>
+    private void WriteLights(IBackendSink sink, Reader reader)
+    {
+        const string Pad = "The Switch 2 Pro Controller";
+        if (reader.Lights is { Over: true } written)
+        {
+            reader.Lights = null;
+            if (written.Outcome is { } outcome)
+            {
+                if (outcome.Answered < outcome.Requests)
+                {
+                    sink.Log(LogLevel.Warn, $"{Pad} did not answer the command that sets its player lights.");
+                }
+            }
+            else
+            {
+                string failed = written.Failure == "endpoints" ? "its second interface has no bulk endpoints" : Failed(written);
+                sink.Log(LogLevel.Warn, $"{Pad}'s player lights could not be set through WinUSB: {failed}.");
+            }
+        }
+
+        if (reader.LightsAsked is not byte lit
+            || reader.Lights is not null
+            || reader.Setup is not { Over: true }
+            || reader.SetupPath is not string path)
+        {
+            return;
+        }
+
+        reader.LightsAsked = null;
+        reader.Lights = Switch2Usb.SetLights(path, clock, lit);
+    }
+
+    /// <summary>The call through WinUSB that failed, and the error Windows gave, in
+    /// words.</summary>
+    private static string Failed(Switch2Usb usb)
+    {
+        string held = usb.Error is WinUsbNative.ErrorAccessDenied or WinUsbNative.ErrorSharingViolation
+            ? ", as when another program, such as Steam or a browser through WebUSB, holds its second interface"
+            : string.Empty;
+        return $"{usb.Failure} failed with error {usb.Error}{held}";
     }
 
     /// <summary>Takes a pad's link as far as it goes now, and logs a pad that answered nothing of
@@ -626,6 +678,18 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
 
         public bool Calibrated { get; set; }
 
+        /// <summary>For a Switch 2 Pro Controller: the path WinUSB gives its second interface, once
+        /// found; whether its setup or its reads reached the pad through it, after which its player
+        /// lights are set the same way; the lights last asked for, until they are written; and the
+        /// write under way.</summary>
+        public string? SetupPath { get; set; }
+
+        public bool Reached { get; set; }
+
+        public byte? LightsAsked { get; set; }
+
+        public Switch2Usb? Lights { get; set; }
+
         public ConcurrentQueue<Report> Reports { get; } = new();
 
         /// <summary>The read failed: the pad was unplugged or turned off. Set after its last
@@ -751,7 +815,8 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
 
         /// <summary>Hands the report that sets the lights to the pad's writer, as
         /// <see cref="TrySetMotors"/> does; a pad with a link asks its link for its player lights,
-        /// with those that flash, and its Home ring.</summary>
+        /// with those that flash, and its Home ring; and a Switch 2 Pro Controller's player lights
+        /// wait for its second interface (see <see cref="HidBackend.WriteLights"/>).</summary>
         public bool TrySetLights(
             (byte Red, byte Green, byte Blue)? light,
             byte? players,
@@ -759,6 +824,20 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
             byte? home,
             [NotNullWhen(false)] out string? failure)
         {
+            if (SetupContainer is not null)
+            {
+                // Its player lights alone, none flashing, once its setup or its reads reached it.
+                if (!Reached || light is not null || home is not null || flashing > 0 || players is not byte lit)
+                {
+                    failure = "the engine cannot set this pad's lights";
+                    return false;
+                }
+
+                LightsAsked = lit;
+                failure = null;
+                return true;
+            }
+
             if (Pad.Link is { } link)
             {
                 if (light is not null
@@ -1011,6 +1090,7 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
             _stopping = true;
             device.Dispose();
             Setup?.Dispose();
+            Lights?.Dispose();
 
             // The writer first writes the last report it was handed, such as a rumble's stop, or
             // the triggers set off.

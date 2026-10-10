@@ -21,6 +21,11 @@
 // calibration, as the setup's would: only while it is the one pad of the model WebHID reads and
 // WebUSB has approved one, so the two are the same pad, since WebHID gives nothing to tell which of
 // two pads through WebUSB a pad is.
+//
+// A pad set up here, or whose memory was read alone, is known through WebUSB from then on, and its
+// player lights are set through it, by their command alone, written as a setup's requests are:
+// after any run under way, the latest asked of each pad, the pad opened, claimed, written to and
+// closed again. Any other pad's are not set, since nothing tells which pad through WebUSB it is.
 
 import type { DeviceId, Micros } from '../contract';
 import type { AxisRange } from './formats';
@@ -30,6 +35,7 @@ import {
   REQUESTS,
   SETUP_INTERFACE,
   Switch2Setup,
+  lightsRequest,
   sticksFrom,
   type ReadState,
   type SetupFailure,
@@ -42,12 +48,14 @@ import type { USB, USBConnectionEvent, USBDevice, USBInTransferResult } from './
 const LOOK_MS = 100;
 
 /** What the setup asks of the reader: the time, in microseconds of page time; where to say how a
- * pad's setup stands, or that the pad is gone; and where to give a pad the sticks' calibration
- * its setup read, each axis's range, leftx, lefty, rightx and righty. */
+ * pad's setup stands, or that the pad is gone; where to give a pad the sticks' calibration its
+ * setup read, each axis's range, leftx, lefty, rightx and righty; and where to say that a pad's
+ * player lights can be set from now on. */
 export interface SetupHooks {
   now(): Micros;
   tell(device: DeviceId, state: SetupState | undefined): void;
   calibrate(device: DeviceId, sticks: readonly AxisRange[]): void;
+  reach(device: DeviceId): void;
 }
 
 /** A pad of the model WebHID reads: its look while it is watched, whether it has reported, its
@@ -59,19 +67,31 @@ interface Pad {
   read: boolean;
 }
 
-/** A setup under way: the pad through WebUSB and the step machine, and whether it writes the reads
- * alone, to a pad set up already; the pads waiting through WebHID as it ran, and the one that
- * reported, once one has, and how many reads had answered when it was last given the sticks'
- * calibration; interface 1's bulk endpoints, once it has them, after which it writes; the writes
- * under way; when it asks to be driven again, and the timer for it; and whether the pad is closed
- * and the setup over. */
+/** What a run writes: the setup's requests; its reads alone, to a pad set up already; or the
+ * command that sets a pad's player lights. */
+type RunKind = 'setup' | 'reads' | 'lights';
+
+/** Player lights asked of a pad and not yet written: the latest asked, and what waits to know
+ * whether the pad took them. */
+interface Asked {
+  lit: number;
+  readonly took: ((took: boolean) => void)[];
+}
+
+/** A run under way: the pad through WebUSB, what it writes and the step machine; the pads waiting
+ * through WebHID as it ran, and the one that reported, once one has, and how many reads had
+ * answered when it was last given the sticks' calibration; for lights, what waits to know whether
+ * the pad took them; interface 1's bulk endpoints, once it has them, after which it writes; the
+ * writes under way; when it asks to be driven again, and the timer for it; and whether the pad is
+ * closed and the run over. */
 interface Run {
   readonly device: USBDevice;
+  readonly kind: RunKind;
   readonly setup: Switch2Setup;
-  readonly readsAlone: boolean;
   readonly waiting: Set<DeviceId>;
   reported: DeviceId | undefined;
   calibratedFrom: number;
+  readonly took: ((took: boolean) => void)[];
   in: number;
   out: number;
   ready: boolean;
@@ -128,6 +148,10 @@ export class Switch2Usb {
    * whose setup failed or brought no report, which are tried again only when the page asks. */
   readonly #used = new Set<USBDevice>();
   readonly #tried = new Set<USBDevice>();
+  /** The pad through WebUSB each pad the reader reads is, where that is known: one set up here, or
+   * whose memory was read alone; and the player lights asked of each, not yet written. */
+  readonly #paired = new Map<DeviceId, USBDevice>();
+  readonly #asked = new Map<DeviceId, Asked>();
   #run: Run | undefined;
   /** Whether WebUSB is being asked for its approved pads, and whether to ask again once it
    * answers, since a pad may have been approved meanwhile. */
@@ -152,11 +176,14 @@ export class Switch2Usb {
     this.#usb?.removeEventListener('connect', this.#onConnect);
     this.#usb?.removeEventListener('disconnect', this.#onDisconnect);
     for (const pad of this.#pads.values()) clearTimeout(pad.look);
+    for (const { took } of this.#asked.values()) for (const resolve of took) resolve(false);
+    this.#asked.clear();
     const run = this.#run;
     this.#run = undefined;
     if (!run) return Promise.resolve();
     run.ended = true;
     clearTimeout(run.timer);
+    for (const resolve of run.took) resolve(false);
     return this.#close(run);
   }
 
@@ -190,7 +217,9 @@ export class Switch2Usb {
     if (run && !run.ended && run.waiting.has(id) && run.reported === undefined) {
       run.reported = id;
       run.setup.heard(t);
-      // Before the reader reads the report, so it is declared with them.
+      // Before the reader reads the report, so it is declared with the sticks' calibration, and
+      // with player lights it can set.
+      this.#pair(id, run.device);
       this.#calibrate(run);
       this.#drive(run);
       return;
@@ -205,6 +234,9 @@ export class Switch2Usb {
     if (!pad) return;
     clearTimeout(pad.look);
     this.#pads.delete(id);
+    this.#paired.delete(id);
+    for (const resolve of this.#asked.get(id)?.took ?? []) resolve(false);
+    this.#asked.delete(id);
     this.#run?.waiting.delete(id);
     this.#hooks.tell(id, undefined);
   }
@@ -217,12 +249,35 @@ export class Switch2Usb {
     void this.#next();
   }
 
+  /** Whether a pad's player lights can be set: whether the pad through WebUSB it is is known, as
+   * one set up here, or whose memory was read alone. */
+  reaches(id: DeviceId): boolean {
+    return this.#paired.has(id);
+  }
+
+  /** Sets a pad's player lights, those lit in `lit`, a bit each from the left, through the pad
+   * through WebUSB it is, and resolves with whether the pad took them: at once with false where
+   * that pad is not known. After any run under way; asked again before they are written, it writes
+   * the latest, and every ask resolves with how that went. */
+  lights(id: DeviceId, lit: number): Promise<boolean> {
+    if (this.#stopped || !this.#paired.has(id)) return Promise.resolve(false);
+    return new Promise((took) => {
+      const asked = this.#asked.get(id);
+      if (asked) {
+        asked.lit = lit;
+        asked.took.push(took);
+      } else this.#asked.set(id, { lit, took: [took] });
+      void this.#next();
+    });
+  }
+
   readonly #onConnect = (): void => void this.#next();
 
   readonly #onDisconnect = (event: Event): void => {
     const { device } = event as USBConnectionEvent;
     this.#used.delete(device);
     this.#tried.delete(device);
+    for (const [id, paired] of this.#paired) if (paired === device) this.#paired.delete(id);
   };
 
   /** The pads waiting for a setup: silent past their look. */
@@ -243,14 +298,23 @@ export class Switch2Usb {
     this.#hooks.tell(id, state);
   }
 
+  /** Keeps that `device` is the pad the reader reads as `id`, whose player lights can be set
+   * through it from now on. */
+  #pair(id: DeviceId, device: USBDevice): void {
+    if (this.#paired.get(id) === device) return;
+    this.#paired.set(id, device);
+    this.#hooks.reach(id);
+  }
+
   /**
-   * Sets the pads waiting up, through the first pad of the model WebUSB has approved that was not
-   * set up or tried; where none is left, each waits for WebUSB's approval, or, where approved pads
-   * were tried, keeps how its latest setup went. With none waiting, reads the memory of a pad set
-   * up already alone, where it can.
+   * Writes the player lights asked of a pad, where any were; otherwise sets the pads waiting up,
+   * through the first pad of the model WebUSB has approved that was not set up or tried; where none
+   * is left, each waits for WebUSB's approval, or, where approved pads were tried, keeps how its
+   * latest setup went. With none waiting, reads the memory of a pad set up already alone, where it
+   * can.
    */
   async #next(): Promise<void> {
-    if (this.#stopped || this.#run) return;
+    if (this.#stopped || this.#run || this.#writeLights()) return;
     if (this.#finding) {
       this.#again = true;
       return;
@@ -278,7 +342,7 @@ export class Switch2Usb {
     }
     const approved = devices.filter((d) => isSwitch2Pro(d.vendorId, d.productId));
     const device = approved.find((d) => !this.#used.has(d) && !this.#tried.has(d));
-    if (device) return this.#open(device, waiting, false);
+    if (device) return this.#open(device, waiting, 'setup');
     for (const id of waiting) {
       const pad = this.#pads.get(id)!;
       const over = pad.state.phase === 'failed' || pad.state.phase === 'done';
@@ -293,21 +357,39 @@ export class Switch2Usb {
     const approved = devices?.filter((d) => isSwitch2Pro(d.vendorId, d.productId)) ?? [];
     if (id === undefined || approved.length !== 1) return;
     this.#pads.get(id)!.read = true;
-    void this.#open(approved[0], [id], true);
+    void this.#open(approved[0], [id], 'reads');
   }
 
-  /** Sets the pads waiting up through `device`, or reads the memory alone of the one set up
-   * already: opens it and claims interface 1, then drives the setup's requests while it takes the
-   * replies. */
-  async #open(device: USBDevice, waiting: DeviceId[], readsAlone: boolean): Promise<void> {
+  /** Writes the player lights asked of the first pad that has some, through the pad through WebUSB
+   * it is, and says whether it started; those asked of a pad no longer known are not taken. */
+  #writeLights(): boolean {
+    for (const [id, asked] of this.#asked) {
+      this.#asked.delete(id);
+      const device = this.#paired.get(id);
+      if (device) {
+        void this.#open(device, [id], 'lights', asked);
+        return true;
+      }
+      for (const resolve of asked.took) resolve(false);
+    }
+    return false;
+  }
+
+  /** Sets the pads waiting up through `device`, or, of the one set up already, reads its memory
+   * alone or writes the player lights `asked` of it: opens it and claims interface 1, then drives
+   * the run's requests while it takes the replies. */
+  async #open(device: USBDevice, waiting: DeviceId[], kind: RunKind, asked?: Asked): Promise<void> {
+    const requests =
+      kind === 'setup' ? REQUESTS : kind === 'reads' ? READS : [lightsRequest(asked!.lit)];
     const run: Run = {
       device,
-      setup: new Switch2Setup(readsAlone ? READS : REQUESTS),
-      readsAlone,
+      kind,
+      setup: new Switch2Setup(requests),
       waiting: new Set(waiting),
-      // A pad set up already reports, before the reads.
-      reported: readsAlone ? waiting[0] : undefined,
+      // A pad set up already reports, before the reads or the lights.
+      reported: kind === 'setup' ? undefined : waiting[0],
       calibratedFrom: 0,
+      took: asked?.took ?? [],
       in: 0,
       out: 0,
       ready: false,
@@ -318,12 +400,12 @@ export class Switch2Usb {
       ended: false
     };
     this.#run = run;
-    if (readsAlone) {
-      run.setup.heard(this.#hooks.now());
+    if (kind === 'setup') {
+      for (const id of waiting) this.#set(id, this.#pads.get(id)!, { phase: 'running' });
+    } else run.setup.heard(this.#hooks.now());
+    if (kind === 'reads') {
       const read: ReadState = { phase: 'running' };
       this.#set(waiting[0], this.#pads.get(waiting[0])!, { phase: 'reporting', read });
-    } else {
-      for (const id of waiting) this.#set(id, this.#pads.get(id)!, { phase: 'running' });
     }
     let failure = device.opened ? undefined : await attempt('open', 'open()', () => device.open());
     if (!failure && !device.configuration) {
@@ -430,11 +512,12 @@ export class Switch2Usb {
   }
 
   /**
-   * Ends a setup: closes the pad, and says how it went to the pads that waited through it. The pad
-   * that reported takes its outcome; where none did, each takes it, or where it failed. A pad
-   * through WebUSB that made one report is not set up again; one that did not is tried again only
-   * when the page asks. Reads alone say how they went to the pad they read, which keeps reporting.
-   * Then the next pad waiting, if any, is set up.
+   * Ends a run: closes the pad, and says how it went. Lights say whether the pad answered them.
+   * Reads alone say how they went to the pad they read, which keeps reporting, and which, read, is
+   * known through WebUSB from then on. A setup says how it went to the pads that waited through it:
+   * the pad that reported takes its outcome; where none did, each takes it, or where it failed. A
+   * pad through WebUSB that made one report is not set up again; one that did not is tried again
+   * only when the page asks. Then the next run, if any, starts.
    */
   #end(run: Run, failure?: Failure): void {
     if (run.ended) return;
@@ -442,14 +525,23 @@ export class Switch2Usb {
     clearTimeout(run.timer);
     void this.#close(run);
     if (this.#run === run) this.#run = undefined;
+    if (run.kind === 'lights') {
+      const { answered, requests } = run.setup.outcome;
+      for (const resolve of run.took) resolve(!failure && answered === requests);
+      void this.#next();
+      return;
+    }
     this.#calibrate(run);
-    if (run.readsAlone) {
+    if (run.kind === 'reads') {
       const id = run.reported!;
       const pad = this.#pads.get(id);
       const read: ReadState = failure
         ? { phase: 'failed', ...failure }
         : { phase: 'done', outcome: run.setup.outcome };
-      if (pad) this.#set(id, pad, { phase: 'reporting', read });
+      if (pad) {
+        this.#set(id, pad, { phase: 'reporting', read });
+        if (!failure) this.#pair(id, run.device);
+      }
       void this.#next();
       return;
     }
