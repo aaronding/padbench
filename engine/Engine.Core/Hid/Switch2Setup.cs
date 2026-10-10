@@ -23,7 +23,8 @@ namespace Engine.Core.Hid;
 /// and after which request it came; none within a second of the last request says it did not. The
 /// reads give each stick's calibration (<see cref="SticksFrom"/>), which the decoder declares the
 /// sticks with (<see cref="Switch2Pro"/>). A pad set up already, by another program, is written the
-/// reads alone (<see cref="Reads"/>), which find its sticks' calibration all the same.
+/// reads alone (<see cref="Reads"/>), which find its sticks' calibration all the same. Its player
+/// lights are set by a command of their own, written alone in the same way (<see cref="Lights"/>).
 /// </summary>
 public sealed class Switch2Setup
 {
@@ -71,7 +72,9 @@ public sealed class Switch2Setup
     /// features it sends (buttons, sticks, motion and rumble, 0x27), another unknown, what may be its
     /// rumble's settings, the features turned on, two more unknowns, the charging grip's buttons,
     /// input report 0x05, and the command that starts the reports, given a host's Bluetooth
-    /// address, which can be any: ff ff ff ff ff ff, so nothing pairs.
+    /// address, which can be any: ff ff ff ff ff ff, so nothing pairs. SDL also reads 0x13140 on
+    /// the GameCube controller alone, and sets the player lights after, which padbench sets only as
+    /// the player asks (<see cref="Lights"/>).
     /// </summary>
     public static IReadOnlyList<Request> Requests { get; } =
     [
@@ -97,6 +100,11 @@ public sealed class Switch2Setup
     /// <summary>The setup's reads alone, in its order, for a pad set up already: they set nothing,
     /// and give its sticks' calibration all the same.</summary>
     public static IReadOnlyList<Request> Reads { get; } = [.. Requests.Where(request => request.IsRead)];
+
+    /// <summary>The command that sets the player lights, as SDL writes it: those lit in
+    /// <paramref name="lit"/>, a bit each from the left, in its first byte, a pattern of the four,
+    /// as ndeadly's notes give 0x09 0x07. Nothing reads them back.</summary>
+    public static Request Lights(byte lit) => Request.Command(0x09, 0x07, [(byte)(lit & 0x0f), 0, 0, 0, 0, 0, 0, 0]);
 
     // What it writes: SDL's requests, or for a pad set up already its reads alone.
     private readonly IReadOnlyList<Request> _requests;

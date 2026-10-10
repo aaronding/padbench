@@ -1265,17 +1265,19 @@ same TypeScript objects directly.
 - **`light`** sets a pad's light bar, `light` as red, green and blue from 0 to 255, its player
   lights, `players` with a bit for each from the left, from 0 to 31 on a pad with five and to 15 on
   one with four, with `flashing` the same way for those that flash, on a pad that flashes them, its
-  Home ring, `home`, a brightness from 0 to 15, or several, as the light card and the light test
-  ask (see Light test). It writes the same output report as WebHID, with what the engine set before
-  kept as it was, through the report and the writer rumble uses, or a Switch Pro Controller's
-  subcommands, its player lights followed by a read of them, and it is acked as `rumble` is, once
-  the report is handed to the pad's writer. A DualSense's light bar is handed over before the first
-  colour, as through WebHID. As the engine exits, it puts back what the page does (see Light test):
-  a Switch Pro Controller's player lights as the pad reported them, every other light staying as it
-  set it. The device line's `light`, `players` and `home` say whether the engine can, as `rumble`
-  does: `light` that it can for a DualSense and a DualShock 4, `players` for a DualSense and a
-  Switch Pro Controller, `home` for a Switch Pro Controller alone, and each `none` for every other
-  pad for now.
+  Home ring, `home`, a brightness from 0 to 15, or several, as the light card and the light test ask
+  (see Light test). It writes the same output report as WebHID, with what the engine set before kept
+  as it was, through the report and the writer rumble uses, or a Switch Pro Controller's
+  subcommands, its player lights followed by a read of them, or a Switch 2 Pro Controller's command
+  through WinUSB (see The Switch 2 Pro Controller), and it is acked as `rumble` is, once the report
+  is handed to the pad's writer, or the command is kept for the pad's second interface. A
+  DualSense's light bar is handed over before the first colour, as through WebHID. As the engine
+  exits, it puts back what the page does (see Light test): a Switch Pro Controller's player lights
+  as the pad reported them, every other light staying as it set it. The device line's `light`,
+  `players` and `home` say whether the engine can, as `rumble` does: `light` that it can for a
+  DualSense and a DualShock 4, `players` for a DualSense, a Switch Pro Controller, and a Switch 2
+  Pro Controller once its setup or its reads reached it through WinUSB, `home` for a Switch Pro
+  Controller alone, and each `none` for every other pad for now.
 - **`trigger`** sets the effect on one adaptive trigger, or both: `side` (`left`, `right` or `both`)
   and `effect`, the eleven bytes the pad takes, in lowercase hexadecimal as a raw report's bytes
   are, which the UI builds (see Trigger test), so the engine needs no table of effects and a new one
@@ -2178,8 +2180,9 @@ Windows and from Chrome:
   Switch Pro Controller's link stops its own. The setup stands in for a handshake, so the link
   writes only what is asked of it. Both are checked against
   `shared/fixtures/hid/switch2-output.json`, written from SDL's source. A genuine pad plays it so in
-  Chrome on Windows and on a Mac, and in the app. Until Nintendo's stage comes, Vibrate plays the
-  vibration test, and the motor test's tones wait for SDL's units to be tied to hertz.
+  Chrome on Windows and on a Mac, and in the app. On Nintendo's stage, Vibrate opens the motor test,
+  which plays the actuators by their strength alone and says so: its tones wait for SDL's units to
+  be tied to hertz.
 - **What the browser can reach.** WebHID alone opens interface 0, but the pad sends nothing until it
   is set up, and the setup is no HID report. Chrome's Gamepad API has no code for the pad, so gives
   it no vibration actuator, and lists it only once something has set it up, as a pad with no
@@ -2294,18 +2297,23 @@ Windows and from Chrome:
   microseconds on the pad, which decides its gyroscope's full scale, SDL taking some 2290 degrees a
   second where it does not; and, on a pad calibrated on a Switch 2, where the user's calibration of
   the right stick is. What the setup says in Copy details answers most of them in Chrome.
-- **Its lights** are four player lights, set by a command of the setup's own, 0x09, on interface 1's
-  bulk endpoints: a player's light alone, all on or all off, a pattern of the four, which SDL sends,
-  or a flash (ndeadly's notes). It has no light bar, and no command is known for any other light.
-  Nothing reads them back: 0x09 only sets, and SDL keeps what it set. So Nintendo's stage's light
-  panel sets them as it sets a Switch Pro Controller's, through WebUSB in the browser and WinUSB in
-  the app, as the setup goes, and keeps them as padbench left them, as it keeps every light no pad
-  reports (see Light test).
-- **It is drawn as itself,** as the Switch Pro Controller is, from the same component and table
-  (see Controller drawings), by its record or its ids, through every source: C low in the middle,
-  GL and GR as tabs below the grips, as back buttons are, each labelled as the pad prints it, and
-  no player lights or Home ring, which a front view does not show or the pad lacks. **Its stage**
-  is Nintendo's (see The stage), with its lights and rumble, in milestone 9.
+- **Its lights** are four player lights, set by a command of the setup's own, 0x09 0x07, on
+  interface 1's bulk endpoints, its first data byte a bit for each light from the left: a pattern of
+  the four, which SDL sends (ndeadly's notes give 0x09's others: a player's light alone, all on or
+  all off, or a flash). It has no light bar, and no command is known for any other light. Nothing
+  reads them back: 0x09 only sets, and SDL keeps what it set. Nintendo's stage's light card sets
+  them as it sets a Switch Pro Controller's, by that command alone, written as the setup writes its
+  requests and through the same interface: through WebUSB in the browser, after any setup under way,
+  the latest asked of each pad, and only for a pad the reader set up or read the memory of alone,
+  since only then does it know which pad through WebUSB the pad is; and through WinUSB in the app,
+  once its setup or its reads reached it there. Until then the source declares no player lights it
+  can set, and the light card says PadBench can't set them here. They stay as padbench left them, as
+  every light no pad reports does (see Light test).
+- **It is drawn as itself,** as the Switch Pro Controller is, from the same component and table (see
+  Controller drawings), by its record or its ids, through every source: C low in the middle, GL and
+  GR as tabs below the grips, as back buttons are, each labelled as the pad prints it, and no player
+  lights or Home ring, which a front view does not show or the pad lacks. **Its stage** is
+  Nintendo's (see The stage), with its player lights and its rumble by strength.
 
 ### Light test
 
@@ -2319,12 +2327,13 @@ action 15 of its LED device through feature reports 0x80 and 0x81, has no docume
 tool that uses it. So padbench claims a light's state only on the Switch Pro Controller. Elsewhere
 it shows which lights a pad has, and offers an opt-in test that sets them while the user looks.
 
-- **What a pad has:** the Controller tab lists, under Light, the lights padbench can set on the
-  pad: a light bar and player lights on a DualSense, a light bar on a DualShock 4, and player
-  lights and a Home ring on a Switch Pro Controller, where the source reading the pad sets them,
-  as the engine's device line says in the app and the model's capabilities in WebHID, or "through
-  WebHID", with Use WebHID, where the Gamepad API reads it (see Details panel). For XInput pads it
-  shows the player number (1 to 4), which is the quarter an Xbox 360 pad's ring lights.
+- **What a pad has:** the Controller tab lists, under Light, the lights padbench can set on the pad:
+  a light bar and player lights on a DualSense, a light bar on a DualShock 4, player lights and a
+  Home ring on a Switch Pro Controller, and player lights on a Switch 2 Pro Controller, where the
+  source reading the pad sets them, as the engine's device line says in the app and the model's
+  capabilities in WebHID, or "through WebHID", with Use WebHID, where the Gamepad API reads it (see
+  Details panel). For XInput pads it shows the player number (1 to 4), which is the quarter an Xbox
+  360 pad's ring lights.
 - **What a Switch Pro Controller reports:** its four player lights, which are lit and which flash,
   read as its handshake ends and after every write to them (see Nintendo's handshake). The
   Controller tab says them in words, "1 lit", and the drawing shows them so, a flashing one blinking
@@ -2358,6 +2367,12 @@ it shows which lights a pad has, and offers an opt-in test that sets them while 
   held as the light bar is, and put back as Put back afterwards says: its player lights as the pad
   reported them before padbench first set them, and its Home ring kept as padbench left it, since
   nothing says how it was.
+- **A Switch 2 Pro Controller's, on Nintendo's stage:** the light card sets each of its four
+  player lights on or off as on a Switch Pro Controller, through its setup's interface (see The
+  Switch 2 Pro Controller), with no Home ring part, since its Home button has no light. The pad
+  cannot report them, so none is pressed until padbench has set it, each held as the light bar is,
+  and they stay as padbench left them, as a DualSense's do: their test puts back what padbench had
+  set, or where it had set nothing, leaves them as the test left them.
 - **A DualSense's player lights in mirrored pairs:** its output report has a bit for each of the
   five lights, from the left, and the first DualSense boards light each on its own. From the
   fourth hardware generation, which the pad's feature report 0x20 gives, a bit lights its mirror
@@ -2374,16 +2389,18 @@ it shows which lights a pad has, and offers an opt-in test that sets them while 
   player lights are too small there to read at a glance, so while their test counts, a lens over the
   touchpad shows them larger, in their three groups, as the player compares them with the pad's. A
   Switch Pro Controller's player lights are drawn as the pad reports them, and its Home ring as
-  padbench last left it, or as unknown before.
+  padbench last left it, or as unknown before; a Switch 2 Pro Controller's are not drawn, being on
+  its top edge, out of a front view.
 - **Pads that present as a DualShock 4, a DualSense or a Switch Pro Controller,** such as GameSir's
   Tarantula Pro in its PS4 mode and its G7 Pro 8K in its Switch mode, take the same writes, and
   whether their own lights follow them is up to their firmware. They are offered the test like the
   pad they present as, and the player sees whether the lights follow; a Switch copy's read says
   what it claims.
 - **Where:** in the app through the engine's `light` command, and on the website only in WebHID;
-  each writes the pad's output report, or a Switch Pro Controller's subcommands, the same bytes (see
-  Engine messages). Chrome's Gamepad API has no lights, so on a pad it reads, Light chooses WebHID,
-  and the card opens once WebHID reads the pad (see Pad tools).
+  each writes the pad's output report, a Switch Pro Controller's subcommands, or a Switch 2 Pro
+  Controller's command through its setup's interface, the same bytes (see Engine messages). Chrome's
+  Gamepad API has no lights, so on a pad it reads, Light chooses WebHID, and the card opens once
+  WebHID reads the pad (see Pad tools).
 - **Put back afterwards:** as the player leaves, by closing the card, choosing another pad, or
   hiding or closing the page, and as the pad goes, WebHID stops or the engine exits, padbench puts
   back what the pad reported before padbench set it, and keeps everything else as it left it, as
@@ -2391,12 +2408,12 @@ it shows which lights a pad has, and offers an opt-in test that sets them while 
   lit. A Switch Pro Controller's player lights go back to what the pad reported before padbench
   first set them; where it never reported them, as a copy that does not answer, they stay. Every
   other light stays as padbench last set it: a DualSense's and a DualShock 4's light bar and a
-  DualSense's player lights, which no report carries, and a Switch Pro Controller's Home ring, which
-  it has no read for. Trigger effects are not lights: they go off, since an effect left behind makes
-  the next game's triggers feel wrong (see Known limits). The engine puts back what it can as it
-  exits, should the page not have, as when the page goes away mid-test. Coming back to the page or
-  the pad sets nothing again until the player does; the pad shows what padbench left, and the
-  drawing with it.
+  DualSense's and a Switch 2 Pro Controller's player lights, which no report carries, and a Switch
+  Pro Controller's Home ring, which it has no read for. Trigger effects are not lights: they go off,
+  since an effect left behind makes the next game's triggers feel wrong (see Known limits). The
+  engine puts back what it can as it exits, should the page not have, as when the page goes away
+  mid-test. Coming back to the page or the pad sets nothing again until the player does; the pad
+  shows what padbench left, and the drawing with it.
 - **What each pad's report takes:** a DualSense's light bar is handed over before the first colour
   padbench sets, by a report of its own that fades out the colour the pad keeps after connecting
   over Bluetooth, as Linux does, and padbench's colour then lights it. Player lights set alone go
@@ -3053,13 +3070,13 @@ screen readers, so the bar stays small beside the pad's name.
 - **Nintendo's stage** is the second, for a pad that presents as a Switch Pro Controller, by its
   ids, `057e:2009`, whoever made it, or failing ids by the model it is recognised as or its name
   presents it as, as Safari's "Pro Controller", since its reports and subcommands are what the stage
-  is built on, so GameSir's G7 Pro 8K and GP2040-CE in their Switch modes get it too. The Switch 2
-  Pro Controller joins in milestone 9 (see The Switch 2 Pro Controller). As on the
-  PlayStation stage, the stage follows what the pad presents as and the drawing what it is, so a
-  copy answered for keeps the stage and gets its own drawing and Layout back. It keeps what every
-  stage has, and arranges the rest as the PlayStation stage does, with no trigger meters, since ZL
-  and ZR only click, and with Light and Vibrate in its tools opening its panels' cards (see Pad
-  tools):
+  is built on, so GameSir's G7 Pro 8K and GP2040-CE in their Switch modes get it too; and for the
+  Switch 2 Pro Controller, by its ids, `057e:2069`, or failing them its record (see The Switch 2 Pro
+  Controller). As on the PlayStation stage, the stage follows what the pad presents as and the
+  drawing what it is, so a copy answered for keeps the stage and gets its own drawing and Layout
+  back. It keeps what every stage has, and arranges the rest as the PlayStation stage does, with no
+  trigger meters, since ZL and ZR only click, and with Light and Vibrate in its tools opening its
+  panels' cards (see Pad tools):
   - **On a wide stage,** the drawing, as every stage sizes it, never too short to keep the
     connection and battery readable between its shoulders, and the cards, among which its panels'
     cards stand, as on the PlayStation stage: the motor test's while Vibrate shows it, and the light
@@ -3072,12 +3089,15 @@ screen readers, so the bar stays small beside the pad's name.
     alone, by its dual rumble, which Chrome plays on the left actuator at 141 Hz and on the right at
     182 Hz, there at no more than a tenth of its strength, as its Nintendo driver stands the
     actuators in for a pad's strong and weak motors; the card says so in the frequency's place, and
-    that WebHID plays any, and its Sweep climbs the strength.
+    that WebHID plays any, and its Sweep climbs the strength. A Switch 2 Pro Controller's it plays
+    by strength alone, wherever it plays them, since how the pad sets their frequencies is not yet
+    known, and says so in the frequency's place.
   - **The light card,** which Light opens: a part for the four player lights, each a button that
     lights or puts out its light, drawn as the row of four, with what the pad reports of them, in
     words, under them; and a part for the Home ring, Off, Dim or Bright, none pressed until padbench
     has set it, over a line saying the pad cannot report it; each part with its Test at the end of
-    its buttons' row (see Light test).
+    its buttons' row (see Light test). A Switch 2 Pro Controller's has the player lights' part
+    alone, since its Home button has no light, and says under them that the pad cannot report them.
   - **The pad drawn as itself,** in outlines as the DualSense is (see Controller drawings), and
     motion as on the PlayStation stage, in the Motion card.
   - **On a phone,** the panels' cards stand first under the drawing, over the other cards, as on the
@@ -3479,8 +3499,9 @@ leave it, the icons alone, each named in its tooltip and for screen readers:
     "A voice coil in each grip", Light, "Light bar and player lights", and Triggers, "Adaptive L2
     and R2"; on a DualShock 4, Vibrate, "A motor in each grip", and Light, "Light bar"; on a Switch
     Pro Controller, Vibrate, "A linear actuator in each grip", and Light, "Player lights and Home
-    ring"; on an Xbox pad with trigger motors, Vibrate alone, "A motor in each grip and in each
-    trigger", since Windows runs its light (see Light test); and on any other pad, Vibrate alone,
+    ring"; on a Switch 2 Pro Controller, the same Vibrate, and Light, "Player lights"; on an Xbox
+    pad with trigger motors, Vibrate alone, "A motor in each grip and in each trigger", since
+    Windows runs its light (see Light test); and on any other pad, Vibrate alone,
     "Each motor on its own, then both". Each is listed where the source reading the pad plays or
     sets it, as the pad tools do, and where the Gamepad API reads the pad and WebHID would, "through
     WebHID", which the source's Use WebHID reaches, with no button of its own. What neither reaches
@@ -5935,9 +5956,15 @@ and checked once one is on hand.
       marks its drift High, and says in a note where the calibration is read. Checked by unit
       tests, the protocol samples, the engine's tests, and end to end through the Gamepad API in
       Firefox on the Mac, WebHID with a calibration read and with none, the engine and a recording.
-- [ ] **The rest of the Switch 2 Pro Controller** (see The Switch 2 Pro Controller): first the
-      checks that section lists, with the pad, in Chrome and in the app, and a capture of 0x05;
-      its player lights; and Nintendo's stage for it.
+- [x] **A Switch 2 Pro Controller set up already, its player lights, and Nintendo's stage** (see The
+      Switch 2 Pro Controller): the setup's reads alone, for its sticks' calibration, written to a
+      pad that reports as it opens, through WebUSB while it is the one pad of the model and through
+      WinUSB by its container, a read's reply cut in two waited out; its player lights, by the
+      setup's command through the same interface; and Nintendo's stage, with its light card's player
+      lights and its motor test by strength alone. Checked by the setup's played pads, unit tests of
+      the WebUSB driver and the reader, the engine's tests, and end to end with a faked pad.
+- [ ] **The rest of the Switch 2 Pro Controller** (see The Switch 2 Pro Controller): the checks that
+      section lists, with the pad, in Chrome and in the app, and a capture of 0x05.
 - [ ] **The DualSense Edge** in WebHID and the engine, at `054c:0df2`: the DualSense's decoders
       with its function buttons and back paddles, its haptics' audio under its own name, and the
       PlayStation stage, checked against reports built from its layout, and with a pad once one is

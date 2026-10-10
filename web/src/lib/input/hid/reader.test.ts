@@ -1838,6 +1838,9 @@ describe('HidReader, setting up a Switch 2 Pro Controller', () => {
       assumed: true
     });
     expect(batches().flatMap((batch) => batch.reports ?? [])).toHaveLength(1);
+    // Nor its player lights, with no pad through WebUSB to set them through.
+    expect(info.capabilities.players).toBe('none');
+    expect(await reader.setLights('webhid:0', { players: 0b0001 })).toBe(false);
   });
 
   it('rumbles it through its link once it reports, again every 12 ms, and its rest twice', async () => {
@@ -1876,8 +1879,9 @@ describe('HidReader, setting up a Switch 2 Pro Controller', () => {
   /** A WebUSB with the pad approved, which answers its setup as a genuine pad does, its memory
    * holding the factory's calibrations of its sticks from ndeadly's notes, and has `pad` send
    * report 0x09 through WebHID, its sticks at their centres, once the command that starts its
-   * reports is written. */
+   * reports is written; and which keeps what was written, in hexadecimal. */
   function approvedWith(pad: FakeDevice) {
+    const written: string[] = [];
     const bytes = (hex: string) => hex.match(/../g)!.map((byte) => parseInt(byte, 16));
     const memory: Record<number, number[]> = {
       0x13080: [...new Array<number>(0x28).fill(0), ...bytes('b367832e665e3a065f')],
@@ -1926,6 +1930,7 @@ describe('HidReader, setting up a Switch 2 Pro Controller', () => {
       async selectConfiguration() {},
       async claimInterface() {},
       async transferOut(_: number, data: Uint8Array) {
+        written.push(toHex(new DataView(data.buffer, data.byteOffset, data.byteLength)));
         const header = [data[0], 0x01, data[2], data[3], 0x00, 0xf8, 0x00, 0x00];
         const read = (address: number) =>
           Array.from({ length: 64 }, (_, i) => memory[address]?.[i] ?? 0xff);
@@ -1954,6 +1959,7 @@ describe('HidReader, setting up a Switch 2 Pro Controller', () => {
       }
     };
     return Object.assign(new EventTarget(), {
+      written,
       async getDevices() {
         return [device];
       },
@@ -2003,6 +2009,28 @@ describe('HidReader, setting up a Switch 2 Pro Controller', () => {
       ]
     );
     expect(last.axes.some((axis) => axis.assumed)).toBe(false);
+    // And with its player lights, which it now sets through the pad its reads went through.
+    expect(declared[0][1].capabilities.players).toBe('none');
+    expect(last.capabilities.players).toBe('write');
+  });
+
+  it('sets the player lights of one it set up through WebUSB, by their command alone', async () => {
+    const pad = switch2();
+    hid.devices.push(pad);
+    const usb = approvedWith(pad);
+    const reader = new HidReader(hid as unknown as HID, sink, { usb: usb as unknown as USB });
+    reader.start();
+    await settle();
+    await waitInSteps(400, 1);
+    const [[, info]] = of('changed') as [string, DeviceInfo][];
+    expect(info.capabilities.players).toBe('write');
+    const written = usb.written.length;
+    const taken = reader.setLights('webhid:0', { players: 0b0011 });
+    await waitInSteps(20, 1);
+    expect(await taken).toBe(true);
+    expect(usb.written.slice(written)).toEqual(['09910007000800000300000000000000']);
+    // Nothing through WebHID, where its link writes only its rumble.
+    expect(pad.sent).toEqual([]);
   });
 
   it('declares its sticks with the calibration its setup read, from its first report', async () => {

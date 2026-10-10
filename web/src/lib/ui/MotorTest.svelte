@@ -15,8 +15,10 @@
   the source reading the pad can play none of its motors, the card says so instead; where it cannot
   play an Xbox pad's trigger motors, a line says why (trigger-motors.ts); and through Chrome's
   Gamepad API, which plays a Nintendo pad's actuators each at a frequency of its own, a line says
-  so in the frequency's place. Under the rows, that the pad did not take what played, and why a
-  DualSense plays no frequencies (FrequencyNote.svelte).
+  so in the frequency's place; on a Switch 2 Pro Controller, whose actuators padbench plays by
+  their strength alone, since how the pad sets their frequencies is not yet known, a line says that
+  instead. Under the rows, that the pad did not take what played, and why a DualSense plays no
+  frequencies (FrequencyNote.svelte).
 -->
 <script lang="ts">
   import { resolve } from '$app/paths';
@@ -34,16 +36,20 @@
   import { hasWebHid } from './pad-source';
   import PanelSource from './PanelSource.svelte';
   import { getPadWrites, TONE_HOLD_MS, type MotorPart, type Side } from './pad-writes.svelte';
+  import type { NintendoPad } from './screen/nintendo';
   import { intoHelp } from './screen/window';
   import { noTriggers, type NoTriggers } from './trigger-motors';
 
   let {
     controller,
-    triggers
+    triggers,
+    nintendo
   }: {
     controller: Controller;
     /** On an Xbox pad, its triggers' labels, whose motors the test plays beside the grips'. */
     triggers?: Record<Side, string>;
+    /** On Nintendo's stage, the pad it is for. */
+    nintendo?: NintendoPad;
   } = $props();
 
   const writes = getPadWrites();
@@ -77,6 +83,9 @@
   const browserPlays = $derived(
     !tones && info.source === 'gamepad' && info.vendor === NINTENDO && hasWebHid()
   );
+  /** Whether it plays a Switch 2 Pro Controller's actuators, by their strength alone wherever it
+   * plays them, which the card says in the frequency's place. */
+  const strengthsAlone = $derived(!tones && nintendo === 'switch-2-pro');
 
   /** A motor the card plays: a side's grip's, or its trigger's, with its row's name. */
   interface Motor {
@@ -330,6 +339,8 @@
         />
         <output class="num" data-frequency>{hertz(hz)}</output>
       </label>
+    {:else if strengthsAlone}
+      <p class="note" data-strengths-alone>{m.motors_strengths_alone()}</p>
     {:else if browserPlays}
       <p class="note" data-browser-motor>{m.motors_browser_both()}</p>
     {/if}

@@ -58,9 +58,10 @@ public sealed class HidPad
     private bool _readsLights;
     private PlayerLightsState? _lights;
 
-    // Whether the engine can play tones on its actuators through something beside its reports,
-    // as its reader says (see SetTones).
+    // Whether the engine can play tones on its actuators, or set its player lights, through
+    // something beside its reports and its link, as its reader says (see SetTones and SetPlayers).
     private WriteSupport _tones = WriteSupport.None;
+    private WriteSupport _players = WriteSupport.None;
 
     /// <summary>A pad of <paramref name="model"/>, its descriptor's input reports in
     /// <paramref name="hid"/> and its output reports in <paramref name="outputs"/>, each id to its
@@ -195,6 +196,27 @@ public sealed class HidPad
         }
 
         _tones = tones;
+        if (Id != 0 && _format is { } format)
+        {
+            sink.ChangeCaps(Id, t, Caps(format));
+        }
+    }
+
+    /// <summary>
+    /// Says whether the engine can set the pad's player lights through something beside its
+    /// reports and its link, as its reader reaches a Switch 2 Pro Controller's second interface
+    /// through WinUSB (see docs/plan.md, The Switch 2 Pro Controller). A change changes the pad's
+    /// caps, under the same id, as <see cref="SetTones"/> does.
+    /// </summary>
+    public void SetPlayers(IBackendSink sink, WriteSupport players, long t)
+    {
+        ArgumentNullException.ThrowIfNull(sink);
+        if (players == _players)
+        {
+            return;
+        }
+
+        _players = players;
         if (Id != 0 && _format is { } format)
         {
             sink.ChangeCaps(Id, t, Caps(format));
@@ -367,7 +389,8 @@ public sealed class HidPad
         Battery = Support(format, e => e.Battery),
         Rumble = Link is null ? OutputSupport(format, _ => true) : LinkSupport(LinkWrites.Motors),
         Light = Link is null ? OutputSupport(format, sets => sets.Light) : WriteSupport.None,
-        Players = Link is null ? OutputSupport(format, sets => sets.Players) : LinkSupport(LinkWrites.Players),
+        Players = _players != WriteSupport.None ? _players
+            : Link is null ? OutputSupport(format, sets => sets.Players) : LinkSupport(LinkWrites.Players),
         Triggers = Link is null ? OutputSupport(format, sets => sets.Triggers) : WriteSupport.None,
         Home = LinkSupport(LinkWrites.Home),
         Tones = Link is null ? _tones : LinkSupport(LinkWrites.Tones),

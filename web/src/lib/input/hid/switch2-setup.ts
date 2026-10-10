@@ -19,7 +19,8 @@
 // (switch2pro.ts); the rest of what they give, the serial number and the motion sensors' biases,
 // padbench leaves, the biases staying in, as every pad's do. A pad set up already, by an earlier
 // visit or another program, is written the reads alone (`READS`), which find its sticks'
-// calibration all the same.
+// calibration all the same. Its player lights are set by a command of their own, written alone in
+// the same way (`lightsRequest`).
 
 import type { AxisRange } from './formats';
 import { DEFAULT_RANGE } from './switchpro-link';
@@ -91,7 +92,8 @@ const command = (command: number, subcommand: number, data: number[] = []): Requ
  * rumble's settings, the features turned on, two more unknowns, the charging grip's buttons, input
  * report 0x05, and the command that starts the reports, given a host's Bluetooth address, which
  * can be any: ff ff ff ff ff ff, so nothing pairs. SDL also reads 0x13140 on the GameCube
- * controller alone, and sets the player lights after, which padbench leaves as they are.
+ * controller alone, and sets the player lights after, which padbench sets only as the player asks
+ * (`lightsRequest`).
  */
 export const REQUESTS: readonly Request[] = [
   read(0x13000),
@@ -123,6 +125,13 @@ export const REQUESTS: readonly Request[] = [
 /** The setup's reads alone, in its order, for a pad set up already: they set nothing, and give
  * its sticks' calibration all the same. */
 export const READS: readonly Request[] = REQUESTS.filter((request) => request.kind === 'read');
+
+/** The command that sets the player lights, as SDL writes it: those lit in `lit`, a bit each from
+ * the left, in its first byte, a pattern of the four, as ndeadly's notes give 0x09 0x07. Nothing
+ * reads them back. */
+export function lightsRequest(lit: number): Request {
+  return command(0x09, 0x07, [lit & 0x0f, 0, 0, 0, 0, 0, 0, 0]);
+}
 
 /** A request's bytes, as it is written: its header, then its data. */
 export function requestBytes(request: Request): Uint8Array<ArrayBuffer> {

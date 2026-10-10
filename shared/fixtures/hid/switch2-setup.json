@@ -1,5 +1,5 @@
 {
-  "about": "The requests that set a Switch 2 Pro Controller up through its second interface's bulk endpoints (docs/plan.md, The Switch 2 Pro Controller), as SDL's SDL_hidapi_switch2.c writes them, taken from its source rather than from padbench's code, and pads played to the setup, each with how it must say the setup went.",
+  "about": "The requests that set a Switch 2 Pro Controller up through its second interface's bulk endpoints (docs/plan.md, The Switch 2 Pro Controller), as SDL's SDL_hidapi_switch2.c writes them, taken from its source rather than from padbench's code; the command that sets its player lights, as SDL writes it; and pads played to the setup, each with how it must say the setup went.",
   "requests": [
     "02910001000800000000000000300100",
     "02910001000800000000000040300100",
@@ -18,6 +18,28 @@
     "089100020004000001000000",
     "0391000a0004000005000000",
     "0391000d000800000100ffffffffffff"
+  ],
+  "lights": [
+    {
+      "about": "the first light alone",
+      "lit": 1,
+      "request": "09910007000800000100000000000000"
+    },
+    {
+      "about": "the second and the fourth",
+      "lit": 10,
+      "request": "09910007000800000a00000000000000"
+    },
+    {
+      "about": "all four",
+      "lit": 15,
+      "request": "09910007000800000f00000000000000"
+    },
+    {
+      "about": "none",
+      "lit": 0,
+      "request": "09910007000800000000000000000000"
+    }
   ],
   "cases": [
     {

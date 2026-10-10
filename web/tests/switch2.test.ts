@@ -6,9 +6,10 @@ import { expect, test, type Page } from '@playwright/test';
 // so, Set it up opens WebUSB's picker for the model, and WebHID's reader sets it up, after which
 // its reports reach the tester, which draws it and reads its controls, its sticks against the
 // calibration the setup read, or as estimates where it read none, and Copy details says how the
-// setup went. WebHID and WebUSB are faked in the page, and workers taken away, since a worker
-// would see the browser's own: the page then reads with the same code, as it does in a browser
-// whose workers lack WebHID.
+// setup went; and Nintendo's stage, whose light card sets its player lights through WebUSB and
+// whose motor test plays its actuators by strength alone. WebHID and WebUSB are faked in the page,
+// and workers taken away, since a worker would see the browser's own: the page then reads with the
+// same code, as it does in a browser whose workers lack WebHID.
 
 const { requests, cases } = JSON.parse(
   readFileSync(new URL('../../shared/fixtures/hid/switch2-setup.json', import.meta.url), 'utf8')
@@ -469,12 +470,20 @@ test('a Switch 2 Pro Controller set up before it was opened, and not approved th
       'opened it, unplug it and plug it back in.'
   );
   expect(await pad.written()).toEqual([]);
+  // Nor its player lights, with no pad through WebUSB to set them through.
+  await page
+    .locator('#stage .pad-tools')
+    .getByRole('button', { name: 'Light', exact: true })
+    .click();
+  await expect(page.locator('[data-light-panel] [data-panel-source]')).toHaveText(
+    "PadBench can't set this pad's lights here."
+  );
   expect(await copied(page)).toContain(
     'Setup through WebUSB: none needed, it was sending reports\n'
   );
 });
 
-test('Vibrate plays the vibration test on its actuators through report 0x02, as SDL rumbles it', async ({
+test("Nintendo's motor test plays its actuators by strength alone through report 0x02, and says why", async ({
   page
 }) => {
   await page.addInitScript(() => ((window as unknown as Fakes).approvedBefore = true));
@@ -486,23 +495,74 @@ test('Vibrate plays the vibration test on its actuators through report 0x02, as 
     .locator('#stage .pad-tools')
     .getByRole('button', { name: 'Vibrate', exact: true })
     .click();
+  // One card, a row for each actuator, and in the frequency's place why there is none.
+  const motors = page.locator('[data-motor-test]');
+  await expect(motors.locator('[data-strengths-alone]')).toHaveText(
+    "PadBench plays this pad's actuators by their strength alone, since how the pad sets their " +
+      'frequencies is not yet known.'
+  );
+  await expect(motors.locator('[data-frequency-slider]')).toHaveCount(0);
   // Each actuator's five bytes, the left's after the report's first byte and the right's after its
-  // seventeenth: the left alone at 0.8, then the right alone, then both, at rest between and after.
-  const steps = async () => {
-    const actuators = (await pad.sent())
+  // seventeenth: the left at half the most, as SDL scales it, the right at rest; then both at rest
+  // once it stops.
+  const actuators = async () =>
+    (await pad.sent())
       .filter(([id]) => id === 0x02)
       .map(([, hex]) => `${hex.slice(2, 12)} ${hex.slice(34, 44)}`);
-    return actuators.filter((step, i) => step !== actuators[i - 1]);
-  };
-  const [moving, resting] = ['87a925915a', '8701201100'];
+  const [half, resting] = ['878d23d138', '8701201100'];
+  const left = motors.locator('[data-motor-row="left"]');
+  await left.locator('[data-play]').click();
+  await expect.poll(async () => (await actuators())[0]).toBe(`${half} ${resting}`);
+  await left.locator('[data-play]').click();
+  await expect.poll(async () => (await actuators()).at(-1)).toBe(`${resting} ${resting}`);
+});
+
+test("Nintendo's light card sets its player lights through WebUSB, though the pad cannot report them", async ({
+  page
+}) => {
+  await page.addInitScript(() => ((window as unknown as Fakes).approvedBefore = true));
+  await fakeSwitch2(page);
+  const pad = fake(page);
+  await open(page);
+  await expect(drawn(page, '[data-control="south"]')).toBeVisible();
+  const tools = page.locator('#stage .pad-tools');
+  await tools.getByRole('button', { name: 'Light', exact: true }).click();
+  const panel = page.locator('[data-light-panel="switch-2-pro"]');
+  // Its player lights alone, since its Home button has no light; none pressed, since the pad
+  // cannot say what they show.
+  await expect(panel.locator('[data-reported]')).toHaveText('The pad cannot report them');
+  await expect(panel.locator('[data-home], [data-home-reported]')).toHaveCount(0);
+  await expect(panel.locator('[data-player-light][aria-pressed="true"]')).toHaveCount(0);
+
+  // The second, by the setup's command alone, through WebUSB.
+  const command = (lit: number) =>
+    `0991000700080000${lit.toString(16).padStart(2, '0')}${'00'.repeat(7)}`;
+  const since = async (from: number) => (await pad.written()).slice(from);
+  const before = (await pad.written()).length;
+  const second = panel.getByRole('button', { name: 'Player 2', exact: true });
+  await second.click();
+  await expect.poll(() => since(before)).toEqual([command(0b0010)]);
+  await expect(second).toHaveAttribute('aria-pressed', 'true');
+  await expect(panel.locator('.said')).toHaveText('');
+
+  // The test counts them up from one to four, a second each, then puts back what PadBench set.
+  const test = (await pad.written()).length;
+  await panel.getByRole('button', { name: 'Test the player lights' }).click();
   await expect
-    .poll(steps)
-    .toEqual([
-      `${moving} ${resting}`,
-      `${resting} ${resting}`,
-      `${resting} ${moving}`,
-      `${resting} ${resting}`,
-      `${moving} ${moving}`,
-      `${resting} ${resting}`
-    ]);
+    .poll(() => since(test), { timeout: 8000 })
+    .toEqual([0b0001, 0b0011, 0b0111, 0b1111, 0b0010].map(command));
+
+  // Closing the card leaves them as set, since the pad never said what they showed before.
+  const close = (await pad.written()).length;
+  await tools.getByRole('button', { name: 'Light', exact: true }).click();
+  await expect(panel).toHaveCount(0);
+  expect(await since(close)).toEqual([]);
+
+  // The Controller tab lists both, through the source reading the pad.
+  await page.getByRole('tab', { name: 'Controller', exact: true }).click();
+  const tab = page.locator('article.controller');
+  await expect(tab.locator('[data-feature="light"]')).toHaveText('Player lights');
+  await expect(tab.locator('[data-feature="vibrate"]')).toHaveText(
+    'A linear actuator in each grip'
+  );
 });

@@ -289,6 +289,40 @@ public sealed class HidPadTests
         Assert.AreEqual(true, again.Axes[0].Assumed);
     }
 
+    /// <summary>A Switch 2 Pro Controller, whose player lights its link cannot set: declared
+    /// without them, then, once its reader reaches its second interface, with them under the same
+    /// id; and told the same again, nothing is sent.</summary>
+    [TestMethod]
+    public void PlayerLightsSetBesideItsReportsAndItsLinkChangeThePadsCaps()
+    {
+        var pad = new HidPad(
+            Switch2Pro.Model,
+            "If_Hid",
+            new HidDescription
+            {
+                ProductName = "If_Hid",
+                Collections = [new HidTopLevel { UsagePage = 1, Usage = 5, InputReports = [[5, 63], [9, 63]] }],
+            },
+            new Dictionary<byte, int> { [0x02] = 63 });
+        _clock.Now = 1000;
+        pad.Take(_session, _clock.Now, Switch2Pro.Plain, new byte[63]);
+        DeviceMessage declared = _output.Take().OfType<DeviceMessage>().Single();
+        Assert.AreEqual(WriteSupport.None, declared.Caps.Players);
+        Assert.AreEqual(WriteSupport.Write, declared.Caps.Rumble);
+
+        _clock.Now = 2000;
+        pad.SetPlayers(_session, WriteSupport.Write, _clock.Now);
+        List<EngineMessage> sent = _output.Take();
+        Assert.IsEmpty(sent.OfType<RemovedMessage>());
+        DeviceMessage again = sent.OfType<DeviceMessage>().Single();
+        Assert.AreEqual(declared.Id, again.Id);
+        Assert.AreEqual(WriteSupport.Write, again.Caps.Players);
+        Assert.AreEqual(WriteSupport.Write, again.Caps.Rumble);
+
+        pad.SetPlayers(_session, WriteSupport.Write, 3000);
+        Assert.IsEmpty(_output.Take());
+    }
+
     [TestMethod]
     public void APadThatStopsReportingIsRemovedAndComesBackUnderANewIdWhenItReportsAgain()
     {

@@ -25,7 +25,8 @@ namespace Engine.Windows;
 /// pad's memory give of the sticks' calibration is kept as soon as the reads are over, before the
 /// command that starts the reports, so the pad is declared with it from its first report. A pad set
 /// up already, by another program, is written the reads alone, which find its sticks' calibration
-/// all the same, its report heard before them.
+/// all the same, its report heard before them; and a pad's player lights are set the same way, by
+/// their command alone (<see cref="SetLights"/>).
 /// </summary>
 internal sealed class Switch2Usb : IDisposable
 {
@@ -48,20 +49,22 @@ internal sealed class Switch2Usb : IDisposable
     private volatile string? _failure;
     private volatile int _error;
 
-    private Switch2Usb(string path, IEngineClock clock, bool readsAlone)
+    /// <summary>Writes <paramref name="requests"/>, SDL's where null, to the pad whose second
+    /// interface is at <paramref name="path"/>; to one that reports already, set up before, its
+    /// report heard as it starts.</summary>
+    private Switch2Usb(string path, IEngineClock clock, IReadOnlyList<Switch2Setup.Request>? requests, bool reporting)
     {
         _path = path;
         _clock = clock;
-        ReadsAlone = readsAlone;
-        _setup = new Switch2Setup(readsAlone ? Switch2Setup.Reads : null);
-        if (readsAlone)
+        _setup = new Switch2Setup(requests);
+        if (reporting)
         {
             _heard = clock.Now;
         }
     }
 
     /// <summary>Whether it writes the reads alone, to a pad set up already.</summary>
-    public bool ReadsAlone { get; }
+    public bool ReadsAlone { get; private init; }
 
     /// <summary>What its reads of the pad's memory give of each stick axis's range, once the reads
     /// are over; null before, or where neither stick has a calibration.</summary>
@@ -83,9 +86,18 @@ internal sealed class Switch2Usb : IDisposable
     /// <summary>Sets up the pad whose second interface is at <paramref name="path"/>, on a thread
     /// of its own, or where it was set up already, <paramref name="readsAlone"/>, reads its memory
     /// alone.</summary>
-    public static Switch2Usb Start(string path, IEngineClock clock, bool readsAlone = false)
+    public static Switch2Usb Start(string path, IEngineClock clock, bool readsAlone = false) =>
+        Begin(new Switch2Usb(path, clock, readsAlone ? Switch2Setup.Reads : null, readsAlone) { ReadsAlone = readsAlone });
+
+    /// <summary>Sets the player lights of the pad whose second interface is at
+    /// <paramref name="path"/>, set up already, on a thread of its own: those lit in
+    /// <paramref name="lit"/>, a bit each from the left. It is over once the pad answered or the
+    /// command was given up on, and its outcome says which.</summary>
+    public static Switch2Usb SetLights(string path, IEngineClock clock, byte lit) =>
+        Begin(new Switch2Usb(path, clock, [Switch2Setup.Lights(lit)], reporting: true));
+
+    private static Switch2Usb Begin(Switch2Usb usb)
     {
-        var usb = new Switch2Usb(path, clock, readsAlone);
         var thread = new Thread(usb.Run)
         {
             IsBackground = true,

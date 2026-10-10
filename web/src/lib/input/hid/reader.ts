@@ -27,8 +27,9 @@
 // (switch2-usb.ts): it is declared as it opens, with no controls, and with its controls by its
 // first report, its sticks with the calibration its setup read, where it read one; and the reader
 // says how its setup stands to whoever started it, since a setup is no part of the source
-// contract. The setup's code loads as the first such pad opens, so no page waits on it otherwise.
-// See docs/plan.md, The Switch 2 Pro Controller.
+// contract. Its player lights are set through WebUSB too, once its setup or its reads reached it
+// there, and it is declared again with them. The setup's code loads as the first such pad opens,
+// so no page waits on it otherwise. See docs/plan.md, The Switch 2 Pro Controller.
 
 import {
   BATTERY_STATUSES,
@@ -338,7 +339,8 @@ export class HidReader {
     this.#setupHooks = {
       now: () => this.#now(),
       tell: options.onSetup ?? (() => {}),
-      calibrate: (id, sticks) => this.#calibrateSticks(id, sticks)
+      calibrate: (id, sticks) => this.#calibrateSticks(id, sticks),
+      reach: (id) => this.#reached(id)
     };
   }
 
@@ -507,7 +509,8 @@ export class HidReader {
    * Sets a pad's light bar, red, green and blue from 0 to 255, its player lights, a bit each from
    * the left, with those that flash on a pad that flashes them, and its Home ring, a brightness
    * from 0 to 15, each where given and the pad has it, and resolves with whether the pad took
-   * them. They stay as set until set again, the reader letting the pad go included.
+   * them. They stay as set until set again, the reader letting the pad go included. A Switch 2 Pro
+   * Controller's player lights go through WebUSB (switch2-usb.ts), none flashing.
    */
   setLights(id: DeviceId, lights: Lights): Promise<boolean> {
     const pad = this.#byId(id);
@@ -530,13 +533,18 @@ export class HidReader {
     return this.#write(pad, parts);
   }
 
-  /** Asks a pad's link for its player lights and its Home ring, each where given and it can, and
-   * resolves with whether the pad took every report that carries them. */
+  /** Asks a pad's link for its player lights and its Home ring, each where given and it can, or a
+   * pad set up through WebUSB for its player lights through it, and resolves with whether the pad
+   * took every report that carries them. */
   #linkLights(pad: Pad, link: PadLink, lights: Lights): Promise<boolean> {
     const taken: Promise<boolean>[] = [];
     if (lights.players !== undefined && this.#writes(pad, pad.format, 'players') !== 'none') {
-      link.setPlayerLights(lights.players, lights.flashing ?? 0);
-      taken.push(this.#carried(pad, 'players'));
+      if (pad.setUp) {
+        taken.push(this.#setups!.lights(pad.id, lights.players));
+      } else {
+        link.setPlayerLights(lights.players, lights.flashing ?? 0);
+        taken.push(this.#carried(pad, 'players'));
+      }
     }
     if (lights.home !== undefined && this.#writes(pad, pad.format, 'home') !== 'none') {
       link.setHome(lights.home);
@@ -567,13 +575,16 @@ export class HidReader {
     return parts.length > 0 ? this.#write(pad, parts) : Promise.resolve(false);
   }
 
-  /** Whether the reader can write a part of a pad's output report, or what its link sets, as its
-   * capabilities say. */
+  /** Whether the reader can write a part of a pad's output report, or what its link sets, or a
+   * Switch 2 Pro Controller's player lights through WebUSB, as its capabilities say. */
   #writes(
     pad: Pad,
     format: ReportFormat | undefined,
     part: LinkWrites | 'light' | 'triggers'
   ): WriteSupport {
+    if (pad.setUp && part === 'players') {
+      return format && this.#setups?.reaches(pad.id) ? 'write' : 'none';
+    }
     if (pad.link) {
       if (part === 'light' || part === 'triggers') return 'none';
       return format && pad.link.can(part) ? 'write' : 'none';
@@ -893,6 +904,13 @@ export class HidReader {
     if (!pad?.model?.calibrate) return;
     pad.model = pad.model.calibrate(sticks);
     if (pad.format) pad.redeclare = true;
+  }
+
+  /** Declares a pad again by its next report, now its player lights can be set through WebUSB;
+   * one not yet declared with its controls is declared with them by its first. */
+  #reached(id: DeviceId): void {
+    const pad = this.#byId(id);
+    if (pad?.format) pad.redeclare = true;
   }
 
   #onConnect = (event: Event): void => {
