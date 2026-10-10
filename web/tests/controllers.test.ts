@@ -775,9 +775,9 @@ test("the Raw tab shows an engine DualSense's touchpad, motion and battery", asy
   // The state the sample gives, from the USB capture's pad at rest: no finger down, lying still
   // near 1 g, and the battery full, at 10 of 10 whatever its level bits say.
   await expect(card.locator('[data-touch]')).toHaveText('No finger');
-  await expect(card.locator('[data-motion]')).toHaveText(
-    'Gyroscope -0.2, -2.6, -2.3 °/s; accelerometer 0.10, 0.87, -0.46 g'
-  );
+  await expect(card.locator('[data-motion]')).toHaveText('Uncalibrated, so values are approximate');
+  await expect(card.locator('[data-motion-gyro] dd')).toHaveText(['-0.2', '-2.6', '-2.3']);
+  await expect(card.locator('[data-motion-accel] dd')).toHaveText(['0.10', '0.87', '-0.46']);
   await expect(card.locator('[data-battery]')).toHaveText('Level 10 of 10, full');
   await expect(card.locator('[data-motion-samples]')).toHaveText('Counting…');
 
@@ -791,9 +791,8 @@ test("the Raw tab shows an engine DualSense's touchpad, motion and battery", asy
     )
   );
   await expect(card.locator('[data-touch]')).toHaveText('Finger 4 at 968, 661');
-  await expect(card.locator('[data-motion]')).toHaveText(
-    'Gyroscope 100.0, 0.0, 0.0 °/s; accelerometer 0.00, 0.00, -1.00 g'
-  );
+  await expect(card.locator('[data-motion-gyro] dd')).toHaveText(['100.0', '0.0', '0.0']);
+  await expect(card.locator('[data-motion-accel] dd')).toHaveText(['0.00', '0.00', '-1.00']);
   await expect(card.locator('[data-battery]')).toHaveText('Level 7 of 10, charging');
 });
 
