@@ -5,9 +5,9 @@ Decisions made before the first code (2026-09-24), and the order of work.
 ## What padbench is
 
 A comprehensive gamepad tester: a web version for every major browser, and native desktop apps
-that measure what browsers cannot. The fighting-game input check from sf6-input-check, the
-developer's earlier Street Fighter 6 tool whose gamepad test page this ports, becomes one feature
-inside it rather than the product.
+that measure what browsers cannot. It was inspired by the gamepad test page of sf6-input-check,
+the developer's earlier Street Fighter 6 tool; here fighting games are one test among several (see
+The fighting-game test) rather than the product.
 
 It is a portfolio project, not a business. No ads, no paywall; only a donation link, once people
 use it (see Donations).
@@ -46,9 +46,9 @@ and GameSir's, in the modes they present as. The order of work is under Mileston
 - **Why Svelte:** it compiles components to plain JavaScript that updates only the elements that
   changed, with no virtual DOM and a runtime of a few KB. That suits a page updating 60 times a
   second, and keeps the app's web view small.
-- **Why SvelteKit over plain Svelte:** padbench will have more than one page: the tester, the SF6
-  input check, privacy and about, and Help, with a page for each controller. SvelteKit gives
-  routing, shared layouts and per-page HTML.
+- **Why SvelteKit over plain Svelte:** padbench will have more than one page: the tester, privacy
+  and about, and Help, with a page for each controller. SvelteKit gives routing, shared layouts and
+  per-page HTML.
 - **One build for the website and the app.** The same output runs on padbench.com and inside Tauri.
   A small script in `<head>` marks `<html>` with `data-app` inside the app before the first paint,
   so website-only parts never flash in the app (see Mode and skins). `@tauri-apps/api` is loaded by
@@ -645,7 +645,7 @@ padbench/
                         preview for just link-preview, and the version and release notes for
                         just version-web
     src/
-      routes/           pages: / (tester), /input-check, /privacy, /about, /help/... (Help);
+      routes/           pages: / (tester), /privacy, /about, /help/... (Help);
                         and sitemap.xml, built from them
       lib/
         input/          sources behind one contract (contract.ts): Gamepad API, WebHID (its
@@ -727,7 +727,7 @@ them.
    - capabilities: per measurement, whether this source can make it and how.
 2. **Input,** as two streams handled differently:
    - **Button changes, never dropped:** every press and release, in order, with a timestamp and a
-     sequence number. The checklist, chatter detection and the SF6 input check need every one. A
+     sequence number. The checklist, chatter detection and the fighting-game test need every one. A
      polled source (the Gamepad API) can miss a press and release inside one poll interval, and
      its capabilities say so: `buttonChanges: complete | sampled`, with the interval. The Gamepad
      API's is measured, not assumed: the median interval between the page's frames, never less
@@ -1177,10 +1177,10 @@ same TypeScript objects directly.
   samples furthest from and closest to centre, and per trigger the highest and lowest, plus its
   last row and any row where a trigger crosses its pressed or released threshold, so no trigger
   press is thinned away; they are sent as whole rows with duplicates removed. What needs every
-  sample (the SF6 input check, the Polling rate card) asks for the **full stream**, per device; it
-  resets to thinned on every attach. So does the Raw tab's "Send every sample (no
-  thinning)" box on each engine pad, beside the samples the page receives a second, to compare
-  the two streams and the work thinning saves (the engine's and WebView2's CPU in Task Manager).
+  sample, the Polling rate card, asks for the **full stream**, per device; it resets to thinned on
+  every attach. So does the Raw tab's "Send every sample (no thinning)" box on each engine pad,
+  beside the samples the page receives a second, to compare the two streams and the work thinning
+  saves (the engine's and WebView2's CPU in Task Manager).
   The box shows the device line's stream, so after an attach it is clear again. A thinning fixture in `shared/protocol/` pins the
   behaviour. A standard pad keeps at most nine rows per window (two per stick, two per trigger and
   the last), beside the rare threshold crossings, so at most 2,250 rows a second whatever its
@@ -1293,10 +1293,10 @@ same TypeScript objects directly.
   Controller, and for a DualSense over USB whose audio the engine found mixed at four channels;
   `none` for every other pad.
 - **Replay buffers:** every button change (plus stick-direction changes and trigger threshold
-  crossings) for the whole session, up
-  to a byte cap, so a tray session's SF6 check is not limited to its last minute; and 60 seconds
-  of thinned axis samples. A full stream is kept only while a panel asks for it, with its own cap.
-  Preallocated structs, checked against the tray memory target.
+  crossings) for the whole session, up to a byte cap, so a tray session's presses and chatter are
+  not limited to its last minute; and 60 seconds of thinned axis samples. A full stream is kept
+  only while a panel asks for it, with its own cap. Preallocated structs, checked against the tray
+  memory target.
 - **Robustness:** stdout carries the protocol only (`Console.Out` is redirected), as UTF-8 without
   a byte-order mark, one line per LF. The readers write only to the ring buffer, and one writer
   thread serializes and numbers the lines, so a slow pipe never stalls a reader. Bounded queues
@@ -3784,8 +3784,7 @@ until its dialog is open, and it watches only the pad it was opened for.
   its history, then the commands by notation, name and Performed.
 - **Its parts:** the game in plain TypeScript in `model/fight/`, the moves and their frame data, the
   move list, the fighter, the dummy and the game each a file of its own, with unit tests; the
-  matcher in `model/motions.ts`, which the input check builds on too (see Later), and once it
-  exists, the dialog links to it; and the drawing in `ui/games/fight/`, the fighters' frame and
+  matcher in `model/motions.ts`; and the drawing in `ui/games/fight/`, the fighters' frame and
   poses, the fighter's, the dummy's and the stage's art, and the effects, on what every game drawn
   on a canvas shares, the loop stepping it 60 times a second (see The first-person shooter test).
   Its matcher and its game load with the dialog, the first time it opens (see Performance); from
@@ -4527,9 +4526,9 @@ A requirement from the start: the tester must never stutter or lose input, and i
 runs next to games.
 
 - **The main thread only reads input and updates the page.** Anything heavier (drift and gate
-  statistics, report-rate maths, the SF6 matching engine, recording and export, thinning a full
-  stream) is plain TypeScript with no DOM access, so it can run in a **Web Worker** wherever a
-  measurement shows the main thread is busy. Workers are loaded the Vite way,
+  statistics, report-rate maths, the fighting-game test's matcher, recording and export, thinning
+  a full stream) is plain TypeScript with no DOM access, so it can run in a **Web Worker** wherever
+  a measurement shows the main thread is busy. Workers are loaded the Vite way,
   `new Worker(new URL('./x.ts', import.meta.url), { type: 'module' })`.
 - **What cannot move off the main thread:** `navigator.getGamepads()` and keyboard events exist
   only there, and so does Tauri's IPC. So those read and forward, cheaply, and hand the rest to a
@@ -5641,7 +5640,7 @@ keeps up with every step, tested locally and not released.
       `models.json` plus the records in `web/models/`, with `just models` and its generator, which
       also takes names from SDL_GameControllerDB and makers from usb.ids (see Model matching).
       Until the engine pins ppy.SDL3-CS (milestone 12), the generator pins its SDL commit itself.
-      `store.js` goes with /input-check, not the tester, and the branches for sf6-input-check's
+      `store.js`, which served only the input check, and the branches for sf6-input-check's
       agent (`Store.detect`, `AgentSource`) are not ported.
 - [x] The first curated pads' records, with their ids per mode and connection and their name
       patterns; their spec sheets follow in milestone 13 (see Spec sheets).
@@ -6093,13 +6092,6 @@ any other.
   real submission; the Store build dropping the updater through a config overlay; GameInput's
   redistributable, which an MSIX cannot install; then the submission. Fallback: submit a signed
   EXE/MSI (own certificate, an offline WebView2 installer of about 127 MB, self-updating).
-- The SF6 input check at /input-check, after the tester's first release, built on the
-  fighting-game test's matcher (see The fighting-game test), whose dialog links to it once it
-  exists.
-  sf6-input-check's LAN second-screen viewer is not part of v1. The command data ships as committed
-  JSON with its Capcom attribution, and a Capcom notice goes into the licence then. Frames are
-  counted from the source's timestamps, `floor((t − t0) / 16 667 µs)`, not from animation frames,
-  and profiles are keyed by the device key (see Model matching).
 - **More tests in Tests** (see Pad tools), each a measurement of the pad dressed as a small game,
   never a score of the player, and never a reaction time, since padbench shows no latency figure. A
   2D one is as still as the shoot 'em up and fighting-game tests; a 3D one moves its view as its
@@ -6147,8 +6139,8 @@ any other.
   $120 a year; identity validation takes days) or unsigned with SHA-256 checksums.
 - **Where donations go,** before the link is added: GitHub Sponsors (if its review approves the
   account), Ko-fi, or both, as two links side by side in About.
-- **Results history:** whether v1 keeps past results at all. Keyboard maps, SF6 profiles and any
-  history would sit behind one async store.
+- **Results history:** whether v1 keeps past results at all. Keyboard maps and any history would
+  sit behind one async store.
 - **Report retention:** how long controller report rows stay in D1 before the daily purge deletes
   them, as feedback's go after a year, and how a sender asks for theirs to be erased.
 - **What's new:** a dated line on the website's landing naming padbench's latest change, such as a
