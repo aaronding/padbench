@@ -447,9 +447,14 @@ test('a Switch 2 Pro Controller set up before it was opened has its memory read 
   await expect(sticksNote(page)).toHaveCount(0);
   await release(page, pad);
   await expect(drift(page, 'left')).toHaveText(/^\d+(\.\d)?%$/);
-  expect(await copied(page)).toContain(
+  const details = await copied(page);
+  expect(details).toContain(
     'Setup through WebUSB: none needed, it was sending reports; its memory read, 7 of 7 requests ' +
       'answered'
+  );
+  expect(details).toContain('Stick calibration: read from the pad\n');
+  await expect(page.locator('article.controller [data-calibration]')).toHaveText(
+    'Read from the pad'
   );
 });
 
@@ -480,9 +485,11 @@ test('a Switch 2 Pro Controller set up before it was opened, and not approved th
     sticksNote(page).getByRole('button', { name: 'Allow through WebUSB' })
   ).toBeVisible();
   expect(await pad.written()).toEqual([]);
-  expect(await copied(page)).toContain(
-    'Setup through WebUSB: none needed, it was sending reports\n'
-  );
+  const details = await copied(page);
+  expect(details).toContain('Setup through WebUSB: none needed, it was sending reports\n');
+  expect(details).toContain("Stick calibration: none read, so the sticks' figures are estimates\n");
+  const calibration = page.locator('article.controller [data-calibration]');
+  await expect(calibration).toHaveText("None read, so the sticks' figures are estimates");
   const tools = page.locator('#stage .pad-tools');
   await tools.getByRole('button', { name: 'Light', exact: true }).click();
   const panel = page.locator('[data-light-panel="switch-2-pro"]');
@@ -496,6 +503,7 @@ test('a Switch 2 Pro Controller set up before it was opened, and not approved th
   expect(await pad.usbFilters()).toEqual([[{ vendorId: 0x057e, productId: 0x2069 }]]);
   await expect.poll(pad.written).toEqual(requests.filter((request) => request.startsWith('02')));
   await expect(sticksNote(page)).toHaveCount(0);
+  await expect(calibration).toHaveText('Read from the pad');
   const first = panel.getByRole('button', { name: 'Player 1', exact: true });
   await first.click();
   await expect

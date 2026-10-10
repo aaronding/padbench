@@ -84,7 +84,10 @@ export interface ButtonInfo {
  * padbench's assumption, taken where the pad keeps a calibration of its own that was not read: a
  * decoder's default, as for a Switch 2 Pro Controller set up before it was opened, or the range a
  * map gives an axis the browser scales over its whole span (control-map.ts). What a stick so
- * declared measures is then an estimate (docs/plan.md, The cards).
+ * declared measures is then an estimate (docs/plan.md, The cards). `calibrated`, true where
+ * present and never beside `assumed`, says the range is the pad's own calibration, read from it, as
+ * a Switch Pro Controller's handshake reads it. An axis with neither has a range its reports fix,
+ * or one the source gives with no word of whose it is.
  */
 export interface AxisInfo {
   id: AxisId;
@@ -94,6 +97,7 @@ export interface AxisInfo {
   center: number;
   inverted: boolean;
   assumed?: true;
+  calibrated?: true;
 }
 
 /**

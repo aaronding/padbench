@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { type AxisInfo, type DeviceMessage } from '$lib/input/contract';
 import { gamepadLayout } from '$lib/input/gamepad';
-import { NumberPace, axisGroups, percentFormat, readoutFraction } from './axes';
+import { NumberPace, axisGroups, percentFormat, readoutFraction, stickCalibration } from './axes';
 
 // The engine's declarations, from the samples every side's tests read.
 const devices = new URL('../../../../shared/protocol/messages/devices.jsonl', import.meta.url);
@@ -102,6 +102,49 @@ describe('axisGroups', () => {
     });
     const axes = [trigger('right_trigger'), trigger('left_trigger')];
     expect(axisGroups(axes).triggers).toEqual([1, 0]);
+  });
+});
+
+describe('stickCalibration', () => {
+  const stick = (side: 'left' | 'right', flag: 'calibrated' | 'assumed' | undefined): AxisInfo[] =>
+    (['x', 'y'] as const).map((axis) => ({
+      ...twoSided(`${side}${axis}`),
+      ...(flag && { [flag]: true })
+    }));
+
+  it('reads both sticks with the pad’s own calibration as read', () => {
+    expect(
+      stickCalibration([...stick('left', 'calibrated'), ...stick('right', 'calibrated')])
+    ).toBe('read');
+  });
+
+  it('reads both sticks at an assumed range as unread, their figures estimates', () => {
+    expect(stickCalibration([...stick('left', 'assumed'), ...stick('right', 'assumed')])).toBe(
+      'unread'
+    );
+  });
+
+  it('reads one stick calibrated and the other assumed as partly', () => {
+    expect(stickCalibration([...stick('left', 'calibrated'), ...stick('right', 'assumed')])).toBe(
+      'partly'
+    );
+  });
+
+  it('counts a stick with either axis assumed as unread', () => {
+    const [x, y] = stick('left', 'calibrated');
+    expect(stickCalibration([x, { ...y, calibrated: undefined, assumed: true }])).toBe('unread');
+  });
+
+  it('says nothing for sticks whose range their reports fix, nor for half a stick', () => {
+    expect(stickCalibration(xinput.axes)).toBeUndefined();
+    expect(stickCalibration([stick('left', 'calibrated')[0]])).toBeUndefined();
+    expect(stickCalibration([])).toBeUndefined();
+  });
+
+  it('goes by the sticks that say, where only one does', () => {
+    expect(stickCalibration([...stick('left', 'calibrated'), ...stick('right', undefined)])).toBe(
+      'read'
+    );
   });
 });
 

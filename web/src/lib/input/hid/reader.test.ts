@@ -1837,6 +1837,7 @@ describe('HidReader, setting up a Switch 2 Pro Controller', () => {
       max: 3481,
       assumed: true
     });
+    expect(info.axes[0].calibrated).toBeUndefined();
     expect(batches().flatMap((batch) => batch.reports ?? [])).toHaveLength(1);
     // Nor its player lights, with no pad through WebUSB to set them through.
     expect(info.capabilities.players).toBe('none');
@@ -2009,6 +2010,7 @@ describe('HidReader, setting up a Switch 2 Pro Controller', () => {
       ]
     );
     expect(last.axes.some((axis) => axis.assumed)).toBe(false);
+    expect(last.axes.slice(0, 4).every((axis) => axis.calibrated)).toBe(true);
     // And with its player lights, which it now sets through the pad its reads went through.
     expect(declared[0][1].capabilities.players).toBe('none');
     expect(last.capabilities.players).toBe('write');
@@ -2053,8 +2055,9 @@ describe('HidReader, setting up a Switch 2 Pro Controller', () => {
       ['rightx', 514, 2092, 3581],
       ['righty', 542, 2112, 3702]
     ]);
-    // Its own calibration, so no range is assumed.
+    // Its own calibration, so no range is assumed, and each stick axis is calibrated.
     expect(declared[0][1].axes.some((axis) => axis.assumed)).toBe(false);
+    expect(declared[0][1].axes.slice(0, 4).every((axis) => axis.calibrated)).toBe(true);
   });
 });
 

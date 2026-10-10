@@ -208,10 +208,10 @@ public sealed class ReportFormat
 /// allows, as <see cref="ReportFormat.Read"/> does; false for a damaged one.</summary>
 public delegate bool ReadControls(ReadOnlySpan<byte> data, Span<bool> buttons, Span<long> axes);
 
-/// <summary>A stick axis's calibration: its raw value at rest, and at its two ends; or, where
-/// <paramref name="Assumed"/>, a default taken in the place of a calibration the pad keeps and
-/// nothing read, which declares its axis assumed, so what the stick measures is an
-/// estimate.</summary>
+/// <summary>A stick axis's calibration, read from the pad, which declares its axis calibrated: its
+/// raw value at rest, and at its two ends; or, where <paramref name="Assumed"/>, a default taken in
+/// the place of a calibration the pad keeps and nothing read, which declares its axis assumed, so
+/// what the stick measures is an estimate.</summary>
 public readonly record struct AxisRange(long Min, long Center, long Max, bool Assumed = false);
 
 /// <summary>A motion calibration's scales, by which each of a motion row's six values is

@@ -2690,6 +2690,10 @@ test('a Switch Pro Controller is shaken hands with, then read with its motion an
   await expect(card(page).locator('[data-colours]')).toHaveText(
     'Body #323232, buttons #e6e6e6, grips #1e1e1e and #282828'
   );
+  // Its memory holds no calibration of its sticks, so they are measured against a range assumed.
+  await expect(card(page).locator('[data-calibration]')).toHaveText(
+    "None read, so the sticks' figures are estimates"
+  );
   // On Nintendo's stage, Vibrate opens the motor test, whose writes the tests below check, in
   // place of the vibration test.
   await expect(page.locator('.pad-tools [data-vibrate]')).toHaveCount(0);

@@ -1090,17 +1090,20 @@ same TypeScript objects directly.
   An axis whose range the engine assumed, where the pad keeps a calibration of its own that was not
   read, says so with `assumed`, true where present, as a Switch Pro Controller's stick does at its
   default (see Nintendo's handshake): what its stick measures is then an estimate (see The row of
-  cards). A device line's state is the pad's at the line's time, and everything sent later about the
-  pad is later than that. Only its capabilities and stream mode can change under one id: a pad whose
-  identity or controls change, or that is unplugged and plugged in again, is `removed` and comes
-  back under a new id. A HID device's line also carries `hid`, what its report descriptor declares,
-  in the same form as WebHID's details, so the raw report view, the guided capture and a decoder's
-  bus read it alike from either source: each top-level collection's usage, its input reports' ids
-  and lengths, and their items, each with its report id, size and count, its usages as a list or a
-  range, its logical range, and whether it is a constant, an array, absolute and has a null state,
-  in the order the descriptor gives them, padding included. They are what the generic decoder reads
-  a pad by, so the guided capture keeps them, and finds a generic pad's controls and works out its
-  map by them, in the app as in the browser.
+  cards). One whose range is that calibration, read from the pad, says so with `calibrated`, true
+  where present and never beside `assumed`, which the Controller tab says (see Details panel); an
+  axis with neither has a range its reports fix, as XInput's sticks do. A device line's state is the
+  pad's at the line's time, and everything sent later about the pad is later than that. Only its
+  capabilities and stream mode can change under one id: a pad whose identity or controls change, or
+  that is unplugged and plugged in again, is `removed` and comes back under a new id. A HID device's
+  line also carries `hid`, what its report descriptor declares, in the same form as WebHID's
+  details, so the raw report view, the guided capture and a decoder's bus read it alike from either
+  source: each top-level collection's usage, its input reports' ids and lengths, and their items,
+  each with its report id, size and count, its usages as a list or a range, its logical range, and
+  whether it is a constant, an array, absolute and has a null state, in the order the descriptor
+  gives them, padding included. They are what the generic decoder reads a pad by, so the guided
+  capture keeps them, and finds a generic pad's controls and works out its map by them, in the app
+  as in the browser.
 - **Raw integers:** axis values are sent as the device reports them, and the UI converts them. The
   Raw tab shows true device values and nothing is rounded on the way.
 - **`batch`, one per controller,** about 60 a second, and at once on any button change, so button
@@ -1309,18 +1312,18 @@ same TypeScript objects directly.
 - **Versions:** within a major version, lines only gain new message types and new optional fields,
   which an older UI skips. Anything else is a new major, including a new value in any closed list,
   such as a reason code or a control id. The UI and the engine ship together in the app, so that
-  costs nothing there. The protocol is at 0.11: the device line's axes gained `assumed`, which a UI
-  that speaks 0.10 skips. At 0.10 the device line gained `triggerRumble`, which a UI that speaks
-  0.9 skips, and the `rumble` command `leftTrigger` and `rightTrigger`, keys an older engine
-  rejects. At 0.9 the device line gained `colours`, `playerLights`, `home` and `tones`, and
-  the batch `l`, which a UI that speaks 0.8 skips; the `light` command's `home` and `flashing` are
-  keys an older engine rejects, and the `tone` command one it rejects as unknown. At 0.8 the device
-  line gained `light`, `players` and `triggers`, and the `light` and
-  `trigger` commands are ones an older engine rejects as unknown. At 0.7 the items in `hid`'s
-  collections became a new optional field, which a UI that speaks 0.6 skips. At 0.6 the device line
-  gained `rumble`, and the `rumble` command, like `keyboard` at 0.5, is one an older engine rejects
-  as unknown. The keys a command may name are a closed list the engine reads, not one it writes, so
-  a key added later needs only an engine that knows it.
+  costs nothing there. The protocol is at 0.11: the device line's axes gained `assumed` and
+  `calibrated`, which a UI that speaks 0.10 skips. At 0.10 the device line gained `triggerRumble`,
+  which a UI that speaks 0.9 skips, and the `rumble` command `leftTrigger` and `rightTrigger`, keys
+  an older engine rejects. At 0.9 the device line gained `colours`, `playerLights`, `home` and
+  `tones`, and the batch `l`, which a UI that speaks 0.8 skips; the `light` command's `home` and
+  `flashing` are keys an older engine rejects, and the `tone` command one it rejects as unknown. At
+  0.8 the device line gained `light`, `players` and `triggers`, and the `light` and `trigger`
+  commands are ones an older engine rejects as unknown. At 0.7 the items in `hid`'s collections
+  became a new optional field, which a UI that speaks 0.6 skips. At 0.6 the device line gained
+  `rumble`, and the `rumble` command, like `keyboard` at 0.5, is one an older engine rejects as
+  unknown. The keys a command may name are a closed list the engine reads, not one it writes, so a
+  key added later needs only an engine that knows it.
 
 ### Multi-mode boards
 
@@ -3326,7 +3329,8 @@ source reports it:
   Controller WebHID reads set up already, with Allow through WebUSB, or Try again, under the note
   (see The Switch 2 Pro Controller); by plugging the pad in again, where WebHID or the app read none
   otherwise, as from a pad set up before it was opened; and, for a recording, that it was recorded
-  without it.
+  without it. The figures of a stick declared with the pad's own calibration carry no mark and no
+  note; the Controller tab says which it is, under Stick calibration (see Details panel).
 
   The values and figures change at most ten times a second, in cells that never resize with what
   they say, and the circles are sized from the stage alone (see Layout). Like the circles, the card
@@ -3495,28 +3499,32 @@ leave it, the icons alone, each named in its tooltip and for screen readers:
     them instead. Then its connection; its report rate, wherever its source counts one, through
     WebHID and the app's engine, and for an XInput pad in the app its state changes a second; its
     battery, lights, and the colours a Switch Pro Controller stores, in hexadecimal, which a copy
-    may not; "Which pad is this?" or "Not this pad?" (see Model matching); its layout, on a pad that
-    has a Layout (see Pad tools), as "Pad · Xbox" with Change, which opens the choices the stage's
-    Layout does, whatever proposed the layout and whether or not the stage has a notice about it;
-    for an XInput pad (`045e:028e`, or no ids and Chrome's name for an XInput pad) whose layout
-    nobody has chosen, a line under it asks "A stick or a leverless board? Choose its layout.",
-    which goes once one is chosen, Pad too, since a GP2040-CE board in its default mode
-    says nothing of what it is; its spec sheet, with Load
-    specs (see Spec sheets), or "No specs yet · Tell us", which opens Feedback; and what padbench can play or set on the pad, by what it presents as, each
-    under its pad tool's name with what it is on that pad (see Pad tools): on a DualSense, Vibrate,
-    "A voice coil in each grip", Light, "Light bar and player lights", and Triggers, "Adaptive L2
-    and R2"; on a DualShock 4, Vibrate, "A motor in each grip", and Light, "Light bar"; on a Switch
-    Pro Controller, Vibrate, "A linear actuator in each grip", and Light, "Player lights and Home
-    ring"; on a Switch 2 Pro Controller, the same Vibrate, and Light, "Player lights"; on an Xbox
-    pad with trigger motors, Vibrate alone, "A motor in each grip and in each trigger", since
-    Windows runs its light (see Light test); and on any other pad, Vibrate alone,
-    "Each motor on its own, then both". Each is listed where the source reading the pad plays or
-    sets it, as the pad tools do, and where the Gamepad API reads the pad and WebHID would, "through
-    WebHID", which the source's Use WebHID reaches, with no button of its own. What neither reaches
-    is left out, with no reason given, and so is everything for a pad played back, since nothing can
-    be sent to a recording. For the keyboard, its test area and key mapping follow (see Keyboard
-    source), unless it plays from a recording. Its rows read as a table: each over a faint line, the
-    label muted and in smaller type, the value heavier, in the text's colour.
+    may not; its Stick calibration, where its stick axes say whose range they are measured against
+    (see Engine messages): "Read from the pad", "None read, so the sticks' figures are estimates", as
+    the Sticks card marks them, or read for one stick alone, which Copy details says too, and
+    nothing for a pad whose reports fix its sticks' range; "Which pad is this?" or "Not this pad?"
+    (see Model matching); its layout, on a pad that has a Layout (see Pad tools), as "Pad · Xbox"
+    with Change, which opens the choices the stage's Layout does, whatever proposed the layout and
+    whether or not the stage has a notice about it; for an XInput pad (`045e:028e`, or no ids and
+    Chrome's name for an XInput pad) whose layout nobody has chosen, a line under it asks "A stick
+    or a leverless board? Choose its layout.", which goes once one is chosen, Pad too, since a
+    GP2040-CE board in its default mode says nothing of what it is; its spec sheet, with Load specs
+    (see Spec sheets), or "No specs yet · Tell us", which opens Feedback; and what padbench can play
+    or set on the pad, by what it presents as, each under its pad tool's name with what it is on
+    that pad (see Pad tools): on a DualSense, Vibrate, "A voice coil in each grip", Light, "Light
+    bar and player lights", and Triggers, "Adaptive L2 and R2"; on a DualShock 4, Vibrate, "A motor
+    in each grip", and Light, "Light bar"; on a Switch Pro Controller, Vibrate, "A linear actuator
+    in each grip", and Light, "Player lights and Home ring"; on a Switch 2 Pro Controller, the same
+    Vibrate, and Light, "Player lights"; on an Xbox pad with trigger motors, Vibrate alone, "A motor
+    in each grip and in each trigger", since Windows runs its light (see Light test); and on any
+    other pad, Vibrate alone, "Each motor on its own, then both". Each is listed where the source
+    reading the pad plays or sets it, as the pad tools do, and where the Gamepad API reads the pad
+    and WebHID would, "through WebHID", which the source's Use WebHID reaches, with no button of its
+    own. What neither reaches is left out, with no reason given, and so is everything for a pad
+    played back, since nothing can be sent to a recording. For the keyboard, its test area and key
+    mapping follow (see Keyboard source), unless it plays from a recording. Its rows read as a
+    table: each over a faint line, the label muted and in smaller type, the value heavier, in the
+    text's colour.
   - **Its details, to send:** Copy details, and Check every control, which records the pad while it
     walks through each control in its guide, then shares or saves the file, the pad's details
     inside it (see Sending a pad's details).
@@ -5955,10 +5963,12 @@ and checked once one is on hand.
       genuine pad in Chrome on Windows and on a Mac, and in the app.
 - [x] **Estimates where a pad's calibration went unread** (see The cards): a stick declared
       with a range padbench assumed, a record's map's or a decoder's default, says so, `assumed` on
-      its axes from the engine at protocol 0.11; the Sticks card marks its figures with ≈, never
-      marks its drift High, and says in a note where the calibration is read. Checked by unit
-      tests, the protocol samples, the engine's tests, and end to end through the Gamepad API in
-      Firefox on the Mac, WebHID with a calibration read and with none, the engine and a recording.
+      its axes from the engine at protocol 0.11, and one declared with the pad's own calibration
+      says that, `calibrated`; the Sticks card marks an estimate's figures with ≈, never marks its
+      drift High, and says in a note where the calibration is read, and the Controller tab and Copy
+      details say which the sticks are, under Stick calibration. Checked by unit tests, the protocol
+      samples, the engine's tests, and end to end through the Gamepad API in Firefox on the Mac,
+      WebHID with a calibration read and with none, the engine and a recording.
 - [x] **A Switch 2 Pro Controller set up already, its player lights, and Nintendo's stage** (see The
       Switch 2 Pro Controller): the setup's reads alone, for its sticks' calibration, written to a
       pad that reports as it opens, through WebUSB while it is the one pad of the model, its

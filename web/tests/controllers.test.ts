@@ -94,15 +94,16 @@ function xinputDevice(): Record<string, unknown> {
     .find((message) => message.type === 'device' && message.id === 4);
 }
 
-/** The engine's declaration of a copy of a Switch Pro Controller, from the samples: its memory
- * blank, so its sticks are declared with the default range, assumed. */
-function switchProCopy(): Record<string, unknown> {
+/** The engine's declarations of Switch Pro Controllers, from the samples: a genuine pad, `1`, its
+ * sticks declared with the calibration its handshake read, and a copy, `2`, its memory blank, so
+ * its sticks are declared with the default range, assumed. */
+function switchPro(id: 1 | 2): Record<string, unknown> {
   const sample = new URL('../../shared/protocol/messages/switch-pro.jsonl', import.meta.url);
   return readFileSync(sample, 'utf8')
     .split('\n')
     .filter(Boolean)
     .map((line) => JSON.parse(line))
-    .find((message) => message.type === 'device' && message.id === 2);
+    .find((message) => message.type === 'device' && message.id === id);
 }
 
 /** The engine's declarations of Xbox pads with trigger motors, from the samples: an Xbox Wireless
@@ -679,6 +680,8 @@ test('an XInput pad read through the engine shows its rate as state changes', as
   await expect(tile).toContainText('Highest 212 Hz');
   await expect(tile).toContainText('Rotate a stick to measure');
   await expect(card.locator('[data-source="engine"]')).toHaveText('the PadBench engine');
+  // Its sticks' range is XInput's own, so nothing says whose calibration it is.
+  await expect(card.locator('[data-calibration]')).toHaveCount(0);
   // The engine's pads are not WebHID's to stop, and XInput passes on no raw reports.
   await expect(card.getByRole('button', { name: 'Forget' })).toHaveCount(0);
   await openTab(page, 'Raw');
@@ -1272,7 +1275,7 @@ test('a drift past 10% reads High in the Sticks card, once two releases agree on
 test('a stick declared with a range the engine assumed reads as an estimate, its drift never High', async ({
   page
 }) => {
-  await fakeEngine(page, switchProCopy());
+  await fakeEngine(page, switchPro(2));
   await page.goto('/');
   await expect(status(page)).toHaveAttribute('data-engine', 'live');
   const move = (values: number[]) =>
@@ -1291,6 +1294,24 @@ test('a stick declared with a range the engine assumed reads as an estimate, its
     '≈ Estimates: PadBench read no calibration from this pad. If it was set up before PadBench ' +
       'opened it, unplug it and plug it back in.'
   );
+  // And the Controller tab says its calibration was not read.
+  await openTab(page, 'Controller');
+  await expect(page.locator('article.controller [data-calibration]')).toHaveText(
+    "None read, so the sticks' figures are estimates"
+  );
+});
+
+test('the Controller tab says a stick the engine read the calibration of is measured against it', async ({
+  page
+}) => {
+  await fakeEngine(page, switchPro(1));
+  await page.goto('/');
+  await expect(status(page)).toHaveAttribute('data-engine', 'live');
+  await openTab(page, 'Controller');
+  await expect(page.locator('article.controller [data-calibration]')).toHaveText(
+    'Read from the pad'
+  );
+  await expect(page.locator('#stage [data-tile="sticks"] [data-sticks-note]')).toHaveCount(0);
 });
 
 test('Vibrate rumbles a pad the engine can, and warns before switching a Bluetooth Sony pad', async ({

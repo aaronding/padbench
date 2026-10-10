@@ -886,6 +886,10 @@
   "device_what_works_where": "What works where",
   "device_player_lights": "Player lights",
   "device_colours": "Stored colours",
+  "device_calibration": "Stick calibration",
+  "device_calibration_read": "Read from the pad",
+  "device_calibration_unread": "None read, so the sticks' figures are estimates",
+  "device_calibration_partly": "Read for one stick, not the other, whose figures are estimates",
   "get_app": "Get the Windows app",
   "get_app_short": "Get the app",
   "app_title": "PadBench for Windows",
@@ -951,5 +955,9 @@
   "which_pad_again": "Not this pad?",
   "details_model": "Model",
   "details_text_model": "Model: {model}",
-  "details_text_presents_as": "Presents as: {name}"
+  "details_text_presents_as": "Presents as: {name}",
+  "details_text_calibration": "Stick calibration: {calibration}",
+  "details_text_calibration_read": "read from the pad",
+  "details_text_calibration_unread": "none read, so the sticks' figures are estimates",
+  "details_text_calibration_partly": "read for one stick, not the other, whose figures are estimates"
 }

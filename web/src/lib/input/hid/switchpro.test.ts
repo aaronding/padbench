@@ -111,6 +111,14 @@ describe('the Switch Pro Controller', () => {
       [510, 2010, 3530],
       [470, 1950, 3510]
     ]);
+    // Declared as the pad's own, which its triggers, a bit each, have none of.
+    expect(full.axes.map((a) => [a.calibrated, a.assumed])).toEqual([
+      ...Array<unknown>(4).fill([true, undefined]),
+      [undefined, undefined],
+      [undefined, undefined]
+    ]);
+    // Uncalibrated, its sticks take the default, assumed.
+    expect(usb.axes.slice(0, 4).every((a) => a.assumed && !a.calibrated)).toBe(true);
     expect(calibrated.link).toBeDefined();
     expect(calibrated.playerLights).toEqual({ count: 4 });
   });

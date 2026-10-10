@@ -1,15 +1,17 @@
 // The test details, as plain text someone can paste into an email or a report (docs/plan.md,
 // Feedback): the versions, the browser or the app, the source, and the recording a pad plays from,
 // where it does, the controller's reported id, mapping and key, the model it was recognised as and
-// what it presents as, what was measured, the controls not seen yet and how the check of every
-// control went, with the map it made of a pad whose controls are only numbered, how a switch to
-// the pad's full report went, and how a Switch 2 Pro Controller's setup through WebUSB stands;
-// and, for the Controller and Raw tabs' Copy details, what the source can measure.
+// what it presents as, what was measured, and whose range the sticks are measured against, where
+// their axes say, the controls not seen yet and how the check of every control went, with the map
+// it made of a pad whose controls are only numbered, how a switch to the pad's full report went,
+// and how a Switch 2 Pro Controller's setup through WebUSB stands; and, for the Controller and Raw
+// tabs' Copy details, what the source can measure.
 // Built only when shown, and sent only with feedback, as its sender presses Send.
 
 import { version } from '../../../../package.json';
 import type { AxisInfo, ButtonInfo, DeviceInfo, SourceKind } from '$lib/input/contract';
 import type { Controller } from '$lib/input/controllers.svelte';
+import { stickCalibration, type StickCalibration } from '$lib/model/axes';
 import type { LabelSet } from '$lib/model/controls';
 import { deviceLabel } from '$lib/model/labels';
 import { countsChatter } from '$lib/model/stats';
@@ -29,6 +31,12 @@ const sourceName: Record<SourceKind, () => string> = {
   webhid: m.source_name_webhid,
   keyboard: m.source_name_keyboard,
   engine: m.source_name_engine
+};
+
+const calibrationText: Record<StickCalibration, () => string> = {
+  read: m.details_text_calibration_read,
+  unread: m.details_text_calibration_unread,
+  partly: m.details_text_calibration_partly
 };
 
 export function testDetails(
@@ -78,6 +86,11 @@ export function testDetails(
         ? `${Math.round(rate.hz)} Hz (${rate.kind})`
         : m.details_text_rate_counting();
   lines.push(m.details_text_rate({ rate: measured }));
+  // Whether the sticks' figures are the pad's or estimates (docs/plan.md, The cards).
+  const calibration = stickCalibration(info.axes);
+  if (calibration) {
+    lines.push(m.details_text_calibration({ calibration: calibrationText[calibration]() }));
+  }
   const all = drawnControls(info, drawn.layout, drawn.labels, drawn.skin);
   const unseen = all.filter(({ control }) => !stats.presses.has(control.id));
   lines.push(
