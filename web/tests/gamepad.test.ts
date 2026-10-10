@@ -295,6 +295,41 @@ test.describe('in Chrome on Windows', () => {
   });
 });
 
+test.describe('in Chrome on Android', () => {
+  test.use({
+    userAgent:
+      'Mozilla/5.0 (Linux; Android 14; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Mobile Safari/537.36'
+  });
+
+  test('a pad Chrome gives no standard layout is read in the standard order it puts it in', async ({
+    page
+  }) => {
+    // A GameSir X5 Lite, which Chromium on Android does not know: it puts its 17 buttons and its
+    // sticks in the standard order all the same, but says the layout is not standard, and gives
+    // no ids, only the pad's name.
+    await fakeBrowser(page, 'chrome', 'GameSir-X5 Lite', { mapping: '' });
+    const pad = fake(page);
+    await pad.reveal([0]);
+    await page.getByRole('tab', { name: 'Controller', exact: true }).click();
+    const button = (control: string) =>
+      page.locator(`#stage ul.buttons li[data-control="${control}"]`);
+    await expect(button('south')).toHaveAttribute('data-pressed', 'true');
+    await pad.press(16, true);
+    await expect(button('guide')).toHaveAttribute('data-pressed', 'true');
+    await expect(page.locator('#stage ul.buttons li[data-control^="button"]')).toHaveCount(0);
+    // Its sticks are named, so it has the Sticks card.
+    await pad.tilt(2, 0.5);
+    await expect(page.locator('#stage [data-tile="sticks"] [data-reading="right"]')).toBeVisible();
+    // Its triggers are buttons 6 and 7, and its sticks axes 0 to 3.
+    await page.getByRole('tab', { name: 'Raw', exact: true }).click();
+    const raw = (control: string) =>
+      page.locator(`[data-raw-axes] [data-control="${control}"] [data-raw]`);
+    await expect(raw('left_trigger')).toHaveText('B6');
+    await expect(raw('right_trigger')).toHaveText('B7');
+    await expect(raw('rightx')).toHaveText('A2');
+  });
+});
+
 test.describe('in Firefox on the Mac', () => {
   test.use({
     userAgent:

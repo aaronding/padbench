@@ -1034,7 +1034,7 @@ Raw reports and captures stay as the pad sent them, so a map can be checked agai
 corrected, later.
 
 **Browsers with no standard layout** give a pad only numbered buttons and axes, in an order of their
-own: Firefox on the Mac and Chrome on Android did, in alpha 1. The order is the same for a given pad
+own: Firefox on the Mac did, in alpha 1. The order is the same for a given pad
 in a given browser, so it is worked out once, not by each player: a pad's record gives a map for
 each such browser's numbering, beside its `hid` one, which is Chrome's and Edge's on Windows and
 macOS (above) and Firefox's on Windows, which reads HID as Chrome does (Firefox's
@@ -1051,6 +1051,15 @@ measures as estimates (see The cards). Recognition says which pad it is, and the
 record which raw button is which, since that differs by browser and OS. A pad no record covers keeps
 its numbered buttons, pressed and counted in the Buttons card as they are, with a notice that the
 browser does not say which button is which, and that Chrome or Edge on a computer does.
+
+**Chromium on Android** gives a pad it does not know no standard layout either, but puts it in the
+standard order all the same, in Chrome and the browsers built on it there, Samsung Internet and Edge
+among them: it turns Android's gamepad key codes into the standard layout's buttons, A at 0 to the
+d-pad at 12 to 15 and Home at 16 where the pad has one, its triggers into buttons 6 and 7, and its
+sticks into axes 0 to 3, any other axis after them, and only its mappings for an unknown pad say
+they are not standard (Chromium's GamepadMappings.java). So padbench reads such a pad there in the
+standard order, named and drawn with no record and nothing asked of the player. A button Android
+gives no gamepad key code, such as a back paddle or a screenshot button, never reaches the page.
 
 The website owns the file, as `web/static/models.json`, committed, so the website builds from its
 own files and offline, and the page fetches it as it loads, whatever pads connect, so the request
@@ -5759,8 +5768,10 @@ released as the first beta. The app keeps up with every step, tested locally and
       axis resting outside -1..1, or on Linux as two axes of -1, 0 and 1, read as the d-pad's four
       buttons; slots the browser lists that never move; triggers given as axes resting at -1; and
       pads a browser calls standard though it scrambles them, as Firefox does Nintendo's pads read
-      from their HID descriptor and generic pads on Linux, or calls not standard though their order
-      is, as Chrome on Android does.
+      from their HID descriptor and generic pads on Linux.
+- [x] Pads Chromium on Android gives no standard layout read in the standard order it puts them in
+      all the same (see Model matching), so each is named and drawn there with no record: checked
+      with snapshots faked in its shape, as it gives a GameSir X5 Lite.
 - [x] Vibration: the Gamepad API's `vibrationActuator`, WebHID's writes, and the engine's
       `rumble`, with the Bluetooth Sony warning (see Pad tools).
 - [x] **Each motor on its own** (see Vibration test): one press of Vibrate plays the left motor,
@@ -6065,7 +6076,8 @@ hand: the Beitong A1N2, GameSir's G7 Pro 8K and Tarantula Pro, and the GP2040-CE
       app: named as what it presents as, or as itself where its record knows the mode; drawn; read
       in full as the browser gives it; a guided capture of each HID mode in `shared/fixtures/hid/`;
       and a pad a browser gives no standard layout named by its record's map (see milestone 8),
-      the Beitong A1N2's in Firefox on the Mac and Chrome on Android among them (#4, #5).
+      the Beitong A1N2's in Firefox on the Mac among them (#5), or in Chrome on Android by the
+      standard order Chromium puts it in (#4).
 - [ ] **Done when** each pad on hand, in each of its modes, is named, drawn and read in each browser
       of milestone 9 and the app, as far as that browser gives it.
 
