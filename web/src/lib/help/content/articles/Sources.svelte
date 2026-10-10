@@ -1,7 +1,7 @@
 <!--
   Help's article on the input sources (docs/plan.md, Help center, and Input sources): the one place
   Help names the technologies, the browser's Gamepad API and WebHID, the app's engine and the
-  keyboard, with what each reads; the touch surface's, the motion sensors' and the battery's
+  keyboard, with what each reads, and WebUSB, through which a Switch 2 Pro Controller is set up; the touch surface's, the motion sensors' and the battery's
   `read`, `after_switch` and `none`; and the Raw tab, where the source's own report shows, with
   what the debugging details add. The steps only a browser has are left out in the app.
 -->
@@ -26,6 +26,11 @@
   <p>{m.help_sources_webhid_1()}</p>
   <WebOrApp web={m.help_sources_webhid_2} app={m.help_sources_webhid_app} />
   <p>{m.help_sources_webhid_3()}</p>
+
+  <h3 id="webusb">{anchors.webusb()}</h3>
+  <p>{m.help_sources_webusb_1()}</p>
+  <WebOrApp web={m.help_sources_webusb_2} app={m.help_sources_webusb_app} />
+  <SeeAlso topic="connect#switch-2-pro" />
 
   <h3 id="engine">{anchors.engine()}</h3>
   <p>{m.help_sources_engine_1()}</p>

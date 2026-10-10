@@ -117,6 +117,7 @@ export const ARTICLES = {
     anchors: {
       'gamepad-api': m.help_sources_gamepad_api,
       webhid: m.help_sources_webhid,
+      webusb: m.help_sources_webusb,
       engine: m.help_sources_engine,
       keyboard: m.help_sources_keyboard,
       extras: m.help_sources_extras,
@@ -157,6 +158,7 @@ export const ARTICLES = {
       bluetooth: m.help_connect_bluetooth,
       dongle: m.help_connect_dongle,
       mac: m.help_connect_mac,
+      'switch-2-pro': m.help_connect_switch_2_pro,
       press: m.help_connect_press,
       several: m.help_connect_several
     }
