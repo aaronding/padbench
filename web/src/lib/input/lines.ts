@@ -366,6 +366,9 @@ export class LineParser {
       const max = raw(axis.max, `axes[${i}].max`);
       const center = raw(axis.center, `axes[${i}].center`);
       const inverted = boolean(axis.inverted, `axes[${i}].inverted`);
+      optional(axis, 'assumed', (v) => {
+        if (v !== true) reject('bad_field', `axes[${i}].assumed is true when present`);
+      });
       if (min >= max) reject('bad_field', `axes[${i}] has min ${min} not below max ${max}`);
       if (center < min || center > max) {
         reject('bad_field', `axes[${i}].center ${center} is outside ${min}..${max}`);
@@ -816,7 +819,8 @@ function sameAxis(a: AxisInfo, b: AxisInfo): boolean {
     a.min === b.min &&
     a.max === b.max &&
     a.center === b.center &&
-    a.inverted === b.inverted
+    a.inverted === b.inverted &&
+    a.assumed === b.assumed
   );
 }
 

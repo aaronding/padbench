@@ -46,6 +46,7 @@ export const ARTICLES = {
       drift: m.help_sticks_drift,
       'dead-zone': m.help_sticks_dead_zone,
       edge: m.help_sticks_edge,
+      estimates: m.help_sticks_estimates,
       axes: m.help_sticks_axes
     }
   },

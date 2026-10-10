@@ -67,12 +67,13 @@ highest frequencies and the most amplitude, for the shortest and the longest dur
 with an amplitude of 0, and a last line with its keys in another order. `messages/switch-pro.jsonl`
 is a genuine Switch Pro Controller over USB after Chrome's handshake, which lit its first player
 light, declared as the engine declares the pad once its handshake has read its calibration, the
-colours it stores, grips included, and what its player lights show; beside a copy over USB that
-stores no colours and never answered the read of its player lights, which are declared with nothing
-in its state; and an XInput pad, which has no Home ring or tones. Then the light and tone commands
-the two Switch pads take, acked; a batch on each carrying `l`, the genuine pad's lights changed,
-flashing among them, and the copy's first answer, each with the reply that said it, passed on raw;
-and a tone and a Home ring for the XInput pad, each acked as invalid after the `log` line saying
-why. Last, the genuine pad's full stream is asked for, and it is declared again under its id, with
-the colours it stores, before the ack. The device lines in the other files leave `home`, `tones`
-and `playerLights` out, as an engine older than 0.9 does.
+colours it stores, grips included, and what its player lights show; beside a copy over USB whose
+memory is blank, so it stores no colours and its sticks no calibration, which are declared with the
+default range, `assumed`, and which never answered the read of its player lights, declared with
+nothing in its state; and an XInput pad, which has no Home ring or tones. Then the light and tone
+commands the two Switch pads take, acked; a batch on each carrying `l`, the genuine pad's lights
+changed, flashing among them, and the copy's first answer, each with the reply that said it, passed
+on raw; and a tone and a Home ring for the XInput pad, each acked as invalid after the `log` line
+saying why. Last, the genuine pad's full stream is asked for, and it is declared again under its id,
+with the colours it stores, before the ack. The device lines in the other files leave `home`,
+`tones` and `playerLights` out, as an engine older than 0.9 does.

@@ -43,6 +43,7 @@ const invalid = jsonl('invalid/messages');
 const rejections: Record<string, [InvalidReason, RegExp?]> = {
   'ack-not-ok.jsonl': ['bad_field', /^ok is true with code/],
   'after-removed.jsonl': ['removed_device'],
+  'axis-assumed-false.jsonl': ['bad_field', /^axes\[0\]\.assumed is true when present$/],
   'axis-center-at-max.jsonl': ['bad_field', /center .* \+1 end/],
   'axis-center-at-min-inverted.jsonl': ['bad_field', /center .* \+1 end/],
   'axis-center-outside.jsonl': ['bad_field', /center .* is outside/],

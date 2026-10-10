@@ -86,8 +86,9 @@ export const COLOURS_STORED = { address: 0x601b, length: 0x01 } as const;
 /** The two bytes before a calibration of the user's own, where there is one. */
 const USER_MAGIC = [0xb2, 0xa1];
 
-/** As SDL takes a stick axis with no calibration: centred at 2048, 1433 either way. */
-export const DEFAULT_RANGE: AxisRange = { min: 615, center: 2048, max: 3481 };
+/** As SDL takes a stick axis with no calibration: centred at 2048, 1433 either way, and assumed,
+ * as a range in the place of the pad's own unread. */
+export const DEFAULT_RANGE: AxisRange = { min: 615, center: 2048, max: 3481, assumed: true };
 
 /** The full scales a raw 32768 stands for (switchpro.ts): 8 g, and 2294 degrees a second. */
 const ACCEL_RANGE = 8;

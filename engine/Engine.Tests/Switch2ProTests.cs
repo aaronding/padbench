@@ -138,11 +138,14 @@ public sealed class Switch2ProTests
                 Assert.AreEqual(sticks[i], axis.Id);
                 Assert.AreEqual(ranges[i], new AxisRange(axis.Min, axis.Center, axis.Max));
                 Assert.AreEqual(sticks[i].EndsWith('y'), axis.Inverted);
+                Assert.IsNull(axis.Assumed);
             }
         }
 
-        // Uncalibrated, as a Switch Pro Controller's default.
-        Assert.AreEqual(SwitchProLink.DefaultRange, new AxisRange(Plain.Axes[0].Min, Plain.Axes[0].Center, Plain.Axes[0].Max));
+        // Uncalibrated, as a Switch Pro Controller's default, its range assumed.
+        AxisInfo plain = Plain.Axes[0];
+        Assert.AreEqual(SwitchProLink.DefaultRange, new AxisRange(plain.Min, plain.Center, plain.Max, plain.Assumed == true));
+        Assert.AreEqual(true, plain.Assumed);
     }
 
     /// <summary>A report's 63 bytes after its id, those given set, the rest 0.</summary>

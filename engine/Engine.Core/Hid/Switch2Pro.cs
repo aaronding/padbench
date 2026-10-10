@@ -144,6 +144,7 @@ public static class Switch2Pro
                     Max = sticks[i].Max,
                     Center = sticks[i].Center,
                     Inverted = axis is "lefty" or "righty",
+                    Assumed = sticks[i].Assumed ? true : null,
                 }),
                 .. Triggers.Select((trigger, i) => new AxisInfo
                 {

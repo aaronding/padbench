@@ -163,23 +163,28 @@ describe('nameControls', () => {
     expect(axis('lefty')).toMatchObject({ center: 128, inverted: true });
   });
 
-  it("declares a stick with the range its map gives, and reads it past that range to the axis's ends", () => {
+  it("declares a stick with the range its map gives, as assumed, and reads it past that range to the axis's ends", () => {
     // A stick a full push carries from 0.15 to 0.85 of its axis, as a Switch 2 Pro Controller's
-    // sticks cover their 12 bits, read as the Gamepad API gives it, from -1 to 1.
+    // sticks cover their 12 bits, read as the Gamepad API gives it, from -1 to 1; and an axis the
+    // map names with no range.
     const pad = {
       buttons: [],
       axes: [
         { id: 'axis0', raw: 'A0', min: -1, max: 1, center: 0, inverted: false },
-        { id: 'axis1', raw: 'A1', min: -1, max: 1, center: 0, inverted: false }
+        { id: 'axis1', raw: 'A1', min: -1, max: 1, center: 0, inverted: false },
+        { id: 'axis2', raw: 'A2', min: -1, max: 1, center: 0, inverted: false }
       ]
     } satisfies Pick<DeviceInfo, 'buttons' | 'axes'>;
     const named = nameControls(pad, {
-      map: { leftx: 'axis0', lefty: 'axis1~' },
+      map: { leftx: 'axis0', lefty: 'axis1~', rightx: 'axis2' },
       ranges: { leftx: [0.15, 0.5, 0.85], lefty: [0.15, 0.5, 0.85] }
     })!;
-    const [x, y] = named.axes;
+    const [x, y, other] = named.axes;
     expect([x.min, x.center, x.max].map((v) => Math.round(v * 100) / 100)).toEqual([-0.7, 0, 0.7]);
     expect(y).toMatchObject({ id: 'lefty', inverted: true });
+    // The range stands in for the pad's own calibration, which the source did not read, so each
+    // axis given one is declared as assumed, and one given none is not.
+    expect([x.assumed, y.assumed, other.assumed]).toEqual([true, true, undefined]);
     // Pushed past its range, each reads beyond its edge, up and to the right alike.
     const pushed = nameState(named, { t: 0, held: [], axes: [0.84, -0.84], changeCount: 0 });
     expect(normalizeAxis(x, pushed.axes[0])).toBeCloseTo(1.2);

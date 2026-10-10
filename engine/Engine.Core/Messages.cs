@@ -174,6 +174,11 @@ public sealed record AxisInfo
     public required long Center { get; init; }
 
     public required bool Inverted { get; init; }
+
+    /// <summary>True where the range is the decoder's default, taken where the pad keeps a
+    /// calibration of its own that was not read (see <see cref="AxisRange.Assumed"/>); absent
+    /// otherwise, never false.</summary>
+    public bool? Assumed { get; init; }
 }
 
 /// <summary>

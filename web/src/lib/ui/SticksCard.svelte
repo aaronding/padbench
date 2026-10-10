@@ -7,12 +7,16 @@
   out, keeping their line, and screen readers hear "At rest" there. Each stick's figures are a
   column, with a row for each of: Drift, with High after it in words once two releases agree it is
   past 10%; Edge, the least and the most it reached along its edge, once it has gone round, or until
-  then the hint to rotate it; and Average error, from then too. The values and figures change at
-  most ten times a second, written outside Svelte's reactivity, in cells that never resize with what
-  they say, and the circles take the size the stage alone gives them. Reset forgets both sticks'
-  traces and releases, and the axes' lowest and highest; and a link opens Help's Sticks article,
-  which explains every figure, so the card carries no notes. The circles are hidden from screen
-  readers, so the card's values and figures are the sticks' view for them.
+  then the hint to rotate it; and Average error, from then too. A stick declared with a range
+  padbench assumed, the pad's own calibration unread, has each figure marked ≈ as an estimate, and
+  its drift never High, much of it being where the pad's centre sits, which the calibration would
+  take away; a note under the sticks says why, and where the pad's own is read. The values and
+  figures change at most ten times a second, written outside Svelte's reactivity, in cells that
+  never resize with what they say, and the circles take the size the stage alone gives them. Reset
+  forgets both sticks' traces and releases, and the axes' lowest and highest; and a link opens
+  Help's Sticks article, which explains every figure, so the card carries no other note. The
+  circles are hidden from screen readers, so the card's values and figures are the sticks' view for
+  them.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
@@ -56,6 +60,26 @@
     )
   );
 
+  /** Whether a stick's figures are estimates: either of its axes declared with a range padbench
+   * assumed, the pad's own calibration unread (see AxisInfo). */
+  const assumed = (side: StickSide) =>
+    controller.info.axes.some(
+      (axis) => axis.assumed === true && (axis.id === `${side}x` || axis.id === `${side}y`)
+    );
+  const estimated = $derived({ left: assumed('left'), right: assumed('right') });
+
+  /** Why the sticks' figures are estimates, where any are, and where the pad's own calibration is
+   * read: through WebHID or the app, where the browser's Gamepad API gives none; by plugging the
+   * pad in again, where WebHID or the app read none, as from a pad set up before it was opened;
+   * and nowhere, for a recording. */
+  const estimate = $derived.by(() => {
+    if (!sides.some((side) => estimated[side])) return undefined;
+    if (controller.info.recording !== undefined) return m.sticks_estimate_recording();
+    return controller.info.source === 'gamepad'
+      ? m.sticks_estimate_browser()
+      : m.sticks_estimate_unread();
+  });
+
   /** What the frame loop writes into for each stick: its figures and its drift's High, and under
    * its circle, its values, X's and Y's, and the words screen readers hear at rest. */
   type Cell = Figure | 'high' | 'values' | 'x' | 'y' | 'still';
@@ -92,19 +116,22 @@
     }
     own.values?.classList.toggle('rest', !moved);
     hide(own.still, moved);
+    // An estimate is marked as one, and its drift is never High.
+    const approximate = estimated[side];
+    const shown = (text: string) => (approximate ? m.stick_estimate({ value: text }) : text);
     const rest = trace.rest(now);
-    write(own.drift, rest ? percent.format(rest.drift) : '—');
-    hide(own.high, !(rest && driftHigh(rest)));
+    write(own.drift, rest ? shown(percent.format(rest.drift)) : '—');
+    hide(own.high, !(rest && !approximate && driftHigh(rest)));
     // Both wait for the stick to go round its edge: before that, flicks and part pushes have
     // filled its sectors only part of the way.
     const edge = trace.round() ? trace.edge() : undefined;
     write(
       own.edge,
       edge
-        ? m.stick_edge_value({ low: whole.format(edge.low), high: whole.format(edge.high) })
+        ? shown(m.stick_edge_value({ low: whole.format(edge.low), high: whole.format(edge.high) }))
         : m.stick_edge_rotate()
     );
-    write(own.error, edge ? percent.format(edge.error) : '—');
+    write(own.error, edge ? shown(percent.format(edge.error)) : '—');
   }
 
   onMount(() => {
@@ -158,6 +185,11 @@
   {/if}
 {/snippet}
 
+{#snippet note()}
+  <span aria-hidden="true">{m.sticks_estimate_mark()}</span>
+  {estimate}
+{/snippet}
+
 {#snippet actions()}
   <button type="button" class="link" onclick={() => controller.stats.resetTraces()}
     >{m.sticks_reset()}</button
@@ -173,7 +205,15 @@
   >
 {/snippet}
 
-<SticksFrame {sides} {circle} {reading} {figure} {actions} {stacked} />
+<SticksFrame
+  {sides}
+  {circle}
+  {reading}
+  {figure}
+  {actions}
+  note={estimate === undefined ? undefined : note}
+  {stacked}
+/>
 
 <style>
   @layer components {
