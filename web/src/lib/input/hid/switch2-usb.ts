@@ -20,7 +20,9 @@
 // earlier visit or another program, and gets the setup's reads alone, which find its sticks'
 // calibration, as the setup's would: only while it is the one pad of the model WebHID reads and
 // WebUSB has approved one, so the two are the same pad, since WebHID gives nothing to tell which of
-// two pads through WebUSB a pad is.
+// two pads through WebUSB a pad is. Reads that fail at a call are written once more a second later
+// before they are said to have failed, since what held the pad may have let it go by then, as
+// another tab setting its lights does, or the pad coming back as the computer wakes.
 //
 // A pad set up here, or whose memory was read alone, is known through WebUSB from then on, and its
 // player lights are set through it, by their command alone, written as a setup's requests are:
@@ -47,6 +49,10 @@ import type { USB, USBConnectionEvent, USBDevice, USBInTransferResult } from './
 /** How long a pad WebHID opens is watched for its reports before it is set up, in milliseconds. */
 const LOOK_MS = 100;
 
+/** How long after its reads alone failed at a call a pad's are written once more, before they are
+ * said to have failed, in milliseconds. */
+const READS_AGAIN_MS = 1000;
+
 /** What the setup asks of the reader: the time, in microseconds of page time; where to say how a
  * pad's setup stands, or that the pad is gone; where to give a pad the sticks' calibration its
  * setup read, each axis's range, leftx, lefty, rightx and righty; and where to say that a pad's
@@ -59,12 +65,16 @@ export interface SetupHooks {
 }
 
 /** A pad of the model WebHID reads: its look while it is watched, whether it has reported, its
- * setup's state as last told, and whether its memory has been read alone, set up already. */
+ * setup's state as last told, and whether its memory has been read alone, set up already; and,
+ * once its reads failed at a call and wait to be written once more, the wait. */
 interface Pad {
   look: ReturnType<typeof setTimeout> | undefined;
   heard: boolean;
   state: SetupState;
   read: boolean;
+  again: ReturnType<typeof setTimeout> | undefined;
+  /** Whether the reads under way, or the latest, are that second try. */
+  retried: boolean;
 }
 
 /** What a run writes: the setup's requests; its reads alone, to a pad set up already; or the
@@ -175,7 +185,10 @@ export class Switch2Usb {
     this.#stopped = true;
     this.#usb?.removeEventListener('connect', this.#onConnect);
     this.#usb?.removeEventListener('disconnect', this.#onDisconnect);
-    for (const pad of this.#pads.values()) clearTimeout(pad.look);
+    for (const pad of this.#pads.values()) {
+      clearTimeout(pad.look);
+      clearTimeout(pad.again);
+    }
     for (const { took } of this.#asked.values()) for (const resolve of took) resolve(false);
     this.#asked.clear();
     const run = this.#run;
@@ -190,7 +203,14 @@ export class Switch2Usb {
   /** A pad of the model WebHID opened: watched for a moment, then set up where it stays silent. */
   opened(id: DeviceId): void {
     if (this.#stopped) return;
-    const pad: Pad = { look: undefined, heard: false, state: { phase: 'looking' }, read: false };
+    const pad: Pad = {
+      look: undefined,
+      heard: false,
+      state: { phase: 'looking' },
+      read: false,
+      again: undefined,
+      retried: false
+    };
     this.#pads.set(id, pad);
     this.#hooks.tell(id, pad.state);
     pad.look = setTimeout(() => {
@@ -233,6 +253,7 @@ export class Switch2Usb {
     const pad = this.#pads.get(id);
     if (!pad) return;
     clearTimeout(pad.look);
+    clearTimeout(pad.again);
     this.#pads.delete(id);
     this.#paired.delete(id);
     for (const resolve of this.#asked.get(id)?.took ?? []) resolve(false);
@@ -242,10 +263,14 @@ export class Switch2Usb {
   }
 
   /** Sets up again the pads waiting, through every pad of the model WebUSB has approved, those
-   * whose setup failed or brought no report among them: as the page asks once its picker approves
-   * a pad, or the player asks to try again. */
+   * whose setup failed or brought no report among them, and reads again the memory of a pad set up
+   * already whose reads failed: as the page asks once its picker approves a pad, or the player asks
+   * to try again. */
   retry(): void {
     this.#tried.clear();
+    for (const pad of this.#pads.values()) {
+      if (pad.state.phase === 'reporting' && pad.state.read?.phase === 'failed') pad.read = false;
+    }
     void this.#next();
   }
 
@@ -514,10 +539,12 @@ export class Switch2Usb {
   /**
    * Ends a run: closes the pad, and says how it went. Lights say whether the pad answered them.
    * Reads alone say how they went to the pad they read, which keeps reporting, and which, read, is
-   * known through WebUSB from then on. A setup says how it went to the pads that waited through it:
-   * the pad that reported takes its outcome; where none did, each takes it, or where it failed. A
-   * pad through WebUSB that made one report is not set up again; one that did not is tried again
-   * only when the page asks. Then the next run, if any, starts.
+   * known through WebUSB from then on; but reads that failed at a call, the first time, are
+   * written once more a second later, the pad being read meanwhile, and only how that goes is
+   * said. A setup says how it went to the pads that waited through it: the pad that reported takes
+   * its outcome; where none did, each takes it, or where it failed. A pad through WebUSB that made
+   * one report is not set up again; one that did not is tried again only when the page asks. Then
+   * the next run, if any, starts.
    */
   #end(run: Run, failure?: Failure): void {
     if (run.ended) return;
@@ -535,10 +562,19 @@ export class Switch2Usb {
     if (run.kind === 'reads') {
       const id = run.reported!;
       const pad = this.#pads.get(id);
-      const read: ReadState = failure
-        ? { phase: 'failed', ...failure }
-        : { phase: 'done', outcome: run.setup.outcome };
-      if (pad) {
+      if (pad && failure && failure.at !== 'endpoints' && !pad.retried) {
+        // What held the pad may have let it go by then.
+        pad.retried = true;
+        pad.again = setTimeout(() => {
+          pad.again = undefined;
+          pad.read = false;
+          void this.#next();
+        }, READS_AGAIN_MS);
+      } else if (pad) {
+        pad.retried = false;
+        const read: ReadState = failure
+          ? { phase: 'failed', ...failure }
+          : { phase: 'done', outcome: run.setup.outcome };
         this.#set(id, pad, { phase: 'reporting', read });
         if (!failure) this.#pair(id, run.device);
       }

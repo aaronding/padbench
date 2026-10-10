@@ -10,7 +10,9 @@
   then the hint to rotate it; and Average error, from then too. A stick declared with a range
   padbench assumed, the pad's own calibration unread, has each figure marked ≈ as an estimate, and
   its drift never High, much of it being where the pad's centre sits, which the calibration would
-  take away; a note under the sticks says why, and where the pad's own is read. The values and
+  take away; a note under the sticks says why, and where the pad's own is read: for a Switch 2 Pro
+  Controller WebHID reads set up already, through WebUSB, whose approval it offers, or to try again
+  where reading it there failed (usb-reach.ts). The values and
   figures change at most ten times a second, written outside Svelte's reactivity, in cells that
   never resize with what they say, and the circles take the size the stage alone gives them. Reset
   forgets both sticks' traces and releases, and the axes' lowest and highest; and a link opens
@@ -24,19 +26,24 @@
   import type { Pathname } from '$app/types';
   import { normalizeAxis } from '$lib/input/contract';
   import type { Controller } from '$lib/input/controllers.svelte';
+  import { webUsb } from '$lib/input/hid/webusb-types';
   import { STICKS_HELP } from '$lib/help/entries';
   import { NumberPace } from '$lib/model/axes';
   import { driftHigh } from '$lib/model/rest';
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale, localizeHref } from '$lib/paraglide/runtime';
   import Icon from './Icon.svelte';
+  import { getPadWrites } from './pad-writes.svelte';
   import { intoHelp } from './screen/window';
   import StickCircle from './StickCircle.svelte';
   import SticksFrame, { type Figure, type StickSide } from './SticksFrame.svelte';
+  import UsbReach from './UsbReach.svelte';
+  import { usbReach } from './usb-reach';
 
   let { controller, stacked = false }: { controller: Controller; stacked?: boolean } = $props();
 
   const helpHref = resolve(localizeHref(STICKS_HELP) as Pathname);
+  const writes = getPadWrites();
 
   const percent = new Intl.NumberFormat(getLocale(), {
     style: 'percent',
@@ -68,16 +75,22 @@
     );
   const estimated = $derived({ left: assumed('left'), right: assumed('right') });
 
+  /** Where WebUSB could still reach a pad set up already, whose calibration it reads, what the
+   * note offers. */
+  const reach = $derived(usbReach(writes.setup(controller.info.id), webUsb() !== undefined));
+
   /** Why the sticks' figures are estimates, where any are, and where the pad's own calibration is
-   * read: through WebHID or the app, where the browser's Gamepad API gives none; by plugging the
-   * pad in again, where WebHID or the app read none, as from a pad set up before it was opened;
-   * and nowhere, for a recording. */
+   * read: through WebHID or the app, where the browser's Gamepad API gives none; through WebUSB,
+   * once it is allowed or tried again, where WebHID reads a Switch 2 Pro Controller set up
+   * already; by plugging the pad in again, where WebHID or the app read none otherwise, as from a
+   * pad set up before it was opened; and nowhere, for a recording. */
   const estimate = $derived.by(() => {
     if (!sides.some((side) => estimated[side])) return undefined;
     if (controller.info.recording !== undefined) return m.sticks_estimate_recording();
-    return controller.info.source === 'gamepad'
-      ? m.sticks_estimate_browser()
-      : m.sticks_estimate_unread();
+    if (controller.info.source === 'gamepad') return m.sticks_estimate_browser();
+    if (reach === 'allow') return m.sticks_estimate_usb_allow();
+    if (reach === 'again') return m.sticks_estimate_usb_failed();
+    return m.sticks_estimate_unread();
   });
 
   /** What the frame loop writes into for each stick: its figures and its drift's High, and under
@@ -188,6 +201,7 @@
 {#snippet note()}
   <span aria-hidden="true">{m.sticks_estimate_mark()}</span>
   {estimate}
+  {#if reach}<UsbReach device={controller.info.id} {reach} />{/if}
 {/snippet}
 
 {#snippet actions()}

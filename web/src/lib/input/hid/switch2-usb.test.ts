@@ -64,6 +64,8 @@ class FakeUsbDevice {
   opened = false;
   configuration: USBConfiguration | null = CONFIGURATION;
   claimed: number[] = [];
+  /** How many times interface 1 was asked for, refused or not. */
+  claims = 0;
   written: string[] = [];
   answers = true;
   refuseClaim = false;
@@ -84,6 +86,7 @@ class FakeUsbDevice {
   }
   async selectConfiguration() {}
   async claimInterface(n: number) {
+    this.claims++;
     if (this.refuseClaim) throw new DOMException('Unable to claim interface.', 'NetworkError');
     this.claimed.push(n);
   }
@@ -345,7 +348,7 @@ describe('Switch2Usb', () => {
     expect(usb.devices.flatMap((device) => device.written)).toEqual([]);
   });
 
-  it('says where the reads alone failed, and leaves the pad reporting', async () => {
+  it('says where the reads alone failed, leaves the pad reporting, and reads it again when asked', async () => {
     const on = setups();
     const device = new FakeUsbDevice();
     device.refuseClaim = true;
@@ -353,7 +356,15 @@ describe('Switch2Usb', () => {
     on.opened('webhid:0');
     await wait(5);
     on.heard('webhid:0', clock * 1000);
+    // Refused, and written once more a second later before the failure is said, the pad being
+    // read meanwhile.
     await wait(50);
+    expect(device.claims).toBe(1);
+    expect(latest('webhid:0')).toEqual({ phase: 'reporting', read: { phase: 'running' } });
+    await wait(940);
+    expect(device.claims).toBe(1);
+    await wait(60);
+    expect(device.claims).toBe(2);
     expect(latest('webhid:0')).toEqual({
       phase: 'reporting',
       read: {
@@ -364,6 +375,95 @@ describe('Switch2Usb', () => {
       }
     });
     expect(calibrated).toEqual([]);
+    expect(on.reaches('webhid:0')).toBe(false);
+    // Let go by whatever held it, and asked again: read, and known through WebUSB from then on.
+    device.refuseClaim = false;
+    on.retry();
+    await wait(100);
+    expect(latest('webhid:0')).toMatchObject({ phase: 'reporting', read: { phase: 'done' } });
+    expect(device.written).toHaveLength(7);
+    expect(on.reaches('webhid:0')).toBe(true);
+  });
+
+  it('writes reads alone that failed once more a second later, saying nothing of the failure where they are answered', async () => {
+    const on = setups();
+    const device = new FakeUsbDevice();
+    device.put(0x130a8, 'b367832e665e3a065f');
+    device.refuseClaim = true;
+    usb.devices.push(device);
+    on.opened('webhid:0');
+    await wait(5);
+    on.heard('webhid:0', clock * 1000);
+    await wait(50);
+    // Let go meanwhile by whatever held it, as another tab setting the pad's lights does.
+    device.refuseClaim = false;
+    await wait(1000);
+    expect(device.claims).toBe(2);
+    // Reporting, its reads under way as each run starts, then read.
+    expect(told.filter(([id]) => id === 'webhid:0').map(([, state]) => state)).toEqual([
+      { phase: 'looking' },
+      { phase: 'reporting' },
+      { phase: 'reporting', read: { phase: 'running' } },
+      { phase: 'reporting', read: { phase: 'running' } },
+      {
+        phase: 'reporting',
+        read: {
+          phase: 'done',
+          outcome: { answered: 7, requests: 7, unanswered: [], reported: true }
+        }
+      }
+    ]);
+    expect(calibrated).toHaveLength(1);
+    expect(on.reaches('webhid:0')).toBe(true);
+    // A failure later gets its own second try: asked again, refused twice, then said.
+    device.refuseClaim = true;
+    on.closed('webhid:0');
+    on.opened('webhid:1');
+    await wait(5);
+    on.heard('webhid:1', clock * 1000);
+    await wait(50);
+    expect(latest('webhid:1')).toEqual({ phase: 'reporting', read: { phase: 'running' } });
+    await wait(1000);
+    expect(latest('webhid:1')).toMatchObject({ phase: 'reporting', read: { phase: 'failed' } });
+    expect(device.claims).toBe(4);
+  });
+
+  it('says at once that reads alone failed where interface 1 has no bulk endpoints', async () => {
+    const on = setups();
+    const device = new FakeUsbDevice();
+    const [hid, setup] = CONFIGURATION.interfaces;
+    device.configuration = {
+      ...CONFIGURATION,
+      interfaces: [hid, { ...setup, alternate: { ...setup.alternate, endpoints: [] } }]
+    };
+    usb.devices.push(device);
+    on.opened('webhid:0');
+    await wait(5);
+    on.heard('webhid:0', clock * 1000);
+    await wait(50);
+    expect(latest('webhid:0')).toEqual({
+      phase: 'reporting',
+      read: { phase: 'failed', at: 'endpoints', call: '', error: '' }
+    });
+    await wait(1100);
+    expect(device.claims).toBe(1);
+  });
+
+  it('reads no memory again for a pad gone while its reads wait to be written once more', async () => {
+    const on = setups();
+    const device = new FakeUsbDevice();
+    device.refuseClaim = true;
+    usb.devices.push(device);
+    on.opened('webhid:0');
+    await wait(5);
+    on.heard('webhid:0', clock * 1000);
+    await wait(50);
+    on.closed('webhid:0');
+    device.refuseClaim = false;
+    await wait(1100);
+    expect(device.claims).toBe(1);
+    expect(device.written).toEqual([]);
+    expect(latest('webhid:0')).toBeUndefined();
   });
 
   it('waits for WebUSB’s approval, and sets the pad up once the page says one came', async () => {

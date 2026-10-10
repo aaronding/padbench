@@ -2216,32 +2216,37 @@ Windows and from Chrome:
 - **The setup through WebUSB.** WebHID's reader sets the pad up, in its worker, which has WebUSB
   from Chrome 70, or on the page where it reads there. As it opens a pad of the model, it watches it
   for a tenth of a second: one that reports is set up already, by an earlier visit or another
-  program, and gets the setup's reads alone, which set nothing and find its sticks' calibration,
-  its next report declaring it again with it; only while it is the one pad of the model the reader
-  has open and WebUSB has approved one, so the two are the same pad, since WebHID gives nothing to
-  tell which of two pads through WebUSB a pad is. Failing that, its sticks take the default,
-  assumed, their figures estimates until it is plugged in again and set up here. One that stays
-  silent is set up through the first pad of the model WebUSB has approved that the reader has not
-  set up or tried since it started, one setup at a time: opened, given its configuration where it
-  has none, interface 1 claimed and its bulk endpoints found. Then SDL's seven reads and its ten
-  commands, in SDL's order and with SDL's bytes, each written once and given a tenth of a second for
-  its reply, as SDL gives it, and a read's reply part of which has come by then another tenth for
-  the rest, as when the page was held up between its two transfers; the setup goes on whether or not
-  one comes, as SDL's does, and a transfer that fails ends it. A reply answers a request by its
-  command at 0, 0x01 at 1 and its subcommand at 3, and a read's by the address at 12 too, its 80
-  bytes taken 64 at a time, as the endpoint gives them. Last, the pad is closed, which releases
-  interface 1, so Steam or the app can reach it, and the setup stays with the pad until it is
-  unplugged. The pad's first report through WebHID, while the setup runs or within a second of its
-  last request, says the setup took, and after which request; none says it did not. The reads give
-  each stick's calibration: the factory's, nine bytes 0x28 into each stick's block, or the user's
-  own behind its magic, B2 A1, the left's at 0x1FC040 and the right's at 0x1FC060, where ndeadly's
-  notes put it, or failing one there at 0x1FC080, where SDL reads it; each taken where its centre is
-  not blank and its ends fall either side of it within 12 bits, as a Switch Pro Controller's are.
-  The pad that reports is declared with it from its first report, which comes after the reads. The
-  setup is a step machine the reader drives, as the Switch Pro Controller's link is, so the engine's
-  takes the same steps, both checked against `shared/fixtures/hid/switch2-setup.json`, whose pads
-  hold calibrations too. Its code loads as the reader opens the first pad of the model (see
-  Performance).
+  program, and gets the setup's reads alone, which set nothing and find its sticks' calibration, its
+  next report declaring it again with it; only while it is the one pad of the model the reader has
+  open and WebUSB has approved one, so the two are the same pad, since WebHID gives nothing to tell
+  which of two pads through WebUSB a pad is. Failing that, its sticks take the default, assumed,
+  their figures estimates, and its lights cannot be set: where WebUSB has approved no pad of the
+  model, the Sticks card's note and the light card each offer its approval, Allow through WebUSB,
+  which opens WebUSB's picker for the model from the click, after which the reads run. Reads that
+  fail at a call are written once more a second later before the failure shows, since what held the
+  pad may have let it go by then, as another tab setting its lights does, or the pad coming back as
+  the computer wakes; where they fail again, as while another program holds interface 1, both cards
+  say so, with Try again, which writes them again with no picker. One that stays silent is set up
+  through the first pad of the model WebUSB has approved that the reader has not set up or tried
+  since it started, one setup at a time: opened, given its configuration where it has none,
+  interface 1 claimed and its bulk endpoints found. Then SDL's seven reads and its ten commands, in
+  SDL's order and with SDL's bytes, each written once and given a tenth of a second for its reply,
+  as SDL gives it, and a read's reply part of which has come by then another tenth for the rest, as
+  when the page was held up between its two transfers; the setup goes on whether or not one comes,
+  as SDL's does, and a transfer that fails ends it. A reply answers a request by its command at 0,
+  0x01 at 1 and its subcommand at 3, and a read's by the address at 12 too, its 80 bytes taken 64 at
+  a time, as the endpoint gives them. Last, the pad is closed, which releases interface 1, so Steam
+  or the app can reach it, and the setup stays with the pad until it is unplugged. The pad's first
+  report through WebHID, while the setup runs or within a second of its last request, says the setup
+  took, and after which request; none says it did not. The reads give each stick's calibration: the
+  factory's, nine bytes 0x28 into each stick's block, or the user's own behind its magic, B2 A1, the
+  left's at 0x1FC040 and the right's at 0x1FC060, where ndeadly's notes put it, or failing one there
+  at 0x1FC080, where SDL reads it; each taken where its centre is not blank and its ends fall either
+  side of it within 12 bits, as a Switch Pro Controller's are. The pad that reports is declared with
+  it from its first report, which comes after the reads. The setup is a step machine the reader
+  drives, as the Switch Pro Controller's link is, so the engine's takes the same steps, both checked
+  against `shared/fixtures/hid/switch2-setup.json`, whose pads hold calibrations too. Its code loads
+  as the reader opens the first pad of the model (see Performance).
 - **What shows meanwhile.** WebHID declares the pad as it opens it, with no controls, and with
   its controls by its first report. Until it reports, its stage says in place of its
   drawing that it sends nothing until it is set up through WebUSB, with Set it up, which opens
@@ -2277,10 +2282,11 @@ Windows and from Chrome:
   its first report with the sticks' calibration its reads gave. A pad that reports was set up
   already, by another program, and gets the reads alone, through the second interface its own
   container holds, which find its sticks' calibration, its next report declaring it again under a
-  new id; where no WinUSB is bound, its sticks stay at the default, assumed. The log
-  says how the setup went, in the words Copy details uses, or that no WinUSB is bound to interface
-  1, or that another program holds it. The engine's decoder (`Switch2Pro.cs`) reads both reports as
-  WebHID's does, its battery and motion among them, checked against the same capture.
+  new id, and which, failing at a call, are written once more a second later, as WebHID's are;
+  where no WinUSB is bound, its sticks stay at the default, assumed. The log says how the setup
+  went, in the words Copy details uses, or that no WinUSB is bound to interface 1, or that another
+  program holds it. The engine's decoder (`Switch2Pro.cs`) reads both reports as WebHID's does, its
+  battery and motion among them, checked against the same capture.
 - **Report 0x05** is the one padbench sets the pad to, for its motion, which 0x09 packs in a form
   nobody has decoded. It changes what other programs reading interface 0 see, as SDL and Steam do,
   until the pad is unplugged.
@@ -2289,14 +2295,16 @@ Windows and from Chrome:
   setup, with Steam closed; whether the memory reads are answered before the command that starts the
   reports, and the fewest commands that start them; whether the pad padbench sets up sends 0x05, as
   SDL's does, since the pad captured sent 0x09, and how often; whether the setup outlasts a reload
-  of the page and a restart of the app, and goes when the pad is unplugged; whether a pad set up
-  already answers the reads alone; whether Steam running
+  of the page and a restart of the app, and goes when the pad is unplugged; whether Steam running
   keeps WebUSB or WebHID out; whether Firefox on Windows names it by its `hid` map; what Chrome's
   Gamepad API shows of the pad in 0x05; whether 0x09's power byte gives a cable's power and charging
   where ndeadly's notes put them, and its level as the pad charges; whether 0x05's clock counts
   microseconds on the pad, which decides its gyroscope's full scale, SDL taking some 2290 degrees a
-  second where it does not; and, on a pad calibrated on a Switch 2, where the user's calibration of
-  the right stick is. What the setup says in Copy details answers most of them in Chrome.
+  second where it does not; what, now and then in Chrome on a Mac, leaves a pad unplugged and
+  plugged in again with its lights and its sticks' calibration out of reach until the browser
+  restarts, Try again not mending it, and whether a reload of the page does; and, on a pad
+  calibrated on a Switch 2, where the user's calibration of the right stick is. What the setup says
+  in Copy details answers most of them in Chrome.
 - **Its lights** are four player lights, set by a command of the setup's own, 0x09 0x07, on
   interface 1's bulk endpoints, its first data byte a bit for each light from the left: a pattern of
   the four, which SDL sends (ndeadly's notes give 0x09's others: a player's light alone, all on or
@@ -2307,8 +2315,9 @@ Windows and from Chrome:
   the latest asked of each pad, and only for a pad the reader set up or read the memory of alone,
   since only then does it know which pad through WebUSB the pad is; and through WinUSB in the app,
   once its setup or its reads reached it there. Until then the source declares no player lights it
-  can set, and the light card says PadBench can't set them here. They stay as padbench left them, as
-  every light no pad reports does (see Light test).
+  can set, and the light card offers WebUSB's approval, or to try again, as the setup through WebUSB
+  says, or else says PadBench can't set them here. They stay as padbench left them, as every light
+  no pad reports does (see Light test).
 - **It is drawn as itself,** as the Switch Pro Controller is, from the same component and table (see
   Controller drawings), by its record or its ids, through every source: C low in the middle, GL and
   GR as tabs below the grips, as back buttons are, each labelled as the pad prints it, and no player
@@ -3311,14 +3320,16 @@ source reports it:
   for one, so neither is graded (see The stage).
 
   A stick declared with a range padbench assumed, where the pad keeps a calibration that was not
-  read (see Engine messages), measures only an estimate: each of its figures reads with ≈ before
-  it, as "≈7.7%", and its drift is never High, much of it being how far the pad's own centre sits
-  from the middle the range assumes, which the calibration would take away. A note across the
-  card's foot, its ≈ hidden from screen readers, says why, and where the calibration is read:
-  through WebHID in Chrome or Edge, or in the app, where the browser's Gamepad API gives none, as
-  for a Switch 2 Pro Controller (see The Switch 2 Pro Controller); by plugging the pad in again,
-  where WebHID or the app read none, as from a pad set up before it was opened; and, for a
-  recording, that it was recorded without it.
+  read (see Engine messages), measures only an estimate: each of its figures reads with ≈ before it,
+  as "≈7.7%", and its drift is never High, much of it being how far the pad's own centre sits from
+  the middle the range assumes, which the calibration would take away. A note across the card's
+  foot, its ≈ hidden from screen readers, says why, and where the calibration is read: through
+  WebHID in Chrome or Edge, or in the app, where the browser's Gamepad API gives none, as for a
+  Switch 2 Pro Controller (see The Switch 2 Pro Controller); through WebUSB, for a Switch 2 Pro
+  Controller WebHID reads set up already, with Allow through WebUSB, or Try again, under the note
+  (see The Switch 2 Pro Controller); by plugging the pad in again, where WebHID or the app read none
+  otherwise, as from a pad set up before it was opened; and, for a recording, that it was recorded
+  without it.
 
   The values and figures change at most ten times a second, in cells that never resize with what
   they say, and the circles are sized from the stage alone (see Layout). Like the circles, the card
@@ -5958,11 +5969,16 @@ and checked once one is on hand.
       Firefox on the Mac, WebHID with a calibration read and with none, the engine and a recording.
 - [x] **A Switch 2 Pro Controller set up already, its player lights, and Nintendo's stage** (see The
       Switch 2 Pro Controller): the setup's reads alone, for its sticks' calibration, written to a
-      pad that reports as it opens, through WebUSB while it is the one pad of the model and through
+      pad that reports as it opens, through WebUSB while it is the one pad of the model, its
+      approval offered by the Sticks card and the light card where none was given, and through
       WinUSB by its container, a read's reply cut in two waited out; its player lights, by the
       setup's command through the same interface; and Nintendo's stage, with its light card's player
       lights and its motor test by strength alone. Checked by the setup's played pads, unit tests of
-      the WebUSB driver and the reader, the engine's tests, and end to end with a faked pad.
+      the WebUSB driver and the reader, the engine's tests, and end to end with a faked pad; and
+      with a genuine pad, whose player lights the light card sets in Chrome on Windows, in Chrome on
+      a Mac, where the pad came set up already and WebUSB's approval from the card let it, and in
+      the app, and whose reads alone find its sticks' calibration in Chrome on a Mac, in a normal
+      window and an Incognito one, the Sticks card's ≈ going once WebUSB is allowed.
 - [ ] **The rest of the Switch 2 Pro Controller** (see The Switch 2 Pro Controller): the checks that
       section lists, with the pad, in Chrome and in the app, and a capture of 0x05.
 - [ ] **The DualSense Edge** in WebHID and the engine, at `054c:0df2`: the DualSense's decoders

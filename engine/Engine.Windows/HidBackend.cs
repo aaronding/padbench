@@ -63,6 +63,11 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
     private const long SetupWatchUs = 100_000;
     private const long SetupFindUs = 10_000_000;
 
+    /// <summary>How long after a pad's reads alone failed at a call they are written once more,
+    /// before they are taken as failed, in microseconds: what held its second interface, as a
+    /// browser setting its lights through WebUSB, may have let it go by then.</summary>
+    private const long ReadsAgainUs = 1_000_000;
+
     /// <summary>Joystick, gamepad and multi-axis controller: the top-level collections a pad's
     /// interface has, as WebHID's picker filters by.</summary>
     private static readonly ushort[] ControllerUsages = [0x04, 0x05, 0x08];
@@ -170,8 +175,9 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
     /// <see cref="SetupWatchUs"/> since its reader started, looking for its second interface again
     /// at every scan for <see cref="SetupFindUs"/>, as a pad plugged in for the first time may get
     /// its WinUSB driver after its HID one; or, where it reports already, set up by another
-    /// program, reads its memory alone, once; declares its sticks by the calibration the reads
-    /// gave, once they are over; and logs how the setup went as it ends.
+    /// program, reads its memory alone, once, or where the reads fail at a call, once more
+    /// <see cref="ReadsAgainUs"/> later; declares its sticks by the calibration the reads gave, once
+    /// they are over; and logs how the setup went as it ends.
     /// </summary>
     private void SetUp(IBackendSink sink, Reader reader, Guid container)
     {
@@ -206,7 +212,11 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
             reader.SetupPath = path;
             if (reporting)
             {
-                sink.Log(LogLevel.Info, $"{Pad} was set up already, by another program, so the engine reads only its memory through WinUSB, for its sticks' calibration.");
+                if (!reader.ReadsAgain)
+                {
+                    sink.Log(LogLevel.Info, $"{Pad} was set up already, by another program, so the engine reads only its memory through WinUSB, for its sticks' calibration.");
+                }
+
                 reader.Setup = Switch2Usb.Start(path, clock, readsAlone: true);
                 return;
             }
@@ -224,6 +234,16 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
 
         if (!setup.Over || reader.SetupTold)
         {
+            return;
+        }
+
+        if (setup.ReadsAlone && setup.Outcome is null && setup.Failure != "endpoints" && !reader.ReadsAgain)
+        {
+            reader.ReadsAgain = true;
+            reader.Setup = null;
+            reader.SetupLookAt = clock.Now + ReadsAgainUs;
+            sink.Log(LogLevel.Info, $"{Pad}'s memory could not be read through WinUSB: {Failed(setup)}; the engine tries once more in a second.");
+            setup.Dispose();
             return;
         }
 
@@ -667,8 +687,9 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
         public bool Reported { get; set; }
 
         /// <summary>Its setup, once one runs; when to look for the interface it runs through
-        /// again, and whether that was given up; whether how it went was logged; and whether the
-        /// pad's sticks were declared by what it read.</summary>
+        /// again, and whether that was given up; whether how it went was logged; whether the
+        /// pad's sticks were declared by what it read; and whether its reads alone failed at a call
+        /// once, so the run under way or the latest is their second.</summary>
         public Switch2Usb? Setup { get; set; }
 
         public long SetupLookAt { get; set; }
@@ -678,6 +699,8 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
         public bool SetupTold { get; set; }
 
         public bool Calibrated { get; set; }
+
+        public bool ReadsAgain { get; set; }
 
         /// <summary>For a Switch 2 Pro Controller: the path WinUSB gives its second interface, once
         /// found; whether its setup or its reads reached the pad through it, after which its player
