@@ -4856,25 +4856,27 @@ the tester opens it where a number needs explaining.
   - **Getting started:** the questions frequently asked, first (below); connecting a controller over
     USB, Bluetooth or a dongle, a Bluetooth pad the browser does not list, which WebHID reads
     instead, a pad in XInput mode on a Mac, which macOS reads only from macOS 15 Sequoia, and not
-    every one then, and pressing a button on it so the browser shows it; what works where, its three
-    tables first, so whoever asks why a pad or a test does not show finds the answer at a glance:
-    whether a pad shows on a computer, Windows, macOS and Linux each with Chromium's browsers,
-    Firefox and Safari, by USB and by Bluetooth, and where WebHID reads it in full; whether it shows
-    on a phone or tablet, Android and iPhone and iPad; and which tests and tools work in each
-    browser, Vibrate, the motor test's frequencies, an Xbox pad's trigger motors, a DualSense's
-    trigger effects, the lights, the polling rate and chatter, and motion, touchpad and battery. On
-    the website, once the page runs, the reader's own system and browser are marked in each table,
-    their row or column tinted and named Yours, as told on the device from what the browser says of
-    itself, which the page says and sends nowhere; the app, which reads pads itself, marks none. A
-    cell with more to it leads to where Help explains it; after the tables come a Bluetooth pad a
-    Mac's browser leaves out, Xbox and XInput pads on a Mac, and the udev rule WebHID needs on
-    Linux; the Windows app, what it adds, and installing and updating it; and the mini games, the
-    four tests under Tests in a pad's tools, on one page, a part each: the fighting-game test, its
-    controls, numpad directions read for the side the fighter is on, the fourteen commands and the
-    moves they do, frames at 60 a second, the throw and the dummy's settings; the shoot 'em up test;
-    the first-person shooter test, its readings of the right stick and the triggers and its look
-    settings; and the racing test, steering by turning the pad or by the stick, its settings, its
-    readings and the feedback a DualSense gives.
+    every one then, a Switch 2 Pro Controller, connected by its cable alone, since neither Windows
+    nor macOS pairs its Bluetooth, which is Nintendo's own, nor do iPhone and iPad support it, and
+    set up through WebUSB in Chrome or Edge, or by the app, and pressing a button on it so the
+    browser shows it; what works where, its three tables first, so whoever asks why a pad or a test
+    does not show finds the answer at a glance: whether a pad shows on a computer, Windows, macOS
+    and Linux each with Chromium's browsers, Firefox and Safari, by USB and by Bluetooth, and where
+    WebHID reads it in full; whether it shows on a phone or tablet, Android and iPhone and iPad; and
+    which tests and tools work in each browser, Vibrate, the motor test's frequencies, an Xbox pad's
+    trigger motors, a DualSense's trigger effects, the lights, the polling rate and chatter, and
+    motion, touchpad and battery. On the website, once the page runs, the reader's own system and
+    browser are marked in each table, their row or column tinted and named Yours, as told on the
+    device from what the browser says of itself, which the page says and sends nowhere; the app,
+    which reads pads itself, marks none. A cell with more to it leads to where Help explains it;
+    after the tables come a Bluetooth pad a Mac's browser leaves out, Xbox and XInput pads on a Mac,
+    and the udev rule WebHID needs on Linux; the Windows app, what it adds, and installing and
+    updating it; and the mini games, the four tests under Tests in a pad's tools, on one page, a
+    part each: the fighting-game test, its controls, numpad directions read for the side the fighter
+    is on, the fourteen commands and the moves they do, frames at 60 a second, the throw and the
+    dummy's settings; the shoot 'em up test; the first-person shooter test, its readings of the
+    right stick and the triggers and its look settings; and the racing test, steering by turning the
+    pad or by the stick, its settings, its readings and the feedback a DualSense gives.
   - **Measurements and tests:** the polling rate and timing, what the median interval, the jitter
     (p99 − median), the longest gap and the histogram's bars each say, under a heading of its own,
     the histogram read aloud, and why padbench shows no latency figure; buttons, how long each press
@@ -4893,7 +4895,9 @@ the tester opens it where a number needs explaining.
     rate and the report interval, USB, Bluetooth and dongles and what each does to the rate, HID and
     XInput, and why the same pad can report differently on each connection; the input sources, the
     browser's Gamepad API, WebHID and the Windows app's engine, and what each can and cannot
-    measure, as the Input sources dialog says in short; recognising controllers; and recordings.
+    measure, as the Input sources dialog says in short, and WebUSB, which reaches a pad's interfaces
+    that are not HID, through which a Switch 2 Pro Controller is set up, with an approval of its
+    own; recognising controllers; and recordings.
   - **Troubleshooting:** a controller that is not detected, first; "Not measurable here"; Safari,
     iPhone and iPad; Firefox stopping reading a pad; and Sony pads on Bluetooth, whose report a
     write switches.
@@ -4918,8 +4922,8 @@ the tester opens it where a number needs explaining.
   Read more by that value, never by the source, so a new reader in the engine, such as GameInput or
   the Mac's and Linux's, changes Help only if it brings a new value, and a test fails on a value
   with no section. The technologies are named in one place, the Input sources article: the
-  browser's, the Gamepad API and WebHID, and the app's, XInput, HID and Raw Input for the keyboard,
-  with the Mac's and Linux's when their apps come.
+  browser's, the Gamepad API, WebHID and WebUSB, and the app's, XInput, HID, WinUSB and Raw Input
+  for the keyboard, with the Mac's and Linux's when their apps come.
 - **Help says what is, and promises nothing:** what padbench does now, and of what has not been
   released, only that it has not, never when or whether it comes. What comes later is this plan's
   to say, not Help's.
