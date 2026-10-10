@@ -1,11 +1,13 @@
 <!--
   The Raw tab (docs/plan.md, Details panel), for every pad: the pad as its source reports it, before
-  padbench reads it. What the source reported, verbatim, and what it measures, with Copy details, so
-  a tester can paste it into a report; Record, which records the pad as its source reads it, to a
-  file on this device (docs/plan.md, Recordings), unless it plays from a recording already, and Open
-  recording, which plays one back; the pad's touchpad, motion and battery as read; for an engine
-  pad, what thinning keeps, with the box that turns it off, unless it plays from a recording, whose
-  stream is as it was recorded; the buttons and axes live, each control by its label beside where it
+  padbench reads it. What the source reported, verbatim but for a HID pad's collections, laid out
+  to be read (HidCollections.svelte), and what it measures, with Copy details, so a tester can
+  paste it into a report; Record, which records the pad as its source reads it, to a file on this
+  device (docs/plan.md, Recordings), unless it plays from a recording already, and Open recording,
+  which plays one back; the pad's touchpad and battery as read, and whether its motion is read and
+  calibrated; for an engine pad, the axis and motion rows that reach the page a second, what
+  thinning keeps, with the box that turns it off, unless it plays from a recording, whose stream
+  is as it was recorded; the buttons and axes live, each control by its label beside where it
   sits in the pad's report, and every bounce, where any control bounced (BounceList.svelte); each
   axis as padbench reads it, with the lowest and highest it reached (Axes.svelte); the motion as
   padbench reads it, the tilt and the sensors' values (MotionReadout.svelte); for a pad read through
@@ -33,6 +35,7 @@
   import BounceList from './BounceList.svelte';
   import CompareReadings from './CompareReadings.svelte';
   import { detailsText, toClipboard } from './copy-details';
+  import HidCollections from './HidCollections.svelte';
   import RawLive from './RawLive.svelte';
 
   let { controller, labels, name }: { controller: Controller; labels: LabelSet; name: string } =
@@ -109,13 +112,16 @@
       {#if info.hid}
         <dt>{m.details_product()}</dt>
         <dd><code>{JSON.stringify(info.hid.productName)}</code></dd>
-        <dt>{m.details_collections()}</dt>
-        <dd><code>{JSON.stringify(info.hid.collections)}</code></dd>
+        <HidCollections collections={info.hid.collections} />
       {/if}
       <dt>{m.details_key()}</dt>
       <dd><code>{info.key}</code></dd>
       <dt>{m.details_model()}</dt>
       <dd><code>{screen.recognise(info).model?.id ?? '—'}</code></dd>
+      <ExtrasReadout {controller} />
+      <!-- What reaches the page of a stream the engine thins, beside the box that turns thinning
+           off. Every row WebHID reads reaches it, so there the counts would repeat the report
+           rate. -->
       {#if info.stream}
         <dt>{m.details_samples()}</dt>
         <dd data-samples>
@@ -123,8 +129,15 @@
             ? m.details_samples_counting()
             : m.details_samples_value({ count: String(controller.samples) })}
         </dd>
+        {#if info.motion}
+          <dt>{m.details_motion_samples()}</dt>
+          <dd data-motion-samples>
+            {controller.motionSamples === undefined
+              ? m.details_samples_counting()
+              : m.details_samples_value({ count: String(controller.motionSamples) })}
+          </dd>
+        {/if}
       {/if}
-      <ExtrasReadout {controller} />
     </dl>
     {#if info.stream && !info.recording}
       <label class="stream">

@@ -1930,9 +1930,8 @@ DualSense read through WebHID sit side by side.
   - **Raw reports** ride in the batches, every one, as `reports`: the raw report view shows the
     latest of each report id, and the guided capture keeps them all.
   - **Touch, motion and battery** ride in the batches as rows of their own, declared on the device
-    like its axes, in the same form as the engine's (see Engine messages), every row kept. Until
-    their panels come (milestone 6), the Raw tab shows their latest values, so they can be
-    checked on hardware.
+    like its axes, in the same form as the engine's (see Engine messages), every row kept. The Raw
+    tab shows their latest values, so they can be checked on hardware.
 - **Read in a dedicated worker.** Chromium exposes `navigator.hid` to dedicated workers, and a
   worker's `getDevices()` returns the devices the page approved. An event's `timeStamp` is taken
   when its thread handles it, so a worker keeps the times honest while the page is busy drawing. The
@@ -3569,11 +3568,18 @@ leave it, the icons alone, each named in its tooltip and for screen readers:
     as a hat cannot (the DualSense's d-pad, Chrome's and Firefox's hat conversion, Apple's
     GameController), neither is what a game receives too. Results last for the connection.
 - **Raw,** for every pad, a phone's included: the pad as its source reports it, before padbench
-  reads it. In order: what the source reported (the id, the mapping, the buttons and axes, the
-  device key and the model it is recognised as, whether button changes are complete or sampled, and
-  what the polling rate counts), the pad's touchpad, motion and battery as read, and for an engine
-  pad the samples the page receives a second and "Send every sample (no thinning)" (see Engine
-  messages), with Copy details; Record, which records the pad to a file, unless it plays from a
+  reads it. In order: what the source reported (the id, the mapping, the buttons and axes; for a HID
+  pad its product name and its collections, laid out to be read: each one's usage, as `0001:0005`,
+  named where it is a controller's or its maker's own, the input reports it declares, as the raw
+  report view captions them, and its items, folded away under their count, in a table of their
+  report, size in bits, count, usages, logical range and the flags that set them apart, scrolling
+  sideways where the panel is narrower; the device key and the model it is recognised as, whether
+  button changes are complete or sampled, and what the polling rate counts), the pad's touchpad and
+  battery as read, and whether its motion is read, and calibrated by the pad's own calibration or so
+  approximate, its values being in the tab's motion section, and for an engine pad the axis rows and
+  the motion rows the page receives a second, beside "Send every sample (no thinning)" (see Engine
+  messages), counts that through WebHID, where every row reaches the page, would only repeat the
+  report rate, with Copy details; Record, which records the pad to a file, unless it plays from a
   recording, and Open recording, which plays one back (see Recordings); the buttons and axes live,
   as the source reports them, each control by its label beside where it sits in the pad's report
   ("B6", "[7].5", "A0", "sThumbLX"), which shows nowhere else, and under them, where the source

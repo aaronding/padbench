@@ -1,10 +1,11 @@
 <!--
   A pad's touchpad, motion sensors and battery as its source reads them, in its Raw tab, so they
-  can be checked on hardware until their panels come (milestone 6). It renders terms and
-  descriptions for the tab's list. Motion is in the sensors' nominal units, calibrated where
-  the source read the pad's own calibration, and approximate where it did not: at rest the
-  accelerometer reads about 1 g either way. A finger and the sensors move with every report, so
-  what they read is taken at most ten times a second, and reads rather than flickers.
+  can be checked on hardware. It renders terms and descriptions for the tab's list. Of the motion
+  it says only whether the source reads it, and whether calibrated by the pad's own calibration
+  or in the sensors' nominal units, and so approximate, though at rest the accelerometer reads
+  about 1 g either way: the tab's motion section shows the values (MotionReadout.svelte). A finger
+  moves with every report, so its place is taken at most ten times a second, and reads rather than
+  flickers.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
@@ -16,20 +17,6 @@
 
   let { controller }: { controller: Controller } = $props();
 
-  /** A raw 16-bit motion value's share of the sensor's full scale. */
-  const FULL_SCALE = 32768;
-
-  // No sign on a value that rounds to zero, so a still sensor does not flicker between 0 and -0.
-  const gyroFormat = new Intl.NumberFormat(getLocale(), {
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 1,
-    signDisplay: 'negative'
-  });
-  const accelFormat = new Intl.NumberFormat(getLocale(), {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-    signDisplay: 'negative'
-  });
   const whole = new Intl.NumberFormat(getLocale(), { useGrouping: false });
 
   const statusText: Record<BatteryStatus, () => string> = {
@@ -47,16 +34,13 @@
 
   const info = $derived(controller.info);
 
-  /** The touchpad's contacts and the sensors' values, as last taken. */
+  /** The touchpad's contacts, as last taken. */
   let touched: readonly number[] | undefined = $state.raw();
-  let moved: readonly number[] | undefined = $state.raw();
   onMount(() => {
     const pace = new NumberPace();
     let frame = requestAnimationFrame(function take(time) {
       frame = requestAnimationFrame(take);
-      if (!pace.due(time)) return;
-      touched = controller.touch;
-      moved = controller.motion;
+      if (pace.due(time)) touched = controller.touch;
     });
     return () => cancelAnimationFrame(frame);
   });
@@ -97,23 +81,6 @@
     }
     return down;
   });
-
-  const motionText = $derived.by(() => {
-    const motion = moved;
-    if (!info.motion || !motion) return unread(info.capabilities.motion);
-    const gyro = (i: number) =>
-      gyroFormat.format((motion[i] * info.motion!.gyroRange) / FULL_SCALE);
-    const accel = (i: number) =>
-      accelFormat.format((motion[i] * info.motion!.accelRange) / FULL_SCALE);
-    return m.details_motion_value({
-      x: gyro(0),
-      y: gyro(1),
-      z: gyro(2),
-      ax: accel(3),
-      ay: accel(4),
-      az: accel(5)
-    });
-  });
 </script>
 
 <dt>{m.details_touch()}</dt>
@@ -134,16 +101,14 @@
     {unread(info.capabilities.touch)}
   {/if}
 </dd>
-<dt>{info.motion?.calibrated ? m.details_motion_calibrated() : m.details_motion()}</dt>
-<dd data-motion>{motionText}</dd>
-{#if info.motion}
-  <dt>{m.details_motion_samples()}</dt>
-  <dd data-motion-samples>
-    {controller.motionSamples === undefined
-      ? m.details_samples_counting()
-      : m.details_samples_value({ count: String(controller.motionSamples) })}
-  </dd>
-{/if}
+<dt>{m.details_motion()}</dt>
+<dd data-motion>
+  {#if info.motion}
+    {info.motion.calibrated ? m.details_motion_calibrated() : m.details_motion_uncalibrated()}
+  {:else}
+    {unread(info.capabilities.motion)}
+  {/if}
+</dd>
 <dt>{m.details_battery()}</dt>
 <dd data-battery>
   {#if info.battery && controller.battery}

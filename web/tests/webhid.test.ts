@@ -2397,6 +2397,52 @@ test('a generic pad is read through its descriptor, and named and drawn as its r
   // the descriptor cannot.
   await hid.report(BOARD, 0, board());
   await openTab(page, 'Raw');
+  // Its Raw tab lays its collection out to be read: its usage, named, and its input report, then
+  // its items, folded away until opened, a row each, with their usages in hexadecimal, a list's
+  // page written once, and the flags that set an item apart.
+  const collections = card(page).locator('[data-collections]');
+  await expect(collections.locator('p')).toHaveText('Usage 0001:0005 (gamepad)');
+  await expect(collections).toContainText('Report 0x00: 9 bytes');
+  await expect(collections.locator('table')).toBeHidden();
+  await collections.getByText('4 items').click();
+  const items = collections.locator('tbody tr');
+  await expect(items).toHaveCount(4);
+  await expect(items.nth(0).locator('td')).toHaveText([
+    '0x00',
+    '1',
+    '32',
+    '0009:0001–0020',
+    '0',
+    '1',
+    ''
+  ]);
+  await expect(items.nth(1).locator('td')).toHaveText([
+    '0x00',
+    '4',
+    '1',
+    '0001:0039',
+    '0',
+    '7',
+    'Null state'
+  ]);
+  await expect(items.nth(2).locator('td')).toHaveText([
+    '0x00',
+    '4',
+    '1',
+    '—',
+    '0',
+    '1',
+    'Constant, Array'
+  ]);
+  await expect(items.nth(3).locator('td')).toHaveText([
+    '0x00',
+    '8',
+    '4',
+    '0001:0030, 0031, 0032, 0035',
+    '0',
+    '255',
+    ''
+  ]);
   await card(page).getByText('Raw reports').click();
   await card(page).getByRole('button', { name: 'Start a guided capture' }).click();
   await expect(card(page).locator('.capture .prompt')).toHaveText(/^Hold the bottom face button/, {
@@ -2635,7 +2681,7 @@ test('a DualShock 4 is read by its own decoder, with its touchpad, motion and ba
   const pad = card(page);
   await expect(pad.locator('[data-touch]')).toHaveText('No finger');
   await expect(pad.locator('[data-battery]')).toHaveText('Level 6 of 10, discharging');
-  await expect(pad.locator('[data-motion]')).toContainText('accelerometer 0.00, 1.00, 0.00 g');
+  await expect(pad.locator('[data-motion-accel] dd')).toHaveText(['0.00', '1.00', '0.00']);
   await hid.report(DS4, 1, ds4([], 8, [0, 0], [0x05, 0xc0, 0xc3, 0x21]));
   await expect(pad.locator('[data-touch]')).toHaveText('Finger 5 at 960, 540');
 });
@@ -2705,7 +2751,7 @@ test('a Switch Pro Controller is shaken hands with, then read with its motion an
   await openTab(page, 'Raw');
   const pad = card(page);
   await expect(pad.locator('[data-battery]')).toHaveText('Level 4 of 4, charging');
-  await expect(pad.locator('[data-motion]')).toContainText('accelerometer 0.00, 1.00, 0.00 g');
+  await expect(pad.locator('[data-motion-accel] dd')).toHaveText(['0.00', '1.00', '0.00']);
 });
 
 /** Adds the Pro Controller through "+", lets its handshake run, and reads it through WebHID. */
@@ -3139,10 +3185,9 @@ test('a DualSense read in the worker shows its presses and its report rate', asy
   await openTab(page, 'Raw');
   await expect(pad.locator('[data-touch]')).toHaveText('No finger');
   await expect(pad.locator('[data-battery]')).toHaveText('Level 8 of 10, discharging');
-  await expect(pad.locator('[data-motion]')).toContainText('accelerometer 0.00, 1.00, 0.00 g');
-  await expect(pad.locator('[data-motion-samples]')).toHaveText(/^\d+ a second$/, {
-    timeout: 3000
-  });
+  await expect(pad.locator('[data-motion-accel] dd')).toHaveText(['0.00', '1.00', '0.00']);
+  // Every motion row WebHID reads reaches the page, so no count of them repeats the report rate.
+  await expect(pad.locator('[data-motion-samples]')).toHaveCount(0);
 
   // Vibrate opens the motor test, whose Play asks the worker to write the left motor's output
   // report at half strength, again while it is held, and its stop once Play is pressed again.
