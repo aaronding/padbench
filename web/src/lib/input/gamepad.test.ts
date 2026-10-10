@@ -9,6 +9,7 @@ import {
   faceByLabel,
   gamepadLayout,
   numberingOf,
+  ordersAsStandard,
   parseGamepadId
 } from './gamepad';
 
@@ -609,6 +610,33 @@ describe('GamepadSource', () => {
     source.stop();
   });
 
+  it.each([
+    [
+      'Chrome on Android',
+      'Mozilla/5.0 (Linux; Android 14; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Mobile Safari/537.36',
+      'south'
+    ],
+    [
+      'Chrome on Linux',
+      'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36',
+      'button0'
+    ]
+  ])(
+    'names the buttons of a pad %s gives no standard layout by its order there',
+    (_, userAgent, first) => {
+      vi.stubGlobal('navigator', { getGamepads: () => [...slots], userAgent });
+      const source = new GamepadSource();
+      source.start(sink);
+      slots[0] = pad(0, { id: 'GameSir-X5 Lite', mapping: '' });
+      gamepadEvent('gamepadconnected', slots[0]);
+      const info = of('connected')[0][1] as DeviceInfo;
+      expect(info.buttons[0].id).toBe(first);
+      // What the browser said stays as it said it.
+      expect(info.reported?.mapping).toBe('');
+      source.stop();
+    }
+  );
+
   it("ignores Safari's second gamepadconnected for a pad it already reads", () => {
     const source = new GamepadSource();
     source.start(sink);
@@ -907,6 +935,75 @@ describe('gamepadLayout', () => {
     expect(faceByLabel(undefined, 'Pro Controller')).toBe(false);
     expect(faceByLabel('apple', 'DualSense Wireless Controller')).toBe(false);
     expect(faceByLabel('apple', undefined)).toBe(false);
+  });
+
+  it('names a pad with no standard layout as a standard one where the browser orders it so', () => {
+    // As Chromium on Android gives a pad it does not know: its Home at 16, and an axis of its own
+    // after the sticks.
+    const unsaid = { mapping: '', buttons: pad(0).buttons, axes: [0, 0, 0, 0, 0] };
+    const ordered = gamepadLayout(unsaid as unknown as Gamepad, undefined, false, true);
+    expect(ordered.buttons.map(({ id }) => id)).toEqual([
+      'south',
+      'east',
+      'west',
+      'north',
+      'left_shoulder',
+      'right_shoulder',
+      'back',
+      'start',
+      'left_stick',
+      'right_stick',
+      'dpad_up',
+      'dpad_down',
+      'dpad_left',
+      'dpad_right',
+      'guide'
+    ]);
+    expect(ordered.axes.map(({ id, raw }) => `${id} ${raw}`)).toEqual([
+      'leftx A0',
+      'lefty A1',
+      'rightx A2',
+      'righty A3',
+      'left_trigger B6',
+      'right_trigger B7',
+      'axis4 A4'
+    ]);
+    // A pad with no Home has 16 buttons, the d-pad last.
+    const noHome = { ...unsaid, buttons: pad(0).buttons.slice(0, 16) };
+    const buttons = gamepadLayout(noHome as unknown as Gamepad, undefined, false, true).buttons;
+    expect(buttons.at(-1)?.id).toBe('dpad_right');
+    // Elsewhere the same pad is only numbered.
+    const numbered = gamepadLayout(unsaid as unknown as Gamepad);
+    expect(numbered.buttons.every(({ id }) => id.startsWith('button'))).toBe(true);
+    expect(numbered.axes.every(({ id }) => id.startsWith('axis'))).toBe(true);
+  });
+});
+
+describe('ordersAsStandard', () => {
+  const CHROME = '(KHTML, like Gecko) Chrome/141.0.0.0 Mobile Safari/537.36';
+
+  it('holds in Chrome and the browsers built on Chromium on Android', () => {
+    for (const agent of [
+      `Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 ${CHROME}`,
+      'Mozilla/5.0 (Linux; Android 14; SM-S921B) AppleWebKit/537.36 (KHTML, like Gecko) ' +
+        'SamsungBrowser/28.0 Chrome/130.0.0.0 Mobile Safari/537.36',
+      `Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 ${CHROME} EdgA/141.0.0.0`
+    ]) {
+      expect(ordersAsStandard(agent), agent).toBe(true);
+    }
+  });
+
+  it('holds nowhere else, Firefox on Android included', () => {
+    for (const agent of [
+      'Mozilla/5.0 (Android 14; Mobile; rv:143.0) Gecko/143.0 Firefox/143.0',
+      'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36',
+      'Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36',
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36',
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) ' +
+        'CriOS/141.0.0.0 Mobile/15E148 Safari/604.1'
+    ]) {
+      expect(ordersAsStandard(agent), agent).toBe(false);
+    }
   });
 });
 

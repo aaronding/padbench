@@ -100,9 +100,10 @@ export function button17ByMaker(
  * read HID themselves, and Firefox on Windows does too, each numbering a pad as padbench numbers a
  * HID pad (hid/generic.ts): `hid`. Firefox on the Mac numbers its buttons in the descriptor's order
  * as well, but its axes from X to Rz in turn, the first it finds 0, whatever their usage, as its
- * CocoaGamepad.cpp does: `firefox-mac`. On Linux, ChromeOS and Android, browsers read the system's
- * own input devices, which number a pad otherwise, and Safari numbers a pad Apple's Game Controller
- * framework leaves to it in an order of its own.
+ * CocoaGamepad.cpp does: `firefox-mac`. On Linux and ChromeOS, browsers read the system's own input
+ * devices, which number a pad otherwise; Chromium on Android puts such a pad in the standard order
+ * all the same, which names it (see `ordersAsStandard`); and Safari numbers a pad Apple's Game
+ * Controller framework leaves to it in an order of its own.
  */
 export function numberingOf(
   device: Pick<DeviceInfo, 'source' | 'reported'>,
@@ -114,6 +115,20 @@ export function numberingOf(
   if (/Firefox\//.test(agent)) return windows ? 'hid' : mac ? 'firefox-mac' : undefined;
   if (!/Chrome\/|Chromium\//.test(agent)) return undefined;
   return windows || mac ? 'hid' : undefined;
+}
+
+/**
+ * Whether the browser, as its `agent` tells, puts a pad it gives no standard layout in the standard
+ * order all the same: Chrome and the browsers built on Chromium on Android, Samsung Internet and
+ * Edge among them. For a pad Chromium does not know, they turn Android's gamepad key codes into the
+ * standard layout's buttons, A at 0 to the d-pad at 12 to 15 and Home at 16 where the pad has one,
+ * its triggers into buttons 6 and 7, and its sticks into axes 0 to 3, any other axis after them,
+ * yet say the layout is not standard (Chromium's GamepadMappings.java, whose mappings for an
+ * unknown pad are the only ones not called standard). A button Android gives no gamepad key code,
+ * such as a back paddle, never reaches the page.
+ */
+export function ordersAsStandard(agent: string): boolean {
+  return /Android/.test(agent) && /Chrome\/|Chromium\//.test(agent);
 }
 
 /** What the Gamepad API reads, read every `intervalUs`. It gives no touch, motion or battery,
@@ -272,19 +287,22 @@ function twoSided(id: AxisInfo['id'], raw: string): AxisInfo {
 /**
  * The controls of a pad. A standard layout gets SDL's names: sticks from axes 0 to 3 (the W3C's
  * up is negative, as SDL's is, so nothing is inverted) and triggers from buttons 6 and 7, whose
- * values run from 0 to 1; where `byLabel` says the browser hands on the face buttons by their
- * labels (see `faceByLabel`), the first four are named by where those labels sit. Button 17 is
- * named by the pad's `vendor` where Chrome's use of it is known, and on a pad with no ids by the
- * page (see `button17ByMaker`). Anything else past the standard layout, and every control of a pad
- * without it, is numbered by its index. The raw names are the API's own: `B4`, `A0`.
+ * values run from 0 to 1; and so does a pad with none where `ordered` says the browser puts it in
+ * the standard order all the same (see `ordersAsStandard`). Where `byLabel` says the browser hands
+ * on the face buttons by their labels (see `faceByLabel`), the first four are named by where those
+ * labels sit. Button 17 is named by the pad's `vendor` where Chrome's use of it is known, and on a
+ * pad with no ids by the page (see `button17ByMaker`). Anything else past the standard layout, and
+ * every control of a pad without it, is numbered by its index. The raw names are the API's own:
+ * `B4`, `A0`.
  */
 export function gamepadLayout(
   pad: Pick<Gamepad, 'mapping' | 'buttons' | 'axes'>,
   vendor?: number,
-  byLabel = false
+  byLabel = false,
+  ordered = false
 ): Layout {
   const layout: Layout = { buttons: [], axes: [], buttonSources: [], axisSources: [] };
-  const standard = pad.mapping === 'standard';
+  const standard = pad.mapping === 'standard' || (ordered && pad.mapping === '');
   const button17 = button17Of(vendor, pad.buttons.length);
   for (let i = 0; i < pad.buttons.length; i++) {
     if (standard && (i === LEFT_TRIGGER || i === RIGHT_TRIGGER)) continue;
@@ -753,7 +771,8 @@ export class GamepadSource implements InputSource {
     const layout = gamepadLayout(
       { mapping, buttons, axes },
       identity.vendor,
-      faceByLabel(webkit, identity.name)
+      faceByLabel(webkit, identity.name),
+      ordersAsStandard(navigator.userAgent ?? '')
     );
     const id: DeviceId = `gamepad:${this.#counter++}`;
     const info: DeviceInfo = {
