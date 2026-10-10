@@ -404,7 +404,7 @@ function mapProblems(controls: NonNullable<Identity['controls']>): string[] {
   const buttons: readonly string[] = STANDARD_BUTTONS;
   const axes: readonly string[] = STANDARD_AXES;
   const triggers = ['left_trigger', 'right_trigger'];
-  for (const [numbering, { map, repeats = [], ...rest }] of Object.entries(controls)) {
+  for (const [numbering, { map, repeats = [], ranges = {}, ...rest }] of Object.entries(controls)) {
     if (!(NUMBERINGS as readonly string[]).includes(numbering)) problems.push(`${numbering}?`);
     if (Object.keys(rest).length > 0) problems.push(`${Object.keys(rest)} in ${numbering}`);
     const used = new Set<string>();
@@ -428,6 +428,16 @@ function mapProblems(controls: NonNullable<Identity['controls']>): string[] {
         problems.push(`repeats ${repeat}`);
       }
       used.add(repeat);
+    }
+    // A range is a whole axis's the map names: its minimum, rest and maximum, rising, within it.
+    for (const [named, range] of Object.entries(ranges)) {
+      const whole = /^axis(0|[1-9][0-9]*)~?$/.test(map[named as keyof typeof map] ?? '');
+      const values: unknown[] = Array.isArray(range) ? range : [];
+      const fractions = values.every((f) => typeof f === 'number' && f >= 0 && f <= 1);
+      const [min, center, max] = values as number[];
+      if (!whole || values.length !== 3 || !fractions || !(min < center && center < max)) {
+        problems.push(`ranges ${named}`);
+      }
     }
   }
   return problems;

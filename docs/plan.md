@@ -1030,10 +1030,13 @@ where they run from Button 1 with no gap, but the axes from X to Rz the descript
 from 0, whatever their usage (its CocoaGamepad.cpp); the others are for later. Each map is taken
 from reports, from a capture of the pad, or from the map a check of every control made in that
 browser, which its recording carries (see Sending a pad's details), and the pad is named and drawn
-there with nothing asked of the player. Recognition says which pad it is, and the record which raw
-button is which, since that differs by browser and OS. A pad no record covers keeps its numbered
-buttons, pressed and counted in the Buttons card as they are, with a notice that the browser does
-not say which button is which, and that Chrome or Edge on a computer does.
+there with nothing asked of the player. Where a pad's sticks cover only part of their axes, as a
+browser scales each over the bits its descriptor gives it, the map gives each stick its range too,
+where its ends and rest fall as fractions of its axis, which it is declared with and read past, so
+the Sticks card measures it against what the pad reaches. Recognition says which pad it is, and the
+record which raw button is which, since that differs by browser and OS. A pad no record covers keeps
+its numbered buttons, pressed and counted in the Buttons card as they are, with a notice that the
+browser does not say which button is which, and that Chrome or Edge on a computer does.
 
 The website owns the file, as `web/static/models.json`, committed, so the website builds from its
 own files and offline, and the page fetches it as it loads, whatever pads connect, so the request
@@ -2176,22 +2179,26 @@ Windows and from Chrome:
   them, which its record's `hid` map names on Windows and macOS (see Model matching). Firefox lists
   it too once something has set it up, its `hid` map naming it on Windows and its `firefox-mac` one
   on the Mac, where Firefox numbers the sticks' axes 0 to 3; but Firefox has no WebUSB to set it up,
-  so Chrome, Edge or another program sets it up first. Safari has no WebUSB either, and on a Mac it
-  did not list the pad: WebKit leaves a HID pad to Apple's Game Controller framework where the
-  framework says it handles it, and reads it itself otherwise. WebUSB can claim interface 1: Chrome
-  protects HID, audio and a few other classes from it, not a vendor class, and neither Chrome's
-  WebUSB nor its WebHID blocklist names the pad. On Windows, Chrome claims an interface of a
-  composite device only through WinUSB, and Windows most likely binds WinUSB to interface 1 by
-  itself, by the pad's Microsoft OS 1.0 descriptors: three unrelated projects find it under one
-  interface GUID, which a driver installed by hand would make different on each machine, and one
-  shows WinUSB on interface 1 beside Windows' HID driver on interface 0; one project still has users
-  install WinUSB with Zadig. On the Mac, others have claimed it from Chrome and set the pad up; on
-  Linux, WebUSB needs a udev rule, and a kernel driver claiming interface 1 would stop it. With
-  both, WebUSB sets the pad up and WebHID reads interface 0 and writes its rumble: on Windows they
-  open separate devices, and both hold the pad at once: a genuine pad is set up, read and rumbled in
-  Chrome on Windows and on a Mac. So in Chrome the pad needs two approvals, each from a click of its
-  own: WebHID's, through "+", since the Gamepad API does not list the pad before it is set up, then
-  WebUSB's, through Set it up on its stage.
+  so Chrome, Edge or another program sets it up first. Both browsers scale each stick over its whole
+  12 bits, which a full push covers about 70% of either way, so both maps give the sticks the Switch
+  Pro Controller's default range, 0.15 to 0.85 of each axis, which the decoder takes failing a
+  calibration; only WebHID reads the pad's own, so through the Gamepad API a stick's drift is how
+  far it rests from the middle of its axis. Safari has no WebUSB either, and on a Mac it did not
+  list the pad: WebKit leaves a HID pad to Apple's Game Controller framework where the framework
+  says it handles it, and reads it itself otherwise. WebUSB can claim interface 1: Chrome protects
+  HID, audio and a few other classes from it, not a vendor class, and neither Chrome's WebUSB nor
+  its WebHID blocklist names the pad. On Windows, Chrome claims an interface of a composite device
+  only through WinUSB, and Windows most likely binds WinUSB to interface 1 by itself, by the pad's
+  Microsoft OS 1.0 descriptors: three unrelated projects find it under one interface GUID, which a
+  driver installed by hand would make different on each machine, and one shows WinUSB on interface 1
+  beside Windows' HID driver on interface 0; one project still has users install WinUSB with Zadig.
+  On the Mac, others have claimed it from Chrome and set the pad up; on Linux, WebUSB needs a udev
+  rule, and a kernel driver claiming interface 1 would stop it. With both, WebUSB sets the pad up
+  and WebHID reads interface 0 and writes its rumble: on Windows they open separate devices, and
+  both hold the pad at once: a genuine pad is set up, read and rumbled in Chrome on Windows and on a
+  Mac. So in Chrome the pad needs two approvals, each from a click of its own: WebHID's, through
+  "+", since the Gamepad API does not list the pad before it is set up, then WebUSB's, through Set
+  it up on its stage.
 - **The setup through WebUSB.** WebHID's reader sets the pad up, in its worker, which has WebUSB
   from Chrome 70, or on the page where it reads there. As it opens a pad of the model, it watches it
   for a tenth of a second: one that reports is set up already, by an earlier visit or another

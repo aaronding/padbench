@@ -171,6 +171,8 @@ it("names a pad in Firefox on the Mac by its record's map there as its hid map n
     ]);
     expect(Object.fromEntries(named), path).toEqual(hid.map);
     expect(firefox.repeats?.map(hidOf), path).toEqual(hid.repeats);
+    // A range is a fraction of its axis, the same whichever numbers the axis.
+    expect(firefox.ranges, path).toEqual(hid.ranges);
   }
   expect(mapped).toBeGreaterThan(0);
 });

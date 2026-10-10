@@ -37,6 +37,12 @@
             "lefty": "axis1~",
             "rightx": "axis3",
             "righty": "axis5~"
+          },
+          "ranges": {
+            "leftx": [0.15, 0.5, 0.85],
+            "lefty": [0.15, 0.5, 0.85],
+            "rightx": [0.15, 0.5, 0.85],
+            "righty": [0.15, 0.5, 0.85]
           }
         },
         "firefox-mac": {
@@ -66,6 +72,12 @@
             "lefty": "axis1~",
             "rightx": "axis2",
             "righty": "axis3~"
+          },
+          "ranges": {
+            "leftx": [0.15, 0.5, 0.85],
+            "lefty": [0.15, 0.5, 0.85],
+            "rightx": [0.15, 0.5, 0.85],
+            "righty": [0.15, 0.5, 0.85]
           }
         }
       }

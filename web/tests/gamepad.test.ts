@@ -328,5 +328,10 @@ test.describe('in Firefox on the Mac', () => {
     await expect(raw('lefty')).toHaveText('A1');
     await expect(raw('rightx')).toHaveText('A2');
     await expect(raw('righty')).toHaveText('A3');
+    // Firefox scales each stick over its whole 12 bits, which a full push covers about 70% of
+    // either way, so the record's range for the sticks, 0.15 to 0.85 of each axis, is what reads
+    // as full: a push to 0.84 reads past it, as a stick read with the pad's own calibration does.
+    await pad.tilt(2, 0.84);
+    await expect(page.locator('[data-axis="rightx"] .value')).toHaveText('120% (0.84)');
   });
 });
