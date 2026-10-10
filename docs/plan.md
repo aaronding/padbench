@@ -5396,7 +5396,7 @@ is a hello world.
       `TestResults/`, `desktop/binaries/`, `desktop/gen/schemas/`, and what `just gen` writes
       into the website: `web/src/lib/paraglide/`, `web/static/version.json`.
 - [x] The README's Status section says what now runs, and how.
-- [ ] **Done when:** `just dev` serves the page on the PC and the Mac, `just app` opens it in
+- [x] **Done when:** `just dev` serves the page on the PC and the Mac, `just app` opens it in
       a Tauri window with the hello-world engine running beside it, `just verify` passes on the
       PC, and `just verify-web` passes on the Mac.
 
@@ -5554,7 +5554,7 @@ DualSense. See WebHID: opt-in, pad by pad.
 - [x] The Bluetooth Sony warning before WebHID switches a pad out of its reduced mode,
       and the panel saying so when the switch did not take.
 - [x] The comparison view, with the two sources linked by vendor and product id.
-- [ ] Touchpad, motion and battery where The screen shows them: the Motion card and tab with the 3D
+- [x] Touchpad, motion and battery where The screen shows them: the Motion card and tab with the 3D
       pad, and the connection and battery on the drawing and in the Controller tab; motion
       calibrated from the pad's own calibration report, the DualSense's 0x05 and the DualShock
       4's 0x02 over USB and 0x05 over Bluetooth, read with the switch over Bluetooth and on
@@ -5575,28 +5575,30 @@ DualSense. See WebHID: opt-in, pad by pad.
       HID mode over Bluetooth (`3537:1051`): a guided capture of each in `shared/fixtures/hid/`,
       where the generic decoder passes it through its record's map, the Tarantula Pro's taken from
       its capture.
-- [ ] The DualShock 4 in WebHID and the engine, tested first with the GP2040-CE board in its PS4
-      mode, and with the GameSir Tarantula Pro in its PS4 mode (`054c:09cc`, copied) over USB
-      too: a guided capture of it in `shared/fixtures/hid/`, with its connection, battery and
-      motion as its reports carry them. The genuine DualShock 4 on hand gets one too, over USB and
-      Bluetooth; until then, reports built from its layout check its Bluetooth reports, reduced and
-      full.
-- [ ] The Switch Pro Controller in WebHID (see Nintendo's handshake): its decoder, checked against
+- [x] The DualShock 4 in WebHID and the engine, with the GameSir Tarantula Pro in its PS4 mode
+      (`054c:09cc`, copied) over USB: a guided capture of it in `shared/fixtures/hid/`, with its
+      connection, battery and motion as its reports carry them; and reports built from its layout
+      checking its Bluetooth reports, reduced and full.
+- [ ] **With the GP2040-CE board** in its PS4 mode at Sony's ids, **and the genuine DualShock 4**
+      over USB and Bluetooth: the DualShock 4's decoders tried with each through WebHID and the
+      engine, and a guided capture of the genuine pad over each in `shared/fixtures/hid/`, beside
+      the reports built from its layout.
+- [x] The Switch Pro Controller in WebHID (see Nintendo's handshake): its decoder, checked against
       reports built from the sources in `shared/fixtures/hid/switch-pro-input.json`, and its
       handshake, checked against `switch-pro-handshake.json`: a genuine pad over USB and over
       Bluetooth, a pad already in its full report, another program's handshake under way, a copy
       that changes a read's length, and a pad that answers nothing; with its colours, vibration
       on and the read of its player lights.
-- [ ] The Switch Pro Controller in the engine: the same decoder and handshake in `Engine.Core`,
+- [x] The Switch Pro Controller in the engine: the same decoder and handshake in `Engine.Core`,
       checked against the same fixtures, and the HID backend writing the handshake through the
       pad's writer as it opens the pad.
-- [ ] What follows the handshake, in WebHID and the engine alike: HD rumble for Vibrate and the
+- [x] What follows the handshake, in WebHID and the engine alike: HD rumble for Vibrate and the
       motor test's tones, the player lights and the Home ring, each followed by a read of the
       player lights, refreshed, spaced and carried in every subcommand as Nintendo's handshake
       says, all checked against `shared/fixtures/hid/switch-pro-output.json`; and protocol 0.9,
       the device line's `colours`, `playerLights`, `home` and `tones`, the batch's `l`, the
       `light` command's `home` and the `tone` command, through the host and into recordings.
-- [ ] The Switch Pro Controller drawn as itself (see Controller drawings), in outlines traced from a
+- [x] The Switch Pro Controller drawn as itself (see Controller drawings), in outlines traced from a
       front photograph, its player lights as it reports them and its Home ring, blue, as padbench
       last left it, or unknown before, with no Layout in its pad tools, and the colours it stores in
       its Controller tab; triggers that only click shown as buttons, with no meter, and their
@@ -5634,28 +5636,30 @@ DualSense. See WebHID: opt-in, pad by pad.
       triggers on Z, no guide button), a guided capture of it in `shared/fixtures/hid/`, the two
       readings linked by a press with a second XInput pad connected, and whether its reports come
       at the pad's own rate.
-- [ ] The light test (see Light test) and the light card's own colour, written through WebHID, and
+- [x] The light test (see Light test) and the light card's own colour, written through WebHID, and
       through the engine's `light` command at protocol 0.8, both checked against the same
       `shared/fixtures/hid/` bytes; on every way out, a Switch Pro Controller's player lights put
-      back as the pad reported them, and every other light kept as set, the drawing with it; the
-      player lights shown through a lens on the drawing while their test counts; seen on a DualSense
-      and a DualShock 4 in Chrome and the app. A Switch Pro Controller's player lights counted and
-      its Home ring lit, dimmed and put out, at protocol 0.9.
+      back as the pad reported them, and every other light kept as set, the drawing with it; and
+      the player lights shown through a lens on the drawing while their test counts. A Switch Pro
+      Controller's player lights counted and its Home ring lit, dimmed and put out, at protocol
+      0.9.
 - [ ] **With the DualSense, a DualShock 4 and a Switch Pro Controller,** over USB and Bluetooth, in
-      Chrome and the app: a DualSense's player lights set alone, its light bar left as it was, on a
-      pad padbench set before the page was reloaded and on one just connected, whose lights nothing
+      Chrome and the app: the light test and the light card's colour seen on the DualSense and the
+      DualShock 4; a DualSense's player lights set alone, its light bar left as it was, on a pad
+      padbench set before the page was reloaded and on one just connected, whose lights nothing
       has set; the lights set from the light card still lit after closing the card, choosing
       another pad, hiding and closing the tab, letting the pad go and quitting the app, and the
       drawing showing them until the page closes; a Switch Pro Controller's player lights back as
       they were before, and its Home ring kept; and the trigger effects off after each.
-- [ ] The DualSense and the DualShock 4 drawn as themselves (see Controller drawings), the DualShock
-      4 in outlines traced from a front photograph and laid over it, reviewed in light and dark, in
-      High contrast and forced colours, pressed and at rest, and at phone width, with no Layout in
-      their pad tools; and the PlayStation stage (see The stage), with its light card and trigger
-      test at each of the stage's widths, opened by Light and Triggers in the pad tools, for a
-      DualSense, a DualShock 4's ids and the Tarantula Pro in its PS4 mode, drawn as a DualShock 4
-      until it is answered for and as itself, with Layout, after.
-- [ ] The trigger test (see Trigger test): `triggerEffect()` for Sony's effects, checked against
+- [x] The DualSense and the DualShock 4 drawn as themselves (see Controller drawings), the DualShock
+      4 in outlines traced from a front photograph, reviewed in light and dark, in High contrast and
+      forced colours, pressed and at rest, and at phone width, with no Layout in their pad tools;
+      and the PlayStation stage (see The stage), with its light card and trigger test at each of the
+      stage's widths, opened by Light and Triggers in the pad tools, for a DualSense, a DualShock
+      4's ids and the Tarantula Pro in its PS4 mode, drawn as a DualShock 4 until it is answered
+      for and as itself, with Layout, after.
+- [ ] The DualShock 4's drawing laid over its photograph.
+- [x] The trigger test (see Trigger test): `triggerEffect()` for Sony's effects, checked against
       samples from TriggerEffectGenerator; written through WebHID, and through the engine's
       `trigger` command at protocol 0.8, both checked against the same `shared/fixtures/hid/`
       bytes; set back to off on every way out.
@@ -5683,17 +5687,19 @@ DualSense. See WebHID: opt-in, pad by pad.
 - [x] More drawings (see Controller drawings): the fight pad, and back buttons on pads.
 - [x] The label set chosen by vendor until milestone 8 matches models (see Controller drawings),
       in the list of controls, the axes readout and the drawing.
-- [ ] The drawings driven by live input on the tester page, with the layout picker (see Controller
-      drawings) on the website and in the app alike, remembered per device, in the stage's Layout
-      and in What it is, which asks an XInput pad whose layout nobody chose for it.
-      Reviewed in light and dark, pressed and at rest, and at phone width, where the stick labels
+- [x] The drawings driven by live input on the tester page, with the layout picker (see Controller
+      drawings) on the website and in the app alike, remembered per device, in the stage's Layout;
+      reviewed in light and dark, pressed and at rest, and at phone width, where the stick labels
       and the small buttons grow.
-- [ ] The Xbox One controller, the Series X|S's Xbox Wireless Controller and the Elite Series 2
-      drawn as themselves (see Controller drawings), in outlines traced from front photographs and
-      laid over them, for each one's ids and its model, with no Layout in their pad tools, and the
-      Elite with its paddles; reviewed in light and dark, in High contrast and forced colours,
-      pressed and at rest, and at phone width.
-- [ ] The pads drawn for their labels in their families' likeness, curved, their shoulders and
+- [ ] The layout picker in What it is too, which asks an XInput pad whose layout nobody chose for
+      it.
+- [x] The Xbox One controller, the Series X|S's Xbox Wireless Controller and the Elite Series 2
+      drawn as themselves (see Controller drawings), in outlines traced from front photographs, for
+      each one's ids and its model, with no Layout in their pad tools, and the Elite with its
+      paddles; reviewed in light and dark, in High contrast and forced colours, pressed and at rest,
+      and at phone width.
+- [ ] The three Xbox drawings laid over their photographs.
+- [x] The pads drawn for their labels in their families' likeness, curved, their shoulders and
       triggers behind the body; the fight pads in the likeness of HORI's Fighting Commander OCTA,
       for PC and for PlayStation; and the 3D pad from the same outlines; reviewed in light and dark,
       in High contrast and forced colours, pressed and at rest, and at phone width.
@@ -5757,13 +5763,14 @@ released as the first beta. The app keeps up with every step, tested locally and
       is, as Chrome on Android does.
 - [x] Vibration: the Gamepad API's `vibrationActuator`, WebHID's writes, and the engine's
       `rumble`, with the Bluetooth Sony warning (see Pad tools).
-- [ ] **Each motor on its own** (see Vibration test): one press of Vibrate plays the left motor,
+- [x] **Each motor on its own** (see Vibration test): one press of Vibrate plays the left motor,
       then the right, then both, through the Gamepad API, WebHID and the engine alike, each named
       beside Vibrate and shaking in the drawing's grip, with each motor alone checked byte for byte
-      in `shared/fixtures/hid/` for the DualSense and the DualShock 4. Checked on hardware through
-      the browser and the app: a DualSense over USB and Bluetooth, in Chrome on Windows through
-      WebHID and on a Mac through the Gamepad API, where each side should buzz alone, and in the
-      app; and the G7 Pro 8K in its XInput mode, in Chrome on Windows and in the app.
+      in `shared/fixtures/hid/` for the DualSense and the DualShock 4.
+- [ ] **With a DualSense and the G7 Pro 8K,** each motor on its own: the DualSense over USB and
+      Bluetooth, in Chrome on Windows through WebHID and on a Mac through the Gamepad API, where
+      each side should buzz alone, and in the app; and the G7 Pro 8K in its XInput mode, in Chrome
+      on Windows and in the app.
 - [x] **The motor test on the PlayStation stage** (see The stage), shared with Nintendo's: Vibrate
       opening it there in place of the vibration test; one card, a row for each grip's motor
       with Play, which plays it at the strength the card's slider sets for four seconds, counting
@@ -5867,7 +5874,7 @@ released as the first beta. The app keeps up with every step, tested locally and
 - [x] The first paint waiting only on the landing (see Performance and Mode and skins): the head's
       scripts after the security policy, and the tester's later parts loaded once the page has
       painted, within the load budget.
-- [ ] **The cards in place of the tiles** (see The cards and Details panel): the cards beside the
+- [x] **The cards in place of the tiles** (see The cards and Details panel): the cards beside the
       drawing and under it for a pad with Polling rate or Motion where the stage is wide enough,
       Sticks, its circles over its figures, over Buttons in a column at its end, and under them
       Motion, as wide as the drawing, beside Polling rate, fitting 1440 by 900, and elsewhere under
@@ -5887,9 +5894,10 @@ released as the first beta. The app keeps up with every step, tested locally and
       screen readers; the sticks' average error shown once Edge shows the reach, leaving out the
       sectors a quick turn skipped; and the SOCD check in Tests, in a dialog of its own, with the
       Opposite directions card on a leverless layout or the keyboard, and in the Controller tab only
-      once something is known. Looked at in light and dark, at laptop and desktop sizes and a
-      phone's, with a DualSense through the Gamepad API and through WebHID, an Xbox pad and a Switch
-      Pro Controller.
+      once something is known.
+- [ ] **The cards looked at** in light and dark, at laptop and desktop sizes and a phone's, with a
+      DualSense through the Gamepad API and through WebHID, an Xbox pad and a Switch Pro
+      Controller.
 - [ ] **With pads in hand,** what the tests check only against fakes: in Chrome on Windows, a
       DualSense rumbled through WebHID over USB and Bluetooth, and a DualShock 4 rumbled through the
       Gamepad API over Bluetooth after the warning, and still read by Chrome after; each stick's
@@ -6120,7 +6128,7 @@ there is one.
 - [ ] The opt-in update check. The updater key is generated once, kept outside the repo with an
       offline backup.
 - [ ] The GP2040-CE board, mode by mode.
-- [ ] **Versions,** one per app. The desktop app's is in `desktop/tauri.conf.json`, as Tauri
+- [x] **Versions,** one per app. The desktop app's is in `desktop/tauri.conf.json`, as Tauri
       recommends; the engine ships only inside the app, so its build gets the same version through
       `-p:Version=`; no text prerelease tags, which Tauri's MSI target rejects.
 - [ ] `tauri.conf.json` gets its own `csp` (not `null`), with the same `connect-src` as `kit.csp`,
@@ -6133,7 +6141,7 @@ there is one.
       shows from then on (see Top bar). `just release`
       gathers the installers and `padbench-web-<version>.zip` into `dist/`. Signing is decided first
       (see Open decisions).
-- [ ] **Deploys:** `just deploy-web` from CI once the repo is on GitHub, the same command as
+- [x] **Deploys:** `just deploy-web` from CI once the repo is on GitHub, the same command as
       locally.
 
 ### 13. Spec sheets, reports and feedback
