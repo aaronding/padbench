@@ -46,11 +46,16 @@ export type NamedControl = StandardButtonId | StandardAxisId;
  * button, for one that only clicks, or half an axis, `+` after it for the half from its middle up
  * and `-` for the half from its middle down, as Windows puts both triggers of an Xbox pad on one
  * axis. `repeats` lists numbered controls that only repeat another, as a board's buttons can
- * repeat its hat's directions: they are left out.
+ * repeat its hat's directions: they are left out. `ranges` gives, for an axis a pad's control
+ * covers only part of, as a Switch 2 Pro Controller's sticks cover about three quarters of their
+ * 12 bits, where its minimum, rest and maximum fall, as fractions of the numbered axis's range,
+ * 0 its minimum and 1 its maximum, before any `~` turns it round: the axis is declared with that
+ * range, and still reads past it, so a stick that reaches beyond it reads beyond its edge.
  */
 export interface ControlMap {
   map: Partial<Record<NamedControl, string>>;
   repeats?: readonly string[];
+  ranges?: Partial<Record<NamedControl, readonly [min: number, center: number, max: number]>>;
 }
 
 /** Where a pad's names came from: its record, the person's own guided capture of it, which holds
@@ -96,6 +101,9 @@ export interface Naming {
    * same one where it is split in halves, or −1 − the index of the source's button, for a trigger
    * that only clicks. */
   readonly sourceOf: Int32Array;
+  /** For each axis declared, two numbers: the least and the most it reads, the source's axis's
+   * own ends, or its half's for a trigger read from half an axis. */
+  readonly bounds: Float64Array;
 }
 
 /**
@@ -174,6 +182,7 @@ export function nameControls(
   });
   const axes: AxisInfo[] = [];
   const sourceOf: number[] = [];
+  const bounds: number[] = [];
   device.axes.forEach((axis, i) => {
     if (repeats.has(axis.id)) return;
     const split = halves.get(i);
@@ -184,43 +193,60 @@ export function nameControls(
       split.sort((a, b) => TRIGGERS.indexOf(a.id) - TRIGGERS.indexOf(b.id));
       for (const { id, upper } of split) {
         sourceOf.push(i);
-        axes.push(
-          upper
-            ? { ...axis, id, min: axis.center, inverted: false }
-            : { ...axis, id, max: axis.center, inverted: true }
-        );
+        const half = upper
+          ? { ...axis, id, min: axis.center, inverted: false }
+          : { ...axis, id, max: axis.center, inverted: true };
+        axes.push(half);
+        bounds.push(half.min, half.max);
       }
       return;
     }
     sourceOf.push(i);
+    bounds.push(axis.min, axis.max);
     const named = axisNames.get(i);
     if (!named) {
       axes.push(axis);
       return;
     }
+    // Its range, where the map gives one, in the source's own units.
+    const range = map.ranges?.[named.id as NamedControl];
+    const at = (fraction: number) => axis.min + fraction * (axis.max - axis.min);
+    const min = range ? at(range[0]) : axis.min;
+    const max = range ? at(range[2]) : axis.max;
     const inverted = axis.inverted !== named.inverted;
-    const rest = inverted ? axis.max : axis.min;
+    const rest = inverted ? max : min;
     axes.push({
       ...axis,
       id: named.id,
       inverted,
-      center: TRIGGERS.includes(named.id) ? rest : axis.center
+      min,
+      max,
+      center: TRIGGERS.includes(named.id) ? rest : range ? at(range[1]) : axis.center
     });
   });
   for (const [i, id] of clicks) {
     clickOf[i] = axes.length;
     sourceOf.push(-1 - i);
+    bounds.push(0, 1);
     axes.push({ id, raw: device.buttons[i].raw ?? '', min: 0, max: 1, center: 0, inverted: false });
   }
-  return { buttons, axes, buttonOf, clickOf, sourceOf: Int32Array.from(sourceOf) };
+  return {
+    buttons,
+    axes,
+    buttonOf,
+    clickOf,
+    sourceOf: Int32Array.from(sourceOf),
+    bounds: Float64Array.from(bounds)
+  };
 }
 
 /** The values a naming's axes take, from the source's buttons held and axis values, each held
- * within what its axis is declared with: half an axis rests while the other half moves. */
+ * within its bounds: half an axis rests while the other half moves, and an axis given a range
+ * still reads past it, up to the source's own ends. */
 function namedAxes(naming: Naming, held: ArrayLike<number>, values: ArrayLike<number>): number[] {
   return Array.from(naming.sourceOf, (source, i) => {
     if (source < 0) return held[-1 - source];
-    const { min, max } = naming.axes[i];
+    const [min, max] = [naming.bounds[2 * i], naming.bounds[2 * i + 1]];
     return Math.min(max, Math.max(min, values[source]));
   });
 }

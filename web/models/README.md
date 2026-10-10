@@ -69,6 +69,13 @@ them, from `axis0`, whatever their usage. Each map holds:
   `"left_trigger": "axis2+"`, as Windows puts both of an Xbox pad's triggers on Z.
 - `repeats`: numbered buttons that only repeat a named control, such as the four some pads report
   beside their hat for the d-pad. They are left out, so a press shows once.
+- `ranges`: for an axis the pad's control covers only part of, where its minimum, rest and maximum
+  fall, as fractions of the numbered axis's range, 0 its minimum and 1 its maximum, before a `~`
+  turns it round: `"leftx": [0.15, 0.5, 0.85]`, as a Switch 2 Pro Controller's sticks cover about
+  615 to 3481 of their 12 bits, the Switch Pro Controller's default range. The axis is declared
+  with that range and still reads past it, so the Sticks card measures a stick against what the pad
+  reaches rather than against bits it never uses. A source that reads the pad's own calibration, as
+  its decoder does, has no need of it.
 
 What a map leaves out keeps its number. A map comes from a guided capture of the pad, which works it
 out at its end, or from the maker's firmware or documentation; the captures of the pad in

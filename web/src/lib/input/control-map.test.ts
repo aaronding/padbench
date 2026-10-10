@@ -163,6 +163,31 @@ describe('nameControls', () => {
     expect(axis('lefty')).toMatchObject({ center: 128, inverted: true });
   });
 
+  it("declares a stick with the range its map gives, and reads it past that range to the axis's ends", () => {
+    // A stick a full push carries from 0.15 to 0.85 of its axis, as a Switch 2 Pro Controller's
+    // sticks cover their 12 bits, read as the Gamepad API gives it, from -1 to 1.
+    const pad = {
+      buttons: [],
+      axes: [
+        { id: 'axis0', raw: 'A0', min: -1, max: 1, center: 0, inverted: false },
+        { id: 'axis1', raw: 'A1', min: -1, max: 1, center: 0, inverted: false }
+      ]
+    } satisfies Pick<DeviceInfo, 'buttons' | 'axes'>;
+    const named = nameControls(pad, {
+      map: { leftx: 'axis0', lefty: 'axis1~' },
+      ranges: { leftx: [0.15, 0.5, 0.85], lefty: [0.15, 0.5, 0.85] }
+    })!;
+    const [x, y] = named.axes;
+    expect([x.min, x.center, x.max].map((v) => Math.round(v * 100) / 100)).toEqual([-0.7, 0, 0.7]);
+    expect(y).toMatchObject({ id: 'lefty', inverted: true });
+    // Pushed past its range, each reads beyond its edge, up and to the right alike.
+    const pushed = nameState(named, { t: 0, held: [], axes: [0.84, -0.84], changeCount: 0 });
+    expect(normalizeAxis(x, pushed.axes[0])).toBeCloseTo(1.2);
+    expect(normalizeAxis(y, pushed.axes[1])).toBeCloseTo(1.2);
+    // But never past the axis's own ends.
+    expect(nameState(named, { t: 0, held: [], axes: [1.5, 0], changeCount: 0 }).axes[0]).toBe(1);
+  });
+
   it('splits an axis into two triggers, each pulled from its middle out, as Windows gives an Xbox pad', () => {
     // Z, 0 to 255 about its middle: the left trigger its upper half, the right its lower.
     const named = nameControls(BOARD, {
