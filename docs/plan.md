@@ -5768,7 +5768,7 @@ DualSense. See WebHID: opt-in, pad by pad.
       drawings) on the website and in the app alike, remembered per device, in the stage's Layout;
       reviewed in light and dark, pressed and at rest, and at phone width, where the stick labels
       and the small buttons grow.
-- [ ] The layout picker in What it is too, which asks an XInput pad whose layout nobody chose for
+- [x] The layout picker in What it is too, which asks an XInput pad whose layout nobody chose for
       it.
 - [x] The Xbox One controller, the Series X|S's Xbox Wireless Controller and the Elite Series 2
       drawn as themselves (see Controller drawings), in outlines traced from front photographs and
