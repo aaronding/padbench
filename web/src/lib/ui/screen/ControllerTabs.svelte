@@ -27,7 +27,9 @@
   let room = $state(2);
   onMount(() => {
     const wide = matchMedia('(min-width: 75em)');
-    const phone = matchMedia('(max-width: 44.99em)');
+    const phone = matchMedia(
+      '(max-width: 44.99em), (orientation: landscape) and (max-height: 30em) and (pointer: coarse)'
+    );
     const fit = () => (room = phone.matches ? Infinity : wide.matches ? 4 : 2);
     fit();
     wide.addEventListener('change', fit);
@@ -215,11 +217,14 @@
       flex: none;
     }
 
-    /* Copies of the tabs, at their natural width, for measuring alone. */
+    /* Copies of the tabs, at their natural width, for measuring alone: clipped to nothing, so a
+       copy wider than the bar never widens the page, which scrolls as a whole on a phone. */
     .measure {
       position: absolute;
       inset-block-start: 0;
       inset-inline-start: 0;
+      inline-size: 0;
+      overflow: hidden;
       visibility: hidden;
       pointer-events: none;
     }
@@ -334,7 +339,8 @@
     }
 
     /* On a phone every controller has a tab, and the row scrolls where they do not fit. */
-    @media (max-width: 44.99em) {
+    @media (max-width: 44.99em),
+      (orientation: landscape) and (max-height: 30em) and (pointer: coarse) {
       .tabs {
         overflow-x: auto;
         scrollbar-width: none;

@@ -90,10 +90,11 @@
       }
     }
 
-    /* Above the tabs along the bottom, on a phone. */
-    @media (max-width: 44.99em) {
+    /* Near the screen's foot on a phone, which has no status bar. */
+    @media (max-width: 44.99em),
+      (orientation: landscape) and (max-height: 30em) and (pointer: coarse) {
       .error-notice {
-        inset-block-end: 68px;
+        inset-block-end: 12px;
       }
     }
 

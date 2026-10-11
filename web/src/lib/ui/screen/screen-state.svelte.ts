@@ -2,13 +2,14 @@
 // source each pad is read through, the Gamepad API or WebHID, remembered per device key in this
 // browser as the source a pad of that model starts in, and kept pad by pad for the visit, so each
 // pad shows once; the chosen controller, which follows input, or all of them at once; the details
-// panel, where it opens over the stage; the phone's section; the controller models, by which each
+// panel, where it opens over the stage; the phone's menu; the controller models, by which each
 // device is recognised; and each device's layout and label set, as recognising it proposes them or
 // as the player chose them, and the player's answer to "Which pad is this?", remembered per device
 // key and the name the pad reports, or for a pad that reports neither ids nor a name, only while
 // it is connected.
 
 import { createContext } from 'svelte';
+import { MediaQuery } from 'svelte/reactivity';
 import {
   keyOfIds,
   UNKNOWN_KEY,
@@ -34,12 +35,14 @@ export interface Drawn extends Labelling {
   skin?: Skin;
 }
 
-/** The phone layout's sections, one at a time above its tabs: the drawing, or the details. */
-export type Section = 'overview' | 'details';
-
 /** The details panel's tabs, in order. */
 export const TABS = ['controller', 'raw'] as const;
 export type Tab = (typeof TABS)[number];
+
+/** The phone's layouts, upright and sideways, where the menu at the top bar's end holds the
+ * details' tabs, and what a wider screen shows in its status bar (PhoneMenu.svelte). */
+export const PHONE_QUERY =
+  '(max-width: 44.99em), (orientation: landscape) and (max-height: 30em) and (pointer: coarse)';
 
 /** The parts of a tab a press elsewhere opens it at: the Controller tab's what the pad is. */
 export type Part = 'identity';
@@ -201,8 +204,12 @@ export class Screen {
    * follows the window; and the stage's side it is docked on. Kept in this browser. */
   panelWidth: number | undefined = $state();
   panelSide: PanelSide = $state('end');
-  /** The phone layout's section. */
-  section: Section = $state('overview');
+  /** Whether the phone's menu is open, and whether it shows its settings rather than the details'
+   * tab, where the chosen controller's details can show; with none, it shows the settings alone. */
+  menuOpen = $state(false);
+  menuSettings = $state(false);
+  /** Whether the screen is a phone's, upright or sideways, where the menu holds the details. */
+  readonly phone = new MediaQuery(PHONE_QUERY);
   /** The details panel's tab. */
   tab: Tab = $state('controller');
   /** The part of the tab to bring into view once it shows, until the tab has. */
@@ -358,12 +365,14 @@ export class Screen {
   }
 
   /** Opens a tab of the details, at one of its parts where given: in the panel, which opens where
-   * it goes over the stage, and on a phone as its section. */
+   * it goes over the stage, and on a phone in its menu. */
   open(tab: Tab, part?: Part): void {
     this.tab = tab;
     this.part = part;
     this.panelOpen = true;
-    this.section = 'details';
+    if (!this.phone.current) return;
+    this.menuSettings = false;
+    this.menuOpen = true;
   }
 
   /** How a device is drawn: as itself, a DualSense, a DualShock 4, a Switch Pro Controller or an
@@ -498,11 +507,10 @@ export class Screen {
     this.all = false;
   }
 
-  /** Draws every controller at once, with no details: the panel is hidden, and a phone shows the
-   * Overview. */
+  /** Draws every controller at once, with no details: the panel is hidden, and a phone's menu
+   * shows its settings alone. */
   showAll(): void {
     this.all = true;
-    this.section = 'overview';
   }
 
   /** Moves the details panel to the stage's other side, and keeps it there. */
@@ -583,8 +591,6 @@ export class Screen {
       if (!linking || linkOf(linking) || nothing) this.linking = undefined;
     }
     if (shown.length < 2) this.all = false;
-    // With no controller there are no details, so a phone goes back to its Overview.
-    if (shown.length === 0) this.section = 'overview';
   }
 }
 

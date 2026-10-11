@@ -1,6 +1,6 @@
 <!--
-  A button that opens a short list of choices below it: "+N", the phone's More, and Layout and Tests
-  in the pad tools. It is a disclosure rather than an ARIA menu, so its items are ordinary buttons
+  A button that opens a short list of choices below it: "+N", and Layout and Tests in the pad
+  tools. It is a disclosure rather than an ARIA menu, so its items are ordinary buttons
   reached with Tab. Wherever the list would run past either side of the screen, as one opening
   from the end of a button far from the screen's end does on a phone, it moves along until it is 8
   pixels clear of that side.

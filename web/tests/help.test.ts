@@ -574,9 +574,10 @@ test("in the app, the tester's links into Help open Help's own window, and the t
   await page.getByRole('tab', { name: 'Controller', exact: true }).click();
   await page.locator('[data-what-works-where]').click();
   await expect.poll(opened).toEqual(['help_open /help', `help_open ${WHERE_TOOLS_WORK}`]);
-  // Help in More, on a phone.
+  // Help in the menu's Settings, on a phone.
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.locator('.phone-tabs').getByRole('button', { name: 'More' }).click();
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await page.getByRole('tab', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: HELP.help_title, exact: true }).click();
   await expect
     .poll(opened)
@@ -657,7 +658,7 @@ test("the tester's status bar, and More on a phone, open Help in a new tab", asy
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   await expect(status).toHaveAttribute('data-gamepad', 'live');
-  await page.locator('.phone-tabs').getByRole('button', { name: 'More' }).click();
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
   // Open recording is one of the debugging details, which this page has not shown.
   await expect(page.getByRole('button', { name: 'Open recording' })).toHaveCount(0);
   const item = page.getByRole('button', { name: HELP.help_title, exact: true });

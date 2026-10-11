@@ -275,17 +275,17 @@ test('Feedback sends nothing until something is written, and keeps it when it fa
   expect(sent).toHaveLength(3);
 });
 
-test("on a phone, the tabs' More holds the mode and the language, and opens the dialogs", async ({
+test("on a phone, the top bar's menu holds the mode and the language, and opens the dialogs", async ({
   page
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
-  await page.getByRole('button', { name: 'More' }).click();
-  const more = page.locator('nav.phone-tabs');
-  await expect(more.getByRole('group', { name: 'Mode' })).toBeVisible();
-  await expect(more.getByRole('combobox', { name: 'Language' })).toBeVisible();
-  await more.getByRole('button', { name: 'Privacy' }).click();
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  const menu = page.locator('.phone-menu .drawer');
+  await expect(menu.getByRole('group', { name: 'Mode' })).toBeVisible();
+  await expect(menu.getByRole('combobox', { name: 'Language' })).toBeVisible();
+  await menu.getByRole('button', { name: 'Privacy' }).click();
   const privacy = page.getByRole('dialog', { name: 'Privacy' });
   await expect(privacy).toBeVisible();
   // The dialog fills the screen.

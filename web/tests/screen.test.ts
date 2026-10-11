@@ -344,8 +344,7 @@ test('the layout and labels chosen for a pad draw it so, and are kept for it', a
 
 for (const [name, width, height] of [
   ['desktop', 1366, 768],
-  ['tablet', 1024, 768],
-  ['phone', 390, 844]
+  ['tablet', 1024, 768]
 ] as const) {
   test(`the screen fills the window with no page scroll, at ${name} width`, async ({ page }) => {
     await page.setViewportSize({ width, height });
@@ -590,30 +589,97 @@ test("the details' tabs show their names, or where those have no room, their ico
   await expect(page.getByRole('tab', { name: 'Raw' })).toHaveAttribute('aria-selected', 'true');
 });
 
-test('a phone shows the drawing or the details, by the tabs along the bottom', async ({ page }) => {
+/** A phone's browser, Safari on an iPhone, which has no WebHID. */
+async function phoneBrowser(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'userAgent', {
+      get: () =>
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1'
+    });
+    delete (Navigator.prototype as { hid?: unknown }).hid;
+  });
+}
+
+test("a phone's menu holds the details' tabs and the settings, over the drawing", async ({
+  page
+}) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  await phoneBrowser(page);
   await fakeGamepads(page);
   await page.goto('/');
-  await connect(page, [DUALSENSE, XBOX]);
-  const sections = page.getByRole('navigation', { name: 'Sections' });
-  await expect(sections.getByRole('button', { name: 'Overview' })).toHaveAttribute(
-    'aria-pressed',
-    'true'
-  );
-  await expect(page.locator('.stage .live-pad')).toBeVisible();
-  await expect(page.getByRole('complementary', { name: 'Details' })).toBeHidden();
+  const menu = page.getByRole('button', { name: 'Menu', exact: true });
+  const drawer = page.locator('.phone-menu .drawer');
+  const tablist = drawer.getByRole('tablist');
+  const tab = (name: string) => drawer.getByRole('tab', { name, exact: true });
+  const mode = drawer.getByRole('group', { name: 'Mode' });
+  // With no controller there are no details: the menu holds the settings alone, with no tabs, its
+  // button lit while it is open.
+  await menu.click();
+  await expect(menu).toHaveAttribute('aria-expanded', 'true');
+  await expect(mode).toBeVisible();
+  await expect(tablist).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(drawer).toBeHidden();
+  await expect(menu).toHaveAttribute('aria-expanded', 'false');
 
-  await sections.getByRole('button', { name: 'Controller' }).click();
-  await expect(page.getByRole('complementary', { name: 'Details' })).toBeVisible();
-  // The stage's heading stays over the smaller drawing, its tools under the name, as icons, so a
-  // long name keeps the stage's width; and the top bar has no panel button.
+  await connect(page, [DUALSENSE, XBOX]);
+  // No status bar, no details panel and no panel button: what they would hold is in the menu.
+  await expect(page.locator('footer.status')).toBeHidden();
+  await expect(page.getByRole('complementary', { name: 'Details' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Details panel' })).toBeHidden();
+  await expect(page.locator('.stage .live-pad')).toBeVisible();
+  // The menu's button stands in the middle of the top bar's height.
+  const [bar, button] = await Promise.all(
+    [page.locator('header.top'), menu].map(async (locator) => (await locator.boundingBox())!)
+  );
+  expect(Math.abs(button.y + button.height / 2 - (bar.y + bar.height / 2))).toBeLessThan(1);
+  // The pad's tools stand beside its name, as icons, where they fit.
   const light = page.locator('#stage').getByRole('button', { name: 'Light', exact: true });
-  await expect(light).toBeVisible();
   const name = (await heading(page).boundingBox())!;
   const tools = (await light.boundingBox())!;
-  expect(tools.y).toBeGreaterThanOrEqual(name.y + name.height);
+  expect(tools.y).toBeLessThan(name.y + name.height);
   expect(tools.width).toBeLessThan(48);
-  await expect(page.getByRole('button', { name: 'Details panel' })).toBeHidden();
+
+  // With a controller, three tabs of one width, each an icon beside its name: the details'
+  // Controller and Raw, then Settings; it opens at Controller, over the drawing.
+  await menu.click();
+  await expect(tablist.getByRole('tab')).toHaveText(['Controller', 'Raw', 'Settings']);
+  await expect(tab('Controller')).toHaveAttribute('aria-selected', 'true');
+  await expect(drawer.getByRole('tabpanel')).toContainText('054c:0ce6');
+  const widths = await tablist
+    .getByRole('tab')
+    .evaluateAll((tabs) => tabs.map((each) => Math.round(each.getBoundingClientRect().width)));
+  expect(new Set(widths).size).toBe(1);
+  // Each tab as tall as it is: Settings leaves the stage showing under it; Raw, taller than the
+  // screen leaves, scrolls inside, the tabs staying at its top.
+  await tab('Settings').click();
+  await expect(tab('Settings')).toHaveAttribute('aria-selected', 'true');
+  await expect(mode).toBeVisible();
+  const settings = (await drawer.boundingBox())!;
+  expect(settings.y + settings.height).toBeLessThan(600);
+  await tab('Raw').click();
+  await expect(tab('Raw')).toHaveAttribute('aria-selected', 'true');
+  const raw = (await drawer.boundingBox())!;
+  expect(raw.y + raw.height).toBeLessThanOrEqual(844);
+  expect(await drawer.evaluate((panel) => panel.scrollHeight > panel.clientHeight)).toBe(true);
+  await drawer.evaluate((panel) => panel.scrollTo(0, panel.scrollHeight));
+  await expect(tab('Raw')).toBeInViewport();
+  // Its button closes it, and it opens again at the tab last chosen; a press on the stage under
+  // it closes it too.
+  await menu.click();
+  await expect(drawer).toBeHidden();
+  await expect(menu).toHaveAttribute('aria-expanded', 'false');
+  await menu.click();
+  await expect(tab('Raw')).toHaveAttribute('aria-selected', 'true');
+  await tab('Settings').click();
+  await page.mouse.click(200, 700);
+  await expect(drawer).toBeHidden();
+  // The pad's name opens it at Controller, as it opens the docked panel's.
+  await heading(page).locator('.name').click();
+  await expect(drawer).toBeVisible();
+  await expect(tab('Controller')).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('Escape');
+  await expect(drawer).toBeHidden();
 
   // Beside the logo, which stands alone, the tabs have room for their brands, and screen readers
   // hear the whole name.
@@ -621,68 +687,287 @@ test('a phone shows the drawing or the details, by the tabs along the bottom', a
   await expect(tabs(page).nth(0)).toHaveAccessibleName('1 Sony DualSense');
   await expect(tabs(page).nth(1)).toHaveAccessibleName(/^2 XInput/);
   await tabs(page).nth(1).click();
-  await expect(chosen(page)).toHaveText('XInput');
+  await expect(heading(page).locator('.name')).toHaveText('XInput');
 
-  // All shows no details, so the tabs along the bottom shrink to the Overview and More.
+  // All shows no details, so the menu holds the settings alone; a drawing's heading brings the
+  // tabs back.
   await page.getByRole('button', { name: 'All 2' }).click();
-  await expect(sections.getByRole('button')).toHaveText(['Overview', 'More']);
-  await expect(sections.getByRole('button', { name: 'Overview' })).toHaveAttribute(
-    'aria-pressed',
-    'true'
-  );
+  await menu.click();
+  await expect(tablist).toHaveCount(0);
+  await expect(mode).toBeVisible();
+  await page.keyboard.press('Escape');
   await page
     .locator('.stage figcaption')
     .getByRole('button', { name: /XInput/ })
     .click();
-  await expect(sections.getByRole('button', { name: 'Controller' })).toBeVisible();
+  await menu.click();
+  await expect(tab('Controller')).toBeVisible();
 
-  // More: the mode, High contrast and the language share a row, and the rest are ordinary rows,
-  // not tall like the tabs.
-  await sections.getByRole('button', { name: 'More' }).click();
-  const more = sections.locator('.menu');
-  const auto = (await more.getByRole('button', { name: 'Auto' }).boundingBox())!;
-  const language = (await more.getByRole('combobox').boundingBox())!;
-  expect(Math.abs(auto.y + auto.height / 2 - (language.y + language.height / 2))).toBeLessThan(4);
-  const about = (await more.getByRole('button', { name: 'About' }).boundingBox())!;
+  // Settings: the mode, High contrast and the language, and the rest, ordinary rows where the
+  // pointer is a mouse.
+  await tab('Settings').click();
+  await expect(mode).toBeVisible();
+  await expect(drawer.getByRole('button', { name: 'High contrast' })).toBeVisible();
+  await expect(drawer.getByRole('combobox', { name: 'Language' })).toBeVisible();
+  for (const row of ['Help', 'Feedback', 'About', 'Privacy']) {
+    await expect(drawer.getByRole('button', { name: row, exact: true })).toBeVisible();
+  }
+  const about = (await drawer.getByRole('button', { name: 'About' }).boundingBox())!;
   expect(about.height).toBeLessThan(48);
+  // A press beside it closes it.
+  await page.mouse.click(200, 700);
+  await expect(drawer).toBeHidden();
+});
+
+test('a phone held upright scrolls as a page, the drawing, Buttons and Sticks one under another', async ({
+  page
+}) => {
+  await fakeGamepads(page);
+  const overflow = () =>
+    page.evaluate(() => {
+      const root = document.documentElement;
+      const stage = document.getElementById('stage')!;
+      return {
+        down: root.scrollHeight - root.clientHeight,
+        across: root.scrollWidth - root.clientWidth,
+        stage: stage.scrollHeight - stage.clientHeight
+      };
+    });
+  // An iPhone SE with Safari's bars showing: the page scrolls, never the stage inside it, so the
+  // browser can tuck its bars away.
+  await phoneBrowser(page);
+  await page.setViewportSize({ width: 375, height: 553 });
+  await page.goto('/');
+  await connect(page, [DUALSENSE]);
+  const short = await overflow();
+  expect(short.down).toBeGreaterThan(0);
+  expect(short.across).toBe(0);
+  expect(short.stage).toBe(0);
+
+  // An iPhone 15 with them tucked away holds the drawing, Buttons and Sticks, in that order, with
+  // nothing left to scroll; a standard pad's buttons take two rows.
+  await page.setViewportSize({ width: 393, height: 790 });
+  const [drawing, buttons, sticks] = await Promise.all(
+    [
+      page.locator('#stage .live-pad'),
+      page.locator('#stage [data-tile="buttons"]'),
+      page.locator('#stage [data-tile="sticks"]')
+    ].map(async (locator) => (await locator.boundingBox())!)
+  );
+  expect(drawing.y + drawing.height).toBeLessThanOrEqual(buttons.y + 1);
+  expect(buttons.y + buttons.height).toBeLessThanOrEqual(sticks.y + 1);
+  expect(sticks.y + sticks.height).toBeLessThanOrEqual(790);
+  expect((await overflow()).down).toBe(0);
+  const rows = await page
+    .locator('#stage ul.buttons > li')
+    .evaluateAll((tiles) => new Set(tiles.map((tile) => tile.getBoundingClientRect().top)).size);
+  expect(rows).toBe(2);
+});
+
+/** Opens the pad tools' Tests and gives where its list stands, its left and right edges. */
+async function testsMenu(page: Page): Promise<[number, number]> {
+  await page.locator('#stage').getByRole('button', { name: 'Tests', exact: true }).click();
+  const list = page
+    .locator('.menu-wrap', { has: page.locator('[data-tests-menu]') })
+    .locator('.menu');
+  await expect(list).toBeVisible();
+  const box = (await list.boundingBox())!;
+  return [box.x, box.x + box.width];
+}
+
+test("on a phone, the pad tools' menus stay on the screen, however large its text", async ({
+  page
+}) => {
+  await phoneBrowser(page);
+  await fakeGamepads(page);
+  // An iPhone SE, its text set larger, which the page follows: Tests ends further from the
+  // screen's end than its list is wide, so the list, opening towards the start, moves along.
+  await page.setViewportSize({ width: 375, height: 553 });
+  await page.goto('/');
+  await page.evaluate(() => (document.documentElement.style.fontSize = '20px'));
+  await connect(page, [DUALSENSE]);
+  const [left, right] = await testsMenu(page);
+  expect(left).toBeGreaterThanOrEqual(8 - 0.5);
+  expect(right).toBeLessThanOrEqual(375 - 8 + 0.5);
+});
+
+test("a narrow window on a computer keeps the pad's tools, the source's segments among them, on the screen", async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await fakeGamepads(page);
+  await page.goto('/');
+  await connect(page, [DUALSENSE]);
+  await expect(page.locator('#stage').getByRole('button', { name: 'WebHID' })).toBeVisible();
+  const across = await page.evaluate(() => {
+    const root = document.documentElement;
+    return root.scrollWidth - root.clientWidth;
+  });
+  expect(across).toBe(0);
 });
 
 test.describe('on a touch phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test('More holds Settings, whose controls a finger can hit, and every row is as tall', async ({
-    page,
-    browserName
-  }) => {
+  test("the menu's controls and rows are a finger's size", async ({ page, browserName }) => {
     // Firefox has no mobile emulation, so its pointer stays a mouse.
     test.skip(browserName === 'firefox', 'no mobile emulation');
     await page.goto('/');
     await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
-    const sections = page.getByRole('navigation', { name: 'Sections' });
-    await sections.getByRole('button', { name: 'More' }).tap();
-    const more = sections.locator('.menu');
-    // The small controls are in Settings rather than in the menu.
-    await expect(more.getByRole('button', { name: 'Auto' })).toHaveCount(0);
-    for (const name of ['Settings', 'Feedback', 'About', 'Privacy']) {
-      const row = (await more.getByRole('button', { name }).boundingBox())!;
-      expect(row.height).toBeGreaterThanOrEqual(48);
+    await page.getByRole('button', { name: 'Menu', exact: true }).tap();
+    const sheet = page.locator('.phone-menu .drawer');
+    for (const control of [
+      sheet.getByRole('button', { name: 'Dark' }),
+      sheet.getByRole('button', { name: 'High contrast' }),
+      sheet.getByRole('combobox', { name: 'Language' }),
+      ...['Help', 'Feedback', 'About', 'Privacy'].map((name) =>
+        sheet.getByRole('button', { name, exact: true })
+      )
+    ]) {
+      expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+    }
+    await sheet.getByRole('button', { name: 'Dark' }).tap();
+    await expect(page.locator('html')).toHaveAttribute('data-mode', 'dark');
+  });
+});
+
+test.describe('on a phone held sideways', () => {
+  test.use({ viewport: { width: 734, height: 343 }, hasTouch: true, isMobile: true });
+
+  test('the drawing stands beside Sticks and Buttons, on one screen that nothing scrolls', async ({
+    page,
+    browserName
+  }) => {
+    test.skip(browserName === 'firefox', 'no mobile emulation');
+    await phoneBrowser(page);
+    await fakeGamepads(page);
+    await page.addInitScript(() => {
+      // An actuator that plays the dual rumble, as a phone's browser may give a pad.
+      (window as unknown as { actuator: unknown }).actuator = {
+        effects: ['dual-rumble'],
+        playEffect: () => Promise.resolve('complete'),
+        reset: () => Promise.resolve('complete')
+      };
+    });
+    await page.goto('/');
+    await connect(page, [DUALSENSE]);
+    // As on a phone held upright: no status bar and no docked details, the menu holding them.
+    await expect(page.locator('footer.status')).toBeHidden();
+    await expect(page.getByRole('complementary', { name: 'Details' })).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeVisible();
+    const drawing = page.locator('#stage .live-pad');
+    const sticks = page.locator('#stage [data-tile="sticks"]');
+    const buttons = page.locator('#stage [data-tile="buttons"]');
+    const box = async (locator: Locator) => (await locator.boundingBox())!;
+    /** The Sticks card's rows of figures, each height they come in, and the figures and names cut
+     * short. */
+    const figures = () =>
+      sticks.locator('.figures tbody tr').evaluateAll((rows) => ({
+        heights: [...new Set(rows.map((row) => Math.round(row.getBoundingClientRect().height)))],
+        cut: rows
+          .flatMap((row) => [...row.children])
+          .filter((cell) => cell.scrollWidth > cell.clientWidth)
+          .map((cell) => cell.textContent)
+      }));
+    // An iPhone 15 with Safari's bars showing, with its tab row too, and with them tucked away; and
+    // an iPhone SE, with the bars and with the tab row.
+    for (const [width, height] of [
+      [734, 343],
+      [734, 295],
+      [734, 393],
+      [667, 325],
+      [667, 277]
+    ]) {
+      await page.setViewportSize({ width, height });
+      const [pad, left, right] = await Promise.all([box(drawing), box(sticks), box(buttons)]);
+      expect(pad.x + pad.width).toBeLessThanOrEqual(left.x + 1);
+      expect(left.x + left.width).toBeLessThanOrEqual(right.x + 1);
+      for (const each of [pad, left, right])
+        expect(each.y + each.height).toBeLessThanOrEqual(height);
+      const overflow = await page.evaluate(() => {
+        const root = document.documentElement;
+        return [root.scrollWidth - root.clientWidth, root.scrollHeight - root.clientHeight];
+      });
+      expect(overflow).toEqual([0, 0]);
+      // Sticks as wide as its figures need, each on one line and none cut short, the hint to
+      // rotate the stick among them; Buttons three tiles a row, the last row in the card.
+      expect(await figures()).toEqual({ heights: [expect.any(Number)], cut: [] });
+      const tiles = await buttons.locator('.tiles > li').evaluateAll((tiles) =>
+        tiles.map((tile) => {
+          const { top, bottom } = tile.getBoundingClientRect();
+          return { top: Math.round(top), bottom };
+        })
+      );
+      expect(tiles.filter((tile) => tile.top === tiles[0].top)).toHaveLength(3);
+      expect(tiles.at(-1)!.bottom).toBeLessThanOrEqual(right.y + right.height);
     }
 
-    await more.getByRole('button', { name: 'Settings' }).tap();
-    const settings = page.getByRole('dialog', { name: 'Settings' });
-    await expect(settings).toBeVisible();
-    for (const control of [
-      settings.getByRole('button', { name: 'Dark' }),
-      settings.getByRole('button', { name: 'High contrast' }),
-      settings.getByRole('combobox', { name: 'Language' })
-    ]) {
-      // Measured once the dialog has finished opening, which grows it from a line.
-      await expect
-        .poll(async () => (await control.boundingBox())?.height ?? 0)
-        .toBeGreaterThanOrEqual(48);
+    // Vibrate's card takes Sticks' and Buttons' place, and the drawing keeps its size.
+    await page.setViewportSize({ width: 734, height: 343 });
+    const before = await box(drawing);
+    await page.locator('#stage').getByRole('button', { name: 'Vibrate', exact: true }).tap();
+    const card = page.locator('[data-motor-test]');
+    await expect(card).toBeVisible();
+    await expect(sticks).toBeHidden();
+    const [after, motors] = await Promise.all([box(drawing), box(card)]);
+    for (const side of ['x', 'y', 'width', 'height'] as const) {
+      expect(after[side]).toBeCloseTo(before[side], 0);
     }
-    await settings.getByRole('button', { name: 'Dark' }).tap();
-    await expect(page.locator('html')).toHaveAttribute('data-mode', 'dark');
+    expect(motors.x).toBeGreaterThanOrEqual(after.x + after.width);
+
+    // With larger text the tools stand under the name, at the stage's start, and Tests' list,
+    // opening towards the start, moves along to stay on the screen.
+    await page.evaluate(() => (document.documentElement.style.fontSize = '20px'));
+    const [left, right] = await testsMenu(page);
+    expect(left).toBeGreaterThanOrEqual(8 - 0.5);
+    expect(right).toBeLessThanOrEqual(734 - 8 + 0.5);
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => (document.documentElement.style.fontSize = ''));
+
+    // The name opens the menu at Controller, over the drawing, scrolling inside where it is taller
+    // than the screen leaves, so the page stays one screen.
+    await heading(page).locator('.name').tap();
+    const drawer = page.locator('.phone-menu .drawer');
+    await expect(drawer.getByRole('tab', { name: 'Controller', exact: true })).toHaveAttribute(
+      'aria-selected',
+      'true'
+    );
+    const menu = (await drawer.boundingBox())!;
+    expect(menu.y + menu.height).toBeLessThanOrEqual(343);
+    expect(await drawer.evaluate((panel) => panel.scrollHeight > panel.clientHeight)).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(343);
+  });
+
+  test("a pad with sticks drawn as a leverless board has Opposite directions in Sticks' place", async ({
+    page,
+    browserName
+  }) => {
+    test.skip(browserName === 'firefox', 'no mobile emulation');
+    await phoneBrowser(page);
+    await fakeGamepads(page);
+    await page.goto('/');
+    await connect(page, [EDGE]);
+    const sticks = page.locator('#stage [data-tile="sticks"]');
+    await expect(sticks).toBeVisible();
+    // The columns beside the drawing have no room for it under Buttons, and the drawing shows no
+    // sticks.
+    await pickLayout(page, 'Leverless');
+    const card = page.locator('#stage [data-tile="socd"]');
+    await expect(card).toBeVisible();
+    await expect(sticks).toHaveCount(0);
+    const [socd, buttons] = await Promise.all([
+      card.boundingBox(),
+      page.locator('#stage [data-tile="buttons"]').boundingBox()
+    ]);
+    expect(socd!.x + socd!.width).toBeLessThanOrEqual(buttons!.x + 1);
+    expect(socd!.y + socd!.height).toBeLessThanOrEqual(343);
+    // Each pair's name over what it does, which keeps to a line.
+    const [name, result] = await Promise.all([
+      card.locator('dt').first().boundingBox(),
+      card.locator('dd').first().boundingBox()
+    ]);
+    expect(result!.y).toBeGreaterThanOrEqual(name!.y + name!.height - 1);
+    expect(result!.height).toBeLessThan(1.5 * name!.height);
   });
 });
 

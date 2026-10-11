@@ -213,7 +213,8 @@
 
     /* Smaller on a phone, and in the app's title bar, so the controllers' tabs keep room beside
        it. */
-    @media (max-width: 44.99em) {
+    @media (max-width: 44.99em),
+      (orientation: landscape) and (max-height: 30em) and (pointer: coarse) {
       .brand {
         --u: 0.45px;
       }

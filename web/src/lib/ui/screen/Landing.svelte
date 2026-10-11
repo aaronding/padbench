@@ -254,5 +254,53 @@
         inset-inline-end: 0;
       }
     }
+
+    /* On a phone held sideways, the first screen in two columns: the heading and its line over
+       what to do, beside the demo pad; what the cards will show follows, under them. */
+    @media (orientation: landscape) and (max-height: 30em) and (pointer: coarse) {
+      .landing {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        grid-template-rows: auto auto;
+        grid-template-areas:
+          'hero demo'
+          'connect demo';
+        align-content: center;
+        justify-items: start;
+        gap: 16px 24px;
+        min-block-size: calc(100dvh - 40px - 16px);
+        text-align: start;
+      }
+
+      .hero {
+        grid-area: hero;
+        align-self: end;
+        justify-items: start;
+      }
+
+      .title {
+        font-size: clamp(26px, 4.2vw, 36px);
+      }
+
+      .lead {
+        font-size: 15px;
+      }
+
+      .demo {
+        grid-area: demo;
+        align-self: center;
+      }
+
+      .connect {
+        grid-area: connect;
+        flex-direction: column;
+        align-items: start;
+        align-self: start;
+        font-size: 14.5px;
+      }
+
+      .demo-bar {
+        inset-inline-end: 0;
+      }
+    }
   }
 </style>

@@ -150,7 +150,8 @@
       outline: none;
     }
 
-    @media (max-width: 44.99em) {
+    @media (max-width: 44.99em),
+      (orientation: landscape) and (max-height: 30em) and (pointer: coarse) {
       .edge {
         display: none;
       }

@@ -1608,7 +1608,7 @@ a report.
   judged, padbench's own work stayed as it was without, 2.7 to 3.0 ms a frame at best, with no
   long task, and the recording grew by about 50 KB a second.
 - **Playing one back:** "Open recording", in any pad's Raw tab, and before any pad with the
-  debugging details (see Hidden things), beside their chip in the status bar and in a phone's More
+  debugging details (see Hidden things), beside their chip in the status bar and in a phone's menu
   while they are shown, opens the system's file picker, for a `.jsonl` file or one shared as
   `.txt` (see Sending a pad's details), and the recorded source reads the chosen file in the page.
   A header's `map` names the pad's numbered controls as it plays, after its record or its ids
@@ -2712,7 +2712,9 @@ widths, and with each source; this section is what it settled.
   themselves: the stage when the cards, with any panel open under the drawing, need more room than
   the window leaves, as WebHID's four cards can one under another on a small laptop (see The cards).
   A very small window, or zoom up to 400%, falls back to scrolling the page, as WCAG's reflow rule
-  requires. Nothing bounces past the page's edges, in a browser or the app.
+  requires. Nothing bounces past the page's edges, in a browser or the app. A phone has layouts of
+  its own (below): held upright it scrolls as one page, so its browser can tuck its address bar
+  away, and held sideways it fills one screen.
 - **What the stage holds spans 100rem at most,** in its middle: on a very wide screen, such as a
   27-inch monitor's, its heading, the drawing and the cards stay together rather than spread to its
   ends, and the cards stand in one row under the drawing (see The cards). The top bar, the details
@@ -2742,24 +2744,55 @@ widths, and with each source; this section is what it settled.
   The panel's button, at the top bar's end, hides it, giving the stage its column, and shows it
   again, its icon drawn with the panel on its side; the panel has no close button of its own. All,
   which draws every controller and so no one pad's details, hides the panel and its button, and so
-  does a screen with no controller, which has no details to show. Below
-  45em is the phone layout: one column, with the stage (its heading, the drawing and the cards) as
-  an Overview, which scrolls, and tabs along the bottom for the Overview, each of the details
-  panel's tabs, and More, whose menu holds what the hidden status bar would: the mode, High
-  contrast, the language, Open recording while the debugging details are shown, Help, Feedback,
-  About and Privacy; in All, and with no controller, only the Overview and More. The top bar keeps
-  the logo and the controller tabs.
+  does a screen with no controller, which has no details to show.
+- **A phone held upright,** and any window narrower than 45em, a narrow one on a computer and
+  400% zoom included: one column with no status bar and no panel beside the stage, which scroll as
+  one page rather than inside the window, so a phone's browser can tuck its address bar away as
+  the page scrolls. The stage: its heading, the pad's name with its tools beside it where they
+  fit (see Pad tools); the drawing, as tall as it is drawn across the stage and
+  never taller than about a third of the screen; then Buttons, its tiles narrow enough that a
+  standard pad's take two rows, and Sticks, each across the stage. So an iPhone 15 holds all three
+  once Safari's bar is tucked away, and a smaller phone scrolls a little to Sticks. In All, the
+  drawings stand one under another, each across the stage.
+- **A phone held sideways:** a screen under 30em tall in landscape whose main pointer is a finger
+  (`pointer: coarse`), so a phone of any width gets it and a short window on a computer never
+  does. One screen, which nothing scrolls, with the top bar and its menu as upright and no status
+  bar or panel: the stage's heading over the drawing, and beside them Sticks, as wide as its
+  figures need to keep each to one line, its circles over them, then Buttons, three tiles a row,
+  or four, five or six for a pad with more controls, each a column as tall as the stage, the tiles
+  as tall as six rows leave; the drawing takes what the heading leaves of its column. The
+  Opposite directions card stands in Sticks' place, for a pad with sticks too, which a leverless
+  board's drawing shows none of, since the columns have no room for it under Buttons; it is as
+  wide as two stick circles, smaller where the screen is narrower, each pair's name over what it
+  does. A panel's card stands across Sticks' and Buttons' columns while it shows, so the drawing
+  keeps its size. The page is as tall as the screen once the browser's bars are tucked away, so a swipe
+  tucks them away and leaves nothing to scroll. The landing scrolls, its heading and its line
+  over what to do beside the demo pad on the first screen, the four cards and what else padbench
+  tests under them.
+- **The phone's menu** (☰) ends its top bar, held upright or sideways, and opens a panel under
+  the bar, over the stage, which stays the drawing and the cards, holding what the details panel
+  and the status bar would. While the chosen controller's details can show, the panel has three
+  tabs: Controller and Raw, the details panel's, and Settings, each an icon beside its name, of one
+  width, the open one underlined in the accent and bold, staying at the panel's top as what it
+  holds scrolls; with none, as with no controller or in All, it holds Settings alone, with no
+  tabs. Settings holds the mode, High contrast and the language, then Open recording while the
+  debugging details are shown, Help, Feedback, About and Privacy, in two columns where the screen
+  is wider than it is tall. The panel is as tall as its tab: one taller than the screen leaves
+  scrolls inside, and under a shorter one the stage shows. Its button is lit while it is open, and
+  it closes on its button, on Escape, on a press beside it, on the stage under it, but in a dialog
+  its tab opened, and once a link in Settings acts; it opens again at the tab last chosen. The
+  pad's name opens it at Controller, as it opens the docked panel's. Upright, the top bar scrolls
+  away with the page, so the stage keeps the screen.
 - **The top bar is the controllers', the bottom bar padbench's.** Everything about the pads (the
   view, their tabs, All, keyboard mode) is at the top; the mode, the language, About, Feedback and
-  Privacy are at the bottom.
+  Privacy are at the bottom, and on a phone, which has no bottom bar, in its menu.
 - **Each setting sits where it applies:** the mode and the language in the bottom bar, with High
   contrast beside the mode; the dummy's settings in the fighting-game test; the look settings in
   the first-person shooter test; the settings in the racing test; Open recording in a pad's Raw
-  tab, and with the debugging details.
-  The one Settings dialog is for touch: on a device whose main pointer is a finger (`pointer:
-  coarse`), a phone or a tablet, More holds Settings, which draws the mode, High contrast and the
-  language at a finger's size, and every row of More is 48 pixels high. A narrow window on a
-  computer keeps them as small controls in More itself.
+  tab, and with the debugging details. On a phone, the mode, High contrast and the language are in
+  its menu's Settings, each control there and every row of the menu 48 pixels high on a device
+  whose main pointer is a finger (`pointer: coarse`), and an ordinary menu's height in a narrow
+  window on a computer.
 - **Right to left:** every margin, padding and position is a logical property, so Arabic and
   Hebrew mirror the screen. The drawing and the stick circles stay left to right (see Controller
   drawings), and so does the Sticks card, its left stick on the left in every language.
@@ -2824,15 +2857,19 @@ widths, and with each source; this section is what it settled.
   on other systems or on phones.
 - **The details panel's button** follows, showing and hiding the panel at every width, its icon
   drawn with the panel on the side it is docked on; docked, the stage takes its column. Not on a
-  phone, where the tabs along the bottom open the details, nor in All, nor with no controller,
-  which hide the panel.
+  phone, where its menu opens the details, nor in All, nor with no controller, which hide the
+  panel.
+- **The phone's menu** (☰) follows on a phone, held upright or sideways, and in any window as
+  narrow (see Layout).
 - **In the app, the window's buttons** end the bar, which is the window's title bar (see Desktop).
 
 ### Pad tools
 
 The chosen pad's own tools, in a small bar at the end of the stage's heading, beside the pad's name,
-or under it where the two do not fit on one line, as on a phone, and over the drawing they change
-(see The stage): only as wide as what it holds, never across the stage. First, on the website, the
+or under it where the two do not fit on one line, and over the drawing they change (see The stage):
+only as wide as what it holds, never across the stage, its tools wrapping onto a line of their own
+where the stage is narrower than all it holds, as a narrow window on a computer is with the source's
+segments. First, on the website, the
 pad's source, "Gamepad API | WebHID" as segments, on every pad WebHID could read (see WebHID:
 opt-in, pad by pad), but never on a phone or tablet, Android, iPhone or iPad, told from what the
 browser says of itself rather than the window's width, since none of their browsers has WebHID;
@@ -2944,8 +2981,9 @@ screen readers, so the bar stays small beside the pad's name.
   still, so the demo's button stills the whole landing (see Performance). Beside the line, "Not
   showing up?" opens Help's article on a controller not detected (see Help center). Where the
   browser has WebHID, "+" in the top bar says "Add a controller" in words until a pad comes (see
-  Top bar). There is no details panel, as with no controller anywhere. On a phone the Overview
-  scrolls through the landing and the cards.
+  Top bar). There is no details panel, as with no controller anywhere. On a phone the page scrolls
+  through the landing and the cards; held sideways, the landing's heading and its line stand beside
+  the demo pad on the first screen (see Layout).
 - **The chosen pad's name heads the stage:** its model's once recognising it names one (see Model
   matching), or the name it reports, and under it only what warns of something: what a copied id
   presents it as, and that it plays from a recording. Nothing else is said twice: its connection
@@ -2953,7 +2991,7 @@ screen readers, so the bar stays small beside the pad's name.
   The name opens the pad's Controller tab, at what the pad is, and takes focus when the control a
   keyboard user was on goes away, as a pad's switch to its other reading does. Its tools (see Pad
   tools) are at the heading's end where the two fit on one line, and under the name, at its start,
-  where they do not, as always on a phone, so a long name is not cut short beside them. In All, each
+  where they do not, so a long name is not cut short beside them. In All, each
   drawing has a heading of its own, its number and its name, which chooses that pad and brings the
   details panel back, and the stage has none.
 - **The drawing** (see Controller drawings), its trigger meters just outside it, stands at the start
@@ -2971,6 +3009,9 @@ screen readers, so the bar stays small beside the pad's name.
   panel's card that opens stands among the cards, first, right under the drawing, Polling rate and
   Motion stepping aside (see The cards), and the drawing keeps the size it had, unless the cards
   then need more room at the stage's foot, where it grows smaller rather than have the stage scroll.
+  On a phone held upright it is as tall as it is drawn across the stage, and never taller than about
+  a third of the screen, 34% of its height with the browser's bars showing; held sideways, as large
+  as its column and the height the heading leaves allow (see Layout).
   A **stick circle** for each stick of a pad with sticks is in the Sticks card, beside the figures
   it draws, never one at each side of the drawing or in a row of its own, so the circles stay in
   view whichever of the stage's panels shows. One circle per stick shows both axes at once: the gate
@@ -3093,8 +3134,9 @@ screen readers, so the bar stays small beside the pad's name.
     stage scrolls inside itself, rather than shrink the drawing below its least, and its meters with
     it, or let its parts overlap.
   - **On a phone,** the panels' cards stand first under the drawing, over the other cards: the
-    trigger test's or the motor test's, then the light test's, each across the Overview, the trigger
-    test's two parts one over the other.
+    trigger test's or the motor test's, then the light test's, each across the stage, the trigger
+    test's two parts one over the other; held sideways, across Sticks' and Buttons' columns, in
+    their place (see Layout).
   - **What needs a report the Gamepad API does not give,** the polling rate and motion, has no card
     while the Gamepad API reads the pad, and comes under the drawing when WebHID reads it, the
     drawing keeping its size; the pad tools' source segment offers WebHID then (see Pad tools). What
@@ -3224,7 +3266,8 @@ screen readers, so the bar stays small beside the pad's name.
     DualSense's haptics), on a Bluetooth Sony pad in its reduced mode only after the warning (see
     Dialogs), since the first write switches it. Motors its source cannot play are said in a line in
     place of their rows; where the source can play none of the pad's, the card says so in place of
-    the sliders. A phone shows the same card, first under the drawing.
+    the sliders. A phone shows the same card, first under the drawing, or held sideways, in Sticks'
+    and Buttons' place.
   - **No stage of their own:** the DualSense Edge, which takes the PlayStation stage as it joins
     (milestone 9); arcade sticks and leverless boards, which have nothing to set, and whose own
     checks, the SOCD check and the fighting-game test, padbench has already; third-party pads, which
@@ -3367,10 +3410,10 @@ source reports it:
   Sticks article, which explains every figure, so the card carries no other note. The circles are
   canvases, hidden from screen readers, so the card's text is the sticks' view for them.
 - **Opposite directions,** for a pad drawn as a leverless board, or the keyboard, with a d-pad: in
-  the Sticks card's place, which these have no sticks for, or under Buttons for one with sticks too,
-  what the pad does with left and right, and with up and down, held together, as the Controller tab
-  shows it (see Details panel), Not checked until the SOCD check or play says, with Check, which
-  opens the check, and a link to Help's article on SOCD.
+  the Sticks card's place, which these have no sticks for, or under Buttons for one with sticks too
+  but on a phone held sideways (see Layout), what the pad does with left and right, and with up and
+  down, held together, as the Controller tab shows it (see Details panel), Not checked until the
+  SOCD check or play says, with Check, which opens the check, and a link to Help's article on SOCD.
 - **Polling rate,** where the source counts a rate, through WebHID and in the app, never through the
   Gamepad API: in Hz, the latest, and under it, in smaller type, the highest since the pad
   connected, and where it counts anything but every report, a word on what. Every report, through
@@ -3458,9 +3501,11 @@ rate's histogram beside its figures and the Motion card's traces beside its pad,
 where the stage is narrower than the Sticks card, as beside the docked details panel in a small
 window, that card stands its circles over its figures across the stage, as on a phone, rather than
 run past the stage's edge.
-Cards that share a row are one height. On a phone, where only the Gamepad API reads pads, Buttons
-and Sticks stand one under another in the Overview, which scrolls, each across it. Each card is as
-tall as what it shows, with no room kept for a card or a figure that might come, and the stage
+Cards that share a row are one height. On a phone held upright, where only the Gamepad API reads
+pads, Buttons and Sticks stand one under another on the stage, which scrolls with the page, each
+across it, Buttons' tiles narrow enough that a standard pad's take two rows; held sideways, Sticks
+and Buttons stand beside the drawing, each a column as tall as the stage (see Layout). Each card is
+as tall as what it shows, with no room kept for a card or a figure that might come, and the stage
 scrolls when they need more room than the window leaves (see Layout). Choosing a pad's source,
 which brings Polling rate and Motion or takes them away, moves the cards as they then stand.
 
@@ -3476,8 +3521,9 @@ Buttons, one across both columns or two side by side; where the first needs both
 trigger test's two parts side by side do, and a second comes, the two stand one under the other and
 Sticks and Buttons step aside, so the block keeps two rows. Beside the drawing, the first stands
 under it in Motion's place and the second under Buttons, the two of one height; for a pad without
-Motion, they stand under Buttons. One under another, and on a phone, they come first too, under the
-drawing. Where the cards at the stage's foot then need more room than before, the drawing grows
+Motion, they stand under Buttons. One under another, and on a phone held upright, they come first
+too, under the drawing; on a phone held sideways, across Sticks' and Buttons' columns, in their
+place. Where the cards at the stage's foot then need more room than before, the drawing grows
 smaller rather than have the stage scroll, down to its least.
 
 Before any pad, each card waits with a dash, the Sticks card with its circles empty, Buttons with a
@@ -3506,9 +3552,10 @@ name or at the panel's head. The panel shows no name either, since the stage's h
 pad: its own heading, the pad's name, with the source where several read pads, is for screen
 readers alone.
 
-Its tabs, in order, each an icon over its name in small type, as on a phone, so the names fit the
-panel's width in more languages; where the row has no room for them, as a language's long words can
-leave it, the icons alone, each named in its tooltip and for screen readers:
+Its tabs, in order, each an icon over its name in small type, so the names fit the panel's width in
+more languages; where the row has no room for them, as a language's long words can leave it, the
+icons alone, each named in its tooltip and for screen readers; a phone has no details panel, its
+menu holding the same tabs, before Settings (see Layout):
 
 - **Controller:** the pad itself, one part under another, in this order. The pad's name on the stage
   opens it at the top.
@@ -3657,11 +3704,10 @@ editor's status bar is.
   the pad, says what changes, until when, and that a running game sees it too, or, for a DualShock 4
   the browser rumbles, that it changes only if the pad is on Bluetooth, which the page cannot tell,
   goes on only when asked, and closes by itself when the pad it names is gone, switched already or
-  no longer chosen; and on a touch device, Settings (see Layout).
-- **On a phone** a dialog fills the screen, and since the status bar is hidden, More, at the end
-  of the tabs along the bottom, holds the mode, High contrast, the language, Open recording while
-  the debugging details are shown, Help, Feedback, About and Privacy; on a touch device, Settings
-  in place of the first three.
+  no longer chosen.
+- **On a phone** a dialog fills the screen, and since the status bar is hidden, the Settings of the
+  menu at the top bar's end hold the mode, High contrast, the language, Open recording while the
+  debugging details are shown, Help, Feedback, About and Privacy (see Layout).
 
 ### Sending a pad's details
 
@@ -4215,7 +4261,7 @@ and no position, so nothing to score. It is opt-in, and watches only the pad it 
 
 - **A B X Y Y B A** (by position: south, east, west, north, north, east, south), pressed on the
   controller within four seconds, shows the debugging details: a chip in the status bar, with Open
-  recording, which More holds on a phone, so a recording can be opened before any pad connects
+  recording, which the menu holds on a phone, so a recording can be opened before any pad connects
   (see Recordings), and keyboard mode's toggle (see Top bar). The same sequence hides them. The Raw
   tab is not among them: it shows for every pad, the comparison of two readings included (see
   Details panel).
@@ -4772,8 +4818,9 @@ runs next to games.
   scripts it names, comes to at most 170 KB gzipped, none of it the later parts', and the one font
   it preloads, Space Grotesk's Latin letters, to at most 24 KB more (see Styling). The lockup, its
   power-on and the landing's demo, all drawn in CSS and the page's own drawing, take it past the
-  160 KB it held before, and keeping a menu's list on the screen past 168 KB; Lighthouse's scores,
-  measured on the built site, are the check that the page still paints as fast. It takes in
+  160 KB it held before, and keeping a menu's list on the screen and a phone's two layouts, held
+  upright and sideways, past 168 KB; Lighthouse's scores, measured on the built site, are the check
+  that the page still paints as fast. It takes in
   what Help costs every page, about 2.3 KB: SvelteKit's code for running a page's `load`, which
   every page carries once one route has one, as Help's articles do, and the chunks the bundler
   splits off from the tester's own for the logo and the pickers Help's pages share with it (see
@@ -4860,7 +4907,7 @@ them and what to do when a pad misbehaves, so a number on the screen can be unde
 It is a set of pages of its own, prerendered like every other, in the website and the app alike, and
 the tester opens it where a number needs explaining.
 
-- **It is called Help** wherever a reader sees it: the status bar, the phone's More and its pages'
+- **It is called Help** wherever a reader sees it: the status bar, the phone's menu and its pages'
   titles. The plan calls it the help center and the code `help`, never "guide", which already names
   the Xbox, PS and Home button among the controls.
 - **One tree,** `web/src/lib/help/content/tree.ts`, holds its sections, their articles in order and
@@ -5008,10 +5055,11 @@ the tester opens it where a number needs explaining.
   in a new tab, as every link from the tester into Help does, and in the app in Help's window, as
   every link into Help does there (below).
 - **Every link from the tester into Help opens it in a new tab,** on the website: Help in the status
-  bar and More, the landing's link for a controller that does not show, the Controller tab's under
+  bar and the phone's menu, the landing's link for a controller that does not show, the Controller
+  tab's under
   what it lists, the cards' links, and Read more. Help is read beside the
   tester, which keeps reading its pads and keeps everything it has measured.
-- **Help in the status bar,** before About, and in the phone's More, opens Help's home: in a new tab
+- **Help in the status bar,** before About, and in the phone's menu, opens Help's home: in a new tab
   on the website, and in Help's window in the app.
 - **"Not showing up?"** beside the landing's line on connecting a pad (see The stage)
   opens Help's article on a controller not detected, which goes through what to try in order: a
@@ -5068,8 +5116,8 @@ the tester opens it where a number needs explaining.
   named after each page, and its articles from its navigation, and name Help's words by their
   messages' keys.
 - **Public,** as the tester's pages are: Help's pages are in the sitemap, nothing asks search
-  engines to leave them out, and the tester leads to them, from its status bar and More, its
-  landing, its cards and its Controller tab (above).
+  engines to leave them out, and the tester leads to them, from its status bar and the phone's
+  menu, its landing, its cards and its Controller tab (above).
 
 **Translations** follow the screen's (see Translations from day one). An article's address and
 anchors stay English in every language, as in `/ja/help/sticks#drift`, since links and the "?" name
@@ -5722,8 +5770,8 @@ DualSense. See WebHID: opt-in, pad by pad.
       line, and the "browser too old" notice.
 - [x] The screen's frame: the grid with no page scroll at its three widths, the top bar with the
       controller tabs, "+N", All and keyboard mode's toggle, the pad tools, the status bar, and the
-      phone layout with its tabs along the bottom. It replaces the tester page's sections, one
-      part at a time.
+      phone's layouts, held upright and sideways, with their menu at the top bar's end. It replaces
+      the tester page's sections, one part at a time.
 - [x] The app's own title bar: the top bar, with the window's buttons at its end (see Desktop).
 - [x] The stage: the drawing with its stick circles, trigger meters, connection and battery, and
       notices; the tiles; and the details panel's tabs.
@@ -5927,7 +5975,7 @@ released as the first beta. The app keeps up with every step, tested locally and
       one page, How it works and Troubleshooting, with a section for each value of the contract's
       closed lists of what a source can do, and the test that fails on a value with none.
       Installing and updating the Windows app join its article once the app ships (milestone 12).
-- [x] Help in the status bar and the phone's More, opening Help's pages, in a new tab on the
+- [x] Help in the status bar and the phone's menu, opening Help's pages, in a new tab on the
       website and in Help's own window in the app, one only, which every link into Help reuses and
       brings to the front, beside the tester's, which keeps reading; Help's pages laid out as a
       site's pages on the website, and as the app is in the app, where their way back brings the
@@ -6292,7 +6340,7 @@ any other.
   subdomain, which sends to any address but needs the Workers Paid plan; or no email, the messages
   read with `just feedback` and on the admin page.
 - **What the debugging details hide:** for now only Open recording's chip in the status bar, Open
-  recording in a phone's More, and keyboard mode's toggle; everything in the Raw tab shows for
+  recording in a phone's menu, and keyboard mode's toggle; everything in the Raw tab shows for
   every pad, the comparison of two readings included. What else, if anything, goes back behind A B X
   Y Y B A is still to decide.
 - **How keyboard mode is offered:** its toggle is hidden with the debugging details for now. A

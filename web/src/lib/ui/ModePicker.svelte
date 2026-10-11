@@ -1,9 +1,9 @@
 <!--
   The mode: Auto, which follows the system, Light or Dark, saved for the next visit, and followed
   at once by padbench's other pages open beside this one, such as the app's other window
-  (docs/plan.md, Mode and skins). In the bottom bar and the phone's More it is `compact`, three
-  small icons named for what they choose, as slim segments, the one chosen filled; in a top bar,
-  `bar`, three of the top bar's icon buttons, the one chosen pressed; otherwise, three labelled
+  (docs/plan.md, Mode and skins). In the bottom bar it is `compact`, three small icons named for
+  what they choose, as slim segments, the one chosen filled; in a top bar, `bar`, three of the top
+  bar's icon buttons, the one chosen pressed; otherwise, as in the phone's menu, three labelled
   segments.
 -->
 <script lang="ts">

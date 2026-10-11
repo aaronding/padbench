@@ -25,7 +25,6 @@ export type ShallowDialog =
   | 'racing-test'
   | 'app'
   | 'webhid'
-  | 'settings'
   | 'switch'
   | 'check'
   | 'socd';

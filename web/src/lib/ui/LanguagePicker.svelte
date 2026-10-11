@@ -3,7 +3,8 @@
   padbench is translated into, each named in itself. Choosing one goes to the same page at that
   language's address, such as /ja/, so a shared link opens in the language it was shared in. In a
   top bar, `bar`, it is as tall as the top bar's icon buttons, with a globe before the name; in the
-  bottom bar and the phone's More, `compact`, it is that small, unboxed, with the globe too.
+  bottom bar, `compact`, it is that small, unboxed, with the globe too; otherwise, as in the phone's
+  menu, boxed, with the name alone.
 -->
 <script lang="ts">
   import { m } from '$lib/paraglide/messages.js';

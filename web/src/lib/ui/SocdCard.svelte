@@ -68,6 +68,7 @@
       min-inline-size: 0;
       padding-block: 8px 10px;
       padding-inline: 12px;
+      container: socd / inline-size;
     }
 
     .head {

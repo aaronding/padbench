@@ -4,7 +4,8 @@
   website where the browser has WebHID, "+", which adds a controller the Gamepad API does not list
   (AddController.svelte); once the app's download exists, on the website on Windows, Get the
   Windows app, which reads them better still; then the details panel's button, which All leaves
-  out, since it hides the panel. The mode, the language, About and Feedback are in the bottom bar.
+  out, since it hides the panel. The mode, the language, About and Feedback are in the bottom bar,
+  and on a phone, which has none, in the menu at the bar's end (PhoneMenu.svelte).
   In the app it is the window's title bar as well, since the window has no system one: a press on
   its empty space drags the window, a double click maximises or restores it, a right click opens
   the window's menu, and the window's own buttons end it. A divider sets the logo and the name
@@ -21,6 +22,7 @@
   import { openDialog } from '../dialogs/dialogs';
   import Icon from '../Icon.svelte';
   import ControllerTabs from './ControllerTabs.svelte';
+  import PhoneMenu from './PhoneMenu.svelte';
   import { getScreen } from './screen-state.svelte';
   import WindowControls from './WindowControls.svelte';
   import { inApp, menuOnTitleBar, pressOnTitleBar, windowControl } from './window';
@@ -101,6 +103,7 @@
       <Icon name={panelLeft ? 'panel-left' : 'panel'} />
     </button>
   {/if}
+  <PhoneMenu />
   {#if app}
     <WindowControls />
   {/if}
@@ -108,8 +111,10 @@
 
 <style>
   @layer components {
+    /* What places the phone's menu, which opens across it. */
     .top {
       grid-area: top;
+      position: relative;
       display: flex;
       align-items: center;
       gap: 10px;
@@ -170,14 +175,15 @@
       }
     }
 
-    @media (max-width: 44.99em) {
+    @media (max-width: 44.99em),
+      (orientation: landscape) and (max-height: 30em) and (pointer: coarse) {
       .top {
         gap: 6px;
         --gutter: 8px;
       }
 
-      /* Not on a phone, which cannot run it; nor the panel's button, since the tabs along the
-         bottom open the details there. */
+      /* Not on a phone, which cannot run it; nor the panel's button, since the menu at the bar's
+         end opens the details there. */
       .get-app,
       .panel-button {
         display: none;
@@ -185,6 +191,13 @@
 
       .divider {
         margin-inline: 2px;
+      }
+    }
+
+    /* On a phone held sideways, a little lower, so the stage keeps more of the screen's height. */
+    @media (orientation: landscape) and (max-height: 30em) and (pointer: coarse) {
+      .top {
+        min-block-size: 40px;
       }
     }
   }
