@@ -4,13 +4,13 @@
   for a pad with neither its own short name; where the tabs have no room for those, only its
   place. Its full name is in its tooltip and for screen readers. A chip mark says WebHID reads
   it, another that it plays from a recording, and its lamp lights while any of its controls is
-  held. Four tabs fit where the details panel
-  is docked and two below, then "+N" holds the rest, whose lamp lights when any of them is
-  pressed, then All, four squares, which draws every controller at once. Keyboard mode's toggle
-  ends the row. Each pad has a tab once, through the source chosen for it.
+  held. Four tabs fit from 75em and two on a narrower window, then "+N" holds the rest, whose
+  lamp lights when any of them is pressed, then All, four squares, which draws every controller at
+  once; on a phone the row scrolls through every tab instead. Keyboard mode's toggle ends the row.
+  Each pad has a tab once, through the source chosen for it.
 -->
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { MediaQuery } from 'svelte/reactivity';
   import { getControllers, type Controller } from '$lib/input/controllers.svelte';
   import { m } from '$lib/paraglide/messages.js';
   import Icon from '../Icon.svelte';
@@ -22,23 +22,10 @@
   const controllers = getControllers();
   const screen = getScreen();
 
-  /** How many tabs fit before "+N": four where the details panel is docked, two below it, and
-   * on a phone, where the row scrolls, every one. */
-  let room = $state(2);
-  onMount(() => {
-    const wide = matchMedia('(min-width: 75em)');
-    const phone = matchMedia(
-      '(max-width: 44.99em), (orientation: landscape) and (max-height: 30em) and (pointer: coarse)'
-    );
-    const fit = () => (room = phone.matches ? Infinity : wide.matches ? 4 : 2);
-    fit();
-    wide.addEventListener('change', fit);
-    phone.addEventListener('change', fit);
-    return () => {
-      wide.removeEventListener('change', fit);
-      phone.removeEventListener('change', fit);
-    };
-  });
+  /** How many tabs fit before "+N": four from 75em, two on a narrower window, and on a phone,
+   * where the row scrolls, every one. */
+  const wide = new MediaQuery('(min-width: 75em)');
+  const room = $derived(screen.phone ? Infinity : wide.current ? 4 : 2);
 
   const devices = $derived(screen.shownOf(controllers));
   const chosen = $derived(devices.find((c) => c.info.id === screen.chosen));
@@ -339,20 +326,17 @@
     }
 
     /* On a phone every controller has a tab, and the row scrolls where they do not fit. */
-    @media (max-width: 44.99em),
-      (orientation: landscape) and (max-height: 30em) and (pointer: coarse) {
-      .tabs {
-        overflow-x: auto;
-        scrollbar-width: none;
-      }
+    :global(:where(:root[data-phone])) .tabs {
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
 
-      /* Each at its own width, so the row scrolls rather than squeeze them into each other. */
-      .tab,
-      .tabs :global(.tab) {
-        flex: none;
-        gap: 4px;
-        padding-inline: 7px;
-      }
+    /* Each at its own width, so the row scrolls rather than squeeze them into each other. */
+    :global(:where(:root[data-phone])) .tab,
+    :global(:where(:root[data-phone])) .tabs :global(.tab) {
+      flex: none;
+      gap: 4px;
+      padding-inline: 7px;
     }
   }
 </style>

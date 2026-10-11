@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { phoneBrowser } from './phone';
 
 // The Switch Pro Controller drawn as itself, and Nintendo's stage it and every pad presenting as
 // one get (docs/plan.md, Controller drawings, The stage and Pad tools), through the Gamepad API:
@@ -213,6 +214,15 @@ test("a pad Safari names only Pro Controller presents as a Switch Pro Controller
 });
 
 test('a Switch Pro Controller fits a phone, with its tools as icons', async ({ page }) => {
+  await phoneBrowser(page);
+  // With no WebHID, it rumbles through the actuator a phone's browser may give it.
+  await page.addInitScript(() => {
+    (window as unknown as { actuator: unknown }).actuator = {
+      effects: ['dual-rumble'],
+      playEffect: () => Promise.resolve('complete'),
+      reset: () => Promise.resolve('complete')
+    };
+  });
   await page.setViewportSize({ width: 390, height: 844 });
   await fakeGamepads(page);
   await connect(page, PRO);

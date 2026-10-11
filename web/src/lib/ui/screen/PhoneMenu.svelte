@@ -169,12 +169,9 @@
       margin-inline-start: auto;
     }
 
-    @media (max-width: 44.99em),
-      (orientation: landscape) and (max-height: 30em) and (pointer: coarse) {
-      .phone-menu {
-        display: flex;
-        align-items: center;
-      }
+    :global(:where(:root[data-phone])) .phone-menu {
+      display: flex;
+      align-items: center;
     }
 
     /* Across the top bar, from under it, as tall as its tab, or as the screen leaves, scrolling

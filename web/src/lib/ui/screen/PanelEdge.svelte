@@ -150,11 +150,15 @@
       outline: none;
     }
 
-    @media (max-width: 44.99em),
-      (orientation: landscape) and (max-height: 30em) and (pointer: coarse) {
+    /* Not where the panel stands over the stage, nor on a phone, which has none. */
+    @media (max-width: 44.99em) {
       .edge {
         display: none;
       }
+    }
+
+    :global(:where(:root[data-phone])) .edge {
+      display: none;
     }
   }
 </style>

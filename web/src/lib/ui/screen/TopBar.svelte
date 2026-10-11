@@ -96,9 +96,9 @@
       class="icon-button panel-button"
       aria-label={m.details_panel()}
       title={m.details_panel()}
-      aria-expanded={screen.panelOpen}
+      aria-expanded={screen.panelShown}
       aria-controls="details"
-      onclick={() => (screen.panelOpen = !screen.panelOpen)}
+      onclick={() => screen.showPanel(!screen.panelShown)}
     >
       <Icon name={panelLeft ? 'panel-left' : 'panel'} />
     </button>
@@ -175,28 +175,35 @@
       }
     }
 
-    @media (max-width: 44.99em),
-      (orientation: landscape) and (max-height: 30em) and (pointer: coarse) {
-      .top {
-        gap: 6px;
-        --gutter: 8px;
-      }
+    :global(:where(:root[data-phone])) .top {
+      gap: 6px;
+      --gutter: 8px;
+    }
 
-      /* Not on a phone, which cannot run it; nor the panel's button, since the menu at the bar's
-         end opens the details there. */
-      .get-app,
-      .panel-button {
-        display: none;
-      }
+    /* Not on a phone, which cannot run it; nor the panel's button, since the menu at the bar's
+       end opens the details there. */
+    :global(:where(:root[data-phone])) .get-app,
+    :global(:where(:root[data-phone])) .panel-button {
+      display: none;
+    }
 
-      .divider {
-        margin-inline: 2px;
+    :global(:where(:root[data-phone])) .divider {
+      margin-inline: 2px;
+    }
+
+    /* In the app, a window too short for the screen scrolls as a page (Screen.svelte), and the
+       bar, its title bar, stays at the window's top, so its buttons are always at hand. */
+    @media (max-height: 27.99em) {
+      :global(:root[data-app]) .top {
+        position: sticky;
+        inset-block-start: 0;
+        z-index: 6;
       }
     }
 
     /* On a phone held sideways, a little lower, so the stage keeps more of the screen's height. */
-    @media (orientation: landscape) and (max-height: 30em) and (pointer: coarse) {
-      .top {
+    @media (orientation: landscape) {
+      :global(:where(:root[data-phone])) .top {
         min-block-size: 40px;
       }
     }

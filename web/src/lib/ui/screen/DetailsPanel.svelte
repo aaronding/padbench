@@ -1,10 +1,11 @@
 <!--
-  The details panel (docs/plan.md, Details panel), beside the stage from 45em, where the top bar's
-  button shows and hides it; a phone has none, its menu holding the details (PhoneMenu.svelte). Its
-  tabs, in order: Controller and Raw, each an icon over its name; where the row has no room for the
-  names, which a language's long words can take, the icons alone, the names in their tooltips and
-  for screen readers. The tab shows the chosen controller's details, its tools among them, and
-  scrolls inside itself. With no controller it does not show, since there are no details.
+  The details panel (docs/plan.md, Details panel), docked beside the stage from 45em and over it on
+  a narrower window, where the top bar's button shows and hides it; a phone has none, its menu
+  holding the details (PhoneMenu.svelte). Its tabs, in order: Controller and Raw, each an icon over
+  its name; where the row has no room for the names, which a language's long words can take, the
+  icons alone, the names in their tooltips and for screen readers. The tab shows the chosen
+  controller's details, its tools among them, and scrolls inside itself. With no controller it does
+  not show, since there are no details.
 -->
 <script lang="ts">
   import { tick } from 'svelte';
@@ -150,6 +151,22 @@
     .panel.start {
       border-inline-start: 0;
       border-inline-end: 1px solid var(--border-subtle);
+    }
+
+    /* On a window narrower than 45em, over the stage, at its end or its start, as wide as it
+       would be docked but leaving a strip of the stage beside it (Screen.svelte). */
+    @media (max-width: 44.99em) {
+      .panel {
+        grid-area: stage;
+        justify-self: end;
+        z-index: 5;
+        inline-size: min(var(--panel-width), 100% - 3rem);
+        box-shadow: 0 0 18px var(--shadow);
+      }
+
+      .panel.start {
+        justify-self: start;
+      }
     }
 
     /* At the tabs' end. */

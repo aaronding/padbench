@@ -276,7 +276,8 @@
       border-block-start: 1px solid var(--border-subtle);
     }
 
-    /* On a phone the dialog is the screen, with no corners cut. */
+    /* In a window narrower than 45em, a phone's or a computer's, the dialog is the screen, with
+       no corners cut. */
     @media (max-width: 44.99em) {
       .dialog,
       .dialog.wide,

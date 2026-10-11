@@ -231,34 +231,34 @@
     }
 
     /* On a phone the link goes under the line. */
-    @media (max-width: 44.99em) {
-      .title {
+    @media (orientation: portrait) {
+      :global(:where(:root[data-phone])) .title {
         font-size: 32px;
         line-height: 1.08;
       }
 
-      .lead {
+      :global(:where(:root[data-phone])) .lead {
         font-size: 15px;
       }
 
-      .landing {
+      :global(:where(:root[data-phone])) .landing {
         grid-template-rows: auto;
       }
 
-      .connect {
+      :global(:where(:root[data-phone])) .connect {
         flex-direction: column;
         font-size: 14.5px;
       }
 
-      .demo-bar {
+      :global(:where(:root[data-phone])) .demo-bar {
         inset-inline-end: 0;
       }
     }
 
     /* On a phone held sideways, the first screen in two columns: the heading and its line over
        what to do, beside the demo pad; what the cards will show follows, under them. */
-    @media (orientation: landscape) and (max-height: 30em) and (pointer: coarse) {
-      .landing {
+    @media (orientation: landscape) {
+      :global(:where(:root[data-phone])) .landing {
         grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
         grid-template-rows: auto auto;
         grid-template-areas:
@@ -271,26 +271,26 @@
         text-align: start;
       }
 
-      .hero {
+      :global(:where(:root[data-phone])) .hero {
         grid-area: hero;
         align-self: end;
         justify-items: start;
       }
 
-      .title {
+      :global(:where(:root[data-phone])) .title {
         font-size: clamp(26px, 4.2vw, 36px);
       }
 
-      .lead {
+      :global(:where(:root[data-phone])) .lead {
         font-size: 15px;
       }
 
-      .demo {
+      :global(:where(:root[data-phone])) .demo {
         grid-area: demo;
         align-self: center;
       }
 
-      .connect {
+      :global(:where(:root[data-phone])) .connect {
         grid-area: connect;
         flex-direction: column;
         align-items: start;
@@ -298,7 +298,7 @@
         font-size: 14.5px;
       }
 
-      .demo-bar {
+      :global(:where(:root[data-phone])) .demo-bar {
         inset-inline-end: 0;
       }
     }

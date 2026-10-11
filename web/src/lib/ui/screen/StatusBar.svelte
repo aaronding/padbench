@@ -235,11 +235,8 @@
     }
 
     /* A phone has no room for it; the stage says what matters there. */
-    @media (max-width: 44.99em),
-      (orientation: landscape) and (max-height: 30em) and (pointer: coarse) {
-      .status {
-        display: none;
-      }
+    :global(:where(:root[data-phone])) .status {
+      display: none;
     }
 
     .link {

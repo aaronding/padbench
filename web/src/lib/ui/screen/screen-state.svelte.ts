@@ -1,12 +1,12 @@
 // What the screen shows, apart from what the controllers report (docs/plan.md, The screen): the
 // source each pad is read through, the Gamepad API or WebHID, remembered per device key in this
 // browser as the source a pad of that model starts in, and kept pad by pad for the visit, so each
-// pad shows once; the chosen controller, which follows input, or all of them at once; the details
-// panel, where it opens over the stage; the phone's menu; the controller models, by which each
-// device is recognised; and each device's layout and label set, as recognising it proposes them or
-// as the player chose them, and the player's answer to "Which pad is this?", remembered per device
-// key and the name the pad reports, or for a pad that reports neither ids nor a name, only while
-// it is connected.
+// pad shows once; the chosen controller, which follows input, or all of them at once; whether the
+// details panel shows, docked or over the stage; the phone's menu; the controller models, by which
+// each device is recognised; and each device's layout and label set, as recognising it proposes
+// them or as the player chose them, and the player's answer to "Which pad is this?", remembered per
+// device key and the name the pad reports, or for a pad that reports neither ids nor a name, only
+// while it is connected.
 
 import { createContext } from 'svelte';
 import { MediaQuery } from 'svelte/reactivity';
@@ -39,10 +39,14 @@ export interface Drawn extends Labelling {
 export const TABS = ['controller', 'raw'] as const;
 export type Tab = (typeof TABS)[number];
 
-/** The phone's layouts, upright and sideways, where the menu at the top bar's end holds the
- * details' tabs, and what a wider screen shows in its status bar (PhoneMenu.svelte). */
-export const PHONE_QUERY =
-  '(max-width: 44.99em), (orientation: landscape) and (max-height: 30em) and (pointer: coarse)';
+/** Whether the page runs in a phone's browser, an iPhone's or an Android phone's, which
+ * static/mode.js marks on <html> before the first paint: a phone has layouts of its own, upright
+ * and sideways, with the menu at the top bar's end holding the details' tabs and what the status
+ * bar would (PhoneMenu.svelte). A tablet, an iPad among them, and a computer, the app included,
+ * keep the screen's layout at every width. */
+export function onPhone(): boolean {
+  return typeof document !== 'undefined' && document.documentElement.hasAttribute('data-phone');
+}
 
 /** The parts of a tab a press elsewhere opens it at: the Controller tab's what the pad is. */
 export type Part = 'identity';
@@ -198,8 +202,13 @@ export class Screen {
    * which the drawing rings for LOCATED_MS (see locate). */
   located: { id: DeviceId; control: string } | undefined = $state.raw();
   #locating: ReturnType<typeof setTimeout> | undefined;
-  /** Whether the details panel is open, at the widths where it opens over the stage. */
+  /** Whether the details panel shows where it is docked beside the stage, from 45em, until its
+   * button hides it; and on a narrower window, a computer's, where it shows over the stage, whether
+   * its button showed it there, which leaves the stage the window until it does. */
   panelOpen = $state(true);
+  panelOver = $state(false);
+  /** Whether the window is wide enough for the panel to be docked. */
+  readonly #docked = new MediaQuery('(min-width: 45em)');
   /** The details panel's width in pixels as its edge was dragged, or none for its own, which
    * follows the window; and the stage's side it is docked on. Kept in this browser. */
   panelWidth: number | undefined = $state();
@@ -209,7 +218,8 @@ export class Screen {
   menuOpen = $state(false);
   menuSettings = $state(false);
   /** Whether the screen is a phone's, upright or sideways, where the menu holds the details. */
-  readonly phone = new MediaQuery(PHONE_QUERY);
+  readonly phone = onPhone();
+  readonly #landscape = new MediaQuery('(orientation: landscape)');
   /** The details panel's tab. */
   tab: Tab = $state('controller');
   /** The part of the tab to bring into view once it shows, until the tab has. */
@@ -364,15 +374,22 @@ export class Screen {
     }
   }
 
-  /** Opens a tab of the details, at one of its parts where given: in the panel, which opens where
-   * it goes over the stage, and on a phone in its menu. */
+  /** Opens a tab of the details, at one of its parts where given: in the panel, and on a phone in
+   * its menu. */
   open(tab: Tab, part?: Part): void {
     this.tab = tab;
     this.part = part;
-    this.panelOpen = true;
-    if (!this.phone.current) return;
-    this.menuSettings = false;
-    this.menuOpen = true;
+    if (this.phone) {
+      this.menuSettings = false;
+      this.menuOpen = true;
+    } else this.showPanel(true);
+  }
+
+  /** Shows the details panel, or hides it: docked beside the stage, or on a narrower window over
+   * it. */
+  showPanel(shown: boolean): void {
+    if (this.#docked.current) this.panelOpen = shown;
+    else this.panelOver = shown;
   }
 
   /** How a device is drawn: as itself, a DualSense, a DualShock 4, a Switch Pro Controller or an
@@ -528,10 +545,16 @@ export class Screen {
     }
   }
 
-  /** Whether the details panel shows, at the widths where it is docked: hidden by its button,
-   * while every controller is drawn, and with no controller, which has no details. */
+  /** Whether the details panel shows: as its button left it, docked or over the stage, but never
+   * while every controller is drawn, nor with no controller, which has no details. */
   get panelShown(): boolean {
-    return this.panelOpen && this.detailed;
+    return this.detailed && (this.#docked.current ? this.panelOpen : this.panelOver);
+  }
+
+  /** Whether a phone is held sideways, where the stage fills one screen, the cards beside the
+   * drawing; upright, it scrolls as a page. */
+  get sideways(): boolean {
+    return this.phone && this.#landscape.current;
   }
 
   /** Whether the chosen controller's details can show, in the panel or a phone's tabs: there is

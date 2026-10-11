@@ -115,10 +115,10 @@ web/
                         favicons, link-preview.png, the image a link to padbench.com shows,
                         which `just link-preview` draws, mode.js, which puts the saved mode on
                         the page before its first paint, and again as another page changes it,
-                        and in the app, or on Windows, marks the page so, models.json, which
-                        `just models` writes, version.json, the website's version, which
-                        `just gen` writes (ignored), and _headers, the headers Cloudflare sends
-                        with them
+                        and in the app, on Windows, or in a phone's browser, marks the page so,
+                        models.json, which `just models` writes, version.json, the website's
+                        version, which `just gen` writes (ignored), and _headers, the headers
+                        Cloudflare sends with them
   tests/                Playwright end-to-end tests, head.test.ts among them, which reads each
                         page's head as search engines and link previews do, loading.test.ts,
                         what the home page loads before its first paint and after it,
@@ -127,9 +127,10 @@ web/
                         shooter.test.ts, which checks the first-person shooter draws its view,
                         and racing.test.ts, which checks the racing test draws its circuit and
                         steers by a fake engine's motion; and beside them images.ts, what the
-                        games' tests read of a view's screenshots, and help-words.ts, which reads
+                        games' tests read of a view's screenshots, help-words.ts, which reads
                         Help's words and pages from its messages, for the tests that go through
-                        Help
+                        Help, and phone.ts, a phone's browser, for the tests of the phone's
+                        layouts
 ```
 
 Inside `web/src/lib/`, as the plan lays out:
