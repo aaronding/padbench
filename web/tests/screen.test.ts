@@ -1148,6 +1148,59 @@ test('a pad padbench can place, or one the player chose a drawing for, has no su
   await expect(page.locator('[data-notice="layout"]')).toHaveCount(0);
 });
 
+test('What it is says how the pad is drawn, and its Change opens the choices Layout does', async ({
+  page
+}) => {
+  await fakeGamepads(page);
+  await page.goto('/');
+  await connect(page, [UNKNOWN, DUALSENSE]);
+  await page.getByRole('tab', { name: 'Controller', exact: true }).click();
+  const row = page.locator('article.controller [data-layout]');
+  const name = row.locator('[data-layout-name]');
+  await expect(name).toHaveText('Pad · Xbox');
+
+  // A choice there draws the pad so on the stage too, as one in the pad tools' Layout does.
+  const change = row.getByRole('button', { name: 'Change layout' });
+  await change.click();
+  await page
+    .locator('.menu:visible')
+    .getByRole('button', { name: 'Fight pad', exact: true })
+    .click();
+  await expect(name).toHaveText('Fight pad · Xbox');
+  await expect(layout(page)).toHaveAttribute('title', 'Fight pad · Xbox');
+  await change.click();
+  await page
+    .locator('.menu:visible')
+    .getByRole('button', { name: 'PlayStation', exact: true })
+    .click();
+  await expect(name).toHaveText('Fight pad · PlayStation');
+  await expect(layout(page)).toHaveAttribute('title', 'Fight pad · PlayStation');
+
+  // A pad drawn as itself has no Layout, here as in the pad tools.
+  await tabs(page).nth(1).click();
+  await expect(chosen(page)).toHaveText('DualSense Wireless Controller');
+  await expect(page.locator('article.controller [data-layout]')).toHaveCount(0);
+});
+
+test('an XInput pad nobody chose a layout for is asked which it is, until one is chosen', async ({
+  page
+}) => {
+  await fakeGamepads(page);
+  await page.goto('/');
+  await connect(page, [XBOX]);
+  await page.getByRole('tab', { name: 'Controller', exact: true }).click();
+  const ask = page.locator('article.controller [data-layout-ask]');
+  await expect(ask).toHaveText('A stick or a leverless board? Choose its layout.');
+  // Pad, as it is drawn already, answers it too.
+  await page
+    .locator('article.controller [data-layout]')
+    .getByRole('button', { name: 'Change layout' })
+    .click();
+  await page.locator('.menu:visible').getByRole('button', { name: 'Pad', exact: true }).click();
+  await expect(ask).toHaveCount(0);
+  await expect(page.locator('article.controller [data-layout-name]')).toHaveText('Pad · Xbox');
+});
+
 test('a pad whose ids padbench knows is drawn as they say, with their labels', async ({ page }) => {
   await fakeGamepads(page);
   await page.goto('/');

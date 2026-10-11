@@ -11,14 +11,17 @@
   pad's state changes a second; its battery, what its player lights show, where the pad says, the
   colours it stores, where it stores them, and its sticks' calibration, where their axes say whose
   range they are measured against: read from the pad, or none read, which leaves the Sticks card's
-  figures estimates, or read for one stick alone; what padbench can play or set on it, Vibrate,
-  Light and Triggers, as the pad has them (pad-features.ts), each with what it is on this pad, and
-  "through WebHID" where only WebHID reaches it, which the source's Use WebHID reaches, leaving out
-  what nothing reaches and everything for a recording, which takes nothing; under them, a link to
-  Help's table of which tests and tools work where, so what is left out can be looked up, in a new
-  tab on the website and in Help's own window in the app; and "Which pad is this?" where that is not
-  settled. Its spec sheet joins it with spec sheets. Its rows read as a table, each label muted and
-  smaller than its value, which is heavier.
+  figures estimates, or read for one stick alone; how it is drawn, "Pad · Xbox", with Change, which
+  opens the choices the pad tools' Layout does, on a pad that has one (LayoutPicker.svelte), and for
+  an XInput pad whose layout nobody chose, which could be a stick or a leverless board as well as a
+  pad, a line asking which; what padbench can play or set on it, Vibrate, Light and Triggers, as
+  the pad has them (pad-features.ts), each with what it is on this pad, and "through WebHID" where
+  only WebHID reaches it, which the source's Use WebHID reaches, leaving out what nothing reaches
+  and everything for a recording, which takes nothing; under them, a link to Help's table of which
+  tests and tools work where, so what is left out can be looked up, in a new tab on the website and
+  in Help's own window in the app; and "Which pad is this?" where that is not settled. Its spec
+  sheet joins it with spec sheets. Its rows read as a table, each label muted and smaller than its
+  value, which is heavier.
 
   Forget and Use WebHID take themselves away, with the reading they are for, so each moves focus to
   a heading that stays rather than to the page's start (see chooseWebHid). Use WebHID's picker
@@ -27,7 +30,7 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import type { Bus, DeviceInfo, Rgb, SourceKind } from '$lib/input/contract';
-  import { getControllers, type Controller } from '$lib/input/controllers.svelte';
+  import { getControllers, isXInput, type Controller } from '$lib/input/controllers.svelte';
   import { getEngine } from '$lib/input/engine';
   import { getGamepad } from '$lib/input/gamepad';
   import { getWebHid } from '$lib/input/webhid';
@@ -55,6 +58,7 @@
   } from '../pad-features';
   import { getPadWrites } from '../pad-writes.svelte';
   import { presentsAs } from '../pad/sony';
+  import LayoutPicker from '../screen/LayoutPicker.svelte';
   import { presentsAsSwitch } from '../screen/nintendo';
   import { getScreen } from '../screen/screen-state.svelte';
   import { intoHelp } from '../screen/window';
@@ -208,6 +212,22 @@
    * calibration, read from it, or a range assumed in its place, which the Sticks card marks as
    * estimates. */
   const calibration = $derived(stickCalibration(info.axes));
+  /** How it is drawn, where it has a Layout, as the pad tools give one: to a device with controls
+   * that is not drawn as itself (PadTools.svelte). */
+  const layout = $derived.by(() => {
+    if (info.buttons.length === 0 && info.axes.length === 0) return undefined;
+    const drawn = screen.drawn(info);
+    return drawn.skin ? undefined : drawn;
+  });
+  /** Whether to ask which layout it has: an XInput pad whose layout nobody chose, read through the
+   * Gamepad API with no ids and Chrome's name for one, or presenting as Microsoft's Xbox 360
+   * controller, `045e:028e`, as an arcade stick or a leverless board does in its XInput mode too,
+   * since a GP2040-CE board in its default mode says nothing of what it is. */
+  const askLayout = $derived(
+    layout !== undefined &&
+      !screen.chose(info) &&
+      (isXInput(info) || (info.vendor === 0x045e && info.product === 0x028e))
+  );
   /** The pad whose features it has, as it presents. */
   const pad = $derived.by((): FeaturePad | undefined => {
     const listsTriggers = info.source === 'gamepad' && rumblers.gamepad.listsTriggerRumble(info.id);
@@ -375,6 +395,15 @@
     {#if calibration}
       <dt>{m.device_calibration()}</dt>
       <dd data-calibration={calibration}>{calibrationText[calibration]()}</dd>
+    {/if}
+    {#if layout}
+      <dt>{m.device_layout()}</dt>
+      <dd data-layout>
+        <LayoutPicker {info} drawn={layout} change />
+      </dd>
+      {#if askLayout}
+        <dd class="under" data-layout-ask>{m.device_layout_ask()}</dd>
+      {/if}
     {/if}
     {#each features as { feature, reach } (feature)}
       <dt>{featureName[feature]()}</dt>
