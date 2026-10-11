@@ -2770,6 +2770,10 @@ widths, and with each source; this section is what it settled.
 - **Choosing never moves the rest.** A label that turns bold when chosen (a tab, a segment, a menu
   item) is laid out at its bold width from the start, and the Buttons card's tiles keep their size,
   so a held control never shifts the others.
+- **A menu stays on the screen.** Its list opens under its button, from the button's end towards
+  the start for a button at a bar's end, as Layout and Tests are, and where that would run past
+  either side of the screen, as Tests' list would on a phone with larger text, it moves along
+  until it is 8 pixels clear of that side.
 
 ### Top bar
 
@@ -4765,11 +4769,11 @@ runs next to games.
   Recordings). The memory targets under Desktop are process numbers, measured in the go/no-go checks
   and again before each release.
 - **Load budget:** what the home page's first paint can wait on, its HTML and the styles and
-  scripts it names, comes to at most 168 KB gzipped, none of it the later parts', and the one font
+  scripts it names, comes to at most 170 KB gzipped, none of it the later parts', and the one font
   it preloads, Space Grotesk's Latin letters, to at most 24 KB more (see Styling). The lockup, its
   power-on and the landing's demo, all drawn in CSS and the page's own drawing, take it past the
-  160 KB it held before; Lighthouse's scores, measured on the built site, are the check that the
-  page still paints as fast. It takes in
+  160 KB it held before, and keeping a menu's list on the screen past 168 KB; Lighthouse's scores,
+  measured on the built site, are the check that the page still paints as fast. It takes in
   what Help costs every page, about 2.3 KB: SvelteKit's code for running a page's `load`, which
   every page carries once one route has one, as Help's articles do, and the chunks the bundler
   splits off from the tester's own for the logo and the pickers Help's pages share with it (see
