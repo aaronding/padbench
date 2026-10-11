@@ -5,32 +5,19 @@
   or in the sensors' nominal units, and so approximate, though at rest the accelerometer reads
   about 1 g either way: the tab's motion section shows the values (MotionReadout.svelte). A finger
   moves with every report, so its place is taken at most ten times a second, and reads rather than
-  flickers.
+  flickers. What it says of each is extras.ts's, which Copy details says too.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
-  import type { BatteryStatus, ExtraSupport } from '$lib/input/contract';
   import type { Controller } from '$lib/input/controllers.svelte';
   import { NumberPace } from '$lib/model/axes';
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale } from '$lib/paraglide/runtime';
+  import { batteryText, motionText, unreadText } from './extras';
 
   let { controller }: { controller: Controller } = $props();
 
   const whole = new Intl.NumberFormat(getLocale(), { useGrouping: false });
-
-  const statusText: Record<BatteryStatus, () => string> = {
-    discharging: m.details_battery_discharging,
-    charging: m.details_battery_charging,
-    full: m.details_battery_full,
-    error: m.details_battery_error,
-    unknown: m.details_battery_unknown
-  };
-
-  /** What to say of an extra the source does not read for this pad. */
-  function unread(support: ExtraSupport | undefined): string {
-    return support === 'after_switch' ? m.details_extra_after_switch() : m.details_extra_none();
-  }
 
   const info = $derived(controller.info);
 
@@ -98,29 +85,13 @@
       {m.details_touch_lifted()}
     {/each}
   {:else}
-    {unread(info.capabilities.touch)}
+    {unreadText(info.capabilities.touch)}
   {/if}
 </dd>
 <dt>{m.details_motion()}</dt>
-<dd data-motion>
-  {#if info.motion}
-    {info.motion.calibrated ? m.details_motion_calibrated() : m.details_motion_uncalibrated()}
-  {:else}
-    {unread(info.capabilities.motion)}
-  {/if}
-</dd>
+<dd data-motion>{motionText(info)}</dd>
 <dt>{m.details_battery()}</dt>
-<dd data-battery>
-  {#if info.battery && controller.battery}
-    {m.details_battery_value({
-      level: whole.format(controller.battery.level),
-      max: whole.format(info.battery.max),
-      status: statusText[controller.battery.status]()
-    })}
-  {:else}
-    {unread(info.capabilities.battery)}
-  {/if}
-</dd>
+<dd data-battery>{batteryText(info, controller.battery)}</dd>
 
 <style>
   @layer components {

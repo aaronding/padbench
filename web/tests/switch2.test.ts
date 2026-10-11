@@ -357,6 +357,15 @@ test('a Switch 2 Pro Controller added through "+" is set up through WebUSB, and 
   expect(details).toContain(
     'Setup through WebUSB: reports came after 0x03 0x0D; 17 of 17 requests answered'
   );
+  // And what WebHID reported of it, as its Raw tab lists it: its interface's name, its collection
+  // whole, and what it reads of its touchpad, motion and battery through report 0x05.
+  expect(details).toContain('Product name: "If_Hid"\n');
+  expect(details).toContain(
+    'Collections: [{"usagePage":1,"usage":5,"inputReports":[[5,63],[9,63]],"items":[{"reportId":5,'
+  );
+  expect(details).toContain('Touchpad: Not read through this source\n');
+  expect(details).toContain('Motion: Uncalibrated, so values are approximate\n');
+  expect(details).toContain('Battery: Not read through this source\n');
 });
 
 test('a setup that cannot reach the pad says so, and Try again sets it up with no picker', async ({

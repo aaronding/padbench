@@ -130,6 +130,13 @@ test('the Controller tab copies a pad’s details, naming the controls not seen 
   expect(text).toContain(
     'Reported id: DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)'
   );
+  // What the Gamepad API reported, beside its id: its buttons and axes, and none of the touchpad,
+  // motion or battery, which it never gives.
+  expect(text).toMatch(/^Buttons and axes: \d+ buttons, \d+ axes$/m);
+  expect(text).toContain('Touchpad: Not read through this source\n');
+  expect(text).toContain('Motion: Not read through this source\n');
+  expect(text).toContain('Battery: Not read through this source\n');
+  expect(text).not.toContain('Collections: ');
   expect(text).toMatch(/^Controls seen: 1 of \d+ · chatter: /m);
   expect(text).toMatch(/^Not seen yet: .*○ \(east\)/m);
   expect(text).not.toContain('(south)');
