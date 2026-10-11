@@ -196,8 +196,9 @@ worker/
                         runner
   migrations/           the database's tables, in plain SQL, numbered in the order D1 applies them
   read-feedback.ts      `just feedback`: the latest messages, read through wrangler
-  check-deploy.ts       run after every deploy: fails if the live pages carry an injected script,
-                        a cookie or a script from another origin, or if www.padbench.com does not
+  check-deploy.ts       run after every deploy: fails if the live pages, asked for as a browser
+                        asks for them, carry an injected script, Speed Brain's header, a cookie
+                        or a script from another origin, or if www.padbench.com does not
                         redirect to padbench.com
   tsconfig.json         type-checks the Worker's TypeScript, which Node runs without compiling
                         and wrangler bundles as it deploys

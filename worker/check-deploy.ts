@@ -5,31 +5,51 @@
 
 const origin = 'https://padbench.com';
 
-// The home page, and one non-English page once the site has other languages.
-const pages = ['/'];
+// The home page; About, the one of them with an email address, the contact address, which is
+// what Email Address Obfuscation rewrites; and one non-English page once the site has other
+// languages.
+const pages = ['/', '/about'];
 
 // The addresses of the www host, in both schemes, one with a path and a query to see both kept.
 const wwwAddresses = ['http://www.padbench.com/', 'https://www.padbench.com/about?ref=www'];
 
-// What Cloudflare's script-injecting features leave in a page: Web Analytics, Email Address
-// Obfuscation, Rocket Loader, and bot JavaScript detections.
+// Each page is asked for as Chrome asks for a page, so it comes as a visitor's browser gets it:
+// Cloudflare may inject only into a page it takes a browser to be reading.
+const headers = {
+  accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+  'accept-language': 'en-US,en;q=0.9',
+  'cache-control': 'no-cache',
+  'user-agent':
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) ' +
+    'Chrome/141.0.0.0 Safari/537.36'
+};
+
+// What Cloudflare's script-injecting features leave in a page: Web Analytics, from a host of its
+// own, and everything else under /cdn-cgi/, which none of padbench's pages refer to: Email Address
+// Obfuscation, Rocket Loader, bot JavaScript detections and Zaraz.
 const injected = [
   'cloudflareinsights',
   'beacon.min.js',
   'email-decode',
   'rocket-loader',
-  'challenge-platform'
+  'challenge-platform',
+  'zaraz',
+  '/cdn-cgi/'
 ];
 
 const problems: string[] = [];
 
 for (const page of pages) {
   const url = new URL(page, origin);
-  const response = await fetch(url, { headers: { 'cache-control': 'no-cache' } });
+  const response = await fetch(url, { headers });
   const html = await response.text();
 
   if (!response.ok) problems.push(`${url}: status ${response.status}`);
   if (response.headers.has('set-cookie')) problems.push(`${url}: sets a cookie`);
+  // Speed Brain adds no script, but a header that has the browser fetch pages ahead of time.
+  if (response.headers.has('speculation-rules')) {
+    problems.push(`${url}: has a Speculation-Rules header`);
+  }
   for (const marker of injected) {
     if (html.includes(marker)) problems.push(`${url}: contains ${marker}`);
   }

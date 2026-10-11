@@ -5310,10 +5310,13 @@ tester never asks for it.
 - **Cloudflare features that inject scripts or requests are off** on the padbench.com zone: Email
   Address Obfuscation, Speed Brain, Rocket Loader, bot JavaScript detections (including Bot Fight
   Mode), Web Analytics and Zaraz. Web Analytics auto-injection has been on by default for free
-  zones since October 2025, so it has to be switched off. `just deploy-web` ends by fetching the
-  home page and one non-English page and fails on any injected script (`cloudflareinsights`,
-  `beacon.min.js`, `email-decode`, `rocket-loader`, `challenge-platform`), any `Set-Cookie`, or any
-  off-origin `<script src>`.
+  zones since October 2025, so it has to be switched off. `just deploy-web` ends by fetching, as
+  Chrome asks for a page, since Cloudflare may inject only into a page a browser reads, the home
+  page, About, whose contact address is what Email Address Obfuscation rewrites, and once the site
+  has other languages one non-English page; and it fails on any injected script
+  (`cloudflareinsights`, `beacon.min.js`, `email-decode`, `rocket-loader`, `challenge-platform`,
+  `zaraz`, or anything under `/cdn-cgi/`, which none of padbench's pages refer to), the
+  `Speculation-Rules` header Speed Brain adds, any `Set-Cookie`, or any off-origin `<script src>`.
 - **Analytics are server-side only:** Cloudflare's analytics for traffic through its network, with
   no script on the page.
 - **The /privacy page** says only what applies where it is read: on the website, what the page loads
