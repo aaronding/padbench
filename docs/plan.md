@@ -3661,10 +3661,12 @@ recording plays it back; what it adds is the guide, the sharing, and the pad's d
 - **Under what the pad is,** in its Controller tab, where anyone can find it: Copy details, and
   Check every control.
 - **Copy details** copies the test details, as Feedback attaches them (see Feedback), with what the
-  source reported and what it measures, as the Raw tab copies them, and the controls the drawing
-  shows that have not been seen yet, so a button that never reached the page is named. After a
-  check, they also say how many steps were done and which controls the friend skipped. The button
-  says Copied for a moment.
+  source reported, as the Raw tab lists it: the buttons and axes the Gamepad API counts, a HID pad's
+  product name and its collections whole, as JSON, and whether its touchpad, motion and battery are
+  read, with the battery's level but no finger's place, which changes with every report; and what
+  the source measures, as the Raw tab copies them, and the controls the drawing shows that have not
+  been seen yet, so a button that never reached the page is named. After a check, they also say how
+  many steps were done and which controls the friend skipped. The button says Copied for a moment.
 - **Check every control opens its guide,** a dialog, full screen on a phone (see Dialogs). It first
   says what will happen and that the recording holds the pad's details, with Start. Then it records
   the pad (see Recordings) while it walks the friend through it, one step at a time: each control
