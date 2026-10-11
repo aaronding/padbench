@@ -46,7 +46,7 @@
   says what its setup waits for while it has sent nothing (PadSetup.svelte).
 -->
 <script lang="ts">
-  import { onMount, type Snippet } from 'svelte';
+  import type { Snippet } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import { getControllers, type Controller } from '$lib/input/controllers.svelte';
   import { getGamepad } from '$lib/input/gamepad';
@@ -102,23 +102,14 @@
     if (padShown) void loadLater();
   });
 
-  /** Whether the phone's layout is on, where the cards stand one under another. */
-  let phone = $state(false);
-  /** Whether the screen is a phone's held sideways, where the cards stand beside the drawing, each
-   * a column of its own. */
-  const sideways = new MediaQuery(
-    '(orientation: landscape) and (max-height: 30em) and (pointer: coarse)'
-  );
-  onMount(() => {
-    const query = matchMedia('(max-width: 44.99em)');
-    const update = () => (phone = query.matches);
-    update();
-    query.addEventListener('change', update);
-    return () => query.removeEventListener('change', update);
-  });
+  /** Whether a phone is held upright, where the cards stand one under another, or sideways,
+   * where they stand beside the drawing, each a column of its own. */
+  const phone = $derived(screen.phone && !screen.sideways);
+  const sideways = $derived(screen.sideways);
 
-  /** Whether the stage keeps to the window, as it does from a tablet's size up. */
-  const roomy = new MediaQuery('(min-height: 28em) and (min-width: 45em)');
+  /** Whether the stage keeps to the window, as it does off a phone wherever the window is tall
+   * enough. */
+  const roomy = new MediaQuery('(min-height: 28em)');
   /** The stage's width and height; and the cards' column's width when they stand one under another
    * (Cards.svelte): the Sticks card's, or 0 for a pad without sticks, whose column is a card's own
    * width, 36rem, or until it is known. */
@@ -183,7 +174,7 @@
    * which cards the pad has, so nothing a pad sends changes it.
    */
   const arrangement = $derived.by((): 'lined' | 'beside' | 'paired' | 'column' => {
-    if (chosen === undefined || phone || sideways.current || stageWidth === 0) return 'column';
+    if (chosen === undefined || phone || sideways || stageWidth === 0) return 'column';
     const rem = remPx();
     const width = Math.min(stageWidth - PADDING_PX, MAX_REM * rem);
     const pairs = width >= 2 * PAIR_REM * rem + GAP_PX;
@@ -212,12 +203,12 @@
   const squeezed = $derived(
     arrangement === 'column' &&
       !phone &&
-      !sideways.current &&
+      !sideways &&
       wideColumn > 0 &&
       stageWidth - PADDING_PX < wideColumn
   );
   $effect(() => {
-    if (arrangement === 'column' && !phone && !sideways.current && !squeezed && column > 0)
+    if (arrangement === 'column' && !phone && !sideways && !squeezed && column > 0)
       wideColumn = column;
   });
   const lined = $derived(arrangement === 'lined');
@@ -476,7 +467,7 @@
   class:xs={xbox}
   class:panelled
   class:motion-place={chosen?.info.motion !== undefined}
-  class:sideways={sideways.current}
+  class:sideways
   id="stage"
   style:--side="{SIDE_REM}rem"
   style:--column={column > 0 && !squeezed ? `${column}px` : undefined}
@@ -573,7 +564,7 @@
         {beside}
         {paired}
         {squeezed}
-        sideways={sideways.current}
+        {sideways}
         panels={panelCards}
         bind:column
         bind:top
@@ -1029,14 +1020,6 @@
       font-weight: 600;
     }
 
-    /* Where the stage keeps to one screen and the landing is taller still, it scrolls rather than
-       run under the cards. */
-    @media (min-width: 45em) {
-      .empty.landing {
-        overflow-y: auto;
-      }
-    }
-
     /* Notices sit over the foot of the drawing, so nothing moves when one appears. */
     .notices {
       grid-area: draw;
@@ -1065,58 +1048,58 @@
       grid-template-rows: auto minmax(17rem, 1fr) auto;
     }
 
-    /* From a tablet's width up, a pad's cards are the stage's own grid items (Cards.svelte): one
-       under another under the drawing, any panel's cards first, each as wide as the cards' column,
-       the Sticks card's width, in the stage's middle, or the stage's whole width where it has
-       less: the column grows to its width before the sides take what is left, so with the gaps
-       beside it, it never runs past the stage's edge. */
-    @media (min-width: 45em) {
-      .cards.placed {
-        display: contents;
-      }
-
-      .stage.placed:not(.all) {
-        --column: 36rem;
-        grid-template-columns: minmax(0, 1fr) minmax(0, var(--column)) minmax(0, 1fr);
-        grid-template-areas:
-          'head head head'
-          'draw draw draw'
-          '. buttons .'
-          '. sticks .'
-          '. rate .'
-          '. motion .';
-      }
-
-      .stage.placed.panelled:not(.all) {
-        grid-template-areas:
-          'head head head'
-          'draw draw draw'
-          '. panels .'
-          '. buttons .'
-          '. sticks .';
-      }
-
-      /* Two to a row, where two fit side by side, or all in one row, where the four do (see
-         arrangement): the cards in a block of their own under the drawing, Sticks beside Buttons
-         and Polling rate beside Motion, or the four side by side, in the stage's middle, any
-         panel's cards in the last two's places (Cards.svelte). */
-      .stage.placed:is(.paired, .lined):not(.all) {
-        grid-template-columns: minmax(0, 1fr);
-        grid-template-areas:
-          'head'
-          'draw'
-          'cards';
-      }
-
-      .stage.placed:is(.paired, .lined):not(.all) .cards.placed {
-        display: block;
-        grid-area: cards;
-        min-inline-size: 0;
-      }
+    /* Off a phone, a pad's cards are the stage's own grid items (Cards.svelte): one under another
+       under the drawing, any panel's cards first, each as wide as the cards' column, the Sticks
+       card's width, in the stage's middle, or the stage's whole width where it has less: the column
+       grows to its width before the sides take what is left, so with the gaps beside it, it never
+       runs past the stage's edge. */
+    :global(:where(:root:not([data-phone]))) .cards.placed {
+      display: contents;
     }
 
-    @media (min-height: 28em) and (min-width: 45em) {
-      .stage {
+    :global(:where(:root:not([data-phone]))) .stage.placed:not(.all) {
+      --column: 36rem;
+      grid-template-columns: minmax(0, 1fr) minmax(0, var(--column)) minmax(0, 1fr);
+      grid-template-areas:
+        'head head head'
+        'draw draw draw'
+        '. buttons .'
+        '. sticks .'
+        '. rate .'
+        '. motion .';
+    }
+
+    :global(:where(:root:not([data-phone]))) .stage.placed.panelled:not(.all) {
+      grid-template-areas:
+        'head head head'
+        'draw draw draw'
+        '. panels .'
+        '. buttons .'
+        '. sticks .';
+    }
+
+    /* Two to a row, where two fit side by side, or all in one row, where the four do (see
+       arrangement): the cards in a block of their own under the drawing, Sticks beside Buttons
+       and Polling rate beside Motion, or the four side by side, in the stage's middle, any
+       panel's cards in the last two's places (Cards.svelte). */
+    :global(:where(:root:not([data-phone]))) .stage.placed:is(.paired, .lined):not(.all) {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas:
+        'head'
+        'draw'
+        'cards';
+    }
+
+    :global(:where(:root:not([data-phone])))
+      .stage.placed:is(.paired, .lined):not(.all)
+      .cards.placed {
+      display: block;
+      grid-area: cards;
+      min-inline-size: 0;
+    }
+
+    @media (min-height: 28em) {
+      :global(:where(:root:not([data-phone]))) .stage {
         container-type: size;
       }
 
@@ -1126,9 +1109,9 @@
          Xbox's stages what keeps the connection and battery readable between the shoulders. What
          is under it starts under it, and the stage scrolls when that needs more room than the
          window leaves. The landing's prompt, over the empty pad, takes what the cards leave. */
-      .stage:not(.all, .landing),
-      .stage.ps:not(.all, .landing),
-      .stage:is(.ns, .xs):not(.all, .landing) {
+      :global(:where(:root:not([data-phone]))) .stage:not(.all, .landing),
+      :global(:where(:root:not([data-phone]))) .stage.ps:not(.all, .landing),
+      :global(:where(:root:not([data-phone]))) .stage:is(.ns, .xs):not(.all, .landing) {
         --draw: clamp(12rem, 33%, 22rem);
         grid-template-rows: auto var(--draw) auto;
         align-content: start;
@@ -1136,24 +1119,34 @@
         overscroll-behavior: contain;
       }
 
-      .stage:is(.ns, .xs):not(.all, .landing) {
+      :global(:where(:root:not([data-phone]))) .stage:is(.ns, .xs):not(.all, .landing) {
         --draw: clamp(17rem, 33%, 22rem);
       }
 
       /* The empty pad's outline takes the drawing's room, its prompt over it. */
-      .stage:not(.landing) .empty {
+      :global(:where(:root:not([data-phone]))) .stage:not(.landing) .empty {
         min-block-size: 0;
       }
 
-      .drawing {
+      /* The landing keeps its least height, which holds its words and what to do over a smaller
+         pad, with the cards under it, so where the stage is shorter than both, as a short or a
+         narrow window leaves it, it scrolls to the cards rather than have them run over what to
+         do. */
+      :global(:where(:root:not([data-phone]))) .stage.landing {
+        grid-template-rows: auto 1fr auto;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+      }
+
+      :global(:where(:root:not([data-phone]))) .drawing {
         container-type: size;
       }
 
-      .frame {
+      :global(:where(:root:not([data-phone]))) .frame {
         inline-size: min(100cqi, calc(100cqb * var(--aspect)), 62.5rem);
       }
 
-      .frame.metered {
+      :global(:where(:root:not([data-phone]))) .frame.metered {
         inline-size: min(
           100cqi,
           (100cqi - 2 * var(--side)) / (1 - 2 * var(--inset, 0)),
@@ -1171,7 +1164,7 @@
          the two rows line up; for any other, the drawing keeps about 55% of the stage's height
          (--tall), from the stage's size alone, however tall the cards grow beside it. A panel's
          cards stand in Motion's place and Polling rate's. */
-      .stage.placed.beside:not(.all) {
+      :global(:where(:root:not([data-phone]))) .stage.placed.beside:not(.all) {
         grid-template-columns: var(--left, minmax(0, 1fr)) 26rem;
         grid-template-rows: auto auto auto 1fr;
         grid-template-areas:
@@ -1182,7 +1175,7 @@
         justify-content: center;
       }
 
-      .stage.placed.beside.motion-place:not(.all) {
+      :global(:where(:root:not([data-phone]))) .stage.placed.beside.motion-place:not(.all) {
         grid-template-rows: auto auto auto;
         grid-template-areas:
           'head head'
@@ -1190,22 +1183,22 @@
           'motion rate';
       }
 
-      .beside .drawing {
+      :global(:where(:root:not([data-phone]))) .beside .drawing {
         align-self: start;
         block-size: var(--tall, clamp(12rem, 55cqb, 30rem));
       }
 
-      .beside:is(.ns, .xs) .drawing {
+      :global(:where(:root:not([data-phone]))) .beside:is(.ns, .xs) .drawing {
         block-size: var(--tall, clamp(17rem, 55cqb, 30rem));
       }
 
-      .beside.motion-place .drawing {
+      :global(:where(:root:not([data-phone]))) .beside.motion-place .drawing {
         align-self: stretch;
         block-size: auto;
         min-block-size: 12rem;
       }
 
-      .beside.motion-place:is(.ns, .xs) .drawing {
+      :global(:where(:root:not([data-phone]))) .beside.motion-place:is(.ns, .xs) .drawing {
         min-block-size: 17rem;
       }
 
@@ -1213,19 +1206,20 @@
          and the drawing takes the height they and the heading leave (--around, which the stage
          measures), so it is as large as the stage allows; never less than about 45% of the
          stage's height, up to 30rem, where the cards need more, so the stage scrolls to them. */
-      .stage:is(.paired, .lined):not(.all, .landing) {
+      :global(:where(:root:not([data-phone]))) .stage:is(.paired, .lined):not(.all, .landing) {
         --draw: max(12rem, min(45%, 30rem), 100% - var(--around, 100%));
       }
 
-      .stage:is(.paired, .lined):is(.ns, .xs):not(.all, .landing) {
+      :global(:where(:root:not([data-phone])))
+        .stage:is(.paired, .lined):is(.ns, .xs):not(.all, .landing) {
         --draw: max(17rem, min(45%, 30rem), 100% - var(--around, 100%));
       }
     }
 
     /* A phone held upright: the heading, the drawing and the cards, scrolling with the page, so
        the browser can tuck its bars away. */
-    @media (max-width: 44.99em) {
-      .stage {
+    @media (orientation: portrait) {
+      :global(:where(:root[data-phone])) .stage {
         grid-template-columns: minmax(0, 1fr);
         grid-template-rows: auto;
         grid-template-areas:
@@ -1241,22 +1235,22 @@
 
       /* The name and the tools on one line where they fit, the tools at its end as icons; where
          they do not, the tools under the name, which keeps the stage's width. */
-      .head {
+      :global(:where(:root[data-phone])) .head {
         align-items: center;
         gap: 4px 10px;
       }
 
       /* As tall as the pad is drawn across the stage, and never more than about a third of the
          screen, so Buttons and Sticks stand under it on the first screen. */
-      .drawing {
+      :global(:where(:root[data-phone])) .drawing {
         container-type: inline-size;
       }
 
-      .frame {
+      :global(:where(:root[data-phone])) .frame {
         inline-size: min(100cqi, calc(34svh * var(--aspect)));
       }
 
-      .frame.metered {
+      :global(:where(:root[data-phone])) .frame.metered {
         inline-size: min(
           100cqi,
           (100cqi - 2 * var(--side)) / (1 - 2 * var(--inset, 0)),
@@ -1266,19 +1260,19 @@
 
       /* The landing is taller than the screen, so its pad takes a height of its own, as a pad's
          drawing does, and the page scrolls to the cards. */
-      .empty.landing {
+      :global(:where(:root[data-phone])) .empty.landing {
         grid-template-rows: auto;
         min-block-size: auto;
       }
 
       /* As tall as the pad drawn in it, which stops growing at its widest, so no room is left
          under it. */
-      .empty.landing .ghost-box {
+      :global(:where(:root[data-phone])) .empty.landing .ghost-box {
         block-size: calc(min(100vw - 20px, 30rem) / var(--aspect));
       }
 
       /* In All, one drawing under another, each across the stage. */
-      .everyone {
+      :global(:where(:root[data-phone])) .everyone {
         grid-template-columns: minmax(0, 1fr);
         align-content: start;
         overflow: visible;
@@ -1286,7 +1280,7 @@
 
       /* The PlayStation stage on a phone, and Nintendo's and Xbox's: the drawing, then the cards,
          any panel's cards first (Cards.svelte). */
-      .stage:is(.ps, .ns, .xs):not(.all) {
+      :global(:where(:root[data-phone])) .stage:is(.ps, .ns, .xs):not(.all) {
         grid-template-rows: auto;
       }
     }
@@ -1295,8 +1289,8 @@
        beside them Sticks and Buttons, each a column of its own as tall as the stage, or a panel's
        card in their place; the drawing as large as its column and the height the heading leaves
        allow. */
-    @media (orientation: landscape) and (max-height: 30em) and (pointer: coarse) {
-      .stage {
+    @media (orientation: landscape) {
+      :global(:where(:root[data-phone])) .stage {
         container-type: size;
         gap: 6px 10px;
         padding-block: 8px;
@@ -1305,7 +1299,7 @@
         overflow: hidden;
       }
 
-      .stage.placed.sideways:not(.all) {
+      :global(:where(:root[data-phone])) .stage.placed.sideways:not(.all) {
         grid-template-columns: minmax(0, 1fr) auto auto;
         grid-template-rows: auto minmax(0, 1fr);
         grid-template-areas:
@@ -1314,24 +1308,24 @@
         align-content: stretch;
       }
 
-      .stage.sideways .cards.placed {
+      :global(:where(:root[data-phone])) .stage.sideways .cards.placed {
         display: contents;
       }
 
-      .head {
+      :global(:where(:root[data-phone])) .head {
         align-items: center;
         gap: 4px 10px;
       }
 
-      .drawing {
+      :global(:where(:root[data-phone])) .drawing {
         container-type: size;
       }
 
-      .frame {
+      :global(:where(:root[data-phone])) .frame {
         inline-size: min(100cqi, calc(100cqb * var(--aspect)));
       }
 
-      .frame.metered {
+      :global(:where(:root[data-phone])) .frame.metered {
         inline-size: min(
           100cqi,
           (100cqi - 2 * var(--side)) / (1 - 2 * var(--inset, 0)),
@@ -1341,18 +1335,18 @@
 
       /* The landing scrolls with the page: its first screen, the heading and the demo pad, and
          under it what the cards will show (Landing.svelte). */
-      .stage.landing {
+      :global(:where(:root[data-phone])) .stage.landing {
         container-type: inline-size;
         overflow: visible;
         align-content: start;
       }
 
-      .empty.landing {
+      :global(:where(:root[data-phone])) .empty.landing {
         grid-template-rows: auto;
         min-block-size: auto;
       }
 
-      .empty.landing .ghost-box {
+      :global(:where(:root[data-phone])) .empty.landing .ghost-box {
         block-size: min(calc((50vw - 36px) / var(--aspect)), calc(100dvh - 40px - 40px));
       }
     }

@@ -296,9 +296,11 @@ test.describe('in Chrome on Windows', () => {
 });
 
 test.describe('in Chrome on Android', () => {
+  // A phone, held upright, whose details are in the menu at the top bar's end.
   test.use({
     userAgent:
-      'Mozilla/5.0 (Linux; Android 14; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Mobile Safari/537.36'
+      'Mozilla/5.0 (Linux; Android 14; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Mobile Safari/537.36',
+    viewport: { width: 412, height: 915 }
   });
 
   test('a pad Chrome gives no standard layout is read in the standard order it puts it in', async ({
@@ -310,7 +312,6 @@ test.describe('in Chrome on Android', () => {
     await fakeBrowser(page, 'chrome', 'GameSir-X5 Lite', { mapping: '' });
     const pad = fake(page);
     await pad.reveal([0]);
-    await page.getByRole('tab', { name: 'Controller', exact: true }).click();
     const button = (control: string) =>
       page.locator(`#stage ul.buttons li[data-control="${control}"]`);
     await expect(button('south')).toHaveAttribute('data-pressed', 'true');
@@ -321,6 +322,7 @@ test.describe('in Chrome on Android', () => {
     await pad.tilt(2, 0.5);
     await expect(page.locator('#stage [data-tile="sticks"] [data-reading="right"]')).toBeVisible();
     // Its triggers are buttons 6 and 7, and its sticks axes 0 to 3.
+    await page.getByRole('button', { name: 'Menu', exact: true }).click();
     await page.getByRole('tab', { name: 'Raw', exact: true }).click();
     const raw = (control: string) =>
       page.locator(`[data-raw-axes] [data-control="${control}"] [data-raw]`);

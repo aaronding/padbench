@@ -2712,9 +2712,10 @@ widths, and with each source; this section is what it settled.
   themselves: the stage when the cards, with any panel open under the drawing, need more room than
   the window leaves, as WebHID's four cards can one under another on a small laptop (see The cards).
   A very small window, or zoom up to 400%, falls back to scrolling the page, as WCAG's reflow rule
-  requires. Nothing bounces past the page's edges, in a browser or the app. A phone has layouts of
-  its own (below): held upright it scrolls as one page, so its browser can tuck its address bar
-  away, and held sideways it fills one screen.
+  requires; in the app the top bar, its title bar, stays at the window's top as the page scrolls,
+  so the window's buttons are always at hand. Nothing bounces past the page's edges, in a browser
+  or the app. A phone has layouts of its own (below): held upright it scrolls as one page, so its
+  browser can tuck its address bar away, and held sideways it fills one screen.
 - **What the stage holds spans 100rem at most,** in its middle: on a very wide screen, such as a
   27-inch monitor's, its heading, the drawing and the cards stay together rather than spread to its
   ends, and the cards stand in one row under the drawing (see The cards). The top bar, the details
@@ -2735,40 +2736,48 @@ widths, and with each source; this section is what it settled.
   stick within its drift and three times its typical wander of centre reads "At rest" in the Raw
   tab, its values in the Sticks card fade out, and its gate ring on the drawing stays unlit (see The
   stage).
-- **Three widths.** From 45em the details panel is docked beside the stage, level with it, at the
-  stage's end, or at its start once the button at the end of the panel's tabs moves it there, as an
-  IDE's side panel can be moved, and back. Its own width follows the window, narrower below 75em;
-  dragging its edge beside the stage sets another, from 16rem to as wide as leaves the stage 30rem,
-  as the arrow keys do on the edge, in larger steps with Shift, with Home and End at either bound,
-  and a double-click gives it back its own. Its side, and a width set so, are kept in this browser.
-  The panel's button, at the top bar's end, hides it, giving the stage its column, and shows it
-  again, its icon drawn with the panel on its side; the panel has no close button of its own. All,
-  which draws every controller and so no one pad's details, hides the panel and its button, and so
-  does a screen with no controller, which has no details to show.
-- **A phone held upright,** and any window narrower than 45em, a narrow one on a computer and
-  400% zoom included: one column with no status bar and no panel beside the stage, which scroll as
-  one page rather than inside the window, so a phone's browser can tuck its address bar away as
+- **Three widths,** on a computer, the app included, and on a tablet. From 45em the details panel
+  is docked beside the stage, level with it, at the stage's end, or at its start once the button at
+  the end of the panel's tabs moves it there, as an IDE's side panel can be moved, and back. Its own
+  width follows the window, narrower below 75em; dragging its edge beside the stage sets another,
+  from 16rem to as wide as leaves the stage 30rem, as the arrow keys do on the edge, in larger steps
+  with Shift, with Home and End at either bound, and a double-click gives it back its own. Its side,
+  and a width set so, are kept in this browser. The panel's button, at the top bar's end, hides it,
+  giving the stage its column, and shows it again, its icon drawn with the panel on its side; the
+  panel has no close button of its own. Narrower, as at 400% zoom, the screen keeps that layout,
+  the status bar and all, and the stage the window's width: the panel shows over the stage's end, or
+  its start, as wide as it is docked but leaving a strip of the stage beside it, with no edge to
+  drag, only once its button or the pad's name asks, and its button hides it again; wider again, it
+  is docked as its button left it there. All, which draws every controller and so no one pad's
+  details, hides the panel and its button, and so does a screen with no controller, which has no
+  details to show.
+- **A phone's browser,** an iPhone's or an Android phone's, gets the phone's two layouts below, and
+  no other does: the page's first script marks the page as a phone's before the first paint, from
+  what the browser says of itself, an iPhone, or Android with Mobile, which a tablet's leaves out
+  (see Mode and skins). So a tablet, an iPad among them, whose Safari says it is a Mac, keeps the
+  computer's layout, and so does a narrow window on a computer, whose title bar in the app never
+  scrolls away.
+- **A phone held upright:** one column with no status bar and no panel beside the stage, which
+  scroll as one page rather than inside the window, so the browser can tuck its address bar away as
   the page scrolls. The stage: its heading, the pad's name with its tools beside it where they
   fit (see Pad tools); the drawing, as tall as it is drawn across the stage and
   never taller than about a third of the screen; then Buttons, its tiles narrow enough that a
   standard pad's take two rows, and Sticks, each across the stage. So an iPhone 15 holds all three
   once Safari's bar is tucked away, and a smaller phone scrolls a little to Sticks. In All, the
   drawings stand one under another, each across the stage.
-- **A phone held sideways:** a screen under 30em tall in landscape whose main pointer is a finger
-  (`pointer: coarse`), so a phone of any width gets it and a short window on a computer never
-  does. One screen, which nothing scrolls, with the top bar and its menu as upright and no status
-  bar or panel: the stage's heading over the drawing, and beside them Sticks, as wide as its
-  figures need to keep each to one line, its circles over them, then Buttons, three tiles a row,
-  or four, five or six for a pad with more controls, each a column as tall as the stage, the tiles
-  as tall as six rows leave; the drawing takes what the heading leaves of its column. The
-  Opposite directions card stands in Sticks' place, for a pad with sticks too, which a leverless
-  board's drawing shows none of, since the columns have no room for it under Buttons; it is as
-  wide as two stick circles, smaller where the screen is narrower, each pair's name over what it
-  does. A panel's card stands across Sticks' and Buttons' columns while it shows, so the drawing
-  keeps its size. The page is as tall as the screen once the browser's bars are tucked away, so a swipe
-  tucks them away and leaves nothing to scroll. The landing scrolls, its heading and its line
-  over what to do beside the demo pad on the first screen, the four cards and what else padbench
-  tests under them.
+- **A phone held sideways,** in landscape: one screen, which nothing scrolls, with the top bar and
+  its menu as upright and no status bar or panel: the stage's heading over the drawing, and beside
+  them Sticks, as wide as its figures need to keep each to one line, its circles over them, then
+  Buttons, three tiles a row, or four, five or six for a pad with more controls, each a column as
+  tall as the stage, the tiles as tall as six rows leave; the drawing takes what the heading leaves
+  of its column. The Opposite directions card stands in Sticks' place, for a pad with sticks too,
+  which a leverless board's drawing shows none of, since the columns have no room for it under
+  Buttons; it is as wide as two stick circles, smaller where the screen is narrower, each pair's
+  name over what it does. A panel's card stands across Sticks' and Buttons' columns while it shows,
+  so the drawing keeps its size. The page is as tall as the screen once the browser's bars are
+  tucked away, so a swipe tucks them away and leaves nothing to scroll. The landing scrolls, its
+  heading and its line over what to do beside the demo pad on the first screen, the four cards and
+  what else padbench tests under them.
 - **The phone's menu** (☰) ends its top bar, held upright or sideways, and opens a panel under
   the bar, over the stage, which stays the drawing and the cards, holding what the details panel
   and the status bar would. While the chosen controller's details can show, the panel has three
@@ -2790,9 +2799,8 @@ widths, and with each source; this section is what it settled.
   contrast beside the mode; the dummy's settings in the fighting-game test; the look settings in
   the first-person shooter test; the settings in the racing test; Open recording in a pad's Raw
   tab, and with the debugging details. On a phone, the mode, High contrast and the language are in
-  its menu's Settings, each control there and every row of the menu 48 pixels high on a device
-  whose main pointer is a finger (`pointer: coarse`), and an ordinary menu's height in a narrow
-  window on a computer.
+  its menu's Settings, each control there and every row of the menu 48 pixels high while its main
+  pointer is a finger (`pointer: coarse`).
 - **Right to left:** every margin, padding and position is a logical property, so Arabic and
   Hebrew mirror the screen. The drawing and the stick circles stay left to right (see Controller
   drawings), and so does the Sticks card, its left stick on the left in every language.
@@ -2810,11 +2818,12 @@ widths, and with each source; this section is what it settled.
 
 ### Top bar
 
-- **The logo and the name** (see Logo and name), a little smaller on a phone, set apart by a short
-  divider from what follows of the pads' own, the tabs, keyboard mode's toggle or "+", since those
-  are the pads' and the name is padbench's. With none of them, as with a lone pad on a phone, there
-  is nothing to set apart, and no divider. On a phone, while the tabs show, the logo stands alone
-  beside them, the name kept for screen readers, which leaves the tabs room for their brands.
+- **The logo and the name** (see Logo and name), a little smaller on a phone and in a window
+  narrower than 45em, set apart by a short divider from what follows of the pads' own, the tabs,
+  keyboard mode's toggle or "+", since those are the pads' and the name is padbench's. With none of
+  them, as with a lone pad on a phone, there is nothing to set apart, and no divider. On a phone
+  and in that window, while the tabs show, the logo stands alone beside them, the name kept for
+  screen readers, which leaves the tabs room for their brands.
 - **A tab for each controller,** only while more than one is connected: a lone one is named at the
   stage's head (see The stage), and has nothing to be told from. Each shows its number and its
   brand, the model's once recognising it names one (see Model matching) or, for ids that are its
@@ -2855,12 +2864,11 @@ widths, and with each source; this section is what it settled.
   from the accent to the violet, at its end, since the app reads the pads better still, that opens
   a dialog with what the app adds, the Microsoft Store and the installer. Not in the app, and not
   on other systems or on phones.
-- **The details panel's button** follows, showing and hiding the panel at every width, its icon
-  drawn with the panel on the side it is docked on; docked, the stage takes its column. Not on a
-  phone, where its menu opens the details, nor in All, nor with no controller, which hide the
-  panel.
-- **The phone's menu** (☰) follows on a phone, held upright or sideways, and in any window as
-  narrow (see Layout).
+- **The details panel's button** follows, showing and hiding the panel at every width, docked or
+  over the stage (see Layout), its icon drawn with the panel on the side it stands on; docked, the
+  stage takes its column. Not on a phone, where its menu opens the details, nor in All, nor with no
+  controller, which hide the panel.
+- **The phone's menu** (☰) follows on a phone, held upright or sideways (see Layout).
 - **In the app, the window's buttons** end the bar, which is the window's title bar (see Desktop).
 
 ### Pad tools
@@ -2981,9 +2989,11 @@ screen readers, so the bar stays small beside the pad's name.
   still, so the demo's button stills the whole landing (see Performance). Beside the line, "Not
   showing up?" opens Help's article on a controller not detected (see Help center). Where the
   browser has WebHID, "+" in the top bar says "Add a controller" in words until a pad comes (see
-  Top bar). There is no details panel, as with no controller anywhere. On a phone the page scrolls
-  through the landing and the cards; held sideways, the landing's heading and its line stand beside
-  the demo pad on the first screen (see Layout).
+  Top bar). There is no details panel, as with no controller anywhere. Where the stage is too short
+  for the landing over the cards, as a short or a narrow window leaves it, the landing keeps the
+  room its words, a smaller pad and what to do need, and the stage scrolls to the cards, which never
+  run over them. On a phone the page scrolls through the landing and the cards; held sideways, the
+  landing's heading and its line stand beside the demo pad on the first screen (see Layout).
 - **The chosen pad's name heads the stage:** its model's once recognising it names one (see Model
   matching), or the name it reports, and under it only what warns of something: what a copied id
   presents it as, and that it plays from a recording. Nothing else is said twice: its connection
@@ -3528,7 +3538,8 @@ smaller rather than have the stage scroll, down to its least.
 
 Before any pad, each card waits with a dash, the Sticks card with its circles empty, Buttons with a
 standard pad's controls as dashed tiles; on the landing the four stand side by side
-instead, two to a row on a phone, each up to 17rem, wide enough for its line, and the row centred
+instead, two to a row in a window narrower than 45em, a phone's or a computer's, each up to 17rem,
+wide enough for its line, and the row centred
 under the pad, so the landing names what WebHID adds too, and the empty pad keeps its room above
 them. Each says in a line what it will show ("Every press, and any that counts twice.", "Drift,
 reach and roundness.", "How often, and how evenly, it reports.", "A 3D pad that moves with yours."),
@@ -3705,9 +3716,10 @@ editor's status bar is.
   the browser rumbles, that it changes only if the pad is on Bluetooth, which the page cannot tell,
   goes on only when asked, and closes by itself when the pad it names is gone, switched already or
   no longer chosen.
-- **On a phone** a dialog fills the screen, and since the status bar is hidden, the Settings of the
-  menu at the top bar's end hold the mode, High contrast, the language, Open recording while the
-  debugging details are shown, Help, Feedback, About and Privacy (see Layout).
+- **In a window narrower than 45em,** a phone's or a computer's, a dialog fills the screen. On a
+  phone, which has no status bar, the Settings of the menu at the top bar's end hold the mode, High
+  contrast, the language, Open recording while the debugging details are shown, Help, Feedback,
+  About and Privacy (see Layout).
 
 ### Sending a pad's details
 
@@ -4285,8 +4297,8 @@ and no position, so nothing to score. It is opt-in, and watches only the pad it 
 - **The lockup:** the logo, then the name, at one scale, the name's tall letters level with the
   top of the pad and its foot with the pad's foot, 8.5 units apart. The two sources have boxes of
   the same height on the same line, so set side by side they stand so. The top bar shows the
-  lockup, smaller on a phone and in the app's title bar, or on a phone beside the controllers'
-  tabs the logo alone (see Top bar).
+  lockup, smaller on a phone, in a window narrower than 45em and in the app's title bar, and on a
+  phone and in that window, beside the controllers' tabs, the logo alone (see Top bar).
 - **It powers on** as a pad's player lights do: the logo fills in under half a second, then each
   letter of "bench" flares and settles a tenth of a second after the one before. It plays as the
   page loads and again as the first pad comes to a screen that had none, never on a loop, which
@@ -4378,7 +4390,9 @@ Details:
   first paint, and inside the app marks the page as the app's, so a page laid out and worded as
   the app is, as Help's are in their window, is so from its first paint, never the website's way
   until its scripts run; on Windows it marks the page as Windows', where the scroll bars are
-  padbench's own (see Styling). It is a small same-origin file, together with the language
+  padbench's own (see Styling); and in a phone's browser, an iPhone's, or Android's where it says
+  Mobile, it marks the page as a phone's, which the tester lays out as a phone's from its first
+  paint (see Layout). It is a small same-origin file, together with the language
   script, so the security policy needs no hash for it. These scripts close the head, after
   the security policy's `<meta>`: Chromium looks no further ahead for the page's files until it
   has applied that tag, so a script before it would hold back every stylesheet and script by a

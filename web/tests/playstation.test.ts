@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { phoneBrowser } from './phone';
 
 // The DualSense and the DualShock 4 drawn as themselves, and the PlayStation stage they and every
 // pad presenting as one get (docs/plan.md, Controller drawings, The stage and Pad tools): no
@@ -169,33 +170,45 @@ test('a pad presenting as a DualShock 4 is drawn as one, until it is answered as
 });
 
 test('the trigger meters stay beside the drawing on a narrow stage and on a phone', async ({
-  page
+  page,
+  context
 }) => {
   await page.setViewportSize({ width: 1024, height: 1300 });
   await fakeGamepads(page);
   await connect(page, DUALSENSE);
-  const beside = async () => {
-    const pad = (await page.locator('#stage .frame').boundingBox())!;
+  const beside = async (on: Page) => {
+    const pad = (await on.locator('#stage .frame').boundingBox())!;
     const [left, right] = await Promise.all(
-      ['left_trigger', 'right_trigger'].map(async (id) => (await meter(page, id).boundingBox())!)
+      ['left_trigger', 'right_trigger'].map(async (id) => (await meter(on, id).boundingBox())!)
     );
     return (
       left.x + left.width <= pad.x + MARGIN * pad.width + 1 &&
       right.x >= pad.x + (1 - MARGIN) * pad.width - 1 &&
       left.x >= 0 &&
-      right.x + right.width <= page.viewportSize()!.width
+      right.x + right.width <= on.viewportSize()!.width
     );
   };
-  expect(await beside()).toBe(true);
+  const overflow = (on: Page) =>
+    on.evaluate(() => {
+      const root = document.documentElement;
+      return [root.scrollWidth - root.clientWidth, root.scrollHeight - root.clientHeight];
+    });
+  expect(await beside(page)).toBe(true);
 
-  // On a phone too, and the screen keeps no page scroll at that width, as it does for every pad.
+  // In a window as narrow as a phone's too, and the screen keeps no page scroll at that width, as
+  // it does for every pad.
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect.poll(beside).toBe(true);
-  const overflow = await page.evaluate(() => {
-    const root = document.documentElement;
-    return [root.scrollWidth - root.clientWidth, root.scrollHeight - root.clientHeight];
-  });
-  expect(overflow).toEqual([0, 0]);
+  await expect.poll(() => beside(page)).toBe(true);
+  expect(await overflow(page)).toEqual([0, 0]);
+
+  // And on a phone, whose page scrolls only downwards.
+  const phone = await context.newPage();
+  await phoneBrowser(phone);
+  await phone.setViewportSize({ width: 390, height: 844 });
+  await fakeGamepads(phone);
+  await connect(phone, DUALSENSE);
+  await expect.poll(() => beside(phone)).toBe(true);
+  expect((await overflow(phone))[0]).toBe(0);
 });
 
 /** In the page, the colours parts of the drawing are filled with, each beside the token it should

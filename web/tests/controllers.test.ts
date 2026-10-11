@@ -1480,8 +1480,8 @@ test('a DualSense the engine plays no frequencies on says why: Quadraphonic over
   await expect(hint).toHaveAttribute('data-motor-hint', 'quadraphonic');
   await expect(hint).toHaveText(/set the pad's speakers to Quadraphonic/);
 
-  // On a phone, the card says the same.
-  await page.setViewportSize({ width: 390, height: 844 });
+  // In a narrow window, the card says the same.
+  await page.setViewportSize({ width: 400, height: 844 });
   await expect(page.locator('[data-motor-test] [data-motor-hint]')).toHaveAttribute(
     'data-motor-hint',
     'quadraphonic'

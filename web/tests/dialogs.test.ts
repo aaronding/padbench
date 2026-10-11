@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
+import { phoneBrowser } from './phone';
 
 // The dialogs (docs/plan.md, Dialogs): About and Privacy at their own addresses, prerendered, and
 // opening over the tester; the others on shallow routes; and Back, Escape, the close button and
@@ -278,6 +279,7 @@ test('Feedback sends nothing until something is written, and keeps it when it fa
 test("on a phone, the top bar's menu holds the mode and the language, and opens the dialogs", async ({
   page
 }) => {
+  await phoneBrowser(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');

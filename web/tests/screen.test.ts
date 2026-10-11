@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { WHERE_TOOLS_WORK } from '../src/lib/help/entries';
+import { phoneBrowser } from './phone';
 
 // The screen's frame (docs/plan.md, The screen): the controller tabs, "+N" and All, choosing
 // the controller with input, the stage's heading with the pad's name and its tools, the layout
@@ -205,19 +206,20 @@ test('tabs show only with several controllers, each by its place and brand, or i
   await expect(tabs(page)).toHaveText(['1 Sony', '2 USB Gamepad', '']);
   await expect(tabs(page).nth(0)).toHaveAccessibleName('1 Sony DualSense');
 
-  // With no room for the brands, only places, each with its whole name for screen readers.
+  // With no room for the brands, only places, each with its whole name for screen readers; a
+  // window this narrow has room for two tabs, "+1" holding the third.
   await page.setViewportSize({ width: 320, height: 800 });
   await page.evaluate((id) => (window as unknown as Fakes).fakePads.connect(2, id), XBOX);
-  await expect(tabs(page)).toHaveText(['1', '2', '3', '']);
+  await expect(tabs(page)).toHaveText(['1', '2', '+1', '']);
   await expect(tabs(page).nth(0)).toHaveAccessibleName('1 Sony DualSense');
-  await expect(tabs(page).nth(2)).toHaveAccessibleName('3 XInput');
+  await expect(tabs(page).nth(1)).toHaveAccessibleName('2 USB Gamepad');
 });
 
 test("the top bar's divider stands only before the controllers' own, and tabs take the name's room on a phone", async ({
   page
 }) => {
   // A phone's browser has no WebHID, so no "+".
-  await page.addInitScript(() => delete (Navigator.prototype as { hid?: unknown }).hid);
+  await phoneBrowser(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await fakeGamepads(page);
   await page.goto('/');
@@ -239,8 +241,13 @@ test("the top bar's divider stands only before the controllers' own, and tabs ta
   await expect(divider).toBeVisible();
 
   // On a computer the name stays beside the tabs.
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await expect(name).toBeVisible();
+  const computer = await page.context().newPage();
+  await computer.setViewportSize({ width: 1280, height: 800 });
+  await fakeGamepads(computer);
+  await computer.goto('/');
+  await connect(computer, [DUALSENSE, XBOX]);
+  await expect(tabs(computer)).toHaveCount(3);
+  await expect(computer.locator('header.top .brand .name')).toBeVisible();
 });
 
 test('"+N" holds the controllers that do not fit, and input chooses one', async ({ page }) => {
@@ -589,17 +596,6 @@ test("the details' tabs show their names, or where those have no room, their ico
   await expect(page.getByRole('tab', { name: 'Raw' })).toHaveAttribute('aria-selected', 'true');
 });
 
-/** A phone's browser, Safari on an iPhone, which has no WebHID. */
-async function phoneBrowser(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    Object.defineProperty(navigator, 'userAgent', {
-      get: () =>
-        'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1'
-    });
-    delete (Navigator.prototype as { hid?: unknown }).hid;
-  });
-}
-
 test("a phone's menu holds the details' tabs and the settings, over the drawing", async ({
   page
 }) => {
@@ -812,6 +808,7 @@ test.describe('on a touch phone', () => {
   test("the menu's controls and rows are a finger's size", async ({ page, browserName }) => {
     // Firefox has no mobile emulation, so its pointer stays a mouse.
     test.skip(browserName === 'firefox', 'no mobile emulation');
+    await phoneBrowser(page);
     await page.goto('/');
     await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
     await page.getByRole('button', { name: 'Menu', exact: true }).tap();
@@ -1070,6 +1067,41 @@ test("in the app, the top bar is the window's title bar", async ({ page }) => {
     document.body.append(field);
   });
   expect(await opensBrowserMenu(page, page.locator('#typing'))).toBe(true);
+});
+
+test("in the app, the window's buttons stay on the screen, however narrow or short the window", async ({
+  page
+}) => {
+  // A fake Tauri host, its engine with no pads.
+  await page.addInitScript(() => {
+    (window as unknown as { __TAURI_INTERNALS__: unknown }).__TAURI_INTERNALS__ = {
+      transformCallback: () => 1,
+      unregisterCallback: () => {},
+      async invoke(cmd: string) {
+        if (cmd === 'window_maximized') return false;
+        return cmd.startsWith('engine_') ? new Promise(() => {}) : null;
+      }
+    };
+  });
+  // The app's least width, as its host sets it: the computer's layout, with no menu and no page
+  // scroll, the window's buttons within the window.
+  await page.setViewportSize({ width: 400, height: 700 });
+  await page.goto('/');
+  const close = page.getByRole('button', { name: 'Close', exact: true });
+  const shown = async () => {
+    const box = (await close.boundingBox())!;
+    return box.x >= 0 && box.x + box.width <= 400 && box.y >= 0 && box.y < 48;
+  };
+  await expect(close).toBeVisible();
+  expect(await shown()).toBe(true);
+  await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeHidden();
+  expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBe(0);
+  // Its least height, too short for the screen, which scrolls as a page: the title bar stays at
+  // the window's top.
+  await page.setViewportSize({ width: 400, height: 320 });
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
+  expect(await shown()).toBe(true);
 });
 
 test('a pad drawn by a guess says so, and "Not now" hides it from then on', async ({ page }) => {
@@ -1418,7 +1450,8 @@ test("Xbox's stage plays each grip's motor and each trigger's through the browse
   await grip.locator('[data-play]').click();
   await expect.poll(async () => (await played()).at(-1)).toEqual(['reset']);
 
-  // On a phone, the same card, first under the drawing, over the other cards.
+  // In a window as narrow as a phone's, the same card, first under the drawing, over the other
+  // cards.
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(card).toBeVisible();
   const top = async (locator: Locator) => (await locator.boundingBox())!.y;
@@ -1499,6 +1532,42 @@ test("the details panel's button hides and shows it at every width", async ({ pa
   expect((await page.locator('#stage').boundingBox())!.width).toBeGreaterThan(narrow + 200);
   await toggle.click();
   await expect(panel).toBeVisible();
+
+  // Narrower than 45em, the computer's layout stays, the status bar and all, with no page
+  // scroll, and the stage keeps the window's width: the panel shows over the stage's end, which
+  // keeps its width, only once its button, or the pad's name, asks.
+  await page.setViewportSize({ width: 600, height: 800 });
+  const stage = page.locator('#stage');
+  await expect(panel).toBeHidden();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  expect((await stage.boundingBox())!.width).toBe(600);
+  await expect(page.locator('footer.status')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeHidden();
+  const scroll = () =>
+    page.evaluate(() => {
+      const root = document.documentElement;
+      return [root.scrollWidth - root.clientWidth, root.scrollHeight - root.clientHeight];
+    });
+  expect(await scroll()).toEqual([0, 0]);
+  await toggle.click();
+  await expect(panel).toBeVisible();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  const over = (await panel.boundingBox())!;
+  expect(Math.round(over.x + over.width)).toBe(600);
+  expect((await stage.boundingBox())!.width).toBe(600);
+  await toggle.click();
+  await expect(panel).toBeHidden();
+  await heading(page).getByRole('button', { name: 'Sony DualSense' }).click();
+  await expect(panel).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Controller', exact: true })).toHaveAttribute(
+    'aria-selected',
+    'true'
+  );
+  expect(await scroll()).toEqual([0, 0]);
+  // Wider again, it is docked as its button left it there.
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await expect(panel).toBeVisible();
+  expect((await stage.boundingBox())!.width).toBeLessThan(1366 - 200);
 });
 
 test('a pad drawn as a leverless board has the Opposite directions card, whose Check opens the SOCD check', async ({
@@ -1585,8 +1654,12 @@ test("the details panel's edge sets its width, and its button moves it to the st
   await expect(page.getByRole('button', { name: 'Move the panel to the right' })).toBeVisible();
   expect((await panel.boundingBox())!.x).toBeLessThan((await stage.boundingBox())!.x);
   expect(await width()).toBe(own + 60);
-  // On a phone, the details are a section of their own, with no edge or side.
-  await page.setViewportSize({ width: 390, height: 844 });
+  // Narrower than 45em, shown over the stage, it stands on the side it was moved to, and has no
+  // edge to drag.
+  await page.setViewportSize({ width: 600, height: 768 });
+  await page.locator('header.top').getByRole('button', { name: 'Details panel' }).click();
+  await expect(panel).toBeVisible();
+  expect((await panel.boundingBox())!.x).toBe(0);
   await expect(edge).toBeHidden();
 });
 
@@ -1695,4 +1768,35 @@ test('with no controller, the website says what padbench is, over an empty pad p
   await expect(page.getByRole('button', { name: 'Details panel' })).toBeVisible();
   // One pad: no All.
   await expect(page.getByRole('button', { name: /^All/ })).toHaveCount(0);
+});
+
+test("in a short window or a narrow one, the landing's cards never cover what to do", async ({
+  page
+}) => {
+  await fakeGamepads(page);
+  const prompt = page
+    .locator('#stage [data-landing]')
+    .getByText('Connect a controller, then press any button');
+  const cards = page.locator('[data-tiles-waiting]');
+  for (const [width, height] of [
+    [1280, 500],
+    [400, 700]
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+    await expect(prompt).toBeVisible();
+    const [line, under] = await Promise.all([prompt.boundingBox(), cards.boundingBox()]);
+    expect(line!.y + line!.height).toBeLessThanOrEqual(under!.y);
+    // The stage scrolls to them, never the page.
+    expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBe(0);
+    await cards.scrollIntoViewIfNeeded();
+    await expect(cards).toBeInViewport();
+  }
+  // In the narrow one, two to a row.
+  const tiles = cards.locator('.tile');
+  const [first, second, third] = await Promise.all(
+    [0, 1, 2].map(async (i) => (await tiles.nth(i).boundingBox())!)
+  );
+  expect(second.y).toBe(first.y);
+  expect(third.y).toBeGreaterThanOrEqual(first.y + first.height);
 });

@@ -211,8 +211,8 @@
       }
     }
 
-    /* Smaller on a phone, and in the app's title bar, so the controllers' tabs keep room beside
-       it. */
+    /* Smaller on a phone and in a window narrower than 45em, and in the app's title bar, so the
+       controllers' tabs keep room beside it. */
     @media (max-width: 44.99em),
       (orientation: landscape) and (max-height: 30em) and (pointer: coarse) {
       .brand {

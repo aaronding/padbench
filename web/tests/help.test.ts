@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { NOT_DETECTED, WHERE_TOOLS_WORK } from '../src/lib/help/entries';
 import { HELP_MARK } from '../src/lib/ui/screen/window';
 import { HELP, helpPages } from './help-words';
+import { phoneBrowser } from './phone';
 
 // Help (docs/plan.md, Help center), against the built site: its home leads to the questions and
 // the questions to the articles; every part an article lists is a heading on it, so a link to the
@@ -574,14 +575,6 @@ test("in the app, the tester's links into Help open Help's own window, and the t
   await page.getByRole('tab', { name: 'Controller', exact: true }).click();
   await page.locator('[data-what-works-where]').click();
   await expect.poll(opened).toEqual(['help_open /help', `help_open ${WHERE_TOOLS_WORK}`]);
-  // Help in the menu's Settings, on a phone.
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole('button', { name: 'Menu', exact: true }).click();
-  await page.getByRole('tab', { name: 'Settings', exact: true }).click();
-  await page.getByRole('button', { name: HELP.help_title, exact: true }).click();
-  await expect
-    .poll(opened)
-    .toEqual(['help_open /help', `help_open ${WHERE_TOOLS_WORK}`, 'help_open /help']);
 
   // The tester stays as it was, in its window, still reading its pad; nothing opened beside it.
   await expect(page).toHaveURL(/\/$/);
@@ -639,7 +632,7 @@ test('Help leads back to the tester, by Open the tester and by the logo', async 
   await expect(page).toHaveTitle('PadBench · Gamepad tester');
 });
 
-test("the tester's status bar, and More on a phone, open Help in a new tab", async ({
+test("the tester's status bar, and the menu on a phone, open Help in a new tab", async ({
   page,
   context
 }) => {
@@ -655,16 +648,18 @@ test("the tester's status bar, and More on a phone, open Help in a new tab", asy
   // The tester stays as it was, still reading.
   await expect(page).toHaveURL(/\/$/);
 
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/');
-  await expect(status).toHaveAttribute('data-gamepad', 'live');
-  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  const phone = await context.newPage();
+  await phoneBrowser(phone);
+  await phone.setViewportSize({ width: 390, height: 844 });
+  await phone.goto('/');
+  await expect(phone.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
+  await phone.getByRole('button', { name: 'Menu', exact: true }).click();
   // Open recording is one of the debugging details, which this page has not shown.
-  await expect(page.getByRole('button', { name: 'Open recording' })).toHaveCount(0);
-  const item = page.getByRole('button', { name: HELP.help_title, exact: true });
+  await expect(phone.getByRole('button', { name: 'Open recording' })).toHaveCount(0);
+  const item = phone.getByRole('button', { name: HELP.help_title, exact: true });
   const [opened] = await Promise.all([context.waitForEvent('page'), item.click()]);
   await expect(opened).toHaveURL(/\/help$/);
-  await expect(page).toHaveURL(/\/$/);
+  await expect(phone).toHaveURL(/\/$/);
 });
 
 test("the landing leads a controller that doesn't show to Help's article on it", async ({

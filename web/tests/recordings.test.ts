@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { phoneBrowser } from './phone';
 
 // Recordings (docs/plan.md, Recordings): a pad from each source, faked in the page, is recorded
 // through Record in its Raw tab and saved, then played back in a fresh page through Open
@@ -490,6 +491,7 @@ test("Open recording in a phone's menu refuses a file that is no recording", asy
   page
 }, info) => {
   await showDetails(page);
+  await phoneBrowser(page);
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto('/');
   await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');

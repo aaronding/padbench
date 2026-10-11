@@ -1,17 +1,18 @@
 <!--
   The tester's one screen (docs/plan.md, The screen), laid out like an app's window rather than a
-  long page: the top bar, the stage, the details panel and the status bar, in a grid that fills
-  the window with no page scroll, where only the details panel and dialogs scroll inside
-  themselves. From 45em the panel is docked beside the stage, at its end or, moved there, at its
-  start, its width its own, narrower below 75em, or as its edge was dragged (PanelEdge.svelte), and
-  the top bar's button hides it. A window too short for that, as at 400% zoom, gets the same parts
-  in a page that scrolls, as WCAG's reflow rule asks. A phone has two layouts of its own, with no
-  status bar and no details panel, what they hold in the menu at the top bar's end
-  (PhoneMenu.svelte): below 45em, as a phone held upright, one column that scrolls as a page, so
-  the browser can tuck its bars away; and a phone held sideways, a screen too short for anything
-  but one screen, which it fills, the drawing beside the cards, the page only as tall as the screen
-  is once the browser's bars are tucked away, so a swipe tucks them away and nothing is left to
-  scroll.
+  long page: the top bar, the stage, the details panel and the status bar, in a grid that fills the
+  window with no page scroll, where only the details panel and dialogs scroll inside themselves. On
+  a computer, the app included, and on a tablet, from 45em the panel is docked beside the stage, at
+  its end or, moved there, at its start, its width its own, narrower below 75em, or as its edge was
+  dragged (PanelEdge.svelte), and the top bar's button hides it; narrower, the stage keeps the
+  window's width, and the panel shows over it while the button asks. A window too short for that, as
+  at 400% zoom, gets the same parts in a page that scrolls, as WCAG's reflow rule asks, the app's
+  title bar staying at its top (TopBar.svelte). A phone's browser, an iPhone's or an Android
+  phone's, which static/mode.js marks, has two layouts of its own, with no status bar and no details
+  panel, what they hold in the menu at the top bar's end (PhoneMenu.svelte): held upright, one
+  column that scrolls as a page, so the browser can tuck its bars away; and held sideways, one
+  screen, which it fills, the drawing beside the cards, the page only as tall as the screen is once
+  the browser's bars are tucked away, so a swipe tucks them away and nothing is left to scroll.
 -->
 <script lang="ts">
   import { onMount, tick, untrack } from 'svelte';
@@ -123,7 +124,7 @@
   <TopBar />
   <Stage />
   <!-- On a phone the details are in its menu instead. -->
-  {#if !screen.phone.current}
+  {#if !screen.phone}
     <DetailsPanel />
   {/if}
   {#if screen.panelShown}
@@ -171,15 +172,13 @@
       --panel-width: clamp(16rem, var(--panel), calc(100vw - 30rem));
     }
 
-    /* Moved to the stage's start, as an IDE's side panel can be; the phone has no side. */
-    @media (min-width: 45em) {
-      .screen.panel-start {
-        grid-template-columns: var(--panel-width) minmax(0, 1fr);
-        grid-template-areas:
-          'top top'
-          'panel stage'
-          'status status';
-      }
+    /* Moved to the stage's start, as an IDE's side panel can be; a phone has no panel. */
+    :global(:where(:root:not([data-phone]))) .screen.panel-start {
+      grid-template-columns: var(--panel-width) minmax(0, 1fr);
+      grid-template-areas:
+        'top top'
+        'panel stage'
+        'status status';
     }
 
     /* With the panel hidden, the stage takes its column. */
@@ -191,11 +190,24 @@
         'status';
     }
 
+    /* Narrower than 45em, the stage keeps the window's width, and the panel, while its button
+       shows it, stands over the stage's end, or its start (DetailsPanel.svelte). */
+    @media (max-width: 44.99em) {
+      :global(:where(:root:not([data-phone]))) .screen,
+      :global(:where(:root:not([data-phone]))) .screen.panel-start {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas:
+          'top'
+          'stage'
+          'status';
+      }
+    }
+
     /* A phone held upright: one column, the top bar over the stage, that scrolls as a page. The
        panel's button is not there, so its state does not count. */
-    @media (max-width: 44.99em) {
-      .screen,
-      .screen.panel-closed {
+    @media (orientation: portrait) {
+      :global(:where(:root[data-phone])) .screen,
+      :global(:where(:root[data-phone])) .screen.panel-closed {
         grid-template-columns: minmax(0, 1fr);
         grid-template-rows: auto 1fr;
         grid-template-areas:
@@ -210,10 +222,9 @@
        browser's bars allow; the page as tall as the screen once they are tucked away, so a swipe
        tucks them away, and then nothing is left to scroll. The landing scrolls as a page, as
        upright. */
-    @media (orientation: landscape) and (max-height: 30em) and (pointer: coarse) {
-      .screen,
-      .screen.panel-closed,
-      .screen.panel-start {
+    @media (orientation: landscape) {
+      :global(:where(:root[data-phone])) .screen,
+      :global(:where(:root[data-phone])) .screen.panel-closed {
         grid-template-columns: minmax(0, 1fr);
         grid-template-rows: auto minmax(0, 1fr);
         grid-template-areas:
@@ -224,7 +235,7 @@
         margin-block-end: calc(100lvh - 100dvh);
       }
 
-      .screen:has(:global([data-landing])) {
+      :global(:where(:root[data-phone])) .screen:has(:global([data-landing])) {
         grid-template-rows: auto 1fr;
         block-size: auto;
         overflow: visible;

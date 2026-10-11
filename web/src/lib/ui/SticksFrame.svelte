@@ -278,33 +278,33 @@
        sides, less the room on its outer side, which the card's padding gives, and the names
        between them with less room around them, so every figure keeps to one line and the column
        takes no more of the screen than that. */
-    @media (orientation: landscape) and (max-height: 30em) and (pointer: coarse) {
-      .stacked .figures {
+    @media (orientation: landscape) {
+      :global(:where(:root[data-phone])) .stacked .figures {
         table-layout: auto;
       }
 
-      .stacked .figures :global(td) {
+      :global(:where(:root[data-phone])) .stacked .figures :global(td) {
         inline-size: 5.25rem;
         min-inline-size: 5.25rem;
         max-inline-size: 5.25rem;
       }
 
-      .stacked .figures :global(td.left) {
+      :global(:where(:root[data-phone])) .stacked .figures :global(td.left) {
         padding-inline-start: 0;
       }
 
-      .stacked .figures :global(td.right) {
+      :global(:where(:root[data-phone])) .stacked .figures :global(td.right) {
         padding-inline-end: 0;
       }
 
-      .stacked .figures tbody th {
+      :global(:where(:root[data-phone])) .stacked .figures tbody th {
         padding-inline: 4px;
       }
     }
 
-    @media (max-width: 44.99em) {
+    @media (orientation: portrait) {
       /* On a phone, the two circles side by side over the figures, each stick's under its own. */
-      .body {
+      :global(:where(:root[data-phone])) .body {
         display: grid;
         grid-template-columns: 1fr 1fr;
         grid-template-areas:
@@ -314,20 +314,20 @@
         gap: 4px 8px;
       }
 
-      .circle.left {
+      :global(:where(:root[data-phone])) .circle.left {
         grid-area: left;
       }
 
-      .circle.right {
+      :global(:where(:root[data-phone])) .circle.right {
         grid-area: right;
       }
 
-      .figures {
+      :global(:where(:root[data-phone])) .figures {
         grid-area: figures;
         justify-self: stretch;
       }
 
-      .figures :global(td) {
+      :global(:where(:root[data-phone])) .figures :global(td) {
         inline-size: auto;
         min-inline-size: 0;
         max-inline-size: none;
