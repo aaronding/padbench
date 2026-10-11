@@ -5453,7 +5453,7 @@ layer (engine, pipe, host, Channel, UI) so the contract is real before features 
       its own `tsconfig.json`, checks its formatting with its own Prettier and lints it with its
       own ESLint, and `just worker-test` runs its tests, in `just verify-web` as well, since they
       need only Node.
-- [ ] The padbench.com zone gets the settings under Privacy, before the first release (#10).
+- [x] The padbench.com zone gets the settings under Privacy, before the first release (#10).
 - [x] The padbench.com zone redirects www.padbench.com to padbench.com: the proxied `www` record
       and the Redirect Rule under Hosting, which the check after each deploy tests.
 - [x] A short /privacy page, deployed before the first release (#11).
