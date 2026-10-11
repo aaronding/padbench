@@ -1,12 +1,14 @@
 <!--
-  A button that opens a short list of choices below it: "+N", the phone's More, and the layout
-  picker in the pad tools. It is a disclosure rather than an ARIA menu, so its items are ordinary
-  buttons reached with Tab.
-  It closes on Escape, which returns focus to its button, on a press outside it, and when an item
-  says it is done.
+  A button that opens a short list of choices below it: "+N", the phone's More, and Layout and Tests
+  in the pad tools. It is a disclosure rather than an ARIA menu, so its items are ordinary buttons
+  reached with Tab. Wherever the list would run past either side of the screen, as one opening
+  from the end of a button far from the screen's end does on a phone, it moves along until it is 8
+  pixels clear of that side.
+  It closes on its button, on Escape, which returns focus to its button, on a press outside it, and
+  when an item says it is done.
 -->
 <script lang="ts">
-  import type { Snippet } from 'svelte';
+  import { untrack, type Snippet } from 'svelte';
 
   let {
     button,
@@ -39,6 +41,27 @@
   let open = $state(false);
   let wrap: HTMLDivElement;
   let toggle: HTMLButtonElement;
+  let menu: HTMLDivElement;
+  /** How far the open list has moved along to stay on the screen, in pixels. */
+  let shift = $state(0);
+  /** How far it stays clear of the screen's sides, in pixels. */
+  const CLEAR = 8;
+
+  /** Moves the open list along until it is clear of the screen's sides, from where it opens. */
+  function place(): void {
+    if (!open) return;
+    const box = menu.getBoundingClientRect();
+    const left = box.left - shift;
+    const right = box.right - shift;
+    const room = document.documentElement.clientWidth;
+    shift = left < CLEAR ? CLEAR - left : right > room - CLEAR ? room - CLEAR - right : 0;
+  }
+
+  // As the list opens, once it is laid out and before it is painted; closed, it goes back.
+  $effect(() => {
+    if (open) untrack(place);
+    else shift = 0;
+  });
 
   function close(refocus: boolean): void {
     open = false;
@@ -56,7 +79,7 @@
   }
 </script>
 
-<svelte:window onpointerdown={outside} />
+<svelte:window onpointerdown={outside} onresize={place} />
 
 <div class="menu-wrap" bind:this={wrap} onkeydown={escape} role="presentation">
   <button
@@ -73,7 +96,16 @@
     {@render button()}
   </button>
   <!-- A menu can open over the app's title bar, where a press would otherwise drag the window. -->
-  <div class="menu" class:end class:up {id} hidden={!open} data-no-drag>
+  <div
+    class="menu"
+    class:end
+    class:up
+    {id}
+    hidden={!open}
+    data-no-drag
+    bind:this={menu}
+    style:translate={shift ? `${shift}px 0` : undefined}
+  >
     <ul>
       {@render items(() => close(true))}
     </ul>
