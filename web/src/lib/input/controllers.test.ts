@@ -423,6 +423,43 @@ describe('Controllers, what is measured as the pad is used', () => {
     expect(controller.stats.high[1]).toBe(1);
     expect(controller.stats.low[1]).toBe(0);
   });
+
+  it('takes a stick where a new state puts it, as one its map names while pushed, so letting go is a release', () => {
+    // The pad as its source numbers it, the stick's axes unnamed, until its map comes while the
+    // stick is pushed right, as once models.json is read: the push came in a row of numbered
+    // axes, and only the new state, which names them, puts the stick there.
+    const numbered: DeviceInfo = {
+      ...pad,
+      axes: pad.axes.map((axis, i) => (i === 0 ? axis : { ...axis, id: `axis${i}` as const }))
+    };
+    const controllers = new Controllers();
+    controllers.connected(numbered, still);
+    const controller = controllers.devices[0];
+    controllers.input({
+      device: pad.id,
+      firstChange: 0,
+      buttons: [],
+      axes: [[1_000, 0, 32767, 0]]
+    });
+    controllers.changed(pad, { t: 1_000, held: [], axes: [0, 32767, 0], changeCount: 0 });
+    // Let go, it springs back to centre.
+    controllers.input({ device: pad.id, firstChange: 0, buttons: [], axes: [[50_000, 0, 0, 0]] });
+    expect(controller.stats.left.rest(50_000 + STILL_US + 100_000)).toMatchObject({
+      releases: 1,
+      drift: 0
+    });
+  });
+
+  it('takes a stick where the state the pad connects with puts it, so letting go is a release', () => {
+    const controllers = new Controllers();
+    controllers.connected(pad, { ...still, axes: [0, 32767, 0] });
+    const controller = controllers.devices[0];
+    // Let go, it rests 2% to the right.
+    controllers.input({ device: pad.id, firstChange: 0, buttons: [], axes: [[50_000, 0, 655, 0]] });
+    const rest = controller.stats.left.rest(50_000 + STILL_US + 100_000);
+    expect(rest?.releases).toBe(1);
+    expect(rest?.drift).toBeCloseTo(0.02, 3);
+  });
 });
 
 describe('Controllers, the SOCD check', () => {
