@@ -4,8 +4,9 @@
 // and pressed again within 10 ms, faster than a finger can, where the source reads often enough to
 // see one; how far each stick reached in each direction, and where it rests once let go, and so its
 // drift (rest.ts); and the lowest and highest each axis reached. How the pad is turned in space is
-// orientation.ts's. Plain data, fed every press and every row, outside reactivity: the controller
-// says when something the cards show has changed.
+// orientation.ts's. Plain data, fed every press and every row, and the sticks of each state the pad
+// is declared with, outside reactivity: the controller says when something the cards show has
+// changed.
 
 import type { Capabilities, Micros } from '$lib/input/contract';
 import { RestTrace, type RestMeasure } from './rest';

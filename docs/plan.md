@@ -3037,8 +3037,10 @@ screen readers, so the bar stays small beside the pad's name.
   and does not creep, its latest eighth of a second resting within 1.2% of where it came to rest.
   Judged on that grid, the answer is the same however often the screen asks. A still stretch is a
   release when it began within a fifth of a second of the stick being past 30% of its travel, a
-  reading counting as held until the next row, so a push held without a row still counts; one push
-  makes one release, even if its stretch breaks and opens again. A release leaves out its latest
+  reading counting as held until the next row, so a push held without a row still counts, and the
+  state a pad connects or is declared anew with counting as a reading, so a push only that state
+  shows counts too, as when `models.json` is read while a stick it names is pushed; one push makes
+  one release, even if its stretch breaks and opens again. A release leaves out its latest
   eighth of a second, since the stick may already have begun to move, and counts once it keeps 150
   ms after that, the one still going on included, so a number shown is never withdrawn. A spring
   slower than about a tenth of a second from 30% to rest counts only sometimes; waiting longer would
