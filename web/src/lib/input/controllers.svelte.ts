@@ -290,7 +290,20 @@ export class Controller {
     this.axes = [...state.axes];
     this.changeCount = state.changeCount;
     this.#takeExtras(state);
-    this.#pushes(state.axes.map((v, i) => normalizeAxis(info.axes[i], v)));
+    this.#takeAxes(info, state);
+  }
+
+  /** Takes the axes of a state the device is declared with, as it connects and as it is declared
+   * anew: notes which sticks and triggers the state holds pushed, which is no input, and holds
+   * each stick where the state puts it, as a reading at its time. A declaration can put a stick
+   * where no row did: one it names for the first time, as once models.json is read while the
+   * stick is pushed, whose release would otherwise go uncounted. */
+  #takeAxes(info: DeviceInfo, state: DeviceState): void {
+    const values = state.axes.map((v, i) => normalizeAxis(info.axes[i], v));
+    this.#pushes(values);
+    const { left, right } = this.#sticks;
+    if (left) this.stats.left.sample(values[left[0]], values[left[1]], state.t);
+    if (right) this.stats.right.sample(values[right[0]], values[right[1]], state.t);
   }
 
   /** Takes the touch, motion, battery and player lights a device's state gives, or none. */
@@ -321,7 +334,7 @@ export class Controller {
     this.axes = [...state.axes];
     this.changeCount = state.changeCount;
     this.#takeExtras(state);
-    this.#pushes(state.axes.map((v, i) => normalizeAxis(info.axes[i], v)));
+    this.#takeAxes(info, state);
     // A new description can mean other reports, such as a Bluetooth pad's full ones.
     this.reports.clear();
     // Or another stream, whose rows are counted afresh.
