@@ -6,7 +6,8 @@
     - Sticks, for a pad with sticks: the stick circles beside their figures (SticksCard.svelte);
     - Opposite directions, for a pad drawn as a leverless board, or the keyboard, with a d-pad: what
       it does with opposite directions held together, and the way to the SOCD check
-      (SocdCard.svelte), in the Sticks card's place, or for a pad with sticks too, under Buttons;
+      (SocdCard.svelte), in the Sticks card's place, or for a pad with sticks too, under Buttons,
+      but on a phone held sideways;
     - Polling rate, where the source counts a rate, through WebHID and the app's engine: the rate,
       the intervals between reports and their histogram (RateCard.svelte);
     - Motion, where the source reads the motion sensors: the 3D pad with the sensors' arrows, and
@@ -37,13 +38,15 @@
   Buttons, the first across both columns or two side by side, and where the first needs both columns
   and a second comes, one under the other, Sticks and Buttons stepping aside; beside the drawing,
   the first under it, in Motion's place, and a second under Buttons, in Polling rate's; and one
-  under another and on a phone, over the other cards. On a phone they stand one under another in the
-  Overview, each across it. Before any pad, Buttons shows a standard pad's controls as dashed tiles,
-  the Sticks card empty circles and the others a dash, two to a row as for a pad with sticks, as
-  most have, where Buttons keeps six tiles a row beside Sticks; on the landing, the four
-  stand side by side instead, each saying in a line what it will show over a small picture of it
-  that plays along with the empty pad's demo (Stage.svelte), and under them what else padbench
-  tests.
+  under another and on a phone, over the other cards. On a phone held upright they stand one under
+  another, each across the stage, Buttons as few rows as fit; held sideways, Sticks and
+  Buttons stand beside the drawing, each a column of its own as tall as the stage, Sticks as wide
+  as its figures need on one line each, Buttons three tiles a row, and a panel's card in their
+  place. Before any pad, Buttons shows a standard pad's controls as dashed tiles, the Sticks card
+  empty circles and the others a dash, two to a row as for a pad with sticks, as most have, where
+  Buttons keeps six tiles a row beside Sticks; on the landing, the four stand side by side instead,
+  each saying in a line what it will show over a small picture of it that plays along with the
+  empty pad's demo (Stage.svelte), and under them what else padbench tests.
 -->
 <script lang="ts" module>
   import type { Snippet } from 'svelte';
@@ -124,6 +127,7 @@
     beside = false,
     paired = false,
     squeezed = false,
+    sideways = false,
     panels = [],
     column = $bindable(0),
     top = $bindable(0)
@@ -143,6 +147,9 @@
     /** Whether they stand one under another on a stage narrower than the Sticks card with its
      * circles beside its figures, which then stands them over its figures, across the stage. */
     squeezed?: boolean;
+    /** Whether they stand beside the drawing, each a column of its own, Sticks, its circles over
+     * its figures, then Buttons, as on a phone held sideways. */
+    sideways?: boolean;
     /** The cards of the stage's panels that show, the light test's, the trigger test's or the
      * motor test's, the first and any second, which stand in Motion's place and Polling rate's,
      * those two stepping aside. */
@@ -180,23 +187,26 @@
   const rated = $derived(info.capabilities.reportRate !== 'none' && !panelled);
   const moved = $derived(motionPlace && !panelled);
   /** Whether the pad gets the Opposite directions card: drawn as a leverless board, or the
-   * keyboard, whose directions are buttons pressed apart, with a d-pad's four. It stands in the
-   * Sticks card's place, which these have no sticks for, or with sticks too, under Buttons. */
+   * keyboard, whose directions are buttons pressed apart, with a d-pad's four. */
   const opposite = $derived(
     (drawn.layout === 'leverless' || drawn.layout === 'leverless-keys' || info.keyboard === true) &&
       takesSocdCheck(info)
   );
+  /** Whether that card stands in the Sticks card's place: for a pad without sticks, and on a phone
+   * held sideways, whose columns beside the drawing have no room for it under Buttons, for one
+   * with sticks too, whose drawing as a leverless board shows none; elsewhere under Buttons. */
+  const sticksPlace = $derived(opposite && (!hasSticks || sideways));
 
   /** Buttons and Sticks, in the order they stand in: Buttons first, one under the other, or
    * beside the drawing, Sticks over Buttons, so a control's first press, which may add a row to
    * Buttons, moves only what is under it, and two to a row or in one, Sticks on the left, as the
    * left stick is. */
   const side = $derived(
-    (beside || paired || lined
+    (beside || paired || lined || sideways
       ? (['sticks', 'socd', 'buttons'] as const)
       : (['buttons', 'sticks', 'socd'] as const)
     ).filter(
-      (card) => card === 'buttons' || (card === 'sticks' ? hasSticks : opposite && !hasSticks)
+      (card) => card === 'buttons' || (card === 'sticks' ? hasSticks && !sticksPlace : sticksPlace)
     )
   );
 
@@ -206,7 +216,7 @@
   let sticksWidth = $state(0);
   // The stage is told the cards' column's width as it changes.
   $effect(() => {
-    const next = given && hasSticks ? sticksWidth : 0;
+    const next = given && hasSticks && !sticksPlace ? sticksWidth : 0;
     if (column !== next) column = next;
   });
   /** A tile's least width and the gap between tiles in the Buttons card, and that card's padding,
@@ -286,6 +296,7 @@
     class:beside
     class:paired
     class:squeezed
+    class:sideways
     class:rated
     class:moved
     class:panelled
@@ -318,7 +329,7 @@
                 labels={drawn.labels}
                 name={nameOf(controller, controllers)}
               />
-              {#if opposite && hasSticks}
+              {#if opposite && !sticksPlace}
                 <parts.SocdCard {controller} />
               {/if}
             </div>
@@ -330,7 +341,10 @@
             <!-- As wide as its circles and figures, never squeezed, so its width is what they
                  need. -->
             <div class="sticks" bind:offsetWidth={sticksWidth}>
-              <parts.SticksCard {controller} stacked={paired || beside || lined || squeezed} />
+              <parts.SticksCard
+                {controller}
+                stacked={paired || beside || lined || squeezed || sideways}
+              />
             </div>
           {/if}
         {/each}
@@ -987,10 +1001,11 @@
     }
 
     @media (max-width: 44.99em) {
-      /* One under another, each across the Overview. */
+      /* One under another, each across the stage, the circles small enough that Sticks stands
+         on the first screen under the drawing and Buttons. */
       .cards,
       .cards.two {
-        --circle: min(40cqi, 9rem);
+        --circle: min(32cqi, 7.5rem);
         grid-template-columns: minmax(0, 1fr);
       }
 
@@ -1010,6 +1025,73 @@
       .big {
         font-size: 16px;
       }
+    }
+
+    /* On a phone held sideways, the stage's own grid items, beside the drawing (Stage.svelte):
+       Sticks, its circles over its figures, then Buttons, each a column as tall as the stage; or
+       a panel's card across both their places, Sticks and Buttons stepping aside. */
+    .placed.sideways,
+    .placed.sideways > .top {
+      display: contents;
+    }
+
+    /* Sticks as wide as its figures need, each on one line, its two circles side by side over
+       them, as large as they are anywhere; the Opposite directions card, in its place for a pad
+       without sticks, as wide as two circles, smaller on a narrower screen, so the drawing keeps
+       its room; Buttons three tiles a row, or four, five or six for a pad with more controls,
+       whose card's width, a container's, the tiles cannot give it. */
+    .placed.sideways {
+      --circle: clamp(4.75rem, 12vw - 0.5rem, 6rem);
+    }
+
+    .placed.sideways > .top > :is(.sticks, .socd) {
+      grid-area: sticks;
+    }
+
+    .placed.sideways > .top > .sticks {
+      --circle: 6rem;
+      inline-size: max-content;
+    }
+
+    .placed.sideways > .top > .socd {
+      inline-size: calc(2 * var(--circle) + 8px + 24px);
+    }
+
+    .placed.sideways > .top > .buttons {
+      --tiles: 3;
+      grid-area: buttons;
+      inline-size: calc(var(--tiles) * 2rem + (var(--tiles) - 1) * 4px + 24px);
+    }
+
+    .placed.sideways > .top > .buttons:has(:global(.tiles > :nth-child(19))) {
+      --tiles: 4;
+    }
+
+    .placed.sideways > .top > .buttons:has(:global(.tiles > :nth-child(25))) {
+      --tiles: 5;
+    }
+
+    .placed.sideways > .top > .buttons:has(:global(.tiles > :nth-child(31))) {
+      --tiles: 6;
+    }
+
+    /* A panel's card across Sticks' and Buttons' columns, which keep their widths under it, unseen,
+       so the drawing keeps its size as the card opens; scrolling inside where it is the taller. */
+    .placed.sideways > .panels {
+      grid-column: 2 / -1;
+      grid-row: 1 / -1;
+      align-content: start;
+      min-block-size: 0;
+      overflow-y: auto;
+    }
+
+    .placed.sideways.panelled > .top > * {
+      visibility: hidden;
+    }
+
+    .placed.sideways > .top > * {
+      align-self: stretch;
+      min-block-size: 0;
     }
   }
 </style>

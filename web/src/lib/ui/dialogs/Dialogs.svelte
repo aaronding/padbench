@@ -79,7 +79,6 @@
   <parts.SourcesDialog open={open === 'source'} onclose={close} />
   <parts.AppDialog open={open === 'app'} onclose={close} />
   <parts.WebHidDialog open={open === 'webhid'} onclose={close} />
-  <parts.SettingsDialog open={open === 'settings'} onclose={close} />
   <parts.SwitchDialog open={open === 'switch'} onclose={close} device={page.state.device} />
   <parts.CheckDialog open={open === 'check'} onclose={close} device={page.state.device} />
   <parts.SocdDialog open={open === 'socd'} onclose={close} device={page.state.device} />

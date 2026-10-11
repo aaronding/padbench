@@ -3,7 +3,8 @@
   panel): each pair as the check found it, or both reported while the pad was used, whichever came
   last, or Not checked; with a note on Neutral, which a pad that cannot report both reads as too,
   and on any result that turns on the order the directions were held. In the Opposite directions
-  card, the Controller tab and the check's dialog alike.
+  card, the Controller tab and the check's dialog alike, but for a narrow card, where each pair's
+  name stands over what it does.
 -->
 <script lang="ts">
   import type { Controller } from '$lib/input/controllers.svelte';
@@ -73,6 +74,19 @@
       margin: 0;
       font-size: 12px;
       color: var(--text-muted);
+    }
+
+    /* In a narrow Opposite directions card, as beside the drawing on a phone held sideways, each
+       pair's name over what it does, which then keeps to a line. */
+    @container socd (inline-size < 15rem) {
+      dl {
+        grid-template-columns: minmax(0, 1fr);
+        row-gap: 1px;
+      }
+
+      dd + dt {
+        margin-block-start: 6px;
+      }
     }
   }
 </style>

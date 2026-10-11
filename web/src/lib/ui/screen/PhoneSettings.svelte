@@ -1,0 +1,154 @@
+<!--
+  The phone's menu's Settings (docs/plan.md, Layout), what a wider screen's status bar holds: the
+  mode, High contrast and the language, at a finger's size on a touch device; then Open recording
+  while the debugging details are shown, Help, Feedback, About and Privacy, each of which closes the
+  menu. Help opens Help's home as the status bar's does: in a new tab on the website, and in Help's
+  own window in the app. In two columns where the screen is wide enough, as on a phone held
+  sideways.
+-->
+<script lang="ts">
+  import { MediaQuery } from 'svelte/reactivity';
+  import { resolve } from '$app/paths';
+  import type { Pathname } from '$app/types';
+  import { getControllers } from '$lib/input/controllers.svelte';
+  import { m } from '$lib/paraglide/messages.js';
+  import { localizeHref } from '$lib/paraglide/runtime';
+  import { openDialog } from '../dialogs/dialogs';
+  import LanguagePicker from '../LanguagePicker.svelte';
+  import ModePicker from '../ModePicker.svelte';
+  import SkinToggle from '../SkinToggle.svelte';
+  import { openHelp } from './window';
+
+  let {
+    done,
+    openRecording
+  }: {
+    /** Closes the menu, before a link acts. */
+    done: () => void;
+    /** Asks for a recording to open, from the menu's own file input, which stays once the menu
+     * closes. */
+    openRecording: () => void;
+  } = $props();
+
+  const controllers = getControllers();
+  /** A device whose main pointer is a finger: every row is a finger's height. A narrow window on a
+   * computer keeps them an ordinary menu's. */
+  const touch = new MediaQuery('pointer: coarse');
+  const LINKS = [
+    ['feedback', m.feedback],
+    ['about', m.about],
+    ['privacy', m.privacy_title]
+  ] as const;
+</script>
+
+<div class="phone-settings" class:touch={touch.current}>
+  <div class="settings">
+    <ModePicker />
+    <div class="pair">
+      <SkinToggle labelled />
+      <LanguagePicker />
+    </div>
+  </div>
+  <ul class="links">
+    {#if controllers.details}
+      <li>
+        <button type="button" onclick={() => (done(), openRecording())}>{m.open_recording()}</button
+        >
+      </li>
+    {/if}
+    <li>
+      <button
+        type="button"
+        onclick={() => {
+          done();
+          void openHelp(resolve(localizeHref('/help') as Pathname));
+        }}>{m.help_title()}</button
+      >
+    </li>
+    {#each LINKS as [dialog, text] (dialog)}
+      <li>
+        <button type="button" onclick={() => (done(), openDialog(dialog))}>{text()}</button>
+      </li>
+    {/each}
+  </ul>
+</div>
+
+<style>
+  @layer components {
+    /* The settings, then the links, beside them where the screen is wide enough. */
+    .phone-settings {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+      gap: 8px 16px;
+      padding: 8px;
+    }
+
+    .settings {
+      display: grid;
+      align-content: start;
+      gap: 8px;
+      padding: 6px;
+    }
+
+    .settings :global(.segments) {
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: minmax(0, 1fr);
+    }
+
+    .pair {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 8px;
+    }
+
+    .settings :global(:is(.segments > button, .skin, select)) {
+      inline-size: 100%;
+      block-size: 36px;
+      min-block-size: 36px;
+    }
+
+    .settings :global(.language) {
+      display: grid;
+    }
+
+    .links {
+      display: grid;
+      align-content: start;
+      gap: 2px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .links button {
+      --cut-control: 0px;
+      display: flex;
+      align-items: center;
+      inline-size: 100%;
+      padding-block: 8px;
+      padding-inline: 10px;
+      border: 0;
+      background: none;
+      color: var(--text);
+      text-align: start;
+    }
+
+    .links button:hover {
+      background: var(--accent-soft);
+    }
+
+    /* A finger's size: every row 48 pixels high, with 16-pixel text, which also keeps iOS from
+       zooming in when the language is chosen. */
+    .touch .settings :global(:is(.segments > button, .skin, select)) {
+      block-size: 48px;
+      min-block-size: 48px;
+      font-size: 16px;
+    }
+
+    .touch .links button {
+      min-block-size: 48px;
+      font-size: 16px;
+    }
+  }
+</style>

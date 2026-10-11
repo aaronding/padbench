@@ -34,8 +34,12 @@
   will be drawn: what padbench is and to connect one (Landing.svelte), on the website and in the
   app alike, the pad playing a short demo in padbench's own parts, its face buttons, its d-pad and
   its sticks, three rounds of it and then a rest, which the cards play along with, each saying what
-  it will show. On a phone it is the Overview, which scrolls, the panels' cards first under the
-  drawing; with the details open there, only the heading and the drawing stay. A pad that comes
+  it will show. On a phone held upright it scrolls with the page, the heading on one line where
+  the pad's tools fit beside its name, the drawing as tall as it is drawn, then Buttons and Sticks,
+  the panels' cards first under the drawing, the details in the phone's menu, which opens over it
+  (PhoneMenu.svelte). On a phone held sideways it fills the screen and nothing scrolls: the
+  heading over the drawing, and Sticks and Buttons beside them, each a column of its own, or a
+  panel's card in their place. A pad that comes
   before what only a pad shows has loaded (later.svelte.ts) gets the empty pad's outline too,
   saying the stage is getting ready. A pad with no control padbench reads says so in place of its
   drawing, and one that sends nothing until it is set up through WebUSB, a Switch 2 Pro Controller,
@@ -100,6 +104,11 @@
 
   /** Whether the phone's layout is on, where the cards stand one under another. */
   let phone = $state(false);
+  /** Whether the screen is a phone's held sideways, where the cards stand beside the drawing, each
+   * a column of its own. */
+  const sideways = new MediaQuery(
+    '(orientation: landscape) and (max-height: 30em) and (pointer: coarse)'
+  );
   onMount(() => {
     const query = matchMedia('(max-width: 44.99em)');
     const update = () => (phone = query.matches);
@@ -174,7 +183,7 @@
    * which cards the pad has, so nothing a pad sends changes it.
    */
   const arrangement = $derived.by((): 'lined' | 'beside' | 'paired' | 'column' => {
-    if (chosen === undefined || phone || stageWidth === 0) return 'column';
+    if (chosen === undefined || phone || sideways.current || stageWidth === 0) return 'column';
     const rem = remPx();
     const width = Math.min(stageWidth - PADDING_PX, MAX_REM * rem);
     const pairs = width >= 2 * PAIR_REM * rem + GAP_PX;
@@ -201,10 +210,15 @@
    * the width laid out that way counts, so the card standing the other way never changes it. */
   let wideColumn = $state(0);
   const squeezed = $derived(
-    arrangement === 'column' && !phone && wideColumn > 0 && stageWidth - PADDING_PX < wideColumn
+    arrangement === 'column' &&
+      !phone &&
+      !sideways.current &&
+      wideColumn > 0 &&
+      stageWidth - PADDING_PX < wideColumn
   );
   $effect(() => {
-    if (arrangement === 'column' && !phone && !squeezed && column > 0) wideColumn = column;
+    if (arrangement === 'column' && !phone && !sideways.current && !squeezed && column > 0)
+      wideColumn = column;
   });
   const lined = $derived(arrangement === 'lined');
   const beside = $derived(arrangement === 'beside');
@@ -462,6 +476,7 @@
   class:xs={xbox}
   class:panelled
   class:motion-place={chosen?.info.motion !== undefined}
+  class:sideways={sideways.current}
   id="stage"
   style:--side="{SIDE_REM}rem"
   style:--column={column > 0 && !squeezed ? `${column}px` : undefined}
@@ -470,7 +485,6 @@
   style:--around={around > 0 ? `${around}px` : undefined}
   bind:clientWidth={stageWidth}
   bind:clientHeight={stageHeight}
-  data-section={screen.section}
   aria-labelledby={CONTROLLERS_HEADING}
 >
   <!-- Takes focus from script only, when the control a keyboard user was on goes away. -->
@@ -559,6 +573,7 @@
         {beside}
         {paired}
         {squeezed}
+        sideways={sideways.current}
         panels={panelCards}
         bind:column
         bind:top
@@ -1207,8 +1222,8 @@
       }
     }
 
-    /* On a phone, the Overview: the drawing and the cards, scrolling; with the details open, the
-       drawing alone, made smaller above them. */
+    /* A phone held upright: the heading, the drawing and the cards, scrolling with the page, so
+       the browser can tuck its bars away. */
     @media (max-width: 44.99em) {
       .stage {
         grid-template-columns: minmax(0, 1fr);
@@ -1219,28 +1234,34 @@
           'cards';
         align-content: start;
         gap: 8px;
-        padding-block: 8px;
+        padding-block: 8px 12px;
         padding-inline: 10px;
         background-size: 14px 14px;
-        overflow: auto;
-        overscroll-behavior: contain;
       }
 
-      /* The name over its tools, each with the stage's width, so a long name is not cut short
-         beside them. */
+      /* The name and the tools on one line where they fit, the tools at its end as icons; where
+         they do not, the tools under the name, which keeps the stage's width. */
       .head {
-        flex-direction: column;
-        align-items: start;
-        gap: 6px;
+        align-items: center;
+        gap: 4px 10px;
       }
 
-      .head > :global(.pad-name) {
-        align-self: stretch;
-      }
-
+      /* As tall as the pad is drawn across the stage, and never more than about a third of the
+         screen, so Buttons and Sticks stand under it on the first screen. */
       .drawing {
-        block-size: min(40dvh, calc((100vw - 20px) * 0.7));
-        container-type: size;
+        container-type: inline-size;
+      }
+
+      .frame {
+        inline-size: min(100cqi, calc(34svh * var(--aspect)));
+      }
+
+      .frame.metered {
+        inline-size: min(
+          100cqi,
+          (100cqi - 2 * var(--side)) / (1 - 2 * var(--inset, 0)),
+          calc(34svh * var(--aspect))
+        );
       }
 
       /* The landing is taller than the screen, so its pad takes a height of its own, as a pad's
@@ -1256,6 +1277,56 @@
         block-size: calc(min(100vw - 20px, 30rem) / var(--aspect));
       }
 
+      /* In All, one drawing under another, each across the stage. */
+      .everyone {
+        grid-template-columns: minmax(0, 1fr);
+        align-content: start;
+        overflow: visible;
+      }
+
+      /* The PlayStation stage on a phone, and Nintendo's and Xbox's: the drawing, then the cards,
+         any panel's cards first (Cards.svelte). */
+      .stage:is(.ps, .ns, .xs):not(.all) {
+        grid-template-rows: auto;
+      }
+    }
+
+    /* A phone held sideways: one screen, which nothing scrolls. The heading over the drawing, and
+       beside them Sticks and Buttons, each a column of its own as tall as the stage, or a panel's
+       card in their place; the drawing as large as its column and the height the heading leaves
+       allow. */
+    @media (orientation: landscape) and (max-height: 30em) and (pointer: coarse) {
+      .stage {
+        container-type: size;
+        gap: 6px 10px;
+        padding-block: 8px;
+        padding-inline: 8px;
+        background-size: 14px 14px;
+        overflow: hidden;
+      }
+
+      .stage.placed.sideways:not(.all) {
+        grid-template-columns: minmax(0, 1fr) auto auto;
+        grid-template-rows: auto minmax(0, 1fr);
+        grid-template-areas:
+          'head sticks buttons'
+          'draw sticks buttons';
+        align-content: stretch;
+      }
+
+      .stage.sideways .cards.placed {
+        display: contents;
+      }
+
+      .head {
+        align-items: center;
+        gap: 4px 10px;
+      }
+
+      .drawing {
+        container-type: size;
+      }
+
       .frame {
         inline-size: min(100cqi, calc(100cqb * var(--aspect)));
       }
@@ -1268,21 +1339,21 @@
         );
       }
 
-      .stage[data-section='details'] {
-        grid-template-areas:
-          'head'
-          'draw';
-        overflow: hidden;
+      /* The landing scrolls with the page: its first screen, the heading and the demo pad, and
+         under it what the cards will show (Landing.svelte). */
+      .stage.landing {
+        container-type: inline-size;
+        overflow: visible;
+        align-content: start;
       }
 
-      .stage[data-section='details'] .cards {
-        display: none;
-      }
-
-      /* The PlayStation stage on a phone, and Nintendo's and Xbox's: the drawing, then the cards,
-         any panel's cards first (Cards.svelte). */
-      .stage:is(.ps, .ns, .xs):not(.all) {
+      .empty.landing {
         grid-template-rows: auto;
+        min-block-size: auto;
+      }
+
+      .empty.landing .ghost-box {
+        block-size: min(calc((50vw - 36px) / var(--aspect)), calc(100dvh - 40px - 40px));
       }
     }
   }

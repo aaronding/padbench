@@ -486,7 +486,7 @@ test('Open recording is one of the debugging details, in the status bar before a
   await expect(bar.getByRole('button', { name: 'Open recording' })).toBeVisible();
 });
 
-test('Open recording in the More menu of a phone refuses a file that is no recording', async ({
+test("Open recording in a phone's menu refuses a file that is no recording", async ({
   page
 }, info) => {
   await showDetails(page);
@@ -496,7 +496,7 @@ test('Open recording in the More menu of a phone refuses a file that is no recor
   const path = info.outputPath('notes.jsonl');
   writeFileSync(path, '{"type":"hello"}\n');
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'More' }).click();
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await page.getByRole('button', { name: 'Open recording' }).click();
   await (await chooser).setFiles(path);
   const notice = page.locator('[data-notice="playback"]');

@@ -27,10 +27,11 @@ The tester fills one screen: a tab for each controller, its drawing lit as it is
 sticks and triggers, labelled as Xbox, PlayStation or Switch pads label them; cards under it that
 count each control's presses and any bounce, and trace each stick's gate beside its drift and
 reach; and a details panel for what the pad is, its timing and motion, and the pad as its source
-reports it. On a phone, tabs along the bottom take the panel's place. It recognises
-controllers by their ids and names, measures where each stick rests and so its drift, each
-button's shortest press and what a board does with opposite directions, vibrates a pad where it
-can, and turns a 3D pad as a DualSense is turned. Its Tests are four short games that read the pad
+reports it. On a phone, a menu at the top takes the panel's place: held upright the tester scrolls
+as one page, and held sideways it fits one screen. It recognises controllers by their ids and
+names, measures where each stick rests and so its drift, each button's shortest press and what a
+board does with opposite directions, vibrates a pad where it can, and turns a 3D pad as a
+DualSense is turned. Its Tests are four short games that read the pad
 as games do: a fighting game that plays the commands you perform as a fighter's moves on a
 training dummy, beside an input history, so a d-pad that drops a diagonal shows it; a shoot 'em up;
 a first-person shooter; and a racing game steered by the pad turned like a wheel. Help, at

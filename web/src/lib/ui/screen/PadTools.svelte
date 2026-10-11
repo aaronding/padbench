@@ -290,7 +290,9 @@
        Its outline and fill are drawn behind it as a card's are (see components.css), not clipped
        as a control's, since Layout's and Tests' menus open out of it; and over what follows on
        the stage, the notices and the details panel's edge among them, so the menus open over the
-       drawing, but under the top bar's menus, which open over it. */
+       drawing, but under the top bar's menus, which open over it. On a stage narrower than all it
+       holds, as a narrow window on a computer is with the source's segments, the tools wrap onto
+       a line of their own rather than run past the stage's edge. */
     .pad-tools {
       --c: 10px;
       --cut-fill: var(--surface);
@@ -298,6 +300,7 @@
       --cut-notch: var(--cut-line);
       z-index: 5;
       display: inline-flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: 6px;
       max-inline-size: 100%;

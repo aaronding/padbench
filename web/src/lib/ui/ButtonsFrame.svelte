@@ -122,5 +122,37 @@
       inline-size: 16px;
       block-size: 16px;
     }
+
+    /* On a phone held upright, narrower tiles, so a standard pad's take two rows. */
+    @media (max-width: 44.99em) {
+      .buttons-card :global(.tiles) {
+        grid-template-columns: repeat(auto-fill, minmax(2rem, 1fr));
+      }
+    }
+
+    /* On a phone held sideways, a column beside the drawing: three tiles a row, so Sticks beside
+       it has the room its figures need; four, five or six a row for a pad with more controls, so
+       the card keeps to the stage's height; the tiles as tall as six rows leave. */
+    @media (orientation: landscape) and (max-height: 30em) and (pointer: coarse) {
+      .buttons-card :global(.tiles) {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+
+      .buttons-card :global(.tiles:has(> :nth-child(19))) {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+
+      .buttons-card :global(.tiles:has(> :nth-child(25))) {
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+      }
+
+      .buttons-card :global(.tiles:has(> :nth-child(31))) {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+      }
+
+      .buttons-card :global(.tile) {
+        block-size: clamp(1.5rem, (100cqb - 4.25rem) / 6 - 4px, 2.375rem);
+      }
+    }
   }
 </style>

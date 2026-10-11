@@ -273,6 +273,35 @@
       max-inline-size: none;
     }
 
+    /* On a phone held sideways, in a column beside the drawing as wide as the figures need: each
+       stick's as wide as its longest figure, the hint to rotate the stick, as at the circles'
+       sides, less the room on its outer side, which the card's padding gives, and the names
+       between them with less room around them, so every figure keeps to one line and the column
+       takes no more of the screen than that. */
+    @media (orientation: landscape) and (max-height: 30em) and (pointer: coarse) {
+      .stacked .figures {
+        table-layout: auto;
+      }
+
+      .stacked .figures :global(td) {
+        inline-size: 5.25rem;
+        min-inline-size: 5.25rem;
+        max-inline-size: 5.25rem;
+      }
+
+      .stacked .figures :global(td.left) {
+        padding-inline-start: 0;
+      }
+
+      .stacked .figures :global(td.right) {
+        padding-inline-end: 0;
+      }
+
+      .stacked .figures tbody th {
+        padding-inline: 4px;
+      }
+    }
+
     @media (max-width: 44.99em) {
       /* On a phone, the two circles side by side over the figures, each stick's under its own. */
       .body {

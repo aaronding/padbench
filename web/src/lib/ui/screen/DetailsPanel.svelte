@@ -1,11 +1,10 @@
 <!--
   The details panel (docs/plan.md, Details panel), beside the stage from 45em, where the top bar's
-  button shows and hides it, and below 45em the phone's details, under the drawing. Its tabs, in
-  order: Controller and Raw, each an icon over its name, as the phone's are; where the row has no
-  room for the names, which a language's long words can take, the icons alone, the names in their
-  tooltips and for screen readers. The tab shows the chosen controller's details, its tools among
-  them, and scrolls inside itself. With no controller it does not show, since there are no
-  details. On a phone the tabs are along the bottom (PhoneTabs.svelte).
+  button shows and hides it; a phone has none, its menu holding the details (PhoneMenu.svelte). Its
+  tabs, in order: Controller and Raw, each an icon over its name; where the row has no room for the
+  names, which a language's long words can take, the icons alone, the names in their tooltips and
+  for screen readers. The tab shows the chosen controller's details, its tools among them, and
+  scrolls inside itself. With no controller it does not show, since there are no details.
 -->
 <script lang="ts">
   import { tick } from 'svelte';
@@ -72,7 +71,6 @@
   class="panel"
   class:open={screen.panelShown}
   class:start={screen.panelSide === 'start'}
-  data-section={screen.section}
   id="details"
   aria-label={m.details_label()}
 >
@@ -253,28 +251,6 @@
       padding-inline: 14px;
       overflow: auto;
       overscroll-behavior: contain;
-    }
-
-    /* The phone's details, below the drawing, whenever a tab along the bottom is chosen. */
-    @media (max-width: 44.99em) {
-      .panel,
-      .panel:not(.open) {
-        grid-area: panel;
-        display: grid;
-        grid-template-rows: minmax(0, 1fr);
-        justify-self: stretch;
-        inline-size: auto;
-        border: 0;
-        box-shadow: none;
-      }
-
-      .panel[data-section='overview'] {
-        display: none;
-      }
-
-      .head {
-        display: none;
-      }
     }
   }
 </style>

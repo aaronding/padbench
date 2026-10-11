@@ -2,8 +2,8 @@
   High contrast, beside the mode (docs/plan.md, Mode and skins): a toggle between the Default
   skin and High contrast, saved for the next visit, in light and dark alike, and followed at once
   by padbench's other pages open beside this one, as the mode is. An icon, named for what it
-  chooses; `labelled`, as in Settings, the icon with the name beside it; and in a top bar, `bar`,
-  one of the top bar's icon buttons.
+  chooses; `labelled`, as in the phone's menu, the icon with the name beside it; and in a top bar,
+  `bar`, one of the top bar's icon buttons.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
@@ -76,7 +76,7 @@
       color: var(--accent-text);
     }
 
-    /* In Settings, at a finger's size, a button with its name. */
+    /* In the phone's menu, a button with its name. */
     .skin.labelled {
       --cut-control: 6px;
       grid-auto-flow: column;

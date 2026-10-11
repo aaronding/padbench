@@ -4,9 +4,14 @@
   the window with no page scroll, where only the details panel and dialogs scroll inside
   themselves. From 45em the panel is docked beside the stage, at its end or, moved there, at its
   start, its width its own, narrower below 75em, or as its edge was dragged (PanelEdge.svelte), and
-  the top bar's button hides it; below 45em is the phone layout, one column with tabs along the
-  bottom. A window too short for that, as at 400% zoom, gets the same parts in a page that scrolls,
-  as WCAG's reflow rule asks.
+  the top bar's button hides it. A window too short for that, as at 400% zoom, gets the same parts
+  in a page that scrolls, as WCAG's reflow rule asks. A phone has two layouts of its own, with no
+  status bar and no details panel, what they hold in the menu at the top bar's end
+  (PhoneMenu.svelte): below 45em, as a phone held upright, one column that scrolls as a page, so
+  the browser can tuck its bars away; and a phone held sideways, a screen too short for anything
+  but one screen, which it fills, the drawing beside the cards, the page only as tall as the screen
+  is once the browser's bars are tucked away, so a swipe tucks them away and nothing is left to
+  scroll.
 -->
 <script lang="ts">
   import { onMount, tick, untrack } from 'svelte';
@@ -28,7 +33,6 @@
   import { PadWrites, setPadWrites } from '../pad-writes.svelte';
   import DetailsPanel from './DetailsPanel.svelte';
   import PanelEdge from './PanelEdge.svelte';
-  import PhoneTabs from './PhoneTabs.svelte';
   import { Screen, setScreen } from './screen-state.svelte';
   import Stage from './Stage.svelte';
   import StatusBar from './StatusBar.svelte';
@@ -114,17 +118,18 @@
   class:panel-start={screen.panelSide === 'start'}
   class:panel-sized={screen.panelWidth !== undefined}
   style:--panel={screen.panelWidth === undefined ? undefined : `${screen.panelWidth}px`}
-  data-section={screen.section}
   data-models={screen.models ? 'read' : undefined}
 >
   <TopBar />
   <Stage />
-  <DetailsPanel />
+  <!-- On a phone the details are in its menu instead. -->
+  {#if !screen.phone.current}
+    <DetailsPanel />
+  {/if}
   {#if screen.panelShown}
     <PanelEdge start={screen.panelSide === 'start'} />
   {/if}
   <StatusBar />
-  <PhoneTabs />
 </div>
 
 <Dialogs />
@@ -186,22 +191,44 @@
         'status';
     }
 
-    /* The phone layout: the drawing, or the drawing made smaller above the details, and the tabs
-       that switch between them. The panel's button is not there, so its state does not count. */
+    /* A phone held upright: one column, the top bar over the stage, that scrolls as a page. The
+       panel's button is not there, so its state does not count. */
     @media (max-width: 44.99em) {
       .screen,
       .screen.panel-closed {
         grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: auto minmax(0, 1fr) auto auto;
+        grid-template-rows: auto 1fr;
         grid-template-areas:
           'top'
-          'stage'
-          'panel'
-          'tabs';
+          'stage';
+        block-size: auto;
+        overflow: visible;
+      }
+    }
+
+    /* A phone held sideways: one screen, the stage filling what the top bar leaves, as tall as the
+       browser's bars allow; the page as tall as the screen once they are tucked away, so a swipe
+       tucks them away, and then nothing is left to scroll. The landing scrolls as a page, as
+       upright. */
+    @media (orientation: landscape) and (max-height: 30em) and (pointer: coarse) {
+      .screen,
+      .screen.panel-closed,
+      .screen.panel-start {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto minmax(0, 1fr);
+        grid-template-areas:
+          'top'
+          'stage';
+        block-size: 100dvh;
+        overflow: hidden;
+        margin-block-end: calc(100lvh - 100dvh);
       }
 
-      .screen[data-section='details'] {
-        grid-template-rows: auto auto minmax(0, 1fr) auto;
+      .screen:has(:global([data-landing])) {
+        grid-template-rows: auto 1fr;
+        block-size: auto;
+        overflow: visible;
+        margin-block-end: 0;
       }
     }
   }
