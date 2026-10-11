@@ -5608,13 +5608,13 @@ DualSense. See WebHID: opt-in, pad by pad.
       the device line's `colours`, `playerLights`, `home` and `tones`, the batch's `l`, the
       `light` command's `home` and the `tone` command, through the host and into recordings.
 - [x] The Switch Pro Controller drawn as itself (see Controller drawings), in outlines traced from a
-      front photograph, its player lights as it reports them and its Home ring, blue, as padbench
-      last left it, or unknown before, with no Layout in its pad tools, and the colours it stores in
-      its Controller tab; triggers that only click shown as buttons, with no meter, and their
-      presses timed; and Nintendo's stage (see The stage), with its light card and motor test at
-      each of the stage's widths, opened by Light and Vibrate in the pad tools, for a genuine pad,
-      `057e:2009`'s ids and a copy answered for, drawn as itself with Layout after; reviewed in
-      light and dark, in High contrast, pressed and at rest.
+      front photograph and laid over it, its player lights as it reports them and its Home ring,
+      blue, as padbench last left it, or unknown before, with no Layout in its pad tools, and the
+      colours it stores in its Controller tab; triggers that only click shown as buttons, with no
+      meter, and their presses timed; and Nintendo's stage (see The stage), with its light card and
+      motor test at each of the stage's widths, opened by Light and Vibrate in the pad tools, for a
+      genuine pad, `057e:2009`'s ids and a copy answered for, drawn as itself with Layout after;
+      reviewed in light and dark, in High contrast, pressed and at rest.
 - [ ] **With a genuine Switch Pro Controller,** over USB and over Bluetooth, **and the G7 Pro 8K in
       its Switch mode and the GP2040-CE board in its Switch Pro mode,** both `057e:2009` over USB,
       in Chrome through WebHID and in the app: each shaken hands with, its controls, battery and
@@ -5628,10 +5628,10 @@ DualSense. See WebHID: opt-in, pad by pad.
       rise; the player lights set from the light card and the light test, the pad showing
       them and its read agreeing, flashing after Chrome's handshake included; the Home ring dim,
       bright and out, blue on the drawing as on the pad; what 0x601B and the colours read, as the
-      Controller tab shows them, and whether 2 there brings the grips'; the drawing laid over a
-      photograph of the pad; and how long one rumble report buzzes with no refresh after it. A
-      genuine pad's Bluetooth simple report, before any handshake, waits for the copies that cannot
-      send one, checked meanwhile against reports built from the sources.
+      Controller tab shows them, and whether 2 there brings the grips'; and how long one rumble
+      report buzzes with no refresh after it. A genuine pad's Bluetooth simple report, before any
+      handshake, waits for the copies that cannot send one, checked meanwhile against reports built
+      from the sources.
 - [x] Xbox pads through WebHID in Chrome and Edge on Windows, by the device Windows makes for
       every pad on its Xbox driver, `045e:02ff`: an XInput pad linked to it, one of each by the ids
       standing in, several by a press, and named by it through both; its controls named by
@@ -5661,13 +5661,12 @@ DualSense. See WebHID: opt-in, pad by pad.
       drawing showing them until the page closes; a Switch Pro Controller's player lights back as
       they were before, and its Home ring kept; and the trigger effects off after each.
 - [x] The DualSense and the DualShock 4 drawn as themselves (see Controller drawings), the DualShock
-      4 in outlines traced from a front photograph, reviewed in light and dark, in High contrast and
-      forced colours, pressed and at rest, and at phone width, with no Layout in their pad tools;
-      and the PlayStation stage (see The stage), with its light card and trigger test at each of the
-      stage's widths, opened by Light and Triggers in the pad tools, for a DualSense, a DualShock
-      4's ids and the Tarantula Pro in its PS4 mode, drawn as a DualShock 4 until it is answered
-      for and as itself, with Layout, after.
-- [ ] The DualShock 4's drawing laid over its photograph.
+      4 in outlines traced from a front photograph and laid over it, reviewed in light and dark, in
+      High contrast and forced colours, pressed and at rest, and at phone width, with no Layout in
+      their pad tools; and the PlayStation stage (see The stage), with its light card and trigger
+      test at each of the stage's widths, opened by Light and Triggers in the pad tools, for a
+      DualSense, a DualShock 4's ids and the Tarantula Pro in its PS4 mode, drawn as a DualShock 4
+      until it is answered for and as itself, with Layout, after.
 - [x] The trigger test (see Trigger test): `triggerEffect()` for Sony's effects, checked against
       samples from TriggerEffectGenerator; written through WebHID, and through the engine's
       `trigger` command at protocol 0.8, both checked against the same `shared/fixtures/hid/`
@@ -5703,11 +5702,10 @@ DualSense. See WebHID: opt-in, pad by pad.
 - [ ] The layout picker in What it is too, which asks an XInput pad whose layout nobody chose for
       it.
 - [x] The Xbox One controller, the Series X|S's Xbox Wireless Controller and the Elite Series 2
-      drawn as themselves (see Controller drawings), in outlines traced from front photographs, for
-      each one's ids and its model, with no Layout in their pad tools, and the Elite with its
-      paddles; reviewed in light and dark, in High contrast and forced colours, pressed and at rest,
-      and at phone width.
-- [ ] The three Xbox drawings laid over their photographs.
+      drawn as themselves (see Controller drawings), in outlines traced from front photographs and
+      laid over them, for each one's ids and its model, with no Layout in their pad tools, and the
+      Elite with its paddles; reviewed in light and dark, in High contrast and forced colours,
+      pressed and at rest, and at phone width.
 - [x] The pads drawn for their labels in their families' likeness, curved, their shoulders and
       triggers behind the body; the fight pads in the likeness of HORI's Fighting Commander OCTA,
       for PC and for PlayStation; and the 3D pad from the same outlines; reviewed in light and dark,
