@@ -5570,21 +5570,19 @@ tester never asks for it.
   `Speculation-Rules` header Speed Brain adds, any `Set-Cookie`, or any off-origin `<script src>`.
 - **Analytics are server-side only:** Cloudflare's analytics for traffic through its network, with
   no script on the page.
-- **The /privacy page** says only what applies where it is read: on the website, what the page loads
-  and what Cloudflare sees; in the app, that it loads nothing, the update check, and what WebView2
-  is. The page is prerendered as the website's, and the app's shows once the page runs, which in the
-  app is before Privacy can open. Each lists every stored item, where it lives, how long it is kept
-  and how to erase it: in the browser's storage for padbench.com, or the app's web view, until
-  changed or erased; on the website, the controllers allowed through WebHID, and the microphone
-  where the player let padbench use it for a DualSense's frequencies, in the browser's own
-  permissions; and scroll positions and dialogs in the tab's history, or in the app while its window
-  is open. Each item is erased by its own control where it has one (Auto, High contrast off, hiding
-  the debugging details, Defaults in the first-person shooter test and in the racing test, a
-  double-click on the details panel's edge for the width it was dragged to, Forget beside a pad's
-  WebHID), and all of it by clearing the site's data, or in the app by deleting the
-  `com.padbench.desktop` folder in `%LOCALAPPDATA%`, which the uninstaller leaves behind unless its
-  "Delete the application data" box is ticked. A unit test fails when the page keeps an item in
-  storage that /privacy does not list.
+- **The /privacy page is short,** a sentence or two a part, and says only what applies where it is
+  read: on the website, what the page loads and what Cloudflare sees; in the app, that it loads
+  nothing, the update check, and what WebView2 is. The page is prerendered as the website's, and the
+  app's shows once the page runs, which in the app is before Privacy can open. Each says what is kept
+  on the device, grouped as the player knows it rather than item by item: their settings; what they
+  told padbench about each controller, by its ids or its name; on the website, the controllers
+  allowed through WebHID and the microphone, which the browser keeps among its permissions; and
+  scroll positions and dialogs in the tab's history, or in the app while its window is open. It
+  says where all of it is kept, in the browser's storage for padbench.com or the app's web view,
+  until changed or erased, that none of it is sent, and how to erase all of it: by clearing the
+  site's data, or in the app by deleting the `com.padbench.desktop` folder in `%LOCALAPPDATA%`,
+  which the uninstaller leaves behind unless its "Delete the application data" box is ticked. A
+  unit test fails when the page keeps an item in storage that no line of /privacy covers.
 - **"Report this controller"** is opt-in and shows exactly what it will send before it sends it
   (see Spec sheets). Collected data is published openly, never sold.
 

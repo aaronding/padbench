@@ -1,10 +1,10 @@
 <!--
-  Privacy (docs/plan.md, Privacy), also at padbench.com/privacy, saying only what applies where it
-  is read: that nothing leaves the device unless someone sends it; on the website what the page
-  loads, what Cloudflare sees, and when and why the microphone is asked for, and in the app that it
-  loads nothing, its update check and
-  Microsoft's WebView2, which are not PadBench's; and every item kept on the device, where, for how
-  long and how to erase it. The page is prerendered as the website's, and the app's shows once it
+  Privacy (docs/plan.md, Privacy), also at padbench.com/privacy, in a few short lines saying only
+  what applies where it is read: that nothing leaves the device unless someone sends it; on the
+  website what the page loads, what Cloudflare sees, and when and why the microphone is asked for,
+  and in the app that it loads nothing, its update check and Microsoft's WebView2, which are not
+  PadBench's; and what is kept on the device, grouped as the player knows it, where it is kept and
+  how to erase all of it. The page is prerendered as the website's, and the app's shows once it
   runs, which in the app is before the dialog can open.
 -->
 <script lang="ts">
@@ -19,28 +19,16 @@
   let app = $state(false);
   onMount(() => (app = inApp()));
 
-  const kept = $derived([
-    m.privacy_kept_mode,
-    m.privacy_kept_skin,
-    m.privacy_kept_language,
-    m.privacy_kept_layouts,
-    m.privacy_kept_controls,
-    m.privacy_kept_presses,
-    m.privacy_kept_notices,
-    m.privacy_kept_panel,
-    m.privacy_kept_keyboard,
-    m.privacy_kept_details,
-    m.privacy_kept_shooter,
-    m.privacy_kept_racing,
-    ...(app
-      ? [m.privacy_kept_tab_app]
+  const kept = $derived(
+    app
+      ? [m.privacy_kept_settings, m.privacy_kept_controllers_app, m.privacy_kept_tab_app]
       : [
-          m.privacy_kept_sources,
-          m.privacy_kept_webhid,
-          m.privacy_kept_microphone,
+          m.privacy_kept_settings,
+          m.privacy_kept_controllers,
+          m.privacy_kept_browser,
           m.privacy_kept_tab
-        ])
-  ]);
+        ]
+  );
 </script>
 
 <Dialog
@@ -54,7 +42,7 @@
   <p class="lead">{m.privacy_lead()}</p>
   {#if app}
     <p>{m.privacy_reads_app()}</p>
-    <p>{m.privacy_nothing_sent_app()}</p>
+    <p>{m.privacy_nothing_sent()}</p>
     <p>{m.privacy_loads_app()}</p>
     <p>{m.privacy_updates()}</p>
     <p>{m.privacy_webview()}</p>

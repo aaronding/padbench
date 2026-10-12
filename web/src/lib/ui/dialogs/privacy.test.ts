@@ -6,20 +6,21 @@ import { describe, expect, it } from 'vitest';
 // /privacy lists every item PadBench keeps on the device (docs/plan.md, Privacy), so a new one
 // fails here until PrivacyDialog.svelte lists it too, and it joins the list below.
 
-/** Each key PadBench keeps in local storage, and the line of /privacy that says what it holds. */
+/** Each key PadBench keeps in local storage, and the line of /privacy that says what it holds: the
+ * player's settings, or what they told PadBench about each controller. */
 const LISTED: Record<string, string> = {
-  'padbench.mode': 'privacy_kept_mode',
-  'padbench.skin': 'privacy_kept_skin',
-  'padbench.layouts': 'privacy_kept_layouts',
-  'padbench.controls': 'privacy_kept_controls',
-  'padbench.presses': 'privacy_kept_presses',
-  'padbench.notices': 'privacy_kept_notices',
-  'padbench.panel': 'privacy_kept_panel',
-  'padbench.keyboard': 'privacy_kept_keyboard',
-  'padbench.details': 'privacy_kept_details',
-  'padbench.shooter': 'privacy_kept_shooter',
-  'padbench.racing': 'privacy_kept_racing',
-  'padbench.sources': 'privacy_kept_sources'
+  'padbench.mode': 'privacy_kept_settings',
+  'padbench.skin': 'privacy_kept_settings',
+  'padbench.notices': 'privacy_kept_settings',
+  'padbench.panel': 'privacy_kept_settings',
+  'padbench.keyboard': 'privacy_kept_settings',
+  'padbench.details': 'privacy_kept_settings',
+  'padbench.shooter': 'privacy_kept_settings',
+  'padbench.racing': 'privacy_kept_settings',
+  'padbench.layouts': 'privacy_kept_controllers',
+  'padbench.controls': 'privacy_kept_controllers',
+  'padbench.presses': 'privacy_kept_controllers',
+  'padbench.sources': 'privacy_kept_controllers'
 };
 
 /** Keys an older version kept, which the page now only removes, so /privacy has nothing to say of
