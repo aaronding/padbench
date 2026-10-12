@@ -1,11 +1,11 @@
 <!--
-  The controller drawing, driven by one controller's input: presses light its buttons, triggers
-  fill with their pull and light past the press point, and sticks move, their gate ring lit while
-  off centre past their drift. On an arcade stick the lever moves with the d-pad, and on the
-  boards and a fight pad the direction reads in numpad notation. On a touchpad, each finger shows
-  where it is, trailing where it just was, from a source that reads touch. The layout and the
-  label set come from the screen: the player's choice for this device, or until then what
-  recognising it proposes (model/models.ts).
+  The controller drawing, driven by one controller's input: presses light its buttons, triggers fill
+  with their pull and light past the press point, and sticks move, their gate ring lit while off
+  centre past their drift. On an arcade stick the lever moves with the d-pad, and on it and a fight
+  pad the direction reads in numpad notation. On a touchpad, each finger shows where it is, trailing
+  where it just was, from a source that reads touch. The layout and the label set come from the
+  screen: the player's choice for this device, or until then what recognising it proposes
+  (model/models.ts).
 
   The drawing is built once for a layout and never rebuilt: a loop on each animation frame writes
   classes, custom properties and the numpad digit straight onto its parts, only when they change,

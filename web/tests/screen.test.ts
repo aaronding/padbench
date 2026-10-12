@@ -1648,7 +1648,7 @@ test('the tools that read a pad stand apart from those that write to it, where b
   await expect(line).toHaveCount(0);
 });
 
-test('a pad drawn as a leverless board has the Opposite directions card, whose Check opens the SOCD check', async ({
+test("a pad drawn as a leverless board has the Opposite directions card in Sticks' place, whose Check opens the SOCD check", async ({
   page
 }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
@@ -1656,9 +1656,13 @@ test('a pad drawn as a leverless board has the Opposite directions card, whose C
   await page.goto('/');
   await connect(page, [EDGE]);
   const card = page.locator('#stage [data-tile="socd"]');
-  // Drawn as a pad, it has none: Games has the check, under its heading, after the games.
+  const sticks = page.locator('#stage [data-tile="sticks"]');
+  // Drawn as a pad, it has none, and its sticks have their card: Games has the check, under its
+  // heading, after the games.
   await expect(page.locator('#stage [data-tile="buttons"]')).toBeVisible();
   await expect(card).toHaveCount(0);
+  await expect(sticks).toBeVisible();
+  const place = (await sticks.boundingBox())!;
   await page.locator('#stage').getByRole('button', { name: 'Games', exact: true }).click();
   await expect(
     page
@@ -1667,16 +1671,20 @@ test('a pad drawn as a leverless board has the Opposite directions card, whose C
   ).toBeVisible();
   await page.keyboard.press('Escape');
 
-  // Drawn as a leverless board, the card says what is known, under Buttons, since this pad has
-  // sticks too, and its Check opens the check, which starts at once.
+  // Drawn as an arcade stick, it has no Sticks card, since the drawing shows no sticks.
+  await pickLayout(page, 'Arcade stick');
+  await expect(sticks).toHaveCount(0);
+  await expect(card).toHaveCount(0);
+
+  // Drawn as a leverless board, the card stands in the Sticks card's place and says what is known,
+  // and its Check opens the check, which starts at once.
   await pickLayout(page, 'Leverless');
   await expect(card.locator('[data-socd="horizontal"]')).toHaveText('Not checked');
   await expect(card.locator('[data-socd="vertical"]')).toHaveText('Not checked');
-  const [buttons, below] = await Promise.all([
-    page.locator('#stage [data-tile="buttons"]').boundingBox(),
-    card.boundingBox()
-  ]);
-  expect(below!.y).toBeGreaterThanOrEqual(buttons!.y + buttons!.height);
+  await expect(sticks).toHaveCount(0);
+  const at = (await card.boundingBox())!;
+  expect(Math.abs(at.x - place.x)).toBeLessThan(2);
+  expect(Math.abs(at.y - place.y)).toBeLessThan(2);
   await card.getByRole('button', { name: 'Check', exact: true }).click();
   const dialog = page.locator('[data-dialog="socd"]');
   await expect(dialog.locator('[data-socd-step]')).toContainText('Hold left, add right');
@@ -1684,6 +1692,51 @@ test('a pad drawn as a leverless board has the Opposite directions card, whose C
   await expect(dialog).toBeHidden();
   // Stopped unfinished, nothing is known yet.
   await expect(card.locator('[data-socd="horizontal"]')).toHaveText('Not checked');
+});
+
+test("a down direction's press times stand below it, the way it points, on an arcade stick and a leverless board", async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await fakeGamepads(page);
+  await page.goto('/');
+  await connect(page, [EDGE]);
+  const down = page.locator('#stage .frame [data-control="dpad_down"]');
+  const times = page.locator('#stage [data-press-times="dpad_down"]');
+  // Not above it, where they would stand on the lever's gate, or between the board's keys and its
+  // function buttons.
+  for (const name of ['Arcade stick', 'Leverless']) {
+    await pickLayout(page, name);
+    await press(page, 0, 13, true);
+    await expect(down).toHaveClass(/\bpressed\b/);
+    await press(page, 0, 13, false);
+    await expect(times).toHaveClass(/\bbelow\b/);
+    // Under the part as the page boxes it, without its outline.
+    const bottom = await down.evaluate((el) => el.getBoundingClientRect().bottom);
+    expect((await times.boundingBox())!.y).toBeGreaterThan(bottom);
+  }
+});
+
+test("a board's connection stands in its top left corner, level with the small buttons along its top", async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await fakeGamepads(page);
+  await page.goto('/');
+  // A wired stick, which its record says is on USB, and draws as an arcade stick.
+  await connect(page, ['HORI Fighting Stick α (STANDARD GAMEPAD Vendor: 0f0d Product: 011c)']);
+  const frame = page.locator('#stage .frame');
+  const status = frame.locator('.pad-status');
+  const guide = frame.locator('[data-control="guide"]');
+  for (const name of ['Arcade stick', 'Leverless', 'Leverless, keyboard keys']) {
+    if (name !== 'Arcade stick') await pickLayout(page, name);
+    await expect(status.locator('[data-connection="usb"]')).toBeVisible();
+    const drawing = (await frame.boundingBox())!;
+    const at = (await status.boundingBox())!;
+    const level = (await guide.boundingBox())!;
+    expect(at.x - drawing.x).toBeLessThan(drawing.width / 10);
+    expect(Math.abs(at.y + at.height / 2 - (level.y + level.height / 2))).toBeLessThan(2);
+  }
 });
 
 test("the details panel's edge sets its width, and its button moves it to the stage's other side, both kept", async ({

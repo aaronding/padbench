@@ -3,7 +3,8 @@
 // where the source reads often enough to time a press finer than a frame, and to the whole one
 // through the Gamepad API, which is read once a frame and timed by the browser's own clock; from a
 // second up, in seconds. And which side of its control the stage stacks a control's press times
-// on, so a cluster's, as the face buttons', cover as little of the others as they can.
+// on, so a cluster's, as the face buttons', cover as little of the others as they can, and a down
+// direction's stand below it, the way it points, where that covers no more.
 
 import { m } from '$lib/paraglide/messages.js';
 import { getLocale } from '$lib/paraglide/runtime';
@@ -52,10 +53,15 @@ function overlap(a: Box, b: Box): number {
 /**
  * Which side of a control, drawn at `part`, its press times stand on: whichever covers least of
  * the drawing's other parts, `others`, and leaves least of the stack outside the drawing,
- * `bounds`; on a tie above it, then below it, then on its side away from the drawing's middle,
- * then towards it.
+ * `bounds`; on a tie `first`, where given, then above it, then below it, then on its side away
+ * from the drawing's middle, then towards it.
  */
-export function stackSide(part: Box, others: readonly Box[], bounds: Box): StackSide {
+export function stackSide(
+  part: Box,
+  others: readonly Box[],
+  bounds: Box,
+  first?: StackSide
+): StackSide {
   const { width, height, gap } = STACK_PX;
   const x = (part.left + part.right) / 2;
   const y = (part.top + part.bottom) / 2;
@@ -69,6 +75,7 @@ export function stackSide(part: Box, others: readonly Box[], bounds: Box): Stack
   };
   const outer = x > (bounds.left + bounds.right) / 2 ? 'right' : 'left';
   const order: StackSide[] = ['above', 'below', outer, outer === 'right' ? 'left' : 'right'];
+  if (first) order.unshift(...order.splice(order.indexOf(first), 1));
   const cost = (box: Box) =>
     others.reduce((sum, other) => sum + overlap(box, other), 0) +
     width * height -

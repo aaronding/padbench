@@ -27,8 +27,7 @@
   //     custom properties are inherited: one set on a group would restyle every part in it, as
   //     often as a stick or a trigger moves;
   //   - the text of an element with data-readout="numpad", on the arcade stick's ball and beside
-  //     the leverless boards' and the fight pad's directions, shows the direction in numpad
-  //     notation (model/notation.ts);
+  //     the fight pad's d-pad, shows the direction in numpad notation (model/notation.ts);
   //   - on a pad with a touchpad, each element with data-finger inside the one with data-fingers is
   //     a finger: shown while it is down, with its tip moved to where it is and its trail through
   //     where it just was.

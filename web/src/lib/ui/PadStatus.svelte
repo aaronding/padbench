@@ -1,11 +1,11 @@
 <!--
   The connection and the battery, together, like a phone's status bar (docs/plan.md, The stage):
-  centred between a pad's shoulder buttons, above its top edge, or in a board's lower corner,
-  wherever the source reports them. USB, Bluetooth or a dongle as its icon alone, its name in the
-  tooltip and for screen readers, so the line fits between the shoulders however small the
-  drawing; and the pad's own battery, its icon with a bolt while it charges, and its level. The
-  Gamepad API reports neither, so through it nothing shows, unless the pad's record tells the
-  connection from ids that differ by it, as an Xbox pad's do over Bluetooth.
+  centred between a pad's shoulder buttons, above its top edge, or in a board's top left corner,
+  level with its small buttons, wherever the source reports them. USB, Bluetooth or a dongle as its
+  icon alone, its name in the tooltip and for screen readers, so the line fits between the shoulders
+  however small the drawing; and the pad's own battery, its icon with a bolt while it charges, and
+  its level. The Gamepad API reports neither, so through it nothing shows, unless the pad's record
+  tells the connection from ids that differ by it, as an Xbox pad's do over Bluetooth.
 -->
 <script lang="ts">
   import type { Bus } from '$lib/input/contract';
@@ -95,7 +95,8 @@
 <style>
   @layer components {
     /* Placed on the drawing, which never mirrors: centred between a pad's shoulders, level with
-       them, or in a board's corner. */
+       them, or in a board's top left corner, level with the small buttons along its top, at 62 of
+       the 340 it is drawn down (pad/layouts.ts), where nothing else is drawn. */
     .pad-status {
       position: absolute;
       inset-block-start: 14%;
@@ -114,9 +115,9 @@
     }
 
     .pad-status.board {
-      inset-block: auto 4%;
-      inset-inline-start: 4%;
-      translate: none;
+      inset-block-start: 18.2%;
+      inset-inline-start: 6%;
+      translate: 0 -50%;
     }
 
     span {

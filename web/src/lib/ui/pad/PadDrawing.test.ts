@@ -100,6 +100,16 @@ describe('the controller drawings', () => {
     expect(part(draw('pad', 'nintendo', [...PADDLES]), 'left_paddle1')).toContain('>P3<');
   });
 
+  it("read the direction in numpad notation on a lever's ball and by a fight pad's d-pad, not on a leverless board", () => {
+    for (const layout of LAYOUTS) {
+      for (const labels of LABEL_SETS) {
+        expect(draw(layout, labels).includes('data-readout="numpad"')).toBe(
+          layout === 'arcade' || layout === 'fight-pad'
+        );
+      }
+    }
+  });
+
   it('stay out of the accessibility tree, which gets the grid of controls instead', () => {
     for (const layout of LAYOUTS) expect(draw(layout, 'xbox')).toContain('aria-hidden="true"');
   });
