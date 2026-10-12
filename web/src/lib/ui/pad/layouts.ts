@@ -39,9 +39,10 @@ export function marginOf(layout: Layout, skin?: Skin): number {
 export const PADDLES = ['left_paddle1', 'left_paddle2', 'right_paddle1', 'right_paddle2'] as const;
 export type Paddle = (typeof PADDLES)[number];
 
-// The buttons a pad or a fight pad shows only when the device has them: its paddles, and C, the
-// button the Switch 2's pads add, where the pad has a place for it.
-export const EXTRA_BUTTONS = [...PADDLES, 'misc2'] as const;
+// The buttons a drawing shows only when the device has them: a pad's or a fight pad's paddles, and
+// C, the button the Switch 2's pads add, where the pad has a place for it; and the touchpad's
+// button of an arcade stick or a leverless board, which a pad or a fight pad shows by its labels.
+export const EXTRA_BUTTONS = [...PADDLES, 'misc2', 'touchpad'] as const;
 export type ExtraButton = (typeof EXTRA_BUTTONS)[number];
 
 const PAD: readonly Control[] = [
@@ -103,8 +104,9 @@ const SKINNED: Record<Skin, readonly Control[]> = {
 
 // Every control a drawing shows. A control a drawing lacks is never "broken", only unseen. A fight
 // pad shows a pad's controls, some of them moved: R1, R2 and the stick clicks. A pad or a fight
-// pad also shows the extra buttons the device has, where it has a place for them. A pad drawn as
-// itself shows its own.
+// pad also shows the extra buttons the device has, where it has a place for them, and a touchpad
+// where its labels are PlayStation's; an arcade stick or a leverless board shows a touchpad's
+// button where the device has one. A pad drawn as itself shows its own.
 export function shownControls(
   layout: Layout,
   labels: LabelSet,
@@ -114,10 +116,10 @@ export function shownControls(
   if (skin) return SKINNED[skin];
   if (layout === 'pad' || layout === 'fight-pad') {
     const pad = (layout === 'pad' ? PADS : FIGHT_PADS)[labels];
-    const placed = extras.filter((id) => id !== 'misc2' || pad.misc2);
+    const placed = extras.filter((id) => id !== 'touchpad' && (id !== 'misc2' || pad.misc2));
     return [...(pad.touchpad ? [...PAD, 'touchpad' as const] : PAD), ...placed];
   }
-  return ARCADE;
+  return extras.includes('touchpad') ? [...ARCADE, 'touchpad'] : ARCADE;
 }
 
 // The small function buttons carry an icon rather than their name.

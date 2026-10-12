@@ -35,8 +35,9 @@
   // It is hidden from screen readers, who get the Controller tab's grid of controls, and always
   // runs left to right: a controller's left stick is on the left in every language.
   //
-  // `extras` lists the buttons a pad or a fight pad draws only when the device has them: its back
-  // buttons or paddles, and C, the Switch 2's, where the pad has a place for it (layouts.ts).
+  // `extras` lists the buttons a drawing shows only when the device has them: a pad's or a fight
+  // pad's back buttons or paddles, and C, the Switch 2's, where the pad has a place for it, and an
+  // arcade stick's or a leverless board's touchpad's button among its small buttons (layouts.ts).
   // They carry the words of the family `printed` names where it prints its own. `skin` draws a
   // DualSense, a DualShock 4, a Switch Pro Controller, a Switch 2 Pro Controller or an Xbox One,
   // Series X|S or Elite Series 2 controller as itself, in the colours every drawing has, whatever
@@ -88,10 +89,10 @@
   {:else if layout === 'fight-pad'}
     <Pad pad={FIGHT_PADS[labels]} {labels} {printed} {extras} />
   {:else if layout === 'arcade'}
-    <ArcadeStick {labels} />
+    <ArcadeStick {labels} touchpad={extras.includes('touchpad')} />
   {:else if layout === 'leverless'}
-    <Leverless {labels} />
+    <Leverless {labels} touchpad={extras.includes('touchpad')} />
   {:else}
-    <LeverlessKeys {labels} />
+    <LeverlessKeys {labels} touchpad={extras.includes('touchpad')} />
   {/if}
 </PadFrame>

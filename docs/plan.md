@@ -1977,8 +1977,9 @@ DualSense read through WebHID sit side by side.
 - **Shared decoders:** `shared/fixtures/hid/<vid-pid>-<bus>/` holds reports captured from real
   pads, each labelled with the control held while it was captured. The guided capture, at the end
   of the raw report view in the pad's Raw tab, records them for any pad WebHID reads, decoded or
-  not: the pad at rest first, then every control a gamepad has and the buttons its model adds, one
-  at a time. The person holds what each step asks, with both hands on the pad: the capture notices
+  not: the pad at rest first, then every control a gamepad has and the buttons its model adds, those
+  its record lists among them, so a capture names them on a pad that only numbers them, one at a
+  time. The person holds what each step asks, with both hands on the pad: the capture notices
   the hold, records a second of it, keeping four reports of each report id from its second half,
   once the control has settled (the hold is noticed as a stick or trigger passes a quarter of its
   travel, still on its way to the end), and moves on once the pad is let go. The labels come from
@@ -4474,7 +4475,7 @@ Wireless Controller of the Series X|S and the Elite Series 2 (below).
 | **Xbox Elite Series 2** | A pad recognised as one, or presenting as one by its ids, `045e:0b00`, `045e:0b05` or `045e:0b22` | The real pad's shape, traced from a front photograph of it: an outline and bumpers close to the One's, the edges of its rubber grips down each grip's outer side and across its handle, the face dipping under the guide button, the d-pad a dish on its plate with sixteen marks round it, the three profile lights beside it, the profile button under the guide button, and its four paddles, P1 to P4, as tabs below the grips; in outlines, as the DualSense |
 | **Pad, PlayStation labels** | PlayStation-style pads | A flat top, wide round the touchpad, short L1 and R1 on its corners with L2 and R2 behind them, and long grips reaching down and out; sticks side by side below, a d-pad of four separate buttons pointing inward, a touchpad narrowing towards the bottom with create and options standing beside it as slim bars leaning with its edges, their icons printed above them, guide between the sticks with mute as a slim bar at their lower edge |
 | **Fight pad** | Pads made for fighting games, such as HORI's Fighting Commander OCTA and Razer's Raion, in each label set | In the likeness of HORI's Fighting Commander OCTA: long, flat shoulder buttons along the top edge, a broad body and short grips, a large d-pad on an octagonal plate where a pad's left stick would be, one stick below it with no click, six face buttons in two rows with R1 and R2 among them, L1 and L2 on the right shoulder, the stick clicks on the left shoulder (L3 in front, R3 behind), and the direction in numpad notation. The PC one, for Xbox's labels and Nintendo's, is squarer, its d-pad and stick on one plate, the guide button at the top with the small buttons in a row under it; the PlayStation one is rounder, with the touchpad across the top, Create and Options beside it and the PS button under it |
-| **Arcade stick** | Sticks with a lever | A lever in a square gate, a short bar on each side that lights for the direction the stick reports, the direction in numpad notation on the ball, eight buttons, back, guide, start, both stick clicks |
+| **Arcade stick** | Sticks with a lever | A lever in a square gate, a short bar on each side that lights for the direction the stick reports, the direction in numpad notation on the ball, eight buttons, back, guide, start, both stick clicks, and a touchpad's button where the stick has one |
 | **Leverless** | All-button boards, in the common all-button layout | Left and down level, right lower and right beside the eight buttons, a larger up button below between the hands, the direction in numpad notation, and the rest as the arcade stick |
 | **Leverless, keyboard keys** | Boards with the directions on keyboard switches, such as the Mixbox | The directions as arrow keys, up straight above down, the cluster turned slightly clockwise, the direction in numpad notation below them, and the rest as the arcade stick |
 
@@ -4599,6 +4600,12 @@ Wireless Controller of the Series X|S and the Elite Series 2 (below).
   on Nintendo's pad, low in the middle between the d-pad and the right stick, as on the Switch 2
   Pro Controller, and labelled as its family prints it, or blank; the other drawings have no place
   for it, and leave it to the list of controls.
+- **A touchpad's button** shows on an arcade stick or a leverless board where the board has one,
+  as PS4 and PS5 sticks do: where its source or its map names one, or its record lists one, so it
+  is drawn, unlit, before anything names it, and the check of every control asks for it. It stands
+  among the small buttons along the top, after back, with the touchpad's outline on it, the row
+  making room for it to the left on an arcade stick, its end kept where it was, and on both sides
+  on a leverless board. A pad and a fight pad show a touchpad by their labels, PlayStation's.
 - **Not every device gets a drawing.** Wheels, flight sticks, throttles, guitars, drum kits and
   dance pads get only the list of controls, never a pad drawing. A pad with no sticks takes the pad,
   or the fight pad where it has six face buttons, as 8BitDo's M30 does, whose X Y Z over A B C are a
@@ -6147,19 +6154,40 @@ and checked once one is on hand.
 ### 10. Licensed pads
 
 Pads made under Sony's, Nintendo's or Microsoft's licence, at ids of their own, in the browsers of
-milestone 9. The app keeps up with every step, tested locally and not released. On hand: a HORI
-fighting stick for PS5.
+milestone 9. The app keeps up with every step, tested locally and not released. On hand: HORI's
+Fighting Stick α, which presents `0f0d:01fa` in its PS4 mode and `0f0d:01f9` in its PS5 mode, where
+SDL's lists give `0f0d:011c` and `0f0d:0184`. Browsers read it in all three of its modes, in its PS4
+and PS5 modes through the generic decoder, but the app only in its XInput mode: the engine's HID
+reader opens only the pads it decodes, by their ids, and has no generic decoder yet (see Generic HID
+pads in the engine, milestone 6).
 
 - [ ] **Licensed PS4 and PS5 pads** at ids of their own, such as HORI's, Nacon's, PDP's and Razer's,
       and GP2040-CE's PS4 mode presenting as a Razer Panthera, which the generic decoder reads (see
       WebHID: opt-in, pad by pad): read instead by the DualShock 4's and the DualSense's decoders,
       in WebHID and the engine, where they answer feature report 0x03 as SDL asks for it, 48 bytes
-      with 0x27 at 2 from a PS4 pad and 0x28 from a PS5 one. It says what the pad has, motion
-      sensors, a light bar, rumble, a touchpad and, on a PS5 pad, player lights, and what it is: a
-      pad, an arcade stick, a wheel or another. So what it has shows, and Light and Vibrate are
-      offered only where it has what they set.
+      with 0x27 at 2 from a PS4 pad and 0x28 from a PS5 one. padbench asks the pads SDL asks: those
+      its lists give as PS4 or PS5 pads, and every other pad of the makers it probes, HORI, Nacon,
+      PDP and PowerA among them, whatever its product id, since a licensed pad can present ids no
+      list has, as the HORI stick does; but no Logitech or Razer pad its lists leave out, some of
+      which lock up or reset when asked, nor one whose ids give another kind. The answer says what
+      the pad has, motion sensors, a light bar, rumble, a touchpad and, on a PS5 pad, player
+      lights, and what it is: a pad, an arcade stick, a wheel or another. So what it has shows, and
+      Light and Vibrate are offered only where it has what they set. SDL reads a PS5 pad that
+      answers by another layout of the DualSense's body, which the HORI stick's capture bears out:
+      a 16-bit sensor clock at 27, the battery at 29 and the touchpad's two contacts from 31 and
+      35, a byte before the DualSense's own. A PS4 pad sends the DualShock 4's body as it is, as
+      the stick's capture in its PS4 mode does.
+- [x] **The HORI stick named in its PS4 and PS5 modes,** at `0f0d:01fa` and `0f0d:01f9`, by the map
+      in its record that a guided capture of each mode through WebHID on Windows worked out, and
+      checks from `shared/fixtures/hid/`, the same for both: the DualShock 4's and the DualSense's
+      buttons in their order, L2 and R2 read from Rx and Ry, which Buttons 7 and 8 repeat, and the
+      lever, set to the d-pad, as the hat. Its touchpad's button, which the captures could not ask
+      for while only a number named it, is Button 14 in both, the bit the DualShock 4's and the
+      DualSense's decoders read it from; drawn as an arcade stick, the stick shows it among its
+      small buttons.
 - [ ] **With the HORI stick,** in each browser of milestone 9 and the app: its answer to 0x03, a
-      guided capture of it in `shared/fixtures/hid/`, its record, and what each browser shows of it.
+      capture of each mode that holds its touchpad's button, which a capture now asks for, and the
+      lever set to each stick, and what each browser shows of it.
 - [ ] **Done when** the HORI stick is named, drawn as an arcade stick and read in full through WebHID
       and the app, offers only the tools it has, and shows in each browser what that browser gives.
 

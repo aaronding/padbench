@@ -6,13 +6,14 @@
   import Glyph from './Glyph.svelte';
   import { cutRect } from './shapes';
 
-  // An arcade stick: a lever and eight buttons. The lever is the d-pad; its knob moves with --x
-  // and --y set on it, and its ball's border lights while the element carrying data-stick="dpad"
-  // has the class `moved`. Each side of the frame around the gate is a direction and lights on
-  // its own, so a diagonal lights two sides, and left and right held together light both. The
-  // ball shows the direction in numpad notation: the input code sets the text of its element
-  // with data-readout="numpad" from numpad() in model/notation.ts.
-  let { labels }: { labels: LabelSet } = $props();
+  // An arcade stick: a lever and eight buttons, with the small buttons along the top, a touchpad's
+  // button among them where `touchpad` says the stick has one. The lever is the d-pad; its knob
+  // moves with --x and --y set on it, and its ball's border lights while the element carrying
+  // data-stick="dpad" has the class `moved`. Each side of the frame around the gate is a direction
+  // and lights on its own, so a diagonal lights two sides, and left and right held together light
+  // both. The ball shows the direction in numpad notation: the input code sets the text of its
+  // element with data-readout="numpad" from numpad() in model/notation.ts.
+  let { labels, touchpad = false }: { labels: LabelSet; touchpad?: boolean } = $props();
 
   const SIDES = [
     ['dpad_up', 0],
@@ -46,4 +47,5 @@
 
 <AttackButtons {labels} x={302} y={150} positions={ARCADE_BUTTONS} />
 
-<FunctionRow {labels} x={464} y={62} />
+<!-- The small buttons end where they do with or without the touchpad's. -->
+<FunctionRow {labels} x={touchpad ? 442 : 464} y={62} {touchpad} />

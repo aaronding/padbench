@@ -66,17 +66,20 @@ const axis = (id: AxisId, end: AxisEnd): CaptureStep => ({
  * What to hold, in order, for a pad: the pad at rest first, which the others are compared with;
  * then every control a gamepad has, which the person skips where the pad has none; then the
  * buttons it has beyond those, such as a DualSense's touchpad and Mute: the named ones it declares,
- * and its model decoder's from every report format it knows, so a control one connection's report
- * leaves out is captured there too. A button only numbered is no step: nobody can be asked to
- * hold it.
+ * its model decoder's from every report format it knows, so a control one connection's report
+ * leaves out is captured there too, and those its record lists (`listed`), so a capture of a pad
+ * that only numbers them names them. A button only numbered, and listed nowhere, is no step:
+ * nobody can be asked to hold it.
  */
 export function captureSteps(
-  info: Pick<DeviceInfo, 'vendor' | 'product'> & Partial<Pick<DeviceInfo, 'buttons' | 'hid'>>
+  info: Pick<DeviceInfo, 'vendor' | 'product'> & Partial<Pick<DeviceInfo, 'buttons' | 'hid'>>,
+  listed: readonly ButtonId[] = []
 ): CaptureStep[] {
   const extras: ButtonId[] = [];
   const named: readonly string[] = STANDARD_BUTTONS;
   const formats = decoderOf(info)?.formats ?? [];
-  for (const { id } of [...(info.buttons ?? []), ...formats.flatMap((f) => f.buttons)]) {
+  const declared = [...(info.buttons ?? []), ...formats.flatMap((f) => f.buttons)];
+  for (const id of [...declared.map((button) => button.id), ...listed]) {
     if (named.includes(id) && !COMMON.has(id) && !extras.includes(id)) extras.push(id);
   }
   return [

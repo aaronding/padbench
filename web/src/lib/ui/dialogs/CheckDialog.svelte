@@ -29,6 +29,7 @@
   } from '../check';
   import { LABEL_MARK } from '../control-glyph';
   import { detailsText, toClipboard } from '../details/copy-details';
+  import { listsTouchpad } from '../drawn';
   import LabelledMessage from '../LabelledMessage.svelte';
   import LivePad from '../LivePad.svelte';
   import { getPadNames } from '../pad-names.svelte';
@@ -51,6 +52,8 @@
 
   const controller = $derived(controllers.devices.find((c) => c.info.id === device));
   const drawn = $derived(controller && screen.drawn(controller.info));
+  /** Whether the pad's record gives it a touchpad's button, which a board's drawing shows. */
+  const touchpad = $derived(!!controller && listsTouchpad(screen.recognise(controller.info)));
   const now = $derived.by(() => {
     if (!controller) return undefined;
     void controller.version;
@@ -58,7 +61,9 @@
   });
   /** The check the pad would take now, which the guide describes before Start: a mapping, or
    * none at all where nothing is drawn for it to ask for. */
-  const planned = $derived(controller && drawn ? planCheck(controller, drawn) : undefined);
+  const planned = $derived(
+    controller && drawn ? planCheck(controller, drawn, touchpad) : undefined
+  );
   /** Whether Start was pressed since the dialog last opened: before it, the guide says what will
    * happen. */
   let started = $state(false);
@@ -94,7 +99,7 @@
   });
 
   function start(): void {
-    if (!controller || !drawn || !startCheck(controller, recorder, drawn)) return;
+    if (!controller || !drawn || !startCheck(controller, recorder, drawn, touchpad)) return;
     checked = controller;
     started = true;
   }
