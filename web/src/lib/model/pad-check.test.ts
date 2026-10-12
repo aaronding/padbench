@@ -242,6 +242,18 @@ describe('a mapping of a pad whose controls are only numbered', () => {
     expect(shared.map().map).toEqual({ left_trigger: 'axis2+', right_trigger: 'axis2-' });
   });
 
+  it('maps a trigger on an axis declared resting at its minimum as the whole axis', () => {
+    // As the Gamepad API's source declares an axis that rested at -1, whose readings run from 0.
+    const resting = new PadCheck(['left_trigger'], [], {
+      buttons: [],
+      axes: ['axis4'],
+      resting: [true]
+    });
+    resting.axes([0]);
+    resting.axes([1]);
+    expect(resting.map().map).toEqual({ left_trigger: 'axis4' });
+  });
+
   it('takes nothing once stopped', () => {
     const pad = mapping();
     pad.stop();

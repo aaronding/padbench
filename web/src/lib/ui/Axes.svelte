@@ -7,14 +7,17 @@
   under its name, its y counting up as positive, and read "At rest" within its drift and three times
   its typical wander of centre; then each trigger that does not only click, one that clicks being a
   button here too; then any other axis, by its name, or where it sits in the pad's reports where
-  nothing else names it. Values change up to every frame, so they never pass through Svelte: the
+  nothing else names it, a numbered axis only once it has moved, its lowest and highest apart or
+  its value changed since the readout first showed it, as a browser lists slots a pad never moves:
+  those that have not are named on one line, "Not moved yet", until they do. Values change up to
+  every frame, so they never pass through Svelte: the
   markup is built from the device's description alone, and a frame loop writes into it at most ten
   times a second, so they read rather than flicker. Nothing shows for a pad with no axis to read, as
   the keyboard, whose only axes are triggers that click.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { normalizeAxis } from '$lib/input/contract';
+  import { NUMBERED_AXIS, normalizeAxis } from '$lib/input/contract';
   import type { Controller } from '$lib/input/controllers.svelte';
   import {
     NumberPace,
@@ -46,10 +49,24 @@
     };
     return groups.triggers.filter((index) => !triggerClicks(controller.info, index, context));
   });
+  /** The numbered axes seen to move, by id, each once the frame loop finds it has, and the device
+   * they are of. */
+  let seen: { device: string; moved: readonly string[] } = $state.raw({ device: '', moved: [] });
+  const moved = $derived(seen.device === controller.info.id ? seen.moved : []);
+  /** The other axes that have not moved, all numbered, which wait out of the readout. */
+  const still = $derived(
+    groups.others.filter((index) => {
+      const { id } = controller.info.axes[index];
+      return NUMBERED_AXIS.test(id) && !moved.includes(id);
+    })
+  );
+  /** The other axes shown. */
+  const others = $derived(groups.others.filter((index) => !still.includes(index)));
   /** The axes that are a stick's y, whose percentage counts up as positive. */
   const stickYs = $derived(new Set(groups.sticks.map((stick) => stick.y)));
-  /** Whether there is an axis to show. */
+  /** Whether there is an axis to show, or to say has not moved. */
   const any = $derived(groups.sticks.length > 0 || pulled.length > 0 || groups.others.length > 0);
+  const list = new Intl.ListFormat(getLocale(), { type: 'unit', style: 'short' });
 
   const stickCaption: Record<StickSide, () => string> = {
     left: m.stick_left,
@@ -84,9 +101,17 @@
   const pace = new NumberPace();
   /** Set when the markup is rebuilt, so the next frame writes every value into it. */
   let stale = true;
+  /** Each axis not moved yet, by index: its value as the readout first found it. */
+  const first: (number | undefined)[] = [];
+
+  $effect(() => {
+    void controller.info;
+    first.length = 0;
+  });
 
   $effect(() => {
     void groups;
+    void others;
     stale = true;
   });
 
@@ -111,6 +136,13 @@
       );
       resting[x] = still;
       resting[y] = still;
+    }
+    for (const index of still) {
+      const value = axes[index];
+      first[index] ??= value;
+      const low = stats.low[index];
+      if ((low === undefined || low === stats.high[index]) && value === first[index]) continue;
+      seen = { device: controller.info.id, moved: [...moved, info[index].id] };
     }
     for (let i = 0; i < count; i++) {
       const element = values[i];
@@ -199,7 +231,7 @@
         <figure class="others">
           <figcaption dir={textDir}>{m.axes_other()}</figcaption>
           <dl class="values">
-            {#each groups.others as index (index)}
+            {#each others as index (index)}
               {@const axis = controller.info.axes[index]}
               {@const label = controlLabel(axis)}
               <div data-axis={axis.id}>
@@ -210,6 +242,13 @@
               </div>
             {/each}
           </dl>
+          {#if still.length > 0}
+            <p class="still" data-still-axes>
+              {m.axes_not_moved({
+                axes: list.format(still.map((index) => controller.info.axes[index].raw))
+              })}
+            </p>
+          {/if}
         </figure>
       {/if}
     </div>
@@ -249,6 +288,14 @@
     }
 
     .range {
+      font-size: 0.8em;
+      color: var(--text-muted);
+    }
+
+    /* The axes not moved yet, as quiet as the ranges. */
+    .still {
+      margin: 0.3rem 0 0;
+      max-inline-size: 22em;
       font-size: 0.8em;
       color: var(--text-muted);
     }

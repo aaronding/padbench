@@ -387,7 +387,8 @@ test('a pad the browser gives no standard layout is mapped by the check, which n
   page
 }, info) => {
   // A pad the browser only numbers: twelve buttons and seven axes, two sticks, a trigger resting
-  // at its minimum and a hat resting outside -1 to 1, as Chrome gives a HID pad's hat.
+  // at its minimum and a hat resting outside -1 to 1, as Chrome gives a HID pad's hat, which is
+  // read as the d-pad.
   await page.addInitScript(() => {
     const pad = {
       id: 'Generic Pad (Vendor: 1234 Product: 5678)',
@@ -436,8 +437,8 @@ test('a pad the browser gives no standard layout is mapped by the check, which n
   const ringed = dialog.locator('.pad-drawing .asked');
 
   // How this pad answers each step: an axis moved to a value and back, a button pressed and let
-  // go, or nothing, for a step to skip. The right stick's y runs up as it is pushed down, the
-  // left trigger is an axis and the right one only clicks, and up on the d-pad is the hat.
+  // go, or nothing, for a step to skip. The right stick's y runs up as it is pushed down, and the
+  // left trigger is an axis and the right one only clicks.
   const answers: Record<string, ['axis', number, number, number] | ['button', number] | null> = {
     push_left_right: ['axis', 0, 1, 0],
     push_left_down: ['axis', 1, 1, 0],
@@ -454,14 +455,15 @@ test('a pad the browser gives no standard layout is mapped by the check, which n
     back: ['button', 8],
     start: ['button', 9],
     left_stick: ['button', 10],
-    right_stick: ['button', 11],
-    dpad_up: ['axis', 6, -1, 1.2857]
+    right_stick: ['button', 11]
   };
+  const steps: string[] = [];
   const skipped: string[] = [];
   while ((await dialog.locator('[data-check-over]').count()) === 0) {
     await expect(asked.or(dialog.locator('[data-check-over]'))).toBeVisible();
     if ((await asked.count()) === 0) break;
     const step = (await asked.getAttribute('data-asked'))!;
+    steps.push(step);
     const answer = answers[step];
     if (step.startsWith('push_')) {
       await expect(ringed).toHaveAttribute('data-stick', step.split('_')[1]);
@@ -494,8 +496,9 @@ test('a pad the browser gives no standard layout is mapped by the check, which n
       step
     );
   }
-  // The hat answered up, and so answers no other direction of the d-pad, which are skipped.
-  expect(skipped).toEqual(expect.arrayContaining(['dpad_down', 'dpad_left', 'dpad_right']));
+  // Its hat is its d-pad already, which the check asks nothing of; what the pad lacks is skipped.
+  expect(steps.filter((step) => step.startsWith('dpad_'))).toEqual([]);
+  expect(skipped).toEqual(['guide', 'misc1']);
   await expect(dialog.locator('[data-check-named]')).toHaveText(
     "This browser now names this controller's controls from the map."
   );
@@ -522,7 +525,7 @@ test('a pad the browser gives no standard layout is mapped by the check, which n
   await dialog.getByRole('button', { name: 'Copy details' }).click();
   const text = (await page.evaluate(() => navigator.clipboard.readText())).replaceAll('\r\n', '\n');
   expect(text).toContain(`Map from the check: ${JSON.stringify(map)}`);
-  expect(text).toMatch(/^Found on an axis, not in the map: dpad_up axis6 [\d.-]+ → -1\.00$/m);
+  expect(text).not.toContain('Found on an axis');
   const { header, path, name } = await saveFrom(
     page,
     dialog.getByRole('button', { name: 'Save the recording' }),
@@ -538,11 +541,12 @@ test('a pad the browser gives no standard layout is mapped by the check, which n
   await pad.press(1, true);
   await expect(grid.locator('li[data-control="south"]')).toHaveAttribute('data-pressed', 'true');
   await pad.press(1, false);
-  // A second check maps only what is left unnamed: no stick, and the d-pad first.
+  // A second check maps only what is left unnamed: no stick and no d-pad, so the guide button
+  // first.
   await section.getByRole('button', { name: 'Check every control' }).click();
   await expect(dialog).toContainText('only numbered here, so PadBench maps them');
   await dialog.getByRole('button', { name: 'Start' }).click();
-  await expect(asked).toHaveAttribute('data-asked', 'dpad_up');
+  await expect(asked).toHaveAttribute('data-asked', 'guide');
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
 

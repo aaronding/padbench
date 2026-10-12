@@ -12,6 +12,7 @@ import {
   ordersAsStandard,
   parseGamepadId
 } from './gamepad';
+import { PadShape, hatDirections, hatOnTwoAxes } from './gamepad-shape';
 
 // The Gamepad API faked in Node: navigator.getGamepads() returns snapshots the test controls,
 // animation frames and timers run when the test says so, and performance.now() is the test's clock.
@@ -349,6 +350,254 @@ describe('GamepadSource', () => {
     const info = of('connected')[0][1] as { buttons: { id: string }[]; axes: { id: string }[] };
     expect(info.buttons.map((b) => b.id)).toEqual(['button0', 'button1', 'button2']);
     expect(info.axes.map((a) => a.id)).toEqual(['axis0', 'axis1', 'axis2', 'axis3', 'axis4']);
+    source.stop();
+  });
+
+  /** A generic pad as Chrome on Windows gives it: 12 buttons, and ten axes by their usages, X, Y
+   * and Z, a trigger resting at -1, then Rz, and its hat on 9, at rest past 1. */
+  const generic = (hat: number) =>
+    pad(0, {
+      id: 'USB Gamepad (Vendor: abcd Product: 1234)',
+      mapping: '',
+      buttons: Array.from({ length: 12 }, () => ({ pressed: false, value: 0 })),
+      axes: [0.0039, 0.0039, -1, 0, 0, 0.0039, 0, 0, 0, hat]
+    });
+  /** A hat's value at each of its eight positions, clockwise from up, as Chrome gives it. */
+  const position = (p: number) => Math.fround(-1 + (p * 2) / 7);
+  /** A source started, with gamepad-shape.ts come, as it comes once the source has started. */
+  const started = async () => {
+    const source = new GamepadSource();
+    source.start(sink);
+    await vi.dynamicImportSettled();
+    return source;
+  };
+
+  it('reads the hat of a pad with no standard layout as the d-pad, after its buttons', async () => {
+    const source = await started();
+    slots[0] = generic(23 / 7);
+    gamepadEvent('gamepadconnected', slots[0]);
+    const [[, info, state]] = of('connected') as [string, DeviceInfo, { axes: number[] }][];
+    expect(info.buttons.slice(12)).toEqual([
+      { id: 'dpad_up', raw: 'A9' },
+      { id: 'dpad_right', raw: 'A9' },
+      { id: 'dpad_down', raw: 'A9' },
+      { id: 'dpad_left', raw: 'A9' }
+    ]);
+    // Its axes but the hat's, the trigger at rest at -1, where it was declared.
+    expect(info.axes.map(({ id }) => id)).toEqual(Array.from({ length: 9 }, (_, i) => `axis${i}`));
+    expect(info.axes.map(({ center }) => center)).toEqual([0, 0, -1, 0, 0, 0, 0, 0, 0]);
+    expect(state.axes).toEqual([0, 0, -1, 0, 0, 0, 0, 0, 0]);
+
+    // Up and right, then right, then let go.
+    for (const value of [position(1), position(2), 23 / 7]) {
+      slots[0].axes = [...slots[0].axes];
+      slots[0].axes[9] = value;
+      frame();
+    }
+    expect(of('input').map(([, batch]) => (batch as { buttons: number[][] }).buttons)).toEqual([
+      // The first snapshot's sticks, which only move the axes.
+      [],
+      [
+        [1_010_000, 12, 1],
+        [1_010_000, 13, 1]
+      ],
+      [[1_020_000, 12, 0]],
+      [[1_030_000, 13, 0]]
+    ]);
+    expect(of('changed')).toEqual([]);
+    source.stop();
+  });
+
+  it('declares the pad anew with its d-pad once its hat shows, as Chrome reads 0 until then', async () => {
+    const source = await started();
+    slots[0] = generic(0);
+    gamepadEvent('gamepadconnected', slots[0]);
+    const [[, connected]] = of('connected') as [string, DeviceInfo][];
+    expect(connected.buttons).toHaveLength(12);
+    expect(connected.axes.at(-1)?.id).toBe('axis9');
+
+    slots[0].axes = [...slots[0].axes];
+    slots[0].axes[9] = 23 / 7;
+    frame();
+    slots[0].axes = [...slots[0].axes];
+    slots[0].axes[9] = position(4);
+    frame();
+    const [[, info, state]] = of('changed') as [string, DeviceInfo, { held: number[] }][];
+    expect(info.buttons.slice(12).map(({ id }) => id)).toEqual([
+      'dpad_up',
+      'dpad_right',
+      'dpad_down',
+      'dpad_left'
+    ]);
+    expect(info.axes.map(({ id }) => id)).not.toContain('axis9');
+    expect(state.held).toEqual([]);
+    // Down comes after, as a press of its own.
+    const last = of('input').at(-1)![1] as { buttons: number[][] };
+    expect(last.buttons).toEqual([[1_020_000, 14, 1]]);
+    source.stop();
+  });
+
+  it('gives a pad read before its shape could come the d-pad once it comes', async () => {
+    const source = new GamepadSource();
+    source.start(sink);
+    slots[0] = generic(23 / 7);
+    gamepadEvent('gamepadconnected', slots[0]);
+    const [[, connected]] = of('connected') as [string, DeviceInfo][];
+    expect(connected.axes.at(-1)?.id).toBe('axis9');
+    expect(of('changed')).toEqual([]);
+
+    await vi.dynamicImportSettled();
+    const [[, info, state]] = of('changed') as [string, DeviceInfo, { axes: number[] }][];
+    expect(info.buttons.slice(12).map(({ id }) => id)).toEqual([
+      'dpad_up',
+      'dpad_right',
+      'dpad_down',
+      'dpad_left'
+    ]);
+    expect(info.axes.map(({ id }) => id)).not.toContain('axis9');
+    // Declared as the pad is now, its trigger at rest.
+    expect(info.axes[2].center).toBe(-1);
+    expect(state.axes.slice(0, 3)).toEqual([0.0039, 0.0039, -1]);
+    source.stop();
+  });
+
+  it('leaves a standard pad as it is, whatever its axes read', async () => {
+    const source = await started();
+    slots[0] = pad(0, { axes: [-1, 0, 0, 23 / 7] });
+    gamepadEvent('gamepadconnected', slots[0]);
+    frame();
+    const [[, info]] = of('connected') as [string, DeviceInfo][];
+    // Its own d-pad alone, and its sticks centred.
+    expect(info.buttons.filter(({ id }) => id === 'dpad_up')).toEqual([
+      { id: 'dpad_up', raw: 'B12' }
+    ]);
+    expect(info.axes.slice(0, 4).map(({ center }) => center)).toEqual([0, 0, 0, 0]);
+    expect(of('changed')).toEqual([]);
+    source.stop();
+  });
+
+  describe('on Linux', () => {
+    const LINUX = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/141.0.0.0';
+    beforeEach(() => {
+      vi.stubGlobal('navigator', { getGamepads: () => [...slots], userAgent: LINUX });
+    });
+
+    /** A generic pad as the kernel gives it: its sticks, then its hat on two axes, 4 and 5. */
+    const kernel = () =>
+      pad(0, {
+        id: 'USB Gamepad (Vendor: abcd Product: 1234)',
+        mapping: '',
+        buttons: Array.from({ length: 12 }, () => ({ pressed: false, value: 0 })),
+        axes: [0, 0, 0, 0, 0, 0]
+      });
+    const move = (axis: number, value: number) => {
+      slots[0]!.axes = [...slots[0]!.axes];
+      slots[0]!.axes[axis] = value;
+      frame();
+    };
+
+    it("reads two axes that only go to their ends and back as the hat's, across and down", async () => {
+      const source = await started();
+      slots[0] = kernel();
+      gamepadEvent('gamepadconnected', slots[0]);
+      // Right and back, then up and back: the d-pad from then on.
+      move(4, 1);
+      move(4, 0);
+      move(5, -1);
+      expect(of('changed')).toEqual([]);
+      move(5, 0);
+      const [[, info]] = of('changed') as [string, DeviceInfo][];
+      expect(info.buttons.slice(12)).toEqual([
+        { id: 'dpad_up', raw: 'A5' },
+        { id: 'dpad_right', raw: 'A4' },
+        { id: 'dpad_down', raw: 'A5' },
+        { id: 'dpad_left', raw: 'A4' }
+      ]);
+      expect(info.axes.map(({ id }) => id)).toEqual(['axis0', 'axis1', 'axis2', 'axis3']);
+      move(4, -1);
+      expect((of('input').at(-1)![1] as { buttons: number[][] }).buttons).toEqual([
+        [1_050_000, 15, 1]
+      ]);
+      source.stop();
+    });
+
+    it('takes two such axes for a stick again once they read between, and for good', async () => {
+      const source = await started();
+      slots[0] = kernel();
+      gamepadEvent('gamepadconnected', slots[0]);
+      // A stick flicked so fast that two frames saw only its ends, then moved slowly.
+      for (const [axis, value] of [
+        [4, 1],
+        [4, 0],
+        [5, 1],
+        [5, 0],
+        [4, 0.5]
+      ]) {
+        move(axis, value);
+      }
+      const changed = of('changed') as [string, DeviceInfo][];
+      expect(changed).toHaveLength(2);
+      expect(changed[1][1].buttons).toHaveLength(12);
+      expect(changed[1][1].axes.map(({ id }) => id)).toEqual([
+        'axis0',
+        'axis1',
+        'axis2',
+        'axis3',
+        'axis4',
+        'axis5'
+      ]);
+      // Never the hat again.
+      for (const [axis, value] of [
+        [4, 1],
+        [4, 0],
+        [5, 1],
+        [5, 0]
+      ]) {
+        move(axis, value);
+      }
+      expect(of('changed')).toHaveLength(2);
+      source.stop();
+    });
+
+    it('takes no axis for a hat that goes anywhere but its ends', async () => {
+      const source = await started();
+      slots[0] = kernel();
+      gamepadEvent('gamepadconnected', slots[0]);
+      // A stick pushed across, through the values between, beside an axis that goes to its end
+      // and back with no other to pair with.
+      for (const [axis, value] of [
+        [0, 0.4],
+        [0, 1],
+        [0, 0],
+        [1, 1],
+        [1, 0]
+      ]) {
+        move(axis, value);
+      }
+      expect(of('changed')).toEqual([]);
+      source.stop();
+    });
+  });
+
+  it('reads two axes that only go to their ends and back as axes, away from Linux', async () => {
+    const source = await started();
+    slots[0] = pad(0, {
+      mapping: '',
+      buttons: Array.from({ length: 12 }, () => ({ pressed: false, value: 0 })),
+      axes: [0, 0, 0, 0, 0, 0]
+    });
+    gamepadEvent('gamepadconnected', slots[0]);
+    for (const [axis, value] of [
+      [4, 1],
+      [4, 0],
+      [5, 1],
+      [5, 0]
+    ]) {
+      slots[0].axes = [...slots[0].axes];
+      slots[0].axes[axis] = value;
+      frame();
+    }
+    expect(of('changed')).toEqual([]);
     source.stop();
   });
 
@@ -976,6 +1225,108 @@ describe('gamepadLayout', () => {
     const numbered = gamepadLayout(unsaid as unknown as Gamepad);
     expect(numbered.buttons.every(({ id }) => id.startsWith('button'))).toBe(true);
     expect(numbered.axes.every(({ id }) => id.startsWith('axis'))).toBe(true);
+  });
+});
+
+describe('PadShape', () => {
+  const unsaid = {
+    mapping: '',
+    buttons: pad(0).buttons.slice(0, 12),
+    axes: Array.from({ length: 10 }, () => 0)
+  } as unknown as Gamepad;
+  const base = gamepadLayout(unsaid);
+
+  it('lays the d-pad out from a hat on one axis, after the buttons, and leaves the axis out', () => {
+    const shape = new PadShape(base, [0, 0, -1, 0, 0, 0, 0, 0, 0, 23 / 7], false);
+    expect(shape.hat).toEqual({ axis: 9 });
+    const layout = shape.layout();
+    expect(layout.buttons.slice(12).map(({ id, raw }) => `${id} ${raw}`)).toEqual([
+      'dpad_up A9',
+      'dpad_right A9',
+      'dpad_down A9',
+      'dpad_left A9'
+    ]);
+    expect(layout.axes.map(({ id }) => id)).not.toContain('axis9');
+    // The axis that rested at -1 rests there, as a trigger does.
+    expect(layout.axes[2]).toEqual({
+      id: 'axis2',
+      raw: 'A2',
+      min: -1,
+      max: 1,
+      center: -1,
+      inverted: false
+    });
+  });
+
+  it("lays it out from a hat on two axes, each direction from its own axis's", () => {
+    const shape = new PadShape(
+      base,
+      Array.from({ length: 10 }, () => 0),
+      true
+    );
+    shape.hat = { x: 6, y: 7 };
+    const layout = shape.layout();
+    expect(layout.buttons.slice(12).map(({ id, raw }) => `${id} ${raw}`)).toEqual([
+      'dpad_up A7',
+      'dpad_right A6',
+      'dpad_down A7',
+      'dpad_left A6'
+    ]);
+    expect(layout.axes.map(({ id }) => id)).toEqual([
+      'axis0',
+      'axis1',
+      'axis2',
+      'axis3',
+      'axis4',
+      'axis5',
+      'axis8',
+      'axis9'
+    ]);
+    expect(layout.axisSources).toEqual([0, 1, 2, 3, 4, 5, 8, 9]);
+  });
+});
+
+describe('hatDirections', () => {
+  const [UP, RIGHT, DOWN, LEFT] = [1, 2, 4, 8];
+
+  it("reads a hat's eight positions on one axis, clockwise from up, as Chromium does", () => {
+    const positions = Array.from({ length: 8 }, (_, p) => Math.fround(-1 + (p * 2) / 7));
+    expect(positions.map(hatDirections)).toEqual([
+      UP,
+      UP | RIGHT,
+      RIGHT,
+      RIGHT | DOWN,
+      DOWN,
+      DOWN | LEFT,
+      LEFT,
+      UP | LEFT
+    ]);
+  });
+
+  it('holds nothing at rest, past either end, nor at 0, as Chrome reads before a first report', () => {
+    for (const value of [9 / 7, 23 / 7, -9 / 7, 0, NaN]) expect(hatDirections(value)).toBe(0);
+  });
+});
+
+describe('hatOnTwoAxes', () => {
+  it('holds on Linux and ChromeOS, whatever the browser', () => {
+    for (const agent of [
+      'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0',
+      'Mozilla/5.0 (X11; Linux x86_64; rv:143.0) Gecko/20100101 Firefox/143.0',
+      'Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 Chrome/141.0.0.0'
+    ]) {
+      expect(hatOnTwoAxes(agent), agent).toBe(true);
+    }
+  });
+
+  it('holds nowhere else, Android included', () => {
+    for (const agent of [
+      'Mozilla/5.0 (Linux; Android 14; K) AppleWebKit/537.36 Chrome/141.0.0.0 Mobile Safari/537.36',
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/141.0.0.0',
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:143.0) Gecko/20100101 Firefox/143.0'
+    ]) {
+      expect(hatOnTwoAxes(agent), agent).toBe(false);
+    }
   });
 });
 

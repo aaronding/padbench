@@ -134,7 +134,8 @@ export function planCheck(controller: Controller, drawn: Drawn): PadCheck {
   const sticks = drawnSticks(drawn).filter((side) => !named.has(`${side}x`));
   const check = new PadCheck(controls, sticks, {
     buttons: info.buttons.map((button) => button.id),
-    axes: info.axes.map((axis) => axis.id)
+    axes: info.axes.map((axis) => axis.id),
+    resting: info.axes.map((axis) => axis.center === axis.min)
   });
   // Where the axes rest now, which each answer is measured from.
   if (controller.axes.length === info.axes.length) {
