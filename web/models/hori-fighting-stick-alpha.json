@@ -60,7 +60,8 @@
         }
       }
     },
-    { "id": "0f0d:011e", "mode": "xinput", "bus": "usb" }
+    { "id": "0f0d:011e", "mode": "xinput", "bus": "usb" },
+    { "id": "0f0d:01fb", "mode": "xinput", "bus": "usb" }
   ],
   "names": ["^(HORI CO\\.,LTD\\. )?HORI FIGHTING STICK α$"]
 }

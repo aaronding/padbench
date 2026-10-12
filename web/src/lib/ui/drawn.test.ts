@@ -35,7 +35,11 @@ describe('extrasOf', () => {
       { id: 'left_paddle1', raw: 'B16' }
     ] as const;
     expect(extrasOf({ buttons: [...buttons] })).toEqual(['left_paddle1']);
-    expect(extrasOf({ buttons: [...buttons] }, true)).toEqual(['left_paddle1', 'touchpad']);
+    // While its source only numbers some of its buttons, any of which may be the touchpad's.
+    const numbered = [...buttons, { id: 'button13', raw: 'B13' }] as const;
+    expect(extrasOf({ buttons: [...numbered] }, true)).toEqual(['left_paddle1', 'touchpad']);
+    // Not where its source names every button and none the touchpad's, as XInput does.
+    expect(extrasOf({ buttons: [...buttons] }, true)).toEqual(['left_paddle1']);
   });
 });
 
