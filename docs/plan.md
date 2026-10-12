@@ -1026,12 +1026,12 @@ its number. Maps come from four places, the first that has one for the pad namin
    curated.
 
 A pad none of them names is drawn as a pad, its hat as the d-pad, and its tabs list its numbered
-buttons and axes as `B0`, `A0` and so on, while a notice offers the guided capture that names it
-(see The stage). Names are given in one layer between the sources and the screen, so the drawing,
-the stage's cards, the comparison view and the Raw tab see named controls, as from any other
-source, and a map found later, from a capture or once `models.json` is read, declares the pad anew.
-Raw reports and captures stay as the pad sent them, so a map can be checked against them, or
-corrected, later.
+buttons and axes as `B0`, `A0` and so on, while a notice offers what names it: the guided capture
+where WebHID reads it, and Check every control where the Gamepad API does (see The stage). Names are
+given in one layer between the sources and the screen, so the drawing, the stage's cards, the
+comparison view and the Raw tab see named controls, as from any other source, and a map found later,
+from a capture or once `models.json` is read, declares the pad anew. Raw reports and captures stay
+as the pad sent them, so a map can be checked against them, or corrected, later.
 
 **Browsers with no standard layout** give a pad only numbered buttons and axes, in an order of their
 own: Firefox on the Mac did, in alpha 1. The order is the same for a given pad
@@ -1050,7 +1050,8 @@ read past, so the Sticks card measures it against what such a pad reaches and ma
 measures as estimates (see The cards). Recognition says which pad it is, and the
 record which raw button is which, since that differs by browser and OS. A pad no record covers keeps
 its numbered buttons, pressed and counted in the Buttons card as they are, with a notice that the
-browser does not say which button is which, and that Chrome or Edge on a computer does.
+browser does not say which button is which, and that Chrome or Edge on Windows or a Mac does, and
+Check every control, whose map names them in that browser (see Sending a pad's details).
 
 **Chromium on Android** gives a pad it does not know no standard layout either, but puts it in the
 standard order all the same, in Chrome and the browsers built on it there, Samsung Internet and Edge
@@ -3299,19 +3300,21 @@ screen readers, so the bar stays small beside the pad's name.
   "Keyboard capture is on" (see Keyboard source), which stays as long as capture does, with the
   button that turns it off; a recording being made (see Recordings), which stays as long as it
   records, with the pad it records, how long it has run and "Stop and save", and once it stopped by
-  itself, why, with "Save" and "Discard"; the recording open, whether it plays, has ended or
-  stopped at a damaged line, with "Close recording", and a file refused as no recording this
-  padbench can play, until its X dismisses it; how long the browser passed on no input from a pad shown while its tab
-  was hidden, minimised or covered for a second or more, or in WebKit its window was not in front,
-  so nothing pressed then is counted, with the advice to keep the tab in view, until its X dismisses
-  it; a pad whose buttons are only numbered, since no map names them (see Model matching), with
-  the way to the guided capture that names them, which it opens in the pad's Raw tab; a layout
-  that may be drawn wrong ("Drawn as a pad with Xbox labels. Not right?"); then the Windows app,
-  where the browser falls short for this very pad: an Xbox pad, or any pad in a browser without
-  WebHID. "+n more" says others wait, and "Not now" hides any but the first, remembered in local
-  storage. "Not now" is an X at the far end of the message's line, named "Not now" for screen
-  readers; the action to take sits under the message, at its start, so one is never pressed for the
-  other.
+  itself, why, with "Save" and "Discard"; the recording open, whether it plays, has ended or stopped
+  at a damaged line, with "Close recording", and a file refused as no recording this padbench can
+  play, until its X dismisses it; how long the browser passed on no input from a pad shown while its
+  tab was hidden, minimised or covered for a second or more, or in WebKit its window was not in
+  front, so nothing pressed then is counted, with the advice to keep the tab in view, until its X
+  dismisses it; a pad whose buttons are only numbered, since no map names them (see Model matching),
+  with the way to what names them: the guided capture, which it opens in the pad's Raw tab, for a
+  pad WebHID reads, and Check every control for one the Gamepad API reads, the notice saying too,
+  where the browser does not number it as Chrome does on Windows and macOS, that the browser does
+  not say which is which and Chrome or Edge on Windows or a Mac does; a layout that may be drawn
+  wrong ("Drawn as a pad with Xbox labels. Not right?"); then the Windows app, where the browser
+  falls short for this very pad: an Xbox pad, or any pad in a browser without WebHID. "+n more" says
+  others wait, and "Not now" hides any but the first, remembered in local storage. "Not now" is an X
+  at the far end of the message's line, named "Not now" for screen readers; the action to take sits
+  under the message, at its start, so one is never pressed for the other.
 - **Cut corners** mark the stage's cards and the notices, as they do the dialogs: the
   top's start and the bottom's end are cut, drawn on the card's pseudo-elements. Controls take
   them too, smaller: buttons a 6-pixel cut, and the bottom bar's small controls 2 to 4 pixels. A
@@ -4764,18 +4767,18 @@ runs next to games.
   `drop-shadow` took an Xbox pad's screen, a stick going round under it, from 52% of a core to 86%.
   So the notices over the drawing's foot cast a box's shadow instead, clipped at their cut corners
   along the cuts, a little sharper there than a filter's.
-- **The first paint waits only on the landing.** The scripts and styles the home page names,
-  which its first paint can wait on, are what the website shows before any pad: the top bar, the
-  landing with the empty pad playing its demo, the pad with Xbox labels drawn alone in the frame
-  every drawing shares, with the styles of them all, the cards waiting with their pictures, the
-  notices, the status bar, About and Privacy, and the sources, which start in
-  the root layout so no measurement misses its start. So are the box and the connection's place
-  of each pad drawn as itself, which the stage lays it out by, but not its drawing's table.
-  The tester's later parts, what only a pad shows (its live drawing, with every other controller
+- **The first paint waits only on the landing.** The scripts and styles the home page names, which
+  its first paint can wait on, are what the website shows before any pad: the top bar, the landing
+  with the empty pad playing its demo, the pad with Xbox labels drawn alone in the frame every
+  drawing shares, with the styles of them all, the cards waiting with their pictures, the notices
+  but the two about the pad shown, the status bar, About and Privacy, and the sources, which start
+  in the root layout so no measurement misses its start. So are the box and the connection's place
+  of each pad drawn as itself, which the stage lays it out by, but not its drawing's table. The
+  tester's later parts, what only a pad shows (its live drawing, with every other controller
   drawing, the pads drawn as themselves and the boards, and their tables; the stick circles, the
   trigger meters, the trigger test, the light cards, PlayStation's and Nintendo's, the motor test,
-  the pad's name and tools, the 3D pad and the details tabs) and every other dialog but the games,
-  are a chunk of their own with their styles, named by `ui/later-parts.ts`, which
+  the pad's name, tools and notices, the 3D pad and the details tabs) and every other dialog but the
+  games, are a chunk of their own with their styles, named by `ui/later-parts.ts`, which
   `ui/later.svelte.ts` loads:
   - **once the page has painted,** on the frame after it mounts, or at once in a hidden tab, which
     draws no frames. So a pad that comes finds them in, and the request is the same for every
@@ -5829,13 +5832,16 @@ released as the first beta. The app keeps up with every step, tested locally and
       like a generic HID pad's, beside the `hid` one, which names such a pad in Chrome on Windows
       and macOS and in Firefox on Windows already, as `firefox-mac` names the Switch 2 Pro
       Controller in Firefox on the Mac, taken from reports, a capture or a check's map, so the pad
-      is named and drawn there with nothing asked of the player; a pad no record covers keeps its
-      numbered buttons, with a notice that the browser does not say which is which (see Model
-      matching). With them, what such pads report beside their controls: a hat switch given as one
-      axis resting outside -1..1, or on Linux as two axes of -1, 0 and 1, read as the d-pad's four
-      buttons; slots the browser lists that never move; triggers given as axes resting at -1; and
-      pads a browser calls standard though it scrambles them, as Firefox does Nintendo's pads read
-      from their HID descriptor and generic pads on Linux.
+      is named and drawn there with nothing asked of the player. With them, what such pads report
+      beside their controls: a hat switch given as one axis resting outside -1..1, or on Linux as
+      two axes of -1, 0 and 1, read as the d-pad's four buttons; slots the browser lists that never
+      move; triggers given as axes resting at -1; and pads a browser calls standard though it
+      scrambles them, as Firefox does Nintendo's pads read from their HID descriptor and generic
+      pads on Linux.
+- [x] A pad the Gamepad API reads with only numbered buttons, which no map names, keeps them, with
+      a notice that offers Check every control, whose map names it, and that says, where the
+      browser does not number it as Chrome does on Windows and macOS, that the browser does not say
+      which is which and Chrome or Edge on Windows or a Mac does (see Model matching).
 - [x] Pads Chromium on Android gives no standard layout read in the standard order it puts them in
       all the same (see Model matching), so each is named and drawn there with no record: checked
       with snapshots faked in its shape, as it gives a GameSir X5 Lite.

@@ -32,4 +32,5 @@ export { default as SwitchDialog } from './dialogs/SwitchDialog.svelte';
 export { default as WebHidDialog } from './dialogs/WebHidDialog.svelte';
 
 export { default as PadName } from './screen/PadName.svelte';
+export { default as PadNotice } from './screen/PadNotice.svelte';
 export { default as PadTools } from './screen/PadTools.svelte';
