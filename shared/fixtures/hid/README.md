@@ -78,9 +78,16 @@ ids, or failing both, SDL_GameControllerDB's (see `web/models/README.md`):
   Controls the map leaves numbered are not checked, since nothing says what they are, nor the
   buttons it lists as repeats.
 
-Captures of pads padbench cannot decode yet stay here for the decoder that comes later, and those
-of a generic pad no map names, for its record's map, which the capture itself gives (see Model
-matching in the plan); only the folder they are in is checked until then.
+The maps are the page's, so the engine's tests check a generic pad's captures by the rules that
+need none: every report reads, with the format its id and length choose, and the d-pad its hat
+gives is held exactly in its own steps. The device lines in
+`shared/protocol/messages/generic.jsonl` hold both generic decoders to numbering and reading a pad
+alike.
+
+Captures of pads padbench cannot decode yet stay here for the decoder that comes later, only the
+folder they are in checked until then; and those of a generic pad no map names wait for its
+record's map, which the capture itself gives (see Model matching in the plan), the website's tests
+checking only their folder meanwhile.
 
 ## Output reports
 

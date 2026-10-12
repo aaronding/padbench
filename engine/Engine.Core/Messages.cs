@@ -353,7 +353,7 @@ public sealed record PlayerLightsReading
 /// <summary>
 /// What a HID device reports of its report descriptor: its product name, and each top-level
 /// collection's usage page and usage with the input reports it declares, each as
-/// <c>[id, bytes after the id]</c>.
+/// <c>[id, bytes after the id]</c>, and the items those reports are made of.
 /// </summary>
 public sealed record HidDescription
 {
@@ -370,6 +370,47 @@ public sealed record HidTopLevel
     public required ushort Usage { get; init; }
 
     public required int[][] InputReports { get; init; }
+
+    /// <summary>Every item of its input reports, in the order the descriptor declares them within
+    /// each report, padding included: what a generic pad is read by. Absent from an engine older
+    /// than protocol 0.7.</summary>
+    public HidItem[]? Items { get; init; }
+}
+
+/// <summary>
+/// One main item of an input report, in the names of WebHID's <c>HIDReportItem</c>: its
+/// <c>reportCount</c> fields of <c>reportSize</c> bits each follow the item before it in the same
+/// report, the first from the first bit after the report id. Its usages are extended ones, the
+/// usage page in the high 16 bits: one per field in <c>usages</c>, the last standing for any fields
+/// after it, or a range; a constant item, padding, has none. Its logical range is signed.
+/// </summary>
+public sealed record HidItem
+{
+    public required byte ReportId { get; init; }
+
+    public required int ReportSize { get; init; }
+
+    public required int ReportCount { get; init; }
+
+    public uint[]? Usages { get; init; }
+
+    public uint? UsageMinimum { get; init; }
+
+    public uint? UsageMaximum { get; init; }
+
+    public required int LogicalMinimum { get; init; }
+
+    public required int LogicalMaximum { get; init; }
+
+    public required bool IsConstant { get; init; }
+
+    /// <summary>An array's fields each hold the index of a usage in effect, rather than one
+    /// usage's value.</summary>
+    public required bool IsArray { get; init; }
+
+    public required bool IsAbsolute { get; init; }
+
+    public required bool HasNull { get; init; }
 }
 
 /// <summary>A raw input report: when it arrived, its report id, and the bytes after the id in

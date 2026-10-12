@@ -1,5 +1,7 @@
 using System.Globalization;
+using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Engine.Core;
 using Engine.Core.Hid;
 
@@ -9,10 +11,13 @@ namespace Engine.Tests;
 /// The engine's decoders against the guided captures in shared/fixtures/hid/, read in place, by
 /// the rules in that folder's README.md, which web/src/lib/input/hid/fixtures.ts applies to
 /// WebHID's decoders: every report must decode to what the person holding the pad was asked to
-/// hold. The checker is tested too, against captures made up from the DualSense's layout.
+/// hold. A generic pad's controls are only numbered, and the maps that name them are the page's,
+/// so its captures are checked here by the rules that need none: every report reads, and the d-pad
+/// its hat gives is held exactly in its own steps. The checker is tested too, against captures made
+/// up from the DualSense's layout.
 /// </summary>
 [TestClass]
-public sealed class CaptureTests
+public sealed partial class CaptureTests
 {
     private const double End = 0.8;
     private const double RestStick = 0.25;
@@ -25,6 +30,14 @@ public sealed class CaptureTests
     private const double FullScale = 32768;
 
     private static readonly string Fixtures = Path.GetFullPath(Path.Combine(Samples.Root, "..", "fixtures", "hid"));
+
+    /// <summary>A control a source could only number, as contract.ts's <c>NUMBERED_BUTTON</c> and
+    /// <c>NUMBERED_AXIS</c> match it.</summary>
+    [GeneratedRegex("^button(0|[1-9][0-9]*)$")]
+    private static partial Regex NumberedButton();
+
+    [GeneratedRegex("^axis(0|[1-9][0-9]*)$")]
+    private static partial Regex NumberedAxis();
 
     [TestMethod]
     public void EveryCaptureDecodesAsItWasHeldInTheFolderForItsPad()
@@ -56,14 +69,15 @@ public sealed class CaptureTests
         Assert.IsEmpty(problems, string.Join("\n", problems));
     }
 
-    /// <summary>The decoder a capture is for, or null when the engine has none for its pad
-    /// yet.</summary>
+    /// <summary>The decoder a capture is for: its model's, or the one the descriptor's items it
+    /// keeps make; null where the engine has neither for its pad yet.</summary>
     private static PadModel? ModelOf(JsonObject capture)
     {
         JsonObject device = capture["device"]!.AsObject();
-        return Decoders.For(
+        return Decoders.Of(
             ushort.Parse(device["vendor"]!.GetValue<string>(), NumberStyles.HexNumber, CultureInfo.InvariantCulture),
-            ushort.Parse(device["product"]!.GetValue<string>(), NumberStyles.HexNumber, CultureInfo.InvariantCulture));
+            ushort.Parse(device["product"]!.GetValue<string>(), NumberStyles.HexNumber, CultureInfo.InvariantCulture),
+            JsonSerializer.Deserialize(device["collections"], ProtocolJson.Default.HidTopLevelArray)!);
     }
 
     /// <summary>Everything the decoder gets wrong in a capture, in words, as fixtures.ts words
@@ -71,8 +85,8 @@ public sealed class CaptureTests
     private static List<string> Check(JsonObject capture)
     {
         var problems = new List<string>();
-        // Version 2 adds the descriptor's items to its collections, which the checker does not
-        // need.
+        // Version 2 adds the descriptor's items to its collections, which a generic pad is read
+        // by.
         if (capture["padbench_capture"]!.GetValue<int>() is not (1 or 2))
         {
             problems.Add($"A capture of version {capture["padbench_capture"]}, which this checker does not know.");
@@ -80,6 +94,7 @@ public sealed class CaptureTests
         }
 
         PadModel model = ModelOf(capture)!;
+        bool generic = Decoders.For(model.Vendor, model.Product) is null;
         JsonObject device = capture["device"]!.AsObject();
         Bus bus = Enum.Parse<Bus>(device["bus"]!.GetValue<string>(), ignoreCase: true);
         JsonArray collections = device["collections"]!.AsArray();
@@ -92,11 +107,14 @@ public sealed class CaptureTests
             }
         }
 
+        // A generic pad's descriptor gives no bus, so its formats are read with none.
         Bus? busOf = model.BusOf(declared);
-        if (collections.Count > 0 && busOf != bus)
+        if (collections.Count > 0 && busOf != Bus.Unknown && busOf != bus)
         {
             problems.Add($"The descriptor gives the bus as {busOf}, but it was captured over {bus}.");
         }
+
+        Bus readAs = busOf == Bus.Unknown ? Bus.Unknown : bus;
 
         foreach (JsonNode? stepNode in capture["steps"]!.AsArray())
         {
@@ -110,30 +128,32 @@ public sealed class CaptureTests
                 byte id = checked((byte)reports[n]!["id"]!.GetValue<int>());
                 byte[] data = Convert.FromHexString(reports[n]!["data"]!.GetValue<string>());
                 string at = $"{key}, report {n + 1} (0x{id:x2})";
-                ReportFormat? format = model.FormatOf(id, data.Length, bus);
+                ReportFormat? format = model.FormatOf(id, data.Length, readAs);
                 if (format is null)
                 {
-                    problems.Add($"{at}: no format for {data.Length} bytes over {bus}.");
+                    problems.Add($"{at}: no format for {data.Length} bytes over {readAs}.");
                     continue;
                 }
 
                 var buttons = new bool[format.Buttons.Count];
-                var axes = new long[format.Axes.Count];
+                long[] axes = [.. format.Axes.Select(axis => axis.Center)];
                 if (!format.Read(data, buttons, axes))
                 {
                     problems.Add($"{at}: read as damaged.");
                     continue;
                 }
 
+                // Of a generic pad, only what it names itself, the d-pad its hat gives: no step
+                // says which numbered control it holds.
                 for (int i = 0; i < buttons.Length; i++)
                 {
-                    if (buttons[i] != held.Contains(format.Buttons[i].Id))
+                    if (!NumberedButton().IsMatch(format.Buttons[i].Id) && buttons[i] != held.Contains(format.Buttons[i].Id))
                     {
                         problems.Add($"{at}: {format.Buttons[i].Id} {(buttons[i] ? "held" : "not held")}.");
                     }
                 }
 
-                foreach (string axisId in ends.Keys.Where(axisId => format.Axes.All(axis => axis.Id != axisId)))
+                foreach (string axisId in ends.Keys.Where(axisId => !generic && format.Axes.All(axis => axis.Id != axisId)))
                 {
                     problems.Add($"{at}: {axisId} was held, but this format has no such axis.");
                 }
@@ -141,6 +161,11 @@ public sealed class CaptureTests
                 for (int i = 0; i < axes.Length; i++)
                 {
                     AxisInfo axis = format.Axes[i];
+                    if (NumberedAxis().IsMatch(axis.Id))
+                    {
+                        continue;
+                    }
+
                     double value = AxisMath.Normalize(axis, axes[i]);
                     string? end = ends.GetValueOrDefault(axis.Id);
                     bool trigger = axis.Id is "left_trigger" or "right_trigger";

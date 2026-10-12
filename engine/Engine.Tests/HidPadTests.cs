@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -28,28 +29,24 @@ public sealed class HidPadTests
     private static JsonObject Capture(string name) =>
         JsonNode.Parse(File.ReadAllText(Path.Combine(Samples.Root, "..", "fixtures", "hid", name)))!.AsObject();
 
-    /// <summary>A pad as the reader would open it, from a capture's device.</summary>
+    /// <summary>A pad as the reader would open it, from a capture's device, read by the decoder the
+    /// reader would choose for it.</summary>
     private static HidPad Open(JsonObject capture)
     {
         JsonObject device = capture["device"]!.AsObject();
-        HidTopLevel[] collections =
-        [
-            .. device["collections"]!.AsArray().Select(c => new HidTopLevel
-            {
-                UsagePage = c!["usagePage"]!.GetValue<ushort>(),
-                Usage = c["usage"]!.GetValue<ushort>(),
-                InputReports = [.. c["inputReports"]!.AsArray().Select(r => new[] { r![0]!.GetValue<int>(), r[1]!.GetValue<int>() })],
-            }),
-        ];
+        HidTopLevel[] collections = JsonSerializer.Deserialize(device["collections"], ProtocolJson.Default.HidTopLevelArray)!;
+        string name = device["name"]!.GetValue<string>();
+        ushort Id(string key) => ushort.Parse(device[key]!.GetValue<string>(), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
         return new HidPad(
-            DualSense.Model,
-            device["name"]!.GetValue<string>(),
-            new HidDescription { ProductName = device["name"]!.GetValue<string>(), Collections = collections });
+            Decoders.Of(Id("vendor"), Id("product"), collections)!,
+            name,
+            new HidDescription { ProductName = name, Collections = collections });
     }
 
     /// <summary>Plays every report of a capture, a millisecond apart, and returns, for each step,
-    /// the buttons held at its end, as the session's lines tell them.</summary>
-    private List<(string Key, string[] Held)> Play(HidPad pad, JsonObject capture)
+    /// the buttons held at its end, as the session's lines tell them; and into
+    /// <paramref name="declarations"/>, where given, every device line.</summary>
+    private List<(string Key, string[] Held)> Play(HidPad pad, JsonObject capture, List<DeviceMessage>? declarations = null)
     {
         var held = new SortedSet<string>(StringComparer.Ordinal);
         DeviceMessage? declared = null;
@@ -70,6 +67,7 @@ public sealed class HidPadTests
                 if (message is DeviceMessage device)
                 {
                     declared = device;
+                    declarations?.Add(device);
                     held = new SortedSet<string>(device.State.Held.Select(i => device.Buttons[i].Id), StringComparer.Ordinal);
                 }
                 else if (message is BatchMessage batch)
@@ -253,6 +251,97 @@ public sealed class HidPadTests
         Assert.AreEqual(WriteSupport.Write, again.Caps.Rumble);
         Assert.AreEqual("[33]-[40]", again.Touch!.Raw);
         Assert.HasCount(7, again.State.Motion!);
+    }
+
+    /// <summary>A pad with no decoder of its own, read by the one its descriptor makes: the HORI
+    /// Fighting Stick α in its PS4 mode, from its capture, declared once, on no bus a descriptor
+    /// tells, and holding in each step the control numbered where the step's control sits, the
+    /// d-pad by its hat, and L2 and R2 by the buttons that repeat their axes.</summary>
+    [TestMethod]
+    public void AGenericPadIsDeclaredOnceAndHoldsInEachStepTheNumberedControlHeld()
+    {
+        JsonObject capture = Capture("0f0d-01fa-usb/0f0d-01fa-usb-2026-10-11.json");
+        HidPad pad = Open(capture);
+        var declarations = new List<DeviceMessage>();
+        List<(string Key, string[] Held)> steps = Play(pad, capture, declarations);
+        DeviceMessage device = declarations.Single();
+        Assert.AreEqual(Bus.Unknown, device.Bus);
+        Assert.AreEqual(WriteSupport.None, device.Caps.Rumble);
+        Assert.AreEqual(ExtraSupport.None, device.Caps.Touch);
+        Assert.AreEqual("1,63", string.Join(",", device.Hid!.Collections[0].InputReports.Single()));
+        Assert.HasCount(10, device.Hid.Collections[0].Items!);
+        Expect.Strings(
+            steps.Select(step => $"{step.Key} {string.Join("+", step.Held)}"),
+            "rest ",
+            "south button1",
+            "east button2",
+            "west button0",
+            "north button3",
+            "dpad_up dpad_up",
+            "dpad_right dpad_right",
+            "dpad_down dpad_down",
+            "dpad_left dpad_left",
+            "left_shoulder button4",
+            "right_shoulder button5",
+            "left_trigger_max button6",
+            "right_trigger_max button7",
+            "left_stick button10",
+            "right_stick button11",
+            "back button8",
+            "start button9",
+            "guide button12");
+    }
+
+    /// <summary>A generic pad's report ids declare the same controls, each reading its own: the pad
+    /// is declared on its first, an axis only another carries resting at its centre, and a report
+    /// of the other is read as the same pad.</summary>
+    [TestMethod]
+    public void AGenericPadsOtherReportIdsAreReadAsTheSamePad()
+    {
+        HidItem Item(byte report, int size, int count) => new()
+        {
+            ReportId = report,
+            ReportSize = size,
+            ReportCount = count,
+            LogicalMinimum = 0,
+            LogicalMaximum = 255,
+            IsConstant = false,
+            IsArray = false,
+            IsAbsolute = true,
+            HasNull = false,
+        };
+        var collection = new HidTopLevel
+        {
+            UsagePage = 1,
+            Usage = 5,
+            InputReports = [[1, 2], [2, 2]],
+            Items =
+            [
+                Item(1, 1, 8) with { UsageMinimum = 0x9_0001, UsageMaximum = 0x9_0008 },
+                Item(1, 8, 1) with { Usages = [0x1_0030] },
+                Item(2, 1, 4) with { UsageMinimum = 0x9_0009, UsageMaximum = 0x9_000c },
+                Item(2, 4, 1) with { IsConstant = true, IsArray = true },
+                Item(2, 8, 1) with { Usages = [0x1_0031] },
+            ],
+        };
+        var pad = new HidPad(Generic.ModelOf(1, 2, [collection])!, "Pad", new HidDescription { ProductName = "Pad", Collections = [collection] });
+        _clock.Now = 1000;
+        pad.Take(_session, _clock.Now, 1, [0x01, 200]);
+        DeviceMessage device = _output.Take().OfType<DeviceMessage>().Single();
+        Assert.HasCount(12, device.Buttons);
+        Assert.AreEqual("0", string.Join(",", device.State.Held));
+        Assert.AreEqual("200,128", string.Join(",", device.State.Axes));
+
+        // Button 9 and Y, from the other report, with Button 1 still held from the first.
+        _clock.Now = 2000;
+        pad.Take(_session, _clock.Now, 2, [0x01, 50]);
+        _clock.Now += EngineSession.BatchIntervalUs;
+        _session.Tick();
+        List<EngineMessage> sent = _output.Take();
+        Assert.IsFalse(sent.OfType<DeviceMessage>().Any());
+        BatchMessage[] batches = [.. sent.OfType<BatchMessage>()];
+        Assert.AreEqual("[2000,8,1]", string.Join(" ", batches.SelectMany(batch => batch.B).Select(change => $"[{string.Join(",", change)}]")));
+        Assert.AreEqual("[2000,200,50]", string.Join(" ", batches.SelectMany(batch => batch.A).Select(row => $"[{string.Join(",", row)}]")));
     }
 
     [TestMethod]

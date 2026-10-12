@@ -27,6 +27,12 @@ the C# enum's. So a value added on one side and not the other fails a test.
 `messages/hid.jsonl` is a DualSense over USB, its device line the declaration both decoders are
 held to, with its state and reports taken from the USB capture in `shared/fixtures/hid/`, beside
 one over Bluetooth in its reduced mode, whose touch, motion and battery come only after a switch.
+`messages/generic.jsonl` is the HORI Fighting Stick α over USB in its PS4 and PS5 modes, which the
+generic decoder reads by the items its descriptor declares: each device line, from the items its
+capture in `shared/fixtures/hid/` keeps, is the declaration both generic decoders, WebHID's and the
+engine's, are held to, with its state and reports taken from that capture, then a press in each
+mode, the PS4 mode's ✕ and the PS5 mode's L2 pulled all the way, its axis with the button that
+repeats it.
 `messages/extras.jsonl` carries touch and motion rows and battery readings through every status.
 `messages/keyboard.jsonl` is keyboard capture turned on, given a new map and turned off, each
 answered as the `keyboard` command promises, and a page attaching while capture is on.

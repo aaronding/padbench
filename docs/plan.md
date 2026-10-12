@@ -1144,7 +1144,13 @@ same TypeScript objects directly.
   whether it is a constant, an array, absolute and has a null state, in the order the descriptor
   gives them, padding included. They are what the generic decoder reads a pad by, so the guided
   capture keeps them, and finds a generic pad's controls and works out its map by them, in the app
-  as in the browser.
+  as in the browser. On Windows the engine rebuilds them through Windows' documented calls, where
+  Chromium reads Windows' private copy of the descriptor: an item for each cap
+  `HidP_GetButtonCaps` and `HidP_GetValueCaps` give, which come in no order of the descriptor's,
+  each found in its report by setting it in a blank one, and the gaps between them padding, so the
+  two give a pad the same items. Windows gives a button no logical range, so it is 0 to 0, as
+  Chromium gives a variable one, and an array's fields no width, so an array runs to the item after
+  it.
 - **Raw integers:** axis values are sent as the device reports them, and the UI converts them. The
   Raw tab shows true device values and nothing is rounded on the way.
 - **`batch`, one per controller,** about 60 a second, and at once on any button change, so button
@@ -1848,7 +1854,10 @@ DualSense read through WebHID sit side by side.
      the GP2040-CE board's Generic HID mode and its PS3 mode's Gamepad Alt, which share
      `10c4:82c0` and are told apart by their names, each mode with its own map, and most
      third-party pads. Nintendo's vendor id is left to its own decoders, the boards that borrow it
-     included, since its pads' descriptors do not describe the reports they send.
+     included, since its pads' descriptors do not describe the reports they send. The app's engine
+     reads the same pads with the same decoder, by the items it rebuilds from what Windows gives
+     (see Engine messages), but opens none whose reports carry none of these controls, which
+     WebHID opens only because a person approved it.
   3. **The DualShock 4,** at Sony's two ids for it, `054c:05c4` and `054c:09cc`, which the pads
      copying it present too, such as the Tarantula Pro in its PS4 mode, and GP2040-CE's PS4 mode
      set to Sony's ids, whose sensors read zero. Over USB its report 0x01 carries the sticks,
@@ -5702,11 +5711,15 @@ DualSense. See WebHID: opt-in, pad by pad.
       generic captures checked through the maps. GP2040-CE's Generic HID mode has a map, from its
       descriptor and firmware source, and the Razer Panthera's ids one, from the DualShock 4's
       report and descriptor, which GP2040-CE's PS4 mode copies there.
-- [ ] Generic HID pads in the engine: each report's items rebuilt in order from
+- [x] Generic HID pads in the engine: each report's items rebuilt in order from
       `HidP_GetButtonCaps` and `HidP_GetValueCaps`, padding included, finding where each sits by
       setting it in a blank report with `HidP_SetUsages` and `HidP_SetUsageValue`, sent in `hid`
-      at protocol 0.7; and a C# generic decoder in `Engine.Core` that numbers controls as
-      WebHID's does, checked against the same captures by the same rules.
+      at protocol 0.7, which for the HORI Fighting Stick α, in both its HID modes, are the items
+      its captures through WebHID keep; and a C# generic decoder in `Engine.Core` that numbers
+      controls as WebHID's does, the two held to the device lines in
+      `shared/protocol/messages/generic.jsonl`, and checked against the same captures by the rules
+      that need no map, since the maps are the page's. The HID reader opens through it every
+      gamepad, joystick or multi-axis controller with no decoder of its own, but Nintendo's.
 - [ ] **With the GP2040-CE board** in its Generic HID mode, and the GameSir Tarantula Pro in its
       HID mode over Bluetooth (`3537:1051`): a guided capture of each in `shared/fixtures/hid/`,
       where the generic decoder passes it through its record's map, the Tarantula Pro's taken from
@@ -6179,10 +6192,9 @@ and checked once one is on hand.
 Pads made under Sony's, Nintendo's or Microsoft's licence, at ids of their own, in the browsers of
 milestone 9. The app keeps up with every step, tested locally and not released. On hand: HORI's
 Fighting Stick α, which presents `0f0d:01fa` in its PS4 mode and `0f0d:01f9` in its PS5 mode, where
-SDL's lists give `0f0d:011c` and `0f0d:0184`. Browsers read it in all three of its modes, in its PS4
-and PS5 modes through the generic decoder, but the app only in its XInput mode: the engine's HID
-reader opens only the pads it decodes, by their ids, and has no generic decoder yet (see Generic HID
-pads in the engine, milestone 6).
+SDL's lists give `0f0d:011c` and `0f0d:0184`. Browsers and the app read it in all three of its
+modes, in its PS4 and PS5 modes through the generic decoder (see Generic HID pads in the engine,
+milestone 6), its controls named by its record's map.
 
 - [ ] **Licensed PS4 and PS5 pads** at ids of their own, such as HORI's, Nacon's, PDP's and Razer's,
       and GP2040-CE's PS4 mode presenting as a Razer Panthera, which the generic decoder reads (see

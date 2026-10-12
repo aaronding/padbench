@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { HidDescription, HidItem } from '../contract';
+import { fromHex } from '../hex';
 import { formatOf, readBits, sameControls } from './formats';
 import { genericLayout, genericModel, logicalRange } from './generic';
 
@@ -276,6 +278,51 @@ describe('genericModel', () => {
       padding(0, 4)
     );
     expect(genericLayout(full)!.axes.at(-1)).toEqual({ id: 'axis10', usage: BRAKE, free: true });
+  });
+
+  it('declares and reads what the engine does: the device lines in shared/protocol/messages/generic.jsonl', () => {
+    // The HORI Fighting Stick α in its PS4 and PS5 modes, declared from the items its captures
+    // keep. The engine's generic decoder is held to the same lines
+    // (engine/Engine.Tests/GenericTests.cs), so a generic pad reads the same through WebHID and
+    // through the app.
+    const sample = new URL(
+      '../../../../../shared/protocol/messages/generic.jsonl',
+      import.meta.url
+    );
+    const lines = readFileSync(sample, 'utf8')
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => JSON.parse(line));
+    const devices = lines.filter((line) => line.type === 'device');
+    expect(devices).toHaveLength(2);
+    for (const device of devices) {
+      const model = genericModel(device.vendor, device.product, device.hid.collections)!;
+      expect(model.formats).toHaveLength(1);
+      const [format] = model.formats;
+      expect({ buttons: format.buttons, axes: format.axes }).toEqual({
+        buttons: device.buttons,
+        axes: device.axes
+      });
+
+      // Every raw report the sample passes on reads as the state the lines give the pad by then.
+      const held = new Set<number>(device.state.held);
+      let axes: number[] = device.state.axes;
+      for (const batch of lines.filter((line) => line.type === 'batch' && line.id === device.id)) {
+        for (const [, index, value] of batch.b) {
+          if (value) held.add(index);
+          else held.delete(index);
+        }
+        if (batch.a.length > 0) axes = batch.a.at(-1).slice(1);
+        for (const report of batch.r ?? []) {
+          const data = fromHex(report.data);
+          const read = new Uint8Array(format.buttons.length);
+          const values = Int32Array.from(format.axes, (axis) => axis.center);
+          formatOf(model, report.id, data.byteLength, 'unknown')!.read(data, read, values);
+          expect([...read.keys()].filter((i) => read[i])).toEqual([...held].sort((a, b) => a - b));
+          expect([...values]).toEqual(axes);
+        }
+      }
+    }
   });
 });
 
