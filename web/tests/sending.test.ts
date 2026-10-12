@@ -425,13 +425,17 @@ test('a pad the browser gives no standard layout is mapped by the check, which n
   await page.evaluate(() => (window as unknown as { fakePad: Pad }).fakePad.connect());
   const pad = fake(page);
   const section = await sendSection(page);
-  // Its controls only numbered, as the Buttons card lists them before any press.
+  // Its buttons only numbered, as the Buttons card lists them before any press, and its left
+  // stick only guessed, from its first two axes, as Chrome on Windows, which the tests' browser
+  // presents itself as, numbers them by usage.
   const grid = page.locator('#stage ul.buttons');
   await expect(grid).toContainText('B0');
 
   await section.getByRole('button', { name: 'Check every control' }).click();
   const dialog = page.getByRole('dialog', { name: 'Check every control' });
-  await expect(dialog).toContainText('only numbered here, so PadBench maps them');
+  await expect(dialog).toContainText(
+    "PadBench only guessed which of this controller's controls is which, so it maps them"
+  );
   await dialog.getByRole('button', { name: 'Start' }).click();
   const asked = dialog.locator('[data-asked]');
   const ringed = dialog.locator('.pad-drawing .asked');

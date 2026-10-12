@@ -10,7 +10,6 @@ import {
 import {
   NamedControls,
   fits,
-  fromSdl,
   hasNumbered,
   nameControls,
   nameState,
@@ -18,6 +17,7 @@ import {
   type Resolved
 } from './control-map';
 import { genericLayout, genericModel } from './hid/generic';
+import { fromSdl } from './sdl-mapping';
 
 function item(size: number, count: number, rest: Partial<HidItem>): HidItem {
   return {
@@ -556,5 +556,27 @@ describe('NamedControls', () => {
     named.changed(BOARD, { ...AT_REST, t: 300, axes: [0, 128, 128, 128] });
     expect(rested.at(-1)).toEqual([0, 128, 128, 128]);
     expect(named.source('webhid:9')).toBeUndefined();
+  });
+
+  it('names a device afresh as each of its axes first reads anything but 0, and says which have', () => {
+    const { calls, sink } = recorder();
+    const named = new NamedControls(sink);
+    const heard: number[][] = [];
+    named.resolveWith((_, rest, live) => {
+      heard.push([...live]);
+      // The record's map, once its third axis has read anything but 0.
+      return live[2] ? fromRecord : undefined;
+    });
+    named.connected(BOARD, { ...AT_REST, axes: [128, 128, 0, 0] });
+    expect(heard).toEqual([[1, 1, 0, 0]]);
+    // Its third axis moves: it is named afresh, and declared anew with the map that now names it.
+    named.input({ device: BOARD.id, firstChange: 0, buttons: [], axes: [[200, 128, 128, 5, 0]] });
+    expect(heard.at(-1)).toEqual([1, 1, 1, 0]);
+    expect(calls.at(-1)?.[0]).toBe('changed');
+    // Moved again, it asks nothing more.
+    const asked = heard.length;
+    named.input({ device: BOARD.id, firstChange: 0, buttons: [], axes: [[300, 128, 128, 9, 0]] });
+    expect(heard).toHaveLength(asked);
+    expect(calls.at(-1)?.[0]).toBe('input');
   });
 });

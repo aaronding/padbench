@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { STANDARD_AXES, STANDARD_BUTTONS } from '$lib/input/contract';
-import { SDL_FIELD } from '$lib/input/control-map';
+import { SDL_FIELD } from '$lib/input/sdl-mapping';
 import { decoderFor } from '$lib/input/hid/decoders';
 import { LAYOUTS } from '$lib/ui/pad/layouts';
 import { PINS, readRecords, recordsDigest } from '../../../scripts/models';

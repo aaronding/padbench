@@ -82,7 +82,8 @@
     void recorded.map;
     const guesses = laterParts()?.guesses;
     named.resolveWith(
-      (info, rest) => names.resolve(screen, info, recorded.map) ?? guesses?.name(screen, info, rest)
+      (info, rest, live) =>
+        names.resolve(screen, info, recorded.map) ?? guesses?.name(screen, info, rest, live)
     );
   });
 
