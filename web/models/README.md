@@ -82,11 +82,15 @@ them, from `axis0`, whatever their usage. Each map holds:
 
 What a map leaves out keeps its number. A map comes from a guided capture of the pad, which works it
 out at its end, or from the maker's firmware or documentation; the captures of the pad in
-`shared/fixtures/hid/` check it. Where every pad presenting a pair of ids sends the same report, as
-pads presenting a DualShock 4's do, the override file gives the ids the map, which names the pad
-whichever it is, until a record recognition settles on has its own. Where neither has one,
-SDL_GameControllerDB's Windows mapping for the ids, where it agrees and the ids are not copied, is
-written into `models.json` as `sdl`.
+`shared/fixtures/hid/` check it. A record gives a mode's map once, under the ids it was made from:
+it names the record's other ids in that mode and over that connection that have no map, and ids
+the record lacks whose pad its name or the player's answer settles, wherever the pad is read
+through its descriptor and that declares every control the map names, each at the usage its number
+stands for (see Model matching in the plan). Where every pad presenting a pair of ids sends the
+same report, as pads presenting a DualShock 4's do, the override file gives the ids the map, which
+names the pad whichever it is, until a record recognition settles on has its own. Where neither has
+one, SDL_GameControllerDB's Windows mapping for the ids, where it agrees and the ids are not
+copied, is written into `models.json` as `sdl`.
 
 A name pattern should match the whole name, `^...$`, allowing for what browsers add: Chrome on
 Linux puts the USB maker's name first, as in `Sony Interactive Entertainment DualSense Wireless

@@ -995,7 +995,16 @@ its number. Maps come from four places, the first that has one for the pad namin
    decoder's, the same in WebHID and the engine), taken from a guided capture or the maker's
    source, and checked by every capture of the pad in `shared/fixtures/hid/`. A multi-mode
    board's modes that share ids take one each, told apart by name, as GP2040-CE's Generic HID
-   and PS3 modes are. Chrome, and every browser built on Chromium, numbers a pad it gives no
+   and PS3 modes are. A mode's map, made under one of its ids, also names a pad at the record's
+   other ids in that mode and over that connection that have none, and at ids the record lacks
+   whose pad its name or the player's answer settles, from any of its modes; where more than one
+   map would, only if they agree. It does so only for a pad read through its descriptor, in
+   WebHID or the app, that declares every control the map names, each at the usage its number
+   stands for, Button 1 for `button0` and X for `axis0`, so its numbers mean there what they
+   meant where the map was made. A unit presenting other ids than the one the map was made from,
+   as SDL's lists give HORI's Fighting Stick α other ids than the stick on hand presents, is then
+   named as that one is; the Gamepad API says nothing of what a pad declares, so no map is shared
+   through it. Chrome, and every browser built on Chromium, numbers a pad it gives no
    standard layout the same way on Windows and macOS, where it reads HID itself, so there the
    record's map, or its ids' (below), names the pad read through the Gamepad API too, and a
    recording of it carries the map, since another browser numbers it otherwise. A pad with a

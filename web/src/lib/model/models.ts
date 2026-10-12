@@ -485,3 +485,20 @@ export class ModelList {
     });
   }
 }
+
+/**
+ * The maps a recognised model's record gives under `numbering` that a pad at ids with none of
+ * their own may share (docs/plan.md, Model matching): those it gives the same mode, over the same
+ * connection, under its other ids; or, for a pad at ids the record does not list, which its name
+ * or the player's answer settled, every one it gives. Which of them names the pad, if any, is for
+ * its descriptor to say (ui/pad-names.svelte.ts, `sharedMap`).
+ */
+export function sharedMaps(recognition: Recognition, numbering: Numbering): ControlMap[] {
+  const { model, identity } = recognition;
+  if (!model || identity?.controls?.[numbering]) return [];
+  return (model.ids ?? []).flatMap((entry) => {
+    const map = entry.controls?.[numbering];
+    const sameMode = !identity || (entry.mode === identity.mode && entry.bus === identity.bus);
+    return map && entry !== identity && sameMode ? [map] : [];
+  });
+}

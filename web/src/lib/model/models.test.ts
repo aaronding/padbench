@@ -16,6 +16,7 @@ import {
   NUMBERINGS,
   modelName,
   narrow,
+  sharedMaps,
   vendorOf,
   type Identity,
   type Model,
@@ -316,6 +317,46 @@ describe('ModelList.recognise, with the player’s answer', () => {
     expect(none.candidates).toEqual([]);
     expect(none.presentsAs).toBe('Microsoft Xbox 360 Controller');
     expect(list.recognise(ids(0x054c, 0x0ce6), 'gone').model?.id).toBe('sony-dualsense');
+  });
+});
+
+describe('sharedMaps', () => {
+  // A stick whose record maps its PS4 mode under one id and its PS5 mode under another, as HORI's
+  // Fighting Stick α's maps the ids the stick on hand presents, beside ids the lists give it.
+  const map = (south: string) => ({ map: { south } });
+  const stick = new ModelList({
+    ...file,
+    ids: {},
+    models: {
+      stick: {
+        brand: 'HORI',
+        name: 'Fighting Stick',
+        ids: [
+          { id: '0f0d:0001', mode: 'ps4', bus: 'usb', controls: { hid: map('button1') } },
+          { id: '0f0d:0002', mode: 'ps4', bus: 'usb' },
+          { id: '0f0d:0003', mode: 'ps5', bus: 'usb', controls: { hid: map('button2') } },
+          { id: '0f0d:0004', mode: 'ps5', bus: 'bluetooth' },
+          { id: '0f0d:0005', mode: 'xinput', bus: 'usb' }
+        ],
+        names: ['^HORI Fighting Stick$']
+      }
+    }
+  });
+  const shared = (product: number, name?: string, answer?: string) =>
+    sharedMaps(stick.recognise(ids(0x0f0d, product, name), answer), 'hid');
+
+  it("gives a pad's ids the maps its record gives their mode, over their connection, under others", () => {
+    expect(shared(0x0002)).toEqual([map('button1')]);
+    expect(shared(0x0004)).toEqual([]);
+    expect(shared(0x0005)).toEqual([]);
+    // Ids with a map of their own share none.
+    expect(shared(0x0001)).toEqual([]);
+  });
+
+  it('gives a pad its record does not list, which its name or an answer settles, every map', () => {
+    expect(shared(0x00ff, 'HORI Fighting Stick')).toEqual([map('button1'), map('button2')]);
+    expect(shared(0x00ff, undefined, 'stick')).toEqual([map('button1'), map('button2')]);
+    expect(shared(0x00ff)).toEqual([]);
   });
 });
 

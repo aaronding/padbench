@@ -341,6 +341,28 @@ export function fromSdl(mapping: string, layout: GenericLayout): ControlMap | un
   return Object.keys(map).length > 0 ? { map } : undefined;
 }
 
+/**
+ * Whether a pad whose descriptor gives `layout` declares every numbered control `map` names or
+ * lists as a repeat, each at the usage its number stands for: a button on the Button page, Button
+ * 1 for `button0`, and an axis at its own Generic Desktop usage, X for `axis0`, not one that took
+ * a number left over, as an accelerator does (hid/generic.ts). The map's numbers then stand for
+ * the same usages there as in the descriptor of the pad it was made from.
+ */
+export function fits(map: ControlMap, layout: GenericLayout): boolean {
+  return [...Object.values(map.map), ...(map.repeats ?? [])].every((value) => {
+    const id = (value ?? '').replace(/[~+-]$/, '');
+    const button = NUMBERED_BUTTON.exec(id);
+    if (button) {
+      return layout.buttons.some((b) => b.id === id && b.usage === 0x9_0001 + Number(button[1]));
+    }
+    const axis = NUMBERED_AXIS.exec(id);
+    return (
+      axis !== null &&
+      layout.axes.some((a) => a.id === id && a.usage === 0x1_0030 + Number(axis[1]))
+    );
+  });
+}
+
 /** What `NamedControls` keeps of a device with numbered controls. */
 interface Tracked {
   /** The device as its source declared it. */
