@@ -73,10 +73,11 @@ test("/privacy says what the website keeps and how to erase it, and nothing of t
 }) => {
   const html = await (await page.request.get('/privacy')).text();
   for (const text of [
-    'the same file for every visitor',
+    'the same for every visitor whatever you connect',
     'Feedback goes to padbench.com only when you press Send',
-    'counts it by that address for a minute',
-    'Choosing Auto erases it.',
+    'counts it by your address for a minute',
+    'Your settings: light or dark mode',
+    'and the source you chose',
     'The controllers you allowed through WebHID',
     "Clearing this site's data in your browser erases all of it."
   ]) {
@@ -109,6 +110,7 @@ test("in the app, Privacy says what the app keeps and how to erase it, and nothi
   await expect(privacy).toContainText("Microsoft's WebView2");
   await expect(privacy).not.toContainText('Cloudflare');
   await expect(privacy).not.toContainText('WebHID');
+  await expect(privacy).not.toContainText('the source you chose');
 });
 
 test('Feedback opens on a shallow route: the address stays, and Back closes it', async ({
