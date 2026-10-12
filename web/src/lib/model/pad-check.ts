@@ -53,6 +53,9 @@ export interface Numbered {
   buttons: readonly string[];
   /** Its axes' ids, by their index. */
   axes: readonly string[];
+  /** Whether each axis is declared resting at its minimum, by its index, so its readings run from
+   * 0 at rest: one the source saw resting at -1, as a trigger does (input/gamepad-shape.ts). */
+  resting?: readonly boolean[];
 }
 
 export class PadCheck {
@@ -74,6 +77,8 @@ export class PadCheck {
   /** Whether each of the pad's axes is a numbered one, by its index. */
   readonly #numberedAxes: boolean[] = [];
   readonly #axisIds: readonly string[] = [];
+  /** The axes declared resting at their minimum, by id. */
+  readonly #resting = new Set<string>();
   /** Where each axis rested as the mapping began, once its first reading came. */
   #rest: Float64Array | undefined;
   /** A button pressed on a trigger's step, which answers it once let go, unless an axis does
@@ -103,6 +108,7 @@ export class PadCheck {
       ];
       this.#axisIds = numbered.axes;
       this.#numberedAxes = numbered.axes.map((id) => NUMBERED_AXIS.test(id));
+      numbered.axes.forEach((id, i) => numbered.resting?.[i] && this.#resting.add(id));
     } else {
       this.steps = [
         ...(controls as ShownControl[]).map((control): CheckStep => ({ kind: 'control', control })),
@@ -254,8 +260,9 @@ export class PadCheck {
 
   /**
    * The map a mapping's answers make: a control answered by a button is that button; a trigger
-   * answered by an axis is the axis, resting at one end, `~` where it rested at its top, or half of
-   * it, `+` or `-`, where it rested in its middle, as Windows puts two triggers on one axis; a
+   * answered by an axis is the axis, resting at one end, or declared resting at its minimum, `~`
+   * where it rested at its top, or half of it, `+` or `-`, where it rested in its middle, as
+   * Windows puts two triggers on one axis; a
    * stick's axis runs right and down, `~` where it ran the other way. What a map cannot say, a
    * button answered by an axis, as a hat on one axis answers the d-pad, is left out, and listed by
    * `unmapped`.
@@ -271,7 +278,11 @@ export class PadCheck {
         map[id] = answer.to > answer.from ? answer.numbered : `${answer.numbered}~`;
       } else if (step.kind === 'find') {
         if (answer.kind === 'button') map[step.control] = answer.numbered;
-        else if (isTriggerControl(step.control)) map[step.control] = triggerAxis(answer);
+        else if (isTriggerControl(step.control)) {
+          map[step.control] = this.#resting.has(answer.numbered)
+            ? answer.numbered
+            : triggerAxis(answer);
+        }
       }
     });
     return { map };
@@ -298,6 +309,7 @@ export class PadCheck {
       answer.kind === 'axis' &&
       step.kind === 'find' &&
       isTriggerControl(step.control) &&
+      !this.#resting.has(answer.numbered) &&
       Math.abs(answer.from) < MOVED;
     // A trigger on half an axis leaves the other half to the other trigger; the second half taken
     // takes the whole.

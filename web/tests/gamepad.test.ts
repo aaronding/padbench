@@ -25,10 +25,10 @@ async function fakeBrowser(
   page: Page,
   engine: Engine,
   id: string,
-  { rumbles = false, mapping = 'standard', buttons = 17, axes = 4 } = {}
+  { rumbles = false, mapping = 'standard', buttons = 17, axes = 4, rest = [] as number[] } = {}
 ): Promise<void> {
   await page.addInitScript(
-    ({ engine, id, rumbles, mapping, buttons, axes }) => {
+    ({ engine, id, rumbles, mapping, buttons, axes, rest }) => {
       // Safari counts from the system's start, which here was 500 s before the page's.
       const stamp = (ms: number) => (engine === 'safari' ? (ms + 500_000) / 1000 : ms);
       const button = () =>
@@ -41,7 +41,8 @@ async function fakeBrowser(
         connected: true,
         mapping,
         timestamp: 0,
-        axes: Array.from({ length: axes }, () => 0),
+        // Each axis where it rests: as `rest` gives, or 0.
+        axes: Array.from({ length: axes }, (_, i) => rest[i] ?? 0),
         buttons: Array.from({ length: buttons }, button)
       };
       // An actuator that plays every rumble, and counts them.
@@ -89,10 +90,17 @@ async function fakeBrowser(
       };
       (window as unknown as { fakeBrowser: FakeBrowser }).fakeBrowser = fake;
     },
-    { engine, id, rumbles, mapping, buttons, axes }
+    { engine, id, rumbles, mapping, buttons, axes, rest }
   );
   await page.goto('/');
   await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
+}
+
+/** Waits for two frames, so the page has read whatever the fake changed before. */
+function frames(page: Page) {
+  return page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+  );
 }
 
 function fake(page: Page) {
@@ -296,6 +304,48 @@ test.describe('in Chrome on Windows', () => {
     );
   });
 
+  test("a pad's hat, which Chrome gives as one axis, is its d-pad, and a trigger resting at -1 reads from 0", async ({
+    page
+  }) => {
+    // A generic pad with ids nothing knows, as Chrome numbers it: its sticks on X, Y and Rz,
+    // resting a hair off centre, a trigger on Z resting at -1, the axes between that it lacks, and
+    // its hat on 9, resting past 1.
+    await fakeBrowser(page, 'chrome', 'USB Gamepad (Vendor: abcd Product: 1234)', {
+      mapping: '',
+      buttons: 12,
+      axes: 10,
+      rest: [0.0039, 0.0039, -1, 0, 0, 0.0039, 0, 0, 0, 23 / 7]
+    });
+    const pad = fake(page);
+    await pad.reveal([0]);
+    await page.getByRole('tab', { name: 'Controller', exact: true }).click();
+    const button = (control: string) =>
+      page.locator(`#stage ul.buttons li[data-control="${control}"]`);
+    // Right and down, at the hat's fourth position from up.
+    await pad.tilt(9, Math.fround(-1 + 6 / 7));
+    await expect(button('dpad_right')).toHaveAttribute('data-pressed', 'true');
+    await expect(button('dpad_down')).toHaveAttribute('data-pressed', 'true');
+    await expect(button('dpad_up')).toHaveAttribute('data-pressed', 'false');
+    await pad.tilt(9, 23 / 7);
+    await expect(button('dpad_right')).toHaveAttribute('data-pressed', 'false');
+
+    // In the Raw tab, the hat is the d-pad's, not an axis; each other axis waits on one line until
+    // it moves, the trigger until it is pulled, and then reads from 0 at rest.
+    await page.getByRole('tab', { name: 'Raw', exact: true }).click();
+    await expect(page.locator('[data-raw-buttons] [data-control="dpad_up"] [data-raw]')).toHaveText(
+      'A9'
+    );
+    await expect(page.locator('[data-raw-axes] [data-control="axis9"]')).toHaveCount(0);
+    const still = page.locator('[data-still-axes]');
+    await expect(still).toHaveText('Not moved yet: A0, A1, A2, A3, A4, A5, A6, A7, A8');
+    await pad.tilt(0, 0.5);
+    await expect(page.locator('[data-axis="axis0"] .value')).toHaveText('50% (0.5)');
+    await pad.tilt(2, 1);
+    await expect(still).toHaveText('Not moved yet: A1, A3, A4, A5, A6, A7, A8');
+    await pad.tilt(2, -1);
+    await expect(page.locator('[data-axis="axis2"] .value')).toHaveText('0% (-1)');
+  });
+
   test('a standard pad with a button past the standard layout has no such notice', async ({
     page
   }) => {
@@ -390,6 +440,46 @@ test.describe('in Chrome on Android', () => {
     await expect(raw('left_trigger')).toHaveText('B6');
     await expect(raw('right_trigger')).toHaveText('B7');
     await expect(raw('rightx')).toHaveText('A2');
+  });
+});
+
+test.describe('in Chrome on Linux', () => {
+  test.use({
+    userAgent:
+      'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36'
+  });
+
+  test("a pad's hat, which the kernel gives as two axes, is its d-pad once each has gone out and back", async ({
+    page
+  }) => {
+    // A generic pad as the kernel gives it: its sticks on 0 to 3, its hat on 4, across, and 5,
+    // down.
+    await fakeBrowser(page, 'chrome', 'USB Gamepad (Vendor: abcd Product: 1234)', {
+      mapping: '',
+      buttons: 12,
+      axes: 6
+    });
+    const pad = fake(page);
+    await pad.reveal([0]);
+    await page.getByRole('tab', { name: 'Controller', exact: true }).click();
+    const button = (control: string) =>
+      page.locator(`#stage ul.buttons li[data-control="${control}"]`);
+    await expect(button('dpad_up')).toHaveCount(0);
+    // Right, then up, each let go: the two are the hat's.
+    for (const [axis, value] of [
+      [4, 1],
+      [4, 0],
+      [5, -1],
+      [5, 0]
+    ]) {
+      await pad.tilt(axis, value);
+      await frames(page);
+    }
+    await expect(button('dpad_up')).toHaveAttribute('data-pressed', 'false');
+    await pad.tilt(5, -1);
+    await expect(button('dpad_up')).toHaveAttribute('data-pressed', 'true');
+    await page.getByRole('tab', { name: 'Raw', exact: true }).click();
+    await expect(page.locator('[data-raw-axes] [data-control^="axis"]')).toHaveCount(4);
   });
 });
 

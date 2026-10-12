@@ -142,14 +142,18 @@
     );
   }
 
-  /** Whether the Gamepad API reads a pad with only numbered buttons: one the browser gives no
-   * standard layout, nor puts in the standard order, and no map names (see control-map.ts), not a
-   * standard pad with a button past the layout's, which alone stays numbered. */
+  /** The d-pad's buttons, which a hat gives a pad whose other buttons are only numbered. */
+  const DPAD = /^dpad_/;
+
+  /** Whether the Gamepad API reads a pad with only numbered buttons, beside the d-pad a hat gives
+   * it (input/gamepad-shape.ts): one the browser gives no standard layout, nor puts in the
+   * standard order, and no map names (see control-map.ts), not a standard pad with a button past
+   * the layout's, which alone stays numbered. */
   function onlyNumbered(info: DeviceInfo): boolean {
     return (
       info.source === 'gamepad' &&
-      info.buttons.length > 0 &&
-      info.buttons.every((button) => NUMBERED_BUTTON.test(button.id))
+      info.buttons.some((button) => NUMBERED_BUTTON.test(button.id)) &&
+      info.buttons.every((button) => NUMBERED_BUTTON.test(button.id) || DPAD.test(button.id))
     );
   }
 

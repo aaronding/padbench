@@ -281,6 +281,7 @@
   "stick_x": "X",
   "stick_y": "Y",
   "axes_other": "Other axes",
+  "axes_not_moved": "Not moved yet: {axes}",
   "axes_triggers": "Triggers",
   "raw_each_axis": "Each axis",
   "axis_value": "{percent} ({raw})",

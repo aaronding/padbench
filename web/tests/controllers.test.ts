@@ -980,9 +980,15 @@ test('a pad the browser cannot map names its axes for what they are', async ({ p
   const group = page.getByRole('group', { name: 'Axes of Generic USB Joystick' });
   await expect(group).toBeVisible();
   await expect(group.locator('[data-stick]')).toHaveCount(0);
-  await expect(group.locator('.raw')).toHaveText(['A0', 'A1', 'A2']);
+  // Each numbered axis joins the readout once it moves, as a browser lists slots a pad never
+  // moves; until then it is named on one line.
+  const still = group.locator('[data-still-axes]');
+  await expect(group.locator('.raw')).toHaveCount(0);
+  await expect(still).toHaveText('Not moved yet: A0, A1, A2');
   await page.evaluate(() => (window as unknown as Fakes).fakePad.tilt(2, -0.5));
+  await expect(group.locator('.raw')).toHaveText(['A2']);
   await expect(axisValue(page, 'axis2')).toHaveText('-50% (-0.5)');
+  await expect(still).toHaveText('Not moved yet: A0, A1');
 });
 
 test('A B X Y Y B A on the pad shows the debugging details, and again hides them', async ({

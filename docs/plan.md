@@ -1053,6 +1053,21 @@ its numbered buttons, pressed and counted in the Buttons card as they are, with 
 browser does not say which button is which, and that Chrome or Edge on Windows or a Mac does, and
 Check every control, whose map names them in that browser (see Sending a pad's details).
 
+**Beside their controls,** such browsers give what padbench reads for what it is, whatever names the
+controls. Chrome on Windows and macOS gives a hat as one axis, 9, where padbench's own numbering has
+the d-pad: its positions run clockwise from -1, up, to 1, up and left, and while nothing is held it
+reads past them, 1.29 or 3.29. The first axis seen past -1 or 1 by more than a tenth is read as the
+d-pad's four buttons, after the pad's own, by the ranges Chromium reads the same axis with for the
+pads it gives the standard layout, and the pad is declared anew where that comes after it connects,
+as where Chrome reads 0 until the pad's first report. On Linux, Chrome and Firefox give a hat as the
+kernel does, as two axes side by side, across and then down, that only ever read -1, 0 and 1: two
+such axes, each seen going from 0 to an end and back with nothing between, are read as the d-pad,
+and as axes again, for good, should either read anything between, as a stick flicked faster than a
+frame could. An axis resting at -1 as the pad connects, as a trigger does, reads from 0 at rest to 1
+pulled all the way, unless a map names it otherwise. And since Chrome lists every axis up to the
+last a pad has, a generic pad's slots between them never move: the Raw tab's readout of each axis
+leaves a numbered one out until it moves (see Details panel).
+
 **Chromium on Android** gives a pad it does not know no standard layout either, but puts it in the
 standard order all the same, in Chrome and the browsers built on it there, Samsung Internet and Edge
 among them: it turns Android's gamepad key codes into the standard layout's buttons, A at 0 to the
@@ -3659,14 +3674,16 @@ menu holding the same tabs, before Settings (see Layout):
   ("B6", "[7].5", "A0", "sThumbLX"), which shows nowhere else, and under them, where the source
   counts chatter and a control bounced, "Every bounce" (see The cards); each axis live, with the
   lowest and highest it reached and its raw value, any axis that is no stick's or trigger's among
-  them; where the source reads the motion sensors, the motion as padbench reads it: the tilt, its
-  pitch, roll and yaw, as the Motion card's pad is turned, the gyroscope's three values with its
-  drift at rest once the pad has lain still, and the accelerometer's with the gravity they add up
-  to, as figures alone, since the Motion card draws their traces; for a pad two sources read, how
-  its two readings compare (see Comparison view); and where the source passes on raw reports, the
-  raw report view, with the guided capture at its end (see WebHID: opt-in, pad by pad), which the
-  stage's notice for a pad whose controls are only numbered opens (see The stage). None of it waits
-  for A B X Y Y B A (see Hidden things). A line stands between each two of its sections.
+  them, a numbered one once it has moved, those that have not named on one line, "Not moved yet", as
+  a browser lists slots a pad never moves (see Model matching); where the source reads the motion
+  sensors, the motion as padbench reads it: the tilt, its pitch, roll and yaw, as the Motion card's
+  pad is turned, the gyroscope's three values with its drift at rest once the pad has lain still,
+  and the accelerometer's with the gravity they add up to, as figures alone, since the Motion card
+  draws their traces; for a pad two sources read, how its two readings compare (see Comparison
+  view); and where the source passes on raw reports, the raw report view, with the guided capture at
+  its end (see WebHID: opt-in, pad by pad), which the stage's notice for a pad whose controls are
+  only numbered opens (see The stage). None of it waits for A B X Y Y B A (see Hidden things). A
+  line stands between each two of its sections.
 
 ### Status bar
 
@@ -4792,6 +4809,11 @@ runs next to games.
     Nothing is lost meanwhile, since the sources read and measure from the start. A load that
     failed goes to the error notice (see Feedback), and the next pad shown or dialog opened tries
     it again. In the app the chunk is a file inside it, so it is there at once.
+- **What a pad with no standard layout gives beside its controls,** its hat and the axes resting
+  at -1 (see Model matching), is read by a chunk of its own, `input/gamepad-shape.ts`, which the
+  Gamepad API source imports once it has started, whatever pads connect, so the request says
+  nothing about a pad either, and costs the first paint nothing. A pad read before it comes is
+  declared anew as it does.
 - **Each game loads as it opens.** The games, the fighting-game test, the shoot 'em up test, the
   first-person shooter test and the racing test now, and more to come, some of them large or drawn
   in 3D, are each a chunk of their own: the dialog with its engine, the fighting-game test's matcher
@@ -5832,16 +5854,18 @@ released as the first beta. The app keeps up with every step, tested locally and
       like a generic HID pad's, beside the `hid` one, which names such a pad in Chrome on Windows
       and macOS and in Firefox on Windows already, as `firefox-mac` names the Switch 2 Pro
       Controller in Firefox on the Mac, taken from reports, a capture or a check's map, so the pad
-      is named and drawn there with nothing asked of the player. With them, what such pads report
-      beside their controls: a hat switch given as one axis resting outside -1..1, or on Linux as
-      two axes of -1, 0 and 1, read as the d-pad's four buttons; slots the browser lists that never
-      move; triggers given as axes resting at -1; and pads a browser calls standard though it
-      scrambles them, as Firefox does Nintendo's pads read from their HID descriptor and generic
-      pads on Linux.
+      is named and drawn there with nothing asked of the player. With them, pads a browser calls
+      standard though it scrambles them, as Firefox does Nintendo's pads read from their HID
+      descriptor and generic pads on Linux.
 - [x] A pad the Gamepad API reads with only numbered buttons, which no map names, keeps them, with
       a notice that offers Check every control, whose map names it, and that says, where the
       browser does not number it as Chrome does on Windows and macOS, that the browser does not say
       which is which and Chrome or Edge on Windows or a Mac does (see Model matching).
+- [x] What such pads report beside their controls (see Model matching): a hat switch given as one
+      axis resting outside -1..1, or on Linux as two axes of -1, 0 and 1, read as the d-pad's four
+      buttons; triggers given as axes resting at -1, read from 0; and slots the browser lists that
+      never move, left out of the Raw tab's readout of each axis until they do: checked with
+      snapshots faked in each shape.
 - [x] Pads Chromium on Android gives no standard layout read in the standard order it puts them in
       all the same (see Model matching), so each is named and drawn there with no record: checked
       with snapshots faked in its shape, as it gives a GameSir X5 Lite.

@@ -76,6 +76,15 @@ const INVERTED = '~';
 /** Half an axis: the numbered axis, and `+` for the half above its middle or `-` below it. */
 const HALF = /^(axis(?:0|[1-9][0-9]*))([+-])$/;
 
+/** Where a numbered axis rests as a map names it, a stick's or one split in halves: in the middle,
+ * though its source declared it resting at an end, as the Gamepad API's does an axis that rested
+ * at -1 as its pad connected, which a trigger does (input/gamepad-shape.ts). */
+function middleOf(axis: AxisInfo): number {
+  return axis.center === axis.min || axis.center === axis.max
+    ? (axis.min + axis.max) / 2
+    : axis.center;
+}
+
 /** Whether a device has a control its source could only number, which a map could name. */
 export function hasNumbered(device: Pick<DeviceInfo, 'buttons' | 'axes'>): boolean {
   return (
@@ -192,11 +201,12 @@ export function nameControls(
       // lower from its middle down to its minimum, which runs the other way. The left trigger
       // first, as the screen orders controls.
       split.sort((a, b) => TRIGGERS.indexOf(a.id) - TRIGGERS.indexOf(b.id));
+      const middle = middleOf(axis);
       for (const { id, upper } of split) {
         sourceOf.push(i);
         const half = upper
-          ? { ...axis, id, min: axis.center, inverted: false }
-          : { ...axis, id, max: axis.center, inverted: true };
+          ? { ...axis, id, min: middle, center: middle, inverted: false }
+          : { ...axis, id, max: middle, center: middle, inverted: true };
         axes.push(half);
         bounds.push(half.min, half.max);
       }
@@ -222,7 +232,7 @@ export function nameControls(
       inverted,
       min,
       max,
-      center: TRIGGERS.includes(named.id) ? rest : range ? at(range[1]) : axis.center
+      center: TRIGGERS.includes(named.id) ? rest : range ? at(range[1]) : middleOf(axis)
     };
     if (range) declared.assumed = true;
     axes.push(declared);

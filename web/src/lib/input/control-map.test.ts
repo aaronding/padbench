@@ -219,6 +219,27 @@ describe('nameControls', () => {
     expect(pulled(64)).toEqual([0, 0.5]);
   });
 
+  it('names an axis declared resting at an end, as a trigger rests, from its middle all the same', () => {
+    // Axes the Gamepad API declared resting at -1, as they rested when the pad connected, which a
+    // map names a stick, a trigger, and half of one for another.
+    const rest = { min: -1, max: 1, center: -1, inverted: false };
+    const pad = {
+      buttons: [],
+      axes: [
+        { id: 'axis0', raw: 'A0', ...rest },
+        { id: 'axis1', raw: 'A1', ...rest },
+        { id: 'axis2', raw: 'A2', ...rest }
+      ]
+    } satisfies Pick<DeviceInfo, 'buttons' | 'axes'>;
+    const named = nameControls(pad, {
+      map: { leftx: 'axis0', left_trigger: 'axis1', right_trigger: 'axis2+' }
+    })!;
+    const [x, left, right] = named.axes;
+    expect(x).toMatchObject({ id: 'leftx', center: 0 });
+    expect(left).toMatchObject({ id: 'left_trigger', center: -1 });
+    expect(right).toMatchObject({ id: 'right_trigger', min: 0, center: 0, max: 1 });
+  });
+
   it('takes half an axis for a trigger alone, and never a half and the whole axis together', () => {
     const named = nameControls(BOARD, {
       map: { leftx: 'axis2+', left_trigger: 'axis2+', right_trigger: 'axis2', rightx: 'axis5-' }

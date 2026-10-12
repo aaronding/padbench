@@ -12,6 +12,7 @@ import { createContext } from 'svelte';
 import type { Numbering } from '$lib/model/models';
 import type { ControlMap } from './control-map';
 import { FrameIntervals, GamepadClock } from './gamepad-clock';
+import type { PadShape } from './gamepad-shape';
 import {
   deviceKey,
   type AxisInfo,
@@ -270,7 +271,7 @@ export function faceByLabel(
 }
 
 /** Where each of a device's controls comes from in the Gamepad object. */
-interface Layout {
+export interface Layout {
   buttons: ButtonInfo[];
   axes: AxisInfo[];
   /** For each device button, its index in `Gamepad.buttons`. */
@@ -339,7 +340,7 @@ export function gamepadLayout(
 }
 
 /** A pad this source is reading. */
-interface Pad {
+export interface Pad {
   id: DeviceId;
   /** Its slot in `navigator.getGamepads()`, which Chrome gives to another pad once it is gone. */
   index: number;
@@ -357,6 +358,11 @@ interface Pad {
   t: Micros;
   /** The time of the state it was last declared with, which every change after is later than. */
   stateT: Micros;
+  /** Whether it is read with no standard layout, its controls numbered. */
+  numbered: boolean;
+  /** What it gives beside its numbered controls, on a pad with no standard layout, once
+   * gamepad-shape.ts has come. */
+  shape?: PadShape;
 }
 
 /** An axis's value, from `axes` or, for a trigger, from a button's value. Safari makes a new
@@ -436,6 +442,8 @@ export class GamepadSource implements InputSource {
 
   #sink: InputSink | undefined;
   #stopped = false;
+  /** gamepad-shape.ts, once it has come. */
+  #shapes: typeof import('./gamepad-shape') | undefined;
   #pads = new Map<number, Pad>();
   #counter = 0;
   #frame = 0;
@@ -490,6 +498,17 @@ export class GamepadSource implements InputSource {
     window.addEventListener('focus', this.#onFocus);
     sink.status('gamepad', 'live');
     this.#poll();
+    // What a pad with no standard layout gives beside its controls, which only such a pad needs,
+    // comes once the source has started, so the first paint never waits on it: a pad read before
+    // it takes its shape as it comes.
+    void import('./gamepad-shape').then((shapes) => {
+      if (this.#stopped) return;
+      this.#shapes = shapes;
+      for (const pad of this.#pads.values()) {
+        const axes = this.#gamepadOf(pad.id, true)?.axes;
+        if (axes && shapes.adopt(pad, axes, true)) this.#declare(pad);
+      }
+    });
   }
 
   stop(): void {
@@ -622,13 +641,18 @@ export class GamepadSource implements InputSource {
     this.#intervalUs = intervalUs;
     for (const pad of this.#pads.values()) {
       pad.info = { ...pad.info, capabilities: capabilities(intervalUs) };
-      const held: number[] = [];
-      pad.pressed.forEach((pressed, i) => pressed && held.push(i));
-      // As of its latest change, so a change of this poll, stamped before it, still comes after.
-      pad.stateT = pad.t;
-      const state = { t: pad.t, held, axes: Array.from(pad.values) };
-      this.#sink!.changed(pad.info, { ...state, changeCount: pad.changeCount });
+      this.#declare(pad);
     }
+  }
+
+  /** Declares a pad anew as it is, as of its latest change, so a change of this poll, stamped
+   * before it, still comes after. */
+  #declare(pad: Pad): void {
+    const held: number[] = [];
+    pad.pressed.forEach((pressed, i) => pressed && held.push(i));
+    pad.stateT = pad.t;
+    const state = { t: pad.t, held, axes: Array.from(pad.values) };
+    this.#sink!.changed(pad.info, { ...state, changeCount: pad.changeCount });
   }
 
   /** Reads every frame from the next on, where the source was looking for a pad by a timer. */
@@ -768,11 +792,12 @@ export class GamepadSource implements InputSource {
       this.#browserUs = browserReadsUs(webkit);
       this.#intervalUs = Math.max(this.#intervalUs, this.#browserUs);
     }
+    const ordered = ordersAsStandard(navigator.userAgent ?? '');
     const layout = gamepadLayout(
       { mapping, buttons, axes },
       identity.vendor,
       faceByLabel(webkit, identity.name),
-      ordersAsStandard(navigator.userAgent ?? '')
+      ordered
     );
     const id: DeviceId = `gamepad:${this.#counter++}`;
     const info: DeviceInfo = {
@@ -808,14 +833,17 @@ export class GamepadSource implements InputSource {
       changeCount: 0,
       // Declared at rest a microsecond before what revealed it, which comes at `t`.
       t: t - 1,
-      stateT: t - 1
+      stateT: t - 1,
+      numbered: mapping !== 'standard' && !(ordered && mapping === '')
     };
+    // What it gives beside its controls, where it has no standard layout, as it rests.
+    this.#shapes?.adopt(pad, axes, false);
     // Every browser shows a pad only once the page has seen input from it, so what its first
     // snapshot holds is what revealed it: the pad is declared at rest, and that comes as its first
     // changes, so the press that revealed it counts like any other.
     this.#pads.set(gamepad.index, pad);
     const state = { t: t - 1, held: [], axes: Array.from(pad.values), changeCount: 0 };
-    this.#sink!.connected(info, state);
+    this.#sink!.connected(pad.info, state);
     this.#read(pad, gamepad, t, t / 1000);
     this.#wake();
   }
@@ -829,11 +857,11 @@ export class GamepadSource implements InputSource {
    * Compares a snapshot, read at the poll at `ms`, with the last one, and says whether it is of
    * the pad as it was declared, with the same layout and as many controls; one that is not is not
    * read. Its changes are timed by the pad's timestamp, never before the pad's latest, and always
-   * after the state it was last declared with. Its buttons and axes are read once, and nothing is
-   * allocated unless something changed.
+   * after the state it was last declared with, which its shape declares anew first where the
+   * snapshot changes it. Its buttons and axes are read once, and nothing is allocated unless
+   * something changed.
    */
   #read(pad: Pad, gamepad: Gamepad, poll: Micros, ms: number): boolean {
-    const { buttonSources, axisSources } = pad.layout;
     const { buttons, axes } = gamepad;
     const { reported } = pad.info;
     if (
@@ -843,6 +871,12 @@ export class GamepadSource implements InputSource {
     ) {
       return false;
     }
+    const { shape } = pad;
+    if (shape?.see(axes)) {
+      shape.declare(pad);
+      this.#declare(pad);
+    }
+    const { buttonSources, axisSources } = pad.layout;
     let changes: ButtonChange[] | undefined;
     for (let i = 0; i < buttonSources.length; i++) {
       const pressed = buttons[buttonSources[i]]?.pressed ? 1 : 0;
@@ -850,6 +884,7 @@ export class GamepadSource implements InputSource {
       pad.pressed[i] = pressed;
       (changes ??= []).push([poll, i, pressed]);
     }
+    if (shape) changes = shape.read(pad, axes, poll, changes);
     let axisChanged = false;
     for (let i = 0; i < axisSources.length; i++) {
       const value = readAxis(buttons, axes, axisSources[i]);
@@ -858,6 +893,7 @@ export class GamepadSource implements InputSource {
       pad.values[i] = value;
       axisChanged = true;
     }
+    shape?.settle(axes);
     if (!changes && !axisChanged) return true;
 
     const t = Math.max(pad.t, pad.stateT + 1, this.#clock.at(gamepad.timestamp, ms));
