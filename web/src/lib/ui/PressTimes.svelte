@@ -3,11 +3,12 @@
   stage): its latest three, each from a press to its release, both seen, stacked beside the control
   with the newest nearest it and bold, each fading out over a second and a half from when it was let
   go. A stack stands above its control, and a down direction's below it, the way it points, or where
-  that would cover more of the drawing's other parts, on another side of it (press-times.ts), found
-  once for each drawing from where the drawing draws them. A trigger the stage draws a meter beside
-  has none, since its press is only how fast it is pulled, and a control the drawing has no part
-  for, such as a numbered button, has none here. Hidden from screen readers, to whom the Buttons
-  card says each control's latest press. The drawing never mirrors, so neither do these.
+  that would cover more of the drawing's other parts or the toggles on it, on another side of it
+  (press-times.ts), found once for each drawing from where the drawing draws them. A trigger the
+  stage draws a meter beside has none, since its press is only how fast it is pulled, and a control
+  the drawing has no part for, such as a numbered button, has none here. Hidden from screen readers,
+  to whom the Buttons card says each control's latest press. The drawing never mirrors, so neither
+  do these.
 -->
 <script lang="ts">
   import type { Attachment } from 'svelte/attachments';
@@ -63,7 +64,9 @@
     const bounds = layer?.getBoundingClientRect();
     if (!bounds?.width || !bounds.height) return null;
     const parts = [
-      ...(layer.parentElement?.querySelectorAll('[data-control], [data-meter]') ?? [])
+      ...(layer.parentElement?.querySelectorAll(
+        '[data-control], [data-meter], [data-on-drawing]'
+      ) ?? [])
     ];
     const part = parts.find((el) => el.getAttribute('data-control') === id);
     let found: Place | null = null;

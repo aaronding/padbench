@@ -18,6 +18,7 @@
     title,
     end = false,
     up = false,
+    narrow = false,
     ...attributes
   }: {
     /** What the button shows. */
@@ -33,6 +34,9 @@
     end?: boolean;
     /** Opens upwards, for a button at the foot of the screen. */
     up?: boolean;
+    /** As narrow as its items, short words such as Layout's layouts, rather than as wide as the
+     * longer lists are kept. */
+    narrow?: boolean;
     /** Data attributes for the button, such as the page's own markers. */
     [data: `data-${string}`]: string | undefined;
   } = $props();
@@ -100,6 +104,7 @@
     class="menu"
     class:end
     class:up
+    class:narrow
     {id}
     hidden={!open}
     data-no-drag
@@ -135,6 +140,10 @@
 
     .menu.end {
       inset-inline: auto 0;
+    }
+
+    .menu.narrow {
+      min-inline-size: 8rem;
     }
 
     .menu.up {

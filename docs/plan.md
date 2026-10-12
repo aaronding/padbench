@@ -2904,10 +2904,10 @@ chosen or on; in it only what is chosen or on is boxed: the chosen source's segm
 for the Gamepad API and in violet for WebHID, and a toggle while its card shows; the other segment
 and the tools are plain until pointed at, so the bar reads as one group rather than a row of
 buttons. Then Layout, a button with its icon, whose tooltip names how the pad is drawn ("Pad ·
-PlayStation"), opens the choices: each layout, and under them, for a layout that does not print its
-own letters, its label sets as a row of segments. A pad drawn as itself, a DualSense, a DualShock 4,
-a Switch Pro Controller or one of the three Xbox pads (see Controller drawings), has no Layout,
-since its drawing is the pad.
+PlayStation"), opens the choices: each layout, a leverless board's two drawings as one (see Layout);
+the label sets are on the drawing itself (see The stage). A pad drawn as itself, a DualSense, a
+DualShock 4, a Switch Pro Controller or one of the three Xbox pads (see Controller drawings), has no
+Layout, since its drawing is the pad.
 
 Then Games, a button with an arcade stick's icon, which opens the tests the pad can take, each a
 game named by its game alone, beside an icon of its own, and each opening in a dialog of its own:
@@ -3109,18 +3109,18 @@ screen readers, so the bar stays small beside the pad's name.
   bold, each fading out over a second and a half from when it was let go, so a tap or a hold reads
   at a glance while the pad is used, and nothing is kept to clear. A stack stands above its control,
   and a down direction's below it, the way it points, unless another side, below or above it or
-  beside it, covers less of the drawing's other controls and its meters, worked out once for each
-  drawing. A press time carries no verdict, since a turbo pulse, a direction cut short by SOCD
-  cleaning or a short hop make short presses on purpose, and a short press is not counted as chatter
-  either: every bounce already holds a release under 10 ms, so it would be counted twice. Through
-  the Gamepad API, read once a frame, a press that starts and ends between two readings is missed,
-  and the rest are timed by the browser's own clock, to the whole millisecond, which Chrome on
-  Windows sets at its latest reading rather than at the press; WebHID and the engine time them to
-  the tenth. An analog trigger has none, since its press is only how fast it is pulled; one that
-  only clicks (see The source contract), as the keyboard's, a Switch pad's and those of the fight
-  pad, arcade and leverless layouts are, is timed like the rest. From a second up they are in
-  seconds. Only the single drawing has them, not All's. To screen readers, which the drawing says
-  nothing to, the Buttons card says each control's latest press.
+  beside it, covers less of the drawing's other controls, its meters and the toggles on it, worked
+  out once for each drawing. A press time carries no verdict, since a turbo pulse, a direction cut
+  short by SOCD cleaning or a short hop make short presses on purpose, and a short press is not
+  counted as chatter either: every bounce already holds a release under 10 ms, so it would be
+  counted twice. Through the Gamepad API, read once a frame, a press that starts and ends between
+  two readings is missed, and the rest are timed by the browser's own clock, to the whole
+  millisecond, which Chrome on Windows sets at its latest reading rather than at the press; WebHID
+  and the engine time them to the tenth. An analog trigger has none, since its press is only how
+  fast it is pulled; one that only clicks (see The source contract), as the keyboard's, a Switch
+  pad's and those of the fight pad, arcade and leverless layouts are, is timed like the rest. From a
+  second up they are in seconds. Only the single drawing has them, not All's. To screen readers,
+  which the drawing says nothing to, the Buttons card says each control's latest press.
 - **A family of pads can have a stage of its own,** laid out around what those pads do that others
   do not, in place of the shared one. The PlayStation stage is the first: for a pad that presents as
   a DualSense or a DualShock 4, by its ids, `054c:0ce6`, and `054c:05c4` or `054c:09cc`, whatever
@@ -3317,6 +3317,21 @@ screen readers, so the bar stays small beside the pad's name.
   A battery reporting a fault, or a status padbench cannot read, has no level to show, and the
   Controller tab says which. The Gamepad API reports neither, so through it nothing shows, unless a
   model record tells the connection from ids that differ by it, as an Xbox pad's do over Bluetooth.
+- **The directions' toggle,** on a leverless board's drawing alone, in its top right corner, level
+  with its small buttons and as far in from its right edge as the connection stands from its left,
+  clear of the notices, which sit over the drawing's foot: two segments, a round button and a key,
+  each with an arrow on it, named in its tooltip and for screen readers, Round buttons and Keyboard
+  keys, which draw the directions so. It sets the layout remembered for the device, Leverless or
+  Leverless, keyboard keys, which Layout lists as one (see Layout), since nothing a board reports
+  tells the two apart. Press times stand clear of it, as of every control.
+- **The label sets,** Xbox, PlayStation and Nintendo, as a row of segments centred on the drawing's
+  top edge, on every drawing but a pad's own, which prints its labels: on a pad or a fight pad above
+  its body, between the shoulders and over the connection and battery, and on an arcade stick or a
+  leverless board on its case's rim, above the small buttons; at the top, since the notices sit over
+  the drawing's foot, and the layout notice asks after the labels. On a small drawing, as a phone's,
+  PlayStation reads PS, so the row keeps between a pad's shoulders; its name for screen readers
+  stays whole. A segment draws the pad with that set's labels, remembered for the device with its
+  layout (see Layout), and Layout's tooltip names it.
 - **Notices,** at the foot of the stage, one at a time, the most important first: in the app,
   "Keyboard capture is on" (see Keyboard source), which stays as long as capture does, with the
   button that turns it off; a recording being made (see Recordings), which stays as long as it
@@ -4485,23 +4500,25 @@ Wireless Controller of the Series X|S and the Elite Series 2 (below).
 | **Leverless, keyboard keys** | Boards with the directions on keyboard switches, such as the Mixbox | The directions as arrow keys, up straight above down, the cluster turned slightly clockwise, and the rest as the arcade stick |
 
 - **Layout and labels come separately.** The layout comes from recognising the pad, or from the
-  layout picker (pad, fight pad, arcade stick, leverless, leverless with keyboard keys), remembered
-  per device. A known model gives its own; failing one, its ids do where the model list places them:
-  SDL's list of arcade sticks, and the override file's fight pads and arcade sticks, which SDL calls
-  only a pad; or a name that says so, such as one with "leverless" in it, which proposes leverless,
-  as a GP2040-CE's does; or a family of pads, a pad (see Model matching). Others are picked by hand.
-  Nothing a keyboard-key board reports sets it apart from other leverless boards, so only the picker
-  chooses that layout, and the UI names it by its keys, not by any product. The labels come from the
-  label set, Xbox, PlayStation or Nintendo, taken from the model or from the family the pad or its
-  mode presents as. A leverless board in PS4 mode shows □ △ R1 L1 on its buttons. Until the model
-  list is read, and for a pad nothing in it knows, the vendor id chooses the set, the same from
-  every source: Sony's pads get PlayStation's, Nintendo's get Nintendo's, and every other pad
-  Xbox's; a lone Joy-Con, which Chrome turns sideways, keeps Xbox's labels, since Nintendo's would
-  name every button wrongly. The PlayStation set's words are the DualSense's, so a pad of the PS4's
-  family keeps its Share, and one of the PS3's its Select and Start, whoever made it; a pad of the
-  Switch 2's family keeps its GL and GR, where every set numbers back buttons as the Elite does, and
-  its C, which no set names; a model's own family decides for a pad its record names, so a PS5 pad
-  in PS4 mode keeps its Create.
+  layout picker (pad, fight pad, arcade stick, leverless), remembered per device. A known model
+  gives its own; failing one, its ids do where the model list places them: SDL's list of arcade
+  sticks, and the override file's fight pads and arcade sticks, which SDL calls only a pad; or a
+  name that says so, such as one with "leverless" in it, which proposes leverless, as a GP2040-CE's
+  does; or a family of pads, a pad (see Model matching). Others are picked by hand. Nothing a
+  keyboard-key board reports sets it apart from other leverless boards, so the picker lists the two
+  leverless layouts as one, Leverless, which chosen again keeps the drawing it has, and the
+  drawing's own toggle chooses between them (see The stage), remembered as the layout is; the UI
+  names the keys by what they are, not by any product. The labels come from the label set, Xbox,
+  PlayStation or Nintendo, taken from the model or from the family the pad or its mode presents as.
+  A leverless board in PS4 mode shows □ △ R1 L1 on its buttons. Until the model list is read, and
+  for a pad nothing in it knows, the vendor id chooses the set, the same from every source: Sony's
+  pads get PlayStation's, Nintendo's get Nintendo's, and every other pad Xbox's; a lone Joy-Con,
+  which Chrome turns sideways, keeps Xbox's labels, since Nintendo's would name every button
+  wrongly. The PlayStation set's words are the DualSense's, so a pad of the PS4's family keeps its
+  Share, and one of the PS3's its Select and Start, whoever made it; a pad of the Switch 2's family
+  keeps its GL and GR, where every set numbers back buttons as the Elite does, and its C, which no
+  set names; a model's own family decides for a pad its record names, so a PS5 pad in PS4 mode keeps
+  its Create.
 - **A pad is drawn for its labels,** in its family's likeness, so a player tells an Xbox,
   PlayStation or Nintendo pad at a glance. Each label set's pad has its family's layout, where the
   sticks, d-pad and small buttons sit and the kind of d-pad, and an outline in its family's
@@ -4593,8 +4610,8 @@ Wireless Controller of the Series X|S and the Elite Series 2 (below).
   shared UI, so both have it, in the stage's Layout and in the pad's What it is (see Details panel).
   Recognition only proposes a layout, from the model list, and from the device type where the engine
   reports it (see Model matching); the player can always change it. For layouts drawn in more than
-  one label set, the picker offers the label set too. The choice is remembered per device key, in
-  local storage in both.
+  one label set, the drawing offers the label sets, along its top edge (see The stage). The choice
+  is remembered per device key, in local storage in both.
 - **Back buttons and paddles** show on a pad or a fight pad only when the device has them: the
   Elite's paddles, the DualSense Edge's back buttons, the Switch 2 Pro Controller's GL and GR.
   They are tabs below the grips along their inner edge, the upper above the lower, labelled P1 to

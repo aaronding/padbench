@@ -3,11 +3,12 @@ import type { GlyphName } from './Glyph.svelte';
 import { FIGHT_PADS, PADS } from './pads';
 import { DRAWINGS, type Skin } from './skins';
 
-// The layouts, as the layout picker offers them. Which one a controller gets comes from its model,
-// or from the picker, on the website and in the app alike; its labels come from the label set. A
-// pad or a fight pad is drawn for its label set (see pads.ts). Fight pads have ids of their own, so
-// a known one can be recognised; leverless boards with keyboard keys report nothing that sets them
-// apart, so only the picker chooses that layout.
+// The layouts. Which one a controller gets comes from its model, or from the layout picker, on the
+// website and in the app alike; its labels come from the label set. A pad or a fight pad is drawn
+// for its label set (see pads.ts). Fight pads have ids of their own, so a known one can be
+// recognised; leverless boards with keyboard keys report nothing that sets them apart, so the
+// picker lists both leverless layouts as one, and only the toggle on that drawing chooses the keys
+// (LeverlessDirections.svelte).
 export const LAYOUTS = ['pad', 'fight-pad', 'arcade', 'leverless', 'leverless-keys'] as const;
 export type Layout = (typeof LAYOUTS)[number];
 

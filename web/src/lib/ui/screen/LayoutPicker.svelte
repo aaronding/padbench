@@ -1,14 +1,15 @@
 <!--
   How the chosen pad is drawn (docs/plan.md, Pad tools): in the pad tools, a button, Layout, whose
-  tooltip names the choice, and which opens the choices: each layout, and under them the label set
-  it is drawn with. Both are remembered for the device. On a phone the button keeps only its icon,
-  its name in its tooltip and for screen readers. As `change`, in the pad's What it is
-  (Identity.svelte), the choice is named, "Pad · Xbox", and the same choices open from Change after
+  tooltip names the layout and the label set it is drawn with, and which opens the layouts, a
+  leverless board's two as one, which its drawing then chooses between; the drawing has the label
+  sets too (LabelSets.svelte). Both are remembered for the device. On a phone the button keeps only
+  its icon, its name in its tooltip and for screen readers. As `change`, in the pad's What it is
+  (Identity.svelte), the choice is named, "Pad · Xbox", and the same layouts open from Change after
   it.
 -->
 <script lang="ts">
   import type { DeviceInfo } from '$lib/input/contract';
-  import { LABEL_SETS, type LabelSet } from '$lib/model/controls';
+  import type { LabelSet } from '$lib/model/controls';
   import { m } from '$lib/paraglide/messages.js';
   import Icon from '../Icon.svelte';
   import { LAYOUTS, type Layout } from '../pad/layouts';
@@ -27,7 +28,6 @@
   } = $props();
 
   const screen = getScreen();
-  const id = $props.id();
 
   const layoutName: Record<Layout, () => string> = {
     pad: m.layout_pad,
@@ -43,6 +43,13 @@
     nintendo: m.labels_nintendo
   };
 
+  /** The layouts the choices list: a leverless board's two drawings as one, Leverless, since
+   * nothing a board reports tells them apart, and its drawing has the toggle between its
+   * directions as round buttons and as keyboard keys (LeverlessDirections.svelte). */
+  const CHOICES = LAYOUTS.filter((layout) => layout !== 'leverless-keys');
+  /** The choice the layout drawn is listed as. */
+  const listed = $derived(drawn.layout === 'leverless-keys' ? 'leverless' : drawn.layout);
+
   /** The choice, as the tooltip names it: the layout, and its label set. */
   const current = $derived(
     m.layout_with_labels({
@@ -51,51 +58,37 @@
     })
   );
 
-  function choose(change: Partial<Pick<Drawn, 'layout' | 'labels'>>, done: () => void): void {
-    screen.setDrawn(info, change);
+  function choose(layout: Layout, done: () => void): void {
+    screen.setDrawn(info, { layout });
     done();
   }
 </script>
 
 {#snippet choices(done: () => void)}
-  {#each LAYOUTS as layout (layout)}
+  {#each CHOICES as layout (layout)}
     <li>
+      <!-- Leverless chosen again keeps the directions as they are drawn. -->
       <button
         type="button"
-        aria-pressed={drawn.layout === layout}
-        onclick={() => choose({ layout }, done)}
+        aria-pressed={listed === layout}
+        onclick={() => choose(listed === layout ? drawn.layout : layout, done)}
       >
         {layoutName[layout]()}
       </button>
     </li>
   {/each}
-  <li><hr /></li>
-  <li class="labels">
-    <span class="heading" id="{id}-labels">{m.toolbar_labels()}</span>
-    <div class="segments" role="group" aria-labelledby="{id}-labels">
-      {#each LABEL_SETS as set (set)}
-        <button
-          type="button"
-          aria-pressed={drawn.labels === set}
-          onclick={() => choose({ labels: set }, done)}
-        >
-          <span class="bold-width" data-text={labelSetName[set]()}>{labelSetName[set]()}</span>
-        </button>
-      {/each}
-    </div>
-  </li>
 {/snippet}
 
 {#if change}
   <span data-layout-name>{current}</span>
   <span class="change">
-    <Menu label={m.device_layout_change_label()} data-layout-change="">
+    <Menu label={m.device_layout_change_label()} narrow data-layout-change="">
       {#snippet button()}{m.device_layout_change()}{/snippet}
       {#snippet items(done)}{@render choices(done)}{/snippet}
     </Menu>
   </span>
 {:else}
-  <Menu class="tool" label={m.toolbar_layout()} title={current} end data-layout-picker="">
+  <Menu class="tool" label={m.toolbar_layout()} title={current} end narrow data-layout-picker="">
     {#snippet button()}
       <Icon name="layout" /><span class="label">{m.toolbar_layout()}</span>
     {/snippet}
@@ -105,33 +98,6 @@
 
 <style>
   @layer components {
-    /* The label sets, a row of segments under the layouts, with their name over them. */
-    .labels {
-      display: grid;
-      gap: 6px;
-      padding-block: 4px 6px;
-      padding-inline: 10px;
-    }
-
-    .heading {
-      font-size: 11px;
-      font-weight: 650;
-      font-family: var(--font-mono);
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      color: var(--text-muted);
-    }
-
-    .segments {
-      display: flex;
-    }
-
-    .segments > button {
-      flex: 1;
-      padding-inline: 6px;
-      white-space: nowrap;
-    }
-
     /* Change, after the choice's name on its line, as What it is puts Forget and Use WebHID after
        the source's: a line high, as tall as a finger needs, over the row's padding. Its choices
        keep the menu's own weight, not the row's. */

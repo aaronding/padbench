@@ -484,7 +484,7 @@ describe('web/models and models.json', () => {
       ).toBe(true);
       expect(record.brand.trim(), where).not.toBe('');
       expect(record.name.trim(), where).not.toBe('');
-      // Keyboard keys set no board apart, so only the picker chooses that layout.
+      // Keyboard keys set no board apart, so only the toggle on a leverless drawing chooses them.
       expect(oneOf(layouts)(record.layout), where).toBe(true);
       expect(oneOf(LABEL_SETS)(record.labels), where).toBe(true);
       expect(oneOf(FAMILIES)(record.family), where).toBe(true);

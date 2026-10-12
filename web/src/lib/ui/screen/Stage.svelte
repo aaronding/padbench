@@ -544,6 +544,10 @@
             board={!isPad(drawn.layout)}
             at={drawn.skin && DRAWINGS[drawn.skin].status}
           />
+          <!-- On a leverless board, whether its directions are round buttons or keys; and on
+               every drawing but a pad's own, its label sets. -->
+          <parts.LeverlessDirections info={chosen.info} layout={drawn.layout} />
+          <parts.LabelSets info={chosen.info} {drawn} />
         </div>
       {:else}
         <!-- A pad that sends nothing until it is set up says so while it waits; once it reports,
