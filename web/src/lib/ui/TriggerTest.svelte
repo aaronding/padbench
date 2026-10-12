@@ -14,11 +14,9 @@
   write.
 -->
 <script lang="ts">
-  import { resolve } from '$app/paths';
-  import type { Pathname } from '$app/types';
   import { onDestroy, untrack } from 'svelte';
   import type { Controller } from '$lib/input/controllers.svelte';
-  import { TRIGGERS_HELP } from '$lib/help/entries';
+  import { EXPLAINED } from '$lib/help/explain';
   import {
     DEFAULT_EFFECTS,
     EFFECT_SETTINGS,
@@ -30,12 +28,11 @@
     type TriggerEffectKind
   } from '$lib/model/trigger-effects';
   import { m } from '$lib/paraglide/messages.js';
-  import { getLocale, localizeHref } from '$lib/paraglide/runtime';
+  import { getLocale } from '$lib/paraglide/runtime';
   import { openDialog } from './dialogs/dialogs';
-  import Icon from './Icon.svelte';
+  import Explain from './Explain.svelte';
   import PanelSource from './PanelSource.svelte';
   import { getPadWrites, type Side } from './pad-writes.svelte';
-  import { intoHelp } from './screen/window';
 
   let {
     controller,
@@ -49,7 +46,6 @@
 
   const writes = getPadWrites();
   const id = $props.id();
-  const helpHref = resolve(localizeHref(TRIGGERS_HELP) as Pathname);
 
   const info = $derived(controller.info);
   /** The pad the card is open for, which the stage keys it by, so it never changes: the card puts
@@ -221,15 +217,7 @@
 <section class="trigger-test cut" aria-labelledby="{id}-title" data-trigger-card>
   <div class="head">
     <h3 id="{id}-title">{m.toolbar_triggers()}</h3>
-    <a
-      class="help"
-      href={helpHref}
-      target="_blank"
-      rel="noopener"
-      onclick={intoHelp}
-      aria-label={m.tile_triggers_help()}
-      title={m.tile_triggers_help()}><Icon name="help" /></a
-    >
+    <Explain explanation={EXPLAINED.triggers} />
   </div>
   {#if support === 'none'}
     <PanelSource sets="triggers" />
@@ -269,8 +257,7 @@
     .head {
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 8px;
+      gap: 2px;
       min-block-size: 24px;
     }
 
@@ -282,23 +269,6 @@
       letter-spacing: 0.12em;
       text-transform: uppercase;
       color: var(--text-muted);
-    }
-
-    .help {
-      display: inline-grid;
-      place-items: center;
-      inline-size: 24px;
-      block-size: 24px;
-      color: var(--text-muted);
-    }
-
-    .help:hover {
-      color: var(--accent-text);
-    }
-
-    .help :global(.icon) {
-      inline-size: 16px;
-      block-size: 16px;
     }
 
     /* One part over the other, a line between them; side by side where the card is wide, L2 on

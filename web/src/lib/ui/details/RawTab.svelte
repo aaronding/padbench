@@ -1,8 +1,8 @@
 <!--
   The Raw tab (docs/plan.md, Details panel), for every pad: the pad as its source reports it, before
   padbench reads it. What the source reported, verbatim but for a HID pad's collections, laid out
-  to be read (HidCollections.svelte), and what it measures, with Copy details, so a tester can
-  paste it into a report; Record, which records the pad as its source reads it, to a file on this
+  to be read (HidCollections.svelte), and what it measures, each with a "?" chosen by the source's
+  value, with Copy details, so a tester can paste it into a report; Record, which records the pad as its source reads it, to a file on this
   device (docs/plan.md, Recordings), unless it plays from a recording already, and Open recording,
   which plays one back; the pad's touchpad and battery as read, and whether its motion is read and
   calibrated; for an engine pad, the axis and motion rows that reach the page a second, what
@@ -22,11 +22,13 @@
   import { getEngine } from '$lib/input/engine';
   import { getRecorded } from '$lib/input/recorded.svelte';
   import { getRecorder } from '$lib/input/recorder.svelte';
+  import { changesExplained, rateExplained } from '$lib/help/explain';
   import type { LabelSet } from '$lib/model/controls';
   import { m } from '$lib/paraglide/messages.js';
   import Axes from '../Axes.svelte';
   import MotionReadout from '../MotionReadout.svelte';
   import { measuresOf } from '../dialogs/test-details';
+  import Explain from '../Explain.svelte';
   import ExtrasReadout from '../ExtrasReadout.svelte';
   import { getPadWrites } from '../pad-writes.svelte';
   import { playChosen, RECORDING_TYPES, saveRecording } from '../recording';
@@ -75,6 +77,12 @@
   const twin = $derived(controllers.twinOf(controller));
 
   const measures = $derived(measuresOf(info));
+  /** The "?" beside each of them, in their order, button changes then the polling rate, each
+   * chosen by the source's value. */
+  const explained = $derived([
+    changesExplained(info.capabilities.buttonChanges.kind),
+    rateExplained(info.capabilities.reportRate, 'raw')
+  ]);
 
   let copied = $state(false);
   async function copy(): Promise<void> {
@@ -151,7 +159,7 @@
     <h3>{m.debug_measures()}</h3>
     <ul class="measures">
       {#each measures as line, i (i)}
-        <li>{line}</li>
+        <li>{line}<Explain explanation={explained[i]} /></li>
       {/each}
     </ul>
     <div>

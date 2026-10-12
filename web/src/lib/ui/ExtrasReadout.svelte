@@ -5,14 +5,19 @@
   or in the sensors' nominal units, and so approximate, though at rest the accelerometer reads
   about 1 g either way: the tab's motion section shows the values (MotionReadout.svelte). A finger
   moves with every report, so its place is taken at most ten times a second, and reads rather than
-  flickers. What it says of each is extras.ts's, which Copy details says too.
+  flickers. What it says of each is extras.ts's, which Copy details says too. Where it says the
+  source does not read one, or only once the pad is switched to its full report, the first that
+  says so has a "?", chosen by that value, which the others saying the same do without.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
+  import type { ExtraSupport } from '$lib/input/contract';
   import type { Controller } from '$lib/input/controllers.svelte';
+  import { unreadExplained } from '$lib/help/explain';
   import { NumberPace } from '$lib/model/axes';
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale } from '$lib/paraglide/runtime';
+  import Explain from './Explain.svelte';
   import { batteryText, motionText, unreadText } from './extras';
 
   let { controller }: { controller: Controller } = $props();
@@ -20,6 +25,30 @@
   const whole = new Intl.NumberFormat(getLocale(), { useGrouping: false });
 
   const info = $derived(controller.info);
+
+  /** Why one of the three is not read, as extras.ts says it: only once the pad is switched, or not
+   * through this source. */
+  type Why = 'after_switch' | 'none';
+
+  /** Why each of the three is not read, where it is not. */
+  const unread = $derived.by(() => {
+    const why = (support: ExtraSupport | undefined): Why =>
+      support === 'after_switch' ? 'after_switch' : 'none';
+    return {
+      touch: info.touch ? undefined : why(info.capabilities.touch),
+      motion: info.motion ? undefined : why(info.capabilities.motion),
+      battery: info.battery && controller.battery ? undefined : why(info.capabilities.battery)
+    };
+  });
+  /** Which of the three has the "?" for why it is not read: the first that says each reason. */
+  const explained = $derived.by(() => {
+    const { touch, motion, battery } = unread;
+    return {
+      touch,
+      motion: motion === touch ? undefined : motion,
+      battery: battery === touch || battery === motion ? undefined : battery
+    };
+  });
 
   /** The touchpad's contacts, as last taken. */
   let touched: readonly number[] | undefined = $state.raw();
@@ -87,11 +116,16 @@
   {:else}
     {unreadText(info.capabilities.touch)}
   {/if}
+  {@render why(explained.touch)}
 </dd>
 <dt>{m.details_motion()}</dt>
-<dd data-motion>{motionText(info)}</dd>
+<dd data-motion>{motionText(info)}{@render why(explained.motion)}</dd>
 <dt>{m.details_battery()}</dt>
-<dd data-battery>{batteryText(info, controller.battery)}</dd>
+<dd data-battery>{batteryText(info, controller.battery)}{@render why(explained.battery)}</dd>
+
+{#snippet why(support: Why | undefined)}
+  {#if support}<Explain explanation={unreadExplained(support)} />{/if}
+{/snippet}
 
 <style>
   @layer components {

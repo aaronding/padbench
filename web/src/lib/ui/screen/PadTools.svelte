@@ -356,9 +356,9 @@
 
     /* The source stands apart from the tools, which act on the pad it reads; and those that read
        it, Layout and Games, from those that write to it, Vibrate, Light and Triggers, by a line
-       as long and as far from each. */
-    .pad-tools :global(.source) {
-      padding-inline-end: 6px;
+       as long and as far from each, the room around the mark of the source's "?" counted in. */
+    .pad-tools :global(.choice) {
+      padding-inline-end: 2px;
       border-inline-end: 1px solid var(--border-subtle);
     }
 

@@ -673,14 +673,14 @@ test("a phone's menu holds the details' tabs and the settings, over the drawing"
   await drawer.evaluate((panel) => panel.scrollTo(0, panel.scrollHeight));
   await expect(tab('Raw')).toBeInViewport();
   // Its button closes it, and it opens again at the tab last chosen; a press on the stage under
-  // it closes it too.
+  // it closes it too, here beside the cards, clear of anything a press there would work.
   await menu.click();
   await expect(drawer).toBeHidden();
   await expect(menu).toHaveAttribute('aria-expanded', 'false');
   await menu.click();
   await expect(tab('Raw')).toHaveAttribute('aria-selected', 'true');
   await tab('Settings').click();
-  await page.mouse.click(200, 700);
+  await page.mouse.click(4, 700);
   await expect(drawer).toBeHidden();
   // The pad's name opens it at Controller, as it opens the docked panel's.
   await heading(page).locator('.name').click();

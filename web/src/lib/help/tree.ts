@@ -1,8 +1,9 @@
 // Help's tree (docs/plan.md, Help center): its sections, their articles in order, and each
 // article's anchors, the parts of it a link may open at, each with the heading the article gives
 // it. The tree itself is content, in content/tree.ts; this is its shape, and the ways the code
-// reads it. Help's navigation, its home, its pages and every link into Help come from here, so a
-// link to an article or an anchor the tree lacks is a type error. An article's page is
+// reads it. Help's navigation, its home, its pages and every link into Help come from here, the
+// tester's by their type alone (entries.ts, explain.ts), so a link to an article or an anchor the
+// tree lacks is a type error or a failing test. An article's page is
 // src/routes/help/[article]/, prerendered for each article in the tree, which shows its component
 // from content/articles/, named after it; tree.test.ts checks they agree.
 

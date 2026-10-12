@@ -2981,21 +2981,22 @@ The chosen pad's own tools, in a small bar at the end of the stage's heading, be
 or under it where the two do not fit on one line, and over the drawing they change (see The stage):
 only as wide as what it holds, never across the stage, its tools wrapping onto a line of their own
 where the stage is narrower than all it holds, as a narrow window on a computer is with the source's
-segments. First, on the website, the
-pad's source, "Gamepad API | WebHID" as segments, on every pad WebHID could read (see WebHID:
-opt-in, pad by pad), but never on a phone or tablet, Android, iPhone or iPad, told from what the
-browser says of itself rather than the window's width, since none of their browsers has WebHID;
-the tools after them stay there. The segments keep their words at every width, since they name the
-sources the Sources dialog explains. The bar is one box, cut at its outer corners as a row of segments is, 10 pixels, so
-with its padding the cut runs parallel to that of the first or last segment or toggle while it is
-chosen or on; in it only what is chosen or on is boxed: the chosen source's segment, in the accent
-for the Gamepad API and in violet for WebHID, and a toggle while its card shows; the other segment
-and the tools are plain until pointed at, so the bar reads as one group rather than a row of
-buttons. Then Layout, a button with its icon, whose tooltip names how the pad is drawn ("Pad ·
-PlayStation"), opens the choices: each layout, a leverless board's two drawings as one (see Layout);
-the label sets are on the drawing itself (see The stage). A pad drawn as itself, a DualSense, a
-DualShock 4, a Switch Pro Controller or one of the three Xbox pads (see Controller drawings), has no
-Layout, since its drawing is the pad.
+segments. First, on the website, the pad's source, "Gamepad API | WebHID" as segments, on every pad
+WebHID could read (see WebHID: opt-in, pad by pad), but never on a phone or tablet, Android, iPhone
+or iPad, told from what the browser says of itself rather than the window's width, since none of
+their browsers has WebHID; the tools after them stay there. The segments keep their words at every
+width, since they name the sources the Sources dialog explains; their "?", after them and before the
+line that sets them apart from the tools, says what the source chosen can measure of the pad, by the
+contract's values rather than by the source (see Help center). The bar is one box, cut at its outer
+corners as a row of segments is, 10 pixels, so with its padding the cut runs parallel to that of the
+first or last segment or toggle while it is chosen or on; in it only what is chosen or on is boxed:
+the chosen source's segment, in the accent for the Gamepad API and in violet for WebHID, and a
+toggle while its card shows; the other segment and the tools are plain until pointed at, so the bar
+reads as one group rather than a row of buttons. Then Layout, a button with its icon, whose tooltip
+names how the pad is drawn ("Pad · PlayStation"), opens the choices: each layout, a leverless
+board's two drawings as one (see Layout); the label sets are on the drawing itself (see The stage).
+A pad drawn as itself, a DualSense, a DualShock 4, a Switch Pro Controller or one of the three Xbox
+pads (see Controller drawings), has no Layout, since its drawing is the pad.
 
 Then Games, a button with an arcade stick's icon, which opens the tests the pad can take, each a
 game named by its game alone, beside an icon of its own, and each opening in a dialog of its own:
@@ -3478,9 +3479,10 @@ source reports it:
   click, or Enter or Space on it, rings its control on the drawing for two seconds, as the check of
   every control rings the one it asks for, so a label on the card is found on the pad; the tiles are
   one stop for Tab, and the arrow keys move between them as they are laid out, a row at a time up
-  and down, with Home and End at either end. Its head holds only its title and a link to Help's
-  Buttons article (see Help center), which says what the tiles and the press times show and what
-  chatter is, and how each source's readings bound what it can see, so the card carries no notes.
+  and down, with Home and End at either end. Its head holds only its title and its "?" (see Help
+  center), which says what the tiles, chatter and the press times show, with Read more to Help's
+  Buttons article, which says how each source's readings bound what it can see too, so the card
+  carries no notes.
   Where each control sits in the pad's report shows only in the Raw tab (see Details panel).
   - **A held control's tile** is filled, bold and ringed, so the pressed state has a cue that is not
     colour, and the Buttons card is the screen reader's view of the drawing (see Accessibility):
@@ -3513,7 +3515,8 @@ source reports it:
   positive, as other testers show them; at rest they fade out, keeping their line, so nothing moves
   as they come and go, and screen readers hear "At rest" there. Each stick's figures are a column
   beside its circle, as wide as its longest figure and no wider, so the card takes no more room than
-  they need, with a row for each of:
+  they need, with a row for each of, Drift's and Edge's names each with a "?" after it, a row
+  apart, Edge's saying what Average error between them is too (see Help center):
   - **Drift,** with High after it in words past 10% once two releases agree, unless it is an
     estimate (below; see The stage);
   - **Average error,** named "Avg error", how far its reach is from full travel over the sectors it
@@ -3548,15 +3551,17 @@ source reports it:
 
   The values and figures change at most ten times a second, in cells that never resize with what
   they say, and the circles are sized from the stage alone (see Layout). Like the circles, the card
-  keeps the left stick on the left in every language. Reset forgets both sticks' traces and
-  releases, and the axes' lowest and highest, which are measured again, and a link opens Help's
-  Sticks article, which explains every figure, so the card carries no other note. The circles are
+  keeps the left stick on the left in every language. Reset, at the head's end, forgets both
+  sticks' traces and releases, and the axes' lowest and highest, which are measured again; the "?"
+  beside the title says what the circles and their figures show, and the note on estimates has its
+  own, each with Read more to its part of Help's Sticks article, so the card carries no other
+  note. The circles are
   canvases, hidden from screen readers, so the card's text is the sticks' view for them.
 - **Opposite directions,** for a pad drawn as a leverless board, or the keyboard, with a d-pad: in
   the Sticks card's place, which these have no sticks for, what the pad does with left and right,
   and with up and down, held together, as the Controller tab shows it (see Details panel), Not
-  checked until the SOCD check or play says, with Check, which opens the check, and a link to Help's
-  article on SOCD.
+  checked until the SOCD check or play says, with Check, which opens the check, and its "?", whose
+  Read more opens Help's article on SOCD.
 - **Polling rate,** where the source counts a rate, through WebHID and in the app, never through the
   Gamepad API: in Hz, the latest, and under it, in smaller type, the highest since the pad
   connected, and where it counts anything but every report, a word on what. Every report, through
@@ -3568,14 +3573,17 @@ source reports it:
   it never shows below the latest. Where every report's time is known, from the latest 2,000
   intervals between reports, the last two seconds at 1,000 Hz, the median, the jitter, named
   "Jitter (p99−median)", and the longest gap, each in milliseconds to a hundredth and set right, so
-  their points line up, and a histogram of those intervals, which says how many were longer than it
-  reaches, and is named for screen readers by how many it counts and their median. Where the card is
+  their points line up, Jitter's name with a "?" after it, and a histogram of those intervals, which
+  says how many were longer than it reaches, and is named for screen readers by how many it counts
+  and their median. Where the card is
   wide, the figures stand under the rate and the histogram beside them; where it is narrow, the
   figures beside the rate and the histogram under both, so the card is no taller than it needs to
   be. The intervals need every report's time: WebHID passes each one on, and the engine's full
   stream does, so the card asks the engine for it while it shows, and gives the thinned stream back
-  after. An XInput pad's state changes are not reports, so it has its rate alone. Why there is no
-  latency figure is Help's to say (see Known limits).
+  after. An XInput pad's state changes are not reports, so it has its rate alone. The "?" beside
+  its title says what the polling rate is and what the source counts of it, every report, state
+  changes or as often as the browser polls, by the contract's value (see Help center). Why there is
+  no latency figure is Help's to say (see Known limits).
 - **Motion,** where the source reads the motion sensors, through WebHID and in the app, never
   through the Gamepad API: what the sensors read rather than only the tilt they imply. A 3D pad,
   large, turned as the controller is, carries the accelerometer as an arrow from its centre, its
@@ -3606,8 +3614,9 @@ source reports it:
   Pitch is the nose's rise, roll the right grip's rise and yaw the turn about gravity, read off the
   pad as it is turned.
 
-Each card has a link to Help's article on what it shows, and none opens anything else, so the
-cards carry no notes but the Sticks card's on estimates. Every card is cut at 12 pixels, the cut at
+Each card has a "?" beside its title, which says what it shows, with Read more to Help's article on
+it, and none opens anything else, so the cards carry no notes but the Sticks card's on estimates
+(see Help center). Every card is cut at 12 pixels, the cut at
 its top drawn a little heavier in the accent, as a notch, and its name is set in small capitals in
 JetBrains Mono. Polling rate and Motion are marked in violet instead, a faint tint, a violet edge
 and a violet notch, since they show what WebHID and the app add, which most testers cannot; the rate
@@ -3653,8 +3662,8 @@ scrolls when they need more room than the window leaves (see Layout). Choosing a
 which brings Polling rate and Motion or takes them away, moves the cards as they then stand.
 
 The panels the PlayStation, Nintendo and Xbox stages open (see The stage), the light test, the
-trigger test and the motor test, are cards too, cut and headed as the others are, each with a link
-to Help, about as large as the card whose place it takes, so the cards keep their arrangement: while
+trigger test and the motor test, are cards too, cut and headed as the others are, each with its
+"?", about as large as the card whose place it takes, so the cards keep their arrangement: while
 one shows, Polling rate and Motion step aside, nothing in them being needed to test lights, triggers
 or motors, and the panels' cards come first, right under the drawing, the cards the player opened
 them for, and the first that Tab reaches after the pad's tools. In one row, they stand ahead of
@@ -3716,10 +3725,12 @@ menu holding the same tabs, before Settings (see Layout):
     report, "Switch to its full report", which says so when the pad did not switch; and where the
     Gamepad API reads a pad with controls it leaves out, a line naming them and where WebHID reads
     them instead. Then its connection; its report rate, wherever its source counts one, through
-    WebHID and the app's engine, and for an XInput pad in the app its state changes a second; its
-    battery, lights, and the colours a Switch Pro Controller stores, in hexadecimal, which a copy
-    may not; its Stick calibration, where its stick axes say whose range they are measured against
-    (see Engine messages): "Read from the pad", "None read, so the sticks' figures are estimates", as
+    WebHID and the app's engine, for an XInput pad in the app its state changes a second, and
+    elsewhere "Not measurable here", but for the keyboard, which sends no reports, with a "?" that
+    says what the source counts, by the contract's value (see Help center); its battery, lights,
+    and the colours a Switch Pro Controller stores, in hexadecimal, which a copy may not; its Stick
+    calibration, with its "?", where its stick axes say whose range they are measured against (see
+    Engine messages): "Read from the pad", "None read, so the sticks' figures are estimates", as
     the Sticks card marks them, or read for one stick alone, which Copy details says too, and
     nothing for a pad whose reports fix its sticks' range; "Which pad is this?" or "Not this pad?"
     (see Model matching); its layout, on a pad that has a Layout (see Pad tools), as "Pad · Xbox"
@@ -3778,13 +3789,16 @@ menu holding the same tabs, before Settings (see Layout):
   report view captions them, and its items, folded away under their count, in a table of their
   report, size in bits, count, usages, logical range and the flags that set them apart, scrolling
   sideways where the panel is narrower; the device key and the model it is recognised as, whether
-  button changes are complete or sampled, and what the polling rate counts), the pad's touchpad and
-  battery as read, and whether its motion is read, and calibrated by the pad's own calibration or so
-  approximate, its values being in the tab's motion section, and for an engine pad the axis rows and
-  the motion rows the page receives a second, beside "Send every sample (no thinning)" (see Engine
-  messages), counts that through WebHID, where every row reaches the page, would only repeat the
-  report rate, with Copy details; Record, which records the pad to a file, unless it plays from a
-  recording, and Open recording, which plays one back (see Recordings); the buttons and axes live,
+  button changes are complete or sampled, and what the polling rate counts, each with a "?" chosen
+  by the source's value), the pad's touchpad and battery as read, and whether its motion is read,
+  and calibrated by the pad's own calibration or so approximate, its values being in the tab's
+  motion section, the first of the three not read, or read only once the pad is switched to its
+  full report, with a "?" that says why, by that value (see Help center), and for an engine pad the
+  axis rows and the motion rows the page receives a second, beside "Send every sample (no
+  thinning)" (see Engine messages), counts that through WebHID, where every row reaches the page,
+  would only repeat the report rate, with Copy details; Record, which records the pad to a file,
+  unless it plays from a recording, and Open recording, which plays one back (see Recordings); the
+  buttons and axes live,
   as the source reports them, each control by its label beside where it sits in the pad's report
   ("B6", "[7].5", "A0", "sThumbLX"), which shows nowhere else, and under them, where the source
   counts chatter and a control bounced, "Every bounce" (see The cards); each axis live, with the
@@ -3851,6 +3865,9 @@ editor's status bar is.
   the browser rumbles, that it changes only if the pad is on Bluetooth, which the page cannot tell,
   goes on only when asked, and closes by itself when the pad it names is gone, switched already or
   no longer chosen.
+- **The "?"'s explanation is none of them:** a native `<dialog>` opened with `showModal()` too, for
+  what that gives, but drawn as a popover by its "?", or a sheet on a phone, with no address, no
+  close button and nothing behind it blurred (see Help center, From the tester).
 - **In a window narrower than 45em,** a phone's or a computer's, a dialog fills the screen. On a
   phone, which has no status bar, the Settings of the menu at the top bar's end hold the mode, High
   contrast, the language, Open recording while the debugging details are shown, Help, Feedback,
@@ -4833,7 +4850,9 @@ that is not colour (a filled, bold, ringed tile, and "pressed" in words), as has
 pressed (a dashed tile), and forced-colors mode (Windows' contrast themes) is checked by a
 Playwright test: a pressed control is in the system's Highlight in the drawing and the Buttons card,
 the chosen mode is highlighted, and the cut cards, whose outlines are backgrounds the system drops,
-get real borders.
+get real borders. A "?" is a 24-pixel target, heard by its question, and drawn filled while its
+explanation is open, which is in Highlight in forced colours, and checked there, and in High
+contrast in light and dark (see Help center).
 
 ## Performance
 
@@ -4925,9 +4944,10 @@ runs next to games.
   drawing, the pads drawn as themselves and the boards, and their tables; the stick circles, the
   trigger meters, the trigger test, the light cards, PlayStation's and Nintendo's, the motor test,
   the pad's name, tools and notices, with which of those are due, the 3D pad and the details
-  tabs), SDL_GameControllerDB's mappings and the guess, which name a pad no curated map names (see
-  Model matching), and every other dialog but the games, are a chunk of their own with their
-  styles, named by `ui/later-parts.ts`, which `ui/later.svelte.ts` loads:
+  tabs, the "?"s among them, with what they say and the explanation they open),
+  SDL_GameControllerDB's mappings and the guess, which name a pad no curated map names (see Model
+  matching), and every other dialog but the games, are a chunk of their own with their styles,
+  named by `ui/later-parts.ts`, which `ui/later.svelte.ts` loads:
   - **once the page has painted,** on the frame after it mounts, or at once in a hidden tab, which
     draws no frames. So a pad that comes finds them in, and the request is the same for every
     visitor whatever pads connect: it says nothing about a pad (see Privacy), as loading them when
@@ -5215,20 +5235,74 @@ the tester opens it where a number needs explaining.
 **From the tester:**
 
 - **A "?" beside what needs explaining:** a measurement, a result such as "Not measurable here", or
-  a source; never every label, and once for each term in a view, so the second stick's Drift has
-  none. It opens two or three sentences in place, in a popover on a computer and in a sheet from the
-  bottom on a phone, the tap-to-read explanation milestone 9 asks for, with Read more. It sits
-  beside a card's title, never inside it. It
-  is drawn at 15 pixels and pressed across 24, WCAG's least target, and screen readers hear "What
-  is drift?".
+  a source; never every label, and once for each term in a view, the stage with its cards and the
+  pad's tools, the Controller tab or the Raw tab, so the second stick's Drift has none, and where
+  the Raw tab says the same of the touchpad, the motion and the battery, only the first has one.
+  It opens two or three sentences in place, in a popover on a computer and in a sheet from the
+  bottom on a phone, the tap-to-read explanation milestone 9 asks for, headed by its question and
+  ending with Read more. It is drawn at 15 pixels and pressed across 24, WCAG's least target, over
+  the lines beside its own, so it moves nothing; where terms stand one under another, as the Sticks
+  card's figures do, no two "?"s come within 24 pixels of each other, so one says what the term
+  between them is too. Screen readers hear its question, "What is drift?".
+- **A card's way into Help is its "?",** beside its title, never inside it, so the heading stays
+  the card's name: it says what the card shows, and its Read more opens the card's article, so the
+  cards carry no notes of their own but the Sticks card's on estimates (see The cards), and no
+  second mark like it.
+- **The "?"s,** by view, each with the part of Help its Read more opens:
+
+  | View | Beside | Read more |
+  |---|---|---|
+  | The pad's tools | The source's segments, "Gamepad API \| WebHID" | By the report rate's value |
+  | The Buttons card | Its title: the tiles, chatter, and the press times by the drawing | `buttons` |
+  | The Sticks card | Its title: the circles and what their figures measure | `sticks` |
+  | | Drift | `sticks#drift` |
+  | | Edge, which says what Avg error, above it, is too | `sticks#edge` |
+  | | The note on estimates | `sticks#estimates` |
+  | The Opposite directions card | Its title | `socd` |
+  | The Polling rate card | Its title: what the polling rate is, and what the source counts | By the report rate's value |
+  | | Jitter (p99−median) | `polling-rate#timing` |
+  | The Motion card | Its title | `motion` |
+  | The light cards | Their title | `vibration#lights` |
+  | The trigger test's card | Its title | `trigger-test#effects` |
+  | The motor test's card | Its title | `trigger-test#motors` |
+  | The Controller tab | Report rate, State changes, or Not measurable here | By the report rate's value |
+  | | Stick calibration | `sticks#estimates` |
+  | The Raw tab | What it measures: button changes | By their value |
+  | | What it measures: the polling rate | By the report rate's value |
+  | | The first of the touchpad, motion and battery not read, or read only once switched | By its value |
+
+  The median interval, the longest gap and the histogram's bars have none, their names saying what
+  they are, and Jitter's opening their part. Nor have the writes, since the Controller tab lists
+  what padbench can play or set on a pad, and through what (see Details panel).
+- **A source's "?" says what its values say,** never which source it is: the report rate's,
+  `reports`, `state_changes`, `capped` or `none`, and button changes', `complete` or `sampled`, a
+  sentence each, and the touch surface's, the motion sensors' or the battery's, `after_switch` or
+  `none`, where one is not read; its Read more opens the part `content/capabilities.ts` gives the
+  value. The source's segments say the rate's sentence, then the buttons', and open the rate's
+  part; the Polling rate card's first says what the polling rate is. So a new source in the engine
+  changes what a "?" says only if it brings a new value.
+- **How it opens and closes:** one at a time, in a native `<dialog>` opened with `showModal()`,
+  which every minimum browser puts above the page (see minimum browsers), so no card's edge or the
+  stage's scrolling clips it, and nothing behind it takes a press or focus while it is open. On a
+  computer it is a popover by its "?", placed by script, since CSS anchor positioning is in neither
+  Safari 17.5 nor Firefox 120, nor the Popover API in Firefox 120: under the "?" from its start, or
+  over it where there is more room above, kept inside the window as the window changes, nothing
+  behind it dimmed. On a phone (see Layout) it is a sheet across the screen's foot, rising over the
+  page dimmed, or only appearing where the system asks for less motion, its Read more a finger's
+  height. A press, Enter or Space opens it, and focus goes to it, so a screen reader reads its
+  question and its sentences, and Tab reaches Read more; Escape, a press beside it, the "?"
+  pressed again and Read more close it, as Escape and a press beside the phone's menu close the
+  menu, and focus goes back to the "?". While its explanation is open, the "?" is drawn filled, its
+  question mark cut out of the disc, so its state is told by more than colour; focus rings it as it
+  rings every control; in forced colours it takes the system's colours, open in Highlight, and its
+  explanation is edged and filled in them too.
 - **Read more** opens the article at the part it names, as in `/help/sticks#drift`: on the website
   in a new tab, as every link from the tester into Help does, and in the app in Help's window, as
   every link into Help does there (below).
 - **Every link from the tester into Help opens it in a new tab,** on the website: Help in the status
   bar and the phone's menu, the landing's link for a controller that does not show, the Controller
-  tab's under
-  what it lists, the cards' links, and Read more. Help is read beside the
-  tester, which keeps reading its pads and keeps everything it has measured.
+  tab's under what it lists, and every "?"'s Read more. Help is read beside the tester, which keeps
+  reading its pads and keeps everything it has measured.
 - **Help in the status bar,** before About, and in the phone's menu, opens Help's home: in a new tab
   on the website, and in Help's window in the app.
 - **"Not showing up?"** beside the landing's line on connecting a pad (see The stage)
@@ -5239,9 +5313,6 @@ the tester opens it where a number needs explaining.
 - **Under what the Controller tab lists** that padbench can play or set on a pad, a link to Help's
   table of which tests and tools work where, so what the tab leaves out can be looked up; not for
   the keyboard, nor a recording.
-- **In the Buttons and Sticks cards,** a link to Help's Buttons and Sticks articles, which say what
-  each figure means and how it is measured, so the cards carry no notes of their own but the
-  Sticks card's on estimates (see The cards).
 - **In the app,** Help opens beside the tester in a window of its own, since the app has no tabs,
   and the tester keeps its window, reading its pads all the while (see Desktop). There is only ever
   one Help window: every link into Help, whichever it is, opens it at the page it names, or, when
@@ -5258,8 +5329,10 @@ the tester opens it where a number needs explaining.
 
 **How it is delivered, kept and updated:**
 
-- **Nothing of Help comes with the tester's first paint.** The short answers come with the tester's
-  later parts; an article loads as its page or its Read more opens; and the search index, written
+- **Nothing of Help comes with the tester's first paint.** The "?"s, their short answers and the
+  explanation they open come with the tester's later parts, since only a pad's cards and tabs show
+  them, the cards waiting before any pad having none; an article loads as its page or its Read
+  more opens; and the search index, written
   per language by a prerendered endpoint, loads as the search box is first used. Each is the same
   file for every visitor, so none says anything about a pad (see Privacy). `tests/loading.test.ts`
   checks that no article's text is among what the home page's first paint waits on. What of Help
@@ -5277,10 +5350,15 @@ the tester opens it where a number needs explaining.
   translators. Later the admin page (milestone 14) can edit Help's messages as it does the records,
   by pull request.
 - **Its content apart from its code:** what Help says and how it is arranged, the tree, the
-  questions, the articles, their figures and the part of an article each of a source's values
-  points to, is in `web/src/lib/help/content/`, and its words in `web/messages/help/`; the code
+  questions, the articles, their figures, the part of an article each of a source's values points
+  to, and what each of the tester's "?"s asks, says and opens, chosen by a source's values where it
+  is a source's, is in `web/src/lib/help/content/`, and its words in `web/messages/help/`; the code
   that shows them, Help's pages, its navigation, an article's frame and the tree's shape, is beside
-  `content/` and in `src/routes/help/`. Writing, rewriting, adding, removing or rearranging
+  `content/` and in `src/routes/help/`, and the "?" and its explanation, which the tester draws,
+  in `src/lib/ui/`. The tester leads into Help by address, never through the tree, which would
+  bring every article's words with it: a "?"'s part is typed by the tree, so one it lacks does not
+  compile, and a unit test checks that each opens a part the tree has, as another does the
+  tester's links. Writing, rewriting, adding, removing or rearranging
   articles and questions changes only the content and the messages, so such a change is reviewed as
   words, and the tests hold whatever the articles say: they find Help's pages from its messages,
   named after each page, and its articles from its navigation, and name Help's words by their
@@ -6167,9 +6245,9 @@ released as the first beta. The app keeps up with every step, tested locally and
       over its figures, or one under another, each as wide as the Sticks card, cards in one row one
       height, the stage scrolling when they need more room; the Buttons card, a tile for each
       control, dashed until it is first pressed, ringed where it chattered, and a metered trigger's
-      pull, with a link to Help, each press's time by its control on the drawing, and every bounce
+      pull, with its "?", each press's time by its control on the drawing, and every bounce
       in the Raw tab, in place of the Controller tab's grid; the Sticks card, with the stick circles
-      beside the figures they draw, Reset and a link to Help, in place of the Sticks tab, so the
+      beside the figures they draw, Reset and its "?", in place of the Sticks tab, so the
       PlayStation, Nintendo and Xbox stages' panels no longer take the circles' place; Polling rate,
       with the intervals between reports and their histogram, and Motion, with the 3D pad and the
       sensors' traces, only where the source measures them, in place of the Timing and Motion tabs;
@@ -6214,8 +6292,18 @@ released as the first beta. The app keeps up with every step, tested locally and
 - [x] Help's content apart from its code, in `content/` and its messages, with the tests finding
       Help's pages and words from its messages.
 - [x] Help published: listed in the sitemap, open to search engines, and linked from the tester.
-- [ ] The "?" beside the tester's measurements, results and sources, with Read more, which opens
-      the article in a new tab on the website and in Help's window in the app.
+- [x] The "?" beside the tester's measurements, results and sources (see Help center, From the
+      tester): each card's, beside its title, its way into Help, and its terms', once a view and
+      never two within 24 pixels; two or three sentences in a popover placed by script, or a sheet
+      on a phone, in a native dialog over the page; a source's chosen by the contract's values, the
+      Controller tab saying Not measurable here where the source counts no rate; and Read more,
+      which opens the article at its part in a new tab on the website and in Help's window in the
+      app. Its words in Help's messages and the part each opens in Help's content, typed by the
+      tree, with the unit tests that each opens a part the tree has and that a source's chooses by
+      its values, and the end-to-end tests of opening and closing it by the mouse, the keyboard and
+      on a phone, its question, Read more, one a term in each view, and its pressed state in High
+      contrast and forced colours; all of it with the later parts, so the first paint keeps its
+      budget.
 - [x] What a public beta needs, first: `version.json`, which the build serves at
       padbench.com/version.json, and the version shown in About, both from `web/package.json`.
 - [x] The global error handler with "Copy details", and the contact channel on /about.

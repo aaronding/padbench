@@ -1,7 +1,8 @@
 <!--
   The Buttons card, among the cards beside the drawing and under it (docs/plan.md, The cards), for
-  every controller, in its frame (ButtonsFrame.svelte): at its head a link to Help's Buttons
-  article, which says what the tiles show, so the card carries no notes; under it a tile for each of
+  every controller, in its frame (ButtonsFrame.svelte): beside its title its "?", which says what
+  the tiles, chatter and the press times show, with Read more to Help's Buttons article, so the
+  card carries no notes; under it a tile for each of
   the pad's controls, in the screen's order and the label set it is drawn with, dashed until the
   control is first pressed and solid in the accent, its label too, from then on. A held control's
   tile is filled, bold and ringed, so its state has a cue that is not colour, and where the source
@@ -17,29 +18,25 @@
   chattered, and how long its latest press was held.
 -->
 <script lang="ts">
-  import { resolve } from '$app/paths';
-  import type { Pathname } from '$app/types';
   import type { Controller } from '$lib/input/controllers.svelte';
-  import { BUTTONS_HELP } from '$lib/help/entries';
+  import { EXPLAINED } from '$lib/help/explain';
   import type { LabelSet } from '$lib/model/controls';
   import { deviceLabel, shownControls } from '$lib/model/labels';
   import { countsChatter } from '$lib/model/stats';
   import { m } from '$lib/paraglide/messages.js';
-  import { getLocale, localizeHref } from '$lib/paraglide/runtime';
+  import { getLocale } from '$lib/paraglide/runtime';
   import ButtonsFrame from './ButtonsFrame.svelte';
   import ControlLabel from './ControlLabel.svelte';
-  import Icon from './Icon.svelte';
+  import Explain from './Explain.svelte';
   import { meter } from './meters';
   import { pressTimeFormat } from './press-times';
   import { stageMeters } from './stage-meters';
   import { getScreen } from './screen/screen-state.svelte';
-  import { intoHelp } from './screen/window';
 
   let { controller, labels, name }: { controller: Controller; labels: LabelSet; name: string } =
     $props();
 
   const screen = getScreen();
-  const helpHref = resolve(localizeHref(BUTTONS_HELP) as Pathname);
   const percent = new Intl.NumberFormat(getLocale(), {
     style: 'percent',
     maximumFractionDigits: 0
@@ -105,15 +102,7 @@
 </script>
 
 {#snippet head()}
-  <a
-    class="help"
-    href={helpHref}
-    target="_blank"
-    rel="noopener"
-    onclick={intoHelp}
-    aria-label={m.tile_buttons_help()}
-    title={m.tile_buttons_help()}><Icon name="help" /></a
-  >
+  <Explain explanation={EXPLAINED.buttons} />
 {/snippet}
 
 <!-- A control's tile: its label, and a metered trigger's pull; to screen readers, its label and
@@ -179,24 +168,6 @@
 
 <style>
   @layer components {
-    .help {
-      display: inline-grid;
-      place-items: center;
-      inline-size: 24px;
-      block-size: 24px;
-      margin-inline-start: auto;
-      color: var(--text-muted);
-    }
-
-    .help:hover {
-      color: var(--accent-text);
-    }
-
-    .help :global(.icon) {
-      inline-size: 16px;
-      block-size: 16px;
-    }
-
     /* A tile is a block here, so the button over the whole of it is laid out on its own: what a
        press changes in it, its label's bold and what screen readers hear, lays out only the
        button, not the tiles around it. (Before any pad, a tile with no button keeps ButtonsFrame's

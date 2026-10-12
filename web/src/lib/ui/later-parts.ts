@@ -12,6 +12,7 @@ export { padNotices } from './screen/pad-notices';
 
 export { default as ButtonsCard } from './ButtonsCard.svelte';
 export { default as ControllerDetails } from './ControllerDetails.svelte';
+export { default as Explanation } from './Explanation.svelte';
 export { default as FrequencyNote } from './FrequencyNote.svelte';
 export { default as LabelSets } from './LabelSets.svelte';
 export { default as LeverlessDirections } from './LeverlessDirections.svelte';

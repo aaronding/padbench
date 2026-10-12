@@ -3,18 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { m } from '$lib/paraglide/messages.js';
 import { FIRST, QUESTIONS } from './faq';
-import {
-  BUTTONS_HELP,
-  LIGHT_HELP,
-  MOTION_HELP,
-  MOTORS_HELP,
-  NOT_DETECTED,
-  RATE_HELP,
-  SOCD_HELP,
-  STICKS_HELP,
-  TRIGGERS_HELP,
-  WHERE_TOOLS_WORK
-} from './entries';
+import { NOT_DETECTED, WHERE_TOOLS_WORK } from './entries';
 import {
   ARTICLES,
   SECTIONS,
@@ -29,7 +18,8 @@ import {
 // component of its own in content/articles/ for its page to show, and no component the tree leaves
 // out; Help's routes, its articles' one route and the questions frequently asked; and every id a
 // link may name, articles', anchors' and questions', fit for an address; each article's messages
-// named after it, as tests/help-words.ts reads them; and the parts the tester points to. That each
+// named after it, as tests/help-words.ts reads them; and the parts the tester links to, which its
+// "?"s' Read more join in explain.test.ts. That each
 // anchor is a heading on its article's page, the end-to-end tests check (tests/help.test.ts).
 
 const ROUTES = fileURLToPath(new URL('../../routes/help/', import.meta.url));
@@ -109,18 +99,7 @@ describe("Help's tree", () => {
   });
 
   it('has the parts the tester points to', () => {
-    for (const address of [
-      NOT_DETECTED,
-      WHERE_TOOLS_WORK,
-      BUTTONS_HELP,
-      STICKS_HELP,
-      RATE_HELP,
-      MOTION_HELP,
-      SOCD_HELP,
-      LIGHT_HELP,
-      TRIGGERS_HELP,
-      MOTORS_HELP
-    ]) {
+    for (const address of [NOT_DETECTED, WHERE_TOOLS_WORK]) {
       const [, help, topic] = address.split('/');
       const [article, anchor] = topic.split('#') as [ArticleId, string | undefined];
       expect(help, address).toBe('help');

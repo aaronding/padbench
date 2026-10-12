@@ -3,7 +3,7 @@
   dialogs.ts), so Back closes it and /about and /privacy open with theirs. About and Privacy are
   the page's own, since /about and /privacy are prerendered with them open; the others come with
   the tester's later parts (later.svelte.ts), once the page has painted, and one opened before
-  they are in opens as they arrive. Each game is a chunk of its own, loaded as its dialog first
+  they are in opens as they arrive, as does the explanation a "?" opens (Explanation.svelte). Each game is a chunk of its own, loaded as its dialog first
   opens, which opens once it is in, and kept from then on, so it closes as it opened. A game
   writes to its pad through the screen's writes, and offers WebHID on it through the screen's
   sources, or where the browser has none, through the dialog that says where it runs, each handed
@@ -84,6 +84,7 @@
   <parts.GuessDialog open={open === 'guess'} onclose={close} device={page.state.device} />
   <parts.SocdDialog open={open === 'socd'} onclose={close} device={page.state.device} />
   <parts.RecordingDetails />
+  <parts.Explanation />
 {/if}
 {#each games as [name, game] (name)}
   {#if game.value}
