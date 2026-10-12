@@ -15,11 +15,11 @@
 // and by no map of this browser's.
 
 import { createContext } from 'svelte';
-import type { DeviceInfo } from '$lib/input/contract';
-import { fromSdl, type ControlMap, type Resolved } from '$lib/input/control-map';
+import type { DeviceInfo, HidDescription } from '$lib/input/contract';
+import { fits, fromSdl, type ControlMap, type Resolved } from '$lib/input/control-map';
 import { button17ByMaker, numberingOf } from '$lib/input/gamepad';
 import { genericLayout } from '$lib/input/hid/generic';
-import { vendorOf } from '$lib/model/models';
+import { sharedMaps, vendorOf, type Recognition } from '$lib/model/models';
 import type { Screen } from './screen/screen-state.svelte';
 
 /** Where the maps people's captures gave are kept, in this browser or web view. */
@@ -58,6 +58,33 @@ export function readTaught(text: string | null): Record<string, Taught> {
     };
   }
   return taught;
+}
+
+/**
+ * The map a pad read through its descriptor shares with the other units of its model, where its
+ * record gives its own ids none (model/models.ts, `sharedMaps`): one its descriptor fits
+ * (input/control-map.ts, `fits`), where every map that fits says the same. So a unit at ids its
+ * record lists without a map, or does not list, which its name recognised, is named as the units
+ * the map was made from. Through the Gamepad API nothing says what a pad declares, so no map is
+ * shared there.
+ */
+export function sharedMap(
+  recognition: Recognition,
+  collections: HidDescription['collections']
+): ControlMap | undefined {
+  const maps = sharedMaps(recognition, 'hid');
+  const layout = maps.length > 0 ? genericLayout(collections) : undefined;
+  const [first, ...rest] = layout ? maps.filter((map) => fits(map, layout)) : [];
+  return first && rest.every((map) => canonical(map) === canonical(first)) ? first : undefined;
+}
+
+/** A map as text, its keys in order, so two maps that say the same read the same. */
+function canonical(map: ControlMap): string {
+  return JSON.stringify(map, (_, value: unknown) =>
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)))
+      : value
+  );
 }
 
 export class PadNames {
@@ -118,6 +145,10 @@ export class PadNames {
     const recognised = screen.recognise(info);
     const record = recognised.identity?.controls?.hid;
     if (record) return { map: record, from: 'record' };
+    // Failing one for its own ids, a map its record gives under others, in its mode where the record
+    // lists its ids, that its descriptor fits (`sharedMap`, above).
+    const shared = sharedMap(recognised, info.hid.collections);
+    if (shared) return { map: shared, from: 'record' };
     const ids = recognised.listed?.controls?.hid;
     if (ids) return { map: ids, from: 'ids' };
     if (played) return own;

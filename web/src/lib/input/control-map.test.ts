@@ -9,6 +9,7 @@ import {
 } from './contract';
 import {
   NamedControls,
+  fits,
   fromSdl,
   hasNumbered,
   nameControls,
@@ -329,6 +330,64 @@ describe('fromSdl', () => {
       }
     ])!;
     expect(fromSdl('a:b0,b:b1,leftx:a0,lefttrigger:a2', android)).toBeUndefined();
+  });
+});
+
+describe('fits', () => {
+  // HORI's Fighting Stick α in its PS4 mode, as its capture's items give it: the sticks on X, Y, Z
+  // and Rz, the hat, fourteen buttons, a counter, and L2 and R2 on Rx and Ry; and its record's map.
+  const descriptor = (...items: HidItem[]) => [
+    { usagePage: 1, usage: 5, inputReports: [] as [number, number][], items }
+  ];
+  const sticks = item(8, 4, {
+    usages: [0x1_0030, 0x1_0031, 0x1_0032, 0x1_0035],
+    logicalMaximum: 255
+  });
+  const hat = item(4, 1, { usages: [0x1_0039], logicalMaximum: 7, hasNull: true });
+  const counter = item(6, 1, { usages: [0xff00_0020] });
+  const triggers = item(8, 2, { usages: [0x1_0033, 0x1_0034], logicalMaximum: 255 });
+  const buttons = (count: number) =>
+    item(1, count, { usageMinimum: 0x9_0001, usageMaximum: 0x9_0000 + count });
+  const STICK = descriptor(sticks, hat, buttons(14), counter, triggers);
+  const STICK_MAP: ControlMap = {
+    map: {
+      west: 'button0',
+      south: 'button1',
+      left_trigger: 'axis3',
+      right_trigger: 'axis4',
+      guide: 'button12',
+      touchpad: 'button13'
+    },
+    repeats: ['button6', 'button7']
+  };
+
+  it('fits a descriptor that declares what a map names, each at the usage its number stands for', () => {
+    expect(fits(STICK_MAP, genericLayout(STICK)!)).toBe(true);
+    expect(fits(GP2040_MAP, genericLayout(GP2040)!)).toBe(true);
+    // An axis that runs the other way, or half of one, is the axis.
+    expect(fits({ map: { lefty: 'axis1~', left_trigger: 'axis2+' } }, genericLayout(STICK)!)).toBe(
+      true
+    );
+  });
+
+  it('fits none where a number it names stands for another usage there, or for nothing', () => {
+    // Thirteen buttons: none is Button 14, the touchpad's.
+    const fewer = descriptor(sticks, hat, buttons(13), item(1, 1, { isConstant: true }), counter);
+    expect(fits(STICK_MAP, genericLayout(fewer)!)).toBe(false);
+    // Consumer Home off the Button page, which takes the number Button 14 would have.
+    const home = descriptor(sticks, hat, buttons(13), item(1, 1, { usages: [0xc_0223] }), counter);
+    expect(genericLayout(home)!.buttons.at(-1)).toEqual({ id: 'button13', usage: 0xc_0223 });
+    expect(fits(STICK_MAP, genericLayout(home)!)).toBe(false);
+    // L2 and R2 on brake and accelerator, which take the numbers left over, Rx's and Ry's.
+    const pedals = descriptor(
+      sticks,
+      hat,
+      buttons(14),
+      counter,
+      item(8, 2, { usages: [0x2_00c5, 0x2_00c4], logicalMaximum: 255 })
+    );
+    expect(genericLayout(pedals)!.axes.map(({ id }) => id)).toContain('axis3');
+    expect(fits(STICK_MAP, genericLayout(pedals)!)).toBe(false);
   });
 });
 

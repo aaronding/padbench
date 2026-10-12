@@ -306,7 +306,10 @@ async function fakeWebHid(page: Page): Promise<void> {
           usage: 5,
           inputReports: [{ reportId: 0, items: [field(8, 8, { usages: [0xff00_0001] })] }]
         }
-      ])
+      ]),
+      // HORI's Fighting Stick α at the ids SDL's lists give its PS4 mode, with the DualShock 4's
+      // descriptor, which that mode copies.
+      new FakeDevice(0x0f0d, 0x011c, 'HORI FIGHTING STICK α', ds4)
     ];
     // The device Windows makes for every Xbox pad on its driver, as WebHID opens it there, which
     // the pickers offer once a test plugs in an Xbox pad (see FakeHid.xbox).
@@ -2648,6 +2651,33 @@ test('a generic pad its record does not name is named by SDL_GameControllerDB', 
     'true'
   );
   await expect(page.locator('.stage .live-pad [data-stick="right"]')).toHaveClass(/moved/);
+  await expect(page.locator('[data-notice="unnamed"]')).toHaveCount(0);
+});
+
+/** HORI's Fighting Stick α at 0f0d:011c, which its record lists for its PS4 mode with no map. */
+const HORI = 'HORI FIGHTING STICK α';
+
+test("a stick at ids its record maps nothing under is named by its mode's map, which it fits", async ({
+  page
+}) => {
+  await fakeWebHid(page);
+  const hid = fakeHid(page);
+  await page.goto('/');
+  // Its record maps its PS4 mode under 0f0d:01fa, the ids the stick on hand presents, and its
+  // descriptor declares every control that map names, as the DualShock 4's report does.
+  await addThroughPlus(page, HORI, ds4(), 1);
+  await expect(padName(page)).toHaveText('HORI Fighting Stick α');
+  await expect(page.locator('.stage .pad-drawing')).toHaveAttribute('data-layout', 'arcade');
+  await openTab(page, 'Controller');
+  // Cross, Button 2, is the bottom face button, and the touchpad's click is Button 14.
+  await hid.report(HORI, 1, ds4([1, 13]));
+  for (const control of ['south', 'touchpad']) {
+    await expect(page.locator(`#stage ul.buttons li[data-control="${control}"]`)).toHaveAttribute(
+      'data-pressed',
+      'true'
+    );
+  }
+  await expect(page.locator('#stage ul.buttons li[data-control^="button"]')).toHaveCount(0);
   await expect(page.locator('[data-notice="unnamed"]')).toHaveCount(0);
 });
 

@@ -4,6 +4,7 @@ import { normalizeAxis, type AxisInfo, type HidItem } from '../contract';
 import { fromSdl, nameControls, nameState, type ControlMap } from '../control-map';
 import { fromHex } from '../hex';
 import { ModelList, type ModelsFile } from '$lib/model/models';
+import { sharedMap } from '$lib/ui/pad-names.svelte';
 import { captureSteps, type CaptureFile, type CaptureStep } from './capture';
 import { decoderFor } from './decoders';
 import { checkCapture, modelOf } from './fixtures';
@@ -29,8 +30,6 @@ function captures(): [string, CaptureFile][] {
   );
 }
 
-/** The map that names a generic pad's controls, as the page finds it in models.json: its record's
- * for the mode its ids and name give, its ids', or failing both SDL_GameControllerDB's. */
 /** What models.json recognises a capture's pad as. */
 function recognised(file: CaptureFile) {
   const models = new ModelList(
@@ -42,12 +41,17 @@ function recognised(file: CaptureFile) {
   return models.recognise({ vendor: parseInt(vendor, 16), product: parseInt(product, 16), name });
 }
 
+/** The map that names a generic pad's controls, as the page finds it in models.json: its record's
+ * for the mode its ids and name give, under its ids or, failing that, under others its descriptor
+ * fits; its ids'; or failing them SDL_GameControllerDB's. */
 function mapOf(file: CaptureFile): ControlMap | undefined {
-  const { identity, listed } = recognised(file);
+  const recognition = recognised(file);
+  const { identity, listed } = recognition;
   const layout = genericLayout(file.device.collections);
   const sdl = listed?.sdl;
   return (
     identity?.controls?.hid ??
+    sharedMap(recognition, file.device.collections) ??
     listed?.controls?.hid ??
     (sdl && layout ? fromSdl(sdl, layout) : undefined)
   );
@@ -69,6 +73,52 @@ it('every capture in shared/fixtures/hid decodes as it was held, in the folder f
     if (found.length > 0) problems[path] = found;
   }
   expect(problems).toEqual({});
+});
+
+it("names the HORI stick at ids its record maps nothing under by its mode's map, where it fits", () => {
+  // Its record maps its PS4 and PS5 modes under the ids the stick on hand presents, 0f0d:01fa and
+  // 0f0d:01f9, and lists with no map the ids SDL's lists give it in those modes, 0f0d:011c and
+  // 0f0d:0184. A unit presenting those, or ids the record lacks, which its name recognises, reads
+  // as the stick on hand did, through the map its mode has, which its descriptor fits.
+  const capture = (path: string) => captures().find(([found]) => found === path)![1];
+  const ps4 = capture('0f0d-01fa-usb/0f0d-01fa-usb-2026-10-11.json');
+  const ps5 = capture('0f0d-01f9-usb/0f0d-01f9-usb-2026-10-11.json');
+  const at = (file: CaptureFile, product: string): CaptureFile => ({
+    ...file,
+    device: { ...file.device, product }
+  });
+  const moves: [CaptureFile, string][] = [
+    [ps4, '011c'],
+    [ps5, '0184'],
+    [ps4, '01ff'],
+    [ps5, '01ff']
+  ];
+  for (const [file, product] of moves) {
+    const moved = at(file, product);
+    expect(mapOf(moved), product).toEqual(mapOf(file));
+    expect(checkCapture(moved, mapOf(moved)), product).toEqual([]);
+  }
+
+  // A unit whose descriptor has no Button 14, the touchpad's, is named by no map.
+  const padding: HidItem = {
+    reportId: 1,
+    reportSize: 1,
+    reportCount: 1,
+    logicalMinimum: 0,
+    logicalMaximum: 0,
+    isConstant: true,
+    isArray: true,
+    isAbsolute: true,
+    hasNull: false
+  };
+  const items = ps4.device.collections[0].items!.flatMap((item) =>
+    item.usageMaximum === 0x9_000e
+      ? [{ ...item, usageMaximum: 0x9_000d, reportCount: 13 }, padding]
+      : [item]
+  );
+  const fewer = at(ps4, '011c');
+  fewer.device = { ...fewer.device, collections: [{ ...ps4.device.collections[0], items }] };
+  expect(mapOf(fewer)).toBeUndefined();
 });
 
 it("names a decoded pad's numbered controls by its record's map as its decoder names them", () => {
