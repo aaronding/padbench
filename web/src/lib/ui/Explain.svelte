@@ -1,11 +1,11 @@
 <!--
   A "?" beside what needs explaining (docs/plan.md, Help center, From the tester): a measurement,
-  a result or a source, or beside a card's title, never inside it, what the card shows. Drawn at 15
-  pixels and pressed across 24, WCAG's least target, it opens its explanation in place
-  (Explanation.svelte), and closes it pressed again. Screen readers hear its question, "What is
-  drift?". While its explanation is open it is drawn filled, its question mark cut out of the disc,
-  so its state is told by more than colour; focus rings it as it rings every control. It comes with
-  the tester's later parts, never its first paint.
+  a result or a source, or beside a card's title, never inside it, what the card shows. Drawn at 13
+  pixels, raised a little, and pressed across 24, WCAG's least target, it opens its explanation in
+  place (Explanation.svelte), and closes it pressed again. Screen readers hear its question, "What
+  is drift?". While its explanation is open it is drawn filled, its question mark cut out of the
+  disc, so its state is told by more than colour; focus rings it as it rings every control. It
+  comes with the tester's later parts, never its first paint.
 -->
 <script lang="ts">
   import type { Explanation } from '$lib/help/explain';
@@ -43,9 +43,12 @@
 
 <style>
   @layer components {
-    /* A 24-pixel target around a 15-pixel mark, uncut, beside the words it explains. */
+    /* A 24-pixel target around a 13-pixel mark, uncut, beside the words it explains: smaller than
+       they are and raised a little, as a mark beside them, its target and focus ring with it,
+       neither of which moves anything around it. */
     .explain {
       --cut-control: 0px;
+      translate: 0 -3px;
       display: inline-grid;
       place-items: center;
       flex: none;
@@ -65,11 +68,11 @@
     }
 
     svg {
-      inline-size: 15px;
-      block-size: 15px;
+      inline-size: 13px;
+      block-size: 13px;
       fill: none;
       stroke: currentColor;
-      stroke-width: 1.6;
+      stroke-width: 1.8;
       stroke-linecap: square;
     }
 
