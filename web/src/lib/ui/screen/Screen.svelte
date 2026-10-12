@@ -29,7 +29,7 @@
   import Dialogs from '../dialogs/Dialogs.svelte';
   import { focusHeading, headingId } from '../headings';
   import { KeyboardMode, setKeyboardMode } from '../keyboard-mode.svelte';
-  import { loadLaterAfterPaint } from '../later.svelte';
+  import { laterParts, loadLaterAfterPaint } from '../later.svelte';
   import { PadNames, setPadNames } from '../pad-names.svelte';
   import { PadWrites, setPadWrites } from '../pad-writes.svelte';
   import DetailsPanel from './DetailsPanel.svelte';
@@ -74,12 +74,16 @@
   const shown = $derived(screen.shownOf(controllers));
 
   // The controls a pad's source could only number are named as recognising the pad finds them:
-  // again as pads come and go, and whenever what names them changes, the models read, a pad
-  // answered for, a capture made, or a recording opened with a map.
+  // again as pads come and go, and whenever what names them changes, the models read, the later
+  // parts loaded, which make the guess at a pad no map names, a pad answered for, a capture made,
+  // buttons pressed for a guess or a guess set aside, or a recording opened with a map.
   $effect(() => {
     void controllers.devices.length;
     void recorded.map;
-    named.resolveWith((info) => names.resolve(screen, info, recorded.map));
+    const guesses = laterParts()?.guesses;
+    named.resolveWith(
+      (info, rest) => names.resolve(screen, info, recorded.map) ?? guesses?.name(screen, info, rest)
+    );
   });
 
   // The choice follows the controllers as they come and go, and a pad from one source to the

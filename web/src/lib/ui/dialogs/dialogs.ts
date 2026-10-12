@@ -27,6 +27,7 @@ export type ShallowDialog =
   | 'webhid'
   | 'switch'
   | 'check'
+  | 'guess'
   | 'socd';
 
 export type DialogName = RoutedDialog | ShallowDialog;

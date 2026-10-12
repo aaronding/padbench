@@ -53,7 +53,7 @@ export type Part = 'identity';
 
 /** The notices a player can hide with "Not now", kept hidden in this browser. */
 export const NOTICES_KEY = 'padbench.notices';
-export const NOTICES = ['unnamed', 'layout'] as const;
+export const NOTICES = ['unnamed', 'guessed', 'layout'] as const;
 export type Notice = (typeof NOTICES)[number];
 
 /** The sources a pad can be read through on the website, chosen pad by pad (docs/plan.md, WebHID:

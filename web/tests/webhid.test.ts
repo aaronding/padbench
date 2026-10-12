@@ -50,6 +50,7 @@ const DUALSENSE = 'DualSense Wireless Controller';
 const BOARD = 'GP2040-CE (Generic)';
 const MAYFLASH = 'Mayflash Magic NS';
 const GENERIC = 'Generic Pad';
+const DINPUT = 'DirectInput Pad';
 const VENDOR = 'Vendor Pad';
 const DS4 = 'Wireless Controller';
 const PANTHERA = 'GP2040-CE (PS4)';
@@ -289,6 +290,13 @@ async function fakeWebHid(page: Page): Promise<void> {
         descriptor(buttons(16), ...hat, axes([x, y, z, rz]))
       ),
       new FakeDevice(0x1234, 0x0001, 'Generic Pad', descriptor(buttons(8), ...hat, axes([x, y]))),
+      // Twelve buttons, padded to two bytes, a hat, and X, Y, Z and Rz, as many cheap pads are.
+      new FakeDevice(
+        0x1234,
+        0x0003,
+        'DirectInput Pad',
+        descriptor(buttons(12), field(1, 4, { isConstant: true }), ...hat, axes([x, y, z, rz]))
+      ),
       new FakeDevice(0x054c, 0x09cc, 'Wireless Controller', ds4),
       new FakeDevice(0x1532, 0x0401, 'GP2040-CE (PS4)', ds4),
       // A Pro Controller over USB, whose descriptor GP2040-CE's Switch Pro mode copies.
@@ -2974,7 +2982,7 @@ test("a pad presenting the Razer Panthera's ids is named by them, whichever pad 
   await expect(page.locator('[data-notice="unnamed"]')).toHaveCount(0);
 });
 
-test('a generic pad nothing names keeps its numbers, until its guided capture names it', async ({
+test('a generic pad nothing names keeps its buttons numbered, until its guided capture names them', async ({
   page
 }) => {
   await fakeWebHid(page);
@@ -2982,23 +2990,25 @@ test('a generic pad nothing names keeps its numbers, until its guided capture na
   await page.goto('/');
   await addThroughPlus(page, GENERIC, generic(1, [], 8, [128, 128]));
 
-  // Its buttons are numbered as Chrome numbers them, and a notice says why.
+  // Its buttons are numbered as Chrome numbers them, and a notice says why. Its X and Y are its
+  // left stick, as its descriptor says.
   await openTab(page, 'Controller');
-  await hid.report(GENERIC, 0, generic(1, [2], 8, [128, 128]));
+  await hid.report(GENERIC, 0, generic(1, [2], 8, [255, 128]));
   await expect(page.locator('#stage ul.buttons li[data-control="button2"]')).toHaveAttribute(
     'data-pressed',
     'true'
   );
   await expect(page.locator('#stage ul.buttons li[data-control="button2"] .name')).toHaveText('B2');
+  await expect(page.locator('.stage .live-pad [data-stick="left"]')).toHaveClass(/moved/);
   await hid.report(GENERIC, 0, generic(1, [], 8, [128, 128]));
   const notice = page.locator('[data-notice="unnamed"]');
   await expect(notice).toContainText('does not know which of its buttons is which');
+  await expect(notice.getByRole('button', { name: 'Guess them from four presses' })).toBeVisible();
 
-  // The notice goes to the guided capture.
-  await notice.getByRole('button', { name: 'Name them with a guided capture' }).click();
-  const start = card(page).getByRole('button', { name: 'Start a guided capture' });
-  await expect(start).toBeFocused();
-  await start.click();
+  // The guided capture, at the end of its raw reports, names them.
+  await openTab(page, 'Raw');
+  await card(page).getByText('Raw reports').click();
+  await card(page).getByRole('button', { name: 'Start a guided capture' }).click();
   // At rest, from the latest report, as a pad that reports only on a change sends nothing more;
   // then Button 3 held for its bottom face button.
   const prompt = card(page).locator('.capture .prompt');
@@ -3023,6 +3033,113 @@ test('a generic pad nothing names keeps its numbers, until its guided capture na
   );
   await expect(page.locator('#stage ul.buttons li[data-control="button2"]')).toHaveCount(0);
   await expect(notice).toHaveCount(0);
+});
+
+test('a generic pad nothing names is guessed at, its buttons from four presses, until a check maps it', async ({
+  page
+}) => {
+  await fakeWebHid(page);
+  const hid = fakeHid(page);
+  await page.goto('/');
+  /** Its report: the buttons held, by their bit, its hat centred, and X, Y, Z and Rz. */
+  const report = (held: number[] = [], axes = [128, 128, 128, 128]) => generic(2, held, 8, axes);
+  await addThroughPlus(page, DINPUT, report());
+  await openTab(page, 'Controller');
+  const buttons = page.locator('#stage ul.buttons');
+  const pressed = (control: string) => buttons.locator(`li[data-control="${control}"]`);
+
+  // Its descriptor names its sticks, Z and Rz its right one; its buttons stay numbered.
+  await hid.report(DINPUT, 0, report([1], [128, 128, 255, 128]));
+  await expect(page.locator('.stage .live-pad [data-stick="right"]')).toHaveClass(/moved/);
+  await expect(pressed('button1')).toHaveAttribute('data-pressed', 'true');
+  await hid.report(DINPUT, 0, report());
+
+  // The notice opens the four presses that guess them, each ringed on the drawing in turn: here
+  // Button 3, Button 4, Button 6 and Button 10, as DirectInput numbers many pads.
+  const notice = page.locator('[data-notice="unnamed"]');
+  await notice.getByRole('button', { name: 'Guess them from four presses' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Guess its buttons' });
+  await expect(dialog).toContainText('Press the four the drawing rings');
+  await dialog.getByRole('button', { name: 'Start' }).click();
+  const asked = dialog.locator('[data-asked]');
+  const presses = [
+    ['south', 2],
+    ['west', 3],
+    ['right_shoulder', 5],
+    ['start', 9]
+  ] as const;
+  for (const [step, bit] of presses) {
+    await expect(asked).toHaveAttribute('data-asked', step);
+    await expect(dialog.locator('.pad-drawing .asked')).toHaveAttribute('data-control', step);
+    await hid.report(DINPUT, 0, report([bit]));
+    await hid.report(DINPUT, 0, report());
+  }
+  await expect(dialog.locator('[data-guess-over]')).toHaveText(
+    "PadBench now guesses which of this controller's buttons is which from your presses, in this browser."
+  );
+  await dialog.getByRole('button', { name: 'Done' }).click();
+  await expect(dialog).toBeHidden();
+
+  // The rest are named as the mappings that agree with the presses name them: Button 2 is the
+  // right face button. A notice says the names are a guess.
+  await hid.report(DINPUT, 0, report([1]));
+  await expect(pressed('east')).toHaveAttribute('data-pressed', 'true');
+  await hid.report(DINPUT, 0, report());
+  await expect(notice).toHaveCount(0);
+  const guessed = page.locator('[data-notice="guessed"]');
+  await expect(guessed).toContainText('guessed which of this controller');
+
+  // Check every control sets the guess aside, and asks for every control. Closed before it maps
+  // anything, it leaves the guess as it was.
+  await guessed.getByRole('button', { name: 'Check every control' }).click();
+  const check = page.getByRole('dialog', { name: 'Check every control' });
+  await expect(check).toContainText('only guessed which of this controller');
+  await check.getByRole('button', { name: 'Start' }).click();
+  const step = check.locator('[data-asked]');
+  await expect(step).toHaveAttribute('data-asked', 'push_left_right');
+  await hid.report(DINPUT, 0, report([1]));
+  await expect(pressed('button1')).toHaveAttribute('data-pressed', 'true');
+  await hid.report(DINPUT, 0, report());
+  await page.keyboard.press('Escape');
+  await expect(check).toBeHidden();
+  await hid.report(DINPUT, 0, report([1]));
+  await expect(pressed('east')).toHaveAttribute('data-pressed', 'true');
+  await hid.report(DINPUT, 0, report());
+
+  // Once it maps something, its map names the pad instead: the left stick, and nothing else.
+  await guessed.getByRole('button', { name: 'Check every control' }).click();
+  await check.getByRole('button', { name: 'Start' }).click();
+  await expect(step).toHaveAttribute('data-asked', 'push_left_right');
+  await hid.report(DINPUT, 0, report([], [255, 128, 128, 128]));
+  await expect(step).toHaveAttribute('data-asked', 'push_left_down');
+  await hid.report(DINPUT, 0, report([], [128, 255, 128, 128]));
+  await expect(step).toHaveAttribute('data-asked', 'push_right_right');
+  await hid.report(DINPUT, 0, report());
+  await check.getByRole('button', { name: 'Stop' }).click();
+  await expect(check.locator('[data-check-named]')).toBeVisible();
+  await check.getByRole('button', { name: 'Done' }).click();
+  await expect(check).toBeHidden();
+  await hid.report(DINPUT, 0, report([1]));
+  await expect(pressed('button1')).toHaveAttribute('data-pressed', 'true');
+  await expect(guessed).toHaveCount(0);
+  await hid.report(DINPUT, 0, report());
+
+  // A later check maps only what is left unnamed, and adds it to the map before.
+  const stick = (side: string) => page.locator(`.stage .live-pad [data-stick="${side}"]`);
+  await page.locator('[data-send]').getByRole('button', { name: 'Check every control' }).click();
+  await check.getByRole('button', { name: 'Start' }).click();
+  await expect(step).toHaveAttribute('data-asked', 'push_right_right');
+  await hid.report(DINPUT, 0, report([], [128, 128, 255, 128]));
+  await expect(step).toHaveAttribute('data-asked', 'push_right_down');
+  await hid.report(DINPUT, 0, report([], [128, 128, 128, 255]));
+  await expect(step).toHaveAttribute('data-asked', 'south');
+  await hid.report(DINPUT, 0, report());
+  await check.getByRole('button', { name: 'Stop' }).click();
+  await check.getByRole('button', { name: 'Done' }).click();
+  await expect(check).toBeHidden();
+  await hid.report(DINPUT, 0, report([], [255, 128, 255, 128]));
+  await expect(stick('left')).toHaveClass(/moved/);
+  await expect(stick('right')).toHaveClass(/moved/);
 });
 
 test('the guided capture records what each step asks, and saves it as a file', async ({ page }) => {

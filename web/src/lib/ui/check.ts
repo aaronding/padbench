@@ -2,18 +2,20 @@
 // its guide dialog, which walks the person through it, and shown under the pad's Controller tab
 // once it is over, where its recording can be shared or saved. A pad whose source could only
 // number its controls is mapped instead, and the map, once the check ends, names them in this
-// browser, as a guided capture's does. The check lives on the pad's controller and the recording
-// in the recorder, outside Svelte's state, so whatever starts, skips, stops or ends it moves the
-// controller's version, which both follow.
+// browser, as a guided capture's does, beside what an earlier check of it named; a pad named by a
+// guess is mapped as one nothing names, its guess set aside while the check runs. The check lives
+// on the pad's controller and the recording in the recorder, outside Svelte's state, so whatever
+// starts, skips, stops or ends it moves the controller's version, which both follow.
 
-import { hasNumbered } from '$lib/input/control-map';
-import { normalizeAxis, type ButtonInfo } from '$lib/input/contract';
+import { hasNumbered, type ControlMap } from '$lib/input/control-map';
+import { normalizeAxis, type ButtonInfo, type DeviceInfo } from '$lib/input/contract';
 import type { Controller } from '$lib/input/controllers.svelte';
 import type { Recorder, RecordingFile } from '$lib/input/recorder.svelte';
 import { axisGroups, type StickSide } from '$lib/model/axes';
 import { CONTROL_ORDER, deviceLabel, type Labelling } from '$lib/model/labels';
 import { PadCheck, type CheckStep } from '$lib/model/pad-check';
 import { m } from '$lib/paraglide/messages.js';
+import { guesses } from './guesses.svelte';
 import type { PadNames } from './pad-names.svelte';
 import { shownControls as drawnOn } from './pad/layouts';
 import { FIGHT_PADS, PADS } from './pad/pads';
@@ -118,10 +120,16 @@ function drawnSticks({ layout, labels, skin }: Drawn): StickSide[] {
  * The check a pad takes, as it is drawn: its named controls the drawing shows, then its named
  * sticks; or, where its source could only number some of its controls, a mapping of the sticks
  * and the controls the drawing shows that it does not name, in the screen's order, a board's
- * touchpad's button among them where its record gives it one (`touchpad`).
+ * touchpad's button among them where its record gives it one (`touchpad`). `info` is the pad as
+ * it will be checked, where that is not as it is now: as its source declared it, for a pad whose
+ * guess the check will set aside.
  */
-export function planCheck(controller: Controller, drawn: Drawn, touchpad = false): PadCheck {
-  const { info } = controller;
+export function planCheck(
+  controller: Controller,
+  drawn: Drawn,
+  touchpad = false,
+  info: DeviceInfo = controller.info
+): PadCheck {
   if (!hasNumbered(info)) {
     const controls = drawnControls(info, drawn.layout, drawn.labels, drawn.skin);
     const sticks = axisGroups(info.axes).sticks.map((stick) => stick.side);
@@ -140,7 +148,7 @@ export function planCheck(controller: Controller, drawn: Drawn, touchpad = false
     resting: info.axes.map((axis) => axis.center === axis.min)
   });
   // Where the axes rest now, which each answer is measured from.
-  if (controller.axes.length === info.axes.length) {
+  if (info === controller.info && controller.axes.length === info.axes.length) {
     check.axes(controller.axes.map((value, i) => normalizeAxis(info.axes[i], value)));
   }
   return check;
@@ -180,13 +188,23 @@ export function recordingCheck(controller: Controller, recorder: Recorder): bool
   return recording?.device === controller.info.id && recording.stopped === undefined;
 }
 
+/** `earlier` with `later` added: `later`'s entries first, so that where both name a numbered
+ * control, `later`'s takes it (control-map.ts, nameControls), then `earlier`'s for the controls
+ * `later` does not name. */
+function addedTo(earlier: ControlMap, later: ControlMap): ControlMap {
+  const kept = Object.entries(earlier.map).filter(([control]) => !(control in later.map));
+  return { ...earlier, map: Object.fromEntries([...Object.entries(later.map), ...kept]) };
+}
+
 /**
  * Sees to the end of a pad's check that is over, or whose recording stopped or went: its recording
  * is stopped and taken from the recorder, the pad's details and how the check went in its header,
  * to share or save, unless it went with its pad, which the stage's notice keeps, or was saved from
  * that notice already. A mapping's map, if it names anything, names the pad's controls in this
- * browser, and goes into the recording's header beside its lines, which keep the controls as the
- * source numbered them. Does nothing while the check goes on, or once its end was seen to.
+ * browser, with what an earlier check or capture named, which it mapped around, and goes into the
+ * recording's header beside its lines, which keep the controls as the source numbered them. A
+ * guess set aside for the check comes back, for whatever the map leaves to it: nothing, where the
+ * map names anything. Does nothing while the check goes on, or once its end was seen to.
  */
 export function settleCheck(controller: Controller, recorder: Recorder, names: PadNames): void {
   const check = controller.check;
@@ -202,9 +220,11 @@ export function settleCheck(controller: Controller, recorder: Recorder, names: P
   // made later of the same pad would be.
   const map = check.mapping ? check.map() : undefined;
   if (map && Object.keys(map.map).length > 0) {
-    names.teach(controller.info, map);
+    const before = names.taught(controller.info);
+    names.teach(controller.info, before ? addedTo(before, map) : map);
     taught.add(check);
   }
+  guesses.setAside(controller.info, false);
   const file = keep ? recorder.take() : undefined;
   if (file) files.set(check, file);
   controller.version++;

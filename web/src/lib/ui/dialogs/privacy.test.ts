@@ -12,6 +12,7 @@ const LISTED: Record<string, string> = {
   'padbench.skin': 'privacy_kept_skin',
   'padbench.layouts': 'privacy_kept_layouts',
   'padbench.controls': 'privacy_kept_controls',
+  'padbench.presses': 'privacy_kept_presses',
   'padbench.notices': 'privacy_kept_notices',
   'padbench.panel': 'privacy_kept_panel',
   'padbench.keyboard': 'privacy_kept_keyboard',

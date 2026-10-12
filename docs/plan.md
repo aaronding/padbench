@@ -1026,7 +1026,8 @@ its number. Maps come from four places, the first that has one for the pad namin
    have a map. The saved capture holds everything the map is worked out from, so one attached to
    an issue gives the pad's record its map. The check of every control maps a pad the same way
    through any source, the Gamepad API's numbering included, in browsers with no WebHID, and its
-   map is kept and names the pad alike (see Sending a pad's details).
+   map is kept and names the pad alike, a later check's added to an earlier one's (see Sending a
+   pad's details).
 4. **SDL_GameControllerDB's Windows mapping** for the pad's ids, where every one there agrees and
    the ids are not copied, converted from the DirectInput numbering SDL gives (buttons in order
    of their usages, axes counted among those the pad has) where that leaves no doubt: buttons
@@ -1035,12 +1036,56 @@ its number. Maps come from four places, the first that has one for the pad namin
    curated.
 
 A pad none of them names is drawn as a pad, its hat as the d-pad, and its tabs list its numbered
-buttons and axes as `B0`, `A0` and so on, while a notice offers what names it: the guided capture
-where WebHID reads it, and Check every control where the Gamepad API does (see The stage). Names are
-given in one layer between the sources and the screen, so the drawing, the stage's cards, the
-comparison view and the Raw tab see named controls, as from any other source, and a map found later,
-from a capture or once `models.json` is read, declares the pad anew. Raw reports and captures stay
-as the pad sent them, so a map can be checked against them, or corrected, later.
+buttons and axes as `B0`, `A0` and so on: where the Gamepad API reads it, a notice offers Check
+every control, which names them (see The stage), and where WebHID or the engine reads it through
+its descriptor, it is guessed at.
+
+**A generic pad none of them names is guessed at** (`web/src/lib/input/control-guess.ts`), since
+most pads lay their controls out in one of a few ways, what the guess leaves unnamed still listed
+by number. The guess comes with the tester's later parts (see Performance), and waits until
+`models.json` is read or fails to be, so a pad a map names is never guessed at first, and the
+stage says when its buttons are a guess (see The stage):
+
+- **Its sticks and triggers, with nothing pressed,** from its axes' usages and where they rested
+  as the pad was declared: X and Y are the left stick; Brake and Accelerator, where it has both,
+  the left and right triggers; Z and Rz the right stick where it has no Rx and Ry, and Rx and Ry
+  where it has no Z and Rz, as Windows lays out an Xbox pad for DirectInput; and where it has all
+  four, the one pair resting in its middle is the right stick and the one pair resting at its
+  ends the triggers, as a DualShock 4's do. The first of a pair is the stick's x, or the left
+  trigger, and a trigger resting at its top runs the other way. Its buttons stay numbered:
+  SDL_GameControllerDB's mappings put a pad's bottom face button on Button 1 or Button 2 about
+  equally often.
+- **Its buttons, from four presses.** The mappings number buttons in a few ways, which four
+  presses tell apart: the bottom and left face buttons, the right shoulder button and Start,
+  asked for one at a time in a dialog of their own, which the stage's notice for a pad whose
+  buttons are only numbered opens, the drawing ringing each, with Skip for one the pad does not
+  have. Each press names the button pressed. The rest are named from every id's mapping in
+  `models.json`, its buttons numbered as the pad's are, where SDL's numbering is padbench's (item 4
+  above), and those the pad lacks left out: of the mappings that agree with every press, each
+  other control is the button most of them give it, the control most of them agree on first, and
+  no button is given twice. With no mapping agreeing, or buttons SDL numbers otherwise, only the
+  presses name buttons. The presses are kept in this browser by the pad's device key with the
+  name it reports, as a capture's map is, and the guess is worked out from them afresh, so a newer
+  `models.json` guesses anew.
+- **How often it is right:** tried on those mappings themselves, each hidden in turn from the
+  others, its four buttons pressed as it says, on a pad with as many buttons as it names, the
+  guess names the face buttons as the hidden mapping does for 87% of the 830 with buttons, and the
+  eleven buttons most pads have, the face buttons, the shoulders, Back, Start, the stick clicks and
+  Guide, for 76%; for 11% it puts at least one control on another button than the hidden mapping
+  does, and for another 11% no other mapping agrees with the presses, which then name only their
+  own buttons. Of every four presses with the bottom face button among them, these four get the
+  eleven right most often, and a fifth press would add about two points. A unit test keeps the
+  guess at least that good.
+- **Any map names the pad instead,** the person's own check of every control among them. The
+  check sets a pad's guess aside while it runs, so it asks for every control the drawing shows, as
+  for a pad nothing names, and its map, once it names anything, names the pad in the guess's
+  place; a check ended before it maps anything brings the guess back. A recording carries no
+  guess, so a guessed pad plays back numbered, unless its recording carries a map.
+
+Names are given in one layer between the sources and the screen, so the drawing, the stage's
+cards, the comparison view and the Raw tab see named controls, as from any other source, and a map
+found later, from a capture or once `models.json` is read, declares the pad anew. Raw reports and
+captures stay as the pad sent them, so a map can be checked against them, or corrected, later.
 
 **Browsers with no standard layout** give a pad only numbered buttons and axes, in an order of their
 own: Firefox on the Mac did, in alpha 1. The order is the same for a given pad
@@ -3360,12 +3405,14 @@ screen readers, so the bar stays small beside the pad's name.
   tab was hidden, minimised or covered for a second or more, or in WebKit its window was not in
   front, so nothing pressed then is counted, with the advice to keep the tab in view, until its X
   dismisses it; a pad whose buttons are only numbered, since no map names them (see Model matching),
-  with the way to what names them: the guided capture, which it opens in the pad's Raw tab, for a
-  pad WebHID reads, and Check every control for one the Gamepad API reads, the notice saying too,
-  where the browser does not number it as Chrome does on Windows and macOS, that the browser does
-  not say which is which and Chrome or Edge on Windows or a Mac does; a layout that may be drawn
-  wrong ("Drawn as a pad with Xbox labels. Not right?"); then the Windows app, where the browser
-  falls short for this very pad: an Xbox pad, or any pad in a browser without WebHID. "+n more" says
+  with the way to what names them: the four presses that guess them, which it opens in their
+  dialog, for a pad WebHID reads, and Check every control for one the Gamepad API reads, the notice
+  saying too, where the browser does not number it as Chrome does on Windows and macOS, that the
+  browser does not say which is which and Chrome or Edge on Windows or a Mac does; a pad whose
+  buttons a guess names, which says some may be wrong, with Check every control, which names each
+  control from what is pressed (see Sending a pad's details); a layout that may be drawn wrong
+  ("Drawn as a pad with Xbox labels. Not right?"); then the Windows app, where the browser falls
+  short for this very pad: an Xbox pad, or any pad in a browser without WebHID. "+n more" says
   others wait, and "Not now" hides any but the first, remembered in local storage. "Not now" is an X
   at the far end of the message's line, named "Not now" for screen readers; the action to take sits
   under the message, at its start, so one is never pressed for the other.
@@ -3723,9 +3770,8 @@ menu holding the same tabs, before Settings (see Layout):
   and the accelerometer's with the gravity they add up to, as figures alone, since the Motion card
   draws their traces; for a pad two sources read, how its two readings compare (see Comparison
   view); and where the source passes on raw reports, the raw report view, with the guided capture at
-  its end (see WebHID: opt-in, pad by pad), which the stage's notice for a pad whose controls are
-  only numbered opens (see The stage). None of it waits for A B X Y Y B A (see Hidden things). A
-  line stands between each two of its sections.
+  its end (see WebHID: opt-in, pad by pad). None of it waits for A B X Y Y B A (see Hidden things).
+  A line stands between each two of its sections.
 
 ### Status bar
 
@@ -3768,8 +3814,9 @@ editor's status bar is.
   from, and in the app the update check); Privacy; Feedback (see Feedback); Get the Windows app,
   once its download exists (see Top bar); WebHID, where the browser has none (see WebHID); Input
   sources, the source's details, which a status bar chip opens; the check of every control's
-  guide (see Sending a pad's details); the shoot 'em up test (see The shoot 'em up test); the
-  fighting-game test, the first-person shooter test and the racing test,
+  guide (see Sending a pad's details); the four presses that guess a generic pad's buttons (see
+  Model matching); the shoot 'em up test (see The shoot 'em up test); the fighting-game test, the
+  first-person shooter test and the racing test,
   larger than the rest, their views able to fill the screen (see The fighting-game test, The
   first-person shooter test and The racing test); the light test, for a pad off the PlayStation
   stage, whose light card holds it instead (see The stage); the warning before padbench switches a
@@ -3824,7 +3871,10 @@ recording plays it back; what it adds is the guide, the sharing, and the pad's d
   once the check ends, it names the pad's controls in this browser, kept as a guided capture's
   map is; Copy details and the recording's details give it as a record takes it, and list what a
   map cannot say, such as a d-pad on a hat's one axis, with the axis and where it went. A pad left
-  with numbered controls after it maps only what is still unnamed.
+  with numbered controls after it maps only what is still unnamed, and adds what it maps to the
+  map before. A pad named by a guess is mapped as one nothing names, the guide saying it only
+  guessed: Start sets the guess aside, so every control the drawing shows is asked for, and the
+  map, once it names anything, names the pad in the guess's place (see Model matching).
 - **Sending the file:** at its end the guide says how the check went, and offers Share, which opens
   the system's share sheet with the recording, where the browser shares files, Save the recording,
   which saves it on the device to attach by hand, and Copy details. The Controller tab keeps what
@@ -4842,13 +4892,14 @@ runs next to games.
   its first paint can wait on, are what the website shows before any pad: the top bar, the landing
   with the empty pad playing its demo, the pad with Xbox labels drawn alone in the frame every
   drawing shares, with the styles of them all, the cards waiting with their pictures, the notices
-  but the two about the pad shown, the status bar, About and Privacy, and the sources, which start
+  but the three about the pad shown, the status bar, About and Privacy, and the sources, which start
   in the root layout so no measurement misses its start. So are the box and the connection's place
   of each pad drawn as itself, which the stage lays it out by, but not its drawing's table. The
   tester's later parts, what only a pad shows (its live drawing, with every other controller
   drawing, the pads drawn as themselves and the boards, and their tables; the stick circles, the
   trigger meters, the trigger test, the light cards, PlayStation's and Nintendo's, the motor test,
-  the pad's name, tools and notices, the 3D pad and the details tabs) and every other dialog but the
+  the pad's name, tools and notices, with which of those are due, the 3D pad and the details
+  tabs), the guess at a generic pad's controls (see Model matching), and every other dialog but the
   games, are a chunk of their own with their styles, named by `ui/later-parts.ts`, which
   `ui/later.svelte.ts` loads:
   - **once the page has painted,** on the frame after it mounts, or at once in a hidden tab, which
@@ -5927,6 +5978,14 @@ released as the first beta. The app keeps up with every step, tested locally and
 - [x] Pads Chromium on Android gives no standard layout read in the standard order it puts them in
       all the same (see Model matching), so each is named and drawn there with no record: checked
       with snapshots faked in its shape, as it gives a GameSir X5 Lite.
+- [x] **A guess at a generic pad no map names** (see Model matching): its sticks and triggers from
+      its descriptor, its buttons from four presses and SDL_GameControllerDB's mappings of other
+      pads, kept in this browser; the stage's notices that offer the presses and say the buttons
+      are a guess, and the check of every control setting the guess aside, a later check's map
+      added to an earlier one's. Checked against those mappings themselves by a unit test, and end
+      to end with a faked pad.
+- [ ] **With pads on hand that no map names,** read through WebHID: the guess at each checked
+      against the pad, by the check of every control.
 - [x] Vibration: the Gamepad API's `vibrationActuator`, WebHID's writes, and the engine's
       `rumble`, with the Bluetooth Sony warning (see Pad tools).
 - [x] **Each motor on its own** (see Vibration test): one press of Vibrate plays the left motor,

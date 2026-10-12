@@ -6,13 +6,14 @@
 // browser by the pad's device key and the name it reports, so it names that pad here until its
 // record or its ids do; and SDL_GameControllerDB's mapping for its ids, which nothing here checks.
 // A pad the Gamepad API numbers, as a browser does one it gives no standard layout, is numbered
-// the browser's own way, so only a map made in this browser names it, but for Chrome's numbering on
-// Windows and macOS, which is padbench's own for a HID pad, so the map its record or its ids give
-// names it there; and a standard pad's button 17, which the Gamepad API names by the pad's maker,
-// is named by the maker of its model, or of every model it could be, where the browser gives no
-// ids, as Chrome on a Mac gives none (gamepad.ts). A pad played back from a recording is named by
-// the map the recording was saved with, made where it was recorded, after its record and its ids,
-// and by no map of this browser's.
+// the browser's own way, so here only a map made in this browser names it, but for Chrome's
+// numbering on Windows and macOS, which is padbench's own for a HID pad, so the map its record or
+// its ids give names it there; and a standard pad's button 17, which the Gamepad API names by the
+// pad's maker, is named by the maker of its model, or of every model it could be, where the browser
+// gives no ids, as Chrome on a Mac gives none (gamepad.ts). A pad played back from a recording is
+// named by the map the recording was saved with, made where it was recorded, after its record and
+// its ids, and by no map of this browser's. A pad none of them names the screen then asks the
+// guess about, which comes with the tester's later parts (guesses.svelte.ts).
 
 import { createContext } from 'svelte';
 import type { DeviceInfo, HidDescription } from '$lib/input/contract';
@@ -27,7 +28,7 @@ export const NAMES_KEY = 'padbench.controls';
 
 /** A capture's map, with the name the pad reported then: a board that borrows a pad's ids and
  * names itself is not named as the pad. */
-interface Taught {
+export interface Taught {
   name?: string;
   map: ControlMap;
 }

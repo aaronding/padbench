@@ -533,4 +533,28 @@ describe('NamedControls', () => {
     named.refresh();
     expect(calls.at(-1)).toEqual(['disconnected', BOARD.id, 300]);
   });
+
+  it('tells what names a device where its axes rested as its source declared it, and keeps it', () => {
+    const { sink } = recorder();
+    const named = new NamedControls(sink);
+    const rested: (readonly number[])[] = [];
+    named.resolveWith((_, rest) => {
+      rested.push(rest);
+      return fromRecord;
+    });
+    named.connected(BOARD, AT_REST);
+    expect(rested).toEqual([AT_REST.axes]);
+    expect(named.source(BOARD.id)).toBe(BOARD);
+    // Moved since, and named afresh: where the axes rested is as it was.
+    named.input({ device: BOARD.id, firstChange: 0, buttons: [], axes: [[200, 0, 0, 255, 255]] });
+    named.resolveWith((_, rest) => {
+      rested.push(rest);
+      return fromRecord;
+    });
+    expect(rested[1]).toEqual(AT_REST.axes);
+    // Declared anew by its source, as from another report: where they rest then.
+    named.changed(BOARD, { ...AT_REST, t: 300, axes: [0, 128, 128, 128] });
+    expect(rested.at(-1)).toEqual([0, 128, 128, 128]);
+    expect(named.source('webhid:9')).toBeUndefined();
+  });
 });
