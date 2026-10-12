@@ -134,6 +134,14 @@ function labelSets(page: Page) {
   return page.locator('#stage .frame').getByRole('group', { name: 'Labels', exact: true });
 }
 
+/** Runs `check`, which compares boxes on the stage, until it passes. The stage sizes the drawing
+ * by its heading's and cards' heights, which it learns a frame after they change (Stage.svelte),
+ * as they do when a pad connects or its layout changes; boxes read one at a time in between can
+ * take one from the drawing's old size and the next from its new. */
+function settled(check: () => Promise<void>): Promise<void> {
+  return expect(check).toPass({ timeout: 5_000 });
+}
+
 test('input chooses a controller unless the chosen one is in use, and All is chosen by hand', async ({
   page
 }) => {
@@ -1739,12 +1747,13 @@ test('the label sets stand on the drawing, centred on its top edge, on a pad as 
   await layout(page).click();
   await expect(page.locator('.menu:visible').getByRole('group', { name: 'Labels' })).toHaveCount(0);
   await page.keyboard.press('Escape');
-  const onTop = async () => {
-    const drawing = (await frame.boundingBox())!;
-    const at = (await sets.boundingBox())!;
-    expect(Math.abs(at.x + at.width / 2 - (drawing.x + drawing.width / 2))).toBeLessThan(2);
-    expect(Math.abs(at.y - drawing.y)).toBeLessThan(1);
-  };
+  const onTop = () =>
+    settled(async () => {
+      const drawing = (await frame.boundingBox())!;
+      const at = (await sets.boundingBox())!;
+      expect(Math.abs(at.x + at.width / 2 - (drawing.x + drawing.width / 2))).toBeLessThan(2);
+      expect(Math.abs(at.y - drawing.y)).toBeLessThan(1);
+    });
   await onTop();
 
   // A set chosen draws the pad with its labels, which Layout names.
@@ -1786,11 +1795,13 @@ test("Layout lists Leverless once, and a leverless board's drawing draws its dir
   await expect(up).toHaveClass(/\bround\b/);
   await expect(round).toHaveAttribute('aria-pressed', 'true');
   await expect(keys).toHaveAttribute('aria-pressed', 'false');
-  const drawing = (await frame.boundingBox())!;
-  const at = (await toggle.boundingBox())!;
-  const level = (await frame.locator('[data-control="guide"]').boundingBox())!;
-  expect(drawing.x + drawing.width - (at.x + at.width)).toBeLessThan(drawing.width / 10);
-  expect(Math.abs(at.y + at.height / 2 - (level.y + level.height / 2))).toBeLessThan(2);
+  await settled(async () => {
+    const drawing = (await frame.boundingBox())!;
+    const at = (await toggle.boundingBox())!;
+    const level = (await frame.locator('[data-control="guide"]').boundingBox())!;
+    expect(drawing.x + drawing.width - (at.x + at.width)).toBeLessThan(drawing.width / 10);
+    expect(Math.abs(at.y + at.height / 2 - (level.y + level.height / 2))).toBeLessThan(2);
+  });
 
   // Keyboard keys draws them as keys, which Layout names, and is remembered for the pad.
   await keys.click();
@@ -1834,11 +1845,13 @@ test("a board's connection stands in its top left corner, level with the small b
     if (name === 'Leverless') await pickLayout(page, name);
     if (name === 'Keyboard keys') await frame.getByRole('button', { name }).click();
     await expect(status.locator('[data-connection="usb"]')).toBeVisible();
-    const drawing = (await frame.boundingBox())!;
-    const at = (await status.boundingBox())!;
-    const level = (await guide.boundingBox())!;
-    expect(at.x - drawing.x).toBeLessThan(drawing.width / 10);
-    expect(Math.abs(at.y + at.height / 2 - (level.y + level.height / 2))).toBeLessThan(2);
+    await settled(async () => {
+      const drawing = (await frame.boundingBox())!;
+      const at = (await status.boundingBox())!;
+      const level = (await guide.boundingBox())!;
+      expect(at.x - drawing.x).toBeLessThan(drawing.width / 10);
+      expect(Math.abs(at.y + at.height / 2 - (level.y + level.height / 2))).toBeLessThan(2);
+    });
   }
 });
 
