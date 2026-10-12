@@ -3,13 +3,11 @@
   import AttackButtons, { LEVERLESS_BUTTONS } from './AttackButtons.svelte';
   import Case from './Case.svelte';
   import FunctionRow from './FunctionRow.svelte';
-  import Readout from './Readout.svelte';
   import Round from './Round.svelte';
 
   // A leverless board, in the common all-button layout: left and down level under the ring and
   // middle fingers, right lower under the index finger, right beside the eight buttons, and a
-  // larger up button below, between the hands, under the left thumb. The direction in numpad
-  // notation sits below left and down.
+  // larger up button below, between the hands, under the left thumb.
   let { labels, touchpad = false }: { labels: LabelSet; touchpad?: boolean } = $props();
 
   const DIRECTIONS = [
@@ -25,8 +23,6 @@
 {#each DIRECTIONS as [control, x, y, turn, r] (control)}
   <Round {control} {x} {y} {r} glyph="arrow" {turn} direction />
 {/each}
-
-<Readout x={154} y={212} />
 
 <AttackButtons {labels} x={297} y={143} positions={LEVERLESS_BUTTONS} />
 

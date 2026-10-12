@@ -3,11 +3,11 @@
     - Buttons, for every controller: a tile for each control, dashed until it is first pressed,
       ringed where it chattered, and a metered trigger's saying how far it is pulled
       (ButtonsCard.svelte);
-    - Sticks, for a pad with sticks: the stick circles beside their figures (SticksCard.svelte);
+    - Sticks, for a pad with sticks, but one drawn as an arcade stick or a leverless board, whose
+      drawing shows none: the stick circles beside their figures (SticksCard.svelte);
     - Opposite directions, for a pad drawn as a leverless board, or the keyboard, with a d-pad: what
       it does with opposite directions held together, and the way to the SOCD check
-      (SocdCard.svelte), in the Sticks card's place, or for a pad with sticks too, under Buttons,
-      but on a phone held sideways;
+      (SocdCard.svelte), in the Sticks card's place;
     - Polling rate, where the source counts a rate, through WebHID and the app's engine: the rate,
       the intervals between reports and their histogram (RateCard.svelte);
     - Motion, where the source reads the motion sensors: the 3D pad with the sensors' arrows, and
@@ -83,6 +83,7 @@
   import { laterParts } from '../later.svelte';
   import SticksFrame, { type Figure, type StickSide } from '../SticksFrame.svelte';
   import { nameOf } from '../names';
+  import { isPad } from '../pad/layouts';
   import { getScreen } from './screen-state.svelte';
 
   /** A standard pad's controls, by their Xbox labels, as the empty pad is drawn: what the Buttons
@@ -170,8 +171,10 @@
 
   const info = $derived(controller.info);
   const drawn = $derived(screen.drawn(info));
-  /** Whether the pad has a stick, and so the Sticks card. */
-  const hasSticks = $derived(sticked(info));
+  /** Whether the pad has a stick, and so the Sticks card: not where it is drawn as an arcade stick
+   * or a leverless board, which has none, its lever or buttons giving a stick only an end or its
+   * rest, which the card's figures cannot measure. */
+  const hasSticks = $derived(sticked(info) && isPad(drawn.layout));
 
   /** Whether a panel's card shows, and so Polling rate and Motion step aside for it; and whether
    * Sticks and Buttons do too: two to a row, where the first needs both columns and a second
@@ -192,11 +195,6 @@
     (drawn.layout === 'leverless' || drawn.layout === 'leverless-keys' || info.keyboard === true) &&
       takesSocdCheck(info)
   );
-  /** Whether that card stands in the Sticks card's place: for a pad without sticks, and on a phone
-   * held sideways, whose columns beside the drawing have no room for it under Buttons, for one
-   * with sticks too, whose drawing as a leverless board shows none; elsewhere under Buttons. */
-  const sticksPlace = $derived(opposite && (!hasSticks || sideways));
-
   /** Buttons and Sticks, in the order they stand in: Buttons first, one under the other, or
    * beside the drawing, Sticks over Buttons, so a control's first press, which may add a row to
    * Buttons, moves only what is under it, and two to a row or in one, Sticks on the left, as the
@@ -205,9 +203,7 @@
     (beside || paired || lined || sideways
       ? (['sticks', 'socd', 'buttons'] as const)
       : (['buttons', 'sticks', 'socd'] as const)
-    ).filter(
-      (card) => card === 'buttons' || (card === 'sticks' ? hasSticks && !sticksPlace : sticksPlace)
-    )
+    ).filter((card) => card === 'buttons' || (card === 'sticks' ? hasSticks : opposite))
   );
 
   /** The width the stage gives the waiting cards, and the Sticks card's, which its circles and
@@ -216,7 +212,7 @@
   let sticksWidth = $state(0);
   // The stage is told the cards' column's width as it changes.
   $effect(() => {
-    const next = given && hasSticks && !sticksPlace ? sticksWidth : 0;
+    const next = given && hasSticks ? sticksWidth : 0;
     if (column !== next) column = next;
   });
   /** A tile's least width and the gap between tiles in the Buttons card, and that card's padding,
@@ -329,9 +325,6 @@
                 labels={drawn.labels}
                 name={nameOf(controller, controllers)}
               />
-              {#if opposite && !sticksPlace}
-                <parts.SocdCard {controller} />
-              {/if}
             </div>
           {:else if card === 'socd'}
             <div class="socd">

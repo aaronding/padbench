@@ -2,12 +2,12 @@
   How long each control's latest presses were held, by it on the stage's drawing (docs/plan.md, The
   stage): its latest three, each from a press to its release, both seen, stacked beside the control
   with the newest nearest it and bold, each fading out over a second and a half from when it was let
-  go. A stack stands above its control, or where that would cover more of the drawing's other parts,
-  below it or at its side (press-times.ts), found once for each drawing from where the drawing draws
-  them. A trigger the stage draws a meter beside has none, since its press is only how fast it is
-  pulled, and a control the drawing has no part for, such as a numbered button, has none here.
-  Hidden from screen readers, to whom the Buttons card says each control's latest press. The drawing
-  never mirrors, so neither do these.
+  go. A stack stands above its control, and a down direction's below it, the way it points, or where
+  that would cover more of the drawing's other parts, on another side of it (press-times.ts), found
+  once for each drawing from where the drawing draws them. A trigger the stage draws a meter beside
+  has none, since its press is only how fast it is pulled, and a control the drawing has no part
+  for, such as a numbered button, has none here. Hidden from screen readers, to whom the Buttons
+  card says each control's latest press. The drawing never mirrors, so neither do these.
 -->
 <script lang="ts">
   import type { Attachment } from 'svelte/attachments';
@@ -70,7 +70,8 @@
     if (part) {
       const box = part.getBoundingClientRect();
       const others = parts.filter((el) => el !== part).map((el) => el.getBoundingClientRect());
-      const side = stackSide(box, others, bounds);
+      // A down direction's stand below it, the way it points, where that covers no more.
+      const side = stackSide(box, others, bounds, id === 'dpad_down' ? 'below' : undefined);
       const x =
         side === 'left' ? box.left : side === 'right' ? box.right : (box.left + box.right) / 2;
       const y =

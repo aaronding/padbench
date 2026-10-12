@@ -2787,11 +2787,10 @@ widths, and with each source; this section is what it settled.
   them Sticks, as wide as its figures need to keep each to one line, its circles over them, then
   Buttons, three tiles a row, or four, five or six for a pad with more controls, each a column as
   tall as the stage, the tiles as tall as six rows leave; the drawing takes what the heading leaves
-  of its column. The Opposite directions card stands in Sticks' place, for a pad with sticks too,
-  which a leverless board's drawing shows none of, since the columns have no room for it under
-  Buttons; it is as wide as two stick circles, smaller where the screen is narrower, each pair's
-  name over what it does. A panel's card stands across Sticks' and Buttons' columns while it shows,
-  so the drawing keeps its size. The page is as tall as the screen once the browser's bars are
+  of its column. The Opposite directions card stands in Sticks' place; it is as wide as two stick
+  circles, smaller where the screen is narrower, each pair's name over what it does. A panel's card
+  stands across Sticks' and Buttons' columns while it shows, so the drawing keeps its size. The page
+  is as tall as the screen once the browser's bars are
   tucked away, so a swipe tucks them away and leaves nothing to scroll. The landing scrolls, its
   heading and its line over what to do beside the demo pad on the first screen, the four cards and
   what else padbench tests under them.
@@ -3107,18 +3106,19 @@ screen readers, so the bar stays small beside the pad's name.
   held, from a press to its release, both seen, stacked beside it with the newest nearest it and
   bold, each fading out over a second and a half from when it was let go, so a tap or a hold reads
   at a glance while the pad is used, and nothing is kept to clear. A stack stands above its control,
-  or below it or at its side where that covers less of the drawing's other controls and its meters,
-  worked out once for each drawing. A press time carries no verdict, since a turbo pulse, a
-  direction cut short by SOCD cleaning or a short hop make short presses on purpose, and a short
-  press is not counted as chatter either: every bounce already holds a release under 10 ms, so it
-  would be counted twice. Through the Gamepad API, read once a frame, a press that starts and ends
-  between two readings is missed, and the rest are timed by the browser's own clock, to the whole
-  millisecond, which Chrome on Windows sets at its latest reading rather than at the press; WebHID
-  and the engine time them to the tenth. An analog trigger has none, since its press is only how
-  fast it is pulled; one that only clicks (see The source contract), as the keyboard's, a Switch
-  pad's and those of the fight pad, arcade and leverless layouts are, is timed like the rest. From a
-  second up they are in seconds. Only the single drawing has them, not All's. To screen readers,
-  which the drawing says nothing to, the Buttons card says each control's latest press.
+  and a down direction's below it, the way it points, unless another side, below or above it or
+  beside it, covers less of the drawing's other controls and its meters, worked out once for each
+  drawing. A press time carries no verdict, since a turbo pulse, a direction cut short by SOCD
+  cleaning or a short hop make short presses on purpose, and a short press is not counted as chatter
+  either: every bounce already holds a release under 10 ms, so it would be counted twice. Through
+  the Gamepad API, read once a frame, a press that starts and ends between two readings is missed,
+  and the rest are timed by the browser's own clock, to the whole millisecond, which Chrome on
+  Windows sets at its latest reading rather than at the press; WebHID and the engine time them to
+  the tenth. An analog trigger has none, since its press is only how fast it is pulled; one that
+  only clicks (see The source contract), as the keyboard's, a Switch pad's and those of the fight
+  pad, arcade and leverless layouts are, is timed like the rest. From a second up they are in
+  seconds. Only the single drawing has them, not All's. To screen readers, which the drawing says
+  nothing to, the Buttons card says each control's latest press.
 - **A family of pads can have a stage of its own,** laid out around what those pads do that others
   do not, in place of the shared one. The PlayStation stage is the first: for a pad that presents as
   a DualSense or a DualShock 4, by its ids, `054c:0ce6`, and `054c:05c4` or `054c:09cc`, whatever
@@ -3306,15 +3306,15 @@ screen readers, so the bar stays small beside the pad's name.
     measures of any pad; and Valve's Steam Controller and the Steam Deck's own controls, with their
     trackpads and haptics, which no record names yet.
 - **Connection and battery,** together between the pad's shoulder buttons, L1 and R1 or LB and RB,
-  centred above its top edge, like a phone's status bar (on a board, in its lower corner), wherever
-  the source reports them: USB, Bluetooth or a dongle as its icon alone, its name in the icon's
-  tooltip and for screen readers, so the line fits between the shoulders however small the drawing;
-  and the pad's own battery, its icon with a bolt while it charges, and its level. A level is shown
-  as the share of its most it reaches, except the lowest, which is under the first step rather than
-  empty: "<10%" for a DualSense's 0, which means 0 to 9%. A battery reporting a fault, or a status
-  padbench cannot read, has no level to show, and the Controller tab says which. The Gamepad API
-  reports neither, so through it nothing shows, unless a model record tells the connection from ids
-  that differ by it, as an Xbox pad's do over Bluetooth.
+  centred above its top edge, like a phone's status bar (on a board, in its top left corner, level
+  with its small buttons), wherever the source reports them: USB, Bluetooth or a dongle as its icon
+  alone, its name in the icon's tooltip and for screen readers, so the line fits between the
+  shoulders however small the drawing; and the pad's own battery, its icon with a bolt while it
+  charges, and its level. A level is shown as the share of its most it reaches, except the lowest,
+  which is under the first step rather than empty: "<10%" for a DualSense's 0, which means 0 to 9%.
+  A battery reporting a fault, or a status padbench cannot read, has no level to show, and the
+  Controller tab says which. The Gamepad API reports neither, so through it nothing shows, unless a
+  model record tells the connection from ids that differ by it, as an Xbox pad's do over Bluetooth.
 - **Notices,** at the foot of the stage, one at a time, the most important first: in the app,
   "Keyboard capture is on" (see Keyboard source), which stays as long as capture does, with the
   button that turns it off; a recording being made (see Recordings), which stays as long as it
@@ -3391,9 +3391,12 @@ source reports it:
     ms at best, a bounce falls between readings, every time at 60 Hz and often at any refresh rate,
     so a count there is no result, and no tile is ringed for one. The card says nothing of it, since
     the pad tools' source segment offers WebHID where it could read the pad (see Pad tools).
-- **Sticks,** for a pad with sticks: the left stick's circle and its figures, the figures' names
-  between them in small capitals, then the right stick's figures and circle, side by side where the
-  cards stand one under another under the drawing; beside the drawing, two to a row under it and on
+- **Sticks,** for a pad with sticks, but not one drawn as an arcade stick or a leverless board,
+  whose drawing shows none, and whose lever or buttons, where they give a stick, give it only an end
+  or its rest, which the figures cannot measure: the left stick's circle and its figures, the
+  figures' names between them in small capitals, then the right stick's figures and circle, side by
+  side where the cards stand one under another under the drawing; beside the drawing, two to a row
+  under it and on
   a phone, the two circles stand over the figures, each stick's under its own, a little smaller
   beside the drawing and two to a row, so a column of cards keeps to a laptop's screen. The traced
   gate is what Edge and Average error measure, and the disc at its centre is Drift, so the circles
@@ -3442,10 +3445,10 @@ source reports it:
   Sticks article, which explains every figure, so the card carries no other note. The circles are
   canvases, hidden from screen readers, so the card's text is the sticks' view for them.
 - **Opposite directions,** for a pad drawn as a leverless board, or the keyboard, with a d-pad: in
-  the Sticks card's place, which these have no sticks for, or under Buttons for one with sticks too
-  but on a phone held sideways (see Layout), what the pad does with left and right, and with up and
-  down, held together, as the Controller tab shows it (see Details panel), Not checked until the
-  SOCD check or play says, with Check, which opens the check, and a link to Help's article on SOCD.
+  the Sticks card's place, which these have no sticks for, what the pad does with left and right,
+  and with up and down, held together, as the Controller tab shows it (see Details panel), Not
+  checked until the SOCD check or play says, with Check, which opens the check, and a link to Help's
+  article on SOCD.
 - **Polling rate,** where the source counts a rate, through WebHID and in the app, never through the
   Gamepad API: in Hz, the latest, and under it, in smaller type, the highest since the pad
   connected, and where it counts anything but every report, a word on what. Every report, through
@@ -4476,8 +4479,8 @@ Wireless Controller of the Series X|S and the Elite Series 2 (below).
 | **Pad, PlayStation labels** | PlayStation-style pads | A flat top, wide round the touchpad, short L1 and R1 on its corners with L2 and R2 behind them, and long grips reaching down and out; sticks side by side below, a d-pad of four separate buttons pointing inward, a touchpad narrowing towards the bottom with create and options standing beside it as slim bars leaning with its edges, their icons printed above them, guide between the sticks with mute as a slim bar at their lower edge |
 | **Fight pad** | Pads made for fighting games, such as HORI's Fighting Commander OCTA and Razer's Raion, in each label set | In the likeness of HORI's Fighting Commander OCTA: long, flat shoulder buttons along the top edge, a broad body and short grips, a large d-pad on an octagonal plate where a pad's left stick would be, one stick below it with no click, six face buttons in two rows with R1 and R2 among them, L1 and L2 on the right shoulder, the stick clicks on the left shoulder (L3 in front, R3 behind), and the direction in numpad notation. The PC one, for Xbox's labels and Nintendo's, is squarer, its d-pad and stick on one plate, the guide button at the top with the small buttons in a row under it; the PlayStation one is rounder, with the touchpad across the top, Create and Options beside it and the PS button under it |
 | **Arcade stick** | Sticks with a lever | A lever in a square gate, a short bar on each side that lights for the direction the stick reports, the direction in numpad notation on the ball, eight buttons, back, guide, start, both stick clicks, and a touchpad's button where the stick has one |
-| **Leverless** | All-button boards, in the common all-button layout | Left and down level, right lower and right beside the eight buttons, a larger up button below between the hands, the direction in numpad notation, and the rest as the arcade stick |
-| **Leverless, keyboard keys** | Boards with the directions on keyboard switches, such as the Mixbox | The directions as arrow keys, up straight above down, the cluster turned slightly clockwise, the direction in numpad notation below them, and the rest as the arcade stick |
+| **Leverless** | All-button boards, in the common all-button layout | Left and down level, right lower and right beside the eight buttons, a larger up button below between the hands, and the rest as the arcade stick |
+| **Leverless, keyboard keys** | Boards with the directions on keyboard switches, such as the Mixbox | The directions as arrow keys, up straight above down, the cluster turned slightly clockwise, and the rest as the arcade stick |
 
 - **Layout and labels come separately.** The layout comes from recognising the pad, or from the
   layout picker (pad, fight pad, arcade stick, leverless, leverless with keyboard keys), remembered
@@ -4676,9 +4679,10 @@ Wireless Controller of the Series X|S and the Elite Series 2 (below).
   themselves: the lever's ball, the direction buttons and the direction keys take the direction
   colour, red by default. Pads keep a plain d-pad. Pressed, a direction turns the lit colour like
   any control. The drawing never shows errors, so red there cannot be read as one.
-- **Numpad notation** on the lever's ball, and in a small box below a leverless board's
-  directions or a fight pad's d-pad: the direction as fighting-game players write it, 1 to 9
-  with 5 for neutral, for a player facing right. Opposite directions held together cancel in the
+- **Numpad notation** on the lever's ball, and in a small box beside a fight pad's d-pad: the
+  direction as fighting-game players write it, 1 to 9 with 5 for neutral, for a player facing right,
+  as a lever's eight directions round its rest are read. A leverless board's buttons show the
+  directions held themselves, so it has none. Opposite directions held together cancel in the
   readout, while the bars or buttons show what was actually held. The digit comes from
   `numpad()` in `web/src/lib/model/notation.ts`, and it is the drawing's only text that live
   input changes.

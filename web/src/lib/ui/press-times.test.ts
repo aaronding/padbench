@@ -28,6 +28,13 @@ describe('stackSide', () => {
     expect(stackSide(top, [left, right, bottom], DRAWING)).toBe('above');
   });
 
+  it('stands one on the side it is asked to first where that covers no more', () => {
+    // A lone down direction's below it, the way it points.
+    expect(stackSide(button(300, 200), [], DRAWING, 'below')).toBe('below');
+    // But not where that would cover the button under it.
+    expect(stackSide(button(300, 200), [button(300, 260)], DRAWING, 'below')).toBe('above');
+  });
+
   it('stands one boxed in above and below on its side away from the middle, inside the drawing', () => {
     const shoulder = button(470, 40);
     const under = button(470, 100);
