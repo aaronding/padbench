@@ -5,12 +5,14 @@
   far along it is, Skip for a control that does not respond, and Stop; and at its end it says how
   it went, and offers the recording, the pad's details inside it, to share or save, and the details
   to copy. A pad whose controls are only numbered is mapped instead: each stick pushed one way,
-  then each control the drawing rings, and at the end this browser names them by the map. Closing
+  then each control the drawing rings, and at the end this browser names them by the map. So is a
+  pad named by a guess, whose guess Start sets aside, so the check asks for every control. Closing
   it ends a check under way, whose recording the Controller tab then offers.
 -->
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { flushSync, untrack } from 'svelte';
   import type { DeviceId } from '$lib/input/contract';
+  import { getNamedControls } from '$lib/input/control-map';
   import { getControllers, type Controller } from '$lib/input/controllers.svelte';
   import { getRecorder } from '$lib/input/recorder.svelte';
   import { DIRECTIONS, type CheckStep } from '$lib/model/pad-check';
@@ -30,6 +32,7 @@
   import { LABEL_MARK } from '../control-glyph';
   import { detailsText, toClipboard } from '../details/copy-details';
   import { listsTouchpad } from '../drawn';
+  import { guesses } from '../guesses.svelte';
   import LabelledMessage from '../LabelledMessage.svelte';
   import LivePad from '../LivePad.svelte';
   import { getPadNames } from '../pad-names.svelte';
@@ -49,6 +52,7 @@
   const writes = getPadWrites();
   const recorder = getRecorder();
   const names = getPadNames();
+  const named = getNamedControls();
 
   const controller = $derived(controllers.devices.find((c) => c.info.id === device));
   const drawn = $derived(controller && screen.drawn(controller.info));
@@ -59,11 +63,16 @@
     void controller.version;
     return viewOf(controller.check);
   });
+  /** Whether the pad is named by a guess, which the check sets aside as it starts. */
+  const guessed = $derived(controller?.info.named === 'guess');
   /** The check the pad would take now, which the guide describes before Start: a mapping, or
-   * none at all where nothing is drawn for it to ask for. */
-  const planned = $derived(
-    controller && drawn ? planCheck(controller, drawn, touchpad) : undefined
-  );
+   * none at all where nothing is drawn for it to ask for; for a pad named by a guess, the mapping
+   * of the pad as its source declared it. */
+  const planned = $derived.by(() => {
+    if (!controller || !drawn) return undefined;
+    const source = guessed ? named.source(controller.info.id) : undefined;
+    return planCheck(controller, drawn, touchpad, source);
+  });
   /** Whether Start was pressed since the dialog last opened: before it, the guide says what will
    * happen. */
   let started = $state(false);
@@ -99,8 +108,19 @@
   });
 
   function start(): void {
-    if (!controller || !drawn || !startCheck(controller, recorder, drawn, touchpad)) return;
-    checked = controller;
+    if (!controller || !drawn) return;
+    const pad = controller;
+    // A guess set aside, the pad is declared again with its controls as its source numbered them,
+    // before the check is planned from them.
+    if (guessed) {
+      guesses.setAside(pad.info, true);
+      flushSync();
+    }
+    if (!drawn || !startCheck(pad, recorder, drawn, touchpad)) {
+      guesses.setAside(pad.info, false);
+      return;
+    }
+    checked = pad;
     started = true;
   }
 
@@ -142,7 +162,13 @@
     {#if planned?.steps.length === 0}
       <p class="note" id="check-busy">{m.check_nothing()}</p>
     {:else}
-      <p>{planned?.mapping ? m.check_intro_map() : m.check_intro_steps()}</p>
+      <p>
+        {guessed
+          ? m.check_intro_guessed()
+          : planned?.mapping
+            ? m.check_intro_map()
+            : m.check_intro_steps()}
+      </p>
       <p>{m.check_intro_file()}</p>
     {/if}
     {#if planned?.steps.length && !recorder.canRecord(controller.info.id)}

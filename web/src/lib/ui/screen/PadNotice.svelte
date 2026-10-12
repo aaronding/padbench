@@ -1,12 +1,13 @@
 <!--
-  The two notices about the pad shown (docs/plan.md, The stage), which come with the later parts, as
-  the pad does, so the first paint waits on neither: a pad whose controls padbench reads but can
-  only number, with the button that goes to the guided capture, which names them, or for a pad the
-  Gamepad API reads, which gives no raw reports to capture, the one that opens the check of every
-  control, its words saying, where the browser does not number the pad as a HID pad, that it does
-  not say which is which and Chrome or Edge on Windows or a Mac does; and a layout that may be drawn
-  wrong, with the button that goes to the layout picker. Each ends in its X, "Not now".
-  Notices.svelte says which notice shows, and frames it.
+  The three notices about the pad shown (docs/plan.md, The stage), which come with the later parts,
+  as the pad does, so the first paint waits on none of them: a pad whose controls padbench reads
+  but can only number, with the button that opens the four presses that guess a generic HID pad's
+  buttons, or for a pad the Gamepad API reads, which no guess names, the one that opens the check
+  of every control, its words saying, where the browser does not number the pad as a HID pad, that
+  it does not say which is which and Chrome or Edge on Windows or a Mac does; a pad whose buttons a
+  guess names, with the button that opens the check of every control, which names each from what
+  is pressed; and a layout that may be drawn wrong, with the button that goes to the layout
+  picker. Each ends in its X, "Not now". Notices.svelte says which notice shows, and frames it.
 -->
 <script lang="ts">
   import { tick } from 'svelte';
@@ -39,23 +40,6 @@
     return numberingOf(info, navigator.userAgent) === 'hid';
   }
 
-  /** Goes to the guided capture, at the end of the raw reports in the pad's Raw tab, which it
-   * opens. */
-  async function toCapture(): Promise<void> {
-    screen.open('raw');
-    await tick();
-    const views = document.querySelectorAll<HTMLDetailsElement>('details.raw-reports');
-    const view = [...views].find((details) => details.offsetParent !== null);
-    if (!view) return;
-    view.open = true;
-    // The view builds its tables, and the capture under them, on a frame once it is open.
-    for (let frame = 0; frame < 10; frame++) {
-      const start = view.querySelector<HTMLButtonElement>('.capture button');
-      if (start) return start.focus();
-      await new Promise(requestAnimationFrame);
-    }
-  }
-
   /** Opens the layout picker, at the stage's head, with the layout it draws now focused. */
   async function changeLayout(): Promise<void> {
     const pickers = document.querySelectorAll<HTMLButtonElement>('[data-layout-picker]');
@@ -71,7 +55,19 @@
 {#if notice === 'unnamed' && controller.info.hid !== undefined}
   <p class="message">{m.notice_unnamed()}</p>
   <span class="actions">
-    <button type="button" onclick={toCapture}>{m.notice_unnamed_capture()}</button>
+    <button type="button" onclick={() => openDialog('guess', controller.info.id)}>
+      {m.notice_unnamed_guess()}
+    </button>
+  </span>
+{:else if notice === 'guessed'}
+  {@const { info } = controller}
+  <p class="message">{m.notice_guessed()}</p>
+  <span class="actions">
+    <button
+      type="button"
+      disabled={!recorder.canRecord(info.id)}
+      onclick={() => openDialog('check', info.id)}>{m.check_start()}</button
+    >
   </span>
 {:else if notice === 'unnamed'}
   {@const { info } = controller}

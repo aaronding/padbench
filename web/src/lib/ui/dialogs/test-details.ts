@@ -1,11 +1,11 @@
 // The test details, as plain text someone can paste into an email or a report (docs/plan.md,
 // Feedback): the versions, the browser or the app, the source, and the recording a pad plays from,
-// where it does, the controller's reported id, mapping and key, the model it was recognised as and
-// what it presents as, what was measured, and whose range the sticks are measured against, where
-// their axes say, the controls not seen yet and how the check of every control went, with the map
-// it made of a pad whose controls are only numbered, how a switch to the pad's full report went,
-// and how a Switch 2 Pro Controller's setup through WebUSB stands; and, for the Controller and Raw
-// tabs' Copy details, what the source can measure.
+// where it does, the controller's reported id, mapping and key, whether its controls' names are a
+// guess, the model it was recognised as and what it presents as, what was measured, and whose
+// range the sticks are measured against, where their axes say, the controls not seen yet and how
+// the check of every control went, with the map it made of a pad whose controls are only numbered,
+// how a switch to the pad's full report went, and how a Switch 2 Pro Controller's setup through
+// WebUSB stands; and, for the Controller and Raw tabs' Copy details, what the source can measure.
 // Built only when shown, and sent only with feedback, as its sender presses Send.
 
 import { version } from '../../../../package.json';
@@ -77,6 +77,7 @@ export function testDetails(
     );
   }
   lines.push(m.details_text_key({ key: info.key }));
+  if (info.named === 'guess') lines.push(m.details_text_guessed());
   if (known?.model) lines.push(m.details_text_model({ model: known.model.id }));
   if (known?.presentsAs) lines.push(m.details_text_presents_as({ name: known.presentsAs }));
   const measured =

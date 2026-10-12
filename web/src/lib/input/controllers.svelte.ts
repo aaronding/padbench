@@ -255,6 +255,9 @@ export class Controller {
    * while it runs (see docs/plan.md, Sending a pad's details). Not reactive: whatever moves it on
    * moves `version`. */
   check: PadCheck | undefined;
+  /** The four presses a guess at its buttons asks for, which take every press while they are
+   * asked (see docs/plan.md, Model matching). Not reactive, as `check` is not. */
+  presses: PadCheck | undefined;
   #sticks: Sticks;
   /** Where the triggers are among the axes, or -1. */
   #triggerAxes: [left: number, right: number];
@@ -428,6 +431,7 @@ export class Controller {
     }
     if (ATTACKS.has(control)) this.#marker = true;
     this.check?.press(control);
+    this.presses?.press(control);
     this.stats.press(control, t);
     this.motions?.press(control, t);
     this.version++;

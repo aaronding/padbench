@@ -11,18 +11,21 @@
     - how long the browser passed on nothing from a pad shown while the page was hidden, or, in
       WebKit, its window not in front, so what was pressed then is not counted, until its X
       dismisses it;
-    - a pad whose controls padbench reads but can only number, as a generic HID pad's are until
-      its record, a capture or SDL_GameControllerDB names them, with the button that goes to the
-      guided capture, which names them, unless it plays from a recording, which has none; or one
-      the Gamepad API reads with only numbered buttons, which the browser gives no standard layout
-      and no map names, saying, where the browser does not number it as a HID pad, that it does not
-      say which is which and Chrome or Edge on Windows or a Mac does, with the button that opens
-      the check of every control, which names them;
+    - a pad whose buttons padbench reads but can only number, as a generic HID pad's are until
+      its record, a capture or SDL_GameControllerDB names them, with the button that opens the
+      four presses that guess them, unless it plays from a recording, which has none; or one the
+      Gamepad API reads with only numbered buttons, which the browser gives no standard layout and
+      no map names, saying, where the browser does not number it as a HID pad, that it does not say
+      which is which and Chrome or Edge on Windows or a Mac does, with the button that opens the
+      check of every control, which names them;
+    - a generic HID pad whose buttons a guess names from those presses, saying some may be wrong,
+      with the button that opens the check of every control;
     - a layout that may be drawn wrong: a pad nobody chose a drawing for, which padbench cannot
       place from its model, its ids, its name or its family, with the button that goes to the
       layout picker.
-  These two last, about the pad shown, are PadNotice.svelte's, which comes with the later parts, as
-  the pad does, so the first paint waits on neither; they show once those are in.
+  These three last, about the pad shown, are PadNotice.svelte's, which comes with the later parts,
+  as the pad does, and so does what decides which of them are due (pad-notices.ts), so the first
+  paint waits on none of them; they show once those are in.
   "+n more" says others wait, and its X, named "Not now", hides any but the first, remembered in
   this browser.
   The Windows app's notice joins them once there is an app to get.
@@ -31,8 +34,7 @@
   import { tick } from 'svelte';
   import { CONTROLLERS_HEADING, focusHeading } from '../headings';
   import { getControllers } from '$lib/input/controllers.svelte';
-  import { NUMBERED_BUTTON, type DeviceInfo, type Micros } from '$lib/input/contract';
-  import { hasNumbered } from '$lib/input/control-map';
+  import type { Micros } from '$lib/input/contract';
   import { getRecorded } from '$lib/input/recorded.svelte';
   import { getRecorder } from '$lib/input/recorder.svelte';
   import { modelName } from '$lib/model/models';
@@ -142,21 +144,6 @@
     );
   }
 
-  /** The d-pad's buttons, which a hat gives a pad whose other buttons are only numbered. */
-  const DPAD = /^dpad_/;
-
-  /** Whether the Gamepad API reads a pad with only numbered buttons, beside the d-pad a hat gives
-   * it (input/gamepad-shape.ts): one the browser gives no standard layout, nor puts in the
-   * standard order, and no map names (see control-map.ts), not a standard pad with a button past
-   * the layout's, which alone stays numbered. */
-  function onlyNumbered(info: DeviceInfo): boolean {
-    return (
-      info.source === 'gamepad' &&
-      info.buttons.some((button) => NUMBERED_BUTTON.test(button.id)) &&
-      info.buttons.every((button) => NUMBERED_BUTTON.test(button.id) || DPAD.test(button.id))
-    );
-  }
-
   type Shown = 'capture' | 'failed' | 'recording' | 'playback' | 'hidden' | Notice;
 
   const queue = $derived.by(() => {
@@ -166,28 +153,9 @@
     if (recording) shown.push('recording');
     if (recorded.playback) shown.push('playback');
     if (hidden) shown.push('hidden');
-    // The two about the pad shown come with the later parts, as the pad does.
-    if (!chosen || screen.all || !parts) return shown;
-    const { info } = chosen;
-    const decoded = info.buttons.length > 0 || info.axes.length > 0;
-    // Only once the models are read, or failed to be, so a pad they place never shows it as the
-    // page loads.
-    const read = screen.models !== undefined || screen.modelsFailed;
-    const unnamed =
-      read &&
-      !info.recording &&
-      !info.named &&
-      (info.hid !== undefined ? hasNumbered(info) : onlyNumbered(info));
-    if (unnamed && !screen.dismissed.includes('unnamed')) shown.push('unnamed');
-    // A pad drawn as itself is no guess: a pad that only presents as one says so under its name,
-    // with "Which pad is this?".
-    const guessed =
-      decoded &&
-      read &&
-      !screen.chose(info) &&
-      !screen.recognise(info).layoutFrom &&
-      !screen.drawn(info).skin;
-    if (guessed && !screen.dismissed.includes('layout')) shown.push('layout');
+    // The three about the pad shown come with the later parts, as the pad does, and so does what
+    // decides them (pad-notices.ts).
+    if (chosen && !screen.all && parts) shown.push(...parts.padNotices(screen, chosen.info));
     return shown;
   });
 
@@ -272,7 +240,7 @@
       >
         <Icon name="close" />
       </button>
-    {:else if (first === 'unnamed' || first === 'layout') && chosen && parts}
+    {:else if (first === 'unnamed' || first === 'guessed' || first === 'layout') && chosen && parts}
       <parts.PadNotice notice={first} controller={chosen} />
     {/if}
     {#if more > 0}

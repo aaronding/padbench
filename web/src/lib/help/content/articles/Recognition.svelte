@@ -1,7 +1,7 @@
 <!--
   Help's article on recognising controllers (docs/plan.md, Help center, and Model matching): the
-  ids and names a pad reports, what a pad presents as, "Which pad is this?", and numbered controls
-  and the maps that name them.
+  ids and names a pad reports, what a pad presents as, "Which pad is this?", and numbered controls,
+  the maps that name them and the guess at a pad none of them names.
 -->
 <script lang="ts">
   import { m } from '$lib/paraglide/messages.js';
@@ -30,5 +30,6 @@
   <h3 id="numbered">{anchors.numbered()}</h3>
   <p>{m.help_recognition_numbered_1()}</p>
   <p>{m.help_recognition_numbered_2()}</p>
+  <p>{m.help_recognition_numbered_3()}</p>
   <SeeAlso topic="recordings#capture" />
 </Article>

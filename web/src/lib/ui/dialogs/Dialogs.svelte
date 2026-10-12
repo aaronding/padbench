@@ -81,6 +81,7 @@
   <parts.WebHidDialog open={open === 'webhid'} onclose={close} />
   <parts.SwitchDialog open={open === 'switch'} onclose={close} device={page.state.device} />
   <parts.CheckDialog open={open === 'check'} onclose={close} device={page.state.device} />
+  <parts.GuessDialog open={open === 'guess'} onclose={close} device={page.state.device} />
   <parts.SocdDialog open={open === 'socd'} onclose={close} device={page.state.device} />
   <parts.RecordingDetails />
 {/if}

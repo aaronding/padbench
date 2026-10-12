@@ -1,9 +1,10 @@
 // Which numbered control is which named one. A source names what it can and numbers the rest, as
 // the generic HID decoder numbers a pad's controls from its descriptor, the way Chrome numbers
 // them (hid/generic.ts). The page, which recognises the pad, names them here with a map: from the
-// pad's record, from the person's own guided capture of it, or from SDL_GameControllerDB
-// (docs/plan.md, Model matching). It names the controls of whichever source read the pad, WebHID
-// or the engine, so the engine stays a reader of facts that knows no model.
+// pad's record, from the person's own guided capture of it, or from SDL_GameControllerDB, and
+// failing those from a guess (control-guess.ts; docs/plan.md, Model matching). It names the
+// controls of whichever source read the pad, WebHID or the engine, so the engine stays a reader of
+// facts that knows no model.
 //
 // `NamedControls` stands between the sources and what they feed. A device with no numbered
 // control passes as it came. One with numbered controls is declared with the names its map gives,
@@ -60,7 +61,7 @@ export interface ControlMap {
 }
 
 /** Where a pad's names came from: its record, the person's own guided capture of it, which holds
- * on this device only, or SDL_GameControllerDB, which nothing here checks. */
+ * on this device only, SDL_GameControllerDB, which nothing here checks, or a guess. */
 export type NamedFrom = NonNullable<DeviceInfo['named']>;
 
 /** A map, and where it came from, as the page resolves it for a device. */
@@ -277,7 +278,7 @@ export function nameState(naming: Naming, state: DeviceState): DeviceState {
 }
 
 /** The SDL names SDL_GameControllerDB maps, and padbench's for each. */
-const SDL_NAMES: Readonly<Record<string, NamedControl>> = {
+export const SDL_NAMES: Readonly<Record<string, NamedControl>> = {
   a: 'south',
   b: 'east',
   x: 'west',
@@ -367,6 +368,9 @@ export function fits(map: ControlMap, layout: GenericLayout): boolean {
 interface Tracked {
   /** The device as its source declared it. */
   source: DeviceInfo;
+  /** Its source's axis values as it was declared, where they rested, which a guess tells a
+   * stick's axes from a trigger's by (control-guess.ts). */
+  rest: readonly number[];
   /** Its source's buttons held and axis values, as last delivered. */
   held: Uint8Array;
   values: number[];
@@ -388,6 +392,10 @@ interface Tracked {
   named: number[];
 }
 
+/** What names a device's controls, if anything: from the device as its source declared it, and
+ * where its axes rested then. */
+export type Resolve = (device: DeviceInfo, rest: readonly number[]) => Resolved | undefined;
+
 /**
  * Names the numbered controls of the devices it is fed (see above), and feeds them on. `resolve`
  * says which map names a device, if any; the page sets it once it can recognise pads, and calls
@@ -396,16 +404,21 @@ interface Tracked {
 export class NamedControls implements InputSink {
   readonly #sink: InputSink;
   readonly #devices = new Map<DeviceId, Tracked>();
-  #resolve: (device: DeviceInfo) => Resolved | undefined = () => undefined;
+  #resolve: Resolve = () => undefined;
 
   constructor(sink: InputSink) {
     this.#sink = sink;
   }
 
   /** Sets what names a device's controls, and names every device afresh by it. */
-  resolveWith(resolve: (device: DeviceInfo) => Resolved | undefined): void {
+  resolveWith(resolve: Resolve): void {
     this.#resolve = resolve;
     this.refresh();
+  }
+
+  /** A device with numbered controls as its source declared it, before any map named them. */
+  source(id: DeviceId): DeviceInfo | undefined {
+    return this.#devices.get(id)?.source;
   }
 
   /** Asks again which map names each device, and declares again each one whose map changed. */
@@ -417,7 +430,7 @@ export class NamedControls implements InputSink {
 
   /** Takes a device's map as `resolve` says now, and whether it changed. */
   #rename(device: Tracked): boolean {
-    const resolved = this.#resolve(device.source);
+    const resolved = this.#resolve(device.source, device.rest);
     const key = resolved ? JSON.stringify(resolved) : '';
     if (key === device.key) return false;
     device.key = key;
@@ -455,6 +468,7 @@ export class NamedControls implements InputSink {
     if (!hasNumbered(info)) return this.#sink.connected(info, state);
     const device: Tracked = {
       source: info,
+      rest: [...state.axes],
       held: new Uint8Array(info.buttons.length),
       values: [],
       t: state.t,
@@ -475,6 +489,7 @@ export class NamedControls implements InputSink {
     const device = this.#devices.get(info.id);
     if (!device) return this.#sink.changed(info, state);
     device.source = info;
+    device.rest = [...state.axes];
     device.held = new Uint8Array(info.buttons.length);
     this.#take(device, state);
     device.t = Math.max(device.t, state.t);
