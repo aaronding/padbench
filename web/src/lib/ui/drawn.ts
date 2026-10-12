@@ -4,9 +4,28 @@
 
 import type { DeviceInfo } from '$lib/input/contract';
 import type { LabelSet } from '$lib/model/controls';
+import type { Recognition } from '$lib/model/models';
 import { shownControls, type ShownControl } from '$lib/model/labels';
-import { EXTRA_BUTTONS, shownControls as drawnOn, type Layout } from './pad/layouts';
+import {
+  EXTRA_BUTTONS,
+  shownControls as drawnOn,
+  type ExtraButton,
+  type Layout
+} from './pad/layouts';
 import type { Skin } from './pad/skins';
+
+/** Whether a pad's record gives it a touchpad's button, as recognised. */
+export function listsTouchpad(known: Pick<Recognition, 'model' | 'presenting'>): boolean {
+  return (known.model ?? known.presenting)?.extras?.includes('touchpad') ?? false;
+}
+
+/** The extra buttons a device's drawing shows: those the device has, and a touchpad's button its
+ * record says it has (`touchpad`), which a board shows before its source names one. */
+export function extrasOf(info: Pick<DeviceInfo, 'buttons'>, touchpad = false): ExtraButton[] {
+  return EXTRA_BUTTONS.filter(
+    (id) => info.buttons.some((button) => button.id === id) || (id === 'touchpad' && touchpad)
+  );
+}
 
 export function drawnControls(
   info: Pick<DeviceInfo, 'buttons' | 'axes'>,
@@ -14,7 +33,6 @@ export function drawnControls(
   labels: LabelSet,
   skin?: Skin
 ): ShownControl[] {
-  const extras = EXTRA_BUTTONS.filter((id) => info.buttons.some((button) => button.id === id));
-  const drawn = new Set<string>(drawnOn(layout, labels, extras, skin));
+  const drawn = new Set<string>(drawnOn(layout, labels, extrasOf(info), skin));
   return shownControls(info).filter(({ control }) => drawn.has(control.id));
 }

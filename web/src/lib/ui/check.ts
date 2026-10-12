@@ -117,9 +117,10 @@ function drawnSticks({ layout, labels, skin }: Drawn): StickSide[] {
 /**
  * The check a pad takes, as it is drawn: its named controls the drawing shows, then its named
  * sticks; or, where its source could only number some of its controls, a mapping of the sticks
- * and the controls the drawing shows that it does not name, in the screen's order.
+ * and the controls the drawing shows that it does not name, in the screen's order, a board's
+ * touchpad's button among them where its record gives it one (`touchpad`).
  */
-export function planCheck(controller: Controller, drawn: Drawn): PadCheck {
+export function planCheck(controller: Controller, drawn: Drawn, touchpad = false): PadCheck {
   const { info } = controller;
   if (!hasNumbered(info)) {
     const controls = drawnControls(info, drawn.layout, drawn.labels, drawn.skin);
@@ -128,7 +129,8 @@ export function planCheck(controller: Controller, drawn: Drawn): PadCheck {
   }
   const named = new Set<string>([...info.buttons, ...info.axes].map((control) => control.id));
   const order = (id: string) => (CONTROL_ORDER as readonly string[]).indexOf(id);
-  const controls = drawnOn(drawn.layout, drawn.labels, [], drawn.skin)
+  const extras = touchpad ? (['touchpad'] as const) : [];
+  const controls = drawnOn(drawn.layout, drawn.labels, extras, drawn.skin)
     .filter((id) => !named.has(id))
     .sort((a, b) => order(a) - order(b));
   const sticks = drawnSticks(drawn).filter((side) => !named.has(`${side}x`));
@@ -146,8 +148,13 @@ export function planCheck(controller: Controller, drawn: Drawn): PadCheck {
 
 /** Starts checking a pad, as it is drawn, and recording it, unless the check has nothing to ask
  * for. Says whether it started. */
-export function startCheck(controller: Controller, recorder: Recorder, drawn: Drawn): boolean {
-  const check = planCheck(controller, drawn);
+export function startCheck(
+  controller: Controller,
+  recorder: Recorder,
+  drawn: Drawn,
+  touchpad = false
+): boolean {
+  const check = planCheck(controller, drawn, touchpad);
   if (check.steps.length === 0) return false;
   controller.check = check;
   recorder.start(controller.info.id);

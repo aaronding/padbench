@@ -283,6 +283,37 @@ test.describe('in Chrome on Windows', () => {
     await expect(page.locator('#stage ul.buttons li[data-control^="button"]')).toHaveCount(0);
   });
 
+  test("a fight stick its record maps is drawn with its touchpad's button, which lights", async ({
+    page
+  }) => {
+    // HORI's Fighting Stick α in its PS4 mode, as Chrome numbers it: fourteen buttons, the sticks
+    // on X, Y, Z and Rz, L2 and R2 on Rx and Ry, resting at -1, and the lever, set to the d-pad, on
+    // the hat, axis 9.
+    await fakeBrowser(page, 'chrome', 'HORI FIGHTING STICK α (Vendor: 0f0d Product: 01fa)', {
+      mapping: '',
+      buttons: 14,
+      axes: 10,
+      rest: [0.0039, 0.0039, 0.0039, -1, -1, 0.0039, 0, 0, 0, 23 / 7]
+    });
+    const pad = fake(page);
+    await pad.reveal([1]);
+    await expect(page.locator('.stage .pad-drawing')).toHaveAttribute('data-layout', 'arcade');
+    const touchpad = page.locator('.stage .live-pad [data-control="touchpad"]');
+    await expect(touchpad).toHaveCount(1);
+    await pad.press(13, true);
+    await expect(touchpad).toHaveClass(/pressed/);
+
+    // Its touchpad's button, and the rest its record's map names, in the Buttons card; L2 and
+    // R2's buttons, which repeat their axes, are left out, so nothing stays numbered.
+    await page.getByRole('tab', { name: 'Controller', exact: true }).click();
+    const button = (control: string) =>
+      page.locator(`#stage ul.buttons li[data-control="${control}"]`);
+    await expect(button('touchpad')).toHaveAttribute('data-pressed', 'true');
+    await expect(button('south')).toHaveAttribute('data-seen', 'true');
+    await expect(page.locator('#stage ul.buttons li[data-control^="button"]')).toHaveCount(0);
+    await expect(page.locator('[data-notice="unnamed"]')).toHaveCount(0);
+  });
+
   test('a pad nothing names keeps its numbers, and its notice opens the check, which names them', async ({
     page
   }) => {
@@ -480,6 +511,63 @@ test.describe('in Chrome on Linux', () => {
     await expect(button('dpad_up')).toHaveAttribute('data-pressed', 'true');
     await page.getByRole('tab', { name: 'Raw', exact: true }).click();
     await expect(page.locator('[data-raw-axes] [data-control^="axis"]')).toHaveCount(4);
+  });
+
+  test("a board whose record gives it a touchpad's button draws it before anything names it, and the check names it", async ({
+    page
+  }) => {
+    // HORI's Fighting Stick α in its PS4 mode, which Chrome on Linux numbers otherwise than its
+    // record's map, so its buttons stay numbered; its record says it has a touchpad's button.
+    await fakeBrowser(
+      page,
+      'chrome',
+      'HORI CO.,LTD. HORI FIGHTING STICK α (Vendor: 0f0d Product: 01fa)',
+      { mapping: '', buttons: 14, axes: 8, rest: [0, 0, 0, -1, -1, 0, 0, 0] }
+    );
+    const pad = fake(page);
+    await pad.reveal([1]);
+    await expect(page.locator('.stage .pad-drawing')).toHaveAttribute('data-layout', 'arcade');
+    const touchpad = page.locator('.stage .live-pad [data-control="touchpad"]');
+    await expect(touchpad).toHaveCount(1);
+    await pad.press(13, true);
+    await expect(page.locator('#stage ul.buttons li[data-control="button13"]')).toHaveAttribute(
+      'data-pressed',
+      'true'
+    );
+    await expect(touchpad).not.toHaveClass(/pressed/);
+    await pad.press(13, false);
+
+    // The check of every control asks for it among what the drawing shows and nothing names, and
+    // its map names it once the check ends.
+    await page
+      .locator('[data-notice="unnamed"]')
+      .getByRole('button', { name: 'Name them by checking every control' })
+      .click();
+    const dialog = page.getByRole('dialog', { name: 'Check every control' });
+    await dialog.getByRole('button', { name: 'Start' }).click();
+    const asked = dialog.locator('[data-asked]');
+    let step: string | null = null;
+    while (step !== 'touchpad') {
+      if (step) {
+        await dialog.getByRole('button', { name: 'Skip' }).click();
+        await expect(asked.or(dialog.locator('[data-check-over]'))).not.toHaveAttribute(
+          'data-asked',
+          step
+        );
+      }
+      expect(await asked.count()).toBe(1);
+      step = await asked.getAttribute('data-asked');
+    }
+    // The last step it asks for, so the check ends with it.
+    await pad.press(13, true);
+    await expect(dialog.locator('[data-check-named]')).toHaveText(
+      "This browser now names this controller's controls from the map."
+    );
+    await pad.press(13, false);
+    await dialog.getByRole('button', { name: 'Done' }).click();
+    await expect(page.locator('#stage ul.buttons li[data-control="touchpad"]')).toHaveCount(1);
+    await pad.press(13, true);
+    await expect(touchpad).toHaveClass(/pressed/);
   });
 });
 

@@ -20,9 +20,11 @@
   import type { Family } from '$lib/model/models';
   import { numpad } from '$lib/model/notation';
   import { isTrigger } from '$lib/model/triggers';
-  import { EXTRA_BUTTONS, type Layout } from './pad/layouts';
+  import { extrasOf, listsTouchpad } from './drawn';
+  import type { Layout } from './pad/layouts';
   import PadDrawing from './pad/PadDrawing.svelte';
   import type { Skin } from './pad/skins';
+  import { getScreen } from './screen/screen-state.svelte';
   import type { Motor, TriggerMotor } from './vibrate';
 
   let {
@@ -67,9 +69,12 @@
 
   let root: HTMLDivElement;
 
-  /** The device's back buttons or paddles, and C, which a pad or a fight pad draws. */
+  const screen = getScreen();
+
+  /** The device's back buttons or paddles, and C, which a pad or a fight pad draws, and the
+   * touchpad's button a board draws, where the device or its record has one. */
   const extras = $derived(
-    EXTRA_BUTTONS.filter((id) => controller.info.buttons.some((button) => button.id === id))
+    extrasOf(controller.info, listsTouchpad(screen.recognise(controller.info)))
   );
 
   /** The d-pad's four buttons, by their indices in the device's buttons, where it has them. */

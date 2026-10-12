@@ -126,6 +126,20 @@ describe('the steps', () => {
     expect(steps.map((step) => step.key).slice(-2)).toEqual(['guide', 'misc1']);
   });
 
+  it('add the buttons its record lists, which a generic pad may only number', () => {
+    const steps = captureSteps({ vendor: 0x10c4, product: 0x82c0, hid: BOARD }, [
+      'touchpad',
+      'misc1'
+    ]);
+    expect(steps.map((step) => step.key).slice(-3)).toEqual(['guide', 'touchpad', 'misc1']);
+    // A button the pad names already is asked for once.
+    const named = [{ id: 'misc1' as const }];
+    const once = captureSteps({ vendor: 0x10c4, product: 0x82c0, buttons: named, hid: BOARD }, [
+      'misc1'
+    ]);
+    expect(once.filter((step) => step.key === 'misc1')).toHaveLength(1);
+  });
+
   it('say what is held: one button, or one axis at one end', () => {
     const steps = captureSteps({});
     expect(steps.find((step) => step.key === 'east')).toEqual({
@@ -434,6 +448,16 @@ describe('controlsFrom', () => {
       { step: at('leftx_max'), reports: board([], 8, [128, 128, 255, 128]) }
     ]);
     expect(map).toEqual({ map: { lefty: 'axis1~' } });
+  });
+
+  it("names a button its record lists by the numbered one its step held, as a stick's touchpad's", () => {
+    const listed = captureSteps(pad, ['touchpad']);
+    const step = (key: string) => listed.find((each) => each.key === key)!;
+    const map = controlsFrom(pad, [
+      { step: step('rest'), reports: board() },
+      { step: step('touchpad'), reports: board([13]) }
+    ]);
+    expect(map).toEqual({ map: { touchpad: 'button13' } });
   });
 
   it('names a trigger by its axis where a button beside it repeats it', () => {

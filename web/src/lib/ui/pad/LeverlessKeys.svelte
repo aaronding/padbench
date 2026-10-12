@@ -10,7 +10,7 @@
   // above down, the cluster turned slightly clockwise to follow the left hand, and the direction
   // in numpad notation below it. Nothing a board reports tells it apart from other leverless
   // boards, so only the layout picker chooses it.
-  let { labels }: { labels: LabelSet } = $props();
+  let { labels, touchpad = false }: { labels: LabelSet; touchpad?: boolean } = $props();
 
   // Around the cluster's centre, before it turns.
   const KEYS = [
@@ -33,4 +33,4 @@
 
 <AttackButtons {labels} x={297} y={143} positions={LEVERLESS_BUTTONS} />
 
-<FunctionRow {labels} x={300} y={62} />
+<FunctionRow {labels} x={300} y={62} {touchpad} />

@@ -170,7 +170,9 @@
   }
 
   async function start(): Promise<void> {
-    capture = { info: controller.info, steps: captureSteps(controller.info) };
+    const known = screen.recognise(controller.info);
+    const listed = (known.model ?? known.presenting)?.extras;
+    capture = { info: controller.info, steps: captureSteps(controller.info, listed) };
     recorded = [];
     named = false;
     controller.recorder = hear;

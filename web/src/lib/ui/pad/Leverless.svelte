@@ -10,7 +10,7 @@
   // middle fingers, right lower under the index finger, right beside the eight buttons, and a
   // larger up button below, between the hands, under the left thumb. The direction in numpad
   // notation sits below left and down.
-  let { labels }: { labels: LabelSet } = $props();
+  let { labels, touchpad = false }: { labels: LabelSet; touchpad?: boolean } = $props();
 
   const DIRECTIONS = [
     ['dpad_left', 124, 140, 270, 27],
@@ -30,4 +30,4 @@
 
 <AttackButtons {labels} x={297} y={143} positions={LEVERLESS_BUTTONS} />
 
-<FunctionRow {labels} x={300} y={62} />
+<FunctionRow {labels} x={300} y={62} {touchpad} />

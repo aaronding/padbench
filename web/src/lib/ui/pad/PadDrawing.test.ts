@@ -70,6 +70,24 @@ describe('the controller drawings', () => {
     }
   });
 
+  it("draw a board's touchpad's button where it has one, and a pad's touchpad by its labels alone", () => {
+    for (const layout of ['arcade', 'leverless', 'leverless-keys'] as const) {
+      for (const labels of LABEL_SETS) {
+        const drawn = drawnControls(draw(layout, labels, ['touchpad']));
+        expect(drawn.toSorted()).toEqual([...shownControls(layout, labels, ['touchpad'])].sort());
+        expect(drawn).toContain('touchpad');
+        expect(drawnControls(draw(layout, labels))).not.toContain('touchpad');
+      }
+    }
+    for (const layout of ['pad', 'fight-pad'] as const) {
+      for (const labels of LABEL_SETS) {
+        expect(drawnControls(draw(layout, labels, ['touchpad'])).toSorted()).toEqual(
+          drawnControls(draw(layout, labels)).toSorted()
+        );
+      }
+    }
+  });
+
   it('label a Switch 2 pad’s back buttons and C as it prints them', () => {
     const svg = draw('pad', 'nintendo', [...EXTRA_BUTTONS], 'switch-2');
     expect(part(svg, 'left_paddle1')).toContain('>GL<');
