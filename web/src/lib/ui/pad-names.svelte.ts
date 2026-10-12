@@ -1,23 +1,23 @@
 // What names the controls a pad's source could only number, such as a generic HID pad's (see
 // input/control-map.ts and docs/plan.md, Model matching), in this order: the pad's record, for the
 // mode recognising it finds, and failing that its ids', for ids whose report every pad presenting
-// them sends, as a DualShock 4's, both of which the captures in shared/fixtures/hid/ check; the
+// them sends, as a DualShock 4's, both of which the captures in shared/fixtures/hid/ check; and the
 // person's own guided capture of it, or the map their check of every control made, kept in this
 // browser by the pad's device key and the name it reports, so it names that pad here until its
-// record or its ids do; and SDL_GameControllerDB's mapping for its ids, which nothing here checks.
-// A pad the Gamepad API numbers, as a browser does one it gives no standard layout, is numbered
-// the browser's own way, so here only a map made in this browser names it, but for Chrome's
-// numbering on Windows and macOS, which is padbench's own for a HID pad, so the map its record or
-// its ids give names it there; and a standard pad's button 17, which the Gamepad API names by the
-// pad's maker, is named by the maker of its model, or of every model it could be, where the browser
-// gives no ids, as Chrome on a Mac gives none (gamepad.ts). A pad played back from a recording is
-// named by the map the recording was saved with, made where it was recorded, after its record and
-// its ids, and by no map of this browser's. A pad none of them names the screen then asks the
-// guess about, which comes with the tester's later parts (guesses.svelte.ts).
+// record or its ids do. A pad the Gamepad API numbers, as a browser does one it gives no standard
+// layout, is numbered the browser's own way, so here only a map made in this browser names it, but
+// for Chrome's numbering on Windows and macOS, which is padbench's own for a HID pad, so the map
+// its record or its ids give names it there; and a standard pad's button 17, which the Gamepad API
+// names by the pad's maker, is named by the maker of its model, or of every model it could be,
+// where the browser gives no ids, as Chrome on a Mac gives none (gamepad.ts). A pad played back
+// from a recording is named by the map the recording was saved with, made where it was recorded,
+// after its record and its ids, and by no map of this browser's. A pad none of them names the
+// screen then asks the tester's later parts about (guesses.svelte.ts): SDL_GameControllerDB's
+// mapping for its ids, which nothing here checks, and failing it the guess.
 
 import { createContext } from 'svelte';
 import type { DeviceInfo, HidDescription } from '$lib/input/contract';
-import { fits, fromSdl, type ControlMap, type Resolved } from '$lib/input/control-map';
+import { fits, type ControlMap, type Resolved } from '$lib/input/control-map';
 import { button17ByMaker, numberingOf } from '$lib/input/gamepad';
 import { genericLayout } from '$lib/input/hid/generic';
 import { sharedMaps, vendorOf, type Recognition } from '$lib/model/models';
@@ -154,11 +154,7 @@ export class PadNames {
     if (ids) return { map: ids, from: 'ids' };
     if (played) return own;
     const taught = this.taught(info);
-    if (taught) return { map: taught, from: 'capture' };
-    const sdl = recognised.listed?.sdl;
-    const layout = sdl ? genericLayout(info.hid.collections) : undefined;
-    const map = sdl && layout ? fromSdl(sdl, layout) : undefined;
-    return map ? { map, from: 'sdl' } : undefined;
+    return taught ? { map: taught, from: 'capture' } : undefined;
   }
 
   /** The map a recording of a pad is saved with, which names it where it plays back: its record's

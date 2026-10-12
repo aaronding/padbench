@@ -1033,16 +1033,25 @@ its number. Maps come from four places, the first that has one for the pad namin
    of their usages, axes counted among those the pad has) where that leaves no doubt: buttons
    where all of the pad's run from Button 1 with no gap, and axes where none took a number left
    over, as an accelerator does. Nothing checks these, but they name most pads that are not
-   curated.
+   curated. Through the Gamepad API they name a pad where the browser numbers its buttons as
+   padbench does a HID pad's, as Chrome, Edge and Firefox do on Windows and the Mac (see Browsers
+   with no standard layout, below): its buttons taken to run from Button 1 with no gap, as nearly
+   every pad's do, since the Gamepad API gives no descriptor to say; its axes in Firefox on the
+   Mac, which counts them from X to Rz in turn, as SDL does; and in Chrome, which lists an axis for
+   every usage up to the pad's last, X and Y alone. A stick or trigger a mapping names but cannot
+   place on the pad's axes, there or in any source, is guessed (below), as where a pad presents
+   fewer axes than SDL counted: the GameSir X5 Lite's mapping puts its right stick on
+   DirectInput's fourth and fifth axes, and on a Mac it has four. A stick the mapping places one
+   axis of is guessed whole. It comes with the tester's later parts, with the guess.
 
 A pad none of them names is drawn as a pad, its hat as the d-pad, and its tabs list its numbered
-buttons and axes as `B0`, `A0` and so on: where the Gamepad API reads it, a notice offers Check
-every control, which names them (see The stage), and where WebHID or the engine reads it through
-its descriptor, it is guessed at.
+buttons and axes as `B0`, `A0` and so on. It is guessed at where WebHID or the engine reads it
+through its descriptor, or the Gamepad API numbers its buttons as a HID pad's; elsewhere a notice
+offers Check every control, which names them (see The stage).
 
-**A generic pad none of them names is guessed at** (`web/src/lib/input/control-guess.ts`), since
-most pads lay their controls out in one of a few ways, what the guess leaves unnamed still listed
-by number. The guess comes with the tester's later parts (see Performance), and waits until
+**A pad none of them names is guessed at** (`web/src/lib/input/control-guess.ts`), since most
+pads lay their controls out in one of a few ways, what the guess leaves unnamed still listed by
+number. The guess comes with the tester's later parts (see Performance), and waits until
 `models.json` is read or fails to be, so a pad a map names is never guessed at first, and the
 stage says when its buttons are a guess (see The stage):
 
@@ -1052,7 +1061,15 @@ stage says when its buttons are a guess (see The stage):
   where it has no Z and Rz, as Windows lays out an Xbox pad for DirectInput; and where it has all
   four, the one pair resting in its middle is the right stick and the one pair resting at its
   ends the triggers, as a DualShock 4's do. The first of a pair is the stick's x, or the left
-  trigger, and a trigger resting at its top runs the other way. Its buttons stay numbered:
+  trigger, and a trigger resting at its top runs the other way. Through the Gamepad API, which
+  gives no usage: in Firefox on the Mac, which numbers a pad's axes from X to Rz in turn, the first
+  two for the left stick, and of the others, the only two resting in their middle for the right
+  stick and the only two resting at their ends for the triggers; and in Chrome, which numbers axes
+  by usage and lists one for every usage up to the pad's last, those the pad lacks reading exactly
+  0 and never moving, the same of X and Y, axes 0 and 1, and the axes after them that have read
+  anything but 0, Z before Rz and Rx before Ry. Each axis that first does so names the pad afresh,
+  so a stick of its own that rests at exactly 0, as one whose range runs either side of 0 can, is
+  placed once it moves. Its buttons stay numbered:
   SDL_GameControllerDB's mappings put a pad's bottom face button on Button 1 or Button 2 about
   equally often.
 - **Its buttons, from four presses.** The mappings number buttons in a few ways, which four
@@ -1094,7 +1111,8 @@ each such browser's numbering, beside its `hid` one, which is Chrome's and Edge'
 macOS (above) and Firefox's on Windows, which reads HID as Chrome does (Firefox's
 WindowsGamepad.cpp). `firefox-mac` is Firefox's on the Mac, which numbers the buttons as `hid` does
 where they run from Button 1 with no gap, but the axes from X to Rz the descriptor declares in turn,
-from 0, whatever their usage (its CocoaGamepad.cpp); the others are for later. Each map is taken
+from 0, whatever their usage, with an eight-position hat among them (its CocoaGamepad.cpp); the
+others are for later. Each map is taken
 from reports, from a capture of the pad, or from the map a check of every control made in that
 browser, which its recording carries (see Sending a pad's details), and the pad is named and drawn
 there with nothing asked of the player. Where a pad's sticks cover only part of their axes, as a
@@ -1102,15 +1120,18 @@ browser scales each over the bits its descriptor gives it, the map gives each st
 where its ends and rest fall as fractions of its axis, which it is declared with, as assumed, and
 read past, so the Sticks card measures it against what such a pad reaches and marks what it
 measures as estimates (see The cards). Recognition says which pad it is, and the
-record which raw button is which, since that differs by browser and OS. A pad no record covers keeps
-its numbered buttons, pressed and counted in the Buttons card as they are, with a notice that the
+record which raw button is which, since that differs by browser and OS. A pad no record covers is
+named in Firefox on the Mac as in Chrome, by SDL_GameControllerDB's mapping for its ids, or failing
+one by the guess (above). In a browser whose numbering padbench does not know, it keeps its
+numbered buttons, pressed and counted in the Buttons card as they are, with a notice that the
 browser does not say which button is which, and that Chrome or Edge on Windows or a Mac does, and
 Check every control, whose map names them in that browser (see Sending a pad's details).
 
 **Beside their controls,** such browsers give what padbench reads for what it is, whatever names the
 controls. Chrome on Windows and macOS gives a hat as one axis, 9, where padbench's own numbering has
-the d-pad: its positions run clockwise from -1, up, to 1, up and left, and while nothing is held it
-reads past them, 1.29 or 3.29. The first axis seen past -1 or 1 by more than a tenth is read as the
+the d-pad, and Firefox on the Mac as one among the others, where the descriptor declares it: its
+positions run clockwise from -1, up, to 1, up and left, and while nothing is held it reads past
+them, 1.29 or 3.29. The first axis seen past -1 or 1 by more than a tenth is read as the
 d-pad's four buttons, after the pad's own, by the ranges Chromium reads the same axis with for the
 pads it gives the standard layout, and the pad is declared anew where that comes after it connects,
 as where Chrome reads 0 until the pad's first report. On Linux, Chrome and Firefox give a hat as the
@@ -3406,9 +3427,10 @@ screen readers, so the bar stays small beside the pad's name.
   front, so nothing pressed then is counted, with the advice to keep the tab in view, until its X
   dismisses it; a pad whose buttons are only numbered, since no map names them (see Model matching),
   with the way to what names them: the four presses that guess them, which it opens in their
-  dialog, for a pad WebHID reads, and Check every control for one the Gamepad API reads, the notice
-  saying too, where the browser does not number it as Chrome does on Windows and macOS, that the
-  browser does not say which is which and Chrome or Edge on Windows or a Mac does; a pad whose
+  dialog, for a pad WebHID reads or the Gamepad API numbers as a HID pad, and Check every control
+  for one it numbers otherwise, the notice saying too, where the browser does not number it as
+  Chrome does on Windows and macOS, that the browser does not say which is which and Chrome or Edge
+  on Windows or a Mac does; a pad whose
   buttons a guess names, which says some may be wrong, with Check every control, which names each
   control from what is pressed (see Sending a pad's details); a layout that may be drawn wrong
   ("Drawn as a pad with Xbox labels. Not right?"); then the Windows app, where the browser falls
@@ -4899,9 +4921,9 @@ runs next to games.
   drawing, the pads drawn as themselves and the boards, and their tables; the stick circles, the
   trigger meters, the trigger test, the light cards, PlayStation's and Nintendo's, the motor test,
   the pad's name, tools and notices, with which of those are due, the 3D pad and the details
-  tabs), the guess at a generic pad's controls (see Model matching), and every other dialog but the
-  games, are a chunk of their own with their styles, named by `ui/later-parts.ts`, which
-  `ui/later.svelte.ts` loads:
+  tabs), SDL_GameControllerDB's mappings and the guess, which name a pad no curated map names (see
+  Model matching), and every other dialog but the games, are a chunk of their own with their
+  styles, named by `ui/later-parts.ts`, which `ui/later.svelte.ts` loads:
   - **once the page has painted,** on the frame after it mounts, or at once in a hidden tab, which
     draws no frames. So a pad that comes finds them in, and the request is the same for every
     visitor whatever pads connect: it says nothing about a pad (see Privacy), as loading them when
@@ -5978,14 +6000,22 @@ released as the first beta. The app keeps up with every step, tested locally and
 - [x] Pads Chromium on Android gives no standard layout read in the standard order it puts them in
       all the same (see Model matching), so each is named and drawn there with no record: checked
       with snapshots faked in its shape, as it gives a GameSir X5 Lite.
-- [x] **A guess at a generic pad no map names** (see Model matching): its sticks and triggers from
-      its descriptor, its buttons from four presses and SDL_GameControllerDB's mappings of other
-      pads, kept in this browser; the stage's notices that offer the presses and say the buttons
-      are a guess, and the check of every control setting the guess aside, a later check's map
-      added to an earlier one's. Checked against those mappings themselves by a unit test, and end
-      to end with a faked pad.
-- [ ] **With pads on hand that no map names,** read through WebHID: the guess at each checked
-      against the pad, by the check of every control.
+- [x] **A guess at a pad no map names** (see Model matching), a generic HID pad or one the
+      Gamepad API numbers as a HID pad, in Chrome, Edge and Firefox on Windows and the Mac: its
+      sticks and triggers from its descriptor or the order of its axes, its buttons from four
+      presses and SDL_GameControllerDB's mappings of other pads, kept in this browser; the stage's
+      notices that offer the presses and say the buttons are a guess, and the check of every
+      control setting the guess aside, a later check's map added to an earlier one's. With it,
+      SDL_GameControllerDB's mapping for a pad's ids naming such a Gamepad API pad too, as Firefox
+      on the Mac reads the GameSir X5 Lite, and the guess placing the sticks and triggers a mapping
+      names but cannot place, as Chrome on a Mac reads the X5 Lite's right stick. Checked against
+      those mappings themselves by a unit test, and end to end with faked pads.
+- [x] **The GameSir X5 Lite with the pad on hand,** through the Gamepad API: named in Chrome and
+      Firefox on Windows and the Mac, by its mapping and, in Chrome on the Mac, its right stick by
+      the guess. Safari on the Mac does not list it.
+- [ ] **With pads on hand that no map names,** read through WebHID and through the Gamepad API in
+      Chrome and in Firefox on the Mac: the guess at each checked against the pad, by the check of
+      every control.
 - [x] Vibration: the Gamepad API's `vibrationActuator`, WebHID's writes, and the engine's
       `rumble`, with the Bluetooth Sony warning (see Pad tools).
 - [x] **Each motor on its own** (see Vibration test): one press of Vibrate plays the left motor,

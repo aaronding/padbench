@@ -1,16 +1,17 @@
 // Which numbered control is which named one. A source names what it can and numbers the rest, as
 // the generic HID decoder numbers a pad's controls from its descriptor, the way Chrome numbers
 // them (hid/generic.ts). The page, which recognises the pad, names them here with a map: from the
-// pad's record, from the person's own guided capture of it, or from SDL_GameControllerDB, and
-// failing those from a guess (control-guess.ts; docs/plan.md, Model matching). It names the
-// controls of whichever source read the pad, WebHID or the engine, so the engine stays a reader of
-// facts that knows no model.
+// pad's record, from the person's own guided capture of it, or from SDL_GameControllerDB
+// (sdl-mapping.ts), and failing those from a guess (control-guess.ts; docs/plan.md, Model
+// matching). It names the controls of whichever source read the pad, WebHID or the engine, so the
+// engine stays a reader of facts that knows no model.
 //
 // `NamedControls` stands between the sources and what they feed. A device with no numbered
 // control passes as it came. One with numbered controls is declared with the names its map gives,
 // and its input turned to match; with no map, as it came. A map that changes, as when the models
-// are read after a pad connects, or a capture names it, declares it again, as a source does when
-// a pad's controls change.
+// are read after a pad connects, a capture names it, or one of its axes first reads anything but 0,
+// which the guess takes for one of the pad's own (control-guess.ts), declares it again, as a source
+// does when a pad's controls change.
 
 import { createContext } from 'svelte';
 import {
@@ -277,71 +278,6 @@ export function nameState(naming: Naming, state: DeviceState): DeviceState {
   return named;
 }
 
-/** The SDL names SDL_GameControllerDB maps, and padbench's for each. */
-export const SDL_NAMES: Readonly<Record<string, NamedControl>> = {
-  a: 'south',
-  b: 'east',
-  x: 'west',
-  y: 'north',
-  back: 'back',
-  guide: 'guide',
-  start: 'start',
-  leftstick: 'left_stick',
-  rightstick: 'right_stick',
-  leftshoulder: 'left_shoulder',
-  rightshoulder: 'right_shoulder',
-  dpup: 'dpad_up',
-  dpdown: 'dpad_down',
-  dpleft: 'dpad_left',
-  dpright: 'dpad_right',
-  misc1: 'misc1',
-  paddle1: 'right_paddle1',
-  paddle2: 'left_paddle1',
-  paddle3: 'right_paddle2',
-  paddle4: 'left_paddle2',
-  touchpad: 'touchpad',
-  leftx: 'leftx',
-  lefty: 'lefty',
-  rightx: 'rightx',
-  righty: 'righty',
-  lefttrigger: 'left_trigger',
-  righttrigger: 'right_trigger'
-};
-
-/** The fields of an SDL mapping models.json keeps, in SDL's own syntax: `a:b1`, `lefty:a1~`. */
-export const SDL_FIELD = /^([a-z0-9]+):([ab])(\d+)(~?)$/;
-
-/**
- * A map from an SDL_GameControllerDB Windows mapping, as models.json keeps it, for a generic pad
- * whose controls are those of `layout`, or undefined where none of it can apply. SDL numbered
- * those mappings' controls through DirectInput: buttons in the order of their usages, which is
- * padbench's own numbering where the pad's buttons run from Button 1 with no gap and none is off
- * the Button page; and axes one after another in the order X, Y, Z, Rx, Ry, Rz and then the
- * sliders, leaving out those the pad lacks, which padbench's own numbering places by usage, so they
- * are matched by their order; where the pad has an axis that took a number left over, as an
- * accelerator does, how DirectInput placed it is not known, and no axis is matched. A hat is the
- * d-pad already, and half axes are passed over.
- */
-export function fromSdl(mapping: string, layout: GenericLayout): ControlMap | undefined {
-  const buttonsInOrder =
-    layout.buttons.every(({ usage }) => usage >>> 16 === 0x09) &&
-    layout.buttons.every(({ id }, i) => id === `button${i}`);
-  const axes = layout.axes.some(({ free }) => free) ? [] : layout.axes.map(({ id }) => id);
-  const map: ControlMap['map'] = {};
-  for (const field of mapping.split(',')) {
-    const match = SDL_FIELD.exec(field);
-    const named = match && SDL_NAMES[match[1]];
-    if (!match || !named) continue;
-    const n = Number(match[3]);
-    if (match[2] === 'b' && buttonsInOrder && n < layout.buttons.length && !match[4]) {
-      map[named] = `button${n}`;
-    } else if (match[2] === 'a' && n < axes.length) {
-      map[named] = `${axes[n]}${match[4]}`;
-    }
-  }
-  return Object.keys(map).length > 0 ? { map } : undefined;
-}
-
 /**
  * Whether a pad whose descriptor gives `layout` declares every numbered control `map` names or
  * lists as a repeat, each at the usage its number stands for: a button on the Button page, Button
@@ -371,6 +307,9 @@ interface Tracked {
   /** Its source's axis values as it was declared, where they rested, which a guess tells a
    * stick's axes from a trigger's by (control-guess.ts). */
   rest: readonly number[];
+  /** Which of its source's axes have read anything but 0, as declared or since, each first one of
+   * which names it afresh: one Chrome lists for a usage the pad lacks never does. */
+  live: Uint8Array;
   /** Its source's buttons held and axis values, as last delivered. */
   held: Uint8Array;
   values: number[];
@@ -392,14 +331,31 @@ interface Tracked {
   named: number[];
 }
 
-/** What names a device's controls, if anything: from the device as its source declared it, and
- * where its axes rested then. */
-export type Resolve = (device: DeviceInfo, rest: readonly number[]) => Resolved | undefined;
+/** What names a device's controls, if anything: from the device as its source declared it, where
+ * its axes rested then, and which of them have read anything but 0 (`Tracked.live`). */
+export type Resolve = (
+  device: DeviceInfo,
+  rest: readonly number[],
+  live: Uint8Array
+) => Resolved | undefined;
+
+/** Marks in `live` each of `values` that reads anything but 0, and says whether one did for the
+ * first time. */
+function liven(live: Uint8Array, values: readonly number[]): boolean {
+  let fresh = false;
+  for (let i = 0; i < values.length; i++) {
+    if (values[i] === 0 || live[i]) continue;
+    live[i] = 1;
+    fresh = true;
+  }
+  return fresh;
+}
 
 /**
  * Names the numbered controls of the devices it is fed (see above), and feeds them on. `resolve`
  * says which map names a device, if any; the page sets it once it can recognise pads, and calls
- * `refresh` whenever what it says may have changed.
+ * `refresh` whenever what it says may have changed, as it asks it again itself as each of a
+ * device's axes first reads anything but 0.
  */
 export class NamedControls implements InputSink {
   readonly #sink: InputSink;
@@ -430,7 +386,7 @@ export class NamedControls implements InputSink {
 
   /** Takes a device's map as `resolve` says now, and whether it changed. */
   #rename(device: Tracked): boolean {
-    const resolved = this.#resolve(device.source, device.rest);
+    const resolved = this.#resolve(device.source, device.rest, device.live);
     const key = resolved ? JSON.stringify(resolved) : '';
     if (key === device.key) return false;
     device.key = key;
@@ -469,6 +425,7 @@ export class NamedControls implements InputSink {
     const device: Tracked = {
       source: info,
       rest: [...state.axes],
+      live: new Uint8Array(info.axes.length),
       held: new Uint8Array(info.buttons.length),
       values: [],
       t: state.t,
@@ -490,6 +447,7 @@ export class NamedControls implements InputSink {
     if (!device) return this.#sink.changed(info, state);
     device.source = info;
     device.rest = [...state.axes];
+    device.live = new Uint8Array(info.axes.length);
     device.held = new Uint8Array(info.buttons.length);
     this.#take(device, state);
     device.t = Math.max(device.t, state.t);
@@ -503,6 +461,7 @@ export class NamedControls implements InputSink {
     device.held.fill(0);
     for (const i of state.held) device.held[i] = 1;
     device.values = [...state.axes];
+    liven(device.live, state.axes);
     device.touch = state.touch;
     device.motion = state.motion;
     device.battery = state.battery;
@@ -521,6 +480,7 @@ export class NamedControls implements InputSink {
     const out: InputBatch = { ...batch, firstChange: device.count, buttons: [], axes: [] };
     const rows = batch.axes;
     let next = 0;
+    let fresh = false;
     /** Delivers an axis row at `t` if a named axis changed, or replaces the last at `t`. */
     const row = (t: Micros) => {
       if (!naming) return;
@@ -536,6 +496,7 @@ export class NamedControls implements InputSink {
       for (; next < rows.length && rows[next][0] <= until; next++) {
         const [t, ...values] = rows[next];
         device.values = values;
+        if (liven(device.live, values)) fresh = true;
         if (naming) row(later(t));
         else out.axes.push([later(t), ...values]);
       }
@@ -568,6 +529,9 @@ export class NamedControls implements InputSink {
     }
     for (const report of out.reports ?? []) if (report.t > device.t) device.t = report.t;
     this.#sink.input(out);
+    // An axis read for the first time may say what names the device, as an axis Chrome lists
+    // that the pad has does (control-guess.ts).
+    if (fresh && this.#rename(device)) this.#sink.changed(this.#info(device), this.#state(device));
   }
 
   rate(measurement: RateMeasurement): void {

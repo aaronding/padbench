@@ -1,13 +1,14 @@
 <!--
   The three notices about the pad shown (docs/plan.md, The stage), which come with the later parts,
   as the pad does, so the first paint waits on none of them: a pad whose controls padbench reads
-  but can only number, with the button that opens the four presses that guess a generic HID pad's
-  buttons, or for a pad the Gamepad API reads, which no guess names, the one that opens the check
-  of every control, its words saying, where the browser does not number the pad as a HID pad, that
-  it does not say which is which and Chrome or Edge on Windows or a Mac does; a pad whose buttons a
-  guess names, with the button that opens the check of every control, which names each from what
-  is pressed; and a layout that may be drawn wrong, with the button that goes to the layout
-  picker. Each ends in its X, "Not now". Notices.svelte says which notice shows, and frames it.
+  but can only number, its words saying, where the browser does not number the pad as a HID pad,
+  that it does not say which is which and Chrome or Edge on Windows or a Mac does, with the button
+  that opens the four presses that guess its buttons, where the pad is read through its descriptor
+  or the browser numbers its buttons as a HID pad's (guesses.svelte.ts), and otherwise the one that
+  opens the check of every control; a pad whose buttons a guess names, with the button that opens
+  the check of every control, which names each from what is pressed; and a layout that may be drawn
+  wrong, with the button that goes to the layout picker. Each ends in its X, "Not now".
+  Notices.svelte says which notice shows, and frames it.
 -->
 <script lang="ts">
   import { tick } from 'svelte';
@@ -18,6 +19,7 @@
   import type { LabelSet } from '$lib/model/controls';
   import { m } from '$lib/paraglide/messages.js';
   import { openDialog } from '../dialogs/dialogs';
+  import { guesses } from '../guesses.svelte';
   import Icon from '../Icon.svelte';
   import { getScreen, type Notice } from './screen-state.svelte';
 
@@ -52,10 +54,13 @@
   }
 </script>
 
-{#if notice === 'unnamed' && controller.info.hid !== undefined}
-  <p class="message">{m.notice_unnamed()}</p>
+{#if notice === 'unnamed' && guesses.guessable(controller.info)}
+  {@const { info } = controller}
+  <p class="message">
+    {info.hid !== undefined || numbersAsHid(info) ? m.notice_unnamed() : m.notice_unnamed_browser()}
+  </p>
   <span class="actions">
-    <button type="button" onclick={() => openDialog('guess', controller.info.id)}>
+    <button type="button" onclick={() => openDialog('guess', info.id)}>
       {m.notice_unnamed_guess()}
     </button>
   </span>

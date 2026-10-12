@@ -1,7 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { normalizeAxis, type AxisInfo, type HidItem } from '../contract';
-import { fromSdl, nameControls, nameState, type ControlMap } from '../control-map';
+import { nameControls, nameState, type ControlMap } from '../control-map';
+import { fromSdl } from '../sdl-mapping';
 import { fromHex } from '../hex';
 import { ModelList, type ModelsFile } from '$lib/model/models';
 import { sharedMap } from '$lib/ui/pad-names.svelte';

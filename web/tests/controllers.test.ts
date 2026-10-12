@@ -973,22 +973,23 @@ test('a stick pushed all the way does not make the page scroll sideways', async 
 });
 
 test('a pad the browser cannot map names its axes for what they are', async ({ page }) => {
+  // In Chrome on Windows, as the tests' browser presents itself, which numbers a pad's axes by
+  // usage: its first two, X and Y, are its left stick, as the guess takes them, and the rest stay
+  // numbered.
   await fakeGamepads(page, 'Generic USB Joystick', { mapping: '', axes: 3 });
   await connectGamepad(page);
   await openTab(page, 'Raw');
 
   const group = page.getByRole('group', { name: 'Axes of Generic USB Joystick' });
   await expect(group).toBeVisible();
-  await expect(group.locator('[data-stick]')).toHaveCount(0);
+  await expect(group.locator('[data-stick]')).toHaveCount(1);
   // Each numbered axis joins the readout once it moves, as a browser lists slots a pad never
   // moves; until then it is named on one line.
   const still = group.locator('[data-still-axes]');
-  await expect(group.locator('.raw')).toHaveCount(0);
-  await expect(still).toHaveText('Not moved yet: A0, A1, A2');
+  await expect(still).toHaveText('Not moved yet: A2');
   await page.evaluate(() => (window as unknown as Fakes).fakePad.tilt(2, -0.5));
-  await expect(group.locator('.raw')).toHaveText(['A2']);
   await expect(axisValue(page, 'axis2')).toHaveText('-50% (-0.5)');
-  await expect(still).toHaveText('Not moved yet: A0, A1');
+  await expect(still).toHaveCount(0);
 });
 
 test('A B X Y Y B A on the pad shows the debugging details, and again hides them', async ({

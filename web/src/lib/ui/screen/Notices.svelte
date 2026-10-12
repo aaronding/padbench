@@ -12,14 +12,15 @@
       WebKit, its window not in front, so what was pressed then is not counted, until its X
       dismisses it;
     - a pad whose buttons padbench reads but can only number, as a generic HID pad's are until
-      its record, a capture or SDL_GameControllerDB names them, with the button that opens the
-      four presses that guess them, unless it plays from a recording, which has none; or one the
-      Gamepad API reads with only numbered buttons, which the browser gives no standard layout and
-      no map names, saying, where the browser does not number it as a HID pad, that it does not say
-      which is which and Chrome or Edge on Windows or a Mac does, with the button that opens the
-      check of every control, which names them;
-    - a generic HID pad whose buttons a guess names from those presses, saying some may be wrong,
-      with the button that opens the check of every control;
+      its record, a capture or SDL_GameControllerDB names them, or one the Gamepad API reads with
+      only numbered buttons, which the browser gives no standard layout and no map names, unless it
+      plays from a recording, which has none: saying, where the browser does not number the pad as
+      a HID pad, that it does not say which is which and Chrome or Edge on Windows or a Mac does;
+      with the button that opens the four presses that guess them, where the pad is read through
+      its descriptor or the browser numbers its buttons as a HID pad's, and otherwise the one that
+      opens the check of every control, which names them;
+    - a pad whose buttons a guess names from those presses, saying some may be wrong, with the
+      button that opens the check of every control;
     - a layout that may be drawn wrong: a pad nobody chose a drawing for, which padbench cannot
       place from its model, its ids, its name or its family, with the button that goes to the
       layout picker.

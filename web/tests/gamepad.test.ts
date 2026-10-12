@@ -314,11 +314,11 @@ test.describe('in Chrome on Windows', () => {
     await expect(page.locator('[data-notice="unnamed"]')).toHaveCount(0);
   });
 
-  test('a pad nothing names keeps its numbers, and its notice opens the check, which names them', async ({
+  test('a pad nothing names keeps its buttons numbered, and its notice offers the presses that guess them', async ({
     page
   }) => {
     // Ids no record, list or SDL_GameControllerDB knows: Chrome numbers its buttons as padbench
-    // numbers a HID pad's, so no other browser would name it either.
+    // numbers a HID pad's, so no other browser would name it either, but four presses guess them.
     await fakeBrowser(page, 'chrome', 'USB Gamepad (Vendor: abcd Product: 1234)', {
       mapping: '',
       buttons: 12
@@ -329,9 +329,9 @@ test.describe('in Chrome on Windows', () => {
       'PadBench reads this controller, but does not know which of its buttons is which yet, so they are numbered as it reports them.'
     );
     await expect(notice).not.toContainText('Chrome or Edge');
-    await notice.getByRole('button', { name: 'Name them by checking every control' }).click();
-    await expect(page.getByRole('dialog', { name: 'Check every control' })).toContainText(
-      "This controller's buttons and axes are only numbered here, so PadBench maps them"
+    await notice.getByRole('button', { name: 'Guess them from four presses' }).click();
+    await expect(page.getByRole('dialog', { name: 'Guess its buttons' })).toContainText(
+      'Press the four the drawing rings'
     );
   });
 
@@ -360,21 +360,55 @@ test.describe('in Chrome on Windows', () => {
     await pad.tilt(9, 23 / 7);
     await expect(button('dpad_right')).toHaveAttribute('data-pressed', 'false');
 
-    // In the Raw tab, the hat is the d-pad's, not an axis; each other axis waits on one line until
-    // it moves, the trigger until it is pulled, and then reads from 0 at rest.
+    // In the Raw tab, the hat is the d-pad's, not an axis, and X and Y are the left stick, as the
+    // guess takes them; each other axis waits on one line until it moves, the trigger until it is
+    // pulled, and then reads from 0 at rest.
     await page.getByRole('tab', { name: 'Raw', exact: true }).click();
     await expect(page.locator('[data-raw-buttons] [data-control="dpad_up"] [data-raw]')).toHaveText(
       'A9'
     );
     await expect(page.locator('[data-raw-axes] [data-control="axis9"]')).toHaveCount(0);
     const still = page.locator('[data-still-axes]');
-    await expect(still).toHaveText('Not moved yet: A0, A1, A2, A3, A4, A5, A6, A7, A8');
-    await pad.tilt(0, 0.5);
-    await expect(page.locator('[data-axis="axis0"] .value')).toHaveText('50% (0.5)');
+    await expect(still).toHaveText('Not moved yet: A2, A3, A4, A5, A6, A7, A8');
+    await expect(page.locator('[data-raw-axes] [data-control="leftx"] [data-raw]')).toHaveText(
+      'A0'
+    );
+    await pad.tilt(5, 0.5);
+    await expect(page.locator('[data-axis="axis5"] .value')).toHaveText('50% (0.5)');
     await pad.tilt(2, 1);
-    await expect(still).toHaveText('Not moved yet: A1, A3, A4, A5, A6, A7, A8');
+    await expect(still).toHaveText('Not moved yet: A3, A4, A6, A7, A8');
     await pad.tilt(2, -1);
     await expect(page.locator('[data-axis="axis2"] .value')).toHaveText('0% (-1)');
+  });
+
+  test('a pad SDL_GameControllerDB maps is named by its mapping, and its right stick by the axes it rests on', async ({
+    page
+  }) => {
+    // A GameSir X5 Lite, as Chrome on a Mac reads it: its sixteen buttons numbered as DirectInput
+    // numbers them; its sticks on X, Y, Z and Rz, resting a hair off centre, the Rx and Ry it lacks
+    // at exactly 0, as Chrome lists them; and its hat on 9. Its mapping puts its right stick on
+    // DirectInput's fourth and fifth axes, which Chrome's numbering does not say.
+    await fakeBrowser(page, 'chrome', 'GameSir-X5 Lite (Vendor: 3537 Product: 1116)', {
+      mapping: '',
+      buttons: 16,
+      axes: 10,
+      rest: [0.0039, 0.0039, 0.0039, 0, 0, 0.0039, 0, 0, 0, 23 / 7]
+    });
+    const pad = fake(page);
+    await pad.reveal([0]);
+    await page.getByRole('tab', { name: 'Controller', exact: true }).click();
+    const button = (control: string) =>
+      page.locator(`#stage ul.buttons li[data-control="${control}"]`);
+    await expect(button('south')).toHaveAttribute('data-pressed', 'true');
+    await pad.press(0, false);
+    // Its right stick is the two axes after X and Y that rest in their middle, Z and Rz.
+    const right = page.locator('.stage .live-pad [data-stick="right"]');
+    await pad.tilt(2, 1);
+    await expect(right).toHaveClass(/moved/);
+    await pad.tilt(2, 0.0039);
+    await pad.tilt(5, -1);
+    await expect(right).toHaveClass(/moved/);
+    await expect(page.locator('[data-notice="unnamed"]')).toHaveCount(0);
   });
 
   test('a standard pad with a button past the standard layout has no such notice', async ({
@@ -635,5 +669,93 @@ test.describe('in Firefox on the Mac', () => {
       '≈ Estimates: this browser gives no calibration for this pad. WebHID in Chrome or Edge ' +
         'reads it, as the app does.'
     );
+  });
+
+  test("a pad SDL_GameControllerDB maps is named by its mapping, its sticks' axes among it", async ({
+    page
+  }) => {
+    // A GameSir X5 Lite, which no record covers, but SDL_GameControllerDB's mapping for its ids
+    // does: Firefox numbers its sixteen buttons as DirectInput does, and its axes from X on in turn,
+    // as SDL counts them.
+    await fakeBrowser(page, 'firefox', '3537-1116-GameSir-X5 Lite', {
+      mapping: '',
+      buttons: 16,
+      axes: 6
+    });
+    const pad = fake(page);
+    await pad.reveal([0]);
+    await page.getByRole('tab', { name: 'Controller', exact: true }).click();
+    const button = (control: string) =>
+      page.locator(`#stage ul.buttons li[data-control="${control}"]`);
+    await expect(button('south')).toHaveAttribute('data-pressed', 'true');
+    await pad.press(0, false);
+    await pad.press(3, true);
+    await expect(button('west')).toHaveAttribute('data-pressed', 'true');
+    await pad.press(3, false);
+    // Its right stick on its fourth and fifth axes, and the two buttons and one it leaves out
+    // numbered, with no notice for them.
+    await pad.tilt(3, 1);
+    await expect(page.locator('.stage .live-pad [data-stick="right"]')).toHaveClass(/moved/);
+    await expect(page.locator('#stage ul.buttons li[data-control^="button"]')).toHaveCount(3);
+    await expect(page.locator('[data-notice="unnamed"]')).toHaveCount(0);
+  });
+
+  test('a pad nothing names is guessed at: its sticks by the order of its axes, its buttons from four presses', async ({
+    page
+  }) => {
+    // Ids nothing knows, its twelve buttons numbered as Chrome numbers them, and six axes, X to
+    // Rz in turn, its triggers on Rx and Ry, resting at -1.
+    await fakeBrowser(page, 'firefox', '1234-5678-USB Gamepad', {
+      mapping: '',
+      buttons: 12,
+      axes: 6,
+      rest: [0, 0, 0, -1, -1, 0]
+    });
+    const pad = fake(page);
+    await pad.reveal([]);
+    await page.getByRole('tab', { name: 'Controller', exact: true }).click();
+    // Its first two axes are its left stick; of the others, the two resting in their middle are
+    // its right, and the two resting at -1 its triggers; its buttons stay numbered until it is
+    // pressed for.
+    await pad.tilt(2, 1);
+    await expect(page.locator('.stage .live-pad [data-stick="right"]')).toHaveClass(/moved/);
+    await pad.tilt(2, 0);
+    await pad.tilt(3, 1);
+    await expect(page.locator('#stage ul.buttons li[data-control="left_trigger"]')).toHaveAttribute(
+      'data-pressed',
+      'true'
+    );
+    await pad.tilt(3, -1);
+    const notice = page.locator('[data-notice="unnamed"]');
+    await expect(notice).toContainText(
+      "This browser does not say which of this controller's buttons"
+    );
+    await notice.getByRole('button', { name: 'Guess them from four presses' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Guess its buttons' });
+    await dialog.getByRole('button', { name: 'Start' }).click();
+    const asked = dialog.locator('[data-asked]');
+    for (const [step, index] of [
+      ['south', 2],
+      ['west', 3],
+      ['right_shoulder', 5],
+      ['start', 9]
+    ] as const) {
+      await expect(asked).toHaveAttribute('data-asked', step);
+      await pad.press(index, true);
+      await expect(asked.or(dialog.locator('[data-guess-over]'))).not.toHaveAttribute(
+        'data-asked',
+        step
+      );
+      await pad.press(index, false);
+    }
+    await expect(dialog.locator('[data-guess-over]')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Done' }).click();
+    // Button 2 is then its right face button, as the mappings that agree with the presses say.
+    await pad.press(1, true);
+    await expect(page.locator('#stage ul.buttons li[data-control="east"]')).toHaveAttribute(
+      'data-pressed',
+      'true'
+    );
+    await expect(page.locator('[data-notice="guessed"]')).toContainText('guessed which');
   });
 });
