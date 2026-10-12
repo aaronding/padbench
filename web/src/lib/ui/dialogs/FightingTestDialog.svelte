@@ -1,5 +1,5 @@
 <!--
-  The fighting-game test (docs/plan.md, The fighting-game test), which Tests in the pad tools opens
+  The fighting-game test (docs/plan.md, The fighting-game test), which Games in the pad tools opens
   for one pad: a small fighting game drawn in 2D, the player's fighter against a training dummy,
   where every command performed comes out as one of the fighter's moves, laid out as Street Fighter
   6's training mode is. Above the view, the dummy's settings, and which buttons punch and kick, by

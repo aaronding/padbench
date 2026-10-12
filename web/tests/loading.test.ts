@@ -150,7 +150,7 @@ test('each game loads only as its dialog first opens @games', async ({ page }) =
   expect(asked('ShooterTestDialog')).toBe(false);
   expect(asked('RacingTestDialog')).toBe(false);
 
-  await page.getByRole('button', { name: 'Tests', exact: true }).click();
+  await page.getByRole('button', { name: 'Games', exact: true }).click();
   await page.getByRole('button', { name: /^Fighting game/ }).click();
   await expect(page.getByRole('dialog', { name: 'Fighting-game test' })).toBeVisible();
   expect(asked('FightingTestDialog')).toBe(true);
@@ -158,7 +158,7 @@ test('each game loads only as its dialog first opens @games', async ({ page }) =
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog', { name: 'Fighting-game test' })).toBeHidden();
 
-  await page.getByRole('button', { name: 'Tests', exact: true }).click();
+  await page.getByRole('button', { name: 'Games', exact: true }).click();
   await page.getByRole('button', { name: "Shoot 'em up", exact: true }).click();
   await expect(page.getByRole('dialog', { name: "Shoot 'em up test" })).toBeVisible();
   expect(asked('DodgeTestDialog')).toBe(true);
@@ -167,7 +167,7 @@ test('each game loads only as its dialog first opens @games', async ({ page }) =
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog', { name: "Shoot 'em up test" })).toBeHidden();
 
-  await page.getByRole('button', { name: 'Tests', exact: true }).click();
+  await page.getByRole('button', { name: 'Games', exact: true }).click();
   await page.getByRole('button', { name: 'First-person shooter', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'First-person shooter test' })).toBeVisible();
   expect(asked('ShooterTestDialog')).toBe(true);
@@ -176,7 +176,7 @@ test('each game loads only as its dialog first opens @games', async ({ page }) =
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog', { name: 'First-person shooter test' })).toBeHidden();
 
-  await page.getByRole('button', { name: 'Tests', exact: true }).click();
+  await page.getByRole('button', { name: 'Games', exact: true }).click();
   await page.getByRole('button', { name: 'Racing', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Racing test' })).toBeVisible();
   expect(asked('RacingTestDialog')).toBe(true);

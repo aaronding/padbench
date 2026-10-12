@@ -1,5 +1,5 @@
 <!--
-  The shoot 'em up test (docs/plan.md, The shoot 'em up test), which Tests in the pad tools opens
+  The shoot 'em up test (docs/plan.md, The shoot 'em up test), which Games in the pad tools opens
   for one pad: a plane to fly between the bullets enemy planes fire as they fly, on a field that
   never scrolls, with the d-pad or either stick, whichever moved last, harder the longer it goes
   unhit and starting over when it touches one. Beside it, what the d-pad and the sticks report:

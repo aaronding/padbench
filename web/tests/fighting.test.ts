@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { colours, shot } from './images';
 
-// The fighting-game test (docs/plan.md, The fighting-game test), opened from Tests for a pad with a
+// The fighting-game test (docs/plan.md, The fighting-game test), opened from Games for a pad with a
 // d-pad or a left stick, faked through the Gamepad API: the commands it finds and marks Performed,
 // beside the input history fighting games draw, and the fighter on the stage doing each one's move
 // to the training dummy.
@@ -120,12 +120,12 @@ function tap(index: number): [number, boolean][][] {
   return [[[index, true]], [[index, false]]];
 }
 
-/** Opens the test from Tests, and waits for its input history, there once the test reads the pad:
+/** Opens the test from Games, and waits for its input history, there once the test reads the pad:
  * the test's code comes with its dialog, a chunk of its own loaded as it first opens, and what the
  * pad does before that is in goes unread, so a motion played sooner would be read from partway
  * through, or not at all. */
 async function open(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Tests', exact: true }).click();
+  await page.getByRole('button', { name: 'Games', exact: true }).click();
   await page.getByRole('button', { name: 'Fighting game', exact: true }).click();
   await expect(
     page.getByRole('dialog', { name: 'Fighting-game test' }).locator('[data-history]')

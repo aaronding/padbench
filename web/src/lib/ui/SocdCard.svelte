@@ -3,7 +3,7 @@
   cards), for a pad drawn as a leverless board, or the keyboard, with a d-pad: what it does with
   left and right, and with up and down, held together, as the SOCD check or play found it
   (SocdResults.svelte), and Check, which opens the check in its dialog (SocdDialog.svelte), as
-  Tests does. A link opens Help's SOCD article, which says what each result means.
+  Games does. A link opens Help's SOCD article, which says what each result means.
 -->
 <script lang="ts">
   import { resolve } from '$app/paths';

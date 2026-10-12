@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { changed, colours, row, shot } from './images';
 
-// The racing test (docs/plan.md, The racing test), opened from Tests: its circuit drawn in 3D, a
+// The racing test (docs/plan.md, The racing test), opened from Games: its circuit drawn in 3D, a
 // DualSense in the app turned like a wheel to steer, its motion sent by a fake engine, and its
 // triggers' effects written back to it and put back as the game closes; and through the Gamepad
 // API, which passes on no motion, steered by the left stick, with Use WebHID in the card at the top,
@@ -195,7 +195,7 @@ test('the racing test draws its circuit, steers by the pad turned like a wheel, 
   await expect(page.locator('footer.status')).toHaveAttribute('data-engine', 'live');
   await expect(page.getByRole('heading', { name: 'DualSense Wireless Controller' })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Tests', exact: true }).click();
+  await page.getByRole('button', { name: 'Games', exact: true }).click();
   await page.getByRole('button', { name: 'Racing', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Racing test' });
   await expect(dialog).toBeVisible();
@@ -331,7 +331,7 @@ test('through the Gamepad API the racing test steers by the left stick, and says
   await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
   await page.evaluate(() => (window as unknown as { gamepad: Gamepad }).gamepad.connect());
   await expect(page.locator('.live-pad')).toBeVisible();
-  await page.getByRole('button', { name: 'Tests', exact: true }).click();
+  await page.getByRole('button', { name: 'Games', exact: true }).click();
   await page.getByRole('button', { name: 'Racing', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Racing test' });
   await expect(dialog.locator('[data-action="steer"]')).toHaveText('Steer Left stick');
@@ -373,7 +373,7 @@ test('the racing test keeps its settings in this browser once changed @games', a
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'DualSense Wireless Controller' })).toBeVisible();
   const open = async () => {
-    await page.getByRole('button', { name: 'Tests', exact: true }).click();
+    await page.getByRole('button', { name: 'Games', exact: true }).click();
     await page.getByRole('button', { name: 'Racing', exact: true }).click();
   };
   await open();
@@ -426,7 +426,7 @@ test.describe('in a browser speaking US English', () => {
     await expect(
       page.getByRole('heading', { name: 'DualSense Wireless Controller' })
     ).toBeVisible();
-    await page.getByRole('button', { name: 'Tests', exact: true }).click();
+    await page.getByRole('button', { name: 'Games', exact: true }).click();
     await page.getByRole('button', { name: 'Racing', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Racing test' });
     const settings = dialog.locator('[data-racing-settings]');
@@ -545,7 +545,7 @@ test('through the Gamepad API, Use WebHID moves the racing test to WebHID, where
     (window as unknown as { gamepad: { connect(): void } }).gamepad.connect()
   );
   await expect(page.locator('.live-pad')).toBeVisible();
-  await page.getByRole('button', { name: 'Tests', exact: true }).click();
+  await page.getByRole('button', { name: 'Games', exact: true }).click();
   await page.getByRole('button', { name: 'Racing', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Racing test' });
   const note = dialog.locator('[data-source-note]');
@@ -581,7 +581,7 @@ for (const [game, title] of [
       (window as unknown as { gamepad: { connect(): void } }).gamepad.connect()
     );
     await expect(page.locator('.live-pad')).toBeVisible();
-    await page.getByRole('button', { name: 'Tests', exact: true }).click();
+    await page.getByRole('button', { name: 'Games', exact: true }).click();
     await page.getByRole('button', { name: game, exact: true }).click();
     const dialog = page.getByRole('dialog', { name: title });
     const note = dialog.locator('[data-source-note]');
@@ -612,7 +612,7 @@ test('where the browser has no WebHID, Use WebHID in a game says where it runs, 
     (window as unknown as { gamepad: { connect(): void } }).gamepad.connect()
   );
   await expect(page.locator('.live-pad')).toBeVisible();
-  await page.getByRole('button', { name: 'Tests', exact: true }).click();
+  await page.getByRole('button', { name: 'Games', exact: true }).click();
   await page.getByRole('button', { name: 'First-person shooter', exact: true }).click();
   const game = page.getByRole('dialog', { name: 'First-person shooter test' });
   const note = game.locator('[data-source-note]');

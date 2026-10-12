@@ -38,8 +38,9 @@
     auto: 'M8 2a6 6 0 1 0 0 12 6 6 0 1 0 0-12v12',
     sun: 'M8 5a3 3 0 1 0 0 6 3 3 0 1 0 0-6M8 1v2M8 13v2M1 8h2M13 8h2M3 3l1.4 1.4M11.6 11.6 13 13M3 13l1.4-1.4M11.6 4.4 13 3',
     moon: 'M13 10A5.5 5.5 0 0 1 6 3a5.5 5.5 0 1 0 7 7z',
-    tests: 'M1.5 4 3 5.5 6 2.5M8.5 4h6M1.5 10.5 3 12 6 9M8.5 10.5h6',
-    // The tests Tests lists: a fighter's high kick, a plane seen from above, a crosshair, a
+    // An arcade stick, its lever tilted, which upright reads as a figure.
+    games: 'M11 1.5a2 2 0 1 0 0 4 2 2 0 1 0 0-4zM10.2 5.3 8 10.5M3.5 10.5h9l2 4h-13z',
+    // The tests Games lists: a fighter's high kick, a plane seen from above, a crosshair, a
     // steering wheel, and for the SOCD check two directions pressed against each other.
     kick: 'M12 1.5h2v2h-2zM12.5 5.5 10 9.5l2 2.5-1 2.5M10 9.5 1.5 6M12.5 5.5l2 3M12.5 5.5 9 5',
     plane: 'M8 1.5 9.5 6l5 3.5V11l-5-1-.5 2.5 2 1.5v1L8 14.2 5 15v-1l2-1.5-.5-2.5-5 1V9.5l5-3.5z',

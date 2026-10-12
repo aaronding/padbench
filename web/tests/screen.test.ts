@@ -760,9 +760,9 @@ test('a phone held upright scrolls as a page, the drawing, Buttons and Sticks on
   expect(rows).toBe(2);
 });
 
-/** Opens the pad tools' Tests and gives where its list stands, its left and right edges. */
+/** Opens the pad tools' Games and gives where its list stands, its left and right edges. */
 async function testsMenu(page: Page): Promise<[number, number]> {
-  await page.locator('#stage').getByRole('button', { name: 'Tests', exact: true }).click();
+  await page.locator('#stage').getByRole('button', { name: 'Games', exact: true }).click();
   const list = page
     .locator('.menu-wrap', { has: page.locator('[data-tests-menu]') })
     .locator('.menu');
@@ -776,7 +776,7 @@ test("on a phone, the pad tools' menus stay on the screen, however large its tex
 }) => {
   await phoneBrowser(page);
   await fakeGamepads(page);
-  // An iPhone SE, its text set larger, which the page follows: Tests ends further from the
+  // An iPhone SE, its text set larger, which the page follows: Games ends further from the
   // screen's end than its list is wide, so the list, opening towards the start, moves along.
   await page.setViewportSize({ width: 375, height: 553 });
   await page.goto('/');
@@ -912,7 +912,7 @@ test.describe('on a phone held sideways', () => {
     }
     expect(motors.x).toBeGreaterThanOrEqual(after.x + after.width);
 
-    // With larger text the tools stand under the name, at the stage's start, and Tests' list,
+    // With larger text the tools stand under the name, at the stage's start, and Games' list,
     // opening towards the start, moves along to stay on the screen.
     await page.evaluate(() => (document.documentElement.style.fontSize = '20px'));
     const [left, right] = await testsMenu(page);
@@ -1623,6 +1623,31 @@ test("the details panel's button hides and shows it at every width", async ({ pa
   expect((await stage.boundingBox())!.width).toBeLessThan(1366 - 200);
 });
 
+test('the tools that read a pad stand apart from those that write to it, where both show', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await fakeGamepads(page);
+  await page.goto('/');
+  await connect(page, [DUALSENSE, UNKNOWN]);
+  // A DualSense's Games, then a line, then Light and Triggers.
+  const tools = page.locator('#stage .pad-tools');
+  const line = tools.locator('.divider');
+  await expect(line).toHaveCount(1);
+  const [games, between, light] = await Promise.all([
+    tools.getByRole('button', { name: 'Games', exact: true }).boundingBox(),
+    line.boundingBox(),
+    tools.getByRole('button', { name: 'Light', exact: true }).boundingBox()
+  ]);
+  expect(between!.x).toBeGreaterThanOrEqual(games!.x + games!.width);
+  expect(between!.x + between!.width).toBeLessThanOrEqual(light!.x);
+  // A pad nothing here writes to has Layout and Games alone, with no line after them.
+  await tabs(page).nth(1).click();
+  await expect(chosen(page)).toHaveText('USB Gamepad');
+  await expect(tools.getByRole('button', { name: 'Games', exact: true })).toBeVisible();
+  await expect(line).toHaveCount(0);
+});
+
 test('a pad drawn as a leverless board has the Opposite directions card, whose Check opens the SOCD check', async ({
   page
 }) => {
@@ -1631,11 +1656,15 @@ test('a pad drawn as a leverless board has the Opposite directions card, whose C
   await page.goto('/');
   await connect(page, [EDGE]);
   const card = page.locator('#stage [data-tile="socd"]');
-  // Drawn as a pad, it has none: Tests has the check.
+  // Drawn as a pad, it has none: Games has the check, under its heading, after the games.
   await expect(page.locator('#stage [data-tile="buttons"]')).toBeVisible();
   await expect(card).toHaveCount(0);
-  await page.locator('#stage').getByRole('button', { name: 'Tests', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Opposite directions (SOCD)' })).toBeVisible();
+  await page.locator('#stage').getByRole('button', { name: 'Games', exact: true }).click();
+  await expect(
+    page
+      .getByRole('group', { name: 'Check', exact: true })
+      .getByRole('button', { name: 'Opposite directions (SOCD)' })
+  ).toBeVisible();
   await page.keyboard.press('Escape');
 
   // Drawn as a leverless board, the card says what is known, under Buttons, since this pad has

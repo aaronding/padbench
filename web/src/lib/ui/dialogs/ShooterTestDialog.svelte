@@ -1,5 +1,5 @@
 <!--
-  The first-person shooter test (docs/plan.md, The first-person shooter test), which Tests in the
+  The first-person shooter test (docs/plan.md, The first-person shooter test), which Games in the
   pad tools opens for one pad: a first-person shooter drawn in 3D, an arena of blocks with bots that
   hunt the player in waves, played with the controls console shooters use, named by the pad's own
   labels. Beside its view, or under it on a narrow screen, what the right stick and the triggers
