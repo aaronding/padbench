@@ -224,9 +224,11 @@ retrofitting translations means touching every string, so the plumbing goes in f
   keys, mismatched variables and stale translations; a dev-only pseudo-locale that shows
   untranslated and overflowing text at a glance; the script in `<head>` that picks the language;
   the `hreflang` alternates; and each language's own link preview (see Search engines and link
-  previews). It is built while the screen's words still change. The first translation waits until
-  they settle, after beta 1, since every change to an English string after that means
-  translating it again in every language.
+  previews). It comes with the first translation, Simplified Chinese, before beta 1: Chinese
+  sets taller than English, in the system's fonts, since neither of padbench's typefaces has its
+  characters, so the screen is laid out with it from the start rather than refitted later. The
+  other languages wait until the screen's words settle, after milestone 9, since every change to
+  an English string after that means translating it again in every language.
 - **A language can ship without a native speaker to review it,** since there will not be one for
   every language. What a reviewer would catch is caught in other ways:
   - **A glossary first:** the language's words for buttons, sticks, triggers, the d-pad, drift,
@@ -244,9 +246,9 @@ retrofitting translations means touching every string, so the plumbing goes in f
   - **Indexed like any other language.** Google's spam policy is aimed at translating others'
     content at scale to game the rankings, not at a tool translated for the people who use it. A
     language that turns out rough says `noindex`, and leaves the sitemap, until it is fixed.
-- **Languages, one at a time:** first one the developer, or someone they know, can review, or
-  failing that Japanese; then the rest of Japanese, Simplified Chinese (`zh-Hans`), Traditional
-  Chinese (`zh-Hant`), Korean, Spanish, Portuguese (`pt-BR`, Brazilian), German and Indonesian.
+- **Languages, one at a time:** first Simplified Chinese (`zh-Hans`), which the developer reads
+  and reviews; then Japanese, Traditional Chinese (`zh-Hant`), Korean, Spanish, Portuguese
+  (`pt-BR`, Brazilian), German and Indonesian.
   They follow where gamepad testers are searched for: the large gaming markets in East Asia, Latin
   America and Southeast Asia, plus Germany. India is served by English. Simplified and Traditional
   Chinese are separate languages and scripts, with their own words for some controls, so a review
@@ -6305,6 +6307,16 @@ released as the first beta. The app keeps up with every step, tested locally and
       on a phone, its question, Read more, one a term in each view, and its pressed state in High
       contrast and forced colours; all of it with the later parts, so the first paint keeps its
       budget.
+- [ ] **The translations' groundwork** (see Translations from day one): the check that flags
+      missing or extra keys, mismatched variables and stale translations, run by `just verify-web`;
+      the dev-only pseudo-locale; the script in `<head>` that picks the language; the `hreflang`
+      alternates and each language's sitemap; and each language's link preview.
+- [ ] **Simplified Chinese on the screen** (`zh-Hans`): its glossary, and the screen's messages
+      translated with their context and translated back, then reviewed by the developer, so it
+      ships unmarked; the screen laid out with it at every size and in light and dark, in the
+      system's Chinese fonts, the cards' names and the small labels among them; the "?"s' short
+      answers too, since they show on the screen though their words are Help's; and Help's pages
+      shown in English, saying so, until its articles follow.
 - [x] What a public beta needs, first: `version.json`, which the build serves at
       padbench.com/version.json, and the version shown in About, both from `web/package.json`.
 - [x] The global error handler with "Copy details", and the contact channel on /about.
@@ -6651,6 +6663,8 @@ any other.
 - **The G7 Pro 8K's rumble in its HID mode,** through WebHID and the engine, once its output
   report is known (see Vibration test).
 - **For developers,** in Help (see Help center).
+- **Help in Simplified Chinese, then the other languages,** after milestone 9, one at a time in the
+  order Translations from day one gives, each the screen's messages first and Help's after.
 - Mac and Linux apps.
 - **Keyboard and mouse testing,** if padbench ever grows to it: a keyboard's and a mouse's own
   polling rate, key rollover, chatter and sensor, measured in their own ways. Not the keyboard
