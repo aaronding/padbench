@@ -200,6 +200,27 @@ test.describe('in Safari', () => {
     await expect(tile('east')).toContainText('A');
   });
 
+  test('a pad Safari gives no standard layout keeps its numbers, and a notice says where it is named', async ({
+    page
+  }) => {
+    // Safari numbers a pad it gives no standard layout in an order of its own, which no map is
+    // for, so its buttons stay as Safari numbers them.
+    await fakeBrowser(page, 'safari', 'USB Gamepad', { mapping: '', buttons: 12 });
+    await fake(page).reveal([0]);
+    await page.getByRole('tab', { name: 'Controller', exact: true }).click();
+    await expect(page.locator('#stage ul.buttons li[data-control="button0"]')).toHaveAttribute(
+      'data-pressed',
+      'true'
+    );
+    const notice = page.locator('[data-notice="unnamed"]');
+    await expect(notice).toContainText(
+      "This browser does not say which of this controller's buttons is which, so they are numbered as it reports them. Chrome or Edge on Windows or a Mac does."
+    );
+    await expect(
+      notice.getByRole('button', { name: 'Name them by checking every control' })
+    ).toBeEnabled();
+  });
+
   test('a notice says how long Safari passed on nothing while its window was not in front', async ({
     page
   }) => {
@@ -252,6 +273,46 @@ test.describe('in Chrome on Windows', () => {
     await pad.press(20, true);
     await expect(button('misc2')).toHaveAttribute('data-pressed', 'true');
     await expect(page.locator('#stage ul.buttons li[data-control^="button"]')).toHaveCount(0);
+  });
+
+  test('a pad nothing names keeps its numbers, and its notice opens the check, which names them', async ({
+    page
+  }) => {
+    // Ids no record, list or SDL_GameControllerDB knows: Chrome numbers its buttons as padbench
+    // numbers a HID pad's, so no other browser would name it either.
+    await fakeBrowser(page, 'chrome', 'USB Gamepad (Vendor: abcd Product: 1234)', {
+      mapping: '',
+      buttons: 12
+    });
+    await fake(page).reveal([0]);
+    const notice = page.locator('[data-notice="unnamed"]');
+    await expect(notice).toContainText(
+      'PadBench reads this controller, but does not know which of its buttons is which yet, so they are numbered as it reports them.'
+    );
+    await expect(notice).not.toContainText('Chrome or Edge');
+    await notice.getByRole('button', { name: 'Name them by checking every control' }).click();
+    await expect(page.getByRole('dialog', { name: 'Check every control' })).toContainText(
+      "This controller's buttons and axes are only numbered here, so PadBench maps them"
+    );
+  });
+
+  test('a standard pad with a button past the standard layout has no such notice', async ({
+    page
+  }) => {
+    // Its 18th button stays numbered, as no map names it, but its others are named.
+    await fakeBrowser(page, 'chrome', 'USB Gamepad (STANDARD GAMEPAD Vendor: abcd Product: 1234)', {
+      buttons: 18
+    });
+    const pad = fake(page);
+    await pad.reveal([0]);
+    await pad.press(17, true);
+    await page.getByRole('tab', { name: 'Controller', exact: true }).click();
+    await expect(page.locator('#stage ul.buttons li[data-control="button17"]')).toHaveAttribute(
+      'data-pressed',
+      'true'
+    );
+    await expect(page.locator('.screen')).toHaveAttribute('data-models', 'read');
+    await expect(page.locator('[data-notice="unnamed"]')).toHaveCount(0);
   });
 
   test('the motor test warns once that a DualShock 4 on Bluetooth would be switched', async ({

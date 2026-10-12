@@ -157,6 +157,8 @@
   "pad_battery_charging": "{level}, charging",
   "notice_unnamed": "PadBench reads this controller, but does not know which of its buttons is which yet, so they are numbered as it reports them.",
   "notice_unnamed_capture": "Name them with a guided capture",
+  "notice_unnamed_browser": "This browser does not say which of this controller's buttons is which, so they are numbered as it reports them. Chrome or Edge on Windows or a Mac does.",
+  "notice_unnamed_check": "Name them by checking every control",
   "notice_layout": "Drawn as a pad with {labels} labels. Not right?",
   "notice_layout_change": "Change layout",
   "notice_hidden": "While this tab was hidden, minimised or covered, the browser passed on no controller input for {time}, so nothing pressed then is counted. Keep the tab in view while you test.",

@@ -13,10 +13,16 @@
       dismisses it;
     - a pad whose controls padbench reads but can only number, as a generic HID pad's are until
       its record, a capture or SDL_GameControllerDB names them, with the button that goes to the
-      guided capture, which names them, unless it plays from a recording, which has none;
+      guided capture, which names them, unless it plays from a recording, which has none; or one
+      the Gamepad API reads with only numbered buttons, which the browser gives no standard layout
+      and no map names, saying, where the browser does not number it as a HID pad, that it does not
+      say which is which and Chrome or Edge on Windows or a Mac does, with the button that opens
+      the check of every control, which names them;
     - a layout that may be drawn wrong: a pad nobody chose a drawing for, which padbench cannot
       place from its model, its ids, its name or its family, with the button that goes to the
       layout picker.
+  These two last, about the pad shown, are PadNotice.svelte's, which comes with the later parts, as
+  the pad does, so the first paint waits on neither; they show once those are in.
   "+n more" says others wait, and its X, named "Not now", hides any but the first, remembered in
   this browser.
   The Windows app's notice joins them once there is an app to get.
@@ -25,15 +31,15 @@
   import { tick } from 'svelte';
   import { CONTROLLERS_HEADING, focusHeading } from '../headings';
   import { getControllers } from '$lib/input/controllers.svelte';
-  import type { Micros } from '$lib/input/contract';
+  import { NUMBERED_BUTTON, type DeviceInfo, type Micros } from '$lib/input/contract';
   import { hasNumbered } from '$lib/input/control-map';
   import { getRecorded } from '$lib/input/recorded.svelte';
   import { getRecorder } from '$lib/input/recorder.svelte';
-  import type { LabelSet } from '$lib/model/controls';
   import { modelName } from '$lib/model/models';
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale } from '$lib/paraglide/runtime';
   import Icon from '../Icon.svelte';
+  import { laterParts } from '../later.svelte';
   import { getKeyboardMode } from '../keyboard-mode.svelte';
   import { nameOf } from '../names';
   import { clock, saveRecording } from '../recording';
@@ -106,13 +112,8 @@
     }
   });
 
-  const labelSetName: Record<LabelSet, () => string> = {
-    xbox: m.labels_xbox,
-    playstation: m.labels_playstation,
-    nintendo: m.labels_nintendo
-  };
-
   const chosen = $derived(controllers.devices.find((c) => c.info.id === screen.chosen));
+  const parts = $derived(laterParts());
 
   /** The latest time the page was hidden, or out of focus, while the browser stopped reporting a
    * pad shown. */
@@ -141,6 +142,17 @@
     );
   }
 
+  /** Whether the Gamepad API reads a pad with only numbered buttons: one the browser gives no
+   * standard layout, nor puts in the standard order, and no map names (see control-map.ts), not a
+   * standard pad with a button past the layout's, which alone stays numbered. */
+  function onlyNumbered(info: DeviceInfo): boolean {
+    return (
+      info.source === 'gamepad' &&
+      info.buttons.length > 0 &&
+      info.buttons.every((button) => NUMBERED_BUTTON.test(button.id))
+    );
+  }
+
   type Shown = 'capture' | 'failed' | 'recording' | 'playback' | 'hidden' | Notice;
 
   const queue = $derived.by(() => {
@@ -150,14 +162,18 @@
     if (recording) shown.push('recording');
     if (recorded.playback) shown.push('playback');
     if (hidden) shown.push('hidden');
-    if (!chosen || screen.all) return shown;
+    // The two about the pad shown come with the later parts, as the pad does.
+    if (!chosen || screen.all || !parts) return shown;
     const { info } = chosen;
     const decoded = info.buttons.length > 0 || info.axes.length > 0;
     // Only once the models are read, or failed to be, so a pad they place never shows it as the
     // page loads.
     const read = screen.models !== undefined || screen.modelsFailed;
     const unnamed =
-      read && info.hid !== undefined && !info.recording && !info.named && hasNumbered(info);
+      read &&
+      !info.recording &&
+      !info.named &&
+      (info.hid !== undefined ? hasNumbered(info) : onlyNumbered(info));
     if (unnamed && !screen.dismissed.includes('unnamed')) shown.push('unnamed');
     // A pad drawn as itself is no guess: a pad that only presents as one says so under its name,
     // with "Which pad is this?".
@@ -173,34 +189,6 @@
 
   const first = $derived(queue[0]);
   const more = $derived(queue.length - 1);
-
-  /** Goes to the guided capture, at the end of the raw reports in the pad's Raw tab, which it
-   * opens. */
-  async function toCapture(): Promise<void> {
-    screen.open('raw');
-    await tick();
-    const views = document.querySelectorAll<HTMLDetailsElement>('details.raw-reports');
-    const view = [...views].find((details) => details.offsetParent !== null);
-    if (!view) return;
-    view.open = true;
-    // The view builds its tables, and the capture under them, on a frame once it is open.
-    for (let frame = 0; frame < 10; frame++) {
-      const start = view.querySelector<HTMLButtonElement>('.capture button');
-      if (start) return start.focus();
-      await new Promise(requestAnimationFrame);
-    }
-  }
-
-  /** Opens the layout picker, at the stage's head, with the layout it draws now focused. */
-  async function changeLayout(): Promise<void> {
-    const pickers = document.querySelectorAll<HTMLButtonElement>('[data-layout-picker]');
-    const picker = [...pickers].find((button) => button.offsetParent !== null);
-    if (!picker) return;
-    if (picker.getAttribute('aria-expanded') !== 'true') picker.click();
-    await tick();
-    const menu = document.getElementById(picker.getAttribute('aria-controls') ?? '');
-    menu?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')?.focus();
-  }
 </script>
 
 {#if first}
@@ -280,36 +268,8 @@
       >
         <Icon name="close" />
       </button>
-    {:else if first === 'unnamed'}
-      <p class="message">{m.notice_unnamed()}</p>
-      <span class="actions">
-        <button type="button" onclick={toCapture}>{m.notice_unnamed_capture()}</button>
-      </span>
-      <button
-        type="button"
-        class="icon-button not-now"
-        aria-label={m.notice_not_now()}
-        title={m.notice_not_now()}
-        onclick={() => screen.dismiss('unnamed')}
-      >
-        <Icon name="close" />
-      </button>
-    {:else if first === 'layout' && chosen}
-      <p class="message">
-        {m.notice_layout({ labels: labelSetName[screen.drawn(chosen.info).labels]() })}
-      </p>
-      <span class="actions">
-        <button type="button" onclick={changeLayout}>{m.notice_layout_change()}</button>
-      </span>
-      <button
-        type="button"
-        class="icon-button not-now"
-        aria-label={m.notice_not_now()}
-        title={m.notice_not_now()}
-        onclick={() => screen.dismiss('layout')}
-      >
-        <Icon name="close" />
-      </button>
+    {:else if (first === 'unnamed' || first === 'layout') && chosen && parts}
+      <parts.PadNotice notice={first} controller={chosen} />
     {/if}
     {#if more > 0}
       <span class="more">{m.notice_more({ count: String(more) })}</span>
@@ -381,8 +341,9 @@
       }
     }
 
-    /* Its X, at the far end of the message's line, away from the action it declines. */
-    .not-now {
+    /* Its X, at the far end of the message's line, away from the action it declines. Each notice's
+       parts are styled here, PadNotice.svelte's too. */
+    .notice :global(.not-now) {
       order: -1;
       align-self: start;
       margin-block: -3px;
@@ -390,18 +351,18 @@
     }
 
     /* The message has its line, which the X ends; the actions come under it. */
-    .message {
+    .notice :global(.message) {
       order: -2;
       flex: 1 1 calc(100% - 50px);
       margin: 0;
       line-height: 1.35;
     }
 
-    .warn .message {
+    .warn :global(.message) {
       font-weight: 600;
     }
 
-    .actions {
+    .notice :global(.actions) {
       display: flex;
       gap: 6px;
       align-items: center;
