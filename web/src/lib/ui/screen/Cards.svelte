@@ -13,8 +13,8 @@
     - Motion, where the source reads the motion sensors: the 3D pad with the sensors' arrows, and
       their traces beside it or under it (MotionCard.svelte).
   Polling rate and Motion are what WebHID and the app add, so they are marked in the violet that
-  marks those, since they show what most testers cannot. Each card links to Help's article on what it shows, and
-  none opens a tab.
+  marks those, since they show what most testers cannot. Each card's "?", beside its title, says
+  what it shows, with Read more to Help's article on it, and none opens a tab.
 
   On a stage wider than a phone's, a pad's cards are the stage's own, each placed in its area there
   (Stage.svelte): for a pad with Polling rate or Motion, in one row at the stage's foot where the

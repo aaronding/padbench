@@ -4,8 +4,8 @@
   turned as the controller is, with the accelerometer's arrow and the gyroscope's turning arrows
   (Pad3D.svelte), and the two sensors' traces over the last five seconds, one over the other
   (MotionTraces.svelte), on its right where the card is wide enough for both, or under it. Recentre
-  turns the pad's yaw back to zero, and a link opens Help's Motion article, which says what the
-  arrows and traces show, so the card carries no notes. The tilt and the sensors' values are in the
+  turns the pad's yaw back to zero, and the "?" beside its title says what the arrows and traces
+  show, with Read more to Help's Motion article, so the card carries no notes. The tilt and the sensors' values are in the
   Raw tab (MotionReadout.svelte); the pitch, roll and yaw stay here for screen readers alone, since
   the pad and the traces are canvases that say nothing to them, written at most ten times a second
   outside Svelte, as the sensors can report a thousand. Tinted with the accent, since it shows what
@@ -13,22 +13,18 @@
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { resolve } from '$app/paths';
-  import type { Pathname } from '$app/types';
   import type { Controller } from '$lib/input/controllers.svelte';
-  import { MOTION_HELP } from '$lib/help/entries';
+  import { EXPLAINED } from '$lib/help/explain';
   import { NumberPace } from '$lib/model/axes';
   import type { LabelSet } from '$lib/model/controls';
   import { m } from '$lib/paraglide/messages.js';
-  import { getLocale, localizeHref } from '$lib/paraglide/runtime';
-  import Icon from './Icon.svelte';
+  import { getLocale } from '$lib/paraglide/runtime';
+  import Explain from './Explain.svelte';
   import MotionTraces from './MotionTraces.svelte';
   import Pad3D from './Pad3D.svelte';
-  import { intoHelp } from './screen/window';
 
   let { controller, labels }: { controller: Controller; labels: LabelSet } = $props();
 
-  const helpHref = resolve(localizeHref(MOTION_HELP) as Pathname);
   const id = $props.id();
 
   const degrees = new Intl.NumberFormat(getLocale(), {
@@ -59,18 +55,10 @@
 <section class="motion-card cut featured" aria-labelledby="{id}-title" data-tile="motion">
   <div class="head">
     <h3 id="{id}-title">{m.tile_motion()}</h3>
+    <Explain explanation={EXPLAINED.motion} />
     <span class="actions">
       <button type="button" class="link" onclick={() => controller.orientation.recentre()}
         >{m.motion_recentre()}</button
-      >
-      <a
-        class="help"
-        href={helpHref}
-        target="_blank"
-        rel="noopener"
-        onclick={intoHelp}
-        aria-label={m.tile_motion_help()}
-        title={m.tile_motion_help()}><Icon name="help" /></a
       >
     </span>
   </div>
@@ -125,8 +113,7 @@
     .head {
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 8px;
+      gap: 2px;
       min-block-size: 24px;
     }
 
@@ -144,6 +131,7 @@
       display: flex;
       align-items: center;
       gap: 10px;
+      margin-inline-start: auto;
     }
 
     .link {
@@ -162,23 +150,6 @@
     .link:hover {
       background: none;
       text-decoration-thickness: 2px;
-    }
-
-    .help {
-      display: inline-grid;
-      place-items: center;
-      inline-size: 24px;
-      block-size: 24px;
-      color: var(--text-muted);
-    }
-
-    .help:hover {
-      color: var(--accent-text);
-    }
-
-    .help :global(.icon) {
-      inline-size: 16px;
-      block-size: 16px;
     }
 
     /* The pad, large, and the two traces, one over the other: on its right where the card is wide

@@ -13,26 +13,22 @@
   chosen (pad-writes.svelte.ts). Where the source reading the pad cannot set them yet, it says so.
 -->
 <script lang="ts">
-  import { resolve } from '$app/paths';
-  import type { Pathname } from '$app/types';
   import { onDestroy, untrack } from 'svelte';
   import type { Controller } from '$lib/input/controllers.svelte';
-  import { LIGHT_HELP } from '$lib/help/entries';
+  import { EXPLAINED } from '$lib/help/explain';
   import { PLAYER_GROUPS, PLAYER_STEPS, type PlayerGroup } from '$lib/model/player-lights';
   import { m } from '$lib/paraglide/messages.js';
-  import { getLocale, localizeHref } from '$lib/paraglide/runtime';
+  import { getLocale } from '$lib/paraglide/runtime';
   import { openDialog } from './dialogs/dialogs';
-  import Icon from './Icon.svelte';
+  import Explain from './Explain.svelte';
   import type { SonySkin } from './pad/sony';
   import PanelSource from './PanelSource.svelte';
   import { getPadWrites, type PadSet, type Rgb } from './pad-writes.svelte';
-  import { intoHelp } from './screen/window';
 
   let { controller, pad }: { controller: Controller; pad: SonySkin } = $props();
 
   const writes = getPadWrites();
   const id = $props.id();
-  const helpHref = resolve(localizeHref(LIGHT_HELP) as Pathname);
 
   const info = $derived(controller.info);
   /** The pad the card is open for, which the stage keys it by, so it never changes: the card puts
@@ -183,15 +179,7 @@
 <section class="light-panel cut" aria-labelledby="{id}-title" data-light-panel>
   <div class="head">
     <h3 id="{id}-title">{m.light_panel()}</h3>
-    <a
-      class="help"
-      href={helpHref}
-      target="_blank"
-      rel="noopener"
-      onclick={intoHelp}
-      aria-label={m.tile_light_help()}
-      title={m.tile_light_help()}><Icon name="help" /></a
-    >
+    <Explain explanation={EXPLAINED.light} />
   </div>
   {#if light === 'none'}
     <PanelSource sets="light" />
@@ -286,8 +274,7 @@
     .head {
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 8px;
+      gap: 2px;
       min-block-size: 24px;
     }
 
@@ -299,23 +286,6 @@
       letter-spacing: 0.12em;
       text-transform: uppercase;
       color: var(--text-muted);
-    }
-
-    .help {
-      display: inline-grid;
-      place-items: center;
-      inline-size: 24px;
-      block-size: 24px;
-      color: var(--text-muted);
-    }
-
-    .help:hover {
-      color: var(--accent-text);
-    }
-
-    .help :global(.icon) {
-      inline-size: 16px;
-      block-size: 16px;
     }
 
     /* One part over the other, a line between them, or side by side where the card is wide

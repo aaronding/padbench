@@ -1,11 +1,12 @@
 <!--
-  The Sticks card's frame (docs/plan.md, The cards): its head, with what the card does at its end,
-  and its body: the left stick's circle, with a line under it for where the stick is, its figures,
-  the figures' names between the two sticks' in small capitals, Average error as Avg error, then the
-  right stick's figures and circle, each column no wider than its longest figure, or on a phone, and
-  two to a row under the drawing (Cards.svelte), the two circles over the figures, each stick's
-  under its own; and under them all, where the figures need it, a note across the card, in the
-  page's own direction. The same whether it shows a pad's sticks (SticksCard.svelte) or waits for
+  The Sticks card's frame (docs/plan.md, The cards): its head, its title with its "?" beside it and
+  what the card does at its end, and its body: the left stick's circle, with a line under it for
+  where the stick is, its figures, the figures' names between the two sticks' in small capitals,
+  each with its "?" once a pad's sticks show, Average error as Avg error, then the right stick's
+  figures and circle, each column no wider than its longest figure, or on a phone, and two to a row
+  under the drawing (Cards.svelte), the two circles over the figures, each stick's under its own;
+  and under them all, where the figures need it, a note across the card, in the page's own
+  direction. The same whether it shows a pad's sticks (SticksCard.svelte) or waits for
   one, in the row before any pad (Cards.svelte), the lines under its circles empty, so the row
   keeps its shape when a pad comes. Left to right in every language, as the pad is, its words in
   the page's own direction.
@@ -27,6 +28,7 @@
     circle,
     reading,
     figure,
+    name,
     actions,
     note,
     waiting = false,
@@ -40,7 +42,9 @@
     reading?: Snippet<[StickSide]>;
     /** A stick's cell for a figure, a `td`. */
     figure: Snippet<[StickSide, Figure]>;
-    /** What the card does, at its head's end. */
+    /** What follows a figure's name: its "?", once a pad's sticks show. */
+    name?: Snippet<[Figure]>;
+    /** What follows the card's title: its "?", and what the card does, at the head's end. */
     actions?: Snippet;
     /** What the note under the sticks says, where their figures need one. */
     note?: Snippet;
@@ -74,7 +78,7 @@
 >
   <div class="head">
     <h3 id="{id}-title">{m.tile_sticks()}</h3>
-    {#if actions}<span class="actions">{@render actions()}</span>{/if}
+    {@render actions?.()}
   </div>
   <!-- Left to right whatever the page's direction, as the pad is. -->
   <div class="body" dir="ltr">
@@ -101,6 +105,7 @@
               {:else}
                 {NAMES[row]()}
               {/if}
+              {@render name?.(row)}
             </th>
             {#if sides.includes('right')}{@render figure('right', row)}{/if}
           </tr>
@@ -132,8 +137,7 @@
     .head {
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 8px;
+      gap: 2px;
       min-block-size: 24px;
     }
 
@@ -145,12 +149,6 @@
       letter-spacing: 0.12em;
       text-transform: uppercase;
       color: var(--text-muted);
-    }
-
-    .actions {
-      display: flex;
-      align-items: center;
-      gap: 10px;
     }
 
     /* The circles at each end, the figures between them. */

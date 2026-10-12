@@ -1,6 +1,6 @@
 <!--
-  The Buttons card's frame (docs/plan.md, The cards): its head, the title then what the card links
-  to, and under it a tile for each control, as many to a row as fit, all of one size whatever they
+  The Buttons card's frame (docs/plan.md, The cards): its head, the title then its "?" beside it,
+  and under it a tile for each control, as many to a row as fit, all of one size whatever they
   say, so they line up and a press never moves them. A tile is dashed until its control is first
   pressed and solid in a lighter line of the accent, its label in the accent, from then on; held,
   it is lit as on the drawing (ButtonsCard.svelte). The same whether it shows a pad's
@@ -60,7 +60,7 @@
     .head {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 2px;
       min-block-size: 24px;
       min-inline-size: 0;
     }

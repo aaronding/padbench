@@ -3,23 +3,19 @@
   cards), for a pad drawn as a leverless board, or the keyboard, with a d-pad: what it does with
   left and right, and with up and down, held together, as the SOCD check or play found it
   (SocdResults.svelte), and Check, which opens the check in its dialog (SocdDialog.svelte), as
-  Games does. A link opens Help's SOCD article, which says what each result means.
+  Games does. Its "?", beside its title, says what opposite directions are, with Read more to
+  Help's SOCD article, which says what each result means.
 -->
 <script lang="ts">
-  import { resolve } from '$app/paths';
-  import type { Pathname } from '$app/types';
   import type { Controller } from '$lib/input/controllers.svelte';
-  import { SOCD_HELP } from '$lib/help/entries';
+  import { EXPLAINED } from '$lib/help/explain';
   import { m } from '$lib/paraglide/messages.js';
-  import { localizeHref } from '$lib/paraglide/runtime';
   import { openDialog } from './dialogs/dialogs';
-  import Icon from './Icon.svelte';
-  import { intoHelp } from './screen/window';
+  import Explain from './Explain.svelte';
   import SocdResults from './SocdResults.svelte';
 
   let { controller }: { controller: Controller } = $props();
 
-  const helpHref = resolve(localizeHref(SOCD_HELP) as Pathname);
   const id = $props.id();
   /** Whether a check has been run, so Check says it runs again. */
   const checked = $derived.by(() => {
@@ -31,15 +27,7 @@
 <section class="socd-card cut" aria-labelledby="{id}-title" data-tile="socd">
   <div class="head">
     <h3 id="{id}-title">{m.socd_title()}</h3>
-    <a
-      class="help"
-      href={helpHref}
-      target="_blank"
-      rel="noopener"
-      onclick={intoHelp}
-      aria-label={m.tile_socd_help()}
-      title={m.tile_socd_help()}><Icon name="help" /></a
-    >
+    <Explain explanation={EXPLAINED.socd} />
   </div>
   <SocdResults {controller} />
   <p>
@@ -74,8 +62,7 @@
     .head {
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 8px;
+      gap: 2px;
       min-block-size: 24px;
     }
 
@@ -87,23 +74,6 @@
       letter-spacing: 0.12em;
       text-transform: uppercase;
       color: var(--text-muted);
-    }
-
-    .help {
-      display: inline-grid;
-      place-items: center;
-      inline-size: 24px;
-      block-size: 24px;
-      color: var(--text-muted);
-    }
-
-    .help:hover {
-      color: var(--accent-text);
-    }
-
-    .help :global(.icon) {
-      inline-size: 16px;
-      block-size: 16px;
     }
 
     p {

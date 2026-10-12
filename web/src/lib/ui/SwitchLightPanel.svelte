@@ -20,20 +20,17 @@
   the DualSense's card does, and closing the card leaves them as they are.
 -->
 <script lang="ts">
-  import { resolve } from '$app/paths';
-  import type { Pathname } from '$app/types';
   import { onDestroy, untrack } from 'svelte';
   import type { Controller } from '$lib/input/controllers.svelte';
   import { webUsb } from '$lib/input/hid/webusb-types';
-  import { LIGHT_HELP } from '$lib/help/entries';
+  import { EXPLAINED } from '$lib/help/explain';
   import { m } from '$lib/paraglide/messages.js';
-  import { getLocale, localizeHref } from '$lib/paraglide/runtime';
-  import Icon from './Icon.svelte';
+  import { getLocale } from '$lib/paraglide/runtime';
+  import Explain from './Explain.svelte';
   import { lightsText } from './lights';
   import PanelSource from './PanelSource.svelte';
   import { getPadWrites, type PadSet } from './pad-writes.svelte';
   import type { NintendoPad } from './screen/nintendo';
-  import { intoHelp } from './screen/window';
   import UsbReach from './UsbReach.svelte';
   import { usbReach } from './usb-reach';
 
@@ -41,7 +38,6 @@
 
   const writes = getPadWrites();
   const id = $props.id();
-  const helpHref = resolve(localizeHref(LIGHT_HELP) as Pathname);
 
   const info = $derived(controller.info);
   /** The pad the card is open for, which the stage keys it by, so it never changes: the card puts
@@ -181,15 +177,7 @@
 <section class="light-panel cut" aria-labelledby="{id}-title" data-light-panel={pad}>
   <div class="head">
     <h3 id="{id}-title">{m.light_panel()}</h3>
-    <a
-      class="help"
-      href={helpHref}
-      target="_blank"
-      rel="noopener"
-      onclick={intoHelp}
-      aria-label={m.tile_light_help()}
-      title={m.tile_light_help()}><Icon name="help" /></a
-    >
+    <Explain explanation={EXPLAINED.light} />
   </div>
   {#if players === 'none' && home === 'none' && reach}
     <p class="usb-note" data-light-reach={reach}>
@@ -293,8 +281,7 @@
     .head {
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 8px;
+      gap: 2px;
       min-block-size: 24px;
     }
 
@@ -306,23 +293,6 @@
       letter-spacing: 0.12em;
       text-transform: uppercase;
       color: var(--text-muted);
-    }
-
-    .help {
-      display: inline-grid;
-      place-items: center;
-      inline-size: 24px;
-      block-size: 24px;
-      color: var(--text-muted);
-    }
-
-    .help:hover {
-      color: var(--accent-text);
-    }
-
-    .help :global(.icon) {
-      inline-size: 16px;
-      block-size: 16px;
     }
 
     /* What the card says in place of its parts, as PanelSource.svelte says it. */

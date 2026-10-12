@@ -12,28 +12,25 @@
   and the engine's full stream does, so while the card shows it asks the engine for the full stream
   of a pad whose reports it counts, and gives the thinned one back after. An XInput pad's state
   changes are not reports, so it has its rate alone. Tinted with the accent, since it shows what
-  most testers cannot; a link opens Help's Polling rate article, which says what the figures are and
-  why there is no latency figure, so the card carries no notes.
+  most testers cannot. Its "?", beside its title, says what the polling rate is and what this
+  source counts of it, by the contract's value, with Read more to that part of Help's Polling rate
+  article, and Jitter has a "?" of its own, so the card carries no notes.
 -->
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
-  import { resolve } from '$app/paths';
-  import type { Pathname } from '$app/types';
   import type { Controller } from '$lib/input/controllers.svelte';
   import { getControllers } from '$lib/input/controllers.svelte';
   import { getEngine } from '$lib/input/engine';
-  import { RATE_HELP } from '$lib/help/entries';
+  import { EXPLAINED, rateExplained } from '$lib/help/explain';
   import type { IntervalSummary } from '$lib/model/intervals';
   import { m } from '$lib/paraglide/messages.js';
-  import { getLocale, localizeHref } from '$lib/paraglide/runtime';
-  import Icon from './Icon.svelte';
-  import { intoHelp } from './screen/window';
+  import { getLocale } from '$lib/paraglide/runtime';
+  import Explain from './Explain.svelte';
 
   let { controller }: { controller: Controller } = $props();
 
   const controllers = getControllers();
   const engine = getEngine();
-  const helpHref = resolve(localizeHref(RATE_HELP) as Pathname);
   const id = $props.id();
 
   const whole = new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 0 });
@@ -94,15 +91,8 @@
 <section class="rate-card cut featured" aria-labelledby="{id}-title" data-tile="rate">
   <div class="head">
     <h3 id="{id}-title">{m.tile_rate()}</h3>
-    <a
-      class="help"
-      href={helpHref}
-      target="_blank"
-      rel="noopener"
-      onclick={intoHelp}
-      aria-label={m.tile_rate_help()}
-      title={m.tile_rate_help()}><Icon name="help" /></a
-    >
+    <!-- What the rate is, and what this source counts of it, by its value. -->
+    <Explain explanation={rateExplained(kind, 'card')} />
   </div>
   <div class="body">
     <div class="now">
@@ -134,7 +124,10 @@
         <dl class="figures num" data-timing-spread>
           <dt>{m.timing_median()}</dt>
           <dd>{figure(spread.median)}</dd>
-          <dt>{m.timing_jitter()}</dt>
+          <!-- Jitter alone needs explaining, over the rows beside it, which keep their height. -->
+          <dt>
+            {m.timing_jitter()}<span class="named"><Explain explanation={EXPLAINED.jitter} /></span>
+          </dt>
           <dd data-jitter>{figure(spread.jitter)}</dd>
           <dt>{m.timing_longest()}</dt>
           <dd data-longest>{figure(spread.longest)}</dd>
@@ -209,8 +202,7 @@
     .head {
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 8px;
+      gap: 2px;
       min-block-size: 24px;
     }
 
@@ -222,23 +214,6 @@
       letter-spacing: 0.12em;
       text-transform: uppercase;
       color: var(--text-muted);
-    }
-
-    .help {
-      display: inline-grid;
-      place-items: center;
-      inline-size: 24px;
-      block-size: 24px;
-      color: var(--text-muted);
-    }
-
-    .help:hover {
-      color: var(--accent-text);
-    }
-
-    .help :global(.icon) {
-      inline-size: 16px;
-      block-size: 16px;
     }
 
     /* The rate and its figures, then the histogram under them, or beside them where the card is
@@ -301,6 +276,12 @@
 
     .figures dt {
       color: var(--text-muted);
+    }
+
+    .named {
+      display: inline-flex;
+      vertical-align: middle;
+      margin-block: -6px;
     }
 
     /* Set right, each to a hundredth, so their points line up. */

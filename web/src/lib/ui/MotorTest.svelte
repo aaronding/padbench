@@ -21,23 +21,20 @@
   frequencies (FrequencyNote.svelte).
 -->
 <script lang="ts">
-  import { resolve } from '$app/paths';
-  import type { Pathname } from '$app/types';
   import { onDestroy, untrack } from 'svelte';
   import type { Controller } from '$lib/input/controllers.svelte';
   import { toneSteps } from '$lib/input/haptics';
   import { FREQUENCIES } from '$lib/input/hid/switchpro-rumble';
-  import { MOTORS_HELP } from '$lib/help/entries';
+  import { EXPLAINED } from '$lib/help/explain';
   import { m } from '$lib/paraglide/messages.js';
-  import { getLocale, localizeHref } from '$lib/paraglide/runtime';
+  import { getLocale } from '$lib/paraglide/runtime';
   import { openDialog } from './dialogs/dialogs';
   import FrequencyNote from './FrequencyNote.svelte';
-  import Icon from './Icon.svelte';
+  import Explain from './Explain.svelte';
   import { hasWebHid } from './pad-source';
   import PanelSource from './PanelSource.svelte';
   import { getPadWrites, TONE_HOLD_MS, type MotorPart, type Side } from './pad-writes.svelte';
   import type { NintendoPad } from './screen/nintendo';
-  import { intoHelp } from './screen/window';
   import { noTriggers, type NoTriggers } from './trigger-motors';
 
   let {
@@ -54,7 +51,6 @@
 
   const writes = getPadWrites();
   const id = $props.id();
-  const helpHref = resolve(localizeHref(MOTORS_HELP) as Pathname);
 
   const info = $derived(controller.info);
   /** The pad the card is open for, which the stage keys it by, so it never changes: the card stops
@@ -310,15 +306,7 @@
 <section class="motor-test cut" aria-labelledby="{id}-title" data-motor-test>
   <div class="head">
     <h3 id="{id}-title">{m.vibrate()}</h3>
-    <a
-      class="help"
-      href={helpHref}
-      target="_blank"
-      rel="noopener"
-      onclick={intoHelp}
-      aria-label={m.tile_vibrate_help()}
-      title={m.tile_vibrate_help()}><Icon name="help" /></a
-    >
+    <Explain explanation={EXPLAINED.motors} />
   </div>
   {#if motors.length === 0 && !why}
     <PanelSource sets="motors" />
@@ -430,8 +418,7 @@
     .head {
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 8px;
+      gap: 2px;
       min-block-size: 24px;
     }
 
@@ -443,23 +430,6 @@
       letter-spacing: 0.12em;
       text-transform: uppercase;
       color: var(--text-muted);
-    }
-
-    .help {
-      display: inline-grid;
-      place-items: center;
-      inline-size: 24px;
-      block-size: 24px;
-      color: var(--text-muted);
-    }
-
-    .help:hover {
-      color: var(--accent-text);
-    }
-
-    .help :global(.icon) {
-      inline-size: 16px;
-      block-size: 16px;
     }
 
     /* A slider under its name, its value at its end. */

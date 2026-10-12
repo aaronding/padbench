@@ -7,11 +7,13 @@
   it was recorded through and from which file. Under the source, "Switch to its full report" for a
   Bluetooth Sony pad WebHID reads in its reduced report, and a line naming the controls the Gamepad
   API leaves out, with where WebHID reads them, since nothing is drawn as dead, which would look
-  like a broken pad. Then its connection; its report rate, where its source counts one, or an XInput
-  pad's state changes a second; its battery, what its player lights show, where the pad says, the
-  colours it stores, where it stores them, and its sticks' calibration, where their axes say whose
-  range they are measured against: read from the pad, or none read, which leaves the Sticks card's
-  figures estimates, or read for one stick alone; how it is drawn, "Pad · Xbox", with Change, which
+  like a broken pad. Then its connection; its report rate, where its source counts one, an XInput
+  pad's state changes a second, or Not measurable here, where it counts none, but for the keyboard,
+  which sends no reports, with a "?" that says what the source counts, by its value; its battery,
+  what its player lights show, where the pad says, the colours it stores, where it stores them, and
+  its sticks' calibration, with its "?", where their axes say whose range they are measured
+  against: read from the pad, or none read, which leaves the Sticks card's figures estimates, or
+  read for one stick alone; how it is drawn, "Pad · Xbox", with Change, which
   opens the choices the pad tools' Layout does, on a pad that has one (LayoutPicker.svelte), and for
   an XInput pad whose layout nobody chose, which could be a stick or a leverless board as well as a
   pad, a line asking which; what padbench can play or set on it, Vibrate, Light and Triggers, as
@@ -35,6 +37,7 @@
   import { getGamepad } from '$lib/input/gamepad';
   import { getWebHid } from '$lib/input/webhid';
   import { WHERE_TOOLS_WORK } from '$lib/help/entries';
+  import { EXPLAINED, rateExplained } from '$lib/help/explain';
   import { stickCalibration, type StickCalibration } from '$lib/model/axes';
   import { deviceLabel } from '$lib/model/labels';
   import { modelName } from '$lib/model/models';
@@ -45,6 +48,7 @@
   import type { Pathname } from '$app/types';
   import { hasLevel, levelText } from '../battery';
   import { openDialog } from '../dialogs/dialogs';
+  import Explain from '../Explain.svelte';
   import { CONTROLLERS_HEADING, focusHeading, headingId } from '../headings';
   import { lightsText } from '../lights';
   import { chooseWebHid, webHidDecodes, webHidOffered } from '../pad-source';
@@ -128,6 +132,7 @@
    * only when the pad's state does. */
   const changes = $derived(info.capabilities.reportRate === 'state_changes');
   const rate = $derived.by(() => {
+    if (info.capabilities.reportRate === 'none') return m.device_rate_none();
     const rate = controller.rate;
     if (!rate) return m.device_rate_counting();
     const hz = rateFormat.format(rate.hz);
@@ -378,9 +383,15 @@
     {/if}
     <dt>{m.device_connection()}</dt>
     <dd>{busText[info.bus === 'unknown' ? (known.bus ?? 'unknown') : info.bus]()}</dd>
-    {#if info.capabilities.reportRate !== 'none'}
-      <dt>{changes ? m.device_state_changes() : m.device_report_rate()}</dt>
-      <dd class="num" data-rate>{rate}</dd>
+    <!-- Not measurable here where the source counts none, but for the keyboard, which sends no
+         reports; its "?" says what the source counts, by its value. -->
+    {#if info.capabilities.reportRate !== 'none' || !info.keyboard}
+      <dt>
+        {changes ? m.device_state_changes() : m.device_report_rate()}<Explain
+          explanation={rateExplained(info.capabilities.reportRate, 'details')}
+        />
+      </dt>
+      <dd class:num={info.capabilities.reportRate !== 'none'} data-rate>{rate}</dd>
     {/if}
     <dt>{m.details_battery()}</dt>
     <dd>{battery}</dd>
@@ -393,7 +404,7 @@
       <dd class="num" data-colours>{colours}</dd>
     {/if}
     {#if calibration}
-      <dt>{m.device_calibration()}</dt>
+      <dt>{m.device_calibration()}<Explain explanation={EXPLAINED.calibration} /></dt>
       <dd data-calibration={calibration}>{calibrationText[calibration]()}</dd>
     {/if}
     {#if layout}
@@ -464,6 +475,11 @@
     dt {
       color: var(--text-muted);
       font-size: 12px;
+    }
+
+    /* A "?" after a label, over the row's padding, so the row keeps its height. */
+    dt :global([data-explain]) {
+      margin-block: -3px;
     }
 
     dd {

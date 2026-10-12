@@ -15,26 +15,24 @@
   where reading it there failed (usb-reach.ts). The values and
   figures change at most ten times a second, written outside Svelte's reactivity, in cells that
   never resize with what they say, and the circles take the size the stage alone gives them. Reset
-  forgets both sticks' traces and releases, and the axes' lowest and highest; and a link opens
-  Help's Sticks article, which explains every figure, so the card carries no other note. The
-  circles are hidden from screen readers, so the card's values and figures are the sticks' view for
-  them.
+  forgets both sticks' traces and releases, and the axes' lowest and highest. The "?" beside its
+  title says what the card shows, each figure's name has one of its own, as the note on estimates
+  has, each with Read more to its part of Help's Sticks article, so the card carries no other
+  note. The circles are hidden from screen readers, so the card's values and figures are the
+  sticks' view for them.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { resolve } from '$app/paths';
-  import type { Pathname } from '$app/types';
   import { normalizeAxis } from '$lib/input/contract';
   import type { Controller } from '$lib/input/controllers.svelte';
   import { webUsb } from '$lib/input/hid/webusb-types';
-  import { STICKS_HELP } from '$lib/help/entries';
+  import { EXPLAINED } from '$lib/help/explain';
   import { NumberPace } from '$lib/model/axes';
   import { driftHigh } from '$lib/model/rest';
   import { m } from '$lib/paraglide/messages.js';
-  import { getLocale, localizeHref } from '$lib/paraglide/runtime';
-  import Icon from './Icon.svelte';
+  import { getLocale } from '$lib/paraglide/runtime';
+  import Explain from './Explain.svelte';
   import { getPadWrites } from './pad-writes.svelte';
-  import { intoHelp } from './screen/window';
   import StickCircle from './StickCircle.svelte';
   import SticksFrame, { type Figure, type StickSide } from './SticksFrame.svelte';
   import UsbReach from './UsbReach.svelte';
@@ -42,7 +40,6 @@
 
   let { controller, stacked = false }: { controller: Controller; stacked?: boolean } = $props();
 
-  const helpHref = resolve(localizeHref(STICKS_HELP) as Pathname);
   const writes = getPadWrites();
 
   const percent = new Intl.NumberFormat(getLocale(), {
@@ -198,24 +195,23 @@
   {/if}
 {/snippet}
 
+<!-- Drift's and Edge's, a row apart, so their targets never meet; Edge's says what Average error
+     between them is too. -->
+{#snippet name(row: Figure)}
+  {#if row !== 'error'}<span class="named"><Explain explanation={EXPLAINED[row]} /></span>{/if}
+{/snippet}
+
 {#snippet note()}
   <span aria-hidden="true">{m.sticks_estimate_mark()}</span>
   {estimate}
+  <Explain explanation={EXPLAINED.estimates} />
   {#if reach}<UsbReach device={controller.info.id} {reach} />{/if}
 {/snippet}
 
 {#snippet actions()}
-  <button type="button" class="link" onclick={() => controller.stats.resetTraces()}
+  <Explain explanation={EXPLAINED.sticks} />
+  <button type="button" class="link reset" onclick={() => controller.stats.resetTraces()}
     >{m.sticks_reset()}</button
-  >
-  <a
-    class="help"
-    href={helpHref}
-    target="_blank"
-    rel="noopener"
-    onclick={intoHelp}
-    aria-label={m.tile_sticks_help()}
-    title={m.tile_sticks_help()}><Icon name="help" /></a
   >
 {/snippet}
 
@@ -224,6 +220,7 @@
   {circle}
   {reading}
   {figure}
+  {name}
   {actions}
   note={estimate === undefined ? undefined : note}
   {stacked}
@@ -244,26 +241,22 @@
       text-underline-offset: 2px;
     }
 
+    /* A figure's "?", over the rows beside its own, which have none, so its row keeps its
+       height. */
+    .named {
+      display: inline-flex;
+      vertical-align: middle;
+      margin-block: -4px;
+    }
+
+    /* At the head's end. */
+    .reset {
+      margin-inline-start: auto;
+    }
+
     .link:hover {
       background: none;
       text-decoration-thickness: 2px;
-    }
-
-    .help {
-      display: inline-grid;
-      place-items: center;
-      inline-size: 24px;
-      block-size: 24px;
-      color: var(--text-muted);
-    }
-
-    .help:hover {
-      color: var(--accent-text);
-    }
-
-    .help :global(.icon) {
-      inline-size: 16px;
-      block-size: 16px;
     }
 
     /* Faded out while the stick rests, and gone for screen readers then. */
