@@ -5240,10 +5240,11 @@ the tester opens it where a number needs explaining.
   the Raw tab says the same of the touchpad, the motion and the battery, only the first has one.
   It opens two or three sentences in place, in a popover on a computer and in a sheet from the
   bottom on a phone, the tap-to-read explanation milestone 9 asks for, headed by its question and
-  ending with Read more. It is drawn at 15 pixels and pressed across 24, WCAG's least target, over
-  the lines beside its own, so it moves nothing; where terms stand one under another, as the Sticks
-  card's figures do, no two "?"s come within 24 pixels of each other, so one says what the term
-  between them is too. Screen readers hear its question, "What is drift?".
+  ending with Read more. It is drawn at 13 pixels, smaller than the words it follows and raised 3
+  pixels beside them, as a mark is, and pressed across 24, WCAG's least target, over the lines
+  beside its own, so it moves nothing; where terms stand one under another, as the Sticks card's
+  figures do, no two "?"s come within 24 pixels of each other, so one says what the term between
+  them is too. Screen readers hear its question, "What is drift?".
 - **A card's way into Help is its "?",** beside its title, never inside it, so the heading stays
   the card's name: it says what the card shows, and its Read more opens the card's article, so the
   cards carry no notes of their own but the Sticks card's on estimates (see The cards), and no
