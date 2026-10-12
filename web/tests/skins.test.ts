@@ -169,12 +169,11 @@ test('controls have cut corners, a segment row is cut as one, and tabs stay squa
   await expect(bar).toHaveAttribute('data-gamepad', 'live');
   await page.evaluate(() => (window as unknown as { connectPad(): void }).connectPad());
   expect(await corners(page.getByRole('tab', { name: 'Controller' }))).toEqual(['0px', '0px']);
-  // A row of segments, as the pad's source is, is cut as one, at its outer corners. Labels' three
-  // under Layout show a middle one square too.
+  // A row of segments, as the pad's source is, is cut as one, at its outer corners. The label sets'
+  // three on the drawing show a middle one square too.
   const source = page.getByRole('group', { name: 'Read through' }).getByRole('button');
   expect(await corners(source.first())).toEqual(['6px', '0px']);
   expect(await corners(source.last())).toEqual(['0px', '6px']);
-  await page.locator('#stage').getByRole('button', { name: 'Layout' }).first().click();
   const labels = page.getByRole('group', { name: 'Labels' }).getByRole('button');
   expect(await corners(labels.nth(1))).toEqual(['0px', '0px']);
 });

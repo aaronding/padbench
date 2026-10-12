@@ -7,7 +7,8 @@
 
   // A leverless board with its directions on keyboard keys, laid out as arrow keys: up straight
   // above down, the cluster turned slightly clockwise to follow the left hand. Nothing a board
-  // reports tells it apart from other leverless boards, so only the layout picker chooses it.
+  // reports tells it apart from other leverless boards, so only the toggle on a leverless board's
+  // drawing chooses it (LeverlessDirections.svelte).
   let { labels, touchpad = false }: { labels: LabelSet; touchpad?: boolean } = $props();
 
   // Around the cluster's centre, before it turns.

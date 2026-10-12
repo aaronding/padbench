@@ -1963,16 +1963,19 @@ test('the trigger test’s parts are named by the pad’s labels', async ({ page
   await fakeWebHid(page);
   await page.goto('/');
   await dualSenseThroughWebHid(page);
-  // Answered as none of the models, the pad gets Layout back on the same stage, and with Xbox's
-  // labels its triggers are LT and RT.
+  // Answered as none of the models, the pad gets Layout back on the same stage, and its label sets
+  // on the drawing, and with Xbox's labels its triggers are LT and RT.
   await openTab(page, 'Controller');
   await card(page).getByRole('button', { name: 'Not this pad?' }).click();
   await page
     .locator('[data-question="which-pad"]')
     .getByRole('button', { name: 'None of these' })
     .click();
-  await page.locator('#stage .pad-tools').getByRole('button', { name: 'Layout' }).click();
-  await page.locator('.menu:visible').getByRole('button', { name: 'Xbox', exact: true }).click();
+  await page
+    .locator('#stage .frame')
+    .getByRole('group', { name: 'Labels' })
+    .getByRole('button', { name: 'Xbox', exact: true })
+    .click();
   await expect(page.locator('#stage .pad-drawing [data-control="left_trigger"]')).toContainText(
     'LT'
   );

@@ -121,13 +121,17 @@ function layout(page: Page) {
   return page.locator('#stage').getByRole('button', { name: 'Layout', exact: true });
 }
 
-/** Draws the chosen pad as a layout, and with a label set where one is given, from Layout's
- * choices. */
+/** Draws the chosen pad as a layout, from Layout's choices, and with a label set where one is
+ * given, from the label sets on the drawing. */
 async function pickLayout(page: Page, name: string, labels?: string): Promise<void> {
-  for (const choice of labels ? [name, labels] : [name]) {
-    await layout(page).click();
-    await page.locator('.menu:visible').getByRole('button', { name: choice, exact: true }).click();
-  }
+  await layout(page).click();
+  await page.locator('.menu:visible').getByRole('button', { name, exact: true }).click();
+  if (labels) await labelSets(page).getByRole('button', { name: labels, exact: true }).click();
+}
+
+/** The label sets on the chosen pad's drawing. */
+function labelSets(page: Page) {
+  return page.locator('#stage .frame').getByRole('group', { name: 'Labels', exact: true });
 }
 
 test('input chooses a controller unless the chosen one is in use, and All is chosen by hand', async ({
@@ -1168,11 +1172,11 @@ test('What it is says how the pad is drawn, and its Change opens the choices Lay
     .click();
   await expect(name).toHaveText('Fight pad · Xbox');
   await expect(layout(page)).toHaveAttribute('title', 'Fight pad · Xbox');
+  // The label sets are on the drawing, not among the choices, and the row names the one chosen.
   await change.click();
-  await page
-    .locator('.menu:visible')
-    .getByRole('button', { name: 'PlayStation', exact: true })
-    .click();
+  await expect(page.locator('.menu:visible').getByRole('group', { name: 'Labels' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await labelSets(page).getByRole('button', { name: 'PlayStation', exact: true }).click();
   await expect(name).toHaveText('Fight pad · PlayStation');
   await expect(layout(page)).toHaveAttribute('title', 'Fight pad · PlayStation');
 
@@ -1717,6 +1721,104 @@ test("a down direction's press times stand below it, the way it points, on an ar
   }
 });
 
+test('the label sets stand on the drawing, centred on its top edge, on a pad as on a board, not in Layout', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await fakeGamepads(page);
+  await page.goto('/');
+  await connect(page, [UNKNOWN, DUALSENSE]);
+  const frame = page.locator('#stage .frame');
+  const sets = labelSets(page);
+  // Drawn as a pad, its label sets stand above its body, the one drawn chosen, and Layout lists
+  // only the layouts.
+  await expect(sets.getByRole('button', { name: 'Xbox', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
+  await layout(page).click();
+  await expect(page.locator('.menu:visible').getByRole('group', { name: 'Labels' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  const onTop = async () => {
+    const drawing = (await frame.boundingBox())!;
+    const at = (await sets.boundingBox())!;
+    expect(Math.abs(at.x + at.width / 2 - (drawing.x + drawing.width / 2))).toBeLessThan(2);
+    expect(Math.abs(at.y - drawing.y)).toBeLessThan(1);
+  };
+  await onTop();
+
+  // A set chosen draws the pad with its labels, which Layout names.
+  await sets.getByRole('button', { name: 'PlayStation', exact: true }).click();
+  await expect(firstLabel(page)).toHaveText('✕');
+  await expect(layout(page)).toHaveAttribute('title', 'Pad · PlayStation');
+
+  // On a board, on its case's rim, above its small buttons.
+  await pickLayout(page, 'Arcade stick');
+  await onTop();
+
+  // A pad drawn as itself prints its own labels, and has none.
+  await tabs(page).nth(1).click();
+  await expect(chosen(page)).toHaveText('DualSense Wireless Controller');
+  await expect(sets).toHaveCount(0);
+});
+
+test("Layout lists Leverless once, and a leverless board's drawing draws its directions as round buttons or keyboard keys", async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await fakeGamepads(page);
+  await page.goto('/');
+  await connect(page, [EDGE]);
+  const frame = page.locator('#stage .frame');
+  const toggle = frame.getByRole('group', { name: 'Directions drawn as' });
+  const round = toggle.getByRole('button', { name: 'Round buttons' });
+  const keys = toggle.getByRole('button', { name: 'Keyboard keys' });
+  const up = frame.locator('[data-control="dpad_up"]');
+  // A pad has no toggle, and Layout lists the two leverless drawings as one.
+  await expect(toggle).toHaveCount(0);
+  await layout(page).click();
+  const menu = page.locator('.menu:visible');
+  await expect(menu.getByRole('button', { name: /^Leverless/ })).toHaveText(['Leverless']);
+  await menu.getByRole('button', { name: 'Leverless', exact: true }).click();
+
+  // Drawn as a leverless board, its directions are round buttons, and the toggle in its top right
+  // corner, level with its small buttons, says so.
+  await expect(up).toHaveClass(/\bround\b/);
+  await expect(round).toHaveAttribute('aria-pressed', 'true');
+  await expect(keys).toHaveAttribute('aria-pressed', 'false');
+  const drawing = (await frame.boundingBox())!;
+  const at = (await toggle.boundingBox())!;
+  const level = (await frame.locator('[data-control="guide"]').boundingBox())!;
+  expect(drawing.x + drawing.width - (at.x + at.width)).toBeLessThan(drawing.width / 10);
+  expect(Math.abs(at.y + at.height / 2 - (level.y + level.height / 2))).toBeLessThan(2);
+
+  // Keyboard keys draws them as keys, which Layout names, and is remembered for the pad.
+  await keys.click();
+  await expect(up).toHaveClass(/\bkey\b/);
+  await expect(keys).toHaveAttribute('aria-pressed', 'true');
+  await expect(round).toHaveAttribute('aria-pressed', 'false');
+  await expect(layout(page)).toHaveAttribute('title', 'Leverless, keyboard keys · PlayStation');
+  await page.reload();
+  await connect(page, [EDGE]);
+  await expect(up).toHaveClass(/\bkey\b/);
+
+  // Leverless, chosen again, keeps them as keys, and Layout shows it chosen; an arcade stick has
+  // no toggle, and Round buttons draws them round again.
+  await layout(page).click();
+  await expect(menu.getByRole('button', { name: 'Leverless', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
+  await menu.getByRole('button', { name: 'Leverless', exact: true }).click();
+  await expect(up).toHaveClass(/\bkey\b/);
+  await pickLayout(page, 'Arcade stick');
+  await expect(toggle).toHaveCount(0);
+  await pickLayout(page, 'Leverless');
+  await round.click();
+  await expect(up).toHaveClass(/\bround\b/);
+  await expect(layout(page)).toHaveAttribute('title', 'Leverless · PlayStation');
+});
+
 test("a board's connection stands in its top left corner, level with the small buttons along its top", async ({
   page
 }) => {
@@ -1728,8 +1830,9 @@ test("a board's connection stands in its top left corner, level with the small b
   const frame = page.locator('#stage .frame');
   const status = frame.locator('.pad-status');
   const guide = frame.locator('[data-control="guide"]');
-  for (const name of ['Arcade stick', 'Leverless', 'Leverless, keyboard keys']) {
-    if (name !== 'Arcade stick') await pickLayout(page, name);
+  for (const name of ['Arcade stick', 'Leverless', 'Keyboard keys']) {
+    if (name === 'Leverless') await pickLayout(page, name);
+    if (name === 'Keyboard keys') await frame.getByRole('button', { name }).click();
     await expect(status.locator('[data-connection="usb"]')).toBeVisible();
     const drawing = (await frame.boundingBox())!;
     const at = (await status.boundingBox())!;
