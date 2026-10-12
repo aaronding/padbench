@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { HidItem } from '$lib/input/contract';
 import type { ControlMap } from '$lib/input/control-map';
 import type { Identity, Recognition } from '$lib/model/models';
-import { sharedMap } from './pad-names.svelte';
+import { readTaught, sharedMap } from './pad-names.svelte';
 
 // HORI's Fighting Stick α in its PS4 mode, as its capture's items give it: the sticks on X, Y, Z and
 // Rz, the hat, fourteen buttons, and L2 and R2 on Rx and Ry; and part of its record's map.
@@ -80,5 +80,23 @@ describe('sharedMap', () => {
     // One that does not fit is passed over.
     const far = mapped(2, { map: { south: 'button20' } });
     expect(sharedMap(recognition([mapped(1, STICK_MAP), far]), STICK)).toBe(STICK_MAP);
+  });
+});
+
+describe('readTaught', () => {
+  it('reads each stored map of whole sticks, and leaves out one that names one axis of a stick alone', () => {
+    const stored = JSON.stringify({
+      '3537:1116': { name: 'GameSir-X5 Lite', map: { map: { leftx: 'axis2' } } },
+      '1234:0003': {
+        name: 'DirectInput Pad',
+        map: { map: { leftx: 'axis0', lefty: 'axis1', righty: 'axis5' } }
+      },
+      '10c4:82c0': { map: { map: { south: 'button1' } } },
+      'bad:0000': { map: { map: { south: 1 } } }
+    });
+    expect(readTaught(stored)).toEqual({
+      '1234:0003': { name: 'DirectInput Pad', map: { map: { leftx: 'axis0', lefty: 'axis1' } } },
+      '10c4:82c0': { map: { map: { south: 'button1' } } }
+    });
   });
 });

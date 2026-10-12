@@ -700,6 +700,47 @@ test.describe('in Firefox on the Mac', () => {
     await expect(page.locator('[data-notice="unnamed"]')).toHaveCount(0);
   });
 
+  test('a map kept of a pad that names one axis of a stick names nothing, and the pad is named as without it', async ({
+    page
+  }) => {
+    // What Firefox on a Mac kept of a GameSir X5 Lite from a check of every control stopped after
+    // its first step: its left stick's x alone, which named nothing, and kept its mapping and the
+    // guess from naming it.
+    await page.addInitScript(() =>
+      localStorage.setItem(
+        'padbench.controls',
+        JSON.stringify({
+          '3537:1116': { name: 'GameSir-X5 Lite', map: { map: { leftx: 'axis2' } } }
+        })
+      )
+    );
+    // Its sticks on X, Y, Z and Rz in turn, and its hat after them.
+    await fakeBrowser(page, 'firefox', '3537-1116-GameSir-X5 Lite', {
+      mapping: '',
+      buttons: 16,
+      axes: 5,
+      rest: [0, 0, 0, 0, 9 / 7]
+    });
+    const pad = fake(page);
+    await pad.reveal([0]);
+    await page.getByRole('tab', { name: 'Controller', exact: true }).click();
+    // Its buttons by its mapping, its left stick on X and Y, and its right stick on Z and Rz, where
+    // the mapping places one axis of it, which the guess places whole.
+    await expect(page.locator('#stage ul.buttons li[data-control="south"]')).toHaveAttribute(
+      'data-pressed',
+      'true'
+    );
+    await pad.press(0, false);
+    for (const [axis, side] of [
+      [0, 'left'],
+      [2, 'right']
+    ] as const) {
+      await pad.tilt(axis, 1);
+      await expect(page.locator(`.stage .live-pad [data-stick="${side}"]`)).toHaveClass(/moved/);
+      await pad.tilt(axis, 0);
+    }
+  });
+
   test('a pad nothing names is guessed at: its sticks by the order of its axes, its buttons from four presses', async ({
     page
   }) => {

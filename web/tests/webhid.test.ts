@@ -3106,6 +3106,23 @@ test('a generic pad nothing names is guessed at, its buttons from four presses, 
   await expect(pressed('east')).toHaveAttribute('data-pressed', 'true');
   await hid.report(DINPUT, 0, report());
 
+  // Stopped after the left stick's first step, it maps one axis of the stick, which is no stick:
+  // it keeps nothing, and leaves the guess as it was too.
+  await guessed.getByRole('button', { name: 'Check every control' }).click();
+  await check.getByRole('button', { name: 'Start' }).click();
+  await expect(step).toHaveAttribute('data-asked', 'push_left_right');
+  await hid.report(DINPUT, 0, report([], [255, 128, 128, 128]));
+  await expect(step).toHaveAttribute('data-asked', 'push_left_down');
+  await hid.report(DINPUT, 0, report());
+  await check.getByRole('button', { name: 'Stop' }).click();
+  await expect(check.locator('[data-check-over]')).toBeVisible();
+  await expect(check.locator('[data-check-named]')).toHaveCount(0);
+  await check.getByRole('button', { name: 'Done' }).click();
+  await expect(check).toBeHidden();
+  await hid.report(DINPUT, 0, report([1]));
+  await expect(pressed('east')).toHaveAttribute('data-pressed', 'true');
+  await hid.report(DINPUT, 0, report());
+
   // Once it maps something, its map names the pad instead: the left stick, and nothing else.
   await guessed.getByRole('button', { name: 'Check every control' }).click();
   await check.getByRole('button', { name: 'Start' }).click();

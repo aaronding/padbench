@@ -1027,7 +1027,10 @@ its number. Maps come from four places, the first that has one for the pad namin
    an issue gives the pad's record its map. The check of every control maps a pad the same way
    through any source, the Gamepad API's numbering included, in browsers with no WebHID, and its
    map is kept and names the pad alike, a later check's added to an earlier one's (see Sending a
-   pad's details).
+   pad's details). A stick a map names one axis of, as a check stopped after the stick's first
+   step maps, is no stick: it is left out of what is kept, and of what was kept before, and a map
+   naming nothing else is not kept. So a half stick never names the pad, nor keeps the maps and the
+   guess below from naming it, and a later check asks for the stick again.
 4. **SDL_GameControllerDB's Windows mapping** for the pad's ids, where every one there agrees and
    the ids are not copied, converted from the DirectInput numbering SDL gives (buttons in order
    of their usages, axes counted among those the pad has) where that leaves no doubt: buttons
@@ -1096,7 +1099,8 @@ stage says when its buttons are a guess (see The stage):
 - **Any map names the pad instead,** the person's own check of every control among them. The
   check sets a pad's guess aside while it runs, so it asks for every control the drawing shows, as
   for a pad nothing names, and its map, once it names anything, names the pad in the guess's
-  place; a check ended before it maps anything brings the guess back. A recording carries no
+  place; a check ended before it maps anything, or anything but one axis of a stick, brings the
+  guess back. A recording carries no
   guess, so a guessed pad plays back numbered, unless its recording carries a map.
 
 Names are given in one layer between the sources and the screen, so the drawing, the stage's

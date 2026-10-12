@@ -17,7 +17,7 @@ import {
   type AxisInfo,
   type DeviceInfo
 } from './contract';
-import type { ControlMap, NamedControl } from './control-map';
+import { wholeSticks, type ControlMap, type NamedControl } from './control-map';
 import type { GenericLayout } from './hid/generic';
 import { SDL_FIELD, SDL_NAMES } from './sdl-mapping';
 import type { ModelsFile, Numbering } from '$lib/model/models';
@@ -202,13 +202,7 @@ const controlOf = (value: string | undefined) => value?.replace(/[~+-]$/, '');
  * one on a control the map already uses is left out.
  */
 export function withGuessedSticks(sdl: ControlMap, sticks: ControlMap['map']): ControlMap {
-  const map = { ...sdl.map };
-  for (const [x, y] of STICKS) {
-    if (!map[x] !== !map[y]) {
-      delete map[x];
-      delete map[y];
-    }
-  }
+  const map = { ...wholeSticks(sdl)?.map };
   const used = new Set(Object.values(map).map(controlOf));
   const free = (...values: (string | undefined)[]) =>
     values.every((value) => value !== undefined && !used.has(controlOf(value)));

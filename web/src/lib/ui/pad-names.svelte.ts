@@ -17,7 +17,7 @@
 
 import { createContext } from 'svelte';
 import type { DeviceInfo, HidDescription } from '$lib/input/contract';
-import { fits, type ControlMap, type Resolved } from '$lib/input/control-map';
+import { fits, wholeSticks, type ControlMap, type Resolved } from '$lib/input/control-map';
 import { button17ByMaker, numberingOf } from '$lib/input/gamepad';
 import { genericLayout } from '$lib/input/hid/generic';
 import { sharedMaps, vendorOf, type Recognition } from '$lib/model/models';
@@ -33,8 +33,9 @@ export interface Taught {
   map: ControlMap;
 }
 
-/** The stored maps, keeping only those that read as maps; what each names is checked as it is
- * used, and what cannot apply passed over. */
+/** The stored maps, keeping only those that read as maps, and of each only its whole sticks
+ * (control-map.ts, `wholeSticks`); what each names is checked as it is used, and what cannot apply
+ * passed over. */
 export function readTaught(text: string | null): Record<string, Taught> {
   const taught: Record<string, Taught> = {};
   let stored: unknown;
@@ -53,10 +54,8 @@ export function readTaught(text: string | null): Record<string, Taught> {
     if (typeof names !== 'object' || names === null || Array.isArray(names)) continue;
     if (!Object.values(names).every((numbered) => typeof numbered === 'string')) continue;
     if (repeats !== undefined && !strings(repeats)) continue;
-    taught[key] = {
-      ...(typeof name === 'string' && { name }),
-      map: map as ControlMap
-    };
+    const whole = wholeSticks(map as ControlMap);
+    if (whole) taught[key] = { ...(typeof name === 'string' && { name }), map: whole };
   }
   return taught;
 }
@@ -102,13 +101,19 @@ export class PadNames {
   }
 
   /** Names a pad's controls in this browser by the map its guided capture, or its check of every
-   * control, gave. */
+   * control, gave, of which a stick named by one axis is left out, and a map naming nothing else is
+   * not kept (control-map.ts, `wholeSticks`). */
   teach(
     info: Pick<DeviceInfo, 'key' | 'name'>,
     map: ControlMap,
     storage: Pick<Storage, 'setItem'> = localStorage
   ): void {
-    this.#taught = { ...this.#taught, [info.key]: { ...(info.name && { name: info.name }), map } };
+    const whole = wholeSticks(map);
+    if (!whole) return;
+    this.#taught = {
+      ...this.#taught,
+      [info.key]: { ...(info.name && { name: info.name }), map: whole }
+    };
     try {
       storage.setItem(NAMES_KEY, JSON.stringify(this.#taught));
     } catch {
