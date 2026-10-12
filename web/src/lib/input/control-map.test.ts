@@ -13,6 +13,7 @@ import {
   hasNumbered,
   nameControls,
   nameState,
+  wholeSticks,
   type ControlMap,
   type Resolved
 } from './control-map';
@@ -330,6 +331,26 @@ describe('fromSdl', () => {
       }
     ])!;
     expect(fromSdl('a:b0,b:b1,leftx:a0,lefttrigger:a2', android)).toBeUndefined();
+  });
+});
+
+describe('wholeSticks', () => {
+  it('leaves out a stick a map names one axis of, and keeps no map that names nothing else', () => {
+    // A check of every control stopped after the left stick's first step, as Firefox on a Mac kept
+    // one of a GameSir X5 Lite: no stick, and nothing else.
+    expect(wholeSticks({ map: { leftx: 'axis2' } })).toBeUndefined();
+    // Its left stick whole, and its right stick by one axis, beside a button.
+    const map: ControlMap = {
+      map: { leftx: 'axis0', lefty: 'axis1', righty: 'axis5', south: 'button1' },
+      repeats: ['button9']
+    };
+    expect(wholeSticks(map)).toEqual({
+      map: { leftx: 'axis0', lefty: 'axis1', south: 'button1' },
+      repeats: ['button9']
+    });
+    expect(wholeSticks({ map: { rightx: 'axis2', righty: 'axis5~' } })).toEqual({
+      map: { rightx: 'axis2', righty: 'axis5~' }
+    });
   });
 });
 

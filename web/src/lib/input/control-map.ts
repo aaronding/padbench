@@ -87,6 +87,25 @@ function middleOf(axis: AxisInfo): number {
     : axis.center;
 }
 
+/**
+ * `map` without a stick it names one axis of, which is no stick, as a check of every control
+ * stopped after a stick's first step maps one; or undefined where it names nothing else. A map
+ * made by the person keeps nothing more, so a half stick neither names the pad nor keeps what else
+ * would name it from doing so, and a later check asks for the stick again.
+ */
+export function wholeSticks(map: ControlMap): ControlMap | undefined {
+  const named = { ...map.map };
+  for (const [x, y] of [
+    ['leftx', 'lefty'],
+    ['rightx', 'righty']
+  ] as const) {
+    if (!named[x] === !named[y]) continue;
+    delete named[x];
+    delete named[y];
+  }
+  return Object.values(named).some(Boolean) ? { ...map, map: named } : undefined;
+}
+
 /** Whether a device has a control its source could only number, which a map could name. */
 export function hasNumbered(device: Pick<DeviceInfo, 'buttons' | 'axes'>): boolean {
   return (

@@ -7,7 +7,7 @@
 // on the pad's controller and the recording in the recorder, outside Svelte's state, so whatever
 // starts, skips, stops or ends it moves the controller's version, which both follow.
 
-import { hasNumbered, type ControlMap } from '$lib/input/control-map';
+import { hasNumbered, wholeSticks, type ControlMap } from '$lib/input/control-map';
 import { normalizeAxis, type ButtonInfo, type DeviceInfo } from '$lib/input/contract';
 import type { Controller } from '$lib/input/controllers.svelte';
 import type { Recorder, RecordingFile } from '$lib/input/recorder.svelte';
@@ -200,11 +200,12 @@ function addedTo(earlier: ControlMap, later: ControlMap): ControlMap {
  * Sees to the end of a pad's check that is over, or whose recording stopped or went: its recording
  * is stopped and taken from the recorder, the pad's details and how the check went in its header,
  * to share or save, unless it went with its pad, which the stage's notice keeps, or was saved from
- * that notice already. A mapping's map, if it names anything, names the pad's controls in this
- * browser, with what an earlier check or capture named, which it mapped around, and goes into the
- * recording's header beside its lines, which keep the controls as the source numbered them. A
- * guess set aside for the check comes back, for whatever the map leaves to it: nothing, where the
- * map names anything. Does nothing while the check goes on, or once its end was seen to.
+ * that notice already. A mapping's map, if it names anything but one axis of a stick, names the
+ * pad's controls in this browser, with what an earlier check or capture named, which it mapped
+ * around, and goes into the recording's header beside its lines, which keep the controls as the
+ * source numbered them. A guess set aside for the check comes back, for whatever the map leaves to
+ * it: nothing, where the map names anything. Does nothing while the check goes on, or once its end
+ * was seen to.
  */
 export function settleCheck(controller: Controller, recorder: Recorder, names: PadNames): void {
   const check = controller.check;
@@ -218,8 +219,10 @@ export function settleCheck(controller: Controller, recorder: Recorder, names: P
   if (keep && recording) recorder.stop();
   // Taught before the recording is taken, so the recording is saved with the map too, as one
   // made later of the same pad would be.
-  const map = check.mapping ? check.map() : undefined;
-  if (map && Object.keys(map.map).length > 0) {
+  // A stick it mapped one axis of, as a check stopped after the stick's first step does, is no
+  // stick, and is left out (control-map.ts, `wholeSticks`).
+  const map = check.mapping ? wholeSticks(check.map()) : undefined;
+  if (map) {
     const before = names.taught(controller.info);
     names.teach(controller.info, before ? addedTo(before, map) : map);
     taught.add(check);
