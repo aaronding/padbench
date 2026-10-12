@@ -4632,11 +4632,14 @@ Wireless Controller of the Series X|S and the Elite Series 2 (below).
   Pro Controller, and labelled as its family prints it, or blank; the other drawings have no place
   for it, and leave it to the list of controls.
 - **A touchpad's button** shows on an arcade stick or a leverless board where the board has one,
-  as PS4 and PS5 sticks do: where its source or its map names one, or its record lists one, so it
-  is drawn, unlit, before anything names it, and the check of every control asks for it. It stands
-  among the small buttons along the top, after back, with the touchpad's outline on it, the row
-  making room for it to the left on an arcade stick, its end kept where it was, and on both sides
-  on a leverless board. A pad and a fight pad show a touchpad by their labels, PlayStation's.
+  as PS4 and PS5 sticks do: where its source or its map names one, or its record lists one while
+  its source only numbers some of its buttons, one of which may be it, so it is drawn, unlit,
+  before anything names it, and the check of every control asks for it. It stands among the small
+  buttons along the top, after back, with the touchpad's outline on it, the row making room for it
+  to the left on an arcade stick, its end kept where it was, and on both sides on a leverless
+  board. A source that names every button and none of them the touchpad's, as XInput does a stick
+  in its XInput mode, reports none, so the board is drawn without one there. A pad and a fight pad
+  show a touchpad by their labels, PlayStation's.
 - **Not every device gets a drawing.** Wheels, flight sticks, throttles, guitars, drum kits and
   dance pads get only the list of controls, never a pad drawing. A pad with no sticks takes the pad,
   or the fight pad where it has six face buttons, as 8BitDo's M30 does, whose X Y Z over A B C are a
@@ -6191,10 +6194,11 @@ and checked once one is on hand.
 
 Pads made under Sony's, Nintendo's or Microsoft's licence, at ids of their own, in the browsers of
 milestone 9. The app keeps up with every step, tested locally and not released. On hand: HORI's
-Fighting Stick α, which presents `0f0d:01fa` in its PS4 mode and `0f0d:01f9` in its PS5 mode, where
-SDL's lists give `0f0d:011c` and `0f0d:0184`. Browsers and the app read it in all three of its
-modes, in its PS4 and PS5 modes through the generic decoder (see Generic HID pads in the engine,
-milestone 6), its controls named by its record's map.
+Fighting Stick α, which presents `0f0d:01fa` in its PS4 mode, `0f0d:01f9` in its PS5 mode and
+`0f0d:01fb` in its XInput mode, where SDL's lists give `0f0d:011c`, `0f0d:0184` and `0f0d:011e`.
+Browsers and the app read it in all three of its modes, in its PS4 and PS5 modes through the
+generic decoder (see Generic HID pads in the engine, milestone 6), its controls named by its
+record's map.
 
 - [ ] **Licensed PS4 and PS5 pads** at ids of their own, such as HORI's, Nacon's, PDP's and Razer's,
       and GP2040-CE's PS4 mode presenting as a Razer Panthera, which the generic decoder reads (see

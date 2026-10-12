@@ -2,7 +2,7 @@
 // ones the Buttons tile counts. A control the drawing lacks, such as a numbered button, is listed
 // among the Controller tab's buttons all the same.
 
-import type { DeviceInfo } from '$lib/input/contract';
+import { NUMBERED_BUTTON, type DeviceInfo } from '$lib/input/contract';
 import type { LabelSet } from '$lib/model/controls';
 import type { Recognition } from '$lib/model/models';
 import { shownControls, type ShownControl } from '$lib/model/labels';
@@ -20,10 +20,14 @@ export function listsTouchpad(known: Pick<Recognition, 'model' | 'presenting'>):
 }
 
 /** The extra buttons a device's drawing shows: those the device has, and a touchpad's button its
- * record says it has (`touchpad`), which a board shows before its source names one. */
+ * record says it has (`touchpad`), which a board shows while its source only numbers some of its
+ * buttons, before anything names the one that is it. A source that names every button, as XInput
+ * does, and none of them the touchpad's, reports no touchpad's button. */
 export function extrasOf(info: Pick<DeviceInfo, 'buttons'>, touchpad = false): ExtraButton[] {
+  const numbered = info.buttons.some((button) => NUMBERED_BUTTON.test(button.id));
   return EXTRA_BUTTONS.filter(
-    (id) => info.buttons.some((button) => button.id === id) || (id === 'touchpad' && touchpad)
+    (id) =>
+      info.buttons.some((button) => button.id === id) || (id === 'touchpad' && touchpad && numbered)
   );
 }
 
