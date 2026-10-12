@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { changed, colours, row, shot } from './images';
 
-// The first-person shooter test (docs/plan.md, The first-person shooter test), opened from Tests
+// The first-person shooter test (docs/plan.md, The first-person shooter test), opened from Games
 // for a pad with both sticks, faked through the Gamepad API: its arena drawn in 3D, which turns as
 // the right stick does, the game played by the triggers, and beside it what the right stick and the
 // triggers report.
@@ -86,7 +86,7 @@ test('the first-person shooter test draws its arena, turns with the right stick,
   await page.evaluate(() => (window as unknown as Fakes).fakePad.connect());
   await expect(page.locator('.live-pad')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Tests', exact: true }).click();
+  await page.getByRole('button', { name: 'Games', exact: true }).click();
   await page.getByRole('button', { name: 'First-person shooter', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'First-person shooter test' });
   await expect(dialog).toBeVisible();
@@ -183,7 +183,7 @@ test('where WebGL cannot draw, the first-person shooter test says so, and still 
   await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
   await page.evaluate(() => (window as unknown as Fakes).fakePad.connect());
   await expect(page.locator('.live-pad')).toBeVisible();
-  await page.getByRole('button', { name: 'Tests', exact: true }).click();
+  await page.getByRole('button', { name: 'Games', exact: true }).click();
   await page.getByRole('button', { name: 'First-person shooter', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'First-person shooter test' });
   await expect(dialog.locator('[data-unable]')).toHaveText(
@@ -215,7 +215,7 @@ test('the first-person shooter test keeps its look settings in this browser once
   await page.evaluate(() => (window as unknown as Fakes).fakePad.connect());
   await expect(page.locator('.live-pad')).toBeVisible();
   const open = async () => {
-    await page.getByRole('button', { name: 'Tests', exact: true }).click();
+    await page.getByRole('button', { name: 'Games', exact: true }).click();
     await page.getByRole('button', { name: 'First-person shooter', exact: true }).click();
   };
   await open();

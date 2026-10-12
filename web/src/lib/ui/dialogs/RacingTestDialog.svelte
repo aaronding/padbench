@@ -1,5 +1,5 @@
 <!--
-  The racing test (docs/plan.md, The racing test), which Tests in the pad tools opens for one pad:
+  The racing test (docs/plan.md, The racing test), which Games in the pad tools opens for one pad:
   a car on a circuit of real corners drawn in 3D, steered by turning the pad like a wheel where
   its motion sensors are read, or by its left stick, with R2 the throttle and L2 the brake, named
   by the pad's own labels. Beside its view, or under it on a narrow screen, what the pad reports as

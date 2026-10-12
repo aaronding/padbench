@@ -7,7 +7,7 @@
 
   Opposite directions: once something is known of what the pad does with them held together, from
   the SOCD check or from both reported while it was used, the results (SocdResults.svelte), with
-  Check again, which opens the check's dialog; until then nothing, since Tests has the check, and a
+  Check again, which opens the check's dialog; until then nothing, since Games has the check, and a
   leverless layout or the keyboard the Opposite directions card beside the drawing (Cards.svelte).
 -->
 <script lang="ts">

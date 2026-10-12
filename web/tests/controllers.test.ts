@@ -2094,7 +2094,7 @@ test('through the Gamepad API, chatter is not counted, and the Buttons card says
 test('the SOCD check reads a board that cleans a pair to neither, and play that reports both', async ({
   page
 }) => {
-  // A GP2040-CE board in XInput mode looks like an Xbox pad, so the check is reached from Tests,
+  // A GP2040-CE board in XInput mode looks like an Xbox pad, so the check is reached from Games,
   // and the Controller tab says nothing of it until something is known. The test is the board:
   // set to Neutral, it reports neither of a pair held together.
   await fakeEngine(page);
@@ -2114,7 +2114,7 @@ test('the SOCD check reads a board that cleans a pair to neither, and play that 
   };
   const dialog = page.locator('[data-dialog="socd"]');
   const open = async () => {
-    await page.getByRole('button', { name: 'Tests', exact: true }).click();
+    await page.getByRole('button', { name: 'Games', exact: true }).click();
     await page.getByRole('button', { name: 'Opposite directions (SOCD)' }).click();
     await expect(dialog).toBeVisible();
   };
@@ -2342,7 +2342,7 @@ test("the shoot 'em up test flies the plane with the d-pad or either stick, whic
       [kind, index, value, frames] as const
     );
 
-  await page.getByRole('button', { name: 'Tests', exact: true }).click();
+  await page.getByRole('button', { name: 'Games', exact: true }).click();
   await page.getByRole('button', { name: "Shoot 'em up", exact: true }).click();
   const dialog = page.getByRole('dialog', { name: "Shoot 'em up test" });
   const reading = (name: string) => dialog.locator(`[data-reading="${name}"] .value`);
@@ -2411,7 +2411,7 @@ test("where the browser gives no 2D canvas, the shoot 'em up test says so, and s
   await fakeGamepads(page);
   await connectGamepad(page);
   await expect(page.locator('.live-pad')).toBeVisible();
-  await page.getByRole('button', { name: 'Tests', exact: true }).click();
+  await page.getByRole('button', { name: 'Games', exact: true }).click();
   await page.getByRole('button', { name: "Shoot 'em up", exact: true }).click();
   const dialog = page.getByRole('dialog', { name: "Shoot 'em up test" });
   await expect(dialog.locator('[data-unable]')).toHaveText(

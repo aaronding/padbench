@@ -1428,7 +1428,7 @@ What follows for the design:
   decoder reads their reports); XInput mode gets XInput's state-change counts; keyboard mode goes
   through the keyboard source.
 - **The SOCD check** (what a board does when opposite directions are held together; see Details
-  panel), in Tests and on a leverless layout's card, is especially useful here, since these boards
+  panel), in Games and on a leverless layout's card, is especially useful here, since these boards
   clean SOCD in firmware, by a setting that varies by mode and changes by hotkey. GP2040-CE's
   default mode, XInput, presents as an Xbox pad, so the check is offered for any pad with a d-pad,
   not only for the boards padbench can name.
@@ -2828,8 +2828,8 @@ widths, and with each source; this section is what it settled.
   item) is laid out at its bold width from the start, and the Buttons card's tiles keep their size,
   so a held control never shifts the others.
 - **A menu stays on the screen.** Its list opens under its button, from the button's end towards
-  the start for a button at a bar's end, as Layout and Tests are, and where that would run past
-  either side of the screen, as Tests' list would on a phone with larger text, it moves along
+  the start for a button at a bar's end, as Layout and Games are, and where that would run past
+  either side of the screen, as Games' list would on a phone with larger text, it moves along
   until it is 8 pixels clear of that side.
 
 ### Top bar
@@ -2909,21 +2909,24 @@ own letters, its label sets as a row of segments. A pad drawn as itself, a DualS
 a Switch Pro Controller or one of the three Xbox pads (see Controller drawings), has no Layout,
 since its drawing is the pad.
 
-Then Tests, a button with its icon, which opens the tests the pad can take, each named by its game
-alone, or the SOCD check by what it checks, beside an icon of its own, and each opening in a dialog
-of its own: Fighting game, by a fighter's high kick (see The fighting-game test), on a controller
-with a d-pad or a left stick, and Shoot 'em up, by a plane seen from above (see The shoot 'em up
-test), on one with a d-pad or a stick, the keyboard read as a controller included for both;
-First-person shooter, by a crosshair (see The first-person shooter test), on one with both sticks;
-Racing, by a steering wheel (see The racing test), on one with a left stick, and triggers or
-shoulders; and Opposite directions (SOCD), by two arrows pressed against each other (see Details
-panel), on one with a d-pad's four directions, since a board that presents as an Xbox pad looks like
-one until it is checked, though a lever or a rocker d-pad cannot press both. More join the list as
-they are built (see Later). Unlike Layout, it shows on a pad drawn as itself too.
+Then Games, a button with an arcade stick's icon, which opens the tests the pad can take, each a
+game named by its game alone, beside an icon of its own, and each opening in a dialog of its own:
+Fighting game, by a fighter's high kick (see The fighting-game test), on a controller with a d-pad
+or a left stick, and Shoot 'em up, by a plane seen from above (see The shoot 'em up test), on one
+with a d-pad or a stick, the keyboard read as a controller included for both; First-person shooter,
+by a crosshair (see The first-person shooter test), on one with both sticks; and Racing, by a
+steering wheel (see The racing test), on one with a left stick, and triggers or shoulders. After a
+line, under the heading Check, comes the one test that is no game, named by what it checks: Opposite
+directions (SOCD), by two arrows pressed against each other (see Details panel), on one with a
+d-pad's four directions, since a board that presents as an Xbox pad looks like one until it is
+checked, though a lever or a rocker d-pad cannot press both. More join the list as they are built
+(see Later). Unlike Layout, it shows on a pad drawn as itself too.
 
-Then Vibrate, only where it can run, as the pad's Controller tab lists it (see Details panel). One
-press plays the vibration test, each motor on its own and
-then both (see Vibration test), with the motor playing named in words beside Vibrate, which screen
+Then the tools that write to the pad, after a line where Layout or Games stands before them, as one
+stands after the source's segments, so the bar holds the source, the tools that read the pad and
+those that write to it. First Vibrate, only where it can run, as the pad's Controller tab lists it
+(see Details panel). One press plays the vibration test, each motor on its own and then both (see
+Vibration test), with the motor playing named in words beside Vibrate, which screen
 readers are told; a press while it plays does nothing. On the PlayStation, Nintendo and Xbox stages,
 Vibrate opens the stage's motor test instead (below). Through the Gamepad API it plays where the
 browser gives the pad an actuator that lists the dual rumble among its effects, taking a pad the
@@ -2967,7 +2970,7 @@ Choosing the Gamepad API on a pad hides the cards it cannot set, which show agai
 it. A pad on any other stage has no Light, and its Controller tab lists none.
 
 On a narrow stage, as on a phone or beside the docked details panel on a small screen, Layout,
-Tests, Vibrate, Light and Triggers keep only their icons, with their names in their tooltips and for
+Games, Vibrate, Light and Triggers keep only their icons, with their names in their tooltips and for
 screen readers, so the bar stays small beside the pad's name.
 
 ### The stage
@@ -3635,10 +3638,10 @@ menu holding the same tabs, before Settings (see Layout):
   - **Opposite directions (SOCD),** once something is known of them: what the pad does with left and
     right, and with up and down, held together: both reported, neutral, last or first pressed wins,
     or one direction that always wins, with Check again, which opens the check; until then nothing,
-    since Tests has the check, and a leverless layout or the keyboard the Opposite directions card
+    since Games has the check, and a leverless layout or the keyboard the Opposite directions card
     (see The cards). Watching alone proves only that both were reported, which is counted while the
     pad is used and stands until a later check. The rest takes the SOCD check, in a dialog of its
-    own, which Tests and the card open: a guided check of eight steps, each holding a direction,
+    own, which Games and the card open: a guided check of eight steps, each holding a direction,
     adding or letting go of its opposite, and pressing an attack button as a marker. The check is
     handed a report at a time, once all of its changes are in, since a source hands a report's
     changes over one by one, the attack buttons before the d-pad: a marker is read with the
@@ -3815,7 +3818,7 @@ Like the other tests it is a measurement of the pad dressed as a game: there is 
 of hits, combos or knockdowns, and no reaction time. It is opt-in: nothing watches for commands
 until its dialog is open, and it watches only the pad it was opened for.
 
-- **Where:** Tests, in the pad tools (see Pad tools), lists Fighting game for a controller with a
+- **Where:** Games, in the pad tools (see Pad tools), lists Fighting game for a controller with a
   d-pad or a left stick, the keyboard read as a controller included, whose test area the dialog
   holds in a browser (see Keyboard source). The dialog names the pad it was opened for, as the
   stage's heading does. What was performed and the game stay while the page is open, for the pad
@@ -3982,7 +3985,7 @@ do as they fly it. It is a measurement of the pad dressed as a game: there is no
 survived and no reaction time. Like the fighting-game test it is opt-in, and watches only the pad
 it was opened for.
 
-- **Where:** Tests lists Shoot 'em up for a pad with a d-pad or a stick, the keyboard read as a
+- **Where:** Games lists Shoot 'em up for a pad with a d-pad or a stick, the keyboard read as a
   controller included, whose test area the dialog holds in a browser (see Keyboard source). The
   readings stay while the page is open, for the pad they were taken on, and start over for another;
   none of them is kept on the device.
@@ -4055,7 +4058,7 @@ the shoot 'em up test it is a measurement of the pad dressed as a game: there is
 of bots downed, no wave number and no reaction time. It is opt-in, and watches only the pad it was
 opened for.
 
-- **Where:** Tests lists First-person shooter for a pad with both sticks, since the left one moves
+- **Where:** Games lists First-person shooter for a pad with both sticks, since the left one moves
   and the right one looks. The readings and the game stay while the page is open, for the pad they
   were taken on, and start over for another; none of them is kept on the device.
 - **The view moves as a shooter's does:** a first-person camera at eye height, which the right
@@ -4167,7 +4170,7 @@ the brake, beside what the pad reports as it is driven. Like the first-person sh
 measurement of the pad dressed as a game: there are no lap times, no laps counted, no other cars
 and no position, so nothing to score. It is opt-in, and watches only the pad it was opened for.
 
-- **Where:** Tests lists Racing for a pad with a left stick, and triggers or shoulders, since the
+- **Where:** Games lists Racing for a pad with a left stick, and triggers or shoulders, since the
   left stick steers where the pad's turn is not read. The readings and the game stay while the page
   is open, for the pad they were taken on, and start over for another; none of them is kept on the
   device.
@@ -4978,7 +4981,7 @@ the tester opens it where a number needs explaining.
     which reads pads itself, marks none. A cell with more to it leads to where Help explains it;
     after the tables come a Bluetooth pad a Mac's browser leaves out, Xbox and XInput pads on a Mac,
     and the udev rule WebHID needs on Linux; the Windows app, what it adds, and installing and
-    updating it; and the mini games, the four tests under Tests in a pad's tools, on one page, a
+    updating it; and the mini games, the four tests under Games in a pad's tools, on one page, a
     part each: the fighting-game test, its controls, numpad directions read for the side the fighter
     is on, the fourteen commands and the moves they do, frames at 60 a second, the throw and the
     dummy's settings; the shoot 'em up test; the first-person shooter test, its readings of the
@@ -5933,12 +5936,12 @@ released as the first beta. The app keeps up with every step, tested locally and
 - [x] The SOCD check and how long each press is held (see Details panel and The stage). There is
       no count of inputs seen: it would count different things on each source, and the Buttons
       card's tiles already show the pad is read.
-- [x] The fighting-game test, from Tests in the pad tools: the fighter's moves on a training dummy,
+- [x] The fighting-game test, from Games in the pad tools: the fighter's moves on a training dummy,
       drawn in 2D, beside the input history and the commands (see The fighting-game test).
-- [x] The shoot 'em up test, from Tests in the pad tools (see The shoot 'em up test).
-- [x] The first-person shooter test, from Tests in the pad tools, on the 3D games' groundwork, with
+- [x] The shoot 'em up test, from Games in the pad tools (see The shoot 'em up test).
+- [x] The first-person shooter test, from Games in the pad tools, on the 3D games' groundwork, with
       gyro aim through WebHID and the app (see The first-person shooter test).
-- [x] The racing test, from Tests in the pad tools, on the 3D games' groundwork, steered by turning
+- [x] The racing test, from Games in the pad tools, on the 3D games' groundwork, steered by turning
       the pad through WebHID and the app and by the left stick elsewhere, with a DualSense's
       triggers and every pad's rumble played as it drives (see The racing test).
 - [x] A steady axes readout (see Layout): the dots follow every sample, the numbers change at
@@ -6000,7 +6003,7 @@ released as the first beta. The app keeps up with every step, tested locally and
       renamed Raw and shown for every pad, with the raw reports and the guided capture, each axis
       live and where each control sits in its report; the triggers' values on their meters for
       screen readers; the sticks' average error shown once Edge shows the reach, leaving out the
-      sectors a quick turn skipped; and the SOCD check in Tests, in a dialog of its own, with the
+      sectors a quick turn skipped; and the SOCD check in Games, in a dialog of its own, with the
       Opposite directions card on a leverless layout or the keyboard, and in the Controller tab only
       once something is known.
 - [ ] **The cards looked at** in light and dark, at laptop and desktop sizes and a phone's, with a
@@ -6323,7 +6326,7 @@ any other.
   real submission; the Store build dropping the updater through a config overlay; GameInput's
   redistributable, which an MSIX cannot install; then the submission. Fallback: submit a signed
   EXE/MSI (own certificate, an offline WebView2 installer of about 127 MB, self-updating).
-- **More tests in Tests** (see Pad tools), each a measurement of the pad dressed as a small game,
+- **More games in Games** (see Pad tools), each a measurement of the pad dressed as a small game,
   never a score of the player, and never a reaction time, since padbench shows no latency figure. A
   2D one is as still as the shoot 'em up and fighting-game tests; a 3D one moves its view as its
   genre does, as the first-person shooter and racing tests' do, on their groundwork. For open-world

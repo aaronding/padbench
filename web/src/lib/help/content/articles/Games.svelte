@@ -1,7 +1,7 @@
 <!--
   Help's article on the mini games (docs/plan.md, Help center, Getting started, and The
   fighting-game test, The shoot 'em up test, The first-person shooter test and The racing test):
-  the four tests under Tests in a pad's tools, each a part of its own, with how it plays and what
+  the four tests under Games in a pad's tools, each a part of its own, with how it plays and what
   it reads of the pad, and their settings where they have them.
 -->
 <script lang="ts">

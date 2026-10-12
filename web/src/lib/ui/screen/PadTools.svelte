@@ -4,8 +4,9 @@
   the choice (SourceSwitch.svelte), even one with no drawing, so a pad WebHID cannot decode can go
   back, but never on a phone or tablet, whose browsers have no WebHID; Layout, which opens how it is drawn, its layout and, for a layout that does not print its
   own letters, the label set (LayoutPicker.svelte), but not for a pad drawn as itself, a DualSense,
-  a DualShock 4 or a Switch Pro Controller; Tests, which opens the tests the pad can take
-  (TestsMenu.svelte), for a pad with a d-pad or a stick; Vibrate, only where it can run, which plays
+  a DualShock 4 or a Switch Pro Controller; Games, which opens the tests the pad can take
+  (TestsMenu.svelte), for a pad with a d-pad or a stick; then the tools that write to the pad,
+  after a line where Layout or Games stands before them: Vibrate, only where it can run, which plays
   the vibration test, each motor on its own and then both, with the motor playing, or a step the pad
   did not take, said in words beside it; and on the PlayStation stage, Light, and on a pad
   presenting as a DualSense, Triggers, toggles that open the stage's light card and the trigger
@@ -94,6 +95,15 @@
    * and Triggers choose WebHID on it instead. */
   const panels = $derived(chosen !== undefined && panelsShow(chosen.info));
 
+  /** Whether Games shows: on a pad that takes any of its games. */
+  const games = $derived(
+    !!drawing &&
+      (takesFightingTest(drawing.info) ||
+        takesDodgeTest(drawing.info) ||
+        takesShooterTest(drawing.info) ||
+        takesRacingTest(drawing.info))
+  );
+
   /** Whether the browser has WebHID, known once the page runs. */
   let hid = $state(true);
   onMount(() => {
@@ -174,6 +184,12 @@
     return chosen ? rumbleSupport(chosen.info, rumblers) : 'none';
   });
 
+  /** Whether a tool that writes to the pad shows: Vibrate, or Light, with Triggers after it. */
+  const writing = $derived(
+    (!!drawing && !drawing.info.keyboard && (motorTest || support !== 'none')) ||
+      (!!(playstation || nintendo) && !chosen?.info.recording)
+  );
+
   /** Whether the latest rumble did not take on the chosen controller, here or after the
    * Bluetooth Sony warning, which the bar says beside Vibrate. A pad the browser refused to rumble
    * loses Vibrate with it, so this says why it went. */
@@ -210,8 +226,11 @@
       {@const { info, drawn } = drawing}
       <LayoutPicker {info} {drawn} />
     {/if}
-    {#if drawing && (takesFightingTest(drawing.info) || takesDodgeTest(drawing.info) || takesShooterTest(drawing.info) || takesRacingTest(drawing.info))}
+    {#if drawing && games}
       <TestsMenu info={drawing.info} />
+    {/if}
+    {#if drawing && (!drawing.drawn.skin || games) && writing}
+      <span class="divider" aria-hidden="true"></span>
     {/if}
     {#if drawing && !drawing.info.keyboard}
       {#if motorTest}
@@ -288,7 +307,7 @@
        a row of segments is, as it floats on the stage as the cards do. With its padding, its cut
        runs parallel to the cut of the first or last of what it holds, while that is chosen or on.
        Its outline and fill are drawn behind it as a card's are (see components.css), not clipped
-       as a control's, since Layout's and Tests' menus open out of it; and over what follows on
+       as a control's, since Layout's and Games' menus open out of it; and over what follows on
        the stage, the notices and the details panel's edge among them, so the menus open over the
        drawing, but under the top bar's menus, which open over it. On a stage narrower than all it
        holds, as a narrow window on a computer is with the source's segments, the tools wrap onto
@@ -312,7 +331,7 @@
       background: var(--cut-fill);
     }
 
-    /* Layout's and Tests' buttons, which their menus draw, and Vibrate: unboxed in the bar's
+    /* Layout's and Games' buttons, which their menus draw, and Vibrate: unboxed in the bar's
        one box, as the source's segment not chosen is, so only what is chosen or on is boxed. */
     .pad-tools :global(.tool) {
       --tool-padding: 10px;
@@ -335,10 +354,18 @@
       background: none;
     }
 
-    /* The source stands apart from the tools, which act on the pad it reads. */
+    /* The source stands apart from the tools, which act on the pad it reads; and those that read
+       it, Layout and Games, from those that write to it, Vibrate, Light and Triggers, by a line
+       as long and as far from each. */
     .pad-tools :global(.source) {
       padding-inline-end: 6px;
       border-inline-end: 1px solid var(--border-subtle);
+    }
+
+    .divider {
+      align-self: stretch;
+      inline-size: 1px;
+      background: var(--border-subtle);
     }
 
     /* On a narrow stage, as on a phone or beside the docked details panel on a small screen, each

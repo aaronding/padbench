@@ -1,5 +1,5 @@
 <!--
-  The SOCD check's dialog (docs/plan.md, Details panel), about one pad with a d-pad, which Tests
+  The SOCD check's dialog (docs/plan.md, Details panel), about one pad with a d-pad, which Games
   opens, and on a leverless layout or the keyboard the Opposite directions card's Check: the check,
   a step at a time, and its results (OppositeDirections.svelte). The check starts as the dialog
   opens and stops as it closes, so no press outside it is read as a step.

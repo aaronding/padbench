@@ -146,7 +146,7 @@ test('nothing goes anywhere but the page itself, and nothing is posted or rememb
   await page.getByRole('button', { name: 'Copy details' }).click();
 
   // The dialogs, the mode and High contrast.
-  await page.getByRole('button', { name: 'Tests', exact: true }).click();
+  await page.getByRole('button', { name: 'Games', exact: true }).click();
   await page.getByRole('button', { name: /^Fighting game/ }).click();
   const fightingTest = page.getByRole('dialog', { name: 'Fighting-game test' });
   await expect(fightingTest).toBeVisible();
