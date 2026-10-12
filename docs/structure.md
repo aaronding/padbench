@@ -281,6 +281,9 @@ engine/
                             Controller's with its setup, the requests that start its reports and the
                             sticks' calibration its memory gives (Switch2Setup.cs), the same step
                             machine as WebHID's, and its link, which rumbles it (Switch2ProLink.cs);
+                            the generic decoder a pad's report descriptor makes, for a pad with no
+                            decoder of its own, numbering its controls as WebHID's does
+                            (Generic.cs), and the choice between them (Decoders.cs);
                             what an output report is given and
                             which parts it sets (Output.cs), and the writes waiting for a pad, with
                             what turns its trigger effects off (OutputWrites.cs); and HidPad,
@@ -298,7 +301,9 @@ engine/
                             read through (Keyboard.cs), with Raw Input's scan codes for its keys
                             (ScanCodes.cs); later the ring buffers
   Engine.Windows/           the Windows backends: XInput, HID for the pads Engine.Core
-                            decodes, each also writing to its pads (XInput rumble alone), a
+                            decodes, by their own decoders or by the generic one, from the items
+                            of their descriptors it rebuilds from what Windows gives
+                            (HidItems.cs), each also writing to its pads (XInput rumble alone), a
                             Switch Pro Controller through its link, an Xbox pad's four motors
                             through the HID interface Windows gives it, which it reads for the
                             press that pairs it and writes on a thread of its own

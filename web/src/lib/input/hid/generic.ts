@@ -16,8 +16,9 @@
 // usage, with 9 the hat's, which here is the d-pad; any other axis takes the lowest number left,
 // in descriptor order; and the buttons off the Button page the lowest numbers left, in the order
 // above. A pad then reads with the same numbers through WebHID, through the engine, which decodes
-// the same way, and through Chrome's own Gamepad API where Chrome gives it no standard layout, so
-// one map in its record names it everywhere (see ../control-map.ts).
+// the same way (engine/Engine.Core/Hid/Generic.cs, both held to the device lines in
+// shared/protocol/messages/generic.jsonl), and through Chrome's own Gamepad API where Chrome gives
+// it no standard layout, so one map in its record names it everywhere (see ../control-map.ts).
 
 import type { AxisId, AxisInfo, ButtonId, ButtonInfo, HidDescription, HidItem } from '../contract';
 import { fieldName, readBits, type AxisSpot, type PadModel, type ReportFormat } from './formats';

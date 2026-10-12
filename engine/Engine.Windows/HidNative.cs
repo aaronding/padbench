@@ -124,6 +124,72 @@ internal static partial class HidNative
     [LibraryImport("hid.dll")]
     public static unsafe partial int HidP_GetValueCaps(int reportType, void* caps, ref ushort length, nint preparsed);
 
+    /// <summary>The button caps or the value caps of a report type, each entry its
+    /// <see cref="CapsEntrySize"/> bytes, as many as Windows gives; empty where it gives
+    /// none.</summary>
+    public static unsafe byte[] CapsEntries(int reportType, ushort count, nint preparsed, bool buttons)
+    {
+        if (count == 0)
+        {
+            return [];
+        }
+
+        byte[] entries = new byte[count * CapsEntrySize];
+        ushort length = count;
+        fixed (byte* pointer = entries)
+        {
+            int status = buttons
+                ? HidP_GetButtonCaps(reportType, pointer, ref length, preparsed)
+                : HidP_GetValueCaps(reportType, pointer, ref length, preparsed);
+            if (status != HidpStatusSuccess)
+            {
+                return [];
+            }
+        }
+
+        return entries[..(Math.Min(length, count) * CapsEntrySize)];
+    }
+
+    /// <summary>Sets buttons in a report, by their usages: as many as <paramref name="length"/>
+    /// says on the way in, and on the way out how many it set. A link collection of 0 is any
+    /// collection's.</summary>
+    [LibraryImport("hid.dll")]
+    public static unsafe partial int HidP_SetUsages(
+        int reportType,
+        ushort usagePage,
+        ushort linkCollection,
+        ushort* usages,
+        ref uint length,
+        nint preparsed,
+        byte* report,
+        uint reportLength);
+
+    /// <summary>Sets a value in a report, its first field where it has several.</summary>
+    [LibraryImport("hid.dll")]
+    public static unsafe partial int HidP_SetUsageValue(
+        int reportType,
+        ushort usagePage,
+        ushort linkCollection,
+        ushort usage,
+        uint value,
+        nint preparsed,
+        byte* report,
+        uint reportLength);
+
+    /// <summary>Sets every field of a value that has several, from their bits packed in
+    /// <paramref name="values"/>.</summary>
+    [LibraryImport("hid.dll")]
+    public static unsafe partial int HidP_SetUsageValueArray(
+        int reportType,
+        ushort usagePage,
+        ushort linkCollection,
+        ushort usage,
+        byte* values,
+        ushort valuesLength,
+        nint preparsed,
+        byte* report,
+        uint reportLength);
+
     /// <summary>The most usages of a page a report can hold at once, such as its buttons.</summary>
     [LibraryImport("hid.dll")]
     public static partial uint HidP_MaxUsageListLength(int reportType, ushort usagePage, nint preparsed);

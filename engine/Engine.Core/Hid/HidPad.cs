@@ -14,8 +14,11 @@ namespace Engine.Core.Hid;
 /// gives, never by a report's length alone, since Windows pads a Bluetooth DualSense's reduced
 /// report to the length of its full one. A report in another format than the one the pad was
 /// declared with, such as a Bluetooth Sony pad switched to its full report, changes the controls,
-/// so the device is removed and declared again under a new id, as the protocol asks. A report the
-/// decoder cannot read, damaged or of an unknown id, is still passed on raw and counted.
+/// so the device is removed and declared again under a new id, as the protocol asks; but another
+/// of a generic pad's report ids declares the very same controls, reading its own of them (see
+/// <see cref="Generic"/>), so it is read as the pad's own, and an axis only another report carries
+/// rests at its centre until that report comes. A report the decoder cannot read, damaged or of an
+/// unknown id, is still passed on raw and counted.
 ///
 /// A model that sends its full report only once a host has shaken hands with it, as the Switch Pro
 /// Controller does, gives the pad a link (see <see cref="IPadLink"/>), which takes every report:
@@ -143,13 +146,14 @@ public sealed class HidPad
         }
 
         ReadExtras(format, data);
-        if (format != _format)
+        if (format != _format && !SameControls(format, _format))
         {
             Declare(sink, format, t);
             sink.Report(Id, t, reportId, data);
             return;
         }
 
+        _format = format;
         _changes.Clear();
         for (int i = 0; i < _read.Length; i++)
         {
@@ -280,11 +284,17 @@ public sealed class HidPad
 
         if (_readAxes.Length != format.Axes.Count)
         {
-            _readAxes = new long[format.Axes.Count];
+            _readAxes = [.. format.Axes.Select(axis => axis.Center)];
         }
 
         return format.Read(data, _read, _readAxes);
     }
+
+    /// <summary>Whether two formats declare the very same controls, as a generic pad's report ids
+    /// do, each reading its own of them: a pad declared in one reads a report of the other without
+    /// being declared again.</summary>
+    private static bool SameControls(ReportFormat format, ReportFormat? other) =>
+        other is not null && format.Buttons == other.Buttons && format.Axes == other.Axes;
 
     /// <summary>Reads a report's touch, motion and battery into the scratch state, sized for
     /// <paramref name="format"/>'s extras; nothing for a format without them.</summary>

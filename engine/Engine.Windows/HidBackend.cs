@@ -8,10 +8,14 @@ using Microsoft.Win32.SafeHandles;
 namespace Engine.Windows;
 
 /// <summary>
-/// Reads the HID pads the engine decodes (Engine.Core.Hid.Decoders), such as a DualSense over USB
-/// or Bluetooth, report by report. They are found among every HID interface SetupAPI lists,
-/// skipping XInput devices (their path carries IG_), which the XInput backend already reads, and
-/// opened for reading only and shared, so the engine never takes a pad from a game or a browser.
+/// Reads HID pads report by report: those Engine.Core has a decoder of their own for
+/// (Engine.Core.Hid.Decoders), such as a DualSense over USB or Bluetooth, and every other gamepad,
+/// joystick or multi-axis controller but Nintendo's, by the decoder its report descriptor makes
+/// (Engine.Core.Hid.Generic), from the items rebuilt from what Windows gives of it
+/// (<see cref="HidItems"/>), as WebHID reads them. They are found among every HID interface
+/// SetupAPI lists, skipping XInput devices (their path carries IG_), which the XInput backend
+/// already reads, and opened for reading only and shared, so the engine never takes a pad from a
+/// game or a browser.
 ///
 /// Each pad gets a thread of its own that blocks in ReadFile, so the pad sets the pace and every
 /// report is timestamped as it arrives, however busy the session is. The thread queues the report
@@ -73,8 +77,8 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
 
     private readonly Dictionary<string, Reader> _readers = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>Interfaces looked at and passed over, such as keyboards, mice and pads the engine
-    /// does not decode, so each scan does not open them again.</summary>
+    /// <summary>Interfaces looked at and passed over, such as keyboards, mice and controllers whose
+    /// descriptors declare nothing the engine reads, so each scan does not open them again.</summary>
     private readonly HashSet<string> _passed = new(StringComparer.OrdinalIgnoreCase);
 
     private EventWaitHandle? _wake;
@@ -95,7 +99,7 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
         _wake = wake;
         sink.Log(
             LogLevel.Info,
-            "Reading HID pads the engine decodes: the DualSense, the DualShock 4, the Switch Pro Controller and the Switch 2 Pro Controller.",
+            "Reading HID pads: the DualSense, the DualShock 4, the Switch Pro Controller and the Switch 2 Pro Controller by decoders of their own, and every other gamepad, joystick or multi-axis controller but Nintendo's by its report descriptor.",
             standing: true);
     }
 
@@ -392,7 +396,11 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
                 reader.Audio = _audio;
             }
 
-            sink.Log(LogLevel.Info, $"Reading {reader.Name ?? "a HID pad"} through HID, over {reader.Pad.Bus.ToString().ToLowerInvariant()}.");
+            sink.Log(
+                LogLevel.Info,
+                reader.ByDescriptor
+                    ? $"Reading {reader.Name ?? "a HID pad"} through HID, by the controls its report descriptor declares."
+                    : $"Reading {reader.Name ?? "a HID pad"} through HID, over {reader.Pad.Bus.ToString().ToLowerInvariant()}.");
             if (reader.Output?.Length(reader.Pad.Bus) is int length && reader.OutputLength > length)
             {
                 sink.Log(LogLevel.Info, $"Windows gives {reader.Name ?? "the HID pad"}'s output reports as {reader.OutputLength} bytes, so its reports of {length} are padded with zeros.");
@@ -405,23 +413,53 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
         _passed.IntersectWith(present);
     }
 
-    /// <summary>Opens an interface if it is a pad the engine decodes, or returns null; the
-    /// container Windows gives its device node is kept for a model whose actuators play its audio,
-    /// over USB, where it has audio.</summary>
+    /// <summary>Opens an interface if it is a controller the engine reads, by its model's decoder
+    /// or by the one its descriptor makes, or returns null; the container Windows gives its device
+    /// node is kept for a model whose actuators play its audio, over USB, where it has
+    /// audio.</summary>
     private static Reader? Open(string path, Guid? container)
     {
         // First with no access at all, which any HID interface allows, even a keyboard's, to ask
-        // what it is before asking to read it.
+        // what it is before asking to read it: its ids, and what its descriptor declares.
         HidNative.Attributes attributes = new() { Size = Marshal.SizeOf<HidNative.Attributes>() };
+        HidNative.Caps caps;
+        HidTopLevel collection;
+        Dictionary<byte, int> outputs;
         using (SafeFileHandle query = HidNative.CreateFile(path, 0, HidNative.FileShareRead | HidNative.FileShareWrite, 0, HidNative.OpenExisting, 0, 0))
         {
-            if (query.IsInvalid || HidNative.HidD_GetAttributes(query, ref attributes) == 0)
+            if (query.IsInvalid
+                || HidNative.HidD_GetAttributes(query, ref attributes) == 0
+                || HidNative.HidD_GetPreparsedData(query, out nint preparsed) == 0)
             {
                 return null;
             }
+
+            try
+            {
+                if (HidNative.HidP_GetCaps(preparsed, out caps) != HidNative.HidpStatusSuccess
+                    || caps.UsagePage != 0x01
+                    || !ControllerUsages.Contains(caps.Usage)
+                    || caps.InputReportByteLength < 2)
+                {
+                    return null;
+                }
+
+                collection = new HidTopLevel
+                {
+                    UsagePage = caps.UsagePage,
+                    Usage = caps.Usage,
+                    InputReports = DeclaredReports(preparsed, caps),
+                    Items = HidItems.Read(preparsed, caps),
+                };
+                outputs = DeclaredOutputs(preparsed, caps);
+            }
+            finally
+            {
+                HidNative.HidD_FreePreparsedData(preparsed);
+            }
         }
 
-        PadModel? model = Decoders.For(attributes.VendorId, attributes.ProductId);
+        PadModel? model = Decoders.Of(attributes.VendorId, attributes.ProductId, [collection]);
         if (model is null)
         {
             return null;
@@ -441,58 +479,26 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
             return null;
         }
 
-        if (HidNative.HidD_GetPreparsedData(device, out nint preparsed) == 0)
+        string? name = ProductName(device);
+        var description = new HidDescription { ProductName = name ?? string.Empty, Collections = [collection] };
+        var pad = new HidPad(model, name, description, outputs);
+        return new Reader(
+            path,
+            device,
+            caps.InputReportByteLength,
+            caps.OutputReportByteLength,
+            caps.FeatureReportByteLength,
+            name,
+            pad,
+            model.Output,
+            model.HapticAudio && pad.Bus == Bus.Usb ? container : null)
         {
-            device.Dispose();
-            return null;
-        }
+            ByDescriptor = Decoders.For(attributes.VendorId, attributes.ProductId) is null,
 
-        try
-        {
-            if (HidNative.HidP_GetCaps(preparsed, out HidNative.Caps caps) != HidNative.HidpStatusSuccess
-                || caps.UsagePage != 0x01
-                || !ControllerUsages.Contains(caps.Usage)
-                || caps.InputReportByteLength < 2)
-            {
-                device.Dispose();
-                return null;
-            }
-
-            string? name = ProductName(device);
-            var description = new HidDescription
-            {
-                ProductName = name ?? string.Empty,
-                Collections =
-                [
-                    new HidTopLevel
-                    {
-                        UsagePage = caps.UsagePage,
-                        Usage = caps.Usage,
-                        InputReports = DeclaredReports(preparsed, caps),
-                    },
-                ],
-            };
-            var pad = new HidPad(model, name, description, DeclaredOutputs(preparsed, caps));
-            return new Reader(
-                path,
-                device,
-                caps.InputReportByteLength,
-                caps.OutputReportByteLength,
-                caps.FeatureReportByteLength,
-                name,
-                pad,
-                model.Output,
-                model.HapticAudio && pad.Bus == Bus.Usb ? container : null)
-            {
-                // Empty where Windows gives no container, which leaves the setup to the first
-                // Switch 2 Pro Controller it finds.
-                SetupContainer = model == Switch2Pro.Model ? container ?? Guid.Empty : null,
-            };
-        }
-        finally
-        {
-            HidNative.HidD_FreePreparsedData(preparsed);
-        }
+            // Empty where Windows gives no container, which leaves the setup to the first
+            // Switch 2 Pro Controller it finds.
+            SetupContainer = model == Switch2Pro.Model ? container ?? Guid.Empty : null,
+        };
     }
 
     /// <summary>
@@ -500,7 +506,7 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
     /// its input buttons and values sit in. Windows reads every input report at the length of the
     /// longest, so that is the length each is given, as WebHID gives it on Windows too.
     /// </summary>
-    private static unsafe int[][] DeclaredReports(nint preparsed, HidNative.Caps caps)
+    private static int[][] DeclaredReports(nint preparsed, HidNative.Caps caps)
     {
         var ids = new SortedSet<byte>();
         ReadReportIds(HidNative.HidpInput, caps.NumberInputButtonCaps, preparsed, buttons: true, ids);
@@ -521,29 +527,12 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
         return ids.ToDictionary(id => id, _ => bytes);
     }
 
-    internal static unsafe void ReadReportIds(int reportType, ushort count, nint preparsed, bool buttons, SortedSet<byte> ids)
+    internal static void ReadReportIds(int reportType, ushort count, nint preparsed, bool buttons, SortedSet<byte> ids)
     {
-        if (count == 0)
+        byte[] entries = HidNative.CapsEntries(reportType, count, preparsed, buttons);
+        for (int offset = 0; offset < entries.Length; offset += HidNative.CapsEntrySize)
         {
-            return;
-        }
-
-        byte[] entries = new byte[count * HidNative.CapsEntrySize];
-        ushort length = count;
-        fixed (byte* pointer = entries)
-        {
-            int status = buttons
-                ? HidNative.HidP_GetButtonCaps(reportType, pointer, ref length, preparsed)
-                : HidNative.HidP_GetValueCaps(reportType, pointer, ref length, preparsed);
-            if (status != HidNative.HidpStatusSuccess)
-            {
-                return;
-            }
-        }
-
-        for (int i = 0; i < length; i++)
-        {
-            ids.Add(entries[(i * HidNative.CapsEntrySize) + HidNative.CapsReportIdOffset]);
+            ids.Add(entries[offset + HidNative.CapsReportIdOffset]);
         }
     }
 
@@ -671,6 +660,10 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
         /// <summary>For a pad whose actuators play its audio, over USB: the container its audio
         /// endpoint shares with it.</summary>
         public Guid? Container { get; } = container;
+
+        /// <summary>Whether the pad is read by the decoder its report descriptor makes, having none
+        /// of its own.</summary>
+        public bool ByDescriptor { get; init; }
 
         /// <summary>What plays its tones, once its container is watched.</summary>
         public PadAudio? Audio { get; set; }
