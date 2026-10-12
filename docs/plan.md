@@ -5044,7 +5044,7 @@ claims beside its measurements of the pad in the player's hands.
   GameSir's, Logitech's and PowerA's popular ones; and HORI's, Razer's, Victrix's, Qanba's and Hit
   Box's fight pads, arcade sticks and leverless boards. A pad with no record says "No specs yet ·
   Tell us". More come from reports, and
-  from pull requests once the repo is public.
+  from pull requests if the repo is made public.
 - **Reports make it grow.** "Report this controller", a form of its own beside Feedback, shows
   exactly what it will send before it sends it: the same report as Feedback's
   test details (see Feedback), with the answer to "Which pad is this?" or a name the user types. It
@@ -5388,7 +5388,7 @@ its abuse protection and D1.
   sends, in keeping with "nothing unless you ask". Both security policies (`kit.csp` and
   `tauri.conf.json`) allow `https://padbench.com` in `connect-src`, and the Worker answers CORS for
   the app's origin, `http://tauri.localhost`, alone.
-- **Also:** a link to GitHub Issues for people who prefer it, once the repo is public.
+- **Also:** a link to GitHub Issues for people who prefer it, if the repo is made public.
 
 Errors are reported without telemetry. A global error handler takes every error nothing else
 caught: what a page threw as SvelteKit loaded or drew it, and what reached the window, thrown or
@@ -5420,7 +5420,7 @@ tester never asks for it.
 - **In the app** the web view has no opener plugin (see milestone 2's relay trust), so the host
   opens the page in the default browser, through a command that takes a key from a closed list of
   padbench's own external addresses, never a URL from the page.
-- **On GitHub,** once the repo is public, `.github/FUNDING.yml` points GitHub's Sponsor button at
+- **On GitHub,** if the repo is made public, `.github/FUNDING.yml` points GitHub's Sponsor button at
   the same place.
 
 ## Source code
@@ -5438,8 +5438,8 @@ tester never asks for it.
   developer asks for it on a particular commit, so the history is not a wall of AI avatars.
 - **Commits use the GitHub noreply address** (`1701125+aaronding@users.noreply.github.com`), set in
   the repo's own git config, so no personal address goes public.
-- **Private until the open decision below says when,** then public. The history carries over. Until
-  then the repo can exist on GitHub as a private backup, or stay local.
+- **Private unless the open decision below makes it public,** and the history would carry over.
+  Until then the repo can exist on GitHub as a private backup, or stay local.
 - **Secrets never go in the repo:** the updater's signing key, code-signing certificates, Store,
   Cloudflare and email credentials. They live in GitHub Actions' encrypted secrets, and locally
   outside the working copy. `.gitignore` covers `.env*`, `.dev.vars*` (wrangler's local secrets),
@@ -5599,6 +5599,34 @@ tester never asks for it.
   Gamepad API lists or its pickers show, which is gamepads and joysticks, so it can name the
   DualShock 3, which presents as a joystick, but never Nintendo's adapter, whose top-level
   collection is neither, nor the original Xbox controller, which is not HID.
+
+## Getting the word out
+
+padbench is shown to each audience once the website is ready for what that audience will open it
+on.
+
+- **Beta 1, on the developer's social media,** with a screen recording of 15 to 30 seconds: a pad
+  measured, its drawing lit as it is pressed, a stick's drift and the polling rate. The link preview
+  carries the rest (see Search engines and link previews).
+- **On Reddit, once milestone 9 is done,** since many of its readers open a link on an iPhone or in
+  Safari, and a first impression there lasts. The developer posts as padbench's maker, asking for
+  feedback, in one subreddit at a time and days apart, r/Controller and r/fightsticks first, each
+  one's rules on self-promotion read beforehand: the same link posted again and again from a new
+  account is what Reddit's spam filter catches. The post says how padbench is built, with Claude,
+  as the README does, and whether its code is open (see Open decisions), before anyone asks.
+- **A video on YouTube** that answers what people already search for: how to test stick drift, a
+  controller's polling rate, a button that chatters. It is short, and measures a real fault on a
+  real pad; short clips of a striking result go with it, such as a DualSense's polling rate over
+  USB and over Bluetooth. Its footage serves the Reddit post and the social media too.
+- **What reaches people** is read from Cloudflare's analytics for padbench.com, which need no
+  script on the page (see Privacy), and from what they send through Feedback.
+
+Not chosen:
+
+- **Links in the comments under other videos:** YouTube often holds a comment with a link for
+  review, and readers take it for spam.
+- **A video introducing padbench:** a new channel's finds few viewers, while one that answers a
+  search keeps finding them.
 
 ## Milestones
 
@@ -6026,7 +6054,7 @@ released as the first beta. The app keeps up with every step, tested locally and
       then the right, then both, through the Gamepad API, WebHID and the engine alike, each named
       beside Vibrate and shaking in the drawing's grip, with each motor alone checked byte for byte
       in `shared/fixtures/hid/` for the DualSense and the DualShock 4.
-- [ ] **With a DualSense and the G7 Pro 8K,** each motor on its own: the DualSense over USB and
+- [x] **With a DualSense and the G7 Pro 8K,** each motor on its own: the DualSense over USB and
       Bluetooth, in Chrome on Windows through WebHID and on a Mac through the Gamepad API, where
       each side should buzz alone, and in the app; and the G7 Pro 8K in its XInput mode, in Chrome
       on Windows and in the app.
@@ -6065,7 +6093,7 @@ released as the first beta. The app keeps up with every step, tested locally and
       in `shared/protocol/`, through the host and into recordings, and tested end to end with a
       fake Gamepad API actuator that offers `trigger-rumble`, a fake of that device, and the fake
       engine.
-- [ ] **With pads in hand,** in Chrome on Windows and in the app: each motor felt alone at each
+- [x] **With pads in hand,** in Chrome on Windows and in the app: each motor felt alone at each
       strength, and where the Sweep is first felt, on a DualSense over USB and Bluetooth, the
       genuine DualShock 4 over USB, an Xbox Wireless Controller and an Xbox One S pad, and
       Nintendo's motor test, now the shared one, on a genuine Switch Pro Controller; the
@@ -6075,9 +6103,7 @@ released as the first beta. The app keeps up with every step, tested locally and
       cable, in Chrome and the app, whether Windows takes the HID report from the windowless engine
       while another program is in front, and the two Xbox pads paired by a press; and over
       Bluetooth, on both Xbox pads, the test saying why the triggers cannot run, and whether the
-      report reaches them there. The Xbox Wireless Adapter and the Elite Series 2 wait until one is
-      on hand: what Chrome and XInput name a pad on the adapter, and whether its triggers run there,
-      and the Elite's ids and its trigger locks.
+      report reaches them there.
 - [x] Chatter detection, drift and gates, as components, in the tiles and tabs The screen lays
       out: each stick's rest and drift measured from its releases (see The stage), and each
       axis's lowest and highest marked in the Sticks tab.
@@ -6154,17 +6180,21 @@ released as the first beta. The app keeps up with every step, tested locally and
       sectors a quick turn skipped; and the SOCD check in Games, in a dialog of its own, with the
       Opposite directions card on a leverless layout or the keyboard, and in the Controller tab only
       once something is known.
-- [ ] **The cards looked at** in light and dark, at laptop and desktop sizes and a phone's, with a
+- [x] **The cards looked at** in light and dark, at laptop and desktop sizes and a phone's, with a
       DualSense through the Gamepad API and through WebHID, an Xbox pad and a Switch Pro
       Controller.
+- [ ] **The stage's fit at every window size** (see The cards): the drawing scaled to the room the
+      cards leave it, and the cards scaled too where they need it, so the stage shows no scroll bar
+      wherever they fit; beside the drawing, the two spread evenly over the stage, with no wider
+      margin at one side or at the foot than elsewhere; and wherever the drawing stands over the
+      cards, in one row, two to a row or one under another, the drawing no wider than the cards
+      under it, smaller where it would be wider, as it can be over two to a row.
 - [ ] **With pads in hand,** what the tests check only against fakes: in Chrome on Windows, a
       DualSense rumbled through WebHID over USB and Bluetooth, and a DualShock 4 rumbled through the
       Gamepad API over Bluetooth after the warning, and still read by Chrome after; each stick's
       rest and drift on the DualSense and the G7 Pro 8K; in Safari on the Mac and in Firefox, a
       short press timed by `Gamepad.timestamp`; in Safari, the pad named without its profile, and
-      the notice after another window was in front; in Chrome, the notice after a hidden tab; and
-      the SOCD check on the GP2040-CE board at each of its SOCD settings, as a pad and as a
-      keyboard.
+      the notice after another window was in front; and in Chrome, the notice after a hidden tab.
 - [x] Help's groundwork (see Help center): its tree, its messages beside the screen's, its pages'
       frame, its home and the questions frequently asked at /help/faq, and its first article,
       Sticks; with the tests that keep the tree, the articles' pages and their headings in step, and
@@ -6186,7 +6216,6 @@ released as the first beta. The app keeps up with every step, tested locally and
 - [x] Help published: listed in the sitemap, open to search engines, and linked from the tester.
 - [ ] The "?" beside the tester's measurements, results and sources, with Read more, which opens
       the article in a new tab on the website and in Help's window in the app.
-- [ ] Help's search, over an index written per language.
 - [x] What a public beta needs, first: `version.json`, which the build serves at
       padbench.com/version.json, and the version shown in About, both from `web/package.json`.
 - [x] The global error handler with "Copy details", and the contact channel on /about.
@@ -6224,6 +6253,7 @@ and checked once one is on hand.
       the app in front does not take it.
 - [ ] The phone layout (see The screen) on real phones, with tap-to-read explanations instead of
       hover tooltips.
+- [ ] Help's search (see Help center), over an index written per language.
 - [ ] `just verify` runs `just test-e2e-all` from here on; WebKit and Firefox failures now block.
 - [x] **Sending a pad's details** (see Sending a pad's details): Copy details and Check every
       control in the Controller tab, the check's guide ringing each control on the pad's drawing as
@@ -6283,6 +6313,9 @@ and checked once one is on hand.
       with its function buttons and back paddles, its haptics' audio under its own name, and the
       PlayStation stage, checked against reports built from its layout, and with a pad once one is
       on hand.
+- [ ] **The Xbox Wireless Adapter and the Elite Series 2,** once one is on hand: what Chrome and
+      XInput name a pad on the adapter, and whether its triggers run there, and the Elite's ids and
+      its trigger locks.
 - [ ] **With the pads on hand, in each of those browsers:** each pad named, drawn and read in full
       as the browser gives it, and its stage's tests where the browser runs them; what each browser
       leaves out, such as Safari's buttons past 17 and iOS's Home button, said where it applies;
@@ -6347,6 +6380,8 @@ hand: the Beitong A1N2, GameSir's G7 Pro 8K and Tarantula Pro, and the GP2040-CE
       and a pad a browser gives no standard layout named by its record's map (see milestone 8),
       the Beitong A1N2's in Firefox on the Mac among them (#5), or in Chrome on Android by the
       standard order Chromium puts it in (#4).
+- [ ] **The SOCD check on the GP2040-CE board** at each of its SOCD settings, as a pad and as a
+      keyboard.
 - [ ] **Done when** each pad on hand, in each of its modes, is named, drawn and read in each browser
       of milestone 9 and the app, as far as that browser gives it.
 
@@ -6534,9 +6569,9 @@ any other.
 
 ## Open decisions
 
-- **v1 scope:** separate minimums for a soft launch and for a launch post on Reddit.
-- **When the repo goes public:** at beta 1, or with the app's download. The download is hosted on
-  padbench.com, so it does not need a public repo.
+- **Whether the repo goes public, and when:** with the app's download, at another time, or not at
+  all, decided apart from the website's betas. The download is hosted on padbench.com, so it does
+  not need a public repo.
 - **Signing the app's download,** before milestone 12 links it: without the Store, nothing signs it
   for free, and an unsigned download shows SmartScreen's warning. Azure Artifact Signing (about
   $120 a year; identity validation takes days) or unsigned with SHA-256 checksums.
@@ -6558,6 +6593,9 @@ any other.
   if Cloudflare allows it beside another provider's MX at the root; Email Sending onboarded on a
   subdomain, which sends to any address but needs the Workers Paid plan; or no email, the messages
   read with `just feedback` and on the admin page.
+- **Whether the motor test's card stays in view** among the cards on the PlayStation, Nintendo and
+  Xbox stages, wherever the pad's source rumbles it, the Gamepad API's included, with Vibrate gone
+  from their pad tools; or opens from Vibrate, as it does now.
 - **What the debugging details hide:** for now only Open recording's chip in the status bar, Open
   recording in a phone's menu, and keyboard mode's toggle; everything in the Raw tab shows for
   every pad, the comparison of two readings included. What else, if anything, goes back behind A B X
