@@ -6495,8 +6495,11 @@ released as the first beta. The app keeps up with every step, tested locally and
       read, so it can be tried with real pads before beta 1.
 - [x] Releases from GitHub Actions: the "Release the website" workflow, which checks, versions,
       deploys, tags and publishes each release with its notes (see Releases).
+- [x] Beta 1, `web-v0.6.0-beta.1`: the tester on padbench.com with the "?"s that explain each
+      measurement, a pad's controls named by SDL_GameControllerDB or by a guess, and the screen in
+      Simplified and Traditional Chinese, released as a pre-release with the build zipped.
 - [ ] **Done when** a checklist of Playwright tests covering everything the tester does passes
-      on every source, and beta 1 is deployed and tagged.
+      on every source.
 
 ### 9. Sony, Nintendo and Xbox pads in every browser
 

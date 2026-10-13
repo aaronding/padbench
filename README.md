@@ -17,8 +17,8 @@ Website: [padbench.com](https://padbench.com)
 
 ## Status
 
-The website is out as alphas on [padbench.com](https://padbench.com); from alpha 7, each release is
-listed with its notes under the repository's Releases. It covers milestones 5 to 7, and most of 8, of
+The website is on [padbench.com](https://padbench.com), and each release is listed with its notes
+under the repository's Releases. It covers milestones 5 to 7, and most of 8, of
 [docs/plan.md](docs/plan.md), which records the decisions made before any code: the stack, the input
 sources and their contract, the desktop app's engine, and the milestones. The Windows app keeps up
 with it, tested locally and not yet released.
@@ -31,7 +31,7 @@ reports it. On a phone, a menu at the top takes the panel's place: held upright 
 as one page, and held sideways it fits one screen. It recognises controllers by their ids and
 names, measures where each stick rests and so its drift, each button's shortest press and what a
 board does with opposite directions, vibrates a pad where it can, and turns a 3D pad as a
-DualSense is turned. Its Tests are four short games that read the pad
+DualSense is turned. Under Games it has four short games that read the pad
 as games do: a fighting game that plays the commands you perform as a fighter's moves on a
 training dummy, beside an input history, so a d-pad that drops a diagonal shows it; a shoot 'em up;
 a first-person shooter; and a racing game steered by the pad turned like a wheel. Help, at
