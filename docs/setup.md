@@ -219,17 +219,7 @@ just verify-web
 ## Reading feedback
 
 What people send from the Feedback dialog is kept in padbench.com's database at Cloudflare, and
-`just feedback` prints it. It reads the database through wrangler, so sign wrangler in to the
-Cloudflare account, once on each machine:
-
-```bash
-pnpm --dir worker exec wrangler login
-```
-
-It opens the browser to let wrangler into the account, and stays signed in from then on. wrangler
-is the Worker's own dependency, so run the command as written, from the repository's root, or as
-`pnpm exec wrangler login` inside `worker/`; a plain `pnpm exec wrangler login` at the root finds
-no wrangler. Then:
+`just feedback` prints it:
 
 ```bash
 just feedback
@@ -237,6 +227,20 @@ just feedback
 
 It prints the latest 10 messages, newest first, each with the test details when they were
 included; `just feedback 50` prints 50.
+
+It reads the database through wrangler, which has to be signed in to the Cloudflare account, once
+on each machine. Where it is not, `just feedback` runs wrangler's login itself: it opens the browser
+to let wrangler into the account, and asks again once you have allowed it. wrangler stays signed in
+from then on. To sign in beforehand, run the login on its own:
+
+```bash
+pnpm --dir worker exec wrangler login
+```
+
+wrangler is the Worker's own dependency, so run that as written, from the repository's root, or as
+`pnpm exec wrangler login` inside `worker/`; a plain `pnpm exec wrangler login` at the root finds
+no wrangler. With `CLOUDFLARE_API_TOKEN` set, wrangler reads as that token's account and never asks
+to log in.
 
 To try the dialog and the Worker together without touching padbench.com, `just worker-dev` serves
 the built site at <http://localhost:8787/> with a database of its own on the machine, which needs
