@@ -149,6 +149,54 @@ describe('PadWrites', () => {
     expect(asked).toHaveLength(1);
   });
 
+  it('sets the effects again through the reading that takes the place of one gone silent', async () => {
+    const { source, asked } = fakeWebHid();
+    const writes = new PadWrites(source);
+    const before = pad();
+    writes.setLights(before, { light: [9, 9, 9] });
+    writes.setSame(before.id, true);
+    writes.setEffect(before, 'left', DEFAULT_EFFECTS.weapon);
+    for (const write of asked) write.answer(true);
+    await settle();
+    asked.length = 0;
+
+    // The source set the effects off as the pad went quiet; its next reading is given them again,
+    // and what the panels show follows it, the light the pad still shows among it.
+    const after = { ...pad(), id: 'webhid:1' };
+    writes.follow(before.id, after);
+    const bytes = triggerEffect(DEFAULT_EFFECTS.weapon);
+    expect(asked.map(({ kind, device, what }) => [kind, device, what])).toEqual([
+      ['triggers', after.id, { left: bytes, right: bytes }]
+    ]);
+    expect(writes.of(after.id)).toEqual({
+      light: [9, 9, 9],
+      left: DEFAULT_EFFECTS.weapon,
+      right: DEFAULT_EFFECTS.weapon
+    });
+    expect(writes.same(after.id)).toBe(true);
+    expect(writes.of(before.id)).toEqual({});
+
+    // Closed, the test sets them off through the new reading.
+    asked[0].answer(true);
+    await settle();
+    writes.putBackTriggers(after.id);
+    expect(asked.at(-1)).toMatchObject({
+      device: after.id,
+      what: { left: TRIGGER_OFF, right: TRIGGER_OFF }
+    });
+  });
+
+  it('forgets the effects where the new reading would take them only after the warning', () => {
+    const { source, asked } = fakeWebHid();
+    const writes = new PadWrites(source);
+    const before = pad();
+    writes.setEffect(before, 'right', DEFAULT_EFFECTS.feedback);
+    asked.length = 0;
+    writes.follow(before.id, { ...pad('after_switch'), id: 'webhid:1' });
+    expect(asked).toEqual([]);
+    expect(writes.of('webhid:1')).toEqual({});
+  });
+
   it("sets each trigger a game's own effect in one write, whatever the trigger test gives both", async () => {
     const { source, asked } = fakeWebHid();
     const writes = new PadWrites(source);

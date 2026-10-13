@@ -53,10 +53,15 @@
   const id = $props.id();
 
   const info = $derived(controller.info);
-  /** The pad the card is open for, which the stage keys it by, so it never changes: the card stops
-   * what it plays by this as it closes, without reading the pad as the stage takes it away (see
-   * Controllers.disconnected). */
-  const device = untrack(() => controller.info.id);
+  /** The reading the card plays the pad through, by which it stops what it plays as it closes.
+   * The stage keys the card by the pad, so this follows a new reading of the pad that takes the
+   * place of one gone silent (see Controllers.disconnected), kept as it changes rather than read
+   * as the card closes: reading the pad as the stage takes it away would run again what derives
+   * from it (see Controllers.#remove). */
+  let device = untrack(() => controller.info.id);
+  $effect.pre(() => {
+    device = info.id;
+  });
   /** Whether its source plays the grips' motors as tones, at a frequency, or by their strength
    * alone, and whether it can play them at all; and an Xbox pad's trigger motors'. */
   const tones = $derived(writes.motors(info).tones);

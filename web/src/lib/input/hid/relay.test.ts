@@ -46,6 +46,8 @@ describe('the worker relay', () => {
     worker.rate(measurement);
     worker.gap({ device: info.id, from: 1, to: 2, lost: 'all' });
     worker.disconnected(info.id, 5);
+    // Gone silent, with the id its next report will come under.
+    worker.disconnected('webhid:1', 6, 'webhid:2');
 
     const calls: unknown[][] = [];
     for (const [message] of posted) deliver(message, recorder(calls));
@@ -56,7 +58,8 @@ describe('the worker relay', () => {
       ['input', batch],
       ['rate', measurement],
       ['gap', { device: info.id, from: 1, to: 2, lost: 'all' }],
-      ['disconnected', info.id, 5]
+      ['disconnected', info.id, 5],
+      ['disconnected', 'webhid:1', 6, 'webhid:2']
     ]);
   });
 

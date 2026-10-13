@@ -415,6 +415,32 @@ export class PadWrites {
     if (this.playing) this.stop(this.playing.device);
   }
 
+  /**
+   * Keeps what padbench set on a pad as its new reading takes the place of the one it was set
+   * through, which went silent a moment before (see Controllers.disconnected), as only a Sony
+   * pad's can: what the panels set and show goes to the new reading, and the trigger effects are
+   * set again, since the source set them off as the pad went, where the pad takes them with no
+   * warning first, and are forgotten otherwise. The lights stay as the pad shows them, and a motor
+   * the motor test plays goes on as the test asks for it again.
+   */
+  follow(from: DeviceId, to: DeviceInfo): void {
+    const moved = <T>(record: Record<DeviceId, T>): Record<DeviceId, T> => {
+      if (!(from in record)) return record;
+      const { [from]: kept, ...rest } = record;
+      return { ...rest, [to.id]: kept };
+    };
+    this.#set = moved(this.#set);
+    this.#same = moved(this.#same);
+    if (this.playing?.device === from) this.playing = { ...this.playing, device: to.id };
+    if (this.counting === from) this.counting = to.id;
+    // A write the old reading did not take went to a pad that had gone quiet.
+    if (this.failed?.device === from) this.failed = undefined;
+    const { left, right } = this.of(to.id);
+    if (!left && !right) return;
+    if (this.support(to, 'triggers') === 'write') this.setEffects(to, { left, right });
+    else this.#forget(to.id, ['left', 'right']);
+  }
+
   /** Carries out a write, or, where it switches a Bluetooth Sony pad, holds it for the warning,
    * which the caller opens. Returns whether it waits for the warning. */
   ask(info: DeviceInfo, what: Settable, write: () => void): boolean {

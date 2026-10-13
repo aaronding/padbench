@@ -3,7 +3,7 @@ import { STILL_US } from '$lib/model/rest';
 import { FightGame } from '$lib/model/fight/game';
 import { MotionInput } from '$lib/model/motions';
 import type { DeviceInfo, DeviceState } from './contract';
-import { Controllers, HIDDEN_NOTICE_US } from './controllers.svelte';
+import { Controllers, HIDDEN_NOTICE_US, RETURN_MS } from './controllers.svelte';
 
 // A pad with one trigger, 0 at rest and 255 fully pulled.
 const info: DeviceInfo = {
@@ -926,6 +926,103 @@ describe('Controllers, linking a pad’s two readings', () => {
     controllers.connected(reading('webhid:0'), at(0, 0));
     expect(controllers.heldBack(controllers.devices[0])).toBe(false);
     expect(linked(controllers, 'webhid:0')).toBeUndefined();
+  });
+});
+
+// WebHID takes a pad that sends nothing for a second as gone, and its next report as a new reading,
+// whose id the disconnect names: a DualSense on a Mac can pause that long and report again
+// (docs/plan.md, WebHID: opt-in, pad by pad).
+describe('Controllers, a WebHID reading gone silent', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const NAME = 'DualSense Wireless Controller';
+  const reading = (id: string, extra: Partial<DeviceInfo> = {}): DeviceInfo => ({
+    ...info,
+    id,
+    source: id.startsWith('webhid') ? 'webhid' : 'gamepad',
+    key: '054c:0ce6',
+    vendor: 0x054c,
+    product: 0x0ce6,
+    name: NAME,
+    ...extra
+  });
+  /** As Chrome on a Mac lists a DualSense: its name, and no ids. */
+  const mac = reading('gamepad:0', { key: 'unknown', vendor: undefined, product: undefined });
+  const press = (controllers: Controllers, device: string, t: number) =>
+    controllers.input({ device, firstChange: 0, buttons: [[t, 0, 1]], axes: [] });
+  const byId = (controllers: Controllers, id: string) =>
+    controllers.devices.find((c) => c.info.id === id)!;
+  const ids = (controllers: Controllers) => controllers.devices.map((c) => c.info.id);
+  const told = (controllers: Controllers) =>
+    controllers.announcements.flatMap((a) =>
+      a.kind === 'connected' || a.kind === 'disconnected' ? [[a.kind, a.source]] : []
+    );
+
+  it('stays a moment, what it held let go, and the pad’s next reading takes its place', () => {
+    const controllers = new Controllers();
+    const followed: [string, string][] = [];
+    controllers.onFollow((from, to) => followed.push([from, to.id]));
+    controllers.connected(mac, at(0, 0));
+    controllers.connected(reading('webhid:0'), at(0, 0));
+    press(controllers, 'webhid:0', 1_000_000);
+    controllers.disconnected('webhid:0', 2_000_000, 'webhid:1');
+
+    // Still there and linked, holding nothing.
+    const gone = byId(controllers, 'webhid:0');
+    expect(gone.pressed).toEqual([false]);
+    expect(controllers.linkOf(gone)?.info.id).toBe('gamepad:0');
+
+    // Its pad reports again within the moment: the new reading is the same pad, in its place,
+    // under its number and linked as it was, with nothing announced, since the pad never left.
+    vi.advanceTimersByTime(RETURN_MS - 1);
+    controllers.connected(reading('webhid:1'), at(3_000_000, 0));
+    expect(ids(controllers)).toEqual(['gamepad:0', 'webhid:1']);
+    const next = byId(controllers, 'webhid:1');
+    expect([next.pad, next.number]).toEqual(['webhid:0', gone.number]);
+    expect(controllers.linkOf(next)?.info.id).toBe('gamepad:0');
+    expect(followed).toEqual([['webhid:0', 'webhid:1']]);
+    expect(told(controllers)).toEqual([
+      ['connected', 'gamepad'],
+      ['connected', 'webhid']
+    ]);
+    vi.advanceTimersByTime(RETURN_MS);
+    expect(ids(controllers)).toEqual(['gamepad:0', 'webhid:1']);
+  });
+
+  it('keeps a press link through to the reading that takes its place', () => {
+    const controllers = new Controllers();
+    for (const id of ['gamepad:0', 'gamepad:1', 'webhid:0', 'webhid:1']) {
+      controllers.connected(reading(id), at(0, 0));
+    }
+    press(controllers, 'gamepad:0', 1_000_000);
+    press(controllers, 'webhid:0', 1_004_000);
+    vi.runAllTimers();
+    controllers.disconnected('webhid:0', 3_000_000, 'webhid:2');
+    controllers.connected(reading('webhid:2'), at(3_500_000, 0));
+    expect(controllers.links).toEqual({ 'gamepad:0': 'webhid:2', 'webhid:2': 'gamepad:0' });
+  });
+
+  it('goes once its pad stays away, and at once where its source stops listening', () => {
+    const controllers = new Controllers();
+    controllers.connected(mac, at(0, 0));
+    controllers.connected(reading('webhid:0'), at(0, 0));
+    controllers.disconnected('webhid:0', 1_000_000, 'webhid:1');
+    vi.advanceTimersByTime(RETURN_MS - 1);
+    expect(ids(controllers)).toEqual(['gamepad:0', 'webhid:0']);
+    vi.advanceTimersByTime(1);
+    expect(ids(controllers)).toEqual(['gamepad:0']);
+    expect(told(controllers).at(-1)).toEqual(['disconnected', 'webhid']);
+
+    // Reporting again later, it is a pad's reading of its own.
+    controllers.connected(reading('webhid:1'), at(5_000_000, 0));
+    expect(byId(controllers, 'webhid:1').pad).toBe('webhid:1');
+    controllers.disconnected('webhid:1', 6_000_000);
+    expect(ids(controllers)).toEqual(['gamepad:0']);
   });
 });
 

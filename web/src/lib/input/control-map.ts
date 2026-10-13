@@ -561,9 +561,9 @@ export class NamedControls implements InputSink {
     this.#sink.gap(gap);
   }
 
-  disconnected(device: DeviceId, t: Micros): void {
+  disconnected(device: DeviceId, t: Micros, next?: DeviceId): void {
     this.#devices.delete(device);
-    this.#sink.disconnected(device, t);
+    this.#sink.disconnected(device, t, next);
   }
 
   status(kind: SourceKind, status: SourceStatus): void {

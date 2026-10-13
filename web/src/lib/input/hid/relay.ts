@@ -26,7 +26,7 @@ export type WorkerMessage =
   | { kind: 'input'; batch: InputBatch }
   | { kind: 'rate'; measurement: RateMeasurement }
   | { kind: 'gap'; gap: InputGap }
-  | { kind: 'disconnected'; device: DeviceId; t: Micros }
+  | { kind: 'disconnected'; device: DeviceId; t: Micros; next?: DeviceId }
   | { kind: 'status'; status: SourceStatus }
   | { kind: 'no_webhid' }
   | { kind: 'wrote'; req: number; ok: boolean }
@@ -109,7 +109,8 @@ export function postingSink(
     },
     rate: (measurement) => post({ kind: 'rate', measurement }, []),
     gap: (gap) => post({ kind: 'gap', gap }, []),
-    disconnected: (device, t) => post({ kind: 'disconnected', device, t }, []),
+    disconnected: (device, t, next) =>
+      post({ kind: 'disconnected', device, t, ...(next !== undefined && { next }) }, []),
     status: (_kind, status) => post({ kind: 'status', status }, [])
   };
 }
@@ -127,8 +128,10 @@ export function deliver(message: WorkerMessage, sink: InputSink): void {
       return sink.rate(message.measurement);
     case 'gap':
       return sink.gap(message.gap);
-    case 'disconnected':
-      return sink.disconnected(message.device, message.t);
+    case 'disconnected': {
+      const { device, t, next } = message;
+      return next === undefined ? sink.disconnected(device, t) : sink.disconnected(device, t, next);
+    }
     case 'status':
       return sink.status('webhid', message.status);
     case 'no_webhid':

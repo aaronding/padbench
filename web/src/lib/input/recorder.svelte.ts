@@ -182,13 +182,13 @@ export class Recorder implements InputSink {
     this.#next.gap(gap);
   }
 
-  disconnected(device: DeviceId, t: Micros): void {
+  disconnected(device: DeviceId, t: Micros, next?: DeviceId): void {
     this.#tracked.delete(device);
     if (this.#device === device) {
       this.#writer!.disconnected(device, t);
       this.#end('gone');
     }
-    this.#next.disconnected(device, t);
+    this.#next.disconnected(device, t, next);
   }
 
   status(kind: SourceKind, status: SourceStatus): void {

@@ -518,6 +518,18 @@ export class Screen {
     this.#locating = setTimeout(() => (this.located = undefined), LOCATED_MS);
   }
 
+  /** Keeps to a pad whose new reading took the place of the one that went a moment before (see
+   * Controllers.disconnected): the choice of that reading, and the source chosen for it, go to the
+   * new one. */
+  follow(from: DeviceId, to: DeviceId): void {
+    if (this.chosen === from) this.chosen = to;
+    const source = this.#chosen[from];
+    if (source) {
+      this.#chosen[to] = source;
+      delete this.#chosen[from];
+    }
+  }
+
   /** Shows one controller. */
   choose(id: DeviceId): void {
     this.chosen = id;

@@ -22,6 +22,7 @@ import { TriggerState } from '$lib/model/triggers';
 import type {
   AxisRow,
   BatteryState,
+  ButtonChange,
   DeviceId,
   DeviceInfo,
   DeviceState,
@@ -208,6 +209,10 @@ export class Controller {
   recorder: ((report: RawReport) => void) | undefined;
   /** Tells it apart from other connected pads with the same name, or none (see `numbered`). */
   readonly number: number;
+  /** The pad this reading is of, which the stage keeps its cards open for: its own id, or where it
+   * took the place of a reading of the pad that went silent a moment before, that one's pad (see
+   * Controllers.disconnected). */
+  readonly pad: DeviceId;
   /** Watches this pad's presses for the sequence that shows the details. Not reactive. */
   readonly secret = new SecretSequence();
   /** What padbench measures of the pad as it is used: presses, chatter, the sticks' reach and
@@ -279,8 +284,9 @@ export class Controller {
    * now, reused for every row. */
   readonly #pushed: boolean[] = [];
 
-  constructor(info: DeviceInfo, state: DeviceState, number: number) {
+  constructor(info: DeviceInfo, state: DeviceState, number: number, pad = info.id) {
     this.number = number;
+    this.pad = pad;
     this.listedAt = state.t;
     this.listedHolding = state.held.map((index) => info.buttons[index].id);
     this.info = $state.raw(info);
@@ -624,6 +630,11 @@ const SAME_SEQUENCE_US = 500_000;
  * notice. */
 export const HIDDEN_NOTICE_US = 1_000_000;
 
+/** How long a reading whose source keeps listening for it stays after it goes, in milliseconds, as
+ * WebHID's of a pad gone silent does: the pad's next reading, coming within it, takes its place
+ * (see Controllers.disconnected). */
+export const RETURN_MS = 2000;
+
 export class Controllers implements InputSink {
   /** Connected devices, in the order they connected, from every source. */
   devices: Controller[] = $state([]);
@@ -662,8 +673,26 @@ export class Controllers implements InputSink {
   #announced = 0;
   /** Which controller last toggled the details, and when. */
   #toggled: { by: Controller; t: Micros } | undefined;
+  /** The readings that went while their source keeps listening for them, each by the id its pad's
+   * next reading will have, until that comes or RETURN_MS has passed (see disconnected). Not
+   * reactive: only the sources' calls read it. */
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity
+  readonly #returning = new Map<
+    DeviceId,
+    { controller: Controller; timer: ReturnType<typeof setTimeout> }
+  >();
+  /** What is told of each reading that takes another's place (see onFollow). */
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity
+  readonly #followers = new Set<(from: DeviceId, to: DeviceInfo) => void>();
 
   connected(device: DeviceInfo, state: DeviceState): void {
+    const gone = this.#returning.get(device.id);
+    if (gone) {
+      this.#returning.delete(device.id);
+      clearTimeout(gone.timer);
+      this.#follow(gone.controller, device, state);
+      return;
+    }
     // The lowest number no connected pad of the same name from the same source has, so two
     // unnamed pads, or two of one model, can be told apart within what one source shows. A
     // reading keeps it while it stays connected, but its name shows it less the readings held
@@ -1120,10 +1149,31 @@ export class Controllers implements InputSink {
     for (const controller of this.devices) controller.hidden = undefined;
   }
 
-  disconnected(device: DeviceId, t: Micros): void {
-    void t;
+  /**
+   * A reading goes. Where its source keeps listening for it, as WebHID does for a pad gone silent,
+   * which may only have paused, as a DualSense on a Mac can for a second or two, it lets go what it
+   * held and stays for RETURN_MS: should the pad's next reading, `next`, come within it, that
+   * reading takes its place (see #follow), so the pad never leaves the screen, and the cards open
+   * for it stay; otherwise it goes then.
+   */
+  disconnected(device: DeviceId, t: Micros, next?: DeviceId): void {
     const controller = this.#byId.get(device);
     if (!controller) return;
+    if (next === undefined) {
+      this.#remove(controller);
+      return;
+    }
+    this.#release(controller, t);
+    const timer = setTimeout(() => {
+      this.#returning.delete(next);
+      this.#remove(controller);
+    }, RETURN_MS);
+    this.#returning.set(next, { controller, timer });
+  }
+
+  #remove(controller: Controller): void {
+    const device = controller.info.id;
+    if (this.#byId.get(device) !== controller) return;
     // Named as the screen names it up to now, before it goes.
     this.#announce('disconnected', controller);
     this.#byId.delete(device);
@@ -1133,6 +1183,48 @@ export class Controllers implements InputSink {
     // A new list here would leave the stage's pads following the old one, missing the next to come.
     this.devices.splice(this.devices.indexOf(controller), 1);
     this.#unlink(device);
+  }
+
+  /** Lets go at `t` the buttons a reading holds, as its source's disconnect says they are. */
+  #release(controller: Controller, t: Micros): void {
+    const buttons: ButtonChange[] = [];
+    controller.pressed.forEach((down, index) => {
+      if (down) buttons.push([t, index, 0]);
+    });
+    if (buttons.length === 0) return;
+    this.input({
+      device: controller.info.id,
+      firstChange: controller.changeCount,
+      buttons,
+      axes: []
+    });
+  }
+
+  /** Has a pad's new reading take the place of `before`, the one that went a moment ago (see
+   * disconnected): in the list, under its number, as the same pad, and in its link, unannounced,
+   * since the pad never left; and tells whatever keeps something by a reading's id (see onFollow),
+   * so the screen stays on the pad and what was set on it follows. */
+  #follow(before: Controller, device: DeviceInfo, state: DeviceState): void {
+    const from = before.info.id;
+    const controller = new Controller(device, state, before.number, before.pad);
+    this.#byId.delete(from);
+    this.#byId.set(device.id, controller);
+    this.devices[this.devices.indexOf(before)] = controller;
+    const twin = this.links[from];
+    if (twin !== undefined) {
+      delete this.links[from];
+      this.links[device.id] = twin;
+      this.links[twin] = device.id;
+    }
+    for (const follower of this.#followers) follower(from, device);
+  }
+
+  /** Tells `follower` of each reading that takes the place of another of its pad, as it does (see
+   * disconnected): the id of the one it replaces, and its own description. Returns what stops
+   * telling it. */
+  onFollow(follower: (from: DeviceId, to: DeviceInfo) => void): () => void {
+    this.#followers.add(follower);
+    return () => this.#followers.delete(follower);
   }
 
   status(kind: SourceKind, status: SourceStatus): void {

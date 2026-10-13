@@ -98,6 +98,16 @@
     )
   );
 
+  // A pad's new reading that takes the place of one gone silent a moment before keeps the screen
+  // on the pad, and what was set on it, at once, in the same update as the list: an update between
+  // would take the pad's cards away (see Controllers.disconnected).
+  $effect(() =>
+    controllers.onFollow((from, to) => {
+      screen.follow(from, to.id);
+      writes.follow(from, to);
+    })
+  );
+
   // Focus left on something a pad's switch to its other reading took away, such as the button that
   // asked for it, goes to that reading's heading rather than to the page's start.
   $effect(() => {
