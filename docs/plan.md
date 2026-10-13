@@ -397,7 +397,7 @@ The commands, run from the repository root:
 | `just gen` | Generated files: Paraglide's compiled messages and `version.json`, the website's version from `web/package.json`, and later the tray's strings copied into `desktop/`. The website's own check, lint, test and build run its part first, so a fresh clone passes `just check` |
 | `just models` | Regenerates `web/static/models.json`, and from milestone 13 `web/static/specs.json`, from SDL's lists, SDL_GameControllerDB and usb.ids at the versions its generator pins and the records in `web/models/`, whenever a pin or a record changes; it needs the network, and both files are committed |
 | `just icons` | Regenerates the app's icons and the website's favicons from `shared/brand/`; the files are committed |
-| `just dev` | Vite dev server with instant reload. Paraglide's messages are compiled first as one module per language, as the dev server keeps them, so it never starts by watching the thousands of files, one per message, that `just gen` and the build write, while it replaces them |
+| `just dev` | Vite dev server with instant reload, at http://localhost:5173 and, through `--host`, at the machine's address on the network, which it prints, so a phone or another computer on the network can open the page; at that address the page is not a secure context, so WebHID is missing there. Paraglide's messages are compiled first as one module per language, as the dev server keeps them, so it never starts by watching the thousands of files, one per message, that `just gen` and the build write, while it replaces them |
 | `just check` | The website's type checks, with `svelte-check` |
 | `just lint` / `just format` | The website's format check and lint (Prettier and ESLint), rechecking only the files that changed; `just lint-full`, which `just verify` runs, lints every file / its formatter |
 | `just test` | Vitest unit tests; `just test <name>` runs only the files whose path holds the name |
@@ -415,7 +415,7 @@ The commands, run from the repository root:
 | `just build-web` | The site, into `web/build/`: Tauri's `frontendDist`, and what wrangler deploys |
 | `just deploy-web` | `wrangler deploy`: the static assets in `web/build/` and the Worker, together; then the database's new migrations, and the check that nothing was injected into the pages |
 | `just version-web` | Sets the website's version in `web/package.json` to the next after it, to a bump of it such as `alpha` or `minor`, or to the one given, and writes its release notes to `dist/` (see Releases) |
-| `just app` | The Tauri app against the dev server, through `cargo tauri dev` |
+| `just app` | The Tauri app against the dev server, through `cargo tauri dev`, which starts `just dev`, so the page is at the machine's address on the network too |
 | `just build-app` | The Tauri app for the OS it runs on, through `cargo tauri build`: the exe in `desktop/target/release/`, with the engine beside it, and the installer in `desktop/target/release/bundle/nsis/`. A build for another target, such as ARM64, goes under `desktop/target/<triple>/` instead |
 | `just release` | Gathers the installers, the MSIX bundle and `padbench-web-<version>.zip` into `dist/` for a GitHub release |
 

@@ -10,7 +10,8 @@ set windows-shell := ["cmd.exe", "/d", "/c"]
 default:
     @just --list --unsorted
 
-# Serve the website at http://localhost:5173, reloading as you edit.
+# Serve the website at http://localhost:5173 and at this machine's address on the network, reloading
+# as you edit.
 [group('run')]
 dev:
     pnpm --dir web run dev

@@ -208,7 +208,9 @@ export default defineConfig({
     })
   ],
 
-  // The Windows app's dev window loads this exact address, so the port must never drift.
+  // The Windows app's dev window loads this exact address, so the port must never drift. The dev
+  // script adds --host, so the page is also served at this machine's address on the network; it is
+  // not set here, since `vite preview`, which the end-to-end tests start, would take it too.
   server: { port: 5173, strictPort: true },
 
   // Keep Rust's compile errors visible when the Tauri CLI runs this dev server.
