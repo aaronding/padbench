@@ -152,9 +152,12 @@
       var(--white),
       color-mix(in oklab, var(--dark-ground), var(--dark-blue) 14%)
     );
+    /* The drawing's outline, set off from the ground and the body in both modes: a mid grey on
+       light mode's white, and in dark mode a blue grey brighter than the body, as the cards'
+       outlines are. */
     --pad-edge: light-dark(
       color-mix(in oklab, var(--white), var(--light-ink) 62%),
-      color-mix(in oklab, var(--dark-ground), var(--black) 45%)
+      color-mix(in oklab, var(--dark-ground), var(--dark-blue) 48%)
     );
     --pad-button: light-dark(
       color-mix(in oklab, var(--light-ground), var(--light-ink) 3%),
