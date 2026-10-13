@@ -1,12 +1,14 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
+import { posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { HELP } from './help-words';
 
-// What the home page loads before its first paint, and what after it (docs/plan.md, Performance):
-// the landing's own files, within the load budget, and the tester's later parts, what only a pad
-// shows and the other dialogs, which the page loads once it has painted, whatever pads connect.
+// What the home page loads before its first paint, in English and Simplified Chinese, and what
+// after it (docs/plan.md, Performance): the landing's own files, within the load budget, and the
+// tester's later parts, what only a pad shows and the dialogs, About and Privacy among them, which
+// the page loads once it has painted, whatever pads connect.
 
 const BUILD = fileURLToPath(new URL('../build/', import.meta.url));
 
@@ -14,8 +16,12 @@ const BUILD = fileURLToPath(new URL('../build/', import.meta.url));
 const BUDGET = 170 * 1024;
 
 /** The most the fonts it preloads may come to: Space Grotesk's Latin letters, a compressed file
- * already, which the headline is set in. */
+ * already, which the headline is set in. A language in another script preloads none. */
 const FONT_BUDGET = 24 * 1024;
+
+/** The home pages held to the budget: English's and Simplified Chinese's, which most visitors
+ * read. The other languages', with fewer readers, are left out. */
+const HOMES = ['index.html', 'zh-Hans.html'];
 
 /** Every file under /_app/immutable/ the home page names: the styles its first paint waits on,
  * and the scripts it preloads and starts with. */
@@ -25,23 +31,29 @@ function named(html: string): Set<string> {
   );
 }
 
-test('what the home page loads before it paints stays within its budget', () => {
-  const html = readFileSync(`${BUILD}index.html`);
-  const fonts = [...named(html.toString())].filter((file) => file.endsWith('.woff2'));
-  const files = [
-    ...[...named(html.toString())].filter((file) => !fonts.includes(file)),
-    ...[...html.toString().matchAll(/<script src="\.\/([^"]+)"/g)].map(([, file]) => file)
-  ];
-  const fontSizes = fonts.map((file) => readFileSync(`${BUILD}${file}`).length);
-  expect(fonts).toHaveLength(1);
-  expect(fontSizes.reduce((a, b) => a + b)).toBeLessThanOrEqual(FONT_BUDGET);
-  const sizes = Object.fromEntries(
-    files.map((file) => [file, gzipSync(readFileSync(`${BUILD}${file}`), { level: 9 }).length])
-  );
-  const total = gzipSync(html, { level: 9 }).length + Object.values(sizes).reduce((a, b) => a + b);
-  expect(total, JSON.stringify(sizes, null, 2)).toBeLessThanOrEqual(BUDGET);
-  // None of it is the later parts'.
-  expect(files.filter((file) => file.includes('later-parts'))).toEqual([]);
+test("what English's and Simplified Chinese's home pages load before they paint stays within the budget", () => {
+  for (const home of HOMES) {
+    const html = readFileSync(`${BUILD}${home}`);
+    const fonts = [...named(html.toString())].filter((file) => file.endsWith('.woff2'));
+    const files = [
+      ...[...named(html.toString())].filter((file) => !fonts.includes(file)),
+      ...[...html.toString().matchAll(/<script src="\.\/([^"]+)"/g)].map(([, file]) => file)
+    ];
+    const fontSizes = fonts.map((file) => readFileSync(`${BUILD}${file}`).length);
+    expect(fonts.length, home).toBeLessThanOrEqual(1);
+    expect(
+      fontSizes.reduce((a, b) => a + b, 0),
+      home
+    ).toBeLessThanOrEqual(FONT_BUDGET);
+    const sizes = Object.fromEntries(
+      files.map((file) => [file, gzipSync(readFileSync(`${BUILD}${file}`), { level: 9 }).length])
+    );
+    const total =
+      gzipSync(html, { level: 9 }).length + Object.values(sizes).reduce((a, b) => a + b);
+    expect(total, `${home}: ${JSON.stringify(sizes, null, 2)}`).toBeLessThanOrEqual(BUDGET);
+    // None of it is the later parts'.
+    expect(files.filter((file) => file.includes('later-parts'))).toEqual([]);
+  }
 });
 
 /** A page's HTML and every file under /_app/immutable/ it names, as one text. */
@@ -69,6 +81,52 @@ test("nothing of Help comes with the home page's first paint (docs/plan.md, Help
   );
   const home = firstPaint('index.html');
   expect(sentences.filter((sentence) => home.includes(sentence))).toEqual([]);
+});
+
+/** Every file under /_app/immutable/ a page loads, then or later: those its HTML names, and those
+ * each script among them imports, by its address relative to the script. */
+function everything(page: string): string[] {
+  // A page in a folder names them from its parent, as ../_app/immutable/.
+  const html = readFileSync(`${BUILD}${page}`, 'utf8');
+  const queue = [...html.matchAll(/["'](?:\.\.?\/)*(_app\/immutable\/[^"']+)["']/g)].map(
+    ([, file]) => file
+  );
+  const seen = new Set<string>();
+  for (let file = queue.pop(); file; file = queue.pop()) {
+    if (seen.has(file)) continue;
+    seen.add(file);
+    if (!file.endsWith('.js')) continue;
+    const script = readFileSync(`${BUILD}${file}`, 'utf8');
+    for (const [, imported] of script.matchAll(/["'`](\.\.?\/[^"'`]+\.(?:js|css))["'`]/g)) {
+      queue.push(posix.join(posix.dirname(file), imported));
+    }
+  }
+  return [...seen];
+}
+
+test("English's pages carry none of another language's words (docs/plan.md, Translations from day one)", () => {
+  // A Chinese character, in any file an English page loads: what it shows first, the later parts,
+  // each game and every page of Help; and Chinese's home page, which is built apart, has them.
+  const chinese = /[\u3400-\u9fff]/;
+  const TRADITIONAL = '繁體（台灣正體）';
+  const english = ['index.html', 'about.html', 'privacy.html', 'help.html', 'help/sticks.html'];
+  for (const page of english) {
+    const files = everything(page).filter((file) => /\.(js|css)$/.test(file));
+    expect(files.length, page).toBeGreaterThan(10);
+    // But the language picker's full name for Traditional Chinese, which its open list shows.
+    const found = files.filter((file) =>
+      chinese.test(readFileSync(`${BUILD}${file}`, 'utf8').replaceAll(TRADITIONAL, ''))
+    );
+    expect(found, page).toEqual([]);
+    // The language picker names each language in itself, marked as that language.
+    const html = readFileSync(`${BUILD}${page}`, 'utf8').replace(
+      /<(\w+)[^>]*\slang="(?!en")[^"]*"[^>]*>[^<]*<\/\1>/g,
+      ''
+    );
+    expect(chinese.test(html), page).toBe(false);
+  }
+  const home = everything('zh-Hans.html').filter((file) => file.endsWith('.js'));
+  expect(home.some((file) => chinese.test(readFileSync(`${BUILD}${file}`, 'utf8')))).toBe(true);
 });
 
 /** Fakes the Gamepad API in the page, with one pad to plug in. */

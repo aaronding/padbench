@@ -10,6 +10,11 @@
     -webkit-font-smoothing: antialiased;
   }
 
+  /* Chinese characters fill their whole height, so its lines are set further apart. */
+  body:lang(zh) {
+    line-height: 1.6;
+  }
+
   /* A plain button, as the page's own content has them; components style theirs. */
   button {
     min-block-size: 30px;

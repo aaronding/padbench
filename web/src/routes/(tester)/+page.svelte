@@ -1,11 +1,12 @@
 <script lang="ts">
   import { m } from '$lib/paraglide/messages.js';
+  import { localizeHref } from '$lib/paraglide/runtime';
   import PageHead from '$lib/ui/PageHead.svelte';
 
   // What padbench is, as structured data for search engines (docs/plan.md, Search engines and link
-  // previews): the site, by its name, and the tester, a free web app. It is a data block, which no
-  // browser runs, so the security policy needs no hash for it; its < are escaped, so no text can
-  // end it early.
+  // previews): the site, by its name, and the tester, a free web app, at its address in the page's
+  // language. It is a data block, which no browser runs, so the security policy needs no hash for
+  // it; its < are escaped, so no text can end it early.
   const data = JSON.stringify({
     '@context': 'https://schema.org',
     '@graph': [
@@ -13,7 +14,7 @@
       {
         '@type': 'WebApplication',
         name: m.site_name(),
-        url: 'https://padbench.com/',
+        url: new URL(localizeHref('/'), 'https://padbench.com').href,
         description: m.home_page_description(),
         applicationCategory: 'UtilitiesApplication',
         operatingSystem: 'Any',

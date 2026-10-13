@@ -138,6 +138,13 @@ link-preview: build-web
 models:
     node web/scripts/models.ts
 
+# Record a language's translations as made from today's English, as `just translated zh-Hans`:
+# those named, or with none, every translation not yet recorded. The check `just test` runs fails on
+# a translation whose English has changed since it was recorded.
+[group('build')]
+translated language *keys:
+    node web/scripts/translations.ts {{ language }} {{ keys }}
+
 # Generate the translation functions from web/messages, and web/static/version.json, the website's
 # version, which the build serves.
 [group('build')]

@@ -13,10 +13,12 @@
     <link rel="icon" href="%sveltekit.assets%/icon-512.png" type="image/png" sizes="512x512" />
     <link rel="apple-touch-icon" href="%sveltekit.assets%/apple-touch-icon.png" />
     %sveltekit.head%
-    <!-- The saved mode, before the first paint, so the page never flashes the wrong one. It comes
-         after the security policy's <meta>, which SvelteKit writes into the head above: Chromium
-         looks no further ahead for the page's files until it has applied that tag, so a script
-         before it would hold back every stylesheet and script until the script had loaded. -->
+    <!-- The language, on an English address, and the saved mode, before the first paint, so the
+         page never draws in the wrong one. They come after the security policy's <meta>, which
+         SvelteKit writes into the head above: Chromium looks no further ahead for the page's files
+         until it has applied that tag, so a script before it would hold back every stylesheet and
+         script until the script had loaded. -->
+    <script src="%sveltekit.assets%/language.js"></script>
     <script src="%sveltekit.assets%/mode.js"></script>
   </head>
 

@@ -1,8 +1,9 @@
 // The tester's later parts (docs/plan.md, Performance): what only a pad shows, with how its stage
-// fits it (screen/fit.ts), and every dialog but About, Privacy and the games, each of which loads
-// as its dialog first opens (Dialogs.svelte), and SDL_GameControllerDB's mappings and the guess,
-// which name a pad no curated map names (guesses.svelte.ts), and which of the notices about the
-// pad shown are due (screen/pad-notices.ts), which only a pad needs.
+// fits it (screen/fit.ts); every dialog but the games, each of which loads as its dialog first
+// opens (Dialogs.svelte), About and Privacy among them, which their own pages carry too; and
+// SDL_GameControllerDB's mappings and the guess, which name a pad no curated map names
+// (guesses.svelte.ts), and which of the notices about the pad shown are due
+// (screen/pad-notices.ts), which only a pad needs.
 // The build puts them in a chunk of their own, with their styles, so the first paint waits only on
 // what the landing shows. Nothing imports this file but later.svelte.ts, by import(), since a
 // static import of any part here would bring it back into the page's own files.
@@ -32,10 +33,12 @@ export { default as SwitchLightPanel } from './SwitchLightPanel.svelte';
 export { default as TriggerMeters } from './TriggerMeters.svelte';
 export { default as TriggerTest } from './TriggerTest.svelte';
 
+export { default as AboutDialog } from './dialogs/AboutDialog.svelte';
 export { default as AppDialog } from './dialogs/AppDialog.svelte';
 export { default as CheckDialog } from './dialogs/CheckDialog.svelte';
 export { default as FeedbackDialog } from './dialogs/FeedbackDialog.svelte';
 export { default as GuessDialog } from './dialogs/GuessDialog.svelte';
+export { default as PrivacyDialog } from './dialogs/PrivacyDialog.svelte';
 export { default as SocdDialog } from './dialogs/SocdDialog.svelte';
 export { default as SourcesDialog } from './dialogs/SourcesDialog.svelte';
 export { default as SwitchDialog } from './dialogs/SwitchDialog.svelte';

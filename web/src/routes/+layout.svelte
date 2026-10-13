@@ -1,7 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import type { Pathname } from '$app/types';
-  import { assets, resolve } from '$app/paths';
+  import { assets } from '$app/paths';
   import { page } from '$app/state';
   import type { InputSource } from '$lib/input/contract';
   import { NamedControls, setNamedControls } from '$lib/input/control-map';
@@ -12,7 +11,8 @@
   import { RecordedSource, setRecorded } from '$lib/input/recorded.svelte';
   import { Recorder, setRecorder } from '$lib/input/recorder.svelte';
   import { WebHidSource, setWebHid } from '$lib/input/webhid';
-  import { locales, localizeHref } from '$lib/paraglide/runtime';
+  import { LANGUAGES, pageIn } from '$lib/languages';
+  import { baseLocale, deLocalizeHref, getLocale, localizeHref } from '$lib/paraglide/runtime';
   import { m } from '$lib/paraglide/messages.js';
   import { caughtErrors } from '$lib/ui/errors.svelte';
   import { inHelpWindow, noBrowserMenu } from '$lib/ui/screen/window';
@@ -22,6 +22,14 @@
   let { children } = $props();
 
   const address = $derived(new URL(page.url.pathname, 'https://padbench.com').href);
+  /** The page's address in English, and the languages it is in, each at its own address. */
+  const path = $derived(deLocalizeHref(page.url.pathname));
+  const alternates = $derived(
+    LANGUAGES.filter((locale) => pageIn(path, locale)).map((locale) => ({
+      locale,
+      href: new URL(localizeHref(path, { locale }), 'https://padbench.com').href
+    }))
+  );
 
   // Sources start here, in the root layout, so moving between pages does not reset them; and
   // after the page mounts, since pages are prerendered in Node, which has no controllers.
@@ -80,24 +88,45 @@
   <!-- Space Grotesk's Latin letters, fetched beside the page's styles rather than once they have
        been read, since the landing's headline, which the first paint is timed by, is set in it.
        Its address is relative, as the build writes the page's other files', so the page works
-       wherever it is served from. -->
-  <link
-    rel="preload"
-    href="{assets}{spaceGrotesk}"
-    as="font"
-    type="font/woff2"
-    crossorigin="anonymous"
-  />
+       wherever it is served from. A language in another script, as Chinese, takes its letters
+       from the system, so it fetches none. -->
+  {#if new Intl.Locale(getLocale()).maximize().script === 'Latn'}
+    <link
+      rel="preload"
+      href="{assets}{spaceGrotesk}"
+      as="font"
+      type="font/woff2"
+      crossorigin="anonymous"
+    />
+  {/if}
   <!-- The page's own address on padbench.com, whatever address served it, so search engines
        index that one: a preview address, the app's pages and a link with a query all name it. -->
   <link rel="canonical" href={address} />
+  <!-- The same page in each language it is in, so search engines show each its own, and English
+       to anyone else (docs/plan.md, Search engines and link previews). A page shown in another
+       language than its address's, as Help is on Traditional Chinese's, names none of them, and
+       says noindex. -->
+  {#if alternates.length > 1 && pageIn(path, getLocale())}
+    {#each alternates as { locale, href } (locale)}
+      <link rel="alternate" hreflang={locale} {href} />
+    {/each}
+    <link rel="alternate" hreflang="x-default" href={alternates[0].href} />
+  {/if}
+  {#if !pageIn(path, getLocale())}
+    <meta name="robots" content="noindex" />
+  {/if}
   <!-- What a link to any page shows on Reddit, Discord and the like, beside the page's own title
        and description (PageHead.svelte): the site's name and the preview image, which
        `just link-preview` draws (docs/plan.md, Search engines and link previews). -->
   <meta property="og:url" content={address} />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content={m.site_name()} />
-  <meta property="og:image" content="https://padbench.com/link-preview.png" />
+  <meta
+    property="og:image"
+    content="https://padbench.com/link-preview{getLocale() === baseLocale
+      ? ''
+      : `-${getLocale()}`}.png"
+  />
   <meta property="og:image:type" content="image/png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
@@ -121,10 +150,3 @@
     <ErrorNotice />
   {/await}
 {/if}
-
-<!-- One link per language, hidden, so the prerenderer finds and builds every language's pages. -->
-<div style="display:none">
-  {#each locales as locale (locale)}
-    <a href={resolve(localizeHref(page.url.pathname, { locale }) as Pathname)}>{locale}</a>
-  {/each}
-</div>

@@ -1,5 +1,11 @@
 /* Small helpers that override components, being in the last layer. */
 @layer utilities {
+  /* Chinese takes no letter-spacing: the small labels' spaced capitals, and the headline's
+     tightened letters, would only scatter or crowd its characters. */
+  :lang(zh) {
+    letter-spacing: normal;
+  }
+
   /* Read by screen readers, never seen. */
   .visually-hidden {
     position: absolute;

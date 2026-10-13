@@ -86,6 +86,10 @@ script runs, and its words come from `web/messages/` like every other string.
   shows the large image as the others do. Every address in them is absolute, on
   https://padbench.com. They are only text: nothing in them is fetched by the page, so the privacy
   promise holds.
+- **The same page in each language,** named in `<link rel="alternate" hreflang>`, English's as
+  `x-default` too, by each language's canonical address, so search engines show each reader their
+  own. A page in English alone, as Help's are in a language Help has yet to reach, names none, and
+  its copy under that language's address says `noindex` (see Help center).
 - **The preview image,** `link-preview.png`, 1200 by 630 pixels, served from padbench.com: the
   logo and the name, the landing's headline, and the pad drawing with a button, a trigger and a
   stick in use, on dark mode's ground. It is opaque, so it reads alike in light and dark feeds.
@@ -93,16 +97,18 @@ script runs, and its words come from `web/messages/` like every other string.
   words and the drawing are the website's own; the lockup is drawn lit, and the headline is set as
   the landing sets it, in Space Grotesk, the page's own font, which the build serves, so the image
   looks the same whichever machine draws it.
-  The image is committed, and drawn again when the logo, the headline or the drawing changes. With
-  the first translation, each language's pages get an image of their own, drawn from that
-  language's landing.
+  Each language has an image of its own, drawn from its own landing, as `link-preview-zh-Hans.png`,
+  which its pages name; a script with no Latin letters is set in the drawing machine's own font, as
+  on the page, so Chinese's is drawn where Noto Sans CJK SC is, as on Linux. The images are
+  committed, and drawn again when the logo, the headline or the drawing changes.
 - **The sitemap,** padbench.com/sitemap.xml, built with the site from the pages' files, and a
   route with a parameter from what it lists, as Help's articles from its tree: every page in every
-  language, by its canonical address, and no dates, since a build's date would say every page
-  changed. `robots.txt` allows every page and names the sitemap. A page that must not be indexed,
+  language it is in, by its canonical address, and no dates, since a build's date would say every
+  page changed. `robots.txt` allows every page and names the sitemap. A page that must not be indexed,
   such as the admin page (milestone 14), says `noindex` and is left out.
 - **Structured data on the home page:** a JSON-LD block naming the site (`WebSite`, so search
-  results can call it PadBench) and the tester (`WebApplication`: a free utility, in any browser).
+  results can call it PadBench) and the tester (`WebApplication`: a free utility, in any browser, at
+  its address in the page's language).
   It is a data block, which no browser runs, so the security policy needs no hash for it, and
   SvelteKit adds none.
 - **Headings:** the logo and the name are every page's `<h1>`, in the top bar, and the landing's
@@ -110,9 +116,10 @@ script runs, and its words come from `web/messages/` like every other string.
   the landing goes once a pad comes, /about and /privacy prerender it under their dialog, and the
   app has none. The title, the description and the headline's own words already tell search
   engines what the page is.
-- **Tested** by `tests/head.test.ts`, which reads each prerendered page's head as it is served:
-  its title, description, canonical link and preview tags, the image's type and size, the
-  structured data, and that the sitemap lists every page but those that say `noindex`. The privacy
+- **Tested** by `tests/head.test.ts`, which reads each prerendered page's head as it is served, in
+  each language: its title, description, canonical link and preview tags, its alternates and its
+  `noindex`, each image's type and size, the structured data, and that the sitemap lists every
+  page but those that say `noindex`. The privacy
   test loads the home page, structured data and all, and fails on any policy violation.
 
 ### Hosting: Cloudflare Workers with static assets
@@ -184,23 +191,46 @@ retrofitting translations means touching every string, so the plumbing goes in f
 
 - **Paraglide JS** (inlang), SvelteKit's official i18n option. It compiles messages into typed
   functions, so a missing key is a type error, and a page ships only the strings it uses. Its
-  strategy is `url, localStorage, preferredLanguage, baseLocale`, with no cookie.
+  strategy is `url, localStorage, preferredLanguage, baseLocale`, with no cookie, and its addresses
+  have no trailing slash, as SvelteKit's pages have none: both in its own config file,
+  `project.inlang/paraglide.config.js`, which its command line, and so the unit tests, read as its
+  Vite plugin does. It is in git though the `.gitignore` inlang writes there leaves out all but
+  `settings.json`.
+- **Each language's pages carry its words alone.** A compiled message holds every language's
+  words and picks one as it runs, so one build would have English's first paint carry every
+  language's too. The site is built once per language instead (`web/scripts/build.ts`): English
+  into `web/build`, then each other language beside it, whose own pages and the scripts and styles
+  they name are merged in, files that are named by their contents, so one both builds write is the
+  same file. Each build fixes its language in Paraglide's runtime as a plain string, and the bundler
+  folds every message's choice of language away and leaves the others' words out. Paraglide's own
+  option for this, `experimentalStaticLocale`, writes the language through a call the bundler
+  cannot see through, and its per-language build has every message warn when told another
+  language, which cost English's first paint 1.3 KB; neither fits SvelteKit's build. `vite preview`
+  serves the merged `web/build`, as the website is deployed.
 - **Every user-visible string goes through a message from the first component,** including page
   titles, meta descriptions, `aria-label`s and notices. No hard-coded text.
-- **Language by URL:** English at `/`, others under a prefix such as `/ja/`. Each is prerendered as
-  static HTML with `hreflang` alternates, so search engines index each language.
+- **Language by URL:** English at `/`, others under their code, as Paraglide writes it:
+  `/zh-Hans` for Chinese's home page, `/zh-Hans/about` for its About. Each is prerendered as static
+  HTML with `hreflang` alternates, so search engines index each language. Addresses of padbench's
+  own, such as a lowercase `/zh-hans/`, would need Paraglide's URL patterns, which bring a
+  URLPattern polyfill of 6 KB gzipped into every first paint.
 - **Default language, chosen in this order:**
   1. The visitor's own saved choice from the language switcher.
   2. The first language in the browser's list (`navigator.languages`) that padbench has. Region
-     variants fall back to the base language: `ja-JP` gets `ja`, and `pt-BR` gets `pt` if there is
-     no `pt-BR`.
+     variants fall back to the base language in the same script: `zh-CN` and `zh-SG` get
+     `zh-Hans`, `zh-TW` and `zh-HK` get `zh-Hant`, `ja-JP` gets `ja`, and `pt-PT` gets `pt-BR` if
+     there is no `pt`.
   3. English.
 
-  A tiny script in `<head>` does this before the page draws, and only on an English URL. A saved
-  choice wins (a saved English means stay); otherwise the browser's list decides. A link someone
-  shares to `/ja/` always opens in Japanese. Search-engine crawlers report English, so they are
-  never redirected. In the desktop app the web view reports the system's languages, so the same
-  rule works there.
+  A tiny script in `<head>`, `static/language.js`, does this before the page draws, and only on an
+  English URL: it replaces the page with the same page at the language's address, its query and
+  part kept, so Back skips the English one. A saved choice wins (a saved English means stay), as
+  the picker saves it, in Paraglide's own key; otherwise the browser's list decides. A link someone
+  shares to `/zh-Hans/` always opens in Chinese. Search-engine crawlers report English, so they
+  are never redirected. In the desktop app the web view reports the system's languages, so the
+  same rule works there. It is a file of its own, after the security policy, as `mode.js` is, so
+  the policy needs no hash for it; it cannot import Paraglide's runtime, so a unit test holds its
+  languages and its addresses to Paraglide's.
 
   **Not by country or IP address.** A static page cannot learn the visitor's IP location without a
   server or a third-party lookup, which breaks the privacy promise (see Privacy). It is also often
@@ -210,7 +240,8 @@ retrofitting translations means touching every string, so the plumbing goes in f
 - **Numbers and units through `Intl`** (Hz, ms, percentages).
 - **Controller labels are not translated:** ✕ ○ □ △, A B X Y and LB/RB are what is printed on the
   device. The words around them are.
-- **Layouts tolerate longer text** (German runs long) and CJK scripts, which the system fonts cover.
+- **Layouts tolerate longer text** (German runs long) and CJK scripts, which the system fonts cover:
+  Chinese has font stacks of its own, a taller line and no letter-spacing (see Styling).
 - **Right-to-left languages are supported** (Arabic, Hebrew). CSS uses logical
   properties from the first line (`margin-inline-start`, `inset-inline-end`, `text-align: start`),
   never left and right, and the page sets `dir` from the language. The controller drawing and the
@@ -220,25 +251,42 @@ retrofitting translations means touching every string, so the plumbing goes in f
   is committed, so the host builds from its own files; `just verify` fails if the copy is out of
   date. The host picks them by the UI's last language or the system locale, because tray mode
   destroys the UI that would otherwise supply them.
-- **The groundwork comes before the first translation:** a script that flags missing or extra
-  keys, mismatched variables and stale translations; a dev-only pseudo-locale that shows
-  untranslated and overflowing text at a glance; the script in `<head>` that picks the language;
-  the `hreflang` alternates; and each language's own link preview (see Search engines and link
-  previews). It comes with the first translation, Simplified Chinese, before beta 1: Chinese
-  sets taller than English, in the system's fonts, since neither of padbench's typefaces has its
-  characters, so the screen is laid out with it from the start rather than refitted later. The
-  other languages wait until the screen's words settle, after milestone 9, since every change to
-  an English string after that means translating it again in every language.
+- **The groundwork, before the first translation:**
+  - **A check,** which `just test`, and so `just verify-web`, runs (`web/scripts/translations.test.ts`):
+    each language's missing and extra messages, a message in another file than English's, variables
+    that differ from English's, and translations whose English has changed since they were made.
+    Help's pages follow the screen (see Help center), so a language may lack Help's messages until
+    Help is in it, but not the "?"s' short answers, which show on the screen, nor Help's name and
+    its frame's; once Help is in it, it has them all.
+  - **A record of the English each translation was made from,** a short hash per message in
+    `web/messages/translated/<language>.json`, which `just translated <language> [key ...]`
+    writes: with keys, for those, once they are translated again after their English changed; with
+    none, for every translation not yet recorded, so a new message needs no key.
+  - **The script in `<head>` that picks the language, the `hreflang` alternates, each language's
+    pages in the sitemap and each language's own link preview** (above, and Search engines and
+    link previews).
+
+  It came with the first translation, Simplified Chinese, the screen's and then Help's, before
+  beta 1: Chinese sets taller than English, in the system's fonts, since neither of padbench's
+  typefaces has its characters, so the screen is laid out with it from the start rather than
+  refitted later. The other languages wait
+  until the screen's words settle, after milestone 9, since every change to an English string
+  after that means translating it again in every language.
 - **A language can ship without a native speaker to review it,** since there will not be one for
   every language. What a reviewer would catch is caught in other ways:
   - **A glossary first:** the language's words for buttons, sticks, triggers, the d-pad, drift,
     chatter, the polling rate and the rest, taken from what is published in that language: the
     manuals and support pages of Sony, Microsoft and Nintendo, and for fighting-game terms, how
-    players there write them (Japanese レバーレス for leverless). Each entry names its source, so
-    anyone can check it.
+    players there write them (Japanese レバーレス for leverless). It is a file beside the
+    language's messages, as `web/messages/zh-Hans.glossary.md`, with the language's style: its
+    register, its punctuation, its spacing around Latin words and numbers. Each entry names its
+    source and how far it was confirmed, so anyone can check it.
   - **Translated with context:** each string with where it shows, its variables and the glossary,
-    since a short string such as "Rest" or "Off" means little alone. A second pass translates the
-    result back into English and flags any change of meaning, and the checks above run on it.
+    since a short string such as "Rest" or "Off" means little alone, and an English message found
+    longer than it need be is shortened first. A second pass translates the result back into
+    English, without seeing the original, then flags any change of meaning against it; the errors
+    are fixed, and the nuances kept are listed for the review. The checks above run on it, and the
+    screen and Help's pages are checked laid out in it at every size (`tests/chinese.test.ts`).
   - **Marked until reviewed:** a language no native speaker has read says "Machine-translated"
     where the language is chosen, with a link that opens Feedback, so readers who speak it can
     correct it. A native speaker's review, once there is one, removes the
@@ -247,12 +295,21 @@ retrofitting translations means touching every string, so the plumbing goes in f
     content at scale to game the rankings, not at a tool translated for the people who use it. A
     language that turns out rough says `noindex`, and leaves the sitemap, until it is fixed.
 - **Languages, one at a time:** first Simplified Chinese (`zh-Hans`), which the developer reads
-  and reviews; then Japanese, Traditional Chinese (`zh-Hant`), Korean, Spanish, Portuguese
-  (`pt-BR`, Brazilian), German and Indonesian.
+  and reviews, and Traditional Chinese (`zh-Hant`) as Taiwan writes it, its words as well as its
+  characters, translated with Simplified Chinese beside it, from a glossary of its own
+  (`web/messages/zh-Hant.glossary.md`); then Japanese, Korean, Spanish, Portuguese (`pt-BR`,
+  Brazilian), German and Indonesian. Simplified and Traditional Chinese say each message the same
+  way, but for the terms each glossary sets, as 手柄 and 控制器, and the words each place writes,
+  as 设置 and 設定: a change to one's wording is made to the other's too.
   They follow where gamepad testers are searched for: the large gaming markets in East Asia, Latin
   America and Southeast Asia, plus Germany. India is served by English. Simplified and Traditional
   Chinese are separate languages and scripts, with their own words for some controls, so a review
   of one does not cover the other.
+- **A language's missing messages** come from another its readers read, before English:
+  Traditional Chinese's from Simplified Chinese, as `web/src/lib/fallbacks.ts` says. Paraglide
+  falls back to English alone, so a transform in `web/vite.config.ts` points a language's
+  compiled messages at its fallback's. Traditional Chinese has the screen's every message; it takes
+  Help's from Simplified Chinese until Help is translated.
 - **Later languages,** in this order: French, Russian, Turkish, Polish, Italian, Arabic and
   Vietnamese. Padbench's own country counts from Cloudflare, which need no tracking, decide the
   order once there is traffic. They count requests, crawlers' and scanners' among them, which
@@ -3754,7 +3811,7 @@ even. They play the demo's three rounds with it and rest with it, on what it sho
 it pressed marked and the histogram's bars up, their third round stopping a tenth short of its end,
 before the loop would clear the marks and lower the bars. The demo's button pauses them with it, and
 with reduced motion they stand still. Under the four, chips name what else padbench tests once a pad
-comes: Vibration, Lights, Adaptive triggers and Game tests.
+comes: Vibration, Lights, PS5 adaptive triggers and Game tests.
 
 ### Details panel
 
@@ -3886,9 +3943,12 @@ editor's status bar is.
   hairlines: the mode as three small icons (Auto, Light, Dark) in a row of slim segments, cut as one
   group as every row of segments is, the one chosen filled and ringed in the accent, and High
   contrast's toggle beside it, unboxed until on; the language, a globe and its name with an arrow,
-  unboxed until pointed at, a dropdown of every language padbench is translated into, each named in
-  itself; and Help, About and Feedback, plain words that light and take an accent underline under
-  the pointer, as an editor's status bar has them. The version is in About.
+  unboxed until pointed at, as wide as the chosen language's name rather than the longest, a
+  dropdown of every language padbench is translated into, each named in itself, the open list
+  naming Traditional Chinese 繁體（台灣正體） and the chosen one 繁體中文: the chosen name is drawn
+  over the dropdown, which lies under it unseen but for its box; and Help, About and
+  Feedback, plain words that light and take an accent underline under the pointer, as an editor's
+  status bar has them. The version is in About.
 
 ### Dialogs
 
@@ -3905,7 +3965,9 @@ editor's status bar is.
   as it was beneath them. The others use shallow routing, so Back closes them. The close button,
   Escape and the backdrop go back too; someone who arrived at /about directly goes on to the
   tester instead. A dialog's contents are in the page only while it is open, so the prerendered
-  /about and /privacy carry their own text and the tester's page carries none.
+  /about and /privacy carry their own text and the tester's page carries none; and their code comes
+  with their own pages' first paint, and with the tester's later parts elsewhere (see
+  Performance).
 - **The set:** About, kept short (what padbench is in a line, the versions, contact@padbench.com,
   the donation link once it is added, the third-party notices folded away, which name the
   open-source code the website and the app are built with and the lists `models.json` is written
@@ -4548,7 +4610,7 @@ Our own small CSS framework, a design system rather than a library.
   cards' names, so the numbers read as an instrument's. Both are variable fonts from their
   Fontsource packages, under the SIL Open Font License, and fall back to the system's own fonts for
   scripts they lack. Space Grotesk's Latin file is preloaded, since the landing's headline, which
-  Lighthouse times the first paint by, is set in it; a language in another script will skip the
+  Lighthouse times the first paint by, is set in it; a language in another script skips the
   preload, its letters coming from the system. JetBrains Mono comes once the browser is idle after
   the page has painted, whatever pads connect, since its figures are a pad's: so it is never among
   what the landing's largest paint waits on, and the landing's few labels in it take the system's
@@ -4556,6 +4618,17 @@ Our own small CSS framework, a design system rather than a library.
   phone's Lighthouse score about a point (99 rather than 99 to 100 over HTTP/2, as padbench.com is
   served), desktop's stays at 100, and no layout shifts; preloading both fonts, or JetBrains Mono
   coming with the later parts, cost another, and not preloading Space Grotesk cost more.
+- **Chinese in the system's fonts:** on a Chinese page each stack names, after its Latin face, a
+  Chinese one for each system in the language's forms, PingFang SC or TC on the Mac, Microsoft
+  YaHei or JhengHei on Windows and Noto Sans CJK SC or TC on Linux and Android, so none falls to a
+  font that draws the characters in another's forms. The characters fill their whole square, where
+  Latin capitals fill about seven tenths of it, so at one size they read smaller than the letters
+  beside them: each face is named again in `tokens.css` for Chinese characters and punctuation
+  alone, a tenth larger (`size-adjust`), and the letters keep their size. Chinese characters fill their whole height, so its lines are set further
+  apart, at 1.6 rather than 1.4; and Chinese takes no letter-spacing, which would scatter the
+  characters of the small labels, set in spaced capitals in Latin letters, and crowd the
+  headline's. The headline breaks only between its two parts, as English does between words, where
+  Chinese may break between any two characters.
 - **A still ground:** two soft washes of the two colours behind the screen, fixed in place, and a
   faint grid of dots behind the drawing. Nothing behind the pad moves, so a moving pad repaints
   only itself.
@@ -4997,8 +5070,8 @@ runs next to games.
   its first paint can wait on, are what the website shows before any pad: the top bar, the landing
   with the empty pad playing its demo, the pad with Xbox labels drawn alone in the frame every
   drawing shares, with the styles of them all, the cards waiting with their pictures, the notices
-  but the three about the pad shown, the status bar, About and Privacy, and the sources, which start
-  in the root layout so no measurement misses its start. So are the box and the connection's place
+  but the three about the pad shown, the status bar, and the sources, which start in the root layout
+  so no measurement misses its start. So are the box and the connection's place
   of each pad drawn as itself, which the stage lays it out by, but not its drawing's table. The
   tester's later parts, what only a pad shows (its live drawing, with every other controller
   drawing, the pads drawn as themselves and the boards, and their tables; the stick circles, the
@@ -5006,8 +5079,8 @@ runs next to games.
   the pad's name, tools and notices, with which of those are due, how its stage fits the drawing and
   the cards to its size, the 3D pad and the details tabs, the "?"s among them, with what they say
   and the explanation they open), SDL_GameControllerDB's mappings and the guess, which name a pad no
-  curated map names (see Model matching), and every other dialog but the games, are a chunk of their
-  own with their styles, named by `ui/later-parts.ts`, which `ui/later.svelte.ts` loads:
+  curated map names (see Model matching), and every dialog but the games, About and Privacy among
+  them, are a chunk of their own with their styles, named by `ui/later-parts.ts`, which `ui/later.svelte.ts` loads:
   - **once the page has painted,** on the frame after it mounts, or at once in a hidden tab, which
     draws no frames. So a pad that comes finds them in, and the request is the same for every
     visitor whatever pads connect: it says nothing about a pad (see Privacy), as loading them when
@@ -5075,8 +5148,16 @@ runs next to games.
   every page carries once one route has one, as Help's articles do, and the chunks the bundler
   splits off from the tester's own for the logo and the pickers Help's pages share with it (see
   Help center). Gzip stands in for the compression Cloudflare chooses, so the number is the same on
-  every machine. `tests/loading.test.ts` checks it against the build, and that the later parts
-  load once the page has painted, before any pad, and that a pad that comes first waits for them.
+  every machine. The scripts in `<head>`, `mode.js` and `language.js`, are served without their
+  comments, which the build strips (`web/scripts/build.ts`), and each language's pages carry its
+  own words alone (see Translations from day one). About and Privacy come with their own pages,
+  which are prerendered with them open, and with the later parts, so the home page's first paint
+  carries neither. English's and Simplified Chinese's home pages, which most visitors read, keep the
+  budget: English's comes to 169.5 KB, and Chinese's, whose words weigh more and which preloads no
+  font, to 171.2 KB; the other languages', with fewer readers, are not held to it.
+  `tests/loading.test.ts` checks the two against the build, that no file an English page loads, then
+  or later, holds a Chinese character, and that the later parts load once the page has painted,
+  before any pad, and that a pad that comes first waits for them.
 
 ## Spec sheets
 
@@ -5430,11 +5511,16 @@ the tester opens it where a number needs explaining.
 
 **Translations** follow the screen's (see Translations from day one). An article's address and
 anchors stay English in every language, as in `/ja/help/sticks#drift`, since links and the "?" name
-them, and only its headings are translated. An article appears in a language once every paragraph of
-it is translated; until then it shows in English, with a line saying so, says `noindex` and is left
-out of that language's sitemap. Search matches parts of words, so Japanese and Chinese need no word
-splitting, and each article has search words of its own in each language, from its glossary. Help is
-translated after the screen, the articles the "?" open first.
+them, and only its headings are translated. Help comes to a language whole, once every message of
+it is translated, so its pages never mix two languages: `HELP_LANGUAGES`, in
+`web/src/lib/languages.ts`, lists the languages it is in, English and Simplified Chinese. In a
+language it has yet to reach, its pages show in the first language that one falls back to that Help
+is in, as Traditional Chinese's do in Simplified Chinese, or else in English, under a line in the
+page's language saying so, in a frame in that language, say `noindex`, and are left out of the alternates and of that
+language's sitemap. Search matches parts of words, so Japanese and Chinese need no word splitting,
+and each article has search words of its own in each language, from its glossary. Help is
+translated after the screen, and its longest English paragraphs are shortened first, as the
+screen's were.
 
 **Controller pages,** at /help/controllers/<model id>, one for each curated pad, generated from its
 record and, from milestone 13, its spec sheet:
@@ -6366,16 +6452,33 @@ released as the first beta. The app keeps up with every step, tested locally and
       on a phone, its question, Read more, one a term in each view, and its pressed state in High
       contrast and forced colours; all of it with the later parts, so the first paint keeps its
       budget.
-- [ ] **The translations' groundwork** (see Translations from day one): the check that flags
-      missing or extra keys, mismatched variables and stale translations, run by `just verify-web`;
-      the dev-only pseudo-locale; the script in `<head>` that picks the language; the `hreflang`
-      alternates and each language's sitemap; and each language's link preview.
-- [ ] **Simplified Chinese on the screen** (`zh-Hans`): its glossary, and the screen's messages
-      translated with their context and translated back, then reviewed by the developer, so it
-      ships unmarked; the screen laid out with it at every size and in light and dark, in the
-      system's Chinese fonts, the cards' names and the small labels among them; the "?"s' short
-      answers too, since they show on the screen though their words are Help's; and Help's pages
-      shown in English, saying so, until its articles follow.
+- [ ] **The translations' groundwork** (see Translations from day one): each language built on its
+      own, so its pages carry its words alone, and the scripts in `<head>` served without their
+      comments; the check that flags missing or extra messages, mismatched variables and
+      translations whose English changed, against the record `just translated` writes, run by
+      `just verify-web`; the script in `<head>` that picks the language; the `hreflang`
+      alternates and each language's pages in the sitemap; and each language's link preview. Built, and ticked with the language it came with once that is
+      reviewed.
+- [ ] **Simplified Chinese on the screen and in Help** (`zh-Hans`): its glossary,
+      `web/messages/zh-Hans.glossary.md`; the screen's longest English notices shortened, then
+      its messages translated with their context, translated back blind, and the changes of
+      meaning fixed or listed for the developer, who reviews it, so it ships unmarked; the screen
+      laid out with it in the system's Chinese fonts, at a taller line, without letter-spacing, and
+      checked at every size, upright and sideways on a phone, in light and dark, its "?"s, menus
+      and dialogs open, for text past its box and words left in English (`tests/chinese.test.ts`);
+      the "?"s' short answers too, since they show on the screen though their words are Help's; and
+      then Help, its longest English paragraphs shortened, its messages translated and translated
+      back the same way, its terms added to the glossary, and each of its pages checked at 1440 by
+      900 and on a phone, so Help in Chinese has its alternates and its place in the sitemap.
+      Built; ticked once the developer has reviewed the translation.
+- [ ] **Traditional Chinese on the screen** (`zh-Hant`, as Taiwan writes it): its glossary,
+      `web/messages/zh-Hant.glossary.md`, Taiwan's words beside Steam's Traditional Chinese
+      strings; every screen message and the "?"s' short answers translated from the English with
+      the Simplified Chinese beside it, Simplified Chinese's own wording improved where the two
+      disagreed; Help in Simplified Chinese until it is translated, through the fallback
+      (`web/src/lib/fallbacks.ts`); the system's Traditional Chinese fonts; Taiwan's and Hong
+      Kong's browsers sent to it; its link preview; and the screen checked as Simplified Chinese's
+      is. Built; ticked once the developer has reviewed the translation.
 - [x] What a public beta needs, first: `version.json`, which the build serves at
       padbench.com/version.json, and the version shown in About, both from `web/package.json`.
 - [x] The global error handler with "Copy details", and the contact channel on /about.
@@ -6722,8 +6825,8 @@ any other.
 - **The G7 Pro 8K's rumble in its HID mode,** through WebHID and the engine, once its output
   report is known (see Vibration test).
 - **For developers,** in Help (see Help center).
-- **Help in Simplified Chinese, then the other languages,** after milestone 9, one at a time in the
-  order Translations from day one gives, each the screen's messages first and Help's after.
+- **The other languages,** after milestone 9, one at a time in the order Translations from day one
+  gives, each the screen's messages first and Help's after.
 - Mac and Linux apps.
 - **Keyboard and mouse testing,** if padbench ever grows to it: a keyboard's and a mouse's own
   polling rate, key rollover, chatter and sensor, measured in their own ways. Not the keyboard

@@ -2,11 +2,12 @@
   Help's navigation (docs/plan.md, Help center): each section with its pages, in the tree's order,
   the questions frequently asked first among the first section's, the page shown marked as
   current. Beside the article on a wide screen, and in the menu's panel on a phone, where the
-  article is alone. Its levels read apart by where they stand, not by colour alone: each section's
+  article is alone. In English until Help reaches the page's language. Its levels read apart by where they stand, not by colour alone: each section's
   name, and its pages indented under it, along a rule that the page shown marks.
 -->
 <script lang="ts">
   import { page } from '$app/state';
+  import { helpLanguage } from '$lib/languages';
   import { m } from '$lib/paraglide/messages.js';
   import { ARTICLES, SECTIONS, helpHref } from './tree';
 
@@ -19,7 +20,7 @@
   );
 </script>
 
-<nav class="help-nav" aria-label={m.help_topics()}>
+<nav class="help-nav" aria-label={m.help_topics()} lang={helpLanguage()}>
   {#each SECTIONS as section (section.id)}
     <p class="section" id="help-nav-{section.id}">{section.title()}</p>
     <ul class="articles" aria-labelledby="help-nav-{section.id}">

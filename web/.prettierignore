@@ -8,7 +8,7 @@ playwright-report/
 # Served as they are.
 static/
 
-# Managed by inlang, which keeps only settings.json in git.
+# Managed by inlang, which keeps only its settings.json, and Paraglide's config beside it, in git.
 project.inlang/
 
 # Written by pnpm, in its own style.
