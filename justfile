@@ -101,7 +101,7 @@ deploy-web: build-web
     pnpm --dir worker run deploy
 
 # Set the website's version in web/package.json to the next after it, to a bump of it, as
-# `just version-web alpha` (alpha, beta, fix, minor or major), or to the one given, as
+# `just version-web beta` (beta, fix, minor or major), or to the one given, as
 # `just version-web 1.0.0`, and write its release notes to dist/ from the commits since the last
 # web-v tag. GitHub's "Release the website" workflow runs it, then deploys and tags.
 [group('build')]

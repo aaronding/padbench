@@ -645,15 +645,15 @@ The website is released from GitHub Actions, by the "Release the website" workfl
 `.github/workflows/release-web.yml`, started by hand from the Actions tab on `main`.
 
 The website's versions go through three stages, and never back: alphas, then betas, both 0.x
-versions numbered from 1, as 0.2.0-alpha.1 and 0.4.0-beta.2, then releases, from 1.0.0 on, with no
-alphas or betas after. The form takes a bump of `web/package.json`'s version: `alpha`, the default,
-or `beta`, the next of that stage (0.2.0-alpha.1 to 0.2.0-alpha.2, 0.2.0-alpha.3 to 0.2.0-beta.1);
-`fix` or `minor`, that number raised in the same stage (0.2.0-alpha.1 to 0.2.1-alpha.1 or
-0.3.0-alpha.1, 1.2.3 to 1.2.4 or 1.3.0); or `major`, the next major release (0.4.0-beta.2 to 1.0.0,
-1.2.3 to 2.0.0). A version named in the form overrides the bump. Either way the version must be
-one of the website's, in the latest version's stage or a later one, with 1.0.0 the first release,
-and newer than every one tagged, so an alpha after a beta, a 0.x release or a beta from 1.0.0 on
-stops the run.
+versions numbered from 1, as 0.2.0-alpha.1 and 0.6.0-beta.2, then releases, from 1.0.0 on, with no
+alphas or betas after. The alphas ended with beta 1, so the form offers no `alpha`. It takes a bump
+of `web/package.json`'s version: `beta`, the default, the next beta (0.6.0-beta.1 to 0.6.0-beta.2);
+`fix` or `minor`, that number raised in the same stage (0.6.0-beta.1 to 0.6.1-beta.1 or
+0.7.0-beta.1, 1.2.3 to 1.2.4 or 1.3.0); or `major`, the next major release (0.6.0-beta.2 to 1.0.0,
+1.2.3 to 2.0.0). A version named in the form overrides the bump. Either way the version must be one
+of the website's, in the latest version's stage or a later one, with 1.0.0 the first release, and
+newer than every one tagged, so an alpha after a beta, a 0.x release or a beta from 1.0.0 on stops
+the run.
 
 In order, the workflow:
 
