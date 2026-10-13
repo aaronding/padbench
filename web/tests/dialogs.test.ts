@@ -299,6 +299,46 @@ test("on a phone, the top bar's menu holds the mode and the language, and opens 
   await expect(privacy).toBeHidden();
 });
 
+// The language is a box with its name drawn over it, so the name must be as tall as the box, and as
+// large as the text beside it, or it sits at the box's top in smaller type. A touch device's rows
+// are taller than a mouse's, so both are checked.
+for (const touch of [false, true]) {
+  test.describe(touch ? 'on a phone touched by a finger' : 'on a phone used with a mouse', () => {
+    test.use({ hasTouch: touch });
+
+    test("the phone menu's language name fills its box, in the size of the text beside it", async ({
+      page
+    }) => {
+      await phoneBrowser(page);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto('/');
+      await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
+      await page.getByRole('button', { name: 'Menu', exact: true }).click();
+      const menu = page.locator('.phone-menu .drawer');
+      await expect(menu.locator('.language .shown')).toBeVisible();
+
+      const measured = await menu.evaluate((drawer) => {
+        const of = (selector: string) => {
+          const element = drawer.querySelector(selector)!;
+          const { top, height } = element.getBoundingClientRect();
+          return { top, height, size: getComputedStyle(element).fontSize };
+        };
+        return {
+          coarse: matchMedia('(pointer: coarse)').matches,
+          box: of('.language select'),
+          name: of('.language .shown'),
+          beside: of('.skin')
+        };
+      });
+      expect(measured.coarse).toBe(touch);
+      expect(measured.box.height).toBe(touch ? 48 : 36);
+      expect(measured.name.top).toBe(measured.box.top);
+      expect(measured.name.height).toBe(measured.box.height);
+      expect(measured.name.size).toBe(measured.beside.size);
+    });
+  });
+}
+
 test('the bottom bar holds the mode and the language, and there is no Settings', async ({
   page
 }) => {
