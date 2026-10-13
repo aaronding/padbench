@@ -73,7 +73,7 @@ test("/privacy says what the website keeps and how to erase it, and nothing of t
 }) => {
   const html = await (await page.request.get('/privacy')).text();
   for (const text of [
-    'the same for every visitor whatever you connect',
+    "The page loads only PadBench's own files from padbench.com. No cookies, no analytics scripts.",
     'Feedback goes to padbench.com only when you press Send',
     'counts it by your address for a minute',
     'Your settings: light or dark mode',

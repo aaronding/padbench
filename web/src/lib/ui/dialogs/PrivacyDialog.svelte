@@ -1,7 +1,8 @@
 <!--
   Privacy (docs/plan.md, Privacy), also at padbench.com/privacy, in a few short lines saying only
-  what applies where it is read: that nothing leaves the device unless someone sends it; on the
-  website what the page loads, what Cloudflare sees, and when and why the microphone is asked for,
+  what applies where it is read: that nothing leaves the device unless someone sends it, and that
+  feedback goes only when sent; on the website what the page loads, what Cloudflare sees, and when
+  and why the microphone is asked for,
   and in the app that it loads nothing, its update check and Microsoft's WebView2, which are not
   PadBench's; and what is kept on the device, grouped as the player knows it, where it is kept and
   how to erase all of it. The page is prerendered as the website's, and the app's shows once it
@@ -21,13 +22,8 @@
 
   const kept = $derived(
     app
-      ? [m.privacy_kept_settings, m.privacy_kept_controllers_app, m.privacy_kept_tab_app]
-      : [
-          m.privacy_kept_settings,
-          m.privacy_kept_controllers,
-          m.privacy_kept_browser,
-          m.privacy_kept_tab
-        ]
+      ? [m.privacy_kept_settings, m.privacy_kept_controllers_app]
+      : [m.privacy_kept_settings, m.privacy_kept_controllers, m.privacy_kept_browser]
   );
 </script>
 
@@ -42,13 +38,13 @@
   <p class="lead">{m.privacy_lead()}</p>
   {#if app}
     <p>{m.privacy_reads_app()}</p>
-    <p>{m.privacy_nothing_sent()}</p>
+    <p>{m.privacy_feedback()}</p>
     <p>{m.privacy_loads_app()}</p>
     <p>{m.privacy_updates()}</p>
     <p>{m.privacy_webview()}</p>
   {:else}
     <p>{m.privacy_reads()}</p>
-    <p>{m.privacy_nothing_sent()}</p>
+    <p>{m.privacy_feedback()}</p>
     <p>{m.privacy_loads()}</p>
     <p>{m.privacy_host()}</p>
     <p>{m.privacy_microphone()}</p>

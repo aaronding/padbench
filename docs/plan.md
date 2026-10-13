@@ -3452,8 +3452,8 @@ screen readers, so the bar stays small beside the pad's name.
   at a damaged line, with "Close recording", and a file refused as no recording this padbench can
   play, until its X dismisses it; how long the browser passed on no input from a pad shown while its
   tab was hidden, minimised or covered for a second or more, or in WebKit its window was not in
-  front, so nothing pressed then is counted, with the advice to keep the tab in view, until its X
-  dismisses it; a pad whose buttons are only numbered, since no map names them (see Model matching),
+  front, so nothing pressed or moved then is measured, with the advice to keep the tab in view,
+  until its X dismisses it; a pad whose buttons are only numbered, since no map names them (see Model matching),
   with the way to what names them: the four presses that guess them, which it opens in their
   dialog, for a pad WebHID reads or the Gamepad API numbers as a HID pad, and Check every control
   for one it numbers otherwise, the notice saying too, where the browser does not number it as
@@ -3855,9 +3855,8 @@ menu holding the same tabs, before Settings (see Layout):
   full report, with a "?" that says why, by that value (see Help center), and for an engine pad the
   axis rows and the motion rows the page receives a second, beside "Send every sample (no
   thinning)" (see Engine messages), counts that through WebHID, where every row reaches the page,
-  would only repeat the report rate, with Copy details; Record, which records the pad to a file,
-  unless it plays from a recording, and Open recording, which plays one back (see Recordings); the
-  buttons and axes live,
+  would only repeat the report rate; Record, which records the pad to a file, unless it plays from
+  a recording, and Open recording, which plays one back (see Recordings); the buttons and axes live,
   as the source reports them, each control by its label beside where it sits in the pad's report
   ("B6", "[7].5", "A0", "sThumbLX"), which shows nowhere else, and under them, where the source
   counts chatter and a control bounced, "Every bounce" (see The cards); each axis live, with the
@@ -3935,18 +3934,20 @@ editor's status bar is.
 ### Sending a pad's details
 
 A friend with a pad or a browser the developer has not got can check it from afar: padbench gathers
-what it read of the pad, and the friend sends it on by email or a messenger, as they would a photo.
-padbench sends nothing itself; the clipboard and the system's share sheet are the friend's own. It
-is built on Recordings: the same recorder records the pad, the same file holds it, and the same Open
-recording plays it back; what it adds is the guide, the sharing, and the pad's details in the file.
+what it read of the pad, and the Controller tab asks the friend to send it to contact@padbench.com,
+by email or a messenger, as they would a photo. padbench sends nothing itself; the clipboard and the
+system's share sheet are the friend's own. It is built on Recordings: the same recorder records the
+pad, the same file holds it, and the same Open recording plays it back; what it adds is the guide,
+the sharing, and the pad's details in the file.
 
-- **Under what the pad is,** in its Controller tab, where anyone can find it: Copy details, and
-  Check every control.
+- **Under what the pad is,** in its Controller tab, where anyone can find it: a line, "Help me know
+  your controller: send its details to contact@padbench.com", over Copy details and Check every
+  control.
 - **Copy details** copies the test details, as Feedback attaches them (see Feedback), with what the
   source reported, as the Raw tab lists it: the buttons and axes the Gamepad API counts, a HID pad's
   product name and its collections whole, as JSON, and whether its touchpad, motion and battery are
   read, with the battery's level but no finger's place, which changes with every report; and what
-  the source measures, as the Raw tab copies them, and the controls the drawing shows that have not
+  the source measures, as the Raw tab lists them, and the controls the drawing shows that have not
   been seen yet, so a button that never reached the page is named. After a check, they also say how
   many steps were done and which controls the friend skipped. The button says Copied for a moment.
 - **Check every control opens its guide,** a dialog, full screen on a phone (see Dialogs). It first
@@ -5519,8 +5520,8 @@ its abuse protection and D1.
   honeypot carries most of the spam load. The Worker's logs hold only its own errors, never what
   was sent, and no record of each request, whose headers carry the address. Each message is kept
   for a year, then deleted by the Worker's daily Cron Trigger, and anyone can ask by email for
-  theirs to be deleted sooner. The privacy page says so, and that Cloudflare counts a sender's
-  messages by their address for a minute.
+  theirs to be deleted sooner. The privacy page says that feedback goes only when its sender
+  presses Send, and that Cloudflare counts a sender's messages by their address for a minute.
 - **In the desktop app** the same form posts to the same endpoint, by its full address, since the
   app's pages are not on padbench.com. That is an outbound connection, but only when the user
   sends, in keeping with "nothing unless you ask". Both security policies (`kit.csp` and
@@ -5633,8 +5634,7 @@ tester never asks for it.
   app's shows once the page runs, which in the app is before Privacy can open. Each says what is kept
   on the device, grouped as the player knows it rather than item by item: their settings; what they
   told padbench about each controller, by its ids or its name; on the website, the controllers
-  allowed through WebHID and the microphone, which the browser keeps among its permissions; and
-  scroll positions and dialogs in the tab's history, or in the app while its window is open. It
+  allowed through WebHID and the microphone, which the browser keeps among its permissions. It
   says where all of it is kept, in the browser's storage for padbench.com or the app's web view,
   until changed or erased, that none of it is sent, and how to erase all of it: by clearing the
   site's data, or in the app by deleting the `com.padbench.desktop` folder in `%LOCALAPPDATA%`,

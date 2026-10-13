@@ -138,7 +138,7 @@ test('nothing goes anywhere but the page itself, and nothing is posted or rememb
   await expect(page.getByRole('contentinfo').getByText('Debugging details on')).toBeVisible();
 
   // Every tab of the details, as the pad plays on.
-  for (const name of ['Controller', 'Raw']) {
+  for (const name of ['Raw', 'Controller']) {
     const tab = page.getByRole('tab', { name, exact: true });
     await tab.click();
     await expect(tab).toHaveAttribute('aria-selected', 'true');

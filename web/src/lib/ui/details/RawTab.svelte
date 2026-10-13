@@ -2,9 +2,9 @@
   The Raw tab (docs/plan.md, Details panel), for every pad: the pad as its source reports it, before
   padbench reads it. What the source reported, verbatim but for a HID pad's collections, laid out
   to be read (HidCollections.svelte), and what it measures, each with a "?" chosen by the source's
-  value, with Copy details, so a tester can paste it into a report; Record, which records the pad as its source reads it, to a file on this
-  device (docs/plan.md, Recordings), unless it plays from a recording already, and Open recording,
-  which plays one back; the pad's touchpad and battery as read, and whether its motion is read and
+  value; Record, which records the pad as its source reads it, to a file on this device
+  (docs/plan.md, Recordings), unless it plays from a recording already, and Open recording, which
+  plays one back; the pad's touchpad and battery as read, and whether its motion is read and
   calibrated; for an engine pad, the axis and motion rows that reach the page a second, what
   thinning keeps, with the box that turns it off, unless it plays from a recording, whose stream
   is as it was recorded; the buttons and axes live, each control by its label beside where it
@@ -30,13 +30,11 @@
   import { measuresOf } from '../dialogs/test-details';
   import Explain from '../Explain.svelte';
   import ExtrasReadout from '../ExtrasReadout.svelte';
-  import { getPadWrites } from '../pad-writes.svelte';
   import { playChosen, RECORDING_TYPES, saveRecording } from '../recording';
   import RawReports from '../RawReports.svelte';
   import { getScreen } from '../screen/screen-state.svelte';
   import BounceList from './BounceList.svelte';
   import CompareReadings from './CompareReadings.svelte';
-  import { detailsText, toClipboard } from './copy-details';
   import HidCollections from './HidCollections.svelte';
   import RawLive from './RawLive.svelte';
 
@@ -46,7 +44,6 @@
   const engine = getEngine();
   const controllers = getControllers();
   const screen = getScreen();
-  const writes = getPadWrites();
   const recorder = getRecorder();
   const recorded = getRecorded();
   const id = $props.id();
@@ -83,13 +80,6 @@
     changesExplained(info.capabilities.buttonChanges.kind),
     rateExplained(info.capabilities.reportRate, 'raw')
   ]);
-
-  let copied = $state(false);
-  async function copy(): Promise<void> {
-    if (!(await toClipboard(detailsText(controller, controllers, screen, writes)))) return;
-    copied = true;
-    setTimeout(() => (copied = false), 2000);
-  }
 
   /** Asks the engine for a pad's full stream or its thinned one. The box changes at once; the
    * pad's next device line, the engine's answer, sets it again, as does every attach, which puts
@@ -162,9 +152,6 @@
         <li>{line}<Explain explanation={explained[i]} /></li>
       {/each}
     </ul>
-    <div>
-      <button type="button" onclick={copy}>{copied ? m.debug_copied() : m.debug_copy()}</button>
-    </div>
     {#if !info.recording}
       <!-- One button, Record or Stop and save, so focus stays on it as it turns from one to the
            other. -->
