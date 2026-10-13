@@ -5,7 +5,7 @@
 // range the sticks are measured against, where their axes say, the controls not seen yet and how
 // the check of every control went, with the map it made of a pad whose controls are only numbered,
 // how a switch to the pad's full report went, and how a Switch 2 Pro Controller's setup through
-// WebUSB stands; and, for the Controller and Raw tabs' Copy details, what the source can measure.
+// WebUSB stands; and, for the Controller tab's Copy details, what the source can measure.
 // Built only when shown, and sent only with feedback, as its sender presses Send.
 
 import { version } from '../../../../package.json';
