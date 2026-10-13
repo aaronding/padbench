@@ -2817,7 +2817,9 @@ widths, and with each source; this section is what it settled.
   pad's name and its tools, the drawing and the cards beside it and under it), the details panel
   beside the stage, and the status bar. Only the details panel, dialogs and the stage scroll, inside
   themselves: the stage when the cards, with any panel open under the drawing, need more room than
-  the window leaves, as WebHID's four cards can one under another on a small laptop (see The cards).
+  the window leaves even with the drawing at its least and the cards scaled down as far as they go,
+  as WebHID's four cards can one under another beside the docked details panel in a small window
+  (see The cards).
   A very small window, or zoom up to 400%, falls back to scrolling the page, as WCAG's reflow rule
   requires; in the app the top bar, its title bar, stays at the window's top as the page scrolls,
   so the window's buttons are always at hand. Nothing bounces past the page's edges, in a browser
@@ -2827,22 +2829,22 @@ widths, and with each source; this section is what it settled.
   27-inch monitor's, its heading, the drawing and the cards stay together rather than spread to its
   ends, and the cards stand in one row under the drawing (see The cards). The top bar, the details
   panel and the status bar keep the window's width.
-- **Still while it reads.** The drawing's size comes from the stage's size and the cards the pad
-  has, never from what the pad sends: beside the cards, as tall as Sticks over Buttons where Motion
-  stands under it, or else about 55% of the stage's height; the height they leave where they stand
-  under it two to a row or in one, at the stage's foot, kept while a panel's card stands among them
-  unless they then need more room; and a third where they stand one under another, so the cards,
-  what the tester is for, have the rest (see The stage). A press or a moving stick never resizes or
-  moves it. The cards are as tall as what they show, and a press never changes that: the Buttons card has
-  a tile for every control from the start, and its tiles, the cards' cells and the stick circles
-  keep their size whatever they say. Nor do the numbers flicker: a resting stick that drifts, as a
-  DualSense's does, moves a little every frame, and numbers changing sixty times a second cannot be
-  read. So the numbers that follow the sticks and triggers, in the Sticks card, the trigger meters
-  and the Raw tab, and the touchpad's and the motion sensors' in the Motion card and the Raw tab,
-  change at most ten times a second, while the dots, fills and traces follow every sample; and a
-  stick within its drift and three times its typical wander of centre reads "At rest" in the Raw
-  tab, its values in the Sticks card fade out, and its gate ring on the drawing stays unlit (see The
-  stage).
+- **Still while it reads.** The drawing's size, and the scale the cards stand at, come from the
+  stage's size and the cards the pad has, never from what the pad sends: beside the cards, as tall
+  as Sticks over Buttons where Motion stands under it, or else about 55% of the stage's height;
+  under them, the height they leave, never wider than they are, and never past 22rem where they
+  stand one under another, so the cards, what the tester is for, have the room they need; both kept
+  while a panel's card stands among them unless they then need more room (see The stage and The
+  cards). A press or a moving stick never resizes or moves it. The cards are as tall as what they
+  show, and a press never changes that: the Buttons card has a tile for every control from the
+  start, and its tiles, the cards' cells and the stick circles keep their size whatever they say.
+  Nor do the numbers flicker: a resting stick that drifts, as a DualSense's does, moves a little
+  every frame, and numbers changing sixty times a second cannot be read. So the numbers that follow
+  the sticks and triggers, in the Sticks card, the trigger meters and the Raw tab, and the
+  touchpad's and the motion sensors' in the Motion card and the Raw tab, change at most ten times a
+  second, while the dots, fills and traces follow every sample; and a stick within its drift and
+  three times its typical wander of centre reads "At rest" in the Raw tab, its values in the Sticks
+  card fade out, and its gate ring on the drawing stays unlit (see The stage).
 - **Three widths,** on a computer, the app included, and on a tablet. From 45em the details panel
   is docked beside the stage, level with it, at the stage's end, or at its start once the button at
   the end of the panel's tabs moves it there, as an IDE's side panel can be moved, and back. Its own
@@ -3114,32 +3116,32 @@ screen readers, so the bar stays small beside the pad's name.
   where they do not, so a long name is not cut short beside them. In All, each
   drawing has a heading of its own, its number and its name, which chooses that pad and brings the
   details panel back, and the stage has none.
-- **The drawing** (see Controller drawings), its trigger meters just outside it, stands at the start
-  of the cards for a pad with Polling rate or Motion where the stage is too short for them at its
-  foot, Sticks over Buttons at its end, and over them elsewhere (see The cards): beside them, as
+- **The drawing** (see Controller drawings), its trigger meters just outside it, stands at the
+  start of the cards for a pad with Polling rate or Motion where the stage is too short for them at
+  its foot, Sticks over Buttons at its end, and over them elsewhere (see The cards): beside them, as
   tall as Sticks over Buttons for a pad with Motion, which stands under the drawing level with
   Polling rate under them, so the two rows line up, or else about 55% of the stage's height, never
-  more than 30rem, in either case less where its column is narrower than that would need; over them
-  two to a row or in one, the height they and the heading leave, so the cards stand at the stage's
-  foot and the drawing is as large as the stage allows, and never less than 45% of the stage's
-  height, up to 30rem, where the cards need more and the stage scrolls to them; and a third where
-  they stand one under another, never more than 22rem, since the cards are what the tester is for;
+  more than 30rem, in either case less where its column is narrower than that would need; over them,
+  in one row, two to a row or one under another, as large as the height they and the heading leave,
+  never more than 22rem one under another, since the cards are what the tester is for, and never
+  wider than the cards under it, so it never stands over them as a head too large for its body;
   never less than a meter's readable height, 12rem, or on Nintendo's and Xbox's stages what keeps
-  the connection and battery readable between the shoulders, 17rem; and never wider than its room. A
-  panel's card that opens stands among the cards, first, right under the drawing, Polling rate and
-  Motion stepping aside (see The cards), and the drawing keeps the size it had, unless the cards
-  then need more room at the stage's foot, where it grows smaller rather than have the stage scroll.
-  On a phone held upright it is as tall as it is drawn across the stage, and never taller than about
-  a third of the screen, 34% of its height with the browser's bars showing; held sideways, as large
-  as its column and the height the heading leaves allow (see Layout).
-  A **stick circle** for each stick of a pad with sticks is in the Sticks card, beside the figures
-  it draws, never one at each side of the drawing or in a row of its own, so the circles stay in
-  view whichever of the stage's panels shows. One circle per stick shows both axes at once: the gate
-  as the stick is rotated along its edge, traced in 32 sectors of 11.25° centred on the axes, as
-  other testers trace it, each coloured by how far it reached from full travel, either way, blue on
-  the circle through green and yellow to red at 40% off, as joypad.ai colours its own; where it
-  reads as at rest as a disc at the centre; and the live dot. Each axis's lowest and highest are in
-  the Raw tab, not on the main screen.
+  the connection and battery readable between the shoulders, 17rem, which it comes down to before
+  the cards scale down rather than have the stage scroll; and never wider than its room. A panel's
+  card that opens stands among the cards, first, right under the drawing, Polling rate and Motion
+  stepping aside unless the stage has room for them all (see The cards), and the drawing keeps the
+  size and place it had, unless the cards then need more room, where it grows smaller rather than
+  have the stage scroll. On a phone held upright it is as tall as it is drawn across the stage, and
+  never taller than about a third of the screen, 34% of its height with the browser's bars showing;
+  held sideways, as large as its column and the height the heading leaves allow (see Layout). A
+  **stick circle** for each stick of a pad with sticks is in the Sticks card, beside the figures it
+  draws, never one at each side of the drawing or in a row of its own, so the circles stay in view
+  whichever of the stage's panels shows. One circle per stick shows both axes at once: the gate as
+  the stick is rotated along its edge, traced in 32 sectors of 11.25° centred on the axes, as other
+  testers trace it, each coloured by how far it reached from full travel, either way, blue on the
+  circle through green and yellow to red at 40% off, as joypad.ai colours its own; where it reads as
+  at rest as a disc at the centre; and the live dot. Each axis's lowest and highest are in the Raw
+  tab, not on the main screen.
 - **A stick's rest and drift** are measured from its releases: the moments it springs back from a
   push and comes to rest, never a thumb holding it still near centre, or the way out of a push.
   Every hundredth of a second, the stick is judged over the quarter of a second before: it is still
@@ -3226,7 +3228,8 @@ screen readers, so the bar stays small beside the pad's name.
   - **On a wide stage,** the drawing, with its trigger meters beside it as on every stage, and the
     cards, among which its panels' cards stand: the light test's while Light shows it, and the
     trigger test's or the motor test's while Triggers or Vibrate shows it, first among them, right
-    under the drawing, Polling rate and Motion stepping aside (see The cards). On a DualSense, the
+    under the drawing, Polling rate and Motion stepping aside unless the stage has room for them
+    all (see The cards). On a DualSense, the
     effect the trigger test set is drawn over each meter's track in its ten zones, as each zone's
     strength, striped where it buzzes, under a fill light enough to show it where the finger is,
     with what the pad says of its effect.
@@ -3255,7 +3258,7 @@ screen readers, so the bar stays small beside the pad's name.
     card is wide, or one over the other.
   - **Where the window is too short** for the drawing and the cards, panels' cards among them, the
     stage scrolls inside itself, rather than shrink the drawing below its least, and its meters with
-    it, or let its parts overlap.
+    it, or the cards below 85%, or let its parts overlap.
   - **On a phone,** the panels' cards stand first under the drawing, over the other cards: the
     trigger test's or the motor test's, then the light test's, each across the stage, the trigger
     test's two parts one over the other; held sideways, across Sticks' and Buttons' columns, in
@@ -3565,45 +3568,47 @@ source reports it:
   checked until the SOCD check or play says, with Check, which opens the check, and its "?", whose
   Read more opens Help's article on SOCD.
 - **Polling rate,** where the source counts a rate, through WebHID and in the app, never through the
-  Gamepad API: in Hz, the latest, and under it, in smaller type, the highest since the pad
-  connected, and where it counts anything but every report, a word on what. Every report, through
-  WebHID or the engine, needs none: the figure is the pad's polling rate. An Xbox pad in the app,
-  whose state XInput passes on only when it changes, says "Rotate a stick to measure", since a
+  Gamepad API: in Hz, the latest, and at the end of its line, in smaller type, the highest since the
+  pad connected, and where it counts anything but every report, a word on what. Every report,
+  through WebHID or the engine, needs none: the figure is the pad's polling rate. An Xbox pad in the
+  app, whose state XInput passes on only when it changes, says "Rotate a stick to measure", since a
   moving stick changes in every report, so the rate then reaches the pad's; a count capped by the
   browser's polling says so. The highest is a rate the pad kept for two readings in a row, so a
   count that jumps for one second, as an XInput pad's packet number can, is not taken for one, and
   it never shows below the latest. Where every report's time is known, from the latest 2,000
-  intervals between reports, the last two seconds at 1,000 Hz, the median, the jitter, named
-  "Jitter (p99−median)", and the longest gap, each in milliseconds to a hundredth and set right, so
-  their points line up, Jitter's name with a "?" after it, and a histogram of those intervals, which
-  says how many were longer than it reaches, and is named for screen readers by how many it counts
-  and their median. Where the card is
-  wide, the figures stand under the rate and the histogram beside them; where it is narrow, the
-  figures beside the rate and the histogram under both, so the card is no taller than it needs to
-  be. The intervals need every report's time: WebHID passes each one on, and the engine's full
-  stream does, so the card asks the engine for it while it shows, and gives the thinned stream back
-  after. An XInput pad's state changes are not reports, so it has its rate alone. The "?" beside
-  its title says what the polling rate is and what the source counts of it, every report, state
-  changes or as often as the browser polls, by the contract's value (see Help center). Why there is
-  no latency figure is Help's to say (see Known limits).
+  intervals between reports, the last two seconds at 1,000 Hz, the median, the jitter, named "Jitter
+  (p99−median)", and the longest gap, each in milliseconds to a hundredth and set right, so their
+  points line up, Jitter's name with a "?" after it, and a histogram of those intervals, which says
+  how many were longer than it reaches, on a line it keeps while none were, so the card never
+  changes its height as they come and go, and is named for screen readers by how many it counts and
+  their median. Where the card is wide, the figures stand under the rate and the histogram beside
+  them; where it is narrower, the figures beside the rate, the highest under it, and the histogram
+  under both, so the card is no taller than it needs to be; and where it is as narrow as the cards
+  in one row or two to a row, all one under another, the histogram low, so the card is as tall as
+  the others there. The intervals need every report's time: WebHID passes each one on, and the
+  engine's full stream does, so the card asks the engine for it while it shows, and gives the
+  thinned stream back after. An XInput pad's state changes are not reports, so it has its rate
+  alone. The "?" beside its title says what the polling rate is and what the source counts of it,
+  every report, state changes or as often as the browser polls, by the contract's value (see Help
+  center). Why there is no latency figure is Help's to say (see Known limits).
 - **Motion,** where the source reads the motion sensors, through WebHID and in the app, never
   through the Gamepad API: what the sensors read rather than only the tilt they imply. A 3D pad,
-  large, turned as the controller is, carries the accelerometer as an arrow from its centre, its
-  direction and its length in g: a pad at rest points it straight down at 1 g, and moving the pad
-  stretches or shrinks it. The gyroscope is three curved arrows round the pad's own axes, each
-  sweeping further and brighter as that axis turns faster, in °/s. The six values scroll as traces
-  over the last five seconds, the gyroscope's and the accelerometer's in a plot each, every axis in
-  the colour of its turning arrow, with no legend, each plot's range growing and shrinking in steps
-  with what it shows (±90 to ±2,000 °/s, ±2 to ±16 g): on the pad's right, one over the other, where
-  the card is wide enough for both, 30rem across, and under it elsewhere, and in the Raw tab too
-  (see Details panel). Under the drawing, beside Polling rate, the card is as wide as the drawing.
-  Beside the traces, the pad's box is in the proportion the pad is drawn to fit with its arrows, as
-  tall as the traces at 17rem across and never wider, so the pad is as large as their height allows
-  and the traces take the rest of the card's width; over them it is wider than tall, as a pad lying
-  flat is. Recentre, at the card's head, turns its yaw back to zero. The tilt and the sensors'
-  values are figures for the Raw tab, so the card keeps to what can be seen at a glance; the pad and
-  the traces are canvases, hidden from screen readers, so the card keeps its pitch, roll and yaw for
-  them alone.
+  turned as the controller is, carries the accelerometer as an arrow from its centre, its direction
+  and its length in g: a pad at rest points it straight down at 1 g, and moving the pad stretches or
+  shrinks it. The gyroscope is three curved arrows round the pad's own axes, each sweeping further
+  and brighter as that axis turns faster, in °/s. The six values scroll as traces over the last five
+  seconds, the gyroscope's and the accelerometer's in a plot each, every axis in the colour of its
+  turning arrow, with no legend, each plot's range growing and shrinking in steps with what it shows
+  (±90 to ±2,000 °/s, ±2 to ±16 g): on the pad's right, one over the other, at any width off a
+  phone, and under it on a phone, and in the Raw tab too (see Details panel). Under the drawing,
+  beside Polling rate, the card is as wide as the drawing. Beside the traces, the pad is small,
+  about a third of the card's width, in the proportion it is drawn to fit with a little room for its
+  arrows, so in one row the card is as wide as the others and, two to a row, no taller than Polling
+  rate beside it; on a phone, over the traces, its box is wider than tall, as a pad lying flat is.
+  Recentre, at the card's head, turns its yaw back to zero. The tilt and the sensors' values are
+  figures for the Raw tab, so the card keeps to what can be seen at a glance; the pad and the traces
+  are canvases, hidden from screen readers, so the card keeps its pitch, roll and yaw for them
+  alone.
 
   The 3D pad adds up the gyroscope's turns in all three axes at once, each row's over the time the
   sensors' own clock gives, or the rows' times for a pad with no clock, so a turn made while the
@@ -3626,59 +3631,93 @@ itself stays in the accent's colour, as live input does.
 
 For a pad with Polling rate or Motion, the cards stand at the stage's foot, under the drawing,
 wherever the stage is tall enough that the drawing keeps at least the size it would have beside
-them, as on a large monitor or a tall window: in one row where they fit side by side, in the
-stage's middle and of one height, Sticks, its circles over its figures, Buttons and Polling rate,
-each 19rem wide, or as little as 18rem where the row needs it, and Motion, 32rem wide, so its
-traces stand beside its pad, whichever of the four the pad has; or else two to a row (below). The
-drawing stands in the stage's middle over them, as large as the height they leave. Where the stage
-is too short for that, as on a laptop with the details panel docked, but wide enough for the
-drawing, and Motion under it, to keep 30rem beside a column of 26rem, the cards stand beside the
-drawing and under it, together in the stage's middle rather than at its ends: in that column at
-the drawing's end, from its top, Sticks, its circles over its figures, over Buttons, and Polling
-rate under them; and Motion right under the drawing, level with Polling rate and as tall, so the
-two rows line up, the drawing as tall as Sticks over Buttons, and smaller where it would be taller,
-so at 1440 by 900 the stage needs no scrolling. For a pad without Motion, Polling rate stands under
-Buttons, and the drawing keeps about 55% of the stage's height, however tall the cards grow beside
-it. The drawing's column is as wide as the drawing with its meters, or as Motion needs to keep its
-traces beside its pad, and Motion as wide as that column. Sticks is over Buttons there, and comes
-before it for Tab and screen readers. A pad with nothing in the Sticks card's place has Buttons
-there alone. Elsewhere, for a pad with only Sticks and Buttons, which leave nothing to stand under
-the drawing, or where the stage is narrower, as on a small laptop with the details panel docked or
-a tablet held upright, the cards stand under the drawing, which is larger there: two to a row where
-two fit side by side, in a block of their own at the stage's foot, in its middle, each card 19rem
-wide rather than stretched to the stage's ends, Sticks, its circles over its figures as on a phone,
-beside Buttons, five tiles to a row, and Polling rate beside Motion, a card alone in its row,
-Buttons with nothing in the Sticks card's place or Polling rate without Motion, across both; the
-drawing takes the height they leave. Narrower still, they stand one under another, Buttons first,
-each as wide as the Sticks card, in the stage's middle rather than stretched across it, the Polling
-rate's histogram beside its figures and the Motion card's traces beside its pad, where they fit;
-where the stage is narrower than the Sticks card, as beside the docked details panel in a small
-window, that card stands its circles over its figures across the stage, as on a phone, rather than
-run past the stage's edge.
-Cards that share a row are one height. On a phone held upright, where only the Gamepad API reads
-pads, Buttons and Sticks stand one under another on the stage, which scrolls with the page, each
-across it, Buttons' tiles narrow enough that a standard pad's take two rows; held sideways, Sticks
-and Buttons stand beside the drawing, each a column as tall as the stage (see Layout). Each card is
-as tall as what it shows, with no room kept for a card or a figure that might come, and the stage
-scrolls when they need more room than the window leaves (see Layout). Choosing a pad's source,
-which brings Polling rate and Motion or takes them away, moves the cards as they then stand.
+them, as on a large monitor or a tall window: in one row where they fit side by side, in the stage's
+middle and of one height, Sticks, its circles over its figures, Buttons, Polling rate and Motion,
+its traces beside a small pad, each 19rem wide, or as little as 18rem where the row needs it,
+whichever of the four the pad has; or else two to a row (below). The drawing stands in the stage's
+middle over them. Where the stage is too short for that, as on a laptop, but wide enough for the
+drawing to keep 30rem beside a column of 26rem, or for a pad with Motion, which stands under it,
+32rem, the cards stand beside the drawing and under it, together in the stage's middle rather than
+at its ends, as much room at either side of them as at the other, and over them, under the heading,
+as under them: in that column at the drawing's end, from its top, Sticks, its circles over its
+figures, over Buttons, and Polling rate under them; and Motion right under the drawing, level with
+Polling rate and as tall, so the two rows line up, the drawing as tall as Sticks over Buttons, and
+smaller where it would be taller. So at 1440 by 900 the stage needs no scrolling, and at 1366 by 768
+or 1280 by 720 neither, with the cards scaled down a little (below); and where the stage at its foot
+would leave the drawing less than its least, the cards stand beside it on a stage narrower than
+those widths allow at their full size, scaled down as the column and the drawing's room need. For a
+pad without Motion, the cards are a column of their own there, Polling rate under Buttons, and the
+drawing keeps about 55% of the stage's height, however tall the cards grow beside it. The drawing's
+column is as wide as the drawing with its meters, or 32rem for Motion under it, and Motion as wide
+as that column. Sticks is over Buttons there, and comes before it for Tab and screen readers. A pad
+with nothing in the Sticks card's place has Buttons there alone. Elsewhere, for a pad with only
+Sticks and Buttons, which leave nothing to stand under the drawing, or where the stage is narrower,
+as on a small laptop with the details panel docked or a tablet held upright, the cards stand under
+the drawing, which is larger there: two to a row where two fit side by side, in a block of their own
+at the stage's foot, in its middle, each card 19rem wide rather than stretched to the stage's ends,
+Sticks, its circles over its figures as on a phone, beside Buttons, five tiles to a row, and Polling
+rate beside Motion, as tall as each other, a card alone in its row, Buttons with nothing in the
+Sticks card's place or Polling rate without Motion, across both. Narrower still, they stand one
+under another, Buttons first, each as wide as the Sticks card, in the stage's middle rather than
+stretched across it, the Polling rate's histogram beside its figures and the Motion card's traces
+beside its pad, where they fit; where the stage is narrower than the Sticks card, as beside the
+docked details panel in a small window, that card stands its circles over its figures across the
+stage, as on a phone, rather than run past the stage's edge. Cards that share a row are one height.
+On a phone held upright, where only the Gamepad API reads pads, Buttons and Sticks stand one under
+another on the stage, which scrolls with the page, each across it, Buttons' tiles narrow enough that
+a standard pad's take two rows; held sideways, Sticks and Buttons stand beside the drawing, each a
+column as tall as the stage (see Layout). Each card is as tall as what it shows, with no room kept
+for a card or a figure that might come. Choosing a pad's source, which brings Polling rate and
+Motion or takes them away, moves the cards as they then stand.
+
+The cards take the room they need, since they are what the tester is for, and the drawing takes the
+room they leave. Under the drawing, in one row, two to a row or one under another, it is as large as
+the height they and the heading leave, never more than 22rem one under another, and never wider than
+the cards' block under it, so it never stands over them as a head too large for its body: two to a
+row, a large drawing is held to the two cards' width; in one row, four cards are wider than any
+drawing, but three, as for a pad without Motion, can be narrower; one under another, to the cards'
+column. Where that leaves room to spare, as on a large monitor or a tall window, the cards grow,
+scaled as a whole, their text, tiles and circles with them, up to 1.4 times, and no wider than the
+stage, as long as the drawing, as wide as they are, still fits the height they leave; what is left
+after that stands half over the drawing, which stands right over them, and half under them. Where
+the stage is short, the drawing grows smaller first, down to its least, and only then do the cards
+scale down as a whole, beside the drawing too, as little as keeps the stage from scrolling and never
+under 85%; past that, the stage scrolls (see Layout). The scale, as the drawing's size, comes from
+the stage's size and the cards' own sizes, never from what the pad sends, and the cards are laid out
+as at their full size whatever they are scaled to, so a scale never sends a tile to another row.
+Once made smaller, the cards never grow back to a scale they left until the stage's size, its pad,
+the panels' cards that show or the heading change: their words wrap a little differently at each
+scale, so how tall they stand moves with it, and a scale that grew back would move them back and
+forth. A scale they have not stood at they grow to, as when they change arrangement and are first
+weighed by how tall they stood before it, so a stage reached by resizing stands as one loaded at its
+size.
 
 The panels the PlayStation, Nintendo and Xbox stages open (see The stage), the light test, the
-trigger test and the motor test, are cards too, cut and headed as the others are, each with its
-"?", about as large as the card whose place it takes, so the cards keep their arrangement: while
-one shows, Polling rate and Motion step aside, nothing in them being needed to test lights, triggers
-or motors, and the panels' cards come first, right under the drawing, the cards the player opened
-them for, and the first that Tab reaches after the pad's tools. In one row, they stand ahead of
-Sticks and Buttons, the first as wide as Motion and the second as Polling rate, or for a pad without
-Motion, the first as Polling rate unless it needs more. Two to a row, they stand over Sticks and
-Buttons, one across both columns or two side by side; where the first needs both columns, as the
-trigger test's two parts side by side do, and a second comes, the two stand one under the other and
-Sticks and Buttons step aside, so the block keeps two rows. Beside the drawing, the first stands
-under it in Motion's place and the second under Buttons, the two of one height; for a pad without
-Motion, they stand under Buttons. One under another, and on a phone held upright, they come first
-too, under the drawing; on a phone held sideways, across Sticks' and Buttons' columns, in their
-place. Where the cards at the stage's foot then need more room than before, the drawing grows
-smaller rather than have the stage scroll, down to its least.
+trigger test and the motor test, are cards too, cut and headed as the others are, each with its "?",
+about as large as the card whose place it takes, so the cards keep their arrangement: while one
+shows, Polling rate and Motion step aside, nothing in them being needed to test lights, triggers or
+motors, and the panels' cards come first, right under the drawing, the cards the player opened them
+for, and the first that Tab reaches after the pad's tools. Where the stage has room for them all,
+under the drawing, the panels' cards still leaving the cards their full size and the drawing its
+least, as on a large monitor or a tall window, nothing steps aside: the panels' cards stand in a row
+of their own right under the drawing, over the others, in one row side by side in its middle, two to
+a row over Sticks and Buttons, which keep their place, and one under another first. The stage tries
+them so on how tall the cards stood without them and about how tall a row of them is; once laid out
+so, they stay so while the cards fit even scaled down as far as they go, so a card that grows as it
+is used moves nothing, and where they no longer do, Polling rate and Motion step aside until the
+stage, its pad or its panels' cards change. Otherwise, in one row, they stand ahead of Sticks and
+Buttons, the first 32rem wide and the second as Polling rate, or for a pad without Motion, the first
+as Polling rate unless it needs more. Two to a row, they stand over Sticks and Buttons, one across
+both columns or two side by side; where the first needs both columns, as the trigger test's two
+parts side by side do, and a second comes, the two stand one under the other and Sticks and Buttons
+step aside, so the block keeps two rows. Beside the drawing, the first stands under it in Motion's
+place and the second under Buttons, the two of one height; for a pad without Motion, they stand
+under Buttons. One under another, and on a phone held upright, they come first too, under the
+drawing; on a phone held sideways, across Sticks' and Buttons' columns, in their place. A panel's
+card that opens moves nothing that has room to stay: the cards keep their scale and the drawing its
+size and place, and the room under the cards takes what the card changes; where the cards then need
+more room than before, the drawing grows smaller, down to its least, and then the cards, rather than
+have the stage scroll.
 
 Before any pad, each card waits with a dash, the Sticks card with its circles empty, Buttons with a
 standard pad's controls as dashed tiles; on the landing the four stand side by side
@@ -4945,11 +4984,11 @@ runs next to games.
   tester's later parts, what only a pad shows (its live drawing, with every other controller
   drawing, the pads drawn as themselves and the boards, and their tables; the stick circles, the
   trigger meters, the trigger test, the light cards, PlayStation's and Nintendo's, the motor test,
-  the pad's name, tools and notices, with which of those are due, the 3D pad and the details
-  tabs, the "?"s among them, with what they say and the explanation they open),
-  SDL_GameControllerDB's mappings and the guess, which name a pad no curated map names (see Model
-  matching), and every other dialog but the games, are a chunk of their own with their styles,
-  named by `ui/later-parts.ts`, which `ui/later.svelte.ts` loads:
+  the pad's name, tools and notices, with which of those are due, how its stage fits the drawing and
+  the cards to its size, the 3D pad and the details tabs, the "?"s among them, with what they say
+  and the explanation they open), SDL_GameControllerDB's mappings and the guess, which name a pad no
+  curated map names (see Model matching), and every other dialog but the games, are a chunk of their
+  own with their styles, named by `ui/later-parts.ts`, which `ui/later.svelte.ts` loads:
   - **once the page has painted,** on the frame after it mounts, or at once in a hidden tab, which
     draws no frames. So a pad that comes finds them in, and the request is the same for every
     visitor whatever pads connect: it says nothing about a pad (see Privacy), as loading them when
@@ -6262,12 +6301,16 @@ released as the first beta. The app keeps up with every step, tested locally and
 - [x] **The cards looked at** in light and dark, at laptop and desktop sizes and a phone's, with a
       DualSense through the Gamepad API and through WebHID, an Xbox pad and a Switch Pro
       Controller.
-- [ ] **The stage's fit at every window size** (see The cards): the drawing scaled to the room the
-      cards leave it, and the cards scaled too where they need it, so the stage shows no scroll bar
-      wherever they fit; beside the drawing, the two spread evenly over the stage, with no wider
-      margin at one side or at the foot than elsewhere; and wherever the drawing stands over the
-      cards, in one row, two to a row or one under another, the drawing no wider than the cards
-      under it, smaller where it would be wider, as it can be over two to a row.
+- [x] **The stage's fit at every window size** (see The cards): the drawing as large as the room
+      the cards leave it, down to its least, and never wider than the cards under it, in one row,
+      two to a row or one under another; the cards scaled up as a whole where the stage has room to
+      spare, and down, to 85% at least, where it is short, before the stage scrolls; and beside
+      the drawing, the drawing and the cards in the stage's middle, as much room at either side of
+      them, and over them as under them. Checked end to end at nine window sizes, from 1280 by 720
+      to 2560 by 1440 and a tablet's either way up, with the details panel hidden, docked and
+      widened, for a DualSense through WebHID, with its trigger test and its motor test open, and
+      through the Gamepad API, an Xbox Wireless Controller, a Switch Pro Controller through WebHID,
+      a leverless board and a pad with no sticks.
 - [ ] **With pads in hand,** what the tests check only against fakes: in Chrome on Windows, a
       DualSense rumbled through WebHID over USB and Bluetooth, and a DualShock 4 rumbled through the
       Gamepad API over Bluetooth after the warning, and still read by Chrome after; each stick's
@@ -6696,7 +6739,13 @@ any other.
   read with `just feedback` and on the admin page.
 - **Whether the motor test's card stays in view** among the cards on the PlayStation, Nintendo and
   Xbox stages, wherever the pad's source rumbles it, the Gamepad API's included, with Vibrate gone
-  from their pad tools; or opens from Vibrate, as it does now.
+  from their pad tools; or opens from Vibrate, as it does now. Kept in view, it would stand where a
+  panel's card stands, first, right under the drawing: where the stage has room for them all, in a
+  row of its own over the others, and elsewhere, beside the drawing as on a laptop or on a short
+  stage, with Polling rate and Motion stepping aside for it all the while, as they do while a
+  panel's card shows there, unless it takes a place of its own among them. What that costs at each
+  stage, window size and panel state, as measured, is in
+  [motor-test-in-view.md](motor-test-in-view.md).
 - **What the debugging details hide:** for now only Open recording's chip in the status bar, Open
   recording in a phone's menu, and keyboard mode's toggle; everything in the Raw tab shows for
   every pad, the comparison of two readings included. What else, if anything, goes back behind A B X

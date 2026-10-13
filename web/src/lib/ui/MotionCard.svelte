@@ -1,15 +1,15 @@
 <!--
   The Motion card, among the cards beside the drawing and under it (docs/plan.md, The cards), where
-  the source reads the motion sensors, through WebHID and the app's engine: the 3D pad, large,
-  turned as the controller is, with the accelerometer's arrow and the gyroscope's turning arrows
+  the source reads the motion sensors, through WebHID and the app's engine: the 3D pad, turned as
+  the controller is, with the accelerometer's arrow and the gyroscope's turning arrows
   (Pad3D.svelte), and the two sensors' traces over the last five seconds, one over the other
-  (MotionTraces.svelte), on its right where the card is wide enough for both, or under it. Recentre
-  turns the pad's yaw back to zero, and the "?" beside its title says what the arrows and traces
-  show, with Read more to Help's Motion article, so the card carries no notes. The tilt and the sensors' values are in the
-  Raw tab (MotionReadout.svelte); the pitch, roll and yaw stay here for screen readers alone, since
-  the pad and the traces are canvases that say nothing to them, written at most ten times a second
-  outside Svelte, as the sensors can report a thousand. Tinted with the accent, since it shows what
-  most testers cannot.
+  (MotionTraces.svelte), on its right, or under it on a phone. Recentre turns the pad's yaw back to
+  zero, and the "?" beside its title says what the arrows and traces show, with Read more to Help's
+  Motion article, so the card carries no notes. The tilt and the sensors' values are in the Raw tab
+  (MotionReadout.svelte); the pitch, roll and yaw stay here for screen readers alone, since the pad
+  and the traces are canvases that say nothing to them, written at most ten times a second outside
+  Svelte, as the sensors can report a thousand. Tinted with the accent, since it shows what most
+  testers cannot.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
@@ -152,15 +152,16 @@
       text-decoration-thickness: 2px;
     }
 
-    /* The pad, large, and the two traces, one over the other: on its right where the card is wide
-       enough for both, or under it. Over the traces, the pad's box is wider than tall, as a pad
-       lying flat is; beside them, it is in the proportion the pad is drawn to fit with its arrows
-       (Pad3D.svelte), 2.5 by 1.6, as tall as the traces at 17rem across, and never wider, so the
-       pad is as large as their height allows and the traces take the rest of the card's width.
-       The pad fills its box, whatever its shape. */
+    /* The pad and the two traces, one over the other, on its right, at any width off a phone: the
+       pad small, in the proportion it is drawn to fit with its arrows (Pad3D.svelte), 2.3 by
+       1.3, about a third of the card's width, and the traces the rest, so in one row the card is
+       as wide as the others and, two to a row, no taller than Polling rate beside it. On a phone,
+       where the card is across the stage, the pad is large over the traces, its box wider than
+       tall, as a pad lying flat is. The pad fills its box, whatever its shape. */
     .body {
       display: grid;
-      gap: 10px 16px;
+      grid-template-columns: minmax(0, 36%) minmax(9rem, 1fr);
+      gap: 10px 12px;
       align-items: center;
       min-inline-size: 0;
     }
@@ -168,23 +169,20 @@
     .pad {
       position: relative;
       inline-size: 100%;
-      aspect-ratio: 5 / 2;
-      max-block-size: 16rem;
+      aspect-ratio: 23 / 13;
     }
 
     .plots {
       min-inline-size: 0;
     }
 
-    @container (width >= 30rem) {
-      .body {
-        grid-template-columns: minmax(0, 17rem) minmax(10.5rem, 1fr);
-      }
+    :global(:where(:root[data-phone])) .body {
+      grid-template-columns: minmax(0, 1fr);
+    }
 
-      .pad {
-        max-block-size: none;
-        aspect-ratio: 25 / 16;
-      }
+    :global(:where(:root[data-phone])) .pad {
+      aspect-ratio: 5 / 2;
+      max-block-size: 16rem;
     }
   }
 </style>

@@ -413,24 +413,41 @@ test('the stick circles are in the Sticks card, under the drawing, never one at 
       expect(sticks!.x + sticks!.width).toBeLessThanOrEqual(buttons!.x);
       expect(Math.abs(sticks!.y - buttons!.y)).toBeLessThanOrEqual(1);
       expect(Math.abs(sticks!.height - buttons!.height)).toBeLessThanOrEqual(1);
-      // At the stage's foot and in its middle, each card 19rem wide rather than stretched to its
-      // ends, and the drawing's room reaching down to them, the gap between the stage's rows
-      // apart, so it is as large as the height they leave.
+      // In the stage's middle, each card 19rem wide at the scale the cards stand at, rather than
+      // stretched to its ends, the drawing's room reaching down to them, the gap between the
+      // stage's rows apart, and the drawing no wider than the two. At the stage's foot, where the
+      // drawing takes all the height they leave; or where the stage has room to spare, as on the
+      // tall window, with the cards grown, here as far as the stage's width lets them, and what
+      // is left as much over the drawing as under them.
       const room = (await page.locator('.stage .drawing').boundingBox())!;
+      const frame = (await page.locator('.stage .frame').boundingBox())!;
       expect(sticks!.y - (room.y + room.height)).toBeCloseTo(10, 0);
+      expect(frame.width).toBeLessThanOrEqual(buttons!.x + buttons!.width - sticks!.x + 1);
       const stage = await page.locator('#stage').evaluate((element) => {
         const box = element.getBoundingClientRect();
         const style = getComputedStyle(element);
         return {
           middle: box.x + box.width / 2,
+          bottom: box.bottom,
           foot: box.bottom - parseFloat(style.paddingBlockEnd),
+          head: element.querySelector(':scope > .head')!.getBoundingClientRect().bottom,
+          scale: Number(style.getPropertyValue('--scale')) || 1,
           scrolls: element.scrollHeight > element.clientHeight
         };
       });
       expect(stage.scrolls).toBe(false);
-      expect(Math.abs(sticks!.y + sticks!.height - stage.foot)).toBeLessThanOrEqual(1);
-      expect(sticks!.width).toBeCloseTo(19 * 16, 0);
-      expect(buttons!.width).toBeCloseTo(19 * 16, 0);
+      expect(sticks!.width / stage.scale).toBeCloseTo(19 * 16, 0);
+      expect(buttons!.width / stage.scale).toBeCloseTo(19 * 16, 0);
+      if (viewport.height === 768) {
+        expect(stage.scale).toBe(1);
+        expect(Math.abs(sticks!.y + sticks!.height - stage.foot)).toBeLessThanOrEqual(1);
+      } else {
+        expect(stage.scale).toBeGreaterThan(1);
+        const over = room.y - stage.head;
+        const under = stage.bottom - (sticks!.y + sticks!.height);
+        expect(over).toBeGreaterThan(20);
+        expect(Math.abs(over - under)).toBeLessThanOrEqual(2);
+      }
       expect(Math.abs((sticks!.x + buttons!.x + buttons!.width) / 2 - stage.middle)).toBeLessThan(
         2
       );
@@ -1674,7 +1691,18 @@ test("a pad drawn as a leverless board has the Opposite directions card in Stick
   await expect(page.locator('#stage [data-tile="buttons"]')).toBeVisible();
   await expect(card).toHaveCount(0);
   await expect(sticks).toBeVisible();
-  const place = (await sticks.boundingBox())!;
+  const buttons = page.locator('#stage [data-tile="buttons"]');
+  /** Whether a card stands in the Sticks card's place: at Buttons' start, level with it and as
+   * wide, the two as large as the stage lets them be. */
+  const inPlace = async (part: Locator) => {
+    const [at, beside] = await Promise.all([part.boundingBox(), buttons.boundingBox()]);
+    return (
+      at!.x + at!.width <= beside!.x &&
+      Math.abs(at!.y - beside!.y) < 2 &&
+      Math.abs(at!.width - beside!.width) < 2
+    );
+  };
+  expect(await inPlace(sticks)).toBe(true);
   await page.locator('#stage').getByRole('button', { name: 'Games', exact: true }).click();
   await expect(
     page
@@ -1694,9 +1722,7 @@ test("a pad drawn as a leverless board has the Opposite directions card in Stick
   await expect(card.locator('[data-socd="horizontal"]')).toHaveText('Not checked');
   await expect(card.locator('[data-socd="vertical"]')).toHaveText('Not checked');
   await expect(sticks).toHaveCount(0);
-  const at = (await card.boundingBox())!;
-  expect(Math.abs(at.x - place.x)).toBeLessThan(2);
-  expect(Math.abs(at.y - place.y)).toBeLessThan(2);
+  await expect.poll(() => inPlace(card)).toBe(true);
   await card.getByRole('button', { name: 'Check', exact: true }).click();
   const dialog = page.locator('[data-dialog="socd"]');
   await expect(dialog.locator('[data-socd-step]')).toContainText('Hold left, add right');
