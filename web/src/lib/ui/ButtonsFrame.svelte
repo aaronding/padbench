@@ -41,9 +41,13 @@
 
 <style>
   @layer components {
-    /* Cut corners, drawn behind the card (see components.css). */
+    /* Cut corners, drawn behind the card (see components.css). Contained as a container of its own
+       width is, so its tiles never widen its column, but no container: nothing in it queries the
+       card's size, and Chrome can drop a container's ::before and ::after, which draw the frame,
+       as the cards change arrangement, leaving the tiles bare on the stage until the page loads
+       again. */
     .buttons-card {
-      container-type: inline-size;
+      contain: inline-size layout style;
       --c: 12px;
       --cut-fill: var(--surface);
       --cut-line: var(--border-subtle);

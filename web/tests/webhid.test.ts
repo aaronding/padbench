@@ -2396,6 +2396,35 @@ for (const { pad, arranged, show } of FITS) {
   }
 }
 
+test('every card keeps its frame as the cards go from one row to two to a row and back', async ({
+  page
+}) => {
+  // A card's frame is drawn on its ::before and ::after, which Chrome can drop from a size
+  // container as the cards change arrangement (ButtonsFrame.svelte).
+  const unframed = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>('#stage .cut')]
+        .filter((box) => box.offsetParent !== null)
+        .filter((box) =>
+          ['::before', '::after'].some((part) => getComputedStyle(box, part).width === 'auto')
+        )
+        .map((box) => box.dataset.tile ?? box.className)
+    );
+  await page.setViewportSize({ width: 2400, height: 1300 });
+  await fakeWebHid(page);
+  await page.goto('/');
+  await dualSenseThroughWebHid(page);
+  for (const [width, arranged] of [
+    [2400, 'lined'],
+    [1200, 'paired'],
+    [2400, 'lined']
+  ] as const) {
+    await page.setViewportSize({ width, height: 1300 });
+    await expect(page.locator('#stage')).toHaveClass(new RegExp(`\\b${arranged}\\b`));
+    expect(await unframed(), `${arranged} at ${width}x1300`).toEqual([]);
+  }
+});
+
 test('a Bluetooth DualSense in its reduced mode gets the warning before Light writes to it', async ({
   page
 }) => {
