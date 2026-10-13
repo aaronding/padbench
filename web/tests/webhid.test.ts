@@ -36,6 +36,9 @@ interface FakeHid {
    * link drops for a moment goes and comes. */
   unplug(name: string): void;
   plug(name: string): void;
+  /** Has the fake device of that product name send nothing until its next report, with no
+   * disconnect, as a DualSense on a Mac can pause. */
+  quiet(name: string): void;
 }
 
 type Fakes = {
@@ -389,6 +392,7 @@ async function fakeWebHid(page: Page): Promise<void> {
       refuse: (name) => void (byName(name).refusing = true),
       unplug: (name) => hid.dispatchEvent(withDevice('disconnect', byName(name))),
       plug: (name) => hid.dispatchEvent(withDevice('connect', byName(name))),
+      quiet: (name) => void (byName(name).latest = undefined),
       switchOn(name, feature, id, bytes) {
         byName(name).onFeature = (read) => {
           if (read === feature) (window as unknown as Fakes).fakeHid.report(name, id, bytes);
@@ -478,6 +482,8 @@ function fakeHid(page: Page) {
       page.evaluate((name) => (window as unknown as Fakes).fakeHid.unplug(name), name),
     plug: (name: string) =>
       page.evaluate((name) => (window as unknown as Fakes).fakeHid.plug(name), name),
+    quiet: (name: string) =>
+      page.evaluate((name) => (window as unknown as Fakes).fakeHid.quiet(name), name),
     cancelNext: () =>
       page.evaluate(() => {
         (window as unknown as Fakes).fakeHid.cancel = true;
@@ -1810,32 +1816,65 @@ test('Triggers set a DualSense’s effects through WebHID, drawn over the zones,
   await expect(page.locator('[data-effect]')).toHaveCount(0);
 });
 
-test('a pad whose WebHID reading drops and comes back stays on the stage, its trigger test open', async ({
+test('a pad whose WebHID reading drops keeps its cards and their effects through a pause, and closes them when unplugged', async ({
   page
 }) => {
   await fakeWebHid(page);
   const hid = fakeHid(page);
   await page.goto('/');
-  await dualSenseThroughWebHid(page);
+  // As Chrome on a Mac lists a DualSense through the Gamepad API: its name, and no ids, which link
+  // it to WebHID's reading by that name.
+  await expect(status(page)).toHaveAttribute('data-gamepad', 'live');
+  await page.evaluate(() =>
+    (window as unknown as Fakes).fakePad.connect(
+      0,
+      'DualSense Wireless Controller (STANDARD GAMEPAD)'
+    )
+  );
+  await source(page, 'WebHID').click();
+  await hid.report(DUALSENSE, 1, usbReport());
+  await expect(reading(page, 'WebHID')).toBeVisible();
+  await tool(page, 'Light').click();
   await tool(page, 'Triggers').click();
-  await page
-    .getByRole('group', { name: 'L2', exact: true })
-    .getByLabel('Effect')
-    .selectOption('weapon');
+  const effect = page.getByRole('group', { name: 'L2', exact: true }).getByLabel('Effect');
+  await effect.selectOption('weapon');
   await expect.poll(async () => (await hid.sent(DUALSENSE)).length).toBe(1);
+  const [set] = await hid.sent(DUALSENSE);
+  // Marks the cards open now, so one opened afresh would show.
+  const cards = page.locator('[data-trigger-card], [data-light-panel]');
+  await expect(cards).toHaveCount(2);
+  await cards.evaluateAll((all) => all.forEach((card) => card.setAttribute('data-kept', '')));
 
-  // Its link drops: the stage shows the pad through the Gamepad API, and the trigger test closes
-  // with the WebHID reading.
+  // It sends nothing for over a second, with no disconnect, as a DualSense on a Mac can: WebHID
+  // takes it as gone, setting its effect off, and its next report as a new reading. That one takes
+  // the old one's place: the stage stays on the pad through WebHID, its cards open as they were,
+  // and the effect is set again through it.
+  await hid.quiet(DUALSENSE);
+  await expect.poll(async () => (await hid.sent(DUALSENSE)).length, { timeout: 5000 }).toBe(2);
+  await expect(reading(page, 'WebHID')).toBeVisible();
+  await hid.report(DUALSENSE, 1, usbReport());
+  await expect.poll(async () => (await hid.sent(DUALSENSE)).length).toBe(3);
+  expect((await hid.sent(DUALSENSE))[2]).toEqual(set);
+  await expect(reading(page, 'WebHID')).toBeVisible();
+  await expect(page.locator('[data-kept]')).toHaveCount(2);
+  await expect(effect).toHaveValue('weapon');
+
+  // Unplugged, it goes at once: the stage shows the pad through the Gamepad API, and the cards
+  // close with the WebHID reading.
   await hid.unplug(DUALSENSE);
   await expect(reading(page, 'Gamepad API')).toBeVisible();
   await expect(page.locator('#stage .live-pad')).toBeVisible();
+  await expect(cards).toHaveCount(0);
   // It comes back as a new reading, and the stage shows the pad through WebHID again, as the
-  // details do, rather than the empty pad it once showed.
+  // details do, rather than the empty pad it once showed, its cards open afresh.
   await hid.plug(DUALSENSE);
   await expect(reading(page, 'WebHID')).toBeVisible();
   await expect(page.locator('#stage .live-pad')).toBeVisible();
   await expect(page.locator('#stage [data-empty-pad]')).toHaveCount(0);
   await expect(source(page, 'WebHID')).toHaveAttribute('aria-pressed', 'true');
+  await expect(cards).toHaveCount(2);
+  await expect(page.locator('[data-kept]')).toHaveCount(0);
+  await expect(effect).toHaveValue('off');
 });
 
 test('Triggers puts the trigger test’s card under the drawing, and closing it takes it away', async ({

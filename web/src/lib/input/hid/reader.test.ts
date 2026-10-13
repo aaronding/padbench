@@ -213,7 +213,8 @@ const sink: InputSink = {
   input: (batch) => calls.push(['input', batch]),
   rate: (measurement) => calls.push(['rate', measurement]),
   gap: (gap) => calls.push(['gap', gap]),
-  disconnected: (device, t) => calls.push(['disconnected', device, t]),
+  disconnected: (device, t, next) =>
+    calls.push(['disconnected', device, t, ...(next === undefined ? [] : [next])]),
   status: (kind, status) => calls.push(['status', kind, status])
 };
 
@@ -450,12 +451,13 @@ describe('HidReader', () => {
     const pad = dualSenseBluetooth();
     await started(pad);
     // Turned off by holding PS: its last report holds it, and then nothing comes, with no
-    // disconnect, as Windows keeps a paired Bluetooth pad's device.
+    // disconnect, as Windows keeps a paired Bluetooth pad's device. The disconnect names the id
+    // the pad comes back under.
     const reduced = new Uint8Array(77);
     reduced.set([128, 128, 128, 128, 0x08, 0, 0x01, 0, 0]);
     pad.report(0x01, reduced, 1000);
     await wait(1000);
-    expect(of('disconnected')).toEqual([['disconnected', 'webhid:0', 2_000_000]]);
+    expect(of('disconnected')).toEqual([['disconnected', 'webhid:0', 2_000_000, 'webhid:1']]);
     expect(of('rate')).toEqual([]);
 
     // Turned on again: the same device reports, and is a new pad, holding nothing.
@@ -1702,7 +1704,7 @@ describe('HidReader, switching and calibration', () => {
     // Switched by something else before padbench opened it, then turned off.
     full.report(0x11, fullDualShock4(), 1000);
     await wait(1000);
-    expect(of('disconnected')).toEqual([['disconnected', 'webhid:1', 2_000_000]]);
+    expect(of('disconnected')).toEqual([['disconnected', 'webhid:1', 2_000_000, 'webhid:2']]);
     await wait(1000);
     await wait(1000);
     expect(of('disconnected')).toHaveLength(1);

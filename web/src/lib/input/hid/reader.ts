@@ -1233,18 +1233,20 @@ export class HidReader {
   /**
    * Disconnects a pad that stopped reporting, which releases whatever it held, such as the PS
    * button held to turn it off, and keeps listening: a report after this is a pad declared anew,
-   * under a new id, as one plugged in again is.
+   * under a new id, as one plugged in again is, which the disconnect names, so the page can take
+   * it for the same pad where it comes back at once (see Controllers.disconnected).
    */
   #silenced(pad: Pad, t: Micros): void {
-    // Put back in case it still listens, as the page forgets what it set; a pad turned off has
-    // let it all go already.
+    // Put back in case it still listens: the page sets again what it set should the pad come
+    // back at once, and forgets it otherwise; a pad turned off has let it all go already.
     this.#putBack(pad);
     pad.output = {};
     pad.lightReady = false;
     for (const done of [...pad.waiting]) done(false);
     this.#flush(pad);
-    this.#sink.disconnected(pad.id, t);
-    pad.id = `webhid:${this.#counter++}`;
+    const next = `webhid:${this.#counter++}`;
+    this.#sink.disconnected(pad.id, t, next);
+    pad.id = next;
     pad.connected = false;
     pad.format = undefined;
     pad.stateT = -Infinity;

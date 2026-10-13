@@ -48,10 +48,15 @@
   const id = $props.id();
 
   const info = $derived(controller.info);
-  /** The pad the card is open for, which the stage keys it by, so it never changes: the card puts
-   * back what it set by this as it closes, without reading the pad as the stage takes it away
-   * (see Controllers.disconnected). */
-  const device = untrack(() => controller.info.id);
+  /** The reading the card sets the pad through, by which it puts back what it set as it closes.
+   * The stage keys the card by the pad, so this follows a new reading of the pad that takes the
+   * place of one gone silent (see Controllers.disconnected), kept as it changes rather than read
+   * as the card closes: reading the pad as the stage takes it away would run again what derives
+   * from it (see Controllers.#remove). */
+  let device = untrack(() => controller.info.id);
+  $effect.pre(() => {
+    device = info.id;
+  });
   const support = $derived(writes.support(info, 'triggers'));
   const same = $derived(writes.same(info.id));
   const SIDES: readonly Side[] = ['left', 'right'];

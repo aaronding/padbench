@@ -418,10 +418,11 @@
 <!-- The panels' cards, which stand among the cards (Cards.svelte), each pad's its own, so one
      closing puts back what it set or stops what it played: the motor test's, on Xbox's stage with
      each trigger's motor beside the grips'; the trigger test's; and the light test's, Nintendo's
-     on its stage. -->
+     on its stage. Each is keyed by the pad rather than its reading, so a reading of the pad that
+     went silent a moment and came back as another keeps it open (see Controllers.disconnected). -->
 {#snippet motorCard()}
   {#if parts && chosen}
-    {#key chosen.info.id}
+    {#key chosen.pad}
       <parts.MotorTest
         controller={chosen}
         triggers={xbox ? triggerLabels(chosen, screen.drawn(chosen.info)) : undefined}
@@ -433,7 +434,7 @@
 
 {#snippet triggerCard()}
   {#if parts && chosen}
-    {#key chosen.info.id}
+    {#key chosen.pad}
       <parts.TriggerTest
         controller={chosen}
         labels={triggerLabels(chosen, screen.drawn(chosen.info))}
@@ -444,7 +445,7 @@
 
 {#snippet lightCard()}
   {#if parts && chosen}
-    {#key chosen.info.id}
+    {#key chosen.pad}
       {#if playstation}
         <parts.LightPanel controller={chosen} pad={playstation} />
       {:else}

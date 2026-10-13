@@ -657,7 +657,9 @@ export type SourceStatus =
  * What a source feeds. `connected` comes once per id, before anything else about it; `changed`
  * delivers a new description and an authoritative state for a known id, which replaces whatever
  * the UI built up; nothing about an id comes after its `disconnected`, at which its held buttons
- * count as released.
+ * count as released. Where the source keeps listening for the pad, as WebHID does for one gone
+ * silent, `disconnected` names the id its next report will declare it under, `next`, so the UI can
+ * take that reading for the same pad.
  */
 export interface InputSink {
   connected(device: DeviceInfo, state: DeviceState): void;
@@ -665,7 +667,7 @@ export interface InputSink {
   input(batch: InputBatch): void;
   rate(measurement: RateMeasurement): void;
   gap(gap: InputGap): void;
-  disconnected(device: DeviceId, t: Micros): void;
+  disconnected(device: DeviceId, t: Micros, next?: DeviceId): void;
   status(kind: SourceKind, status: SourceStatus): void;
 }
 

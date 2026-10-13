@@ -742,6 +742,10 @@ them.
    - the controls present, by name (below);
    - connection type (USB, Bluetooth, dongle, unknown) when known;
    - capabilities: per measurement, whether this source can make it and how.
+
+   A disconnect where the source keeps listening for the pad, as WebHID does for one gone silent,
+   names the id the pad's next report will come under, so the screen can take that reading for the
+   same pad (see WebHID: opt-in, pad by pad).
 2. **Input,** as two streams handled differently:
    - **Button changes, never dropped:** every press and release, in order, with a timestamp and a
      sequence number. The checklist, chatter detection and the fighting-game test need every one. A
@@ -2025,20 +2029,30 @@ DualSense read through WebHID sit side by side.
     A Switch Pro Controller is declared on its first report after its handshake ends, its sticks
     and motion calibrated by what the handshake read. A generic pad's bus is `unknown`, since a
     descriptor that declares no model's reports says nothing of it.
-  - **Gone when it goes silent.** A Bluetooth Sony pad turned off sends nothing more, but
-    Windows keeps its device, so Chrome sends no `disconnect` and the engine's read never fails:
-    the pad would stay, holding the PS button held to turn it off. Each report format says
-    whether a pad sends it all the time, even at rest, and a pad in such a format is taken as
-    disconnected after a second without a report, in WebHID and in the engine alike, which
-    releases what it held; its device stays open, and its next report declares it anew, under a
-    new id. Every report of the DualSense is one. Of the DualShock 4's, only the full Bluetooth
-    report is, which Sony's own sends all the time, as SDL's PS4 driver and DS4Windows count on to
-    notice one turned off: pads presenting its ids may send the reduced report only on a change,
-    as SDL says 8BitDo's Zero 2 does, so a pad silent in it stays, and over USB unplugging a pad
-    disconnects it. A DualShock 4 turned off in its reduced report therefore stays until padbench
-    opens it afresh: in WebHID on a reload, in the app once it starts again. Nor is the Switch Pro
-    Controller's full report one, which copies may send only on a change, as GP2040-CE does. The
-    Gamepad API cannot do the same (see Known limits).
+  - **Gone when it goes silent.** A Bluetooth Sony pad turned off sends nothing more, but Windows
+    keeps its device, so Chrome sends no `disconnect` and the engine's read never fails: the pad
+    would stay, holding the PS button held to turn it off. Each report format says whether a pad
+    sends it all the time, even at rest, and a pad in such a format is taken as disconnected after a
+    second without a report, in WebHID and in the engine alike, which releases what it held; its
+    device stays open, and its next report declares it anew, under a new id, which WebHID's
+    disconnect names. Every report of the DualSense is one. Of the DualShock 4's, only the full
+    Bluetooth report is, which Sony's own sends all the time, as SDL's PS4 driver and DS4Windows
+    count on to notice one turned off: pads presenting its ids may send the reduced report only on a
+    change, as SDL says 8BitDo's Zero 2 does, so a pad silent in it stays, and over USB unplugging a
+    pad disconnects it. A DualShock 4 turned off in its reduced report therefore stays until
+    padbench opens it afresh: in WebHID on a reload, in the app once it starts again. Nor is the
+    Switch Pro Controller's full report one, which copies may send only on a change, as GP2040-CE
+    does. The Gamepad API cannot do the same (see Known limits). A pad may also only have paused: a
+    DualSense in Chrome on a Mac can send nothing for a second or more and go on, with no
+    `disconnect`. So the page keeps a WebHID reading gone silent on the screen for two seconds more,
+    what it held let go, and where the pad's next report comes within them, its new reading takes
+    the old one's place, unannounced: in its tab, under its number and in its link, and chosen where
+    the old one was, so the stage stays on the pad and its cards stay open (see Pad tools). What
+    padbench set on the pad follows the new reading, and the trigger effects, which WebHID set off
+    as the pad went, are set again, where the pad takes them with no warning first, and dropped
+    otherwise. Where no report comes in time, the reading goes then. A `disconnect` from the
+    browser, as when the pad is unplugged, takes the reading at once, and so does the engine's
+    disconnect, which names no next id.
   - **Batches** go at once on a button change, otherwise when a batch spans 16 ms, checked on each
     report, with a timer for a pad that stops reporting. Every row is kept: nothing crosses a pipe,
     so nothing needs thinning.
@@ -2600,7 +2614,9 @@ shows it.
   trigger back to off, and both while R2 follows L2. Closing the test with Triggers, choosing
   another pad, the pad going, WebHID stopping and the page being hidden or closed (`pagehide`, as
   far as a closing page can still write) each set both triggers back to off, and in the app the
-  engine does the same as it exits (see Known limits to design around).
+  engine does the same as it exits (see Known limits to design around). A pad that goes silent
+  and reports again at once, as a DualSense on a Mac can, keeps the test open, and its effects are
+  set again (see WebHID: opt-in, pad by pad).
 - **Same on both:** R2's part of the test has "Same as L2", by the pad's labels. While it is on, R2
   follows L2: its settings give way to a line saying so, and L2's write both triggers. Turning it on
   gives R2 L2's effect at once, or sets both off where only R2 had one; turning it off leaves R2
@@ -3058,7 +3074,9 @@ it chooses WebHID, as Light does; and on an Xbox pad WebHID reads through the de
 for it, which padbench writes nothing to, it chooses the Gamepad API, where the browser rumbles the
 pad. Where the browser has no WebHID, Light and Triggers open the dialog that says where it runs.
 Choosing the Gamepad API on a pad hides the cards it cannot set, which show again once WebHID reads
-it. A pad on any other stage has no Light, and its Controller tab lists none.
+it. Each card is the pad's rather than its reading's: a WebHID reading that went silent and comes
+back at once as another keeps it open as it was (see WebHID: opt-in, pad by pad). A pad on any other
+stage has no Light, and its Controller tab lists none.
 
 On a narrow stage, as on a phone or beside the docked details panel on a small screen, Layout,
 Games, Vibrate, Light and Triggers keep only their icons, with their names in their tooltips and for

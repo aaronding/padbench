@@ -242,6 +242,28 @@ describe('Screen, each pad’s source', () => {
     controllers.disconnected('gamepad:1', 0);
     expect(ids(screen.shownOf(controllers))).toEqual(['webhid:0']);
   });
+
+  it('stays on a Mac’s pad through WebHID while its reading goes silent a moment and comes back', () => {
+    const controllers = new Controllers();
+    controllers.connected(device('gamepad:0', polled).info, state);
+    controllers.connected(device('webhid:0', hid).info, state);
+    const screen = new Screen(controllers);
+    controllers.onFollow((from, to) => screen.follow(from, to.id));
+    const sync = () =>
+      screen.sync(controllers.devices, screen.shownOf(controllers), (c) => controllers.linkOf(c));
+    screen.setSource(controllers.devices[1].info, 'webhid', controllers, memory());
+    screen.choose('webhid:0');
+
+    // Gone silent, it stays chosen while its pad may report again.
+    controllers.disconnected('webhid:0', 1_000_000, 'webhid:1');
+    sync();
+    expect([screen.chosen, ...ids(screen.shownOf(controllers))]).toEqual(['webhid:0', 'webhid:0']);
+    // Its next reading is chosen as it comes, before anything else updates, and keeps the source.
+    controllers.connected(device('webhid:1', hid).info, { ...state, t: 1_500_000 });
+    expect(screen.chosen).toBe('webhid:1');
+    sync();
+    expect([screen.chosen, ...ids(screen.shownOf(controllers))]).toEqual(['webhid:1', 'webhid:1']);
+  });
 });
 
 // Two pads of one model, as two DualSenses, each read through both sources once a press links
