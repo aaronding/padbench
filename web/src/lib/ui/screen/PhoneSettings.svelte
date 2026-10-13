@@ -112,6 +112,15 @@
       display: grid;
     }
 
+    /* The language's name, drawn over its box, is as tall as the box and as large as the other
+       rows' text, with a line height two pixels under its height, as LanguagePicker.svelte's own
+       is, so the name is centred in the box rather than at its top. */
+    .settings :global(.language .shown) {
+      block-size: 36px;
+      line-height: 34px;
+      font-size: 14px;
+    }
+
     .links {
       display: grid;
       align-content: start;
@@ -143,6 +152,12 @@
     .touch .settings :global(:is(.segments > button, .skin, select)) {
       block-size: 48px;
       min-block-size: 48px;
+      font-size: 16px;
+    }
+
+    .touch .settings :global(.language .shown) {
+      block-size: 48px;
+      line-height: 46px;
       font-size: 16px;
     }
 
