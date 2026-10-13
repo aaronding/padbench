@@ -21,10 +21,10 @@ on:
   workflow_dispatch:
     inputs:
       bump:
-        description: 'Bump: alpha, beta, fix, minor or major (major gives 1.0.0 from 0.x).'
+        description: 'Bump: beta, fix, minor or major (major gives 1.0.0 from 0.x).'
         type: choice
-        options: [alpha, beta, fix, minor, major]
-        default: alpha
+        options: [beta, fix, minor, major]
+        default: beta
       version:
         description: Or the version, such as 1.0.0, which overrides the bump.
         required: false
