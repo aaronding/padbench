@@ -2026,8 +2026,7 @@ test('with no controller, the website says what padbench is, over an empty pad p
   await expect(page.getByRole('list', { name: 'Also tested' }).getByRole('listitem')).toHaveText([
     'Vibration',
     'Lights',
-    'PS5 adaptive triggers',
-    'Game tests'
+    'PS5 adaptive triggers'
   ]);
   await expect(heading(page)).toHaveCount(0);
   // With no pad there are no details, so neither the panel nor its button shows.

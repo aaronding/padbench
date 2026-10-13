@@ -339,8 +339,7 @@
   const EXTRAS = [
     ['vibrate', m.landing_extra_vibration],
     ['light', m.landing_extra_lights],
-    ['trigger', m.landing_extra_triggers],
-    ['kick', m.landing_extra_games]
+    ['trigger', m.landing_extra_triggers]
   ] as const;
 </script>
 
