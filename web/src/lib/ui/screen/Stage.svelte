@@ -1,45 +1,51 @@
 <!--
   The stage (docs/plan.md, The stage): headed by the chosen controller's name, with its pad tools at
-  the heading's end; its drawing, sized from the stage alone, or with the cards two to a row or in
-  one, from the height they leave, with a trigger meter beside each trigger, just outside the
-  drawing, for which the stage keeps room, and the connection and battery between its shoulders; the
-  cards (Cards.svelte), the stick circles among them; and notices over the drawing's foot, one at a
-  time, all within 100rem in the stage's middle. For a pad with Polling rate or Motion, the cards
-  stand at the stage's foot, under the drawing, as large as the height they leave, in one row where
-  they fit or else two to a row, wherever the stage is tall enough for the drawing to keep the size
-  it would have beside them; where it is not, they stand beside the drawing and under it, together
-  in the stage's middle: at its end, in a column of 26rem, Sticks, its circles over its figures,
-  over Buttons, and Polling rate under them, the drawing in a column as wide as it with its meters,
-  and Motion right under it, as wide as that column, level with Polling rate and as tall, the
-  drawing as tall as Sticks over Buttons so the two rows line up; for a pad without Motion, the
+  the heading's end; its drawing, sized from the stage and the room the cards leave it, with a
+  trigger meter beside each trigger, just outside the drawing, for which the stage keeps room, and
+  the connection and battery between its shoulders; the cards (Cards.svelte), the stick circles
+  among them; and notices over the drawing's foot, one at a time, all within 100rem in the stage's
+  middle. For a pad with Polling rate or Motion, the cards stand at the stage's foot, under the
+  drawing, in one row where they fit or else two to a row, wherever the stage is tall enough for the
+  drawing to keep the size it would have beside them; where it is not, they stand beside the drawing
+  and under it, together in the stage's middle, as much room at either side of them as at the other,
+  and over them as under them: at its end, in a column of 26rem, Sticks, its circles over its
+  figures, over Buttons, and Polling rate under them, the drawing in a column as wide as it with its
+  meters, and Motion right under it, as wide as that column, level with Polling rate and as tall,
+  the drawing as tall as Sticks over Buttons so the two rows line up; for a pad without Motion, the
   drawing about 55% of the stage's height. Elsewhere they stand under the drawing: two to a row
-  where two fit side by side, in a block at the stage's foot, in its middle, each 19rem wide,
-  Sticks, its circles over its figures, beside Buttons, and Polling rate beside Motion, each row's
-  two one height, with the drawing as large as the height they leave, never less than about 45% of
-  the stage's; or one under another, each as wide as the Sticks card, in the stage's middle, with
-  the drawing about a third of its height, and where the stage is narrower than that card, Sticks
-  with its circles over its figures, across the stage. A pad that presents as a DualSense or a DualShock 4 gets
-  the PlayStation stage, whose panels' cards stand among the cards, in Motion's place and Polling
-  rate's, the two stepping aside (Cards.svelte): the light card, which Light in the pad tools
-  opens, and on a DualSense the trigger test's, which Triggers opens, its effects drawn on the
-  meters, or the motor test's, which Vibrate opens, the two in turn. The drawing keeps its size as
-  one opens, unless the cards at the stage's foot then need more room, when it grows smaller rather
-  than have the stage scroll. A pad that presents as a Switch Pro Controller gets Nintendo's stage:
-  no trigger meters, since ZL and ZR only click, and Nintendo's light card, which Light opens, and
-  the motor test's, which Vibrate opens. A pad that presents as an Xbox pad with trigger motors gets
-  Xbox's stage, arranged as Nintendo's, with no light card but with a trigger meter beside each
-  trigger, its motor test's card holding each grip's motor and each trigger's (xbox.ts). All draws
-  every controller at once instead, each under a heading of its own that chooses it, and the stage
-  has none. With no controller, it says what to do over an empty pad, its outline only, where one
-  will be drawn: what padbench is and to connect one (Landing.svelte), on the website and in the
-  app alike, the pad playing a short demo in padbench's own parts, its face buttons, its d-pad and
-  its sticks, three rounds of it and then a rest, which the cards play along with, each saying what
-  it will show. On a phone held upright it scrolls with the page, the heading on one line where
-  the pad's tools fit beside its name, the drawing as tall as it is drawn, then Buttons and Sticks,
-  the panels' cards first under the drawing, the details in the phone's menu, which opens over it
-  (PhoneMenu.svelte). On a phone held sideways it fills the screen and nothing scrolls: the
-  heading over the drawing, and Sticks and Buttons beside them, each a column of its own, or a
-  panel's card in their place. A pad that comes
+  where two fit side by side, in a block of their own, each 19rem wide, Sticks, its circles over its
+  figures, beside Buttons, and Polling rate beside Motion, each row's two one height; or one under
+  another, each as wide as the Sticks card, and where the stage is narrower than that card, Sticks
+  with its circles over its figures, across the stage. Under the drawing, the cards take the room
+  they need, since they are what the tester is for, and the drawing the height they leave, up to
+  22rem one under another, and never wider than they are; where that leaves room to spare, the cards
+  grow, up to 1.4 times, as long as the drawing, as wide as they are, still fits, and what is left
+  after that is shared over the drawing, which stands right over them, and under them. Where the
+  stage is short, the drawing grows smaller first, down to its least, and then the cards, as a
+  whole, down to 85%, beside the drawing too, rather than have the stage scroll; past that, it
+  scrolls. A pad that presents as a DualSense or a DualShock 4 gets the PlayStation stage, whose
+  panels' cards stand among the cards, in Motion's place and Polling rate's, the two stepping aside,
+  or where the stage has room for them all, in a row of their own right under the drawing
+  (Cards.svelte): the light card, which Light in the pad tools opens, and on a DualSense the trigger
+  test's, which Triggers opens, its effects drawn on the meters, or the motor test's, which Vibrate
+  opens, the two in turn. The drawing keeps its size and place as one opens, and the cards their
+  scale, unless the cards then need more room, when the drawing grows smaller, and then the cards,
+  rather than have the stage scroll. A pad that presents as a Switch Pro Controller gets Nintendo's
+  stage: no trigger meters, since ZL and ZR only click, and Nintendo's light card, which Light
+  opens, and the motor test's, which Vibrate opens. A pad that presents as an Xbox pad with trigger
+  motors gets Xbox's stage, arranged as Nintendo's, with no light card but with a trigger meter
+  beside each trigger, its motor test's card holding each grip's motor and each trigger's (xbox.ts).
+  All draws every controller at once instead, each under a heading of its own that chooses it, and
+  the stage has none. With no controller, it says what to do over an empty pad, its outline only,
+  where one will be drawn: what padbench is and to connect one (Landing.svelte), on the website and
+  in the app alike, the pad playing a short demo in padbench's own parts, its face buttons, its
+  d-pad and its sticks, three rounds of it and then a rest, which the cards play along with, each
+  saying what it will show. On a phone held upright it scrolls with the page, the heading on one
+  line where the pad's tools fit beside its name, the drawing as tall as it is drawn, then Buttons
+  and Sticks, the panels' cards first under the drawing, the details in the phone's menu, which
+  opens over it (PhoneMenu.svelte). On a phone held sideways it fills the screen and nothing
+  scrolls: the heading over the drawing, and Sticks and Buttons beside them, each a column of its
+  own, or a panel's card in their place. A pad that comes
   before what only a pad shows has loaded (later.svelte.ts) gets the empty pad's outline too,
   saying the stage is getting ready. A pad with no control padbench reads says so in place of its
   drawing, and one that sends nothing until it is set up through WebUSB, a Switch 2 Pro Controller,
@@ -65,6 +71,7 @@
   import { DRAWINGS } from '../pad/skins';
   import { getPadWrites, type Side } from '../pad-writes.svelte';
   import Cards, { type PanelCard } from './Cards.svelte';
+  import type { Arrangement, FitMemory, Room } from './fit';
   import Notices from './Notices.svelte';
   import Landing from './Landing.svelte';
   import { nintendoStage } from './nintendo';
@@ -110,90 +117,42 @@
   /** Whether the stage keeps to the window, as it does off a phone wherever the window is tall
    * enough. */
   const roomy = new MediaQuery('(min-height: 28em)');
-  /** The stage's width and height; and the cards' column's width when they stand one under another
+  /** The stage's width and height; the cards' column's width when they stand one under another
    * (Cards.svelte): the Sticks card's, or 0 for a pad without sticks, whose column is a card's own
-   * width, 36rem, or until it is known. */
+   * width, 36rem, or until it is known; and, as laid out at the cards' full size, whatever they are
+   * scaled to (Cards.svelte), how tall the cards beside the drawing stand, for a pad with Motion
+   * Sticks over Buttons and the row under them, or else the whole column, and how wide the cards'
+   * block under it is. */
   let stageWidth = $state(0);
   let stageHeight = $state(0);
   let column = $state(0);
-  /** Beside the drawing, how tall Sticks over Buttons stand, as laid out (Cards.svelte). */
   let top = $state(0);
-  /** The cards' column beside the drawing, the least room the drawing and Motion under it keep
-   * beside that column, the width of a card two to a row, the least a card is in one row, and
-   * Motion's there and beside, where its traces stand beside its pad (Cards.svelte), and the most
-   * the stage's content spans, in rem; the stage's least padding at its sides and its padding over
-   * and under, the gap between its columns and the gap between its rows, in pixels, as the styles
-   * set them. */
-  const BESIDE_REM = 26;
-  const LEFT_REM = 30;
-  const PAIR_REM = 19;
-  const LINED_REM = 18;
-  const MOTION_REM = 32;
+  let rest = $state(0);
+  let span = $state(0);
+  /** The most the stage's content spans, in rem, and the stage's least padding at its sides, in
+   * pixels, as the styles set them. */
   const MAX_REM = 100;
   const PADDING_PX = 32;
-  const PADDING_BLOCK_PX = 26;
-  const GAP_PX = 14;
-  const ROW_GAP_PX = 10;
-  /** About how tall the heading is, Sticks over Buttons beside the drawing, and the cards at the
-   * stage's foot, in one row and two to a row with Motion, whose traces stand under its pad there,
-   * or without it, as a DualSense's are, in rem: what the stage weighs where the cards go, before
-   * they are laid out. */
-  const HEAD_REM = 2.625;
-  const TOP_REM = 24;
-  const LINED_TALL_REM = 16;
-  const PAIRED_TALL_REM = 35.25;
-  const PAIRED_SHORT_REM = 27;
-  /** Whether the chosen pad has cards past Sticks and Buttons, Polling rate or Motion, which the
-   * source shows where it measures them (Cards.svelte). */
-  const more = $derived(
-    chosen !== undefined &&
-      (chosen.info.capabilities.reportRate !== 'none' || chosen.info.motion !== undefined)
-  );
   /** The root's font size, which the rem constants are in. */
   const remPx = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-  /** The least height the drawing keeps, in rem: a meter's readable height, or on Nintendo's and
-   * Xbox's stages what keeps the connection and battery readable between the shoulders. */
-  const leastTall = () => (nintendo || xbox ? 17 : 12);
-  /** The drawing's height beside the cards: for a pad with Motion, which stands under the drawing
-   * level with Polling rate under the cards, as tall as Sticks over Buttons, `top` once they are
-   * laid out, or about 24rem before; for any other, about 55% of the stage's, as large as the stage
-   * keeps it there; never under its least. */
-  const besideTall = (height: number, rem: number, top = 0) =>
-    Math.max(
-      leastTall() * rem,
-      chosen?.info.motion !== undefined ? top || TOP_REM * rem : Math.min(0.55 * height, 30 * rem)
-    );
-  /**
-   * How the cards stand. For a pad with Polling rate or Motion too: at the stage's foot, under the
-   * drawing in its middle, all in one row where they fit side by side, or else two to a row,
-   * wherever the stage is tall enough that the drawing keeps at least the size it would have
-   * beside them; otherwise beside the drawing, in a column of their own, where the drawing and
-   * Motion under it keep their room beside the column, on a stage that keeps to the window. For
-   * any other pad, under the drawing, two to a row where two fit side by side. Elsewhere one
-   * under another, as on a phone. Only from the stage's size, as far as the content spans, and
-   * which cards the pad has, so nothing a pad sends changes it.
-   */
-  const arrangement = $derived.by((): 'lined' | 'beside' | 'paired' | 'column' => {
-    if (chosen === undefined || phone || sideways || stageWidth === 0) return 'column';
-    const rem = remPx();
-    const width = Math.min(stageWidth - PADDING_PX, MAX_REM * rem);
-    const pairs = width >= 2 * PAIR_REM * rem + GAP_PX;
-    if (!more) return pairs ? 'paired' : 'column';
-    // In one row, Sticks or what stands in its place, Buttons and Polling rate, each 18rem at
-    // least, and Motion.
-    const { info } = chosen;
-    const narrow = 2 + (info.capabilities.reportRate !== 'none' ? 1 : 0);
-    const moved = info.motion !== undefined;
-    const cards = narrow + (moved ? 1 : 0);
-    const row = (narrow * LINED_REM + (moved ? MOTION_REM : 0)) * rem + (cards - 1) * GAP_PX;
-    const foot = width >= row ? 'lined' : pairs ? 'paired' : 'column';
-    const left = width - GAP_PX - BESIDE_REM * rem;
-    if (!roomy.current || left < LEFT_REM * rem) return foot;
-    const height = stageHeight - PADDING_BLOCK_PX;
-    const tall = foot === 'lined' ? LINED_TALL_REM : moved ? PAIRED_TALL_REM : PAIRED_SHORT_REM;
-    const under = height - (HEAD_REM + tall) * rem - 2 * ROW_GAP_PX;
-    const atFoot = drawingWidth(chosen, width, under, rem);
-    return atFoot >= drawingWidth(chosen, left, besideTall(height, rem), rem) ? foot : 'beside';
+  /** What the stage's fit knows of the chosen pad (fit.ts), whose drawing keeps at least a meter's
+   * readable height, or on Nintendo's and Xbox's stages what keeps the connection and battery
+   * readable between the shoulders. */
+  const fitted = $derived.by(
+    () => parts && chosen && parts.fittedOf(chosen, screen, nintendo || xbox ? 17 : 12, SIDE_REM)
+  );
+  /** The stage as the fit works from it: as wide as its content spans, within its padding and
+   * never past MAX_REM, and as tall as it is. */
+  function roomOf(): Room {
+    return { width: fitRoom, height: stageHeight, rem: remPx(), roomy: roomy.current };
+  }
+  /** How the cards stand (fit.ts), once what only a pad shows has loaded: one under another until
+   * then, as on a phone, held either way. */
+  const arrangement = $derived.by((): Arrangement => {
+    if (!parts || !fitted || phone || sideways || stageWidth === 0) {
+      return 'column';
+    }
+    return parts.arrange(fitted, roomOf());
   });
   /** The Sticks card's width with its circles beside its figures, as last laid out so one under
    * another; and whether the stage is narrower than that, where the card stands its circles over
@@ -211,42 +170,44 @@
     if (arrangement === 'column' && !phone && !sideways && !squeezed && column > 0)
       wideColumn = column;
   });
+  /** The width the stage gives the cards' block under the drawing at their full size, so the
+   * block is laid out the same whatever it is scaled to. */
+  const fitRoom = $derived(
+    stageWidth > 0 ? Math.min(stageWidth - PADDING_PX, MAX_REM * remPx()) : 0
+  );
   const lined = $derived(arrangement === 'lined');
   const beside = $derived(arrangement === 'beside');
   const paired = $derived(arrangement === 'paired');
-  /** Beside the cards, the drawing's column and the drawing's height: the column as wide as the
-   * drawing with its meters, or as Motion under it needs for its traces to stay beside its pad,
-   * so the drawing and the cards stand together in the stage's middle rather than at its ends;
-   * and the drawing as tall as Sticks over Buttons where Motion stands under it, level with
-   * Polling rate, or else as tall as the stage keeps it there, or as its column's width allows. */
-  const besideBox = $derived.by(() => {
-    if (!beside || chosen === undefined) return undefined;
-    const rem = remPx();
-    const width = Math.min(stageWidth - PADDING_PX, MAX_REM * rem);
-    const left = width - GAP_PX - BESIDE_REM * rem;
-    const tall = besideTall(stageHeight - PADDING_BLOCK_PX, rem, top);
-    const drawn = drawingWidth(chosen, left, tall, rem);
-    return {
-      left: Math.min(left, Math.max(cellWidth(chosen, drawn, rem), MOTION_REM * rem)),
-      tall: drawn / aspect(chosen)
-    };
-  });
-  /** The heading's height, and the cards' two to a row or in one, as laid out: the drawing takes
-   * the stage's height they leave, with the gaps between them, so the cards stand at its foot.
-   * While a panel's card stands among them, they are counted as last laid out without it, or as
-   * they are where that is taller, so the drawing keeps its size where they need no more room, and
-   * otherwise grows smaller rather than have the stage scroll. */
+  /** How the drawing and the cards share the stage (fit.ts), as the custom properties its styles
+   * read, from what the stage measures as laid out: the heading's height, and the cards' block
+   * under the drawing, laid out at their full size whatever they are scaled to (Cards.svelte), so
+   * neither moves with the scale; and what the fit remembers from one layout to the next. */
   let headBox = $state<readonly ResizeObserverSize[]>([]);
   let cardsBox = $state<readonly ResizeObserverSize[]>([]);
-  let laidOut = 0;
-  const around = $derived.by(() => {
-    const head = headBox[0]?.blockSize ?? 0;
-    const cards = cardsBox[0]?.blockSize ?? 0;
-    if (!paired && !lined) return (laidOut = 0);
-    const now = head > 0 && cards > 0 ? head + cards + 2 * ROW_GAP_PX : 0;
-    if (!panelled) return (laidOut = now || laidOut);
-    return Math.max(laidOut, now);
-  });
+  const memory: FitMemory = {};
+  const measures = $derived.by(() => ({
+    arrangement,
+    panels: panelCards.map((card) => card.key),
+    head: headBox[0]?.blockSize ?? 0,
+    cards: cardsBox[0]?.blockSize ?? 0,
+    span,
+    top,
+    rest
+  }));
+  /** Whether the stage fits its drawing and cards to it: off a phone, where it keeps to the window. */
+  const fits = $derived(!phone && !sideways && roomy.current && stageWidth > 0);
+  /** Whether the panels' cards stand together with Polling rate and Motion, in a row of their own
+   * under the drawing, where the stage has room for them all (fit.ts). */
+  const together = $derived(
+    parts && fitted && fits
+      ? parts.together(fitted, roomOf(), { ...measures, together: false }, memory)
+      : false
+  );
+  const fitStyle = $derived(
+    parts && fitted && fits
+      ? parts.fitStyle(fitted, roomOf(), { ...measures, together }, memory)
+      : undefined
+  );
 
   /** Whether the light card and the trigger test's can show for the chosen pad: not while the
    * Gamepad API reads it, where Light and Triggers choose WebHID on it instead. */
@@ -387,24 +348,6 @@
   /** Whether a pad's drawing has trigger meters beside it (meters.ts). */
   const metered = (c: Controller) => stageMeters(c, screen).length > 0;
 
-  /** A pad's drawing's width in a box of this size, as the drawing sizes itself (.frame, below):
-   * as large as its shape fits, leaving its meters their room beside it, and never more than
-   * 62.5rem across. */
-  function drawingWidth(c: Controller, width: number, height: number, rem: number): number {
-    const { layout, skin } = screen.drawn(c.info);
-    const room = metered(c)
-      ? (width - 2 * SIDE_REM * rem) / (1 - 2 * marginOf(layout, skin))
-      : width;
-    return Math.max(0, Math.min(width, room, height * aspect(c), 62.5 * rem));
-  }
-
-  /** How wide a box a pad's drawing of this width needs, with its meters' room. */
-  function cellWidth(c: Controller, drawn: number, rem: number): number {
-    if (!metered(c)) return drawn;
-    const { layout, skin } = screen.drawn(c.info);
-    return Math.max(drawn, drawn * (1 - 2 * marginOf(layout, skin)) + 2 * SIDE_REM * rem);
-  }
-
   /** Columns for every controller at once: about as many as rows. */
   const columns = $derived(Math.max(1, Math.ceil(Math.sqrt(devices.length))));
 
@@ -471,10 +414,8 @@
   class:sideways
   id="stage"
   style:--side="{SIDE_REM}rem"
-  style:--column={column > 0 && !squeezed ? `${column}px` : undefined}
-  style:--left={besideBox && `${besideBox.left}px`}
-  style:--tall={besideBox && `${besideBox.tall}px`}
-  style:--around={around > 0 ? `${around}px` : undefined}
+  style:--column={span > 0 && arrangement === 'column' ? `${span}px` : undefined}
+  style={fitStyle}
   bind:clientWidth={stageWidth}
   bind:clientHeight={stageHeight}
   aria-labelledby={CONTROLLERS_HEADING}
@@ -571,8 +512,12 @@
         {squeezed}
         {sideways}
         panels={panelCards}
+        {together}
+        room={fitRoom}
         bind:column
         bind:top
+        bind:rest
+        bind:span
       />
     </div>
   {:else}
@@ -1053,41 +998,15 @@
       grid-template-rows: auto minmax(17rem, 1fr) auto;
     }
 
-    /* Off a phone, a pad's cards are the stage's own grid items (Cards.svelte): one under another
-       under the drawing, any panel's cards first, each as wide as the cards' column, the Sticks
-       card's width, in the stage's middle, or the stage's whole width where it has less: the column
-       grows to its width before the sides take what is left, so with the gaps beside it, it never
-       runs past the stage's edge. */
-    :global(:where(:root:not([data-phone]))) .cards.placed {
-      display: contents;
-    }
-
+    /* Off a phone, a pad's cards stand under the drawing in a block of their own (Cards.svelte):
+       one under another, any panel's cards first, in a column as wide as the Sticks card in the
+       stage's middle, or across the stage where it has less; two to a row; or in one row. The
+       block is scaled as a whole (--scale) where the cards need to be smaller, rather than have the
+       stage scroll; and the drawing is never wider than the cards under it (--under, which the
+       stage works out), so it never stands over them as a head too large for its body. Beside the
+       drawing, the cards are the stage's own grid items (below). */
     :global(:where(:root:not([data-phone]))) .stage.placed:not(.all) {
       --column: 36rem;
-      grid-template-columns: minmax(0, 1fr) minmax(0, var(--column)) minmax(0, 1fr);
-      grid-template-areas:
-        'head head head'
-        'draw draw draw'
-        '. buttons .'
-        '. sticks .'
-        '. rate .'
-        '. motion .';
-    }
-
-    :global(:where(:root:not([data-phone]))) .stage.placed.panelled:not(.all) {
-      grid-template-areas:
-        'head head head'
-        'draw draw draw'
-        '. panels .'
-        '. buttons .'
-        '. sticks .';
-    }
-
-    /* Two to a row, where two fit side by side, or all in one row, where the four do (see
-       arrangement): the cards in a block of their own under the drawing, Sticks beside Buttons
-       and Polling rate beside Motion, or the four side by side, in the stage's middle, any
-       panel's cards in the last two's places (Cards.svelte). */
-    :global(:where(:root:not([data-phone]))) .stage.placed:is(.paired, .lined):not(.all) {
       grid-template-columns: minmax(0, 1fr);
       grid-template-areas:
         'head'
@@ -1095,12 +1014,16 @@
         'cards';
     }
 
-    :global(:where(:root:not([data-phone])))
-      .stage.placed:is(.paired, .lined):not(.all)
-      .cards.placed {
+    :global(:where(:root:not([data-phone]))) .stage.placed:not(.all, .beside) .cards.placed {
       display: block;
       grid-area: cards;
       min-inline-size: 0;
+      zoom: var(--scale, 1);
+    }
+
+    :global(:where(:root:not([data-phone]))) .stage.placed:not(.all, .beside) .drawing {
+      justify-self: center;
+      inline-size: min(100%, var(--under, 100%));
     }
 
     @media (min-height: 28em) {
@@ -1108,24 +1031,29 @@
         container-type: size;
       }
 
-      /* The drawing about a third of the stage's height, from the stage's size alone, so the cards
-         under it, what the tester is for, have the rest, and nothing they or a panel show resizes
-         it: never past 22rem, and never below a meter's readable height, or on Nintendo's and
-         Xbox's stages what keeps the connection and battery readable between the shoulders. What
-         is under it starts under it, and the stage scrolls when that needs more room than the
-         window leaves. The landing's prompt, over the empty pad, takes what the cards leave. */
+      /* Under the drawing, the cards take the height they need, and the drawing the height they
+         and the heading leave (--drawn, which the stage works out from what it measures), never
+         below a meter's readable height, or on Nintendo's and Xbox's stages what keeps the
+         connection and battery readable between the shoulders, and one under another never past
+         22rem; what that leaves to spare (--before) stands over the drawing, and as much under
+         the cards. Until the cards are measured, and with no pad, the drawing takes about a third
+         of the stage's height, or 45% where the cards stand two to a row or in one. The stage
+         scrolls when the cards need more room than the window leaves, even with the drawing at
+         its least and the cards scaled down as far as they go. The landing's prompt, over the
+         empty pad, takes what the cards leave. */
       :global(:where(:root:not([data-phone]))) .stage:not(.all, .landing),
       :global(:where(:root:not([data-phone]))) .stage.ps:not(.all, .landing),
       :global(:where(:root:not([data-phone]))) .stage:is(.ns, .xs):not(.all, .landing) {
-        --draw: clamp(12rem, 33%, 22rem);
-        grid-template-rows: auto var(--draw) auto;
+        --least: 12rem;
+        --draw: max(var(--least), min(22rem, 33%));
+        grid-template-rows: auto calc(var(--drawn, var(--draw)) + var(--before, 0px)) auto;
         align-content: start;
         overflow-y: auto;
         overscroll-behavior: contain;
       }
 
       :global(:where(:root:not([data-phone]))) .stage:is(.ns, .xs):not(.all, .landing) {
-        --draw: clamp(17rem, 33%, 22rem);
+        --least: 17rem;
       }
 
       /* The empty pad's outline takes the drawing's room, its prompt over it. */
@@ -1161,31 +1089,41 @@
       }
 
       /* Where the stage is too short for the cards at its foot (see arrangement), they stand
-         beside the drawing and under it, together in the stage's middle: at the drawing's end, in
-         a column of 26rem, Sticks over Buttons, and under them Polling rate; the drawing's column
-         as wide as the drawing with its meters (--left, which the stage works out). For a pad
-         with Motion, Motion stands right under the drawing, level with Polling rate and as tall,
-         and the drawing is as tall as Sticks over Buttons, or what its column's width allows, so
-         the two rows line up; for any other, the drawing keeps about 55% of the stage's height
+         beside the drawing and under it, together in the stage's middle, as much room at either
+         side of them, and as much over them, under the heading, as under them: at the drawing's
+         end, in a column of 26rem, or less as the cards are scaled (--right), Sticks over Buttons,
+         and under them Polling rate; the drawing's column as wide as the drawing with its meters
+         (--left, which the stage works out). For a pad with Motion, Motion stands right under the
+         drawing, level with Polling rate and as tall, and the drawing is as tall as Sticks over
+         Buttons, or what its column's width allows, so the two rows line up; for any other, the
+         cards are a column of their own, and the drawing keeps about 55% of the stage's height
          (--tall), from the stage's size alone, however tall the cards grow beside it. A panel's
-         cards stand in Motion's place and Polling rate's. */
+         cards stand in Motion's place and Polling rate's. The stage's padding under them is the
+         gap over them, so the room left over them and under them is the same. */
       :global(:where(:root:not([data-phone]))) .stage.placed.beside:not(.all) {
-        grid-template-columns: var(--left, minmax(0, 1fr)) 26rem;
-        grid-template-rows: auto auto auto 1fr;
+        grid-template-columns: var(--left, minmax(0, 1fr)) var(--right, 26rem);
+        grid-template-rows: auto var(--before, 0px) auto minmax(0, 1fr);
         grid-template-areas:
           'head head'
-          'draw top'
-          'draw rate'
-          'draw .';
+          '. .'
+          'draw cards'
+          '. .';
         justify-content: center;
+        padding-block-end: 10px;
       }
 
       :global(:where(:root:not([data-phone]))) .stage.placed.beside.motion-place:not(.all) {
-        grid-template-rows: auto auto auto;
+        grid-template-rows: auto var(--before, 0px) auto auto minmax(0, 1fr);
         grid-template-areas:
           'head head'
+          '. .'
           'draw top'
-          'motion rate';
+          'motion rate'
+          '. .';
+      }
+
+      :global(:where(:root:not([data-phone]))) .stage.placed.beside:not(.all) .cards.placed {
+        display: contents;
       }
 
       :global(:where(:root:not([data-phone]))) .beside .drawing {
@@ -1207,17 +1145,14 @@
         min-block-size: 17rem;
       }
 
-      /* Two to a row under it, or in one row (see arrangement), the cards stand at the stage's foot
-         and the drawing takes the height they and the heading leave (--around, which the stage
-         measures), so it is as large as the stage allows; never less than about 45% of the
-         stage's height, up to 30rem, where the cards need more, so the stage scrolls to them. */
       :global(:where(:root:not([data-phone]))) .stage:is(.paired, .lined):not(.all, .landing) {
-        --draw: max(12rem, min(45%, 30rem), 100% - var(--around, 100%));
+        --draw: max(var(--least), 45%);
       }
 
-      :global(:where(:root:not([data-phone])))
-        .stage:is(.paired, .lined):is(.ns, .xs):not(.all, .landing) {
-        --draw: max(17rem, min(45%, 30rem), 100% - var(--around, 100%));
+      /* The drawing right over the cards, what is left to spare over it. */
+      :global(:where(:root:not([data-phone]))) .stage.placed:not(.all, .beside) .drawing {
+        align-self: end;
+        block-size: var(--drawn, 100%);
       }
     }
 

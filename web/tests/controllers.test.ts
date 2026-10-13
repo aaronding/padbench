@@ -1788,6 +1788,14 @@ test('the drawing keeps its size and place while the readouts around it change',
   expect(await box()).toEqual(before);
 });
 
+/** The scale the stage stands the cards at: 1 at their full size. */
+async function cardScale(page: Page): Promise<number> {
+  const scale = await page
+    .locator('#stage')
+    .evaluate((stage) => getComputedStyle(stage).getPropertyValue('--scale'));
+  return Number(scale) || 1;
+}
+
 /** The drawing's box and each of a pad's cards', on the stage. */
 async function cardBoxes(page: Page) {
   const tiles = ['sticks', 'buttons', 'rate', 'motion'] as const;
@@ -1857,9 +1865,9 @@ test('where the stage is too short for the cards at its foot, they stand togethe
   await tools.getByRole('button', { name: 'Light' }).click();
   await expect(page.locator('#stage [data-tile="motion"]')).toBeVisible();
 
-  // Where the stage is wider than the drawing and the column need, the two stand together in its
-  // middle rather than at its ends.
-  await page.setViewportSize({ width: 1680, height: 950 });
+  // Where the stage is wider than the drawing and the column need, but still too short for the
+  // cards at its foot, the two stand together in its middle rather than at its ends.
+  await page.setViewportSize({ width: 1680, height: 800 });
   await expect
     .poll(async () => {
       const boxes = await cardBoxes(page);
@@ -1903,38 +1911,68 @@ test('where the stage is tall enough, the cards stand at its foot, in one row wh
   expect(Math.abs(pairs.motion.y - pairs.rate.y)).toBeLessThanOrEqual(1);
   expect(pairs.sticks.y).toBeGreaterThanOrEqual(pairs.frame.y + pairs.frame.height);
 
-  // While a panel's card shows, Polling rate and Motion step aside for it, and it stands first,
-  // right under the drawing, across both columns, Sticks and Buttons under it, the drawing keeping
-  // the size it had.
+  // Where the stage has room for them all, as this tall one has, nothing steps aside while a
+  // panel's card shows: it stands first, right under the drawing, across both columns, Sticks and
+  // Buttons under it and Polling rate and Motion under them, the gaps as the cards are scaled,
+  // which keep their scale, and the drawing grows smaller for it.
+  const scale = await cardScale(page);
+  await page.locator('#stage .pad-tools').getByRole('button', { name: 'Light' }).click();
+  await expect(page.locator('[data-light-panel]')).toBeVisible();
+  await expect(page.locator('#stage [data-tile="motion"]')).toBeVisible();
+  await expect(page.locator('#stage [data-tile="rate"]')).toBeVisible();
+  const at = async (selector: string) => (await page.locator(selector).boundingBox())!;
+  await expect.poll(async () => (await at('[data-light-panel]')).y < pairs.sticks.y).toBe(true);
+  const opened = await cardBoxes(page);
+  let light = await at('[data-light-panel]');
+  expect(light.y).toBeGreaterThanOrEqual(opened.frame.y + opened.frame.height);
+  expect(Math.abs(light.x - opened.sticks.x)).toBeLessThanOrEqual(1);
+  expect(
+    Math.abs(light.x + light.width - (opened.buttons.x + opened.buttons.width))
+  ).toBeLessThanOrEqual(1);
+  expect(opened.sticks.y - light.y - light.height).toBeCloseTo(10 * scale, 0);
+  expect(Math.abs(opened.buttons.y - opened.sticks.y)).toBeLessThanOrEqual(1);
+  expect(opened.rate.y).toBeGreaterThanOrEqual(opened.sticks.y + opened.sticks.height);
+  expect(Math.abs(opened.motion.y - opened.rate.y)).toBeLessThanOrEqual(1);
+  expect(await cardScale(page)).toBe(scale);
+  expect(opened.frame.height).toBeLessThan(pairs.frame.height);
+
+  // In one row, it stands in a row of its own over the four, in their middle.
+  await page.locator('#stage .pad-tools').getByRole('button', { name: 'Light' }).click();
+  await page.setViewportSize({ width: 1910, height: 1314 });
+  await expect(page.locator('#stage')).toHaveClass(/\blined\b/);
+  await page.locator('#stage .pad-tools').getByRole('button', { name: 'Light' }).click();
+  await expect(page.locator('[data-light-panel]')).toBeVisible();
+  await expect(page.locator('#stage [data-tile="motion"]')).toBeVisible();
+  await expect
+    .poll(async () => {
+      const [card, under] = [
+        await at('[data-light-panel]'),
+        await at('#stage [data-tile="sticks"]')
+      ];
+      return card.y + card.height <= under.y;
+    })
+    .toBe(true);
+  const lined = await cardBoxes(page);
+  light = await at('[data-light-panel]');
+  expect(light.y + light.height).toBeLessThanOrEqual(lined.sticks.y);
+  const middle = (lined.sticks.x + lined.motion.x + lined.motion.width) / 2;
+  expect(Math.abs(light.x + light.width / 2 - middle)).toBeLessThanOrEqual(2);
+
+  // Where the stage has no room for that row, as a small one two to a row has not, Polling rate
+  // and Motion step aside, and the card stands first, across both columns, over Sticks and
+  // Buttons.
+  await page.locator('#stage .pad-tools').getByRole('button', { name: 'Light' }).click();
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await expect(page.locator('#stage')).toHaveClass(/\bpaired\b/);
+  await page.waitForTimeout(300);
   await page.locator('#stage .pad-tools').getByRole('button', { name: 'Light' }).click();
   await expect(page.locator('[data-light-panel]')).toBeVisible();
   await expect(page.locator('#stage [data-tile="motion"]')).toHaveCount(0);
   await expect(page.locator('#stage [data-tile="rate"]')).toHaveCount(0);
-  const at = async (selector: string) => (await page.locator(selector).boundingBox())!;
-  let light = await at('[data-light-panel]');
-  let sticks = await at('#stage [data-tile="sticks"]');
-  expect(Math.abs(light.y - pairs.sticks.y)).toBeLessThanOrEqual(1);
-  expect(Math.abs(light.x - pairs.sticks.x)).toBeLessThanOrEqual(1);
-  expect(
-    Math.abs(light.x + light.width - (pairs.buttons.x + pairs.buttons.width))
-  ).toBeLessThanOrEqual(1);
-  expect(Math.round(sticks.y - light.y - light.height)).toBe(10);
-  expect(Math.abs((await at('#stage [data-tile="buttons"]')).y - sticks.y)).toBeLessThanOrEqual(1);
-  expect(await page.locator('.stage .frame').boundingBox()).toEqual(pairs.frame);
-
-  // In one row, it stands first, ahead of Sticks and Buttons, as tall as they are.
-  await page.locator('#stage .pad-tools').getByRole('button', { name: 'Light' }).click();
-  await page.setViewportSize({ width: 1910, height: 1314 });
-  await expect
-    .poll(async () => Math.round((await at('#stage [data-tile="sticks"]')).y - row.sticks.y))
-    .toBe(0);
-  await page.locator('#stage .pad-tools').getByRole('button', { name: 'Light' }).click();
-  await expect(page.locator('[data-light-panel]')).toBeVisible();
   light = await at('[data-light-panel]');
-  sticks = await at('#stage [data-tile="sticks"]');
-  expect(light.x + light.width).toBeLessThanOrEqual(sticks.x);
-  expect(Math.abs(light.y - sticks.y)).toBeLessThanOrEqual(1);
-  expect(Math.abs(light.height - sticks.height)).toBeLessThanOrEqual(1);
+  const sticks = await at('#stage [data-tile="sticks"]');
+  expect(light.y + light.height).toBeLessThanOrEqual(sticks.y);
+  expect(Math.abs(light.x - sticks.x)).toBeLessThanOrEqual(1);
 });
 
 test('on a very wide stage, the cards stand in one row under the drawing, all within 100rem', async ({
@@ -1964,9 +2002,14 @@ test('on a very wide stage, the cards stand in one row under the drawing, all wi
   const last = cards.at(-1)!;
   const middle = (first.x + last.x + last.width) / 2;
   expect(Math.abs(middle - (drawing!.x + drawing!.width / 2))).toBeLessThanOrEqual(2);
-  // Each 19rem wide, but Motion, which keeps its traces beside its pad.
-  expect(cards.slice(0, 3).map((card) => Math.round(card!.width))).toEqual([304, 304, 304]);
-  expect(Math.round(last.width)).toBe(512);
+  // Each 19rem wide, Motion too, its traces beside a small pad; and with room to spare, all scaled
+  // up alike, until their row spans the 100rem the stage's content may.
+  const scale = await cardScale(page);
+  expect(scale).toBeGreaterThan(1);
+  const width = (card: { width: number } | null) => Math.round(card!.width / scale);
+  expect(cards.map(width)).toEqual([304, 304, 304, 304]);
+  expect(last.x + last.width - first.x).toBeGreaterThan(1596);
+  expect(last.x + last.width - first.x).toBeLessThanOrEqual(1600);
   // The heading, the drawing and the cards span 100rem at most, in the stage's middle.
   expect(Math.round(head!.width)).toBe(1600);
   expect(Math.abs(head!.x + head!.width / 2 - middle)).toBeLessThanOrEqual(2);

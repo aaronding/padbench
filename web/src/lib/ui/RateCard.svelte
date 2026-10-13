@@ -1,20 +1,23 @@
 <!--
-  The Polling rate card, among the cards beside the drawing and under it (docs/plan.md, The cards),
-  where the source counts a rate, through WebHID and the app's engine: in Hz, the latest, and under
-  it the highest since the pad connected, never shown below the latest, and where it counts
-  anything but every report, which is the pad's polling rate as it stands, a word on what: for an
-  XInput pad, whose state changes are all it counts, the hint to rotate a stick, which changes in
-  every report as it moves, so the rate then reaches the pad's; or that a browser's polling caps it.
-  Where every report's time is known, from the latest intervals between reports the median, the
-  jitter (p99−median) and the longest gap, to two decimals and set right, so their points line up,
-  beside a histogram of them, named for screen readers by
-  how many it counts and their median. Those need every report's time: WebHID passes each one on,
-  and the engine's full stream does, so while the card shows it asks the engine for the full stream
-  of a pad whose reports it counts, and gives the thinned one back after. An XInput pad's state
-  changes are not reports, so it has its rate alone. Tinted with the accent, since it shows what
-  most testers cannot. Its "?", beside its title, says what the polling rate is and what this
-  source counts of it, by the contract's value, with Read more to that part of Help's Polling rate
-  article, and Jitter has a "?" of its own, so the card carries no notes.
+  The Polling rate card, among the cards beside the drawing and under it (docs/plan.md, The
+  cards), where the source counts a rate, through WebHID and the app's engine: in Hz, the latest,
+  and at its end the highest since the pad connected, or under it where the figures stand beside
+  the rate, never shown below the latest, and where it counts anything but every report, which is
+  the pad's polling rate as it stands, a word on what under them: for an XInput pad, whose state
+  changes are all it counts, the hint to rotate a stick, which changes in every report as it
+  moves, so the rate then reaches the pad's; or that a browser's polling caps it. Where every
+  report's time is known, from the latest intervals between reports the median, the jitter
+  (p99−median) and the longest gap, to two decimals and set right, so their points line up, beside
+  a histogram of them, low enough that the card is as tall as the others in a row, named for
+  screen readers by how many it counts and their median, and under it how many were longer than it
+  reaches, on a line it keeps while none were, so the card never changes its height as they come
+  and go. Those need every report's time: WebHID passes each one on, and the engine's full stream
+  does, so while the card shows it asks the engine for the full stream of a pad whose reports it
+  counts, and gives the thinned one back after. An XInput pad's state changes are not reports, so
+  it has its rate alone. Tinted with the accent, since it shows what most testers cannot. Its "?",
+  beside its title, says what the polling rate is and what this source counts of it, by the
+  contract's value, with Read more to that part of Help's Polling rate article, and Jitter has a
+  "?" of its own, so the card carries no notes.
 -->
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
@@ -98,11 +101,14 @@
     <div class="now">
       <div class="reading">
         {#if !rate}
-          <div class="big">…</div>
-          <div class="sub">{m.tile_rate_counting()}</div>
+          <!-- As the rate and the highest stand once counted, so the card keeps its height. -->
+          <div class="line">
+            <span class="big">…</span>
+            <span class="aside">{m.tile_rate_counting()}</span>
+          </div>
         {:else}
-          <!-- Now, and under it the highest it kept since it connected, never below now, and
-               what is counted where it is not every report. -->
+          <!-- Now, and at its end the highest it kept since it connected, never below now, and
+               under them what is counted where it is not every report. -->
           <div class="line">
             <span class="big num" data-timing-rate>
               {m.tile_rate_hz({ hz: whole.format(rate.hz) })}
@@ -113,9 +119,9 @@
               })}</span
             >
             {#if rate.kind === 'state_changes'}
-              <span class="aside">{m.tile_rate_rotate()}</span>
+              <span class="aside counted">{m.tile_rate_rotate()}</span>
             {:else if rate.kind === 'capped'}
-              <span class="aside">{m.tile_rate_capped()}</span>
+              <span class="aside counted">{m.tile_rate_capped()}</span>
             {/if}
           </div>
         {/if}
@@ -164,9 +170,13 @@
               <span class="num">{msOf(spread.binUs * spread.bins.length)}</span>
             </figcaption>
           </figure>
-          {#if spread.beyond > 0}
-            <p class="note">{m.timing_beyond({ count: whole.format(spread.beyond) })}</p>
-          {/if}
+          <!-- How many ran past the chart, on a line kept while none do, so the card keeps its
+               height as they come and go. -->
+          <p class="note beyond">
+            {#if spread.beyond > 0}
+              {m.timing_beyond({ count: whole.format(spread.beyond) })}
+            {/if}
+          </p>
         </div>
       {:else}
         <p class="note">{m.timing_spread_waiting()}</p>
@@ -220,7 +230,7 @@
        wide enough. */
     .body {
       display: grid;
-      gap: 10px 20px;
+      gap: 8px 20px;
       min-inline-size: 0;
     }
 
@@ -246,22 +256,21 @@
       color: var(--accent-text);
     }
 
-    /* The rate, and under it the highest and what is counted, whatever the card's width. */
+    /* The rate, and at its end the highest, on one line, so the card is no taller than the others
+       in a row; what is counted, where it is not every report, on a line of its own under them. */
     .line {
-      display: grid;
-      justify-items: start;
-      gap: 2px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 2px 12px;
+    }
+
+    .counted {
+      flex-basis: 100%;
     }
 
     .aside {
-      font-size: 12px;
-      color: var(--text-muted);
-    }
-
-    .sub {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0 10px;
       font-size: 12px;
       color: var(--text-muted);
     }
@@ -270,7 +279,7 @@
       display: grid;
       grid-template-columns: max-content 1fr;
       gap: 3px 12px;
-      margin: 6px 0 0;
+      margin: 4px 0 0;
       font-size: 12px;
     }
 
@@ -291,7 +300,7 @@
     }
 
     /* Where the card is narrow, the figures beside the rate rather than under it, from its top, so
-       the card is no taller than it needs to be. */
+       the card is no taller than it needs to be, and the highest under the rate, clear of them. */
     @container (width >= 22rem) and (width < 34rem) {
       .now {
         grid-template-columns: minmax(0, 1fr) max-content;
@@ -302,26 +311,32 @@
       .figures {
         margin: 0;
       }
+
+      .line {
+        display: grid;
+        justify-items: start;
+      }
     }
 
     .chart {
       display: grid;
-      gap: 4px;
+      gap: 3px;
       min-inline-size: 0;
     }
 
     .histogram {
       display: grid;
-      gap: 4px;
+      gap: 3px;
       min-inline-size: 0;
       margin: 0;
     }
 
-    /* Left to right in every language, as a time axis. */
+    /* Left to right in every language, as a time axis; low enough that the card, the figures over
+       it, is as tall as the others in a row. */
     .histogram svg {
       display: block;
       inline-size: 100%;
-      block-size: 72px;
+      block-size: 48px;
       border-block-end: 1px solid var(--border);
       direction: ltr;
     }
@@ -335,6 +350,7 @@
       justify-content: space-between;
       gap: 8px;
       font-size: 11px;
+      line-height: 1.25;
       color: var(--text-muted);
       direction: ltr;
     }
@@ -342,7 +358,12 @@
     .note {
       margin: 0;
       font-size: 11px;
+      line-height: 1.25;
       color: var(--text-muted);
+    }
+
+    .beyond {
+      min-block-size: 1lh;
     }
 
     @media (forced-colors: active) {

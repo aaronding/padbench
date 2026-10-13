@@ -163,10 +163,10 @@
       for (let i = 0; i < LIT.length; i++) if (pressed[litAt[i]] === true) lit |= 1 << i;
 
       // A little perspective, so the near edge reads as near. The pad as large as its box lets
-      // it be, with room round it for the sensors' arrows: a pad lying flat, as it mostly does,
-      // fits with all of them in a box of any shape, and only one stood on its edge can reach
-      // past the box's top and bottom.
-      const scale = Math.min(w / 2.5, h / 1.6);
+      // it be, with a little room round it for the sensors' arrows: a pad lying flat, as it
+      // mostly does, fits with all of them in a box of any shape, and only one tipped well up can
+      // reach past the box's top and bottom.
+      const scale = Math.min(w / 2.3, h / 1.3);
       const next = {
         w,
         h,

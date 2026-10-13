@@ -44,7 +44,9 @@ interface FakeHid {
 type Fakes = {
   fakeHid: FakeHid;
   fakePad: {
-    connect(slot?: number, id?: string): void;
+    /** Plugs in a standard pad at `slot`, named `id`, the DualSense unless another is named,
+     * with four axes and 18 buttons, or as many as given. */
+    connect(slot?: number, id?: string, axes?: number, buttons?: number): void;
     press(slot: number, index: number, down: boolean): void;
   };
 };
@@ -426,7 +428,9 @@ async function fakeWebHid(page: Page): Promise<void> {
     (window as unknown as Fakes).fakePad = {
       connect(
         slot = 0,
-        id = 'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)'
+        id = 'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)',
+        axes = 4,
+        buttons = 18
       ) {
         const pad = {
           id,
@@ -434,8 +438,12 @@ async function fakeWebHid(page: Page): Promise<void> {
           connected: true,
           mapping: 'standard',
           timestamp: 0,
-          axes: [0, 0, 0, 0],
-          buttons: Array.from({ length: 18 }, () => ({ pressed: false, touched: false, value: 0 }))
+          axes: new Array<number>(axes).fill(0),
+          buttons: Array.from({ length: buttons }, () => ({
+            pressed: false,
+            touched: false,
+            value: 0
+          }))
         };
         // The actuator a test gave the page, where it gave one, as a browser gives a pad it can
         // rumble one from the start.
@@ -1948,9 +1956,9 @@ test('the trigger test’s parts and the light card are reached in the order the
     return reached;
   };
 
-  // Two to a row, under one another, Sticks and Buttons stepping aside; beside the drawing, the
-  // trigger test's card under it and the light card beside that, under Buttons; and in one row on
-  // a very wide stage, side by side. L2's part stands left of R2's, and the light card after
+  // Two to a row, under one another, over Sticks and Buttons; beside the drawing, the trigger
+  // test's card under it and the light card beside that, under Buttons; and in one row on a very
+  // wide stage, side by side, in a row of their own. L2's part stands left of R2's, and the light card after
   // them, and Tab goes through them in that order, as a screen reader reads them.
   for (const viewport of [
     { width: 1300, height: 1300 },
@@ -2200,6 +2208,231 @@ for (const { width, height, scale } of [
       }
     });
   });
+}
+
+/** The window sizes the stage is fitted to, for the tests below: laptops', desktops', a 27-inch
+ * monitor's, a tall window's and a tablet's either way up. */
+const FITTED = [
+  [1280, 720],
+  [1366, 768],
+  [1440, 900],
+  [1536, 864],
+  [1920, 1080],
+  [2560, 1440],
+  [1300, 1300],
+  [1024, 768],
+  [768, 1024]
+] as const;
+
+/** The details panel hidden, docked, or docked and widened by its edge. */
+type PanelState = 'hidden' | 'docked' | 'widened';
+
+/** Plugs in a pad the Gamepad API reads, named `id`, with `axes` and `buttons`, once the page
+ * reads pads and knows the models. */
+async function gamepadPad(page: Page, id: string, axes = 4, buttons = 17): Promise<void> {
+  await page.goto('/');
+  await expect(status(page)).toHaveAttribute('data-gamepad', 'live');
+  await expect(page.locator('.screen')).toHaveAttribute('data-models', 'read');
+  await page.evaluate(
+    ([id, axes, buttons]) =>
+      (window as unknown as Fakes).fakePad.connect(
+        0,
+        id as string,
+        axes as number,
+        buttons as number
+      ),
+    [id, axes, buttons] as const
+  );
+  await expect(page.locator('#stage .live-pad')).toBeVisible();
+}
+
+/** Each pad the stage is fitted to, as it is shown, and how its cards stand at each of FITTED's
+ * sizes, the details panel hidden, docked, and docked and widened: in one row (l), beside the
+ * drawing (b), two to a row (p) or one under another (c). */
+const FITS: {
+  pad: string;
+  arranged: Record<PanelState, string>;
+  show: (page: Page) => Promise<void>;
+}[] = [
+  {
+    pad: 'a DualSense through WebHID',
+    arranged: { hidden: 'bblllllbp', docked: 'bbbbllppc', widened: 'ppppllpcc' },
+    show: async (page) => {
+      await page.goto('/');
+      await dualSenseThroughWebHid(page);
+    }
+  },
+  {
+    pad: 'a DualSense through WebHID with its trigger test open',
+    arranged: { hidden: 'bblllllbp', docked: 'bbbbllppc', widened: 'ppppllpcc' },
+    show: async (page) => {
+      await page.goto('/');
+      await dualSenseThroughWebHid(page);
+      await tool(page, 'Triggers').click();
+      await expect(page.locator('[data-trigger-card]')).toBeVisible();
+    }
+  },
+  {
+    pad: 'a DualSense through WebHID with its motor test open',
+    arranged: { hidden: 'bblllllbp', docked: 'bbbbllppc', widened: 'ppppllpcc' },
+    show: async (page) => {
+      await page.goto('/');
+      await dualSenseThroughWebHid(page);
+      await vibrateTool(page).click();
+      await expect(page.locator('[data-motor-test]')).toBeVisible();
+    }
+  },
+  {
+    pad: 'a DualSense through the Gamepad API',
+    arranged: { hidden: 'ppppppppp', docked: 'ppppppppc', widened: 'pppppppcc' },
+    show: (page) =>
+      gamepadPad(
+        page,
+        'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)'
+      )
+  },
+  {
+    pad: 'an Xbox Wireless Controller',
+    arranged: { hidden: 'ppppppppp', docked: 'ppppppppc', widened: 'pppppppcc' },
+    show: (page) =>
+      gamepadPad(page, 'Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)')
+  },
+  {
+    pad: 'a Switch Pro Controller through WebHID',
+    arranged: { hidden: 'bblllllbp', docked: 'bbbbllppc', widened: 'ppbbllpcc' },
+    show: async (page) => {
+      await proThroughWebHid(page);
+      await expect(page.locator('#stage [data-tile="motion"]')).toBeVisible();
+    }
+  },
+  {
+    pad: 'a leverless board through WebHID',
+    arranged: { hidden: 'bbllllllp', docked: 'bllllllpc', widened: 'ppplllpcc' },
+    show: async (page) => {
+      await page.goto('/');
+      await addThroughPlus(page, BOARD, board());
+      await page.locator('#stage').getByRole('button', { name: 'Layout', exact: true }).click();
+      await page
+        .locator('.menu:visible')
+        .getByRole('button', { name: 'Leverless', exact: true })
+        .click();
+      await expect(page.locator('#stage [data-tile="socd"]')).toBeVisible();
+    }
+  },
+  {
+    pad: 'a pad with no sticks',
+    arranged: { hidden: 'ppppppppp', docked: 'ppppppppc', widened: 'pppppppcc' },
+    show: (page) =>
+      gamepadPad(page, 'USB Gamepad (STANDARD GAMEPAD Vendor: abcd Product: 1234)', 0, 17)
+  }
+];
+
+/** How the stage stands, as laid out: how its cards stand, how far it scrolls down and across,
+ * the scale the cards stand at, the drawing's height and the least it keeps, and the boxes of the
+ * stage, its heading, the drawing with its meters, the drawing's cell and the cards. */
+function fitOf(page: Page) {
+  return page.evaluate(() => {
+    const stage = document.querySelector<HTMLElement>('#stage')!;
+    const style = getComputedStyle(stage);
+    const around = (parts: Element[]) => {
+      const boxes = parts.map((part) => part.getBoundingClientRect()).filter((box) => box.width);
+      return {
+        left: Math.min(...boxes.map((box) => box.left)),
+        right: Math.max(...boxes.map((box) => box.right)),
+        top: Math.min(...boxes.map((box) => box.top)),
+        bottom: Math.max(...boxes.map((box) => box.bottom))
+      };
+    };
+    const one = (selector: string) => around([stage.querySelector(selector)!]);
+    const cards = stage.querySelectorAll(
+      '[data-tile], [data-trigger-card], [data-motor-test], [data-light-panel]'
+    );
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    return {
+      arranged: (['lined', 'beside', 'paired'].find((name) => stage.classList.contains(name)) ??
+        'column')[0],
+      down: stage.scrollHeight - stage.clientHeight,
+      across: stage.scrollWidth - stage.clientWidth,
+      scale: Number(style.getPropertyValue('--scale')) || 1,
+      drawn: stage.querySelector('.drawing')!.getBoundingClientRect().height,
+      least: (stage.matches('.ns, .xs') ? 17 : 12) * rem,
+      stage: around([stage]),
+      head: one(':scope > .head'),
+      drawing: around([stage.querySelector('.frame')!, ...stage.querySelectorAll('[data-meter]')]),
+      cell: one(':scope > .drawing'),
+      cards: around([...cards])
+    };
+  });
+}
+
+for (const { pad, arranged, show } of FITS) {
+  for (const panel of ['hidden', 'docked', 'widened'] as const) {
+    test(`the stage fits ${pad} at every window size, the details panel ${panel}`, async ({
+      page
+    }) => {
+      test.setTimeout(90_000);
+      // Shown at a size of its own, so the stage lays itself out afresh at each of FITTED's: a
+      // panel's card that opens on a stage already laid out keeps the drawing where it stood,
+      // and the room under the cards takes what it changes (controllers.test.ts).
+      await page.setViewportSize({ width: 1200, height: 800 });
+      if (panel === 'widened') {
+        await page.addInitScript(() =>
+          localStorage.setItem('padbench.panel', JSON.stringify({ width: 576 }))
+        );
+      }
+      await fakeWebHid(page);
+      await show(page);
+      if (panel === 'hidden') {
+        await page.locator('header.top').getByRole('button', { name: 'Details panel' }).click();
+      }
+      for (const [i, [width, height]] of FITTED.entries()) {
+        await page.setViewportSize({ width, height });
+        // Laid out once the stage has measured its parts and stands still.
+        let last = '';
+        await expect
+          .poll(async () => {
+            const now = JSON.stringify(await fitOf(page));
+            const still = now === last;
+            last = now;
+            return still;
+          })
+          .toBe(true);
+        const fit: Awaited<ReturnType<typeof fitOf>> = JSON.parse(last);
+        const at = `at ${width}x${height}`;
+        // The cards stand as the stage's size and the pad's cards have them.
+        expect(fit.arranged, at).toBe(arranged[panel][i]);
+        // Nothing runs past the stage's sides; and the stage scrolls only where even the drawing at
+        // its least and the cards scaled down as far as they go leave the cards too little room.
+        expect(fit.across, at).toBeLessThanOrEqual(0);
+        if (fit.down > 0) {
+          expect(fit.scale, at).toBe(0.85);
+          if (fit.arranged !== 'b') expect(Math.abs(fit.drawn - fit.least), at).toBeLessThan(1);
+        }
+        if (fit.arranged === 'b') {
+          // Beside the drawing, the drawing and the cards together in the stage's middle, as much
+          // room at either side of them, and over them, under the heading, as under them.
+          const block = {
+            left: Math.min(fit.cell.left, fit.cards.left),
+            right: Math.max(fit.cell.right, fit.cards.right),
+            top: Math.min(fit.cell.top, fit.cards.top),
+            bottom: Math.max(fit.cell.bottom, fit.cards.bottom)
+          };
+          const left = block.left - fit.stage.left;
+          const right = fit.stage.right - block.right;
+          expect(Math.abs(left - right), at).toBeLessThanOrEqual(2);
+          if (fit.down <= 0) {
+            const over = block.top - fit.head.bottom;
+            const under = fit.stage.bottom - block.bottom;
+            expect(Math.abs(over - under), at).toBeLessThanOrEqual(2);
+          }
+        } else {
+          // Over the cards, the drawing with its meters no wider than they are.
+          const drawing = fit.drawing.right - fit.drawing.left;
+          expect(drawing, at).toBeLessThanOrEqual(fit.cards.right - fit.cards.left + 1);
+        }
+      }
+    });
+  }
 }
 
 test('a Bluetooth DualSense in its reduced mode gets the warning before Light writes to it', async ({
