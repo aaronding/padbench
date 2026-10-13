@@ -105,6 +105,9 @@
       line-height: 1.06;
       letter-spacing: -0.03em;
       text-wrap: balance;
+      /* Chinese, which may break between any two characters, breaks only between the headline's
+         two parts, as English does between its words. */
+      word-break: keep-all;
     }
 
     /* "in your browser", from the accent to the violet; the app's heading leaves it out. */

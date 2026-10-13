@@ -326,7 +326,7 @@ test.describe('in Chrome on Windows', () => {
     await fake(page).reveal([0]);
     const notice = page.locator('[data-notice="unnamed"]');
     await expect(notice).toContainText(
-      'PadBench reads this controller, but does not know which of its buttons is which yet, so they are numbered as it reports them.'
+      "PadBench doesn't know which of this controller's buttons is which yet, so they are numbered as it reports them."
     );
     await expect(notice).not.toContainText('Chrome or Edge');
     await notice.getByRole('button', { name: 'Guess them from four presses' }).click();

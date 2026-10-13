@@ -14,7 +14,8 @@
   back as icons, and a menu button, whose panel slides in over the page with the navigation, and on
   the website the settings, and which Back closes. On the website the sources still start in the
   root layout, so going to Help and back resets no measurement. About and Privacy open over Help's
-  page, as they do over the tester's, and Back closes them there.
+  page, as they do over the tester's, and Back closes them there. In a language Help has yet to
+  reach, its frame is in that language and its pages in English, under a line saying so.
 -->
 <script lang="ts">
   import { onMount, tick } from 'svelte';
@@ -24,9 +25,10 @@
   import { resolve } from '$app/paths';
   import type { Pathname } from '$app/types';
   import HelpNav from '$lib/help/HelpNav.svelte';
+  import { helpLanguage } from '$lib/languages';
   import { helpHref } from '$lib/help/tree';
   import { m } from '$lib/paraglide/messages.js';
-  import { localizeHref } from '$lib/paraglide/runtime';
+  import { getLocale, localizeHref } from '$lib/paraglide/runtime';
   import Brand from '$lib/ui/Brand.svelte';
   import Icon from '$lib/ui/Icon.svelte';
   import LanguagePicker from '$lib/ui/LanguagePicker.svelte';
@@ -213,7 +215,18 @@
   </header>
   <div class="scroll" bind:this={scroller}>
     <div class="body">
-      <main bind:this={article}>
+      <!-- In a language Help has yet to reach, the page is English's, marked as English, under a
+           line in the page's own language saying so. -->
+      <main bind:this={article} lang={helpLanguage()}>
+        {#if helpLanguage()}
+          <p class="untranslated" lang={getLocale()}>
+            {m.help_untranslated({
+              language: new Intl.DisplayNames([getLocale()], { type: 'language' }).of(
+                helpLanguage()!
+              )!
+            })}
+          </p>
+        {/if}
         {@render children()}
       </main>
       <div class="nav">
@@ -414,6 +427,15 @@
 
     .nav {
       grid-area: nav;
+    }
+
+    .untranslated {
+      margin-block: 0 16px;
+      padding-block: 8px;
+      padding-inline: 12px;
+      border-inline-start: 2px solid var(--accent);
+      background: var(--accent-soft);
+      color: var(--text-muted);
     }
 
     /* On the website, the tree stays in view as the page scrolls past it, scrolling itself where it

@@ -9,18 +9,24 @@ export const HELP: Readonly<Record<string, string>> = JSON.parse(
   readFileSync(new URL('../messages/help/en.json', import.meta.url), 'utf8')
 );
 
-/** Each of Help's pages by its address, with its title and description, from the messages its
- * head shows, which are named after the page: help_page_title is Help's home's, help_faq_page_title
- * the questions', and help_polling_rate_page_title the article polling-rate's, as
- * src/lib/help/tree.test.ts checks every article's are. */
-export function helpPages(): Record<string, { title: string; description: string }> {
+/** Each of Help's pages by its address in English, with its title and description in a language,
+ * from the messages its head shows, which are named after the page: help_page_title is Help's
+ * home's, help_faq_page_title the questions', and help_polling_rate_page_title the article
+ * polling-rate's, as src/lib/help/tree.test.ts checks every article's are. */
+export function helpPages(language = 'en'): Record<string, { title: string; description: string }> {
+  const words: Record<string, string> =
+    language === 'en'
+      ? HELP
+      : JSON.parse(
+          readFileSync(new URL(`../messages/help/${language}.json`, import.meta.url), 'utf8')
+        );
   return Object.fromEntries(
     Object.keys(HELP).flatMap((key) => {
       const page = /^help(?:_(\w+?))?_page_title$/.exec(key);
       if (!page) return [];
       const path = page[1] ? `/help/${page[1].replaceAll('_', '-')}` : '/help';
-      const description = HELP[key.replace(/_title$/, '_description')];
-      return [[path, { title: HELP[key], description }]];
+      const description = words[key.replace(/_title$/, '_description')];
+      return [[path, { title: words[key], description }]];
     })
   );
 }

@@ -1,14 +1,16 @@
 <!--
   Every dialog of the screen, the open one chosen by the page's address or its history entry (see
-  dialogs.ts), so Back closes it and /about and /privacy open with theirs. About and Privacy are
-  the page's own, since /about and /privacy are prerendered with them open; the others come with
-  the tester's later parts (later.svelte.ts), once the page has painted, and one opened before
-  they are in opens as they arrive, as does the explanation a "?" opens (Explanation.svelte). Each game is a chunk of its own, loaded as its dialog first
-  opens, which opens once it is in, and kept from then on, so it closes as it opened. A game
-  writes to its pad through the screen's writes, and offers WebHID on it through the screen's
-  sources, or where the browser has none, through the dialog that says where it runs, each handed
-  to it here rather than imported, so its chunk shares nothing more with the page's own than it
-  must, which keeps the page's first paint as it was (docs/plan.md, Performance).
+  dialogs.ts), so Back closes it and /about and /privacy open with theirs. About and Privacy come
+  with their own pages, which are prerendered with them open and hand them over as their data
+  (routes/(tester)/about/+page.ts), and with the tester's later parts (later.svelte.ts), as every
+  other dialog does, once the page has painted; one opened before they are in opens as they
+  arrive, as does the explanation a "?" opens (Explanation.svelte). Each game is a chunk of its
+  own, loaded as its dialog first opens, which opens once it is in, and kept from then on, so it
+  closes as it opened. A game writes to its pad through the screen's writes, and offers WebHID on
+  it through the screen's sources, or where the browser has none, through the dialog that says
+  where it runs, each handed to it here rather than imported, so its chunk shares nothing more
+  with the page's own than it must, which keeps the page's first paint as it was (docs/plan.md,
+  Performance).
 -->
 <script lang="ts">
   import type { Component } from 'svelte';
@@ -21,13 +23,14 @@
   import { webHidOffer, type WebHidOffer } from '../pad-source';
   import { getPadWrites, type PadWrites } from '../pad-writes.svelte';
   import { getScreen } from '../screen/screen-state.svelte';
-  import AboutDialog from './AboutDialog.svelte';
   import { ROUTED, closeDialog, openDialog, openDialogOf, type ShallowDialog } from './dialogs';
-  import PrivacyDialog from './PrivacyDialog.svelte';
 
   const open = $derived(openDialogOf(page));
   const close = () => closeDialog(page);
   const parts = $derived(laterParts());
+  // The same component either way, so it stays as it is when Back leaves its page for the tester's.
+  const About = $derived(page.data.about ?? parts?.AboutDialog);
+  const Privacy = $derived(page.data.privacy ?? parts?.PrivacyDialog);
   const writes = getPadWrites();
   const toWebHid = webHidOffer(
     { webhid: getWebHid(), screen: getScreen(), controllers: getControllers() },
@@ -72,8 +75,8 @@
   });
 </script>
 
-<AboutDialog open={open === 'about'} onclose={close} />
-<PrivacyDialog open={open === 'privacy'} onclose={close} />
+{#if About}<About open={open === 'about'} onclose={close} />{/if}
+{#if Privacy}<Privacy open={open === 'privacy'} onclose={close} />{/if}
 {#if parts}
   <parts.FeedbackDialog open={open === 'feedback'} onclose={close} />
   <parts.SourcesDialog open={open === 'source'} onclose={close} />

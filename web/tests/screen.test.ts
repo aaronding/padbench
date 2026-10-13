@@ -1465,7 +1465,7 @@ test('Play plays a motor for four seconds, counted again from each move of its s
   await expect(play).toHaveAttribute('aria-pressed', 'true');
   // Then it stops by itself, by the actuator's reset, and the pad still takes the test.
   await expect(play).toHaveAttribute('aria-pressed', 'false', { timeout: 4000 });
-  await expect(play).toHaveText('Play');
+  await expect(play).toHaveText('Vibrate');
   const played = await page.evaluate(() => (window as unknown as { played: unknown[] }).played);
   expect(played.at(-1)).toEqual(['reset']);
   await expect(play).toBeEnabled();
@@ -2026,7 +2026,7 @@ test('with no controller, the website says what padbench is, over an empty pad p
   await expect(page.getByRole('list', { name: 'Also tested' }).getByRole('listitem')).toHaveText([
     'Vibration',
     'Lights',
-    'Adaptive triggers',
+    'PS5 adaptive triggers',
     'Game tests'
   ]);
   await expect(heading(page)).toHaveCount(0);

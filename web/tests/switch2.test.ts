@@ -541,8 +541,8 @@ test('a Switch 2 Pro Controller set up already whose memory cannot be read says 
   await open(page);
   await expect(drawn(page, '[data-control="south"]')).toBeVisible();
   await expect(sticksNote(page)).toContainText(
-    "≈ Estimates: PadBench couldn't read this pad's calibration through WebUSB, as while another " +
-      'program, such as Steam, holds it.'
+    "≈ Estimates: PadBench couldn't read this pad's calibration through WebUSB. Another program, " +
+      'such as Steam, may be holding it.'
   );
   expect(await pad.claims()).toBe(2);
   expect(await copied(page)).toContain(
@@ -553,8 +553,8 @@ test('a Switch 2 Pro Controller set up already whose memory cannot be read says 
   await tools.getByRole('button', { name: 'Light', exact: true }).click();
   const panel = page.locator('[data-light-panel="switch-2-pro"]');
   await expect(panel.locator('[data-light-reach]')).toHaveText(
-    "PadBench couldn't reach this pad through WebUSB to set its lights, as while another " +
-      'program, such as Steam, holds it.'
+    "PadBench couldn't reach this pad through WebUSB to set its lights. Another program, such " +
+      'as Steam, may be holding it.'
   );
 
   // Let go, and tried again from the note, with no picker: read, and its lights in reach.

@@ -1,11 +1,12 @@
-// padbench.com/sitemap.xml, which robots.txt names: every page, in every language, by the address
-// its canonical link gives (docs/plan.md, Search engines and link previews). The pages come from
-// their files, so a new page joins it as it is added. A page search engines must not index, as the
-// admin page will be, says noindex and has to be left out here too: tests/head.test.ts fails on a
-// page listed with noindex. A route with a parameter makes its pages from what it lists, as Help's
-// articles come from its tree.
+// padbench.com/sitemap.xml, which robots.txt names: every page, in every language it is in, by the
+// address its canonical link gives (docs/plan.md, Search engines and link previews). The pages come
+// from their files, so a new page joins it as it is added. A page search engines must not index, as
+// the admin page will be, says noindex and has to be left out here too, as Help's pages are in a
+// language Help has yet to reach: tests/head.test.ts fails on a page listed with noindex. A route
+// with a parameter makes its pages from what it lists, as Help's articles come from its tree.
 import { ARTICLES } from '$lib/help/tree';
-import { locales, localizeHref } from '$lib/paraglide/runtime';
+import { LANGUAGES, pageIn } from '$lib/languages';
+import { localizeHref } from '$lib/paraglide/runtime';
 
 export const prerender = true;
 
@@ -32,8 +33,9 @@ const pages = Object.keys(import.meta.glob('../**/+page.svelte'))
   });
 
 export function GET(): Response {
-  const urls = locales
-    .flatMap((locale) => pages.map((path) => localizeHref(path, { locale })))
+  const urls = LANGUAGES.flatMap((locale) =>
+    pages.filter((path) => pageIn(path, locale)).map((path) => localizeHref(path, { locale }))
+  )
     .toSorted()
     .map((path) => `  <url><loc>${new URL(path, 'https://padbench.com').href}</loc></url>`);
   return new Response(

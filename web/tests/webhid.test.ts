@@ -1259,7 +1259,7 @@ test("in Chrome, a DualSense's frequencies over USB play through Web Audio once 
   await expect(motors.locator('[data-frequency]')).toHaveCount(0);
   const note = page.locator('#stage [data-motor-hint]');
   await expect(note).toHaveAttribute('data-motor-hint', 'ask');
-  await expect(note).toContainText('closes it at once and records nothing');
+  await expect(note).toContainText('uses it only for a moment, and records nothing');
   expect((await seen()).asked).toBe(0);
   await left.locator('[data-play]').click();
   await expect.poll(async () => (await dualSenseMotors(hid))[0]).toBe('2,0,0,128');
@@ -3303,7 +3303,7 @@ test('a generic pad nothing names keeps its buttons numbered, until its guided c
   await expect(page.locator('.stage .live-pad [data-stick="left"]')).toHaveClass(/moved/);
   await hid.report(GENERIC, 0, generic(1, [], 8, [128, 128]));
   const notice = page.locator('[data-notice="unnamed"]');
-  await expect(notice).toContainText('does not know which of its buttons is which');
+  await expect(notice).toContainText("doesn't know which of this controller's buttons is which");
   await expect(notice.getByRole('button', { name: 'Guess them from four presses' })).toBeVisible();
 
   // The guided capture, at the end of its raw reports, names them.

@@ -249,6 +249,14 @@
       margin-block: -4px;
     }
 
+    /* As much room before a name with a "?" as its "?" takes after it, the space between them
+       included, so every name is centred on the same line between the sticks' figures. */
+    :global(th):has(> .named)::before {
+      content: '';
+      display: inline-block;
+      inline-size: 27px;
+    }
+
     /* At the head's end. */
     .reset {
       margin-inline-start: auto;

@@ -625,7 +625,7 @@ test('a notice says how long the browser passed on nothing while the tab was hid
   await visibility('visible');
   const notice = page.locator('[data-notice="hidden"]');
   await expect(notice).toContainText(
-    'While this tab was hidden, minimised or covered, the browser passed on no controller input for 1 second'
+    'While this tab was hidden, the browser passed on no controller input for 1 second'
   );
 
   // Its X dismisses it.
@@ -2239,7 +2239,7 @@ test('the SOCD check reads a board that cleans a pair to neither, and play that 
   const socd = page.locator('#socd');
   await expect(socd.locator('[data-socd="horizontal"]')).toHaveText('Neutral: neither');
   await expect(socd.locator('[data-socd="vertical"]')).toHaveText('Neutral: neither');
-  await expect(socd).toContainText('neither is what a game here receives too');
+  await expect(socd).toContainText('games here receive neither too');
   await expect(toggle).toHaveText('Check again');
   await expect(toggle).toBeFocused();
   await expect(live).toHaveText(

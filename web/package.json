@@ -16,7 +16,7 @@
     "test": "pnpm gen && vitest run",
     "test:e2e": "playwright test --project=chromium --project=budget",
     "test:e2e:all": "playwright test",
-    "build": "pnpm gen && vite build",
+    "build": "pnpm gen && node scripts/build.ts",
     "preview": "vite preview"
   },
   "prettier": {
