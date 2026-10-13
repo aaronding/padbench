@@ -3811,7 +3811,7 @@ even. They play the demo's three rounds with it and rest with it, on what it sho
 it pressed marked and the histogram's bars up, their third round stopping a tenth short of its end,
 before the loop would clear the marks and lower the bars. The demo's button pauses them with it, and
 with reduced motion they stand still. Under the four, chips name what else padbench tests once a pad
-comes: Vibration, Lights, PS5 adaptive triggers and Game tests.
+comes: Vibration, Lights and PS5 adaptive triggers.
 
 ### Details panel
 
