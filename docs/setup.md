@@ -178,7 +178,10 @@ Then, on either machine, the website:
 just dev
 ```
 
-It serves the page at <http://localhost:5173/>, and reloads as you edit.
+It serves the page at <http://localhost:5173/>, and reloads as you edit. It serves it at this
+machine's address on the network too, which it prints as Network, so a phone or another computer on
+the same network can open it. A browser takes that address as not secure, since it is not https, so
+WebHID is missing there; try a pad at `localhost`.
 
 On Windows, the app, which shows the same page in its own window with the engine running beside
 it:
