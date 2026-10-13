@@ -164,6 +164,7 @@ worker-test:
     pnpm --dir worker run test
 
 # Print the latest feedback, newest first, as `just feedback 50`; `--local` for just worker-dev's.
+# Where wrangler is not signed in to Cloudflare, it opens the login in the browser first.
 [group('worker')]
 feedback *args:
     node worker/read-feedback.ts {{ args }}
