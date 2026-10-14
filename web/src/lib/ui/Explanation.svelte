@@ -78,12 +78,20 @@
     place();
   });
 
-  /** As it closes, by Escape or otherwise, the page forgets it and focus goes back to the "?",
-   * where it is still there. */
-  function closed(): void {
+  /** Closes it: the page forgets it and focus goes back to the "?", where it is still there. All
+   * at once, since the dialog's own close event comes a task later, and a press of the "?" in
+   * between would find it still open and close it, not open it. */
+  function shut(): void {
     const from = explaining.from;
     explaining.close();
+    if (dialog.open) dialog.close();
     if (from?.isConnected) from.focus();
+  }
+
+  /** Escape: closed here, rather than by the dialog, so it shuts at once. */
+  function cancelled(event: Event): void {
+    event.preventDefault();
+    shut();
   }
 
   /** A press that began and ended beside it closes it: the dialog element itself is hit only
@@ -93,14 +101,14 @@
   }
 
   function clicked(event: MouseEvent): void {
-    if (beside && event.target === dialog) dialog.close();
+    if (beside && event.target === dialog) shut();
     beside = false;
   }
 
   /** Read more opens Help, as every link into it does, and closes the explanation. */
   function readMore(event: MouseEvent): void {
     intoHelp(event);
-    dialog.close();
+    shut();
   }
 </script>
 
@@ -113,7 +121,8 @@
   aria-describedby={what?.says.map((_, i) => `${id}-says-${i}`).join(' ')}
   data-explanation
   bind:this={dialog}
-  onclose={closed}
+  oncancel={cancelled}
+  onclose={shut}
   onpointerdown={pressed}
   onclick={clicked}
 >
