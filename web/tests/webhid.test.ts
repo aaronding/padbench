@@ -3106,7 +3106,11 @@ async function proThroughWebHid(page: Page): Promise<ReturnType<typeof fakeHid>>
   await expect
     .poll(async () => (await hid.sent(PRO)).some(([id, data]) => id === 0x01 && data[9] === 0x31))
     .toBe(true);
-  await hid.report(PRO, 0x30, pro());
+  // A pad keeps sending its reports, so one sent before the handshake is through is sent again.
+  await expect(async () => {
+    await hid.report(PRO, 0x30, pro());
+    await expect(tab(page, PRO, 'WebHID')).toBeVisible({ timeout: 1_000 });
+  }).toPass();
   await tab(page, PRO, 'WebHID').click();
   return hid;
 }

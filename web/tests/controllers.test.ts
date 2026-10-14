@@ -1284,6 +1284,8 @@ test('a stick declared with a range the engine assumed reads as an estimate, its
   await fakeEngine(page, switchPro(2));
   await page.goto('/');
   await expect(status(page)).toHaveAttribute('data-engine', 'live');
+  // The card measures the moves it is there for, so they wait for it.
+  await expect(page.locator('#stage [data-tile="sticks"]')).toBeVisible();
   const move = (values: number[]) =>
     page.evaluate((values) => (window as unknown as Fakes).fakeEngine.move(values), values);
   const high = figure(page, 'left', 'drift').locator('[data-drift-high]');
