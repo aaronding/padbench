@@ -418,7 +418,7 @@ test('the racing test keeps its settings in this browser once changed @games', a
 test.describe('in a browser speaking US English', () => {
   test.use({ locale: 'en-US' });
 
-  test('the racing test starts the speed in mph, and Defaults goes back to it', async ({
+  test('the racing test starts the speed in mph, and Defaults goes back to it @games', async ({
     page
   }) => {
     await fakeEngine(page);

@@ -14,7 +14,7 @@
     "lint": "pnpm gen && prettier --check --cache . && eslint --cache --cache-location node_modules/.cache/eslint/ .",
     "lint:full": "pnpm gen && prettier --check --cache . && eslint .",
     "test": "pnpm gen && vitest run",
-    "test:e2e": "playwright test --project=chromium --project=budget",
+    "test:e2e": "playwright test --project=chromium --project=games --project=budget",
     "test:e2e:all": "playwright test",
     "build": "pnpm gen && node scripts/build.ts",
     "preview": "vite preview"

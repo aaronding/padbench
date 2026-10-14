@@ -16,17 +16,32 @@ export default defineConfig({
   webServer: { command: 'pnpm build && vite preview', port: 4173, timeout: 180_000 },
   use: { baseURL: 'http://localhost:4173' },
 
-  // `just test-e2e` runs Chromium only; `just test-e2e-all` adds WebKit and Firefox. The budget
-  // test reads Chromium's own counts of its main thread, and runs once the Chromium tests are
-  // done, so no other test slows the page it measures. Chromium may draw WebGL, for the 3D games,
-  // in software on a machine with no GPU, as a test machine may be.
+  // A game's dialog shows once its chunk is in and it has built its scene, with WebGL drawn in
+  // software. That takes about a second alone, and past Playwright's usual five beside the other
+  // workers doing the same, so an assertion waits three times as long. A test that expects
+  // something to stay away passes at once, and one that gives its own time keeps it.
+  expect: { timeout: 15_000 },
+
+  // `just test-e2e` runs Chromium only; `just test-e2e-all` adds WebKit and Firefox. The games'
+  // tests, tagged @games, draw WebGL in software on a machine with no GPU, as a test machine may
+  // be, which takes every core they can get: beside each other they open their dialogs too slowly
+  // and starve the rest. So their project has one worker, and no more than one of them runs at a
+  // time. The budget test reads Chromium's own counts of its main thread, and runs once the
+  // Chromium tests are done, so no other test slows the page it measures.
   projects: [
-    { name: 'chromium', use: chromium, testIgnore: /budget\.test\.ts/ },
+    { name: 'chromium', use: chromium, testIgnore: /budget\.test\.ts/, grepInvert: /@games/ },
+    {
+      name: 'games',
+      use: chromium,
+      testIgnore: /budget\.test\.ts/,
+      grep: /@games/,
+      workers: 1
+    },
     {
       name: 'budget',
       use: chromium,
       testMatch: /budget\.test\.ts/,
-      dependencies: ['chromium']
+      dependencies: ['chromium', 'games']
     },
     { name: 'webkit', use: { ...devices['Desktop Safari'] }, testIgnore: /budget\.test\.ts/ },
     { name: 'firefox', use: { ...devices['Desktop Firefox'] }, testIgnore: /budget\.test\.ts/ }

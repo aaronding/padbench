@@ -201,6 +201,9 @@ for (const [language, named] of Object.entries(LANGUAGES) as [Language, string][
   }
 }
 
+/** The games, whose dialogs are 3D, and so run among the games' tests (playwright.config.ts). */
+const GAMES = ['tests_fighting', 'tests_dodge', 'tests_shooter', 'tests_racing'] as const;
+
 /** Each dialog in a language, by its name, and how it opens. */
 const dialogsIn = (language: Language): [string, (page: Page) => Promise<void>][] => {
   const words = WORDS[language];
@@ -223,7 +226,7 @@ const dialogsIn = (language: Language): [string, (page: Page) => Promise<void>][
           .click();
       }
     ],
-    ...(['tests_fighting', 'tests_dodge', 'tests_shooter', 'tests_racing'] as const).map(
+    ...GAMES.map(
       (game) =>
         [
           words[game],
@@ -239,9 +242,13 @@ const dialogsIn = (language: Language): [string, (page: Page) => Promise<void>][
 };
 
 for (const [language, named] of Object.entries(LANGUAGES) as [Language, string][]) {
+  const games = GAMES.map((game) => WORDS[language][game]);
   for (const size of [SIZES[0], SIZES[3]]) {
     for (const [name, open] of dialogsIn(language)) {
-      test(`${name} in ${named}, ${size.name}, keeps its text in its boxes`, async ({ page }) => {
+      const tag = games.includes(name) ? ' @games' : '';
+      test(`${name} in ${named}, ${size.name}, keeps its text in its boxes${tag}`, async ({
+        page
+      }) => {
         await page.setViewportSize({ width: size.width, height: size.height });
         if (size.phone) await phoneBrowser(page);
         await fakeGamepad(page);
