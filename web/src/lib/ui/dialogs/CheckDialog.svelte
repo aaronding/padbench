@@ -7,10 +7,12 @@
   to copy. A pad whose controls are only numbered is mapped instead: each stick pushed one way,
   then each control the drawing rings, and at the end this browser names them by the map. So is a
   pad named by a guess, whose guess Start sets aside, so the check asks for every control. Closing
-  it ends a check under way, whose recording the Controller tab then offers.
+  it ends a check under way, whose recording the Controller tab then offers. In a browser the
+  keyboard's test area is here while the check runs, beside its steps, so the keys are pressed where
+  they are read, and focus in it goes to the guide's first button when the check ends.
 -->
 <script lang="ts">
-  import { flushSync, untrack } from 'svelte';
+  import { flushSync, tick, untrack } from 'svelte';
   import type { DeviceId } from '$lib/input/contract';
   import { getNamedControls } from '$lib/input/control-map';
   import { getControllers, type Controller } from '$lib/input/controllers.svelte';
@@ -33,6 +35,7 @@
   import { detailsText, toClipboard } from '../details/copy-details';
   import { listsTouchpad } from '../drawn';
   import { guesses } from '../guesses.svelte';
+  import KeyboardArea from '../KeyboardArea.svelte';
   import LabelledMessage from '../LabelledMessage.svelte';
   import LivePad from '../LivePad.svelte';
   import { getPadNames } from '../pad-names.svelte';
@@ -87,6 +90,20 @@
       recordingCheck(controller, recorder)
   );
   const over = $derived(started && now?.over === true);
+  /** Whether the keyboard is read in this guide's test area: in a browser, not in the app, whose
+   * engine reads the keys wherever focus is, and not where it plays from a recording. */
+  const keys = $derived(
+    controller?.info.source === 'keyboard' && controller.info.recording === undefined
+  );
+  let area: KeyboardArea | undefined = $state();
+
+  // The test area goes with the steps: focus in it, when the check ends, goes to the first of the
+  // buttons the guide then offers, before the area is taken away.
+  $effect.pre(() => {
+    if (running || !untrack(() => area?.focused())) return;
+    const dialog = document.activeElement?.closest('dialog');
+    void tick().then(() => dialog?.querySelector<HTMLButtonElement>('.foot button')?.focus());
+  });
 
   // Closing the dialog ends a check under way, and the next opening starts with the guide again.
   $effect(() => {
@@ -122,6 +139,7 @@
     }
     checked = pad;
     started = true;
+    if (keys) void tick().then(() => area?.focus());
   }
 
   /** A control's step, as LabelledMessage draws it, and whether it is a trigger, pulled rather
@@ -215,6 +233,9 @@
         />
       {/if}
     </p>
+    {#if keys}
+      <KeyboardArea bind:this={area} />
+    {/if}
     <p class="note">{m.check_skip_about()}</p>
   {:else if over && now}
     <p role="status" data-check-over>
