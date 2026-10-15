@@ -8,7 +8,8 @@
   calibrated; for an engine pad, the axis and motion rows that reach the page a second, what
   thinning keeps, with the box that turns it off, unless it plays from a recording, whose stream
   is as it was recorded; the buttons and axes live, each control by its label beside where it
-  sits in the pad's report, and every bounce, where any control bounced (BounceList.svelte); each
+  sits in the pad's report, the keyboard's test area over them in a browser, so its keys are pressed
+  where they show, and every bounce, where any control bounced (BounceList.svelte); each
   axis as padbench reads it, with the lowest and highest it reached (Axes.svelte); the motion as
   padbench reads it, the tilt and the sensors' values (MotionReadout.svelte); for a pad read through
   both the Gamepad API and WebHID, how the two readings compare (CompareReadings.svelte); and where
@@ -26,6 +27,8 @@
   import type { LabelSet } from '$lib/model/controls';
   import { m } from '$lib/paraglide/messages.js';
   import Axes from '../Axes.svelte';
+  import KeyboardArea from '../KeyboardArea.svelte';
+  import { areaInDialog } from '../keyboard-mode.svelte';
   import MotionReadout from '../MotionReadout.svelte';
   import { measuresOf } from '../dialogs/test-details';
   import Explain from '../Explain.svelte';
@@ -72,6 +75,13 @@
     saveRecording(recorder);
   }
   const twin = $derived(controllers.twinOf(controller));
+  /** Whether the keyboard's test area is here, over its buttons live: for the keyboard read in a
+   * browser, not played from a recording, unless a dialog has the area. */
+  const keys = $derived(
+    info.source === 'keyboard' &&
+      info.recording === undefined &&
+      !areaInDialog(controller, controllers)
+  );
 
   const measures = $derived(measuresOf(info));
   /** The "?" beside each of them, in their order, button changes then the polling rate, each
@@ -181,6 +191,9 @@
 
   <section>
     <h3>{m.debug_raw()}</h3>
+    {#if keys}
+      <KeyboardArea />
+    {/if}
     <RawLive {controller} {labels} />
     <BounceList {controller} {labels} />
   </section>

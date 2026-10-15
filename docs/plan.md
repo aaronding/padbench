@@ -1661,14 +1661,16 @@ In a browser:
 - **The source kind is `keyboard`,** beside `gamepad` and `webhid`: `keydown` and `keyup`, each
   timed by its event's `timeStamp`, which is on the page's clock. Key repeats are ignored.
 - **Only inside a focused test area,** so it never fights keyboard navigation: a box in the
-  keyboard's Controller tab, under what it is, which moves into the SOCD check's dialog, beside its
-  steps, while the check runs, and into the fighting-game test's or the shoot 'em up test's dialog
-  while either watches the keyboard, so each is played where it is read; there is one at a time. A
-  click or Tab focuses it, and the check, as its dialog opens, focuses it beside the steps; where it
-  has focus when the check ends, focus goes to the check's button, by the results. Inside it, a
-  mapped key is the controller's, with `preventDefault`, and every other key does what it always
-  does, so Tab leaves unless it is mapped. **Escape is the exit key:** it takes focus off the area,
-  whatever is mapped. The area says whether it is reading, and how to leave.
+  keyboard's Controller tab, under what it is, and in its Raw tab, over its buttons live, which
+  moves into the SOCD check's dialog or the check of every control's guide, beside their steps,
+  while either runs, and into the fighting-game test's or the shoot 'em up test's dialog while
+  either watches the keyboard, so each is played where it is read; there is one at a time. A click
+  or Tab focuses it, and each check focuses it beside its steps as it starts, the SOCD check as its
+  dialog opens and the check of every control at Start; where it has focus when a check ends, focus
+  goes to the SOCD check's button, by the results, or to the first of the buttons the guide then
+  offers. Inside it, a mapped key is the controller's, with `preventDefault`, and every other key
+  does what it always does, so Tab leaves unless it is mapped. **Escape is the exit key:** it takes
+  focus off the area, whatever is mapped. The area says whether it is reading, and how to leave.
 - **Leaving the area releases every held key** at that time, since their `keyup` will not come
   to it. A gap from that time comes first, so none of those releases times a press, and the time
   until focus comes back is a gap too (`lost: 'all'`): the keys may have moved unseen.

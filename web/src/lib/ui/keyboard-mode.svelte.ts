@@ -5,7 +5,7 @@
 
 import { createContext } from 'svelte';
 import type { KeyMap } from '$lib/input/contract';
-import type { Controllers } from '$lib/input/controllers.svelte';
+import type { Controller, Controllers } from '$lib/input/controllers.svelte';
 import type { EngineSource } from '$lib/input/engine';
 import type { KeyboardSource } from '$lib/input/keyboard';
 import { GP2040_KEYS, loadMap, saveMap } from '$lib/input/keymap';
@@ -74,3 +74,16 @@ export class KeyboardMode {
 
 /** The screen makes one KeyboardMode, which its parts read from here. */
 export const [getKeyboardMode, setKeyboardMode] = createContext<KeyboardMode>();
+
+/** Whether a dialog has the keyboard's test area rather than its details: the SOCD check's or
+ * the check of every control's guide, beside their steps, while either runs, and the fighting-game
+ * or shoot 'em up test's while it watches the keyboard, so each is played where it is read. */
+export function areaInDialog(keyboard: Controller, controllers: Controllers): boolean {
+  void keyboard.version;
+  return (
+    keyboard.socd.step !== undefined ||
+    (keyboard.check !== undefined && !keyboard.check.over) ||
+    controllers.fightingTest.device === keyboard.info.id ||
+    controllers.dodgeTest.device === keyboard.info.id
+  );
+}

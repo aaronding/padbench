@@ -15,6 +15,7 @@
   import { getControllers, type Controller } from '$lib/input/controllers.svelte';
   import { m } from '$lib/paraglide/messages.js';
   import KeyboardMode from '../KeyboardMode.svelte';
+  import { areaInDialog } from '../keyboard-mode.svelte';
   import { getScreen } from '../screen/screen-state.svelte';
   import { openDialog } from '../dialogs/dialogs';
   import SocdResults from '../SocdResults.svelte';
@@ -39,17 +40,8 @@
       checked: socd.started
     };
   });
-  /** Whether the keyboard's test area is elsewhere: in the SOCD check's dialog, beside its steps,
-   * while the check runs, and in the motion or shoot 'em up test's dialog while it watches the
-   * keyboard. */
-  const areaElsewhere = $derived.by(() => {
-    void controller.version;
-    return (
-      controller.socd.step !== undefined ||
-      controllers.fightingTest.device === info.id ||
-      controllers.dodgeTest.device === info.id
-    );
-  });
+  /** Whether the keyboard's test area is in a dialog, rather than here. */
+  const areaElsewhere = $derived(areaInDialog(controller, controllers));
   // The pad's name on the stage opens the tab at what the pad is, at its top.
   $effect(() => {
     if (screen.part !== 'identity') return;
