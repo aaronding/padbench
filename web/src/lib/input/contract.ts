@@ -197,6 +197,18 @@ export interface Capabilities {
   triggerRumble?: WriteSupport;
 }
 
+/** What a source may say it can write to a device, each a `WriteSupport`: every write, so a
+ * recording, which takes none, says `none` for each. */
+export const WRITES = [
+  'rumble',
+  'light',
+  'players',
+  'triggers',
+  'home',
+  'tones',
+  'triggerRumble'
+] as const satisfies readonly (keyof Capabilities)[];
+
 /**
  * A touch surface, such as the DualSense's touchpad. It tracks up to `contacts` fingers at once,
  * each at a raw `x` from 0 to `width` − 1 and `y` from 0 to `height` − 1, from the top left as

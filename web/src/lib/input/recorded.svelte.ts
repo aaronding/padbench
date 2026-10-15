@@ -7,7 +7,9 @@
 import { createContext } from 'svelte';
 import {
   KEYBOARD_KEY,
+  WRITES,
   deviceKey,
+  type Capabilities,
   type DeviceId,
   type DeviceInfo,
   type DeviceState,
@@ -28,6 +30,17 @@ import {
   type RecordingHeader,
   type Refusal
 } from './recording';
+
+/** Every write a source may say it can make, as a recording says it: `none`. */
+const NO_WRITES = Object.fromEntries(WRITES.map((write) => [write, 'none'])) as Readonly<
+  Record<(typeof WRITES)[number], 'none'>
+>;
+
+/** A pad's capabilities as its recording declares them: as the source it was recorded through
+ * declared them, but taking no writes. */
+export function playedBack(caps: Capabilities): Capabilities {
+  return { ...caps, ...NO_WRITES };
+}
 
 /** The recording open, as the stage's notice says it: playing, ended, stopped at a damaged line,
  * after `atUs` of it, or refused, as no recording this padbench can play. */
@@ -323,15 +336,7 @@ export class RecordedSource implements InputSource {
               max: axis.max / scale,
               center: axis.center / scale
             })),
-      capabilities: {
-        ...line.caps,
-        rumble: 'none',
-        light: 'none',
-        players: 'none',
-        triggers: 'none',
-        home: 'none',
-        tones: 'none'
-      },
+      capabilities: playedBack(line.caps),
       recording: this.playback?.name ?? ''
     };
     if (line.name !== undefined) info.name = line.name;
