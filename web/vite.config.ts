@@ -239,7 +239,12 @@ export default defineConfig({
         test: {
           name: 'server',
           environment: 'node',
-          include: ['src/**/*.{test,spec}.{js,ts}', 'scripts/**/*.test.ts'],
+          // The checklist of end-to-end tests is checked here, beside the code it checks.
+          include: [
+            'src/**/*.{test,spec}.{js,ts}',
+            'scripts/**/*.test.ts',
+            'tests/checklist.test.ts'
+          ],
           exclude: ['src/**/*.svelte.{test,spec}.{js,ts}']
         }
       }

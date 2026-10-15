@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { crc32 } from 'node:zlib';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { HELP } from './help-words';
 
 // WebHID beside the Gamepad API, chosen pad by pad: each pad shows once, through the source chosen
 // for it, its two readings linked by their ids or by a press seen through both. One test uses Chromium's own WebHID, with no device, to check the worker loads
@@ -3725,6 +3726,13 @@ test("the Raw tab says what the source measures, and how a pad's two readings co
       return screen.scrollWidth - screen.clientWidth;
     })
   ).toBe(0);
+
+  // With the Gamepad API chosen for the pad again, its Raw tab still compares the two readings.
+  await source(page, 'Gamepad API').click();
+  await expect(reading(page, 'Gamepad API')).toBeVisible();
+  await openTab(page, 'Raw');
+  await expect(card(page)).toContainText('Button changes: sampled every');
+  await expect(card(page).locator('[data-compare]')).toContainText('Only WebHID reports: Mute');
 });
 
 test('a pad read through WebHID shows the time between its reports in the Polling rate card', async ({
@@ -3746,4 +3754,345 @@ test('a pad read through WebHID shows the time between its reports in the Pollin
   const rate = page.locator('[data-tile="rate"]');
   await expect(rate.locator('[data-timing-spread]')).toContainText('Median interval');
   await expect(rate.getByRole('img', { name: /histogram of the latest/ })).toBeVisible();
+});
+
+/** A DualSense's USB report with no finger on its touchpad, and `set` on top. */
+function untouched(set: Record<number, number> = {}): number[] {
+  return usbReport({ 32: 0x80, 36: 0x80, ...set });
+}
+
+test('a DualSense read through WebHID lights its d-pad on the drawing, times each press by its control, and counts a bounce', async ({
+  page
+}) => {
+  await fakeWebHid(page);
+  const hid = fakeHid(page);
+  await page.goto('/');
+  await dualSenseThroughWebHid(page, untouched());
+  const drawn = (selector: string) => page.locator(`#stage .live-pad ${selector}`);
+  // Its d-pad is a hat, in byte 7's low nibble: 0 up, 6 left, 8 centred.
+  await hid.report(DUALSENSE, 1, untouched({ 7: 0x00 }));
+  await expect(drawn('[data-control="dpad_up"]')).toHaveClass(/pressed/);
+  await expect(drawn('[data-control="dpad_left"]')).not.toHaveClass(/pressed/);
+  await hid.report(DUALSENSE, 1, untouched({ 7: 0x06 }));
+  await expect(drawn('[data-control="dpad_left"]')).toHaveClass(/pressed/);
+  await expect(drawn('[data-control="dpad_up"]')).not.toHaveClass(/pressed/);
+  await hid.report(DUALSENSE, 1, untouched());
+  await expect(drawn('[data-control="dpad_left"]')).not.toHaveClass(/pressed/);
+
+  // ✕ held 40 ms, let go for 3 ms and held 40 ms again, in reports sent between the pad's own,
+  // every 4 ms: a bounce, ringed in its tile and listed in the Raw tab, and each press timed by
+  // ✕ on the drawing, to a tenth of a millisecond.
+  await page.evaluate(
+    async ([held, rest]) => {
+      const report = (bytes: number[]) =>
+        (window as unknown as Fakes).fakeHid.report('DualSense Wireless Controller', 1, bytes);
+      const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+      report(held);
+      await wait(40);
+      report(rest);
+      // Held up for the 3 ms, so no timer runs between the release and the press.
+      const end = performance.now() + 3;
+      while (performance.now() < end);
+      report(held);
+      await wait(40);
+      report(rest);
+    },
+    [untouched({ 7: 0x28 }), untouched()] as const
+  );
+  const south = page.locator('#stage ul.buttons li[data-control="south"]');
+  await expect(south).toHaveClass(/chattered/);
+  await expect(page.locator('#stage [data-press-times="south"] .time').last()).toHaveText(
+    /^\d+(\.\d)? ms$/
+  );
+  await openTab(page, 'Raw');
+  const every = page.locator('#details [data-bounces]');
+  await every.getByText('Every bounce').click();
+  await expect(every.locator('li')).toHaveCount(1);
+  await expect(every.locator('li')).toHaveText(/✕ released for \d(\.\d)? ms/);
+});
+
+test('the Sticks card traces a stick read through WebHID round its edge, the stage meters a trigger, and Reset forgets both', async ({
+  page
+}) => {
+  await fakeWebHid(page);
+  const hid = fakeHid(page);
+  await page.goto('/');
+  await dualSenseThroughWebHid(page, untouched());
+  const figure = (side: string, name: string) =>
+    page.locator(`#stage [data-tile="sticks"] [data-figure="${name}"][data-side="${side}"]`);
+  await expect(figure('left', 'edge')).toHaveText('Rotate slowly');
+
+  // The left stick round its gate at full travel, in bytes 0 and 1, a report every few
+  // milliseconds; then let go a little off centre.
+  await page.evaluate(async (rest) => {
+    const byte = (v: number) => Math.round(128 + v * (v < 0 ? 128 : 127));
+    for (let step = 0; step <= 360; step++) {
+      const turn = (step / 360) * 2 * Math.PI;
+      const bytes = [...rest];
+      bytes[0] = byte(Math.cos(turn));
+      bytes[1] = byte(Math.sin(turn));
+      (window as unknown as Fakes).fakeHid.report('DualSense Wireless Controller', 1, bytes);
+      await new Promise((done) => setTimeout(done, 2));
+    }
+  }, untouched());
+  await hid.report(DUALSENSE, 1, untouched({ 0: 133 }));
+  // Reached all the way round, to within the half step its eight bits round to.
+  await expect(figure('left', 'edge')).toHaveText(/^(99|100)%–(100|101)%$/);
+  await expect(figure('left', 'error')).toHaveText(/^0(\.\d)?%$/);
+  await expect(figure('left', 'drift').locator('[data-drift]')).toHaveText('3.9%');
+
+  // L2, byte 4, pulled to three quarters and back to half: its meter beside the drawing, bold
+  // past where it counts as pressed, says the highest it reached.
+  await hid.report(DUALSENSE, 1, untouched({ 0: 133, 4: 191 }));
+  await expect(page.locator('[data-meter="left_trigger"] .value')).toHaveText('75%');
+  await hid.report(DUALSENSE, 1, untouched({ 0: 133, 4: 128 }));
+  const meter = page.locator('[data-meter="left_trigger"]');
+  await expect(meter.locator('.value')).toHaveText('50%');
+  await expect(meter).toHaveClass(/on/);
+  const l2 = page.getByRole('meter', { name: 'L2' });
+  await expect(l2).toHaveAttribute('aria-valuetext', '50%, lowest 0%, highest 75%');
+
+  // Reset forgets what the stick and the trigger reached, to be measured again.
+  await page
+    .locator('#stage [data-tile="sticks"]')
+    .getByRole('button', { name: 'Reset', exact: true })
+    .click();
+  await expect(figure('left', 'edge')).toHaveText('Rotate slowly');
+  await expect(figure('left', 'error')).toHaveText('—');
+  await expect(l2).toHaveAttribute('aria-valuetext', /^50%/);
+  await expect(l2).not.toHaveAttribute('aria-valuetext', /highest 75%/);
+});
+
+test('the Motion card turns its pad with a DualSense read through WebHID', async ({ page }) => {
+  await fakeWebHid(page);
+  await page.goto('/');
+  // Nose up 30°: gravity's 1 g, 8192 at the sensors' ±4 g, split between the accelerometer's y and
+  // z, int16 at bytes 23 and 25, from the pad's first report.
+  const tilted = untouched();
+  const view = new DataView(new ArrayBuffer(4));
+  view.setInt16(0, 7094, true);
+  view.setInt16(2, -4096, true);
+  tilted.splice(23, 4, ...new Uint8Array(view.buffer));
+  await dualSenseThroughWebHid(page, tilted);
+  await expect(page.locator('[data-tile="motion"]')).toContainText(/Pitch\s*30\.0°\s*Roll\s*0\.0°/);
+});
+
+test('the SOCD check reads a DualSense through WebHID, whose d-pad is a hat, which reports neither of a pair', async ({
+  page
+}) => {
+  await fakeWebHid(page);
+  const hid = fakeHid(page);
+  await page.goto('/');
+  await dualSenseThroughWebHid(page, untouched());
+  // The hat's directions: 0 up, 2 right, 4 down, 6 left, 8 centred; a hat cannot say two at once,
+  // so a pair held together reports neither. ✕ is the attack that ends each step.
+  let hat = 8;
+  const set = (value: number) => {
+    hat = value;
+    return hid.report(DUALSENSE, 1, untouched({ 7: hat }));
+  };
+  const step = page.locator('[data-socd-step]');
+  const attack = async (next?: string) => {
+    await hid.report(DUALSENSE, 1, untouched({ 7: hat | 0x20 }));
+    await hid.report(DUALSENSE, 1, untouched({ 7: hat }));
+    if (next) await expect(step).toContainText(next);
+  };
+  await page.getByRole('button', { name: 'Games', exact: true }).click();
+  await page.getByRole('button', { name: 'Opposite directions (SOCD)' }).click();
+  await expect(step).toContainText('Hold left, add right');
+
+  await set(6);
+  await set(8);
+  await attack('Let go of left, keep right held');
+  await set(2);
+  await attack('Keep right held, add left');
+  await set(8);
+  await attack('Let go of right, keep left held');
+  await set(6);
+  await attack('Let go of everything, hold up, add down');
+  await set(8);
+  await set(0);
+  await set(8);
+  await attack('Let go of up, keep down held');
+  await set(4);
+  await attack('Keep down held, add up');
+  await set(8);
+  await attack('Let go of down, keep up held');
+  await set(0);
+  await attack();
+
+  const socd = page.locator('#socd');
+  await expect(socd.locator('[data-socd="horizontal"]')).toHaveText('Neutral: neither');
+  await expect(socd.locator('[data-socd="vertical"]')).toHaveText('Neutral: neither');
+  await expect(socd).toContainText('games here receive neither too');
+});
+
+/** Opens a game from Games for the DualSense WebHID reads, and checks its top card names WebHID,
+ * which reads every input, so the card says no more and offers nothing. */
+async function webHidGame(page: Page, game: string, title: string) {
+  await page.getByRole('button', { name: 'Games', exact: true }).click();
+  await page.getByRole('button', { name: game, exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: title });
+  const note = dialog.locator('[data-source-note]');
+  await expect(note.locator('[data-reading="webhid"]')).toHaveText(
+    'Reading Sony DualSense through WebHID.'
+  );
+  await expect(note.getByRole('button')).toHaveCount(0);
+  return dialog;
+}
+
+test('the fighting-game test reads a DualSense through WebHID, and marks a command its hat and □ perform @games', async ({
+  page
+}) => {
+  await fakeWebHid(page);
+  const hid = fakeHid(page);
+  await page.goto('/');
+  await dualSenseThroughWebHid(page, untouched());
+  const dialog = await webHidGame(page, 'Fighting game', 'Fighting-game test');
+  await expect(dialog.locator('[data-history]')).toBeAttached();
+  // Down, down and forward, forward on the hat, then □, a punch: 236P.
+  for (const byte of [0x04, 0x03, 0x02, 0x08 | 0x10, 0x08]) {
+    await hid.report(DUALSENSE, 1, untouched({ 7: byte }));
+  }
+  const row = dialog.locator('li[data-motion="236"]');
+  await expect(row).toHaveAttribute('data-performed', 'true');
+  await expect(row).toContainText('236P,');
+  await expect(dialog.locator('.history .found').first()).toHaveText('236P');
+});
+
+test("the shoot 'em up test reads a DualSense through WebHID, whose hat flies the plane @games", async ({
+  page
+}) => {
+  await fakeWebHid(page);
+  const hid = fakeHid(page);
+  await page.goto('/');
+  await dualSenseThroughWebHid(page, untouched());
+  const dialog = await webHidGame(page, "Shoot 'em up", "Shoot 'em up test");
+  const field = dialog.locator('[data-field]');
+  await expect(field).toBeVisible();
+  const planeAt = async () => {
+    const [x, y] = ((await field.getAttribute('data-plane')) ?? '').split(' ').map(Number);
+    return { x, y };
+  };
+  const start = await planeAt();
+  // Up and left together, 7 on the hat.
+  await hid.report(DUALSENSE, 1, untouched({ 7: 0x07 }));
+  await expect.poll(async () => (await planeAt()).x).toBeLessThan(start.x);
+  await expect.poll(async () => (await planeAt()).y).toBeLessThan(start.y);
+  await hid.report(DUALSENSE, 1, untouched());
+  const reading = (name: string) => dialog.locator(`[data-reading="${name}"] .value`);
+  await expect(reading('steering')).toHaveText('D-pad');
+  await expect(reading('diagonals')).toHaveText('1 of 4');
+});
+
+test('the first-person shooter test reads a DualSense through WebHID, whose right stick turns the view, and offers gyro aim @games', async ({
+  page
+}) => {
+  // Drawn in software where there is no GPU, the view takes a few frames a second.
+  test.slow();
+  await fakeWebHid(page);
+  await page.goto('/');
+  await dualSenseThroughWebHid(page, untouched());
+  const dialog = await webHidGame(page, 'First-person shooter', 'First-person shooter test');
+  await expect(dialog.locator('[data-view]')).toBeVisible();
+  // WebHID reads the pad's motion sensors, so gyro aim can be chosen.
+  const settings = dialog.locator('[data-look-settings]');
+  await expect(settings.getByRole('button', { name: 'Always' })).toBeEnabled();
+  await expect(settings).not.toContainText('Needs a controller with motion sensors');
+  // The right stick, byte 2, pushed right half way, then all the way, each held for a few of the
+  // page's frames, so the game reads every one, then let go.
+  for (const x of [192, 255, 128]) {
+    await page.evaluate(
+      async ([bytes]) => {
+        (window as unknown as Fakes).fakeHid.report('DualSense Wireless Controller', 1, bytes);
+        for (let k = 0; k < 4; k++) await new Promise((done) => requestAnimationFrame(done));
+      },
+      [untouched({ 2: x })] as const
+    );
+  }
+  const reading = (name: string) => dialog.locator(`[data-reading="${name}"] .value`);
+  await expect(reading('reach')).toHaveText('100%', { timeout: 15_000 });
+  // Looking round began the game.
+  await expect(dialog.locator('[data-hud]')).not.toHaveAttribute('data-phase', 'waiting');
+});
+
+test('a pad WebHID reads that nothing places is drawn by a guess, which a notice says once its numbered buttons are set aside', async ({
+  page
+}) => {
+  await fakeWebHid(page);
+  await page.goto('/');
+  // Eight buttons, a hat, X and Y, at ids and with a name no record, list or family places.
+  await addThroughPlus(page, GENERIC, generic(1, [], 8, [128, 128]));
+  await expect(page.locator('.stage .pad-drawing')).toHaveAttribute('data-layout', 'pad');
+  const layout = page.locator('#stage').getByRole('button', { name: 'Layout', exact: true });
+  await expect(layout).toHaveAttribute('title', 'Pad · Xbox');
+  // The notice of its numbered buttons comes first, the layout's waiting behind it.
+  const unnamed = page.locator('[data-notice="unnamed"]');
+  await expect(unnamed.locator('.more')).toHaveText('+1 more');
+  await unnamed.getByRole('button', { name: 'Not now' }).click();
+  const notice = page.locator('[data-notice="layout"]');
+  await expect(notice).toHaveText(/Drawn as a pad with Xbox labels\. Not right\?/);
+
+  // Change layout opens the layout picker; a layout chosen is no guess.
+  await notice.getByRole('button', { name: 'Change layout' }).click();
+  await page
+    .locator('.menu:visible')
+    .getByRole('button', { name: 'Fight pad', exact: true })
+    .click();
+  await expect(page.locator('.stage .pad-drawing')).toHaveAttribute('data-layout', 'fight-pad');
+  await expect(notice).toHaveCount(0);
+});
+
+test(`each card's "?" says what it shows, and its Read more leads to Help's article on it, in a new tab`, async ({
+  page,
+  context
+}) => {
+  await fakeWebHid(page);
+  await page.goto('/');
+  await dualSenseThroughWebHid(page, untouched());
+  const stage = page.locator('#stage');
+  /** Opens a card's "?", by its question, and gives its explanation and its Read more. */
+  const explained = async (question: string) => {
+    await stage.getByRole('button', { name: question, exact: true }).click();
+    const shown = page.getByRole('dialog', { name: question, exact: true });
+    return { shown, more: shown.getByRole('link', { name: HELP.help_explain_more }) };
+  };
+  const leadsTo = async (question: string, href: string) => {
+    const { shown, more } = await explained(question);
+    await expect(more).toHaveAttribute('href', href);
+    await expect(more).toHaveAttribute('target', '_blank');
+    await page.keyboard.press('Escape');
+    await expect(shown).toHaveCount(0);
+  };
+  await leadsTo(HELP.help_explain_buttons_q, '/help/buttons');
+  await leadsTo(HELP.help_explain_sticks_q, '/help/sticks');
+  // The Polling rate card's by what WebHID counts: every report.
+  await leadsTo(HELP.help_explain_rate_q, '/help/polling-rate#every-report');
+  await leadsTo(HELP.help_explain_motion_q, '/help/motion');
+  // Read more opens the article in a new tab, and the tester stays as it was.
+  const { more } = await explained(HELP.help_explain_buttons_q);
+  const [article] = await Promise.all([context.waitForEvent('page'), more.click()]);
+  await expect(article).toHaveURL(/\/help\/buttons$/);
+  await article.close();
+  await expect(page).toHaveURL(/\/$/);
+
+  // The panels' cards, each opened by its tool: the light card, the trigger test and the motor
+  // test.
+  await tool(page, 'Light').click();
+  await leadsTo(HELP.help_explain_light_q, '/help/vibration#lights');
+  await tool(page, 'Triggers').click();
+  await leadsTo(HELP.help_explain_triggers_q, '/help/trigger-test#effects');
+  await vibrateTool(page).click();
+  await leadsTo(HELP.help_explain_motors_q, '/help/trigger-test#motors');
+  await vibrateTool(page).click();
+
+  // A pad drawn as a leverless board, as a generic one can be, has the Opposite directions card,
+  // whose "?" leads to SOCD's.
+  await addThroughPlus(page, GENERIC, generic(1, [], 8, [128, 128]));
+  await page.locator('#stage').getByRole('button', { name: 'Layout', exact: true }).click();
+  await page
+    .locator('.menu:visible')
+    .getByRole('button', { name: 'Leverless', exact: true })
+    .click();
+  await leadsTo(HELP.help_explain_socd_q, '/help/socd');
 });
