@@ -12,6 +12,7 @@ import {
   BUTTON_CHANGE_KINDS,
   EXTRA_SUPPORT,
   WRITE_SUPPORT,
+  WRITES,
   LOG_LEVELS,
   NUMBERED_AXIS,
   NUMBERED_BUTTON,
@@ -607,16 +608,6 @@ export class LineParser {
 }
 
 const EXTRAS = ['touch', 'motion', 'battery', 'playerLights'] as const;
-/** What a source may say it can write to a device. */
-const WRITES = [
-  'rumble',
-  'light',
-  'players',
-  'triggers',
-  'home',
-  'tones',
-  'triggerRumble'
-] as const;
 
 /** A number of something a device declares, such as a touch surface's contacts: from 1. */
 const size = (value: unknown, name: string) => integer(value, name, 1);

@@ -4,6 +4,7 @@ import {
   KEYBOARD_CAPABILITIES,
   KEYBOARD_KEY,
   PROTOCOL,
+  WRITES,
   keyboardControls,
   type DeviceId,
   type DeviceInfo,
@@ -161,12 +162,7 @@ function noWrites(calls: Call[]): Call[] {
             ...c.info,
             capabilities: {
               ...c.info.capabilities,
-              rumble: 'none',
-              light: 'none',
-              players: 'none',
-              triggers: 'none',
-              home: 'none',
-              tones: 'none'
+              ...Object.fromEntries(WRITES.map((write) => [write, 'none']))
             }
           }
         }
@@ -788,7 +784,8 @@ describe('the recorded source', () => {
   });
 
   it('marks its pads as played from it, which take no writes', () => {
-    const caps = { ...device.caps, rumble: 'write', light: 'write' };
+    // Every write a source may say it can make, an Xbox pad's trigger motors' among them.
+    const caps = { ...device.caps, ...Object.fromEntries(WRITES.map((write) => [write, 'write'])) };
     const { log } = open(recording([{ ...device, caps }]), 'mine.jsonl');
     expect(log.calls[0]).toMatchObject({
       call: 'connected',
@@ -797,14 +794,7 @@ describe('the recorded source', () => {
         source: 'engine',
         recording: 'mine.jsonl',
         stream: 'full',
-        capabilities: {
-          rumble: 'none',
-          light: 'none',
-          players: 'none',
-          triggers: 'none',
-          home: 'none',
-          tones: 'none'
-        }
+        capabilities: Object.fromEntries(WRITES.map((write) => [write, 'none']))
       }
     });
   });
