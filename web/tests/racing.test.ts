@@ -469,6 +469,9 @@ async function fakeWebHid(page: Page): Promise<void> {
       reportId,
       items: [{ reportSize: 8, reportCount: bytes }]
     });
+    /** How far the pad is turned like a wheel, anticlockwise as the player sees it, in degrees,
+     * how far it is held to be turned, and when it last reported, in page milliseconds. */
+    const wheel = { turned: 0, held: 0, at: 0 };
     class FakeDevice extends EventTarget {
       readonly vendorId = 0x054c;
       readonly productId = 0x0ce6;
@@ -480,6 +483,7 @@ async function fakeWebHid(page: Page): Promise<void> {
       timer: ReturnType<typeof setInterval> | undefined;
       async open() {
         this.opened = true;
+        wheel.at = performance.now();
         this.timer ??= setInterval(() => this.send(), 4);
       }
       async close() {
@@ -493,23 +497,35 @@ async function fakeWebHid(page: Page): Promise<void> {
       }
       async sendReport() {}
       async sendFeatureReport() {}
-      /** Its USB report: sticks centred, nothing pressed, 1 g on the accelerometer's y, up out of
-       * its face, and the sensors' clock, a count of thirds of a microsecond. */
+      /** Every USB report it sent since the last, 4 ms apart, as the browser hands them on in a
+       * burst after a busy moment: sticks centred, nothing pressed, lying flat, 1 g up out of its
+       * face, until it is turned like a wheel, which its gyroscope's z and its accelerometer's x
+       * and y follow, and the sensors' clock as each was sent, a count of thirds of a
+       * microsecond. */
       send() {
         if (!this.opened) return;
-        const bytes = new Uint8Array(63);
-        bytes.set([128, 128, 128, 128]);
-        bytes[7] = 0x08;
-        const view = new DataView(bytes.buffer);
-        view.setInt16(23, 8192, true);
-        view.setUint32(27, Math.round(performance.now() * 3000) >>> 0, true);
-        const event = new Event('inputreport');
-        Object.defineProperties(event, {
-          device: { value: this },
-          reportId: { value: 1 },
-          data: { value: view }
-        });
-        this.dispatchEvent(event);
+        for (let at = wheel.at + 4; at <= performance.now(); at += 4) {
+          wheel.at = at;
+          // The turn followed at most 120° a second, which the gyroscope reports.
+          const step = Math.max(-0.48, Math.min(0.48, wheel.held - wheel.turned));
+          wheel.turned += step;
+          const radians = (wheel.turned * Math.PI) / 180;
+          const bytes = new Uint8Array(63);
+          bytes.set([128, 128, 128, 128]);
+          bytes[7] = 0x08;
+          const view = new DataView(bytes.buffer);
+          view.setInt16(19, Math.round(((step / 0.004) * 32768) / 2000), true);
+          view.setInt16(21, Math.round(Math.sin(radians) * 8192), true);
+          view.setInt16(23, Math.round(Math.cos(radians) * 8192), true);
+          view.setUint32(27, Math.round(at * 3000) >>> 0, true);
+          const event = new Event('inputreport');
+          Object.defineProperties(event, {
+            device: { value: this },
+            reportId: { value: 1 },
+            data: { value: view }
+          });
+          this.dispatchEvent(event);
+        }
       }
     }
     const device = new FakeDevice();
@@ -530,6 +546,9 @@ async function fakeWebHid(page: Page): Promise<void> {
         Object.defineProperty(event, 'gamepad', { value: pad });
         window.dispatchEvent(event);
       }
+    };
+    (window as unknown as { wheel: { turn(degrees: number): void } }).wheel = {
+      turn: (degrees) => void (wheel.held = degrees)
     };
   });
 }
@@ -565,6 +584,13 @@ test('through the Gamepad API, Use WebHID moves the racing test to WebHID, where
   // Lying flat, it steers straight ahead.
   await expect(dialog.locator('[data-hud] [data-steer]')).toHaveAttribute('data-steer', '0.00');
   await expect(dialog.locator('[data-hud] [data-wheel]')).toHaveAttribute('data-wheel', '0');
+  // Turned 30° to the left, at full lock's 90°, it steers a third of the way left, and the wheel
+  // turns as the pad does.
+  await page.evaluate(() =>
+    (window as unknown as { wheel: { turn(degrees: number): void } }).wheel.turn(30)
+  );
+  await expect(dialog.locator('[data-hud] [data-steer]')).toHaveAttribute('data-steer', '0.33');
+  await expect(dialog.locator('[data-hud] [data-wheel]')).toHaveAttribute('data-wheel', '30');
 });
 
 for (const [game, title] of [

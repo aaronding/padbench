@@ -113,6 +113,40 @@ test("in the app, Privacy says what the app keeps and how to erase it, and nothi
   await expect(privacy).not.toContainText('the source you chose');
 });
 
+test('the status bar says when a source needs attention, and its chip opens the input sources', async ({
+  page
+}) => {
+  // On the website every source is live, so the bar has nothing to say of them.
+  await page.goto('/');
+  await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
+  await expect(page.locator('footer.status button.chip')).toHaveCount(0);
+
+  // In the app, a fake Tauri host whose engine never answers, so it stays starting.
+  await page.addInitScript(() => {
+    (window as unknown as { __TAURI_INTERNALS__: unknown }).__TAURI_INTERNALS__ = {
+      transformCallback: () => 1,
+      unregisterCallback: () => {},
+      invoke: () => new Promise(() => {})
+    };
+  });
+  await page.reload();
+  await expect(page.locator('footer.status')).toHaveAttribute('data-engine', 'starting');
+  const chip = page.locator('footer.status button.chip');
+  await expect(chip).toHaveCount(1);
+  await expect(chip).toHaveText('Reading controllers through the PadBench engine. Starting…');
+  await chip.click();
+  const sources = page.getByRole('dialog', { name: 'Input sources' });
+  await expect(sources).toBeVisible();
+  const engine = sources.locator('[data-source="engine"]');
+  await expect(engine).toContainText('Starting…');
+  await expect(engine).toContainText(
+    'Every report the controller sends, even while a game has focus.'
+  );
+  // On a shallow route, so Back closes it.
+  await page.goBack();
+  await expect(sources).toBeHidden();
+});
+
 test('Feedback opens on a shallow route: the address stays, and Back closes it', async ({
   page
 }) => {

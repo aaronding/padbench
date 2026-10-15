@@ -133,8 +133,8 @@ export function ordersAsStandard(agent: string): boolean {
 }
 
 /** What the Gamepad API reads, read every `intervalUs`. It gives no touch, motion or battery,
- * whatever the pad has. */
-function capabilities(intervalUs: Micros): Capabilities {
+ * whatever the pad has, and counts no reports. */
+export function gamepadCapabilities(intervalUs: Micros): Capabilities {
   return {
     buttonChanges: { kind: 'sampled', intervalUs },
     reportRate: 'none',
@@ -640,7 +640,7 @@ export class GamepadSource implements InputSource {
     if (Math.abs(intervalUs - this.#intervalUs) <= this.#intervalUs * INTERVAL_CHANGE) return;
     this.#intervalUs = intervalUs;
     for (const pad of this.#pads.values()) {
-      pad.info = { ...pad.info, capabilities: capabilities(intervalUs) };
+      pad.info = { ...pad.info, capabilities: gamepadCapabilities(intervalUs) };
       this.#declare(pad);
     }
   }
@@ -807,7 +807,7 @@ export class GamepadSource implements InputSource {
       bus: 'unknown',
       buttons: layout.buttons,
       axes: layout.axes,
-      capabilities: capabilities(this.#intervalUs),
+      capabilities: gamepadCapabilities(this.#intervalUs),
       reported: {
         id: gamepad.id,
         mapping,

@@ -1,5 +1,9 @@
 import { defineConfig, devices } from '@playwright/test';
 
+/** What each browser's project leaves to others: the budget test, which has a project of its own,
+ * and the checklist's check, a unit test of tests/checklist.ts, which Vitest runs. */
+const elsewhere = [/budget\.test\.ts/, /checklist\.test\.ts/];
+
 const chromium = {
   ...devices['Desktop Chrome'],
   launchOptions: { args: ['--enable-unsafe-swiftshader'] }
@@ -29,21 +33,15 @@ export default defineConfig({
   // time. The budget test reads Chromium's own counts of its main thread, and runs once the
   // Chromium tests are done, so no other test slows the page it measures.
   projects: [
-    { name: 'chromium', use: chromium, testIgnore: /budget\.test\.ts/, grepInvert: /@games/ },
-    {
-      name: 'games',
-      use: chromium,
-      testIgnore: /budget\.test\.ts/,
-      grep: /@games/,
-      workers: 1
-    },
+    { name: 'chromium', use: chromium, testIgnore: elsewhere, grepInvert: /@games/ },
+    { name: 'games', use: chromium, testIgnore: elsewhere, grep: /@games/, workers: 1 },
     {
       name: 'budget',
       use: chromium,
       testMatch: /budget\.test\.ts/,
       dependencies: ['chromium', 'games']
     },
-    { name: 'webkit', use: { ...devices['Desktop Safari'] }, testIgnore: /budget\.test\.ts/ },
-    { name: 'firefox', use: { ...devices['Desktop Firefox'] }, testIgnore: /budget\.test\.ts/ }
+    { name: 'webkit', use: { ...devices['Desktop Safari'] }, testIgnore: elsewhere },
+    { name: 'firefox', use: { ...devices['Desktop Firefox'] }, testIgnore: elsewhere }
   ]
 });

@@ -44,6 +44,17 @@ interface FakeEngine {
   circle(): void;
   /** Presses A, lets it go, and presses it again 3 ms later: a bounce. Then lets it go. */
   bounce(): void;
+  /** Declares another pad at rest, its axes centred, under the next id from 2, as the engine
+   * does when one is plugged in, and gives its id. */
+  plug(declaration: Record<string, unknown>): number;
+  /** Presses or lets go of the button at `index` of the pad with that id, now. */
+  buttonOf(id: number, index: number, down: boolean): void;
+  /** Sends steps of button changes in one batch, each step `stepUs` after the last from now, as
+   * the engine passes on at once whatever a player did since its last batch. */
+  play(steps: [index: number, down: boolean][][], stepUs: number): void;
+  /** Sends a raw input report every 4 ms from now on, in hexadecimal, as a DualSense over USB
+   * does, until another is given. */
+  repeat(id: number, data: string): void;
   /** The streams the page asked for, in order. */
   asked: string[];
   /** The rumbles the page asked for, in order, each acked ok unless `refuseRumbles`. */
@@ -252,6 +263,10 @@ async function fakeEngine(page: Page, declaration = xinputDevice()): Promise<voi
     const rumbles: Record<string, unknown>[] = [];
     const writes: Record<string, unknown>[] = [];
     const tones: Record<string, unknown>[] = [];
+    /** The pads plugged in after the first, by id, with how many changes each has made. */
+    const others = new Map<number, number>();
+    /** The report repeat sends, and what sends it. */
+    let repeating: ReturnType<typeof setInterval> | undefined;
 
     (window as unknown as { __TAURI_INTERNALS__: unknown }).__TAURI_INTERNALS__ = {
       transformCallback(callback: Callback) {
@@ -377,6 +392,36 @@ async function fakeEngine(page: Page, declaration = xinputDevice()): Promise<voi
         ];
         send({ type: 'batch', id: 1, n: changes, b, a: [] });
         changes += b.length;
+      },
+      plug(declaration) {
+        const id = others.size + 2;
+        others.set(id, 0);
+        const centred = (declaration.axes as { center: number }[]).map((axis) => axis.center);
+        const state = { ...(declaration.state as object), held: [], axes: centred };
+        send({ ...declaration, id, t: engineNow(), n: 0, stream: 'thinned', state });
+        return id;
+      },
+      buttonOf(id, index, down) {
+        const n = id === 1 ? changes++ : others.get(id)!;
+        if (id !== 1) others.set(id, n + 1);
+        send({ type: 'batch', id, n, b: [[engineNow(), index, down ? 1 : 0]], a: [] });
+      },
+      play(steps, stepUs) {
+        const start = engineNow();
+        const b = steps.flatMap((step, k) =>
+          step.map(([index, down]) => [start + k * stepUs, index, down ? 1 : 0])
+        );
+        send({ type: 'batch', id: 1, n: changes, b, a: [] });
+        changes += b.length;
+      },
+      repeat(id, data) {
+        clearInterval(repeating);
+        const sent = () => {
+          const r = [{ t: engineNow(), id, data }];
+          send({ type: 'batch', id: 1, n: changes, b: [], a: [], r });
+        };
+        sent();
+        repeating = setInterval(sent, 4);
       },
       extras(touch, motion, level, status) {
         const t = extraTime();
@@ -2499,4 +2544,551 @@ test("the Polling rate card asks the engine for a pad's full stream, and shows t
   await expect(spread).toHaveCount(0);
   await page.evaluate(() => (window as unknown as Fakes).fakeEngine.rate(250, 'reports'));
   await expect(card).toContainText('250 Hz');
+});
+
+test("a DualSense the engine's HID reader reads is named by its model, and its drawing follows a press, the d-pad and a trigger", async ({
+  page
+}) => {
+  await fakeEngine(page, hidDevice());
+  await page.goto('/');
+  await expect(status(page)).toHaveAttribute('data-engine', 'live');
+  // Named by its model, which its ids give, at the stage's head and in its Controller tab.
+  await expect(page.locator('#stage [data-pad-name] .name')).toHaveText('Sony DualSense');
+  await openTab(page, 'Controller');
+  await expect(page.locator('article.controller dd[data-model="sony-dualsense"]')).toHaveText(
+    'Sony DualSense'
+  );
+
+  // Its sticks centred first: the fake declares every axis at 0, the bottom of a DualSense's.
+  await page.evaluate(() =>
+    (window as unknown as Fakes).fakeEngine.move([128, 128, 128, 128, 0, 0])
+  );
+  const drawn = (selector: string) => page.locator(`#stage .live-pad ${selector}`);
+  const button = (index: number, down: boolean) =>
+    page.evaluate(([index, down]) => (window as unknown as Fakes).fakeEngine.button(index, down), [
+      index,
+      down
+    ] as const);
+  // In the HID reader's order, from the pad's report: ✕ is its second button, up its fourteenth.
+  await button(1, true);
+  await expect(drawn('[data-control="south"]')).toHaveClass(/pressed/);
+  await button(1, false);
+  await expect(drawn('[data-control="south"]')).not.toHaveClass(/pressed/);
+  await button(13, true);
+  await expect(drawn('[data-control="dpad_up"]')).toHaveClass(/pressed/);
+  await expect(drawn('[data-control="dpad_down"]')).not.toHaveClass(/pressed/);
+  await button(13, false);
+  await expect(drawn('[data-control="dpad_up"]')).not.toHaveClass(/pressed/);
+
+  // L2 half pulled: filled halfway, and pressed, being past the press point.
+  await page.evaluate(() =>
+    (window as unknown as Fakes).fakeEngine.move([128, 128, 128, 128, 128, 0])
+  );
+  await expect(drawn('[data-control="left_trigger"] .rise')).toHaveCSS('--value', /^0\.50/);
+  await expect(drawn('[data-control="left_trigger"]')).toHaveClass(/pressed/);
+  await expect(drawn('[data-control="right_trigger"]')).not.toHaveClass(/pressed/);
+});
+
+test('two pads the engine reads stand side by side, a tab each, and input chooses which shows', async ({
+  page
+}) => {
+  await fakeEngine(page);
+  await waitForEngine(page);
+  const name = page.locator('#stage [data-pad-name] .name');
+  // A DualSense plugged in beside the XInput pad, which the engine declares as it comes: a tab of
+  // its own, chosen by its input.
+  const second = await page.evaluate(
+    (declared) => (window as unknown as Fakes).fakeEngine.plug(declared),
+    hidDevice()
+  );
+  const tabs = page.getByRole('navigation', { name: 'Controllers' }).getByRole('button');
+  await expect(tabs.nth(1)).toContainText('Sony');
+  await expect(tabs.nth(0)).toHaveAttribute('aria-pressed', 'true');
+  const press = (down: boolean) =>
+    page.evaluate(([id, down]) => (window as unknown as Fakes).fakeEngine.buttonOf(id, 1, down), [
+      second,
+      down
+    ] as const);
+  await press(true);
+  await expect(tabs.nth(1)).toHaveAttribute('aria-pressed', 'true');
+  await expect(name).toHaveText('Sony DualSense');
+  await expect(page.locator('#stage ul.buttons li[data-control="south"]')).toHaveAttribute(
+    'data-pressed',
+    'true'
+  );
+  await press(false);
+
+  // The first's tab chooses it again, and All draws both.
+  await tabs.nth(0).click();
+  await expect(name).toHaveText('Unnamed controller');
+  await page.getByRole('button', { name: 'All 2' }).click();
+  await expect(page.locator('.stage .live-pad')).toHaveCount(2);
+});
+
+test('an XInput pad the engine reads is asked which pad it is, drawn in the layout chosen, kept for it, and copies its details', async ({
+  page,
+  context
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await fakeEngine(page);
+  await waitForEngine(page);
+  // Microsoft's ids, which every XInput pad presents: the stage's heading says what it presents
+  // as, and its Controller tab asks which pad it is.
+  const heading = page.locator('#stage [data-pad-name]');
+  await expect(heading.locator('.about')).toHaveText('Presents as Microsoft Xbox 360 Controller');
+  await openTab(page, 'Controller');
+  const card = page.locator('article.controller');
+  const question = card.locator('[data-question="which-pad"]');
+  await expect(question).toBeVisible();
+  await question.locator('button[data-model="gp2040-ce"]').click();
+  await expect(question).toHaveCount(0);
+  await expect(card.locator('dd[data-model="gp2040-ce"]')).toBeVisible();
+  await expect(heading.locator('.name')).toHaveText('Open Stick Community GP2040-CE');
+
+  // Layout draws it as chosen, with the labels chosen on the drawing.
+  const layout = page.locator('#stage').getByRole('button', { name: 'Layout', exact: true });
+  await layout.click();
+  await page
+    .locator('.menu:visible')
+    .getByRole('button', { name: 'Arcade stick', exact: true })
+    .click();
+  await expect(page.locator('.stage .pad-drawing')).toHaveAttribute('data-layout', 'arcade');
+  await page
+    .locator('#stage .frame')
+    .getByRole('group', { name: 'Labels', exact: true })
+    .getByRole('button', { name: 'PlayStation', exact: true })
+    .click();
+  await expect(layout).toHaveAttribute('title', 'Arcade stick · PlayStation');
+
+  // The answer and the drawing are kept for its device key.
+  await page.reload();
+  await expect(status(page)).toHaveAttribute('data-engine', 'live');
+  await expect(heading.locator('.name')).toHaveText('Open Stick Community GP2040-CE');
+  await expect(page.locator('.stage .pad-drawing')).toHaveAttribute('data-layout', 'arcade');
+  await expect(layout).toHaveAttribute('title', 'Arcade stick · PlayStation');
+
+  // Copy details says the engine reads it, and what it measures.
+  await openTab(page, 'Controller');
+  const send = card.locator('[data-send]');
+  await send.getByRole('button', { name: 'Copy details' }).click();
+  await expect(send.getByRole('button', { name: 'Copied' })).toBeVisible();
+  const text = (await page.evaluate(() => navigator.clipboard.readText())).replaceAll('\r\n', '\n');
+  expect(text).toMatch(/^Source: the PadBench engine$/m);
+  expect(text).toMatch(/^Key: 045e:028e$/m);
+  expect(text).toMatch(/^Model: gp2040-ce$/m);
+  expect(text).toMatch(/^Presents as: Microsoft Xbox 360 Controller$/m);
+  expect(text).toMatch(/^Button changes: sampled every 1\.0 ms/m);
+  expect(text).toMatch(/^Polling rate: state changes only$/m);
+});
+
+test('Check every control walks a pad the engine reads through each control, and records it', async ({
+  page
+}, info) => {
+  await fakeEngine(page);
+  await waitForEngine(page);
+  const ids = (xinputDevice().buttons as { id: string }[]).map((button) => button.id);
+  const engine = (call: 'button' | 'move', ...args: unknown[]) =>
+    page.evaluate(
+      ([call, args]) => {
+        const fake = (window as unknown as Fakes).fakeEngine;
+        if (call === 'button') fake.button(args[0] as number, args[1] as boolean);
+        else fake.move(args[0] as number[]);
+      },
+      [call, args] as const
+    );
+  await openTab(page, 'Controller');
+  const card = page.locator('article.controller');
+  await card.locator('[data-send]').getByRole('button', { name: 'Check every control' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Check every control' });
+  await dialog.getByRole('button', { name: 'Start' }).click();
+  await expect(page.locator('[data-notice="recording"] .message')).toHaveText(/^Recording /);
+
+  // Each control as it is asked for: a button pressed, a trigger pulled all the way, a stick
+  // rolled round in eight directions, past halfway, until every one is done.
+  const asked = dialog.locator('[data-asked]');
+  const progress = dialog.locator('[data-progress]');
+  await expect(progress).toHaveText(/^Step 1 of \d+$/);
+  const total = Number((await progress.textContent())!.match(/of (\d+)/)![1]);
+  for (let step = 1; step <= total; step++) {
+    await expect(progress).toHaveText(`Step ${step} of ${total}`);
+    const control = (await asked.getAttribute('data-asked'))!;
+    if (control.startsWith('roll_')) {
+      const [x, y] = control === 'roll_left' ? [0, 1] : [2, 3];
+      for (let direction = 0; direction < 8; direction++) {
+        const turn = (2 * Math.PI * direction) / 8;
+        const row = [0, 0, 0, 0, 0, 0];
+        row[x] = Math.round(30_000 * Math.cos(turn));
+        row[y] = Math.round(30_000 * Math.sin(turn));
+        await engine('move', row);
+      }
+      await expect(dialog.locator(`[data-asked="${control}"]`)).toHaveCount(0);
+      await engine('move', [0, 0, 0, 0, 0, 0]);
+    } else if (control.endsWith('_trigger')) {
+      const row = [0, 0, 0, 0, 0, 0];
+      row[control === 'left_trigger' ? 4 : 5] = 255;
+      await engine('move', row);
+      await expect(asked).not.toHaveAttribute('data-asked', control);
+      await engine('move', [0, 0, 0, 0, 0, 0]);
+    } else {
+      expect(ids, `${control} is one of its buttons`).toContain(control);
+      await engine('button', ids.indexOf(control), true);
+      await expect(asked).not.toHaveAttribute('data-asked', control);
+      await engine('button', ids.indexOf(control), false);
+    }
+  }
+  await expect(dialog.locator('[data-check-over]')).toContainText(
+    `Check over: ${total} of ${total} done.`
+  );
+  await expect(page.locator('[data-notice="recording"]')).toHaveCount(0);
+
+  // Its recording says the engine read it.
+  const download = page.waitForEvent('download');
+  await dialog.getByRole('button', { name: 'Save the recording' }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(/^padbench-engine-\d{8}-\d{6}\.jsonl$/);
+  const path = info.outputPath(file.suggestedFilename());
+  await file.saveAs(path);
+  const header = JSON.parse(readFileSync(path, 'utf8').split('\n')[0]);
+  expect(header).toMatchObject({ type: 'recording', format: 1, source: 'engine' });
+  expect(header.details).toContain(`Check of every control: ${total} of ${total} done`);
+});
+
+test("the guided capture records a DualSense the engine's HID reader passes on the reports of", async ({
+  page
+}) => {
+  await fakeEngine(page, hidDevice());
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'DualSense Wireless Controller' })).toBeVisible();
+  // Its USB report after the id, 63 bytes: the sticks centred, the hat centred, and ✕ held where
+  // byte 7 says so.
+  const report = (held = false) => {
+    const bytes = new Array<number>(63).fill(0);
+    bytes.splice(0, 4, 128, 128, 128, 128);
+    bytes[7] = held ? 0x28 : 0x08;
+    return bytes.map((byte) => byte.toString(16).padStart(2, '0')).join('');
+  };
+  const repeat = (data: string) =>
+    page.evaluate((data) => (window as unknown as Fakes).fakeEngine.repeat(1, data), data);
+  await repeat(report());
+  await openTab(page, 'Raw');
+  const card = page.locator('article.controller');
+  await card.getByText('Raw reports').click();
+  await card.getByRole('button', { name: 'Start a guided capture' }).click();
+
+  // The pad at rest is recorded by itself, from the reports the engine passes on.
+  const prompt = card.locator('.capture .prompt');
+  await expect(prompt).toContainText('Recording the controller at rest.');
+  await expect(prompt).toHaveText('Hold the bottom face button, ✕.', { timeout: 3000 });
+  // ✕ held for a second is recorded, and the next step waits for the pad to be let go.
+  await repeat(report(true));
+  await expect(prompt).toContainText('Recording. Keep holding.');
+  await expect(prompt).toHaveText(
+    'Hold the right face button, ○. Recorded. Let go of everything first.',
+    { timeout: 3000 }
+  );
+  await repeat(report());
+  await expect(prompt).toHaveText('Hold the right face button, ○.');
+
+  // Everything else skipped, to the end: the file holds the pad as the engine described it.
+  const skip = card.getByRole('button', { name: 'Skip' });
+  while ((await skip.count()) > 0) await skip.click();
+  const save = card.getByRole('button', { name: 'Save the capture' });
+  const [download] = await Promise.all([page.waitForEvent('download'), save.click()]);
+  expect(download.suggestedFilename()).toMatch(/^054c-0ce6-usb-\d{4}-\d\d-\d\d\.json$/);
+  const file = JSON.parse(readFileSync(await download.path(), 'utf8'));
+  expect(file.padbench_capture).toBe(2);
+  expect(file.device).toMatchObject({ vendor: '054c', product: '0ce6', bus: 'usb' });
+  // Each step's reports as the engine passed them on: at rest, and with ✕ held.
+  expect(
+    file.steps.map(({ key, buttons }: { key: string; buttons: string[] }) => [key, buttons])
+  ).toEqual([
+    ['rest', []],
+    ['south', ['south']]
+  ]);
+  const [rest, south] = file.steps as { reports: { id: number; data: string }[] }[];
+  expect(rest.reports[0]).toEqual({ id: 1, data: report() });
+  expect(south.reports[0]).toEqual({ id: 1, data: report(true) });
+});
+
+/** Opens a game from Games for the pad the engine reads, and checks its top card names the
+ * engine, which reads every input, so the card says no more and offers nothing. */
+async function engineGame(page: Page, game: string, title: string) {
+  await page.getByRole('button', { name: 'Games', exact: true }).click();
+  await page.getByRole('button', { name: game, exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: title });
+  const note = dialog.locator('[data-source-note]');
+  await expect(note.locator('[data-reading="engine"]')).toHaveText(
+    'Reading Unnamed controller through the PadBench engine.'
+  );
+  await expect(note.getByRole('button', { name: 'Use WebHID' })).toHaveCount(0);
+  return dialog;
+}
+
+/** Presses or lets go of the XInput pad's buttons, by their ids, one after another. */
+async function xinputButtons(page: Page, changes: [id: string, down: boolean][]): Promise<void> {
+  const ids = (xinputDevice().buttons as { id: string }[]).map((button) => button.id);
+  for (const [id, down] of changes) {
+    await page.evaluate(
+      ([index, down]) => (window as unknown as Fakes).fakeEngine.button(index, down),
+      [ids.indexOf(id), down] as const
+    );
+  }
+}
+
+test('the fighting-game test reads a pad the engine reads, and marks a command performed @games', async ({
+  page
+}) => {
+  await fakeEngine(page);
+  await waitForEngine(page);
+  const dialog = await engineGame(page, 'Fighting game', 'Fighting-game test');
+  await expect(dialog.locator('[data-history]')).toBeAttached();
+  // Down, down and forward, forward, then X, a punch: 236P, each step two frames at 60 a second
+  // after the last, however slowly the page goes, as the engine stamps a player's presses.
+  const ids = (xinputDevice().buttons as { id: string }[]).map((button) => button.id);
+  const at = (id: string) => ids.indexOf(id);
+  await page.evaluate((steps) => (window as unknown as Fakes).fakeEngine.play(steps, 33_333), [
+    [[at('dpad_down'), true]],
+    [[at('dpad_right'), true]],
+    [[at('dpad_down'), false]],
+    [
+      [at('dpad_right'), false],
+      [at('west'), true]
+    ],
+    [[at('west'), false]]
+  ] as [number, boolean][][]);
+  const row = dialog.locator('li[data-motion="236"]');
+  await expect(row).toHaveAttribute('data-performed', 'true');
+  await expect(row).toContainText('236P,');
+  await expect(dialog.locator('.history .found').first()).toHaveText('236P');
+});
+
+test("the shoot 'em up test reads a pad the engine reads, whose d-pad flies the plane @games", async ({
+  page
+}) => {
+  await fakeEngine(page);
+  await waitForEngine(page);
+  const dialog = await engineGame(page, "Shoot 'em up", "Shoot 'em up test");
+  const field = dialog.locator('[data-field]');
+  await expect(field).toBeVisible();
+  const planeAt = async () => {
+    const [x, y] = ((await field.getAttribute('data-plane')) ?? '').split(' ').map(Number);
+    return { x, y };
+  };
+  const start = await planeAt();
+  await xinputButtons(page, [
+    ['dpad_up', true],
+    ['dpad_left', true]
+  ]);
+  await expect.poll(async () => (await planeAt()).x).toBeLessThan(start.x);
+  await expect.poll(async () => (await planeAt()).y).toBeLessThan(start.y);
+  await xinputButtons(page, [
+    ['dpad_up', false],
+    ['dpad_left', false]
+  ]);
+  const reading = (name: string) => dialog.locator(`[data-reading="${name}"] .value`);
+  await expect(reading('steering')).toHaveText('D-pad');
+  await expect(reading('diagonals')).toHaveText('1 of 4');
+});
+
+test('the first-person shooter test reads a pad the engine reads, whose right stick turns the view @games', async ({
+  page
+}) => {
+  // Drawn in software where there is no GPU, the view takes a few frames a second.
+  test.slow();
+  await fakeEngine(page);
+  await waitForEngine(page);
+  const dialog = await engineGame(page, 'First-person shooter', 'First-person shooter test');
+  await expect(dialog.locator('[data-view]')).toBeVisible();
+  // The right stick pushed right half way, then all the way, each held for a few of the page's
+  // frames, so the game reads every one, then let go.
+  for (const x of [16_384, 32_767, 0]) {
+    await page.evaluate(async (x) => {
+      (window as unknown as Fakes).fakeEngine.move([0, 0, x, 0, 0, 0]);
+      for (let k = 0; k < 4; k++) await new Promise((done) => requestAnimationFrame(done));
+    }, x);
+  }
+  const reading = (name: string) => dialog.locator(`[data-reading="${name}"] .value`);
+  await expect(reading('reach')).toHaveText('100%', { timeout: 15_000 });
+  // Looking round began the game.
+  await expect(dialog.locator('[data-hud]')).not.toHaveAttribute('data-phase', 'waiting');
+});
+
+test('a generic pad the engine reads keeps its buttons numbered, until four presses guess them, which a notice says', async ({
+  page
+}) => {
+  // The engine's description of a generic pad read through its descriptor, from the samples, at
+  // ids no map names: its buttons only numbered, its d-pad from its hat.
+  const sample = new URL('../../shared/protocol/messages/generic.jsonl', import.meta.url);
+  const generic = readFileSync(sample, 'utf8')
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => JSON.parse(line))
+    .find((message) => message.type === 'device' && message.id === 1);
+  const name = 'DirectInput Pad';
+  await fakeEngine(page, {
+    ...generic,
+    name,
+    vendor: 0x1234,
+    product: 0x0003,
+    hid: { ...generic.hid, productName: name }
+  });
+  await page.goto('/');
+  await expect(status(page)).toHaveAttribute('data-engine', 'live');
+  await expect(page.getByRole('heading', { name })).toBeVisible();
+  await expect(page.locator('.screen')).toHaveAttribute('data-models', 'read');
+  const button = (index: number, down: boolean) =>
+    page.evaluate(([index, down]) => (window as unknown as Fakes).fakeEngine.button(index, down), [
+      index,
+      down
+    ] as const);
+  const tile = (control: string) => page.locator(`#stage ul.buttons li[data-control="${control}"]`);
+  await button(1, true);
+  await expect(tile('button1')).toHaveAttribute('data-pressed', 'true');
+  await button(1, false);
+
+  // The notice says its buttons are only numbered, and opens the four presses that guess them,
+  // each ringed on the drawing in turn.
+  const notice = page.locator('[data-notice="unnamed"]');
+  await expect(notice).toContainText(
+    "PadBench doesn't know which of this controller's buttons is which yet"
+  );
+  await notice.getByRole('button', { name: 'Guess them from four presses' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Guess its buttons' });
+  await dialog.getByRole('button', { name: 'Start' }).click();
+  const asked = dialog.locator('[data-asked]');
+  for (const [step, index] of [
+    ['south', 2],
+    ['west', 3],
+    ['right_shoulder', 5],
+    ['start', 9]
+  ] as const) {
+    await expect(asked).toHaveAttribute('data-asked', step);
+    await expect(dialog.locator('.pad-drawing .asked')).toHaveAttribute('data-control', step);
+    await button(index, true);
+    await button(index, false);
+  }
+  await expect(dialog.locator('[data-guess-over]')).toHaveText(
+    "PadBench now guesses which of this controller's buttons is which from your presses, in this browser."
+  );
+  await dialog.getByRole('button', { name: 'Done' }).click();
+
+  // The rest are named as the mappings that agree with the presses name them, and a notice says
+  // the names are a guess.
+  await button(1, true);
+  await expect(tile('east')).toHaveAttribute('data-pressed', 'true');
+  await button(1, false);
+  await expect(notice).toHaveCount(0);
+  await expect(page.locator('[data-notice="guessed"]')).toContainText(
+    "PadBench guessed which of this controller's buttons is which from the ones you pressed"
+  );
+});
+
+test('a pad the engine reads that nothing places is drawn by a guess, which a notice says', async ({
+  page
+}) => {
+  // The samples' pad with no ids and no name, through a dongle: nothing says what it is.
+  const devices = new URL('../../shared/protocol/messages/devices.jsonl', import.meta.url);
+  const unplaced = readFileSync(devices, 'utf8')
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => JSON.parse(line))
+    .find((message) => message.type === 'device' && message.id === 6);
+  await fakeEngine(page, unplaced);
+  await page.goto('/');
+  await expect(page.locator('.screen')).toHaveAttribute('data-models', 'read');
+  const notice = page.locator('[data-notice="layout"]');
+  await expect(notice).toHaveText(/Drawn as a pad with Xbox labels\. Not right\?/);
+  await expect(page.locator('.stage .pad-drawing')).toHaveAttribute('data-layout', 'pad');
+
+  // Change layout opens the layout picker; a layout chosen is no guess.
+  await notice.getByRole('button', { name: 'Change layout' }).click();
+  await page
+    .locator('.menu:visible')
+    .getByRole('button', { name: 'Fight pad', exact: true })
+    .click();
+  await expect(page.locator('.stage .pad-drawing')).toHaveAttribute('data-layout', 'fight-pad');
+  await expect(notice).toHaveCount(0);
+});
+
+test('the Sticks card traces a stick read through the Gamepad API round its edge, and measures its drift once let go', async ({
+  page
+}) => {
+  await fakeGamepads(page);
+  await connectGamepad(page);
+  await expect(page.locator('#stage [data-stick-circle="left"]')).toBeVisible();
+  await expect(figure(page, 'left', 'edge')).toHaveText('Rotate slowly');
+  await expect(figure(page, 'left', 'error')).toHaveText('—');
+  await expect(drift(page, 'left')).toHaveText('—');
+  // Round its gate at full travel, a step each frame, as the page reads the pad once a frame:
+  // reached 100% all the way, 0% off it on average.
+  await page.evaluate(async () => {
+    const pad = (window as unknown as Fakes).fakePad;
+    for (let step = 0; step <= 120; step++) {
+      const turn = (step / 120) * 2 * Math.PI;
+      pad.tilt(0, Math.cos(turn));
+      pad.tilt(1, Math.sin(turn));
+      await new Promise((done) => requestAnimationFrame(done));
+    }
+  });
+  await expect(figure(page, 'left', 'edge')).toHaveText('100%–100%');
+  await expect(figure(page, 'left', 'error')).toHaveText('0%');
+  // Let go from its edge to rest a little off centre: its drift is where it rests.
+  await page.evaluate(() => (window as unknown as Fakes).fakePad.tilt(1, 0));
+  await page.evaluate(() => (window as unknown as Fakes).fakePad.tilt(0, 0.048));
+  await expect(drift(page, 'left')).toHaveText('4.8%');
+  await expect(drift(page, 'right')).toHaveText('—');
+});
+
+test('the SOCD check reads a pad through the Gamepad API whose d-pad reports both of a pair', async ({
+  page
+}) => {
+  await fakeGamepads(page);
+  await connectGamepad(page);
+  await expect(page.getByRole('heading', { name: 'Wireless Controller' })).toBeVisible();
+  // The standard mapping's d-pad, 12 to 15, and its bottom face button, ✕, the attack that ends
+  // each step; each change read by the page's next poll.
+  const [UP, DOWN, LEFT, RIGHT, CROSS] = [12, 13, 14, 15, 0];
+  const set = async (index: number, down: boolean) => {
+    await page.evaluate(
+      ([index, down]) => (window as unknown as Fakes).fakePad.press(index, down),
+      [index, down] as const
+    );
+    await afterPoll(page);
+  };
+  const step = page.locator('[data-socd-step]');
+  const attack = async (next?: string) => {
+    await set(CROSS, true);
+    await set(CROSS, false);
+    if (next) await expect(step).toContainText(next);
+  };
+  await page.getByRole('button', { name: 'Games', exact: true }).click();
+  await page.getByRole('button', { name: 'Opposite directions (SOCD)' }).click();
+  await expect(step).toContainText('Hold left, add right');
+
+  await set(LEFT, true);
+  await set(RIGHT, true);
+  await attack('Let go of left');
+  await set(LEFT, false);
+  await attack('Keep right held, add left');
+  await set(LEFT, true);
+  await attack('Let go of right');
+  await set(RIGHT, false);
+  await attack('Let go of everything, hold up');
+  await set(LEFT, false);
+  await set(UP, true);
+  await set(DOWN, true);
+  await attack('Let go of up');
+  await set(UP, false);
+  await attack('Keep down held, add up');
+  await set(UP, true);
+  await attack('Let go of down');
+  await set(DOWN, false);
+  await attack();
+
+  const socd = page.locator('#socd');
+  await expect(socd.locator('[data-socd="horizontal"]')).toHaveText('Both reported');
+  await expect(socd.locator('[data-socd="vertical"]')).toHaveText('Both reported');
+  await expect(socd.locator('[aria-live="polite"]')).toHaveText(
+    'Checked. Left + right: Both reported. Up + down: Both reported.'
+  );
 });

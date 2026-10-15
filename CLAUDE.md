@@ -62,6 +62,10 @@ A module's end-to-end tests that sit among other tests carry its tag in their ti
 carry `@games`, and a module's new test file joins its row. Everything else in `web/` is run by
 most end-to-end tests, so a change to it runs them all.
 
+The checklist of end-to-end tests, `web/tests/checklist.ts`, names the tests that show everything
+the tester does on each source. A test renamed or removed changes it too, and so does a test written
+for something the tester does; `just test` holds it to the tests and to the sources' capabilities.
+
 ## How the repository is kept
 
 - **Four independent projects:** `web/` (SvelteKit, pnpm), `worker/` (the Cloudflare Worker,

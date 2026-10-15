@@ -360,6 +360,16 @@ The project can be developed and built from Windows, macOS or Linux.
 - **Playwright** for whole pages in Chromium, WebKit and Firefox, driven by sources faked in the
   page and by recordings opened through "Open recording" (see Recordings), so no controller is
   needed.
+- **A checklist of the end-to-end tests,** `web/tests/checklist.ts`: everything the tester does, a
+  row each, taken from The screen and Pad tools rather than from the tests, and for each source a
+  pad is read through, and a recording played back, the tests that cover it there, why it is not
+  on that source, or a gap. Where the source's capabilities say why, the reason is the capability
+  itself, as the Gamepad API's `reportRate: none` is why it has no Polling rate card. What the page
+  does whatever reads the pad, such as the landing, the dialogs and the privacy and budget tests,
+  has a row of its tests. It is a typed file rather than a document: the type gives every row a
+  cell for each source, so a new source asks for its cells, and `checklist.test.ts` beside it, a
+  unit test Vitest runs with the rest, fails when a test it names is no longer one Playwright
+  lists, or a reason disagrees with what that source declares, and counts the gaps as its todos.
 - **Each commit runs the checks of what it changes,** and before its pull request a branch runs
   every check of the parts it reaches: `just verify-web` for the website and the Worker, and
   `just verify` once it reaches the engine or the host. A change to one part, or to its recipes in
@@ -6500,8 +6510,8 @@ released as the first beta. The app keeps up with every step, tested locally and
 - [x] Beta 1, `web-v0.6.0-beta.1`: the tester on padbench.com with the "?"s that explain each
       measurement, a pad's controls named by SDL_GameControllerDB or by a guess, and the screen in
       Simplified and Traditional Chinese, released as a pre-release with the build zipped.
-- [ ] **Done when** a checklist of Playwright tests covering everything the tester does passes
-      on every source.
+- [ ] **Done when** a checklist of Playwright tests covering everything the tester does,
+      `web/tests/checklist.ts` (see Tooling), passes on every source.
 
 ### 9. Sony, Nintendo and Xbox pads in every browser
 
