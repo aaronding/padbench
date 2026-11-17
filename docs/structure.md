@@ -7,7 +7,7 @@ it. The repository has one folder per part:
 |---|---|---|---|
 | [`web/`](../web) | The UI: every page, for the website and the app alike | Svelte, TypeScript | Both |
 | [`desktop/`](../desktop) | The desktop app's host: the window, the tray, starting the engine | Rust (Tauri) | The app |
-| [`worker/`](../worker) | The Cloudflare Worker behind padbench.com: the configuration that serves `web/build` as the website, the check run after each deploy, and `/api/feedback`, which keeps what the Feedback dialog sends in D1; for now `/api/seen`, which keeps the kinds of controller the website sees; later the report endpoint | wrangler config, TypeScript | The website |
+| [`worker/`](../worker) | The Cloudflare Worker behind padbench.com: the configuration that serves `web/build` as the website, the check run after each deploy, and `/api/feedback`, which keeps what the Feedback dialog sends in D1; for now `/api/seen`, which keeps the kinds of controller the website sees, with who sent them; later the report endpoint | wrangler config, TypeScript | The website |
 | [`engine/`](../engine) | The program that reads controllers natively, `padengine.exe`, and the step that builds it for the app | C# (.NET) | The app |
 | [`docs/`](.) | The plan, the setup guide, this page, and what was measured for an open decision | Markdown | People |
 
@@ -198,10 +198,11 @@ static assets, at padbench.com only, which are served without running any code, 
 `check-deploy.ts` checks the result, and that the zone's own redirect sends www.padbench.com there.
 Only `/api/*` runs the Worker's code: for now `/api/feedback`, which keeps what the Feedback dialog
 sends in D1, Cloudflare's database, for a year, and `just feedback` prints it; and `/api/seen`,
-which keeps the kinds of controller the website sees for 90 days, while the developer learns
-whether anyone uses padbench, and `just seen` prints them. The report endpoint joins in
-milestone 13. The endpoints are plain TypeScript on the standard `Request` and
-`Response`, with Cloudflare's bindings behind one thin adapter, `src/index.ts`.
+which keeps the kinds of controller the website sees for 90 days, with the sender's IP address,
+browser and system, while the developer learns whether anyone uses padbench, and `just seen`
+prints them. The report endpoint joins in milestone 13. The endpoints are plain TypeScript on the
+standard `Request` and `Response`, with Cloudflare's bindings behind one thin adapter,
+`src/index.ts`.
 
 ```
 worker/
@@ -223,11 +224,13 @@ worker/
     feedback.test.ts    its tests, on plain Requests with the platform faked, run by Node's own
                         runner
     seen.ts             POST /api/seen, for now: who may send it, the rate limit, the checks on
-                        what is sent, and keeping it; with seen.test.ts, its tests
+                        what is sent, and keeping it with the sender's IP address, and the
+                        browser and system its user agent names; with seen.test.ts, its tests
   migrations/           the database's tables, in plain SQL, numbered in the order D1 applies them
   read.ts               what the readers share: their arguments, and a query through wrangler
   read-feedback.ts      `just feedback`: the latest messages
-  read-seen.ts          `just seen`: how many controllers were seen, since when, and the latest
+  read-seen.ts          `just seen`: how many controllers were seen, since when and from how many
+                        addresses, and the latest, with who sent each
   check-deploy.ts       run after every deploy: fails if the live pages, asked for as a browser
                         asks for them, carry an injected script, Speed Brain's header, a cookie
                         or a script from another origin, or if www.padbench.com does not

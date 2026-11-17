@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { handleSeen, LIMITS, purgeBefore, type Seen, type Services } from './seen.ts';
+import { handleSeen, LIMITS, purgeBefore, whereFrom, type Seen, type Services } from './seen.ts';
 
 // The endpoint the website tells of each kind of controller it sees (docs/plan.md, Privacy), on
-// plain Requests, with the platform's services faked: what it keeps, what it refuses, and the
-// order it checks in.
+// plain Requests, with the platform's services faked: what it keeps, with who sent it, what it
+// refuses, and the order it checks in.
 
 const ADDRESS = 'https://padbench.com/api/seen';
 const NOW = new Date('2026-11-16T12:00:00.000Z');
@@ -15,6 +15,13 @@ const DUALSENSE = {
   name: 'DualSense Wireless Controller',
   xinput: false
 };
+
+/** What is kept of a sender whose request carries no address and no user agent. */
+const UNKNOWN = { ip: null, browser: null, system: null };
+
+/** Chrome on Windows, as it names itself. */
+const CHROME_ON_WINDOWS =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36';
 
 /** Services that keep what arrives in `kept`, and allow an address `allowed` times. */
 function fake(allowed = Infinity) {
@@ -46,25 +53,51 @@ describe('POST /api/seen', () => {
     const { services, kept } = fake();
     const response = await handleSeen(post(DUALSENSE), services);
     assert.equal(response.status, 204);
-    assert.deepEqual(kept, [{ received: '2026-11-16T12:00:00.000Z', ...DUALSENSE }]);
+    assert.deepEqual(kept, [{ received: '2026-11-16T12:00:00.000Z', ...DUALSENSE, ...UNKNOWN }]);
+  });
+
+  it('keeps the sender’s address, and the browser and system its user agent names', async () => {
+    const { services, kept } = fake();
+    const headers = { 'cf-connecting-ip': '203.0.113.7', 'user-agent': CHROME_ON_WINDOWS };
+    assert.equal((await handleSeen(post(DUALSENSE, headers), services)).status, 204);
+    assert.deepEqual(kept, [
+      {
+        received: '2026-11-16T12:00:00.000Z',
+        ...DUALSENSE,
+        ip: '203.0.113.7',
+        browser: 'Chrome',
+        system: 'Windows'
+      }
+    ]);
+  });
+
+  it('keeps an IPv6 address, and none that is not an address', async () => {
+    const { services, kept } = fake();
+    for (const address of ['2001:db8::1', 'not an address', '203.0.113.7, 198.51.100.1']) {
+      await handleSeen(post(DUALSENSE, { 'cf-connecting-ip': address }), services);
+    }
+    assert.deepEqual(
+      kept.map((seen) => seen.ip),
+      ['2001:db8::1', null, null]
+    );
   });
 
   it('keeps a pad with no ids and no name, as Chrome reads an Xbox pad on Windows', async () => {
     const { services, kept } = fake();
     const xinput = { source: 'gamepad', ids: null, name: null, xinput: true };
     assert.equal((await handleSeen(post(xinput), services)).status, 204);
-    assert.deepEqual(kept, [{ received: '2026-11-16T12:00:00.000Z', ...xinput }]);
+    assert.deepEqual(kept, [{ received: '2026-11-16T12:00:00.000Z', ...xinput, ...UNKNOWN }]);
   });
 
-  it('keeps nothing it does not know', async () => {
+  it('keeps nothing else the page sends, nor a browser it claims', async () => {
     const { services, kept } = fake();
     await handleSeen(post({ ...DUALSENSE, browser: 'Chrome', serial: 'ABC123' }), services);
-    assert.deepEqual(kept, [{ received: '2026-11-16T12:00:00.000Z', ...DUALSENSE }]);
+    assert.deepEqual(kept, [{ received: '2026-11-16T12:00:00.000Z', ...DUALSENSE, ...UNKNOWN }]);
   });
 
   it('keeps a name without what a terminal would act on', async () => {
     const { services, kept } = fake();
-    await handleSeen(post({ ...DUALSENSE, name: '\u001b[2JPad‮\u0007 ' }), services);
+    await handleSeen(post({ ...DUALSENSE, name: '\u001b[2JPad\u202e\u0007 ' }), services);
     await handleSeen(post({ ...DUALSENSE, name: '\u001b\u0007' }), services);
     // The escape gone, what followed it is plain text.
     assert.deepEqual(
@@ -167,6 +200,74 @@ describe('who may send it', () => {
     }
     assert.deepEqual(asked, []);
     assert.deepEqual(kept, []);
+  });
+});
+
+describe('the browser and the system', () => {
+  it('are named as each user agent gives them', () => {
+    const agents: [string, string | null, string | null][] = [
+      [CHROME_ON_WINDOWS, 'Chrome', 'Windows'],
+      [
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36 Edg/142.0.0.0',
+        'Edge',
+        'Windows'
+      ],
+      [
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36 OPR/126.0.0.0',
+        'Opera',
+        'Windows'
+      ],
+      [
+        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:145.0) Gecko/20100101 Firefox/145.0',
+        'Firefox',
+        'macOS'
+      ],
+      [
+        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Safari/605.1.15',
+        'Safari',
+        'macOS'
+      ],
+      [
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1',
+        'Safari',
+        'iPhone'
+      ],
+      [
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/142.0.7444.77 Mobile/15E148 Safari/604.1',
+        'Chrome',
+        'iPhone'
+      ],
+      [
+        'Mozilla/5.0 (iPad; CPU OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1',
+        'Safari',
+        'iPad'
+      ],
+      [
+        'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Mobile Safari/537.36',
+        'Chrome',
+        'Android'
+      ],
+      [
+        'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/29.0 Chrome/136.0.0.0 Mobile Safari/537.36',
+        'Samsung Internet',
+        'Android'
+      ],
+      [
+        'Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36',
+        'Chrome',
+        'ChromeOS'
+      ],
+      [
+        'Mozilla/5.0 (X11; Linux x86_64; rv:145.0) Gecko/20100101 Firefox/145.0',
+        'Firefox',
+        'Linux'
+      ],
+      ['curl/8.11.1', null, null],
+      ['', null, null]
+    ];
+    for (const [agent, browser, system] of agents) {
+      assert.deepEqual(whereFrom(agent), { browser, system }, agent);
+    }
   });
 });
 

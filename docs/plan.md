@@ -409,7 +409,7 @@ The commands, run from the repository root:
 | `just worker-format` / `just worker-check` / `just worker-test` | The Worker's Prettier / its type check (`tsc`), format check and lint / its tests, on Node's own runner |
 | `just worker-dev` | The built site with the Worker's endpoints at http://localhost:8787, through `wrangler dev`, with a D1 database of its own on the machine |
 | `just feedback` | The latest feedback in padbench.com's D1, newest first: 10, or as many as given; `--local` reads `just worker-dev`'s database. Where wrangler is not signed in to the Cloudflare account, it runs `wrangler login`, which opens the browser, and asks again once, unless `CLOUDFLARE_API_TOKEN` is set, which a login would not mend |
-| `just seen` | For now, how many controllers padbench.com has seen and since when, then the latest, newest first: 20, or as many as given (see Privacy); `--local` and signing in as `just feedback` |
+| `just seen` | For now, how many controllers padbench.com has seen, since when and from how many addresses, then the latest, newest first, each with its browser, system and address: 20, or as many as given (see Privacy); `--local` and signing in as `just feedback` |
 | `just verify` | Every check and every test above: the website's and the Worker's, then the engine's and the host's. A branch that reaches the engine or the host passes it before its pull request, and one that changes only the website or the Worker passes `just verify-web`; each commit runs only the checks of what it changes. It stands in for CI; the website's release workflow runs `just verify-web` (see Releases) |
 | `just verify-web` | The website's and the Worker's checks alone, for a machine without .NET or Rust, and before each release of the website |
 | `just check-links` | Checks that every maker's link in `web/static/specs.json` still answers. It needs the network, so `just verify` does not run it |
@@ -5603,13 +5603,14 @@ its abuse protection and D1.
   fills in, and which is sent only when it is filled. The Worker answers a filled one as if it had
   kept the message, and keeps nothing. Turnstile, Cloudflare's CAPTCHA alternative, only if spam
   gets through, since it loads a script from a Cloudflare domain.
-- **Privacy:** nothing is sent unless the user presses Send. padbench never stores the IP address;
-  Cloudflare holds it briefly for rate limiting and sees it as the host of every request, so the
-  honeypot carries most of the spam load. The Worker's logs hold only its own errors, never what
-  was sent, and no record of each request, whose headers carry the address. Each message is kept
-  for a year, then deleted by the Worker's daily Cron Trigger, and anyone can ask by email for
-  theirs to be deleted sooner. The privacy page says that feedback goes only when its sender
-  presses Send, and that Cloudflare counts a sender's messages by their address for a minute.
+- **Privacy:** nothing is sent unless the user presses Send. padbench never stores the sender's IP
+  address with feedback; Cloudflare holds it briefly for rate limiting and sees it as the host of
+  every request, so the honeypot carries most of the spam load. The Worker's logs hold only its
+  own errors, never what was sent, and no record of each request, whose headers carry the address.
+  Each message is kept for a year, then deleted by the Worker's daily Cron Trigger, and anyone can
+  ask by email for theirs to be deleted sooner. The privacy page says that feedback goes only when
+  its sender presses Send, and that Cloudflare counts a sender's messages by their address for a
+  minute.
 - **In the desktop app** the same form posts to the same endpoint, by its full address, since the
   app's pages are not on padbench.com. That is an outbound connection, but only when the user
   sends, in keeping with "nothing unless you ask". Both security policies (`kit.csp` and
@@ -5705,24 +5706,28 @@ tester never asks for it.
   the test then opens that through "Open recording", which it checks too (see Recordings).
   A second test, with "Report this controller" (milestone 13), sends a controller report and checks
   that nothing goes before its confirmation, and that what goes after it is exactly what it showed.
-- **For now, padbench.com counts the controllers it sees,** so the developer learns whether anyone
-  uses padbench: Cloudflare's analytics count requests, bots' among them, and cannot say whether
-  anyone connected a pad. As each kind of controller first connects in a page load, through the
-  Gamepad API or WebHID, the website posts to `/api/seen` what kind it is and the source reading it
-  (`web/src/lib/input/seen.ts`): its vendor and product ids and its name, where its source gives
-  them, as every pad of its model reports them, or that the browser read it as an XInput pad, which
-  gives neither. Nothing about the person, their browser or their device goes with it. A pad that
-  comes back, or a second one of its kind, is not sent again in that page load; the same pad
-  through the other source is. The Worker keeps each in D1's `seen` table with when it arrived,
-  and nothing else, for 90 days, then its daily purge deletes it; Cloudflare counts a sender's
-  posts by their address for a minute, twenty at most, as it counts feedback, and the address is
-  never kept. `just seen` prints how many have come, since when, and the latest. Only
-  padbench.com's own pages send it, and the Worker refuses any other origin's: the app, `just dev`,
-  a preview and the tests never send it, so the privacy test, which serves the site from
-  localhost, still sees no POST, and `web/tests/seen.test.ts` serves the built site as padbench.com
-  and checks that a pad is sent once, as its kind and its source alone. Privacy does not mention
-  it. Once the question is answered, the page's code, the endpoint and `just seen` go, and a
-  migration drops the table.
+- **For now, for testing, padbench.com records the controllers it sees,** so the developer learns
+  whether anyone uses padbench, and who: Cloudflare's analytics count requests, bots' among them,
+  and cannot say whether anyone connected a pad. As each kind of controller first connects in a
+  page load, through the Gamepad API or WebHID, the website posts to `/api/seen` what kind it is
+  and the source reading it (`web/src/lib/input/seen.ts`): its vendor and product ids and its
+  name, where its source gives them, as every pad of its model reports them, or that the browser
+  read it as an XInput pad, which gives neither. The page sends nothing more. The Worker keeps each
+  in D1's `seen` table with when it arrived, the sender's IP address, as Cloudflare gives it, and
+  the browser and the system its user agent names, as Chrome and Windows, which come with the
+  request as they do with any; then its daily purge deletes it after 90 days. A pad that comes
+  back, or a second one of its kind, is not sent again in that page load; the same pad through the
+  other source is. Cloudflare counts a sender's posts by their address for a minute, twenty at
+  most, as it counts feedback. `just seen` prints how many have come, since when and from how many
+  addresses, then the latest, each with its browser, system and address. Only padbench.com's own
+  pages send it, and the Worker refuses any other origin's: the app, `just dev`, a preview and the
+  tests never send it, so the privacy test, which serves the site from localhost, still sees no
+  POST, and `web/tests/seen.test.ts` serves the built site as padbench.com and checks that a pad
+  is sent once, as its kind and its source alone. The website's Privacy says, in a line of its
+  own, that padbench.com records each controller's type and source for testing and deletes them
+  after 90 days, and in its line on Cloudflare, that padbench stores the IP address only with
+  these; it does not name the browser and the system. Once the question is answered, the page's
+  code, the endpoint, `just seen` and Privacy's line go, and a migration drops the table.
 - **Cloudflare features that inject scripts or requests are off** on the padbench.com zone: Email
   Address Obfuscation, Speed Brain, Rocket Loader, bot JavaScript detections (including Bot Fight
   Mode), Web Analytics and Zaraz. Web Analytics auto-injection has been on by default for free
@@ -5737,11 +5742,12 @@ tester never asks for it.
   no analytics script on the page; the count of controllers seen, above, is padbench's own page
   posting to its own Worker.
 - **The /privacy page is short,** a sentence or two a part, and says only what applies where it is
-  read: on the website, what the page loads and what Cloudflare sees; in the app, that it loads
-  nothing, the update check, and what WebView2 is. The page is prerendered as the website's, and the
-  app's shows once the page runs, which in the app is before Privacy can open. Each says what is kept
-  on the device, grouped as the player knows it rather than item by item: their settings; what they
-  told padbench about each controller, by its ids or its name; on the website, the controllers
+  read: on the website, for now, the controllers it records for testing, what the page loads and
+  what Cloudflare sees; in the app, that it loads nothing, the update check, and what WebView2 is.
+  The page is prerendered as the website's, and the app's shows once the page runs, which in the
+  app is before Privacy can open. Each says what is kept on the device, grouped as the player knows
+  it rather than item by item: their settings; what they told padbench about each controller, by
+  its ids or its name; on the website, the controllers
   allowed through WebHID and the microphone, which the browser keeps among its permissions. It
   says where all of it is kept, in the browser's storage for padbench.com or the app's web view,
   until changed or erased, that none of it is sent, and how to erase all of it: by clearing the

@@ -66,11 +66,12 @@ async function keepFeedback(
 
 async function keepSeen(
   env: Env,
-  { received, source, ids, name, xinput }: seen.Seen
+  { received, source, ids, name, xinput, ip, browser, system }: seen.Seen
 ): Promise<void> {
   await env.DB.prepare(
-    'INSERT INTO seen (received, source, ids, name, xinput) VALUES (?, ?, ?, ?, ?)'
+    'INSERT INTO seen (received, source, ids, name, xinput, ip, browser, system)' +
+      ' VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
   )
-    .bind(received, source, ids, name, xinput ? 1 : 0)
+    .bind(received, source, ids, name, xinput ? 1 : 0, ip, browser, system)
     .run();
 }

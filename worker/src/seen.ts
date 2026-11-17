@@ -1,8 +1,9 @@
-// POST /api/seen (docs/plan.md, Privacy): for now, the website tells padbench.com of each kind of
-// controller it sees, and the source it reads it through, so the developer learns whether anyone
-// uses padbench. What is kept names the kind of pad and nothing else: no address, no browser, and
-// nothing that tells one visit from another. Plain TypeScript on the standard Request and
-// Response, as feedback.ts is: what it needs from the platform comes in as `Services`.
+// POST /api/seen (docs/plan.md, Privacy): for now, for testing, the website tells padbench.com of
+// each kind of controller it sees, and the source it reads it through, so the developer learns
+// whether anyone uses padbench. Each is kept with the sender's IP address, and the browser and the
+// system its user agent names, which come with the request as they do with any: the page sends
+// nothing more for them. Plain TypeScript on the standard Request and Response, as feedback.ts is:
+// what it needs from the platform comes in as `Services`.
 
 import { answer, isJson, objectOf, readUpTo } from './http.ts';
 
@@ -19,8 +20,34 @@ const SOURCES = ['gamepad', 'webhid'] as const;
 /** A vendor and a product id, as 054c:0ce6. */
 const IDS = /^[0-9a-f]{4}:[0-9a-f]{4}$/;
 
+/** An IPv4 or IPv6 address, as Cloudflare writes it. */
+const ADDRESS = /^[0-9a-f.:]{2,45}$/i;
+
 /** Characters that would act on a terminal printing the name, or hide what it says. */
 const UNPRINTABLE = /[\p{Cc}\p{Cf}]/gu;
+
+/** The browsers a user agent can name, in the order they are tried: Edge, Opera and Samsung
+ * Internet say they are Chrome too, and Chrome and Firefox on an iPhone say they are Safari. */
+const BROWSERS: [string, RegExp][] = [
+  ['Edge', /Edg(?:e|A|iOS)?\//],
+  ['Opera', /OPR\/|OPT\/|Opera/],
+  ['Samsung Internet', /SamsungBrowser\//],
+  ['Firefox', /Firefox\/|FxiOS\//],
+  ['Chrome', /Chrome\/|CriOS\/|Chromium\//],
+  ['Safari', /Version\/[\d.]+.*Safari\//]
+];
+
+/** The systems, in the order they are tried: an iPhone and an iPad say "like Mac OS X", and Android
+ * and ChromeOS say Linux. An iPad asking for a computer's pages says it is a Mac. */
+const SYSTEMS: [string, RegExp][] = [
+  ['iPhone', /iPhone|iPod/],
+  ['iPad', /iPad/],
+  ['Android', /Android/],
+  ['ChromeOS', /CrOS/],
+  ['Windows', /Windows/],
+  ['macOS', /Macintosh|Mac OS X/],
+  ['Linux', /Linux|X11/]
+];
 
 /** One kind of controller seen, as it is kept. */
 export type Seen = {
@@ -33,6 +60,12 @@ export type Seen = {
   name: string | null;
   /** Whether the browser read it as an XInput pad, which gives neither. */
   xinput: boolean;
+  /** The sender's IP address, where Cloudflare gives one. */
+  ip: string | null;
+  /** The browser and the system the sender's user agent names, as Chrome and Windows, each where
+   * it names one of those known. */
+  browser: string | null;
+  system: string | null;
 };
 
 export type Services = {
@@ -50,14 +83,20 @@ export async function handleSeen(request: Request, services: Services): Promise<
   if (!isJson(request.headers.get('content-type'))) return answer(415);
 
   // Before anything is read or written, so a flood costs as little as it can.
-  if (!(await services.allow(request.headers.get('cf-connecting-ip') ?? ''))) return answer(429);
+  const address = request.headers.get('cf-connecting-ip');
+  if (!(await services.allow(address ?? ''))) return answer(429);
   const text = await readUpTo(request, LIMITS.body);
   if (text === undefined) return answer(413);
   const sent = parse(text);
   if (!sent) return answer(400);
 
   try {
-    await services.keep({ received: services.now().toISOString(), ...sent });
+    await services.keep({
+      received: services.now().toISOString(),
+      ...sent,
+      ip: address !== null && ADDRESS.test(address) ? address : null,
+      ...whereFrom(request.headers.get('user-agent') ?? '')
+    });
   } catch (error) {
     console.error(
       'A controller seen could not be kept:',
@@ -68,12 +107,19 @@ export async function handleSeen(request: Request, services: Services): Promise<
   return answer(204);
 }
 
+/** The browser and the system a user agent names, each null where it names none of those known. */
+export function whereFrom(agent: string): { browser: string | null; system: string | null } {
+  const named = (list: [string, RegExp][]) =>
+    list.find(([, pattern]) => pattern.test(agent))?.[0] ?? null;
+  return { browser: named(BROWSERS), system: named(SYSTEMS) };
+}
+
 /** The time before which kept rows are deleted, from the moment the purge runs. */
 export function purgeBefore(now: Date): string {
   return new Date(now.getTime() - KEPT_DAYS * 24 * 60 * 60 * 1000).toISOString();
 }
 
-function parse(text: string): Omit<Seen, 'received'> | undefined {
+function parse(text: string): Pick<Seen, 'source' | 'ids' | 'name' | 'xinput'> | undefined {
   const value = objectOf(text);
   if (!value) return undefined;
   const { source, ids, name, xinput } = value;
