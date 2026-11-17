@@ -18,8 +18,9 @@ just runs everything from the root, and `just` on its own lists the recipes.
 - `just test` and `just test-e2e` run every unit and end-to-end test, and names narrow them, as
   `just test shooter` or `just test-e2e recordings`. `just test-e2e-all` adds WebKit and Firefox.
 - `just build-app` builds the Windows exe and its installer.
-- `just feedback` prints the latest feedback people sent from padbench.com, and `just worker-dev`
-  serves the built site with the Worker's endpoints locally, on a database of its own.
+- `just feedback` prints the latest feedback people sent from padbench.com, `just seen` how many
+  controllers it has seen and the latest, and `just worker-dev` serves the built site with the
+  Worker's endpoints locally, on a database of its own.
 - The website is released from GitHub, by the "Release the website" workflow in the Actions tab:
   it runs `just verify-web`, sets the version, deploys, tags and publishes the release notes.
 

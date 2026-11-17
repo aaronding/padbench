@@ -10,6 +10,7 @@
   import { KeyboardSource, setKeyboard } from '$lib/input/keyboard';
   import { RecordedSource, setRecorded } from '$lib/input/recorded.svelte';
   import { Recorder, setRecorder } from '$lib/input/recorder.svelte';
+  import { SEEN_ORIGIN, reporter } from '$lib/input/seen';
   import { WebHidSource, setWebHid } from '$lib/input/webhid';
   import { LANGUAGES, pageIn } from '$lib/languages';
   import { baseLocale, deLocalizeHref, getLocale, localizeHref } from '$lib/paraglide/runtime';
@@ -81,6 +82,14 @@
       sources.forEach((source) => source.stop());
       recorded.stop();
     };
+  });
+
+  // For now, padbench.com alone tells itself of each kind of controller it sees, and nothing else
+  // (see seen.ts); the app, `just dev` and the tests never do.
+  const reportSeen = reporter();
+  $effect(() => {
+    if (location.origin !== SEEN_ORIGIN) return;
+    for (const controller of controllers.devices) reportSeen(controller.info);
   });
 </script>
 

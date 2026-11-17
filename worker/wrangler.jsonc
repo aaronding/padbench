@@ -25,13 +25,16 @@
   // migrations/.
   "d1_databases": [{ "binding": "DB", "database_name": "padbench" }],
 
-  // Three messages a minute from one address, counted by each Cloudflare location. The namespace
-  // id is any number of the account's own choosing, unique among its rate limiters.
+  // Three messages a minute from one address, and twenty controllers seen, each counted by each
+  // Cloudflare location. A namespace id is any number of the account's own choosing, unique among
+  // its rate limiters.
   "ratelimits": [
-    { "name": "FEEDBACK_LIMIT", "namespace_id": "1001", "simple": { "limit": 3, "period": 60 } }
+    { "name": "FEEDBACK_LIMIT", "namespace_id": "1001", "simple": { "limit": 3, "period": 60 } },
+    { "name": "SEEN_LIMIT", "namespace_id": "1002", "simple": { "limit": 20, "period": 60 } }
   ],
 
-  // The daily purge of messages kept for a year, at 04:17 UTC.
+  // The daily purge of messages kept for a year, and of controllers seen kept for 90 days, at
+  // 04:17 UTC.
   "triggers": { "crons": ["17 4 * * *"] },
 
   // The Worker's own errors are logged, but no record of each request, which would hold the

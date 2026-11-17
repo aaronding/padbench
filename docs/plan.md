@@ -141,7 +141,7 @@ DigitalOcean, Fly.io, Render and Railway.
 - **Abuse protection** from the endpoints' first version, since they are the only things that cost
   anything: rate limiting before any database write, a honeypot field, logs that hold only the
   Worker's own errors rather than a record of every request, and no secondary indexes on the
-  feedback and report tables, whose rows are only ever added and deleted.
+  feedback, report and seen tables, whose rows are only ever added and deleted.
 - **Deploys** with `wrangler deploy`, from GitHub Actions as each release runs (see Releases), or
   from the developer's machine with `just deploy-web`. `wrangler.jsonc` names the D1 database
   without its id: the first deploy creates it, and later ones find it by name. Each deploy then
@@ -409,6 +409,7 @@ The commands, run from the repository root:
 | `just worker-format` / `just worker-check` / `just worker-test` | The Worker's Prettier / its type check (`tsc`), format check and lint / its tests, on Node's own runner |
 | `just worker-dev` | The built site with the Worker's endpoints at http://localhost:8787, through `wrangler dev`, with a D1 database of its own on the machine |
 | `just feedback` | The latest feedback in padbench.com's D1, newest first: 10, or as many as given; `--local` reads `just worker-dev`'s database. Where wrangler is not signed in to the Cloudflare account, it runs `wrangler login`, which opens the browser, and asks again once, unless `CLOUDFLARE_API_TOKEN` is set, which a login would not mend |
+| `just seen` | For now, how many controllers padbench.com has seen and since when, then the latest, newest first: 20, or as many as given (see Privacy); `--local` and signing in as `just feedback` |
 | `just verify` | Every check and every test above: the website's and the Worker's, then the engine's and the host's. A branch that reaches the engine or the host passes it before its pull request, and one that changes only the website or the Worker passes `just verify-web`; each commit runs only the checks of what it changes. It stands in for CI; the website's release workflow runs `just verify-web` (see Releases) |
 | `just verify-web` | The website's and the Worker's checks alone, for a machine without .NET or Rust, and before each release of the website |
 | `just check-links` | Checks that every maker's link in `web/static/specs.json` still answers. It needs the network, so `just verify` does not run it |
@@ -743,10 +744,10 @@ padbench/
                         padengine exe) and Engine.Tests, in Padbench.Engine.slnx; global.json;
                         build.cs, which publishes padengine for Tauri
   worker/               the Cloudflare Worker, its own pnpm project like web/: only /api/feedback,
-                        and /api/report from milestone 13, its logic in plain TypeScript in src/
-                        and Cloudflare's bindings in one thin adapter, src/index.ts; migrations/,
-                        D1's tables; its wrangler.jsonc also serves web/build as static assets,
-                        with run_worker_first for /api/*
+                        /api/seen for now, and /api/report from milestone 13, its logic in plain
+                        TypeScript in src/ and Cloudflare's bindings in one thin adapter,
+                        src/index.ts; migrations/, D1's tables; its wrangler.jsonc also serves
+                        web/build as static assets, with run_worker_first for /api/*
   shared/               files more than one project uses, which none of them owns
     brand/              the logo, drawn once, its plain version for 16 pixels, and the name;
                         just icons makes the app's icons, the website's favicons and the top
@@ -5583,14 +5584,15 @@ its abuse protection and D1.
   says it is sending, that it was sent, which empties the box for the next, or that it could not
   be, which keeps what was written and says to try again in a minute or to email it.
 - **A small Cloudflare Worker** at `/api/feedback` receives it: `worker/src/feedback.ts`, with
-  Cloudflare's bindings in `worker/src/index.ts` (see Hosting). It and, later, `/api/report` are
-  the site's only server code, and they stay on padbench.com, so no third-party form service sees
-  what they receive. It keeps each message in D1, Cloudflare's database, in the `feedback` table
-  `worker/migrations/` creates: when it arrived, the message and the details, and nothing else. The developer reads them with `just feedback`, which prints the latest, or in the
-  Cloudflare dashboard's D1 console, and from milestone 14 on the admin page. Whether the Worker
-  also forwards each to the developer's email is open (see Open decisions); its address would be a
-  Worker secret, never in `wrangler.jsonc` or source. Once the repo is public it could also open a
-  GitHub issue.
+  Cloudflare's bindings in `worker/src/index.ts` (see Hosting). It, `/api/seen` for now (see
+  Privacy), and later `/api/report` are the site's only server code, and they stay on
+  padbench.com, so no third-party form service sees what they receive. It keeps each message in
+  D1, Cloudflare's database, in the `feedback` table `worker/migrations/` creates: when it
+  arrived, the message and the details, and nothing else. The developer reads them with
+  `just feedback`, which prints the latest, or in the Cloudflare dashboard's D1 console, and from
+  milestone 14 on the admin page. Whether the Worker also forwards each to the developer's email
+  is open (see Open decisions); its address would be a Worker secret, never in `wrangler.jsonc` or
+  source. Once the repo is public it could also open a GitHub issue.
 - **What it takes:** POST, as JSON, from padbench.com's own pages or the app's, and nothing else.
   A request from any other origin is refused, so no other site's page can post. It refuses a body
   over 128 KB, an empty message or one over 10,000 characters, and test details over 30,000, keeps
@@ -5673,24 +5675,25 @@ tester never asks for it.
 
 ## Privacy
 
-- **Nothing about the controller leaves the device unless the user chooses to send it,** and the
-  page says so: the status bar's "Private by default" opens Privacy, which begins "Your data stays
-  on this device unless you choose to send it." After the page loads, nothing is sent unless the
-  user asks: feedback and a controller report, each shown in full before it goes, loading specs, and
-  the app's update check. Loading specs says nothing about the pad, since every visitor fetches the
-  same file (see Spec sheets); nor does `models.json`, which the page fetches from padbench.com as
-  it loads, the same file whatever pads connect (see Model matching); nor do the tester's later
-  parts, which it loads once it has painted, whatever pads connect (see Performance), nor a game's
-  files, the same for every visitor, which it loads as the game first opens, nor Help's pages and
-  articles, the same for every visitor too (see Help center). A recording, like a guided capture, is
-  a file saved on the device only when asked, and opening one reads it in the page: neither sends
-  anything (see Recordings). The microphone, which Chrome asks for before it names a DualSense's
-  audio output, is asked for only when the player asks the motor test for the pad's frequencies,
-  after the card says why: padbench opens it for a moment to learn the devices' names, closes it at
-  once, and records nothing (see The DualSense's haptics). Developer tools show no requests to
-  anyone but padbench.com. That covers padbench's own code; the WebView2 runtime the app runs in is
-  Microsoft's, updates itself through Edge Update, and the installer fetches it from Microsoft when
-  it is missing. /privacy says so.
+- **Nothing about the controller leaves the device unless the user chooses to send it,** but for
+  the count of controllers seen on padbench.com below, and the page says so: the status bar's
+  "Private by default" opens Privacy, which begins "Your data stays on this device unless you
+  choose to send it." After the page loads, nothing is sent unless the user asks: feedback and a
+  controller report, each shown in full before it goes, loading specs, and the app's update check;
+  the count is the one thing sent unasked. Loading specs says nothing about the pad, since every
+  visitor fetches the same file (see Spec sheets); nor does `models.json`, which the page fetches
+  from padbench.com as it loads, the same file whatever pads connect (see Model matching); nor do
+  the tester's later parts, which it loads once it has painted, whatever pads connect (see
+  Performance), nor a game's files, the same for every visitor, which it loads as the game first
+  opens, nor Help's pages and articles, the same for every visitor too (see Help center). A
+  recording, like a guided capture, is a file saved on the device only when asked, and opening one
+  reads it in the page: neither sends anything (see Recordings). The microphone, which Chrome asks
+  for before it names a DualSense's audio output, is asked for only when the player asks the motor
+  test for the pad's frequencies, after the card says why: padbench opens it for a moment to learn
+  the devices' names, closes it at once, and records nothing (see The DualSense's haptics).
+  Developer tools show no requests to anyone but padbench.com. That covers padbench's own code; the
+  WebView2 runtime the app runs in is Microsoft's, updates itself through Edge Update, and the
+  installer fetches it from Microsoft when it is missing. /privacy says so.
 - Fonts and scripts are served from padbench.com itself, so there are no third-party requests at
   all. A Playwright test enforces it against the built site: every request goes to the page's own
   origin, none is a POST or carries a body, no cookie is set or sent, and any
@@ -5702,6 +5705,24 @@ tester never asks for it.
   the test then opens that through "Open recording", which it checks too (see Recordings).
   A second test, with "Report this controller" (milestone 13), sends a controller report and checks
   that nothing goes before its confirmation, and that what goes after it is exactly what it showed.
+- **For now, padbench.com counts the controllers it sees,** so the developer learns whether anyone
+  uses padbench: Cloudflare's analytics count requests, bots' among them, and cannot say whether
+  anyone connected a pad. As each kind of controller first connects in a page load, through the
+  Gamepad API or WebHID, the website posts to `/api/seen` what kind it is and the source reading it
+  (`web/src/lib/input/seen.ts`): its vendor and product ids and its name, where its source gives
+  them, as every pad of its model reports them, or that the browser read it as an XInput pad, which
+  gives neither. Nothing about the person, their browser or their device goes with it. A pad that
+  comes back, or a second one of its kind, is not sent again in that page load; the same pad
+  through the other source is. The Worker keeps each in D1's `seen` table with when it arrived,
+  and nothing else, for 90 days, then its daily purge deletes it; Cloudflare counts a sender's
+  posts by their address for a minute, twenty at most, as it counts feedback, and the address is
+  never kept. `just seen` prints how many have come, since when, and the latest. Only
+  padbench.com's own pages send it, and the Worker refuses any other origin's: the app, `just dev`,
+  a preview and the tests never send it, so the privacy test, which serves the site from
+  localhost, still sees no POST, and `web/tests/seen.test.ts` serves the built site as padbench.com
+  and checks that a pad is sent once, as its kind and its source alone. Privacy does not mention
+  it. Once the question is answered, the page's code, the endpoint and `just seen` go, and a
+  migration drops the table.
 - **Cloudflare features that inject scripts or requests are off** on the padbench.com zone: Email
   Address Obfuscation, Speed Brain, Rocket Loader, bot JavaScript detections (including Bot Fight
   Mode), Web Analytics and Zaraz. Web Analytics auto-injection has been on by default for free
@@ -5713,7 +5734,8 @@ tester never asks for it.
   `zaraz`, or anything under `/cdn-cgi/`, which none of padbench's pages refer to), the
   `Speculation-Rules` header Speed Brain adds, any `Set-Cookie`, or any off-origin `<script src>`.
 - **Analytics are server-side only:** Cloudflare's analytics for traffic through its network, with
-  no script on the page.
+  no analytics script on the page; the count of controllers seen, above, is padbench's own page
+  posting to its own Worker.
 - **The /privacy page is short,** a sentence or two a part, and says only what applies where it is
   read: on the website, what the page loads and what Cloudflare sees; in the app, that it loads
   nothing, the update check, and what WebView2 is. The page is prerendered as the website's, and the
@@ -5841,7 +5863,8 @@ on.
   real pad; short clips of a striking result go with it, such as a DualSense's polling rate over
   USB and over Bluetooth. Its footage serves the Reddit post and the social media too.
 - **What reaches people** is read from Cloudflare's analytics for padbench.com, which need no
-  script on the page (see Privacy), and from what they send through Feedback.
+  script on the page (see Privacy), from what they send through Feedback, and for now from the
+  controllers the website sees, which `just seen` prints (see Privacy).
 
 Not chosen:
 

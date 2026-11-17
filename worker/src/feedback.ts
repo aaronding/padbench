@@ -2,6 +2,8 @@
 // the developer to read. Plain TypeScript on the standard Request and Response: what it needs from
 // the platform comes in as `Services`, which src/index.ts makes from Cloudflare's bindings.
 
+import { answer, isJson, objectOf, readUpTo } from './http.ts';
+
 /** The most each part may hold. The dialog's text box stops at `message`. */
 export const LIMITS = { body: 128 * 1024, message: 10_000, details: 30_000 };
 
@@ -82,43 +84,10 @@ export function purgeBefore(now: Date): string {
   return new Date(now.getTime() - KEPT_DAYS * 24 * 60 * 60 * 1000).toISOString();
 }
 
-function answer(status: number, headers: Record<string, string> = {}): Response {
-  return new Response(null, { status, headers });
-}
-
-function isJson(type: string | null): boolean {
-  return type?.split(';')[0].trim().toLowerCase() === 'application/json';
-}
-
-/** The body as text, or undefined once it is longer than `limit` bytes, read no further. */
-async function readUpTo(request: Request, limit: number): Promise<string | undefined> {
-  if (Number(request.headers.get('content-length')) > limit) return undefined;
-  if (!request.body) return '';
-  const reader = request.body.getReader();
-  const decoder = new TextDecoder();
-  let size = 0;
-  let text = '';
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) return text + decoder.decode();
-    size += value.byteLength;
-    if (size > limit) {
-      await reader.cancel();
-      return undefined;
-    }
-    text += decoder.decode(value, { stream: true });
-  }
-}
-
 function parse(text: string): Sent | undefined {
-  let value: unknown;
-  try {
-    value = JSON.parse(text);
-  } catch {
-    return undefined;
-  }
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
-  const { message, details = null, website = '' } = value as Record<string, unknown>;
+  const value = objectOf(text);
+  if (!value) return undefined;
+  const { message, details = null, website = '' } = value;
   if (typeof message !== 'string' || message.trim() === '' || message.length > LIMITS.message) {
     return undefined;
   }
