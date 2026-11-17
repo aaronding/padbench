@@ -1,6 +1,6 @@
 {
   "name": "@padbench/web",
-  "version": "0.6.0-beta.2",
+  "version": "0.6.0-beta.3",
   "description": "padbench's UI: the website, and the page the Windows app shows.",
   "license": "MIT",
   "private": true,
