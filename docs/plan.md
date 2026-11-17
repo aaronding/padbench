@@ -3396,6 +3396,11 @@ tooltips and for screen readers, so the bar stays small beside the pad's name.
   percent, so one that reads 10% never does: a stick resting there reaches past the dead zone many
   games leave it (Microsoft's sample uses 10%, DS4Windows 8%). A browser or the pad itself may apply
   a dead zone of its own and hide drift, so a low figure is what reaches padbench, not a promise.
+  The radius within which the stick reads as at rest, its drift and three times its typical
+  wander, rounded up to a whole percent, is also the **dead zone** the Sticks card gives under
+  Drift (see The cards): the smallest one, set in a game, that keeps the stick as it rests from
+  moving anything. It is the rest turned into a setting, not a grade, and it comes from the one
+  test the drawing, the card and the Raw tab ask, so it never disagrees with them.
   A stick whose range padbench assumed, the pad's own calibration unread, measures only estimates,
   and its drift never reads High, much of it being how far the pad's own centre sits from the
   middle the range assumes (see The cards). Nothing is graded good, and besides chatter,
@@ -3744,10 +3749,19 @@ source reports it:
   positive, as other testers show them; at rest they fade out, keeping their line, so nothing moves
   as they come and go, and screen readers hear "At rest" there. Each stick's figures are a column
   beside its circle, as wide as its longest figure and no wider, so the card takes no more room than
-  they need, with a row for each of, Drift's and Edge's names each with a "?" after it, a row
-  apart, Edge's saying what Average error between them is too (see Help center):
+  they need, with a row for each of, Drift's, Dead zone's and Edge's names each with a "?" after
+  it, Edge's saying what Average error above it is too (see Help center):
   - **Drift,** with High after it in words past 10% once two releases agree, unless it is an
     estimate (below; see The stage);
+  - **Dead zone,** the smallest dead zone, set in a game, that keeps the stick's rest from moving
+    anything (see The stage), shown as "≥ 9%", since a game's own may be larger. It shows once two
+    releases agree on the drift, as High does, and a dash until then; an estimate carries its ≈.
+    Screen readers hear "Dead zone to set in a game: 9% or more". Its "?" says that it is a
+    setting for a game, or for Steam's or the maker's own software, and not the stick's own dead
+    zone, the smallest push it reports, which the games under Games measure (see The first-person
+    shooter test); that the larger it is set, the more of the stick's small movements a game
+    loses; and that it hides drift without mending it, which on a DualSense or a DualShock 4 a
+    calibration may (see Stick calibration);
   - **Average error,** named "Avg error", how far its reach is from full travel over the sectors it
     reached, which a round gate and a perfect stick make 0%: the root mean square, as joypad.ai and
     hardwaretester.com take it over the same 32 sectors, so a pad reads the same here as there,
@@ -3756,7 +3770,11 @@ source reports it:
     only part of the way, and the average would be mostly theirs. Screen readers hear its name in
     full;
   - **Edge,** the least and the most it reached along its edge, once it has reached into 90% of its
-    sectors, and until then "Rotate slowly", last, since it is the longest.
+    sectors, and until then "Rotate slowly", last, since it is the longest. Where its least is
+    under 100%, its "?" ends with the outer dead zone that makes up for it, 100% less the least,
+    rounded up to a whole percent: in a sentence, "An outer dead zone of 7% lets every direction
+    reach full", since games name and count that setting too differently for a bare figure on the
+    card.
 
   A sector that reached less than both its neighbours, by more than 10% of the travel, is left out
   of both, as one a quick turn skipped, which keeps what a flick or a part push left in it: a worn
@@ -5435,7 +5453,9 @@ the tester opens it where a number needs explaining.
     leverless board's directions are, what a board does with them, the firmware settings behind each
     result (GP2040-CE's Off, Neutral, Last Win, First Win and Up Priority, and that its 4-way mode
     reads as last pressed wins and its d-pad-as-stick modes show the check nothing) and the rules
-    tournaments set; sticks, their rest, drift and dead zone, how far and how round they reach, and
+    tournaments set; sticks, their rest and drift, the dead zone to set in a game for a stick's
+    rest and the outer one for a short reach, how each differs from the stick's own dead zone,
+    which the games measure, how far and how round they reach, and
     the estimates read without a pad's own calibration; stick calibration on a DualSense and a
     DualShock 4, what its centre and its range are, what it cannot mend, why it is tried in the
     pad's memory first, and what saving it risks (see Stick calibration);
@@ -5553,7 +5573,8 @@ the tester opens it where a number needs explaining.
   | The Buttons card | Its title: the tiles, chatter, and the press times by the drawing | `buttons` |
   | The Sticks card | Its title: the circles and what their figures measure | `sticks` |
   | | Drift | `sticks#drift` |
-  | | Edge, which says what Avg error, above it, is too | `sticks#edge` |
+  | | Dead zone | `sticks#dead-zone` |
+  | | Edge, which says what Avg error, above it, is too, and the outer dead zone for a short reach | `sticks#edge` |
   | | The note on estimates | `sticks#estimates` |
   | The Opposite directions card | Its title | `socd` |
   | The Polling rate card | Its title: what the polling rate is, and what the source counts | By the report rate's value |
@@ -6641,6 +6662,12 @@ released as the first beta. The app keeps up with every step, tested locally and
       on a phone, its question, Read more, one a term in each view, and its pressed state in High
       contrast and forced colours; all of it with the later parts, so the first paint keeps its
       budget.
+- [ ] **The dead zone to set** (see The cards): the Sticks card's Dead zone row under Drift, the
+      radius the stick rests within rounded up to a whole percent, shown once two releases agree,
+      with its ≈ on an estimate and its "?"; and the outer dead zone at the end of Edge's "?".
+      Unit tests of both figures from releases and reaches, the rounding and the dash before two
+      releases agree, and an end-to-end test of the row and both "?"s with a faked pad whose
+      stick rests off centre and falls short on one side.
 - [ ] **The translations' groundwork** (see Translations from day one): each language built on its
       own, so its pages carry its words alone, and the scripts in `<head>` served without their
       comments; the check that flags missing or extra messages, mismatched variables and
