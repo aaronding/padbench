@@ -4,7 +4,8 @@
 // TypeScript: it turns the bindings wrangler.jsonc declares into what each endpoint needs, and
 // runs the daily purge.
 
-import { handleFeedback, purgeBefore, type Message } from './feedback.ts';
+import * as feedback from './feedback.ts';
+import * as seen from './seen.ts';
 
 /**
  * The bindings wrangler.jsonc declares, each typed by the little of it that is used here rather
@@ -17,16 +18,27 @@ type Env = {
     prepare(query: string): { bind(...values: unknown[]): { run(): Promise<unknown> } };
   };
   /** How often one address may send feedback. */
-  FEEDBACK_LIMIT: { limit(options: { key: string }): Promise<{ success: boolean }> };
+  FEEDBACK_LIMIT: RateLimit;
+  /** How often one address may tell of a controller seen. */
+  SEEN_LIMIT: RateLimit;
 };
+
+type RateLimit = { limit(options: { key: string }): Promise<{ success: boolean }> };
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const { pathname } = new URL(request.url);
     if (pathname === '/api/feedback') {
-      return handleFeedback(request, {
+      return feedback.handleFeedback(request, {
         allow: async (address) => (await env.FEEDBACK_LIMIT.limit({ key: address })).success,
-        keep: (message) => keep(env, message),
+        keep: (message) => keepFeedback(env, message),
+        now: () => new Date()
+      });
+    }
+    if (pathname === '/api/seen') {
+      return seen.handleSeen(request, {
+        allow: async (address) => (await env.SEEN_LIMIT.limit({ key: address })).success,
+        keep: (pad) => keepSeen(env, pad),
         now: () => new Date()
       });
     }
@@ -35,14 +47,30 @@ export default {
 
   /** Daily, by the Cron Trigger in wrangler.jsonc: deletes what has been kept long enough. */
   async scheduled(_controller: unknown, env: Env): Promise<void> {
+    const now = new Date();
     await env.DB.prepare('DELETE FROM feedback WHERE received < ?')
-      .bind(purgeBefore(new Date()))
+      .bind(feedback.purgeBefore(now))
       .run();
+    await env.DB.prepare('DELETE FROM seen WHERE received < ?').bind(seen.purgeBefore(now)).run();
   }
 };
 
-async function keep(env: Env, { received, message, details }: Message): Promise<void> {
+async function keepFeedback(
+  env: Env,
+  { received, message, details }: feedback.Message
+): Promise<void> {
   await env.DB.prepare('INSERT INTO feedback (received, message, details) VALUES (?, ?, ?)')
     .bind(received, message, details)
+    .run();
+}
+
+async function keepSeen(
+  env: Env,
+  { received, source, ids, name, xinput }: seen.Seen
+): Promise<void> {
+  await env.DB.prepare(
+    'INSERT INTO seen (received, source, ids, name, xinput) VALUES (?, ?, ?, ?, ?)'
+  )
+    .bind(received, source, ids, name, xinput ? 1 : 0)
     .run();
 }
