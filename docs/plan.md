@@ -1498,6 +1498,18 @@ same TypeScript objects directly.
   device line's `tones` says whether the engine can, as `rumble` does: `write` for a Switch Pro
   Controller, and for a DualSense over USB whose audio the engine found mixed at four channels;
   `none` for every other pad.
+- **`calibrate`** runs one step of a Sony pad's stick calibration (see Stick calibration): `step`,
+  one of `check`, `centre_begin`, `centre_sample`, `centre_end`, `range_begin`, `range_end`, `save`
+  and `restart`. The engine holds each step's feature reports, the bytes WebHID sends, and reads
+  the pad's reply itself, so the page never hands it a report to pass on. Each is acked with what
+  came of it: done, or a reason from a closed list, as the check's refusals are, with the reply's
+  bytes where the pad answered something else; `check` also gives the pad's battery level and
+  whether its storage is locked. Between a begin and its end the engine refuses that pad's
+  `rumble`, `light`, `trigger` and `tone`, and as it exits it restarts a pad left between the two.
+  The device line's `stickCalibration` says whether the engine can, as `rumble` does: `write` for
+  a DualSense and a DualShock 4 on a cable, `none` for every other pad. Both join the protocol as
+  a minor version, the command one an older engine rejects as unknown and the field one an older
+  UI skips.
 - **Replay buffers:** every button change (plus stick-direction changes and trigger threshold
   crossings) for the whole session, up to a byte cap, so a tray session's presses and chatter are
   not limited to its last minute; and 60 seconds of thinned axis samples. A full stream is kept
@@ -2834,6 +2846,121 @@ them, as sound: a sine at the frequency asked on the side's channel, or both, th
 - **The DualSense Edge** has the same audio, under its own name, and joins with the Edge (see The
   stage).
 
+### Stick calibration
+
+A DualSense and a DualShock 4 each keep, in their own memory, where each stick rests and how far
+it reaches, and their firmware applies both before a report leaves the pad. A centre that has
+moved since the factory set it therefore reads as drift on every console, computer and game, and a
+dead zone set in one of them mends nothing for the rest. The pad has commands that measure both
+again, which the DualShock Calibration GUI (dualshock-tools, by the_al, under the MIT licence) runs
+through WebHID. padbench runs the same ones, so a player who has measured a stick can correct it
+and measure it again. It is the one thing padbench does that can change a pad for good, so it asks
+more of the pad and of the player first than anything else here.
+
+- **What it mends, and what it cannot.** A centre that sits off the middle, which the Sticks card
+  shows as the same drift at every release, and a reach that falls short. Not a worn stick, whose
+  drift comes and goes: a calibration measures that moment's wear in, and the tool's own notice
+  says calibrating one may leave it worse, with no way back. Not the triggers or the motion
+  sensors, which these commands leave alone. The dialog says all of it before anything else.
+- **Which pads.** A DualSense (`054c:0ce6`) and a DualShock 4 (`054c:05c4`, `054c:09cc`) on a
+  cable, read through WebHID or the engine. Over Bluetooth the dialog asks for the cable: the tool
+  refuses Bluetooth too, and its notices say a link lost while a calibration is saved is how a pad
+  is ruined. A pad of another maker that presents those ids, as GameSir's Tarantula Pro in its PS4
+  mode or a GP2040-CE board, is refused, by its record where padbench knows it and by the check
+  below otherwise, since nobody has written down how a copy answers these commands.
+- **Not the DualSense Edge** (`054c:0df2`). Its calibration is kept in each stick module, behind a
+  write protection that only 1.8 V on a test point inside the module lifts, so software alone
+  saves nothing there, and none is on hand (see Later).
+- **Two calibrations, each run on its own.**
+  - **Centre:** the player pushes both sticks into a corner and lets go, four times, a corner
+    each, and the pad samples once after each, when both sticks have come to rest as the Sticks
+    card judges a release. In four steps, as the tool does by default and is all it offers a
+    DualShock 4, rather than by sampling sticks left alone: a stick rests in a different place
+    after each side, which is what its drift is.
+  - **Range:** between its begin and its end the player turns both sticks slowly round their
+    edges, both ways. Done is offered once each stick has gone four times round, by the sectors
+    the Sticks card counts. A stick that then rests in a corner, both axes at their ends, had its
+    range ended short of a full turn, as the tool's users found: the dialog says the calibration
+    failed, and offers Undo alone.
+- **The commands** are feature reports, the same over WebHID and from the engine. The bytes after
+  the report's id are padded with zeros to the length the pad's descriptor gives it:
+
+  | | DualSense | DualShock 4 |
+  |---|---|---|
+  | Command, and the reply read after it | `0x82`, then `0x83` | `0x90`, then `0x91` and `0x92`, 200 ms later |
+  | Centre: begin, sample, end | `01 01 01`, `03 01 01`, `02 01 01` | the same |
+  | Range: begin, end | `01 01 02`, `02 01 02` | the same |
+  | Is the storage locked? | `0x80` `03 03`, then `0x81` | `0x08` `ff 00 0c`, then `0x11` |
+  | Lock the storage | `0x80` `03 01` | `0xa0` `0a 01 00` |
+  | Unlock it | `0x80` `03 02 65 32 40 0c` | `0xa0` `0a 02 3e 71 7f 89` |
+  | Restart the pad | `0x80` `01 01` | `0xa0` `04 01 00` |
+
+  The reply each step expects is in the fixture (below). After every command padbench reads the
+  reply and compares it; at any other answer it stops, sends nothing more but the restart Undo
+  asks for, and shows the reply's bytes, which Copy details then carries.
+- **In the pad's memory first.** While the pad's storage is locked, a calibration lands in its
+  memory alone, which a restart forgets. So the check asks whether the storage is locked, locks it
+  where it is not, and asks again; unless the pad then says it is locked, nothing is calibrated.
+  Saving is a step of its own, an unlock followed at once by a lock with no calibration between
+  them, as the tool saves, at which the pad writes what its memory holds.
+- **The check, before anything is written.** Nothing is sent to the pad until the player presses
+  Check the pad. Each refusal names its reason:
+  - a DualSense's firmware report (`0x20`, which padbench reads before its first write anyway)
+    giving a build date in 2020 or 2021, which the tool refuses as too old for these commands, with
+    how to update the pad; or one in a year still to come, which only a copy gives;
+  - a DualSense that gives no valid answer when asked for its twelve fine-tuning values (`0x80`
+    `0c 02`, then `0x81`), which every genuine one gives;
+  - a DualShock 4 whose report `0xa3` is not 49 bytes long. Not its report `0x81`, which the tool
+    also asks for: that one holds the pad's Bluetooth address, as Linux reads it there, and
+    padbench never reads a pad's address (see WebHID: opt-in, pad by pad). A first begin the pad
+    answers wrongly is taken for a copy's too;
+  - a storage that will not lock, or a DualSense that says a restart is pending (`15 01 01 00`),
+    which asks for the pad to be plugged in again;
+  - for Save alone, a DualSense that reports its battery under 30%, since the cable coming out of
+    a pad with an empty battery, or none, as the save is written is the tool's own account of how
+    a pad is lost. A DualShock 4 is held to the same once its level over a cable is settled (see
+    Later); until then its dialog asks for a charged pad in words.
+- **Measured before and after.** The dialog has the two sticks' circles and the Sticks card's own
+  figures, Drift and Edge, measured as the card measures them. Before a calibration it asks for
+  three releases and a slow turn of each stick, and keeps those figures as Before; after one it
+  asks again, and shows After beside them. Save is offered only once After is measured, so the
+  player keeps a calibration they have seen the figures of. The Sticks card forgets its traces and
+  releases as a calibration ends or is undone, since they measured the sticks as they were.
+- **Undo** restarts the pad by its own command, which forgets what was not saved; the pad goes and
+  comes back as one unplugged and plugged in again does (see WebHID: opt-in, pad by pad), and the
+  dialog measures it again, to show Before's figures are back. Where the pad does not come back,
+  the dialog says how to restart it by hand. Cancel in the middle of a calibration does the same,
+  since one begun and not ended leaves the pad between the two. Until it is saved, turning the pad
+  off undoes it too, which the dialog says.
+- **Save** stands under a line that says what it does: the pad keeps this calibration on every
+  device, nothing reads back what it held before, so there is no way to it again, and the cable
+  must stay in until the dialog says it is done. A box to tick, "I understand it cannot be
+  undone", comes before the button, which is how every language asks; typing a word, as other
+  tools ask, would need a word in each. After the lock, padbench asks once more whether the
+  storage is locked, and says saved only then.
+- **A DualShock 4 may keep it at once.** The tool's author found that his own kept a calibration
+  he had not saved. The hardware check finds out with the one on hand, calibrated and then
+  restarted. Should it keep one, its dialog says that the pad keeps a calibration as it is made,
+  asks for the tick before the calibration starts, and has neither Undo nor Save.
+- **Nothing else writes meanwhile.** The dialog is modal, so no pad tool is in reach, and from its
+  check until it closes padbench sends that pad no rumble, light or trigger effect; the engine
+  refuses them between a begin and its end.
+- **Where:** Calibrate, in the pad tools of the PlayStation stage (see Pad tools), opens the
+  dialog, in WebHID and in the app. On a pad the Gamepad API reads it chooses WebHID first, as
+  Light does. In the app the page asks the engine for each step by name, with `calibrate` (see
+  Engine messages), so the engine holds the bytes and takes no feature report a page makes up.
+- **One fixture for both:** `shared/fixtures/hid/sony-stick-calibration.json` holds each step's
+  report, bytes and expected reply for each pad, with the answers the check refuses. The
+  website's and the engine's tests read it in place, each against a made-up pad that answers as it
+  says: a calibration run to its end, undone, and saved only after the tick; a copy, an old
+  firmware, a pad on Bluetooth and a storage that will not lock, each refused with nothing
+  written; and a wrong reply in the middle, which stops it.
+- **Nothing is kept or sent.** The figures live in the dialog and go when it closes; padbench keeps
+  no history of calibrations and reads no serial number or address for one.
+- **Not chosen:** proposing a calibration when Drift reads High, since most drift is wear, which
+  this cannot mend; and fine-tuning each stick's centre and edges by hand, which waits for what
+  the hardware check shows of those values (see Later).
+
 ### Engine backends by platform
 
 | Platform | Backends | Planned |
@@ -3150,9 +3277,18 @@ it. Each card is the pad's rather than its reading's: a WebHID reading that went
 back at once as another keeps it open as it was (see WebHID: opt-in, pad by pad). A pad on any other
 stage has no Light, and its Controller tab lists none.
 
+Last, on the PlayStation stage, after a line of its own, Calibrate, on a pad presenting as a
+DualSense or a DualShock 4, unless its record knows it for another maker's: a button, not a toggle,
+which opens the stick calibration's dialog (see Stick calibration), where the pad is checked before
+anything is written to it. It stands apart from the tools before it since it alone can change the
+pad for good. On a pad the Gamepad API reads it chooses WebHID first, as Light does, and the dialog
+opens once WebHID reads the pad; where the browser has no WebHID, it opens the dialog that says
+where it runs. A pad on Bluetooth keeps it, and its dialog asks for the cable. A DualSense Edge and
+a pad played back have none.
+
 On a narrow stage, as on a phone or beside the docked details panel on a small screen, Layout,
-Games, Vibrate, Light and Triggers keep only their icons, with their names in their tooltips and for
-screen readers, so the bar stays small beside the pad's name.
+Games, Vibrate, Light, Triggers and Calibrate keep only their icons, with their names in their
+tooltips and for screen readers, so the bar stays small beside the pad's name.
 
 ### The stage
 
@@ -3871,8 +4007,9 @@ menu holding the same tabs, before Settings (see Layout):
     (see Spec sheets), or "No specs yet · Tell us", which opens Feedback; and what padbench can play
     or set on the pad, by what it presents as, each under its pad tool's name with what it is on
     that pad (see Pad tools): on a DualSense, Vibrate, "A voice coil in each grip", Light, "Light
-    bar and player lights", and Triggers, "Adaptive L2 and R2"; on a DualShock 4, Vibrate, "A motor
-    in each grip", and Light, "Light bar"; on a Switch Pro Controller, Vibrate, "A linear actuator
+    bar and player lights", Triggers, "Adaptive L2 and R2", and Calibrate, "Stick centre and
+    range, kept in the pad"; on a DualShock 4, Vibrate, "A motor in each grip", Light, "Light
+    bar", and the same Calibrate; on a Switch Pro Controller, Vibrate, "A linear actuator
     in each grip", and Light, "Player lights and Home ring"; on a Switch 2 Pro Controller, the same
     Vibrate, and Light, "Player lights"; on an Xbox pad with trigger motors, Vibrate alone, "A motor
     in each grip and in each trigger", since Windows runs its light (see Light test); and on any
@@ -3992,7 +4129,9 @@ editor's status bar is.
   first-person shooter test and the racing test,
   larger than the rest, their views able to fill the screen (see The fighting-game test, The
   first-person shooter test and The racing test); the light test, for a pad off the PlayStation
-  stage, whose light card holds it instead (see The stage); the warning before padbench switches a
+  stage, whose light card holds it instead (see The stage); the stick calibration, which checks a
+  DualSense or a DualShock 4, measures its sticks, calibrates them and measures them again, and
+  saves only when asked (see Stick calibration); the warning before padbench switches a
   Bluetooth Sony pad to its full report, by the Controller tab's switch or by a write, which names
   the pad, says what changes, until when, and that a running game sees it too, or, for a DualShock 4
   the browser rumbles, that it changes only if the pad is on Bluetooth, which the page cannot tell,
@@ -5297,7 +5436,9 @@ the tester opens it where a number needs explaining.
     result (GP2040-CE's Off, Neutral, Last Win, First Win and Up Priority, and that its 4-way mode
     reads as last pressed wins and its d-pad-as-stick modes show the check nothing) and the rules
     tournaments set; sticks, their rest, drift and dead zone, how far and how round they reach, and
-    the estimates read without a pad's own calibration;
+    the estimates read without a pad's own calibration; stick calibration on a DualSense and a
+    DualShock 4, what its centre and its range are, what it cannot mend, why it is tried in the
+    pad's memory first, and what saving it risks (see Stick calibration);
     triggers, their range and the points where they count as pressed and released; vibration and
     lights, what each pad's motors should feel like in the vibration test, alone and together (see
     Vibration test), why padbench cannot tell a dead motor from a pad without one, and the lights it
@@ -5321,7 +5462,8 @@ the tester opens it where a number needs explaining.
   /help/faq, the first page of Getting started in Help's navigation: what padbench can test, every
   measurement in a line, and the mini games; a controller that is not detected; a pad paired over
   Bluetooth that does not show, which WebHID reads; which browsers work and what each misses;
-  whether a stick drifts and how much is too much; what Edge means under a stick; why one pad reads
+  whether a stick drifts and how much is too much; whether calibrating a stick mends its drift;
+  what Edge means under a stick; why one pad reads
   differently in another browser or on another connection; "Not measurable here"; why there is no
   latency figure; why Vibrate does not show for a pad; a pad shown as the wrong model; switching a
   pad's mode; what the Windows app adds; whether padbench sends anything; and whether it is free.
@@ -5808,6 +5950,12 @@ tester never asks for it.
   effects and the light test on a Bluetooth Sony pad get the same warning.
 - **A DualSense keeps its trigger effects** until something sets them again or it is turned off,
   whatever wrote them, so an effect left behind makes the next game's triggers feel wrong.
+- **A stick calibration saved to a Sony pad cannot be taken back.** Nothing reads what the pad
+  held before, a DualShock 4's least of all, and the tool whose commands padbench runs warns that
+  a pad losing power as it saves may not work again. So a calibration is made in the pad's memory,
+  which a restart forgets, measured, and saved only when the player asks, on a cable, with the
+  battery charged (see Stick calibration). A DualSense Edge's stick modules save nothing without a
+  wire soldered inside them.
 - **A DualSense's frequencies are sound on its USB audio.** Over Bluetooth the pad has no audio
   device, and its haptic reports are undocumented; over USB, Windows mixes the pad's speaker in
   stereo until it is set to Quadraphonic, which every tool that plays its haptics asks, and
@@ -6571,6 +6719,15 @@ and checked once one is on hand.
       among the debugging details. Tested end to end with faked pads, a standard one and one with
       no standard layout, the file opened again through Open recording, its details shown and its
       pad named.
+- [ ] **Stick calibration** (see Stick calibration): Calibrate in the PlayStation stage's pad
+      tools, its dialog, the check, Centre and Range, Before and After, Undo and Save, through
+      WebHID and the engine's `calibrate`, both tested against
+      `shared/fixtures/hid/sony-stick-calibration.json` with made-up pads. Then, with the DualSense
+      and the DualShock 4 on hand, before the website offers it: that a calibration not saved is
+      gone after the restart, on each pad; that the restart command brings the pad back, in WebHID
+      and the app; what the sticks report between a range's begin and its end, which Done's count
+      of turns reads; that a saved calibration is still there after the pad is turned off; and
+      the DualSense's twelve fine-tuning values read before and after each, for Later.
 - [x] **The Switch 2 Pro Controller's setup through WebUSB** (see The Switch 2 Pro Controller):
       WebHID's reader sets the pad up once WebUSB's picker approves it, and on later visits by
       itself, its stage and Copy details saying how it went, so its reports reach the tester and
@@ -6868,6 +7025,14 @@ any other.
   and keep its lights as they were.
 - **The G7 Pro 8K's rumble in its HID mode,** through WebHID and the engine, once its output
   report is known (see Vibration test).
+- **Fine-tuning a DualSense's sticks by hand** (see Stick calibration): its twelve values, each
+  stick's left, top, right and bottom edge and its centre's x and y, which the pad gives and takes
+  through `0x80` and the DualShock Calibration GUI lets a player nudge. What they are measured in
+  is written down nowhere, so it waits for the hardware check's readings of them before and after
+  a calibration, which also say whether writing the earlier ones back undoes a saved one.
+- **A DualSense Edge's stick calibration,** in its memory alone, once one is on hand: its ends are
+  sent twice and answered otherwise, and its modules save only with a wire soldered inside them,
+  which padbench never asks for.
 - **For developers,** in Help (see Help center).
 - **The other languages,** after milestone 9, one at a time in the order Translations from day one
   gives, each the screen's messages first and Help's after.
