@@ -1,23 +1,57 @@
-// What `just feedback` and `just seen` share: their arguments, a count and --local, and a query on
-// padbench.com's database, or with --local on the one `just worker-dev` keeps on this machine.
-// wrangler reads the database, signed in as `wrangler login` left it or by CLOUDFLARE_API_TOKEN.
-// Where it is not signed in, this runs `wrangler login`, which opens the browser, and asks again.
+// What `just feedback` and `just seen` share: their arguments, a count or `all` and --local, a
+// query on padbench.com's database, or with --local on the one `just worker-dev` keeps on this
+// machine, and rows written as CSV. wrangler reads the database, signed in as `wrangler login` left
+// it or by CLOUDFLARE_API_TOKEN. Where it is not signed in, this runs `wrangler login`, which
+// opens the browser, and asks again.
 
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-/** How many rows to print, `count` unless a number is given, and whether to read the local
- * database. Anything else prints `usage` and exits. */
-export function readArgs(usage: string, count: number): { count: number; local: boolean } {
+/** How many rows a reader reads: a number, or all of them. */
+export type Count = number | 'all';
+
+/** What a reader was asked for: how many rows, where a number or `all` was given; whether to read
+ * the local database; and which of its own `flags` were given. Anything else prints `usage` and
+ * exits. */
+export function readArgs(
+  usage: string,
+  flags: readonly string[] = []
+): { count: Count | undefined; local: boolean; flags: Set<string> } {
   const args = process.argv.slice(2);
-  if (args.some((arg) => arg !== '--local' && !/^\d+$/.test(arg))) {
+  const counts = (arg: string) => arg === 'all' || /^\d+$/.test(arg);
+  if (!args.every((arg) => arg === '--local' || counts(arg) || flags.includes(arg))) {
     console.error(`Usage: ${usage}`);
     process.exit(1);
   }
+  const given = args.find(counts);
   return {
-    count: Number(args.find((arg) => /^\d+$/.test(arg)) ?? count),
-    local: args.includes('--local')
+    count: given === undefined || given === 'all' ? given : Number(given),
+    local: args.includes('--local'),
+    flags: new Set(args.filter((arg) => flags.includes(arg)))
   };
+}
+
+/** The end of a query that reads `count` rows: its LIMIT, or nothing for all of them. */
+export function limit(count: Count): string {
+  return count === 'all' ? '' : ` LIMIT ${count}`;
+}
+
+/**
+ * Rows as CSV, the header first, as RFC 4180 writes it: a field holding a comma, a quote or a line
+ * break in quotes, its quotes doubled, null as an empty field, and every line ended by CR LF. A
+ * text a spreadsheet would read as a formula, from =, +, - or @, starts with ' instead, since some
+ * of what is kept, as a pad's name, is whatever its sender wrote.
+ */
+export function csv(
+  header: readonly string[],
+  rows: readonly (readonly (string | number | null)[])[]
+): string {
+  const field = (value: string | number | null) => {
+    if (value === null) return '';
+    const text = typeof value === 'string' && /^[=+\-@\t\r]/.test(value) ? `'${value}` : `${value}`;
+    return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+  };
+  return [header, ...rows].map((row) => `${row.map(field).join(',')}\r\n`).join('');
 }
 
 // wrangler's own script, run by this Node, so it starts the same way on Windows, macOS and Linux.

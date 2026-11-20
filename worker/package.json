@@ -9,7 +9,7 @@
     "check": "tsc",
     "lint": "prettier --check . && eslint .",
     "format": "prettier --write .",
-    "test": "node --test \"src/**/*.test.ts\"",
+    "test": "node --test \"*.test.ts\" \"src/**/*.test.ts\"",
     "dev": "wrangler d1 migrations apply padbench --local && wrangler dev",
     "deploy": "wrangler deploy && wrangler d1 migrations apply padbench --remote && node check-deploy.ts"
   },
