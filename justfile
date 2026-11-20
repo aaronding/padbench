@@ -169,8 +169,9 @@ worker-test:
 feedback *args:
     node worker/read-feedback.ts {{ args }}
 
-# Print how many controllers padbench.com has seen, then the latest, as `just seen 50`; `--local`
-# for just worker-dev's. Where wrangler is not signed in, it opens the login in the browser first.
+# Print how many controllers padbench.com has seen and the latest, as `just seen 50` or `all`;
+# `--csv` writes them all to dist/seen.csv, and `--local` reads just worker-dev's.
+# Where wrangler is not signed in to Cloudflare, it opens the login in the browser first.
 [group('worker')]
 seen *args:
     node worker/read-seen.ts {{ args }}

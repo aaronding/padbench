@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { handleSeen, LIMITS, purgeBefore, whereFrom, type Seen, type Services } from './seen.ts';
+import {
+  handleSeen,
+  LIMITS,
+  placeOf,
+  purgeBefore,
+  whereFrom,
+  type Place,
+  type Seen,
+  type Services
+} from './seen.ts';
 
 // The endpoint the website tells of each kind of controller it sees (docs/plan.md, Privacy), on
 // plain Requests, with the platform's services faked: what it keeps, with who sent it, what it
@@ -16,15 +25,17 @@ const DUALSENSE = {
   xinput: false
 };
 
-/** What is kept of a sender whose request carries no address and no user agent. */
-const UNKNOWN = { ip: null, browser: null, system: null };
+/** What is kept of a sender whose request carries no address and no user agent, and whom
+ * Cloudflare places nowhere. */
+const UNKNOWN = { ip: null, browser: null, system: null, country: null, city: null };
 
 /** Chrome on Windows, as it names itself. */
 const CHROME_ON_WINDOWS =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36';
 
-/** Services that keep what arrives in `kept`, and allow an address `allowed` times. */
-function fake(allowed = Infinity) {
+/** Services that keep what arrives in `kept`, allow an address `allowed` times, and place every
+ * sender where `place` says. */
+function fake(allowed = Infinity, place?: Place) {
   const kept: Seen[] = [];
   const asked: string[] = [];
   const services: Services = {
@@ -35,7 +46,8 @@ function fake(allowed = Infinity) {
     keep: async (seen) => {
       kept.push(seen);
     },
-    now: () => NOW
+    now: () => NOW,
+    place: () => place
   };
   return { services, kept, asked };
 }
@@ -66,9 +78,36 @@ describe('POST /api/seen', () => {
         ...DUALSENSE,
         ip: '203.0.113.7',
         browser: 'Chrome',
-        system: 'Windows'
+        system: 'Windows',
+        country: null,
+        city: null
       }
     ]);
+  });
+
+  it('keeps the country and the city Cloudflare places the sender in, and nothing else', async () => {
+    // As Cloudflare gives it, among much else.
+    const cf = { country: 'CA', city: 'Toronto', region: 'Ontario', colo: 'YYZ', asn: 812 };
+    const { services, kept } = fake(Infinity, cf);
+    assert.equal((await handleSeen(post(DUALSENSE), services)).status, 204);
+    assert.deepEqual(kept, [
+      {
+        received: '2026-11-16T12:00:00.000Z',
+        ...DUALSENSE,
+        ...UNKNOWN,
+        country: 'CA',
+        city: 'Toronto'
+      }
+    ]);
+  });
+
+  it('keeps no place where Cloudflare gives none', async () => {
+    const { services, kept } = fake();
+    assert.equal((await handleSeen(post(DUALSENSE), services)).status, 204);
+    assert.deepEqual(
+      kept.map(({ country, city }) => ({ country, city })),
+      [{ country: null, city: null }]
+    );
   });
 
   it('keeps an IPv6 address, and none that is not an address', async () => {
@@ -267,6 +306,26 @@ describe('the browser and the system', () => {
     ];
     for (const [agent, browser, system] of agents) {
       assert.deepEqual(whereFrom(agent), { browser, system }, agent);
+    }
+  });
+});
+
+describe('the country and the city', () => {
+  it('are kept as Cloudflare gives them, and only those that read as such', () => {
+    const places: [Place | undefined, string | null, string | null][] = [
+      [{ country: 'DE', city: 'Frankfurt am Main' }, 'DE', 'Frankfurt am Main'],
+      [{ country: 'JP', city: '  Ōsaka ' }, 'JP', 'Ōsaka'],
+      // Cloudflare's own, for an address it cannot place and for Tor.
+      [{ country: 'XX' }, 'XX', null],
+      [{ country: 'T1' }, 'T1', null],
+      [{ country: 'ca', city: '' }, null, null],
+      [{ country: 'CAN', city: 'x'.repeat(101) }, null, null],
+      [{ country: 42, city: ['Toronto'] }, null, null],
+      [{}, null, null],
+      [undefined, null, null]
+    ];
+    for (const [place, country, city] of places) {
+      assert.deepEqual(placeOf(place), { country, city }, JSON.stringify(place));
     }
   });
 });

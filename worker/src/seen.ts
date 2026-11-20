@@ -1,9 +1,10 @@
 // POST /api/seen (docs/plan.md, Privacy): for now, for testing, the website tells padbench.com of
 // each kind of controller it sees, and the source it reads it through, so the developer learns
-// whether anyone uses padbench. Each is kept with the sender's IP address, and the browser and the
-// system its user agent names, which come with the request as they do with any: the page sends
-// nothing more for them. Plain TypeScript on the standard Request and Response, as feedback.ts is:
-// what it needs from the platform comes in as `Services`.
+// whether anyone uses padbench. Each is kept with the sender's IP address, the browser and the
+// system its user agent names, which come with the request as they do with any, and the country
+// and the city Cloudflare places the address in: the page sends nothing more for them. Plain
+// TypeScript on the standard Request and Response, as feedback.ts is: what it needs from the
+// platform comes in as `Services`.
 
 import { answer, isJson, objectOf, readUpTo } from './http.ts';
 
@@ -22,6 +23,13 @@ const IDS = /^[0-9a-f]{4}:[0-9a-f]{4}$/;
 
 /** An IPv4 or IPv6 address, as Cloudflare writes it. */
 const ADDRESS = /^[0-9a-f.:]{2,45}$/i;
+
+/** A country, as Cloudflare names it: ISO 3166's two letters, or its own XX for none and T1 for
+ * Tor. */
+const COUNTRY = /^[A-Z][A-Z0-9]$/;
+
+/** The longest city name kept. */
+const CITY_LIMIT = 100;
 
 /** Characters that would act on a terminal printing the name, or hide what it says. */
 const UNPRINTABLE = /[\p{Cc}\p{Cf}]/gu;
@@ -66,13 +74,22 @@ export type Seen = {
    * it names one of those known. */
   browser: string | null;
   system: string | null;
+  /** Where Cloudflare places the sender's address: its country, as CA, and its city, as Toronto,
+   * each where it places it. */
+  country: string | null;
+  city: string | null;
 };
+
+/** What Cloudflare tells of where a request came from, its `cf`, by the little of it used here. */
+export type Place = { country?: unknown; city?: unknown };
 
 export type Services = {
   /** Whether this address may send again now: false once it has sent too many in a minute. */
   allow(address: string): Promise<boolean>;
   keep(seen: Seen): Promise<void>;
   now(): Date;
+  /** Where Cloudflare places the request's sender, where it does. */
+  place(): Place | undefined;
 };
 
 export async function handleSeen(request: Request, services: Services): Promise<Response> {
@@ -95,7 +112,8 @@ export async function handleSeen(request: Request, services: Services): Promise<
       received: services.now().toISOString(),
       ...sent,
       ip: address !== null && ADDRESS.test(address) ? address : null,
-      ...whereFrom(request.headers.get('user-agent') ?? '')
+      ...whereFrom(request.headers.get('user-agent') ?? ''),
+      ...placeOf(services.place())
     });
   } catch (error) {
     console.error(
@@ -112,6 +130,17 @@ export function whereFrom(agent: string): { browser: string | null; system: stri
   const named = (list: [string, RegExp][]) =>
     list.find(([, pattern]) => pattern.test(agent))?.[0] ?? null;
   return { browser: named(BROWSERS), system: named(SYSTEMS) };
+}
+
+/** The country and the city Cloudflare places a sender in, each null where it gives none, or one
+ * that is not what it gives. */
+export function placeOf(place: Place | undefined): { country: string | null; city: string | null } {
+  const { country, city } = place ?? {};
+  const printable = typeof city === 'string' ? city.replace(UNPRINTABLE, '').trim() : '';
+  return {
+    country: typeof country === 'string' && COUNTRY.test(country) ? country : null,
+    city: printable !== '' && printable.length <= CITY_LIMIT ? printable : null
+  };
 }
 
 /** The time before which kept rows are deleted, from the moment the purge runs. */
