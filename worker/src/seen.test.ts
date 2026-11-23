@@ -3,10 +3,10 @@ import { describe, it } from 'node:test';
 import {
   handleSeen,
   LIMITS,
-  placeOf,
   purgeBefore,
+  senderOf,
   whereFrom,
-  type Place,
+  type Cf,
   type Seen,
   type Services
 } from './seen.ts';
@@ -25,17 +25,24 @@ const DUALSENSE = {
   xinput: false
 };
 
-/** What is kept of a sender whose request carries no address and no user agent, and whom
- * Cloudflare places nowhere. */
-const UNKNOWN = { ip: null, browser: null, system: null, country: null, city: null };
+/** What is kept of a sender whose request carries no address and no user agent, and of whom
+ * Cloudflare tells nothing. */
+const UNKNOWN = {
+  ip: null,
+  browser: null,
+  system: null,
+  country: null,
+  city: null,
+  network: null
+};
 
 /** Chrome on Windows, as it names itself. */
 const CHROME_ON_WINDOWS =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36';
 
-/** Services that keep what arrives in `kept`, allow an address `allowed` times, and place every
- * sender where `place` says. */
-function fake(allowed = Infinity, place?: Place) {
+/** Services that keep what arrives in `kept`, allow an address `allowed` times, and tell of every
+ * request what `cf` says. */
+function fake(allowed = Infinity, cf?: Cf) {
   const kept: Seen[] = [];
   const asked: string[] = [];
   const services: Services = {
@@ -47,7 +54,7 @@ function fake(allowed = Infinity, place?: Place) {
       kept.push(seen);
     },
     now: () => NOW,
-    place: () => place
+    cf: () => cf
   };
   return { services, kept, asked };
 }
@@ -80,14 +87,22 @@ describe('POST /api/seen', () => {
         browser: 'Chrome',
         system: 'Windows',
         country: null,
-        city: null
+        city: null,
+        network: null
       }
     ]);
   });
 
-  it('keeps the country and the city Cloudflare places the sender in, and nothing else', async () => {
+  it('keeps where Cloudflare places the sender, and whose network it is, and nothing else', async () => {
     // As Cloudflare gives it, among much else.
-    const cf = { country: 'CA', city: 'Toronto', region: 'Ontario', colo: 'YYZ', asn: 812 };
+    const cf = {
+      country: 'CA',
+      city: 'Toronto',
+      asOrganization: 'Rogers Communications',
+      region: 'Ontario',
+      colo: 'YYZ',
+      asn: 812
+    };
     const { services, kept } = fake(Infinity, cf);
     assert.equal((await handleSeen(post(DUALSENSE), services)).status, 204);
     assert.deepEqual(kept, [
@@ -96,17 +111,18 @@ describe('POST /api/seen', () => {
         ...DUALSENSE,
         ...UNKNOWN,
         country: 'CA',
-        city: 'Toronto'
+        city: 'Toronto',
+        network: 'Rogers Communications'
       }
     ]);
   });
 
-  it('keeps no place where Cloudflare gives none', async () => {
+  it('keeps no place and no network where Cloudflare gives none', async () => {
     const { services, kept } = fake();
     assert.equal((await handleSeen(post(DUALSENSE), services)).status, 204);
     assert.deepEqual(
-      kept.map(({ country, city }) => ({ country, city })),
-      [{ country: null, city: null }]
+      kept.map(({ country, city, network }) => ({ country, city, network })),
+      [{ country: null, city: null, network: null }]
     );
   });
 
@@ -310,9 +326,9 @@ describe('the browser and the system', () => {
   });
 });
 
-describe('the country and the city', () => {
+describe('the country, the city and the network', () => {
   it('are kept as Cloudflare gives them, and only those that read as such', () => {
-    const places: [Place | undefined, string | null, string | null][] = [
+    const senders: [Cf | undefined, string | null, string | null][] = [
       [{ country: 'DE', city: 'Frankfurt am Main' }, 'DE', 'Frankfurt am Main'],
       [{ country: 'JP', city: '  Ōsaka ' }, 'JP', 'Ōsaka'],
       // Cloudflare's own, for an address it cannot place and for Tor.
@@ -324,8 +340,23 @@ describe('the country and the city', () => {
       [{}, null, null],
       [undefined, null, null]
     ];
-    for (const [place, country, city] of places) {
-      assert.deepEqual(placeOf(place), { country, city }, JSON.stringify(place));
+    for (const [cf, country, city] of senders) {
+      assert.deepEqual(senderOf(cf), { country, city, network: null }, JSON.stringify(cf));
+    }
+  });
+
+  it('names the network as Cloudflare does, a relay’s included', () => {
+    const networks: [unknown, string | null][] = [
+      ['Mozilla Corporation', 'Mozilla Corporation'],
+      ['Cloudflare, Inc.', 'Cloudflare, Inc.'],
+      [' China Mobile communications corporation ', 'China Mobile communications corporation'],
+      ['', null],
+      ['x'.repeat(101), null],
+      [13335, null],
+      [undefined, null]
+    ];
+    for (const [asOrganization, network] of networks) {
+      assert.equal(senderOf({ asOrganization }).network, network, JSON.stringify(asOrganization));
     }
   });
 });

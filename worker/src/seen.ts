@@ -1,10 +1,10 @@
 // POST /api/seen (docs/plan.md, Privacy): for now, for testing, the website tells padbench.com of
 // each kind of controller it sees, and the source it reads it through, so the developer learns
 // whether anyone uses padbench. Each is kept with the sender's IP address, the browser and the
-// system its user agent names, which come with the request as they do with any, and the country
-// and the city Cloudflare places the address in: the page sends nothing more for them. Plain
-// TypeScript on the standard Request and Response, as feedback.ts is: what it needs from the
-// platform comes in as `Services`.
+// system its user agent names, which come with the request as they do with any, the country and
+// the city Cloudflare places the address in, and the network it says the address belongs to: the
+// page sends nothing more for them. Plain TypeScript on the standard Request and Response, as
+// feedback.ts is: what it needs from the platform comes in as `Services`.
 
 import { answer, isJson, objectOf, readUpTo } from './http.ts';
 
@@ -28,8 +28,8 @@ const ADDRESS = /^[0-9a-f.:]{2,45}$/i;
  * Tor. */
 const COUNTRY = /^[A-Z][A-Z0-9]$/;
 
-/** The longest city name kept. */
-const CITY_LIMIT = 100;
+/** The longest city or network name kept. */
+const CF_NAME_LIMIT = 100;
 
 /** Characters that would act on a terminal printing the name, or hide what it says. */
 const UNPRINTABLE = /[\p{Cc}\p{Cf}]/gu;
@@ -78,18 +78,23 @@ export type Seen = {
    * each where it places it. */
   country: string | null;
   city: string | null;
+  /** The network the sender's address belongs to, by its owner's name as Cloudflare gives it, as
+   * Mozilla Corporation, where it gives one: a relay's or a VPN's says whose it is, and that the
+   * place is the relay's. */
+  network: string | null;
 };
 
-/** What Cloudflare tells of where a request came from, its `cf`, by the little of it used here. */
-export type Place = { country?: unknown; city?: unknown };
+/** What Cloudflare tells of a request, its `cf`, by the little of it used here: where it places
+ * the sender, and who owns the network the address belongs to. */
+export type Cf = { country?: unknown; city?: unknown; asOrganization?: unknown };
 
 export type Services = {
   /** Whether this address may send again now: false once it has sent too many in a minute. */
   allow(address: string): Promise<boolean>;
   keep(seen: Seen): Promise<void>;
   now(): Date;
-  /** Where Cloudflare places the request's sender, where it does. */
-  place(): Place | undefined;
+  /** What Cloudflare tells of the request, where it tells anything. */
+  cf(): Cf | undefined;
 };
 
 export async function handleSeen(request: Request, services: Services): Promise<Response> {
@@ -113,7 +118,7 @@ export async function handleSeen(request: Request, services: Services): Promise<
       ...sent,
       ip: address !== null && ADDRESS.test(address) ? address : null,
       ...whereFrom(request.headers.get('user-agent') ?? ''),
-      ...placeOf(services.place())
+      ...senderOf(services.cf())
     });
   } catch (error) {
     console.error(
@@ -132,14 +137,18 @@ export function whereFrom(agent: string): { browser: string | null; system: stri
   return { browser: named(BROWSERS), system: named(SYSTEMS) };
 }
 
-/** The country and the city Cloudflare places a sender in, each null where it gives none, or one
- * that is not what it gives. */
-export function placeOf(place: Place | undefined): { country: string | null; city: string | null } {
-  const { country, city } = place ?? {};
-  const printable = typeof city === 'string' ? city.replace(UNPRINTABLE, '').trim() : '';
+/** The country and the city Cloudflare places a sender in, and the network it says the address
+ * belongs to, each null where it gives none, or one that is not what it gives. */
+export function senderOf(cf: Cf | undefined): Pick<Seen, 'country' | 'city' | 'network'> {
+  const { country, city, asOrganization } = cf ?? {};
+  const named = (text: unknown) => {
+    const printable = typeof text === 'string' ? text.replace(UNPRINTABLE, '').trim() : '';
+    return printable !== '' && printable.length <= CF_NAME_LIMIT ? printable : null;
+  };
   return {
     country: typeof country === 'string' && COUNTRY.test(country) ? country : null,
-    city: printable !== '' && printable.length <= CITY_LIMIT ? printable : null
+    city: named(city),
+    network: named(asOrganization)
   };
 }
 

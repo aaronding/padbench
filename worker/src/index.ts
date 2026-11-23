@@ -40,8 +40,8 @@ export default {
         allow: async (address) => (await env.SEEN_LIMIT.limit({ key: address })).success,
         keep: (pad) => keepSeen(env, pad),
         now: () => new Date(),
-        // Cloudflare's own properties of the request, where it places the sender among them.
-        place: () => (request as Request & { cf?: seen.Place }).cf
+        // Cloudflare's own properties of the request: where it places the sender, among others.
+        cf: () => (request as Request & { cf?: seen.Cf }).cf
       });
     }
     return new Response(null, { status: 404 });
@@ -68,12 +68,13 @@ async function keepFeedback(
 
 async function keepSeen(
   env: Env,
-  { received, source, ids, name, xinput, ip, browser, system, country, city }: seen.Seen
+  { received, source, ids, name, xinput, ip, browser, system, country, city, network }: seen.Seen
 ): Promise<void> {
   await env.DB.prepare(
-    'INSERT INTO seen (received, source, ids, name, xinput, ip, browser, system, country, city)' +
-      ' VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    'INSERT INTO seen' +
+      ' (received, source, ids, name, xinput, ip, browser, system, country, city, network)' +
+      ' VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
   )
-    .bind(received, source, ids, name, xinput ? 1 : 0, ip, browser, system, country, city)
+    .bind(received, source, ids, name, xinput ? 1 : 0, ip, browser, system, country, city, network)
     .run();
 }
