@@ -419,7 +419,7 @@ The commands, run from the repository root:
 | `just worker-format` / `just worker-check` / `just worker-test` | The Worker's Prettier / its type check (`tsc`), format check and lint / its tests, on Node's own runner |
 | `just worker-dev` | The built site with the Worker's endpoints at http://localhost:8787, through `wrangler dev`, with a D1 database of its own on the machine |
 | `just feedback` | The latest feedback in padbench.com's D1, newest first: 10, as many as given, or `all`; `--local` reads `just worker-dev`'s database. Where wrangler is not signed in to the Cloudflare account, it runs `wrangler login`, which opens the browser, and asks again once, unless `CLOUDFLARE_API_TOKEN` is set, which a login would not mend |
-| `just seen` | For now, how many controllers padbench.com has seen, since when, from how many addresses and in how many countries, then the latest, newest first, each with its browser, system, city, country and address: 20, as many as given, or `all` (see Privacy). `--csv` writes them to `dist/seen.csv` instead, every one unless a number is given, oldest first; `--local` and signing in as `just feedback` |
+| `just seen` | For now, what padbench.com has seen, by device (see Privacy): how many rows since when, from how many devices, addresses and countries; how many devices each system, browser, country, controller and source counts; then the latest devices, newest first, each with its browser, system, city, country, network, address and controllers: 20, as many as given, or `all`. `--rows` lists the latest rows instead, and `--csv` writes them to `dist/seen.csv`, every one unless a number is given, oldest first, each with its device's number; `--local` and signing in as `just feedback` |
 | `just verify` | Every check and every test above: the website's and the Worker's, then the engine's and the host's. A branch that reaches the engine or the host passes it before its pull request, and one that changes only the website or the Worker passes `just verify-web`; each commit runs only the checks of what it changes. It stands in for CI; the website's release workflow runs `just verify-web` (see Releases) |
 | `just verify-web` | The website's and the Worker's checks alone, for a machine without .NET or Rust, and before each release of the website |
 | `just check-links` | Checks that every maker's link in `web/static/specs.json` still answers. It needs the network, so `just verify` does not run it |
@@ -5890,24 +5890,33 @@ tester never asks for it.
   read it as an XInput pad, which gives neither. The page sends nothing more. The Worker keeps each
   in D1's `seen` table with when it arrived, the sender's IP address, as Cloudflare gives it, the
   browser and the system its user agent names, as Chrome and Windows, which come with the request
-  as they do with any, and the country and the city Cloudflare places the address in, as CA and
-  Toronto, from its own properties of the request, with no lookup elsewhere; then its daily purge
-  deletes it after 90 days. A city is the address's, so often its provider's nearest, and Safari's
-  through iCloud Private Relay is the relay's. A pad that comes back, or a second one of its kind,
-  is not sent again in that page load; the same pad through the other source is. Cloudflare counts
-  a sender's posts by their address for a minute, twenty at most, as it counts feedback.
-  `just seen` prints how many have come, since when, from how many addresses and in how many
-  countries, then the latest, each with its browser, system, city, country and address, or writes
-  them to a CSV file for a spreadsheet, a name a spreadsheet would read as a formula kept as text.
+  as they do with any, the country and the city Cloudflare places the address in, as CA and
+  Toronto, and the network it says the address belongs to, by its owner's name, as Mozilla
+  Corporation, all from its own properties of the request, with no lookup elsewhere; then its daily
+  purge deletes it after 90 days. A city is the address's, so often its provider's nearest, and
+  one behind a relay or a VPN, as Safari's through iCloud Private Relay or Firefox's through
+  Mozilla's, is the relay's, which the network's name gives away. A pad that comes back, or a
+  second one of its kind, is not sent again in that page load; the same pad through the other
+  source is. Cloudflare counts a sender's posts by their address for a minute, twenty at most, as
+  it counts feedback. `just seen` groups the rows into the devices that sent them, a device being
+  the network its address is in, an IPv4 address or an IPv6 /64, which a home keeps while its
+  devices' own addresses change, with the same browser and system: so one person reloading the
+  page, or coming back, is one device, people behind one IPv4 address with the same browser and
+  system count as one, and someone whose relay changes its address as several. It prints how many
+  devices each system, browser, country, controller and source counts, a controller known by its
+  ids, or where its browser gives only its name, as Safari, by the ids that name has elsewhere,
+  and then the latest devices with their controllers; or it lists the rows, or writes them to a
+  CSV file for a spreadsheet, each with its device's number, a name a spreadsheet would read as a
+  formula kept as text.
   Only padbench.com's own pages send it, and the Worker refuses any other origin's: the app,
   `just dev`, a preview and the tests never send it, so the privacy test, which serves the site
   from localhost, still sees no POST, and `web/tests/seen.test.ts` serves the built site as
   padbench.com and checks that a pad is sent once, as its kind and its source alone. The website's
   Privacy says, in a line of its own, that padbench.com records each controller's type and source
   for testing and deletes them after 90 days, and in its line on Cloudflare, that padbench stores
-  the IP address only with these; it does not name the browser, the system, the country or the
-  city. Once the question is answered, the page's code, the endpoint, `just seen` and Privacy's
-  line go, and a migration drops the table.
+  the IP address only with these; it does not name the browser, the system, the country, the city
+  or the network. Once the question is answered, the page's code, the endpoint, `just seen` and
+  Privacy's line go, and a migration drops the table.
 - **Cloudflare features that inject scripts or requests are off** on the padbench.com zone: Email
   Address Obfuscation, Speed Brain, Rocket Loader, bot JavaScript detections (including Bot Fight
   Mode), Web Analytics and Zaraz. Web Analytics auto-injection has been on by default for free

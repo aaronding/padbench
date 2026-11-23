@@ -202,10 +202,10 @@ static assets, at padbench.com only, which are served without running any code, 
 Only `/api/*` runs the Worker's code: for now `/api/feedback`, which keeps what the Feedback dialog
 sends in D1, Cloudflare's database, for a year, and `just feedback` prints it; and `/api/seen`,
 which keeps the kinds of controller the website sees for 90 days, with the sender's IP address,
-browser, system, country and city, while the developer learns whether anyone uses padbench, and
-`just seen` prints them or writes them as CSV. The report endpoint joins in milestone 13. The
-endpoints are plain TypeScript on the standard `Request` and `Response`, with Cloudflare's
-bindings behind one thin adapter, `src/index.ts`.
+browser, system, country, city and network, while the developer learns whether anyone uses
+padbench, and `just seen` prints them or writes them as CSV. The report endpoint joins in
+milestone 13. The endpoints are plain TypeScript on the standard `Request` and `Response`, with
+Cloudflare's bindings behind one thin adapter, `src/index.ts`.
 
 ```
 worker/
@@ -228,16 +228,21 @@ worker/
                         runner
     seen.ts             POST /api/seen, for now: who may send it, the rate limit, the checks on
                         what is sent, and keeping it with the sender's IP address, the browser
-                        and system its user agent names, and the country and city Cloudflare
-                        places it in; with seen.test.ts, its tests
+                        and system its user agent names, and the country, city and network
+                        Cloudflare gives for it; with seen.test.ts, its tests
   migrations/           the database's tables, in plain SQL, numbered in the order D1 applies them
   read.ts               what the readers share: their arguments, a query through wrangler, and
                         rows written as CSV; with read.test.ts, its tests, which the Worker's
                         test command runs beside src/'s
   read-feedback.ts      `just feedback`: the latest messages
-  read-seen.ts          `just seen`: how many controllers were seen, since when, from how many
-                        addresses and in how many countries, and the latest, with who sent each
-                        and from where; or, with --csv, all of them in dist/seen.csv
+  devices.ts            what `just seen` makes of the controllers seen: the devices that sent
+                        them, what kind of controller each row is, and how many devices count
+                        each thing; with devices.test.ts, its tests, run beside read.test.ts
+  read-seen.ts          `just seen`: how many were seen, since when, from how many devices,
+                        addresses and countries, how many devices each system, browser, country,
+                        controller and source counts, and the latest devices with their
+                        controllers; or, with --rows, the latest rows, and with --csv, all of
+                        them in dist/seen.csv, each with its device's number
   check-deploy.ts       run after every deploy: fails if the live pages, asked for as a browser
                         asks for them, carry an injected script, Speed Brain's header, a cookie
                         or a script from another origin, or if www.padbench.com does not
