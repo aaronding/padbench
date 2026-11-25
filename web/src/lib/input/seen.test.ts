@@ -1,14 +1,20 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { DeviceInfo } from './contract';
-import { reporter, seenOf, type Seen } from './seen';
+import type { AxisInfo, ButtonInfo, DeviceInfo } from './contract';
+import { namedOf, reporter, seenOf, type Seen } from './seen';
 
 // What the website tells padbench.com of the controllers it sees, for now (docs/plan.md,
-// Privacy): the kind of pad and the source reading it, and nothing else, once a page load.
+// Privacy): the kind of pad, the source reading it and how the page read it, and nothing else,
+// once a page load.
 
 const capabilities: DeviceInfo['capabilities'] = {
   buttonChanges: { kind: 'complete' },
   reportRate: 'none'
 };
+
+/** An axis as a source declares it, by its id and its range. */
+function axis(id: AxisInfo['id'], min: number, max: number): AxisInfo {
+  return { id, raw: id, min, max, center: (min + max) / 2, inverted: false };
+}
 
 const DUALSENSE: DeviceInfo = {
   id: 'webhid:0',
@@ -18,9 +24,30 @@ const DUALSENSE: DeviceInfo = {
   vendor: 0x054c,
   product: 0x0ce6,
   bus: 'usb',
-  buttons: [],
-  axes: [],
+  buttons: Array.from({ length: 17 }, (_, i) => ({ id: `b${i}` as ButtonInfo['id'] })),
+  axes: Array.from({ length: 6 }, (_, i) => axis(`a${i}` as AxisInfo['id'], 0, 255)),
   capabilities
+};
+
+/** A pad the Gamepad API numbers, as it reads a wheel base it gives no standard layout. */
+const WHEEL: DeviceInfo = {
+  id: 'gamepad:1',
+  source: 'gamepad',
+  key: '346e:0002',
+  name: 'MOZA R9 Base',
+  vendor: 0x346e,
+  product: 0x0002,
+  bus: 'unknown',
+  buttons: Array.from({ length: 20 }, (_, i) => ({ id: `button${i}` as const })),
+  axes: Array.from({ length: 6 }, (_, i) => axis(`axis${i}` as const, -1, 1)),
+  capabilities,
+  reported: {
+    id: 'MOZA R9 Base (Vendor: 346e Product: 0002)',
+    mapping: '',
+    buttons: 20,
+    axes: 6,
+    xinput: false
+  }
 };
 
 /** A wired Xbox pad, as Chrome reads it on Windows: no ids, no name. */
@@ -46,22 +73,49 @@ afterEach(() => {
 });
 
 describe('seenOf', () => {
-  it('sends the kind of pad, by its ids and name, and the source reading it', () => {
+  it('sends the kind of pad, by its ids and name, the source reading it and how it read it', () => {
     expect(seenOf(DUALSENSE)).toEqual({
       source: 'webhid',
       ids: '054c:0ce6',
       name: 'DualSense Wireless Controller',
-      xinput: false
+      xinput: false,
+      mapping: null,
+      buttons: 17,
+      axes: 6,
+      named: 'source'
     });
   });
 
   it('sends an XInput pad as one, with neither ids nor a name', () => {
-    expect(seenOf(XINPUT)).toEqual({ source: 'gamepad', ids: null, name: null, xinput: true });
+    expect(seenOf(XINPUT)).toEqual({
+      source: 'gamepad',
+      ids: null,
+      name: null,
+      xinput: true,
+      mapping: 'standard',
+      buttons: 17,
+      axes: 4,
+      named: 'source'
+    });
+  });
+
+  it("sends the browser's layout and counts of a pad it numbers, and that nothing named it", () => {
+    expect(seenOf(WHEEL)).toMatchObject({ mapping: '', buttons: 20, axes: 6, named: 'none' });
+    expect(seenOf({ ...WHEEL, named: 'record' })?.named).toBe('record');
   });
 
   it('sends nothing else, not even what the browser said of the pad', () => {
     const seen = seenOf(XINPUT);
-    expect(Object.keys(seen ?? {})).toEqual(['source', 'ids', 'name', 'xinput']);
+    expect(Object.keys(seen ?? {})).toEqual([
+      'source',
+      'ids',
+      'name',
+      'xinput',
+      'mapping',
+      'buttons',
+      'axes',
+      'named'
+    ]);
     expect(JSON.stringify(seen)).not.toContain('Xbox 360');
   });
 
@@ -71,7 +125,7 @@ describe('seenOf', () => {
       reported: { ...XINPUT.reported!, id: '支持 Windows 的 XBOX 360 手柄 (STANDARD GAMEPAD)' }
     };
     const seen = seenOf(chinese);
-    expect(seen).toEqual({ source: 'gamepad', ids: null, name: null, xinput: true });
+    expect(seen).toMatchObject({ source: 'gamepad', ids: null, name: null, xinput: true });
     expect(JSON.stringify(seen)).not.toContain('XBOX 360');
   });
 
@@ -87,8 +141,20 @@ describe('seenOf', () => {
     expect(seenOf({ ...DUALSENSE, id: 'engine:1:0', source: 'engine' })).toBeUndefined();
   });
 
-  it('cuts a name to the longest the Worker takes', () => {
+  it('cuts a name and a mapping to the longest the Worker takes', () => {
     expect(seenOf({ ...DUALSENSE, name: 'x'.repeat(200) })?.name).toHaveLength(128);
+    const reported = { ...WHEEL.reported!, mapping: 'x'.repeat(40) };
+    expect(seenOf({ ...WHEEL, reported })?.mapping).toHaveLength(16);
+  });
+});
+
+describe('namedOf', () => {
+  it('says what named the controls: the source, the map that did, or nothing yet', () => {
+    expect(namedOf(DUALSENSE)).toBe('source');
+    expect(namedOf(XINPUT)).toBe('source');
+    expect(namedOf(WHEEL)).toBe('none');
+    expect(namedOf({ ...WHEEL, named: 'ids' })).toBe('ids');
+    expect(namedOf({ ...WHEEL, named: 'capture' })).toBe('capture');
   });
 });
 
@@ -103,11 +169,15 @@ describe('reporter', () => {
     // The same pad through the Gamepad API.
     report({ ...DUALSENSE, id: 'gamepad:0', source: 'gamepad' });
     report(XINPUT);
+    // A pad a map names after it was sent as numbered.
+    report(WHEEL);
+    report({ ...WHEEL, named: 'sdl' });
     report({ ...XINPUT, id: 'keyboard:0', source: 'keyboard', keyboard: true });
-    expect(posted.map(({ source, ids }) => `${source} ${ids}`)).toEqual([
-      'webhid 054c:0ce6',
-      'gamepad 054c:0ce6',
-      'gamepad null'
+    expect(posted.map(({ source, ids, named }) => `${source} ${ids} ${named}`)).toEqual([
+      'webhid 054c:0ce6 source',
+      'gamepad 054c:0ce6 source',
+      'gamepad null source',
+      'gamepad 346e:0002 none'
     ]);
   });
 

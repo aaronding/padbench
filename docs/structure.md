@@ -201,9 +201,9 @@ static assets, at padbench.com only, which are served without running any code, 
 `check-deploy.ts` checks the result, and that the zone's own redirect sends www.padbench.com there.
 Only `/api/*` runs the Worker's code: for now `/api/feedback`, which keeps what the Feedback dialog
 sends in D1, Cloudflare's database, for a year, and `just feedback` prints it; and `/api/seen`,
-which keeps the kinds of controller the website sees for 90 days, with the sender's IP address,
-browser, system, country, city and network, while the developer learns whether anyone uses
-padbench, and `just seen` prints them or writes them as CSV. The report endpoint joins in
+which keeps the kinds of controller the website sees for 90 days, with how the page read each and
+the sender's IP address, browser, system, country, city and network, while the developer learns
+whether anyone uses padbench, and `just seen` prints them or writes them as CSV. The report endpoint joins in
 milestone 13. The endpoints are plain TypeScript on the standard `Request` and `Response`, with
 Cloudflare's bindings behind one thin adapter, `src/index.ts`.
 
