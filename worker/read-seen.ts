@@ -1,8 +1,9 @@
 // `just seen`: what the website told padbench.com of the controllers it saw (docs/plan.md, Privacy),
 // from padbench.com's database, or with --local from the one `just worker-dev` keeps on this
 // machine. It counts the rows, the devices that sent them, as devices.ts tells them apart, the
-// addresses and the countries; then how many devices each system, browser, country, controller and
-// source counts; then the latest devices, newest first, each with its controllers. A number shows
+// addresses and the countries; then how many devices each system, browser, country, controller,
+// source and naming counts; then the latest devices, newest first, each with its controllers, and
+// how the page read each it could not name by its source alone. A number shows
 // that many, and `all` every one; the default is 20. --rows lists the latest rows instead, as they
 // were kept, and --csv writes them to dist/seen.csv, every one unless a number says otherwise,
 // oldest first, each with its device's number, for a spreadsheet. wrangler reads the database, as
@@ -11,7 +12,14 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { controllersOf, devicesOf, tally, type Device, type SeenRow } from './devices.ts';
+import {
+  controllersOf,
+  devicesOf,
+  readingOf,
+  tally,
+  type Device,
+  type SeenRow
+} from './devices.ts';
 import { csv, query, readArgs, type Count } from './read.ts';
 
 /** What is kept of each controller seen, in the order the CSV's columns give it, before its
@@ -22,6 +30,10 @@ const COLUMNS = [
   'ids',
   'name',
   'xinput',
+  'mapping',
+  'buttons',
+  'axes',
+  'named',
   'ip',
   'browser',
   'system',
@@ -100,7 +112,8 @@ if (args.flags.has('--rows')) {
     row.ip ?? '-',
     [row.ids, row.name ?? (row.xinput ? 'an XInput pad' : 'no name')]
       .filter((part) => part !== null)
-      .join('  ')
+      .join('  '),
+    readingOf(row) ?? ''
   ]);
   for (const line of table(shown)) console.log(line);
   process.exit(0);
@@ -129,7 +142,8 @@ const tallies: [string, [string, number][], (value: string) => string][] = [
     tally(devices, (device) => device.rows.map(controllers.kindOf)),
     controllers.labelOf
   ],
-  ['Sources', tally(devices, (device) => device.rows.map((row) => SOURCES[row.source])), itself]
+  ['Sources', tally(devices, (device) => device.rows.map((row) => SOURCES[row.source])), itself],
+  ['Named by', tally(devices, (device) => device.rows.map((row) => row.named ?? 'unknown')), itself]
 ];
 console.log('\nHow many devices each counts:\n');
 const counted = tallies.map(([what, pairs, named]) => [what, summary(pairs, named)]);
@@ -160,16 +174,21 @@ const heads = table(
 );
 shown.forEach((device, i) => {
   console.log(heads[i]);
-  // Its controllers by kind, each with the sources that read it.
+  // Its controllers by kind, each with the sources that read it, and how the page read it where
+  // its source alone did not name it.
   const sources = new Map<string, Set<string>>();
+  const readings = new Map<string, Set<string>>();
   for (const row of device.rows) {
     const kind = controllers.kindOf(row);
     sources.set(kind, (sources.get(kind) ?? new Set()).add(SOURCES[row.source]));
+    const reading = readingOf(row);
+    if (reading) readings.set(kind, (readings.get(kind) ?? new Set()).add(reading));
   }
   for (const [kind, through] of sources) {
     const label = controllers.labelOf(kind);
     const named =
       /^[0-9a-f]{4}:[0-9a-f]{4}$/.test(kind) && kind !== label ? `${label}  ${kind}` : label;
-    console.log(`      ${named}, through ${[...through].join(' and ')}`);
+    const read = [...(readings.get(kind) ?? [])].map((reading) => `, ${reading}`).join('');
+    console.log(`      ${named}, through ${[...through].join(' and ')}${read}`);
   }
 });

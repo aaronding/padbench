@@ -2,8 +2,9 @@ import { expect, test, type Page } from '@playwright/test';
 
 // For now, padbench.com tells itself of each kind of controller it sees (docs/plan.md, Privacy).
 // The built site, served as padbench.com by routing that address to the test server, sends a pad
-// faked through the Gamepad API as its kind and source alone, once. Served from anywhere else, as
-// every other test serves it, it sends nothing, which the privacy test holds it to.
+// faked through the Gamepad API as its kind, its source and how the page read it alone, once.
+// Served from anywhere else, as every other test serves it, it sends nothing, which the privacy
+// test holds it to.
 
 /** A DualSense through the Gamepad API, as Chrome lists it, which `reveal()` connects. */
 async function fakePad(page: Page): Promise<void> {
@@ -34,7 +35,7 @@ async function fakePad(page: Page): Promise<void> {
   });
 }
 
-test('padbench.com sends the kind of pad it sees and its source, and nothing else', async ({
+test('padbench.com sends the kind of pad it sees, its source and how it read it, and nothing else', async ({
   page,
   baseURL
 }) => {
@@ -71,7 +72,11 @@ test('padbench.com sends the kind of pad it sees and its source, and nothing els
           source: 'gamepad',
           ids: '054c:0ce6',
           name: 'DualSense Wireless Controller',
-          xinput: false
+          xinput: false,
+          mapping: 'standard',
+          buttons: 17,
+          axes: 4,
+          named: 'source'
         }
       }
     ]);

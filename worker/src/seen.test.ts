@@ -22,8 +22,15 @@ const DUALSENSE = {
   source: 'webhid',
   ids: '054c:0ce6',
   name: 'DualSense Wireless Controller',
-  xinput: false
+  xinput: false,
+  mapping: null,
+  buttons: 17,
+  axes: 6,
+  named: 'source'
 };
+
+/** How the page read a pad, as a page from before it said so leaves it. */
+const UNREAD = { mapping: null, buttons: null, axes: null, named: null };
 
 /** What is kept of a sender whose request carries no address and no user agent, and of whom
  * Cloudflare tells nothing. */
@@ -139,9 +146,44 @@ describe('POST /api/seen', () => {
 
   it('keeps a pad with no ids and no name, as Chrome reads an Xbox pad on Windows', async () => {
     const { services, kept } = fake();
-    const xinput = { source: 'gamepad', ids: null, name: null, xinput: true };
+    const xinput = {
+      source: 'gamepad',
+      ids: null,
+      name: null,
+      xinput: true,
+      mapping: 'standard',
+      buttons: 17,
+      axes: 4,
+      named: 'source'
+    };
     assert.equal((await handleSeen(post(xinput), services)).status, 204);
     assert.deepEqual(kept, [{ received: '2026-11-16T12:00:00.000Z', ...xinput, ...UNKNOWN }]);
+  });
+
+  it('keeps how the page read a pad it could only number, or that a map named', async () => {
+    const { services, kept } = fake();
+    const wheel = { source: 'gamepad', ids: '346e:0002', name: 'MOZA R9 Base', xinput: false };
+    await handleSeen(
+      post({ ...wheel, mapping: '', buttons: 20, axes: 6, named: 'none' }),
+      services
+    );
+    await handleSeen(post({ ...DUALSENSE, named: 'record' }), services);
+    assert.deepEqual(
+      kept.map(({ mapping, buttons, axes, named }) => [mapping, buttons, axes, named]),
+      [
+        ['', 20, 6, 'none'],
+        [null, 17, 6, 'record']
+      ]
+    );
+  });
+
+  it('keeps what a page from before it said how it read a pad sends, with that unknown', async () => {
+    const { services, kept } = fake();
+    const { source, ids, name, xinput } = DUALSENSE;
+    assert.equal((await handleSeen(post({ source, ids, name, xinput }), services)).status, 204);
+    assert.deepEqual(kept, [
+      { received: '2026-11-16T12:00:00.000Z', source, ids, name, xinput, ...UNREAD, ...UNKNOWN }
+    ]);
   });
 
   it('keeps nothing else the page sends, nor a browser it claims', async () => {
@@ -177,7 +219,19 @@ describe('POST /api/seen', () => {
       { ...DUALSENSE, name: 42 },
       { ...DUALSENSE, name: 'x'.repeat(LIMITS.name + 1) },
       { ...DUALSENSE, xinput: 'no' },
-      { ...DUALSENSE, xinput: undefined }
+      { ...DUALSENSE, xinput: undefined },
+      { ...DUALSENSE, mapping: 42 },
+      { ...DUALSENSE, mapping: 'x'.repeat(LIMITS.mapping + 1) },
+      { ...DUALSENSE, buttons: null },
+      { ...DUALSENSE, buttons: -1 },
+      { ...DUALSENSE, buttons: 1.5 },
+      { ...DUALSENSE, buttons: LIMITS.controls + 1 },
+      { ...DUALSENSE, axes: '6' },
+      { ...DUALSENSE, named: null },
+      { ...DUALSENSE, named: 'browser' },
+      // How the page read it comes whole or not at all.
+      { ...DUALSENSE, named: undefined },
+      { ...DUALSENSE, mapping: undefined, buttons: undefined, axes: undefined }
     ]) {
       const response = await handleSeen(post(body), services);
       assert.equal(response.status, 400, JSON.stringify(body));

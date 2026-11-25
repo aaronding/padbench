@@ -1,6 +1,7 @@
 // POST /api/seen (docs/plan.md, Privacy): for now, for testing, the website tells padbench.com of
-// each kind of controller it sees, and the source it reads it through, so the developer learns
-// whether anyone uses padbench. Each is kept with the sender's IP address, the browser and the
+// each kind of controller it sees, the source it reads it through, and how the page read it, so the
+// developer learns whether anyone uses padbench, and which pads it could only number. Each is kept
+// with the sender's IP address, the browser and the
 // system its user agent names, which come with the request as they do with any, the country and
 // the city Cloudflare places the address in, and the network it says the address belongs to: the
 // page sends nothing more for them. Plain TypeScript on the standard Request and Response, as
@@ -8,15 +9,20 @@
 
 import { answer, isJson, objectOf, readUpTo } from './http.ts';
 
-/** The most each part may hold: far more than one pad's body, and a name as long as a USB product
- * string can be. The page cuts a name to `name` before it sends it. */
-export const LIMITS = { body: 1024, name: 128 };
+/** The most each part may hold: far more than one pad's body, a name as long as a USB product
+ * string can be, a mapping as long as the Gamepad API's longest, `xr-standard`, and more buttons or
+ * axes than a HID report could carry. The page cuts a name and a mapping to these before it sends
+ * them. */
+export const LIMITS = { body: 1024, name: 128, mapping: 16, controls: 1000 };
 
 /** How long a row is kept before the daily purge deletes it. */
 export const KEPT_DAYS = 90;
 
 /** The sources the website reads pads through. */
 const SOURCES = ['gamepad', 'webhid'] as const;
+
+/** What the page says named a pad's controls when it first saw it (web/src/lib/input/seen.ts). */
+const NAMED = ['source', 'record', 'ids', 'capture', 'sdl', 'recording', 'guess', 'none'] as const;
 
 /** A vendor and a product id, as 054c:0ce6. */
 const IDS = /^[0-9a-f]{4}:[0-9a-f]{4}$/;
@@ -68,6 +74,16 @@ export type Seen = {
   name: string | null;
   /** Whether the browser read it as an XInput pad, which gives neither. */
   xinput: boolean;
+  /** The Gamepad API's `mapping`, `standard` or empty, as the browser gives it; null through
+   * WebHID, which has none, and from a page from before it was sent. */
+  mapping: string | null;
+  /** How many buttons and axes its source lists; null from a page from before they were sent. */
+  buttons: number | null;
+  axes: number | null;
+  /** What the page says named its controls when it first saw it: `source`, where the source
+   * named them itself, `none`, where the page could only number them, or the map that named them;
+   * null from a page from before it was sent. */
+  named: (typeof NAMED)[number] | null;
   /** The sender's IP address, where Cloudflare gives one. */
   ip: string | null;
   /** The browser and the system the sender's user agent names, as Chrome and Windows, each where
@@ -157,15 +173,41 @@ export function purgeBefore(now: Date): string {
   return new Date(now.getTime() - KEPT_DAYS * 24 * 60 * 60 * 1000).toISOString();
 }
 
-function parse(text: string): Pick<Seen, 'source' | 'ids' | 'name' | 'xinput'> | undefined {
+type Sent = Pick<
+  Seen,
+  'source' | 'ids' | 'name' | 'xinput' | 'mapping' | 'buttons' | 'axes' | 'named'
+>;
+
+/** What the page sent, or undefined for what it never sends. How the page read the pad may be
+ * missing as a whole, from a page loaded before it was sent, and is then null, but not in part. */
+function parse(text: string): Sent | undefined {
   const value = objectOf(text);
   if (!value) return undefined;
-  const { source, ids, name, xinput } = value;
+  const { source, ids, name, xinput, mapping, buttons, axes, named } = value;
   const known = SOURCES.find((kind) => kind === source);
   if (known === undefined) return undefined;
   if (ids !== null && (typeof ids !== 'string' || !IDS.test(ids))) return undefined;
   if (name !== null && (typeof name !== 'string' || name.length > LIMITS.name)) return undefined;
   if (typeof xinput !== 'boolean') return undefined;
   const printable = name?.replace(UNPRINTABLE, '').trim();
-  return { source: known, ids, name: printable ? printable : null, xinput };
+  const sent: Sent = {
+    source: known,
+    ids,
+    name: printable ? printable : null,
+    xinput,
+    mapping: null,
+    buttons: null,
+    axes: null,
+    named: null
+  };
+  if ([mapping, buttons, axes, named].every((part) => part === undefined)) return sent;
+  if (mapping !== null && (typeof mapping !== 'string' || mapping.length > LIMITS.mapping))
+    return undefined;
+  const count = (n: unknown): n is number =>
+    typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= LIMITS.controls;
+  if (!count(buttons) || !count(axes)) return undefined;
+  const how = NAMED.find((kind) => kind === named);
+  if (how === undefined) return undefined;
+  const plain = mapping?.replace(UNPRINTABLE, '');
+  return { ...sent, mapping: plain ?? null, buttons, axes, named: how };
 }

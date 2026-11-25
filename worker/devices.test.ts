@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { controllersOf, devicesOf, networkOf, tally, type SeenRow } from './devices.ts';
+import { controllersOf, devicesOf, networkOf, readingOf, tally, type SeenRow } from './devices.ts';
 
 // What `just seen` makes of the controllers seen: the devices that sent them, and how many devices
 // count each thing.
@@ -13,6 +13,10 @@ function seen(received: string, row: Partial<SeenRow> = {}): SeenRow {
     ids: '0955:7214',
     name: 'NVIDIA Corporation NVIDIA Controller v01.04',
     xinput: 0,
+    mapping: 'standard',
+    buttons: 17,
+    axes: 4,
+    named: 'source',
     ip: '108.53.8.143',
     browser: 'Chrome',
     system: 'Android',
@@ -126,6 +130,39 @@ describe('controllersOf', () => {
       '054c:09cc',
       'Wireless Controller'
     ]);
+  });
+});
+
+describe('readingOf', () => {
+  it('says nothing of a pad its source named, or a row from before the page said', () => {
+    assert.equal(readingOf(seen('2026-11-22T15:42:00.000Z')), undefined);
+    const before = { mapping: null, buttons: null, axes: null, named: null };
+    assert.equal(readingOf(seen('2026-11-22T15:42:00.000Z', before)), undefined);
+  });
+
+  it('says a pad the page could only number was, with its layout and counts', () => {
+    const base = { ids: '346e:0002', name: 'MOZA R9 Base', named: 'none' };
+    assert.equal(
+      readingOf(seen('2026-11-22T15:42:00.000Z', { ...base, mapping: '', buttons: 20, axes: 6 })),
+      'unmapped, 20 buttons and 6 axes'
+    );
+    assert.equal(
+      readingOf(seen('2026-11-22T15:42:00.000Z', { ...base, mapping: null, buttons: 12, axes: 6 })),
+      'unmapped, 12 buttons and 6 axes'
+    );
+    assert.equal(
+      readingOf(seen('2026-11-22T15:42:00.000Z', { ...base, buttons: 18, axes: 4 })),
+      'numbered, 18 buttons and 4 axes'
+    );
+  });
+
+  it('names the map that named a pad', () => {
+    const at = '2026-11-22T15:42:00.000Z';
+    assert.equal(readingOf(seen(at, { named: 'record' })), 'named by its record');
+    assert.equal(readingOf(seen(at, { named: 'ids' })), 'named by its ids');
+    assert.equal(readingOf(seen(at, { named: 'capture' })), 'named by a capture');
+    assert.equal(readingOf(seen(at, { named: 'sdl' })), 'named by SDL_GameControllerDB');
+    assert.equal(readingOf(seen(at, { named: 'later' })), 'named by later');
   });
 });
 

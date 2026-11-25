@@ -5886,10 +5886,16 @@ tester never asks for it.
 - **For now, for testing, padbench.com records the controllers it sees,** so the developer learns
   whether anyone uses padbench, and who: Cloudflare's analytics count requests, bots' among them,
   and cannot say whether anyone connected a pad. As each kind of controller first connects in a
-  page load, through the Gamepad API or WebHID, the website posts to `/api/seen` what kind it is
-  and the source reading it (`web/src/lib/input/seen.ts`): its vendor and product ids and its
-  name, where its source gives them, as every pad of its model reports them, or that the browser
-  read it as an XInput pad, which gives neither. The page sends nothing more. The Worker keeps each
+  page load, through the Gamepad API or WebHID, the website posts to `/api/seen` what kind it is,
+  the source reading it and how the page read it (`web/src/lib/input/seen.ts`): its vendor and
+  product ids and its name, where its source gives them, as every pad of its model reports them, or
+  that the browser read it as an XInput pad, which gives neither; the Gamepad API's `mapping`,
+  `standard` or empty, as the browser gives it; how many buttons and axes its source lists; and
+  what named its controls when the page first saw it, its source, where a browser gives a pad the
+  standard layout or a decoder reads it, the map that did, its record, its ids or a capture kept in
+  that browser, or none, where the page could only number them, which SDL_GameControllerDB or a
+  guess may name later, after it was sent. Each of these says what kind of pad it is, as its ids
+  do, and nothing of the person. The page sends nothing more. The Worker keeps each
   in D1's `seen` table with when it arrived, the sender's IP address, as Cloudflare gives it, the
   browser and the system its user agent names, as Chrome and Windows, which come with the request
   as they do with any, the country and the city Cloudflare places the address in, as CA and
@@ -5905,19 +5911,22 @@ tester never asks for it.
   devices' own addresses change, with the same browser and system: so one person reloading the
   page, or coming back, is one device, people behind one IPv4 address with the same browser and
   system count as one, and someone whose relay changes its address as several. It prints how many
-  devices each system, browser, country, controller and source counts, a controller known by its
-  ids, or where its browser gives only its name, as Safari, by the ids that name has elsewhere,
-  and then the latest devices with their controllers; or it lists the rows, or writes them to a
+  devices each system, browser, country, controller, source and naming counts, a controller known
+  by its ids, or where its browser gives only its name, as Safari, by the ids that name has
+  elsewhere, and then the latest devices with their controllers, each the page could not name by
+  its source alone with how it read it, as `unmapped, 20 buttons and 6 axes` or `named by its
+  record`; or it lists the rows, or writes them to a
   CSV file for a spreadsheet, each with its device's number, a name a spreadsheet would read as a
   formula kept as text.
   Only padbench.com's own pages send it, and the Worker refuses any other origin's: the app,
   `just dev`, a preview and the tests never send it, so the privacy test, which serves the site
   from localhost, still sees no POST, and `web/tests/seen.test.ts` serves the built site as
-  padbench.com and checks that a pad is sent once, as its kind and its source alone. The website's
-  Privacy says, in a line of its own, that padbench.com records each controller's type and source
-  for testing and deletes them after 90 days, and in its line on Cloudflare, that padbench stores
-  the IP address only with these; it does not name the browser, the system, the country, the city
-  or the network. Once the question is answered, the page's code, the endpoint, `just seen` and
+  padbench.com and checks that a pad is sent once, as its kind, its source and how the page read it
+  alone. The website's Privacy says, in a line of its own, that padbench.com records each
+  controller's type and source for testing and deletes them after 90 days, its type covering its
+  layout, its counts and what named it, and in its line on Cloudflare, that padbench stores the IP
+  address only with these; it does not name the browser, the system, the country, the city or the
+  network. Once the question is answered, the page's code, the endpoint, `just seen` and
   Privacy's line go, and a migration drops the table.
 - **Cloudflare features that inject scripts or requests are off** on the padbench.com zone: Email
   Address Obfuscation, Speed Brain, Rocket Loader, bot JavaScript detections (including Bot Fight

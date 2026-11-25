@@ -12,6 +12,11 @@ export type SeenRow = {
   ids: string | null;
   name: string | null;
   xinput: 0 | 1;
+  /** How the page read it, each null in rows kept before they were sent (worker/src/seen.ts). */
+  mapping: string | null;
+  buttons: number | null;
+  axes: number | null;
+  named: string | null;
   ip: string | null;
   browser: string | null;
   system: string | null;
@@ -92,6 +97,27 @@ export function controllersOf(rows: readonly SeenRow[]): {
     if (!labels.has(kind)) labels.set(kind, row.name ?? (row.xinput ? 'an XInput pad' : kind));
   }
   return { kindOf, labelOf: (kind) => labels.get(kind) ?? kind };
+}
+
+/** What named the pad's controls, in words, for `named` as the page sends it: the map, or where
+ * none did, that the page could only number them, with how many. `source`, where the source named
+ * them itself and nothing follows, and a row kept before it was sent, which says nothing. */
+export const NAMED_BY: Readonly<Record<string, string>> = {
+  record: 'its record',
+  ids: 'its ids',
+  capture: 'a capture',
+  sdl: 'SDL_GameControllerDB',
+  recording: 'its recording',
+  guess: 'a guess'
+};
+
+export function readingOf(row: SeenRow): string | undefined {
+  if (row.named === null || row.named === 'source') return undefined;
+  if (row.named === 'none') {
+    const counts = `${row.buttons ?? '?'} buttons and ${row.axes ?? '?'} axes`;
+    return row.mapping === 'standard' ? `numbered, ${counts}` : `unmapped, ${counts}`;
+  }
+  return `named by ${NAMED_BY[row.named] ?? row.named}`;
 }
 
 /** How many devices count each of what `of` gives for a device, most first, a device counted
