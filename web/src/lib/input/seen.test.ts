@@ -65,6 +65,16 @@ describe('seenOf', () => {
     expect(JSON.stringify(seen)).not.toContain('Xbox 360');
   });
 
+  it("sends an XInput pad Edge names in Windows' language as one too", () => {
+    const chinese: DeviceInfo = {
+      ...XINPUT,
+      reported: { ...XINPUT.reported!, id: '支持 Windows 的 XBOX 360 手柄 (STANDARD GAMEPAD)' }
+    };
+    const seen = seenOf(chinese);
+    expect(seen).toEqual({ source: 'gamepad', ids: null, name: null, xinput: true });
+    expect(JSON.stringify(seen)).not.toContain('XBOX 360');
+  });
+
   it('sends nothing of the keyboard, a recording or the engine', () => {
     const keyboard: DeviceInfo = {
       ...XINPUT,
