@@ -1432,6 +1432,12 @@ describe('parseGamepadId', () => {
     // Chrome and Edge on Windows, through Windows.Gaming.Input, for a pad their list lacks.
     ['Xbox 360 Controller for Windows (STANDARD GAMEPAD)', { xinput: true }],
     ['XBOX 360 Controller For Windows (STANDARD GAMEPAD)', { xinput: true }],
+    // The same name in the system's language: Chinese, and a form no language has yet.
+    ['支持 Windows 的 XBOX 360 手柄 (STANDARD GAMEPAD)', { xinput: true }],
+    ['Manette Xbox 360 pour Windows (STANDARD GAMEPAD)', { xinput: true }],
+    ['Controller (XBOX 360 For Windows) (STANDARD GAMEPAD)', { xinput: true }],
+    // A pad's own name says one of the two, not both.
+    ['Xbox 360 Fightstick (STANDARD GAMEPAD)', { name: 'Xbox 360 Fightstick' }],
     [
       'Xbox 360 Controller for Windows (STANDARD GAMEPAD Vendor: 045e Product: 028f)',
       { xinput: true, vendor: 0x045e, product: 0x028f }

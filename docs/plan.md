@@ -956,9 +956,11 @@ guitar, drum kit or dance pad. It lets the app recognise an XInput-mode fight st
 and a device that should get no drawing, with no model list. No browser gives it: Chrome and Edge on
 Windows read pads through Windows.Gaming.Input, whose ids carry no subtype, so in a browser only the
 model list and the picker decide. There an XInput pad missing from Chrome's own list of pads gets
-`Xbox 360 Controller for Windows (STANDARD GAMEPAD)`, the name Windows gives every XInput pad, with
-no ids; one on the list gets `Xbox 360 Controller (XInput STANDARD GAMEPAD)`; and Firefox writes
-`xinput`. The Gamepad API source takes each as an XInput pad with no name. `models.json` says which
+`Xbox 360 Controller for Windows (STANDARD GAMEPAD)`, the name Windows gives every XInput pad, in
+the system's language (`支持 Windows 的 XBOX 360 手柄` on a Chinese one), with no ids; one on the
+list gets `Xbox 360 Controller (XInput STANDARD GAMEPAD)`; and Firefox writes `xinput`. The Gamepad
+API source takes each as an XInput pad with no name, a name in any language by the `Xbox 360` and
+`Windows` every one keeps. `models.json` says which
 pad this is: its ids and name patterns lead to a model, the model's family, and its layout and label
 set. It also names the model: the name the screen shows is padbench's, not the one the pad reports,
 which is often long or generic ("Wireless Controller"), with its brand for its tab; any word in a
