@@ -32,9 +32,10 @@ const DUALSENSE = {
 /** How the page read a pad, as a page from before it said so leaves it. */
 const UNREAD = { mapping: null, buttons: null, axes: null, named: null };
 
-/** What is kept of a sender whose request carries no address and no user agent, and of whom
- * Cloudflare tells nothing. */
+/** What is kept of a sender whose request carries no address and no user agent, of whom
+ * Cloudflare tells nothing, and whose page does not say what site led to it. */
 const UNKNOWN = {
+  referrer: null,
   ip: null,
   browser: null,
   system: null,
@@ -90,12 +91,10 @@ describe('POST /api/seen', () => {
       {
         received: '2026-11-16T12:00:00.000Z',
         ...DUALSENSE,
+        ...UNKNOWN,
         ip: '203.0.113.7',
         browser: 'Chrome',
-        system: 'Windows',
-        country: null,
-        city: null,
-        network: null
+        system: 'Windows'
       }
     ]);
   });
@@ -175,6 +174,34 @@ describe('POST /api/seen', () => {
         [null, 17, 6, 'record']
       ]
     );
+  });
+
+  it('keeps the site that led to padbench, by its host, or that there was none', async () => {
+    const { services, kept } = fake();
+    for (const referrer of ['cn.bing.com', 'com.google.android.gm', null, undefined])
+      assert.equal((await handleSeen(post({ ...DUALSENSE, referrer }), services)).status, 204);
+    assert.deepEqual(
+      kept.map((seen) => seen.referrer),
+      // None, as the page says it, is kept empty; a page from before it was sent leaves it unknown.
+      ['cn.bing.com', 'com.google.android.gm', '', null]
+    );
+  });
+
+  it('refuses a site that is more than a host', async () => {
+    const { services, kept } = fake();
+    for (const referrer of [
+      '',
+      42,
+      'https://cn.bing.com/search?q=gamepad',
+      'bing.com/search',
+      'Bing.com',
+      'a b',
+      'x'.repeat(254)
+    ]) {
+      const response = await handleSeen(post({ ...DUALSENSE, referrer }), services);
+      assert.equal(response.status, 400, JSON.stringify(referrer));
+    }
+    assert.deepEqual(kept, []);
   });
 
   it('keeps what a page from before it said how it read a pad sends, with that unknown', async () => {

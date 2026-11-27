@@ -68,12 +68,12 @@ async function keepFeedback(
 
 async function keepSeen(env: Env, kept: seen.Seen): Promise<void> {
   const { received, source, ids, name, xinput, mapping, buttons, axes, named } = kept;
-  const { ip, browser, system, country, city, network } = kept;
+  const { referrer, ip, browser, system, country, city, network } = kept;
   await env.DB.prepare(
     'INSERT INTO seen' +
       ' (received, source, ids, name, xinput, mapping, buttons, axes, named,' +
-      ' ip, browser, system, country, city, network)' +
-      ' VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+      ' referrer, ip, browser, system, country, city, network)' +
+      ' VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
   )
     .bind(
       received,
@@ -85,6 +85,7 @@ async function keepSeen(env: Env, kept: seen.Seen): Promise<void> {
       buttons,
       axes,
       named,
+      referrer,
       ip,
       browser,
       system,

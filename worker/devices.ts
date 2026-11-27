@@ -1,6 +1,6 @@
 // What `just seen` makes of the controllers seen (docs/plan.md, Privacy): the rows grouped into the
-// devices that sent them, and how many devices each system, browser, country, controller and
-// source counts. A device is told from another by the network its address is in and by its browser
+// devices that sent them, and how many devices each system, browser, country, referrer, controller
+// and source counts. A device is told from another by the network its address is in and by its browser
 // and system, so one person reloading the page, or coming back, is one device, and so are the
 // addresses an IPv6 home's device moves between. People behind one IPv4 address with the same
 // browser and system count as one, and someone whose relay or VPN changes its address as several.
@@ -17,6 +17,9 @@ export type SeenRow = {
   buttons: number | null;
   axes: number | null;
   named: string | null;
+  /** The host of the site that led to padbench, empty where the browser named none, and null in
+   * rows kept before it was sent. */
+  referrer: string | null;
   ip: string | null;
   browser: string | null;
   system: string | null;
@@ -110,6 +113,14 @@ export const NAMED_BY: Readonly<Record<string, string>> = {
   recording: 'its recording',
   guess: 'a guess'
 };
+
+/** The site that led a device to padbench: the first its rows name, `none` where they say the
+ * browser named none, and nothing where they were all kept before it was sent. */
+export function referrerOf(device: Device): string | undefined {
+  const said = device.rows.filter((row) => row.referrer !== null);
+  if (said.length === 0) return undefined;
+  return said.find((row) => row.referrer !== '')?.referrer ?? 'none';
+}
 
 export function readingOf(row: SeenRow): string | undefined {
   if (row.named === null || row.named === 'source') return undefined;

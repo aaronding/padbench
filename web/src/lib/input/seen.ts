@@ -3,14 +3,24 @@
 // developer learns whether anyone uses padbench, and which pads it could only number. What goes
 // names the kind of pad as every pad of its model names itself, by its ids and its name, with the
 // layout the browser gave it, how many controls its source lists, and what named them, and says
-// nothing about the person, their browser or their device. The app, `just dev`, a preview and the
-// tests send nothing, since the root layout sends only from padbench.com.
+// nothing about the person, their browser or their device. With each goes the site whose link
+// brought the visitor to padbench, by its host alone, so the developer learns what brings people.
+// The app, `just dev`, a preview and the tests send nothing, since the root layout sends only from
+// padbench.com.
 
 import { deviceKey, type DeviceInfo } from './contract';
 import { hasNumbered } from './control-map';
 
 /** The only origin whose pages send it. */
 export const SEEN_ORIGIN = 'https://padbench.com';
+
+/** Where the tab keeps the referrer it arrived with, for as long as it stays open: padbench's own
+ * pages send none to each other, so the page static/language.js goes to, and one the language
+ * picker reloads, would not know it. language.js keeps it there too, by this name. */
+export const REFERRER_KEY = 'padbench-referrer';
+
+/** A host as the Worker takes one, or an Android app's package. */
+const HOST = /^[a-z0-9._-]{1,253}$/;
 
 /** The longest name, and the longest mapping, the Worker takes (worker/src/seen.ts). */
 const NAME_LIMIT = 128;
@@ -43,6 +53,36 @@ export interface Seen {
   named: Named;
 }
 
+/** What is posted: a kind of controller, and the site that led to padbench, by its host, as
+ * cn.bing.com, or null where the browser named none. */
+export type Report = Seen & { referrer: string | null };
+
+/** The host of a referrer, as cn.bing.com for a search there, with nothing of the page it was or
+ * what was searched for; null for none, for one that is not an address, and for `own`, the page's
+ * own host. An Android app's, as android-app://com.google.android.gm, gives its package. */
+export function hostOf(referrer: string, own: string): string | null {
+  let host: string;
+  try {
+    host = new URL(referrer).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+  return host !== own && HOST.test(host) ? host : null;
+}
+
+/** The site whose link brought this tab to padbench, by its host: the page's own referrer, or the
+ * one the tab arrived with, kept since, where this page came from another of padbench's. */
+export function arrival(): string | null {
+  const from = hostOf(document.referrer, location.hostname);
+  try {
+    if (from === null) return hostOf(sessionStorage.getItem(REFERRER_KEY) ?? '', location.hostname);
+    sessionStorage.setItem(REFERRER_KEY, document.referrer);
+  } catch {
+    // Storage can be blocked; this page's own referrer is all there is.
+  }
+  return from;
+}
+
 /** What named a pad's controls, as `Named` says. */
 export function namedOf(info: DeviceInfo): Named {
   if (info.named !== undefined) return info.named;
@@ -68,10 +108,13 @@ export function seenOf(info: DeviceInfo): Seen | undefined {
   };
 }
 
-/** What sends each kind of controller once a page load, by `post`: a pad that comes back, or a
- * second pad of the same kind, is not sent again, nor one whose controls a map names later, but
- * the same pad read through another source is. */
-export function reporter(post: (seen: Seen) => void = send): (info: DeviceInfo) => void {
+/** What sends each kind of controller once a page load, by `post`, with `referrer`, the site that
+ * led to padbench: a pad that comes back, or a second pad of the same kind, is not sent again, nor
+ * one whose controls a map names later, but the same pad read through another source is. */
+export function reporter(
+  referrer: string | null,
+  post: (report: Report) => void = send
+): (info: DeviceInfo) => void {
   const sent = new Set<string>();
   return (info) => {
     const seen = seenOf(info);
@@ -80,16 +123,16 @@ export function reporter(post: (seen: Seen) => void = send): (info: DeviceInfo) 
     const kind = JSON.stringify({ source, ids, name, xinput });
     if (sent.has(kind)) return;
     sent.add(kind);
-    post(seen);
+    post({ ...seen, referrer });
   };
 }
 
 /** Posts it to padbench.com, the page's own origin. Nothing on the page waits for it, or changes
  * whether it went. */
-function send(seen: Seen): void {
+function send(report: Report): void {
   fetch('/api/seen', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(seen)
+    body: JSON.stringify(report)
   }).catch(() => {});
 }

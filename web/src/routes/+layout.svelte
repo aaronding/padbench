@@ -10,7 +10,7 @@
   import { KeyboardSource, setKeyboard } from '$lib/input/keyboard';
   import { RecordedSource, setRecorded } from '$lib/input/recorded.svelte';
   import { Recorder, setRecorder } from '$lib/input/recorder.svelte';
-  import { SEEN_ORIGIN, reporter } from '$lib/input/seen';
+  import { SEEN_ORIGIN, arrival, reporter } from '$lib/input/seen';
   import { WebHidSource, setWebHid } from '$lib/input/webhid';
   import { LANGUAGES, pageIn } from '$lib/languages';
   import { baseLocale, deLocalizeHref, getLocale, localizeHref } from '$lib/paraglide/runtime';
@@ -84,11 +84,12 @@
     };
   });
 
-  // For now, padbench.com alone tells itself of each kind of controller it sees, and nothing else
-  // (see seen.ts); the app, `just dev` and the tests never do.
-  const reportSeen = reporter();
+  // For now, padbench.com alone tells itself of each kind of controller it sees, with the site
+  // that led here, and nothing else (see seen.ts); the app, `just dev` and the tests never do.
+  let reportSeen: ReturnType<typeof reporter> | undefined;
   $effect(() => {
     if (location.origin !== SEEN_ORIGIN) return;
+    reportSeen ??= reporter(arrival());
     for (const controller of controllers.devices) reportSeen(controller.info);
   });
 </script>

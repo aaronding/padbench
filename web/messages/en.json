@@ -431,7 +431,7 @@
   "privacy_reads": "PadBench reads your controllers in this browser tab, and keeps what it measures here.",
   "privacy_reads_app": "PadBench reads your controllers in the app, and keeps what it measures here.",
   "privacy_feedback": "Feedback goes to padbench.com only when you press Send, exactly as its form shows.",
-  "privacy_seen": "For testing, for now: when a controller connects, padbench.com records its type and whether it is read through the Gamepad API or WebHID. Records are deleted after 90 days.",
+  "privacy_seen": "For testing, for now: when a controller connects, padbench.com records its type, whether it is read through the Gamepad API or WebHID, and the site whose link brought you here, by its domain alone. Records are deleted after 90 days.",
   "privacy_loads": "The page loads only PadBench's own files from padbench.com. No cookies, no analytics scripts.",
   "privacy_loads_app": "Its pages and its list of controller models come inside the app, so it loads nothing. No cookies, no analytics.",
   "privacy_host": "Cloudflare serves padbench.com: it sees your IP address, as any web host does, and counts visits without a script on the page. When you send feedback, it counts it by your address for a minute, to stop floods. PadBench stores your IP address only with the controllers it records for testing.",

@@ -1,8 +1,9 @@
 // `just seen`: what the website told padbench.com of the controllers it saw (docs/plan.md, Privacy),
 // from padbench.com's database, or with --local from the one `just worker-dev` keeps on this
 // machine. It counts the rows, the devices that sent them, as devices.ts tells them apart, the
-// addresses and the countries; then how many devices each system, browser, country, controller,
-// source and naming counts; then the latest devices, newest first, each with its controllers, and
+// addresses and the countries; then how many devices each system, browser, country, referrer,
+// controller, source and naming counts, a referrer being the site whose link led the device to
+// padbench; then the latest devices, newest first, each with its referrer and its controllers, and
 // how the page read each it could not name by its source alone. A number shows
 // that many, and `all` every one; the default is 20. --rows lists the latest rows instead, as they
 // were kept, and --csv writes them to dist/seen.csv, every one unless a number says otherwise,
@@ -16,6 +17,7 @@ import {
   controllersOf,
   devicesOf,
   readingOf,
+  referrerOf,
   tally,
   type Device,
   type SeenRow
@@ -34,6 +36,7 @@ const COLUMNS = [
   'buttons',
   'axes',
   'named',
+  'referrer',
   'ip',
   'browser',
   'system',
@@ -110,6 +113,7 @@ if (args.flags.has('--rows')) {
     place(row),
     row.network ?? '-',
     row.ip ?? '-',
+    row.referrer === null ? '-' : `from ${row.referrer || 'none'}`,
     [row.ids, row.name ?? (row.xinput ? 'an XInput pad' : 'no name')]
       .filter((part) => part !== null)
       .join('  '),
@@ -135,6 +139,12 @@ const tallies: [string, [string, number][], (value: string) => string][] = [
   [
     'Countries',
     tally(devices, (device) => device.rows.map((row) => row.country ?? 'unknown')),
+    itself
+  ],
+  [
+    'Referrers',
+    // Only the devices seen since the page sent it.
+    tally(devices, (device) => [referrerOf(device)].filter((from) => from !== undefined)),
     itself
   ],
   [
@@ -169,6 +179,7 @@ const heads = table(
     place(newest(device)),
     newest(device).network ?? '-',
     device.address ?? '-',
+    `from ${referrerOf(device) ?? '?'}`,
     plural(device.rows.length, 'time', 'times')
   ])
 );

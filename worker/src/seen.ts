@@ -4,7 +4,8 @@
 // with the sender's IP address, the browser and the
 // system its user agent names, which come with the request as they do with any, the country and
 // the city Cloudflare places the address in, and the network it says the address belongs to: the
-// page sends nothing more for them. Plain TypeScript on the standard Request and Response, as
+// page sends nothing more for them. With each the page also sends the site whose link brought the
+// visitor to padbench, by its host alone, so the developer learns where they come from. Plain TypeScript on the standard Request and Response, as
 // feedback.ts is: what it needs from the platform comes in as `Services`.
 
 import { answer, isJson, objectOf, readUpTo } from './http.ts';
@@ -26,6 +27,10 @@ const NAMED = ['source', 'record', 'ids', 'capture', 'sdl', 'recording', 'guess'
 
 /** A vendor and a product id, as 054c:0ce6. */
 const IDS = /^[0-9a-f]{4}:[0-9a-f]{4}$/;
+
+/** The host of the site a link to padbench was followed from, as bing.com, or the package of the
+ * Android app it was followed in. */
+const REFERRER = /^[a-z0-9._-]{1,253}$/;
 
 /** An IPv4 or IPv6 address, as Cloudflare writes it. */
 const ADDRESS = /^[0-9a-f.:]{2,45}$/i;
@@ -84,6 +89,10 @@ export type Seen = {
    * named them itself, `none`, where the page could only number them, or the map that named them;
    * null from a page from before it was sent. */
   named: (typeof NAMED)[number] | null;
+  /** The host of the site whose link brought the visitor to padbench, as bing.com; empty where the
+   * page says the browser named none, as for an address typed or a link whose site withholds it;
+   * null from a page from before it was sent. */
+  referrer: string | null;
   /** The sender's IP address, where Cloudflare gives one. */
   ip: string | null;
   /** The browser and the system the sender's user agent names, as Chrome and Windows, each where
@@ -175,20 +184,24 @@ export function purgeBefore(now: Date): string {
 
 type Sent = Pick<
   Seen,
-  'source' | 'ids' | 'name' | 'xinput' | 'mapping' | 'buttons' | 'axes' | 'named'
+  'source' | 'ids' | 'name' | 'xinput' | 'mapping' | 'buttons' | 'axes' | 'named' | 'referrer'
 >;
 
 /** What the page sent, or undefined for what it never sends. How the page read the pad may be
- * missing as a whole, from a page loaded before it was sent, and is then null, but not in part. */
+ * missing as a whole, from a page loaded before it was sent, and is then null, but not in part;
+ * the site that led to padbench may be missing too, and is then null, and where the page says there
+ * was none it is kept empty. */
 function parse(text: string): Sent | undefined {
   const value = objectOf(text);
   if (!value) return undefined;
-  const { source, ids, name, xinput, mapping, buttons, axes, named } = value;
+  const { source, ids, name, xinput, mapping, buttons, axes, named, referrer } = value;
   const known = SOURCES.find((kind) => kind === source);
   if (known === undefined) return undefined;
   if (ids !== null && (typeof ids !== 'string' || !IDS.test(ids))) return undefined;
   if (name !== null && (typeof name !== 'string' || name.length > LIMITS.name)) return undefined;
   if (typeof xinput !== 'boolean') return undefined;
+  if (referrer != null && (typeof referrer !== 'string' || !REFERRER.test(referrer)))
+    return undefined;
   const printable = name?.replace(UNPRINTABLE, '').trim();
   const sent: Sent = {
     source: known,
@@ -198,7 +211,8 @@ function parse(text: string): Sent | undefined {
     mapping: null,
     buttons: null,
     axes: null,
-    named: null
+    named: null,
+    referrer: referrer === undefined ? null : (referrer ?? '')
   };
   if ([mapping, buttons, axes, named].every((part) => part === undefined)) return sent;
   if (mapping !== null && (typeof mapping !== 'string' || mapping.length > LIMITS.mapping))

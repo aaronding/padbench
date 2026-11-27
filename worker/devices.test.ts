@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { controllersOf, devicesOf, networkOf, readingOf, tally, type SeenRow } from './devices.ts';
+import {
+  controllersOf,
+  devicesOf,
+  networkOf,
+  readingOf,
+  referrerOf,
+  tally,
+  type SeenRow
+} from './devices.ts';
 
 // What `just seen` makes of the controllers seen: the devices that sent them, and how many devices
 // count each thing.
@@ -17,6 +25,7 @@ function seen(received: string, row: Partial<SeenRow> = {}): SeenRow {
     buttons: 17,
     axes: 4,
     named: 'source',
+    referrer: null,
     ip: '108.53.8.143',
     browser: 'Chrome',
     system: 'Android',
@@ -188,5 +197,26 @@ describe('tally', () => {
         ['Windows', 1]
       ]
     );
+  });
+});
+
+describe('referrerOf', () => {
+  const at = '2026-11-28T10:00:00.000Z';
+  const later = '2026-11-28T10:05:00.000Z';
+  const device = (...rows: SeenRow[]) => devicesOf(rows)[0];
+
+  it('is the first site a device’s rows name', () => {
+    const rows = [seen(at, { referrer: 'cn.bing.com' }), seen(later, { referrer: 'baidu.com' })];
+    assert.equal(referrerOf(device(...rows)), 'cn.bing.com');
+    // A page reloaded by the language picker names none, and the first still stands.
+    assert.equal(
+      referrerOf(device(seen(at, { referrer: '' }), seen(later, { referrer: 'baidu.com' }))),
+      'baidu.com'
+    );
+  });
+
+  it('is none where the browser named none, and nothing from before it was sent', () => {
+    assert.equal(referrerOf(device(seen(at, { referrer: '' }))), 'none');
+    assert.equal(referrerOf(device(seen(at))), undefined);
   });
 });
