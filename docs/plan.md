@@ -3308,8 +3308,12 @@ tooltips and for screen readers, so the bar stays small beside the pad's name.
   seldom looked past. A heading, "Test everything in your browser", its last words running from the
   accent to the violet, and a line naming the pads, "For PlayStation, Xbox and Nintendo
   controllers.", the brands visitors search by. The app shows the landing too, its heading "Test
-  everything" alone, since it runs in no browser; the mark the page's first script puts on the app's
-  page leaves those words out before the first paint (see Mode and skins). Under them the empty pad,
+  everything" alone, plain, since it runs in no browser; the mark the page's first script puts on
+  the app's page leaves those words out before the first paint (see Mode and skins). The heading is
+  two messages, what padbench does (`landing_title_test`) and where (`landing_title_browser`), and
+  each language sets them in its own order, as Chinese names the browser first: the whole heading,
+  `landing_title`, which the link preview's alt text reads, says which comes first, the second
+  takes the colours, and the app leaves out the browser's, wherever it stands. Under them the empty pad,
   smaller, plays a short demo in padbench's own parts, as an arcade cabinet does while it waits for
   a player: both thumbs at once, each doing one thing at a time, as hands on a pad do, the left
   turning its stick once round its gate and then pressing the d-pad round, while the right presses

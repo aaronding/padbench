@@ -35,6 +35,10 @@
   } = $props();
   /** Whether the demo stands still, paused or played: its button plays it, and the lamp is lit. */
   const resting = $derived(paused || ended);
+
+  // The headline's two halves, what padbench does and where, in the language's own order: the
+  // whole headline, `landing_title`, says which comes first, as Chinese names the browser first.
+  const browserFirst = m.landing_title().startsWith(m.landing_title_browser());
 </script>
 
 <!-- At the pad's corner, where motion is welcome, since with reduced motion the demo stands
@@ -57,7 +61,13 @@
 <section class="landing" aria-labelledby="landing-title" data-landing>
   <div class="hero">
     <h2 id="landing-title" class="title">
-      {m.landing_title_lead()} <span class="rest">{m.landing_title_rest()}</span>
+      {#if browserFirst}
+        <span class="browser">{m.landing_title_browser()}</span>
+        <span class="rest">{m.landing_title_test()}</span>
+      {:else}
+        <span>{m.landing_title_test()}</span>
+        <span class="rest browser">{m.landing_title_browser()}</span>
+      {/if}
     </h2>
     <p class="lead">{m.landing_lead()}</p>
   </div>
@@ -110,12 +120,14 @@
       word-break: keep-all;
     }
 
-    /* "in your browser", from the accent to the violet; the app's heading leaves it out. */
-    :global(:root[data-app]) .rest {
+    /* The app's heading leaves "in your browser" out, whichever half a language says it in. */
+    :global(:root[data-app]) .browser {
       display: none;
     }
 
-    .rest {
+    /* The headline's second half, from the accent to the violet; in the app, where a half stands
+       alone, it is plain. */
+    :global(:root:not([data-app])) .rest {
       background: linear-gradient(
         100deg,
         var(--headline-start),
@@ -127,7 +139,7 @@
     }
 
     @media (forced-colors: active) {
-      .rest {
+      :global(:root:not([data-app])) .rest {
         color: CanvasText;
       }
     }
