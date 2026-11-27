@@ -1,10 +1,12 @@
 <!--
   About (docs/plan.md, Dialogs), also at padbench.com/about, kept short: what PadBench is, its
-  version and how to get in touch, with the third-party notices folded away. The donation link
+  version and how to get in touch, in a language no native speaker has reviewed that AI translated
+  it, and the third-party notices folded away. The donation link
   joins it once PadBench has traffic, and in the app the update check with the app's updates.
 -->
 <script lang="ts">
   import { m } from '$lib/paraglide/messages.js';
+  import TranslationNote from '../TranslationNote.svelte';
   import Dialog from './Dialog.svelte';
   import { version } from '../../../../package.json';
 
@@ -37,6 +39,7 @@
     <dt>{m.about_contact()}</dt>
     <dd><a href="mailto:{CONTACT}">{CONTACT}</a></dd>
   </dl>
+  <TranslationNote />
   <details>
     <summary>{m.about_notices()}</summary>
     <ul>

@@ -1,10 +1,11 @@
 // On an English address, before the page draws, goes to the same page in the visitor's language
 // (docs/plan.md, Translations from day one): the one the language picker saved, or the first in
-// the browser's list padbench has, in the same script, so zh-CN gets zh-Hans and zh-TW zh-Hant.
+// the browser's list padbench has, in the same script, so zh-CN gets zh-Hans, zh-TW zh-Hant and
+// ja-JP ja.
 // app.html loads it as a file, so the security policy needs no hash for it. src/lib/languages.test.ts
 // holds its languages and addresses to Paraglide's.
 {
-  const languages = ['en', 'zh-Hans', 'zh-Hant'];
+  const languages = ['en', 'zh-Hans', 'zh-Hant', 'ja'];
   const script = (/** @type {string} */ tag) => {
     try {
       const { language, script } = new Intl.Locale(tag).maximize();

@@ -1,9 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
+import { phoneBrowser } from './phone';
 
 // How a visitor gets a language (docs/plan.md, Translations from day one): on an English address,
 // the script in <head> sends the page to the visitor's saved language, or the first in the
 // browser's list padbench has, before it draws; a Chinese address always opens in Chinese; and the
-// language picker saves the choice it makes, so it wins from then on.
+// language picker saves the choice it makes, so it wins from then on. A language no native speaker
+// has reviewed, as Japanese, says AI translated it, where the language is chosen and in About, with
+// a way into Feedback; the others say nothing.
 
 /** Saves a language as the picker does, before the page's scripts run. */
 async function saved(page: Page, language: string): Promise<void> {
@@ -62,6 +65,55 @@ test.describe('in a browser that lists Traditional Chinese, as Taiwan writes it'
   });
 });
 
+test.describe('in a browser that lists Japanese first', () => {
+  test.use({ locale: 'ja-JP' });
+
+  test('an English address opens in Japanese', async ({ page }) => {
+    await page.goto('/about');
+    await expect(page).toHaveURL(/\/ja\/about$/);
+    await expect(language(page)).toHaveAttribute('lang', 'ja');
+    await page.goto('/');
+    await expect(page).toHaveURL(/\/ja$/);
+    await expect(page.locator('#landing-title')).toHaveText('ブラウザーだけで すべてをテスト');
+  });
+
+  test('the status bar says AI translated it, and the mark opens Feedback', async ({ page }) => {
+    await page.goto('/ja');
+    const mark = page.locator('footer.status [data-unreviewed]');
+    await expect(mark).toHaveText('AI 翻訳');
+    await expect(mark).toHaveAttribute('title', /この日本語訳は AI が作成したものです/);
+    await mark.click();
+    await expect(page.locator('dialog[open]')).toContainText('フィードバック');
+    await expect(page.locator('dialog[open] textarea')).toBeVisible();
+  });
+
+  test('About says AI translated it, and its link opens Feedback over About', async ({ page }) => {
+    await page.goto('/ja/about');
+    const note = page.locator('dialog[open] [data-unreviewed]');
+    await expect(note).toContainText('この日本語訳は AI が作成したものです');
+    await note.getByRole('button', { name: 'フィードバック' }).click();
+    await expect(page.locator('dialog[open] textarea')).toBeVisible();
+    // Back closes Feedback, and About is there again.
+    await page.goBack();
+    await expect(page.locator('dialog[open] [data-unreviewed]')).toBeVisible();
+    await expect(page).toHaveURL(/\/ja\/about$/);
+  });
+
+  test("the phone's menu says so under the language, and the mark opens Feedback", async ({
+    page
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await phoneBrowser(page);
+    await page.goto('/ja');
+    await expect(page.locator('footer.status')).toBeHidden();
+    await page.getByRole('button', { name: 'メニュー', exact: true }).first().click();
+    const note = page.locator('.phone-settings [data-unreviewed]');
+    await expect(note).toHaveText('AI 翻訳');
+    await note.click();
+    await expect(page.locator('dialog[open] textarea')).toBeVisible();
+  });
+});
+
 test.describe('in a browser in English', () => {
   test.use({ locale: 'en-US' });
 
@@ -70,6 +122,16 @@ test.describe('in a browser in English', () => {
     await page.goto('/about');
     await expect(page).toHaveURL(/\/zh-Hans\/about$/);
     await expect(language(page)).toHaveAttribute('lang', 'zh-Hans');
+  });
+
+  test('a language a native speaker has reviewed, or English, says nothing of AI', async ({
+    page
+  }) => {
+    for (const address of ['/', '/about', '/zh-Hans', '/zh-Hans/about', '/zh-Hant/about']) {
+      await page.goto(address);
+      await expect(page.locator('footer.status')).toBeVisible();
+      await expect(page.locator('[data-unreviewed]')).toHaveCount(0);
+    }
   });
 
   test('a link to a Chinese address opens in Chinese, whatever is saved', async ({ page }) => {
@@ -81,11 +143,12 @@ test.describe('in a browser in English', () => {
 });
 
 // The app's headline leaves the browser out, whichever half a language names it in: Chinese names
-// it first, where English names it last.
+// it first, as Japanese does, where English names it last.
 for (const [address, does, browser] of [
   ['/', 'Test everything', 'in your browser'],
   ['/zh-Hans', '全面测试你的手柄', '在浏览器中'],
-  ['/zh-Hant', '全面測試你的控制器', '在瀏覽器中']
+  ['/zh-Hant', '全面測試你的控制器', '在瀏覽器中'],
+  ['/ja', 'すべてをテスト', 'ブラウザーだけで']
 ]) {
   test(`in the app, the headline at ${address} says what padbench does, without the browser`, async ({
     page

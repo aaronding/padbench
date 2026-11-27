@@ -115,8 +115,8 @@
       line-height: 1.06;
       letter-spacing: -0.03em;
       text-wrap: balance;
-      /* Chinese, which may break between any two characters, breaks only between the headline's
-         two parts, as English does between its words. */
+      /* Chinese and Japanese, which may break between any two characters, break only between the
+         headline's two parts, as English does between its words. */
       word-break: keep-all;
     }
 

@@ -6,7 +6,8 @@
   recording to play back (docs/plan.md, Recordings), and a button that hides them. Every source's
   status is also on the bar as a data attribute, which the page's tests read. It begins with
   "Private by default", which opens Privacy, and ends with what is about PadBench rather than the
-  controllers: the mode, High contrast, the language, Help, About and Feedback. Help opens Help's
+  controllers: the mode, High contrast, the language, which says "AI-translated" beside it where
+  no native speaker has reviewed it, a mark that opens Feedback, Help, About and Feedback. Help opens Help's
   home beside the tester: on the website in a new tab, and in the app in Help's own window
   (docs/plan.md, Help center). Its link names no part of Help's tree, which would bring every
   article's words with the tester.
@@ -15,6 +16,7 @@
   import type { SourceKind, SourceStatus } from '$lib/input/contract';
   import { getControllers } from '$lib/input/controllers.svelte';
   import { getRecorded } from '$lib/input/recorded.svelte';
+  import { unreviewed } from '$lib/languages';
   import { m } from '$lib/paraglide/messages.js';
   import type { Pathname } from '$app/types';
   import { resolve } from '$app/paths';
@@ -120,6 +122,18 @@
   <SkinToggle />
   <span class="rule" aria-hidden="true"></span>
   <LanguagePicker compact />
+  {#if unreviewed()}
+    <button
+      type="button"
+      class="plain unreviewed"
+      aria-haspopup="dialog"
+      title={m.translation_unreviewed_about({ feedback: m.feedback() })}
+      onclick={() => openDialog('feedback')}
+      data-unreviewed
+    >
+      {m.translation_unreviewed()}
+    </button>
+  {/if}
   <span class="rule" aria-hidden="true"></span>
   <a
     class="plain"
@@ -197,6 +211,14 @@
     /* The promise, in the accent, since it is what the bar says first. */
     .private {
       color: var(--accent-text);
+    }
+
+    /* The mark of a translation nobody has reviewed: boxed, so it reads as a mark on the language
+       beside it rather than as one more link. */
+    .unreviewed {
+      min-block-size: 20px;
+      padding-inline: 6px;
+      border: 1px solid var(--border-subtle);
     }
 
     .plain :global(.icon) {

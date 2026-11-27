@@ -1,6 +1,7 @@
 // padbench's languages (docs/plan.md, Translations from day one): English, and those its screen
 // is translated into, each built at its own address, such as /zh-Hans/, offered by the language
-// picker and named in the alternates and the sitemap; and which of them Help's pages are in.
+// picker and named in the alternates and the sitemap; which of them Help's pages are in; and which
+// no native speaker has reviewed yet.
 
 import { baseLocale, getLocale, locales, type Locale } from '$lib/paraglide/runtime';
 import { FALLBACKS } from './fallbacks';
@@ -23,6 +24,16 @@ export function helpLanguage(locale: Locale = getLocale()): Locale | undefined {
     if (HELP_LANGUAGES.includes(next as Locale)) return next as Locale;
   }
   return baseLocale;
+}
+
+/** The languages no native speaker has reviewed yet, whose translation was made by AI. Each says
+ * so where the language is chosen and in About, with a link that opens Feedback, until a review
+ * takes it off this list. */
+export const UNREVIEWED: readonly Locale[] = ['ja'];
+
+/** Whether a language's translation, the page's by default, awaits a native speaker's review. */
+export function unreviewed(locale: Locale = getLocale()): boolean {
+  return UNREVIEWED.includes(locale);
 }
 
 /** Whether a page, by its address in English, such as /help/sticks, is in a language: every page

@@ -1,8 +1,9 @@
 /* Small helpers that override components, being in the last layer. */
 @layer utilities {
-  /* Chinese takes no letter-spacing: the small labels' spaced capitals, and the headline's
-     tightened letters, would only scatter or crowd its characters. */
-  :lang(zh) {
+  /* Chinese and Japanese take no letter-spacing: the small labels' spaced capitals, and the
+     headline's tightened letters, would only scatter or crowd their characters. */
+  :lang(zh),
+  :lang(ja) {
     letter-spacing: normal;
   }
 

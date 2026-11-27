@@ -225,6 +225,16 @@
       'JetBrains Mono Variable', ui-monospace, 'SF Mono', Menlo, Consolas, 'PadBench TC',
       'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace;
   }
+  /* Japanese the same way, in each system's Japanese face, so its kanji are drawn in Japan's
+     forms rather than China's. */
+  :root:lang(ja) {
+    --font-sans:
+      'Space Grotesk Variable', 'PadBench JP', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN',
+      'Yu Gothic UI', 'Yu Gothic', Meiryo, 'Noto Sans CJK JP', 'Noto Sans JP', system-ui, sans-serif;
+    --font-mono:
+      'JetBrains Mono Variable', ui-monospace, 'SF Mono', Menlo, Consolas, 'PadBench JP',
+      'Hiragino Sans', 'Yu Gothic UI', 'Yu Gothic', Meiryo, 'Noto Sans CJK JP', monospace;
+  }
   :root {
     color-scheme: light dark;
   }
@@ -283,5 +293,28 @@
   size-adjust: 110%;
   unicode-range:
     U+2E80-2FDF, U+3000-303F, U+3100-312F, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FE30-FE4F,
+    U+FF00-FFEF, U+20000-2FA1F;
+}
+/* Japanese's faces the same way, for kana too, which the Chinese ranges leave out. */
+@font-face {
+  font-family: 'PadBench JP';
+  src:
+    local('Hiragino Sans W3'), local('HiraginoSans-W3'), local('Yu Gothic UI Regular'),
+    local('YuGothicUI-Regular'), local('Noto Sans CJK JP'), local('NotoSansCJKjp-Regular');
+  font-weight: 100 549;
+  size-adjust: 110%;
+  unicode-range:
+    U+2E80-2FDF, U+3000-30FF, U+31F0-31FF, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FE30-FE4F,
+    U+FF00-FFEF, U+20000-2FA1F;
+}
+@font-face {
+  font-family: 'PadBench JP';
+  src:
+    local('Hiragino Sans W6'), local('HiraginoSans-W6'), local('Yu Gothic UI Bold'),
+    local('YuGothicUI-Bold'), local('Noto Sans CJK JP Bold'), local('NotoSansCJKjp-Bold');
+  font-weight: 550 900;
+  size-adjust: 110%;
+  unicode-range:
+    U+2E80-2FDF, U+3000-30FF, U+31F0-31FF, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FE30-FE4F,
     U+FF00-FFEF, U+20000-2FA1F;
 }

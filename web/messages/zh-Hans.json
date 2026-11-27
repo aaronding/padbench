@@ -938,6 +938,8 @@
   "app_installer": "下载安装程序",
   "app_coming": "应用尚未发布，因此暂无可下载的内容。",
   "language": "语言",
+  "translation_unreviewed": "AI 翻译",
+  "translation_unreviewed_about": "此译文由 AI 生成。如发现错误或不通顺之处，请通过“{feedback}”告诉我们。",
   "about_notices": "第三方声明",
   "feedback_title": "反馈",
   "feedback_message": "你想告诉我们什么？",
