@@ -79,3 +79,31 @@ test.describe('in a browser in English', () => {
     await expect(language(page)).toHaveAttribute('lang', 'zh-Hans');
   });
 });
+
+// The app's headline leaves the browser out, whichever half a language names it in: Chinese names
+// it first, where English names it last.
+for (const [address, does, browser] of [
+  ['/', 'Test everything', 'in your browser'],
+  ['/zh-Hans', '全面测试你的手柄', '在浏览器中'],
+  ['/zh-Hant', '全面測試你的控制器', '在瀏覽器中']
+]) {
+  test(`in the app, the headline at ${address} says what padbench does, without the browser`, async ({
+    page
+  }) => {
+    // A fake Tauri host whose engine never answers, so the landing stays.
+    await page.addInitScript(() => {
+      (window as unknown as { __TAURI_INTERNALS__: unknown }).__TAURI_INTERNALS__ = {
+        transformCallback: () => 1,
+        unregisterCallback: () => {},
+        invoke: () => new Promise(() => {})
+      };
+    });
+    await page.goto(address);
+    const headline = page.locator('#landing-title');
+    await expect(headline).toBeVisible();
+    // The words drawn, where toHaveText would read the hidden half too.
+    expect((await headline.innerText()).trim()).toBe(does);
+    await expect(headline.getByText(browser)).toBeHidden();
+    await expect(headline.getByText(does)).toHaveCSS('background-image', 'none');
+  });
+}

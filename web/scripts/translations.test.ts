@@ -69,6 +69,23 @@ describe.each(locales.filter((locale) => locale !== baseLocale))(
   }
 );
 
+// The landing draws its headline as two halves, and the app leaves the browser's out
+// (Landing.svelte); the whole headline, which a link preview's alt text reads, says which half
+// comes first, so it is the two as drawn, in either order.
+describe.each(locales)("%s's headline", (locale) => {
+  it('is its two halves, as the landing draws them', () => {
+    const { landing_title, landing_title_test, landing_title_browser } = messages(locale)
+      .screen as Record<string, string>;
+    const whole = landing_title.replaceAll(' ', '');
+    const [test, browser] = [landing_title_test, landing_title_browser].map((half) =>
+      half.replaceAll(' ', '')
+    );
+    expect([test + browser, browser + test]).toContain(whole);
+    expect(test).not.toBe('');
+    expect(browser).not.toBe('');
+  });
+});
+
 describe('variables', () => {
   it("are a message's {names}, and the inputs one with variants declares", () => {
     expect(variables('Report {id}: {bytes} bytes')).toEqual(['bytes', 'id']);
