@@ -1,8 +1,10 @@
 <!--
   The phone's menu's Settings (docs/plan.md, Layout), what a wider screen's status bar holds: the
-  mode, High contrast and the language, at a finger's size on a touch device; then Open recording
-  while the debugging details are shown, Help, Feedback, About and Privacy, each of which closes the
-  menu. Help opens Help's home as the status bar's does: in a new tab on the website, and in Help's
+  mode, High contrast and the language, at a finger's size on a touch device, with a mark under
+  them where no native speaker has reviewed the language, "AI-translated", which opens Feedback as
+  the status bar's does (the sentence itself is About's, which comes after the first paint); then Open
+  recording while the debugging details are shown, Help, Feedback, About and Privacy, each of which
+  closes the menu. Help opens Help's home as the status bar's does: in a new tab on the website, and in Help's
   own window in the app. In two columns where the screen is wide enough, as on a phone held
   sideways.
 -->
@@ -11,6 +13,7 @@
   import { resolve } from '$app/paths';
   import type { Pathname } from '$app/types';
   import { getControllers } from '$lib/input/controllers.svelte';
+  import { unreviewed } from '$lib/languages';
   import { m } from '$lib/paraglide/messages.js';
   import { localizeHref } from '$lib/paraglide/runtime';
   import { openDialog } from '../dialogs/dialogs';
@@ -48,6 +51,17 @@
       <SkinToggle labelled />
       <LanguagePicker />
     </div>
+    {#if unreviewed()}
+      <button
+        type="button"
+        class="unreviewed"
+        aria-haspopup="dialog"
+        onclick={() => (done(), openDialog('feedback'))}
+        data-unreviewed
+      >
+        {m.translation_unreviewed()}
+      </button>
+    {/if}
   </div>
   <ul class="links">
     {#if controllers.details}
@@ -119,6 +133,17 @@
       block-size: 36px;
       line-height: 34px;
       font-size: 14px;
+    }
+
+    /* The mark of a translation nobody has reviewed, small under the language it is about. */
+    .unreviewed {
+      justify-self: end;
+      min-block-size: 24px;
+      padding-inline: 8px;
+      border: 1px solid var(--border-subtle);
+      background: none;
+      color: var(--text-muted);
+      font-size: 12px;
     }
 
     .links {

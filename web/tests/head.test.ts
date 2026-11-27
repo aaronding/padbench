@@ -36,13 +36,17 @@ const PAGES: Record<string, { title: string; description: string }> = {
 };
 
 /** The languages beside English, each at its own address. */
-const TRANSLATED = ['zh-Hans', 'zh-Hant'] as const;
+const TRANSLATED = ['zh-Hans', 'zh-Hant', 'ja'] as const;
 type Translated = (typeof TRANSLATED)[number];
 
 /** The languages Help is in, and what Help shows in another: Traditional Chinese's falls back to
  * Simplified (src/lib/fallbacks.ts). */
 const HELP_IN: readonly string[] = ['en', 'zh-Hans'];
-const HELP_FALLBACK: Record<Translated, string> = { 'zh-Hans': 'zh-Hans', 'zh-Hant': 'zh-Hans' };
+const HELP_FALLBACK: Record<Translated, string> = {
+  'zh-Hans': 'zh-Hans',
+  'zh-Hant': 'zh-Hans',
+  ja: 'en'
+};
 
 /** A language's messages, for its pages' heads. */
 const WORDS: Record<Translated, Record<string, string>> = Object.fromEntries(

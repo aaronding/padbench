@@ -105,9 +105,10 @@ function everything(page: string): string[] {
 }
 
 test("English's pages carry none of another language's words (docs/plan.md, Translations from day one)", () => {
-  // A Chinese character, in any file an English page loads: what it shows first, the later parts,
-  // each game and every page of Help; and Chinese's home page, which is built apart, has them.
-  const chinese = /[\u3400-\u9fff]/;
+  // A Chinese character or a Japanese kana, in any file an English page loads: what it shows first,
+  // the later parts, each game and every page of Help; and Chinese's and Japanese's home pages,
+  // which are built apart, have them.
+  const chinese = /[\u3040-\u30ff\u3400-\u9fff]/;
   const TRADITIONAL = '繁體（台灣正體）';
   const english = ['index.html', 'about.html', 'privacy.html', 'help.html', 'help/sticks.html'];
   for (const page of english) {
@@ -125,8 +126,10 @@ test("English's pages carry none of another language's words (docs/plan.md, Tran
     );
     expect(chinese.test(html), page).toBe(false);
   }
-  const home = everything('zh-Hans.html').filter((file) => file.endsWith('.js'));
-  expect(home.some((file) => chinese.test(readFileSync(`${BUILD}${file}`, 'utf8')))).toBe(true);
+  for (const page of ['zh-Hans.html', 'ja.html']) {
+    const home = everything(page).filter((file) => file.endsWith('.js'));
+    expect(home.some((file) => chinese.test(readFileSync(`${BUILD}${file}`, 'utf8')))).toBe(true);
+  }
 });
 
 /** Fakes the Gamepad API in the page, with one pad to plug in. */

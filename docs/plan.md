@@ -99,7 +99,8 @@ script runs, and its words come from `web/messages/` like every other string.
   looks the same whichever machine draws it.
   Each language has an image of its own, drawn from its own landing, as `link-preview-zh-Hans.png`,
   which its pages name; a script with no Latin letters is set in the drawing machine's own font, as
-  on the page, so Chinese's is drawn where Noto Sans CJK SC is, as on Linux. The images are
+  on the page, so Chinese's is drawn where Noto Sans CJK SC is and Japanese's where Noto Sans CJK
+  JP is, as on Linux. The images are
   committed, and drawn again when the logo, the headline or the drawing changes.
 - **The sitemap,** padbench.com/sitemap.xml, built with the site from the pages' files, and a
   route with a parameter from what it lists, as Help's articles from its tree: every page in every
@@ -241,7 +242,8 @@ retrofitting translations means touching every string, so the plumbing goes in f
 - **Controller labels are not translated:** ✕ ○ □ △, A B X Y and LB/RB are what is printed on the
   device. The words around them are.
 - **Layouts tolerate longer text** (German runs long) and CJK scripts, which the system fonts cover:
-  Chinese has font stacks of its own, a taller line and no letter-spacing (see Styling).
+  Chinese and Japanese have font stacks of their own, a taller line and no letter-spacing (see
+  Styling).
 - **Right-to-left languages are supported** (Arabic, Hebrew). CSS uses logical
   properties from the first line (`margin-inline-start`, `inset-inline-end`, `text-align: start`),
   never left and right, and the page sets `dir` from the language. The controller drawing and the
@@ -286,19 +288,30 @@ retrofitting translations means touching every string, so the plumbing goes in f
     longer than it need be is shortened first. A second pass translates the result back into
     English, without seeing the original, then flags any change of meaning against it; the errors
     are fixed, and the nuances kept are listed for the review. The checks above run on it, and the
-    screen and Help's pages are checked laid out in it at every size (`tests/chinese.test.ts`).
-  - **Marked until reviewed:** a language no native speaker has read says "Machine-translated"
-    where the language is chosen, with a link that opens Feedback, so readers who speak it can
-    correct it. A native speaker's review, once there is one, removes the
-    mark.
+    screen and Help's pages are checked laid out in it at every size (`tests/translated.test.ts`).
+  - **Marked until reviewed:** a language no native speaker has read, which
+    `web/src/lib/languages.ts` lists as `UNREVIEWED`, says so to its own readers, and to no
+    others, in three places. Where the language is chosen, in the status bar, a small boxed mark
+    beside the picker says "AI-translated" in the language (Japanese's AI 翻訳); it opens
+    Feedback, and its tooltip is the whole sentence. The phone's menu has the same mark under the
+    picker. About says the whole sentence, under the contact address: that AI made this
+    translation, and that Feedback, which the sentence names as a link, is where to say what reads
+    wrong. Its link opens Feedback over About, which Back returns to. The sentence is About's
+    alone, so the first paint, which About comes after, carries only the mark. It is set as Help's line is on a page in
+    another language, a soft band with the accent at its start; it is not one of the stage's
+    notices, which are about the pad shown and can be dismissed, since this is about padbench and
+    stays until it is no longer true. A native speaker's review, once there is one, takes the
+    language off the list, and the mark with it.
   - **Indexed like any other language.** Google's spam policy is aimed at translating others'
     content at scale to game the rankings, not at a tool translated for the people who use it. A
     language that turns out rough says `noindex`, and leaves the sitemap, until it is fixed.
 - **Languages, one at a time:** first Simplified Chinese (`zh-Hans`), which the developer reads
   and reviews, and Traditional Chinese (`zh-Hant`) as Taiwan writes it, its words as well as its
   characters, translated with Simplified Chinese beside it, from a glossary of its own
-  (`web/messages/zh-Hant.glossary.md`); then Japanese, Korean, Spanish, Portuguese (`pt-BR`,
-  Brazilian), German and Indonesian. Simplified and Traditional Chinese say each message the same
+  (`web/messages/zh-Hant.glossary.md`); then Japanese (`ja`), its glossary
+  (`web/messages/ja.glossary.md`) from Steam's and GP2040-CE's Japanese strings and the makers'
+  words, translated by AI with no native speaker to review it, and so marked; then Korean, Spanish,
+  Portuguese (`pt-BR`, Brazilian), German and Indonesian. Simplified and Traditional Chinese say each message the same
   way, but for the terms each glossary sets, as 手柄 and 控制器, and the words each place writes,
   as 设置 and 設定: a change to one's wording is made to the other's too.
   They follow where gamepad testers are searched for: the large gaming markets in East Asia, Latin
@@ -309,7 +322,9 @@ retrofitting translations means touching every string, so the plumbing goes in f
   Traditional Chinese's from Simplified Chinese, as `web/src/lib/fallbacks.ts` says. Paraglide
   falls back to English alone, so a transform in `web/vite.config.ts` points a language's
   compiled messages at its fallback's. Traditional Chinese has the screen's every message; it takes
-  Help's from Simplified Chinese until Help is translated.
+  Help's from Simplified Chinese until Help is translated. Japanese has the screen's every message
+  and the "?"s' short answers too, and falls back to English alone, so its Help's pages are
+  English's until Help is translated into it.
 - **Later languages,** in this order: French, Russian, Turkish, Polish, Italian, Arabic and
   Vietnamese. Padbench's own country counts from Cloudflare, which need no tracking, decide the
   order once there is traffic. They count requests, crawlers' and scanners' among them, which
@@ -4120,7 +4135,9 @@ editor's status bar is.
   unboxed until pointed at, as wide as the chosen language's name rather than the longest, a
   dropdown of every language padbench is translated into, each named in itself, the open list
   naming Traditional Chinese 繁體（台灣正體） and the chosen one 繁體中文: the chosen name is drawn
-  over the dropdown, which lies under it unseen but for its box; and Help, About and
+  over the dropdown, which lies under it unseen but for its box, and a language no native speaker
+  has reviewed says "AI-translated" in a small box after it, which opens Feedback (see Translations
+  from day one); and Help, About and
   Feedback, plain words that light and take an accent underline under the pointer, as an editor's
   status bar has them. The version is in About.
 
@@ -4143,7 +4160,8 @@ editor's status bar is.
   with their own pages' first paint, and with the tester's later parts elsewhere (see
   Performance).
 - **The set:** About, kept short (what padbench is in a line, the versions, contact@padbench.com,
-  the donation link once it is added, the third-party notices folded away, which name the
+  in a language no native speaker has reviewed a line saying AI translated it, the donation link
+  once it is added, the third-party notices folded away, which name the
   open-source code the website and the app are built with and the lists `models.json` is written
   from, and in the app the update check); Privacy; Feedback (see Feedback); Get the Windows app,
   once its download exists (see Top bar); WebHID, where the browser has none (see WebHID); Input
@@ -4805,6 +4823,12 @@ Our own small CSS framework, a design system rather than a library.
   characters of the small labels, set in spaced capitals in Latin letters, and crowd the
   headline's. The headline breaks only between its two parts, as English does between words, where
   Chinese may break between any two characters.
+- **Japanese the same way:** its stacks name each system's Japanese face, Hiragino Sans on the Mac,
+  Yu Gothic UI on Windows and Noto Sans CJK JP on Linux and Android, never a Chinese one, since the
+  same kanji are drawn in other forms there; the faces are named again a tenth larger for kanji,
+  kana and punctuation; and it takes Chinese's taller line, no letter-spacing, and the headline
+  that breaks only between its two parts. Its words run longer than Chinese's, so the screen is
+  checked in it at every size too.
 - **A still ground:** two soft washes of the two colours behind the screen, fixed in place, and a
   faint grid of dots behind the drawing. Nothing behind the pad moves, so a moving pad repaints
   only itself.
@@ -5697,7 +5721,7 @@ them, and only its headings are translated. Help comes to a language whole, once
 it is translated, so its pages never mix two languages: `HELP_LANGUAGES`, in
 `web/src/lib/languages.ts`, lists the languages it is in, English and Simplified Chinese. In a
 language it has yet to reach, its pages show in the first language that one falls back to that Help
-is in, as Traditional Chinese's do in Simplified Chinese, or else in English, under a line in the
+is in, as Traditional Chinese's do in Simplified Chinese, or else in English, as Japanese's do, under a line in the
 page's language saying so, in a frame in that language, say `noindex`, and are left out of the alternates and of that
 language's sitemap. Search matches parts of words, so Japanese and Chinese need no word splitting,
 and each article has search words of its own in each language, from its glossary. Help is
@@ -6721,7 +6745,7 @@ released as the first beta. The app keeps up with every step, tested locally and
       meaning fixed or listed for the developer, who reviews it, so it ships unmarked; the screen
       laid out with it in the system's Chinese fonts, at a taller line, without letter-spacing, and
       checked at every size, upright and sideways on a phone, in light and dark, its "?"s, menus
-      and dialogs open, for text past its box and words left in English (`tests/chinese.test.ts`);
+      and dialogs open, for text past its box and words left in English (`tests/translated.test.ts`);
       the "?"s' short answers too, since they show on the screen though their words are Help's; and
       then Help, its longest English paragraphs shortened, its messages translated and translated
       back the same way, its terms added to the glossary, and each of its pages checked at 1440 by
@@ -6735,6 +6759,15 @@ released as the first beta. The app keeps up with every step, tested locally and
       (`web/src/lib/fallbacks.ts`); the system's Traditional Chinese fonts; Taiwan's and Hong
       Kong's browsers sent to it; its link preview; and the screen checked as Simplified Chinese's
       is. Built; ticked once the developer has reviewed the translation.
+- [ ] **Japanese on the screen** (`ja`): its glossary, `web/messages/ja.glossary.md`, from Steam's
+      and GP2040-CE's Japanese strings, with the makers' and players' words it could not fetch
+      marked unconfirmed; every screen message and the "?"s' short answers translated by AI with
+      their context, translated back blind, and the changes of meaning fixed; Help in English
+      until it is translated; the system's Japanese fonts, at Chinese's line and spacing; Japan's
+      browsers sent to it; its link preview; the screen checked as Simplified Chinese's is; and,
+      since no native speaker has reviewed it, "AI-translated" beside the language, in the status bar and the phone's
+      menu, and a line in About, each with a way into Feedback. Built; ticked, and the mark
+      removed, once a native speaker has reviewed it.
 - [x] What a public beta needs, first: `version.json`, which the build serves at
       padbench.com/version.json, and the version shown in About, both from `web/package.json`.
 - [x] The global error handler with "Copy details", and the contact channel on /about.

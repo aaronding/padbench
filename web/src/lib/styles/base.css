@@ -10,8 +10,10 @@
     -webkit-font-smoothing: antialiased;
   }
 
-  /* Chinese characters fill their whole height, so its lines are set further apart. */
-  body:lang(zh) {
+  /* Chinese and Japanese characters fill their whole height, so their lines are set further
+     apart. */
+  body:lang(zh),
+  body:lang(ja) {
     line-height: 1.6;
   }
 

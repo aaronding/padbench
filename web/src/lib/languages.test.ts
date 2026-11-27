@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { REFERRER_KEY } from './input/seen';
-import { HELP_LANGUAGES, LANGUAGES, pageIn } from './languages';
+import { HELP_LANGUAGES, LANGUAGES, UNREVIEWED, pageIn, unreviewed } from './languages';
 import { baseLocale, locales, localizeHref } from './paraglide/runtime';
 
 // The script in <head> that picks the page's language (static/language.js), run as the browser
@@ -89,7 +89,7 @@ describe('the script that picks the language', () => {
   });
 
   // The rules, with languages padbench may have.
-  const ours = ['en', 'zh-Hans', 'zh-Hant', 'pt-BR'];
+  const ours = ['en', 'zh-Hans', 'zh-Hant', 'ja', 'pt-BR'];
 
   it('keeps the query and the part of the page', () => {
     expect(
@@ -111,6 +111,8 @@ describe('the script that picks the language', () => {
     expect(visit({ languages: ['zh-HK', 'en'] }, ours)).toBe('/zh-Hant');
     // Simplified Chinese alone is no Traditional reader's.
     expect(visit({ languages: ['zh-TW', 'en'] }, ['en', 'zh-Hans'])).toBeUndefined();
+    expect(visit({ languages: ['ja-JP', 'en'] }, ours)).toBe('/ja');
+    expect(visit({ languages: ['ja'] }, ours)).toBe('/ja');
     expect(visit({ languages: ['pt-br'] }, ours)).toBe('/pt-BR');
     expect(visit({ languages: ['pt-PT'] }, ours)).toBe('/pt-BR');
   });
@@ -153,5 +155,15 @@ describe('the pages in each language', () => {
       expect(pageIn('/helpful', locale)).toBe(true);
     }
     expect(HELP_LANGUAGES).toContain(baseLocale);
+  });
+});
+
+describe('the languages no native speaker has reviewed', () => {
+  it("are padbench's own, never English, and say so; the others say nothing", () => {
+    for (const locale of UNREVIEWED) expect(locales).toContain(locale);
+    expect(UNREVIEWED).not.toContain(baseLocale);
+    for (const locale of locales) expect(unreviewed(locale)).toBe(UNREVIEWED.includes(locale));
+    expect(unreviewed('ja')).toBe(true);
+    expect(unreviewed('zh-Hans')).toBe(false);
   });
 });

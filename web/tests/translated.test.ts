@@ -3,17 +3,23 @@ import { readFileSync } from 'node:fs';
 import { helpPages } from './help-words';
 import { phoneBrowser } from './phone';
 
-// The screen in Simplified and Traditional Chinese (docs/plan.md, Translations from day one), which
-// set taller than English and in the system's fonts: at each size the tester is laid out for,
+// The screen in each language it is translated into (docs/plan.md, Translations from day one):
+// Simplified and Traditional Chinese and Japanese, which set taller than English and in the
+// system's fonts, Japanese's words often longer too. At each size the tester is laid out for,
 // upright and sideways on a phone, in light and dark, with a pad and without, and with its "?", its
 // menus and its dialogs open, no text runs past its box, and nothing is left in English but what is
 // printed on a pad or named by its maker; and so on each of Help's pages, which are in Simplified
-// Chinese, and in Simplified Chinese too on Traditional Chinese's pages until Help is translated.
+// Chinese, in Simplified Chinese too on Traditional Chinese's pages, and in English on Japanese's,
+// until Help is translated.
 
 const DUALSENSE = 'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)';
 
-/** The two Chinese languages, each with its name in English for the tests' titles. */
-const LANGUAGES = { 'zh-Hans': 'Simplified Chinese', 'zh-Hant': 'Traditional Chinese' } as const;
+/** The languages, each with its name in English for the tests' titles. */
+const LANGUAGES = {
+  'zh-Hans': 'Simplified Chinese',
+  'zh-Hant': 'Traditional Chinese',
+  ja: 'Japanese'
+} as const;
 type Language = keyof typeof LANGUAGES;
 
 /** Each language's messages, by which the tests find what they press. */
@@ -116,7 +122,10 @@ function english(page: Page) {
         'Apple macOS iOS iPadOS Sequoia Linux Android udev uaccess hidraw Snap DirectInput WinUSB',
         'One Series Game Razer Panthera Hitbox GameSir reWASD Chromium Brave Opera Vivaldi Tor',
         'Browser LibreWolf resist fingerprinting Ctrl Alt Shift ABS hat switch Simultaneous',
-        'Opposite Cardinal Directions Off Last First Win Neutral Priority'
+        'Opposite Cardinal Directions Off Last First Win Neutral Priority',
+        // Japanese's own words, written in Latin letters: a first-person shooter is an FPS, and
+        // GitHub's issues are Issues.
+        'FPS Issue HOME'
       ]
         .join(' ')
         .split(' ')
@@ -157,7 +166,7 @@ const SIZES = [
 
 for (const [language, named] of Object.entries(LANGUAGES) as [Language, string][]) {
   const words = WORDS[language];
-  // Traditional Chinese's characters are as many as Simplified's, so light alone checks its boxes.
+  // A box holds the same words in light and dark, so one language checks both, and light the rest.
   const schemes = language === 'zh-Hans' ? (['light', 'dark'] as const) : (['light'] as const);
   for (const size of SIZES) {
     for (const scheme of schemes) {
@@ -215,15 +224,17 @@ const dialogsIn = (language: Language): [string, (page: Page) => Promise<void>][
       async (page) => {
         await page.goto(`/${language}`);
         await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
-        // In the status bar, or on a phone in the top bar's menu.
+        // In the status bar, or on a phone among the links of the top bar's menu.
         const bar = page.getByRole('contentinfo').getByRole('button', { name: words.feedback });
-        if (!(await bar.isVisible())) {
+        if (await bar.isVisible()) {
+          await bar.click();
+        } else {
           await page.getByRole('button', { name: words.menu, exact: true }).click();
+          await page
+            .locator('.phone-settings .links')
+            .getByRole('button', { name: words.feedback, exact: true })
+            .click();
         }
-        await page
-          .getByRole('button', { name: words.feedback, exact: true })
-          .locator('visible=true')
-          .click();
       }
     ],
     ...GAMES.map(
@@ -294,6 +305,25 @@ test("Help on Traditional Chinese's pages is Simplified Chinese's, under a line 
   await expect(page.locator('header.top a.tester')).toHaveText(help.help_open_tester);
   await expect(page.locator('header.top a.tester')).toHaveAttribute('href', /zh-Hant$/);
   await checked(page, 'Help in Traditional Chinese');
+});
+
+test("Help on Japanese's pages is English's, under a line saying so", async ({ page }) => {
+  const help: Record<string, string> = JSON.parse(
+    readFileSync(new URL('../messages/help/ja.json', import.meta.url), 'utf8')
+  );
+  const english = helpPages()['/help/sticks'];
+  await page.goto('/ja/help/sticks');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
+  await expect(page).toHaveTitle(english.title);
+  const main = page.locator('main');
+  await expect(main).toHaveAttribute('lang', 'en');
+  await expect(main.locator('.untranslated')).toHaveText(
+    help.help_untranslated.replace('{language}', '英語')
+  );
+  await expect(page.locator('nav.help-nav').first()).toHaveAttribute('lang', 'en');
+  await expect(page.locator('header.top a.tester')).toHaveText(help.help_open_tester);
+  await expect(page.locator('header.top a.tester')).toHaveAttribute('href', /ja$/);
+  await checked(page, 'Help in Japanese');
 });
 
 for (const size of [SIZES[0], SIZES[3]]) {

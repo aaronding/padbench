@@ -940,6 +940,8 @@
   "app_installer": "Download the installer",
   "app_coming": "The app hasn't been released, so there is nothing to download.",
   "language": "Language",
+  "translation_unreviewed": "AI-translated",
+  "translation_unreviewed_about": "This translation was made by AI. If something reads wrong, tell us through {feedback}.",
   "about_notices": "Third-party notices",
   "feedback_title": "Feedback",
   "feedback_message": "What would you like to tell us?",
