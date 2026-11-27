@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
+import { REFERRER_KEY } from './input/seen';
 import { HELP_LANGUAGES, LANGUAGES, pageIn } from './languages';
 import { baseLocale, locales, localizeHref } from './paraglide/runtime';
 
@@ -24,6 +25,9 @@ interface Visit {
   pathname?: string;
   search?: string;
   hash?: string;
+  /** The site whose link led to the page, and what the tab keeps, or a storage that refuses. */
+  referrer?: string;
+  tab?: Map<string, string> | 'blocked';
 }
 
 /** Where the script sends a visit, or nothing, where it stays; by default with padbench's
@@ -35,7 +39,9 @@ function visit(
     languages = ['en-US'],
     pathname = '/',
     search = '',
-    hash = ''
+    hash = '',
+    referrer = '',
+    tab = new Map()
   }: Visit,
   ours = listed
 ): string | undefined {
@@ -45,7 +51,13 @@ function visit(
     `const languages = ${JSON.stringify(ours)};`
   );
   runInNewContext(source, {
-    document: { documentElement: { lang } },
+    document: { documentElement: { lang }, referrer },
+    sessionStorage: {
+      setItem: (key: string, value: string) => {
+        if (tab === 'blocked') throw new Error('Storage is blocked');
+        tab.set(key, value);
+      }
+    },
     localStorage: {
       getItem: () => {
         if (saved === 'blocked') throw new Error('Storage is blocked');
@@ -109,6 +121,21 @@ describe('the script that picks the language', () => {
     // A choice that is no language of padbench's.
     expect(visit({ saved: 'fr', languages: ['zh-CN'] }, ours)).toBe('/zh-Hans');
     expect(visit({ saved: 'blocked', languages: ['zh-CN'] }, ours)).toBe('/zh-Hans');
+  });
+
+  it('keeps the referrer for the page it goes to, which learns none', () => {
+    const tab = new Map<string, string>();
+    const from = { languages: ['zh-CN'], referrer: 'https://cn.bing.com/' };
+    expect(visit({ ...from, tab }, ours)).toBe('/zh-Hans');
+    expect([...tab]).toEqual([[REFERRER_KEY, 'https://cn.bing.com/']]);
+    expect(visit({ ...from, tab: 'blocked' }, ours)).toBe('/zh-Hans');
+    // Nothing where there is none, or where the page stays.
+    const empty = new Map<string, string>();
+    expect(visit({ languages: ['zh-CN'], tab: empty }, ours)).toBe('/zh-Hans');
+    expect(
+      visit({ languages: ['en-US'], referrer: 'https://cn.bing.com/', tab: empty }, ours)
+    ).toBe(undefined);
+    expect([...empty]).toEqual([]);
   });
 
   it("leaves another language's address as it is", () => {

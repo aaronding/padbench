@@ -2,7 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 
 // For now, padbench.com tells itself of each kind of controller it sees (docs/plan.md, Privacy).
 // The built site, served as padbench.com by routing that address to the test server, sends a pad
-// faked through the Gamepad API as its kind, its source and how the page read it alone, once.
+// faked through the Gamepad API as its kind, its source and how the page read it, with the host of
+// the site that led to it, alone and once.
 // Served from anywhere else, as every other test serves it, it sends nothing, which the privacy
 // test holds it to.
 
@@ -35,11 +36,11 @@ async function fakePad(page: Page): Promise<void> {
   });
 }
 
-test('padbench.com sends the kind of pad it sees, its source and how it read it, and nothing else', async ({
-  page,
-  baseURL
-}) => {
-  const sent: { origin: string | null; type: string | null; body: unknown }[] = [];
+type Sent = { origin: string | null; type: string | null; body: unknown };
+
+/** Serves the built site as padbench.com, and gives what it posts to /api/seen. */
+async function asPadbench(page: Page, baseURL: string | undefined): Promise<Sent[]> {
+  const sent: Sent[] = [];
   await page.route('https://padbench.com/**', async (route) => {
     const request = route.request();
     const { pathname, search } = new URL(request.url());
@@ -55,8 +56,17 @@ test('padbench.com sends the kind of pad it sees, its source and how it read it,
     const response = await route.fetch({ url: new URL(pathname + search, baseURL).href });
     return route.fulfill({ response });
   });
+  return sent;
+}
+
+test('padbench.com sends the kind of pad it sees, its source, how it read it and the site that led to it, and nothing else', async ({
+  page,
+  baseURL
+}) => {
+  const sent = await asPadbench(page, baseURL);
   await fakePad(page);
-  await page.goto('https://padbench.com/');
+  // Followed from a search, of which only the site's host goes.
+  await page.goto('https://padbench.com/', { referer: 'https://cn.bing.com/search?q=gamepad' });
   await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
   expect(sent).toEqual([]);
 
@@ -76,8 +86,32 @@ test('padbench.com sends the kind of pad it sees, its source and how it read it,
           mapping: 'standard',
           buttons: 17,
           axes: 4,
-          named: 'source'
+          named: 'source',
+          referrer: 'cn.bing.com'
         }
       }
     ]);
+});
+
+test.describe('in a Chinese browser', () => {
+  test.use({ locale: 'zh-CN' });
+
+  test('padbench.com still sends the site that led to it from the page its language takes it to', async ({
+    page,
+    baseURL
+  }) => {
+    const sent = await asPadbench(page, baseURL);
+    await fakePad(page);
+    await page.goto('https://padbench.com/', { referer: 'https://cn.bing.com/search?q=gamepad' });
+    await expect(page).toHaveURL('https://padbench.com/zh-Hans');
+    await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
+    // The page gone to knows no site but padbench: its referrer is padbench's own here, and none
+    // on padbench.com, whose pages send each other none.
+    expect(await page.evaluate(() => document.referrer)).not.toContain('bing');
+
+    await page.evaluate(() => (window as unknown as { reveal(): void }).reveal());
+    await expect
+      .poll(() => sent.map(({ body }) => (body as { referrer: unknown }).referrer))
+      .toEqual(['cn.bing.com']);
+  });
 });

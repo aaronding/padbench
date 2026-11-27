@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AxisInfo, ButtonInfo, DeviceInfo } from './contract';
-import { namedOf, reporter, seenOf, type Seen } from './seen';
+import { REFERRER_KEY, arrival, hostOf, namedOf, reporter, seenOf, type Report } from './seen';
 
 // What the website tells padbench.com of the controllers it sees, for now (docs/plan.md,
 // Privacy): the kind of pad, the source reading it and how the page read it, and nothing else,
@@ -160,8 +160,8 @@ describe('namedOf', () => {
 
 describe('reporter', () => {
   it('sends each kind of pad once a page load, through each source', () => {
-    const posted: Seen[] = [];
-    const report = reporter((seen) => posted.push(seen));
+    const posted: Report[] = [];
+    const report = reporter('cn.bing.com', (sent) => posted.push(sent));
     report(DUALSENSE);
     // The same pad come back, and a second one of its kind.
     report({ ...DUALSENSE, id: 'webhid:1' });
@@ -179,18 +179,89 @@ describe('reporter', () => {
       'gamepad null source',
       'gamepad 346e:0002 none'
     ]);
+    // Each with the site that led to padbench.
+    expect(posted.map(({ referrer }) => referrer)).toEqual(Array(4).fill('cn.bing.com'));
   });
 
   it('posts it to padbench.com as JSON, and lets a failure pass', async () => {
     const fetch = vi.fn(() => Promise.reject(new TypeError('Failed to fetch')));
     vi.stubGlobal('fetch', fetch);
-    reporter()(DUALSENSE);
+    reporter(null)(DUALSENSE);
     expect(fetch).toHaveBeenCalledExactlyOnceWith('/api/seen', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(seenOf(DUALSENSE))
+      body: JSON.stringify({ ...seenOf(DUALSENSE), referrer: null })
     });
     // The rejection is caught: an unhandled one would fail the test run.
     await Promise.resolve();
+  });
+});
+
+describe('hostOf', () => {
+  it('is the host of the site alone, without its page or what was searched for', () => {
+    expect(hostOf('https://cn.bing.com/search?q=%E6%89%8B%E6%9F%84', 'padbench.com')).toBe(
+      'cn.bing.com'
+    );
+    expect(hostOf('https://WWW.Baidu.com/', 'padbench.com')).toBe('www.baidu.com');
+    expect(hostOf('http://localhost:5173/x', 'padbench.com')).toBe('localhost');
+    expect(hostOf('android-app://com.google.android.gm', 'padbench.com')).toBe(
+      'com.google.android.gm'
+    );
+  });
+
+  it('is nothing for no referrer, one that is no address, and padbench itself', () => {
+    expect(hostOf('', 'padbench.com')).toBeNull();
+    expect(hostOf('about:blank', 'padbench.com')).toBeNull();
+    expect(hostOf('not an address', 'padbench.com')).toBeNull();
+    expect(hostOf('https://padbench.com/about', 'padbench.com')).toBeNull();
+    expect(hostOf('https://[2001:db8::1]/', 'padbench.com')).toBeNull();
+  });
+});
+
+describe('arrival', () => {
+  /** A page of padbench.com's with `referrer`, in a tab that keeps `kept`, or refuses to. */
+  function page(referrer: string, kept: Map<string, string> | 'blocked') {
+    const blocked = () => {
+      throw new Error('Storage is blocked');
+    };
+    vi.stubGlobal('document', { referrer });
+    vi.stubGlobal('location', { hostname: 'padbench.com' });
+    vi.stubGlobal(
+      'sessionStorage',
+      kept === 'blocked'
+        ? { getItem: blocked, setItem: blocked }
+        : {
+            getItem: (key: string) => kept.get(key) ?? null,
+            setItem: (key: string, value: string) => kept.set(key, value)
+          }
+    );
+  }
+
+  it('is the site the page came from, which the tab keeps for its later pages', () => {
+    const tab = new Map<string, string>();
+    page('https://cn.bing.com/', tab);
+    expect(arrival()).toBe('cn.bing.com');
+    // A page the language picker reloaded, or one of padbench's own that led here.
+    page('', tab);
+    expect(arrival()).toBe('cn.bing.com');
+    page('https://padbench.com/', tab);
+    expect(arrival()).toBe('cn.bing.com');
+    // Another site's link, followed in the same tab.
+    page('https://www.baidu.com/', tab);
+    expect(arrival()).toBe('www.baidu.com');
+  });
+
+  it('is the one static/language.js kept, on the page it went to', () => {
+    page('', new Map([[REFERRER_KEY, 'https://cn.bing.com/']]));
+    expect(arrival()).toBe('cn.bing.com');
+  });
+
+  it('is nothing where there was none, and this page’s own where storage is blocked', () => {
+    page('', new Map());
+    expect(arrival()).toBeNull();
+    page('', 'blocked');
+    expect(arrival()).toBeNull();
+    page('https://cn.bing.com/', 'blocked');
+    expect(arrival()).toBe('cn.bing.com');
   });
 });

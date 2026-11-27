@@ -28,6 +28,14 @@
       .find(Boolean);
     if (chosen && chosen !== languages[0]) {
       const { pathname, search, hash } = location;
+      try {
+        // The page gone to learns no referrer, as padbench's pages send none: the tab keeps this
+        // one for it, for what padbench.com records of the controllers it sees
+        // (src/lib/input/seen.ts).
+        if (document.referrer) sessionStorage.setItem('padbench-referrer', document.referrer);
+      } catch {
+        // Storage can be blocked; the page goes on without it.
+      }
       location.replace(`/${chosen}${pathname === '/' ? '' : pathname}${search}${hash}`);
     }
   }
