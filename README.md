@@ -11,7 +11,8 @@ fighting-game tool by the same author (private for now).
 measures is never uploaded. For now, while the beta is tested, one thing is sent unasked: as a
 controller connects, padbench.com records what kind it is and how the page read it, with the domain
 of the site that linked there and the sender's IP address, browser and system, and deletes each
-record after 90 days. It shows which controllers padbench fails to recognise, and whether anyone
+record after 90 days, but for the kind of a controller it could not name, which it keeps with
+nothing of who sent it. It shows which controllers padbench fails to recognise, and whether anyone
 uses it. Nothing else is sent unless you ask for it (the feedback form; in the Windows app, an
 update check you start yourself). You can check this in your browser's developer tools: no request
 goes anywhere but padbench.com. [padbench.com/privacy](https://padbench.com/privacy) says what is

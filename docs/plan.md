@@ -5937,36 +5937,44 @@ tester never asks for it.
   come with the request as they do with any, the country and the city Cloudflare places the address
   in, as CA and Toronto, and the network it says the address belongs to, by its owner's name, as
   Mozilla Corporation, all from its own properties of the request, with no lookup elsewhere; then
-  its daily purge deletes it after 90 days. A referrer the page says there was none of is kept
-  empty, apart from the null of a row from a page that did not send it yet. A city is the address's,
-  so often its provider's nearest, and one behind a relay or a VPN, as Safari's through iCloud
-  Private Relay or Firefox's through Mozilla's, is the relay's, which the network's name gives away.
-  A pad that comes back, or a second one of its kind, is not sent again in that page load; the same
-  pad through the other source is. Cloudflare counts a sender's posts by their address for a minute,
-  twenty at most, as it counts feedback. `just seen` groups the rows into the devices that sent
-  them, a device being the network its address is in, an IPv4 address or an IPv6 /64, which a home
-  keeps while its devices' own addresses change, with the same browser and system: so one person
-  reloading the page, or coming back, is one device, people behind one IPv4 address with the same
-  browser and system count as one, and someone whose relay changes its address as several. It prints
-  how many devices each system, browser, country, referrer, controller, source and naming counts, a
-  device's referrer being the first its rows name, `none` where they say there was none, and a
-  device seen only before it was sent counted for nothing there, a controller known by its ids, or
-  where its browser gives only its name, as Safari, by the ids that name has elsewhere, and then the
-  latest devices, each with its referrer and its controllers, each the page could not name by its
-  source alone with how it read it, as `unmapped, 20 buttons and 6 axes` or `named by its record`;
-  or it lists the rows, or writes them to a CSV file for a spreadsheet, each with its device's
-  number, a name a spreadsheet would read as a formula kept as text. Only padbench.com's own pages
-  send it, and the Worker refuses any other origin's: the app, `just dev`, a preview and the tests
-  never send it, so the privacy test, which serves the site from localhost, still sees no POST, and
-  `web/tests/seen.test.ts` serves the built site as padbench.com and checks that a pad is sent once,
-  as its kind, its source and how the page read it, with the host of the site that led there, alone,
-  and that a Chinese browser taken to `/zh-Hans` still sends that site. The website's Privacy says,
-  in a line of its own, that padbench.com records each controller's type and source, and the site
-  whose link brought the visitor, by its domain alone, for testing, and deletes them after 90 days,
-  its type covering its layout, its counts and what named it, and in its line on Cloudflare, that
+  its daily purge deletes it after 90 days, but a pad the page could only number, which padbench has
+  yet to learn to name and may not see again: that row is kept for good as the kind of pad alone,
+  with its source, how the page read it, when, and the browser and the system that read it so, since
+  the same pad's layout differs by them, and the purge strips it of everything of the sender, the
+  address, the country, the city, the network and the site that led there (`PURGE` in
+  `worker/src/seen.ts`, which a test runs against the migrations' table in SQLite). A referrer the
+  page says there was none of is kept empty, apart from the null of a row from a page that did not
+  send it yet. A city is the address's, so often its provider's nearest, and one behind a relay or a
+  VPN, as Safari's through iCloud Private Relay or Firefox's through Mozilla's, is the relay's,
+  which the network's name gives away. A pad that comes back, or a second one of its kind, is not
+  sent again in that page load; the same pad through the other source is. Cloudflare counts a
+  sender's posts by their address for a minute, twenty at most, as it counts feedback. `just seen`
+  groups the rows into the devices that sent them, a device being the network its address is in, an
+  IPv4 address or an IPv6 /64, which a home keeps while its devices' own addresses change, with the
+  same browser and system: so one person reloading the page, or coming back, is one device, people
+  behind one IPv4 address with the same browser and system count as one, and someone whose relay
+  changes its address as several. It prints how many devices each system, browser, country,
+  referrer, controller, source and naming counts, a device's referrer being the first its rows name,
+  `none` where they say there was none, and a device seen only before it was sent counted for
+  nothing there, a controller known by its ids, or where its browser gives only its name, as Safari,
+  by the ids that name has elsewhere, and then the latest devices, each with its referrer and its
+  controllers, each the page could not name by its source alone with how it read it, as `unmapped,
+  20 buttons and 6 axes` or `named by its record`; or it lists the rows, or writes them to a CSV
+  file for a spreadsheet, each with its device's number, a name a spreadsheet would read as a
+  formula kept as text. Only padbench.com's own pages send it, and the Worker refuses any other
+  origin's: the app, `just dev`, a preview and the tests never send it, so the privacy test, which
+  serves the site from localhost, still sees no POST, and `web/tests/seen.test.ts` serves the built
+  site as padbench.com and checks that a pad is sent once, as its kind, its source and how the page
+  read it, with the host of the site that led there, alone, and that a Chinese browser taken to
+  `/zh-Hans` still sends that site. The website's Privacy says, in a line of its own, that
+  padbench.com records each controller's type and source, and the site whose link brought the
+  visitor, by its domain alone, for testing, and deletes them after 90 days, but the type of a
+  controller whose controls padbench could not name, kept with nothing about who connected it, its
+  type covering its layout, its counts and what named it, and in its line on Cloudflare, that
   padbench stores the IP address only with these; it does not name the browser, the system, the
   country, the city or the network. Once the question is answered, the page's code, the endpoint,
-  `just seen` and Privacy's line go, and a migration drops the table.
+  `just seen` and Privacy's line go, and a migration drops the table's other rows and its columns of
+  the sender, leaving the pads it could only number.
 - **Cloudflare features that inject scripts or requests are off** on the padbench.com zone: Email
   Address Obfuscation, Speed Brain, Rocket Loader, bot JavaScript detections (including Bot Fight
   Mode), Web Analytics and Zaraz. Web Analytics auto-injection has been on by default for free

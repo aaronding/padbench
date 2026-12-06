@@ -47,13 +47,15 @@ export default {
     return new Response(null, { status: 404 });
   },
 
-  /** Daily, by the Cron Trigger in wrangler.jsonc: deletes what has been kept long enough. */
+  /** Daily, by the Cron Trigger in wrangler.jsonc: purges what has been kept long enough. */
   async scheduled(_controller: unknown, env: Env): Promise<void> {
     const now = new Date();
     await env.DB.prepare('DELETE FROM feedback WHERE received < ?')
       .bind(feedback.purgeBefore(now))
       .run();
-    await env.DB.prepare('DELETE FROM seen WHERE received < ?').bind(seen.purgeBefore(now)).run();
+    // The controllers seen, but those the page could only number, kept without their senders.
+    for (const statement of seen.PURGE)
+      await env.DB.prepare(statement).bind(seen.purgeBefore(now)).run();
   }
 };
 

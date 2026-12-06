@@ -429,7 +429,7 @@
   "privacy_reads": "PadBench 在此瀏覽器分頁中讀取你的控制器，測量結果也保存在這裡。",
   "privacy_reads_app": "PadBench 在應用程式中讀取你的控制器，測量結果也保存在這裡。",
   "privacy_feedback": "意見回饋只會在你按下「傳送」時傳送到 padbench.com，內容與表單所示完全相同。",
-  "privacy_seen": "為了測試，padbench.com 目前會在控制器連線時記錄它的類型、它是透過 Gamepad API 還是 WebHID 讀取的，以及你是經由哪個網站的連結來到這裡的（只記錄該網站的網域名稱）。這些紀錄會在 90 天後刪除。",
+  "privacy_seen": "為了測試，padbench.com 目前會在控制器連線時記錄它的類型、它是透過 Gamepad API 還是 WebHID 讀取的，以及你是經由哪個網站的連結來到這裡的（只記錄該網站的網域名稱）。這些紀錄會在 90 天後刪除；只有 PadBench 無法辨識其按鈕的控制器，其類型會保留，但不含任何與連線者有關的資訊。",
   "privacy_loads": "頁面只從 padbench.com 載入 PadBench 自己的檔案。沒有 Cookie，也沒有分析指令碼。",
   "privacy_loads_app": "應用程式的頁面和控制器型號清單都內建於應用程式中，因此它不會載入任何內容。沒有 Cookie，也沒有分析工具。",
   "privacy_host": "padbench.com 由 Cloudflare 提供服務：如同任何網站主機，它能看到你的 IP 位址，並在不使用頁面指令碼的情況下統計造訪次數。你傳送意見回饋時，它會依你的 IP 位址為提交計數一分鐘，以防止大量提交。PadBench 只在為測試記錄控制器時儲存你的 IP 位址。",
