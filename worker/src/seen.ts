@@ -16,7 +16,7 @@ import { answer, isJson, objectOf, readUpTo } from './http.ts';
  * them. */
 export const LIMITS = { body: 1024, name: 128, mapping: 16, controls: 1000 };
 
-/** How long a row is kept before the daily purge deletes it. */
+/** How long a row is kept before the daily purge deletes it, or strips it of its sender. */
 export const KEPT_DAYS = 90;
 
 /** The sources the website reads pads through. */
@@ -177,7 +177,20 @@ export function senderOf(cf: Cf | undefined): Pick<Seen, 'country' | 'city' | 'n
   };
 }
 
-/** The time before which kept rows are deleted, from the moment the purge runs. */
+/** What the daily purge does, each with the time `purgeBefore` gives: it deletes the rows that
+ * arrived before then, but those of a pad the page could only number, which padbench has yet to
+ * learn to name. Those it keeps for good, as the kind of pad alone, with its source, how the page
+ * read it and the browser and system that read it so, which the same pad's layout differs by; it
+ * strips them of what says anything of the sender, the address, where Cloudflare placed it, its
+ * network and the site that led there. */
+export const PURGE: readonly string[] = [
+  "DELETE FROM seen WHERE received < ? AND named IS NOT 'none'",
+  'UPDATE seen SET referrer = NULL, ip = NULL, country = NULL, city = NULL, network = NULL' +
+    " WHERE received < ? AND named = 'none'" +
+    ' AND COALESCE(referrer, ip, country, city, network) IS NOT NULL'
+];
+
+/** The time before which kept rows are purged, from the moment the purge runs. */
 export function purgeBefore(now: Date): string {
   return new Date(now.getTime() - KEPT_DAYS * 24 * 60 * 60 * 1000).toISOString();
 }

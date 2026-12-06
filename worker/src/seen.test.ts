@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
 import { describe, it } from 'node:test';
 import {
   handleSeen,
   LIMITS,
+  PURGE,
   purgeBefore,
   senderOf,
   whereFrom,
@@ -443,7 +446,71 @@ describe('the country, the city and the network', () => {
 });
 
 describe('the purge', () => {
-  it('deletes what arrived more than 90 days before it runs', () => {
+  it('purges what arrived more than 90 days before it runs', () => {
     assert.equal(purgeBefore(NOW), '2026-08-18T12:00:00.000Z');
+  });
+
+  it('deletes the old rows, but keeps a pad the page could only number, without its sender', () => {
+    // The table as the migrations make it, in SQLite, which D1 is.
+    const db = new DatabaseSync(':memory:');
+    const migrations = new URL('../migrations/', import.meta.url);
+    for (const file of readdirSync(migrations).sort())
+      db.exec(readFileSync(new URL(file, migrations), 'utf8'));
+    const insert = db.prepare(
+      'INSERT INTO seen (received, source, ids, name, xinput, mapping, buttons, axes, named,' +
+        ' referrer, ip, browser, system, country, city, network)' +
+        " VALUES (?, 'gamepad', ?, ?, 0, '', 20, 6, ?," +
+        " 'cn.bing.com', '203.0.113.7', 'Edge', 'Windows', 'CN', 'Shanghai', 'China Mobile')"
+    );
+    const [old, recent] = ['2026-08-18T11:59:59.999Z', '2026-08-18T12:00:00.000Z'];
+    insert.run(old, '054c:0ce6', 'DualSense Wireless Controller', 'source');
+    insert.run(old, '0079:181c', 'Gamepad', 'guess');
+    // From a page from before it said what named a pad's controls.
+    insert.run(old, '057e:2009', null, null);
+    insert.run(old, '346e:0002', 'MOZA R9 Base', 'none');
+    insert.run(recent, '054c:0ce6', 'DualSense Wireless Controller', 'source');
+    insert.run(recent, '03f0:05b7', 'HyperX Cloud III Wireless', 'none');
+
+    const purge = () => {
+      for (const statement of PURGE) db.prepare(statement).run(purgeBefore(NOW));
+      return db
+        .prepare(
+          'SELECT received, ids, name, mapping, buttons, axes, named, browser, system,' +
+            ' referrer, ip, country, city, network FROM seen ORDER BY id'
+        )
+        .all()
+        .map((row) => ({ ...row }));
+    };
+    const sender = {
+      referrer: 'cn.bing.com',
+      ip: '203.0.113.7',
+      country: 'CN',
+      city: 'Shanghai',
+      network: 'China Mobile'
+    };
+    const nobody = { referrer: null, ip: null, country: null, city: null, network: null };
+    const read = { mapping: '', buttons: 20, axes: 6, browser: 'Edge', system: 'Windows' };
+    const kept = [
+      { received: old, ids: '346e:0002', name: 'MOZA R9 Base', named: 'none', ...read, ...nobody },
+      {
+        received: recent,
+        ids: '054c:0ce6',
+        name: 'DualSense Wireless Controller',
+        named: 'source',
+        ...read,
+        ...sender
+      },
+      {
+        received: recent,
+        ids: '03f0:05b7',
+        name: 'HyperX Cloud III Wireless',
+        named: 'none',
+        ...read,
+        ...sender
+      }
+    ];
+    assert.deepEqual(purge(), kept);
+    // A second run finds nothing more to do.
+    assert.deepEqual(purge(), kept);
   });
 });
