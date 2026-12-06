@@ -7,11 +7,15 @@ real report rate, and a Windows app will add what no browser can see, such as a 
 game has focus. It was inspired by the gamepad test page of sf6-input-check, an earlier
 fighting-game tool by the same author (private for now).
 
-**Nothing is uploaded.** The page reads your controller locally. After it loads, nothing is sent
-unless you ask for it (the feedback form; in the Windows app, an update check you start yourself).
-You can check this in your browser's developer tools: no request goes anywhere but padbench.com.
-[padbench.com/privacy](https://padbench.com/privacy) lists what is kept on your device, and how to
-erase it.
+**What you press stays on your device.** The page reads your controller locally, and what it
+measures is never uploaded. For now, while the beta is tested, one thing is sent unasked: as a
+controller connects, padbench.com records what kind it is and how the page read it, with the domain
+of the site that linked there and the sender's IP address, browser and system, and deletes each
+record after 90 days. It shows which controllers padbench fails to recognise, and whether anyone
+uses it. Nothing else is sent unless you ask for it (the feedback form; in the Windows app, an
+update check you start yourself). You can check this in your browser's developer tools: no request
+goes anywhere but padbench.com. [padbench.com/privacy](https://padbench.com/privacy) says what is
+recorded, lists what is kept on your device, and how to erase it.
 
 Website: [padbench.com](https://padbench.com)
 
