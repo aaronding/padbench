@@ -240,7 +240,7 @@
   "help_sources_webhid_1": "WebHID 适用于电脑上的 Chrome 和 Edge，能逐个报告地读取手柄。它能统计真实的回报率，看到每一次按下，无论多短，因此可以统计连击；它还能读取 Gamepad API 遗漏的内容：Gamepad API 不报告的按键，DualSense、DualShock 4 和 Switch Pro 手柄的体感传感器和电池，以及索尼手柄的触摸板。此外，它能设置 DualSense 或 DualShock 4 的灯光，以及 DualSense 的扳机效果。",
   "help_sources_webhid_2": "浏览器只有在你允许后，才会通过 WebHID 打开手柄。请在手柄的工具栏中选择“WebHID”（它位于“Gamepad API”旁边），或在“按键”卡片、手柄的某个标签页或游戏提供“使用 WebHID”时选择它，然后在浏览器的列表中选中这个手柄。浏览器会为此网站记住它；在手柄的“手柄”标签页中，选择 WebHID 旁边的“忘记”即可撤销。浏览器根本没有列出的手柄，可以通过各手柄标签页后面的“+”添加。",
   "help_sources_webhid_app": "Windows 应用不需要 WebHID：它的引擎会自行逐个报告地读取每个手柄，无需任何授权。",
-  "help_sources_webhid_3": "PadBench 没有解码器的手柄，会根据其自身的描述符读取，在 PadBench 知道哪个控件是哪个之前，控件只以编号表示。在 Windows 上，WebHID 通过 Windows 的 Xbox 驱动为 Xbox 手柄创建的设备读取它：可得到回报率和每一次按下，但不能振动。",
+  "help_sources_webhid_3": "PadBench 没有解码器的手柄，会根据其自身的描述符读取，在 PadBench 知道哪个控件是哪个之前，控件只以编号表示。在 Windows 上，WebHID 通过 Windows 的 Xbox 驱动为手柄创建的设备，读取 Xbox 手柄以及处于 Xbox（XInput）模式的其他手柄：可得到回报率和每一次按下，但不能振动。",
   "help_sources_webusb": "WebUSB",
   "help_sources_webusb_1": "一个 USB 设备可以提供多个接口，每个接口都是一条独立的通道。WebHID 能访问手柄的 HID 接口，所有手柄的按键和摇杆都通过它传输。WebUSB 适用于电脑上的 Chrome 和 Edge，能访问其他接口，但无法访问 HID 接口。在 PadBench 中只有一个手柄需要它，即 Switch 2 Pro 手柄：它的按键和摇杆与其他手柄一样通过 WebHID 传输，但在通过任天堂自有的第二个接口完成设置之前，它不发送任何数据。PadBench 通过这个接口设置手柄、从手柄的存储器中读取摇杆校准数据，并设置玩家指示灯。",
   "help_sources_webusb_2": "因此，这个手柄需要两次授权：WebHID 的授权通过各手柄标签页后面的“+”进行，WebUSB 的授权通过它主区域中的“开始设置”进行，或在“摇杆”卡片或“灯光”卡片提供“通过 WebUSB 允许”时通过它进行。浏览器会为此网站记住这两项授权。同一时间只有一个程序能占用第二个接口，因此当 Steam、Windows 应用或另一个标签页占用它时，PadBench 无法访问。在 Windows 上，该接口还需要使用 WinUSB 驱动。",

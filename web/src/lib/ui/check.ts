@@ -1,6 +1,7 @@
 // The check of every control on the screen (docs/plan.md, Sending a pad's details): started in
 // its guide dialog, which walks the person through it, and shown under the pad's Controller tab
-// once it is over, where its recording can be shared or saved. A pad whose source could only
+// once it is over, where its recording can be shared or saved; Back, in the guide, undoes its
+// latest step. A pad whose source could only
 // number its controls is mapped instead, and the map, once the check ends, names them in this
 // browser, as a guided capture's does, beside what an earlier check of it named; a pad named by a
 // guess is mapped as one nothing names, its guess set aside while the check runs. The check lives
@@ -38,6 +39,10 @@ export interface CheckView {
   done: number;
   total: number;
   skipped: CheckStep[];
+  /** The steps a mapping passed over, the pad having nothing left to answer them. */
+  absent: CheckStep[];
+  /** Whether Back has a step to undo. */
+  canGoBack: boolean;
   /** The step asked for, while the check goes on. */
   asked: CheckStep | undefined;
   /** How many directions the stick asked for has reached. */
@@ -59,6 +64,8 @@ export function viewOf(check: PadCheck | undefined): CheckView | undefined {
     done: check.done,
     total: check.steps.length,
     skipped: check.skipped,
+    absent: check.absent,
+    canGoBack: check.canGoBack,
     asked,
     reached: asked?.kind === 'stick' ? check.reached(asked.side) : 0,
     file: files.get(check),
@@ -173,6 +180,12 @@ export function startCheck(
 /** Passes the step asked for. */
 export function skipStep(controller: Controller): void {
   controller.check?.skip();
+  controller.version++;
+}
+
+/** Undoes the latest step done or skipped, which is asked for again. */
+export function backStep(controller: Controller): void {
+  controller.check?.back();
   controller.version++;
 }
 

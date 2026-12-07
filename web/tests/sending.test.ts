@@ -305,6 +305,40 @@ test('Check every control guides the pad through each control in a dialog, and r
   );
 });
 
+test('Back in the check undoes its latest step, and asks for it again', async ({ page }) => {
+  await connectPad(page);
+  const pad = fake(page);
+  const { dialog } = await startCheck(page);
+  const asked = dialog.locator('[data-asked]');
+  const progress = dialog.locator('[data-progress]');
+  const back = dialog.getByRole('button', { name: 'Back' });
+
+  // Nothing to undo before the first step is done.
+  await expect(asked).toHaveAttribute('data-asked', 'south');
+  await expect(back).toBeDisabled();
+
+  // A press, then a skip: Back undoes the skip, then the press, each asked for again.
+  await pad.press(STANDARD.indexOf('south'), true);
+  await expect(asked).toHaveAttribute('data-asked', 'east');
+  await pad.press(STANDARD.indexOf('south'), false);
+  await dialog.getByRole('button', { name: 'Skip' }).click();
+  await expect(progress).toHaveText(/^Step 3 of /);
+  await back.click();
+  await expect(asked).toHaveAttribute('data-asked', 'east');
+  await expect(progress).toHaveText(/^Step 2 of /);
+  await back.click();
+  await expect(asked).toHaveAttribute('data-asked', 'south');
+  await expect(progress).toHaveText(/^Step 1 of /);
+  await expect(back).toBeDisabled();
+
+  // What was undone counts again once it is done again.
+  await pad.press(STANDARD.indexOf('south'), true);
+  await expect(asked).toHaveAttribute('data-asked', 'east');
+  await pad.press(STANDARD.indexOf('south'), false);
+  await dialog.getByRole('button', { name: 'Stop' }).click();
+  await expect(dialog.locator('[data-check-over]')).toContainText('Check over: 1 of');
+});
+
 test('closing the guide ends the check, whose recording the Controller tab offers', async ({
   page
 }, info) => {

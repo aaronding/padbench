@@ -1104,7 +1104,11 @@ its number. Maps come from four places, the first that has one for the pad namin
    every record the pad could be shares, names a standard pad's button 17 where the browser gives
    no ids, as for Chrome on a Mac (see The source contract), whether the pad is read now or played
    back.
-2. **The pad's ids,** in the override file, for ids whose report every pad presenting them
+2. **The pad's ids,** in the override file, and before any record, Windows' own report: the
+   device Windows makes for a pad on either of its Xbox drivers carries the report Windows writes,
+   whatever ids it has, so the map of `045e:02ff` names every such device (see WebHID: opt-in, pad
+   by pad), a third-party pad's in its XInput mode included, and it is never guessed at or offered
+   a check. Otherwise, in the override file, for ids whose report every pad presenting them
    sends, as a PS4 reads a DualShock 4's report from whatever presents a licensed pad's ids, such
    as the Razer Panthera's, which GP2040-CE's PS4 mode presents under the DualShock 4's own
    descriptor: one map names them all, whichever pad it is. The captures of any pad presenting the
@@ -1883,12 +1887,22 @@ DualSense read through WebHID sit side by side.
     PlayStation pads it reads through Apple's Game Controller framework, the name it reports stands
     in for them: it could be any WebHID device of that name, and any other Gamepad API pad of that
     name with no ids is another pad of its model; a name stands in only where there is one. An
-    XInput pad, which the Gamepad API gives neither, as Chrome on Windows reads a wired Xbox pad,
-    could be the device Windows makes for every pad on its Xbox driver, `045e:02ff`, named
-    "Controller (Xbox One For Windows)", which WebHID opens in Chrome and Edge on Windows: any such
-    device, while one is connected, and any other XInput pad is another of them. With none
-    connected, an XInput pad could be nothing, and neither waits nor links, as before. The device's
-    report is Windows' own, the same for every pad, and its controls are named by one map, so a
+    XInput pad, which the Gamepad API gives neither, as Chrome on Windows reads a pad on either of
+    Windows' Xbox drivers, could be the device Windows makes for such a pad, which WebHID opens in
+    Chrome and Edge on Windows: any such device, while one is connected, and any other XInput pad
+    is another of them. With none connected, an XInput pad could be nothing, and neither waits nor
+    links, as before. Windows makes the device in two ways. For a pad on its Xbox One driver, a
+    genuine Xbox pad's, it is `045e:02ff`, named "Controller (Xbox One For Windows)", whichever
+    pad it is. For a pad on its Xbox 360 driver, which the XInput modes of most third-party pads
+    use, it has the pad's own ids and the name the pad's maker registered: a GameSir G7 Pro 8K's
+    is "Controller (Xbox 360 Controller for Windows)" at `3537:10b7`, a Tarantula Pro's
+    "Controller (Xbox 360 for Windows Controller)" at `3537:1050`, and a Beitong's "Controller
+    (BEITONG A1N2 XINPUT GAMEPAD )" at Microsoft's `045e:028e`. Neither ids nor name say such a
+    device is one, so its report does (`web/src/lib/input/hid/xinput-report.ts`): Windows writes
+    it itself, the same for every pad on either driver, in 14 bytes with no report id, X, Y, Rx,
+    Ry and Z at 16 bits each, ten buttons, a hat and 18 bits of padding, with no guide button. A
+    device whose descriptor declares exactly that, in a single gamepad collection, is taken as
+    one, as is any at `045e:02ff`. Its controls are named by one map, whatever its ids, so a
     press links them as it links any pad's (see Model matching). Below, a reading's ids mean
     whichever of these it has.
   - **By ids:** vendor and product id at once, while the two are the only connected readings with
@@ -1952,8 +1966,9 @@ DualSense read through WebHID sit side by side.
   pad whose ids it does not give, by the model its name settles: the ids it presents as its own, not
   those it copies in another mode, that padbench decodes, where WebHID names the pad as the Gamepad
   API does, so its two readings link by that name (see above), as for a DualSense Chrome on a Mac
-  lists by its name alone; for an XInput pad, the device Windows makes for it; failing that, for
-  any controller. Cancelling it leaves the pad in the
+  lists by its name alone; for an XInput pad, whose device may have any ids, `045e:02ff` and every
+  device whose top-level collection is a gamepad, so the pad is listed whichever of Windows' Xbox
+  drivers it is on; failing that, for any controller. Cancelling it leaves the pad in the
   Gamepad API. **"+"** at the end of the controller tabs (see Top bar) opens the picker for any
   controller, for a pad the Gamepad API does not list: every model with a decoder of its own by
   vendor and product id, and anything whose top-level collection is a gamepad, joystick or
@@ -1971,8 +1986,8 @@ DualSense read through WebHID sit side by side.
   reach it, and where it can, the generic reading adds the true report rate and every button change,
   but no control; its segment reaches it. An XInput pad is the exception: WebHID reaches it through
   the device Windows makes for it, which the generic decoder reads, and the report rate is what it
-  would add to a pad the Gamepad API counts none for, so it gets the links, which open the picker on
-  that device alone. On the PlayStation stage, Light and Triggers choose WebHID on the pad whatever
+  would add to a pad the Gamepad API counts none for, so it gets the links, which open the picker as
+  its segment does. On the PlayStation stage, Light and Triggers choose WebHID on the pad whatever
   would read it, since the Gamepad API sets nothing their panels set (see Pad tools).
 - **Remembered afterwards.** On every visit the WebHID source opens the pads
   `navigator.hid.getDevices()` returns, with no picker, and follows `connect` and `disconnect` for
@@ -4215,7 +4230,9 @@ the sharing, and the pad's details in the file.
   the accent and tinted, pulsing where motion is welcome, a stick's gate for a stick; how far
   along the check is, as "Step 5 of 19" over a bar; and the step in words, the control by its label,
   which screen readers hear as it changes. A control used out of turn is ticked off all the same.
-  Skip passes a control that does not respond, and Stop ends the check early. The check ends when
+  Skip passes a control that does not respond; Back undoes the latest step done or skipped, which
+  is asked for again, a stick rolled round starting afresh, and is disabled with nothing to undo;
+  and Stop ends the check early. The check ends when
   every step is done or skipped, at Stop, when the guide is closed, or when the pad goes, and the
   recording stops with it.
 - **A pad whose controls are only numbered is mapped,** as a browser numbers a pad it gives no
@@ -4226,7 +4243,12 @@ the sharing, and the pad's details in the file.
   it rested as the check began; a trigger is its axis, the whole of it from the end it rested at,
   or the half it moved along where it rested in the middle, as Windows puts two triggers on one
   axis, or, where only a button answers it, that button once it is let go. A stick's axis that ran
-  left or up is marked as running the other way. The answers make a map (see Model matching):
+  left or up is marked as running the other way. A wrong press takes that numbered button for the
+  control asked for, so Back also frees what the undone answer took, the button, the axis or the
+  half of one, to answer again. A button the pad has nothing left to answer, every numbered button
+  and every whole numbered axis taken, is passed over rather than asked for, and the check's end
+  and Copy details list it apart from what was skipped, as not on the controller as read there; a
+  trigger and a stick are always asked for. The answers make a map (see Model matching):
   once the check ends, it names the pad's controls in this browser, kept as a guided capture's
   map is; Copy details and the recording's details give it as a record takes it, and list what a
   map cannot say, such as a d-pad on a hat's one axis, with the axis and where it went. A pad left
@@ -6008,8 +6030,10 @@ tester never asks for it.
 
 - **Xbox pads.** Through the Gamepad API a wired one on Windows has no model id and no name, and no
   measurable report rate. In Chrome and Edge on Windows WebHID reads the device Windows makes for
-  the pad on its Xbox driver, `045e:02ff`, the same for every Xbox pad, so it says no model either,
-  which the player's answer gives (see Model matching), and padbench rumbles nothing through it
+  the pad on its Xbox One driver, `045e:02ff`, the same for every Xbox pad, so it says no model
+  either, which the player's answer gives (see Model matching); a pad on its Xbox 360 driver, as a
+  third-party pad in its XInput mode, has the device at its own ids, with the same report and so
+  no guide button, and padbench rumbles nothing through it
   there, where the Gamepad API plays the pad's four motors (see Xbox's stage under The stage),
   though the engine sets them through that device in the app (see Engine messages); whether its
   reports come at the pad's own rate is for a check with the pad. Natively, XInput's packet counter
@@ -6400,7 +6424,11 @@ DualSense. See WebHID: opt-in, pad by pad.
       in the override file; the pad drawn as the One, and "Which pad is this?" offering the One,
       the Series and the Elite Series 2, which list it as shared, the answer drawing the pad as
       itself through either source; the "Gamepad API | WebHID" segments and "Use WebHID" on an
-      XInput pad, its picker for that device alone.
+      XInput pad, its picker for that device and every gamepad.
+- [x] Third-party pads' XInput modes through WebHID there, on Windows' Xbox 360 driver: the device
+      known by the report Windows writes, whatever its ids and name, linked to its XInput reading
+      and named by the same map, with no guess and no check; and in the check, Back, and a button
+      the pad has nothing left to answer passed over.
 - [ ] **With a genuine Xbox pad on Windows,** over USB and the Xbox Wireless Adapter, in Chrome:
       whether Windows makes the device for each, what its report holds against the map (both
       triggers on Z, no guide button), a guided capture of it in `shared/fixtures/hid/`, the two

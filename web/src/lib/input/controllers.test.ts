@@ -673,6 +673,96 @@ describe('Controllers, linking a pad’s two readings', () => {
     expect(controllers.heldBack(byId(controllers, 'webhid:0'))).toBe(false);
   });
 
+  /** The device Windows makes for a pad on its Xbox 360 driver, as most third-party pads' XInput
+   * modes are: the same report at the pad's own ids, under the name its maker registered. */
+  const xbox360 = (key: string, name: string): Partial<DeviceInfo> => ({
+    key,
+    vendor: parseInt(key.slice(0, 4), 16),
+    product: parseInt(key.slice(5), 16),
+    name,
+    hid: {
+      productName: name,
+      collections: [
+        {
+          usagePage: 1,
+          usage: 5,
+          inputReports: [[0, 14]],
+          items: [
+            ...[0x1_0030, 0x1_0031, 0x1_0033, 0x1_0034, 0x1_0032].map((usage) => ({
+              ...ITEM,
+              reportSize: 16,
+              usages: [usage]
+            })),
+            { ...ITEM, reportCount: 10, usageMinimum: 0x9_0001, usageMaximum: 0x9_000a },
+            { ...ITEM, reportSize: 4, usages: [0x1_0039], hasNull: true },
+            { ...ITEM, reportSize: 18, isConstant: true, isArray: true }
+          ]
+        }
+      ]
+    }
+  });
+  const ITEM = {
+    reportId: 0,
+    reportSize: 1,
+    reportCount: 1,
+    logicalMinimum: 0,
+    logicalMaximum: 0,
+    isConstant: false,
+    isArray: false,
+    isAbsolute: true,
+    hasNull: false
+  };
+  const G7 = xbox360('3537:10b7', 'Controller (Xbox 360 Controller for Windows)');
+  const BEITONG = xbox360('045e:028e', 'Controller (BEITONG A1N2 XINPUT GAMEPAD )');
+
+  it('links an XInput pad to the device of Windows’ Xbox 360 driver, whatever its ids', () => {
+    const controllers = new Controllers();
+    controllers.connected(reading('gamepad:0', xinput), at(0, 0));
+    controllers.connected(reading('webhid:0', G7), at(0, 0));
+    expect(linked(controllers, 'gamepad:0')).toBe('webhid:0');
+    expect(linked(controllers, 'webhid:0')).toBe('gamepad:0');
+    expect(controllers.heldBack(byId(controllers, 'webhid:0'))).toBe(false);
+    // The pad takes the device's name through both readings.
+    expect(controllers.namedBy(byId(controllers, 'gamepad:0'))).toBe(byId(controllers, 'webhid:0'));
+  });
+
+  it('shows such a device as a pad of its own while the Gamepad API lists no XInput pad', () => {
+    const controllers = new Controllers();
+    controllers.connected(reading('webhid:0', G7), at(0, 0));
+    expect(controllers.heldBack(byId(controllers, 'webhid:0'))).toBe(false);
+    // A pad the Gamepad API gives the same ids is no XInput pad, and not its other reading.
+    controllers.connected(
+      reading('gamepad:0', { key: G7.key, vendor: G7.vendor, product: G7.product }),
+      at(0, 0)
+    );
+    expect(linked(controllers, 'webhid:0')).toBeUndefined();
+  });
+
+  it('links two XInput pads to their devices, of either driver, each by a press through both', () => {
+    const controllers = new Controllers();
+    controllers.connected(reading('gamepad:0', xinput), at(0, 0));
+    controllers.connected(reading('gamepad:1', xinput), at(0, 0));
+    controllers.connected(reading('webhid:0', G7), at(0, 0));
+    controllers.connected(reading('webhid:1', BEITONG), at(0, 0));
+    controllers.connected(reading('webhid:2', xboxOnWindows), at(0, 0));
+    // Any of the three devices could be either pad, so each waits unseen for a press.
+    expect(linked(controllers, 'gamepad:0')).toBeUndefined();
+    expect(controllers.heldBack(byId(controllers, 'webhid:0'))).toBe(true);
+    expect(controllers.heldBack(byId(controllers, 'webhid:1'))).toBe(true);
+    press(controllers, 'webhid:1', 1_000_000);
+    press(controllers, 'gamepad:0', 1_008_000);
+    decide();
+    expect(linked(controllers, 'gamepad:0')).toBe('webhid:1');
+    expect(linked(controllers, 'gamepad:1')).toBeUndefined();
+    press(controllers, 'webhid:0', 3_000_000);
+    press(controllers, 'gamepad:1', 3_008_000);
+    decide();
+    expect(linked(controllers, 'gamepad:1')).toBe('webhid:0');
+    expect(linked(controllers, 'gamepad:0')).toBe('webhid:1');
+    // The third device, which no XInput pad is left for, shows as a pad of its own.
+    expect(controllers.heldBack(byId(controllers, 'webhid:2'))).toBe(false);
+  });
+
   it('never takes a pad the Gamepad API names, or gives ids, for an XInput pad', () => {
     const controllers = new Controllers();
     controllers.connected(

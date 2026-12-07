@@ -2,7 +2,8 @@
   The check of every control's guide (docs/plan.md, Sending a pad's details), opened from the pad's
   Controller tab. It first says what will happen and what the recording holds, and Start begins
   it; then it asks for one control at a time, the pad's drawing ringing the one to use, with how
-  far along it is, Skip for a control that does not respond, and Stop; and at its end it says how
+  far along it is, Skip for a control that does not respond, Back to undo the latest step, as
+  after a wrong press, and Stop; and at its end it says how
   it went, and offers the recording, the pad's details inside it, to share or save, and the details
   to copy. A pad whose controls are only numbered is mapped instead: each stick pushed one way,
   then each control the drawing rings, and at the end this browser names them by the map. So is a
@@ -20,6 +21,7 @@
   import { DIRECTIONS, type CheckStep } from '$lib/model/pad-check';
   import { m } from '$lib/paraglide/messages.js';
   import {
+    backStep,
     planCheck,
     recordingCheck,
     ringOf,
@@ -160,6 +162,9 @@
   const skippedNames = $derived(
     drawn && now?.skipped.map((step) => stepName(step, drawn)).join(', ')
   );
+  const absentNames = $derived(
+    drawn && now?.absent.map((step) => stepName(step, drawn)).join(', ')
+  );
 
   /** The recording as the share sheet takes it, where the browser shares files at all. */
   const toShare = $derived(now?.file && shareable(now.file));
@@ -196,7 +201,7 @@
     {/if}
   {:else if running && now?.asked}
     {@const asked = now.asked}
-    {@const passed = now.done + now.skipped.length}
+    {@const passed = now.done + now.skipped.length + now.absent.length}
     <div class="progress">
       <p data-progress>
         {m.check_progress({ step: String(passed + 1), total: String(now.total) })}
@@ -241,6 +246,7 @@
     <p role="status" data-check-over>
       {m.check_over({ done: String(now.done), total: String(now.total) })}
       {#if skippedNames}{m.check_over_skipped({ controls: skippedNames })}{/if}
+      {#if absentNames}{m.check_over_absent({ controls: absentNames })}{/if}
     </p>
     {#if now.named}
       <p data-check-named>{m.check_map_named()}</p>
@@ -266,6 +272,9 @@
       </button>
       <button type="button" onclick={close}>{m.check_cancel()}</button>
     {:else if controller && running}
+      <button type="button" disabled={!now?.canGoBack} onclick={() => backStep(controller)}>
+        {m.check_back()}
+      </button>
       <button type="button" onclick={() => skipStep(controller)}>{m.check_skip()}</button>
       <button type="button" onclick={() => stopCheck(controller)}>{m.check_stop()}</button>
     {:else if over && now}
