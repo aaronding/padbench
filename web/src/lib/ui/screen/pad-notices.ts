@@ -1,11 +1,12 @@
-// Which of the three notices about the pad shown are due (docs/plan.md, The stage): a pad whose
-// buttons padbench can only number, a pad whose buttons a guess names, and a layout that may be
-// drawn wrong. They come with the tester's later parts, as the notices themselves do
+// Which of the four notices about the pad shown are due (docs/plan.md, The stage): a pad padbench
+// names but cannot read, a pad whose buttons padbench can only number, a pad whose buttons a guess
+// names, and a layout that may be drawn wrong. They come with the tester's later parts, as the notices themselves do
 // (PadNotice.svelte), so the first paint carries none of what decides them; Notices.svelte shows
 // them after its own.
 
 import { NUMBERED_BUTTON, type DeviceInfo } from '$lib/input/contract';
 import { hasNumbered } from '$lib/input/control-map';
+import { notRead } from '$lib/model/not-read';
 import { guesses } from '../guesses.svelte';
 import type { Notice, Screen } from './screen-state.svelte';
 
@@ -24,8 +25,18 @@ function onlyNumbered(info: DeviceInfo): boolean {
   );
 }
 
-/** The notices due about the pad shown, `info`, that were not dismissed, in the order they show. */
-export function padNotices(screen: Screen, info: DeviceInfo): Notice[] {
+/** The notices due about the pad shown, `info`, that were not dismissed, in the order they show;
+ * `changed` says whether the pad has changed since its source listed it. */
+export function padNotices(screen: Screen, info: DeviceInfo, changed = true): Notice[] {
+  // A pad padbench names but cannot read, as a DualShock 3, which sends nothing until it is asked
+  // to, has that said alone, until it changes, as a copy that reports by itself would: nothing
+  // can be pressed to guess its buttons, and how it is drawn matters to nobody.
+  const silent =
+    !changed &&
+    (info.source === 'gamepad' || info.source === 'webhid') &&
+    info.recording === undefined &&
+    notRead(screen.recognise(info)) !== undefined;
+  if (silent) return screen.dismissed.includes('unread') ? [] : ['unread'];
   const shown: Notice[] = [];
   const decoded = info.buttons.length > 0 || info.axes.length > 0;
   // Only once the models are read, or failed to be, so a pad they place never shows it as the

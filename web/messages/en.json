@@ -160,6 +160,7 @@
   "notice_guessed": "PadBench guessed which of this controller's buttons is which from the ones you pressed, so some may be wrong.",
   "notice_layout": "Drawn as a pad with {labels} labels. Not right?",
   "notice_layout_change": "Change layout",
+  "notice_unread_dualshock_3": "PadBench does not support the DualShock 3. It sends nothing until it is asked to, which PadBench does not do, so nothing pressed on it shows here.",
   "notice_hidden": "While this tab was hidden, the browser passed on no controller input for {time}, so nothing pressed or moved then is measured. Keep the tab in view while you test.",
   "notice_unfocused": "While this window was not in front, the browser passed on no controller input for {time}, so nothing pressed or moved then is measured. Keep the window in front while you test.",
   "notice_dismiss": "Dismiss",

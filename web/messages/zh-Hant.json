@@ -160,6 +160,7 @@
   "notice_guessed": "PadBench 根據你按下的按鈕推測了這個控制器的各個按鈕，部分可能有誤。",
   "notice_layout": "依 {labels} 按鈕標示的控制器繪製。不對嗎？",
   "notice_layout_change": "變更配置",
+  "notice_unread_dualshock_3": "PadBench 不支援 DualShock 3。它在收到要求之前不會傳送任何資料，而 PadBench 不會發出該要求，因此在它上面按下的操作不會顯示在這裡。",
   "notice_hidden": "此分頁隱藏期間，瀏覽器有 {time} 沒有傳遞控制器輸入，因此這段時間內的按下和移動都不會被測量。測試時請讓分頁保持可見。",
   "notice_unfocused": "此視窗不在前景期間，瀏覽器有 {time} 沒有傳遞控制器輸入，因此這段時間內的按下和移動都不會被測量。測試時請讓視窗保持在前景。",
   "notice_dismiss": "關閉",

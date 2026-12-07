@@ -11,6 +11,9 @@
     - how long the browser passed on nothing from a pad shown while the page was hidden, or, in
       WebKit, its window not in front, so what was pressed then is not counted, until its X
       dismisses it;
+    - a pad padbench names but cannot read, as a DualShock 3, which sends nothing until it is
+      asked to: that it is not supported, and why, until the pad changes, alone of the notices
+      about it;
     - a pad whose buttons padbench reads but can only number, as a generic HID pad's are until
       its record, a capture or SDL_GameControllerDB names them, or one the Gamepad API reads with
       only numbered buttons, which the browser gives no standard layout and no map names, unless it
@@ -24,7 +27,7 @@
     - a layout that may be drawn wrong: a pad nobody chose a drawing for, which padbench cannot
       place from its model, its ids, its name or its family, with the button that goes to the
       layout picker.
-  These three last, about the pad shown, are PadNotice.svelte's, which comes with the later parts,
+  These four last, about the pad shown, are PadNotice.svelte's, which comes with the later parts,
   as the pad does, and so does what decides which of them are due (pad-notices.ts), so the first
   paint waits on none of them; they show once those are in.
   "+n more" says others wait, and its X, named "Not now", hides any but the first, remembered in
@@ -154,9 +157,11 @@
     if (recording) shown.push('recording');
     if (recorded.playback) shown.push('playback');
     if (hidden) shown.push('hidden');
-    // The three about the pad shown come with the later parts, as the pad does, and so does what
+    // The four about the pad shown come with the later parts, as the pad does, and so does what
     // decides them (pad-notices.ts).
-    if (chosen && !screen.all && parts) shown.push(...parts.padNotices(screen, chosen.info));
+    if (chosen && !screen.all && parts) {
+      shown.push(...parts.padNotices(screen, chosen.info, chosen.changed));
+    }
     return shown;
   });
 
@@ -241,7 +246,7 @@
       >
         <Icon name="close" />
       </button>
-    {:else if (first === 'unnamed' || first === 'guessed' || first === 'layout') && chosen && parts}
+    {:else if (first === 'unread' || first === 'unnamed' || first === 'guessed' || first === 'layout') && chosen && parts}
       <parts.PadNotice notice={first} controller={chosen} />
     {/if}
     {#if more > 0}

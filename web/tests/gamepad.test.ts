@@ -314,6 +314,34 @@ test.describe('in Chrome on Windows', () => {
     await expect(page.locator('[data-notice="unnamed"]')).toHaveCount(0);
   });
 
+  test('a DualShock 3, which sends nothing, has a notice say it is not supported, and why', async ({
+    page
+  }) => {
+    // As Chrome on Windows lists a genuine one: by its name and ids, with 19 buttons and 6 axes
+    // under no standard layout, none of which ever changes.
+    await fakeBrowser(page, 'chrome', 'PLAYSTATION(R)3 Controller (Vendor: 054c Product: 0268)', {
+      mapping: '',
+      buttons: 19,
+      axes: 6
+    });
+    const pad = fake(page);
+    await pad.reveal([]);
+    await expect(page.locator('.screen')).toHaveAttribute('data-models', 'read');
+    const notice = page.locator('[data-notice="unread"]');
+    await expect(notice).toContainText(
+      'PadBench does not support the DualShock 3. It sends nothing until it is asked to, which PadBench does not do, so nothing pressed on it shows here.'
+    );
+    // It is the pad's only notice: nothing can be pressed to guess its buttons.
+    await expect(notice.getByRole('button')).toHaveCount(1);
+    await expect(notice.locator('.more')).toHaveCount(0);
+    await expect(page.locator('[data-notice="unnamed"]')).toHaveCount(0);
+
+    // A pad at its name and ids that does report, as a copy may, is read like any other, and the
+    // notice goes.
+    await pad.press(0, true);
+    await expect(notice).toHaveCount(0);
+  });
+
   test('a pad nothing names keeps its buttons numbered, and its notice offers the presses that guess them', async ({
     page
   }) => {
