@@ -3209,8 +3209,8 @@ widths, and with each source; this section is what it settled.
 - **"+",** on the website where the browser has WebHID, after the tabs: adds a controller the
   Gamepad API does not list, through the browser's picker straight from the click (see WebHID:
   opt-in, pad by pad), named "Add a controller through WebHID…" in its tooltip and for screen
-  readers. Until a pad shows, as on the landing, it says so in words, "+ Add a controller", since a
-  first visit has no other way to learn it; from then on it is "+" alone. Each pad's own source is
+  readers. It says so in words, "+ Add a controller", since "+" alone goes unnoticed; only on a
+  phone, whose bar has no room for the words, is it "+" alone once a pad shows. Each pad's own source is
   chosen in its pad tools (see Pad tools). Not in the app.
 - **Get the Windows app,** once the app's download exists (milestone 12), and hidden until then,
   though its dialog is built: on the website on Windows only, the bar's one main button, filled

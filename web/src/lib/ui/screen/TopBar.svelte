@@ -81,7 +81,7 @@
   <!-- The tabs take the bar's free width, with keyboard mode's toggle at their end; then "+". -->
   <ControllerTabs />
   {#if !app}
-    <AddController labelled={shown === 0} />
+    <AddController labelled={shown === 0 || !screen.phone} />
   {/if}
   {#if windows}
     <button type="button" class="get-app" aria-haspopup="dialog" onclick={() => openDialog('app')}>

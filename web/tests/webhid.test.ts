@@ -807,7 +807,7 @@ test('Light and Triggers on a pad the Gamepad API reads choose WebHID on it, the
   await expect(reading(page, 'WebHID')).toBeAttached();
 });
 
-test('"+" adds a controller the Gamepad API does not list, saying so in words before any pad', async ({
+test('"+" adds a controller the Gamepad API does not list, saying so in words', async ({
   page
 }) => {
   await fakeWebHid(page);
@@ -819,9 +819,10 @@ test('"+" adds a controller the Gamepad API does not list, saying so in words be
   await add(page).click();
   expect(await hid.filters()).toEqual([ANY]);
   // The pad with nothing padbench can read is declared as it opens, and shown on its own, since
-  // the Gamepad API reads no pad with its ids; "+" is an icon alone from then on.
+  // the Gamepad API reads no pad with its ids; "+" still says what it does, since alone it goes
+  // unnoticed.
   await expect(card(page)).toContainText(VENDOR);
-  await expect(add(page)).toHaveText('');
+  await expect(add(page)).toHaveText('Add a controller');
 });
 
 test('Polling rate and Motion show where WebHID reads the pad, and the drawing makes room for them', async ({
