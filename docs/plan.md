@@ -884,16 +884,21 @@ instead, by a timer, and reads every frame again from the moment one comes, at o
 before its event waits a tenth of a second at most. A hidden page reads nothing, as frames stop
 while it is hidden. A slot whose pad has another mapping, or another count of buttons or axes, than
 the one declared holds another pad, though its id is the same and no event came, as Chrome can swap
-one in. An axis that reads as no number, which Safari passes on unchecked, keeps its last value.
-What the page asks of a pad between frames, such as whether it can rumble, is answered from the
-latest read, a frame's or a `gamepadconnected` event's, since Chrome can fire that event inside
-`getGamepads()`, which must not happen inside a reactive read; only a rumble itself asks the browser
-afresh. Safari fires `gamepadconnected` again for a pad a page already reads when another of its
-windows first sees it, with the very object the page reads, which is the same connection. Chrome and
-Firefox keep reading a page whose window is not in front. WebKit, Safari's and WebKitGTK's alike,
-hands input only to the page in the window in front, so there the time out of front is lost as a
-hidden page's is, and counted as a gap once the page is back. WebKit resends nothing then, so its
-pads read as they were until their next input, which the gap keeps from being timed against what
+one in. Chrome and Edge on Windows list a headset, a microphone or their dongle as a gamepad, for
+its volume and mute keys, with no standard layout, no axes and seven buttons: of the devices
+padbench.com saw that the page could only number, nearly half were these. The source leaves such a
+device out (`isController`), one with no standard layout, no axes and at most seven buttons, so it
+gets no tab and nothing is recorded of it; a board or a button box with no axes lists more buttons
+than that, and stays. An axis that reads as no number, which Safari passes on unchecked, keeps its
+last value. What the page asks of a pad between frames, such as whether it can rumble, is answered
+from the latest read, a frame's or a `gamepadconnected` event's, since Chrome can fire that event
+inside `getGamepads()`, which must not happen inside a reactive read; only a rumble itself asks the
+browser afresh. Safari fires `gamepadconnected` again for a pad a page already reads when another of
+its windows first sees it, with the very object the page reads, which is the same connection. Chrome
+and Firefox keep reading a page whose window is not in front. WebKit, Safari's and WebKitGTK's
+alike, hands input only to the page in the window in front, so there the time out of front is lost
+as a hidden page's is, and counted as a gap once the page is back. WebKit resends nothing then, so
+its pads read as they were until their next input, which the gap keeps from being timed against what
 came before.
 
 Each browser writes `Gamepad.id` its own way, and the source reads the name and ids from every form.
@@ -5989,39 +5994,40 @@ tester never asks for it.
   with its source, how the page read it, when, and the browser and the system that read it so, since
   the same pad's layout differs by them, and the purge strips it of everything of the sender, the
   address, the country, the city, the network and the site that led there (`PURGE` in
-  `worker/src/seen.ts`, which a test runs against the migrations' table in SQLite). A referrer the
-  page says there was none of is kept empty, apart from the null of a row from a page that did not
-  send it yet. A city is the address's, so often its provider's nearest, and one behind a relay or a
-  VPN, as Safari's through iCloud Private Relay or Firefox's through Mozilla's, is the relay's,
-  which the network's name gives away. A pad that comes back, or a second one of its kind, is not
-  sent again in that page load; the same pad through the other source is. Cloudflare counts a
-  sender's posts by their address for a minute, twenty at most, as it counts feedback. `just seen`
-  groups the rows into the devices that sent them, a device being the network its address is in, an
-  IPv4 address or an IPv6 /64, which a home keeps while its devices' own addresses change, with the
-  same browser and system: so one person reloading the page, or coming back, is one device, people
-  behind one IPv4 address with the same browser and system count as one, and someone whose relay
-  changes its address as several. It prints how many devices each system, browser, country,
-  referrer, controller, source and naming counts, a device's referrer being the first its rows name,
-  `none` where they say there was none, and a device seen only before it was sent counted for
-  nothing there, a controller known by its ids, or where its browser gives only its name, as Safari,
-  by the ids that name has elsewhere, and then the latest devices, each with its referrer and its
-  controllers, each the page could not name by its source alone with how it read it, as `unmapped,
-  20 buttons and 6 axes` or `named by its record`; or it lists the rows, or writes them to a CSV
-  file for a spreadsheet, each with its device's number, a name a spreadsheet would read as a
-  formula kept as text. Only padbench.com's own pages send it, and the Worker refuses any other
-  origin's: the app, `just dev`, a preview and the tests never send it, so the privacy test, which
-  serves the site from localhost, still sees no POST, and `web/tests/seen.test.ts` serves the built
-  site as padbench.com and checks that a pad is sent once, as its kind, its source and how the page
-  read it, with the host of the site that led there, alone, and that a Chinese browser taken to
-  `/zh-Hans` still sends that site. The website's Privacy says, in a line of its own, that
-  padbench.com records each controller's type and source, and the site whose link brought the
-  visitor, by its domain alone, for testing, and deletes them after 90 days, but the type of a
-  controller whose controls padbench could not name, kept with nothing about who connected it, its
-  type covering its layout, its counts and what named it, and in its line on Cloudflare, that
-  padbench stores the IP address only with these; it does not name the browser, the system, the
-  country, the city or the network. Once the question is answered, the page's code, the endpoint,
-  `just seen` and Privacy's line go, and a migration drops the table's other rows and its columns of
-  the sender, leaving the pads it could only number.
+  `worker/src/seen.ts`, which a test runs against the migrations' table in SQLite), and deletes with
+  the rest a headset the page of the time took for such a pad, by the rule the source now leaves one
+  out by (see Reading the Gamepad API). A referrer the page says there was none of is kept empty,
+  apart from the null of a row from a page that did not send it yet. A city is the address's, so
+  often its provider's nearest, and one behind a relay or a VPN, as Safari's through iCloud Private
+  Relay or Firefox's through Mozilla's, is the relay's, which the network's name gives away. A pad
+  that comes back, or a second one of its kind, is not sent again in that page load; the same pad
+  through the other source is. Cloudflare counts a sender's posts by their address for a minute,
+  twenty at most, as it counts feedback. `just seen` groups the rows into the devices that sent
+  them, a device being the network its address is in, an IPv4 address or an IPv6 /64, which a home
+  keeps while its devices' own addresses change, with the same browser and system: so one person
+  reloading the page, or coming back, is one device, people behind one IPv4 address with the same
+  browser and system count as one, and someone whose relay changes its address as several. It prints
+  how many devices each system, browser, country, referrer, controller, source and naming counts, a
+  device's referrer being the first its rows name, `none` where they say there was none, and a
+  device seen only before it was sent counted for nothing there, a controller known by its ids, or
+  where its browser gives only its name, as Safari, by the ids that name has elsewhere, and then the
+  latest devices, each with its referrer and its controllers, each the page could not name by its
+  source alone with how it read it, as `unmapped, 20 buttons and 6 axes` or `named by its record`;
+  or it lists the rows, or writes them to a CSV file for a spreadsheet, each with its device's
+  number, a name a spreadsheet would read as a formula kept as text. Only padbench.com's own pages
+  send it, and the Worker refuses any other origin's: the app, `just dev`, a preview and the tests
+  never send it, so the privacy test, which serves the site from localhost, still sees no POST, and
+  `web/tests/seen.test.ts` serves the built site as padbench.com and checks that a pad is sent once,
+  as its kind, its source and how the page read it, with the host of the site that led there, alone,
+  and that a Chinese browser taken to `/zh-Hans` still sends that site. The website's Privacy says,
+  in a line of its own, that padbench.com records each controller's type and source, and the site
+  whose link brought the visitor, by its domain alone, for testing, and deletes them after 90 days,
+  but the type of a controller whose controls padbench could not name, kept with nothing about who
+  connected it, its type covering its layout, its counts and what named it, and in its line on
+  Cloudflare, that padbench stores the IP address only with these; it does not name the browser, the
+  system, the country, the city or the network. Once the question is answered, the page's code, the
+  endpoint, `just seen` and Privacy's line go, and a migration drops the table's other rows and its
+  columns of the sender, leaving the pads it could only number.
 - **Cloudflare features that inject scripts or requests are off** on the padbench.com zone: Email
   Address Obfuscation, Speed Brain, Rocket Loader, bot JavaScript detections (including Bot Fight
   Mode), Web Analytics and Zaraz. Web Analytics auto-injection has been on by default for free

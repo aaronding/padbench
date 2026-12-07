@@ -450,7 +450,7 @@ describe('the purge', () => {
     assert.equal(purgeBefore(NOW), '2026-08-18T12:00:00.000Z');
   });
 
-  it('deletes the old rows, but keeps a pad the page could only number, without its sender', () => {
+  it('deletes the old rows, a headset among them, but keeps a pad the page could only number, without its sender', () => {
     // The table as the migrations make it, in SQLite, which D1 is.
     const db = new DatabaseSync(':memory:');
     const migrations = new URL('../migrations/', import.meta.url);
@@ -459,17 +459,19 @@ describe('the purge', () => {
     const insert = db.prepare(
       'INSERT INTO seen (received, source, ids, name, xinput, mapping, buttons, axes, named,' +
         ' referrer, ip, browser, system, country, city, network)' +
-        " VALUES (?, 'gamepad', ?, ?, 0, '', 20, 6, ?," +
+        " VALUES (?, 'gamepad', ?, ?, 0, '', ?, ?, ?," +
         " 'cn.bing.com', '203.0.113.7', 'Edge', 'Windows', 'CN', 'Shanghai', 'China Mobile')"
     );
     const [old, recent] = ['2026-08-18T11:59:59.999Z', '2026-08-18T12:00:00.000Z'];
-    insert.run(old, '054c:0ce6', 'DualSense Wireless Controller', 'source');
-    insert.run(old, '0079:181c', 'Gamepad', 'guess');
+    insert.run(old, '054c:0ce6', 'DualSense Wireless Controller', 20, 6, 'source');
+    insert.run(old, '0079:181c', 'Gamepad', 20, 6, 'guess');
     // From a page from before it said what named a pad's controls.
-    insert.run(old, '057e:2009', null, null);
-    insert.run(old, '346e:0002', 'MOZA R9 Base', 'none');
-    insert.run(recent, '054c:0ce6', 'DualSense Wireless Controller', 'source');
-    insert.run(recent, '03f0:05b7', 'HyperX Cloud III Wireless', 'none');
+    insert.run(old, '057e:2009', null, 20, 6, null);
+    insert.run(old, '346e:0002', 'MOZA R9 Base', 20, 6, 'none');
+    // A headset, which the page of the time took for a pad it could only number.
+    insert.run(old, '03f0:05b7', 'HyperX Cloud III Wireless', 7, 0, 'none');
+    insert.run(recent, '054c:0ce6', 'DualSense Wireless Controller', 20, 6, 'source');
+    insert.run(recent, '03f0:05b7', 'HyperX Cloud III Wireless', 7, 0, 'none');
 
     const purge = () => {
       for (const statement of PURGE) db.prepare(statement).run(purgeBefore(NOW));
@@ -506,6 +508,8 @@ describe('the purge', () => {
         name: 'HyperX Cloud III Wireless',
         named: 'none',
         ...read,
+        buttons: 7,
+        axes: 0,
         ...sender
       }
     ];
