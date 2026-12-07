@@ -623,6 +623,39 @@ describe('web/models and models.json', () => {
     for (const extra of EXTRAS) expect(STANDARD_BUTTONS).toContain(extra);
   });
 
+  // GuliKit's TT Pro in its Xbox mode, as Chrome on Linux named it in an owner's recording: the
+  // USB maker's string, then the product's, both "GuliKit X", at Microsoft's Xbox 360 ids.
+  it("knows GuliKit's TT Pro in its Xbox mode by the name Chrome on Linux gives it", () => {
+    const real = new ModelList(written);
+    const xbox360 = { vendor: 0x045e, product: 0x028e };
+    const known = real.recognise({ ...xbox360, name: 'GuliKit X GuliKit X' });
+    expect(known.model?.id).toBe('gulikit-tt-pro');
+    expect(known).toMatchObject({
+      settled: 'ids',
+      family: 'xinput',
+      layout: 'pad',
+      labels: 'nintendo',
+      presentsAs: 'Microsoft Xbox 360 Controller',
+      candidates: []
+    });
+    // The ids alone name no pad, nor do the names Windows and Linux's xpad give every pad at
+    // them, nor a KK3 Max's own strings, "Guli" and "Gulikit X": the TT Pro is only offered.
+    for (const name of [
+      'Xbox 360 Controller',
+      'Microsoft X-Box 360 pad',
+      'Guli Gulikit X',
+      'Gulikit X'
+    ]) {
+      const other = real.recognise({ ...xbox360, name });
+      expect(other.model, name).toBeUndefined();
+      expect(other.labels, name).toBe('xbox');
+      expect(
+        other.candidates.map((model) => model.id),
+        name
+      ).toContain('gulikit-tt-pro');
+    }
+  });
+
   it("keeps SDL_GameControllerDB's mappings in fields the page reads", () => {
     for (const [key, listed] of Object.entries(written.ids)) {
       if (listed.sdl === undefined) continue;

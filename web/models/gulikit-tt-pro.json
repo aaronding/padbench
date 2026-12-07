@@ -1,0 +1,8 @@
+{
+  "brand": "GuliKit",
+  "name": "TT Pro",
+  "layout": "pad",
+  "labels": "nintendo",
+  "ids": [{ "id": "045e:028e", "mode": "xinput", "copied": true }],
+  "names": ["^GuliKit X GuliKit X$"]
+}
