@@ -63,6 +63,7 @@
   const toShare = $derived(now?.file && shareable(now.file));
 
   const skippedNames = $derived(now?.skipped.map((step) => stepName(step, drawn)).join(', '));
+  const absentNames = $derived(now?.absent.map((step) => stepName(step, drawn)).join(', '));
 </script>
 
 <section aria-labelledby="{id}-title" data-send>
@@ -98,6 +99,7 @@
         <p>
           {m.check_over({ done: String(now.done), total: String(now.total) })}
           {#if skippedNames}{m.check_over_skipped({ controls: skippedNames })}{/if}
+          {#if absentNames}{m.check_over_absent({ controls: absentNames })}{/if}
         </p>
         {#if now.named}
           <p>{m.check_map_named()}</p>

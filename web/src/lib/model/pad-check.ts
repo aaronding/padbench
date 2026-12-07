@@ -2,8 +2,8 @@
 // step at a time, while it is recorded for someone to read from afar. Each control the drawing
 // shows is pressed, a trigger pulled until it counts as pressed, and then each stick is rolled
 // round, which counts once it has gone past halfway in each of eight directions. A step done out
-// of turn is ticked off all the same; Skip passes the step asked for, and Stop ends the check where
-// it is.
+// of turn is ticked off all the same; Skip passes the step asked for, Back undoes the latest step
+// done or skipped, and asks for it again, and Stop ends the check where it is.
 //
 // A pad whose source could only number its controls, as a browser numbers a pad it gives no
 // standard layout, is mapped instead: each stick pushed right, then down, and each control the
@@ -11,6 +11,9 @@
 // answers the step asked for is that control, which makes a map (input/control-map.ts). An axis
 // answers once it has moved past halfway from where it rested as the check began; a trigger that
 // answers with a button is taken as one that only clicks once it is let go with no axis moving.
+// A button the pad has nothing left to answer, every numbered button and whole axis taken, is
+// passed over as absent rather than asked for: the device Windows makes for an Xbox pad has no
+// guide button.
 //
 // Fed every press, release and stick or axis reading the pad's controller takes while the check
 // runs, so it allocates nothing.
@@ -39,7 +42,9 @@ export const DIRECTIONS = 8;
 /** How far, as a fraction of its travel either side, an axis moves from rest to answer a step. */
 export const MOVED = 0.5;
 
-export type StepState = 'waiting' | 'done' | 'skipped';
+/** `absent`: a mapping's step passed over, since the pad had no numbered control left to answer
+ * it. */
+export type StepState = 'waiting' | 'done' | 'skipped' | 'absent';
 
 /** What answered a mapping's step: a numbered button, or a numbered axis, with where it rested
  * and where it went. */
@@ -74,6 +79,12 @@ export class PadCheck {
   /** The axes half taken by a trigger, as Windows puts two triggers on one axis, by the half
    * taken: only the other half answers, and only another trigger. */
   readonly #halves = new Map<string, '+' | '-'>();
+  /** The steps whose answer took half an axis, rather than a whole numbered control. */
+  readonly #tookHalf = new Set<number>();
+  /** The steps done or skipped, in the order they were, which Back undoes from the end. */
+  readonly #settled: number[] = [];
+  /** The pad's numbered buttons' ids. */
+  readonly #buttonIds: readonly string[] = [];
   /** Whether each of the pad's axes is a numbered one, by its index. */
   readonly #numberedAxes: boolean[] = [];
   readonly #axisIds: readonly string[] = [];
@@ -106,6 +117,7 @@ export class PadCheck {
         ]),
         ...(controls as Control[]).map((control): CheckStep => ({ kind: 'find', control }))
       ];
+      this.#buttonIds = numbered.buttons.filter((id) => NUMBERED_BUTTON.test(id));
       this.#axisIds = numbered.axes;
       this.#numberedAxes = numbered.axes.map((id) => NUMBERED_AXIS.test(id));
       numbered.axes.forEach((id, i) => numbered.resting?.[i] && this.#resting.add(id));
@@ -122,6 +134,7 @@ export class PadCheck {
         this.#sticks.set(step.side, { step: i, reached: Array<boolean>(DIRECTIONS).fill(false) });
       }
     });
+    this.#passAbsent();
   }
 
   /** Takes a press of a control, by its id, and returns whether it moved the check on. */
@@ -215,7 +228,39 @@ export class PadCheck {
     const i = this.current;
     if (i === undefined) return;
     this.#states[i] = 'skipped';
+    this.#settled.push(i);
     this.#clicked = undefined;
+    this.#passAbsent();
+  }
+
+  /** Whether Back has a step to undo. */
+  get canGoBack(): boolean {
+    return !this.over && this.#settled.length > 0;
+  }
+
+  /** Undoes the latest step done or skipped, so it is asked for again, and returns whether there
+   * was one: its answer goes, with the numbered control or half an axis it took, which can answer
+   * again; a stick rolled round starts again; and the steps passed over as absent since are
+   * decided afresh. For a wrong press, which in a mapping takes that numbered button for the
+   * control asked for. */
+  back(): boolean {
+    if (!this.canGoBack) return false;
+    const i = this.#settled.pop()!;
+    this.#states.forEach((state, at) => {
+      if (state === 'absent') this.#states[at] = 'waiting';
+    });
+    this.#states[i] = 'waiting';
+    const answer = this.#answers.get(i);
+    if (answer) {
+      this.#answers.delete(i);
+      if (this.#tookHalf.delete(i)) this.#halves.delete(answer.numbered);
+      else this.#used.delete(answer.numbered);
+    }
+    const step = this.steps[i];
+    if (step.kind === 'stick') this.#sticks.get(step.side)?.reached.fill(false);
+    this.#clicked = undefined;
+    this.#passAbsent();
+    return true;
   }
 
   state(i: number): StepState {
@@ -256,6 +301,11 @@ export class PadCheck {
   /** The steps passed with Skip, in order. */
   get skipped(): CheckStep[] {
     return this.steps.filter((_, i) => this.#states[i] === 'skipped');
+  }
+
+  /** The steps a mapping passed over, the pad having nothing left to answer them, in order. */
+  get absent(): CheckStep[] {
+    return this.steps.filter((_, i) => this.#states[i] === 'absent');
   }
 
   /**
@@ -315,6 +365,7 @@ export class PadCheck {
     // takes the whole.
     if (half && !this.#halves.has(answer.numbered)) {
       this.#halves.set(answer.numbered, answer.to > answer.from ? '+' : '-');
+      this.#tookHalf.add(i);
     } else {
       this.#used.add(answer.numbered);
     }
@@ -324,7 +375,26 @@ export class PadCheck {
   #tick(i: number): boolean {
     if (this.#states[i] !== 'waiting') return false;
     this.#states[i] = 'done';
+    this.#settled.push(i);
+    this.#passAbsent();
     return true;
+  }
+
+  /** Passes over the steps of a mapping, from the one asked for, that ask for a button the pad
+   * has nothing left to answer: no numbered button, and no whole numbered axis, as a hat on one
+   * answers the d-pad, that an earlier answer has not taken. A trigger's step is always asked
+   * for, as is a stick's. */
+  #passAbsent(): void {
+    if (!this.mapping) return;
+    for (let i = this.current; i !== undefined; i = this.current) {
+      const step = this.steps[i];
+      if (step.kind !== 'find' || isTriggerControl(step.control)) return;
+      if (this.#buttonIds.some((id) => !this.#used.has(id))) return;
+      const free = (id: string, a: number) =>
+        this.#numberedAxes[a] && !this.#used.has(id) && !this.#halves.has(id);
+      if (this.#axisIds.some(free)) return;
+      this.#states[i] = 'absent';
+    }
   }
 }
 

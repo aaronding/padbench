@@ -473,7 +473,8 @@ export const CHECKLIST: Checklist = {
           'playstation.test.ts › a pad presenting as a DualShock 4 is drawn as one, until it is answered as another pad'
         ],
         webhid: [
-          'webhid.test.ts › an XInput pad is read through the device Windows makes for it, linked, and known by it'
+          'webhid.test.ts › an XInput pad is read through the device Windows makes for it, linked, and known by it',
+          "webhid.test.ts › an XInput pad on Windows' Xbox 360 driver is offered by the picker, linked, and named with no guess or check"
         ],
         engine: [
           'controllers.test.ts › an XInput pad the engine reads is asked which pad it is, drawn in the layout chosen, kept for it, and copies its details'
@@ -525,7 +526,8 @@ export const CHECKLIST: Checklist = {
       'Check every control': {
         gamepad: [
           'sending.test.ts › Check every control guides the pad through each control in a dialog, and records it with its details',
-          'sending.test.ts › a pad the browser gives no standard layout is mapped by the check, which names it here and puts the map in its recording'
+          'sending.test.ts › a pad the browser gives no standard layout is mapped by the check, which names it here and puts the map in its recording',
+          'sending.test.ts › Back in the check undoes its latest step, and asks for it again'
         ],
         webhid: [
           'webhid.test.ts › a generic pad nothing names is guessed at, its buttons from four presses, until a check maps it'

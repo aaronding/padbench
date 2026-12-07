@@ -1,5 +1,7 @@
 // What names the controls a pad's source could only number, such as a generic HID pad's (see
-// input/control-map.ts and docs/plan.md, Model matching), in this order: the pad's record, for the
+// input/control-map.ts and docs/plan.md, Model matching), in this order: for the device Windows
+// makes for a pad on either of its Xbox drivers, whose report is Windows' own whatever its ids,
+// the map of `045e:02ff` (input/hid/xinput-report.ts); the pad's record, for the
 // mode recognising it finds, and failing that its ids', for ids whose report every pad presenting
 // them sends, as a DualShock 4's, both of which the captures in shared/fixtures/hid/ check; and the
 // person's own guided capture of it, or the map their check of every control made, kept in this
@@ -19,7 +21,9 @@ import { createContext } from 'svelte';
 import type { DeviceInfo, HidDescription } from '$lib/input/contract';
 import { fits, wholeSticks, type ControlMap, type Resolved } from '$lib/input/control-map';
 import { button17ByMaker, numberingOf } from '$lib/input/gamepad';
+import { XBOX_ON_WINDOWS } from '$lib/input/controllers.svelte';
 import { genericLayout } from '$lib/input/hid/generic';
+import { isXInputReport } from '$lib/input/hid/xinput-report';
 import { sharedMaps, vendorOf, type Recognition } from '$lib/model/models';
 import type { Screen } from './screen/screen-state.svelte';
 
@@ -148,6 +152,12 @@ export class PadNames {
       const taught = info.source === 'gamepad' ? this.taught(info) : undefined;
       return taught ? { map: taught, from: 'capture' } : undefined;
     }
+    // The device Windows makes for a pad on either of its Xbox drivers carries Windows' own
+    // report, whatever its ids, which one map names: that of `045e:02ff`, the Xbox One driver's.
+    const windows = isXInputReport(info.hid)
+      ? screen.models?.recognise(XBOX_ON_WINDOWS).listed?.controls?.hid
+      : undefined;
+    if (windows) return { map: windows, from: 'ids' };
     const recognised = screen.recognise(info);
     const record = recognised.identity?.controls?.hid;
     if (record) return { map: record, from: 'record' };

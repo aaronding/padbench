@@ -40,6 +40,7 @@ import type {
 import { normalizeAxis } from './contract';
 import { DodgeTest } from './dodge-test.svelte';
 import { FightingTest } from './fighting-test.svelte';
+import { isXInputReport } from './hid/xinput-report';
 import type { RacingTest } from './racing-test.svelte';
 import type { ShooterTest } from './shooter-test.svelte';
 
@@ -87,8 +88,9 @@ function nameKey(info: DeviceInfo): string | undefined {
   return name ? name : undefined;
 }
 
-/** The device Windows makes for every pad on its Xbox driver, named "Controller (Xbox One For
- * Windows)", which WebHID opens in Chrome on Windows. */
+/** The device Windows makes for every pad on its Xbox One driver, named "Controller (Xbox One For
+ * Windows)", which WebHID opens in Chrome on Windows. A pad on its Xbox 360 driver has a device
+ * with the same report at the pad's own ids (hid/xinput-report.ts). */
 export const XBOX_ON_WINDOWS = { vendor: 0x045e, product: 0x02ff } as const;
 
 /** Whether a reading is the Gamepad API's of an XInput pad, which says nothing of which pad it is:
@@ -102,13 +104,15 @@ export function isXInput(info: DeviceInfo): boolean {
   );
 }
 
-/** Whether a reading is WebHID's of the device Windows makes for every pad on its Xbox driver,
- * `045e:02ff`, which an XInput pad could be (see Controllers.#sameIds). */
+/** Whether a reading is WebHID's of the device Windows makes for a pad on one of its Xbox
+ * drivers, which an XInput pad could be (see Controllers.#sameIds): `045e:02ff`, on its Xbox One
+ * driver, or any device with the report Windows writes for them, as one on its Xbox 360 driver
+ * has at the pad's own ids. */
 export function isXboxOnWindows(info: DeviceInfo): boolean {
+  if (info.source !== 'webhid') return false;
   return (
-    info.source === 'webhid' &&
-    info.vendor === XBOX_ON_WINDOWS.vendor &&
-    info.product === XBOX_ON_WINDOWS.product
+    (info.vendor === XBOX_ON_WINDOWS.vendor && info.product === XBOX_ON_WINDOWS.product) ||
+    isXInputReport(info.hid)
   );
 }
 
@@ -742,9 +746,10 @@ export class Controllers implements InputSink {
    * API gives a pad no ids, as Chrome on a Mac gives none for the PlayStation pads it reads through
    * Apple's Game Controller framework, the name it reports stands in for them: WebHID's devices of
    * that name, and the Gamepad API's other pads of that name with no ids. An XInput pad, which it
-   * gives neither, as Chrome on Windows reads a wired Xbox pad, could be the device Windows makes
-   * for every pad on its Xbox driver, while WebHID reads one, and every other XInput pad is
-   * another of them; with no such device, it has none, as before. A pad played from a recording
+   * gives neither, as Chrome on Windows reads a pad on either of Windows' Xbox drivers, could be
+   * any device Windows makes for such a pad, whatever its ids (see isXboxOnWindows), while WebHID
+   * reads one, and every other XInput pad is another of them; with no such device, it has none, as
+   * before. Such a device, in turn, could be any XInput pad, or another such device's. A pad played from a recording
    * is never one of them, nor has any: it is never linked to a pad read now. */
   #sameIds(controller: Controller): { polled: Controller[]; hid: Controller[] } | undefined {
     const { info } = controller;
@@ -753,7 +758,7 @@ export class Controllers implements InputSink {
     }
     const ofSource = (kind: SourceKind) =>
       this.devices.filter((c) => c.info.source === kind && c.info.recording === undefined);
-    if (isXInput(info)) {
+    if (isXInput(info) || isXboxOnWindows(info)) {
       const hid = ofSource('webhid').filter((c) => isXboxOnWindows(c.info));
       if (hid.length === 0) return undefined;
       return { polled: ofSource('gamepad').filter((c) => isXInput(c.info)), hid };
@@ -774,9 +779,8 @@ export class Controllers implements InputSink {
         hasIds(c.info)
           ? ids(c.info)
           : info.source === 'webhid' &&
-            (isXboxOnWindows(info)
-              ? isXInput(c.info)
-              : nameKey(info) !== undefined && nameKey(c.info) === nameKey(info))
+            nameKey(info) !== undefined &&
+            nameKey(c.info) === nameKey(info)
       ),
       hid: ofSource('webhid').filter((c) => ids(c.info))
     };

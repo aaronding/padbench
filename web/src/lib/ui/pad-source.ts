@@ -49,7 +49,7 @@ export function hasWebHid(): boolean {
 /** Whether a pad has a source to choose: one the Gamepad API reads that WebHID could too, or one
  * WebHID reads that the Gamepad API reads as well. An Xbox pad with its own ids has none, nor an
  * XInput pad where the browser has no WebHID; one where it has, which WebHID reaches through the
- * device Windows makes for it on its Xbox driver, has. The keyboard, the app's engine and a pad
+ * device Windows makes for it on either of its Xbox drivers, has. The keyboard, the app's engine and a pad
  * played from a recording have none. */
 export function sourceChoice(info: DeviceInfo, controllers: Controllers): boolean {
   if (inApp() || info.recording !== undefined) return false;
@@ -181,11 +181,17 @@ export function chooseWebHid(ways: SourceWays, pad: DeviceInfo): Promise<boolean
   return chosen;
 }
 
-/** The picker's filters for a pad: its ids, its model's that padbench decodes, the device Windows
- * makes for an XInput pad, or failing all three, any controller. */
+/** Generic Desktop's gamepad, the top-level collection of the device Windows makes for a pad on
+ * either of its Xbox drivers. */
+const GAMEPAD = { usagePage: 0x01, usage: 0x05 } as const;
+
+/** The picker's filters for a pad: its ids, its model's that padbench decodes, or failing both,
+ * any controller. For an XInput pad, whose ids nothing gives: the device Windows makes for one on
+ * its Xbox One driver, and every gamepad, since the device of a pad on its Xbox 360 driver has the
+ * pad's own ids. */
 function filtersOf(pad: DeviceInfo, screen: Pick<Screen, 'recognise'>): HIDDeviceFilter[] {
   if (isXInput(pad)) {
-    return [{ vendorId: XBOX_ON_WINDOWS.vendor, productId: XBOX_ON_WINDOWS.product }];
+    return [{ vendorId: XBOX_ON_WINDOWS.vendor, productId: XBOX_ON_WINDOWS.product }, GAMEPAD];
   }
   const { vendor, product } = pad;
   if (vendor !== undefined && product !== undefined) {

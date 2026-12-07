@@ -124,6 +124,45 @@ describe('the check of every control', () => {
     expect(pad.skipped).toEqual([]);
   });
 
+  it('undoes the latest step with Back, and asks for it again', () => {
+    const pad = check();
+    expect(pad.canGoBack).toBe(false);
+    expect(pad.back()).toBe(false);
+    pad.press('south');
+    pad.skip();
+    expect(pad.current).toBe(2);
+    // The skip first, then the press before it.
+    expect(pad.back()).toBe(true);
+    expect(pad.state(1)).toBe('waiting');
+    expect(pad.skipped).toEqual([]);
+    expect(pad.current).toBe(1);
+    expect(pad.back()).toBe(true);
+    expect(pad.current).toBe(0);
+    expect(pad.done).toBe(0);
+    expect(pad.canGoBack).toBe(false);
+    // What it undid can be done again.
+    expect(pad.press('south')).toBe(true);
+  });
+
+  it('undoes a step done out of turn, and starts a stick rolled round again', () => {
+    const pad = check();
+    roll(pad);
+    expect(pad.state(3)).toBe('done');
+    expect(pad.back()).toBe(true);
+    expect(pad.state(3)).toBe('waiting');
+    expect(pad.reached('left')).toBe(0);
+    expect(pad.current).toBe(0);
+  });
+
+  it('undoes nothing once it is over', () => {
+    const pad = check();
+    pad.press('south');
+    pad.stop();
+    expect(pad.canGoBack).toBe(false);
+    expect(pad.back()).toBe(false);
+    expect(pad.done).toBe(1);
+  });
+
   it('ignores a stick it does not ask for', () => {
     const pad = check();
     expect(pad.stick('right', 1, 0)).toBe(false);
@@ -252,6 +291,92 @@ describe('a mapping of a pad whose controls are only numbered', () => {
     resting.axes([0]);
     resting.axes([1]);
     expect(resting.map().map).toEqual({ left_trigger: 'axis4' });
+  });
+
+  it('frees the numbered control an answer took when Back undoes it', () => {
+    const pad = mapping();
+    pad.axes(moved(0, 1));
+    pad.axes(moved(1, 1));
+    // The wrong button, for the first control asked for.
+    pad.press('button1');
+    expect(pad.map().map).toMatchObject({ south: 'button1' });
+    expect(pad.back()).toBe(true);
+    expect(pad.current).toBe(2);
+    expect(pad.answer(2)).toBeUndefined();
+    expect(pad.map().map.south).toBeUndefined();
+    // The right one answers it now, and the button freed answers the next.
+    expect(pad.press('button0')).toBe(true);
+    expect(pad.press('button1')).toBe(true);
+    expect(pad.map().map).toMatchObject({ south: 'button0', east: 'button1' });
+    // An axis freed answers again too.
+    expect(pad.axes(moved(4, 1))).toBe(true);
+    pad.back();
+    expect(pad.axes(moved(4, 1))).toBe(true);
+    expect(pad.answer(4)).toMatchObject({ numbered: 'axis4' });
+  });
+
+  it('frees the half of an axis a trigger took when Back undoes it', () => {
+    const pad = new PadCheck(['left_trigger', 'right_trigger', 'south'], [], {
+      buttons: ['button0'],
+      axes: ['axis2']
+    });
+    pad.axes([0]);
+    pad.axes([1]);
+    pad.axes([0]);
+    // The same half answers no other trigger, until Back frees it.
+    expect(pad.axes([1])).toBe(false);
+    expect(pad.back()).toBe(true);
+    expect(pad.current).toBe(0);
+    expect(pad.axes([-1])).toBe(true);
+    pad.axes([0]);
+    expect(pad.axes([1])).toBe(true);
+    expect(pad.map().map).toEqual({ left_trigger: 'axis2-', right_trigger: 'axis2+' });
+    // The second, which took the whole axis, is undone alone, and leaves the first its half.
+    expect(pad.back()).toBe(true);
+    expect(pad.map().map).toEqual({ left_trigger: 'axis2-' });
+    expect(pad.axes([-1])).toBe(false);
+    expect(pad.axes([1])).toBe(true);
+  });
+
+  it('passes over a button the pad has nothing left to answer, and asks again after Back', () => {
+    // As the device Windows makes for an Xbox pad: every button and axis taken before the guide
+    // button's turn, which it does not report.
+    const pad = new PadCheck(['south', 'east', 'guide'], [], {
+      buttons: ['button0', 'button1', 'dpad_up'],
+      axes: []
+    });
+    pad.press('button0');
+    expect(pad.over).toBe(false);
+    pad.press('button1');
+    expect(pad.state(2)).toBe('absent');
+    expect(pad.absent).toEqual([{ kind: 'find', control: 'guide' }]);
+    expect(pad.skipped).toEqual([]);
+    expect(pad.over).toBe(true);
+
+    // While the step before it can still be undone, the one passed over waits again with it.
+    const again = new PadCheck(['south', 'guide', 'left_trigger'], [], {
+      buttons: ['button0'],
+      axes: ['axis2']
+    });
+    again.axes([-1]);
+    again.press('button0');
+    expect(again.state(1)).toBe('waiting');
+    // A whole axis is still free, which could answer a button, as a hat on one does.
+    again.skip();
+    again.axes([1]);
+    expect(again.over).toBe(true);
+
+    const none = new PadCheck(['south', 'guide', 'left_trigger'], [], {
+      buttons: ['button0'],
+      axes: []
+    });
+    none.press('button0');
+    expect(none.state(1)).toBe('absent');
+    // A trigger is always asked for.
+    expect(none.current).toBe(2);
+    expect(none.back()).toBe(true);
+    expect(none.state(1)).toBe('waiting');
+    expect(none.current).toBe(0);
   });
 
   it('takes nothing once stopped', () => {

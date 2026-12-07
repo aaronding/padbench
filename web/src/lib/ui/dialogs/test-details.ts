@@ -128,6 +128,9 @@ export function testDetails(
         m.details_text_check_skipped({ controls: check.skipped.map(stepName).join(', ') })
       );
     }
+    if (check.absent.length > 0) {
+      lines.push(m.details_text_check_absent({ controls: check.absent.map(stepName).join(', ') }));
+    }
     // A mapping's map, as a record takes it, and what it found that a map cannot say, with where
     // the axis rested and where it went.
     if (check.mapping) {
