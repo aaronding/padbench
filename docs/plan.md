@@ -3700,7 +3700,11 @@ tooltips and for screen readers, so the bar stays small beside the pad's name.
   play, until its X dismisses it; how long the browser passed on no input from a pad shown while its
   tab was hidden, minimised or covered for a second or more, or in WebKit its window was not in
   front, so nothing pressed or moved then is measured, with the advice to keep the tab in view,
-  until its X dismisses it; a pad whose buttons are only numbered, since no map names them (see Model matching),
+  until its X dismisses it; a pad padbench names but cannot read (see Known limits), as a DualShock
+  3, saying it is not supported, and why, "PadBench does not support the DualShock 3. It sends
+  nothing until it is asked to, which PadBench does not do, so nothing pressed on it shows here.",
+  alone of the notices about that pad, until the pad changes, as a copy that reports by itself
+  would; a pad whose buttons are only numbered, since no map names them (see Model matching),
   with the way to what names them: the four presses that guess them, which it opens in their
   dialog, for a pad WebHID reads or the Gamepad API numbers as a HID pad, and Check every control
   for one it numbers otherwise, the notice saying too, where the browser does not number it as
@@ -6119,12 +6123,14 @@ tester never asks for it.
   GameCube adapter, whose HID interface needs a handshake that only raw USB access (WinUSB) can
   send, while other makers' adapters in their PC mode read as ordinary pads; and the original
   Xbox controller, which is not HID and needs a driver of its own. They are listed by USB id
-  beside the model data as recognised but not read, and when one is connected the page names it
-  and says it is not supported, and why, rather than staying silent, which would read as a
-  broken pad. Only what some source can see can be named: the app's engine lists the connected
+  beside the model data as recognised but not read (`web/src/lib/model/not-read.ts`), and when one
+  is connected the page names it and says it is not supported, and why, in a notice on the stage
+  (see The stage), rather than staying silent, which would read as a broken pad. Only what some source can see can be named: the app's engine lists the connected
   USB devices by id, beside its readers, so it can name all of them; a browser sees only what its
   Gamepad API lists or its pickers show, which is gamepads and joysticks, so it can name the
-  DualShock 3, which presents as a joystick, but never Nintendo's adapter, whose top-level
+  DualShock 3, which presents as a joystick, and which Chrome on Windows lists through the Gamepad
+  API as "PLAYSTATION(R)3 Controller" at `054c:0268`, with 19 buttons and 6 axes under no standard
+  layout, none of which ever changes, but never Nintendo's adapter, whose top-level
   collection is neither, nor the original Xbox controller, which is not HID.
 
 ## Getting the word out
@@ -7026,6 +7032,8 @@ there is one.
 - [ ] The device type (XInput's subtype, as SDL3's joystick type) sent with each `device`, so
       the app draws an XInput-mode arcade stick or fight pad as one, and gives a wheel or flight
       stick no drawing; the browsers give none (see Model matching).
+- [x] On the website, a DualShock 3 the browser lists has a notice say it is not supported, and
+      why, until it changes (see Known limits).
 - [ ] Old pads recognised but not read (see Known limits): the engine lists the connected USB
       devices by id (through SetupAPI on Windows) and reports these, and the page names each one
       and says it is not supported.

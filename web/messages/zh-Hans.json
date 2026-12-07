@@ -160,6 +160,7 @@
   "notice_guessed": "PadBench 根据你按下的按键推测了这个手柄的各按键，部分可能有误。",
   "notice_layout": "按 {labels} 按键标识的手柄绘制。不对？",
   "notice_layout_change": "更改布局",
+  "notice_unread_dualshock_3": "PadBench 不支持 DualShock 3。它在收到请求之前不会发送任何数据，而 PadBench 不会发出该请求，因此在它上面按下的操作不会显示在这里。",
   "notice_hidden": "此标签页隐藏期间，浏览器有 {time} 没有传递手柄输入，因此这段时间内的按下和移动都不会被测量。测试时请让标签页保持可见。",
   "notice_unfocused": "此窗口不在前台期间，浏览器有 {time} 没有传递手柄输入，因此这段时间内的按下和移动都不会被测量。测试时请让窗口保持在前台。",
   "notice_dismiss": "关闭",

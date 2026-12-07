@@ -853,6 +853,24 @@ export const CHECKLIST: Checklist = {
           ]
         }
       },
+      'A pad named but not read': {
+        gamepad: [
+          'gamepad.test.ts › in Chrome on Windows › a DualShock 3, which sends nothing, has a notice say it is not supported, and why'
+        ],
+        webhid: {
+          not: 'The notice is decided from what the pad is recognised as, whichever source lists it, and no WebHID decoder asks a DualShock 3 for its reports either.',
+          shownBy: [
+            'gamepad.test.ts › in Chrome on Windows › a DualShock 3, which sends nothing, has a notice say it is not supported, and why'
+          ]
+        },
+        engine: {
+          not: 'The app names the old pads from the USB devices its engine lists, which is still to come (milestone 12).'
+        },
+        keyboard: { not: 'The keyboard is read by its keys.' },
+        recording: {
+          not: 'A pad played back is shown as it was read, and a pad that sent nothing leaves nothing to play.'
+        }
+      },
       'Buttons only numbered': {
         gamepad: [
           'gamepad.test.ts › in Chrome on Windows › a pad nothing names keeps its buttons numbered, and its notice offers the presses that guess them',
