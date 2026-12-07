@@ -446,7 +446,7 @@ export const CHECKLIST: Checklist = {
         ],
         webhid: [
           'webhid.test.ts › a DualSense read through WebHID shows its presses, its rate and its reports',
-          'webhid.test.ts › "+" adds a controller the Gamepad API does not list, saying so in words before any pad',
+          'webhid.test.ts › "+" adds a controller the Gamepad API does not list, saying so in words',
           'webhid.test.ts › a pad whose WebHID reading drops keeps its cards and their effects through a pause, and closes them when unplugged'
         ],
         engine: {

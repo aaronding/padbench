@@ -2,9 +2,9 @@
   "+", after the controller tabs (docs/plan.md, Top bar, and WebHID: opt-in, pad by pad): adds a
   controller the Gamepad API does not list, through the browser's picker for any controller,
   opened straight from the click. Only where the browser has WebHID and it reads; each pad's own
-  source is chosen in its pad tools. Before any pad, as on the website's landing, it says what it
-  does, "+ Add a controller", since a first visit has no other way to learn it; once a pad shows,
-  it is "+" alone. The top bar leaves it out in the app, whose engine reads HID itself.
+  source is chosen in its pad tools. It says what it does in words, "+ Add a controller", since
+  "+" alone goes unnoticed; only on a phone, whose bar has no room, is it "+" alone once a pad
+  shows. The top bar leaves it out in the app, whose engine reads HID itself.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
