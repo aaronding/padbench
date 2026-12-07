@@ -8,6 +8,7 @@ import {
   canRumbleTriggers,
   faceByLabel,
   gamepadLayout,
+  isController,
   numberingOf,
   ordersAsStandard,
   parseGamepadId
@@ -350,6 +351,41 @@ describe('GamepadSource', () => {
     const info = of('connected')[0][1] as { buttons: { id: string }[]; axes: { id: string }[] };
     expect(info.buttons.map((b) => b.id)).toEqual(['button0', 'button1', 'button2']);
     expect(info.axes.map((a) => a.id)).toEqual(['axis0', 'axis1', 'axis2', 'axis3', 'axis4']);
+    source.stop();
+  });
+
+  /** A headset as Chrome and Edge on Windows list it, for its volume and mute keys. */
+  const headset = (index: number) =>
+    pad(index, {
+      id: 'HyperX Cloud III Wireless (Vendor: 03f0 Product: 05b7)',
+      mapping: '',
+      buttons: Array.from({ length: 7 }, () => ({ pressed: false, value: 0 })),
+      axes: []
+    });
+
+  it('leaves out a headset the browser lists as a gamepad, and reads the pad beside it', () => {
+    const source = new GamepadSource();
+    source.start(sink);
+    slots[0] = headset(0);
+    gamepadEvent('gamepadconnected', slots[0]);
+    // Found again by every read, and still left out, a key of its pressed or not.
+    frame();
+    slots[0] = { ...headset(0), timestamp: 2 };
+    slots[0].buttons[0] = { pressed: true, value: 1 };
+    frame();
+    expect(calls).toEqual([['status', 'gamepad', 'live']]);
+
+    slots[1] = pad(1);
+    gamepadEvent('gamepadconnected', slots[1]);
+    frame();
+    expect(of('connected').map(([, device]) => (device as DeviceInfo).name)).toEqual([
+      'Wireless Controller'
+    ]);
+    // Unplugged, it was never there.
+    slots[0] = null;
+    gamepadEvent('gamepaddisconnected', headset(0));
+    frame();
+    expect(of('disconnected')).toEqual([]);
     source.stop();
   });
 
@@ -1115,6 +1151,29 @@ describe('GamepadSource', () => {
     vi.stubGlobal('navigator', {});
     new GamepadSource().start(sink);
     expect(calls).toEqual([['status', 'gamepad', 'unavailable']]);
+  });
+});
+
+describe('isController', () => {
+  const listed = (mapping: string, buttons: number, axes: number) =>
+    isController({ mapping, buttons: { length: buttons }, axes: { length: axes } });
+
+  it('is no headset, microphone or dongle, listed for its few keys alone', () => {
+    expect(listed('', 7, 0)).toBe(false);
+    expect(listed('', 3, 0)).toBe(false);
+    expect(listed('', 0, 0)).toBe(false);
+  });
+
+  it('is anything with an axis, more keys than a headset has, or the standard layout', () => {
+    // A pad the browser numbers, and one with a single axis.
+    expect(listed('', 12, 10)).toBe(true);
+    expect(listed('', 7, 1)).toBe(true);
+    // A board or a button box with no axes.
+    expect(listed('', 8, 0)).toBe(true);
+    expect(listed('', 32, 0)).toBe(true);
+    // Whatever a browser gives the standard layout.
+    expect(listed('standard', 7, 0)).toBe(true);
+    expect(listed('standard', 17, 4)).toBe(true);
   });
 });
 

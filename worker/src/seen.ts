@@ -182,9 +182,12 @@ export function senderOf(cf: Cf | undefined): Pick<Seen, 'country' | 'city' | 'n
  * learn to name. Those it keeps for good, as the kind of pad alone, with its source, how the page
  * read it and the browser and system that read it so, which the same pad's layout differs by; it
  * strips them of what says anything of the sender, the address, where Cloudflare placed it, its
- * network and the site that led there. */
+ * network and the site that led there. A headset, which the page of the time took for a pad it
+ * could only number, no standard layout, no axes and at most seven buttons, goes with the rest:
+ * the page leaves such a device out now (`isController` in web/src/lib/input/gamepad.ts). */
 export const PURGE: readonly string[] = [
-  "DELETE FROM seen WHERE received < ? AND named IS NOT 'none'",
+  'DELETE FROM seen WHERE received < ?' +
+    " AND (named IS NOT 'none' OR (axes = 0 AND buttons <= 7 AND mapping IS NOT 'standard'))",
   'UPDATE seen SET referrer = NULL, ip = NULL, country = NULL, city = NULL, network = NULL' +
     " WHERE received < ? AND named = 'none'" +
     ' AND COALESCE(referrer, ip, country, city, network) IS NOT NULL'
