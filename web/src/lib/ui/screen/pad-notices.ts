@@ -72,18 +72,20 @@ export function padNotices(screen: Screen, info: DeviceInfo, changed = true): No
 /** The notices that come with the later parts, in the order they show: those due about the pad
  * shown, `shown`, where one pad is, then that of a device the Gamepad API lists that was set
  * aside as no controller, as a headset (../others.svelte.ts), while the page reads pads through
- * that API, until "Not now" hides it, which stops none of the looking. */
+ * that API and shows no controller, since only then is anyone left wondering why nothing shows,
+ * until "Not now" hides it; neither stops the looking. */
 export function laterNotices(
   screen: Screen,
   controllers: Controllers,
   shown: Controller | undefined
 ): Notice[] {
   const notices = shown ? padNotices(screen, shown.info, shown.changed) : [];
-  // Read before whether it is hidden: what is set aside is looked for, and padbench.com told of
-  // it, whether or not the notice shows.
+  // Read before whether it shows: what is set aside is looked for, and padbench.com told of it,
+  // whether or not the notice does.
   const other =
     controllers.sources.gamepad === 'live' &&
     others.last(controllers.report) !== undefined &&
+    controllers.devices.length === 0 &&
     !screen.dismissed.includes('other');
   return other ? [...notices, 'other'] : notices;
 }

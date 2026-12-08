@@ -891,7 +891,7 @@ device aside (`isController`), one with no standard layout, no axes and exactly 
 gets no tab; a board, a button box or a pedal with no axes lists
 another count of buttons, and stays. A notice says of such a device, by its name, that it does not
 appear to be a controller and is not shown (see The stage): a later part looks at what the browser
-lists by itself, twice a second while the notices are on the page, and names those the rule sets
+lists by itself, twice a second while the notices are on the page, a controller shown or none, and names those the rule sets
 aside (`ui/others.svelte.ts`), so the source and the first paint carry none of it; on padbench.com
 it also tells padbench.com of each kind, marked a headset (see Privacy). An axis that reads as no number, which Safari passes on unchecked, keeps its
 last value. What the page asks of a pad between frames, such as whether it can rumble, is answered
@@ -3744,7 +3744,8 @@ tooltips and for screen readers, so the bar stays small beside the pad's name.
   control from what is pressed (see Sending a pad's details); a layout that may be drawn wrong
   ("Drawn as a pad with Xbox labels. Not right?"); a device the Gamepad API lists that the source
   set aside as no controller (see Reading the Gamepad API), as a headset, by its name, the last the
-  browser lists where there are several, whatever pad is shown and on the landing too, "HyperX Cloud III Wireless
+  browser lists where there are several, only while no controller is shown, on the landing, since
+  beside a controller nobody wonders why nothing shows and the notice would cover its drawing, "HyperX Cloud III Wireless
   doesn't appear to be a controller, so PadBench doesn't show it.", or of one that gives no name,
   "A device this browser lists as a game controller doesn't appear to be one, so PadBench doesn't
   show it."; then the Windows app, where the browser falls
@@ -5986,7 +5987,7 @@ tester never asks for it.
   or a guess may name later, after it was sent. A device the Gamepad API lists that the source set
   aside as no controller (see Reading the Gamepad API), a headset, a microphone or their dongle, is
   posted the same way, once for each kind in a page load, by the later part that names it for its
-  notice (`web/src/lib/ui/others.svelte.ts`), whether or not that notice is hidden, with `headset`
+  notice (`web/src/lib/ui/others.svelte.ts`), whether or not that notice shows, with `headset`
   in place of what named its controls, so the developer learns which devices these are; its row
   goes with the rest after 90 days. Each of these says what kind of pad it is, as its
   ids do, and nothing of the person. With each goes the site whose link brought the visitor to

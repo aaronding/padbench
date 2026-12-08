@@ -30,7 +30,8 @@
     - a device the browser lists as a gamepad that padbench set aside as no controller, as a
       headset, a microphone or their dongle, listed for its volume and mute keys: by its name,
       that it does not appear to be a controller and is not shown, the last the browser
-      lists where there are several, whatever pad is shown and on the landing too.
+      lists where there are several, on the landing alone: beside a controller nobody wonders why
+      nothing shows.
   The four before it, about the pad shown, are PadNotice.svelte's, which comes with the later parts,
   as the pad does, and so does what decides which of them are due (pad-notices.ts), and the last is
   OtherNotice.svelte's, which comes with them too, with what names the device (others.svelte.ts),
