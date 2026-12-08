@@ -53,9 +53,14 @@ async function asPadbench(page: Page, baseURL: string | undefined): Promise<Sent
       });
       return route.fulfill({ status: 204 });
     }
-    // Everything else is the built site, as the test server serves it.
-    const response = await route.fetch({ url: new URL(pathname + search, baseURL).href });
-    return route.fulfill({ response });
+    // Everything else is the built site, as the test server serves it. A file still on its way
+    // when the page moves on or the test ends has its response thrown away, which is no failure.
+    try {
+      const response = await route.fetch({ url: new URL(pathname + search, baseURL).href });
+      await route.fulfill({ response });
+    } catch {
+      // Nothing is waiting for it any more.
+    }
   });
   return sent;
 }
