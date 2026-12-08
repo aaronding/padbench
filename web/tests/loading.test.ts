@@ -13,7 +13,7 @@ import { HELP } from './help-words';
 const BUILD = fileURLToPath(new URL('../build/', import.meta.url));
 
 /** The most the home page's HTML and the styles and scripts it names may come to, gzipped. */
-const BUDGET = 170 * 1024;
+const BUDGET = 172 * 1024;
 
 /** The most the fonts it preloads may come to: Space Grotesk's Latin letters, a compressed file
  * already, which the headline is set in. A language in another script preloads none. */

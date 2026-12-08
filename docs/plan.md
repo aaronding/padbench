@@ -5400,11 +5400,12 @@ runs next to games.
   Recordings). The memory targets under Desktop are process numbers, measured in the go/no-go checks
   and again before each release.
 - **Load budget:** what the home page's first paint can wait on, its HTML and the styles and
-  scripts it names, comes to at most 170 KB gzipped, none of it the later parts', and the one font
+  scripts it names, comes to at most 172 KB gzipped, none of it the later parts', and the one font
   it preloads, Space Grotesk's Latin letters, to at most 24 KB more (see Styling). The lockup, its
   power-on and the landing's demo, all drawn in CSS and the page's own drawing, take it past the
   160 KB it held before, and keeping a menu's list on the screen and a phone's two layouts, held
-  upright and sideways, past 168 KB; Lighthouse's scores, measured on the built site, are the check
+  upright and sideways, past 168 KB, and setting aside a headset the Gamepad API lists as a
+  controller, past 170 KB; Lighthouse's scores, measured on the built site, are the check
   that the page still paints as fast. It takes in
   what Help costs every page, about 2.3 KB: SvelteKit's code for running a page's `load`, which
   every page carries once one route has one, as Help's articles do, and the chunks the bundler
