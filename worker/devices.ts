@@ -79,7 +79,8 @@ export function devicesOf(rows: readonly SeenRow[]): Device[] {
 /**
  * What tells controllers apart, learnt from all the rows: a pad's ids where it has them, and for a
  * pad whose browser gives its name but no ids, as Safari, the ids the other rows give that name,
- * where they give it only one; and what to call each kind, its first name seen.
+ * where they give it only one; and what to call each kind, the first name any of its rows gives,
+ * since a kind's first row may give none.
  */
 export function controllersOf(rows: readonly SeenRow[]): {
   kindOf(row: SeenRow): string;
@@ -96,12 +97,15 @@ export function controllersOf(rows: readonly SeenRow[]): {
     if (ids?.size === 1) return [...ids][0];
     return row.name ?? (row.xinput ? 'xinput' : 'unknown');
   };
-  const labels = new Map<string, string>();
+  const names = new Map<string, string>();
+  const unnamed = new Map<string, string>();
   for (const row of [...rows].sort((a, b) => a.received.localeCompare(b.received))) {
     const kind = kindOf(row);
-    if (!labels.has(kind)) labels.set(kind, row.name ?? (row.xinput ? 'an XInput pad' : kind));
+    if (row.name !== null) {
+      if (!names.has(kind)) names.set(kind, row.name);
+    } else if (!unnamed.has(kind)) unnamed.set(kind, row.xinput ? 'an XInput pad' : kind);
   }
-  return { kindOf, labelOf: (kind) => labels.get(kind) ?? kind };
+  return { kindOf, labelOf: (kind) => names.get(kind) ?? unnamed.get(kind) ?? kind };
 }
 
 /** What named the pad's controls, in words, for `named` as the page sends it: the map, or where

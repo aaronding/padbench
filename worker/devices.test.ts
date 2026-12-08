@@ -126,6 +126,22 @@ describe('controllersOf', () => {
     );
   });
 
+  it('calls a pad whose first row gives no name by the first name a later one gives', () => {
+    const pro = { ids: '057e:2009' };
+    const rows = [
+      seen('2026-11-17T03:47:00.000Z', { ...pro, name: null }),
+      seen('2026-11-18T06:25:00.000Z', { ...pro, name: 'Wireless Gamepad' }),
+      seen('2026-11-18T06:48:00.000Z', { ...pro, name: 'Pro Controller' }),
+      seen('2026-11-19T00:00:00.000Z', { ids: '1234:abcd', name: null }),
+      seen('2026-11-19T00:01:00.000Z', { ids: null, name: null, xinput: 1 })
+    ];
+    const { kindOf, labelOf } = controllersOf(rows);
+    assert.deepEqual(
+      rows.map((row) => labelOf(kindOf(row))),
+      ['Wireless Gamepad', 'Wireless Gamepad', 'Wireless Gamepad', '1234:abcd', 'an XInput pad']
+    );
+  });
+
   it('knows a pad Safari names without ids by the ids its name has elsewhere, only where one', () => {
     const rows = [
       seen('2026-11-22T15:42:00.000Z', { ids: '054c:0ce6', name: 'DualSense Wireless Controller' }),
