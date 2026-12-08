@@ -941,7 +941,8 @@ export const CHECKLIST: Checklist = {
       },
       'A device that is no controller': {
         gamepad: [
-          'gamepad.test.ts › in Chrome on Windows › a headset Chrome lists as a gamepad gets no tab, and a notice says it does not appear to be a controller'
+          'gamepad.test.ts › in Chrome on Windows › a headset Chrome lists as a gamepad gets no tab, and a notice says it does not appear to be a controller',
+          'gamepad.test.ts › in Chrome on Windows › a headset beside a controller has no notice, which shows only while no controller does'
         ],
         webhid: {
           not: 'WebHID lists only the devices padbench reads as controllers, in its picker and among those approved.'

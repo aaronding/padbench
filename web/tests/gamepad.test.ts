@@ -372,6 +372,66 @@ test.describe('in Chrome on Windows', () => {
     await expect(page.locator('[data-notice]')).toHaveCount(0);
   });
 
+  test('a headset beside a controller has no notice, which shows only while no controller does', async ({
+    page
+  }) => {
+    // A headset as Chrome on Windows lists it, in the first slot, and a DualSense in the second,
+    // once `reveal()` connects it, until `unplug()` takes it away.
+    await page.addInitScript(() => {
+      const button = () => ({ pressed: false, touched: false, value: 0 });
+      const headset = {
+        id: 'HyperX Cloud III Wireless (Vendor: 03f0 Product: 05b7)',
+        index: 0,
+        connected: true,
+        mapping: '',
+        timestamp: 1,
+        axes: [],
+        buttons: Array.from({ length: 7 }, button)
+      };
+      const pad = {
+        id: 'Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)',
+        index: 1,
+        connected: true,
+        mapping: 'standard',
+        timestamp: 1,
+        axes: [0, 0, 0, 0],
+        buttons: Array.from({ length: 17 }, button)
+      };
+      let shown = false;
+      Object.defineProperty(Navigator.prototype, 'getGamepads', {
+        configurable: true,
+        value: () => [headset, shown ? pad : null]
+      });
+      const tell = (type: string) => {
+        const event = new Event(type);
+        Object.defineProperty(event, 'gamepad', { value: pad });
+        window.dispatchEvent(event);
+      };
+      Object.assign(window, {
+        reveal() {
+          shown = true;
+          tell('gamepadconnected');
+        },
+        unplug() {
+          shown = false;
+          tell('gamepaddisconnected');
+        }
+      });
+    });
+    await page.goto('/');
+    const notice = page.locator('[data-notice="other"]');
+    await expect(notice).toBeVisible();
+
+    await page.evaluate(() => (window as unknown as { reveal(): void }).reveal());
+    await expect(page.locator('article.controller')).toHaveCount(1);
+    await expect(notice).toHaveCount(0);
+
+    // The controller gone, the headset is all there is again, and the notice is back.
+    await page.evaluate(() => (window as unknown as { unplug(): void }).unplug());
+    await expect(page.locator('article.controller')).toHaveCount(0);
+    await expect(notice).toBeVisible();
+  });
+
   test('a pad nothing names keeps its buttons numbered, and its notice offers the presses that guess them', async ({
     page
   }) => {

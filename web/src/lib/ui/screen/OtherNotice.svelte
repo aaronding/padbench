@@ -1,9 +1,10 @@
 <!--
   The notice of a device the browser lists as a gamepad that padbench set aside as no controller
   (docs/plan.md, The stage), as a headset, a microphone or their dongle, the last the browser lists
-  (others.svelte.ts): by its name, or without one where it gives none, that it does not appear to be a controller and is not shown. It comes
-  with the later parts, so the first paint does not wait on it, and ends in its X, "Not now".
-  Notices.svelte says when it shows, and frames it.
+  (others.svelte.ts): by its name, or without one where it gives none, that it does not appear to
+  be a controller and is not shown. It comes with the later parts, so the first paint does not wait
+  on it, and ends in its X, "Not now". Notices.svelte says when it shows, only while no controller
+  does, and frames it.
 -->
 <script lang="ts">
   import { m } from '$lib/paraglide/messages.js';
