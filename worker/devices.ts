@@ -1,6 +1,6 @@
 // What `just seen` makes of the controllers seen (docs/plan.md, Privacy): the rows grouped into the
-// devices that sent them, and how many devices each system, browser, country, referrer, controller
-// and source counts. A device is told from another by the network its address is in and by its browser
+// devices that sent them, how many devices each system, browser, country, referrer, controller
+// and source counts, what each day or week saw, and the pads the page could not name. A device is told from another by the network its address is in and by its browser
 // and system, so one person reloading the page, or coming back, is one device, and so are the
 // addresses an IPv6 home's device moves between. People behind one IPv4 address with the same
 // browser and system count as one, and someone whose relay or VPN changes its address as several.
@@ -33,6 +33,8 @@ export type Device = {
   number: number;
   /** The network its address is in: an IPv4 address, or an IPv6 /64. */
   address: string | null;
+  /** When it was first seen, which its rows no longer say once `since` has narrowed them. */
+  first: string;
   rows: SeenRow[];
 };
 
@@ -65,7 +67,7 @@ export function devicesOf(rows: readonly SeenRow[]): Device[] {
     const key = address === null ? undefined : `${address} ${row.browser} ${row.system}`;
     let device = key === undefined ? undefined : byKey.get(key);
     if (!device) {
-      device = { number: devices.length + 1, address, rows: [] };
+      device = { number: devices.length + 1, address, first: row.received, rows: [] };
       devices.push(device);
       if (key !== undefined) byKey.set(key, device);
     }
@@ -144,4 +146,139 @@ export function tally(
     for (const value of new Set(of(device))) counts.set(value, (counts.get(value) ?? 0) + 1);
   }
   return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+}
+
+/** The devices with only their rows received at `from` or later, as 2026-12-01, without those it
+ * leaves none: each keeps its number and when it was first seen. */
+export function since(devices: readonly Device[], from: string): Device[] {
+  return devices
+    .map((device) => ({ ...device, rows: device.rows.filter((row) => row.received >= from) }))
+    .filter((device) => device.rows.length > 0);
+}
+
+/** One UTC day or week of what was seen, a week named by its Monday: how many devices, how many of
+ * them were first seen in it, how many addresses and rows, and where the trend is split, how many
+ * devices count each value. Rows are kept 90 days, so a device back after longer counts as new. */
+export type Span = {
+  start: string;
+  devices: number;
+  newcomers: number;
+  addresses: number;
+  rows: number;
+  by: Map<string, number>;
+};
+
+/** The day a time is on, or the Monday of its week, in UTC, as 2026-12-07. */
+export function startOf(received: string, every: 'day' | 'week'): string {
+  const day = received.slice(0, 10);
+  if (every === 'day') return day;
+  const at = new Date(`${day}T00:00:00Z`);
+  at.setUTCDate(at.getUTCDate() - ((at.getUTCDay() + 6) % 7));
+  return at.toISOString().slice(0, 10);
+}
+
+/**
+ * What each UTC day or week saw, oldest first, from the first with a row to the last and those
+ * between that saw nothing: a device and an address counted once in each they sent a row in, and a
+ * device once for each different value `by` gives its rows there, a row it gives none left out.
+ */
+export function trendOf(
+  devices: readonly Device[],
+  every: 'day' | 'week',
+  by?: (device: Device, row: SeenRow) => string | undefined
+): Span[] {
+  type Seen = { devices: Set<Device>; addresses: Set<string>; rows: number; by: Set<string> };
+  const seen = new Map<string, Seen>();
+  for (const device of devices) {
+    for (const row of device.rows) {
+      const start = startOf(row.received, every);
+      const on = seen.get(start) ?? {
+        devices: new Set(),
+        addresses: new Set(),
+        rows: 0,
+        by: new Set()
+      };
+      on.devices.add(device);
+      if (row.ip !== null) on.addresses.add(row.ip);
+      on.rows += 1;
+      const value = by?.(device, row);
+      // A device's number and a value, which no value's own text can be taken for.
+      if (value !== undefined) on.by.add(JSON.stringify([device.number, value]));
+      seen.set(start, on);
+    }
+  }
+  const starts = [...seen.keys()].sort();
+  const [first, last] = [starts[0], starts.at(-1)];
+  if (first === undefined || last === undefined) return [];
+  const spans: Span[] = [];
+  const step = every === 'day' ? 1 : 7;
+  for (let at = new Date(`${first}T00:00:00Z`); ; at.setUTCDate(at.getUTCDate() + step)) {
+    const start = at.toISOString().slice(0, 10);
+    const on = seen.get(start);
+    const counts = new Map<string, number>();
+    for (const pair of on?.by ?? []) {
+      const [, value] = JSON.parse(pair) as [number, string];
+      counts.set(value, (counts.get(value) ?? 0) + 1);
+    }
+    spans.push({
+      start,
+      devices: on?.devices.size ?? 0,
+      newcomers: [...(on?.devices ?? [])].filter((device) => startOf(device.first, every) === start)
+        .length,
+      addresses: on?.addresses.size ?? 0,
+      rows: on?.rows ?? 0,
+      by: counts
+    });
+    if (start >= last) return spans;
+  }
+}
+
+/** A kind of pad the page could not name: how many devices and rows showed it so, when it last
+ * was, how the page read it, and how many devices count each browser and system it was on. */
+export type Unmapped = {
+  kind: string;
+  devices: number;
+  rows: number;
+  last: string;
+  readings: string[];
+  where: [string, number][];
+};
+
+/**
+ * The pads the page could only number, or guessed at, by kind, those most devices showed first and
+ * then the latest: what to map next. A row the purge kept past its 90 days has no address left, so
+ * it is a device of its own, and such a pad's devices are then its rows.
+ */
+export function unmappedOf(
+  devices: readonly Device[],
+  kindOf: (row: SeenRow) => string
+): Unmapped[] {
+  const unnamed = (row: SeenRow) => row.named === 'none' || row.named === 'guess';
+  const kinds = new Set(devices.flatMap((device) => device.rows.filter(unnamed).map(kindOf)));
+  return [...kinds]
+    .map((kind) => {
+      const showed = devices
+        .map((device) => device.rows.filter((row) => unnamed(row) && kindOf(row) === kind))
+        .filter((rows) => rows.length > 0);
+      const rows = showed.flat();
+      const on = new Map<string, number>();
+      for (const its of showed) {
+        for (const where of new Set(
+          its.map((row) => `${row.browser ?? '?'} on ${row.system ?? '?'}`)
+        ))
+          on.set(where, (on.get(where) ?? 0) + 1);
+      }
+      return {
+        kind,
+        devices: showed.length,
+        rows: rows.length,
+        last: rows
+          .map((row) => row.received)
+          .sort()
+          .at(-1)!,
+        readings: [...new Set(rows.flatMap((row) => readingOf(row) ?? []))],
+        where: [...on].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      };
+    })
+    .sort((a, b) => b.devices - a.devices || b.last.localeCompare(a.last));
 }

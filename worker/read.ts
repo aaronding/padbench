@@ -1,4 +1,5 @@
-// What `just feedback` and `just seen` share: their arguments, a count or `all` and --local, a
+// What `just feedback` and `just seen` share: their arguments, a count or `all`, --local and their
+// own, a
 // query on padbench.com's database, or with --local on the one `just worker-dev` keeps on this
 // machine, and rows written as CSV. wrangler reads the database, signed in as `wrangler login` left
 // it or by CLOUDFLARE_API_TOKEN. Where it is not signed in, this runs `wrangler login`, which
@@ -11,23 +12,37 @@ import { fileURLToPath } from 'node:url';
 export type Count = number | 'all';
 
 /** What a reader was asked for: how many rows, where a number or `all` was given; whether to read
- * the local database; and which of its own `flags` were given. Anything else prints `usage` and
- * exits. */
+ * the local database; which of its own `flags` were given; and what each of its own `options` was
+ * set to, as `--since=7`. Anything else prints `usage` and exits, as `fail` does for a reader that
+ * finds its arguments wrong itself. */
 export function readArgs(
   usage: string,
-  flags: readonly string[] = []
-): { count: Count | undefined; local: boolean; flags: Set<string> } {
-  const args = process.argv.slice(2);
-  const counts = (arg: string) => arg === 'all' || /^\d+$/.test(arg);
-  if (!args.every((arg) => arg === '--local' || counts(arg) || flags.includes(arg))) {
+  flags: readonly string[] = [],
+  options: readonly string[] = []
+): {
+  count: Count | undefined;
+  local: boolean;
+  flags: Set<string>;
+  options: Map<string, string>;
+  fail: () => never;
+} {
+  const fail = (): never => {
     console.error(`Usage: ${usage}`);
     process.exit(1);
-  }
+  };
+  const args = process.argv.slice(2);
+  const counts = (arg: string) => arg === 'all' || /^\d+$/.test(arg);
+  const set = (arg: string) => /^(--[a-z]+)=(.+)$/.exec(arg)?.slice(1, 3);
+  const sets = (arg: string) => options.includes(set(arg)?.[0] ?? '');
+  if (!args.every((arg) => arg === '--local' || counts(arg) || flags.includes(arg) || sets(arg)))
+    fail();
   const given = args.find(counts);
   return {
     count: given === undefined || given === 'all' ? given : Number(given),
     local: args.includes('--local'),
-    flags: new Set(args.filter((arg) => flags.includes(arg)))
+    flags: new Set(args.filter((arg) => flags.includes(arg))),
+    options: new Map(args.filter(sets).map((arg) => set(arg) as [string, string])),
+    fail
   };
 }
 
