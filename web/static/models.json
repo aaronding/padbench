@@ -44,6 +44,7 @@
     "1949": "Amazon",
     "1a34": "ACRUX",
     "20bc": "ShenZhen ShanWan Technology",
+    "20bd": "Beitong",
     "20d6": "PowerA",
     "2516": "Cooler Master",
     "2563": "ShenZhen ShanWan Technology",
@@ -1526,6 +1527,7 @@
     "8bitdo-m30": {"brand":"8BitDo","name":"M30","layout":"fight-pad","ids":[{"id":"2dc8:5006","mode":"hid","bus":"usb"},{"id":"2dc8:0651","mode":"hid","bus":"bluetooth"},{"id":"045e:028e","mode":"xinput","bus":"usb","copied":true},{"id":"045e:02e0","mode":"xbox-one","bus":"bluetooth","copied":true},{"id":"057e:2009","mode":"switch-pro","copied":true}],"names":["^(8BitDo )?8BitDo M30 (gamepad|Controller)$"]},
     "8bitdo-pro-2": {"brand":"8BitDo","name":"Pro 2","layout":"pad","labels":"nintendo","extras":["left_paddle1","right_paddle1"],"ids":[{"id":"2dc8:6003","mode":"hid","bus":"usb"},{"id":"2dc8:6006","mode":"hid","bus":"usb"},{"id":"2dc8:6006","mode":"hid","bus":"bluetooth"},{"id":"2dc8:6103","mode":"hid"},{"id":"045e:02e0","mode":"xbox-one","bus":"bluetooth","copied":true},{"id":"057e:2009","mode":"switch-pro","copied":true}],"names":["^(8BitDo )?8BitDo Pro 2( Controller)?$"]},
     "8bitdo-ultimate-2c": {"brand":"8BitDo","name":"Ultimate 2C Wireless","layout":"pad","labels":"xbox","extras":["left_paddle1","right_paddle1"],"ids":[{"id":"2dc8:310a","mode":"xinput","bus":"usb"},{"id":"2dc8:310a","mode":"xinput","bus":"dongle"},{"id":"2dc8:301c","mode":"hid"},{"id":"2dc8:301b","mode":"hid","bus":"bluetooth"}],"names":["^(8BitDo )?8BitDo Ultimate 2C Wireless( Controller)?$"]},
+    "beitong-a1n2": {"brand":"Beitong","name":"A1N2","layout":"pad","labels":"xbox","ids":[{"id":"20bd:505c","mode":"hid","bus":"bluetooth","controls":{"hid":{"map":{"south":"button0","east":"button1","west":"button3","north":"button4","left_shoulder":"button6","right_shoulder":"button7","left_trigger":"axis3","right_trigger":"axis4","back":"button10","start":"button11","guide":"button12","left_stick":"button13","right_stick":"button14","leftx":"axis0","lefty":"axis1","rightx":"axis2","righty":"axis5"},"repeats":["button8","button9"]}}},{"id":"045e:028e","mode":"xinput","bus":"usb","copied":true}],"names":["^Controller \\(BEITONG A1N2 XINPUT GAMEPAD ?\\)$"]},
     "gamesir-g7-pro-8k": {"brand":"GameSir","name":"G7 Pro 8K","layout":"pad","extras":["misc1","misc2","misc3","left_paddle1","right_paddle1"],"ids":[{"id":"3537:10b7","mode":"xinput","bus":"usb"},{"id":"3537:10b8","mode":"hid","bus":"usb"},{"id":"3537:10b8","mode":"hid","bus":"dongle"},{"id":"3537:10b8","mode":"hid","bus":"bluetooth"},{"id":"057e:2009","mode":"switch-pro","bus":"usb","copied":true}]},
     "gamesir-g7-se": {"brand":"GameSir","name":"G7 SE Wired Controller for Xbox","layout":"pad","labels":"xbox","family":"xbox-one","extras":["misc1"],"ids":[{"id":"3537:1010","bus":"usb"},{"id":"3537:1082","mode":"hid","bus":"usb"}],"names":["^(Guangzhou Chicken Run Network Technology Co\\., Ltd\\. )?GameSir-G7 SE Controller for Xbox$","^GameSir G7 SE$"]},
     "gamesir-super-nova": {"brand":"GameSir","name":"Super Nova","layout":"pad","ids":[{"id":"3537:103e","mode":"xinput","bus":"dongle","copied":true}]},
@@ -1558,5 +1560,5 @@
     "victrix-pro-fs": {"brand":"Victrix","name":"Pro FS","layout":"arcade","labels":"playstation","extras":["touchpad"],"ids":[{"id":"0e6f:0203","mode":"ps4","bus":"usb"},{"id":"0e6f:0207","mode":"ps4","bus":"usb"},{"id":"0e6f:020a","mode":"ps4","bus":"usb"},{"id":"0e6f:0209","mode":"ps5","bus":"usb"}]},
     "victrix-pro-fs-xbox-one": {"brand":"Victrix","name":"Pro FS for Xbox One","layout":"arcade","labels":"xbox","family":"xbox-one","ids":[{"id":"0e6f:0205","bus":"usb"}]}
   },
-  "records": "e88db0f31a3ce7c0b4c504f3250c02acbefe703704b2162017a1fa4c73165457"
+  "records": "758861601768c7c9353290d32af1d6d72b0a58f1b8f01be66e2a660f58d108cc"
 }
