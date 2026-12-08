@@ -6,7 +6,11 @@ import {
   networkOf,
   readingOf,
   referrerOf,
+  since,
+  startOf,
   tally,
+  trendOf,
+  unmappedOf,
   type SeenRow
 } from './devices.ts';
 
@@ -226,5 +230,166 @@ describe('referrerOf', () => {
   it('is none where the browser named none, and nothing from before it was sent', () => {
     assert.equal(referrerOf(device(seen(at, { referrer: '' }))), 'none');
     assert.equal(referrerOf(device(seen(at))), undefined);
+  });
+});
+
+describe('since', () => {
+  it('keeps the rows from a time on, and each device’s number and when it was first seen', () => {
+    const devices = since(
+      devicesOf([
+        seen('2026-12-01T08:00:00.000Z'),
+        seen('2026-12-02T08:00:00.000Z', { ip: '203.0.113.9' }),
+        seen('2026-12-03T08:00:00.000Z', { ip: '203.0.113.9' }),
+        seen('2026-12-03T09:00:00.000Z', { ip: '203.0.113.10' })
+      ]),
+      '2026-12-03'
+    );
+    assert.deepEqual(
+      devices.map((device) => [device.number, device.first.slice(0, 10), device.rows.length]),
+      [
+        [2, '2026-12-02', 1],
+        [3, '2026-12-03', 1]
+      ]
+    );
+  });
+});
+
+describe('startOf', () => {
+  it('gives a time’s day, or the Monday of its week, across the end of a month', () => {
+    assert.equal(startOf('2026-12-06T23:59:59.000Z', 'day'), '2026-12-06');
+    // A Sunday, a Monday and a Tuesday.
+    assert.equal(startOf('2026-12-06T23:59:59.000Z', 'week'), '2026-11-30');
+    assert.equal(startOf('2026-12-07T00:00:00.000Z', 'week'), '2026-12-07');
+    assert.equal(startOf('2026-12-01T12:00:00.000Z', 'week'), '2026-11-30');
+  });
+});
+
+describe('trendOf', () => {
+  const none = new Map();
+
+  it('counts a device and an address once on each day they sent a row, oldest first', () => {
+    const days = trendOf(
+      devicesOf([
+        seen('2026-12-02T23:59:59.000Z', { ip: '203.0.113.9' }),
+        seen('2026-12-02T08:00:00.000Z'),
+        seen('2026-12-01T09:00:00.000Z'),
+        seen('2026-12-01T08:00:00.000Z')
+      ]),
+      'day'
+    );
+    assert.deepEqual(days, [
+      { start: '2026-12-01', devices: 1, newcomers: 1, addresses: 1, rows: 2, by: none },
+      { start: '2026-12-02', devices: 2, newcomers: 1, addresses: 2, rows: 2, by: none }
+    ]);
+  });
+
+  it('gives the days between that saw nothing, across the end of a month', () => {
+    const days = trendOf(
+      devicesOf([seen('2026-12-01T00:00:00.000Z'), seen('2026-11-29T12:00:00.000Z')]),
+      'day'
+    );
+    assert.deepEqual(
+      days.map((day) => [day.start, day.rows]),
+      [
+        ['2026-11-29', 1],
+        ['2026-11-30', 0],
+        ['2026-12-01', 1]
+      ]
+    );
+  });
+
+  it('counts by week, each named by its Monday, a device new only in its first', () => {
+    const weeks = trendOf(
+      devicesOf([
+        seen('2026-11-25T08:00:00.000Z'),
+        seen('2026-12-08T08:00:00.000Z'),
+        seen('2026-12-09T08:00:00.000Z'),
+        seen('2026-12-09T09:00:00.000Z', { ip: '203.0.113.9' })
+      ]),
+      'week'
+    );
+    assert.deepEqual(
+      weeks.map((week) => [week.start, week.devices, week.newcomers, week.rows]),
+      [
+        ['2026-11-23', 1, 1, 1],
+        ['2026-11-30', 0, 0, 0],
+        ['2026-12-07', 2, 1, 3]
+      ]
+    );
+  });
+
+  it('still calls a device new on its first day once its rows are narrowed to later ones', () => {
+    const devices = devicesOf([seen('2026-12-01T08:00:00.000Z'), seen('2026-12-02T08:00:00.000Z')]);
+    const [day] = trendOf(since(devices, '2026-12-02'), 'day');
+    assert.deepEqual([day.start, day.devices, day.newcomers], ['2026-12-02', 1, 0]);
+  });
+
+  it('counts a device once for each different value its rows give on a day', () => {
+    const days = trendOf(
+      devicesOf([
+        seen('2026-12-01T08:00:00.000Z', { country: 'CA' }),
+        seen('2026-12-01T09:00:00.000Z', { country: 'CA' }),
+        seen('2026-12-01T10:00:00.000Z', { country: 'US' }),
+        seen('2026-12-01T11:00:00.000Z', { country: 'US', ip: '203.0.113.9' }),
+        seen('2026-12-01T12:00:00.000Z', { country: null, ip: '203.0.113.10' })
+      ]),
+      'day',
+      (_, row) => row.country ?? undefined
+    );
+    assert.deepEqual([...days[0].by].sort(), [
+      ['CA', 1],
+      ['US', 2]
+    ]);
+  });
+
+  it('gives nothing where nothing was seen', () => {
+    assert.deepEqual(trendOf([], 'day'), []);
+  });
+});
+
+describe('unmappedOf', () => {
+  it('lists the kinds the page could not name, most devices first, with how it read them', () => {
+    const numbered = {
+      ids: '1234:abcd',
+      name: 'Some Pad',
+      named: 'none',
+      mapping: '',
+      buttons: 12
+    };
+    const rows = [
+      seen('2026-12-01T08:00:00.000Z'),
+      seen('2026-12-01T09:00:00.000Z', { ids: '0f0d:00c1', name: 'A Stick', named: 'guess' }),
+      seen('2026-12-02T08:00:00.000Z', numbered),
+      seen('2026-12-02T09:00:00.000Z', numbered),
+      seen('2026-12-03T08:00:00.000Z', { ...numbered, ip: '203.0.113.9', browser: 'Firefox' }),
+      // The same pad where its browser named it, which is not counted.
+      seen('2026-12-04T08:00:00.000Z', { ...numbered, named: 'sdl', ip: '203.0.113.10' })
+    ];
+    assert.deepEqual(unmappedOf(devicesOf(rows), controllersOf(rows).kindOf), [
+      {
+        kind: '1234:abcd',
+        devices: 2,
+        rows: 3,
+        last: '2026-12-03T08:00:00.000Z',
+        readings: ['unmapped, 12 buttons and 4 axes'],
+        where: [
+          ['Chrome on Android', 1],
+          ['Firefox on Android', 1]
+        ]
+      },
+      {
+        kind: '0f0d:00c1',
+        devices: 1,
+        rows: 1,
+        last: '2026-12-01T09:00:00.000Z',
+        readings: ['named by a guess'],
+        where: [['Chrome on Android', 1]]
+      }
+    ]);
+  });
+
+  it('gives none where the page named every pad', () => {
+    const rows = [seen('2026-12-01T08:00:00.000Z')];
+    assert.deepEqual(unmappedOf(devicesOf(rows), controllersOf(rows).kindOf), []);
   });
 });
