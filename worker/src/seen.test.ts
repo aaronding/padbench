@@ -179,6 +179,25 @@ describe('POST /api/seen', () => {
     );
   });
 
+  it('keeps a device the page set aside as no controller, marked a headset', async () => {
+    const { services, kept } = fake();
+    const headset = {
+      source: 'gamepad',
+      ids: '03f0:05b7',
+      name: 'HyperX Cloud III Wireless',
+      xinput: false
+    };
+    const response = await handleSeen(
+      post({ ...headset, mapping: '', buttons: 7, axes: 0, named: 'headset' }),
+      services
+    );
+    assert.equal(response.status, 204);
+    assert.deepEqual(
+      kept.map(({ name, mapping, buttons, axes, named }) => [name, mapping, buttons, axes, named]),
+      [['HyperX Cloud III Wireless', '', 7, 0, 'headset']]
+    );
+  });
+
   it('keeps the site that led to padbench, by its host, or that there was none', async () => {
     const { services, kept } = fake();
     for (const referrer of ['cn.bing.com', 'com.google.android.gm', null, undefined])
@@ -470,6 +489,8 @@ describe('the purge', () => {
     insert.run(old, '346e:0002', 'MOZA R9 Base', 20, 6, 'none');
     // A headset, which the page of the time took for a pad it could only number.
     insert.run(old, '03f0:05b7', 'HyperX Cloud III Wireless', 7, 0, 'none');
+    // And one the page marked as it does now.
+    insert.run(old, '1b1c:2a09', 'CORSAIR VOID WIRELESS v2 Gaming Headset', 7, 0, 'headset');
     insert.run(recent, '054c:0ce6', 'DualSense Wireless Controller', 20, 6, 'source');
     insert.run(recent, '03f0:05b7', 'HyperX Cloud III Wireless', 7, 0, 'none');
 

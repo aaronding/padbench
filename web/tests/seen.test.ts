@@ -3,7 +3,8 @@ import { expect, test, type Page } from '@playwright/test';
 // For now, padbench.com tells itself of each kind of controller it sees (docs/plan.md, Privacy).
 // The built site, served as padbench.com by routing that address to the test server, sends a pad
 // faked through the Gamepad API as its kind, its source and how the page read it, with the host of
-// the site that led to it, alone and once.
+// the site that led to it, alone and once, and a headset the browser lists as a gamepad, which
+// gets no tab, marked as one.
 // Served from anywhere else, as every other test serves it, it sends nothing, which the privacy
 // test holds it to.
 
@@ -91,6 +92,52 @@ test('padbench.com sends the kind of pad it sees, its source, how it read it and
         }
       }
     ]);
+});
+
+test('padbench.com sends a headset the browser lists as a gamepad, marked as one, once', async ({
+  page,
+  baseURL
+}) => {
+  const sent = await asPadbench(page, baseURL);
+  // As Chrome on Windows lists one, for its volume and mute keys.
+  await page.addInitScript(() => {
+    const headset = {
+      id: 'HyperX Cloud III Wireless (Vendor: 03f0 Product: 05b7)',
+      index: 0,
+      connected: true,
+      mapping: '',
+      timestamp: 0,
+      axes: [],
+      buttons: Array.from({ length: 7 }, () => ({ pressed: false, touched: false, value: 0 }))
+    };
+    Object.defineProperty(Navigator.prototype, 'getGamepads', {
+      configurable: true,
+      value: () => [headset, null, null, null]
+    });
+  });
+  await page.goto('https://padbench.com/', { referer: 'https://cn.bing.com/search?q=gamepad' });
+  await expect(page.locator('[data-notice="other"]')).toBeVisible();
+  const headset = {
+    origin: 'https://padbench.com',
+    type: 'application/json',
+    body: {
+      source: 'gamepad',
+      ids: '03f0:05b7',
+      name: 'HyperX Cloud III Wireless',
+      xinput: false,
+      mapping: '',
+      buttons: 7,
+      axes: 0,
+      named: 'headset',
+      referrer: 'cn.bing.com'
+    }
+  };
+  await expect.poll(() => sent).toEqual([headset]);
+  // Found again by every look, twice a second, and sent no more; nor does hiding its notice
+  // send it again.
+  await page.locator('[data-notice="other"]').getByRole('button', { name: 'Not now' }).click();
+  await page.waitForTimeout(1200);
+  expect(sent).toEqual([headset]);
 });
 
 test.describe('in a Chinese browser', () => {

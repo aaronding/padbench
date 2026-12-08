@@ -41,6 +41,7 @@ import { normalizeAxis } from './contract';
 import { DodgeTest } from './dodge-test.svelte';
 import { FightingTest } from './fighting-test.svelte';
 import { isXInputReport } from './hid/xinput-report';
+import type { Seen } from './seen';
 import type { RacingTest } from './racing-test.svelte';
 import type { ShooterTest } from './shooter-test.svelte';
 
@@ -645,6 +646,9 @@ export class Controllers implements InputSink {
   /** Each running source's status, by kind. The page can run several at once: the Gamepad API,
    * and WebHID beside it. */
   sources: Partial<Record<SourceKind, SourceStatus>> = $state({});
+  /** What tells padbench.com of what the page sees, on padbench.com alone (the root layout's, of
+   * seen.ts), for the later part that sees what is no controller (ui/others.svelte.ts). */
+  report: ((seen: Seen) => void) | undefined;
   /** The latest announcements, oldest first. */
   announcements: Announcement[] = $state([]);
   /** Whether the debugging details, Open recording in the status bar and keyboard mode's toggle,

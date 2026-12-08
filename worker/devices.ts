@@ -128,6 +128,8 @@ export function readingOf(row: SeenRow): string | undefined {
     const counts = `${row.buttons ?? '?'} buttons and ${row.axes ?? '?'} axes`;
     return row.mapping === 'standard' ? `numbered, ${counts}` : `unmapped, ${counts}`;
   }
+  // What the page set aside as no controller, and shows no tab for.
+  if (row.named === 'headset') return 'a headset';
   return `named by ${NAMED_BY[row.named] ?? row.named}`;
 }
 

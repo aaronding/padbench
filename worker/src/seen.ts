@@ -22,8 +22,20 @@ export const KEPT_DAYS = 90;
 /** The sources the website reads pads through. */
 const SOURCES = ['gamepad', 'webhid'] as const;
 
-/** What the page says named a pad's controls when it first saw it (web/src/lib/input/seen.ts). */
-const NAMED = ['source', 'record', 'ids', 'capture', 'sdl', 'recording', 'guess', 'none'] as const;
+/** What the page says named a pad's controls when it first saw it (web/src/lib/input/seen.ts),
+ * or `headset`, its mark for a device the Gamepad API lists that it set aside as no controller, a
+ * headset, a microphone or their dongle, and shows no tab for. */
+const NAMED = [
+  'source',
+  'record',
+  'ids',
+  'capture',
+  'sdl',
+  'recording',
+  'guess',
+  'none',
+  'headset'
+] as const;
 
 /** A vendor and a product id, as 054c:0ce6. */
 const IDS = /^[0-9a-f]{4}:[0-9a-f]{4}$/;
@@ -87,7 +99,8 @@ export type Seen = {
   axes: number | null;
   /** What the page says named its controls when it first saw it: `source`, where the source
    * named them itself, `none`, where the page could only number them, or the map that named them;
-   * null from a page from before it was sent. */
+   * `headset` for a device it set aside as no controller; null from a page from before it was
+   * sent. */
   named: (typeof NAMED)[number] | null;
   /** The host of the site whose link brought the visitor to padbench, as bing.com; empty where the
    * page says the browser named none, as for an address typed or a link whose site withholds it;
@@ -182,12 +195,13 @@ export function senderOf(cf: Cf | undefined): Pick<Seen, 'country' | 'city' | 'n
  * learn to name. Those it keeps for good, as the kind of pad alone, with its source, how the page
  * read it and the browser and system that read it so, which the same pad's layout differs by; it
  * strips them of what says anything of the sender, the address, where Cloudflare placed it, its
- * network and the site that led there. A headset, which the page of the time took for a pad it
- * could only number, no standard layout, no axes and at most seven buttons, goes with the rest:
- * the page leaves such a device out now (`isController` in web/src/lib/input/gamepad.ts). */
+ * network and the site that led there. A headset goes with the rest, whether the page marked it
+ * one, as it does now for a device it sets aside (`isController` in web/src/lib/input/gamepad.ts),
+ * or the page of the time took it for a pad it could only number, no standard layout, no axes and
+ * seven buttons. */
 export const PURGE: readonly string[] = [
   'DELETE FROM seen WHERE received < ?' +
-    " AND (named IS NOT 'none' OR (axes = 0 AND buttons <= 7 AND mapping IS NOT 'standard'))",
+    " AND (named IS NOT 'none' OR (axes = 0 AND buttons = 7 AND mapping IS NOT 'standard'))",
   'UPDATE seen SET referrer = NULL, ip = NULL, country = NULL, city = NULL, network = NULL' +
     " WHERE received < ? AND named = 'none'" +
     ' AND COALESCE(referrer, ip, country, city, network) IS NOT NULL'

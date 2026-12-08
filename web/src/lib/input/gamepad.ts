@@ -343,14 +343,15 @@ export function gamepadLayout(
   return layout;
 }
 
-/** The most buttons a device with no axes may list and still be set aside as no controller. */
+/** The buttons a device with no axes lists when it is set aside as no controller. */
 const KEYS_ALONE = 7;
 
 /** Whether what the Gamepad API lists is a controller. Chrome and Edge on Windows list a headset,
  * a microphone or their dongle as a gamepad, for its volume and mute keys: no standard layout, no
  * axes and seven buttons, as every one padbench.com saw was. Such a device is no controller, and
- * is left out: a board or a button box with no axes lists more buttons than that, and anything a
- * browser gives the standard layout is a pad whatever it lists. */
+ * is set aside: a board, a button box or a pedal with no axes lists another count of buttons, and
+ * anything a browser gives the standard layout is a pad whatever it lists. A notice names what was
+ * set aside (ui/others.svelte.ts). */
 export function isController({
   mapping,
   buttons,
@@ -360,7 +361,7 @@ export function isController({
   buttons: { length: number };
   axes: { length: number };
 }): boolean {
-  return mapping === 'standard' || axes.length > 0 || buttons.length > KEYS_ALONE;
+  return mapping === 'standard' || axes.length > 0 || buttons.length !== KEYS_ALONE;
 }
 
 /** A pad this source is reading. */
@@ -809,7 +810,7 @@ export class GamepadSource implements InputSource {
   #connect(gamepad: Gamepad, t: Micros, announced: boolean): void {
     const { mapping, buttons, axes } = gamepad;
     // A headset's keys, which the browser lists as a gamepad, are no controller's: nothing is
-    // told of it, so it gets no tab and is not read.
+    // told of it, so it gets no tab and is not read, and a notice names it (ui/others.svelte.ts).
     if (!isController(gamepad)) return;
     const webkit = webKitOf({ buttons });
     const identity = parseGamepadId(gamepad.id, { webkit: webkit === 'apple' });

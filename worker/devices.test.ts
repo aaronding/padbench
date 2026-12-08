@@ -165,6 +165,14 @@ describe('readingOf', () => {
     );
   });
 
+  it('says a device the page set aside as no controller is a headset', () => {
+    const headset = { ids: '03f0:05b7', name: 'HyperX Cloud III Wireless', named: 'headset' };
+    assert.equal(
+      readingOf(seen('2026-11-22T15:42:00.000Z', { ...headset, mapping: '', buttons: 7, axes: 0 })),
+      'a headset'
+    );
+  });
+
   it('names the map that named a pad', () => {
     const at = '2026-11-22T15:42:00.000Z';
     assert.equal(readingOf(seen(at, { named: 'record' })), 'named by its record');

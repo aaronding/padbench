@@ -89,7 +89,7 @@
   let reportSeen: ReturnType<typeof reporter> | undefined;
   $effect(() => {
     if (location.origin !== SEEN_ORIGIN) return;
-    reportSeen ??= reporter(arrival());
+    reportSeen ??= controllers.report = reporter(arrival());
     for (const controller of controllers.devices) reportSeen(controller.info);
   });
 </script>
