@@ -570,6 +570,71 @@ describe('HidReader', () => {
     expect(batches().map((b) => [b.buttons, b.axes, b.reports?.length])).toEqual([[[], [], 1]]);
   });
 
+  it('puts back the byte an Xbox 360 report comes without on a Mac, for the decoder and raw', async () => {
+    const wide = { logicalMinimum: -32768, logicalMaximum: 32767 };
+    const pad = new FakeDevice(0x045e, 0x028e, 'BEITONG A1N2 XINPUT GAMEPAD ', [
+      {
+        usagePage: 0x01,
+        usage: 0x05,
+        inputReports: [
+          {
+            reportId: 0,
+            items: [
+              item(8, 2, { usages: [0x1_003f, 0x1_003b], isConstant: true, isArray: true }),
+              item(1, 4, { usageMinimum: 0x9_000c, usageMaximum: 0x9_000f }),
+              item(1, 4, { usages: [0x9_0009, 0x9_000a, 0x9_0007, 0x9_0008] }),
+              item(1, 3, { usages: [0x9_0005, 0x9_0006, 0x9_000b] }),
+              item(1, 1, { isConstant: true, isArray: true }),
+              item(1, 4, { usageMinimum: 0x9_0001, usageMaximum: 0x9_0004 }),
+              item(8, 2, { usages: [0x1_0032, 0x1_0035], logicalMaximum: 255 }),
+              item(16, 2, { usages: [0x1_0030, 0x1_0031], ...wide }),
+              item(16, 2, { usages: [0x1_0033, 0x1_0034], ...wide }),
+              item(8, 6, { ...wide, isConstant: true, isArray: true })
+            ]
+          }
+        ]
+      }
+    ]);
+    await started(pad);
+    // At rest, as Chrome on a Mac gave it: 19 bytes, the report's length first.
+    const rest = new Uint8Array(19);
+    rest[0] = 0x14;
+    pad.report(0x00, rest, 1000);
+    const [[, info, state]] = of('connected') as [string, DeviceInfo, DeviceState][];
+    expect(info.hid?.collections[0].inputReports).toEqual([[0, 20]]);
+    expect(info.buttons).toHaveLength(15);
+    expect(info.axes.map(({ id }) => id)).toEqual([
+      'axis0',
+      'axis1',
+      'axis2',
+      'axis3',
+      'axis4',
+      'axis5'
+    ]);
+    expect(state).toMatchObject({ held: [], axes: [0, 0, 0, 0, 0, 0] });
+    // The left trigger pulled all the way: its axis alone, and no button.
+    const pulled = rest.slice();
+    pulled[3] = 0xff;
+    pad.report(0x00, pulled, 1001);
+    await wait(16);
+    const [batch] = batches();
+    expect(batch.buttons).toEqual([]);
+    expect(batch.axes).toEqual([[1_001_000, 0, 0, 255, 0, 0, 0]]);
+    // Raw, each report, the one that declared the pad too, is the 20 bytes its descriptor declares.
+    const raw = (batch.reports ?? []).map(({ data }) => [data.byteLength, data.getUint8(1)]);
+    expect(raw).toEqual([
+      [20, 0x14],
+      [20, 0x14]
+    ]);
+    // One that comes whole, as the descriptor declares it, is read as it came.
+    const whole = new Uint8Array(20);
+    whole.set(rest, 1);
+    whole[5] = 0xff;
+    pad.report(0x00, whole, 1040);
+    await wait(16);
+    expect(batches()[1].axes).toEqual([[1_040_000, 0, 0, 0, 0, 0, 255]]);
+  });
+
   it('reads a pad with no model decoder through its descriptor, its controls numbered', async () => {
     const board = gp2040();
     await started(board);

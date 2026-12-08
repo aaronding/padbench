@@ -31,6 +31,9 @@ interface FakeHid {
   /** Plugs in a pad in its XInput mode on Windows' Xbox 360 driver, so the pickers offer the
    * device Windows makes for it, at the pad's own ids. */
   xbox360(): void;
+  /** Plugs in a pad that speaks the Xbox 360 protocol at Microsoft's ids, as a Mac presents it:
+   * with the pad's own report. */
+  xbox360Mac(): void;
   /** The feature reports read from the fake device of that product name, by id. */
   featureReads(name: string): number[];
   /** Has the fake device of that product name start sending a report once a feature report is
@@ -100,6 +103,21 @@ function xbox360(held: number[] = [], z = 0x8000): number[] {
     bytes[2 * i + 1] = value >> 8;
   });
   for (const button of held) bytes[(80 + button) >> 3] |= 1 << ((80 + button) & 7);
+  return bytes;
+}
+
+/** The device a Mac presents for a Beitong A1N2 in its XInput mode, at Microsoft's ids. */
+const XBOX_360_MAC = 'BEITONG A1N2 XINPUT GAMEPAD ';
+
+/** The Xbox 360 controller's own report as Chrome on a Mac passes it on, without the 0 it opens
+ * with, in 19 bytes: its length, the buttons held, by their bit in its two bytes of them, the
+ * triggers, and the sticks at rest but for the left stick's y. */
+function xbox360Mac(held: number[] = [], lt = 0, rt = 0, leftY = 0): number[] {
+  const bytes = new Array<number>(19).fill(0);
+  bytes[0] = 0x14;
+  for (const bit of held) bytes[1 + (bit >> 3)] |= 1 << (bit & 7);
+  [bytes[3], bytes[4]] = [lt, rt];
+  [bytes[7], bytes[8]] = [leftY & 0xff, (leftY >> 8) & 0xff];
   return bytes;
 }
 
@@ -369,6 +387,26 @@ async function fakeWebHid(page: Page): Promise<void> {
         field(18, 1, { logicalMaximum: 0, isConstant: true, isArray: true })
       )
     );
+    // The device Chrome on a Mac gave for a Beitong A1N2 in its XInput mode: the Xbox 360
+    // controller's own report, declared in 20 bytes.
+    const signed = { logicalMinimum: -32768, logicalMaximum: 32767 };
+    const xbox360Mac = new FakeDevice(
+      0x045e,
+      0x028e,
+      'BEITONG A1N2 XINPUT GAMEPAD ',
+      descriptor(
+        field(8, 2, { usages: [0x1_003f, 0x1_003b], isConstant: true, isArray: true }),
+        field(1, 4, { usageMinimum: 0x9_000c, usageMaximum: 0x9_000f }),
+        field(1, 4, { usages: [0x9_0009, 0x9_000a, 0x9_0007, 0x9_0008] }),
+        field(1, 3, { usages: [0x9_0005, 0x9_0006, 0x9_000b] }),
+        field(1, 1, { isConstant: true, isArray: true }),
+        field(1, 4, { usageMinimum: 0x9_0001, usageMaximum: 0x9_0004 }),
+        field(8, 2, { usages: [z, rz], logicalMaximum: 255 }),
+        field(16, 2, { usages: [x, y], ...signed }),
+        field(16, 2, { usages: [rx, ry], ...signed }),
+        field(8, 6, { ...signed, isConstant: true, isArray: true })
+      )
+    );
     const approved: FakeDevice[] = [];
     const filters: Record<string, number>[][] = [];
     const matches = (device: FakeDevice, filter: Record<string, number>) =>
@@ -449,6 +487,9 @@ async function fakeWebHid(page: Page): Promise<void> {
       },
       xbox360() {
         if (!available.includes(xbox360)) available.push(xbox360);
+      },
+      xbox360Mac() {
+        if (!available.includes(xbox360Mac)) available.push(xbox360Mac);
       },
       bluetooth() {
         const device = byName('DualSense Wireless Controller');
@@ -3035,6 +3076,55 @@ test("an XInput pad on Windows' Xbox 360 driver is offered by the picker, linked
   await expect(
     page.getByRole('heading', { name: `${XBOX_360}, through the Gamepad API` })
   ).toBeAttached();
+});
+
+test("a pad a Mac presents with the Xbox 360 controller's own report is read a byte along, and named with no guess or check", async ({
+  page
+}) => {
+  await fakeWebHid(page);
+  const hid = fakeHid(page);
+  await page.goto('/');
+  await expect(page.locator('.screen[data-models="read"]')).toBeAttached();
+  await expect(status(page)).toHaveAttribute('data-webhid', 'live');
+  await page.evaluate((only) => {
+    const fakes = window as unknown as Fakes;
+    fakes.fakeHid.xbox360Mac();
+    fakes.fakeHid.only = only;
+  }, XBOX_360_MAC);
+  await add(page).click();
+  await hid.report(XBOX_360_MAC, 0, xbox360Mac());
+  await expect(page.getByRole('heading', { name: /, through WebHID$/ })).toBeAttached();
+
+  // The report came without its first byte, so each control is read a byte along from where it
+  // came: a trigger pulled all the way holds no button, and moves no other axis.
+  const drawn = (selector: string) => page.locator(`.stage .live-pad ${selector}`);
+  const pulled = (trigger: string) => page.locator(`[data-axis="${trigger}"] .value`);
+  await hid.report(XBOX_360_MAC, 0, xbox360Mac([12]));
+  await expect(drawn('[data-control="south"]')).toHaveClass(/pressed/);
+  await hid.report(XBOX_360_MAC, 0, xbox360Mac([4]));
+  await expect(drawn('[data-control="start"]')).toHaveClass(/pressed/);
+  await expect(drawn('[data-control="south"]')).not.toHaveClass(/pressed/);
+  await hid.report(XBOX_360_MAC, 0, xbox360Mac([0]));
+  await expect(drawn('[data-control="dpad_up"]')).toHaveClass(/pressed/);
+  await hid.report(XBOX_360_MAC, 0, xbox360Mac());
+
+  // One map names every control of the report: nothing is left numbered, and no notice offers a
+  // guess or a check.
+  await expect(page.locator('[data-notice="unnamed"]')).toHaveCount(0);
+  await expect(page.locator('[data-notice="guessed"]')).toHaveCount(0);
+  await openTab(page, 'Raw');
+  await expect(page.locator('#stage ul.buttons li[data-control^="button"]')).toHaveCount(0);
+  await expect(pulled('left_trigger')).toHaveText(/^0% /);
+  await hid.report(XBOX_360_MAC, 0, xbox360Mac([], 0xff));
+  await expect(pulled('left_trigger')).toHaveText(/^100% /);
+  await expect(pulled('right_trigger')).toHaveText(/^0% /);
+  for (const button of ['south', 'east', 'west', 'north', 'left_shoulder', 'guide']) {
+    await expect(drawn(`[data-control="${button}"]`)).not.toHaveClass(/pressed/);
+  }
+  await hid.report(XBOX_360_MAC, 0, xbox360Mac([], 0, 0xff));
+  await expect(pulled('right_trigger')).toHaveText(/^100% /);
+  await expect(pulled('left_trigger')).toHaveText(/^0% /);
+  await hid.report(XBOX_360_MAC, 0, xbox360Mac());
 });
 
 test('an XInput pad and the device Windows makes for it, added through "+", show as one pad', async ({

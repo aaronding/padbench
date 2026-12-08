@@ -474,7 +474,8 @@ export const CHECKLIST: Checklist = {
         ],
         webhid: [
           'webhid.test.ts › an XInput pad is read through the device Windows makes for it, linked, and known by it',
-          "webhid.test.ts › an XInput pad on Windows' Xbox 360 driver is offered by the picker, linked, and named with no guess or check"
+          "webhid.test.ts › an XInput pad on Windows' Xbox 360 driver is offered by the picker, linked, and named with no guess or check",
+          "webhid.test.ts › a pad a Mac presents with the Xbox 360 controller's own report is read a byte along, and named with no guess or check"
         ],
         engine: [
           'controllers.test.ts › an XInput pad the engine reads is asked which pad it is, drawn in the layout chosen, kept for it, and copies its details'

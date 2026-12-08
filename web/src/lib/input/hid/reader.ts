@@ -59,7 +59,7 @@ import {
   touchValues
 } from '../contract';
 import { calibrate, readCalibration, type Calibration } from './calibration';
-import { decoderOf, isController } from './decoders';
+import { decoderFor, decoderOf, isController } from './decoders';
 import {
   TRIGGER_EFFECT_LENGTH,
   TRIGGER_OFF,
@@ -255,6 +255,35 @@ interface Pad {
   lights: PlayerLightsState | undefined;
   /** Whether it is a pad that sends nothing until it is set up, as a Switch 2 Pro Controller. */
   setUp: boolean;
+  /** The length its one report is declared with, where a report may come without its first byte
+   * (see `opensWithPadding`). */
+  padded: number | undefined;
+}
+
+/**
+ * The length, in bytes, of the one input report a device declares, where it numbers none and the
+ * report opens with at least a byte of padding; undefined otherwise. Such a report can come
+ * without its first byte, a byte short: a Mac presents a pad that speaks the Xbox 360 protocol
+ * at Microsoft's ids, as a Beitong A1N2 does in its XInput mode, with the report the pad sends
+ * over USB, declared whole in 20 bytes, and passes it on in 19, the 0 it opens with taken for a
+ * report id on the way, so every control would be read a byte early.
+ */
+export function opensWithPadding(hid: HidDescription): number | undefined {
+  const [collection, ...others] = hid.collections;
+  const [report, ...more] = collection?.inputReports ?? [];
+  const first = collection?.items?.[0];
+  const whole =
+    others.length === 0 && more.length === 0 && report?.[0] === 0 && first?.isConstant === true;
+  return whole && first.reportSize * first.reportCount >= 8 ? report[1] : undefined;
+}
+
+/** A report that came a byte short of `length`, with a 0 put back before it, as its descriptor
+ * declares it; any other as it came. */
+export function withFirstByte(data: DataView, length: number | undefined): DataView {
+  if (data.byteLength + 1 !== length) return data;
+  const whole = new Uint8Array(length);
+  whole.set(new Uint8Array(data.buffer, data.byteOffset, data.byteLength), 1);
+  return new DataView(whole.buffer);
 }
 
 /** Each input report a descriptor declares, by id (0 for a device that numbers none), with its
@@ -966,7 +995,9 @@ export class HidReader {
       carrying: new Map(),
       readsLights: false,
       lights: undefined,
-      setUp: isSwitch2Pro(device.vendorId, device.productId)
+      setUp: isSwitch2Pro(device.vendorId, device.productId),
+      padded:
+        model && !decoderFor(device.vendorId, device.productId) ? opensWithPadding(hid) : undefined
     };
     // Taken before the open, so a second call for the same device, from a connect event and a
     // rescan at once, finds it.
@@ -1070,9 +1101,12 @@ export class HidReader {
   }
 
   #onReport = (event: Event): void => {
-    const { device, reportId, data } = event as HIDInputReportEvent;
+    const { device, reportId, data: sent } = event as HIDInputReportEvent;
     const pad = this.#pads.get(device);
     if (!pad) return;
+    // A report that came without the byte of padding it opens with is read, and passed on raw,
+    // with it.
+    const data = withFirstByte(sent, pad.padded);
     // Chrome rounds event times, to 100 µs unless the page is cross-origin isolated, so a report
     // can share the time of the state the one before it declared; input after a state is later.
     let t = Math.round((event.timeStamp + this.#offsetMs) * 1000);
