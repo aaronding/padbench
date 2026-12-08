@@ -363,12 +363,12 @@ describe('GamepadSource', () => {
       axes: []
     });
 
-  it('leaves out a headset the browser lists as a gamepad, and reads the pad beside it', () => {
+  it('sets aside a headset the browser lists as a gamepad, and reads the pad beside it', () => {
     const source = new GamepadSource();
     source.start(sink);
     slots[0] = headset(0);
     gamepadEvent('gamepadconnected', slots[0]);
-    // Found again by every read, and still left out, a key of its pressed or not.
+    // Found again by every read, and still set aside, a key of its pressed or not.
     frame();
     slots[0] = { ...headset(0), timestamp: 2 };
     slots[0].buttons[0] = { pressed: true, value: 1 };
@@ -1158,17 +1158,17 @@ describe('isController', () => {
   const listed = (mapping: string, buttons: number, axes: number) =>
     isController({ mapping, buttons: { length: buttons }, axes: { length: axes } });
 
-  it('is no headset, microphone or dongle, listed for its few keys alone', () => {
+  it('is no headset, microphone or dongle, listed for its seven keys alone', () => {
     expect(listed('', 7, 0)).toBe(false);
-    expect(listed('', 3, 0)).toBe(false);
-    expect(listed('', 0, 0)).toBe(false);
   });
 
-  it('is anything with an axis, more keys than a headset has, or the standard layout', () => {
+  it('is anything with an axis, another count of keys than a headset has, or the standard layout', () => {
     // A pad the browser numbers, and one with a single axis.
     expect(listed('', 12, 10)).toBe(true);
     expect(listed('', 7, 1)).toBe(true);
-    // A board or a button box with no axes.
+    // A board, a button box or a pedal with no axes.
+    expect(listed('', 3, 0)).toBe(true);
+    expect(listed('', 6, 0)).toBe(true);
     expect(listed('', 8, 0)).toBe(true);
     expect(listed('', 32, 0)).toBe(true);
     // Whatever a browser gives the standard layout.

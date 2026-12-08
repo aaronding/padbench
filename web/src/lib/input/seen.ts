@@ -30,8 +30,10 @@ const MAPPING_LIMIT = 16;
  * itself, as a browser does a pad it gives the standard layout and a decoder does the pad it
  * reads; a map, as `DeviceInfo.named` says, its `record`, its `ids` or a `capture` kept here; or
  * `none`, where the page could only number them, which SDL_GameControllerDB or a guess may name
- * later. */
-export type Named = NonNullable<DeviceInfo['named']> | 'source' | 'none';
+ * later. `headset` marks what is no controller at all: a device the Gamepad API lists that the
+ * source set aside, a headset, a microphone or their dongle, which a later part sends
+ * (ui/others.svelte.ts). */
+export type Named = NonNullable<DeviceInfo['named']> | 'source' | 'none' | 'headset';
 
 /** What is sent of one kind of controller, as the Worker takes it. */
 export interface Seen {
@@ -110,14 +112,16 @@ export function seenOf(info: DeviceInfo): Seen | undefined {
 
 /** What sends each kind of controller once a page load, by `post`, with `referrer`, the site that
  * led to padbench: a pad that comes back, or a second pad of the same kind, is not sent again, nor
- * one whose controls a map names later, but the same pad read through another source is. */
+ * one whose controls a map names later, but the same pad read through another source is. It takes
+ * a reading, or what to send as it is, as a later part gives it of a device set aside as no
+ * controller (ui/others.svelte.ts). */
 export function reporter(
   referrer: string | null,
   post: (report: Report) => void = send
-): (info: DeviceInfo) => void {
+): (of: DeviceInfo | Seen) => void {
   const sent = new Set<string>();
-  return (info) => {
-    const seen = seenOf(info);
+  return (of) => {
+    const seen = 'id' in of ? seenOf(of) : of;
     if (!seen) return;
     const { source, ids, name, xinput } = seen;
     const kind = JSON.stringify({ source, ids, name, xinput });

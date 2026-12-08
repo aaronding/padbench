@@ -938,6 +938,21 @@ export const CHECKLIST: Checklist = {
             "recordings.test.ts › a recording's notice stays first while it is open, a hidden page's or a guessed layout's waiting behind it"
           ]
         }
+      },
+      'A device that is no controller': {
+        gamepad: [
+          'gamepad.test.ts › in Chrome on Windows › a headset Chrome lists as a gamepad gets no tab, and a notice says it does not appear to be a controller'
+        ],
+        webhid: {
+          not: 'WebHID lists only the devices padbench reads as controllers, in its picker and among those approved.'
+        },
+        engine: {
+          not: 'The notice is of what the Gamepad API lists, which the app reads no pad through: its engine reads them itself.'
+        },
+        keyboard: { not: 'The keyboard source reads the keyboard alone.' },
+        recording: {
+          not: 'A recording holds only what a source declared, and the Gamepad API source declares no such device.'
+        }
       }
     }
   },

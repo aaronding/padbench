@@ -183,6 +183,24 @@ describe('reporter', () => {
     expect(posted.map(({ referrer }) => referrer)).toEqual(Array(4).fill('cn.bing.com'));
   });
 
+  it('sends what it is given as it is, once, as of a headset the page set aside', () => {
+    const posted: Report[] = [];
+    const report = reporter(null, (sent) => posted.push(sent));
+    const headset = {
+      source: 'gamepad',
+      ids: '03f0:05b7',
+      name: 'HyperX Cloud III Wireless',
+      xinput: false,
+      mapping: '',
+      buttons: 7,
+      axes: 0,
+      named: 'headset'
+    } as const;
+    report(headset);
+    report({ ...headset });
+    expect(posted).toEqual([{ ...headset, referrer: null }]);
+  });
+
   it('posts it to padbench.com as JSON, and lets a failure pass', async () => {
     const fetch = vi.fn(() => Promise.reject(new TypeError('Failed to fetch')));
     vi.stubGlobal('fetch', fetch);

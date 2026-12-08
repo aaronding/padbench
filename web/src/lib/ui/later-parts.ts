@@ -9,7 +9,7 @@
 // static import of any part here would bring it back into the page's own files.
 
 export { guesses } from './guesses.svelte';
-export { padNotices } from './screen/pad-notices';
+export { laterNotices } from './screen/pad-notices';
 
 export { default as ButtonsCard } from './ButtonsCard.svelte';
 export { default as ControllerDetails } from './ControllerDetails.svelte';
@@ -44,6 +44,7 @@ export { default as SourcesDialog } from './dialogs/SourcesDialog.svelte';
 export { default as SwitchDialog } from './dialogs/SwitchDialog.svelte';
 export { default as WebHidDialog } from './dialogs/WebHidDialog.svelte';
 
+export { default as OtherNotice } from './screen/OtherNotice.svelte';
 export { default as PadName } from './screen/PadName.svelte';
 export { default as PadNotice } from './screen/PadNotice.svelte';
 export { default as PadTools } from './screen/PadTools.svelte';

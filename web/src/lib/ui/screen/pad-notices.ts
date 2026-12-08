@@ -6,8 +6,10 @@
 
 import { NUMBERED_BUTTON, type DeviceInfo } from '$lib/input/contract';
 import { hasNumbered } from '$lib/input/control-map';
+import type { Controller, Controllers } from '$lib/input/controllers.svelte';
 import { notRead } from '$lib/model/not-read';
 import { guesses } from '../guesses.svelte';
+import { others } from '../others.svelte';
 import type { Notice, Screen } from './screen-state.svelte';
 
 /** The d-pad's buttons, which a hat gives a pad whose other buttons are only numbered. */
@@ -65,4 +67,23 @@ export function padNotices(screen: Screen, info: DeviceInfo, changed = true): No
     !screen.drawn(info).skin;
   if (guessed && !screen.dismissed.includes('layout')) shown.push('layout');
   return shown;
+}
+
+/** The notices that come with the later parts, in the order they show: those due about the pad
+ * shown, `shown`, where one pad is, then that of a device the Gamepad API lists that was set
+ * aside as no controller, as a headset (../others.svelte.ts), while the page reads pads through
+ * that API, until "Not now" hides it, which stops none of the looking. */
+export function laterNotices(
+  screen: Screen,
+  controllers: Controllers,
+  shown: Controller | undefined
+): Notice[] {
+  const notices = shown ? padNotices(screen, shown.info, shown.changed) : [];
+  // Read before whether it is hidden: what is set aside is looked for, and padbench.com told of
+  // it, whether or not the notice shows.
+  const other =
+    controllers.sources.gamepad === 'live' &&
+    others.last(controllers.report) !== undefined &&
+    !screen.dismissed.includes('other');
+  return other ? [...notices, 'other'] : notices;
 }

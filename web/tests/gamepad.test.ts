@@ -342,6 +342,36 @@ test.describe('in Chrome on Windows', () => {
     await expect(notice).toHaveCount(0);
   });
 
+  test('a headset Chrome lists as a gamepad gets no tab, and a notice says it does not appear to be a controller', async ({
+    page
+  }) => {
+    // As Chrome on Windows lists one, for its volume and mute keys: seven buttons and no axes
+    // under no standard layout.
+    await fakeBrowser(page, 'chrome', 'HyperX Cloud III Wireless (Vendor: 03f0 Product: 05b7)', {
+      mapping: '',
+      buttons: 7,
+      axes: 0
+    });
+    const headset = fake(page);
+    await headset.reveal([]);
+    const notice = page.locator('[data-notice="other"]');
+    await expect(notice).toHaveText(
+      "HyperX Cloud III Wireless doesn't appear to be a controller, so PadBench doesn't show it."
+    );
+    // A key of its pressed shows nothing: the page still waits for a controller.
+    await headset.press(0, true);
+    await frames(page);
+    await expect(page.locator('article.controller')).toHaveCount(0);
+
+    // "Not now" hides it from then on.
+    await notice.getByRole('button', { name: 'Not now' }).click();
+    await expect(notice).toHaveCount(0);
+    await page.reload();
+    await fake(page).reveal([]);
+    await frames(page);
+    await expect(page.locator('[data-notice]')).toHaveCount(0);
+  });
+
   test('a pad nothing names keeps its buttons numbered, and its notice offers the presses that guess them', async ({
     page
   }) => {

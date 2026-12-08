@@ -26,10 +26,15 @@
       button that opens the check of every control;
     - a layout that may be drawn wrong: a pad nobody chose a drawing for, which padbench cannot
       place from its model, its ids, its name or its family, with the button that goes to the
-      layout picker.
-  These four last, about the pad shown, are PadNotice.svelte's, which comes with the later parts,
-  as the pad does, and so does what decides which of them are due (pad-notices.ts), so the first
-  paint waits on none of them; they show once those are in.
+      layout picker;
+    - a device the browser lists as a gamepad that padbench set aside as no controller, as a
+      headset, a microphone or their dongle, listed for its volume and mute keys: by its name,
+      that it does not appear to be a controller and is not shown, the last the browser
+      lists where there are several, whatever pad is shown and on the landing too.
+  The four before it, about the pad shown, are PadNotice.svelte's, which comes with the later parts,
+  as the pad does, and so does what decides which of them are due (pad-notices.ts), and the last is
+  OtherNotice.svelte's, which comes with them too, with what names the device (others.svelte.ts),
+  so the first paint waits on none of them; they show once those are in.
   "+n more" says others wait, and its X, named "Not now", hides any but the first, remembered in
   this browser.
   The Windows app's notice joins them once there is an app to get.
@@ -157,11 +162,10 @@
     if (recording) shown.push('recording');
     if (recorded.playback) shown.push('playback');
     if (hidden) shown.push('hidden');
-    // The four about the pad shown come with the later parts, as the pad does, and so does what
-    // decides them (pad-notices.ts).
-    if (chosen && !screen.all && parts) {
-      shown.push(...parts.padNotices(screen, chosen.info, chosen.changed));
-    }
+    // The four about the pad shown come with the later parts, as the pad does, and that of a
+    // device set aside as no controller, and so does what decides them (pad-notices.ts).
+    if (parts)
+      shown.push(...parts.laterNotices(screen, controllers, screen.all ? undefined : chosen));
     return shown;
   });
 
@@ -246,8 +250,10 @@
       >
         <Icon name="close" />
       </button>
-    {:else if (first === 'unread' || first === 'unnamed' || first === 'guessed' || first === 'layout') && chosen && parts}
-      <parts.PadNotice notice={first} controller={chosen} />
+    {:else if first === 'other' && parts}
+      <parts.OtherNotice />
+    {:else if chosen && parts}
+      <parts.PadNotice notice={first as Notice} controller={chosen} />
     {/if}
     {#if more > 0}
       <span class="more">{m.notice_more({ count: String(more) })}</span>

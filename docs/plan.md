@@ -886,10 +886,14 @@ while it is hidden. A slot whose pad has another mapping, or another count of bu
 the one declared holds another pad, though its id is the same and no event came, as Chrome can swap
 one in. Chrome and Edge on Windows list a headset, a microphone or their dongle as a gamepad, for
 its volume and mute keys, with no standard layout, no axes and seven buttons: of the devices
-padbench.com saw that the page could only number, nearly half were these. The source leaves such a
-device out (`isController`), one with no standard layout, no axes and at most seven buttons, so it
-gets no tab and nothing is recorded of it; a board or a button box with no axes lists more buttons
-than that, and stays. An axis that reads as no number, which Safari passes on unchecked, keeps its
+padbench.com saw that the page could only number, nearly half were these. The source sets such a
+device aside (`isController`), one with no standard layout, no axes and exactly seven buttons, so it
+gets no tab; a board, a button box or a pedal with no axes lists
+another count of buttons, and stays. A notice says of such a device, by its name, that it does not
+appear to be a controller and is not shown (see The stage): a later part looks at what the browser
+lists by itself, twice a second while the notices are on the page, and names those the rule sets
+aside (`ui/others.svelte.ts`), so the source and the first paint carry none of it; on padbench.com
+it also tells padbench.com of each kind, marked a headset (see Privacy). An axis that reads as no number, which Safari passes on unchecked, keeps its
 last value. What the page asks of a pad between frames, such as whether it can rumble, is answered
 from the latest read, a frame's or a `gamepadconnected` event's, since Chrome can fire that event
 inside `getGamepads()`, which must not happen inside a reactive read; only a rumble itself asks the
@@ -3738,7 +3742,12 @@ tooltips and for screen readers, so the bar stays small beside the pad's name.
   on Windows or a Mac does; a pad whose
   buttons a guess names, which says some may be wrong, with Check every control, which names each
   control from what is pressed (see Sending a pad's details); a layout that may be drawn wrong
-  ("Drawn as a pad with Xbox labels. Not right?"); then the Windows app, where the browser falls
+  ("Drawn as a pad with Xbox labels. Not right?"); a device the Gamepad API lists that the source
+  set aside as no controller (see Reading the Gamepad API), as a headset, by its name, the last the
+  browser lists where there are several, whatever pad is shown and on the landing too, "HyperX Cloud III Wireless
+  doesn't appear to be a controller, so PadBench doesn't show it.", or of one that gives no name,
+  "A device this browser lists as a game controller doesn't appear to be one, so PadBench doesn't
+  show it."; then the Windows app, where the browser falls
   short for this very pad: an Xbox pad, or any pad in a browser without WebHID. "+n more" says
   others wait, and "Not now" hides any but the first, remembered in local storage. "Not now" is an X
   at the far end of the message's line, named "Not now" for screen readers; the action to take sits
@@ -5974,7 +5983,12 @@ tester never asks for it.
   lists; and what named its controls when the page first saw it, its source, where a browser gives a
   pad the standard layout or a decoder reads it, the map that did, its record, its ids or a capture
   kept in that browser, or none, where the page could only number them, which SDL_GameControllerDB
-  or a guess may name later, after it was sent. Each of these says what kind of pad it is, as its
+  or a guess may name later, after it was sent. A device the Gamepad API lists that the source set
+  aside as no controller (see Reading the Gamepad API), a headset, a microphone or their dongle, is
+  posted the same way, once for each kind in a page load, by the later part that names it for its
+  notice (`web/src/lib/ui/others.svelte.ts`), whether or not that notice is hidden, with `headset`
+  in place of what named its controls, so the developer learns which devices these are; its row
+  goes with the rest after 90 days. Each of these says what kind of pad it is, as its
   ids do, and nothing of the person. With each goes the site whose link brought the visitor to
   padbench, by its host alone, as `cn.bing.com`, or an Android app's package, as
   `com.google.android.gm`, never the page it was or what was searched for there, and null where the
@@ -5995,8 +6009,8 @@ tester never asks for it.
   the same pad's layout differs by them, and the purge strips it of everything of the sender, the
   address, the country, the city, the network and the site that led there (`PURGE` in
   `worker/src/seen.ts`, which a test runs against the migrations' table in SQLite), and deletes with
-  the rest a headset the page of the time took for such a pad, by the rule the source now leaves one
-  out by (see Reading the Gamepad API). A referrer the page says there was none of is kept empty,
+  the rest a headset the page of the time took for such a pad, by the rule the source now sets one
+  aside by (see Reading the Gamepad API). A referrer the page says there was none of is kept empty,
   apart from the null of a row from a page that did not send it yet. A city is the address's, so
   often its provider's nearest, and one behind a relay or a VPN, as Safari's through iCloud Private
   Relay or Firefox's through Mozilla's, is the relay's, which the network's name gives away. A pad
