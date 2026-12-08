@@ -181,6 +181,12 @@ feedback *args:
 seen *args:
     node worker/read-seen.ts {{ args }}
 
+# Delete every controller seen from one IP address, as `just forget 203.0.113.7`, after showing
+# what it holds and asking; `--yes` does not ask, and `--local` deletes from just worker-dev's.
+[group('worker')]
+forget *args:
+    node worker/forget-seen.ts {{ args }}
+
 # Check the engine's formatting without changing anything.
 [group('engine')]
 [working-directory('engine')]

@@ -105,6 +105,27 @@ describe('the database readers', () => {
       );
     });
   }
+
+  it('forgets every row seen from one IP address and leaves the rest', () => {
+    const db = new DatabaseSync(join(worker, 'fixture.db'));
+    for (const column of ['city', 'country', 'browser', 'system']) {
+      db.exec(`ALTER TABLE seen ADD COLUMN ${column} TEXT`);
+    }
+    db.prepare(
+      "INSERT INTO seen (id, received, source, name, ip, city, country, browser, system) VALUES (99999, '2026-12-01T00:00:00Z', 'gamepad', 'DualSense', '198.51.100.7', 'Toronto', 'CA', 'Chrome', 'Windows')"
+    ).run();
+    db.close();
+
+    const output = execFileSync(
+      process.execPath,
+      ['forget-seen.ts', '198.51.100.7', '--yes', '--local'],
+      { cwd: worker, encoding: 'utf8' }
+    );
+    assert.match(output, /1 row seen from 198\.51\.100\.7/);
+    assert.match(output, /Toronto CA/);
+    assert.match(output, /Chrome on Windows/);
+    assert.match(output, /Deleted 1 row\. 10003 left in all\./);
+  });
 });
 
 describe('visitor grouping and new/returned status in just seen', () => {

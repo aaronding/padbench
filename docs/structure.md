@@ -257,6 +257,9 @@ worker/
                         --by, its visitors by referrer, country, system, browser, controller or
                         source; or, with --unmapped, the pads the page could not name; any of them,
                         with --since, of the latest days alone
+  forget-seen.ts        `just forget <ip>`: deletes every controller seen from one IP address,
+                        as the developer's own testing leaves them, after showing what the
+                        address holds and asking
   check-deploy.ts       run after every deploy: fails if the live pages, asked for as a browser
                         asks for them, carry an injected script, Speed Brain's header, a cookie
                         or a script from another origin, or if www.padbench.com does not

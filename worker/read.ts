@@ -1,9 +1,8 @@
-// What `just feedback` and `just seen` share: their arguments, a count or `all`, --local and their
-// own, a
-// query on padbench.com's database, or with --local on the one `just worker-dev` keeps on this
-// machine, and rows written as CSV. wrangler reads the database, signed in as `wrangler login` left
-// it or by CLOUDFLARE_API_TOKEN. Where it is not signed in, this runs `wrangler login`, which
-// opens the browser, and asks again.
+// What `just feedback`, `just seen` and `just forget` share: their arguments, a count or `all`,
+// --local and their own, a query on padbench.com's database, or with --local on the one
+// `just worker-dev` keeps on this machine, and rows written as CSV. wrangler reads the database,
+// signed in as `wrangler login` left it or by CLOUDFLARE_API_TOKEN. Where it is not signed in,
+// this runs `wrangler login`, which opens the browser, and asks again.
 
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -74,7 +73,7 @@ const NOT_SIGNED_IN =
   /non-interactive environment|wrangler login|not authenticated|authentication error|unable to authenticate/i;
 
 /** The rows `sql` reads. Where wrangler fails, prints what it said and exits. */
-function query<Row>(sql: string, local: boolean): Row[] {
+export function query<Row>(sql: string, local: boolean): Row[] {
   const where = local ? '--local' : '--remote';
   const ask = () =>
     spawnSync(
