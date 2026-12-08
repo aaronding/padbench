@@ -1111,7 +1111,9 @@ its number. Maps come from four places, the first that has one for the pad namin
    a check. Otherwise, in the override file, for ids whose report every pad presenting them
    sends, as a PS4 reads a DualShock 4's report from whatever presents a licensed pad's ids, such
    as the Razer Panthera's, which GP2040-CE's PS4 mode presents under the DualShock 4's own
-   descriptor: one map names them all, whichever pad it is. The captures of any pad presenting the
+   descriptor: one map names them all, whichever pad it is. So is the Xbox 360 controller's own
+   report named, which a Mac presents a pad that speaks its protocol at `045e:028e` with, since
+   Windows' own report for such a pad is named before the ids are looked at. The captures of any pad presenting the
    ids check it, and so does a capture of the descriptor they copy, as the Tarantula Pro's of the
    DualShock 4's does.
 3. **The person's own guided capture,** which at its end works out the map from the steps it
@@ -1905,6 +1907,25 @@ DualSense read through WebHID sit side by side.
     one, as is any at `045e:02ff`. Its controls are named by one map, whatever its ids, so a
     press links them as it links any pad's (see Model matching). Below, a reading's ids mean
     whichever of these it has.
+  - **A Mac presents such a pad with its own report.** One that speaks the Xbox 360 protocol under
+    Microsoft's ids, `045e:028e`, as a Beitong A1N2 does in its XInput mode, shows in Chrome on a
+    Mac through the Gamepad API and as a WebHID device, both with those ids, so they link as any
+    pad's readings do. A pad that speaks it under its maker's own ids, as GameSir's do, shows
+    through neither there, in any browser, and is read in another of its modes. The device's
+    descriptor declares the report the pad sends over USB, as it is: a byte that is always 0 and the report's length,
+    the d-pad as Buttons 12 to 15, Start, Back and the stick clicks as 9, 10, 7 and 8, the
+    shoulder buttons and Guide as 5, 6 and 11, and A, B, X and Y as 1 to 4, the triggers on Z and
+    Rz at 8 bits, the sticks on X, Y, Rx and Ry at 16, their y running up, and six bytes of
+    padding, in 20 bytes with no report id. The report comes without its first byte, in 19: the
+    0 it opens with is taken for a report id on the way, and read as it came, every control would
+    be read a byte early, a trigger as seven buttons. So where a device with no decoder of its
+    own declares one input report, with no id, that opens with at least a byte of padding, the
+    reader takes a report that comes exactly a byte short of it to have come without its first
+    byte, and puts a 0 back before it (`web/src/lib/input/hid/reader.ts`, `opensWithPadding`):
+    what it passes on, to the decoder, the raw report view, a guided capture and a recording, is
+    the report the descriptor declares. A report of any other length is read as it came, as one
+    a pad sends short at its end is. Its controls are named by one map, the override file's for
+    `045e:028e`, which turns each stick's y round, whatever the pad (see Model matching).
   - **By ids:** vendor and product id at once, while the two are the only connected readings with
     them, one in each source.
   - **By a press:** a control pressed through exactly one Gamepad API pad and exactly one WebHID

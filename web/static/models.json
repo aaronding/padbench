@@ -175,7 +175,7 @@
     "045e:0285": {"sdl":"a:b0,b:b1,back:b6,leftshoulder:b4,leftstick:b8,leftx:a0,lefty:a1,rightshoulder:b5,rightstick:b9,rightx:a3,righty:a4,start:b7,x:b2,y:b3"},
     "045e:0287": {"name":"Xbox Controller","sdl":"a:b0,b:b1,back:b7,leftshoulder:b5,leftstick:b8,lefttrigger:b10,leftx:a0,lefty:a1,rightshoulder:b4,rightstick:b9,righttrigger:b7,rightx:a3,righty:a4,start:b6,x:b2,y:b3"},
     "045e:0289": {"name":"Xbox Controller S","copied":true},
-    "045e:028e": {"family":"xinput","name":"Xbox 360 Controller","copied":true},
+    "045e:028e": {"family":"xinput","name":"Xbox 360 Controller","copied":true,"controls":{"hid":{"map":{"south":"button0","east":"button1","west":"button2","north":"button3","left_shoulder":"button4","right_shoulder":"button5","left_stick":"button6","right_stick":"button7","start":"button8","back":"button9","guide":"button10","dpad_up":"button11","dpad_down":"button12","dpad_left":"button13","dpad_right":"button14","leftx":"axis0","lefty":"axis1~","left_trigger":"axis2","rightx":"axis3","righty":"axis4~","right_trigger":"axis5"}}}},
     "045e:028f": {"family":"xinput","name":"Xbox 360 Controller"},
     "045e:0291": {"family":"xinput","name":"Xbox 360 Wireless Controller","copied":true},
     "045e:02a0": {"family":"xinput"},
@@ -1558,5 +1558,5 @@
     "victrix-pro-fs": {"brand":"Victrix","name":"Pro FS","layout":"arcade","labels":"playstation","extras":["touchpad"],"ids":[{"id":"0e6f:0203","mode":"ps4","bus":"usb"},{"id":"0e6f:0207","mode":"ps4","bus":"usb"},{"id":"0e6f:020a","mode":"ps4","bus":"usb"},{"id":"0e6f:0209","mode":"ps5","bus":"usb"}]},
     "victrix-pro-fs-xbox-one": {"brand":"Victrix","name":"Pro FS for Xbox One","layout":"arcade","labels":"xbox","family":"xbox-one","ids":[{"id":"0e6f:0205","bus":"usb"}]}
   },
-  "records": "7ab5ac1906463052bf77f93c062075a7ace84549aae9df02ff933081192c3fc3"
+  "records": "e88db0f31a3ce7c0b4c504f3250c02acbefe703704b2162017a1fa4c73165457"
 }
