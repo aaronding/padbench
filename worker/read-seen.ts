@@ -14,9 +14,9 @@
 // --by=referrer, or country, system, browser, controller or source, shows instead how many of each
 // day's or week's devices count each of the five that most devices count, and the rest together.
 // --unmapped lists the pads the page could not name, those most devices showed first, each with how
-// the page read it and the browsers it was on: what to map next. --since=7 keeps every view to the
-// latest so many UTC days, today among them; devices keep their numbers, and one first seen before
-// is not new. wrangler reads the database, as read.ts says.
+// the page read it and the browsers it was on, and counts rows with unknown naming status.
+// --since=7 keeps every view to the latest so many UTC days, today among them. Devices keep their
+// numbers, and one first seen before the window counts as returning.
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -34,7 +34,7 @@ import {
   type Device,
   type SeenRow
 } from './devices.ts';
-import { csv, query, readArgs, type Count } from './read.ts';
+import { csv, newestRows, readArgs, type Count } from './read.ts';
 
 /** What is kept of each controller seen, in the order the CSV's columns give it, before its
  * device's number. Each of `ip` on is null in rows kept before it was. */
@@ -77,25 +77,10 @@ if (
 )
   args.fail();
 
-// Read newest first in pages small enough for Wrangler's buffered JSON output. A descending
-// id cursor also keeps new arrivals from shifting rows between pages during the read.
-const pageSize = 200;
+// A column a migration has yet to add reads as null.
 const kept: SeenRow[] = [];
-let before: number | undefined;
-for (;;) {
-  const where: string = before === undefined ? '' : ` WHERE id < ${before}`;
-  const page = query<Partial<SeenRow> & { id: number }>(
-    `SELECT * FROM seen${where} ORDER BY id DESC LIMIT ${pageSize}`,
-    args.local
-  );
-  for (const row of page) {
-    // A column a migration has yet to add reads as null.
-    kept.push(
-      Object.fromEntries(COLUMNS.map((column) => [column, row[column] ?? null])) as SeenRow
-    );
-  }
-  if (page.length < pageSize) break;
-  before = page[page.length - 1].id;
+for (const row of newestRows<Partial<SeenRow>>('seen', args.local)) {
+  kept.push(Object.fromEntries(COLUMNS.map((column) => [column, row[column] ?? null])) as SeenRow);
 }
 // The day the window opens on, and what it holds: the devices are told apart, and the controllers
 // named, by every row kept, so that neither changes with the window.
