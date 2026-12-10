@@ -35,6 +35,8 @@ export type Device = {
   address: string | null;
   /** When it was first seen, which its rows no longer say once `since` has narrowed them. */
   first: string;
+  /** First known referral across all retained rows, even in a narrower date window. */
+  referrer: string | null;
   rows: SeenRow[];
 };
 
@@ -67,10 +69,17 @@ export function devicesOf(rows: readonly SeenRow[]): Device[] {
     const key = address === null ? undefined : `${address} ${row.browser} ${row.system}`;
     let device = key === undefined ? undefined : byKey.get(key);
     if (!device) {
-      device = { number: devices.length + 1, address, first: row.received, rows: [] };
+      device = {
+        number: devices.length + 1,
+        address,
+        first: row.received,
+        referrer: null,
+        rows: []
+      };
       devices.push(device);
       if (key !== undefined) byKey.set(key, device);
     }
+    if (!device.referrer && row.referrer !== null) device.referrer = row.referrer;
     device.rows.push(row);
   }
   return devices;
@@ -123,9 +132,8 @@ export const NAMED_BY: Readonly<Record<string, string>> = {
 /** The site that led a device to padbench: the first its rows name, `none` where they say the
  * browser named none, and nothing where they were all kept before it was sent. */
 export function referrerOf(device: Device): string | undefined {
-  const said = device.rows.filter((row) => row.referrer !== null);
-  if (said.length === 0) return undefined;
-  return said.find((row) => row.referrer !== '')?.referrer ?? 'none';
+  if (device.referrer === null) return undefined;
+  return device.referrer || 'none';
 }
 
 export function readingOf(row: SeenRow): string | undefined {

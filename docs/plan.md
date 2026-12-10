@@ -6036,8 +6036,9 @@ tester never asks for it.
   reloading the page, or coming back, is one device, people behind one IPv4 address with the same
   browser and system count as one, and someone whose relay changes its address as several. It prints
   how many devices each system, browser, country, referrer, controller, source and naming counts, a
-  device's referrer being the first its rows name, `none` where they say there was none, and a
-  device seen only before it was sent counted for nothing there, a controller known by its ids, or
+  device's referrer being the first its retained rows name, even outside the requested dates,
+  `none` where they say there was none, and a device seen only before it was sent counted for
+  nothing there, a controller known by its ids, or
   where its browser gives only its name, as Safari, by the ids that name has elsewhere, and then the
   latest devices, each with its referrer and its controllers, each the page could not name by its
   source alone with how it read it, as `unmapped, 20 buttons and 6 axes` or `named by its record`;
@@ -6047,9 +6048,9 @@ tester never asks for it.
   or its devices by referrer, country, system, browser, controller or source, a device back after
   the 90 days its rows are kept counting as new; or it lists the pads the page could only number or
   guessed at, by kind, with how many devices showed each so, a row the purge kept without its
-  sender being a device of its own; and it keeps any of these to the latest days asked for. Only
-  padbench.com's own pages
-  send it, and the Worker refuses any other origin's: the app, `just dev`, a preview and the tests
+  sender being a device of its own. This view also counts rows whose naming status is unknown. Any
+  view can be limited to the latest days asked for. Only padbench.com's own pages send it,
+  and the Worker refuses any other origin's: the app, `just dev`, a preview and the tests
   never send it, so the privacy test, which serves the site from localhost, still sees no POST, and
   `web/tests/seen.test.ts` serves the built site as padbench.com and checks that a pad is sent once,
   as its kind, its source and how the page read it, with the host of the site that led there, alone,
