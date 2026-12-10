@@ -5985,11 +5985,13 @@ tester never asks for it.
   lists; and what named its controls as it was sent, its source, where a browser gives a pad the
   standard layout or a decoder reads it, the map that did, its record, its ids, a capture kept in
   that browser, SDL_GameControllerDB's mapping or a guess, or none, where the page could only number
-  them. A pad nothing names is held back until all that could name it has loaded, the models and the
-  tester's later parts, which come after the page and so after a pad that was there already: it is
-  sent as the map names it once one does, as numbered once all has loaded and none did, which a
-  guess may still name later, after it was sent, and as it stands when the page is hidden or left
-  first, the post kept alive past the page. A device the Gamepad API lists that the source set
+  them. A pad nothing names is held back while the tester's screen loads what could name it, the
+  models and the tester's later parts, which come after the page and so after a pad that was there
+  already: it is sent as the map names it once one does, as numbered once both are in, or have
+  failed to load, and none did, which a guess may still name later, after it was sent, and as it
+  stands when the page is hidden or left first, the post kept alive past the page. On a page
+  without the screen, as Help, or once the screen is gone, nothing is loading that would name it,
+  and it is sent at once. A device the Gamepad API lists that the source set
   aside as no controller (see Reading the Gamepad API), a headset, a microphone or their dongle, is
   posted the same way, once for each kind in a page load, by the later part that names it for its
   notice (`web/src/lib/ui/others.svelte.ts`), whether or not that notice shows, with `headset`
