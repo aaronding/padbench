@@ -85,6 +85,11 @@
       (info, rest, live) =>
         names.resolve(screen, info, recorded.map) ?? guesses?.name(screen, info, rest, live)
     );
+    // Once the models are read, or failed to be, and the later parts are in, nothing more that
+    // loads can name a pad.
+    if (guesses && (screen.models !== undefined || screen.modelsFailed)) {
+      controllers.namingSettled = true;
+    }
   });
 
   // The choice follows the controllers as they come and go, and a pad from one source to the

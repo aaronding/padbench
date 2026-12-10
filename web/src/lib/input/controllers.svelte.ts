@@ -649,6 +649,10 @@ export class Controllers implements InputSink {
   /** What tells padbench.com of what the page sees, on padbench.com alone (the root layout's, of
    * seen.ts), for the later part that sees what is no controller (ui/others.svelte.ts). */
   report: ((seen: Seen) => void) | undefined;
+  /** Whether all that could name a pad's numbered controls has loaded, the models and the later
+   * parts, as the screen says once they have: until then a pad nothing names may yet be named, and
+   * padbench.com is not told of it (seen.ts). */
+  namingSettled = $state(false);
   /** The latest announcements, oldest first. */
   announcements: Announcement[] = $state([]);
   /** Whether the debugging details, Open recording in the status bar and keyboard mode's toggle,

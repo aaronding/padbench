@@ -4,7 +4,7 @@ import { REFERRER_KEY, arrival, hostOf, namedOf, reporter, seenOf, type Report }
 
 // What the website tells padbench.com of the controllers it sees, for now (docs/plan.md,
 // Privacy): the kind of pad, the source reading it and how the page read it, and nothing else,
-// once a page load.
+// once a page load, a pad nothing names only once what could name it has loaded.
 
 const capabilities: DeviceInfo['capabilities'] = {
   buttonChanges: { kind: 'complete' },
@@ -183,6 +183,43 @@ describe('reporter', () => {
     expect(posted.map(({ referrer }) => referrer)).toEqual(Array(4).fill('cn.bing.com'));
   });
 
+  it('holds a pad nothing names until what could name it has loaded, and sends it as named', () => {
+    const posted: Report[] = [];
+    const report = reporter(null, (sent) => posted.push(sent));
+    // Before the models and the later parts: a pad its source names goes at once, and one only
+    // numbered waits.
+    report(WHEEL, false);
+    report(DUALSENSE, false);
+    expect(posted.map(({ ids, named }) => `${ids} ${named}`)).toEqual(['054c:0ce6 source']);
+    // SDL_GameControllerDB's mapping names it as they load, and it goes so, once.
+    report({ ...WHEEL, named: 'sdl' }, false);
+    report({ ...WHEEL, named: 'sdl' }, true);
+    report.flush();
+    expect(posted.map(({ ids, named }) => `${ids} ${named}`)).toEqual([
+      '054c:0ce6 source',
+      '346e:0002 sdl'
+    ]);
+  });
+
+  it('sends a pad nothing names as numbered once all has loaded, or as the page is left', () => {
+    const posted: Report[] = [];
+    const report = reporter(null, (sent) => posted.push(sent));
+    report(WHEEL, false);
+    report(WHEEL, false);
+    expect(posted).toEqual([]);
+    report(WHEEL, true);
+    expect(posted.map(({ named }) => named)).toEqual(['none']);
+
+    // One still waiting as the page is left goes as it stands, and no more after.
+    const left: Report[] = [];
+    const leaving = reporter(null, (sent) => left.push(sent));
+    leaving(WHEEL, false);
+    leaving.flush();
+    leaving.flush();
+    leaving({ ...WHEEL, named: 'sdl' }, true);
+    expect(left.map(({ named }) => named)).toEqual(['none']);
+  });
+
   it('sends what it is given as it is, once, as of a headset the page set aside', () => {
     const posted: Report[] = [];
     const report = reporter(null, (sent) => posted.push(sent));
@@ -208,7 +245,8 @@ describe('reporter', () => {
     expect(fetch).toHaveBeenCalledExactlyOnceWith('/api/seen', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ ...seenOf(DUALSENSE), referrer: null })
+      body: JSON.stringify({ ...seenOf(DUALSENSE), referrer: null }),
+      keepalive: true
     });
     // The rejection is caught: an unhandled one would fail the test run.
     await Promise.resolve();
