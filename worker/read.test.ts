@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { csv, limit } from './read.ts';
+import { csv } from './read.ts';
 
-// What the readers share and can be tested without a database: rows written as CSV, and how many
-// rows a query reads.
+// The CSV format shared by the readers.
 
 describe('csv', () => {
   it('writes a header and rows, each line ended by CR LF, null as nothing', () => {
@@ -34,12 +33,5 @@ describe('csv', () => {
       ),
       'name\r\n"\'=HYPERLINK(""https://example.com"")"\r\n\'+1\r\n\'-2\r\n\'@SUM(A1)\r\n8BitDo\r\n'
     );
-  });
-});
-
-describe('limit', () => {
-  it('reads as many rows as asked, or all of them', () => {
-    assert.equal(limit(20), ' LIMIT 20');
-    assert.equal(limit('all'), '');
   });
 });

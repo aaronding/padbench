@@ -46,11 +46,6 @@ export function readArgs(
   };
 }
 
-/** The end of a query that reads `count` rows: its LIMIT, or nothing for all of them. */
-export function limit(count: Count): string {
-  return count === 'all' ? '' : ` LIMIT ${count}`;
-}
-
 /**
  * Rows as CSV, the header first, as RFC 4180 writes it: a field holding a comma, a quote or a line
  * break in quotes, its quotes doubled, null as an empty field, and every line ended by CR LF. A
@@ -79,13 +74,13 @@ const NOT_SIGNED_IN =
   /non-interactive environment|wrangler login|not authenticated|authentication error|unable to authenticate/i;
 
 /** The rows `sql` reads. Where wrangler fails, prints what it said and exits. */
-export function query<Row>(sql: string, local: boolean): Row[] {
+function query<Row>(sql: string, local: boolean): Row[] {
   const where = local ? '--local' : '--remote';
   const ask = () =>
     spawnSync(
       process.execPath,
       [wrangler, 'd1', 'execute', 'padbench', where, '--json', '--command', sql],
-      { cwd, encoding: 'utf8' }
+      { cwd, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 }
     );
 
   let run = ask();
@@ -107,4 +102,28 @@ export function query<Row>(sql: string, local: boolean): Row[] {
 
   const [{ results }] = JSON.parse(run.stdout) as [{ results: Row[] }];
   return results;
+}
+
+/** Descending IDs keep new arrivals from shifting the next page. Feedback entries can each
+ * contain 40,000 characters, so fewer fit in the same Wrangler output buffer. */
+export function* newestRows<Row>(
+  table: 'seen' | 'feedback',
+  local: boolean,
+  count: Count = 'all'
+): Generator<Row> {
+  const pageSize = table === 'seen' ? 4096 : 128;
+  let remaining = count === 'all' ? Infinity : count;
+  let before: number | undefined;
+  while (remaining > 0) {
+    const limit = Math.min(remaining, pageSize);
+    const where: string = before === undefined ? '' : ` WHERE id < ${before}`;
+    const page = query<Row & { id: number }>(
+      `SELECT * FROM ${table}${where} ORDER BY id DESC LIMIT ${limit}`,
+      local
+    );
+    yield* page;
+    if (page.length < limit) return;
+    before = page[page.length - 1].id;
+    remaining -= page.length;
+  }
 }
