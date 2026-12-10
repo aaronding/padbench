@@ -26,11 +26,11 @@ const HOST = /^[a-z0-9._-]{1,253}$/;
 const NAME_LIMIT = 128;
 const MAPPING_LIMIT = 16;
 
-/** What named a pad's controls when the page first saw it: its `source`, where it names them
+/** What named a pad's controls as it was sent (see `reporter`): its `source`, where it names them
  * itself, as a browser does a pad it gives the standard layout and a decoder does the pad it
  * reads; a map, as `DeviceInfo.named` says, its `record`, its `ids` or a `capture` kept here; or
- * `none`, where the page could only number them, which SDL_GameControllerDB or a guess may name
- * later. `headset` marks what is no controller at all: a device the Gamepad API lists that the
+ * `none`, where the page could only number them once all that could name them had loaded, which a
+ * guess may still name later. `headset` marks what is no controller at all: a device the Gamepad API lists that the
  * source set aside, a headset, a microphone or their dongle, which a later part sends
  * (ui/others.svelte.ts). */
 export type Named = NonNullable<DeviceInfo['named']> | 'source' | 'none' | 'headset';
@@ -51,7 +51,7 @@ export interface Seen {
    * the decoder's through WebHID. */
   buttons: number;
   axes: number;
-  /** What named its controls when the page first saw it. */
+  /** What named its controls as it was sent (see `reporter`). */
   named: Named;
 }
 
@@ -110,33 +110,54 @@ export function seenOf(info: DeviceInfo): Seen | undefined {
   };
 }
 
+/** What `reporter` gives: takes a reading, or what to send as it is, as a later part gives it of a
+ * device set aside as no controller (ui/others.svelte.ts). `settled` says whether everything that
+ * could name a pad's numbered controls has loaded, so one nothing names yet is not held back.
+ * `flush` sends what is held back as it stands. */
+export interface Reporter {
+  (of: DeviceInfo | Seen, settled?: boolean): void;
+  flush(): void;
+}
+
 /** What sends each kind of controller once a page load, by `post`, with `referrer`, the site that
  * led to padbench: a pad that comes back, or a second pad of the same kind, is not sent again, nor
- * one whose controls a map names later, but the same pad read through another source is. It takes
- * a reading, or what to send as it is, as a later part gives it of a device set aside as no
- * controller (ui/others.svelte.ts). */
-export function reporter(
-  referrer: string | null,
-  post: (report: Report) => void = send
-): (of: DeviceInfo | Seen) => void {
+ * one whose controls a map names after it was sent, but the same pad read through another source
+ * is. A pad nothing names is held back until what could name it has all loaded, since the models
+ * and the later parts, which bring SDL_GameControllerDB's mapping and the guess, come after the
+ * page does and a pad may come before them: it goes as the map names it once one does, as numbered
+ * once all has loaded and none did, and as it stands when `flush` is called, as the page is hidden
+ * or left. */
+export function reporter(referrer: string | null, post: (report: Report) => void = send): Reporter {
   const sent = new Set<string>();
-  return (of) => {
+  const held = new Map<string, Seen>();
+  const go = (kind: string, seen: Seen) => {
+    held.delete(kind);
+    sent.add(kind);
+    post({ ...seen, referrer });
+  };
+  const report = (of: DeviceInfo | Seen, settled = true) => {
     const seen = 'id' in of ? seenOf(of) : of;
     if (!seen) return;
     const { source, ids, name, xinput } = seen;
     const kind = JSON.stringify({ source, ids, name, xinput });
     if (sent.has(kind)) return;
-    sent.add(kind);
-    post({ ...seen, referrer });
+    if (seen.named === 'none' && !settled) held.set(kind, seen);
+    else go(kind, seen);
   };
+  return Object.assign(report, {
+    flush: () => {
+      for (const [kind, seen] of [...held]) go(kind, seen);
+    }
+  });
 }
 
-/** Posts it to padbench.com, the page's own origin. Nothing on the page waits for it, or changes
- * whether it went. */
+/** Posts it to padbench.com, the page's own origin, kept alive past the page, so one sent as the
+ * page is left still goes. Nothing on the page waits for it, or changes whether it went. */
 function send(report: Report): void {
   fetch('/api/seen', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(report)
+    body: JSON.stringify(report),
+    keepalive: true
   }).catch(() => {});
 }

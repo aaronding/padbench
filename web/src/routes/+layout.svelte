@@ -85,12 +85,26 @@
   });
 
   // For now, padbench.com alone tells itself of each kind of controller it sees, with the site
-  // that led here, and nothing else (see seen.ts); the app, `just dev` and the tests never do.
+  // that led here, and nothing else (see seen.ts); the app, `just dev` and the tests never do. A
+  // pad nothing names yet waits for what could name it, and goes as it stands when the page is
+  // hidden or left first.
   let reportSeen: ReturnType<typeof reporter> | undefined;
   $effect(() => {
     if (location.origin !== SEEN_ORIGIN) return;
     reportSeen ??= controllers.report = reporter(arrival());
-    for (const controller of controllers.devices) reportSeen(controller.info);
+    const settled = controllers.namingSettled;
+    for (const controller of controllers.devices) reportSeen(controller.info, settled);
+    if (settled) reportSeen.flush();
+  });
+  $effect(() => {
+    const hidden = () => document.visibilityState === 'hidden' && reportSeen?.flush();
+    const left = () => reportSeen?.flush();
+    document.addEventListener('visibilitychange', hidden);
+    window.addEventListener('pagehide', left);
+    return () => {
+      document.removeEventListener('visibilitychange', hidden);
+      window.removeEventListener('pagehide', left);
+    };
   });
 </script>
 

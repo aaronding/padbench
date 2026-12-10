@@ -4,7 +4,8 @@ import { expect, test, type Page } from '@playwright/test';
 // The built site, served as padbench.com by routing that address to the test server, sends a pad
 // faked through the Gamepad API as its kind, its source and how the page read it, with the host of
 // the site that led to it, alone and once, and a headset the browser lists as a gamepad, which
-// gets no tab, marked as one.
+// gets no tab, marked as one. A pad the browser only numbers goes once what could name it has
+// loaded, as it is named then.
 // Served from anywhere else, as every other test serves it, it sends nothing, which the privacy
 // test holds it to.
 
@@ -143,6 +144,80 @@ test('padbench.com sends a headset the browser lists as a gamepad, marked as one
   await page.locator('[data-notice="other"]').getByRole('button', { name: 'Not now' }).click();
   await page.waitForTimeout(1200);
   expect(sent).toEqual([headset]);
+});
+
+/** A pad the browser gives no standard layout, there as the page loads, before the models and the
+ * later parts. */
+async function numberedPad(page: Page, id: string): Promise<void> {
+  await page.addInitScript((id) => {
+    const pad = {
+      id,
+      index: 0,
+      connected: true,
+      mapping: '',
+      timestamp: 1,
+      axes: Array.from({ length: 10 }, () => 0),
+      buttons: Array.from({ length: 20 }, () => ({ pressed: false, touched: false, value: 0 }))
+    };
+    Object.defineProperty(Navigator.prototype, 'getGamepads', {
+      configurable: true,
+      value: () => [pad, null, null, null]
+    });
+  }, id);
+}
+
+test.describe('in Chrome on Linux', () => {
+  test.use({
+    userAgent:
+      'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36'
+  });
+
+  // Which numbers a pad the system's own way, so no mapping of SDL's nor a guess names it.
+  test('padbench.com sends a pad nothing names as numbered, once all that could name it has loaded', async ({
+    page,
+    baseURL
+  }) => {
+    const sent = await asPadbench(page, baseURL);
+    await numberedPad(page, 'Some Pad (Vendor: 1234 Product: abcd)');
+    await page.goto('https://padbench.com/');
+    await expect
+      .poll(() => sent.map(({ body }) => (body as { named: unknown }).named))
+      .toEqual(['none']);
+  });
+});
+
+test.describe('in Chrome on Windows', () => {
+  test.use({
+    userAgent:
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36'
+  });
+
+  test('padbench.com sends a pad SDL_GameControllerDB names once, as named, though it was there before the mapping loaded', async ({
+    page,
+    baseURL
+  }) => {
+    const sent = await asPadbench(page, baseURL);
+    // A Flydigi dongle, which models.json has only SDL's mapping for.
+    await numberedPad(page, 'Flydigi VADER4 (Vendor: 04b4 Product: 2412)');
+    await page.goto('https://padbench.com/');
+    await expect
+      .poll(() => sent.map(({ body }) => body))
+      .toEqual([
+        {
+          source: 'gamepad',
+          ids: '04b4:2412',
+          name: 'Flydigi VADER4',
+          xinput: false,
+          mapping: '',
+          buttons: 20,
+          axes: 10,
+          named: 'sdl',
+          referrer: null
+        }
+      ]);
+    await page.waitForTimeout(600);
+    expect(sent).toHaveLength(1);
+  });
 });
 
 test.describe('in a Chinese browser', () => {

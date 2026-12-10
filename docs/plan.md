@@ -5976,16 +5976,20 @@ tester never asks for it.
   that nothing goes before its confirmation, and that what goes after it is exactly what it showed.
 - **For now, for testing, padbench.com records the controllers it sees,** so the developer learns
   whether anyone uses padbench, who, and what brings them: Cloudflare's analytics count requests,
-  bots' among them, and cannot say whether anyone connected a pad. As each kind of controller first
+  bots' among them, and cannot say whether anyone connected a pad. For each kind of controller that
   connects in a page load, through the Gamepad API or WebHID, the website posts to `/api/seen` what
   kind it is, the source reading it and how the page read it (`web/src/lib/input/seen.ts`): its
   vendor and product ids and its name, where its source gives them, as every pad of its model
   reports them, or that the browser read it as an XInput pad, which gives neither; the Gamepad API's
   `mapping`, `standard` or empty, as the browser gives it; how many buttons and axes its source
-  lists; and what named its controls when the page first saw it, its source, where a browser gives a
-  pad the standard layout or a decoder reads it, the map that did, its record, its ids or a capture
-  kept in that browser, or none, where the page could only number them, which SDL_GameControllerDB
-  or a guess may name later, after it was sent. A device the Gamepad API lists that the source set
+  lists; and what named its controls as it was sent, its source, where a browser gives a pad the
+  standard layout or a decoder reads it, the map that did, its record, its ids, a capture kept in
+  that browser, SDL_GameControllerDB's mapping or a guess, or none, where the page could only number
+  them. A pad nothing names is held back until all that could name it has loaded, the models and the
+  tester's later parts, which come after the page and so after a pad that was there already: it is
+  sent as the map names it once one does, as numbered once all has loaded and none did, which a
+  guess may still name later, after it was sent, and as it stands when the page is hidden or left
+  first, the post kept alive past the page. A device the Gamepad API lists that the source set
   aside as no controller (see Reading the Gamepad API), a headset, a microphone or their dongle, is
   posted the same way, once for each kind in a page load, by the later part that names it for its
   notice (`web/src/lib/ui/others.svelte.ts`), whether or not that notice shows, with `headset`
