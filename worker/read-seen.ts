@@ -77,11 +77,26 @@ if (
 )
   args.fail();
 
-// Every row, newest first: devices are made from all of them, and 90 days hold only so many. Read as
-// `*`, so a column a migration has yet to add, before a release, reads as null.
-const kept = query<Partial<SeenRow>>('SELECT * FROM seen ORDER BY id DESC', args.local).map(
-  (row) => Object.fromEntries(COLUMNS.map((column) => [column, row[column] ?? null])) as SeenRow
-);
+// Read newest first in pages small enough for Wrangler's buffered JSON output. A descending
+// id cursor also keeps new arrivals from shifting rows between pages during the read.
+const pageSize = 200;
+const kept: SeenRow[] = [];
+let before: number | undefined;
+for (;;) {
+  const where: string = before === undefined ? '' : ` WHERE id < ${before}`;
+  const page = query<Partial<SeenRow> & { id: number }>(
+    `SELECT * FROM seen${where} ORDER BY id DESC LIMIT ${pageSize}`,
+    args.local
+  );
+  for (const row of page) {
+    // A column a migration has yet to add reads as null.
+    kept.push(
+      Object.fromEntries(COLUMNS.map((column) => [column, row[column] ?? null])) as SeenRow
+    );
+  }
+  if (page.length < pageSize) break;
+  before = page[page.length - 1].id;
+}
 // The day the window opens on, and what it holds: the devices are told apart, and the controllers
 // named, by every row kept, so that neither changes with the window.
 const from =
@@ -174,7 +189,10 @@ if (every !== undefined) {
         return value === undefined || top.includes(value) ? value : OTHER;
       })
   );
-  const shown = args.count === undefined || args.count === 'all' ? spans : spans.slice(-args.count);
+  const shown =
+    args.count === undefined || args.count === 'all'
+      ? spans
+      : spans.slice(Math.max(0, spans.length - args.count));
   const most = Math.max(...shown.map((span) => span.devices));
   // The widest bar is 40 long, and a day that saw any device shows at least one.
   const bar = (n: number) => '#'.repeat(n === 0 ? 0 : Math.max(1, Math.round((n / most) * 40)));
@@ -221,8 +239,10 @@ if (every !== undefined) {
 
 if (args.flags.has('--unmapped')) {
   const unmapped = unmappedOf(devices, controllers.kindOf);
+  const unknown = rows.filter((row) => row.named === null).length;
+  if (unknown > 0) console.log(`\nUnknown naming status for ${plural(unknown, 'row', 'rows')}.`);
   if (unmapped.length === 0) {
-    console.log(`\nThe page named every pad it saw${within}.`);
+    console.log(`\nNo rows marked unmapped or guessed${within}.`);
     process.exit(0);
   }
   const shown = latest(unmapped, args.count ?? 20);
