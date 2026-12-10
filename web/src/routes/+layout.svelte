@@ -88,13 +88,14 @@
   // that led here, and nothing else (see seen.ts); the app, `just dev` and the tests never do. A
   // pad nothing names yet waits while the tester's screen loads what could name it, and goes as
   // it stands when the page is hidden or left first; on a page without the screen, as Help,
-  // nothing is loading, and it goes at once.
+  // nothing is loading, and it goes at once. Each goes with the counts its source declared, as
+  // what names its controls keeps them.
   let reportSeen: ReturnType<typeof reporter> | undefined;
   $effect(() => {
     if (location.origin !== SEEN_ORIGIN) return;
     reportSeen ??= controllers.report = reporter(arrival());
     const settled = !controllers.namingPending;
-    for (const controller of controllers.devices) reportSeen(controller.info, settled);
+    for (const { info } of controllers.devices) reportSeen(info, settled, named.source(info.id));
     if (settled) reportSeen.flush();
   });
   $effect(() => {

@@ -5982,7 +5982,9 @@ tester never asks for it.
   vendor and product ids and its name, where its source gives them, as every pad of its model
   reports them, or that the browser read it as an XInput pad, which gives neither; the Gamepad API's
   `mapping`, `standard` or empty, as the browser gives it; how many buttons and axes its source
-  lists; and what named its controls as it was sent, its source, where a browser gives a pad the
+  lists, before any map names them, which makes two trigger buttons axes and leaves out a button
+  that repeats another; and what named its controls as it was sent, its source, where a browser
+  gives a pad the
   standard layout or a decoder reads it, the map that did, its record, its ids, a capture kept in
   that browser, SDL_GameControllerDB's mapping or a guess, or none, where the page could only number
   them. A pad nothing names is held back while the tester's screen loads what could name it, the
